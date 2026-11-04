@@ -1,0 +1,87 @@
+# Secrets — never commit real API keys
+.env
+
+# Local, machine-specific list of question banks (agents/question_banks.py)
+# — real entries are absolute local paths, same reasoning as .env itself
+question_banks.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Local scratch/output that shouldn't be tracked
+*.log
+
+# Run logs: each machine keeps its own (since 2026-10-01). They were tracked
+# until then, and because they are append-only, every commit stored a whole
+# new copy: ~95% of the repo's history was these five files. Each person's
+# runs are their own record now; nothing in the code needs them in git.
+experiments/progress_log.jsonl
+experiments/api_check_log.csv
+experiments/pipeline_usage_log.csv
+experiments/pipeline_usage_journal.csv
+experiments/usage_log.csv
+# Each browser tab's own log (agents/session.py's session_log_path, 2026-10-02)
+experiments/ui_sessions/
+# The dev web server's chat conversations (webapp/server/conversations.py, issue #6): private messages
+experiments/webapp_conversations/
+# The batches (agents/batch.py, session 5): this machine's own, like the conversations.
+experiments/batches/
+# The transcriptions of images in GitHub issues (agents/issue_images.py): this machine's own.
+experiments/issue_images/
+
+# In-flight thinking side file (agents/live_thinking.py) — transient live
+# state next to a session's progress log, removed when each call finishes;
+# a terminal run's copy sits beside experiments/progress_log.jsonl, and the
+# name differs from it, so it needs its own rule
+*.live-thinking
+
+# Runtime handoff state for run_live_test.py (agents/turn_bridge.py) —
+# purely ephemeral turn-exchange files, never meaningful to keep. The *
+# also covers the extra folders a parallel run uses (LIVE_TEST_TURN_DIR,
+# e.g. live_test_turns_2/), whatever files they hold.
+live_test_turns*/
+
+# Questions written out for you to upload into Moodle (agents/moodle_export.py)
+# — transient hand-off copies of content whose real, versioned home is the
+# question-bank repo, so there's nothing here worth tracking
+moodle_exports/
+
+# The person's private materials (agents/materials.py) when MATERIALS_DIR isn't
+# set: their own notes and books, never shared through this repo
+materials_private/
+my_rules.md
+my_agents/
+my_reference/
+my_rules_by_bank/
+rules_order.json
+
+# Scratch output from scripts/run_retriever_loop_experiment.py when CLAUDE_SCRATCHPAD
+# isn't set — per-attempt xml/fields dumps from a harness run. Derived, and
+# regenerated wholesale by the next run.
+_experiment_out/
+
+# The questions runs and benches write (experiments/*.xml, experiments/author_bench/) stay
+# on the machine that ran them: the repo is going public without questions (Michele,
+# 2026-11-04; some are used in real quizzes). They were tracked until then.
+experiments/*.xml
+experiments/author_bench/
+
+# Left over from the RAG, removed 2026-08-10: a local index directory some
+# machines still have on disk. Kept ignored so an existing one doesn't show
+# up as untracked noise for anyone who built it before the removal.
+reference/rag_index/
+
+# The web-app mockup's publish copy: build.py regenerates it from docs/webapp/mockup/src/
+docs/webapp/mockup/dist/
+
+# The desktop app's builds and downloads (packaging/build_server.py, fetch_tools.py).
+packaging/build/
+
+# The desktop shell's Electron (desktop/, `npm install` there)
+desktop/node_modules/
+
+# The built help site (python tools/build_docs.py); its source is documentation/docs/.
+documentation/site/

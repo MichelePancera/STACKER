@@ -1,0 +1,13 @@
+{
+  "inputs": [
+    "/model planner claude-sonnet-5-5",
+    "/model author claude-sonnet-5-5",
+    "Vorrei creare una nuova domanda nella Test bank, in italiano. Tema: lancio verticale di una palla da un'altezza h0 con velocità iniziale v0 casuali, g = 9.8 m/s^2, attrito trascurabile. (a) l'altezza massima raggiunta, con l'unità di misura, a 3 cifre significative, valutata con il test Units; (b) gli istanti in cui la palla si trova a una quota H data, scritti come insieme {t1, t2}, valutati con Sets; (c) il tempo che impiega a tornare a terra, con 2 cifre decimali, valutato con NumDecPlaces. Tre input, uno per parte.",
+    "Sì, l'obiettivo è quello, e il nome va bene. Una richiesta: per la parte (b) scegli i dati in modo che i due istanti siano valori esatti e semplici, così il confronto fra insiemi con Sets funziona senza problemi di arrotondamento. Le grandezze in metri e secondi.",
+    "GOAL e STRUCTURE vanno bene. Sì, (b) e (c) solo numeri in secondi, senza unità. La bozza mi convince: puoi procedere.",
+    "Sì, rilancia, ma con una correzione diversa: non cambiare il test Units né aggiungere tolleranze. Il problema è che un numero in virgola mobile perde lo zero finale (79.0 diventa 79). Scegli i dati in modo che l'altezza massima a 3 cifre significative e il tempo a 2 decimali non finiscano con 0 (scarta quelle estrazioni), così i qtest possono usare il valore com'è.",
+    "No, c'è un errore di valutazione: i nodi che riconoscono un errore tipico danno il punteggio pieno. In prt_ans1 il nodo 1 (h0 dimenticata) e in prt_ans3 il nodo 1 (2v0/g) hanno TRUESCORE 1: una risposta sbagliata prende tutto. Devono dare 0 (e i qtest di quei casi devono aspettarsi 0). Rimandala all'Author con questa correzione; i due messaggi più specifici non servono.",
+    "Approvo questa versione così com'è.",
+    "Per ora ho finito, grazie."
+  ]
+}

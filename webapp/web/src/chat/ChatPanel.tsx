@@ -1,0 +1,1105 @@
+/*
+ * The assistant panel (mockup components.js, C.assistant; screens/ai.js): the
+ * conversation with the Planner, the plan card, a build card per build round
+ * (thinking folds to "Thought for N s"; elapsed time only, never a duration promised
+ * or a running cost), the review card with its marks to confirm and the review's
+ * buttons, and at the foot whatever the sitting is waiting for: a reply box only when
+ * it waits for a reply, Build it while planning, Continue at a build pause, Stop while
+ * anything runs.
+ *
+ * A reply can carry images (the paperclip, paste, drop: chat/attachments.tsx); each is
+ * read into text when attached, and only that text goes with the message.
+ *
+ * Every button is a typed command the server checks (chat/conversation.tsx); the panel
+ * shows the server's refusal in words when there is one, and never decides for it.
+ *
+ * Since the UI restructure (docs/ui_restructure.md 8.6): the head names the assistant with its
+ * role; a Planner taking a question is one line with the way to its page; a plan inside a
+ * Planner's message is a short card in plain words; the review's one filled button is Add to
+ * bank (work/AddToBank.tsx), each answer to confirm asked in plain words ("Should this answer
+ * get full marks?"), the test's and PRT's names under Details; and when the last question
+ * ended, the chat beside another page offers the same next steps as its page (next/chat.json).
+ */
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { markTerms } from "../shell/WordHints";
+import { api, ApiError, type Finding, type FindingVerdict, type ImageText, type Observation, type SittingState } from "../api";
+import { Button, Dialog, Icon } from "../components/ui";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { editHref, planHref, useBankQuestions } from "../bankData";
+import { verbLabel } from "../components/nextActions";
+import { NextSteps } from "../components/NextSteps";
+import { MoodleDownload } from "../moodle/MoodleDownload";
+import { hrefFor } from "../shell/pages";
+import { AddToBank } from "../work/AddToBank";
+import { OnGitHub } from "../work/parts";
+import { readDrafts } from "../work/workData";
+import { CarryOnButton, useAiReady } from "./aiParts";
+import { AttachButton, AttachmentList, MaterialPicker, pasteAndDrop, useAttachments, type Attachments } from "./attachments";
+import { isLive, type ConversationData } from "./conversation";
+import { useChatWindow } from "./chatWindow";
+import { useChat } from "./useChat";
+import { enterSends, isSendKey } from "./enterKey";
+import {
+  clock, duration, nameFromPath, originOf, rowsOf, type QuestionEnding, type Row, type Step, type Thought, type Who,
+} from "./transcript";
+
+export const NAMES: Record<Who, string> = { planner: "Planner", concierge: "Guide", author: "AI author", retriever: "Reference picker",
+  orchestrator: "Coordinator" };
+/* Each assistant's role, shown with its name: the "role" line of its definitions/agents/<agent>/agent.json,
+   in the words on screen (the orchestrator's says "issue" there for "request"). */
+const ROLES: Record<Who, string> = {
+  planner: "plans a question with you and reviews every draft",
+  concierge: "finds your way around the bank",
+  author: "writes the drafts",
+  retriever: "chooses the STACK reference sheets the AI author reads",
+  orchestrator: "runs an issue with several questions as a batch",
+};
+
+/*
+ * The panel, wherever it is drawn: the transcript's rows, the review pinned while it is
+ * open, and the foot. Its sources: `sitting`, the live sitting (state, thinking in flight,
+ * its commands); `rows`, the transcript; `reply`, where a typed message goes.
+ * `dock`: the chat that travels from page to page (chat/ChatDock.tsx): it keeps a message
+ * box when nothing is live (the next message starts the Concierge), says what the agent
+ * will be told is on screen, and has its own head (menu, its own window, Hide).
+ */
+export interface DockParts {
+  sees: string;
+  /* Some AI key is set up: without one there is no message box, only where to add one. */
+  aiReady: boolean;
+  noKey: ReactNode;
+  menu: ReactNode;
+  /* Shown in the log's place when there is nothing yet. */
+  empty: ReactNode;
+  /* Shown in the log's place instead (Past conversations). */
+  overlay?: ReactNode;
+  onHide?: () => void;
+  /* What Hide is called: on the editor it folds the chat to its rail. */
+  hideLabel?: string;
+  /* What the conversation is about, when the page beside is about something else (chat/subject.ts): in the head, in place of the role. */
+  about?: ReactNode;
+  /* On a page: open the chat in a window of its own (chat/chatWindow.tsx). */
+  onOwnWindow?: () => void;
+  /* Beside a page that isn't the question's own: the last question's next steps after its ending (next/chat.json). */
+  endings?: boolean;
+  /* In its own window: back into the app, in place of Hide. */
+  onBack?: () => void;
+  problem?: string | null;
+}
+
+export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "composer", wide, inset, onEditByHand, buildOnPage, planOnPage }: {
+  sitting: ConversationData | null;
+  rows: Row[];
+  who: Who;
+  reply: (text: string, images: ImageText[], materials: string[]) => Promise<string | null>;
+  /* The bank whose materials the paperclip offers. */
+  bank: string;
+  dock?: DockParts;
+  inputId?: string;
+  wide?: boolean;
+  inset?: boolean;
+  /* Open the draft in the editor (shown once there is a draft to edit). */
+  onEditByHand?: () => void;
+  /* The page beside it shows Build it (on its plan card): the foot doesn't show it again. */
+  buildOnPage?: boolean;
+  /*
+   * Beside the AI page of this conversation: the start of the keys of the rows whose plan that page
+   * shows ("<sitting>:", or "" for every row). Their plan cards leave out Edit the plan, which the
+   * page's own plan card has (polish A4, 2026-10-30: the AI page showed it twice).
+   */
+  planOnPage?: string;
+}) {
+  const live = sitting?.live ?? null;
+  const state = sitting?.state ?? null;
+  const now = useNow(!!state && state.state !== "finished" && state.state !== "stopped" && state.state !== "crashed");
+  const offset = useServerOffset(state);
+  const [composerText, setComposerText] = useState("");
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  // Kept here, with the text, so a redraw of the foot (the sitting's state changing) keeps them.
+  const attachments = useAttachments();
+
+  // Follow the newest line, unless the person has scrolled up to read.
+  const body = useRef<HTMLDivElement>(null);
+  const atBottom = useRef(true);
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (el && atBottom.current) el.scrollTop = el.scrollHeight;
+  }, [rows.length, live?.text, dock?.overlay, state?.state]);
+
+  const liveInBuild = !!live && (live.agent === "author" || live.agent === "retriever");
+  // A Concierge or Planner turn under way: its box shows from the start, with the time it has
+  // taken, even before (or without) any thinking text. A build card shows its own steps and time.
+  const turnRunning = state?.state === "working" && !state.first_reply_pending && !state.build_running;
+  // Whose turn it is: the agent streaming its thinking, else the one the person talks to. The orchestrator
+  // is its own (it showed as the Concierge before 2026-10-23); the build's agents have their own card.
+  const turnOf = (agent?: string): Who => (agent === "concierge" || agent === "orchestrator" ? agent : "planner");
+  const thinker: Who = turnOf(live ? live.agent : who === "planner" ? "planner" : who === "orchestrator" ? "orchestrator" : "concierge");
+  const since = state?.working_since ? Date.parse(state.working_since) : NaN;
+  const thinkingSeconds = Number.isFinite(since) ? Math.max(0, (now + offset - since) / 1000) : null;
+  const review = state?.conversation.phase === "review" ? state.conversation.review : null;
+  const trouble = sitting?.trouble ?? null;
+  const nothingYet = !rows.length && !live && !trouble;
+  // The conversation's last row, when it is a question's ending and nothing runs after it: its next steps.
+  const lastRow = rows[rows.length - 1];
+  const ending = dock?.endings && !isLive(state) && lastRow?.kind === "ended" && lastRow.question ? lastRow.key : null;
+  // The page shows the plan's card only until the question is in the bank: after that, the chat's is the way to the plan.
+  const pagePlan = planOnPage !== undefined && !state?.conversation.added
+    && !rows.some((r) => r.kind === "ended" && r.key.startsWith(planOnPage) && r.question?.ending === "added")
+    ? planOnPage : null;
+
+  return (
+    <aside className={["assistant", wide && "assistant--wide", inset && "assistant--inset", dock && "assistant--dock"].filter(Boolean).join(" ")}
+      id="assistant" aria-label={dock ? "Chat with the agents" : `Assistant: ${NAMES[who]}`}>
+      <div className="assistant__head">
+        <span className="assistant__who"><Monogram who={who} />
+          <span className="assistant__name"><b>{NAMES[who]}</b>{dock?.about
+            ? <span className="assistant__role assistant__about small">{dock.about}</span>
+            : <span className="assistant__role small muted">{ROLES[who]}</span>}</span></span>
+        <span className="assistant__state small muted">{dock && !isLive(state) ? "" : stateWords(state)}</span>
+        {dock ? <span className="assistant__tools">{dock.menu}
+          {dock.onOwnWindow ? (
+            <button type="button" className="icon-btn" aria-label="Open the chat in its own window" title="Open in its own window" onClick={dock.onOwnWindow}><Icon name="external" /></button>
+          ) : null}
+          {dock.onBack ? <Button kind="quiet" size="sm" icon="external" onClick={dock.onBack}>Back into the app</Button> : null}
+          {dock.onHide ? (
+            <button type="button" className="icon-btn" aria-label={dock.hideLabel ?? "Hide the chat"} title={dock.hideLabel ?? "Hide the chat"}
+              onClick={dock.onHide}><Icon name="x" /></button>
+          ) : null}</span> : null}
+      </div>
+      <div className="assistant__body" ref={body} tabIndex={0} aria-label="Conversation"
+        onScroll={(e) => { const el = e.currentTarget; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; }}>
+        {dock?.overlay ? dock.overlay : (
+          <div className="assistant__log" role="log" aria-label="Messages">
+            {dock && nothingYet ? dock.empty : null}
+            {rows.map((row) => (
+              <RowView key={row.key} row={row} state={state} now={now + offset} bank={bank} withSteps={row.key === ending}
+                planOnPage={pagePlan !== null && row.key.startsWith(pagePlan)}
+                live={row.kind === "build" && row.steps.some((s) => s.state === "current") && liveInBuild ? live : null} />
+            ))}
+            {(live && !liveInBuild) || (!live && turnRunning) ? (
+              <div className="msg"><Monogram who={thinker} />
+                <div className="msg__main"><LiveThinking who={thinker} text={live?.text ?? ""} seconds={thinkingSeconds}
+                  activity={state?.activity ?? ""} /></div></div>
+            ) : null}
+            {trouble ? <p className="status-line status-line--bad" role="status"><Icon name="alert" /><span>{trouble}</span></p> : null}
+            {dock?.problem ? <p className="status-line status-line--bad" role="alert"><Icon name="alert" /><span>{dock.problem}</span></p> : null}
+          </div>
+        )}
+      </div>
+      {review && state && sitting && !dock?.overlay ? (
+        <div className="assistant__pinned" role="region" aria-label="The review: what needs you">
+          <ReviewDecisions conversation={sitting} state={state}
+            onAskForChanges={(text) => { if (text) setComposerText(text); window.setTimeout(() => composerRef.current?.focus(), 30); }}
+            onEditByHand={onEditByHand} />
+        </div>
+      ) : null}
+      {dock?.overlay ? null : (
+        <div className="assistant__foot">
+          <Foot sitting={sitting} who={who} reply={reply} dock={dock} bank={bank} inputId={inputId} buildOnPage={buildOnPage}
+            text={composerText} setText={setComposerText} composerRef={composerRef} attachments={attachments} />
+        </div>
+      )}
+    </aside>
+  );
+}
+
+/* The AI author's panel for one sitting on its own (a sitting outside the tab's chat: an older address). */
+export function ChatPanel({ conversation, wide, inset, onEditByHand, buildOnPage }: {
+  conversation: ConversationData;
+  wide?: boolean;
+  inset?: boolean;
+  onEditByHand?: () => void;
+  buildOnPage?: boolean;
+}) {
+  const { events, state } = conversation;
+  const bank = useParams().bank ?? "";
+  const buildRunning = !!state && (state.state === "working" || state.state === "stopping") && state.conversation.phase === "building";
+  const rows = useMemo(() => rowsOf(events, buildRunning), [events, buildRunning]);
+  const reply = (text: string, images: ImageText[], materials: string[]) => conversation.send({ type: "reply", text, images, materials });
+  // Always beside this sitting's own AI page, whose plan card has Edit the plan.
+  return <Panel sitting={conversation} rows={rows} who="planner" reply={reply} bank={bank} inputId="composer-sitting"
+    wide={wide} inset={inset} onEditByHand={onEditByHand} buildOnPage={buildOnPage} planOnPage="" />;
+}
+
+/* What the sitting is doing, in a few words, beside the agent's name. */
+function stateWords(s: SittingState | null): string {
+  if (!s) return "Connecting…";
+  switch (s.state) {
+    case "created": return "Not started";
+    case "working": return s.conversation.phase === "building" ? "Building" : s.conversation.phase === "review" ? "Reviewing" : "Working";
+    case "waiting_for_user": return s.conversation.phase === "review" ? "Review ready" : "Waiting for you";
+    case "stopping": return "Stopping…";
+    case "stopped": return "Stopped";
+    case "crashed": return "Stopped by an error";
+    default: return "Over";
+  }
+}
+
+// --- One row of the conversation ----------------------------------------------------------
+
+function RowView({ row, state, now, live, bank, withSteps, planOnPage }: {
+  row: Row; state: SittingState | null; now: number; live: { agent: string; text: string } | null; bank?: string;
+  /* This ending is the conversation's last: its next steps follow it. */
+  withSteps?: boolean;
+  /* The page beside shows this plan's card, with its Edit the plan. */
+  planOnPage?: boolean;
+}) {
+  switch (row.kind) {
+    case "you":
+      return <div className="msg msg--you"><div className="msg__main"><div className="msg__bubble msg__text"><Prose text={row.text} /></div></div><Monogram who="you" /></div>;
+    case "agent":
+      return (
+        <div className="msg"><Monogram who={row.who} />
+          <div className="msg__main">
+            <div className="msg__name" title={`${NAMES[row.who]}: ${ROLES[row.who]}`}>{NAMES[row.who]} <span className="ai-tag" title="Written by an AI model">AI</span></div>
+            {row.thought ? <ThoughtFold thought={row.thought} /> : null}
+            {row.text ? <div className="msg__text"><Prose text={row.text} /></div> : null}
+            {row.plan?.length ? <PlanInMessage sections={row.plan} /> : null}
+            {row.after ? <div className="msg__text"><Prose text={row.after} /></div> : null}
+          </div>
+        </div>
+      );
+    case "thinking":
+      return <div className="msg"><Monogram who={row.who} /><div className="msg__main"><div className="msg__name">{NAMES[row.who]} <span className="ai-tag">AI</span></div><ThoughtFold thought={row.thought} /></div></div>;
+    case "status":
+      return <p className={row.tone === "bad" ? "status-line status-line--bad" : "status-line"}><Icon name={row.tone === "bad" ? "alert" : row.tone === "ok" ? "check" : "info"} /><span>{row.text}</span></p>;
+    case "rule":
+      return <RuleNotice row={row} bank={bank} />;
+    case "instructions":
+      return <InstructionsNotice row={row} />;
+    case "report":
+      return <ReportNotice row={row} />;
+    case "fix": {
+      const number = row.url.match(/\/pull\/(\d+)/)?.[1];
+      return (
+        <p className="status-line"><Icon name="external" />
+          <span>Proposed the fix as <a href={row.url} target="_blank" rel="noreferrer">{number ? `pull request #${number}` : "a pull request"}</a>: the tests run on it and a maintainer reviews it.</span></p>
+      );
+    }
+    case "handoff":
+      return <p className="handoff">{row.text}</p>;
+    case "started":
+      return <StartedLine row={row} chatBank={bank ?? ""} />;
+    case "plan":
+      return <PlanCard row={row} editOnPage={planOnPage} />;
+    case "build":
+      return <BuildCard row={row} now={now} live={live} stopping={state?.state === "stopping"} />;
+    case "review":
+      return <ReviewCard row={row} />;
+    case "error":
+      return (
+        <div className="err-card" role="alert">
+          <p className="err-card__title"><Icon name="alert" /><span>{row.text}</span></p>
+          <p className="small">Nothing was lost: what was saved before it stopped stays on the question's draft.</p>
+        </div>
+      );
+    case "ended":
+      return (
+        <>
+          <p className="status-line"><Icon name={row.outcome === "crashed" ? "alert" : "check"} /><span>{endedWords(row.outcome, state)}</span></p>
+          {withSteps && row.question ? <ChatEnding question={row.question} chatBank={bank ?? ""} /> : null}
+        </>
+      );
+  }
+}
+
+/*
+ * A Planner took a question: what it is writing, and the way to its page. The screen doesn't
+ * move (the person may be reading something else); on the question's own page the link is left out.
+ */
+/* `chatBank`: the chat's own bank, when the records didn't name the question's. */
+function StartedLine({ row, chatBank }: { row: Extract<Row, { kind: "started" }>; chatBank: string }) {
+  const { pathname } = useLocation();
+  const { path } = row.place;
+  const bank = row.place.bank || chatBank;
+  // The question's own name when the bank has it (the page says "Changing: <its name>"), else its file in words.
+  const { listing } = useBankQuestions(bank);
+  const name = listing?.questions.find((q) => q.path === path)?.title || nameFromPath(path);
+  const words = row.origin.how === "new" ? "Writing a new question with the Planner"
+    : row.origin.how === "change" ? `Changing “${name}” with the Planner`
+      : `Writing “${name}” with the Planner`;
+  const href = row.sitting && bank ? hrefFor("conversation", { bank, sitting: row.sitting }) : null;
+  return (
+    <p className="status-line started-line"><Icon name="chat" />
+      <span>{words}{href && href !== pathname ? <> · <Link to={href}>{verbLabel("open_its_page")}</Link></> : null}</span>
+    </p>
+  );
+}
+
+/* The last question's next steps in the chat (next/chat.json): the same as on its page, in the same words. */
+function ChatEnding({ question, chatBank }: { question: QuestionEnding; chatBank: string }) {
+  const { path, branch } = question.place;
+  const bank = question.place.bank || chatBank;
+  const { listing } = useBankQuestions(bank);
+  const aiReady = useAiReady();
+  const name = listing?.questions.find((q) => q.path === path)?.title || nameFromPath(path);
+  if (!bank) return null; // nowhere to say which bank: no steps rather than steps that go nowhere
+  return (
+    <div className="chat-ending">
+      <NextSteps page="chat" state={question.ending} vars={{ name }} params={{ bank, path }}
+        on={{
+          download_for_moodle: <MoodleDownload target={{ kind: "questions", bank, paths: [path] }} />,
+          carry_on_with_ai: aiReady ? <CarryOnButton bank={bank} branch={branch} path={path} /> : false,
+          // A discarded new question was never in the bank.
+          open_in_bank: question.ending === "added" || question.origin.how === "change" ? undefined : false,
+        }} />
+    </div>
+  );
+}
+
+function endedWords(outcome: string, state: SittingState | null): string {
+  if (outcome === "replaced") return "Ended when you started a new question. Anything saved stays on its draft.";
+  if (outcome === "stopped") return "Stopped by you. Nothing more runs or is billed; anything saved before stopping stays on the question's draft.";
+  if (outcome === "crashed") return "The conversation stopped because of an error.";
+  const done = state?.conversation.outcome;
+  if (done === "approved") return "Done: the question is in your bank. This conversation is over.";
+  if (done === "paused") return "Kept as a draft. This conversation is over; the draft stays in your bank's drafts.";
+  if (done?.startsWith("abandoned")) return "Discarded. Your bank wasn't changed. This conversation is over.";
+  return "This conversation is over.";
+}
+
+/* Finished thinking: one line, opens in full, stays in the transcript. */
+/* An assistant saved a rule (issue #13): the line, Undo, and where the rules are. Undo is refused
+   by the server when the rules changed since, so an old notice never wipes a later edit. */
+function RuleNotice({ row, bank }: { row: Extract<Row, { kind: "rule" }>; bank?: string }) {
+  const [state, setState] = useState<"idle" | "busy" | "undone">("idle");
+  const [problem, setProblem] = useState<string | null>(null);
+  // A bank's rule names its bank; My rules show on any bank's Rules page: the chat's own bank.
+  const pageBank = row.bank || bank || "";
+  const undo = () => {
+    setState("busy");
+    setProblem(null);
+    api.undoRule(row.layer, row.bank, row.before, row.after)
+      .then(() => setState("undone"), (e: ApiError) => { setState("idle"); setProblem(e.detail); });
+  };
+  return (
+    <div className="status-line rule-notice">
+      <Icon name={state === "undone" ? "undo" : "check"} />
+      <span>{state === "undone" ? <>Undone: {row.text.charAt(0).toLowerCase() + row.text.slice(1)}</> : row.text}</span>
+      <span className="rule-notice__actions">
+        {state === "undone" ? null
+          : <Button size="sm" kind="quiet" loading={state === "busy"} loadingLabel="Undoing…" onClick={undo}>Undo</Button>}
+        {row.url ? <OnGitHub url={row.url} /> : null}
+        {pageBank ? <Link className="btn btn--sm btn--quiet" to={`/banks/${encodeURIComponent(pageBank)}/rules?layer=${row.layer === "bank" ? "bank" : "mine"}`}>See rules</Link> : null}
+      </span>
+      {problem ? <p className="field-error rule-notice__problem" role="alert"><Icon name="alert" /><span>{problem}</span></p> : null}
+    </div>
+  );
+}
+
+/* An assistant changed the person's own copy of a part or a reference page (issue #13, step 8): the
+   line, Undo (refused by the server when it changed since), and where it is on the Agents page. */
+function InstructionsNotice({ row }: { row: Extract<Row, { kind: "instructions" }> }) {
+  const [state, setState] = useState<"idle" | "busy" | "undone">("idle");
+  const [problem, setProblem] = useState<string | null>(null);
+  const where = row.target === "part"
+    ? `/agents?agent=${encodeURIComponent(row.agent)}&part=${encodeURIComponent(row.path)}`
+    : `/agents?agent=documentation&page=${encodeURIComponent(row.path)}`;
+  const undo = () => {
+    setState("busy");
+    setProblem(null);
+    api.undoInstructions(row.target, row.path, row.before, row.after)
+      .then(() => setState("undone"), (e: ApiError) => { setState("idle"); setProblem(e.detail); });
+  };
+  return (
+    <div className="status-line rule-notice">
+      <Icon name={state === "undone" ? "undo" : "check"} />
+      <span>{state === "undone" ? <>Undone: {row.text.charAt(0).toLowerCase() + row.text.slice(1)}</> : row.text}</span>
+      <span className="rule-notice__actions">
+        {state === "undone" ? null
+          : <Button size="sm" kind="quiet" loading={state === "busy"} loadingLabel="Undoing…" onClick={undo}>Undo</Button>}
+        <Link className="btn btn--sm btn--quiet" to={where}>See it</Link>
+      </span>
+      {problem ? <p className="field-error rule-notice__problem" role="alert"><Icon name="alert" /><span>{problem}</span></p> : null}
+    </div>
+  );
+}
+
+/*
+ * A problem an assistant reported to the project (agents/reporting.py; issue #13 milestone 3).
+ * Filed: its number and link, and Close it. Drafted (Settings > Reports, "Ask me first"): the
+ * text, and File this issue. A STACK report is always the person's to file: Open on STACK's
+ * GitHub opens GitHub's form with the text filled in.
+ */
+function ReportNotice({ row }: { row: Extract<Row, { kind: "report" }> }) {
+  const [filed, setFiled] = useState<{ number: number; url: string } | null>(row.filed ? { number: row.number, url: row.url } : null);
+  const [state, setState] = useState<"idle" | "busy" | "closed">("idle");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const act = (call: () => Promise<void>) => {
+    setState("busy");
+    setProblem(null);
+    call().catch((e: ApiError) => { setState("idle"); setProblem(e.detail); });
+  };
+  const file = () => act(() => api.fileReport(row.repo, row.title, row.body).then((r) => { setFiled(r); setState("idle"); }));
+  const close = () => act(() => api.closeReport(row.repo, filed!.number).then(() => setState("closed")));
+  return (
+    <div className="status-line rule-notice">
+      <Icon name={filed ? "external" : "info"} />
+      <span>
+        {filed
+          ? <>{row.commented ? "Added to" : "Reported to the project as"} <a href={filed.url} target="_blank" rel="noreferrer">#{filed.number}</a>: {row.title}{state === "closed" ? " (closed)" : ""}</>
+          : <>{row.upstream ? "A report for STACK's GitHub, for you to file" : "A report for the project, not filed yet"}: {row.title}</>}
+      </span>
+      <span className="rule-notice__actions">
+        {!filed ? <Button size="sm" kind="quiet" expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide text" : "Show text"}</Button> : null}
+        {!filed && !row.upstream ? <Button size="sm" kind="quiet" loading={state === "busy"} loadingLabel="Filing…" onClick={file}>File this issue</Button> : null}
+        {!filed && row.upstream ? <a className="btn btn--sm btn--quiet" href={row.url} target="_blank" rel="noreferrer">Open on STACK's GitHub</a> : null}
+        {filed && !row.commented && !row.upstream && state !== "closed"
+          ? <Button size="sm" kind="quiet" loading={state === "busy"} loadingLabel="Closing…" onClick={close}>Close it</Button> : null}
+      </span>
+      {open ? <div className="thinking__text rule-notice__problem">{row.body}</div> : null}
+      {problem ? <p className="field-error rule-notice__problem" role="alert"><Icon name="alert" /><span>{problem}</span></p> : null}
+    </div>
+  );
+}
+
+function ThoughtFold({ thought }: { thought: Thought }) {
+  return (
+    <details className="thinking">
+      <summary>{thought.seconds !== null ? `Thought for ${duration(thought.seconds)}` : "Thought it over"}</summary>
+      <div className="thinking__text">{thought.text}</div>
+    </details>
+  );
+}
+
+/*
+ * Thinking in flight: a fixed-height box that follows the newest line, not read out line by
+ * line; "Show all" opens the whole of it so far, still growing (Michele, 2026-10-13: the
+ * thinking must open, also while it runs). Shown from the start of the turn: until text comes
+ * it says so (some models send their thinking only as a short summary at the end).
+ * `seconds`: elapsed time, when known.
+ */
+function LiveThinking({ who, text, seconds = null, activity = "" }: { who: Who; text: string; seconds?: number | null; activity?: string }) {
+  const [open, setOpen] = useState(false);
+  const lines = text.split("\n").filter((l) => l.trim());
+  // What the run is doing when no thinking streams (a tool on GitHub can take a minute): the
+  // sitting's own status line, e.g. "Concierge is filing the issue on GitHub…" (2026-10-23: a
+  // 67-second tool looked stuck behind "is thinking"). Its thinking, when it streams, says more.
+  const label = !lines.length && activity && !activity.includes("is thinking") ? activity : `${NAMES[who]} is thinking…`;
+  return (
+    <div>
+      <div className="thinking-live__label"><span className="pulse pulse--live" aria-hidden="true" />{label}
+        {seconds !== null ? <span className="run-pill__time" style={{ marginLeft: 8 }}>{clock(seconds)}</span> : null}
+        {lines.length ? <button type="button" className="link-btn thinking-live__toggle" aria-expanded={open}
+          onClick={() => setOpen(!open)}>{open ? "Show less" : "Show all"}</button> : null}</div>
+      {!lines.length ? <p className="small muted" style={{ marginTop: 4 }}>Its thinking shows here as it comes. Some models send it only at the end, as a short summary.</p>
+        : open ? <div className="thinking__text thinking-live__all" aria-live="off">{text.trim()}</div>
+        : <div className="thinking-live" aria-live="off">{lines.slice(-8).map((l, i) => <div key={i}>{l}</div>)}</div>}
+    </div>
+  );
+}
+
+export function Monogram({ who }: { who: Who | "you" }) {
+  const letter = who === "you" ? "Y" : NAMES[who][0] === "A" ? "A" : NAMES[who][0];
+  return <span className={`monogram monogram--${who}`} aria-hidden="true">{letter}</span>;
+}
+
+/*
+ * An agent's words: paragraphs, "- " and "1. " lists, **bold** and `code`, nothing
+ * else. Built as elements, never as HTML, so an agent's text can't put markup on the page.
+ */
+export function Prose({ text }: { text: string }) {
+  // HTML comments are hidden, as GitHub hides them (the batch brief's markers showed raw on the issue's page).
+  const blocks = text.replace(/\r/g, "").replace(/<!--[\s\S]*?-->/g, "").trim().split(/\n{2,}/);
+  return (
+    <>
+      {blocks.map((block, i) => {
+        const lines = block.split("\n").filter((l) => l.trim() !== "");
+        if (lines.length && lines.every((l) => /^\s*[-*•]\s+/.test(l))) {
+          return <ul key={i}>{lines.map((l, j) => <li key={j}>{inline(l.replace(/^\s*[-*•]\s+/, ""))}</li>)}</ul>;
+        }
+        if (lines.length && lines.every((l) => /^\s*\d+[.)]\s+/.test(l))) {
+          return <ol key={i}>{lines.map((l, j) => <li key={j}>{inline(l.replace(/^\s*\d+[.)]\s+/, ""))}</li>)}</ol>;
+        }
+        return <p key={i}>{lines.map((l, j) => <span key={j}>{j ? <br /> : null}{inline(l.replace(/^#+\s*/, ""))}</span>)}</p>;
+      })}
+    </>
+  );
+}
+
+/* A line of a message: **bold**, `code`, and STACK's words with their hover line (shell/WordHints.tsx). */
+function inline(text: string): ReactNode[] {
+  const out: ReactNode[] = [];
+  // \x60 is the backquote: written so, the file's backquotes all pair up as template strings, which
+  // the word check (tests/test_page_registry.py) relies on to tell words on screen from code.
+  const re = /(\*\*[^*]+\*\*|\x60[^\x60]+\x60)/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push(...markTerms(text.slice(last, m.index), last));
+    const t = m[0];
+    out.push(t.startsWith("**") ? <b key={m.index}>{t.slice(2, -2)}</b> : <code key={m.index}>{t.slice(1, -1)}</code>);
+    last = m.index + t.length;
+  }
+  if (last < text.length) out.push(...markTerms(text.slice(last), last));
+  return out;
+}
+
+// --- The cards ------------------------------------------------------------------------------
+
+function KindCard({ kind, right, live, aria, children }: { kind: string; right?: ReactNode; live?: boolean; aria?: string; children: ReactNode }) {
+  return (
+    <section className={live ? "card-kind card-kind--live" : "card-kind"} aria-label={aria ?? kind}>
+      <div className="card-kind__head"><span className="eyebrow">{kind}</span>{right}</div>
+      <div className="card-kind__body">{children}</div>
+    </section>
+  );
+}
+
+/* The plan the Planner locked in, in plain words, with the plan as it wrote it one click away, and its editor
+   (`editOnPage`: the page beside has the way to it, so not twice). */
+function PlanCard({ row, editOnPage }: { row: Extract<Row, { kind: "plan" }>; editOnPage?: boolean }) {
+  return (
+    <KindCard kind="Plan" aria="The Planner's plan" right={<span className="small muted">locked in</span>}>
+      <dl className="plan-rows">
+        {row.sections.map(([label, text], i) => <PlanRow key={i} label={label} text={text} />)}
+      </dl>
+      <details className="thinking"><summary>The plan as the Planner wrote it</summary><div className="thinking__text">{row.plan}</div></details>
+      {row.where && !editOnPage ? (
+        <div className="row-s"><Button size="sm" kind="quiet" icon="plan" to={planHref(row.where.bank, row.where.path, row.where.branch)}>Edit the plan</Button></div>
+      ) : null}
+    </KindCard>
+  );
+}
+
+function PlanRow({ label, text }: { label: string; text: string }) {
+  return <><dt>{label}</dt><dd><Prose text={text} /></dd></>;
+}
+
+/* A plan the Planner wrote inside its message: a short card, folded, its parts in plain words (not the raw headings). */
+function PlanInMessage({ sections }: { sections: [string, string][] }) {
+  return (
+    <details className="plan-in-message">
+      <summary><Icon name="plan" /><span>The plan, in {sections.length} part{sections.length === 1 ? "" : "s"}</span></summary>
+      <dl className="plan-rows">{sections.map(([label, text], i) => <PlanRow key={i} label={label} text={text} />)}</dl>
+    </details>
+  );
+}
+
+/* One build round: its steps, the thinking folded inside them, and elapsed time while it runs. */
+function BuildCard({ row, now, live, stopping }: { row: Extract<Row, { kind: "build" }>; now: number; live: { agent: string; text: string } | null; stopping: boolean }) {
+  const running = row.steps.some((s) => s.state === "current");
+  const started = row.startedAt ? Date.parse(row.startedAt) : NaN;
+  const ended = row.endedAt ? Date.parse(row.endedAt) : NaN;
+  const seconds = Number.isFinite(started) ? ((Number.isFinite(ended) ? ended : now) - started) / 1000 : null;
+  const failed = !running && row.steps.length > 0 && row.steps[row.steps.length - 1].state === "failed";
+  return (
+    <KindCard kind={`Build ${row.round}`} live={running} aria={`Build ${row.round}${running ? ", in progress" : ""}`}
+      right={<span className="row-s">{seconds !== null ? <span className="run-pill__time">{clock(seconds)}</span> : null}
+        {running ? (stopping ? <span className="muted small">Stopping after this step…</span> : null) : failed ? <span className="small bad">didn't pass</span> : null}</span>}>
+      {row.steps.length ? (
+        <ol className="steps">
+          {row.steps.map((s) => <StepView key={s.key} step={s} live={s.state === "current" ? live : null} stopping={stopping} />)}
+        </ol>
+      ) : <p className="muted small">Starting the build…</p>}
+      {row.notes.length ? (
+        <ul className="build-notes" aria-label="Your notes">
+          {row.notes.map((n) => (
+            <li key={n.key} className="small">
+              <b>{n.by === "orchestrator" ? "The Coordinator's" : "Your"} note to the {n.to === "author" ? "AI author" : "Planner"}</b>{" "}
+              <span className="muted">· {n.read ? "read" : n.to === "author" ? "it reads it at its next step" : "it reads it with the review"}</span>
+              <div className="build-note__text">{n.text}</div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </KindCard>
+  );
+}
+
+function StepView({ step, live, stopping }: { step: Step; live: { agent: string; text: string } | null; stopping: boolean }) {
+  return (
+    <li className={`step step--${step.state}`}>
+      <span className="step__icon" aria-hidden="true">{step.state === "done" ? "✓" : step.state === "failed" ? "✕" : ""}</span>
+      <div>
+        <span>{step.text}</span>
+        <span className="sr-only">{step.state === "current" ? " (under way)" : step.state === "failed" ? " (failed)" : step.state === "done" ? " (done)" : ""}</span>
+        {step.quote ? <div className="step__quote">{step.quote}</div> : null}
+        {step.thought ? <ThoughtFold thought={step.thought} /> : null}
+        {step.detail ? <details className="thinking"><summary>Show</summary><div className="thinking__text">{step.detail}</div></details> : null}
+        {step.state === "current" && stopping ? <p className="small muted">Stopping after this step</p> : null}
+        {live && !stopping ? <div style={{ marginTop: 6 }}><LiveThinking who={live.agent === "retriever" ? "retriever" : "author"} text={live.text} /></div> : null}
+      </div>
+    </li>
+  );
+}
+
+/* A score in a few words, for a question: "full marks", "no marks", "0.5 of 1". */
+function marksShort(score: string | null): string {
+  if (score === null || score === undefined || score === "") return "no marks (it refuses the answer as invalid)";
+  const n = Number(score);
+  if (n === 1) return "full marks";
+  if (n === 0) return "no marks";
+  return Number.isFinite(n) ? `${n} of 1` : score;
+}
+
+/* A score in words: 1 is full marks, 0 is no marks. */
+export function marksWords(score: string | null): string {
+  if (score === null || score === undefined || score === "") return "nothing (the answer was refused as invalid)";
+  const n = Number(score);
+  if (n === 1) return "full marks (1)";
+  if (n === 0) return "no marks (0)";
+  return Number.isFinite(n) ? `${n} of 1` : score;
+}
+
+/* STACK's facts about the draft under review. The Planner's own words follow as its messages. */
+function ReviewCard({ row }: { row: Extract<Row, { kind: "review" }> }) {
+  const n = row.observations.length;
+  return (
+    <KindCard kind={row.translation ? "Review of the translations" : `Review of draft ${row.round}`}
+      aria={row.translation ? "Review of the translations" : `Review of draft ${row.round}`}>
+      <h3 className="eyebrow">From STACK</h3>
+      <ul className="fact-list">
+        <li><span className={row.buildPassed ? "ok" : "bad"}><Icon name={row.buildPassed ? "check" : "alert"} /></span>
+          {row.buildPassed ? "It builds, and its question tests ran" : "It didn't pass STACK's tests"}</li>
+        {row.buildPassed ? (
+          <li><span className={n ? "bad" : "ok"}><Icon name={n ? "alert" : "check"} /></span>
+            {n ? `${n} question test${n === 1 ? "" : "s"} got a different mark from the one planned: ${n === 1 ? "it needs" : "they need"} your decision`
+              : "Every question test got the mark planned"}</li>
+        ) : null}
+      </ul>
+    </KindCard>
+  );
+}
+
+// --- The review's marks and buttons (pinned while the review is open) ----------------------------
+
+function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand }: {
+  conversation: ConversationData; state: SittingState; onAskForChanges: (text?: string) => void; onEditByHand?: () => void;
+}) {
+  const review = state.conversation.review!;
+  const navigate = useNavigate();
+  // Edit by hand: a page's own way if it gives one, else the editor on this question, which opens
+  // its open draft (Michele, 2026-10-28: no page ever gave one, so after three failed rounds the
+  // only way on was another round).
+  const { bank_name: bank, relative_path: path } = state.conversation.question;
+  const editByHand = onEditByHand ?? (bank && path ? () => navigate(editHref(bank, path)) : undefined);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<"discard" | null>(null);
+  const waiting = state.state === "waiting_for_user" && state.prompt_kind === "chat";
+  const closes = useIssuesItCloses(conversation, bank ?? "", state.conversation.question.branch_name ?? "");
+  const obs = review.observations;
+  // One rule with the page's line (ConversationPage's stateOf): an answer is left while it has no
+  // verdict; a "No" is answered, and asks for changes instead.
+  const left = obs.filter((o) => !o.verdict).length;
+  const bugs = obs.filter((o) => o.verdict === "bug").length;
+  const findings = review.findings ?? [];
+  const unjudged = findings.filter((f) => !f.verdict).length;
+  const defects = findings.filter((f) => f.verdict === "defect").length;
+  const addReason = !review.build_passed ? "It didn't pass STACK's tests: ask for changes, or keep it as a draft"
+    : bugs ? "A marking mistake can't go into the bank. Ask for changes, or say it's right after all"
+      : left ? `Confirm ${left} answer${left === 1 ? "" : "s"} first`
+        : defects ? "A student found a real problem. Ask for changes, or say it isn't one"
+          : unjudged ? `Wait for the Planner's verdict on ${unjudged} finding${unjudged === 1 ? "" : "s"}, or give yours`
+            : !waiting ? "Wait until the Planner has answered" : undefined;
+  const judge = async (f: Finding, verdict: FindingVerdict) => {
+    setProblem(null);
+    const refused = await conversation.send({ type: "mark", review: review.id, finding: f.number, verdict });
+    if (refused) setProblem(refused);
+  };
+
+  const mark = async (o: Observation, verdict: "intended" | "bug" | "") => {
+    setProblem(null);
+    const refused = await conversation.send({ type: "mark", review: review.id, testcase: o.testcase, prt: o.prt_name, verdict });
+    if (refused) setProblem(refused);
+    else if (verdict === "bug") onAskForChanges(fixText(o));
+  };
+  const decide = async (decision: "keep" | "discard") => {
+    setBusy(decision);
+    setProblem(null);
+    const refused = await conversation.send({ type: "decide", review: review.id, decision });
+    setBusy(null);
+    setDialog(null);
+    if (refused) setProblem(refused);
+  };
+
+  return (
+    <div className="stack-s">
+      {obs.length ? <h2 className="eyebrow">Answers to confirm ({left} left)</h2> : null}
+      {obs.map((o) => <MarkCard key={`${o.testcase}|${o.prt_name}`} o={o} onMark={(v) => mark(o, v)} />)}
+      {findings.length ? <h2 className="eyebrow">What the students found ({unjudged} without a verdict)</h2> : null}
+      {findings.map((f) => <FindingCard key={f.number} f={f} onJudge={(v) => judge(f, v)} />)}
+      <div className="decision-bar">
+        {/* The review is the decision: Add to bank asks again only when it has something to say (it closes an issue). */}
+        <div className="btn-group">
+          {/* A build that didn't pass can't go in: no Add to bank beside it, and asking for changes is the
+              way on (team run 2, 2026-11-01: the two side by side read as a contradiction). */}
+          {review.build_passed ? (
+            <AddToBank target={{ kind: "review", sitting: conversation.id, review: review.id, send: conversation.command, bank: bank ?? undefined }}
+              disabled={addReason} closes={closes} announce={false} />
+          ) : null}
+          <Button kind={review.build_passed ? undefined : "primary"} onClick={() => onAskForChanges()} disabled={!waiting}>
+            {verbLabel("ask_for_changes")}</Button>
+        </div>
+        <p className="small row-s">
+          <Button kind="quiet" size="sm" disabled={!waiting} loading={busy === "keep"} loadingLabel="Keeping…" onClick={() => decide("keep")}>{verbLabel("keep_as_draft")}</Button>
+          <span aria-hidden="true">·</span>
+          <Button kind="quiet" size="sm" disabled={!waiting} onClick={() => setDialog("discard")}>Discard this draft</Button>
+          {editByHand ? <><span aria-hidden="true">·</span><Button kind="quiet" size="sm" icon="edit" onClick={editByHand}>{verbLabel("edit_by_hand")}</Button></> : null}
+        </p>
+        {problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{problem}</span></p> : null}
+      </div>
+      {dialog === "discard" ? (
+        <Dialog title="Discard this draft?" alert onClose={() => setDialog(null)}
+          foot={<><Button onClick={() => setDialog(null)}>Keep it</Button>
+            <Button kind="danger" loading={busy === "discard"} loadingLabel="Discarding…" onClick={() => decide("discard")}>Discard</Button></>}>
+          <p>Your bank keeps its current version. The draft's work is deleted.</p>
+        </Dialog>
+      ) : null}
+    </div>
+  );
+}
+
+/*
+ * The issues adding this draft closes, said in Add to bank's confirm: only for a sitting that
+ * began from an issue, read from the bank's drafts (the 5-second store To do uses).
+ */
+function useIssuesItCloses(conversation: ConversationData, bank: string, branch: string): number[] {
+  const issue = useMemo(() => originOf(conversation.events).issue, [conversation.events]);
+  const [closes, setCloses] = useState<number[]>([]);
+  useEffect(() => {
+    if (!issue || !bank || !branch) return;
+    let live = true;
+    readDrafts(bank).then(({ drafts }) => {
+      const draft = drafts.find((d) => d.branch === branch);
+      if (live) setCloses((draft?.requests ?? []).filter((r) => r.closes).map((r) => r.number));
+    }, () => undefined);
+    return () => { live = false; };
+  }, [issue, bank, branch]);
+  return closes;
+}
+
+/*
+ * A test's answer as the student typed it, a little closer to how maths is written: the input's
+ * name and quotes left out, "*" as a dot and "^2" raised. It stays what the test typed: a test can
+ * type an expression of the question's own variables (ev(expand(ta1),simp)), which only STACK can
+ * turn into the variant's numbers.
+ */
+function AnswerAsMaths({ entered }: { entered: string }) {
+  const values = [...entered.matchAll(/(\w+)='((?:[^'\\]|\\.)*)'/g)].map((m) => m[2]);
+  const shown = values.length ? values : [entered];
+  return (
+    <span className="mark-answer">
+      {shown.map((value, i) => (
+        <span key={i}>{i ? <span className="muted"> and </span> : null}{mathsPieces(value)}</span>
+      ))}
+    </span>
+  );
+}
+
+function mathsPieces(value: string): ReactNode[] {
+  const out: ReactNode[] = [];
+  const re = /\^(\([^()]*\)|[A-Za-z0-9.]+)/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  const plain = (text: string) => text.replace(/\*/g, "·");
+  while ((m = re.exec(value))) {
+    if (m.index > last) out.push(plain(value.slice(last, m.index)));
+    out.push(<sup key={m.index}>{plain(m[1].replace(/^\((.*)\)$/, "$1"))}</sup>);
+    last = m.index + m[0].length;
+  }
+  if (last < value.length) out.push(plain(value.slice(last)));
+  return out;
+}
+
+/* The answer's values without the input's names and quotes: "ans1='x^2+1'" -> "x^2+1". */
+function answerValues(entered: string): string {
+  const values = [...entered.matchAll(/(\w+)='((?:[^'\\]|\\.)*)'/g)].map((m) => m[2]);
+  return values.length ? values.join(" and ") : entered;
+}
+
+/* The test's own words, as the middle of a sentence: "The expanded form (…)" -> "the expanded form (…)". */
+function asPhrase(description: string): string {
+  const text = description.trim().replace(/[.\s]+$/, "");
+  return /^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
+}
+
+/*
+ * What a "No, fix it" puts in the reply box: the person's own message, which they can change before
+ * sending. In the teacher's words: the test's description when it has one, else the answer as typed;
+ * no test number or tree name (the walk round of 2026-10-30).
+ */
+function fixText(o: Observation): string {
+  const who = o.description ? `A student who gives ${asPhrase(o.description)}`
+    : `A student who answers ${o.entered ? answerValues(o.entered) : "nothing"}`;
+  return `${who} should get ${marksWords(o.expected_score)}, but STACK gives ${marksWords(o.observed_score)}. Please fix the marking.`;
+}
+
+/*
+ * One answer to confirm (walk S1 #2: "A student types ans1='ev(expand(ta1), simp)' (test 4,
+ * prt_ans1) ... Is STACK's mark what you want?" was a question a teacher couldn't answer). Now:
+ * the answer as maths, what STACK gives it and what was planned, and the question in plain
+ * words; the test's and PRT's names under Details. Yes keeps STACK's mark ("intended"), No sends
+ * it back to be fixed ("bug"), as before. The walk round of 2026-10-30: an answer the test types
+ * as STACK code (ev(expand(ta1), simp)) still asked a teacher to judge code, so the test's own
+ * description comes first when it has one, and the code goes under Details.
+ */
+function MarkCard({ o, onMark }: { o: Observation; onMark: (v: "intended" | "bug" | "") => void }) {
+  const gets = marksShort(o.observed_score);
+  return (
+    <div className={["mark-card", o.verdict === "intended" && "is-yes", o.verdict === "bug" && "is-no"].filter(Boolean).join(" ")}>
+      {o.description ? <p>A student gives <b>{asPhrase(o.description)}</b>.</p>
+        : <p>A student answers {o.entered ? <AnswerAsMaths entered={o.entered} /> : <span className="muted">nothing</span>}.</p>}
+      <p className="small">STACK gives it <b>{gets}</b>; the plan expected {marksShort(o.expected_score)}.</p>
+      {o.verdict === "intended" ? (
+        <p className="row-s small"><span className="ok"><Icon name="check" /></span>Yes: this answer gets {gets}.
+          <Button kind="quiet" size="sm" onClick={() => onMark("")}>Undo</Button></p>
+      ) : o.verdict === "bug" ? (
+        <p className="row-s small"><span className="bad"><Icon name="alert" /></span>No: this goes back to the AI author when you ask for changes.
+          <Button kind="quiet" size="sm" onClick={() => onMark("")}>Undo</Button></p>
+      ) : o.invalid ? (
+        <>
+          <p className="small">STACK refuses this answer as invalid, so this can only be fixed.</p>
+          <div className="btn-group"><Button size="sm" onClick={() => onMark("bug")}>Fix it</Button></div>
+        </>
+      ) : (
+        <>
+          <p className="small"><b>Should this answer get {gets}?</b></p>
+          <div className="btn-group">
+            <Button size="sm" onClick={() => onMark("intended")} label={`Yes: it should get ${gets}`}>Yes</Button>
+            <Button size="sm" onClick={() => onMark("bug")} label="No: fix the marking">No</Button>
+          </div>
+        </>
+      )}
+      <details className="small mark-card__details">
+        <summary>Details</summary>
+        <p className="muted">Question test {o.testcase}, marked by {o.prt_name}. As the test types it: <code>{o.entered || "(nothing)"}</code>
+          {o.description ? <> (<AnswerAsMaths entered={o.entered} />)</> : null}.
+          The test expected {marksWords(o.expected_score)}; STACK gave {marksWords(o.observed_score)}.</p>
+      </details>
+    </div>
+  );
+}
+
+/* One student's finding: what it tried, what STACK did, the Planner's verdict, and the person's say. */
+function FindingCard({ f, onJudge }: { f: Finding; onJudge: (v: FindingVerdict) => void }) {
+  const answers = Object.entries(f.answers ?? {});
+  const said = (v: FindingVerdict) => (v === "defect" ? "a real problem" : "not a problem");
+  return (
+    <div className={["mark-card", f.verdict === "not_a_defect" && "is-yes", f.verdict === "defect" && "is-no"].filter(Boolean).join(" ")}>
+      <p><b>{f.number}</b> <span className="muted small">({f.student_title}, variant {f.variant})</span></p>
+      {answers.length ? <p className="small">Answered {answers.map(([k, v]) => <span key={k}><code>{v}</code> <span className="muted">({k})</span> </span>)}</p> : null}
+      <p className="small">{f.why_wrong}</p>
+      {f.engine ? <details className="small"><summary>What STACK did</summary><pre className="mono small">{f.engine}</pre></details> : null}
+      <p className="small">{f.planner_verdict
+        ? <>Planner: <b>{said(f.planner_verdict)}</b>{f.planner_reason ? ` — ${f.planner_reason}` : ""}</>
+        : <span className="muted">The Planner hasn't judged it yet.</span>}</p>
+      {f.person_verdict ? (
+        <p className="row-s small">You said: {said(f.person_verdict)}.
+          <Button kind="quiet" size="sm" onClick={() => onJudge("")}>Undo</Button></p>
+      ) : (
+        <div className="btn-group">
+          <Button size="sm" onClick={() => onJudge("defect")}>It's a real problem</Button>
+          <Button size="sm" onClick={() => onJudge("not_a_defect")}>It isn't</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// --- The foot: whatever the sitting waits for ---------------------------------------------------
+
+function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, composerRef, attachments, buildOnPage }: {
+  sitting: ConversationData | null; who: Who; dock?: DockParts; bank: string; inputId: string; buildOnPage?: boolean;
+  reply: (text: string, images: ImageText[], materials: string[]) => Promise<string | null>;
+  text: string; setText: (t: string) => void; composerRef: React.RefObject<HTMLTextAreaElement | null>;
+  attachments: Attachments;
+}) {
+  const state = sitting?.state ?? null;
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // Stop is the run pill's while this is the tab's conversation (docs/ui_restructure.md 2.5; the walk
+  // round of 2026-10-30 found two Stops); in its own window the chat keeps its own, away from the bar.
+  const tabs = useChat().sitting;
+  const away = !!useChatWindow();
+  const pillStops = !!sitting && tabs?.id === sitting.id && !away;
+  const live = isLive(state);
+  if (!state && !dock) return <p className="muted small" role="status">Connecting…</p>;
+  // No AI key: where to add one, and no message box (a live sitting still shows its own foot).
+  if (dock && !live && !dock.aiReady) return <>{dock.noKey}</>;
+
+  const run = async (go: () => Promise<string | null>, after?: () => void) => {
+    setBusy(true);
+    setProblem(null);
+    const refused = await go();
+    setBusy(false);
+    if (refused) setProblem(refused);
+    else after?.();
+  };
+  const command = (c: Parameters<ConversationData["send"]>[0]) => run(() => sitting!.send(c));
+  const stopButton = <Button kind="stop" size="sm" icon="stop" onClick={() => command({ type: "stop" })}>Stop</Button>;
+  const error = problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{problem}</span></p> : null;
+
+  // While it works: what it does, and Stop. The dock keeps the message box (Send waits for its turn).
+  let working: ReactNode = null;
+  let sendWhy: string | undefined;
+  // A message typed in the dock that started the Concierge: no draft and no Planner involved (yet).
+  const plainChat = !!dock && !!state && !state.conversation.phase;
+  if (state && (state.state === "working" || state.state === "created")) {
+    const building = state.conversation.phase === "building";
+    working = (
+      <div className="spread">
+        <p className="row-s small" role="status"><span className="pulse pulse--live" aria-hidden="true" />
+          <span>{state.first_reply_pending ? (plainChat ? "Sending your message…" : "Making the draft, then the Planner reads your description…")
+            : building ? (dock ? "Building." : state.activity || "Building…")
+              : dock ? "Working…" : state.activity || "Working…"}</span></p>
+        {pillStops ? null : stopButton}
+      </div>
+    );
+    // While a build runs the box sends notes: the agents can't take a reply then.
+    if (building && sitting) {
+      return <>{working}<NoteComposer inputId={inputId} text={text} setText={setText} composerRef={composerRef}
+        send={(note) => run(() => sitting.send(note), () => setText(""))} busy={busy} problem={problem} setProblem={setProblem} /></>;
+    }
+    // While the Planner plans or reviews, a card beside may already ask the person for an answer
+    // (confirm it there): the wait is for the Planner's reply, not theirs (polish B2).
+    const plannerTurn = state.conversation.phase === "planning" || state.conversation.phase === "review";
+    sendWhy = plannerTurn ? "Wait for the Planner's reply" : "Wait for the answer";
+    if (!dock) return <>{working}{error}</>;
+  } else if (state?.state === "stopping") {
+    working = <p className="row-s small" role="status"><span className="pulse pulse--idle" aria-hidden="true" />Stopping after this step…</p>;
+    sendWhy = "Wait until it has stopped";
+    if (!dock) return working;
+  } else if (state && !live && !dock) {
+    return <p className="small muted">{state.state === "crashed" ? state.crash || "It stopped because of an error." : "This conversation is over."}</p>;
+  } else if (live && state) {
+    if (state.first_reply_pending) {
+      return <p className="row-s small" role="status"><span className="pulse pulse--live" aria-hidden="true" />{plainChat ? "Sending your message…" : "Sending your description to the Planner…"}</p>;
+    }
+    if (state.prompt_kind === "build_pause") {
+      return (
+        <div className="continue-bar" role="group" aria-label="The next build waits">
+          <p><b>The next build starts</b> when you say so, with the settings you agreed with the Planner.</p>
+          <div className="btn-group"><Button kind="primary" loading={busy} onClick={() => command({ type: "continue" })}>Continue</Button>{stopButton}</div>
+          {error}
+        </div>
+      );
+    }
+    if (state.prompt_kind === "yes_no") {
+      return (
+        <div className="stack-s">
+          <p className="small"><b>The assistant asks a yes or no question</b> (above).</p>
+          <div className="btn-group">
+            <Button onClick={() => command({ type: "reply", text: "yes" })} loading={busy}>Yes</Button>
+            <Button onClick={() => command({ type: "reply", text: "no" })} disabled={busy}>No</Button>
+            {stopButton}
+          </div>
+          {error}
+        </div>
+      );
+    }
+  }
+
+  // The message box: a reply when the sitting waits for one; in the dock, also the message that starts the next sitting.
+  const waitingChat = live && state?.state === "waiting_for_user";
+  const phase = waitingChat ? state!.conversation.phase : "";
+  const review = phase === "review";
+  const name = NAMES[who];
+  const submit = () => {
+    if (sendWhy) return;
+    if (attachments.reading) { setProblem("An image is still being read. Send when it says Read."); return; }
+    if (!text.trim() && !attachments.images.length && !attachments.materials.length) { setProblem("Type a message first. Nothing was sent."); return; }
+    run(() => reply(text, attachments.images, attachments.materials), () => { setText(""); attachments.clear(); });
+  };
+  const dropZone = pasteAndDrop(attachments);
+  return (
+    <div className="composer">
+      {working}
+      {phase === "planning" && !(buildOnPage && state!.conversation.ready_to_build) ? (
+        // Building starts only from this button (or the orchestrator's press of it): it stands out
+        // once the Planner says the plan is agreed and ready (2026-10-23).
+        state!.conversation.ready_to_build ? (
+          <div className="spread build-it build-it--ready" role="status">
+            <span className="small row-s"><Icon name="check" /><span><b>The plan is ready.</b> Build it when you are.</span></span>
+            <Button kind="primary" size="sm" loading={busy} loadingLabel="Starting…" onClick={() => command({ type: "build" })}>Build it</Button>
+          </div>
+        ) : (
+          <div className="spread build-it build-it--quiet">
+            <span className="small muted">Happy with the plan? The AI author builds it.</span>
+            <Button kind="secondary" size="sm" loading={busy} loadingLabel="Starting…" onClick={() => command({ type: "build" })}>Build it</Button>
+          </div>
+        )
+      ) : null}
+      <AttachmentList attachments={attachments} />
+      {dock?.sees ? <p className="chat-sees small" title="What the agent will be told is on your screen, with your next message">
+        <span className="muted">Sees:</span> <span className="chat-sees__what">{dock.sees}</span></p> : null}
+      <div className="composer__box" onDragOver={dropZone.onDragOver} onDrop={dropZone.onDrop}>
+        <label className={review ? "label" : "sr-only"} htmlFor={inputId}>{review ? "Ask for changes" : `Message to the ${name}`}</label>
+        <textarea id={inputId} ref={composerRef} className="textarea" rows={3} value={text} disabled={busy}
+          placeholder={review ? "What should change?" : phase === "planning" ? `Reply to the ${name}…` : `Message to the ${name}…`}
+          aria-invalid={problem === "Type a message first. Nothing was sent." || undefined}
+          onChange={(e) => { setText(e.target.value); if (problem) setProblem(null); }} onPaste={dropZone.onPaste}
+          onKeyDown={(e) => { if (isSendKey(e)) { e.preventDefault(); submit(); } }} />
+      </div>
+      {error}
+      <div className="composer__row">
+        <span className="composer__tools"><AttachButton attachments={attachments} disabled={busy} /><MaterialPicker bank={bank} attachments={attachments} /><span className="small muted">{enterSends() ? "Enter sends, Shift+Enter new line" : "Ctrl+Enter sends"}</span></span>
+        {/* Never the filled button in a review: that is Add to bank (one obvious step, walk S1 #2). */}
+        <Button kind="secondary" size="sm" icon="send" loading={busy} loadingLabel="Sending…" onClick={submit}
+          disabled={!!sendWhy} reason={sendWhy}>
+          {review ? `Send to the ${name}` : "Send"}</Button>
+      </div>
+    </div>
+  );
+}
+
+/* While a build runs: a note to the AI author (read at its next step) or to the Planner (read with the review). */
+function NoteComposer({ inputId, text, setText, composerRef, send, busy, problem, setProblem }: {
+  inputId: string; text: string; setText: (t: string) => void; composerRef: React.RefObject<HTMLTextAreaElement | null>;
+  send: (note: { type: "note"; text: string; agent: "author" | "planner" }) => void;
+  busy: boolean; problem: string | null; setProblem: (p: string | null) => void;
+}) {
+  const [to, setTo] = useState<"author" | "planner">("author");
+  const empty = "Type a note first. Nothing was sent.";
+  const submit = () => {
+    if (!text.trim()) { setProblem(empty); return; }
+    send({ type: "note", text, agent: to });
+  };
+  return (
+    <div className="composer">
+      <div className="composer__box">
+        <label className="label" htmlFor={inputId}>Note to the {to === "author" ? "AI author" : "Planner"}</label>
+        <textarea id={inputId} ref={composerRef} className="textarea" rows={2} value={text} disabled={busy}
+          placeholder={to === "author" ? "It reads it at its next step, without stopping." : "It reads it with the review."}
+          aria-invalid={problem === empty || undefined}
+          onChange={(e) => { setText(e.target.value); if (problem) setProblem(null); }}
+          onKeyDown={(e) => { if (isSendKey(e)) { e.preventDefault(); submit(); } }} />
+      </div>
+      {problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{problem}</span></p> : null}
+      <div className="composer__row">
+        <div className="seg" role="group" aria-label="Who the note is for">
+          <button type="button" aria-pressed={to === "author"} onClick={() => setTo("author")}>AI author</button>
+          <button type="button" aria-pressed={to === "planner"} onClick={() => setTo("planner")}>Planner</button>
+        </div>
+        <Button kind="secondary" size="sm" icon="send" loading={busy} loadingLabel="Sending…" onClick={submit}>Send note</Button>
+      </div>
+    </div>
+  );
+}
+
+// --- Time ---------------------------------------------------------------------------------------
+
+/* The time now, ticking once a second while `running`. */
+function useNow(running: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!running) return;
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [running]);
+  return now;
+}
+
+/* How far the server's clock is from this browser's (the records carry the server's times). */
+function useServerOffset(state: SittingState | null): number {
+  const [offset, setOffset] = useState(0);
+  const serverTime = state?.server_time;
+  useEffect(() => {
+    if (!serverTime) return;
+    const t = Date.parse(serverTime);
+    if (Number.isFinite(t)) setOffset(t - Date.now());
+  }, [serverTime]);
+  return offset;
+}

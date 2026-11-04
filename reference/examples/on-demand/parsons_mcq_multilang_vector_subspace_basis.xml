@@ -1,0 +1,702 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<quiz>
+<!-- question: 1736727  -->
+  <question type="stack">
+    <name>
+      <text>Extend a basis and find dimension of vector subspace</text>
+    </name>
+    <questiontext format="html">
+      <text><![CDATA[<p>
+[[lang code='en,other']]Let[[/lang]]
+[[lang code='it']]Sia[[/lang]]
+</p>
+
+\[
+V = \left\{ \begin{pmatrix} x_1 \\ x_2 \\ x_3 \\ x_4 \end{pmatrix} \in \mathbb{R}^4 : x_1 + x_2 + x_3 + x_4 = 0 \right\}.
+\]
+
+<p>
+[[lang code='en,other']](a) Prove that \(V\) is a vector subspace of \(\mathbb{R}^4\).[[/lang]]
+[[lang code='it']](a) Dimostra che \(V\) è un sottospazio vettoriale di \(\mathbb{R}^4\).[[/lang]]
+</p>
+
+<p>[[parsons input="ans1"]] {# parsons_encode(proof_steps) #} [[/parsons]]</p>
+<p>[[input:ans1]] [[validation:ans1]] [[feedback:prt1]]</p>
+
+<p>
+[[lang code='en,other']](b) What is the dimension of \(V\)?[[/lang]]
+[[lang code='it']](b) Qual è la dimensione di \(V\)?[[/lang]]
+</p>
+<p>[[input:ans2]] [[validation:ans2]] [[feedback:prt2]]</p>
+
+<p>
+[[lang code='en,other']](c) Consider the following vectors, not necessarily in \(V\): [[/lang]]
+[[lang code='it']](c) Siano dati i seguenti vettori, non necessariamente in \(V\): [[/lang]]
+</p>
+
+\[
+v_1 = {@v1@},
+v_2 = {@v2@},
+v_3 = {@v3@},
+v_4 = {@v4@},
+\]
+
+<p>
+[[lang code='en,other']]
+If possible, find a subset \(B \subseteq \{v_1, v_2, v_3, v_4\}\) that is a basis for \(V\) and select the vectors to include in your subset here below.
+[[/lang]]
+[[lang code='it']]
+Se possibile, trova un sottoinsieme \(B \subseteq \{v_1, v_2, v_3, v_4\}\) che sia una base di \(V\) e seleziona qui sotto i vettori da includere nel sottoinsieme.
+[[/lang]]
+</p>
+<p>[[input:ans3]] [[validation:ans3]] [[feedback:prt3]]</p>
+
+<p>
+[[lang code='en,other']](d) Add a vector \(b_4\) to extend \(B\) to a basis for \(\mathbb{R}^4\).[[/lang]]
+[[lang code='it']](d) Aggiungi un vettore \(b_4\) per estendere \(B\) a una base di \(\mathbb{R}^4\).[[/lang]]
+</p>
+<p>\(b_4 = \)[[input:ans4]] [[validation:ans4]] [[feedback:prt4]]</p>]]></text>
+    </questiontext>
+    <generalfeedback format="html">
+      <text><![CDATA[<p><strong>
+[[lang code='en,other']]Worked solution[[/lang]]
+[[lang code='it']]Soluzione svolta[[/lang]]
+</strong></p>
+
+<p><strong>
+[[lang code='en,other']]Part (a): Proving \(V\) is a vector subspace.[[/lang]]
+[[lang code='it']]Parte (a): Dimostrare che \(V\) è un sottospazio vettoriale.[[/lang]]
+</strong></p>
+
+<p><strong>
+[[lang code='en,other']]Proving \(V\) is a subspace[[/lang]]
+[[lang code='it']]Dimostrazione che \(V\) è un sottospazio[[/lang]]
+</strong></p>
+
+<p>
+[[lang code='en,other']]
+To show that \(V\) is a vector subspace of \(\mathbb{R}^4\), we need to verify that it is closed under vector addition and scalar multiplication, and that it contains the zero vector.
+[[/lang]]
+[[lang code='it']]
+Per mostrare che \(V\) è un sottospazio vettoriale di \(\mathbb{R}^4\), dobbiamo verificare che sia chiuso rispetto alla somma e alla moltiplicazione per scalare, e che contenga il vettore nullo.
+[[/lang]]
+</p>
+
+<p>
+[[lang code='en,other']]1. <strong>Closure under vector addition</strong>: If[[/lang]]
+[[lang code='it']]1. <strong>Chiusura rispetto alla somma</strong>: Se[[/lang]]
+\(\begin{pmatrix} x_1 \\ x_2 \\ x_3 \\ x_4 \end{pmatrix}\)
+[[lang code='en,other']]and[[/lang]]
+[[lang code='it']]e[[/lang]]
+\(\begin{pmatrix} y_1 \\ y_2 \\ y_3 \\ y_4 \end{pmatrix}\)
+[[lang code='en,other']]are in \(V\), then[[/lang]]
+[[lang code='it']]appartengono a \(V\), allora[[/lang]]
+\(x_1+x_2+x_3+x_4=0\)
+[[lang code='en,other']]and[[/lang]]
+[[lang code='it']]e[[/lang]]
+\(y_1+y_2+y_3+y_4=0\).
+[[lang code='en,other']]Adding these vectors gives[[/lang]]
+[[lang code='it']]Sommando questi vettori si ottiene[[/lang]]
+</p>
+
+\[
+\begin{pmatrix} x_1 + y_1 \\ x_2 + y_2 \\ x_3 + y_3 \\ x_4 + y_4 \end{pmatrix}.
+\]
+
+<p>
+[[lang code='en,other']]The sum of its components is[[/lang]]
+[[lang code='it']]La somma delle sue componenti è[[/lang]]
+</p>
+
+\[
+(x_1 + y_1) + (x_2 + y_2) + (x_3 + y_3) + (x_4 + y_4)
+=
+(x_1+x_2+x_3+x_4)+(y_1+y_2+y_3+y_4)
+=0.
+\]
+
+<p>
+[[lang code='en,other']]So, the sum is also in \(V\).[[/lang]]
+[[lang code='it']]Quindi anche la somma appartiene a \(V\).[[/lang]]
+</p>
+
+<p>
+[[lang code='en,other']]2. <strong>Closure under scalar multiplication</strong>: For any scalar \(\alpha\) and any[[/lang]]
+[[lang code='it']]2. <strong>Chiusura rispetto alla moltiplicazione per scalare</strong>: Per ogni scalare \(\alpha\) e per ogni[[/lang]]
+\(\begin{pmatrix} x_1 \\ x_2 \\ x_3 \\ x_4 \end{pmatrix} \in V\),
+</p>
+
+\[
+\alpha \begin{pmatrix} x_1 \\ x_2 \\ x_3 \\ x_4 \end{pmatrix}
+=
+\begin{pmatrix} \alpha x_1 \\ \alpha x_2 \\ \alpha x_3 \\ \alpha x_4 \end{pmatrix}.
+\]
+
+<p>
+[[lang code='en,other']]The sum of its components is[[/lang]]
+[[lang code='it']]La somma delle sue componenti è[[/lang]]
+</p>
+
+\[
+\alpha x_1+\alpha x_2+\alpha x_3+\alpha x_4
+=
+\alpha(x_1+x_2+x_3+x_4)
+=
+0.
+\]
+
+<p>
+[[lang code='en,other']]Hence, the scalar multiple is also in \(V\).[[/lang]]
+[[lang code='it']]Quindi anche il multiplo scalare appartiene a \(V\).[[/lang]]
+</p>
+
+<p>
+[[lang code='en,other']]3. <strong>Zero vector</strong>: The zero vector[[/lang]]
+[[lang code='it']]3. <strong>Vettore nullo</strong>: Il vettore nullo[[/lang]]
+\(\begin{pmatrix} 0 \\ 0 \\ 0 \\ 0 \end{pmatrix}\)
+[[lang code='en,other']]satisfies the condition, so it is in \(V\).[[/lang]]
+[[lang code='it']]soddisfa la condizione, quindi appartiene a \(V\).[[/lang]]
+</p>
+
+<p><strong>
+[[lang code='en,other']]Part (b): Dimension of \(V\)[[/lang]]
+[[lang code='it']]Parte (b): Dimensione di \(V\)[[/lang]]
+</strong></p>
+
+<p>
+[[lang code='en,other']]
+The subspace \(V\) is defined by only one linear condition, that is, \(x_1+x_2+x_3+x_4=0\), hence to check that is a linearly independent equation it is enough to observe that is not zero. Therefore, it reduces the dimension of \(\mathbb{R}^4\) by one:
+[[/lang]]
+[[lang code='it']]
+Il sottospazio \(V\) è definito da un'unica condizione lineare, ovvero \(x_1+x_2+x_3+x_4=0\), quindi per verificare che sia linearmente indipendente basta osservare che non è nulla. Quindi si riduce di uno la dimensione di \(\mathbb{R}^4\):
+[[/lang]]
+</p>
+
+\[
+\dim(V)=4-1=3.
+\]
+
+<p><strong>
+[[lang code='en,other']]Part (c): Finding a basis for \(V\)[[/lang]]
+[[lang code='it']]Parte (c): Trovare una base di \(V\)[[/lang]]
+</strong></p>
+
+<p>
+[[lang code='en,other']]
+Each of the given vectors belongs to \(V\). To check that they span \(V\), consider the matrix \(A\) whose columns are \(v_1,v_2,v_3,v_4\):
+[[/lang]]
+[[lang code='it']]
+Ciascuno dei vettori dati appartiene a \(V\). Per verificare che generino \(V\), consideriamo la matrice \(A\) le cui colonne sono \(v_1,v_2,v_3,v_4\):
+[[/lang]]
+</p>
+
+\[
+A = {@vec_mat@}.
+\]
+
+<p>
+[[lang code='en,other']]Reducing \(A\) in echelon form gives the matrix A' [[/lang]]
+[[lang code='it']]Riducendo \(A\) a scala si ottiene la matrice A' [[/lang]]
+</p>
+
+\[
+A' = {@rref(vec_mat)@}.
+\]
+
+<p>
+[[lang code='en,other']]
+The rank is \(3\), so the vectors span a three-dimensional subspace of \(V\), hence they span \(V\). From the columns of the matrix in echelon form \(A'\), we see that we can choose the vectors  \(v_{@incl_indices[1]@}, v_{@incl_indices[2]@}, v_{@incl_indices[3]@}\), as they are granted to be linearly independent.
+[[/lang]]
+[[lang code='it']]
+Il rango è \(3\), quindi i vettori generano un sottospazio tridimensionale di \(V\), dunque generano \(V\). Dalle colonne della matrice ridotta a scala \(A'\) possiamo scegliere i vettori
+\(v_{@incl_indices[1]@}, v_{@incl_indices[2]@}, v_{@incl_indices[3]@}\), perchè siamo sicuri che siano linearmente indipendenti.
+[[/lang]]
+</p>
+
+<p><strong>
+[[lang code='en,other']]Part (d): Extending \(B\) to a basis for \(\mathbb{R}^4\)[[/lang]]
+[[lang code='it']]Parte (d): Estendere \(B\) a una base di \(\mathbb{R}^4\)[[/lang]]
+</strong></p>
+
+<p>
+[[lang code='en,other']]
+To extend \(B\) to a basis of \(\mathbb{R}^4\), we need to add one vector that is not in \(V\). One possible choice is
+\(\begin{pmatrix} 1 \\ 0 \\ 0 \\ 0 \end{pmatrix}\).
+[[/lang]]
+[[lang code='it']]
+Per estendere \(B\) a una base di \(\mathbb{R}^4\), dobbiamo aggiungere un vettore che non appartenga a \(V\). Una scelta possibile è
+\(\begin{pmatrix} 1 \\ 0 \\ 0 \\ 0 \end{pmatrix}\).
+[[/lang]]
+</p>]]></text>
+    </generalfeedback>
+    <defaultgrade>1</defaultgrade>
+    <penalty>0.1</penalty>
+    <hidden>0</hidden>
+    <idnumber>TS.AL.U4.11</idnumber>
+    <stackversion>
+      <text>2026010500</text>
+    </stackversion>
+    <questionvariables>
+      <text><![CDATA[stack_include("contribl://prooflib.mac");
+
+/* Define proof steps */
+proof_steps: [
+
+["block1", castext("[[lang code='en,other']]To prove that \\(V\\subseteq \\mathbb{R}^4\\) is a vector subspace, we must show that it is closed under addition, closed under scalar multiplication, and contains the zero vector.[[/lang]][[lang code='it']]Per dimostrare che \\(V\\subseteq \\mathbb{R}^4\\) è un sottospazio vettoriale, dobbiamo mostrare che è chiuso rispetto alla somma, chiuso rispetto alla moltiplicazione per scalare, e contiene il vettore nullo.[[/lang]]")],
+
+["block2", castext("[[lang code='en,other']]Let \\(x=\\begin{pmatrix} x_1 \\\\ x_2 \\\\ x_3 \\\\ x_4 \\end{pmatrix}\\in V\\) and \\(y=\\begin{pmatrix} y_1 \\\\ y_2 \\\\ y_3 \\\\ y_4 \\end{pmatrix}\\in V\\). Then \\(x_1+x_2+x_3+x_4=0\\) and \\(y_1+y_2+y_3+y_4=0\\).[[/lang]][[lang code='it']]Siano \\(x=\\begin{pmatrix} x_1 \\\\ x_2 \\\\ x_3 \\\\ x_4 \\end{pmatrix}\\in V\\) e \\(y=\\begin{pmatrix} y_1 \\\\ y_2 \\\\ y_3 \\\\ y_4 \\end{pmatrix}\\in V\\). Allora \\(x_1+x_2+x_3+x_4=0\\) e \\(y_1+y_2+y_3+y_4=0\\).[[/lang]]")],
+
+["block3", castext("[[lang code='en,other']]Then \\(x+y=\\begin{pmatrix} x_1+y_1 \\\\ x_2+y_2 \\\\ x_3+y_3 \\\\ x_4+y_4 \\end{pmatrix}\\) and its entries sum to \\((x_1+x_2+x_3+x_4)+(y_1+y_2+y_3+y_4)=0\\), so \\(x+y\\in V\\).[[/lang]][[lang code='it']]Allora \\(x+y=\\begin{pmatrix} x_1+y_1 \\\\ x_2+y_2 \\\\ x_3+y_3 \\\\ x_4+y_4 \\end{pmatrix}\\) e la somma delle sue componenti è \\((x_1+x_2+x_3+x_4)+(y_1+y_2+y_3+y_4)=0\\), quindi \\(x+y\\in V\\).[[/lang]]")],
+
+["block4", castext("[[lang code='en,other']]Let \\(\\alpha\\in \\mathbb{R}\\) and \\(x=\\begin{pmatrix} x_1 \\\\ x_2 \\\\ x_3 \\\\ x_4 \\end{pmatrix}\\in V\\).[[/lang]][[lang code='it']]Siano \\(\\alpha\\in \\mathbb{R}\\) e \\(x=\\begin{pmatrix} x_1 \\\\ x_2 \\\\ x_3 \\\\ x_4 \\end{pmatrix}\\in V\\).[[/lang]]")],
+
+["block5", castext("[[lang code='en,other']]Then \\(\\alpha x=\\begin{pmatrix} \\alpha x_1 \\\\ \\alpha x_2 \\\\ \\alpha x_3 \\\\ \\alpha x_4 \\end{pmatrix}\\) and its entries sum to \\(\\alpha(x_1+x_2+x_3+x_4)=0\\), so \\(\\alpha x\\in V\\).[[/lang]][[lang code='it']]Allora \\(\\alpha x=\\begin{pmatrix} \\alpha x_1 \\\\ \\alpha x_2 \\\\ \\alpha x_3 \\\\ \\alpha x_4 \\end{pmatrix}\\) e la somma delle sue componenti è \\(\\alpha(x_1+x_2+x_3+x_4)=0\\), quindi \\(\\alpha x\\in V\\).[[/lang]]")],
+
+["block6", castext("[[lang code='en,other']]The zero vector \\(\\begin{pmatrix} 0 \\\\ 0 \\\\ 0 \\\\ 0 \\end{pmatrix}\\) satisfies \\(0+0+0+0=0\\), so it belongs to \\(V\\).[[/lang]][[lang code='it']]Il vettore nullo \\(\\begin{pmatrix} 0 \\\\ 0 \\\\ 0 \\\\ 0 \\end{pmatrix}\\) soddisfa \\(0+0+0+0=0\\), quindi appartiene a \\(V\\).[[/lang]]")],
+
+["block7", castext("[[lang code='en,other']]Therefore, \\(V\\) is a vector subspace of \\(\\mathbb{R}^4\\).[[/lang]][[lang code='it']]Pertanto, \\(V\\) è un sottospazio vettoriale di \\(\\mathbb{R}^4\\).[[/lang]]")]
+
+];
+
+/* Correct order */
+ta: proof("block1",proof_c(proof("block2","block3"),proof("block4","block5"),"block6"),"block7");
+ta1: proof_alternatives(ta);
+tas: setify(map(proof_flatten, ta1));
+
+/* Randomize display */
+proof_steps: random_permutation(proof_steps);
+
+ta2: 3;
+
+w1: matrix([1],[-1],[0],[0]);
+w2: matrix([0],[1],[-1],[0]);
+w3: matrix([0],[0],[1],[-1]);
+a: rand(3)+1;
+
+/* v1,v2,v3 are linearly dependent. For b, one of them needs to be excluded. */
+v10: a*w1 + rand_with_prohib(-3, -3, [0]) * w2;
+v20: a*w1 + rand_with_prohib(-2, -2, [0]) * w3;
+v30: rand_with_prohib(-2, -2, [0])*v10 + rand_with_prohib(-3, -3, [0])*v20;
+v40: v10-v20 + rand_with_prohib(-3, -3, [0])*w3;
+
+/* permute vectors */
+perm: random_permutation([1,2,3,4]);
+vecs0: [v10,v20,v30,v40];
+vecs: makelist(vecs0[i], i, perm);
+vec_mat: apply(addcol, vecs);
+[v1,v2,v3,v4]: vecs;
+
+/* We're excluding the original 3rd vector. it is now at position position(3, perm) */
+position(value, L) := first(sublist_indices(L, lambda([x], x = value)));
+ta3: [
+    [1, is(position(3, perm) # 1), "\\(v_1\\)"],
+    [2, is(position(3, perm) # 2), "\\(v_2\\)"],
+    [3, is(position(3, perm) # 3), "\\(v_3\\)"],
+    [4, is(position(3, perm) # 4), "\\(v_4\\)"],
+    [
+        5,
+        false,
+        castext("[[lang code='en,other']]Not possible[[/lang]][[lang code='it']]Non possibile[[/lang]]")
+    ]
+];
+
+ta4: matrix([1],[0],[0],[0]);
+
+incl_indices: mcq_correct(ta3);
+excl_indices: [position(1, perm), position(2, perm), position(3, perm)];]]></text>
+    </questionvariables>
+    <specificfeedback format="html">
+      <text></text>
+    </specificfeedback>
+    <questionnote format="moodle_auto_format">
+      <text><![CDATA[<p>Vectors: \[{@vec_mat@}\]</p>
+<p>Basis: {@mcq_correct(ta3)@}</p>]]></text>
+    </questionnote>
+    <questiondescription format="html">
+      <text></text>
+    </questiondescription>
+    <questionsimplify>1</questionsimplify>
+    <assumepositive>0</assumepositive>
+    <assumereal>0</assumereal>
+    <prtcorrect format="html">
+      <text><![CDATA[<span style="font-size: 1.5em; color:green;"><i class="fa fa-check"></i></span> Risposta esatta, bene.]]></text>
+    </prtcorrect>
+    <prtpartiallycorrect format="html">
+      <text><![CDATA[<span style="font-size: 1.5em; color:orange;"><i class="fa fa-adjust"></i></span> Risposta parzialmente corretta.]]></text>
+    </prtpartiallycorrect>
+    <prtincorrect format="html">
+      <text><![CDATA[<span style="font-size: 1.5em; color:red;"><i class="fa fa-times"></i></span> Risposta errata.]]></text>
+    </prtincorrect>
+    <decimals>.</decimals>
+    <scientificnotation>*10</scientificnotation>
+    <multiplicationsign>dot</multiplicationsign>
+    <sqrtsign>1</sqrtsign>
+    <complexno>i</complexno>
+    <inversetrig>cos-1</inversetrig>
+    <logicsymbol>lang</logicsymbol>
+    <matrixparens>[</matrixparens>
+    <isbroken>0</isbroken>
+    <variantsselectionseed></variantsselectionseed>
+    <input>
+      <name>ans1</name>
+      <type>parsons</type>
+      <tans>[ta, proof_steps]</tans>
+      <boxsize>15</boxsize>
+      <strictsyntax>1</strictsyntax>
+      <insertstars>0</insertstars>
+      <syntaxhint></syntaxhint>
+      <syntaxattribute>0</syntaxattribute>
+      <forbidwords></forbidwords>
+      <allowwords></allowwords>
+      <forbidfloat>1</forbidfloat>
+      <requirelowestterms>0</requirelowestterms>
+      <checkanswertype>0</checkanswertype>
+      <mustverify>0</mustverify>
+      <showvalidation>0</showvalidation>
+      <options></options>
+    </input>
+    <input>
+      <name>ans2</name>
+      <type>algebraic</type>
+      <tans>ta2</tans>
+      <boxsize>15</boxsize>
+      <strictsyntax>1</strictsyntax>
+      <insertstars>0</insertstars>
+      <syntaxhint></syntaxhint>
+      <syntaxattribute>0</syntaxattribute>
+      <forbidwords></forbidwords>
+      <allowwords></allowwords>
+      <forbidfloat>1</forbidfloat>
+      <requirelowestterms>0</requirelowestterms>
+      <checkanswertype>0</checkanswertype>
+      <mustverify>1</mustverify>
+      <showvalidation>3</showvalidation>
+      <options></options>
+    </input>
+    <input>
+      <name>ans3</name>
+      <type>checkbox</type>
+      <tans>ta3</tans>
+      <boxsize>15</boxsize>
+      <strictsyntax>1</strictsyntax>
+      <insertstars>0</insertstars>
+      <syntaxhint></syntaxhint>
+      <syntaxattribute>0</syntaxattribute>
+      <forbidwords></forbidwords>
+      <allowwords></allowwords>
+      <forbidfloat>1</forbidfloat>
+      <requirelowestterms>0</requirelowestterms>
+      <checkanswertype>0</checkanswertype>
+      <mustverify>0</mustverify>
+      <showvalidation>0</showvalidation>
+      <options></options>
+    </input>
+    <input>
+      <name>ans4</name>
+      <type>matrix</type>
+      <tans>ta4</tans>
+      <boxsize>5</boxsize>
+      <strictsyntax>1</strictsyntax>
+      <insertstars>0</insertstars>
+      <syntaxhint></syntaxhint>
+      <syntaxattribute>0</syntaxattribute>
+      <forbidwords></forbidwords>
+      <allowwords></allowwords>
+      <forbidfloat>1</forbidfloat>
+      <requirelowestterms>0</requirelowestterms>
+      <checkanswertype>0</checkanswertype>
+      <mustverify>1</mustverify>
+      <showvalidation>1</showvalidation>
+      <options></options>
+    </input>
+    <prt>
+      <name>prt1</name>
+      <value>1.0000000</value>
+      <autosimplify>1</autosimplify>
+      <feedbackstyle>1</feedbackstyle>
+      <feedbackvariables>
+        <text>sa: parsons_decode(ans1);
+[pd, saa]:proof_assessment(sa, proof_alternatives(ta));</text>
+      </feedbackvariables>
+      <node>
+        <name>0</name>
+        <description></description>
+        <answertest>AlgEquiv</answertest>
+        <sans>pd</sans>
+        <tans>0</tans>
+        <testoptions></testoptions>
+        <quiet>1</quiet>
+        <truescoremode>=</truescoremode>
+        <truescore>1</truescore>
+        <truepenalty></truepenalty>
+        <truenextnode>-1</truenextnode>
+        <trueanswernote>prt1-1-T</trueanswernote>
+        <truefeedback format="html">
+          <text></text>
+        </truefeedback>
+        <falsescoremode>=</falsescoremode>
+        <falsescore>0</falsescore>
+        <falsepenalty></falsepenalty>
+        <falsenextnode>-1</falsenextnode>
+        <falseanswernote>prt1-1-F</falseanswernote>
+        <falsefeedback format="html">
+          <text>{@proof_assessment_display(saa, proof_steps)@}</text>
+        </falsefeedback>
+      </node>
+    </prt>
+    <prt>
+      <name>prt2</name>
+      <value>1.0000000</value>
+      <autosimplify>1</autosimplify>
+      <feedbackstyle>1</feedbackstyle>
+      <feedbackvariables>
+        <text></text>
+      </feedbackvariables>
+      <node>
+        <name>0</name>
+        <description></description>
+        <answertest>AlgEquiv</answertest>
+        <sans>ans2</sans>
+        <tans>ta2</tans>
+        <testoptions></testoptions>
+        <quiet>0</quiet>
+        <truescoremode>=</truescoremode>
+        <truescore>1</truescore>
+        <truepenalty></truepenalty>
+        <truenextnode>-1</truenextnode>
+        <trueanswernote>prt2-1-T</trueanswernote>
+        <truefeedback format="html">
+          <text></text>
+        </truefeedback>
+        <falsescoremode>=</falsescoremode>
+        <falsescore>0</falsescore>
+        <falsepenalty></falsepenalty>
+        <falsenextnode>-1</falsenextnode>
+        <falseanswernote>prt2-1-F</falseanswernote>
+        <falsefeedback format="html">
+          <text></text>
+        </falsefeedback>
+      </node>
+    </prt>
+    <prt>
+      <name>prt3</name>
+      <value>1.0000000</value>
+      <autosimplify>1</autosimplify>
+      <feedbackstyle>1</feedbackstyle>
+      <feedbackvariables>
+        <text>has_correct_number: is(length(ans3) = 3);
+s_vecs: makelist(vecs[i], i, ans3);
+is_indep: is(rank(apply(addcol, s_vecs)) = 3);
+is_correct: has_correct_number and is_indep;</text>
+      </feedbackvariables>
+      <node>
+        <name>0</name>
+        <description></description>
+        <answertest>AlgEquiv</answertest>
+        <sans>has_correct_number</sans>
+        <tans>true</tans>
+        <testoptions></testoptions>
+        <quiet>1</quiet>
+        <truescoremode>=</truescoremode>
+        <truescore>0</truescore>
+        <truepenalty></truepenalty>
+        <truenextnode>1</truenextnode>
+        <trueanswernote>prt3-1-T</trueanswernote>
+        <truefeedback format="html">
+          <text></text>
+        </truefeedback>
+        <falsescoremode>=</falsescoremode>
+        <falsescore>0</falsescore>
+        <falsepenalty></falsepenalty>
+        <falsenextnode>-1</falsenextnode>
+        <falseanswernote>prt3-1-F</falseanswernote>
+        <falsefeedback format="html">
+          <text><![CDATA[<p>
+[[lang code='en,other']]You got an incorrect number of vectors.[[/lang]]
+[[lang code='it']]Hai selezionato un numero errato di vettori.[[/lang]]
+</p>]]></text>
+        </falsefeedback>
+      </node>
+      <node>
+        <name>1</name>
+        <description></description>
+        <answertest>AlgEquiv</answertest>
+        <sans>is_indep</sans>
+        <tans>true</tans>
+        <testoptions></testoptions>
+        <quiet>1</quiet>
+        <truescoremode>+</truescoremode>
+        <truescore>1</truescore>
+        <truepenalty></truepenalty>
+        <truenextnode>-1</truenextnode>
+        <trueanswernote>prt3-2-T</trueanswernote>
+        <truefeedback format="html">
+          <text></text>
+        </truefeedback>
+        <falsescoremode>-</falsescoremode>
+        <falsescore>0</falsescore>
+        <falsepenalty></falsepenalty>
+        <falsenextnode>-1</falsenextnode>
+        <falseanswernote>prt3-2-F</falseanswernote>
+        <falsefeedback format="html">
+          <text><![CDATA[<p>
+[[lang code='en,other']]
+You got the correct number of vectors, but they are not linearly independent.
+[[/lang]]
+[[lang code='it']]
+Hai selezionato il numero corretto di vettori, ma essi non sono linearmente indipendenti.
+[[/lang]]
+</p>]]></text>
+        </falsefeedback>
+      </node>
+    </prt>
+    <prt>
+      <name>prt4</name>
+      <value>1.0000000</value>
+      <autosimplify>1</autosimplify>
+      <feedbackstyle>1</feedbackstyle>
+      <feedbackvariables>
+        <text>s_mat: addcol(vec_mat, ans4);
+is_basis: is(rank(s_mat)=4);</text>
+      </feedbackvariables>
+      <node>
+        <name>0</name>
+        <description></description>
+        <answertest>AlgEquiv</answertest>
+        <sans>is_basis</sans>
+        <tans>true</tans>
+        <testoptions></testoptions>
+        <quiet>1</quiet>
+        <truescoremode>=</truescoremode>
+        <truescore>1</truescore>
+        <truepenalty></truepenalty>
+        <truenextnode>-1</truenextnode>
+        <trueanswernote>prt4-1-T</trueanswernote>
+        <truefeedback format="html">
+          <text></text>
+        </truefeedback>
+        <falsescoremode>=</falsescoremode>
+        <falsescore>0</falsescore>
+        <falsepenalty></falsepenalty>
+        <falsenextnode>-1</falsenextnode>
+        <falseanswernote>prt4-1-F</falseanswernote>
+        <falsefeedback format="html">
+          <text><![CDATA[<p>
+[[lang code='en,other']]
+Your vector is in \(V\) and thus cannot extend \(B\) to a basis of \(\mathbb{R}^4\).
+[[/lang]]
+[[lang code='it']]
+Il vettore inserito appartiene a \(V\) e quindi non può estendere \(B\) a una base di \(\mathbb{R}^4\).
+[[/lang]]
+</p>]]></text>
+        </falsefeedback>
+      </node>
+    </prt>
+    <deployedseed>271738512</deployedseed>
+    <deployedseed>1920551610</deployedseed>
+    <deployedseed>448973041</deployedseed>
+    <deployedseed>1885980753</deployedseed>
+    <deployedseed>1109852489</deployedseed>
+    <deployedseed>1733748359</deployedseed>
+    <deployedseed>947767484</deployedseed>
+    <deployedseed>895755647</deployedseed>
+    <deployedseed>1783567731</deployedseed>
+    <deployedseed>43484213</deployedseed>
+    <deployedseed>360069825</deployedseed>
+    <deployedseed>1827340872</deployedseed>
+    <deployedseed>758003845</deployedseed>
+    <deployedseed>1339160769</deployedseed>
+    <deployedseed>1249899455</deployedseed>
+    <deployedseed>170652032</deployedseed>
+    <deployedseed>134622902</deployedseed>
+    <qtest>
+      <testcase>1</testcase>
+      <description>Test case assuming the teacher's input gets full marks.</description>
+      <testinput>
+        <name>ans1</name>
+        <value>apply(parsons_answer,[ta, proof_steps])</value>
+      </testinput>
+      <testinput>
+        <name>ans2</name>
+        <value>ta2</value>
+      </testinput>
+      <testinput>
+        <name>ans3</name>
+        <value>mcq_correct(ta3)</value>
+      </testinput>
+      <testinput>
+        <name>ans4</name>
+        <value>ta4</value>
+      </testinput>
+      <expected>
+        <name>prt1</name>
+        <expectedscore>1.0000000</expectedscore>
+        <expectedpenalty>0.0000000</expectedpenalty>
+        <expectedanswernote>prt1-1-T</expectedanswernote>
+      </expected>
+      <expected>
+        <name>prt2</name>
+        <expectedscore>1.0000000</expectedscore>
+        <expectedpenalty>0.0000000</expectedpenalty>
+        <expectedanswernote>prt2-1-T</expectedanswernote>
+      </expected>
+      <expected>
+        <name>prt3</name>
+        <expectedscore>1.0000000</expectedscore>
+        <expectedpenalty>0.0000000</expectedpenalty>
+        <expectedanswernote>prt3-2-T</expectedanswernote>
+      </expected>
+      <expected>
+        <name>prt4</name>
+        <expectedscore>1.0000000</expectedscore>
+        <expectedpenalty>0.0000000</expectedpenalty>
+        <expectedanswernote>prt4-1-T</expectedanswernote>
+      </expected>
+    </qtest>
+    <qtest>
+      <testcase>2</testcase>
+      <description>Wrong second half</description>
+      <testinput>
+        <name>ans1</name>
+        <value>apply(parsons_answer,[ta, proof_steps])</value>
+      </testinput>
+      <testinput>
+        <name>ans2</name>
+        <value>ta2</value>
+      </testinput>
+      <testinput>
+        <name>ans3</name>
+        <value>excl_indices</value>
+      </testinput>
+      <testinput>
+        <name>ans4</name>
+        <value>v1</value>
+      </testinput>
+      <expected>
+        <name>prt1</name>
+        <expectedscore>1.0000000</expectedscore>
+        <expectedpenalty>0.0000000</expectedpenalty>
+        <expectedanswernote>prt1-1-T</expectedanswernote>
+      </expected>
+      <expected>
+        <name>prt2</name>
+        <expectedscore>1.0000000</expectedscore>
+        <expectedpenalty>0.0000000</expectedpenalty>
+        <expectedanswernote>prt2-1-T</expectedanswernote>
+      </expected>
+      <expected>
+        <name>prt3</name>
+        <expectedscore>0.0000000</expectedscore>
+        <expectedpenalty></expectedpenalty>
+        <expectedanswernote>prt3-2-F</expectedanswernote>
+      </expected>
+      <expected>
+        <name>prt4</name>
+        <expectedscore>0.0000000</expectedscore>
+        <expectedpenalty></expectedpenalty>
+        <expectedanswernote>prt4-1-F</expectedanswernote>
+      </expected>
+    </qtest>
+  </question>
+
+</quiz>

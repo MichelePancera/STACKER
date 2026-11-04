@@ -1,0 +1,142 @@
+/*
+ * To do › Issues (issue #5; docs/ui_restructure.md 2.4 P10, 4.2, 8.8): the bank's GitHub
+ * issues, in plain words. The shell draws To do's two tabs above it (In progress, Issues).
+ * Each issue shows who is working on it, how far its sub-issues are, and the drafts made for
+ * it. Yours come first (assigned to you, or with a draft you're on). New issue writes one
+ * (kept for writing a first issue by hand: Michele, 2026-10-12).
+ *
+ * Each row offers the right start, in words:
+ *   a batch is going for it               Open the batch
+ *   yours, with a draft                   Open the issue
+ *   two or more open sub-issues           Run as a batch (made in one click; its page opens)
+ *   otherwise                             Start working on this (its dialog, here)
+ *
+ *   /banks/<bank>/requests            the open ones (?state=closed for the closed ones)
+ *
+ * Reading costs one GitHub call; nothing is created until a button says so.
+ */
+import { useEffect, useState } from "react";
+import { ApiError, workApi } from "../api";
+import { Link, useParams, useSearchParams } from "react-router";
+import type { RequestItem } from "../api";
+import { plural } from "../bankData";
+import { NextSteps } from "../components/NextSteps";
+import { verbLabel } from "../components/nextActions";
+import { Badge, Button, ErrorCard, Icon, SkeletonRows, useToast } from "../components/ui";
+import { useScreen } from "../chat/useChat";
+import { hrefFor } from "../shell/pages";
+import { NewRequestDialog, StartWorkingDialog } from "../work/dialogs";
+import { PeopleMenu, WorkFlag } from "../work/parts";
+import { goingBatchOf, openSubIssues, TodoHead, useBankBatches, useRunAsBatch } from "../work/todo";
+import { requestHref, sinceWords, useRequests } from "../work/workData";
+
+export function RequestsPage() {
+  const bank = useParams().bank ?? "";
+  const [params, setParams] = useSearchParams();
+  const state = params.get("state") === "closed" ? "closed" : "open";
+  const { data, error, reload } = useRequests(bank, state);
+  const batches = useBankBatches(bank);
+  const asBatch = useRunAsBatch(bank);
+  const toast = useToast();
+  const [dialog, setDialog] = useState<null | { kind: "new" } | { kind: "start"; request: RequestItem }>(null);
+  useEffect(() => { document.title = `Issues · ${bank} · STACK authoring`; }, [bank]);
+  useScreen({ page: "requests", bank_name: bank });
+
+  const requests = data?.requests ?? [];
+  const me = data?.me ?? "";
+  // Who can be put on an issue, for each row's Assign (issue #39: the list offered no way to hand work out).
+  const [people, setPeople] = useState<string[]>([]);
+  useEffect(() => { workApi.people(bank).then((p) => setPeople(p.people), () => setPeople([])); }, [bank]);
+  const assign = (r: RequestItem, login: string, on: boolean) => {
+    workApi.change(bank, r.number, on ? { add_assignees: [login] } : { remove_assignees: [login] }).then(() => {
+      toast(on ? `${login === me ? "You are" : `${login} is`} on issue #${r.number}, and on its drafts.` : `${login} is off issue #${r.number}.`, true);
+      reload();
+    }, (e) => toast(e instanceof ApiError ? e.detail : String(e), false));
+  };
+  const yours = (r: RequestItem) => !!me && (r.assignees.includes(me) || r.drafts.some((d) => d.working.includes(me)));
+  // Sub-issues sit under their parent when it is in the list too; yours first among the rest (the sort keeps GitHub's order otherwise).
+  const shownAsChild = new Set(requests.filter((r) => r.parent && requests.some((p) => p.number === r.parent!.number)).map((r) => r.number));
+  const top = requests.filter((r) => !shownAsChild.has(r.number)).sort((a, b) => Number(yours(b)) - Number(yours(a)));
+  const childrenOf = (n: number) => requests.filter((r) => r.parent?.number === n);
+  const newIssue = () => setDialog({ kind: "new" });
+
+  // The head's steps: New issue, filled while the open issues are shown.
+  const headState = !data ? null : state === "closed" ? "closed" : requests.length ? "list" : "empty";
+
+  /* The row's one start, in words (see the top of this file). */
+  const start = (r: RequestItem) => {
+    const batch = goingBatchOf(batches, r.number);
+    if (batch) return <Button size="sm" icon="layout" to={hrefFor("batch", { bank, number: r.number })}>{verbLabel("open_batch")}</Button>;
+    if (yours(r) && r.drafts.length) return <Button size="sm" to={requestHref(bank, r.number)}>{verbLabel("open_issue")}</Button>;
+    if (openSubIssues(r) >= 2) {
+      return <Button size="sm" icon="layout" loading={asBatch.busy === r.number} loadingLabel="Reading the issue…"
+        onClick={() => asBatch.run(r.number)}>{verbLabel("run_as_batch")}</Button>;
+    }
+    return <Button size="sm" onClick={() => setDialog({ kind: "start", request: r })}>{verbLabel("start_working")}</Button>;
+  };
+
+  let body;
+  if (error) {
+    body = <ErrorCard title="We couldn't read the issues from GitHub." safe="Nothing was changed; every issue is still there."
+      actions={<Button onClick={reload}>Try again</Button>} details={`${error.status || "no answer"}: ${error.detail}`} />;
+  } else if (!data) {
+    body = <><p className="row-s muted" role="status"><span className="spinner" aria-hidden="true" />Reading the issues from GitHub…</p><SkeletonRows n={3} /></>;
+  } else if (!requests.length) {
+    body = state === "open" ? null : <p className="muted">No closed issues.</p>;
+  } else {
+    const row = (r: RequestItem, child: boolean) => (
+      <tr key={r.number} className={child ? "subrow" : undefined}>
+        <td className="wrap">
+          <Link to={requestHref(bank, r.number)}><b>{r.title}</b></Link>
+          <br />
+          <span className="muted small">
+            {r.url ? <a href={r.url} target="_blank" rel="noreferrer" className="on-github" title="Open it on GitHub">#{r.number} on GitHub ↗</a> : <>#{r.number}</>}
+            {" "}· opened by {r.opened_by === me ? "you" : r.opened_by} · {sinceWords(r.opened)}
+            {r.parent && !child ? <> · part of <Link to={requestHref(bank, r.parent.number)}>#{r.parent.number}</Link></> : null}
+            {r.sub_total ? <> · {r.sub_done} of {plural(r.sub_total, "sub-issue")} done</> : null}
+            {r.drafts.length ? <> · {plural(r.drafts.length, "draft")}</> : null}
+          </span>
+          {asBatch.problem?.number === r.number
+            ? <div className="field-error small" role="alert"><Icon name="alert" /><span>{asBatch.problem.text}</span></div> : null}
+        </td>
+        <td>{state === "closed"
+          ? <Badge tone={r.state_reason === "NOT_PLANNED" ? "" : "success"}>{r.state_reason === "NOT_PLANNED" ? "Not planned" : "Done"}</Badge>
+          : <div className="row-s"><WorkFlag logins={r.assignees} me={me} />
+            <PeopleMenu id={`assign-${r.number}`} people={people} me={me} assigned={r.assignees}
+              onToggle={(login, on) => assign(r, login, on)} /></div>}</td>
+        <td>{state === "closed" ? null : start(r)}</td>
+      </tr>
+    );
+    body = (
+      <div className="table-wrap">
+        <table className="dtable todo-table">
+          <caption className="sr-only">{state === "open" ? "Open issues" : "Closed issues"}</caption>
+          <thead><tr><th scope="col">Issue</th><th scope="col">{state === "open" ? "Who is working on it" : "Closed as"}</th><th scope="col"><span className="sr-only">Start</span></th></tr></thead>
+          <tbody>{top.flatMap((r) => [row(r, false), ...childrenOf(r.number).map((c) => row(c, true))])}</tbody>
+        </table>
+      </div>
+    );
+  }
+
+  return (
+    <div className="page">
+      <div className="stack">
+        <TodoHead page="requests" bank={bank}>
+          {headState ? <NextSteps page="requests" state={headState} on={{ new_issue: newIssue }} /> : null}
+        </TodoHead>
+        <div className="row-s small" role="group" aria-label="Which issues">
+          <button type="button" className="link-btn" aria-pressed={state === "open"} onClick={() => setParams({}, { replace: true })}>Open</button>
+          <span className="muted" aria-hidden="true">·</span>
+          <button type="button" className="link-btn" aria-pressed={state === "closed"} onClick={() => setParams({ state: "closed" }, { replace: true })}>Closed</button>
+        </div>
+        {body}
+        <p className="muted small">An issue is the bank's GitHub issue: what's needed, and who is on it. “Working on it” is GitHub's assignee: a soft flag, never a lock.</p>
+      </div>
+      {dialog?.kind === "new" ? (
+        <NewRequestDialog bank={bank} onClose={() => setDialog(null)}
+          onMade={(n) => { setDialog(null); toast(`Issue #${n} created. Nobody is working on it yet.`, true); }} />
+      ) : null}
+      {dialog?.kind === "start" ? <StartWorkingDialog bank={bank} request={dialog.request} onClose={() => setDialog(null)} /> : null}
+    </div>
+  );
+}

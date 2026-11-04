@@ -1,0 +1,178 @@
+QUESTIONTEXT:
+<p>[[lang code='it']]Sia \( \mathbb{R}^3 = A_3(\mathbb{R}) \) lo spazio affine standard tridimensionale con il riferimento canonico.[[/lang]][[lang code='en']]Let \( \mathbb{R}^3 = A_3(\mathbb{R}) \) be the standard three-dimensional affine space with the canonical reference.[[/lang]]</p>
+<p><b>(i)</b> [[lang code='it']]Per ogni valore del parametro \( a \in \mathbb{R} \), determinare equazioni parametriche e cartesiane della retta \( R_a \) passante per i punti \( P = {@P@} \) e \( Q_a = {@Q_a@} \).[[/lang]][[lang code='en']]For each value of the parameter \( a \in \mathbb{R} \), determine parametric and Cartesian equations of the line \( R_a \) through the points \( P = {@P@} \) and \( Q_a = {@Q_a@} \).[[/lang]]</p>
+<p>[[lang code='it']]Equazione parametrica di \( R_a \) (usa <code>tau</code> come parametro reale): \({@xyz@} = \)[[/lang]][[lang code='en']]Parametric equation of \( R_a \) (use <code>tau</code> as the real parameter): \({@xyz@} = \)[[/lang]] [[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]</p>
+<p>[[lang code='it']]Equazioni cartesiane di \( R_a \) (come colonna \(2\times1\) di due equazioni in \(x,y,z\)):[[/lang]][[lang code='en']]Cartesian equations of \( R_a \) (as a \(2\times1\) column of two equations in \(x,y,z\)):[[/lang]] [[input:ans2]] [[validation:ans2]] [[feedback:prt_ans2]]</p>
+<p><b>(ii)</b> [[lang code='it']]Per quali \( a \in \mathbb{R} \) è \( R_a \) parallela al piano \( S:\; {@eqn_plan_S@} \)?[[/lang]][[lang code='en']]For which \( a \in \mathbb{R} \) is \( R_a \) parallel to the plane \( S:\; {@eqn_plan_S@} \)?[[/lang]]</p>
+<p>\( a = \) [[input:ans3]] [[validation:ans3]] [[feedback:prt_ans3]]</p>
+
+<hr>
+<p><b>[[lang code='it']]Domanda concettuale.[[/lang]][[lang code='en']]Concept check.[[/lang]]</b> [[lang code='it']]Geometricamente, \( R_a \) è parallela al piano \( S \) esattamente quando:[[/lang]][[lang code='en']]Geometrically, \( R_a \) is parallel to the plane \( S \) exactly when:[[/lang]]</p>
+<p>[[input:ans_cc]] [[validation:ans_cc]] [[feedback:prt_cc]]</p>
+
+QUESTIONVARIABLES:
+cross3(p,q) := [p[2]*q[3]-p[3]*q[2], p[3]*q[1]-p[1]*q[3], p[1]*q[2]-p[2]*q[1]];
+M: matrix([1,0,0],[rand(7)-3,1,0],[rand(7)-3,rand([-1,1]),1]) . matrix([1,rand(7)-3,rand([-1,1])],[0,1,rand([-1,1])],[0,0,1]);
+k1: col(M,1);
+P: rand(matrix([4],[4],[4])) - matrix([1],[1],[1]);
+Q: P - k1;
+Q_a: matrix([Q[1,1]],[Q[2,1]],[a]);
+u: P - Q_a;               /* direction; third component depends on a */
+uu: [u[1,1],u[2,1],u[3,1]];
+Pv: [P[1,1],P[2,1],P[3,1]];
+xyz: matrix([x],[y],[z]);
+line_param: tau*u + P;
+ta1: line_param;
+/* Cartesian equations by eliminating tau (pairwise). */
+s_1: u[2,1]*x - u[1,1]*y = u[2,1]*P[1,1] - u[1,1]*P[2,1];
+s_2: u[3,1]*y - u[2,1]*z = u[3,1]*P[2,1] - u[2,1]*P[3,1];
+ta2: matrix([s_1],[s_2]);
+/* Plane S with nonzero integer normal. */
+nx: rand_with_prohib(-3,3,[0]);
+ny: rand_with_prohib(-3,3,[0]);
+nz: rand_with_prohib(-3,3,[0]);
+eqn_plan_S: nx*x + ny*y + nz*z + rand_with_prohib(-5,5,[0]) = 0;
+/* R_a parallel to S  <=>  direction . normal = 0. */
+vector_orthog: uu . [nx,ny,nz] = 0;
+val_a: solve(vector_orthog, a)[1];
+ta3: rhs(val_a);
+
+/* Concept-check dropdown: affine characterisation of a line parallel to a plane (giacitura). */
+cc_opts: random_permutation([
+  ["in_giacitura", true,  castext("[[lang code='it']]il vettore direzione di \\(R_a\\) appartiene alla giacitura (spazio direttore) di \\(S\\)[[/lang]][[lang code='en']]the direction vector of \\(R_a\\) belongs to the direction space (giacitura) of \\(S\\)[[/lang]]")],
+  ["on_plane",     false, castext("[[lang code='it']]il punto \\(P\\) appartiene a \\(S\\)[[/lang]][[lang code='en']]the point \\(P\\) lies on \\(S\\)[[/lang]]")],
+  ["intersect_one",false, castext("[[lang code='it']]\\(R_a\\) e \\(S\\) si intersecano in esattamente un punto[[/lang]][[lang code='en']]\\(R_a\\) and \\(S\\) intersect in exactly one point[[/lang]]")],
+  ["prop_normal",  false, castext("[[lang code='it']]il vettore direzione di \\(R_a\\) è proporzionale al vettore normale di \\(S\\)[[/lang]][[lang code='en']]the direction vector of \\(R_a\\) is proportional to a normal vector of \\(S\\)[[/lang]]")]
+]);
+cc_ans: first(mcq_correct(cc_opts));
+
+GENERALFEEDBACK:
+<p><strong>[[lang code='it']]Svolgimento[[/lang]][[lang code='en']]Worked solution[[/lang]]</strong></p>
+<p><b>[[lang code='it']](i) Parametrica.[[/lang]][[lang code='en']](i) Parametric.[[/lang]]</b> [[lang code='it']]Un vettore direzione di \(R_a\) è \( \vec{d} = P - Q_a = {@u@}. \) La retta passante per \(P\) con questa direzione è[[/lang]][[lang code='en']]A direction vector of \(R_a\) is \( \vec{d} = P - Q_a = {@u@}. \) The line through \(P\) with this direction is[[/lang]]
+\[ R_a:\ {@xyz@} = {@ta1@}. \]
+[[lang code='it']]È accettata qualunque riparametrizzazione che descrive la stessa retta (un diverso punto base su \(R_a\), o un multiplo scalare non nullo di \(\vec d\)).[[/lang]][[lang code='en']]Any reparametrisation describing the same line (a different base point on \(R_a\), or a nonzero scalar multiple of \(\vec d\)) is accepted.[[/lang]]</p>
+<p><b>[[lang code='it']]Cartesiane.[[/lang]][[lang code='en']]Cartesian.[[/lang]]</b> [[lang code='it']]Eliminando \(\tau\) a coppie si ottiene[[/lang]][[lang code='en']]Eliminating \(\tau\) pairwise gives[[/lang]]
+\[ {@ta2@}. \]</p>
+<p><b>(ii)</b> [[lang code='it']]\(R_a\) è parallela a \(S\) esattamente quando la sua direzione è ortogonale alla normale \(\vec n = (\,{@nx@},{@ny@},{@nz@}\,)\) di \(S\), cioè \( \vec d\cdot\vec n = {@lhs(vector_orthog)@} = 0. \) Risolvendo per \(a\):[[/lang]][[lang code='en']]\(R_a\) is parallel to \(S\) exactly when its direction is orthogonal to the normal \(\vec n = (\,{@nx@},{@ny@},{@nz@}\,)\) of \(S\), i.e. \( \vec d\cdot\vec n = {@lhs(vector_orthog)@} = 0. \) Solving for \(a\):[[/lang]]
+\[ a = {@ta3@}. \]</p>
+
+QUESTIONNOTE:
+\(P={@P@}, u={@u@}\); plane \(S\) normal \((\,{@nx@},{@ny@},{@nz@}\,)\); parallel when \(a={@ta3@}\)
+
+INPUT ans1:
+TYPE: matrix
+TANS: ta1
+ANSWERTEST: AlgEquiv
+
+INPUT ans2:
+TYPE: matrix
+TANS: ta2
+ANSWERTEST: AlgEquiv
+BOXSIZE: 18
+
+INPUT ans3:
+TYPE: algebraic
+TANS: ta3
+ANSWERTEST: AlgEquiv
+BOXSIZE: 6
+SHOWVALIDATION: 0
+
+INPUT ans_cc:
+TYPE: dropdown
+TANS: cc_opts
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+
+PRT prt_ans1:
+FEEDBACKVARIABLES:
+sdir: [coeff(ans1[1,1],tau,1), coeff(ans1[2,1],tau,1), coeff(ans1[3,1],tau,1)];
+spt: [coeff(ans1[1,1],tau,0), coeff(ans1[2,1],tau,0), coeff(ans1[3,1],tau,0)];
+dir_ok: is(sdir # [0,0,0]) and is(ratsimp(cross3(uu,sdir)) = [0,0,0]);
+pt_ok: is(ratsimp(cross3(spt - Pv, uu)) = [0,0,0]);
+psc: (if dir_ok then 1 else 0)/2 + (if pt_ok then 1 else 0)/2;
+ppen: if is(psc=1) then 0 else 0.1;
+NODE 0:
+SANS: true
+TANS: true
+TRUESCORE: psc
+TRUEPENALTY: ppen
+TRUEFEEDBACK: [[if test="is(psc=1)"]][[else]]<p>[[if test="dir_ok"]][[lang code='it']]La direzione della tua retta è corretta.[[/lang]][[lang code='en']]The direction of your line is correct.[[/lang]][[else]][[lang code='it']]Il vettore direzione della tua retta non è proporzionale a \(P-Q_a\).[[/lang]][[lang code='en']]The direction vector of your line is not proportional to \(P-Q_a\).[[/lang]][[/if]] [[if test="pt_ok"]][[lang code='it']]Il tuo punto base giace sulla retta.[[/lang]][[lang code='en']]Your base point lies on the line.[[/lang]][[else]][[lang code='it']]Il tuo punto base non giace su \(R_a\).[[/lang]][[lang code='en']]Your base point does not lie on \(R_a\).[[/lang]][[/if]]</p>[[/if]]
+
+PRT prt_ans2:
+FEEDBACKVARIABLES:
+e1: ans2[1,1]; e2: ans2[2,1];
+f1: expand(if safe_op(e1)="=" then lhs(e1)-rhs(e1) else e1);
+f2: expand(if safe_op(e2)="=" then lhs(e2)-rhs(e2) else e2);
+n1: [coeff(f1,x,1),coeff(f1,y,1),coeff(f1,z,1)];
+n2: [coeff(f2,x,1),coeff(f2,y,1),coeff(f2,z,1)];
+p_ok: is(ratsimp(subst([x=Pv[1],y=Pv[2],z=Pv[3]],f1))=0) and is(ratsimp(subst([x=Pv[1],y=Pv[2],z=Pv[3]],f2))=0);
+d_ok: is(ratsimp(n1 . uu)=0) and is(ratsimp(n2 . uu)=0);
+indep: is(cross3(n1,n2) # [0,0,0]);
+pair_ok: p_ok and d_ok and indep;
+NODE 0:
+SANS: pair_ok
+TANS: true
+FALSEFEEDBACK: [[lang code='it']]<p>Questa coppia di equazioni non definisce \(R_a\). Le due equazioni devono essere indipendenti, passare per \(P\) e avere normali ortogonali alla direzione \(\vec d\). È accettata qualunque coppia equivalente.</p>[[/lang]][[lang code='en']]<p>This pair of equations does not define \(R_a\). The two equations must be independent, pass through \(P\), and have normals orthogonal to the direction \(\vec d\). Any equivalent pair is accepted.</p>[[/lang]]
+
+PRT prt_ans3:
+FEEDBACKVARIABLES:
+sdir: [coeff(ans1[1,1],tau,1), coeff(ans1[2,1],tau,1), coeff(ans1[3,1],tau,1)];
+own_par: errcatch(is(ratsimp(subst(a=ans3, sdir) . [nx,ny,nz]) = 0));
+own_ok: if emptyp(own_par) then false else first(own_par);
+NODE 0:
+TANS: ta3
+FALSENEXT: 1
+NODE 1:
+SANS: own_ok
+TANS: true
+TRUESCORE: 0.5
+TRUEFEEDBACK: [[lang code='it']]<p>Il tuo valore di \(a\) rende parallela a \(S\) la retta che hai scritto nella parte (i), ma quella direzione non era corretta — credito parziale.</p>[[/lang]][[lang code='en']]<p>Your value of \(a\) does make the line you wrote in part (i) parallel to \(S\), but that direction was not correct — partial credit.</p>[[/lang]]
+
+PRT prt_cc:
+NODE 0:
+SANS: ans_cc
+TANS: cc_ans
+FALSEFEEDBACK: [[lang code='it']]<p>Una retta è parallela a un piano quando la sua direzione appartiene alla giacitura del piano (è combinazione dei due vettori che generano \(S\)). Se la direzione fosse proporzionale alla normale, la retta sarebbe invece ortogonale al piano; se \(R_a\) e \(S\) si intersecassero in un punto, non sarebbero paralleli.</p>[[/lang]][[lang code='en']]<p>A line is parallel to a plane when its direction lies in the plane's direction space (a combination of the two vectors spanning \(S\)). If the direction were proportional to the normal, the line would instead be orthogonal to the plane; if \(R_a\) and \(S\) met in a point, they would not be parallel.</p>[[/lang]]
+
+QTEST 1:
+DESCRIPTION: All parts correct
+INPUT ans1: ta1
+INPUT ans2: ta2
+INPUT ans3: ta3
+INPUT ans_cc: cc_ans
+EXPECT prt_ans1: NODE0-T
+EXPECT prt_ans2: NODE0-T
+EXPECT prt_ans3: NODE0-T
+EXPECT prt_cc: NODE0-T
+
+QTEST 2:
+DESCRIPTION: Concept check: the "proportional to the normal" distractor (that is orthogonality, not parallelism) is wrong
+INPUT ans_cc: "prop_normal"
+EXPECT prt_cc: NODE0-F
+
+QTEST 3:
+DESCRIPTION: Same line, different base point (Q_a) - accepted at full marks
+INPUT ans1: ev(Q_a + tau*u, simp)
+EXPECT prt_ans1: NODE0-T
+
+QTEST 4:
+DESCRIPTION: Correct direction but base point off the line - half credit
+INPUT ans1: ev(P + transpose(matrix([1,0,0])) + tau*u, simp)
+EXPECT prt_ans1: NODE0-T SCORE=0.5000000 PENALTY=0.1000000
+
+QTEST 5:
+DESCRIPTION: Wrong value of a in part (ii), with a correct direction in (i) - no follow-through credit
+INPUT ans1: ta1
+INPUT ans3: ta3 + 1
+EXPECT prt_ans3: NODE1-F
+
+QTEST 6:
+DESCRIPTION: Part (i) Cartesian given as a different but equivalent pair (second equation recombined) - accepted
+INPUT ans2: matrix([lhs(s_1)-rhs(s_1)=0],[(lhs(s_1)-rhs(s_1))+(lhs(s_2)-rhs(s_2))=0])
+EXPECT prt_ans2: NODE0-T
+
+QTEST 7:
+DESCRIPTION: Part (ii) follow-through: a wrong direction in (i) that is already orthogonal to n, so any a keeps the student's own line parallel to S - half credit
+INPUT ans1: ev(matrix([Pv[1]+tau*ny],[Pv[2]-tau*nx],[Pv[3]]),simp)
+INPUT ans3: ta3 + 1
+EXPECT prt_ans3: NODE1-T SCORE=0.5000000 PENALTY=0.1000000

@@ -1,0 +1,49 @@
+---
+description: "What every page of the app has in common: the top bar, the chat, the Next bar and the map of the app behind ?."
+---
+# Every page
+
+Every page of the app shares the same top bar and the same chat. This page explains them once. Each page then has its own page in this section.
+
+## The top bar
+
+From left to right:
+
+- **The bank switcher**: the [bank](../glossary.md#bank) you are working in. Switching keeps you in the same place in the other bank.
+- **Questions**, **To do** and **Moodle**: the three places for your work. The current one is marked.
+- **What an assistant is doing**, while one works, with **Stop**. While it waits for you, **Finish later** instead.
+- **Chat**: shows or hides the chat.
+- **+ New question**: starts a question, by hand or with the AI.
+- After a thin line, the app itself: **Assistants** (how the assistants work), **?** (the map of the app) and, in the desktop app, the gear (**Settings**).
+
+Outside a bank (on Assistants or Settings), the three places open the last bank you used.
+
+## The places
+
+| Place | What it holds | Its pages |
+|---|---|---|
+| **Questions** | Your bank: write, check and change questions; tick some to download them or make a quiz. | [The bank's questions](questions.md), [a question](question.md), [the editor](editor.md), [a plan](plan.md), [New question](new_question.md), [Writing with the AI](conversation.md), [Your materials](materials.md) |
+| **To do** | What isn't finished: drafts not in your bank yet, and what people asked for. | [In progress](drafts.md), [Issues](requests.md), [an issue](request.md), [a batch](batch.md) |
+| **Moodle** | Getting questions into your course: files to import, and quizzes. | [Moodle](moodle.md), [a quiz](quiz.md), [the quiz editor](quiz_editor.md), [New quiz](new_quiz.md) |
+| **Assistants** | How the assistants work: who passes what to whom, what each is told, their reference pages and your rules. | [Assistants](pipeline.md), [Instructions](agents.md), [Reference pages](documentation.md), [Rules](rules.md) |
+| **Settings** | Keys, banks, GitHub, Moodle, display and the expert settings (desktop app). | [Settings](settings.md), [Setup](setup.md) |
+
+## What comes next, on every page
+
+Every page says what comes next. A page has at most one filled button, the step you most likely want. When something has just finished, a **Next** bar appears with the step after it.
+
+## The chat
+
+The chat is on the right of every page. It stays a narrow rail until you open it, except on the pages where you work with the AI (a question being written with the AI, a plan, a batch), where it is open.
+
+- There is one conversation per browser tab. **New chat** starts another, and earlier conversations are under the chat's **…** menu.
+- The assistant sees which page is on your screen when you send your next message. It moves the screen only when you ask.
+- A conversation that has ended stays behind when you open a page about something else, and the chat starts fresh there. One still running or waiting follows you, and its head says what it is about.
+
+## The map of the app (?)
+
+**?** at the top right opens a short map of the app: what it does and where things are. In the desktop app you first see it on Setup's last step; in a browser, it opens by itself the first time you open a bank. From the map, **Help for this page** opens this documentation at the page you are on.
+
+## Words in the app
+
+Rest the pointer on a dotted word, or on a word alone in a button, label or heading, to see its meaning in one line. All of them are in the [Glossary](../glossary.md).

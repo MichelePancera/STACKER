@@ -1,0 +1,17 @@
+{
+ "label": "trial2-sonnet",
+ "effort": "medium",
+ "without_new_facts": false,
+ "results": [
+  {
+   "case": "C7",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La build passa, ma c'è un problema da correggere prima di approvare.\n\n**Il campo (a) si apre già compilato con `(n+1)^2`.** Nel XML il `syntaxhint` è `(n+1)^2`, cioè proprio la risposta. Lo studente non deve più fare nulla, quindi (a) non verifica più niente. Va tolto, lasciando il campo vuoto.\n\nIl resto è in linea con il piano:\n- **(a)**:\n  - `(n+1)^2` e `(n+1)(n+1)` danno 1.\n  - La forma sviluppata dà 0,5 con il feedback previsto.\n  - Le altre risposte danno 0 e ricevono il richiamo al quadrato del binomio.\n- **(b)**:\n  - Il punteggio è 1 − distanza/7, e sotto 0,5 diventa 0.\n  - Il distrattore `d1` è presente, con il suo feedback sul ragionamento circolare.\n  - I blocchi sono mescolati.\n  - La soluzione guidata spiega perché si somma 2n+1.\n- **Percorsi mai provati**: la risposta vuota in (b), e il ramo in cui `(n+1)(n+1)` ha FacForm vero ma AlgEquiv falso, che in pratica non si raggiunge.\n- **Distrattore e feedback**: il feedback sul distrattore compare solo se il punteggio è ≥ 0. Qui va bene, perché il test è sempre vero.\n\nPropongo di rifiutare questa versione e chiedere all'Author di svuotare il `syntaxhint` di ans1, senza altre modifiche. Procedo così?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.085706,
+   "seconds": 8.5
+  }
+ ]
+}

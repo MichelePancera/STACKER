@@ -1,0 +1,40 @@
+/* The starting page: the app's own tokens (webapp/web/src/styles/tokens.css), the few it needs. */
+:root {
+  --bg: #f4f6f6; --surface: #ffffff; --ink: #15232a; --muted: #4c5b61; --border: #d3dcdc;
+  --accent: #0b6b6b; --accent-hover: #085757; --on-accent: #ffffff; --focus: #0b6b6b;
+  --danger: #b0261c; --danger-soft: #fce7e4;
+  --font-ui: "IBM Plex Sans", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1517; --surface: #172024; --ink: #e4ebeb; --muted: #a2b1b5; --border: #2a373c;
+    --accent: #4fb7b0; --accent-hover: #6cc7c1; --on-accent: #052020; --focus: #6cc7c1;
+    --danger: #f28c82; --danger-soft: #371a17;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.5rem var(--font-ui); }
+.bar { height: 56px; display: flex; align-items: center; padding: 0 24px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.brand { font-weight: 600; }
+.page { max-width: 640px; margin: 64px auto; padding: 0 16px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 24px; display: grid; gap: 12px; }
+.card--error { border-left: 4px solid var(--danger); }
+.card[hidden], [hidden] { display: none !important; }
+h1 { font-size: 1.125rem; line-height: 1.625rem; margin: 0; }
+p { margin: 0; }
+.row { display: flex; align-items: center; gap: 10px; }
+.muted { color: var(--muted); }
+.small { font-size: .875rem; line-height: 1.25rem; }
+.mono { font-family: var(--font-mono); overflow-wrap: anywhere; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { font: inherit; font-weight: 500; min-height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); cursor: pointer; }
+.btn:hover { border-color: var(--muted); }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn--primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }

@@ -1,0 +1,43 @@
+QUESTIONTEXT:
+<p>Find the intersection point of the following two lines. If the lines intersect, give your answer as a list \([x, y]\). If the lines are parallel and do not intersect, type <code>none</code>.</p>
+<p>\[ y = {@line1_expr@} \]</p>
+<p>\[ y = {@line2_expr@} \]</p>
+<p>Intersection point: [[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]</p>
+
+QUESTIONVARIABLES:
+case: rand(4);
+m1: rand_with_prohib(-5, 5, [0]);
+c1: rand_with_prohib(-5, 5, [0]);
+m2: if case = 0 then m1 else rand_with_prohib(-5, 5, [0, m1]);
+c2: if case = 0 then rand_with_prohib(-5, 5, [0, c1]) else rand_with_prohib(-5, 5, [0]);
+parallel_p: is(case = 0);
+x_int: if parallel_p then 0 else ratsimp((c2 - c1) / (m1 - m2));
+y_int: if parallel_p then 0 else ratsimp(m1 * x_int + c1);
+line1_expr: m1*x + c1;
+line2_expr: m2*x + c2;
+ta: if parallel_p then none else [x_int, y_int];
+step1_eq: line1_expr = line2_expr;
+
+GENERALFEEDBACK:
+[[if test="parallel_p"]]
+<p>The two lines have the same slope \(m = {@m1@}\) but different \(y\)-intercepts (\(c_1 = {@c1@}\), \(c_2 = {@c2@}\)), so they are parallel and do not intersect.</p>
+[[else]]
+<p>To find the intersection point, solve the equations simultaneously by setting them equal:</p>
+<p>\[ {@step1_eq@} \]</p>
+<p>Rearranging to isolate \(x\):</p>
+<p>\[ {@m1@}x - {@m2@}x = {@c2@} - {@c1@} \]</p>
+<p>\[ x = {@x_int@} \]</p>
+<p>Substituting \(x = {@x_int@}\) back into the first equation:</p>
+<p>\[ y = {@m1@}({@x_int@}) + {@c1@} = {@y_int@} \]</p>
+<p>Therefore the intersection point is \([{@x_int@}, {@y_int@}]\).</p>
+[[/if]]
+
+QUESTIONNOTE:
+{@line1_expr@}, {@line2_expr@} — {@if parallel_p then "parallel" else "intersecting"@}
+
+INPUT ans1:
+TYPE: algebraic
+TANS: ta
+ANSWERTEST: AlgEquiv
+FORBIDFLOAT: 1
+ALLOWWORDS: none

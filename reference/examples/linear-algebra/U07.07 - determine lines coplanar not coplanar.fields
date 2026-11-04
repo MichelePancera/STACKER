@@ -1,0 +1,207 @@
+QUESTIONTEXT:
+<p>[[lang code='it']]Si considerino le due rette \( r \) e \( s \) in \( A^3(\mathbb{R}) \), ciascuna data come sistema di due equazioni cartesiane:[[/lang]][[lang code='en']]Consider the two lines \( r \) and \( s \) in \( A^3(\mathbb{R}) \), each given as a system of two Cartesian equations:[[/lang]]</p>
+<p>\[ r: \begin{cases} {@eq1_r@} \\ {@eq2_r@} \end{cases} \qquad s: \begin{cases} {@eq1_s@} \\ {@eq2_s@} \end{cases} \]</p>
+<p><b>1.</b> [[lang code='it']]Risolvendo ciascun sistema, ricavare un vettore direzione e un punto per ciascuna retta.[[/lang]][[lang code='en']]By solving each system, read off a direction vector and a point for each line.[[/lang]]</p>
+<p>[[lang code='it']]Vettore direzione di \( r \):[[/lang]][[lang code='en']]Direction vector of \( r \):[[/lang]] [[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]] &nbsp; [[lang code='it']]Un punto su \( r \):[[/lang]][[lang code='en']]A point on \( r \):[[/lang]] [[input:ans2]] [[validation:ans2]] [[feedback:prt_ans2]]</p>
+<p>[[lang code='it']]Vettore direzione di \( s \):[[/lang]][[lang code='en']]Direction vector of \( s \):[[/lang]] [[input:ans3]] [[validation:ans3]] [[feedback:prt_ans3]] &nbsp; [[lang code='it']]Un punto su \( s \):[[/lang]][[lang code='en']]A point on \( s \):[[/lang]] [[input:ans4]] [[validation:ans4]] [[feedback:prt_ans4]]</p>
+<p>[[lang code='it']](È accettato qualunque multiplo scalare non nullo di un vettore direzione, e qualunque punto sulla retta.)[[/lang]][[lang code='en']](Any nonzero scalar multiple of a direction vector, and any point on the line, is accepted.)[[/lang]]</p>
+<p><b>2.</b> [[lang code='it']]Sono \( r \) e \( s \) complanari?[[/lang]][[lang code='en']]Are \( r \) and \( s \) coplanar?[[/lang]] [[input:ans5]] [[validation:ans5]] [[feedback:prt_ans5]]</p>
+<p><b>3.</b> [[lang code='it']]Sono \( r \) e \( s \) parallele?[[/lang]][[lang code='en']]Are \( r \) and \( s \) parallel?[[/lang]] [[input:ans6]] [[validation:ans6]] [[feedback:prt_ans6]]</p>
+<p><b>4.</b> [[lang code='it']]Si intersecano \( r \) e \( s \)?[[/lang]][[lang code='en']]Do \( r \) and \( s \) intersect?[[/lang]] [[input:ans7]] [[validation:ans7]] [[feedback:prt_ans7]]</p>
+
+QUESTIONVARIABLES:
+cross3(p,q) := [p[2]*q[3]-p[3]*q[2], p[3]*q[1]-p[1]*q[3], p[1]*q[2]-p[2]*q[1]];
+/* Line r as two Cartesian equations. */
+a1r: rand(3)+2;  a2r: rand(3)+2;
+eq1_r: a1r*x + 3*y - z = 0;
+eq2_r: 5*x + a2r*z - 2 = 0;
+sol_r: solve([eq1_r, eq2_r], [y, z])[1];
+y_r: rhs(sol_r[1]);  z_r: rhs(sol_r[2]);
+vrl: [1, ratsimp(diff(y_r,x)), ratsimp(diff(z_r,x))];
+Pl: [0, ratsimp(at(y_r,[x=0])), ratsimp(at(z_r,[x=0]))];
+/* Line s as two Cartesian equations. */
+b1s: rand(3)+3;  b2s: rand(5)+2;
+eq1_s: 3*x - b1s*y + 3*z - 1 = 0;
+eq2_s: 5*x + b2s*z + 1 = 0;
+sol_s: solve([eq1_s, eq2_s], [y, z])[1];
+y_s: rhs(sol_s[1]);  z_s: rhs(sol_s[2]);
+vsl: [1, ratsimp(diff(y_s,x)), ratsimp(diff(z_s,x))];
+Ql: [0, ratsimp(at(y_s,[x=0])), ratsimp(at(z_s,[x=0]))];
+/* Display vectors as columns. */
+vr: transpose(matrix(vrl));   vs: transpose(matrix(vsl));
+point_P: transpose(matrix(Pl));  point_Q: transpose(matrix(Ql));
+triple: determinant(matrix(vrl, vsl, Ql-Pl));
+par_true: is(cross3(vrl,vsl) = [0,0,0]);
+cop_true: is(ratsimp(triple) = 0);
+int_true: cop_true and not par_true;
+cop_opts: [[cop_yes, cop_true, castext("[[lang code='it']]complanari[[/lang]][[lang code='en']]coplanar[[/lang]]")], [cop_no, not cop_true, castext("[[lang code='it']]non complanari[[/lang]][[lang code='en']]not coplanar[[/lang]]")]];
+par_opts: [[par_yes, par_true, castext("[[lang code='it']]parallele[[/lang]][[lang code='en']]parallel[[/lang]]")], [par_no, not par_true, castext("[[lang code='it']]non parallele[[/lang]][[lang code='en']]not parallel[[/lang]]")]];
+int_opts: [[int_yes, int_true, castext("[[lang code='it']]si intersecano[[/lang]][[lang code='en']]they intersect[[/lang]]")], [int_no, not int_true, castext("[[lang code='it']]non si intersecano[[/lang]][[lang code='en']]they do not intersect[[/lang]]")]];
+ta5: first(mcq_correct(cop_opts));
+ta6: first(mcq_correct(par_opts));
+ta7: first(mcq_correct(int_opts));
+
+GENERALFEEDBACK:
+<p><strong>[[lang code='it']]Svolgimento[[/lang]][[lang code='en']]Worked solution[[/lang]]</strong></p>
+<p>[[lang code='it']]Risolvendo ciascun sistema (per \(y,z\) in funzione di \(x\), ponendo poi \(x=t\)) si ottengono un vettore direzione e un punto:[[/lang]][[lang code='en']]Solving each system (for \(y,z\) in terms of \(x\), then setting \(x=t\)) gives a direction vector and a point:[[/lang]]
+\[ v_r = {@vr@},\ P = {@point_P@}; \qquad v_s = {@vs@},\ Q = {@point_Q@}. \]</p>
+<p><b>[[lang code='it']]Complanari?[[/lang]][[lang code='en']]Coplanar?[[/lang]]</b> [[lang code='it']]\(\det\big(v_r\ |\ v_s\ |\ Q-P\big) = {@triple@}\), quindi le rette sono {@if cop_true then "complanari" else "non complanari (sghembe)"@}.[[/lang]][[lang code='en']]\(\det\big(v_r\ |\ v_s\ |\ Q-P\big) = {@triple@}\), so the lines are {@if cop_true then "coplanar" else "not coplanar (skew)"@}.[[/lang]]</p>
+<p><b>[[lang code='it']]Parallele?[[/lang]][[lang code='en']]Parallel?[[/lang]]</b> [[lang code='it']]\(v_r\times v_s = {@transpose(matrix(cross3(vrl,vsl)))@}\), quindi le rette sono {@if par_true then "parallele" else "non parallele"@}.[[/lang]][[lang code='en']]\(v_r\times v_s = {@transpose(matrix(cross3(vrl,vsl)))@}\), so the lines are {@if par_true then "parallel" else "not parallel"@}.[[/lang]]</p>
+<p><b>[[lang code='it']]Si intersecano?[[/lang]][[lang code='en']]Intersect?[[/lang]]</b> [[lang code='it']]Rette distinte si intersecano se e solo se sono complanari e non parallele, quindi qui esse {@if int_true then "si intersecano" else "non si intersecano"@}.[[/lang]][[lang code='en']]Distinct lines intersect iff they are coplanar and not parallel, so here they {@if int_true then "do intersect" else "do not intersect"@}.[[/lang]]</p>
+
+QUESTIONNOTE:
+\(v_r={@vr@}, v_s={@vs@}\); triple\(={@triple@}\); coplanar:{@cop_true@}, parallel:{@par_true@}, intersect:{@int_true@}
+
+INPUT ans1:
+TYPE: matrix
+TANS: vr
+ANSWERTEST: AlgEquiv
+BOXSIZE: 5
+
+INPUT ans2:
+TYPE: matrix
+TANS: point_P
+ANSWERTEST: AlgEquiv
+BOXSIZE: 5
+
+INPUT ans3:
+TYPE: matrix
+TANS: vs
+ANSWERTEST: AlgEquiv
+BOXSIZE: 5
+
+INPUT ans4:
+TYPE: matrix
+TANS: point_Q
+ANSWERTEST: AlgEquiv
+BOXSIZE: 5
+
+INPUT ans5:
+TYPE: dropdown
+TANS: cop_opts
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+
+INPUT ans6:
+TYPE: dropdown
+TANS: par_opts
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+
+INPUT ans7:
+TYPE: dropdown
+TANS: int_opts
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+
+PRT prt_ans1:
+FEEDBACKVARIABLES:
+d: is([ans1[1,1],ans1[2,1],ans1[3,1]] # [0,0,0]) and is(ratsimp(cross3([ans1[1,1],ans1[2,1],ans1[3,1]], vrl)) = [0,0,0]);
+NODE 0:
+SANS: d
+TANS: true
+FALSEFEEDBACK: [[lang code='it']]<p>Un vettore direzione di \(r\) è un qualunque multiplo non nullo di \(v_r={@vr@}\).</p>[[/lang]][[lang code='en']]<p>A direction vector of \(r\) is any nonzero multiple of \(v_r={@vr@}\).</p>[[/lang]]
+
+PRT prt_ans2:
+FEEDBACKVARIABLES:
+p: is(ratsimp(cross3([ans2[1,1],ans2[2,1],ans2[3,1]] - Pl, vrl)) = [0,0,0]);
+NODE 0:
+SANS: p
+TANS: true
+FALSEFEEDBACK: [[lang code='it']]<p>Il tuo punto non giace su \(r\); ad esempio \({@point_P@}\) lo fa.</p>[[/lang]][[lang code='en']]<p>Your point does not lie on \(r\); e.g. \({@point_P@}\) does.</p>[[/lang]]
+
+PRT prt_ans3:
+FEEDBACKVARIABLES:
+d: is([ans3[1,1],ans3[2,1],ans3[3,1]] # [0,0,0]) and is(ratsimp(cross3([ans3[1,1],ans3[2,1],ans3[3,1]], vsl)) = [0,0,0]);
+NODE 0:
+SANS: d
+TANS: true
+FALSEFEEDBACK: [[lang code='it']]<p>Un vettore direzione di \(s\) è un qualunque multiplo non nullo di \(v_s={@vs@}\).</p>[[/lang]][[lang code='en']]<p>A direction vector of \(s\) is any nonzero multiple of \(v_s={@vs@}\).</p>[[/lang]]
+
+PRT prt_ans4:
+FEEDBACKVARIABLES:
+p: is(ratsimp(cross3([ans4[1,1],ans4[2,1],ans4[3,1]] - Ql, vsl)) = [0,0,0]);
+NODE 0:
+SANS: p
+TANS: true
+FALSEFEEDBACK: [[lang code='it']]<p>Il tuo punto non giace su \(s\).</p>[[/lang]][[lang code='en']]<p>Your point does not lie on \(s\).</p>[[/lang]]
+
+PRT prt_ans5:
+FEEDBACKVARIABLES:
+svr: [ans1[1,1],ans1[2,1],ans1[3,1]];
+svs: [ans3[1,1],ans3[2,1],ans3[3,1]];
+sP: [ans2[1,1],ans2[2,1],ans2[3,1]];
+sQ: [ans4[1,1],ans4[2,1],ans4[3,1]];
+s_cop: is(ratsimp(determinant(matrix(svr,svs,sQ-sP))) = 0);
+s_cop_val: if s_cop then cop_yes else cop_no;
+NODE 0:
+TANS: ta5
+FALSENEXT: 1
+NODE 1:
+TANS: s_cop_val
+TRUESCORE: 0.5
+TRUEFEEDBACK: [[lang code='it']]<p>Coerente con i vettori che hai fornito, ma quelli non erano corretti — credito parziale.</p>[[/lang]][[lang code='en']]<p>Consistent with the vectors you gave, but those were not correct — partial credit.</p>[[/lang]]
+
+PRT prt_ans6:
+FEEDBACKVARIABLES:
+svr: [ans1[1,1],ans1[2,1],ans1[3,1]];
+svs: [ans3[1,1],ans3[2,1],ans3[3,1]];
+s_par: is(ratsimp(cross3(svr,svs)) = [0,0,0]);
+s_par_val: if s_par then par_yes else par_no;
+NODE 0:
+TANS: ta6
+FALSENEXT: 1
+NODE 1:
+TANS: s_par_val
+TRUESCORE: 0.5
+TRUEFEEDBACK: [[lang code='it']]<p>Coerente con i vettori direzione che hai fornito, ma quelli non erano corretti — credito parziale.</p>[[/lang]][[lang code='en']]<p>Consistent with the direction vectors you gave, but those were not correct — partial credit.</p>[[/lang]]
+
+PRT prt_ans7:
+FEEDBACKVARIABLES:
+svr: [ans1[1,1],ans1[2,1],ans1[3,1]];
+svs: [ans3[1,1],ans3[2,1],ans3[3,1]];
+sP: [ans2[1,1],ans2[2,1],ans2[3,1]];
+sQ: [ans4[1,1],ans4[2,1],ans4[3,1]];
+s_par: is(ratsimp(cross3(svr,svs)) = [0,0,0]);
+s_cop: is(ratsimp(determinant(matrix(svr,svs,sQ-sP))) = 0);
+s_int_val: if (s_cop and not s_par) then int_yes else int_no;
+NODE 0:
+TANS: ta7
+FALSENEXT: 1
+NODE 1:
+TANS: s_int_val
+TRUESCORE: 0.5
+TRUEFEEDBACK: [[lang code='it']]<p>Coerente con i dati che hai fornito, ma quei dati non erano corretti — credito parziale.</p>[[/lang]][[lang code='en']]<p>Consistent with the data you gave, but that data was not correct — partial credit.</p>[[/lang]]
+
+QTEST 1:
+DESCRIPTION: All parts correct
+INPUT ans1: vr
+INPUT ans2: point_P
+INPUT ans3: vs
+INPUT ans4: point_Q
+INPUT ans5: ta5
+INPUT ans6: ta6
+INPUT ans7: ta7
+EXPECT prt_ans1: NODE0-T
+EXPECT prt_ans2: NODE0-T
+EXPECT prt_ans3: NODE0-T
+EXPECT prt_ans4: NODE0-T
+EXPECT prt_ans5: NODE0-T
+EXPECT prt_ans6: NODE0-T
+EXPECT prt_ans7: NODE0-T
+
+QTEST 2:
+DESCRIPTION: Scaled direction and another point on the line - accepted
+INPUT ans1: ev(3*vr, simp)
+INPUT ans2: ev(point_P + vr, simp)
+EXPECT prt_ans1: NODE0-T
+EXPECT prt_ans2: NODE0-T
+
+QTEST 3:
+DESCRIPTION: Correct data, wrong coplanarity conclusion - no follow-through credit
+INPUT ans1: vr
+INPUT ans3: vs
+INPUT ans2: point_P
+INPUT ans4: point_Q
+INPUT ans5: ev(if cop_true then cop_no else cop_yes, simp)
+EXPECT prt_ans5: NODE1-F

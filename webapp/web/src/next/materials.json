@@ -1,0 +1,6 @@
+{
+  "_about": "Your materials (pages/MaterialsPage.tsx), under Questions. Adding files is the page's own button (Add files). Once a file is in, a Next bar offers the step it is for: a question written with the AI from it (one file: that file already picked on New question).",
+
+  "added_one": { "ends": true, "say": "“{file}” is in your materials.", "primary": "write_with_ai" },
+  "added_some": { "ends": true, "say": "{count} files are in your materials.", "primary": "write_with_ai" }
+}

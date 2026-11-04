@@ -1,0 +1,4 @@
+# Only to build the desktop app's server (packaging/build_server.py), not to run the project.
+pyinstaller==6.22.3
+# The help the app carries (tools/build_docs.py, run by build_app.py).
+-r ../documentation/requirements.txt

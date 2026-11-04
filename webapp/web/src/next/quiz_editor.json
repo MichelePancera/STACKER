@@ -1,0 +1,23 @@
+{
+  "_about": "The quiz editor's states (pages/QuizEditor.tsx; New quiz shares this file, pages.json 'next'; docs/ui_restructure.md 2.4 P14, 8.9). Moodle's form: the head only says what saving does; the form's own Make the quiz / Save the change is its one filled button, and Cancel goes back where you came from. After a save the quiz's page opens with its Next bar (next/quiz.json 'saved').",
+
+  "new": {
+    "ends": false,
+    "say": "Saving makes a draft of the quiz, not in your bank yet: you add it to your bank from its page."
+  },
+
+  "new_from_ticked": {
+    "ends": false,
+    "say": "It starts with the questions you ticked. Saving makes a draft of the quiz, not in your bank yet: you add it to your bank from its page."
+  },
+
+  "change": {
+    "ends": false,
+    "say": "Saving makes a draft of your change. Your bank keeps the quiz as it is until you add the change."
+  },
+
+  "change_draft": {
+    "ends": false,
+    "say": "This quiz has a draft not in your bank yet: saving adds your change to it."
+  }
+}

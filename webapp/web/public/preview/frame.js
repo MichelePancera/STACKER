@@ -1,0 +1,271 @@
+/*
+ * The student preview's frame: shows one STACK render reply with working answer
+ * boxes, live validation and Check. Ported from the dev UI's vendored client
+ * (ui/preview_assets/stackapicalls.js: send, validate, answer) and its "Fill in
+ * correct responses" and "Start again" (ui/interactive_preview.py).
+ *
+ * It runs sandboxed, with no origin of its own, so it never calls the server:
+ * every request goes to the page that holds it (window.parent) by postMessage,
+ * and only these messages are understood:
+ *   to the page:  ready · height {px} · shown · validate {showId, inputName, answers} · grade {showId, answers}
+ *   from the page: show {reply, seed, showId, prefix} · validated {showId, inputName, reply} · graded {showId, reply} · failed {message}
+ * A request names the render it was made on (showId); the page grades with that render's
+ * variant and language, and its reply comes back with the same showId.
+ */
+"use strict";
+(function () {
+  var stage = document.getElementById("stage");
+  var current = null; // { reply, seed, inputs: [names], prefix }
+  var timers = {};
+  var latest = 0; // the newest "show": an older one still typesetting is dropped, never swapped in
+
+  function tell(message) { window.parent.postMessage(message, "*"); }
+
+  // --- Height: the page sizes the frame to its content ------------------------------
+  var lastHeight = 0;
+  function sendHeight() {
+    var px = Math.ceil(document.documentElement.scrollHeight);
+    if (px !== lastHeight) { lastHeight = px; tell({ type: "height", px: px }); }
+  }
+  if (window.ResizeObserver) new ResizeObserver(sendHeight).observe(document.body);
+  document.addEventListener("toggle", sendHeight, true);
+
+  // --- MathJax, when it has loaded ---------------------------------------------------
+  function typeset(el, then) {
+    if (window.MathJax && MathJax.Hub) MathJax.Hub.Queue(["Typeset", MathJax.Hub, el], then || function () {});
+    else if (then) then();
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  // Plot names in STACK's HTML become the URLs the server serves them from.
+  function withAssets(html, assets) {
+    var out = String(html || "");
+    Object.keys(assets || {}).forEach(function (name) { out = out.split(name).join(assets[name]); });
+    return out;
+  }
+
+  // [[feedback:prt1]] becomes the place a tree's feedback appears after Check.
+  function feedbackSlots(html) {
+    return String(html || "").replace(/\[\[feedback:([\w]+)\]\]/g, function (_, prt) {
+      return '<div class="prt-feedback" data-feedback="' + esc(prt) + '"></div>';
+    });
+  }
+
+  // --- Show a render reply --------------------------------------------------------------
+  function show(reply, seed, showId, prefix) {
+    var mine = ++latest;
+    var inputs = reply.questioninputs || {};
+    var names = Object.keys(inputs);
+    var html = String(reply.questionrender || "");
+    names.forEach(function (name) {
+      html = html.split("[[input:" + name + "]]").join(inputs[name].render || "");
+      html = html.split("[[validation:" + name + "]]").join('<div class="stack-validation" data-validation="' + esc(name) + '" aria-live="polite" hidden></div>');
+    });
+    html = feedbackSlots(withAssets(html, reply.questionassets));
+    var solution = feedbackSlots(withAssets(reply.questionsamplesolutiontext, reply.questionassets));
+
+    var next = document.createElement("div");
+    next.className = "frame-content";
+    next.innerHTML =
+      '<div class="que" lang="' + esc(reply.questionlang || "") + '">' + html + "</div>" +
+      '<div class="specific" hidden></div>' +
+      '<div class="check-row"><button type="button" class="btn" data-do="check">Check</button><span class="mark" role="status"></span></div>' +
+      '<p class="validity" role="alert" hidden></p>' +
+      '<div class="row small"><button type="button" class="btn btn--quiet btn--sm" data-do="fill">Fill in correct answers</button>' +
+      '<button type="button" class="btn btn--quiet btn--sm" data-do="reset">Start again</button></div>' +
+      (solution.trim() ? '<details class="fold"><summary>Worked solution <span class="fold__sum">what students see after answering</span></summary><div class="fold__body que">' + solution + "</div></details>" : "") +
+      teacherView(reply, seed, names);
+
+    // The new question is built and typeset out of sight, then swapped in: no flash.
+    next.style.position = "absolute"; next.style.visibility = "hidden"; next.style.left = "0"; next.style.right = "0";
+    stage.appendChild(next);
+    typeset(next, function () {
+      if (mine !== latest) { if (next.parentNode) stage.removeChild(next); return; }
+      Array.prototype.slice.call(stage.children).forEach(function (old) { if (old !== next) stage.removeChild(old); });
+      next.style.position = ""; next.style.visibility = ""; next.style.left = ""; next.style.right = "";
+      next.setAttribute("data-shown", "");
+      next.setAttribute("data-seed", String(seed));
+      current = { reply: reply, seed: seed, inputs: names, prefix: prefix, showId: showId };
+      // The interactive parts (JSXGraph, Parsons) start once the question is on the page (stackjs.js).
+      StackJs.forget();
+      StackJs.create(reply.iframes, next, widgetChanged);
+      wire(next);
+      sendHeight();
+      tell({ type: "shown" });
+    });
+  }
+
+  // A widget showed, hid or resized part of the question: typeset it, and the frame's height follows.
+  function widgetChanged(el) { typeset(el, sendHeight); }
+
+  // The teacher's view: the variant number, the note, and the teacher's answers as typed.
+  function teacherView(reply, seed, names) {
+    var rows = names.filter(function (n) { return n !== "remember"; }).map(function (name) {
+      var sample = (reply.questioninputs[name] || {}).samplesolution || {};
+      var typed = Object.keys(sample).filter(function (k) { return !/_val$/.test(k); }).map(function (k) { return sample[k]; }).join(", ");
+      return "<tr><th scope=\"row\"><code>" + esc(name) + "</code></th><td><code>" + esc(typed) + "</code></td></tr>";
+    }).join("");
+    var note = reply.questionnote ? "<dt>Question note</dt><dd>" + reply.questionnote + "</dd>" : "";
+    return '<details class="fold"><summary>Teacher\'s view <span class="fold__sum">variant number, note and the teacher\'s answers</span></summary><div class="fold__body">' +
+      '<dl class="kv small"><dt>Variant number</dt><dd>' + esc(seed) + "</dd>" + note + "</dl>" +
+      (rows ? '<table class="teacher-table"><caption class="sr-only">Teacher\'s answers</caption><thead><tr><th scope="col">Answer box</th><th scope="col">Teacher\'s answer</th></tr></thead><tbody>' + rows + "</tbody></table>" : "") +
+      "</div></details>";
+  }
+
+  function fields(root) {
+    if (!current) return [];
+    return Array.prototype.slice.call(root.querySelectorAll(".que input, .que select, .que textarea")).filter(function (el) {
+      var name = el.getAttribute("name") || "";
+      // STACK names each field <prefix><input>[_sub_r_c | _n]; its display-only copies end in _val.
+      return name.indexOf(current.prefix) === 0 && !/_val$/.test(name);
+    });
+  }
+
+  // Which input a field belongs to: the longest input name its key starts with.
+  function inputOf(key) {
+    var best = "";
+    current.inputs.forEach(function (n) { if (key.indexOf(n) === 0 && n.length > best.length) best = n; });
+    return best;
+  }
+
+  function answers(root) {
+    var out = {};
+    fields(root).forEach(function (el) {
+      var key = el.getAttribute("name").slice(current.prefix.length);
+      if ((el.type === "checkbox" || el.type === "radio") && !el.checked) return;
+      out[key] = el.value;
+    });
+    return out;
+  }
+
+  function wire(root) {
+    fields(root).forEach(function (el) {
+      var handler = function () {
+        var key = el.getAttribute("name").slice(current.prefix.length);
+        var input = inputOf(key);
+        clearTimeout(timers[input]);
+        // Validation waits for a pause in typing, as Moodle's does.
+        timers[input] = setTimeout(function () { tell({ type: "validate", showId: current.showId, inputName: input, answers: answers(root) }); }, 800);
+      };
+      el.addEventListener("input", handler);
+      el.addEventListener("change", handler);
+    });
+    root.querySelector('[data-do="check"]').addEventListener("click", function () {
+      clearMarks(root, false);
+      root.querySelector(".mark").textContent = "Checking…";
+      tell({ type: "grade", showId: current.showId, answers: answers(root) });
+    });
+    root.querySelector('[data-do="fill"]').addEventListener("click", function () { fillCorrect(root); });
+    root.querySelector('[data-do="reset"]').addEventListener("click", function () { startAgain(root); });
+  }
+
+  function fillCorrect(root) {
+    var inputs = current.reply.questioninputs || {};
+    Object.keys(inputs).forEach(function (name) {
+      var sample = inputs[name].samplesolution;
+      if (name === "remember" || !sample) return;
+      Object.keys(sample).forEach(function (field) {
+        if (/_val$/.test(field)) return;
+        // An empty field name means the input itself (seen on numerical inputs, 2026-09-29).
+        var els = root.querySelectorAll('[name="' + CSS.escape(current.prefix + (field === "" ? name : field)) + '"]');
+        Array.prototype.forEach.call(els, function (el) {
+          if (el.type === "checkbox" || el.type === "radio") el.checked = String(el.value) === String(sample[field]);
+          else el.value = sample[field];
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true })); // a widget bound to the box follows it
+        });
+      });
+    });
+  }
+
+  function clearMarks(root, alsoValidation) {
+    root.querySelectorAll("[data-feedback]").forEach(function (el) { el.innerHTML = ""; });
+    var specific = root.querySelector(".specific"); specific.innerHTML = ""; specific.hidden = true;
+    root.querySelector(".mark").innerHTML = "";
+    var validity = root.querySelector(".validity"); validity.textContent = ""; validity.hidden = true;
+    if (alsoValidation) root.querySelectorAll("[data-validation]").forEach(function (el) { el.innerHTML = ""; el.hidden = true; });
+  }
+
+  function startAgain(root) {
+    fields(root).forEach(function (el) {
+      if (el.type === "checkbox" || el.type === "radio") el.checked = false;
+      else if (el.tagName === "SELECT") el.selectedIndex = 0;
+      else el.value = "";
+    });
+    clearMarks(root, true);
+    // The widgets start afresh too: they don't read a box emptied behind their back.
+    StackJs.forget();
+    StackJs.create(current.reply.iframes, root, widgetChanged);
+    sendHeight();
+  }
+
+  // --- Replies from the page ----------------------------------------------------------
+  function validated(inputName, reply) {
+    var root = stage.firstElementChild;
+    var slot = root && root.querySelector('[data-validation="' + CSS.escape(inputName) + '"]');
+    if (!slot) return;
+    slot.innerHTML = reply.validation || "";
+    slot.hidden = !reply.validation;
+    StackJs.create(reply.iframes, slot, widgetChanged);
+    typeset(slot, sendHeight);
+  }
+
+  function graded(reply) {
+    var root = stage.firstElementChild;
+    if (!root) return;
+    var mark = root.querySelector(".mark");
+    if (!reply.isgradable) {
+      mark.textContent = "";
+      var validity = root.querySelector(".validity");
+      validity.textContent = "Please enter valid answers for all parts of the question.";
+      validity.hidden = false;
+      sendHeight();
+      return;
+    }
+    var weights = reply.scoreweights || { total: 1 };
+    var total = Number(weights.total || 1);
+    var score = Number(reply.score || 0) * total;
+    var fraction = total ? score / total : 0;
+    var verdict = fraction >= 0.9999 ? ["Correct", "success"] : fraction > 0 ? ["Partially correct", "warning"] : ["Incorrect", "danger"];
+    mark.innerHTML = "<b>Mark " + score.toFixed(2) + " out of " + total.toFixed(2) + '</b> <span class="badge badge--' + verdict[1] + '">' + verdict[0] + "</span>";
+    var assets = reply.gradingassets || {};
+    if (reply.specificfeedback) {
+      var specific = root.querySelector(".specific");
+      specific.innerHTML = feedbackSlots(withAssets(reply.specificfeedback, assets));
+      specific.hidden = false;
+    }
+    var prts = reply.prts || {};
+    Object.keys(prts).forEach(function (prt) {
+      var slot = root.querySelector('[data-feedback="' + CSS.escape(prt) + '"]');
+      if (!slot) return;
+      var marks = "";
+      if (reply.scores && reply.scores[prt] !== undefined && weights[prt] !== undefined) {
+        marks = "<div class=\"prt-marks\">Marks for this submission: " + (reply.scores[prt] * weights[prt] * total).toFixed(2) +
+          " / " + (weights[prt] * total).toFixed(2) + ".</div>";
+      }
+      slot.innerHTML = withAssets(prts[prt], assets) + marks;
+    });
+    StackJs.create(reply.iframes, root, widgetChanged);
+    typeset(root, sendHeight);
+  }
+
+  window.addEventListener("message", function (event) {
+    if (event.source !== window.parent) return;
+    var m = event.data || {};
+    if (m.type === "show" && m.reply) show(m.reply, m.seed, m.showId, String(m.prefix || ""));
+    // A reply for a render no longer on screen (a new variant swapped in meanwhile) is dropped.
+    else if (m.type === "validated" && current && m.showId === current.showId) validated(String(m.inputName || ""), m.reply || {});
+    else if (m.type === "graded" && current && m.showId === current.showId) graded(m.reply || {});
+    else if (m.type === "failed") {
+      var root = stage.firstElementChild;
+      if (root) { root.querySelector(".mark").textContent = m.message || "That didn't work."; sendHeight(); }
+    }
+  });
+
+  tell({ type: "ready" });
+})();

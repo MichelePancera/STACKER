@@ -1,0 +1,67 @@
+{
+  "name": "stack-authoring-desktop",
+  "productName": "STACK Authoring",
+  "version": "0.1.2",
+  "private": true,
+  "description": "The desktop shell: starts the local server and opens the app's window (docs/desktop_plan.md, step 5).",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"tests/*.test.js\""
+  },
+  "devDependencies": {
+    "electron": "44.7.0",
+    "electron-builder": "26.15.3"
+  },
+  "build": {
+    "appId": "stack-authoring.desktop",
+    "productName": "STACK Authoring",
+    "directories": {
+      "output": "../packaging/build/app",
+      "buildResources": "installer"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../packaging/build/dist/stack-authoring-server",
+        "to": "server"
+      }
+    ],
+    "electronLanguages": [
+      "en-US",
+      "it"
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "installer/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "include": "installer/installer.nsh",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "STACK Authoring",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "STACK-Authoring-Setup-${version}.exe"
+    }
+  }
+}

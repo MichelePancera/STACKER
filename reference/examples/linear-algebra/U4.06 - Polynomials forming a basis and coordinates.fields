@@ -1,0 +1,603 @@
+QUESTIONTEXT:
+<p>
+[[lang code='it']]
+Considera i seguenti polinomi
+\[
+P_{1} = 1+t , \quad P_{2} = 1+2t+t^2, \quad P_{3} = t-t^2 \in \mathbb{R}[t]_{2}.
+\]
+[[/lang]]
+
+[[lang code='en']]
+Consider the following polynomials
+\[
+P_{1} = 1+t , \quad P_{2} = 1+2t+t^2, \quad P_{3} = t-t^2 \in \mathbb{R}[t]_{2}.
+\]
+[[/lang]]
+</p>
+
+<p><strong>a) </strong> 
+[[lang code='it']]
+Completa gli spazi sottostanti e dimostra che \( \mathcal{B} = \{P_{1}, P_{2}, P_{3}\} \) è una base di \( \mathbb{R}[t]_{2} \).
+[[/lang]]
+
+[[lang code='en']]
+Fill in the blanks below and prove that \( \mathcal{B} = \{P_{1}, P_{2}, P_{3}\} \) is a basis of \( \mathbb{R}[t]_{2} \).
+[[/lang]]
+</p>
+
+<p>
+[[lang code='it']]
+Siano \(a,b,c \in \mathbb{R} \) tali che \( a P_{1} + b P_{2} + c P_{3} = 0\).
+[[/lang]]
+
+[[lang code='en']]
+Let \(a,b,c \in \mathbb{R} \) such that \( a P_{1} + b P_{2} + c P_{3} = 0\).
+[[/lang]]
+</p>
+
+<p>
+[[lang code='it']]
+Sostituendo le espressioni algebriche corrispondenti a \(P_{1}, P_{2}, P_{3}\), otteniamo:
+[[/lang]]
+
+[[lang code='en']]
+By substituting the algebraic expressions corresponding to \(P_{1}, P_{2}, P_{3}\), we get:
+[[/lang]]
+</p>
+
+<p>\( a(1+t) + b(1+2t+t^2) + c(t - t^2) = 0\)</p>
+
+<p>
+[[lang code='it']]
+da cui segue
+[[/lang]]
+
+[[lang code='en']]
+which implies:
+[[/lang]]
+</p>
+
+<p>
+[[input:ans1]] [[validation:ans1]] [[feedback:prt1]] \(=0\)
+</p>
+
+<p>
+[[lang code='it']]
+Dobbiamo quindi risolvere il seguente sistema:
+[[/lang]]
+
+[[lang code='en']]
+Then, we need to solve the following system:
+[[/lang]]
+</p>
+
+<p>
+[[input:ans_sys]] [[validation:ans_sys]] [[feedback:prt_sys]]
+</p>
+
+<p>
+[[lang code='it']]
+Quindi \( a =\)
+[[/lang]]
+
+[[lang code='en']]
+Thus \( a =\)
+[[/lang]]
+
+[[input:ans2]] [[validation:ans2]]
+
+[[lang code='it']]
+; \( b =\)
+[[/lang]]
+
+[[lang code='en']]
+; \( b =\)
+[[/lang]]
+
+[[input:ans3]] [[validation:ans3]]
+
+[[lang code='it']]
+; \( c =\)
+[[/lang]]
+
+[[lang code='en']]
+; \( c =\)
+[[/lang]]
+
+[[input:ans4]] [[validation:ans4]] [[feedback:prtA]]
+</p>
+
+<p>
+[[lang code='it']]
+Di conseguenza \( \mathcal{B} \) è formata da
+[[/lang]]
+
+[[lang code='en']]
+As a result \( \mathcal{B} \) is formed of
+[[/lang]]
+
+[[input:ans5]] [[validation:ans5]] [[feedback:prt5]]
+</p>
+
+<p>
+[[lang code='it']]
+Inoltre \( dim(\mathcal{B})=\)
+[[/lang]]
+
+[[lang code='en']]
+Further \( dim(\mathcal{B})=\)
+[[/lang]]
+
+[[input:ans6]] [[validation:ans6]]
+
+[[lang code='it']]
+e \(dim(\mathbb{R}[t]_{2}) =\)
+[[/lang]]
+
+[[lang code='en']]
+and \(dim(\mathbb{R}[t]_{2}) =\)
+[[/lang]]
+
+[[input:ans7]] [[validation:ans7]] [[feedback:prtB]]
+</p>
+
+<p>
+[[lang code='it']]
+Concludiamo che \( \mathcal{B} \) è una
+[[/lang]]
+
+[[lang code='en']]
+We conclude that \( \mathcal{B} \) is a
+[[/lang]]
+
+[[input:ans_basis]] [[validation:ans_basis]] [[feedback:prtBasis]]
+
+[[lang code='it']]
+di \( \mathbb{R}[t]_{2} \).
+[[/lang]]
+
+[[lang code='en']]
+of \( \mathbb{R}[t]_{2} \).
+[[/lang]]
+</p>
+
+<p><strong>b)</strong> 
+[[lang code='it']]
+Trova le coordinate di \(Q= {@q1@}\) rispetto a \( \mathcal{B}\).
+[[/lang]]
+
+[[lang code='en']]
+Find the coordinates of \(Q= {@q1@}\) with respect to \( \mathcal{B}\).
+[[/lang]]
+</p>
+
+<p>
+\( Q =\) [[input:ans8]] \(P_{1} +\) [[input:ans9]] \(P_{2} +\) [[input:ans10]] \(P_{3}\)
+</p>
+
+<p>
+[[validation:ans8]] [[validation:ans9]] [[validation:ans10]]
+</p>
+
+<p>
+[[feedback:prtC]]
+</p>
+
+QUESTIONVARIABLES:
+const_1: 1;
+const_2: 1;
+const_q1: rand(3);
+
+var_p1: 1;
+var1_p2: 2;
+var2_p2: 1;
+
+var1_p3: 1;
+var2_p3: 1;
+
+var1_q1: rand(2);
+var2_q1: 1;
+
+var2_q2: 1;
+var1_q2: 1;
+
+p1: const_1 + var_p1*t;
+p2: const_2 + var1_p2*t + var2_p2*t^2;
+p3: var1_p3*t - var2_p3*t^2;
+q1: const_q1 - var1_q1*t + var2_q1*t^2;
+
+expr: (-var1_q1 - ((const_q1 - ((var2_q1 + c*var2_p3)/var2_p2)*const_2)/const_1)*var_p1 - var1_p2*((var2_q1 + c*var2_p3)/var2_p2)) - c;
+expr_a: (const_q1 - ((var2_q1 + c*var2_p3)/var2_p2)*const_2)/const_1;
+expr_b: (var2_q1 + c*var2_p3)/var2_p2;
+expr_1: solve(expr);
+val_c: rhs(expr_1[1]);
+val_a: subst(val_c, c, expr_a);
+val_b: subst(val_c, c, expr_b);
+
+ta1: (a+b) + (a+2*b+c)*t + (b-c)*t^2;
+ta2: 0;
+ta_sys: matrix([a+b=0],[a+2*b+c=0],[b-c=0]);
+
+ta5: random_permutation([
+  [castext("[[lang code='it']]vettori linearmente indipendenti[[/lang]][[lang code='en']]linearly independent vectors[[/lang]]"), true],
+  [castext("[[lang code='it']]vettori non linearmente indipendenti[[/lang]][[lang code='en']]non-linearly independent vectors[[/lang]]"), false],
+  [castext("[[lang code='it']]vettori linearmente dipendenti[[/lang]][[lang code='en']]linearly dependent vectors[[/lang]]"), false]
+]);
+
+ta_basis: castext("[[lang code='it']]base[[/lang]][[lang code='en']]basis[[/lang]]");
+
+/* Dropdown options for the concluding classification (replaces the free-text "basis" input). */
+basis_opts: random_permutation([
+  [castext("[[lang code='it']]base[[/lang]][[lang code='en']]basis[[/lang]]"), true],
+  [castext("[[lang code='it']]insieme generatore ma non una base[[/lang]][[lang code='en']]spanning set but not a basis[[/lang]]"), false],
+  [castext("[[lang code='it']]insieme linearmente dipendente[[/lang]][[lang code='en']]linearly dependent set[[/lang]]"), false]
+]);
+ta_basis_val: first(mcq_correct(basis_opts));
+
+GENERALFEEDBACK:
+/* GF */
+<h2>
+[[lang code='it']]Svolgimento[[/lang]]
+[[lang code='en']]Worked solution[[/lang]]
+</h2>
+
+<p><strong>a) </strong> 
+[[lang code='it']]
+Dimostra che \( \mathcal{B} = \{P_{1}, P_{2}, P_{3}\} \) è una base di \( \mathbb{R}[t]_{2} \).
+[[/lang]]
+
+[[lang code='en']]
+Prove that \( \mathcal{B} = \{P_{1}, P_{2}, P_{3}\} \) is a basis of \( \mathbb{R}[t]_{2} \).
+[[/lang]]
+</p>
+
+<br>
+
+[[lang code='it']]
+Consideriamo i polinomi
+\[
+P_{1} = 1+t , \quad P_{2} = 1+2t+t^2, \quad P_{3} = t-t^2 \in \mathbb{R}[t]_{2}.
+\]
+Siano \(a,b,c \in \mathbb{R} \) tali che \( a P_{1} + b P_{2} + c P_{3} = 0\).
+Sostituendo le espressioni algebriche corrispondenti a \(P_{1}, P_{2}, P_{3}\), otteniamo
+\[
+a (1+t) + b(1+2t+t^2) + c(t - t^2) = 0
+\]
+da cui segue
+\[
+(a+b) + (a+2b+c)t + (b-c)t^{2} = 0.
+\]
+Otteniamo quindi il sistema
+\[
+\left\{
+\begin{array}{rcl}
+a+b &=& 0 \\
+a+2b+c &=& 0 \\
+b-c &=& 0
+\end{array}
+\right.
+\]
+Dalla prima e dalla terza equazione ricaviamo rispettivamente \(a=-b\) e \(b=c\).
+Sostituendo nella seconda equazione si ottiene \(c=0\), quindi \(b=0\) e \(a=0\).
+Pertanto \(P_{1}, P_{2}, P_{3}\) sono linearmente indipendenti.
+Poiché ci sono tre polinomi linearmente indipendenti in \( \mathbb{R}[t]_{2} \), e \( \dim(\mathbb{R}[t]_{2})=3 \), ne segue che \( \mathcal{B} \) è una base.
+[[/lang]]
+
+[[lang code='en']]
+Consider the polynomials
+\[
+P_{1} = 1+t , \quad P_{2} = 1+2t+t^2, \quad P_{3} = t-t^2 \in \mathbb{R}[t]_{2}.
+\]
+Let \(a,b,c \in \mathbb{R} \) such that \( a P_{1} + b P_{2} + c P_{3} = 0\).
+By substituting the algebraic expressions corresponding to \(P_{1}, P_{2}, P_{3}\), we get
+\[
+a (1+t) + b(1+2t+t^2) + c(t - t^2) = 0
+\]
+which implies
+\[
+(a+b) + (a+2b+c)t + (b-c)t^{2} = 0.
+\]
+Therefore we obtain the system
+\[
+\left\{
+\begin{array}{rcl}
+a+b &=& 0 \\
+a+2b+c &=& 0 \\
+b-c &=& 0
+\end{array}
+\right.
+\]
+From the first and third equations we get respectively \(a=-b\) and \(b=c\).
+Substituting into the second equation gives \(c=0\), hence \(b=0\) and \(a=0\).
+Therefore \(P_{1}, P_{2}, P_{3}\) are linearly independent.
+Since there are three linearly independent polynomials in \( \mathbb{R}[t]_{2} \), and \( \dim(\mathbb{R}[t]_{2})=3 \), it follows that \( \mathcal{B} \) is a basis.
+[[/lang]]
+
+<p><strong>b) </strong> 
+[[lang code='it']]
+Trova le coordinate di \(Q= {@q1@}\) rispetto a \( \mathcal{B}\).
+[[/lang]]
+
+[[lang code='en']]
+Find the coordinates of \(Q= {@q1@}\) with respect to \( \mathcal{B}\).
+[[/lang]]
+</p>
+
+<br>
+
+[[lang code='it']]
+Vogliamo determinare \(a, b, c \in \mathbb{R}\) tali che
+\[
+Q = a P_{1} + b P_{2} + c P_{3}.
+\]
+Abbiamo
+\[
+\begin{aligned}
+{@q1@}
+&= a ({@p1@}) + b ({@p2@}) + c({@p3@}) \\
+&= ({@a*const_1+b*const_2@}) + ({@a*var_p1+var1_p2*b+c*var1_p3@}) t + ({@b*var2_p2-c*var2_p3@}) t^2
+\end{aligned}
+\]
+Identificando i coefficienti dei due membri, otteniamo il sistema
+\[
+\left\{
+\begin{array}{rcl}
+{@a*const_1+b*const_2@} &=& {@const_q1@} \\
+{@a*var_p1+var1_p2*b+c*var1_p3@} &=& {@-var1_q1@} \\
+{@b*var2_p2-c*var2_p3@} &=& {@var2_q1@}
+\end{array}
+\right.
+\]
+Dalla prima equazione,
+\[
+a= {@(const_q1-b*const_2)/const_1@}.
+\]
+Dalla terza equazione,
+\[
+b= {@(var2_q1+c*var2_p3)/var2_p2@}.
+\]
+Sostituendo questa espressione in quella di \(a\), otteniamo
+\[
+a= {@(const_q1-((var2_q1+c*var2_p3)/var2_p2)*const_2)/const_1@}.
+\]
+Ora sostituiamo le espressioni di \(a\) e \(b\) nella seconda equazione. Si ottiene
+\[
+c = {@-var1_q1-((const_q1-((var2_q1+c*var2_p3)/var2_p2)*const_2)/const_1)*var_p1-var1_p2*((var2_q1+c*var2_p3)/var2_p2)@}.
+\]
+Quindi \( {@expr_1[1]@} \), perciò
+\[
+a={@val_a@}, \qquad b={@val_b@}, \qquad c={@val_c@}.
+\]
+Pertanto, rispetto alla base \( \mathcal{B} \),
+\[
+Q = {@val_a*P[1] + val_b*P[2] + val_c*P[3]@}.
+\]
+[[/lang]]
+
+[[lang code='en']]
+We want to determine \(a, b, c \in \mathbb{R}\) such that
+\[
+Q = a P_{1} + b P_{2} + c P_{3}.
+\]
+We have
+\[
+\begin{aligned}
+{@q1@}
+&= a ({@p1@}) + b ({@p2@}) + c({@p3@}) \\
+&= ({@a*const_1+b*const_2@}) + ({@a*var_p1+var1_p2*b+c*var1_p3@}) t + ({@b*var2_p2-c*var2_p3@}) t^2
+\end{aligned}
+\]
+By identifying coefficients on both sides, we get the system
+\[
+\left\{
+\begin{array}{rcl}
+{@a*const_1+b*const_2@} &=& {@const_q1@} \\
+{@a*var_p1+var1_p2*b+c*var1_p3@} &=& {@-var1_q1@} \\
+{@b*var2_p2-c*var2_p3@} &=& {@var2_q1@}
+\end{array}
+\right.
+\]
+From the first equation,
+\[
+a= {@(const_q1-b*const_2)/const_1@}.
+\]
+From the third equation,
+\[
+b= {@(var2_q1+c*var2_p3)/var2_p2@}.
+\]
+Substituting this into the expression for \(a\), we obtain
+\[
+a= {@(const_q1-((var2_q1+c*var2_p3)/var2_p2)*const_2)/const_1@}.
+\]
+Now substitute the expressions for \(a\) and \(b\) into the second equation. This yields
+\[
+c = {@-var1_q1-((const_q1-((var2_q1+c*var2_p3)/var2_p2)*const_2)/const_1)*var_p1-var1_p2*((var2_q1+c*var2_p3)/var2_p2)@}.
+\]
+Hence \( {@expr_1[1]@} \), so
+\[
+a={@val_a@}, \qquad b={@val_b@}, \qquad c={@val_c@}.
+\]
+Therefore, with respect to the basis \( \mathcal{B} \),
+\[
+Q = {@val_a*P[1] + val_b*P[2] + val_c*P[3]@}.
+\]
+[[/lang]]
+
+QUESTIONNOTE:
+<p>In base \( \mathcal{B}\), \( Q = {@val_a*P[1] + val_b*P[2] +val_c*P[3]@} \) </p>
+
+INPUT ans1:
+TYPE: algebraic
+TANS: ta1
+ANSWERTEST: AlgEquiv
+BOXSIZE: 25
+
+INPUT ans_sys:
+TYPE: matrix
+TANS: ta_sys
+ANSWERTEST: AlgEquiv
+
+INPUT ans2:
+TYPE: algebraic
+TANS: ta2
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+BOXSIZE: 3
+
+INPUT ans3:
+TYPE: algebraic
+TANS: ta2
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+BOXSIZE: 3
+
+INPUT ans4:
+TYPE: algebraic
+TANS: ta2
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+BOXSIZE: 3
+
+INPUT ans5:
+TYPE: dropdown
+TANS: ta5
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+
+INPUT ans6:
+TYPE: algebraic
+TANS: 3
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+BOXSIZE: 3
+
+INPUT ans7:
+TYPE: algebraic
+TANS: 3
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+BOXSIZE: 3
+
+INPUT ans_basis:
+TYPE: dropdown
+TANS: basis_opts
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+
+INPUT ans8:
+TYPE: algebraic
+TANS: val_a
+ANSWERTEST: AlgEquiv
+FORBIDFLOAT: 1
+BOXSIZE: 4
+
+INPUT ans9:
+TYPE: algebraic
+TANS: val_b
+ANSWERTEST: AlgEquiv
+FORBIDFLOAT: 1
+BOXSIZE: 4
+
+INPUT ans10:
+TYPE: algebraic
+TANS: val_c
+ANSWERTEST: AlgEquiv
+FORBIDFLOAT: 1
+BOXSIZE: 4
+
+PRT prt1:
+NODE 0:
+TEST: EqualComAss
+SANS: ans1
+TANS: ta1
+
+PRT prt_sys:
+NODE 0:
+SANS: ans_sys
+TANS: ta_sys
+
+PRT prt5:
+NODE 0:
+SANS: ans5
+TANS: first(mcq_correct(ta5))
+
+PRT prtBasis:
+NODE 0:
+SANS: ans_basis
+TANS: ta_basis_val
+
+PRT prtA:
+FEEDBACKVARIABLES:
+scA: (if is(ratsimp(ans2 - ta2) = 0) then 0.3 else 0) + (if is(ratsimp(ans3 - ta2) = 0) then 0.3 else 0) + (if is(ratsimp(ans4 - ta2) = 0) then 0.4 else 0);
+ppenA: if is(scA = 1) then 0 else 0.1;
+NODE 0:
+SANS: true
+TANS: true
+TRUESCORE: scA
+TRUEPENALTY: ppenA
+TRUEFEEDBACK: [[if test="is(scA=1)"]][[else]]<p>[[lang code='it']]Ricorda che l'indipendenza lineare significa che l'unica soluzione di \(aP_1+bP_2+cP_3=0\) è \(a=b=c=0\).[[/lang]][[lang code='en']]Recall that linear independence means the only solution of \(aP_1+bP_2+cP_3=0\) is \(a=b=c=0\).[[/lang]]</p>[[/if]]
+
+PRT prtB:
+FEEDBACKVARIABLES:
+scB: (if is(ratsimp(ans6 - 3) = 0) then 0.5 else 0) + (if is(ratsimp(ans7 - 3) = 0) then 0.5 else 0);
+ppenB: if is(scB = 1) then 0 else 0.1;
+NODE 0:
+SANS: true
+TANS: true
+TRUESCORE: scB
+TRUEPENALTY: ppenB
+TRUEFEEDBACK: [[if test="is(scB=1)"]][[else]]<p>[[lang code='it']]\(\dim \mathcal{B} = \dim \mathbb{R}[t]_2 = 3\).[[/lang]][[lang code='en']]\(\dim \mathcal{B} = \dim \mathbb{R}[t]_2 = 3\).[[/lang]]</p>[[/if]]
+
+PRT prtC:
+FEEDBACKVARIABLES:
+scC: ((if is(ratsimp(ans8 - val_a) = 0) then 1 else 0) + (if is(ratsimp(ans9 - val_b) = 0) then 1 else 0) + (if is(ratsimp(ans10 - val_c) = 0) then 1 else 0))/3;
+ppenC: if is(scC = 1) then 0 else 0.1;
+NODE 0:
+SANS: true
+TANS: true
+TRUESCORE: scC
+TRUEPENALTY: ppenC
+TRUEFEEDBACK: [[if test="is(scC=1)"]][[else]]<p>[[lang code='it']]Risolvi \(aP_1+bP_2+cP_3=Q\) per \(a,b,c\); le coordinate corrette sono \((a,b,c)=({@val_a@},{@val_b@},{@val_c@})\).[[/lang]][[lang code='en']]Solve \(aP_1+bP_2+cP_3=Q\) for \(a,b,c\); the correct coordinates are \((a,b,c)=({@val_a@},{@val_b@},{@val_c@})\).[[/lang]]</p>[[/if]]
+
+QTEST 1:
+DESCRIPTION: All parts correct
+INPUT ans1: ta1
+INPUT ans_sys: ta_sys
+INPUT ans2: 0
+INPUT ans3: 0
+INPUT ans4: 0
+INPUT ans5: first(mcq_correct(ta5))
+INPUT ans6: 3
+INPUT ans7: 3
+INPUT ans_basis: ta_basis_val
+INPUT ans8: val_a
+INPUT ans9: val_b
+INPUT ans10: val_c
+EXPECT prt1: NODE0-T
+EXPECT prt_sys: NODE0-T
+EXPECT prt5: NODE0-T
+EXPECT prtBasis: NODE0-T
+EXPECT prtA: NODE0-T
+EXPECT prtB: NODE0-T
+EXPECT prtC: NODE0-T
+
+QTEST 2:
+DESCRIPTION: Independence part - one of a,b,c wrong (partial credit)
+INPUT ans2: 0
+INPUT ans3: 0
+INPUT ans4: 1
+EXPECT prtA: NODE0-T SCORE=0.6000000 PENALTY=0.1000000
+
+QTEST 3:
+DESCRIPTION: Dimension part - one dimension wrong (partial credit)
+INPUT ans6: 3
+INPUT ans7: 5
+EXPECT prtB: NODE0-T SCORE=0.5000000 PENALTY=0.1000000
+
+QTEST 4:
+DESCRIPTION: Coordinates all wrong, and wrong classification
+INPUT ans8: val_a + 1
+INPUT ans9: val_b + 1
+INPUT ans10: val_c + 1
+INPUT ans_basis: sconcat("")
+EXPECT prtC: NODE0-T SCORE=0.0000000 PENALTY=0.1000000

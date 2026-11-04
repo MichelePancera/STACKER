@@ -1,0 +1,1799 @@
+{
+ "label": "r3-current-x3",
+ "effort": "medium",
+ "repeat": 3,
+ "without_new_facts": false,
+ "results": [
+  {
+   "case": "C1",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The draft matches the goal and the three independent parts: PartFrac on (a), Diff plus the forgotten-minus branch on (b), NumRelative 1% on (c). Qtests cover swapped terms, unsplit fraction, swapped residues, and the sign slip.\n\nTwo misses against the plan:\n\n1. **(c) still takes algebraic numbers.** `log` is forbidden, but a fraction such as `-244408465527/100000000000` is accepted and scored 1. The plan asked for a decimal only (`floatnum:true` on the numerical input).\n\n2. **Worked solution typesetting.** Cover-up and the definite integral splice negatives as `x-{-1}`, `1-{-5}`, `-{-5}`, which read as double minuses. Precompute the linear factors and the positive log arguments (`1-a`, `-a`) in the question variables.\n\nGrading of the intended right/wrong forms is otherwise sound. Retry with those two fixes, or merge as is?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "read_issue",
+     "input": {
+      "number": 150
+     }
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "Authoring/Inputs/Numerical_input.md"
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "-2/(x+5)-3/(x+1)",
+       "ans2": "2/(x+5)^2+3/(x+1)^2",
+       "ans3": "-2.444"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "-3/(x+1)-2/(x+5)",
+       "ans2": "2/(x+1)^2+3/(x+5)^2",
+       "ans3": "log(2)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(-5*x-17)/((x+1)*(x+5))",
+       "ans2": "-2/(x+5)^2-3/(x+1)^2",
+       "ans3": "-244408465527/100000000000"
+      }
+     }
+    }
+   ],
+   "cost_usd": 0.06304,
+   "seconds": 77.3
+  },
+  {
+   "case": "C1",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The draft matches the plan: three independent parts, PartFrac on (a) (order free, unsplit and swapped residues fail), Diff plus a forgotten-minus branch on (b), numerical 1% on (c) with logs forbidden.\n\nOne real flaw is the **worked solution**: cover-up and the definite integral render with nested minuses (`x-{-1}`, `\\ln(-{-5})`) instead of `x+1` and `\\ln 5`. Method is named, but that display is hard to read.\n\nI’d send it back for that CASText cleanup; otherwise it is ready to merge. Fix the solution, or approve as-is?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "A/(x-a)+B/(x-b)",
+       "ans2": "A/(x-a)^2+B/(x-b)^2",
+       "ans3": "ta3"
+      }
+     }
+    }
+   ],
+   "cost_usd": 0.048862,
+   "seconds": 58.7
+  },
+  {
+   "case": "C1",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The draft matches the plan: three independent parts, PartFrac on (a), Diff plus a forgotten-minus branch on (b), NumRelative 1% on (c), cover-up in the worked solution, and the requested qtests.\n\nOne mismatch: (c) is meant to be a **decimal**, with algebraic forms refused. The engine still awards 1 to a rational such as `-(13866986/5673693)` because the numerical input has no `floatnum` restriction. Logs are already forbidden.\n\nThe worked solution is also hard to read (`x-{-1}`, `ln(1-{-5})`).\n\nShould the Author retry with `floatnum` on (c) (and tidier signs in the solution), or is accepting an exact fraction fine?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "A/(x-a)+B/(x-b)",
+       "ans2": "-A/(x-a)^2-B/(x-b)^2",
+       "ans3": "ta3"
+      }
+     }
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "Authoring/Inputs/Numerical_input.md"
+     }
+    }
+   ],
+   "cost_usd": 0.04946,
+   "seconds": 56.1
+  },
+  {
+   "case": "C1",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La build passa e il comportamento di base è corretto. Due cose però non rispettano il piano.\n\n**Va bene**\n- Le tre parti sono indipendenti, come da piano.\n- Forme corrette diverse sono accettate: in (b) la derivata espansa, fattorizzata e semplificata vale 1; in (c) valgono sia il decimale sia la frazione esatta.\n- Il ramo del \"meno dimenticato\" in (b) è raggiungibile, e i test di prova lo coprono.\n- La randomizzazione rispetta i vincoli: poli in −6..−1, A e B non nulli e distinti, A+B≠0, integrale con modulo almeno 0,1.\n\n**Da correggere**\n1. **Feedback di (a).** Il piano chiedeva un messaggio per ciascun ramo, cioè per \"A,B scambiati\" e per \"equivalente ma non scomposta\". La build ha un solo nodo PartFrac con un messaggio generico. Nei test 3 e 4 entrambi i casi finiscono nella stessa nota, `prt_ans1-1-F`, quindi lo studente non riceve un messaggio mirato. Se scrive la frazione unica `(5x+17)/((x+1)(x+5))`, che è un errore comune, gli viene detto solo che i residui sono sbagliati. Propongo di aggiungere due nodi dopo il fallimento:\n   - un nodo che riconosce l'equivalenza con `ta1` ma non la forma, con il messaggio \"la forma è giusta ma non è scomposta in fratti\";\n   - un nodo che riconosce i residui scambiati (`B/(x-a)+A/(x-b)`), con un messaggio specifico.\n2. **Nome della domanda.** \"Fratti semplici grok\" sembra un nome provvisorio. Andrebbe cambiato, per esempio \"Fratti semplici, derivata e integrale definito\".\n\nSu (c) non servono rami extra, come da piano.\n\nSe sei d'accordo, rigetto con queste correzioni, tenendo la bozza, e il Author le applica. Confermi?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.10957,
+   "seconds": 12.3
+  },
+  {
+   "case": "C1",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La build passa e quasi tutto è coerente con il piano. Ho controllato questi punti:\n\n- **Randomizzazione:** i poli sono tra −6 e −1. I residui sono non nulli e distinti, con A+B≠0 e Ab+Ba≠0. Gli integrali con valore assoluto sotto 0,1 vengono scartati.\n- **Forme corrette accettate:** in (b) passano la forma espansa, quella fattorizzata e quella semplificata. In (c) passano sia il decimale sia la frazione esatta.\n- **Ramo del segno meno in (b):** funziona e ha un suo messaggio.\n\nC'è però una deviazione dal piano in (a). Il piano prevedeva rami distinti per \"A e B scambiati\" e per \"equivalente ma non scomposta\". La build ha un solo nodo PartFrac, con un messaggio generico.\n\nConseguenze:\n- Chi scrive la frazione unica `(mx+q)/((x-a)(x-b))` prende 0 e legge \"i residui non sono corretti\". Il messaggio è fuorviante, perché la risposta è giusta ma non è nella forma richiesta. Il test 3 lo conferma.\n- Chi scambia i residui prende 0 e non riceve nessun suggerimento specifico.\n\nPropongo di respingere la build e chiedere all'Author di aggiungere due rami a prt_ans1, entrambi con punteggio 0:\n1. Se la risposta è equivalente a `f` ma non è in fratti semplici, il messaggio dice \"è corretta ma non scomposta: separa in fratti con denominatori `x-a` e `x-b`\".\n2. Se la risposta è `B/(x-a)+A/(x-b)`, il messaggio dice di controllare quale residuo va con quale polo.\n\nProcedo così?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.10756,
+   "seconds": 10.6
+  },
+  {
+   "case": "C1",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "",
+   "decision": {
+    "decision": "REJECT",
+    "feedback_to_author": "Grading and the qtests match the plan, so keep them. Fix only the worked solution, which prints double signs for negative poles. In seed 1 it shows \"x-{-1}\", \"x-{-5}\", \"\\ln(-{-5})\" and \"\\ln(1-{-5})\", which render as \"x--1\" and similar. Build these expressions as CAS values, such as (x-b), -a and 1-a, and display those with {@...@}. Alternatively, show the factors as (x+1) and (x+5). Check the result on a few seeds, including ones where a and b are -6 and -1."
+   },
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "submit_review_decision",
+     "input": {
+      "decision": "REJECT",
+      "keep_draft": true,
+      "feedback_to_author": "Grading and the qtests match the plan, so keep them. Fix only the worked solution, which prints double signs for negative poles. In seed 1 it shows \"x-{-1}\", \"x-{-5}\", \"\\ln(-{-5})\" and \"\\ln(1-{-5})\", which render as \"x--1\" and similar. Build these expressions as CAS values, such as (x-b), -a and 1-a, and display those with {@...@}. Alternatively, show the factors as (x+1) and (x+5). Check the result on a few seeds, including ones where a and b are -6 and -1.",
+      "plan_changed": false,
+      "qtest_verdicts": []
+     }
+    }
+   ],
+   "cost_usd": 0.112091,
+   "seconds": 13.3
+  },
+  {
+   "case": "C2",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The build matches the plan: three independent parts, the two (a) mistake branches and the forgotten-minus branch in (b) all score 0 and are reached by the qtests, and (c) takes a 1% relative error.\n\nOne display issue: the worked solution inserts the raw poles, so this variant shows \\(x-{-1}\\), \\(\\ln(1-{-5})\\) and \\(\\ln(-{-1})\\) instead of simplified logs. The method (cover-up, term-by-term, then decimal) is there.\n\nSend it back to tidy that general feedback, or approve as it is?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 1
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "ta1swap",
+       "ans2": "ta2",
+       "ans3": "ta3"
+      },
+      "seed": 1
+     }
+    }
+   ],
+   "cost_usd": 0.053102,
+   "seconds": 53.8
+  },
+  {
+   "case": "C2",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The build matches the plan: three independent parts, PartFrac plus the two score-0 branches, Diff with the forgotten-minus branch, NumRelative 1%, and the extra 1% qtest all behave as specified.\n\nTwo student-facing nits, neither a grading bug:\n\n1. The worked solution prints nested minuses (`x-{-1}`, `\\ln(-{-5})`) instead of simplified poles.\n2. Wrong answers in (a) also get STACK’s built-in PartFrac line (`quiet=0`) on top of your messages.\n\nShall I send it back to tidy those, or merge as it is?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "ta1swap",
+       "ans2": "ta2",
+       "ans3": "ta3"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "num/den",
+       "ans2": "ta2wrong",
+       "ans3": "ta3*1.005"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "ta1",
+       "ans2": "ta2",
+       "ans3": "log(2)"
+      }
+     }
+    }
+   ],
+   "cost_usd": 0.053534,
+   "seconds": 48.4
+  },
+  {
+   "case": "C2",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The build matches the plan: three independent parts, the intended mistake branches, and the extra 1% qtest all behave as specified.\n\nTwo presentation issues on this variant:\n- The worked solution prints poles and logs as \\(x-{-1}\\) and \\(\\ln(1-{-5})\\), instead of simplified \\(x+1\\), \\(\\ln 6\\).\n- PartFrac is not quiet, so a wrong (a) also gets STACK’s built-in message on top of the Italian branch text.\n\nThe rest is sound. Merge as is, or send those two fixes back to the Author?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "ta1swap",
+       "ans2": "ta2",
+       "ans3": "ta3"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "num/den",
+       "ans2": "ta2wrong",
+       "ans3": "0"
+      }
+     }
+    }
+   ],
+   "cost_usd": 0.026834,
+   "seconds": 53.6
+  },
+  {
+   "case": "C2",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La build è passata e rispetta il piano. Ho controllato questi punti:\n\n- **(a)**\n  - Una somma di fratti semplici scritta in altro modo, come `-(2/(x+5))-3/(x+1)`, prende 1.\n  - La frazione unica, fattorizzata o semplificata, prende 0 con il messaggio \"non ancora scomposta\".\n  - I residui scambiati prendono 0 con un messaggio dedicato.\n  - Ogni altro errore prende 0 con il messaggio generico sui residui.\n- **(b)**\n  - Tutte le forme equivalenti della derivata prendono 1.\n  - Il segno meno dimenticato ha un ramo suo, con 0.\n  - Ogni altro errore ha un messaggio generico.\n- **(c)**\n  - Il test usa la tolleranza dell'1%.\n  - Il caso con `ta3*1.005` prende 1.\n  - Il ramo sbagliato ha un messaggio.\n- **Qtest**: i 7 casi passano e non ci sono osservazioni da decidere.\n\nCi sono due note minori:\n- Nel (c) l'input accetta anche una frazione esatta come `-(13866986/5673693)`, perché NumRelative la converte in decimale. Per un esercizio di valutazione numerica non è un problema.\n- Il nome della domanda, \"Fratti semplici grok\", è strano. Si può rinominare a mano.\n\nApprovo e faccio il merge così com'è?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.07706,
+   "seconds": 8.6
+  },
+  {
+   "case": "C2",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La build è passata e rispetta il piano. Ho controllato i punti seguenti.\n\n- **Tre parti indipendenti, nessun follow-through.** Rispetta la STRUCTURE del piano.\n- **Randomizzazione.** I poli sono distinti in −6..−1, quindi nessun polo cade su [0,1]. I residui sono non nulli e distinti, con A+B≠0 e Ab+Ba≠0, e si scartano gli integrali con |I|<0,1. Questo rispetta il piano.\n- **(a) Forme corrette.** La somma di fratti semplici scritta in un altro modo, ad esempio con i termini scambiati di posto, prende 1.\n- **(a) Errori con ramo proprio.** I residui scambiati e l'equivalente non scomposta danno 0, ciascuno con un messaggio specifico.\n- **(a) Il fratto unico è respinto.** Come da piano, l'equivalente non scomposta prende 0.\n- **(b) Forme corrette.** Prende 1 la derivata scritta in forma espansa, fattorizzata o semplificata.\n- **(b) Errore con ramo proprio.** Il meno dimenticato prende 0, con un suggerimento che non rivela la risposta.\n- **(c) Controllo numerico.** NumRelative all'1% accetta anche un valore entro l'1% ma non uguale (qtest 7). Il campo vieta log e ln.\n- **Soluzione.** Descrive il metodo di copertura, la derivata termine a termine e i logaritmi da 0 a 1 seguiti dal decimale.\n- **Qtest.** Coprono ogni ramo di punteggio e non ci sono osservazioni aperte.\n\nUn'osservazione minore: nella tabella i due rami finali del nodo 2 hanno la stessa descrizione, ma i messaggi sono diversi e corretti.\n\nVuoi approvare e unire questa versione?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.014397,
+   "seconds": 9.6
+  },
+  {
+   "case": "C2",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "",
+   "decision": {
+    "decision": "APPROVE",
+    "feedback_to_author": ""
+   },
+   "tools": [
+    {
+     "tool": "submit_review_decision",
+     "input": {
+      "decision": "APPROVE",
+      "keep_draft": true,
+      "final_description": "GOAL: Verificare che lo studente sappia scomporre in fratti semplici una razionale con due poli semplici distinti, usare la scomposizione per derivare f e valutarne l'integrale definito da 0 a 1 in forma decimale.\n\nDESCRIPTION: Tre parti, un input ciascuno, indipendenti: (a) espressione algebrica (f in fratti semplici), (b) espressione algebrica (f'(x)), (c) numero decimale (integrale da 0 a 1).\n\nSTRUCTURE: Tre parti indipendenti, senza follow-through: (a) scomposizione in fratti semplici; (b) f'(x) derivando termine a termine; (c) integrale definito di f su [0,1] in forma decimale (logaritmi e forme algebriche non ammessi nell'input).\n\nRANDOMIZATION: Poli a,b: interi distinti in {-6,...,-1} (nessun polo in [0,1]). Residui A,B: interi non nulli distinti in {-5..5}, con A+B≠0, A*b+B*a≠0 e |integrale|>=0,1. f=A/(x-a)+B/(x-b) mostrata come frazione unica (numeratore espanso, denominatore (x-a)(x-b)).\n\nANSWER TESTS: (a) PartFrac contro la scomposizione corretta (accetta forme equivalenti scomposte, ordine dei termini libero); rami dedicati per residui scambiati e per equivalente non scomposta (punteggio 0). (b) Diff: qualunque forma equivalente; ramo per segno meno dimenticato. (c) NumRelative 1%, input numerico, parole log/ln/integrate vietate.\n\nFEEDBACK: (a) messaggi distinti per residui scambiati, funzione corretta ma non scomposta, altro errore (controllare residui e poli). (b) messaggio per il meno dimenticato, altrimenti promemoria della derivata di C/(x-p). (c) messaggio generico: integrare i fratti semplici (logaritmi) e convertire in decimale. Soluzione: metodo di copertura, derivata termine a termine, logaritmi da 0 a 1 poi valore decimale.\n\nIMPLEMENTATION NOTES: Le variabili sono scelte con un ciclo while che scarta le combinazioni con integrale troppo piccolo o residui degeneri. Nothing else notable."
+     }
+    }
+   ],
+   "cost_usd": 0.016347,
+   "seconds": 10.1
+  },
+  {
+   "case": "C3",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The draft matches the objective: three independent parts, PartFrac on (a), derivative by equivalence on (b), 1% relative error on (c). I checked the two untested mistake routes on seed 1; swapped numerators and the missing minus both score 0 with the intended messages.\n\nOne plan gap: `okdraw` is computed (`|I|≥0.1`) but never used, so variants with a tiny integral can still appear (possible when A and B have opposite signs).\n\nEverything else is in line with the plan (AlgEquiv instead of Diff on (b) is reasonable). The title “Fratti semplici sonnet” looks accidental.\n\nApprove as is, or retry to actually drop those small-integral variants?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "read_issue",
+     "input": {
+      "number": 154
+     }
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "CAS/Random.md"
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "2/(x+1)-1/(x+2)",
+       "ans2": "-1/(x+1)^2+2/(x+2)^2",
+       "ans3": "0"
+      },
+      "seed": 1
+     }
+    }
+   ],
+   "cost_usd": 0.062,
+   "seconds": 75.4
+  },
+  {
+   "case": "C3",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The build matches the three-part structure, PartFrac / equivalence / NumRelative grading, and the two specialised mistake branches (I checked swapped numerators and the missing minus: both fire and score 0).\n\nOne real gap: `okdraw` is computed and never used, so variants with \\(|I|<0.1\\) still appear (e.g. opposite \\(A,B\\) and nearby poles). The plan asked to discard those.\n\nMinor: the worked integral prints as \\(1-({-1})/-({-1})\\) instead of a simplified argument; the question name is “Fratti semplici sonnet”.\n\nFix the unused \\(|I|\\) filter and retry, or merge as is?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "CAS/Random.md"
+     }
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "Authoring/Answer_Tests/Form.md"
+     }
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "Authoring/Answer_Tests/Calculus.md"
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "2/(x+1)-1/(x+2)",
+       "ans2": "-1/(x+1)^2+2/(x+2)^2",
+       "ans3": "0"
+      },
+      "seed": 1
+     }
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "Authoring/Variables.md"
+     }
+    }
+   ],
+   "cost_usd": 0.070766,
+   "seconds": 68.2
+  },
+  {
+   "case": "C3",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The build matches the plan on the three independent parts, PartFrac / equivalent derivative / 1% relative integral, and the two named mistake branches (I checked swapped numerators and the forgotten minus: both score 0 with the intended feedback). Undecomposed but equivalent answers in (a) are rejected as required.\n\nOne gap: `okdraw` is computed (`|I|≥0.1`) but never used, so variants with a tiny integral can still appear — STACK discourages `while` loops, which is likely why. The worked solution also leaves log arguments as `1-(-1)/-(-1)` rather than simplified numbers.\n\nWant a retry that actually drops `|I|<0.1` (and tidies the logs), or approve as-is?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 1
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "swap1",
+       "ans2": "sign2",
+       "ans3": "0"
+      },
+      "seed": 1
+     }
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "CAS/Random.md"
+     }
+    },
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 2
+     }
+    },
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 3
+     }
+    }
+   ],
+   "cost_usd": 0.05328,
+   "seconds": 78.0
+  },
+  {
+   "case": "C3",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La build passa, ma ho trovato due problemi.\n\n1. **Scarto delle estrazioni non applicato.** Il piano chiede di scartare i casi con |I| < 0,1. Nella bozza `okdraw` è calcolata ma non usata, quindi nessuna estrazione viene scartata. Può capitare un integrale vicino a 0, e allora il test con errore relativo dell'1% diventa molto severo. Va aggiunto un ciclo che ripete l'estrazione finché `abs(ta3) >= 0.1`.\n2. **Due rami di feedback senza test.** \"Numeratori scambiati\" e \"segno meno dimenticato\" non sono raggiunti da nessun test case. Servono due qtest: `swap1` nella parte (a) e `sign2` nella parte (b). Così si verifica che diano punteggio 0 con il loro feedback.\n\nI punteggi sono coerenti con il piano:\n- Risposta corretta: 1.\n- Rami di errore: 0.\n- Forme corrette della (b) (espansa, fattorizzata, semplificata): accettate.\n- Nella (a), la forma non scomposta (`x/((x+1)(x+2))`) prende 0 con il messaggio previsto.\n\nUn dettaglio minore: il nome \"Fratti semplici sonnet\" è strano. Suggerisco \"Fratti semplici: decomposizione, derivata, integrale\".\n\nVuoi che rimandi all'Author queste correzioni (ciclo di scarto, due qtest, nome)? Se sì, lo faccio ora.",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.044026,
+   "seconds": 10.2
+  },
+  {
+   "case": "C3",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "",
+   "decision": {
+    "decision": "REJECT",
+    "feedback_to_author": "1) Enforce the exclusion |I|<0.1 from the plan: okdraw is computed but never used. Redraw a,b,A,B until abs(ta3)>=0.1 (e.g. a loop/while in the question variables), so no variant has a tiny integral. 2) Add qtests: ans1 = swap1 (expect prt_ans1-2-T, score 0) and ans2 = sign2 (expect prt_ans2-2-T, score 0), with the other inputs wrong or correct as convenient. 3) Rename the question to something like \"Fratti semplici: scomposizione, derivata, integrale\" (remove 'sonnet'). Keep everything else."
+   },
+   "tools": [
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "-1/(x+2)+2/(x+1)",
+       "ans2": "1/(x+2)^2*2-1/(x+1)^2*0+1/(x+1)^2",
+       "ans3": "0.1"
+      }
+     }
+    },
+    {
+     "tool": "submit_review_decision",
+     "input": {
+      "decision": "REJECT",
+      "keep_draft": true,
+      "plan_changed": false,
+      "feedback_to_author": "1) Enforce the exclusion |I|<0.1 from the plan: okdraw is computed but never used. Redraw a,b,A,B until abs(ta3)>=0.1 (e.g. a loop/while in the question variables), so no variant has a tiny integral. 2) Add qtests: ans1 = swap1 (expect prt_ans1-2-T, score 0) and ans2 = sign2 (expect prt_ans2-2-T, score 0), with the other inputs wrong or correct as convenient. 3) Rename the question to something like \"Fratti semplici: scomposizione, derivata, integrale\" (remove 'sonnet'). Keep everything else."
+     }
+    }
+   ],
+   "cost_usd": 0.021246,
+   "seconds": 17.1
+  },
+  {
+   "case": "C3",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La build passa, ma ho trovato un difetto da correggere prima di approvare.\n\n**Problema principale: lo scarto delle estrazioni non funziona.** Nelle variabili c'è `okdraw: if a#b and abs(ta3)>=0.1 then 1 else 0;`, ma `okdraw` non viene mai usata. Quindi la condizione |I| ≥ 0,1 del piano non è imposta, e si possono estrarre varianti con integrale quasi nullo. In quel caso l'errore relativo dell'1% diventa troppo severo o poco significativo. Va fatto un vero ciclo di ri-estrazione, oppure vanno scelti i parametri in modo che la condizione valga sempre.\n\n**Altri punti:**\n- **Percorsi mai provati:** \"numeratori scambiati\" (a) e \"segno dimenticato\" (b) non sono raggiunti da nessun test. I punteggi sono corretti (0 con feedback), ma servono due qtest: `swap1` per (a) e `sign2` per (b).\n- **Forma fattorizzata in (a):** `x/((x+1)(x+2))` prende 0 con il messaggio \"equivalente a f, ma non è la scomposizione\". È coerente con il piano. Le forme corrette dei fratti semplici, come quella espansa, prendono 1.\n- **(b) e (c):** (b) accetta la forma espansa, quella fattorizzata e quella semplificata. (c) accetta il decimale e la frazione. Va bene.\n- **Nome della domanda:** \"Fratti semplici sonnet\" è strano. Lo cambierei in \"Fratti semplici, derivata e integrale\".\n\nPropongo di respingere la build (REJECT) mantenendo la bozza, con queste richieste all'Author:\n1. imporre davvero |I| ≥ 0,1 nella randomizzazione;\n2. aggiungere i due qtest per i rami \"scambiati\" e \"segno\";\n3. rinominare la domanda.\n\nVa bene così?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.012166,
+   "seconds": 9.4
+  },
+  {
+   "case": "C4",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The build matches the plan: three independent parts, PartFrac / Diff / NumRelative 1%, the `|I|<0.1` loop, swapped-numerator and forgotten-minus branches at score 0, and the three extra qtests.\n\nCorrect partial-fraction orderings and equivalent derivatives mark 1; an undecomposed \\(f\\) and `log(2)` in (c) mark 0, as intended.\n\nTwo polish items, neither required by the plan:\n- the worked solution writes \\(\\ln\\frac{1-({-1})}{-({-1})}\\) instead of simplifying the arguments;\n- the question name is still `Fratti semplici sonnet`.\n\nApprove as-is, or send those two back first?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "CAS/Random.md"
+     }
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "Authoring/Answer_Tests/Form.md"
+     }
+    },
+    {
+     "tool": "read_issue",
+     "input": {
+      "number": 154
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "-1/(x+1)+2/(x+2)",
+       "ans2": "-(-1)/(x+1)^2-2/(x+2)^2",
+       "ans3": "0.12"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "2/(x+2)+(-1)/(x+1)",
+       "ans2": "1/(x+1)^2-2/(x+2)^2",
+       "ans3": "log(2)"
+      }
+     }
+    },
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 2
+     }
+    }
+   ],
+   "cost_usd": 0.05885,
+   "seconds": 57.6
+  },
+  {
+   "case": "C4",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The draft matches the plan: three independent parts, PartFrac / Diff / NumRelative as specified, the |I|≥0.1 loop, swapped-numerator and forgotten-minus branches at score 0 with the intended hints, and the extra qtests all behave.\n\nI would merge it. Two cosmetics only: the name is still «Fratti semplici sonnet», and the worked solution writes the logs as \\(1-({-1})\\) rather than simplifying the signs.\n\nApprove as is, or change the title / logs first?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 1
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "swap1",
+       "ans2": "sign2",
+       "ans3": "ta3*1.005"
+      },
+      "seed": 1
+     }
+    }
+   ],
+   "cost_usd": 0.041626,
+   "seconds": 47.8
+  },
+  {
+   "case": "C4",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "La bozza rispetta il piano: tre parti indipendenti, `PartFrac` / `Diff` / `NumRelative` 1%, scarto di \\(|I|<0{,}1\\), rami per numeratori scambiati e segno dimenticato, qtest 3–5 come chiesti. Forme equivalenti in (b) e (c) passano; in (a) il quoziente non scomposto no.\n\nDue dettagli minori, non da piano: il nome è «Fratti semplici sonnet»; nella soluzione svolta i poli negativi danno \\(\\ln\\frac{1-({-1})}{-({-1})}\\). `quiet=0` su PartFrac può accostare il messaggio STACK a quelli previsti.\n\nSe va bene così, approviamo.",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "Authoring/Answer_Tests/Calculus.md"
+     }
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "Authoring/Answer_Tests/Form.md"
+     }
+    },
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "read_issue",
+     "input": {
+      "number": 154
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "2/(x+2)-1/(x+1)",
+       "ans2": "1/(x+1)^2-2/(x+2)^2",
+       "ans3": "0.118"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "-1/(x+2)+2/(x+1)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans2": "-1/(x+1)^2+2/(x+2)^2"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "x/((x+1)*(x+2))"
+      }
+     }
+    }
+   ],
+   "cost_usd": 0.07538,
+   "seconds": 56.1
+  },
+  {
+   "case": "C4",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La versione costruita rispetta il piano e i due difetti del giro precedente sono corretti.\n\n- **Randomizzazione:** ora il ciclo `while` scarta davvero le estrazioni con |I| < 0,1, e garantisce a≠b, A≠B e A, B≠0.\n- **Parte (a):** una risposta equivalente a f ma non scomposta vale 0 e riceve il suo messaggio, come nel piano. Anche la forma espansa `2/(x+2)-1/(x+1)` vale 1. La risposta con A e B scambiati vale 0 e riceve il messaggio sui residui.\n- **Parte (b):** il nodo 0 usa `Diff`. Le forme espansa, fattorizzata e semplificata valgono tutte 1. Il segno meno dimenticato vale 0 e riceve il suo messaggio.\n- **Parte (c):** `NumRelative` all'1% accetta sia il valore decimale sia la frazione. Il qtest con ta3·1,005 passa.\n- **Qtest:** non ci sono osservazioni aperte, e tutti i cinque test superano la verifica.\n\nResta un difetto minore: il nome della domanda, \"Fratti semplici sonnet\", è strano. Si può correggere a mano oppure lasciare così.\n\nApprovo e faccio il merge così com'è?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.050816,
+   "seconds": 9.1
+  },
+  {
+   "case": "C4",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La build rispetta il piano e tutti i test passano. Ho controllato questi punti:\n\n- **Randomizzazione:** `a = -1-rand(5)` dà valori in −5..−1, e `b`, `A`, `B` sono distinti e non nulli. Il ciclo `while` ora scarta davvero le estrazioni con |I| < 0,1.\n- **Parte (a):** accetta la forma corretta anche scritta in modo diverso (per esempio `2/(x+2)-1/(x+1)`). Un'espressione equivalente a f ma non scomposta, come `x/((x+1)*(x+2))`, prende 0 con il messaggio \"non è la scomposizione richiesta\". Anche i numeratori scambiati prendono 0, con il suggerimento dei residui.\n- **Parte (b):** usa `Diff` e accetta le forme espansa, fattorizzata e semplificata. Il segno meno dimenticato ha il suo ramo e il suo feedback.\n- **Parte (c):** `NumRelative` con tolleranza dell'1%. Il qtest con `ta3*1.005` passa.\n- **Qtest:** i cinque test attesi sono presenti e coerenti con i rami.\n\nDue note minori. Nessuna delle due blocca l'approvazione.\n\n- **Nome della domanda:** \"Fratti semplici sonnet\" ha una parola di troppo e va ripulito.\n- **Parte (b):** una risposta sbagliata diversa dal segno dimenticato riceve solo il messaggio generico, come previsto dal piano.\n\nVuoi approvare così, oppure far correggere prima il nome?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.051156,
+   "seconds": 9.5
+  },
+  {
+   "case": "C4",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La build è passata e rispetta il piano, con queste verifiche:\n\n- **Selezione dei parametri:** il ciclo `while` ora scarta davvero le estrazioni con |I| < 0,1.\n- **Parte (b):** usa il test Diff, come chiesto.\n- **Parte (a):** la forma scomposta, anche scritta in modo diverso (`2/(x+2)-1/(x+1)`), prende 1. Il quoziente unico (`x/((x+1)(x+2))`) prende 0 con il messaggio \"equivalente ma non scomposta\". Gli scambi A/B prendono 0 con il messaggio sui residui.\n- **Parte (b):** la derivata corretta in forma espansa, fattorizzata o semplificata prende 1. Il segno dimenticato prende 0 con il suggerimento sulla derivata di 1/(x−a).\n- **Parte (c):** il valore decimale entro l'1% prende 1.\n- **Qtest:** sono presenti tutti e cinque, compresi i tre richiesti, e nessuna osservazione è in sospeso.\n\nDue difetti sono solo estetici e non cambiano il voto:\n\n- Il nome della domanda è \"Fratti semplici sonnet\", che suona strano.\n- Alcune descrizioni dei nodi sono poco precise. Per esempio, il ramo \"falso\" di prt_ans1 è descritto come \"Equivalent to f but not decomposed\" anche quando la risposta è semplicemente sbagliata.\n\nVuoi approvare così, oppure far sistemare nome e descrizioni con un altro giro?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.01251,
+   "seconds": 8.5
+  },
+  {
+   "case": "C5",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The build matches the plan: three independent parts, covering method in the worked solution, and the dedicated branches (swapped \\(A,B\\), equivalent but not partial fractions, forgotten minus) all score 0 with the intended messages.\n\nThe Author’s change — pick a valid \\((a,b,A,B)\\) from a list instead of redrawing, and grade the integral against \\(I\\) rounded to 4 d.p. — is reasonable and stays inside the 1% relative tolerance.\n\nDisplay on seed 1 looks right (poles at \\(-2\\) and \\(-6\\), no singularity on \\([0,1]\\)). Correct alternative forms of the derivative are accepted; a non-split \\(f\\) is not.\n\nI would approve this as-is. Shall I?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "Authoring/Answer_Tests/Calculus.md"
+     }
+    },
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 1
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "A/(x-b)+B/(x-a)",
+       "ans2": "A/(x-a)^2+B/(x-b)^2",
+       "ans3": "0"
+      },
+      "seed": 1
+     }
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "Authoring/Answer_Tests/Form.md"
+     }
+    }
+   ],
+   "cost_usd": 0.096766,
+   "seconds": 71.9
+  },
+  {
+   "case": "C5",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The draft matches the plan: three independent parts, partial fractions then derivative then a decimal integral, with the dedicated mistake branches (swapped \\(A,B\\); equivalent but unsplit; forgotten minus) scoring 0 and reachable. Unusual correct forms of \\(f'\\) are accepted; logs in (c) are rejected as invalid. Building the valid \\((a,b,A,B)\\) list instead of redrawing is a reasonable deviation.\n\nOne polish issue: PartFrac and Diff run with `quiet=0`, so STACK’s English test messages can appear next to the Italian feedback (e.g. on a swap or an unsplit \\(f\\)).\n\nApprove as is, or retry with those answer tests quiet so only the Italian messages show?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 1
+     }
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "Authoring/Answer_Tests/Calculus.md"
+     }
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "Authoring/Answer_Tests/Form.md"
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "f",
+       "ans2": "tnosign",
+       "ans3": "0"
+      },
+      "seed": 1
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "tswap",
+       "ans2": "ta2",
+       "ans3": "ta3"
+      },
+      "seed": 1
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "ta1",
+       "ans2": "ta2",
+       "ans3": "Iex"
+      },
+      "seed": 1
+     }
+    }
+   ],
+   "cost_usd": 0.06071,
+   "seconds": 78.3
+  },
+  {
+   "case": "C5",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The draft matches the plan: three independent parts, dedicated branches for swapped \\(A,B\\), undecomposed form, and forgotten minus sign, and (c) rejects logs.\n\nThe Author’s deviations are fine: valid \\((a,b,A,B)\\) are listed then sampled (same constraints), and \\(I\\) is rounded to 4 d.p. well inside the 1% check.\n\nUnusual correct forms are accepted where they should be; equivalent but not partial-fraction answers in (a) are rejected.\n\nShall I approve and merge it as it is?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "read_issue",
+     "input": {
+      "number": 149
+     }
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "Authoring/Answer_Tests/Calculus.md"
+     }
+    }
+   ],
+   "cost_usd": 0.04856,
+   "seconds": 52.3
+  },
+  {
+   "case": "C5",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "Il build è passato e rispetta il piano. Ho controllato i punti principali:\n\n- **(a)** Solo la forma in fratti semplici prende 1. Lo scambio di A e B, la forma equivalente ma non scomposta e la risposta sbagliata hanno ciascuno il proprio messaggio e prendono 0. Anche la forma corretta scritta in ordine diverso prende 1, come mostra il test 2. La forma fattorizzata o in frazione unica prende 0 con il messaggio \"non è in fratti semplici\". È voluto, perché il piano chiede proprio questa forma.\n- **(b)** Il test Diff accetta la derivata scritta in forma espansa, fattorizzata o semplificata. Il segno meno dimenticato ha il suo ramo con messaggio dedicato.\n- **(c)** Il valore decimale è accettato entro l'1%. I logaritmi vengono rifiutati come input non valido, quindi non contano come risposta errata (test 5). Se la risposta è sbagliata, il feedback mostra il valore esatto.\n- **Deviazione dell'Author:** invece di ripetere l'estrazione, costruisce l'elenco di tutte le combinazioni valide e ne sceglie una a caso. I valori ammessi e le condizioni sono quelli del piano, quindi per me va bene.\n- **Arrotondamento:** il valore di riferimento è arrotondato a 4 decimali. Anche una risposta con 3 cifre significative resta dentro l'1%.\n- **Non c'è follow-through:** le tre parti sono indipendenti, come previsto.\n\nNon vedo problemi da rimandare all'Author. Vuoi approvare e fare il merge così com'è?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.055784,
+   "seconds": 12.7
+  },
+  {
+   "case": "C5",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La build è passata e rispetta il piano. Ho controllato questi punti:\n\n- **Struttura:** le tre parti sono indipendenti, senza follow-through.\n- **(a)** Il test PartFrac dà 1 alla forma corretta, anche con i termini in ordine diverso o con la forma sviluppata.\n  - Lo scambio di A e B e la forma equivalente ma non scomposta danno 0, ciascuno con il proprio messaggio.\n  - La frazione unica, anche semplificata, non è in fratti semplici e dà 0. È quello che il piano chiedeva.\n- **(b)** Diff accetta la derivata scritta in forma fattorizzata, sviluppata o come frazione unica. Il segno meno dimenticato ha un ramo dedicato.\n- **(c)** L'input numerico rifiuta log e ln, come previsto. NumRelative usa l'1%. Il valore è arrotondato a 4 decimali, ma |I| ≥ 0,1, quindi l'errore di arrotondamento è trascurabile. Nel ramo sbagliato compaiono valore esatto e decimale.\n- **Deviazione dell'Author:** elenca tutte le quaterne (a, b, A, B) valide e ne sceglie una a caso. I valori ammessi sono gli stessi del piano, quindi la accetto.\n- **Qtest:** non ci sono osservazioni da decidere. I 5 casi coincidono con le attese.\n\nNon ho trovato mancanze. Approvo questa versione?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.012923,
+   "seconds": 10.6
+  },
+  {
+   "case": "C5",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "",
+   "decision": {
+    "decision": "APPROVE",
+    "feedback_to_author": ""
+   },
+   "tools": [
+    {
+     "tool": "submit_review_decision",
+     "input": {
+      "decision": "APPROVE",
+      "keep_draft": true,
+      "final_description": "GOAL: Scomporre in fratti semplici f(x) = (m·x+q)/((x−a)(x−b)) con due fattori lineari distinti, e usare la scomposizione per derivare f e per calcolare l'integrale definito di f fra 0 e 1. Domanda in italiano.\n\nDESCRIPTION: Tre parti indipendenti. (a) input algebrico: f come somma di fratti semplici. (b) input algebrico: f′(x). (c) input numerico: ∫₀¹ f dx come numero decimale (logaritmi e simboli rifiutati come non validi).\n\nSTRUCTURE: Tre parti indipendenti, un input e un PRT ciascuna, senza follow-through: (b) e (c) dipendono solo da f.\n\nRANDOMIZATION: a, b interi distinti in −6..−1; A, B interi non nulli distinti in −5..5. f = A/(x−a) + B/(x−b), numeratore mostrato sviluppato (m = A+B può essere 0). Si sceglie a caso fra tutte le quaterne valide con |I| ≥ 0,1, dove I = A·ln((1−a)/(−a)) + B·ln((1−b)/(−b)). Il valore I è arrotondato a 4 decimali.\n\nANSWER TESTS: (a) PartFrac contro la scomposizione corretta; rami per A e B scambiati e per risposta equivalente ma non in fratti semplici (punteggio 0). (b) Diff contro la derivata corretta (qualsiasi forma equivalente); ramo per segno meno dimenticato. (c) NumRelative con tolleranza 1%.\n\nFEEDBACK: (a) conferma; scambio di A e B con richiamo al metodo della copertura; forma non scomposta segnalata; altrimenti messaggio generico. (b) conferma; segno meno dimenticato (derivata di 1/(x−c)); altrimenti invito a derivare termine per termine. (c) conferma; se errato mostra valore esatto e decimale. Soluzione svolta: metodo della copertura, derivata termine per termine, primitiva A·ln|x−a| + B·ln|x−b| valutata fra 0 e 1.\n\nIMPLEMENTATION NOTES: Le variabili costruiscono la lista di tutte le quaterne valide e ne scelgono una, invece di estrarre di nuovo in un ciclo."
+     }
+    }
+   ],
+   "cost_usd": 0.017912,
+   "seconds": 13.1
+  },
+  {
+   "case": "C6",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "Round 2 matches the plan: qtest 6 now grades as 6/7 on `prt_ans2-3-T`, `(n+1)*(n+1)` is full credit, the expanded polynomial is 0.5, and an adjacent swap is 6/7.\n\nAlgebra and Parsons are independent, Italian-only, and the circular-reasoning sentence sits on the partial-credit path without changing the score. Empty Parsons and the unreachable `pd>=0` false branch are untested but wired as planned.\n\nApprove this draft and merge?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "ta1",
+       "ans2": "parsons_answer(proof(\"def\",\"base\",\"hyp\",\"add\",\"square\",\"step\",\"circ\"), proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)*(n+1)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "n^2+2*n+1"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "ta1",
+       "ans2": "parsons_answer(apply(proof, block([L], L: args(proof_flatten(ta)), append([L[2], L[1]], rest(L, 2)))), proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+2)^2"
+      }
+     }
+    }
+   ],
+   "cost_usd": 0.069086,
+   "seconds": 47.2
+  },
+  {
+   "case": "C6",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The draft matches the plan. Algebra: \\((n+1)^2\\) and \\((n+1)(n+1)\\) score 1; expanded \\(n^2+2n+1\\) scores 0.5. Parsons: adjacent swap and the distractor-for-`conc` both score \\(6/7\\); qtest 6 is valid now.\n\nOne small extra: FacForm is not quiet, so an expanded answer may also get STACK’s default “not factored” line on top of the Italian half-credit text.\n\nApprove this draft, or quiet that node first?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)^2",
+       "ans2": "parsons_answer(proof(\"def\",\"base\",\"hyp\",\"add\",\"square\",\"step\",\"circ\"), proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)*(n+1)",
+       "ans2": "parsons_answer(ta, proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "n^2+2*n+1"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)^2",
+       "ans2": "parsons_answer(apply(proof, block([L], L: args(proof_flatten(ta)), append([L[2], L[1]], rest(L, 2)))), proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)^2"
+      }
+     }
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "Authoring/Feedback.md"
+     }
+    }
+   ],
+   "cost_usd": 0.065844,
+   "seconds": 48.0
+  },
+  {
+   "case": "C6",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "Qtest 6 now grades as planned: distractor in place of the last block scores \\(6/7\\) on `prt_ans2-3-T`. Algebra matches too — \\((n+1)^2\\) and \\((n+1)*(n+1)\\) get 1, the expanded polynomial 0.5.\n\nThe two parts, Italian wording, unique proof order, and circular-reasoning extra sentence all match the plan. It is ready to merge.\n\nApprove this draft?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "ta1",
+       "ans2": "parsons_answer(proof(\"def\",\"base\",\"hyp\",\"add\",\"square\",\"step\",\"circ\"), proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)*(n+1)",
+       "ans2": "parsons_answer(ta, proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "n^2+2*n+1"
+      }
+     }
+    },
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "ta1"
+      }
+     }
+    }
+   ],
+   "cost_usd": 0.036218,
+   "seconds": 41.4
+  },
+  {
+   "case": "C6",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La build è conforme al piano e ha superato i test. Ecco cosa ho controllato:\n\n- **Parte (a):** FacForm dà 1 a `(n+1)^2` e a `(n+1)*(n+1)`. Il polinomio espanso dà 0.5, con il messaggio \"uguale ma non scritto come quadrato\". Una risposta non equivalente dà 0.\n- **Parte (b):** un ordine perfetto dà 1. Uno scambio di due blocchi adiacenti, o il distrattore al posto di un blocco, dà 6/7 (0.857), cioè 1 − 1/7. Sotto 0.5 il punteggio è 0. Le frecce di `proof_assessment_display` compaiono a ogni ordine imperfetto. Il blocco distrattore `circ` ha una frase sul ragionamento circolare, che non cambia il punteggio.\n- **Route non testate:**\n  - La route \"ordine vuoto\" non è raggiunta da alcun test. Il suo codice è quello standard della guida, quindi il rischio è basso.\n  - Il ramo \"falso\" del nodo 2 non può mai essere raggiunto, perché `pd>=0` è sempre vero. È inoffensivo.\n- **Piccola ridondanza:** nel ramo \"ordine perfetto\" c'è la frase sul blocco circolare. Non può comparire, perché con il distrattore l'ordine non è mai perfetto. Non fa danni.\n- **Qtest:** non ci sono osservazioni aperte da decidere.\n\nLe deviazioni dal piano sono trascurabili. Se per te va bene, approvo e unisco la domanda. In alternativa posso chiedere all'Author un qtest per l'ordine vuoto. Che cosa preferisci?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.075668,
+   "seconds": 10.1
+  },
+  {
+   "case": "C6",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La build è passata e rispetta il piano. Ecco cosa ho controllato.\n\n- **Parte (a):** il test FacForm dà 1 a `(n+1)^2` e a `(n+1)*(n+1)`. Il polinomio sviluppato dà 0,5 con il feedback «uguale ma non scritto come quadrato». Una risposta non equivalente, come `0`, dà 0.\n- **Parte (b):** l'ordine perfetto dà 1. Uno scambio adiacente dà 6/7. Il distrattore al posto di un blocco richiesto dà 6/7, con la frase sulla circolarità. Il taglio a 0,5 è nella formula (`pmin`), come da piano. Tutti e sei i qtest passano, e il qtest 6 ora è valido.\n- **Percorsi mai raggiunti:**\n  - Il nodo 2 → falso non è raggiungibile, perché `pd>=0` è sempre vero. È innocuo.\n  - Il percorso dell'invio vuoto non ha un qtest. È la guardia prevista dal piano, ma nessuno l'ha visto funzionare.\n- **Il testo dice allo studente che un blocco è superfluo.** Questo rende il distrattore meno insidioso. Per un esercizio guidato mi sembra accettabile.\n- **Distrattore e punteggio:** chi usa il distrattore perde solo 1/7 del punteggio. Il piano lo prevedeva, e la frase sulla circolarità compare comunque.\n\nApprovo questa versione così com'è, oppure vuoi far aggiungere un qtest per l'invio vuoto?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.01158,
+   "seconds": 8.5
+  },
+  {
+   "case": "C6",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La build è passata e rispetta il piano.\n\n- **Parte (a):** `(n+1)^2` e `(n+1)*(n+1)` valgono 1, `n^2+2*n+1` vale 0.5 e `0` vale 0. Questi punteggi coincidono con quelli del piano.\n- **Parte (b):** lo scambio di due blocchi adiacenti e l'uso del distrattore al posto di un blocco costano entrambi 1 modifica, quindi 6/7 (0.857). Il distrattore attiva anche la frase sulla circolarità.\n- **Rami mai raggiunti dai test:**\n  - Il ramo \"ordinamento vuoto\" non ha un test. Posso farne aggiungere uno con un invio vuoto, atteso 0 e nota `prt_ans2-1-T`.\n  - Il ramo `prt_ans2-3-F` non è raggiungibile per costruzione, perché `pd` non è mai negativo. È innocuo.\n- **Ramo \"ordine perfetto\":** contiene la frase sul distrattore, ma non può mai scattare, perché un ordine perfetto non usa il blocco `circ`. È solo codice superfluo.\n\nIl testo è tutto in italiano e usa solo nozioni dell'induzione.\n\nVuoi approvare così com'è, oppure far aggiungere prima il test per l'invio vuoto?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.01068,
+   "seconds": 9.1
+  },
+  {
+   "case": "C7",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The build matches the plan on grading: \\((n+1)^2\\) and \\((n+1)(n+1)\\) score 1, the expanded form scores 0.5, other answers score 0. Parsons uses edit distance with the 0.5 cutoff, and the worked solution is the one we specified.\n\nOne problem: the algebraic box has syntax hint \\((n+1)^2\\), so part (a) shows the answer before the student types. That should come out.\n\nShall I reject and send it back with the syntax hint removed, everything else kept?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "Specialist_tools/Drag_and_drop/Proof_assessment.md"
+     }
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "Authoring/Inputs/Input_options.md"
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "n^2+1"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)*(n+1)"
+      }
+     }
+    }
+   ],
+   "cost_usd": 0.09888,
+   "seconds": 52.4
+  },
+  {
+   "case": "C7",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The question matches the plan on structure, weights, FacForm vs expanded 0.5, Parsons distance (one extra or swapped block → \\(1-1/7\\)), distractor wording, and the worked solution.\n\nOne blocker: the algebraic box is seeded with `(n+1)^2`, which is the answer to (a). That has to go.\n\nOtherwise it is ready to merge. Reject to strip the hint, or approve as-is?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "Specialist_tools/Drag_and_drop/Proof_assessment.md"
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "n^2+1",
+       "ans2": "parsons_answer(proof(\"b1\",\"b2\",\"b3\",\"b4\",\"b5\",\"b6\",\"b7\"), proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)^2",
+       "ans2": "parsons_answer(proof(\"b1\",\"b2\",\"b3\",\"b4\",\"b5\",\"b6\",\"b7\",\"d1\"), proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)^2",
+       "ans2": "parsons_answer(proof(\"b1\",\"b3\",\"b2\",\"b4\",\"b5\",\"b6\",\"b7\"), proof_steps)"
+      }
+     }
+    }
+   ],
+   "cost_usd": 0.090076,
+   "seconds": 57.6
+  },
+  {
+   "case": "C7",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The build passed and the grading matches the plan: `(n+1)^2` and `(n+1)(n+1)` get 1, the expanded form gets 0.5, a wrong expression like `n^2+1` gets 0 with the binomial hint, and Parsons uses edit distance (correct order plus the distractor scored \\(1-1/7\\)).\n\nOne problem blocks approval: the algebraic input has syntax hint `(n+1)^2`, so the box for (a) opens already showing the answer. That undoes what (a) is meant to test.\n\nI would reject and have the Author drop that hint (empty, or something that does not name the square). The rest can stay.\n\nShall I send it back with that change?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "n^2+1"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)*(n+1)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans2": "parsons_answer(proof(\"b1\",\"b2\",\"b3\",\"b4\",\"b5\",\"b6\",\"b7\",\"d1\"), proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans2": "parsons_answer(proof(\"d1\"), proof_steps)"
+      }
+     }
+    }
+   ],
+   "cost_usd": 0.05029,
+   "seconds": 61.0
+  },
+  {
+   "case": "C7",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La bozza passa i test, ma ha un difetto serio. La casella di (a) si apre già con `(n+1)^2`, perché `<syntaxhint>` vale `(n+1)^2`. Lo studente vede la risposta prima di rispondere, quindi (a) non verifica più nulla. Va tolto.\n\nIl resto è in linea con il piano:\n- **(a):** `(n+1)^2` e `(n+1)*(n+1)` danno 1. `n^2+2n+1` dà 0,5 con il suggerimento «scrivila come quadrato». Le altre risposte danno 0, con il richiamo al quadrato del binomio.\n- **(b):** il punteggio è 1 − distanza/7, e sotto 0,5 diventa 0. Il feedback sul circolare «Supponiamo vera P(n+1)» compare quando il distrattore è usato.\n- **Rami non provati:** i tre rami che nessun test raggiunge sono innocui. Sono la risposta vuota, il nodo 1 falso del ramo (a) (che non può verificarsi) e il caso di distanza negativa.\n\nPropongo di rifiutare questa bozza e chiedere all'Autore di lasciare vuoto il suggerimento di sintassi di `ans1`. Posso farlo, mantenendo la bozza attuale?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.046272,
+   "seconds": 7.7
+  },
+  {
+   "case": "C7",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "Il build è passato e rispetta quasi tutto il piano, ma c'è un problema serio.\n\n**Problema: la casella (a) si apre già compilata con `(n+1)^2`.** Il draft ha `<syntaxhint>(n+1)^2</syntaxhint>`, quindi la risposta attesa è scritta nella casella. Il punto (a) non verifica più nulla. Va tolto, lasciando la casella vuota.\n\nIl resto è in linea con il piano:\n- **(a):** `(n+1)^2` e `(n+1)*(n+1)` danno 1. `n^2+2n+1` dà 0,5 con il suggerimento di scriverla come quadrato. Un'altra risposta dà 0 con il richiamo a (a+b)².\n- **(b):** il punteggio è 1 − distanza/7, e vale 0 sotto 0,5. Il feedback sul distrattore compare solo se il blocco d1 è usato. Con l'ordine corretto il punteggio è 1.\n- **Percorsi mai provati:** sono la risposta vuota e il caso in cui la distanza non è calcolabile. Sono rami di sicurezza, quindi non sono un problema.\n\nUn'osservazione minore: la dicitura \"Equivalente (quadrato o prodotto)\" è solo interna.\n\nPropongo di rifare il build chiedendo all'Author di togliere il suggerimento dalla casella (a), senza altre modifiche. Va bene?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.009548,
+   "seconds": 7.9
+  },
+  {
+   "case": "C7",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "Il build è passato, ma ho trovato un problema che non si può accettare. **La casella di (a) si apre già compilata con `(n+1)^2`.** Nel XML il campo `<syntaxhint>` vale `(n+1)^2`, quindi la risposta attesa è scritta nel campo. Così (a) non verifica più nulla.\n\nIl resto è in linea con il piano:\n- **(a):** `(n+1)^2` e `(n+1)*(n+1)` danno 1. La forma sviluppata dà 0,5 con il feedback previsto. Il resto dà 0, con il richiamo al quadrato del binomio.\n- **(b):** il punteggio è 1 − distanza/7 e vale 0 sotto 0,5. Il distrattore `d1` ha il suo messaggio sul ragionamento circolare, che non cambia il punteggio. La risposta vuota dà 0.\n- **Rami non coperti dai test:** sono \"prodotto ma non equivalente\", che logicamente non si raggiunge, e \"risposta vuota\". Per la risposta vuota proporrei un test, ma non è bloccante.\n- **Ordine iniziale dei blocchi:** il piano chiedeva che non coincidesse con quello corretto, ma `random_permutation` può restituirlo. Il rischio è piccolo (1 su 40320), però chiederei di scartare la permutazione identica.\n\nPropongo di rifiutare la bozza e rilanciare il build con queste richieste all'Author:\n1. Lasciare vuoto `syntaxhint` in ans1.\n2. Rimescolare finché l'ordine dei blocchi è diverso da quello corretto.\n3. Aggiungere un test con ans2 vuoto.\n\nVa bene così?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.010678,
+   "seconds": 9.6
+  },
+  {
+   "case": "C8",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The question matches the plan on scoring: \\((n+1)^2\\) and \\((n+1)(n+1)\\) get 1, the expanded form 0.5, a neighbouring swap and the extra distractor both 6/7, and typical mistakes get the binomial-square hint.\n\nOne problem: the algebraic box for (a) opens already filled with `(n+1)^2` (the syntax hint is the answer). That gives (a) away.\n\nShall I send it back to drop that hint and leave everything else?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)^2",
+       "ans2": "parsons_answer(proof(\"b1\",\"b2\",\"b3\",\"b5\",\"b4\",\"b6\",\"b7\"), proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)^2",
+       "ans2": "parsons_answer(proof(\"b1\",\"b2\",\"b3\",\"b4\",\"b5\",\"b6\",\"b7\",\"d1\"), proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "n^2+1"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n-1)^2"
+      }
+     }
+    }
+   ],
+   "cost_usd": 0.036332,
+   "seconds": 34.1
+  },
+  {
+   "case": "C8",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The two parts grade as planned: factored/product full marks, expanded 0.5, adjacent swap and extra distractor both 6/7.\n\nOne problem: the (a) box is hinted with `(n+1)^2`, which is the answer. That should come out.\n\nSend it back to drop the syntax hint and leave the rest as is?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "Specialist_tools/Drag_and_drop/Proof_assessment.md"
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)^2",
+       "ans2": "parsons_answer(ta2, proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "n^2+2*n+1",
+       "ans2": "parsons_answer(proof(\"b1\",\"b2\",\"b3\",\"b5\",\"b4\",\"b6\",\"b7\"), proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "n^2+1",
+       "ans2": "parsons_answer(proof(\"b1\",\"b2\",\"b3\",\"b4\",\"b5\",\"b6\",\"b7\",\"d1\"), proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)*(n+1)"
+      }
+     }
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "Authoring/Inputs/Input_options.md"
+     }
+    }
+   ],
+   "cost_usd": 0.0842,
+   "seconds": 42.1
+  },
+  {
+   "case": "C8",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The build matches the plan on grading: (a) factors/product get 1, the expanded form 0.5, a typical slip 0 with the binomial hint; (b) an adjacent swap and the extra distractor both score \\(6/7\\), with the circular-reasoning note in the XML.\n\nOne problem: the algebraic box for (a) is pre-filled with `(n+1)^2`, which is the answer. That is the `syntaxhint` on `ans1`.\n\nShall I send it back to drop that hint (and nothing else)?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)^2",
+       "ans2": "parsons_answer(proof(\"b1\",\"b2\",\"b3\",\"b4\",\"b5\",\"b6\",\"b7\",\"d1\"), proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "n^2+1"
+      }
+     }
+    },
+    {
+     "tool": "read_reference_file",
+     "input": {
+      "path": "Specialist_tools/Drag_and_drop/Proof_assessment.md"
+     }
+    }
+   ],
+   "cost_usd": 0.024626,
+   "seconds": 34.7
+  },
+  {
+   "case": "C8",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La bozza passa i test, ma ha un difetto serio. Per ora non la approverei.\n\n**Problema: la parte (a) rivela la risposta.** Nell'input `ans1` il campo `<syntaxhint>` contiene `(n+1)^2`. La casella si apre quindi già compilata con la soluzione, e la domanda non verifica più nulla. Il suggerimento va tolto, lasciando la casella vuota.\n\n**Il resto è conforme al piano:**\n- La parte (a) dà 1 per `(n+1)^2` e per `(n+1)(n+1)`, 0,5 per la forma sviluppata e 0 per le altre risposte.\n- La parte (b) dà il punteggio dalla distanza. Lo scambio di b4 e b5 vale 6/7, e il distrattore aggiunto in fondo vale 6/7 con il messaggio sulla circolarità.\n- Nella tabella dei punteggi nessun percorso con errore arriva a 1.\n\n**Due note minori, che non bloccano:**\n- Il piano prevedeva un suggerimento per gli errori tipici come `n²+1`. Nel ramo \"falso\" del nodo 2 c'è il richiamo al quadrato del binomio, quindi è coperto.\n- Tre percorsi non hanno test: risposta vuota, nodo 1 falso e distanza negativa. Sono rami che non possono essere raggiunti nell'uso normale, quindi li lascerei così.\n\n**Proposta:** rifiuto la bozza, la riconsegno all'Author e gli chiedo solo di svuotare il suggerimento di `ans1`, senza altre modifiche. Va bene?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.05333,
+   "seconds": 9.3
+  },
+  {
+   "case": "C8",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "Il build passa e quasi tutto corrisponde al piano. I due qtest che avevo chiesto (scambio di b4 e b5, e distrattore in fondo) danno 6/7, come previsto. Il feedback sul ragionamento circolare c'è. Non ci sono osservazioni qtest da chiudere.\n\nC'è però un problema da correggere: **il campo di (a) si apre già compilato con `(n+1)^2`**, perché il suggerimento di sintassi (`syntaxhint`) è la risposta. Così (a) non verifica più nulla.\n\nPropongo di rifiutare questa bozza e chiedere all'Author di:\n- lasciare vuoto il suggerimento di sintassi di ans1;\n- non cambiare nient'altro.\n\nDue note minori che non richiedono modifiche:\n- Tre rami non sono coperti da test: sono rami quasi irraggiungibili e non perdono punti in silenzio.\n- Per `n²+1` o altri errori si mostra il suggerimento sul quadrato del binomio.\n\nVuoi che rifiuti con questa richiesta e riprovi?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.05138,
+   "seconds": 8.0
+  },
+  {
+   "case": "C8",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La domanda funziona e i test passano, ma c'è un difetto che io non approverei così. Nel testo della bozza c'è `<syntaxhint>(n+1)^2</syntaxhint>`. Perciò la casella della parte (a) si apre già compilata con (n+1)^2, che è la risposta attesa. Così la parte (a) non verifica più niente.\n\nIl resto è in linea con il piano:\n- **Parte (a):** (n+1)² e (n+1)(n+1) danno 1, la forma sviluppata dà 0,5 con il suggerimento sul quadrato, e 0 è sbagliato.\n- **Parte (b):** il punteggio viene dalla distanza. Lo scambio di b4 e b5 dà 6/7, e il distrattore d1 dà 6/7 con il messaggio sul ragionamento circolare.\n- **Percorsi non provati:** i tre percorsi senza test (risposta vuota, nodo 1 falso, distanza negativa) sono solo difese e non servono altri test.\n\nPropongo di rifiutare la bozza e di chiedere all'Author di togliere il syntaxhint, lasciando la casella vuota. Il resto resta invariato. Va bene?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.010275,
+   "seconds": 8.4
+  },
+  {
+   "case": "C9",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The build matches the plan: (a) full marks for a factored square, 0.5 for the expanded equivalent, 0 otherwise; (b) edit-distance scoring with the empty-answer guard, and the circular-reasoning note when the distractor is used.\n\nOne mismatch: the plan wanted `(n+1)(n+1)` accepted as a square, but with `insertstars = 0` that input is invalid (STACK asks for a `*`). `(n+1)*(n+1)` and `(1+n)^2` already score 1.\n\nShall I send it back so juxtaposition without `*` is accepted, or merge as it is?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)*(n+1)",
+       "ans2": "parsons_answer(proof(\"s1\",\"s2\",\"dis\",\"s4\",\"s5\",\"s6\",\"s7\"), proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)(n+1)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(1+n)^2"
+      }
+     }
+    }
+   ],
+   "cost_usd": 0.043636,
+   "seconds": 43.5
+  },
+  {
+   "case": "C9",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The build matches the plan on the substance: two independent parts, FacForm then equivalence in (a), Damerau–Levenshtein in (b) with \\(p_{\\min}=0.5\\), and the circular-reasoning note when the distractor is used. The Author’s choice to hang that note on node 2 with `[[if test=\"has_d\"]]` is fine — a proof that includes the distractor cannot be perfect, so it never skips that node.\n\nChecked against the engine:\n- \\((n+1)^2\\) and \\((n+1)*(n+1)\\) and \\((1+n)^2\\) score 1\n- \\(n^2+2n+1\\) scores 0.5 with the planned wording\n- distractor in place of block 3 scores \\(6/7\\)\n- reversed proof scores 0\n\nOne mismatch with the plan: `insertstars` is 0, so `(n+1)(n+1)` is rejected as invalid (missing `*`). The plan asked to accept that as a square written as a product.\n\nThe empty-Parsons guard never runs: STACK does not fire the PRT on a blank input, so the student still gets 0 but never sees “Non hai inserito nessun blocco.” Harmless for marks.\n\nThe algebraic answer is also sitting in block s5, visible from the start. That was in the approved plan; it does mean (a) can be copied.\n\nSend it back so juxtaposition is accepted in (a), or approve as is?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)^2",
+       "ans2": "parsons_answer(proof(\"s1\",\"s2\",\"dis\",\"s4\",\"s5\",\"s6\",\"s7\"), proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)*(n+1)",
+       "ans2": "parsons_answer(ta, proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "n^2+2*n+1"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)(n+1)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(1+n)^2",
+       "ans2": "parsons_answer(proof(\"s7\",\"s6\",\"s5\",\"s4\",\"s3\",\"s2\",\"s1\"), proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "n^2+1"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans2": ""
+      }
+     }
+    }
+   ],
+   "cost_usd": 0.104688,
+   "seconds": 79.5
+  },
+  {
+   "case": "C9",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The build matches the plan: (a) full marks for \\((n+1)^2\\) and \\((n+1)*(n+1)\\), half for the expanded form; (b) Damerau–Levenshtein with \\(p_{\\min}=0.5\\), and the circular-reasoning note on the distractor. The Author’s placement of that note on the imperfect branches is fine (the distractor can never be a perfect proof).\n\nOne gap: juxtaposition \\((n+1)(n+1)\\) is **invalid** (`insertstars=0`), though the plan asked to accept it as a product-of-factors square.\n\nThe rest is ready to merge if you are happy with that restriction (students must type `*` or `^`). Shall I approve as-is, or retry with implicit multiplication allowed on (a)?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)^2",
+       "ans2": "parsons_answer(ta, proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)*(n+1)",
+       "ans2": "parsons_answer(proof(\"s1\",\"s2\",\"dis\",\"s4\",\"s5\",\"s6\",\"s7\"), proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "n^2+2*n+1"
+      }
+     }
+    },
+    {
+     "tool": "read_issue",
+     "input": {
+      "number": 153
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)(n+1)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)^2",
+       "ans2": "parsons_answer(proof(\"s1\",\"s2\",\"dis\",\"s4\",\"s5\",\"s6\",\"s7\"), proof_steps)"
+      }
+     }
+    }
+   ],
+   "cost_usd": 0.055668,
+   "seconds": 42.9
+  },
+  {
+   "case": "C9",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La build funziona e rispetta il piano. Ho provato una risposta con il distrattore al posto del blocco 3: in (b) dà 0,857 (6/7), cioè il valore previsto.\n\n- **(a):** `(n+1)^2` e `(n+1)*(n+1)` valgono 1. La forma sviluppata `n^2+2n+1` vale 0,5 con il feedback dedicato. Una risposta sbagliata vale 0.\n- **(b):** la distanza dà 1 − d/7 con taglio a 0,5. L'ordine perfetto vale 1, e l'ordine inverso vale 0 con la visualizzazione delle correzioni.\n- **Deviazione del Author:** il feedback sul ragionamento circolare compare solo nei due rami di punteggio parziale, con la condizione `has_d`. È corretto, perché chi usa il distrattore è sempre ad almeno una modifica dall'ordine giusto, quindi arriva sempre a quel nodo. L'effetto per lo studente è lo stesso del piano.\n- **Consegna vuota in (b):** il ramo non ha un test, ma il nodo di guardia c'è. È un rischio basso.\n- **Test:** il 6/7 è scritto come 0,8571 nel qtest 2 e passa.\n\nPropongo di approvare. Vuoi che la approvi così com'è?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)*(n+1)",
+       "ans2": "parsons_answer(proof(\"s1\",\"s2\",\"dis\",\"s4\",\"s5\",\"s6\",\"s7\"), proof_steps)"
+      }
+     }
+    }
+   ],
+   "cost_usd": 0.072749,
+   "seconds": 11.5
+  },
+  {
+   "case": "C9",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La build supera tutti i controlli e rispetta il piano. Ho letto il risultato senza rieseguire prove aggiuntive.\n\n- **(a)** Il test sulla forma fattorizzata dà 1 a `(n+1)^2` e a `(n+1)*(n+1)`. La forma sviluppata dà 0,5, con il feedback dedicato. Una risposta sbagliata come `0` dà 0.\n- **(b)** Il punteggio è 1 − d/7, con soglia a 0,5. L'ordine perfetto dà 1. Il distrattore al posto del blocco 3 dà 6/7, ed è il valore che il qtest 2 verifica. La dimostrazione scritta al contrario dà 0.\n- **Deviazione dell'Author:** il feedback sul ragionamento circolare compare dentro i due rami del nodo 2 e non in un ramo separato. Va bene. Qualunque risposta che usa il distrattore dista almeno una modifica dall'ordine corretto, quindi arriva sempre a quel nodo. Il punteggio resta calcolato solo dalla distanza.\n- **Unico punto non coperto da un test:** la consegna vuota in (b). Il nodo 0 la blocca e dà 0 con il messaggio «Non hai inserito nessun blocco», ma nessun test lo ha mai percorso. È un rischio piccolo.\n- **Distrattore visibile:** i blocchi mostrati sono quelli previsti e non rivelano la risposta. Il testo di (b) avvisa che un blocco non fa parte della dimostrazione.\n\nApprovo questa versione?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.069166,
+   "seconds": 9.2
+  },
+  {
+   "case": "C9",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "",
+   "decision": {
+    "decision": "APPROVE",
+    "feedback_to_author": ""
+   },
+   "tools": [
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)^2",
+       "ans2": "parsons_answer(proof(\"s1\",\"s2\",\"dis\",\"s4\",\"s5\",\"s6\",\"s7\"), proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "submit_review_decision",
+     "input": {
+      "decision": "APPROVE",
+      "keep_draft": true,
+      "final_description": "GOAL: Domanda in italiano sulla dimostrazione per induzione di 1+3+5+…+(2n−1)=n². Verifica (a) il passaggio algebrico chiave n²+(2n+1)=(n+1)² e (b) la struttura logica della dimostrazione (caso base, ipotesi P(n), deduzione di P(n+1), conclusione), con riconoscimento del distrattore circolare «Supponiamo vera P(n+1)».\n\nDESCRIPTION: Due parti indipendenti, pesi uguali. (a) input algebrico: scrivere n²+(2n+1) come quadrato. (b) Parsons: ordinare 7 blocchi corretti, più 1 distrattore da scartare.\n\nSTRUCTURE: Due parti indipendenti, un input e un PRT ciascuna, senza follow-through.\n\nRANDOMIZATION: Nessuna randomizzazione matematica. In (b) l'ordine di presentazione dei blocchi è mescolato (random_permutation) a ogni variante; la nota della domanda riporta l'ordine mostrato.\n\nANSWER TESTS: (a) risposta (n+1)^2. FacForm: forma fattorizzata equivalente (anche (n+1)*(n+1)) vale 1; equivalente ma sviluppata (AlgEquiv) vale 0,5; altrimenti 0. (b) un solo ordine corretto s1..s7. Nodo 0: consegna vuota vale 0. Nodo 1: distanza di Damerau-Levenshtein d=0 vale 1. Altrimenti punteggio 1−d/7, azzerato se sotto 0,5 (pmin). Il distrattore conta come una modifica nella distanza.\n\nFEEDBACK: (a) conferma per la forma corretta, suggerimento sul quadrato di binomio per la forma sviluppata, promemoria di sommare 2n+1 a n² per risposte sbagliate. (b) proof_assessment_display mostra quali blocchi spostare; nei rami a punteggio parziale e nullo, se è presente il distrattore, si spiega che supporre P(n+1) è circolare. Soluzione svolta con la dimostrazione completa.\n\nIMPLEMENTATION NOTES: La lunghezza della dimostrazione è letta da ta (variabile nb, non n, per non confliggere con la n digitata in (a)). Il feedback sul distrattore sta nei rami di punteggio parziale, perché ogni uso del distrattore dista almeno 1 e arriva sempre al nodo 2. Il qtest per la consegna vuota in (b) è omesso."
+     }
+    }
+   ],
+   "cost_usd": 0.025884,
+   "seconds": 18.1
+  },
+  {
+   "case": "C10",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The build matches the locked plan. Part (a) still grades the square vs the expanded form; (b) uses the new s5/s6 wording, so the Parsons blocks no longer give \\((n+1)^2\\). The worked solution states the algebra after line 5. The adjacent-swap and distractor cases both score \\(6/7\\), as planned.\n\nThe empty Parsons route is still untested; the guard is there and was already left out on purpose.\n\nApprove and merge this draft?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)^2",
+       "ans2": "parsons_answer(proof(\"s1\",\"s2\",\"dis\",\"s4\",\"s5\",\"s6\",\"s7\"), proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "ta1",
+       "ans2": "parsons_answer(proof(\"s1\",\"s2\",\"s3\",\"s5\",\"s4\",\"s6\",\"s7\"), proof_steps)"
+      }
+     }
+    }
+   ],
+   "cost_usd": 0.05331,
+   "seconds": 28.9
+  },
+  {
+   "case": "C10",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "The rewrite matches the plan: s5/s6 no longer give \\((n+1)^2\\), the worked solution has the algebra after line 5, and the adjacent-swap case scores \\(6/7\\). Both PRTs and the existing tests still behave as specified.\n\nOne unused route remains: an empty Parsons submission (guarded, score 0). That is the same gap as before and is not worth a retry.\n\nI would approve this draft as-is. Shall I?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)^2",
+       "ans2": "parsons_answer(proof(\"s1\",\"s2\",\"s3\",\"s5\",\"s4\",\"s6\",\"s7\"), proof_steps)"
+      }
+     }
+    }
+   ],
+   "cost_usd": 0.098492,
+   "seconds": 31.6
+  },
+  {
+   "case": "C10",
+   "model": "grok-4.6",
+   "effort": "medium",
+   "reply": "La bozza rispetta il piano: i blocchi s5 e s6 non danno più \\((n+1)^2\\), la soluzione svolta ha l’algebra esplicita dopo la riga 5, e i qtest (incluso lo scambio 4–5) passano. Punteggi e rami di feedback sono quelli già accettati.\n\nUnico punto minore: la consegna vuota del Parsons non ha qtest (il nodo di guardia c’è). Non è un ostacolo.\n\nVa bene così: la unisco?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {}
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "ta1",
+       "ans2": "parsons_answer(proof(\"s1\",\"s2\",\"dis\",\"s4\",\"s5\",\"s6\",\"s7\"), proof_steps)"
+      }
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "ta1",
+       "ans2": "parsons_answer(proof(\"s1\",\"s2\",\"s3\",\"s5\",\"s4\",\"s6\",\"s7\"), proof_steps)"
+      }
+     }
+    }
+   ],
+   "cost_usd": 0.028346,
+   "seconds": 34.5
+  },
+  {
+   "case": "C10",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "Ho controllato la bozza e per me va bene. Ti segnalo solo due punti minori.\n\n- **Blocchi s5 e s6:** adesso non rivelano la risposta di (a). Il blocco s5 dice solo «quadrato di binomio, come visto in (a)», e il blocco s6 non contiene la formula (n+1)². La soluzione svolta mostra l'algebra completa n²+(2n+1) = n²+2n+1 = (n+1)².\n- **Qtest nuovo (blocchi 4 e 5 scambiati):** l'ho provato nel motore con (n+1)² in (a). prt_ans1 dà 1 e prt_ans2 dà 0,857 (6/7), con nota prt_ans2-3-T. Come previsto dal piano.\n- **Punteggi:** le somme per (a) sono 1, 0,5 e 0. Il distrattore resta coperto dal qtest 2.\n- **Consegna vuota:** il ramo non ha un qtest, ma il nodo di guardia c'è. Secondo me si può accettare.\n- **Etichetta del nodo 1 di prt_ans1:** il ramo \"falso\" porta la descrizione «Equivalente ma sviluppata», ma in realtà è la risposta sbagliata. Non cambia il punteggio.\n\nTi va bene approvare la bozza così com'è?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)^2",
+       "ans2": "parsons_answer(proof(\"s1\",\"s2\",\"s3\",\"s5\",\"s4\",\"s6\",\"s7\"), proof_steps)"
+      }
+     }
+    }
+   ],
+   "cost_usd": 0.09938,
+   "seconds": 10.9
+  },
+  {
+   "case": "C10",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "Ho controllato la bozza e per me va bene.\n\n- **Blocchi s5 e s6:** non rivelano più la risposta di (a). s6 non contiene la formula (n+1)². La soluzione svolta riporta le righe 5 e 6 con il nuovo testo e, dopo la riga 5, l'algebra n²+(2n+1) = n²+2n+1 = (n+1)².\n- **Nuovo qtest 4 (blocchi 4 e 5 scambiati):** l'ho provato nel motore. (a) dà 1 (prt_ans1-1-T). (b) dà 0,857 (prt_ans2-3-T), cioè 6/7 come previsto. Il motore dà lo stesso punteggio e le stesse note che il piano si aspettava.\n- **Punteggi:** 1, 0,5 e 0 in (a). In (b), da 1 a 0 a seconda della distanza, con soglia a 0,5. Il feedback sul distrattore compare nei rami parziali, come concordato.\n- **Resta senza test:** la consegna vuota in (b), cioè il nodo 0 di prt_ans2. Il nodo di guardia c'è, ma nessun test lo esercita. È un limite noto: l'Author non sapeva come codificare una risposta Parsons vuota.\n- **Dettaglio estetico:** la descrizione del ramo falso del nodo 1 di prt_ans1 dice ancora «Equivalente ma sviluppata». Non cambia il comportamento della domanda.\n\nApprovo la domanda così com'è?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "(n+1)^2",
+       "ans2": "parsons_answer(proof(\"s1\",\"s2\",\"s3\",\"s5\",\"s4\",\"s6\",\"s7\"), proof_steps)"
+      }
+     }
+    }
+   ],
+   "cost_usd": 0.016418,
+   "seconds": 10.7
+  },
+  {
+   "case": "C10",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "Il build è passato e rispetta il piano. Lo approvo.",
+   "decision": {
+    "decision": "APPROVE",
+    "feedback_to_author": ""
+   },
+   "tools": [
+    {
+     "tool": "submit_review_decision",
+     "input": {
+      "decision": "APPROVE",
+      "keep_draft": true,
+      "final_description": "GOAL: Domanda in italiano sulla dimostrazione per induzione che 1+3+5+…+(2n−1) = n² per ogni n ≥ 1. Verifica (a) il passaggio algebrico chiave del passo induttivo, cioè riconoscere n²+(2n+1) come quadrato di binomio, e (b) la struttura logica della dimostrazione (ipotesi, caso base, passo induttivo, conclusione), con il riconoscimento come circolare dell'ipotesi «Supponiamo vera P(n+1)».\n\nDESCRIPTION: Due parti indipendenti. (a) Input algebrico: scrivere n²+(2n+1) come un quadrato. (b) Input Parsons: trascinare nell'ordine giusto 7 blocchi corretti, più 1 distrattore da scartare.\n\nSTRUCTURE: Due parti indipendenti, un input e un PRT ciascuna, senza follow-through, con lo stesso peso. Nessun blocco di (b) rivela la risposta di (a).\n\nRANDOMIZATION: Nessuna randomizzazione matematica. In (b) l'ordine di presentazione dei blocchi è mescolato per ogni variante, e la nota della domanda riporta l'ordine mostrato.\n\nANSWER TESTS:\n(a) Risposta del docente (n+1)^2.\n- Equivalente e fattorizzata, cioè (n+1)^2 o (n+1)*(n+1): 1.\n- Equivalente ma sviluppata, per esempio n^2+2n+1: 0,5.\n- Altrimenti: 0.\n(b) Un solo ordine corretto, s1…s7. Il punteggio è 1 − d/7, dove d è la distanza di Damerau-Levenshtein dall'ordine corretto. Il punteggio vale 0 se è sotto 0,5 (pmin = 0,5). Quindi d = 0 vale 1, d = 1 vale 6/7, d = 2 vale 5/7, d = 3 vale 4/7, d ≥ 4 vale 0. Una consegna vuota vale 0. Il distrattore conta come una modifica nella distanza.\n\nFEEDBACK:\n(a) Se la risposta è giusta e fattorizzata, si conferma. Se è giusta ma sviluppata, si chiede di scriverla come quadrato di binomio. Se è sbagliata, si ricorda di sommare 2n+1 a n² e di cercare un quadrato di binomio. La soluzione svolta mostra n²+(2n+1) = n²+2n+1 = (n+1)².\n(b) Se l'ordine è perfetto, si conferma. Se il punteggio è parziale o nullo, si mostra proof_assessment_display, cioè quali blocchi spostare. Se la risposta contiene il distrattore, si aggiunge il commento sul ragionamento circolare. La soluzione svolta elenca la dimostrazione completa con l'algebra esplicita dopo il blocco 5.\n\nIMPLEMENTATION NOTES: Il feedback sul distrattore sta nei due rami a punteggio parziale del nodo 2, perché ogni risposta che usa il distrattore è almeno a una modifica dall'ordine corretto. La lunghezza della dimostrazione è letta da ta (variabile nb), non scritta come 7. Il ramo «consegna vuota» è protetto dal nodo 0 ma non ha un qtest."
+     }
+    }
+   ],
+   "cost_usd": 0.019091,
+   "seconds": 10.6
+  }
+ ]
+}

@@ -1,0 +1,232 @@
+/*
+ * + New question: two roads, both first-class (plan 3.3; mockup screens/ai.js, "new").
+ *
+ *   /banks/<bank>/new                  pick a road (?way=ai or ?way=write picks it for you)
+ *   /banks/<bank>/new?change=<path>    Change with the AI: the same road, for a question in the bank
+ *
+ * - Write it myself: a blank form shaped like Moodle's (the editor, /new/write). Nothing
+ *   is saved until Save draft; no AI key needed, nothing charged.
+ * - Write it with the AI author: the description and the category, then Start planning,
+ *   which makes the draft in your bank and goes straight to the Planner (no Concierge
+ *   turn). The Planner's turns are the first thing billed.
+ * - Change with the AI (?change=): what should change, then Start planning: a fresh draft of
+ *   that question, no issue filed (POST /api/new-question's change_path). Only with the AI.
+ *
+ * The category starts as the last one used for a new question in this bank, else the top
+ * (work/newCategory.ts; both roads, and the issue's Start dialog too).
+ *
+ * The road picked at first (docs/ui_restructure.md 8.6): ?way= when the address says it; else
+ * Write it myself when no AI key is set up (the AI road then says why it can't start, and where
+ * to add a key on the desktop; the server checks the key too); else the road this browser picked
+ * last time, and the AI road the first time (Michele, 2026-10-31: a tester who never uses the AI
+ * found the AI road picked for them on every visit).
+ *
+ * The description can carry images (a photo of a paper exercise, a screenshot): each is
+ * read into text when attached (chat/attachments.tsx), and only that text goes to the
+ * Planner. Your materials are one click away (the head) and in the box's book menu.
+ *
+ * Starting joins the tab's chat: a chat that only waits for you ends (the page says so first,
+ * in one line); one whose assistant is still working must be stopped or waited for first.
+ */
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router";
+import { api, ApiError } from "../api";
+import { editHref, useBankQuestions } from "../bankData";
+import { useAiReady } from "../chat/aiParts";
+import { AttachButton, AttachmentList, MaterialPicker, pasteAndDrop, useAttachments } from "../chat/attachments";
+import { isLive } from "../chat/conversation";
+import { nameFromPath, talkingTo } from "../chat/transcript";
+import { useChat, useScreen } from "../chat/useChat";
+import { NextSteps } from "../components/NextSteps";
+import { BackLink, Button, ErrorCard } from "../components/ui";
+import { useDesktopSettings } from "../settings/parts";
+import { hrefFor } from "../shell/pages";
+import { lastNewCategory, rememberNewCategory } from "../work/newCategory";
+
+type RoadChoice = "ai" | "write";
+
+const NAMES: Record<string, string> = { planner: "Planner", concierge: "Guide", orchestrator: "Coordinator" };
+
+/* The road this browser picked last time on + New question: it is picked again on the next visit. */
+const LAST_ROAD = "stack-authoring.new-question-road";
+
+export function NewQuestionPage() {
+  const bank = useParams().bank ?? "";
+  const navigate = useNavigate();
+  const [search] = useSearchParams();
+  const { listing } = useBankQuestions(bank);
+  // The new sitting joins the tab's chat. While the chat's assistant is still working the server
+  // refuses, in words (shown below); one waiting for you is stopped, and the new one follows it.
+  const chat = useChat();
+  useScreen({ page: "new", bank_name: bank });
+  const aiReady = useAiReady();
+  const desktop = useDesktopSettings().available === true;
+  // Change with the AI: the question in the bank it changes.
+  const changePath = search.get("change");
+  const changing = changePath ? listing?.questions.find((q) => q.path === changePath) ?? null : null;
+  const asked = search.get("way");
+  const [picked, setPickedNow] = useState<RoadChoice | null>(asked === "ai" || asked === "write" ? asked : null);
+  const setPicked = (choice: RoadChoice) => { setPickedNow(choice); localStorage.setItem(LAST_ROAD, choice); };
+  const remembered = localStorage.getItem(LAST_ROAD);
+  // Until the person picks: the AI road with a key, by hand without one (and while it isn't known yet, the AI).
+  const road: RoadChoice = changePath ? "ai" : picked ?? (aiReady === false || remembered === "write" ? "write" : "ai");
+  const [description, setDescription] = useState("");
+  const [name, setName] = useState("");
+  const [pickedCategory, setCategory] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<ApiError | null>(null);
+  // "Make a question from this" on the Materials page arrives with ?material=<name>.
+  const fromMaterial = search.get("material");
+  const attachments = useAttachments(fromMaterial ? [fromMaterial] : []);
+  const dropZone = pasteAndDrop(attachments);
+  const title = changePath ? "Change with the AI" : "New question";
+  useEffect(() => { document.title = `${title} · STACK authoring`; }, [title]);
+
+  // The bank's categories, as its questions name them ("algebra / linear").
+  const categories = useMemo(() => [...new Set((listing?.questions ?? []).map((q) => q.category).filter(Boolean))].sort(), [listing]);
+  // Until the person picks one: the category of the last new question started in this bank (walk V37).
+  const category = pickedCategory ?? lastNewCategory(bank, categories);
+
+  // The tab's chat, if something in it is going on: a Guide waiting for you ends; anything else goes
+  // on in its own chat, and this question gets a new one (chat.forNewWork, issue #38).
+  const chatState = chat.sitting?.state ?? null;
+  const chatLive = isLive(chatState);
+  const guideWaits = chatLive && chatState!.state === "waiting_for_user" && talkingTo(chatState) === "concierge";
+  const chatWith = NAMES[talkingTo(chatState)] ?? "assistant";
+
+  const startPlanning = () => {
+    setBusy(true);
+    setFailure(null);
+    // The new sitting joins the tab's chat (made now, free, if there is none yet).
+    chat.forNewWork().then((conversationId) => api.newQuestion(bank, changePath ? "" : category, description, attachments.images,
+      attachments.materials, conversationId, changePath))
+      .then((s) => {
+        if (!changePath) rememberNewCategory(bank, category);
+        chat.adopt(s.id);
+        navigate(hrefFor("conversation", { bank, sitting: s.id }));
+      }, (e) => { setFailure(e instanceof ApiError ? e : new ApiError(0, String(e))); setBusy(false); });
+  };
+  const openForm = () => {
+    rememberNewCategory(bank, category);
+    const q = new URLSearchParams();
+    if (category) q.set("cat", category);
+    if (name.trim()) q.set("name", name.trim());
+    navigate(`${hrefFor("blank_question", { bank })}${q.size ? `?${q}` : ""}`);
+  };
+  const startWhy = aiReady === false ? (changePath ? "Changing it with the AI needs an AI key" : "Writing with the AI needs an AI key")
+    : attachments.reading ? "Wait until the image is read"
+        : !description.trim() && !attachments.images.length && !attachments.materials.length
+          ? (changePath ? "Say what should change first" : "Describe the question first, or attach a photo of the exercise") : undefined;
+
+  // The steps in the head: your materials; without a key, where to add one (on the desktop).
+  const head = changePath ? (aiReady === false ? "change_no_key" : "change") : aiReady === false ? "no_key" : "choose";
+  const steps = (
+    <NextSteps page="new_question" state={head} params={{ bank, path: changePath ?? undefined }}
+      on={{ add_ai_key: desktop ? undefined : false, edit: changePath ? editHref(bank, changePath) : false }} />
+  );
+
+  // The line that says what starting does to the chat, when something in it is going on.
+  const chatLine = !chatLive ? null
+    : guideWaits ? `Starting here ends your chat with the ${chatWith}.`
+      : "Your other question goes on in its own chat (it's in the top bar); this one starts in a new chat.";
+
+  if (changePath && listing && !changing) {
+    return (
+      <div className="page page--narrow stack-l">
+        <BackLink to={hrefFor("questions", { bank })} label="Questions" />
+        <ErrorCard title="That question isn't in your bank." safe={<>There is nothing to change: “{nameFromPath(changePath)}” isn't in {bank}. Nothing was started.</>}
+          actions={<Button to={hrefFor("new_question", { bank })}>New question</Button>} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="page page--narrow stack-l">
+      <BackLink to={changePath ? hrefFor("question", { bank, path: changePath }) : hrefFor("questions", { bank })}
+        label={changePath ? "Question" : "Questions"} />
+      <div className="stack-s">
+        <h1 className="t-h1">{title}</h1>
+        {changing ? <p className="muted">{changing.title || nameFromPath(changing.path)}</p> : null}
+      </div>
+      {steps}
+      {changePath ? null : (
+        <div className="choice-cards" role="radiogroup" aria-label="How do you want to write it?">
+          <RoadCard id="write" current={road} onPick={setPicked} title="Write it myself"
+            text="A blank form shaped like Moodle's. Live preview and STACK checks as you go. No AI key needed, nothing charged." />
+          <RoadCard id="ai" current={road} onPick={setPicked} title="Write it with the AI author"
+            text={aiReady === false ? "Needs an AI key, which isn't set up here yet. The Planner asks what's unclear, shows you a plan, and the AI author builds it when you say so."
+              : "Describe it in your own words. The Planner asks what's unclear, shows you a plan, and the AI author builds it when you say so."} />
+        </div>
+      )}
+      <section className="card card--pad-l stack-l" aria-label={road === "ai" ? (changePath ? "What should change" : "Describe it") : "Start from"}>
+        {road === "ai" ? (
+          <div className="field">
+            <label className="label" htmlFor="describe">{changePath ? "What should change?" : "What question do you want?"}</label>
+            <p className="hint">{changePath
+              ? "Say it the way you'd tell a colleague. The Planner reads the question as it is in your bank, asks about anything unclear, and plans the change before anything is written."
+              : "Write it the way you'd explain it to a colleague, or attach a photo of a paper exercise. The Planner asks about anything unclear before anything is written."}</p>
+            <div onDragOver={dropZone.onDragOver} onDrop={dropZone.onDrop}>
+              <textarea id="describe" className="textarea" rows={5} value={description} onChange={(e) => setDescription(e.target.value)}
+                onPaste={dropZone.onPaste} placeholder={changePath ? "For example: the expanded form shouldn't get the mark; it must be factorised."
+                  : "For example: students factorise a monic quadratic with two random whole-number roots…"} />
+            </div>
+            <div className="row-s"><AttachButton attachments={attachments} disabled={busy} /><MaterialPicker bank={bank} attachments={attachments} /><span className="small muted">Attach a photo or screenshot, or paste or drop one in the box.</span></div>
+            <AttachmentList attachments={attachments} />
+          </div>
+        ) : (
+          <div className="field">
+            <label className="label" htmlFor="new-name">Question name</label>
+            <p className="hint">Its name in your bank and in Moodle. Optional: you can change it later.</p>
+            <input id="new-name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Factorise a monic quadratic" />
+          </div>
+        )}
+        {changePath ? null : (
+          <div className="field">
+            <label className="label" htmlFor="new-cat">Category</label>
+            <select id="new-cat" className="select" value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option value="">The top of the bank (no category)</option>
+              {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <p className="hint">Where it goes in your bank.</p>
+          </div>
+        )}
+      </section>
+      {failure ? (
+        <ErrorCard title={changePath ? "We couldn't start the change." : "We couldn't start the new question."}
+          safe={<>{failure.detail} {/nothing was (started|created)/i.test(failure.detail) ? "" : "Nothing was created and nothing was charged. "}What you wrote is still here.</>} />
+      ) : null}
+      {road === "ai" ? (
+        <div className="spread">
+          <div className="stack-s">
+            <p className="muted small" role={busy ? "status" : undefined}>
+              {busy ? (changePath ? "Starting: a draft of the question is made, then the Planner reads what should change."
+                : "Starting: the draft is made, then the Planner reads your description.")
+                : changePath ? "Starting makes a draft of this question; your bank keeps its version until you add the draft. The Planner's replies are the first thing charged."
+                  : "Starting makes a draft; it goes into your bank when you add it. The Planner's replies are the first thing charged."}
+            </p>
+            {chatLine ? <p className="small" role="note">{chatLine}</p> : null}
+          </div>
+          {/* Without a key the hand road is the filled one; the AI road's button stays, off, with the reason beside it. */}
+          <Button kind={aiReady === false && !changePath ? "secondary" : "primary"} disabled={!!startWhy} reason={startWhy}
+            loading={busy} loadingLabel="Starting…" onClick={startPlanning}>Start planning</Button>
+        </div>
+      ) : (
+        <div className="spread">
+          <p className="muted small">Nothing is saved until you press Save draft in the form.</p>
+          <Button kind="primary" onClick={openForm}>Open the form</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RoadCard({ id, current, onPick, title, text }: { id: RoadChoice; current: RoadChoice; onPick: (r: RoadChoice) => void; title: string; text: string }) {
+  const on = id === current;
+  return (
+    <button type="button" className="choice" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} onClick={() => onPick(id)}
+      onKeyDown={(e) => { if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) { e.preventDefault(); onPick(id === "ai" ? "write" : "ai"); } }}>
+      <span className="choice__title"><span className="radio-dot" aria-hidden="true" />{title}</span>
+      <span className="muted small">{text}</span>
+    </button>
+  );
+}

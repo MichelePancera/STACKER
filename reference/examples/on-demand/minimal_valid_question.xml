@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<quiz>
+<!-- question: 1  -->
+  <question type="stack">
+    <name>
+      <text>1+1?</text>
+    </name>
+    <questiontext format="moodle_auto_format">
+      <text><![CDATA[<p>What is \(1+1\)?</p><p>[[input:ans1]] [[validation:ans1]]</p>]]></text>
+    </questiontext>
+    <questionvariables>
+      <text>ta1:2;</text>
+    </questionvariables>
+    <input>
+      <name>ans1</name>
+      <type>algebraic</type>
+      <tans>ta1</tans>
+    </input>
+    <prt>
+      <name>prt1</name>
+      <node>
+        <name>0</name>
+        <answertest>AlgEquiv</answertest>
+        <sans>ans1</sans>
+        <tans>ta1</tans>
+        <trueanswernote>prt1-1-T</trueanswernote>
+        <falseanswernote>prt1-1-F</falseanswernote>
+      </node>
+    </prt>
+  </question>
+
+</quiz>

@@ -1,0 +1,60 @@
+{
+  "_about": "The closed list of verbs a basic page's head or Next bar may show (docs/ui_restructure.md 4.1 and 6.1), so one act has one name everywhere. A page's states are in next/<page>.json, one file per page (its id in shell/pages.json, or the page's 'next'), found by import.meta.glob, so adding one touches no other file. A state: { \"ends\": true for a Next bar (something just ended) or false for steps in the page head, \"say\": what it says ({name} and other parts filled by the page), \"primary\": the filled button's verb, \"actions\": the other verbs }. Keys starting with _ are notes. A verb with 'to' is a link to that page of the list (its 'params' and 'query' added to the page's own); a verb of kind 'back' goes to the page you came from; any other verb is drawn only when the page gives it a handler or an element (components/NextSteps.tsx), so there is never a button that does nothing. tests/test_page_registry.py checks every verb a state names is here.",
+
+  "next_bar_lead": "Done.",
+
+  "verbs": {
+    "write_with_ai": { "label": "Write it with the AI", "icon": "chat", "to": "new_question", "query": { "way": "ai" } },
+    "write_myself": { "label": "Write it myself", "icon": "edit", "to": "new_question", "query": { "way": "write" } },
+    "tell_the_chat": { "label": "Tell the chat what you need", "icon": "chat" },
+    "new_question": { "label": "New question", "icon": "plus", "to": "new_question" },
+    "write_another": { "label": "Write another", "icon": "plus", "to": "new_question" },
+    "your_materials": { "label": "Your materials", "icon": "book", "to": "materials" },
+
+    "edit": { "label": "Edit", "icon": "edit", "to": "editor" },
+    "edit_by_hand": { "label": "Edit by hand", "icon": "edit", "to": "editor" },
+    "change_with_ai": { "label": "Change with the AI", "icon": "chat" },
+    "its_plan": { "label": "Its plan", "icon": "plan", "to": "plan" },
+    "see_draft": { "label": "See the draft", "to": "question", "query": { "v": "draft" } },
+    "see_it": { "label": "See it", "to": "question", "query": { "v": "draft" } },
+    "see_where_it_stands": { "label": "See where it stands", "to": "question", "query": { "v": "draft" } },
+    "open_in_bank": { "label": "Open it in your bank", "to": "question" },
+    "open_it": { "label": "Open it" },
+    "open_its_page": { "label": "Open its page" },
+    "done_editing": { "label": "Done editing" },
+
+    "add_to_bank": { "label": "Add to bank", "icon": "check" },
+    "keep_as_draft": { "label": "Keep as a draft" },
+    "ask_for_changes": { "label": "Ask for changes" },
+    "carry_on_with_ai": { "label": "Carry on with the AI", "icon": "chat" },
+    "plan_with_ai": { "label": "Plan it with the AI", "icon": "chat" },
+    "build_it": { "label": "Build it" },
+    "build_with_ai": { "label": "Build it with the AI" },
+    "add_ai_key": { "label": "Add an AI key", "to": "settings", "params": { "section": "keys" } },
+
+    "download_for_moodle": { "label": "Download for Moodle", "icon": "download" },
+    "download_all_for_moodle": { "label": "Download all for Moodle", "icon": "download" },
+    "download_steps": { "label": "Download the steps", "icon": "download" },
+    "open_import_page": { "label": "Open your import page ↗", "kind": "external" },
+    "set_import_page": { "label": "Set your import page", "to": "settings", "params": { "section": "moodle" } },
+    "make_quiz": { "label": "Make a quiz from these", "to": "new_quiz" },
+    "open_quiz": { "label": "Open the quiz", "to": "quiz" },
+    "finish_it": { "label": "Finish it" },
+    "move_to": { "label": "Move to…" },
+    "delete": { "label": "Delete…", "icon": "trash" },
+
+    "new_issue": { "label": "New issue", "icon": "plus" },
+    "open_issue": { "label": "Open the issue", "to": "request" },
+    "start_working": { "label": "Start working on this", "to": "request", "query": { "start": "1" } },
+    "stop_working": { "label": "Stop working on it" },
+    "run_as_batch": { "label": "Run as a batch", "icon": "layout", "to": "batch" },
+    "open_batch": { "label": "Open the batch", "icon": "layout", "to": "batch" },
+    "resume": { "label": "Resume" },
+    "back_to_issue": { "label": "Back to issue #{number}", "to": "request" },
+    "see_them": { "label": "See them" },
+
+    "try_again": { "label": "Try again", "icon": "refresh" },
+    "back_to_origin": { "label": "Back to {origin}", "kind": "back" },
+    "back": { "label": "Back", "kind": "back" }
+  }
+}

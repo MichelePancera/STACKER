@@ -1,0 +1,12 @@
+{
+  "inputs": [
+    "/model planner grok-4.6",
+    "/model author grok-4.6",
+    "Vorrei creare una nuova domanda nella Test bank, in italiano, nel percorso algebra/induzione_dispari_grok. Tema: dimostrazione per induzione che 1+3+5+…+(2n−1) = n² per ogni n ≥ 1. (a) Scrivi n² + (2n+1) come un quadrato, valutata con il test FacForm, con un ramo per chi scrive la forma equivalente ma sviluppata (punteggio parziale e feedback). (b) Riordina i passaggi della dimostrazione: un Parsons con 6–7 blocchi più un blocco distrattore come «Supponiamo vera P(n+1)», con punteggio parziale in base a quanti blocchi sono fuori posto. Due input, uno per parte.\n",
+    "Sì, obiettivo e struttura vanno bene: due parti indipendenti, niente follow-through, e il percorso va bene. Le mie scelte: (a) e (b) pesano uguale; in (a) la forma sviluppata vale 0,5. In (b) 7 blocchi e un solo distrattore, «Supponiamo vera P(n+1)», con punteggio 1 − (spostamenti)/7 e zero sotto 0,5. Se lo studente usa il distrattore, aggiungi un feedback che spiega perché è un ragionamento circolare, ma il punteggio resta quello calcolato dalla distanza.",
+    "Sì, il piano va bene così: costruiscila. Una precisazione: anche (n+1)(n+1) è un quadrato scritto come prodotto, quindi punteggio pieno. I blocchi vanno bene, e l'unico ordine corretto è quello con il caso base per primo.",
+    "Sì, rimandala all'Author: riscrivi il qtest 6 con il proof(...) scritto per esteso, punteggio atteso 6/7. Il resto va bene.",
+    "Approvo così.",
+    "Per ora ho finito con questa, grazie."
+  ]
+}

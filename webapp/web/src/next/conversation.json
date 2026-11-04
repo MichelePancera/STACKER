@@ -1,0 +1,29 @@
+{
+  "_about": "The states of a question being written with the AI (pages/ConversationPage.tsx; docs/ui_restructure.md 4.2). Working out which state the page is in is the page's job (stateOf); what each one says and offers is here. A state that ends something (ends: true) shows a Next bar. While the Planner or the AI author works, the page offers nothing: Stop is in the run pill. When the Planner asks something, the answer goes in the chat beside the page.",
+
+  "starting": { "ends": false, "say": "Making the draft…" },
+  "planner_reading": { "ends": false, "say": "The Planner is reading your description…" },
+  "planner_thinking": { "ends": false, "say": "The Planner is thinking about your answer…" },
+  "planning_your_turn": { "ends": false, "say": "The Planner asked you something. Answer in the chat beside this page.",
+    "actions": ["edit_by_hand"] },
+  "plan_ready": { "ends": false, "say": "The plan is ready. Reply in the chat to change it.", "primary": "build_it" },
+  "building": { "ends": false, "say": "The AI author is writing it. You can leave; it carries on." },
+  "build_pause": { "ends": false, "say": "The next build waits for you: say Continue in the chat beside this page." },
+  "review_reading": { "ends": false, "say": "The Planner is looking at the draft…" },
+  "review_reading_answers": { "ends": false, "say": "The Planner is still reviewing the draft. You can confirm {left} beside this page now." },
+  "review": { "ends": false, "say": "Review ready: confirm {left}, then add it." },
+  "review_clear": { "ends": false, "say": "Review ready: add it to your bank, or ask for changes." },
+  "review_fix": { "ends": false, "say": "A mark needs fixing: ask for changes in the chat beside this page, or undo your No." },
+  "finishing": { "ends": false, "say": "Finishing: the Planner records your decision…" },
+
+  "added": { "ends": true, "say": "“{name}” is in your bank.", "primary": "download_for_moodle",
+    "actions": ["open_in_bank", "write_another", "back_to_issue", "open_batch"] },
+  "kept": { "ends": true, "say": "The draft is kept. It waits in To do › In progress.", "primary": "carry_on_with_ai",
+    "actions": ["see_draft", "write_another", "open_batch"] },
+  "stopped": { "ends": true, "lead": "Stopped.", "tone": "neutral", "say": "The conversation ended. What was saved stays on the draft.", "primary": "carry_on_with_ai",
+    "actions": ["see_draft", "write_another", "open_batch"] },
+  "crashed": { "ends": true, "lead": "Something went wrong.", "tone": "error", "say": "The assistant stopped because of an error. What was saved stays on the draft.",
+    "primary": "carry_on_with_ai", "actions": ["see_draft", "write_another", "open_batch"] },
+  "discarded": { "ends": true, "lead": "Discarded.", "tone": "neutral", "say": "The draft was discarded. Your bank wasn't changed.", "primary": "write_another",
+    "actions": ["open_in_bank", "open_batch"] }
+}

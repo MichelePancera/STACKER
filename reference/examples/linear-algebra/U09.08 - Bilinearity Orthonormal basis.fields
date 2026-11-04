@@ -1,0 +1,125 @@
+QUESTIONTEXT:
+<p>[[lang code='it']]Sia \( V \subset \mathbb{R}^4 \) il sottospazio generato da[[/lang]][[lang code='en']]Let \( V \subset \mathbb{R}^4 \) be the subspace spanned by[[/lang]]</p>
+<p>\( v_1 = {@v1@}, \quad v_2 = {@v2@}, \quad v_3 = {@v3@} \).</p>
+<p>[[lang code='it']]Usare il procedimento di Gram-Schmidt, rispetto al prodotto scalare canonico di \(\mathbb{R}^4\), per trovare una base ortonormale di \( V \).[[/lang]][[lang code='en']]Use the Gram-Schmidt process, with respect to the canonical (standard) scalar product of \(\mathbb{R}^4\), to find an orthonormal basis of \( V \).[[/lang]]</p>
+<p><strong>[[lang code='it']]Nota:[[/lang]][[lang code='en']]Note:[[/lang]]</strong> [[lang code='it']]usa valori esatti — <code>sqrt()</code> per le radici quadrate e <code>/</code> per le frazioni (ad esempio scrivi \(\tfrac{2}{\sqrt{13}}\) come <code>2/sqrt(13)</code>). Non usare decimali. Inserisci la base come colonne di un'unica matrice \(4\times3\).[[/lang]][[lang code='en']]use exact values — <code>sqrt()</code> for square roots and <code>/</code> for fractions (e.g. write \(\tfrac{2}{\sqrt{13}}\) as <code>2/sqrt(13)</code>). Do not use decimals. Enter the basis as the columns of one \(4\times3\) matrix.[[/lang]]</p>
+<p>[[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]</p>
+
+QUESTIONVARIABLES:
+stack_include("contribl://rand_matrix.mac");
+vecs: matrix_to_cols(rand_invertible(4));
+[v1,v2,v3,v4]: vecs;
+u1: v1;
+q1: ev(u1/sqrt(u1 . u1), simp);
+proj_u1_v2: ((v2 . u1)*u1)/(u1 . u1);
+u2: ev(v2 - proj_u1_v2, simp);
+q2: ev(u2/sqrt(u2 . u2), simp);
+proj_u1_v3: ((v3 . u1)*u1)/(u1 . u1);
+proj_u2_v3: ((v3 . u2)*u2)/(u2 . u2);
+u3: ev(v3 - proj_u1_v3 - proj_u2_v3, simp);
+q3: ev(u3/sqrt(u3 . u3), simp);
+Vm: addcol(v1, v2, v3);            /* 4x3, columns span V */
+ta1: addcol(q1, q2, q3);           /* the Gram-Schmidt orthonormal basis, as columns */
+/* A frame that is orthonormal in R^4 but NOT contained in V (for a regression qtest). */
+w4: ev(v4 - (v4 . q1)*q1 - (v4 . q2)*q2 - (v4 . q3)*q3, simp);
+enw: ev(w4/sqrt(w4 . w4), simp);
+bad_frame: addcol(q1, q2, enw);
+
+GENERALFEEDBACK:
+<p><strong>[[lang code='it']]Svolgimento (Gram-Schmidt)[[/lang]][[lang code='en']]Worked solution (Gram-Schmidt)[[/lang]]</strong></p>
+<p>[[lang code='it']]Partiamo da \(u_1 = v_1 = {@u1@}\), normalizziamo: \(q_1 = \dfrac{u_1}{\lVert u_1\rVert} = {@e1@}\).[[/lang]][[lang code='en']]Start with \(u_1 = v_1 = {@u1@}\), normalise: \(q_1 = \dfrac{u_1}{\lVert u_1\rVert} = {@e1@}\).[[/lang]]</p>
+<p>[[lang code='it']]\(u_2 = v_2 - P_{u_1}(v_2) = {@u2@}\), dove \(P_{u_1}(v_2) = \dfrac{v_2\cdot u_1}{u_1\cdot u_1}\,u_1\) è la proiezione ortogonale (rispetto al prodotto scalare canonico) di \(v_2\) su \(u_1\); normalizziamo: \(q_2 = {@e2@}\).[[/lang]][[lang code='en']]\(u_2 = v_2 - P_{u_1}(v_2) = {@u2@}\), where \(P_{u_1}(v_2) = \dfrac{v_2\cdot u_1}{u_1\cdot u_1}\,u_1\) is the orthogonal projection (with respect to the canonical scalar product) of \(v_2\) onto \(u_1\); normalise: \(q_2 = {@e2@}\).[[/lang]]</p>
+<p>[[lang code='it']]\(u_3 = v_3 - P_{u_1}(v_3) - P_{u_2}(v_3) = {@u3@}\), normalizziamo: \(q_3 = {@e3@}\).[[/lang]][[lang code='en']]\(u_3 = v_3 - P_{u_1}(v_3) - P_{u_2}(v_3) = {@u3@}\), normalise: \(q_3 = {@e3@}\).[[/lang]]</p>
+<p>[[lang code='it']]Una base ortonormale di \(V\) è \(\{q_1,q_2,q_3\}\), cioè la matrice \({@ta1@}\). È accettata qualunque base ortonormale dello STESSO sottospazio \(V\).[[/lang]][[lang code='en']]An orthonormal basis of \(V\) is \(\{q_1,q_2,q_3\}\), i.e. the matrix \({@ta1@}\). Any orthonormal basis of the SAME subspace \(V\) is accepted.[[/lang]]</p>
+
+QUESTIONNOTE:
+\(v_1={@v1@}, q_1={@e1@}\); \(q_2={@e2@}\); \(q_3={@e3@}\)
+
+INPUT ans1:
+TYPE: matrix
+TANS: ta1
+ANSWERTEST: AlgEquiv
+BOXSIZE: 8
+STRICTSYNTAX: 1
+INSERTSTARS: 0
+SYNTAXHINT: 
+SYNTAXATTRIBUTE: 0
+FORBIDWORDS: 
+ALLOWWORDS: 
+FORBIDFLOAT: 1
+REQUIRELOWESTTERMS: 0
+CHECKANSWERTYPE: 0
+MUSTVERIFY: 1
+SHOWVALIDATION: 1
+OPTIONS: 
+
+PRT prt_ans1:
+FEEDBACKVARIABLES:
+gram: ev(transpose(ans1) . ans1, simp);
+spanV: is(rank(addcol(Vm, ans1)) = 3);
+orthonormal: is(gram = ident(3)) and spanV;
+offsum: sum(sum(if i=j then 0 else gram[i,j]^2, j, 1, 3), i, 1, 3);
+orthogonal: is(offsum = 0) and is(product(gram[i,i], i, 1, 3) # 0) and spanV;
+col1_ok: is(gram[1,1] = 1) and is(rank(addcol(v1, col(ans1,1))) = 1);
+col12_ok: col1_ok and is(gram[2,2] = 1) and is(gram[1,2] = 0) and is(rank(addcol(v1, v2, col(ans1,1), col(ans1,2))) = 2);
+NODE 0:
+TANS: ta1
+TRUESCORE: 1
+FALSENEXT: 1
+FALSESCORE: 1
+NODE 1:
+SANS: orthonormal
+TANS: true
+TRUESCORE: 1
+FALSENEXT: 2
+FALSESCORE: 1
+NODE 2:
+SANS: orthogonal
+TANS: true
+TRUESCORE: 0.5
+TRUEFEEDBACK: [[lang code='it']]<p>I tuoi vettori sono ortogonali e generano \(V\), ma non sono normalizzati (ognuno dovrebbe avere lunghezza \(1\)).</p>[[/lang]][[lang code='en']]<p>Your vectors are orthogonal and span \(V\), but they are not normalised (each should have length \(1\)).</p>[[/lang]]
+FALSENEXT: 3
+NODE 3:
+SANS: col12_ok
+TANS: true
+TRUESCORE: 0.4
+TRUEFEEDBACK: [[lang code='it']]<p>Le prime due colonne sono corrette: \(q_1\) e \(q_2\) vanno bene (unitarie, ortogonali, e generano lo stesso spazio di \(v_1,v_2\)), ma la terza colonna non è corretta.</p>[[/lang]][[lang code='en']]<p>The first two columns are correct: \(q_1\) and \(q_2\) are right (unit length, orthogonal, and spanning the same space as \(v_1,v_2\)), but the third column is not correct.</p>[[/lang]]
+FALSENEXT: 4
+FALSESCORE: 0
+NODE 4:
+SANS: col1_ok
+TANS: true
+TRUESCORE: 0.25
+TRUEFEEDBACK: [[lang code='it']]<p>Solo la prima colonna è corretta: \(q_1\) va bene, ma le colonne successive no.</p>[[/lang]][[lang code='en']]<p>Only the first column is correct: \(q_1\) is right, but the later columns are not.</p>[[/lang]]
+FALSESCORE: 0
+FALSEFEEDBACK: [[lang code='it']]<p>Non è una base ortonormale di \(V\): le colonne devono essere ortonormali E generare lo stesso sottospazio \(V\).</p>[[/lang]][[lang code='en']]<p>Not an orthonormal basis of \(V\): the columns must be orthonormal AND span the same subspace \(V\).</p>[[/lang]]
+
+QTEST 1:
+DESCRIPTION: The Gram-Schmidt basis - correct
+INPUT ans1: ta1
+EXPECT prt_ans1: NODE0-T
+
+QTEST 2:
+DESCRIPTION: A different orthonormal basis of V (columns permuted) - full marks
+INPUT ans1: addcol(col(ta1,2), col(ta1,1), col(ta1,3))
+EXPECT prt_ans1: NODE1-T
+
+QTEST 3:
+DESCRIPTION: Orthogonal but not normalised - half credit
+INPUT ans1: ev(2*ta1, simp)
+EXPECT prt_ans1: NODE2-T SCORE=0.5000000 PENALTY=0.1000000
+
+QTEST 4:
+DESCRIPTION: Orthonormal frame NOT contained in V, but first two columns correct (q1,q2) - partial credit, span-V regression check
+INPUT ans1: bad_frame
+EXPECT prt_ans1: NODE3-T SCORE=0.4000000 PENALTY=0.1000000
+
+QTEST 5:
+DESCRIPTION: Only the first column (q1) correct - partial credit
+INPUT ans1: addcol(q1, enw, q2)
+EXPECT prt_ans1: NODE4-T SCORE=0.2500000 PENALTY=0.1000000
+
+QTEST 6:
+DESCRIPTION: Wrong from the first column onward - no credit
+INPUT ans1: addcol(enw, q2, q1)
+EXPECT prt_ans1: NODE4-F

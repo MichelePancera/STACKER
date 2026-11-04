@@ -1,0 +1,288 @@
+/*
+ * To do › In progress (issue #5; docs/ui_restructure.md 2.4 P9, 4.2, 8.8): unfinished work,
+ * by anyone. The shell draws To do's two tabs above it (In progress, Issues).
+ *
+ *   /banks/<bank>/drafts
+ *
+ * In this order:
+ *   1. Waiting for you (work/waiting.ts): what needs you, one work card each, the first one's
+ *      step filled; the same lines as the Waiting box on Questions, and the To do number;
+ *   2. the question this tab's chat is writing with the AI, while that work is open (unless
+ *      it is already a Waiting line);
+ *   3. the bank's batches still going, each a link to its page (Michele, 2026-10-28: there
+ *      was no way back to a batch's page by hand once you had left it);
+ *   4. the drafts, yours first. A draft is work that isn't in the bank yet: a question
+ *      changed or new, its plan, a quiz, or the bank's rules. Each row says which question or
+ *      quiz, the issue it is for, who is working on it and since when, and its own steps in
+ *      words: See it (the question's page showing the draft), Add to bank (work/AddToBank.tsx),
+ *      Carry on with the AI (a draft with only its plan); a quiz draft: Open the quiz, Add to
+ *      bank. After Add to bank, a Next bar says it is in the bank and offers Download for Moodle.
+ *      A draft of yours already in Waiting for you keeps its row, but the row says "Waiting for
+ *      you, above" instead of the card's own step again (Michele's design question 9, 2026-10-30:
+ *      the same See it twice); the steps the card hasn't got (Add to bank) stay in the row.
+ *
+ * "Working on it" is GitHub's assignee, else whoever opened the draft: a soft flag. Mark
+ * yourself on a draft, or take yourself off, from here.
+ */
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router";
+import { ApiError, workApi, type BatchBrief, type DraftItem } from "../api";
+import { draftHref, plural, useBankQuestions } from "../bankData";
+import { NextSteps } from "../components/NextSteps";
+import { verbLabel } from "../components/nextActions";
+import { Button, ErrorCard, Icon, SkeletonRows } from "../components/ui";
+import { MoodleDownload } from "../moodle/MoodleDownload";
+import { useChat, useScreen } from "../chat/useChat";
+import { hrefFor } from "../shell/pages";
+import { AddToBank } from "../work/AddToBank";
+import { useCarryOnWithAI } from "../work/carryOn";
+import { OnGitHub, WorkFlag } from "../work/parts";
+import { batchOfDraft, draftConfirm, GOING, TodoHead, useBankBatches } from "../work/todo";
+import { draftTarget, holdsOf, isYours, nameFromFile, quizDraftHref, quizName, quizOf, useWaiting, type WorkLine } from "../work/waiting";
+import { WorkCard } from "../work/WorkCard";
+import { forgetBankWork, requestHref, sinceWords, useDrafts, useRequests } from "../work/workData";
+
+const ENDED = new Set(["finished", "stopped", "crashed"]);
+
+/* What was just added from this page, for its Next bar. */
+type Added = { kind: "questions"; paths: string[]; titles: string[] } | { kind: "quiz"; name: string; stem: string };
+
+export function DraftsPage() {
+  const bank = useParams().bank ?? "";
+  const { data, error, reload } = useDrafts(bank);
+  // Each issue by its title in the For column (team run 4: two rows' "Issue #6" read as the same link twice).
+  const openIssues = useRequests(bank).data?.requests ?? [];
+  const issueTitle = (n: number) => openIssues.find((r) => r.number === n)?.title ?? "";
+  const { listing } = useBankQuestions(bank);
+  const waiting = useWaiting(bank);
+  const allBatches = useBankBatches(bank);
+  const batches = (allBatches ?? []).filter((b) => GOING.has(b.state));
+  const [busy, setBusy] = useState("");
+  const [problem, setProblem] = useState<ApiError | null>(null);
+  // What was just added, for the Next bar; kept with its bank, so another bank's page doesn't show it.
+  const [added, setAdded] = useState<{ bank: string; what: Added } | null>(null);
+  const chat = useChat();
+  useEffect(() => { document.title = `In progress · ${bank} · STACK authoring`; }, [bank]);
+  useScreen({ page: "drafts", bank_name: bank });
+
+  const me = data?.me ?? "";
+  const titleOf = (path: string) => listing?.questions.find((q) => q.path === path)?.title || nameFromFile(path);
+  const inBank = (path: string) => !!listing?.questions.some((q) => q.path === path);
+  const mark = (d: DraftItem, on: boolean) => {
+    setBusy(d.branch);
+    setProblem(null);
+    workApi.assignDraft(bank, d.branch, on ? ["@me"] : [], on ? [] : ["@me"])
+      .then(() => forgetBankWork(bank), (e: ApiError) => setProblem(e))
+      .finally(() => setBusy(""));
+  };
+  const justAdded = added?.bank === bank ? added.what : null;
+
+  // The question this tab's chat is writing with the AI author, while its work is open; not twice
+  // when it is already a Waiting line (its plan or its review is ready).
+  const live = chat.sitting;
+  const question = live?.state?.conversation.question;
+  const writing: WorkLine | null = live?.id && live.state && !ENDED.has(live.state.state) && live.state.conversation.phase !== "ended"
+    && question?.relative_path && question.bank_name
+    && !waiting.lines.some((l) => l.id === `conversation-${live.id}`)
+    ? { kind: "conversation", id: `writing-${live.id}`, verb: "open_it", local: true,
+        text: `“${titleOf(question.relative_path)}” is being written with the AI, in this chat`
+          + (question.bank_name === bank ? "" : ` (in ${question.bank_name})`),
+        href: hrefFor("conversation", { bank: question.bank_name, sitting: live.id }) }
+    : null;
+
+  // Yours first, the newest first within each (the server's order; the sort keeps it).
+  // The drafts with a card in Waiting for you above: their rows don't repeat its step.
+  const waitingBranches = new Set(waiting.lines.flatMap((l) => (l.branch ? [l.branch] : [])));
+  const drafts = data ? [...data.drafts].sort((a, b) => Number(isYours(b, me)) - Number(isYours(a, me))) : [];
+
+  // The head's steps. When something waits, the first Waiting card is the page's filled step instead; and
+  // nothing is said while the Waiting lines are still being read (an issue of yours may join them).
+  const headState = waiting.lines.length || justAdded || waiting.loading ? null
+    : data && !drafts.length ? "empty" : data ? "nothing_for_you" : null;
+
+  let body;
+  if (error) {
+    body = <ErrorCard title="We couldn't read the drafts from GitHub." safe="Nothing was changed; every draft is still there."
+      actions={<Button onClick={reload}>Try again</Button>} details={`${error.status || "no answer"}: ${error.detail}`} />;
+  } else if (!data) {
+    body = <><p className="row-s muted" role="status"><span className="spinner" aria-hidden="true" />Reading the drafts from GitHub…</p><SkeletonRows n={3} /></>;
+  } else if (!drafts.length) {
+    // With nothing waiting either, the head says it ("Nothing in progress…").
+    body = !waiting.lines.length ? null : <p className="muted small">No drafts. A draft appears here when anyone saves an edit or starts working on an issue.</p>;
+  } else {
+    body = (
+      <div className="table-wrap">
+        <table className="dtable todo-table">
+          <caption className="sr-only">Drafts in progress in this bank</caption>
+          <thead><tr><th scope="col">Draft</th><th scope="col">For</th><th scope="col">Who is working on it</th><th scope="col">Last saved</th><th scope="col"><span className="sr-only">Steps</span></th></tr></thead>
+          <tbody>
+            {drafts.map((d) => {
+              const onIt = d.assignees.includes(me);
+              const isQuiz = holdsOf(d).includes("quiz");
+              // A batch's draft: its Planner is the batch's, so its step is the batch's page (the walk round of 2026-10-30).
+              const ofBatch = batchOfDraft(allBatches, d.branch);
+              // A draft with no question in it yet: the question it is for, named from its file, not the raw title.
+              const target = d.questions.length ? "" : draftTarget(d);
+              return (
+                <tr key={d.branch}>
+                  <td className="wrap">
+                    {isQuiz ? <div><Link to={quizDraftHref(bank, d)}><b>{quizName(d.title)}</b></Link><span className="muted small"> · quiz</span></div>
+                      : d.questions.length ? d.questions.map((p) => (
+                        <div key={p}><Link to={draftHref(bank, p)}><b>{d.titles[p] || titleOf(p)}</b></Link>{inBank(p) ? null : <span className="muted small"> · new question</span>}</div>
+                      )) : target ? <div><b>{titleOf(target)}</b><span className="muted small"> · new question, not written yet</span></div>
+                        : <span className="muted">{d.title || "No question changed yet"}</span>}
+                    {ofBatch ? <div className="muted small">In the batch for <Link to={hrefFor("batch", { bank, number: ofBatch.issue })}>issue #{ofBatch.issue}</Link></div> : null}
+                    <OnGitHub url={d.url} number={d.number} />
+                  </td>
+                  <td className="wrap">{d.requests.length
+                    ? d.requests.map((r) => <div key={r.number}><Link to={requestHref(bank, r.number)}>
+                      {issueTitle(r.number) ? <>#{r.number} {issueTitle(r.number)}</> : <>Issue #{r.number}</>}</Link></div>)
+                    : <span className="muted small">No issue</span>}</td>
+                  <td><WorkFlag logins={d.working} me={me} since={d.since} writing={d.writing} stage={d.stage} /></td>
+                  <td>{sinceWords(d.updated)}</td>
+                  <td className="todo-steps-cell">
+                    <div className="todo-steps">
+                      {ofBatch ? <Link className="btn btn--sm" to={hrefFor("batch", { bank, number: ofBatch.issue })}><span>{verbLabel("open_batch")}</span></Link>
+                        : <DraftSteps bank={bank} draft={d} me={me} titleOf={titleOf} waitsAbove={waitingBranches.has(d.branch)}
+                          onAdded={(what) => { setAdded({ bank, what }); reload(); }} />}
+                      {/* Shown as working on it only because you opened it: nothing to mark. */}
+                      {!onIt && d.working.includes(me) ? null : (
+                        <Button size="sm" kind="quiet" loading={busy === d.branch} loadingLabel="Saving…" onClick={() => mark(d, !onIt)}>
+                          {onIt ? verbLabel("stop_working") : "I'm working on it"}
+                        </Button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
+  return (
+    <div className="page">
+      <div className="stack">
+        <TodoHead page="drafts" bank={bank}>
+          {headState ? <NextSteps page="drafts" state={headState} params={{ bank }}
+            vars={{ count: plural(drafts.length, "draft") }} /> : null}
+        </TodoHead>
+        {justAdded ? <AddedBar bank={bank} added={justAdded} /> : null}
+        {problem ? <ErrorCard title="GitHub didn't take the change." safe={problem.detail} /> : null}
+        {waiting.lines.length ? (
+          <section className="stack-s" aria-labelledby="waiting-h">
+            <h2 className="eyebrow" id="waiting-h">Waiting for you</h2>
+            {waiting.lines.map((line, i) => <WorkCard key={line.id} line={line} bank={bank} filled={i === 0 && !justAdded} />)}
+          </section>
+        ) : null}
+        {writing ? (
+          <section className="stack-s" aria-label="With the AI author">
+            <h2 className="eyebrow">With the AI author, in this chat</h2>
+            <WorkCard line={writing} bank={bank} />
+          </section>
+        ) : null}
+        {batches.length ? (
+          <section className="card stack-s" aria-label="Batches">
+            <h2 className="eyebrow">Batches</h2>
+            {batches.map((b) => (
+              <p key={b.id} className="row-s">
+                <Icon name="layout" /><Link to={hrefFor("batch", { bank, number: b.issue })}><b>{b.title}</b></Link>
+                <span className="muted small">Issue #{b.issue} · {plural(b.questions, "question")} · {batchWords(b)}</span>
+              </p>
+            ))}
+          </section>
+        ) : null}
+        {drafts.length || !data ? <h2 className="eyebrow">Drafts</h2> : null}
+        {body}
+        <p className="muted small">Drafts never leave your bank: colleagues, downloads and anything else that uses the bank get its current version until a draft is added.</p>
+      </div>
+    </div>
+  );
+}
+
+/*
+ * A draft's own steps, in words: what it holds decides them (the server's `holds`).
+ *   a question written      See it · Add to bank
+ *   only its plan           See it · Carry on with the AI
+ *   a quiz                  Open the quiz · Add to bank
+ *   nothing yet             See it
+ *   the bank's rules        See it in Rules (accepted there, as a change to the rules)
+ * `waitsAbove`: the draft has its card in Waiting for you, whose one step (See it, Carry on with
+ * the AI, Finish it) isn't drawn again here; the row says so, and keeps Add to bank.
+ */
+function DraftSteps({ bank, draft, me, titleOf, waitsAbove, onAdded }: {
+  bank: string; draft: DraftItem; me: string; titleOf: (path: string) => string; waitsAbove?: boolean; onAdded: (what: Added) => void;
+}) {
+  const carryOn = useCarryOnWithAI();
+  const [starting, setStarting] = useState(false);
+  const [refused, setRefused] = useState("");
+  const holds = holdsOf(draft);
+  const path = draft.questions[0];
+  const titles = draft.questions.map((p) => draft.titles[p] || titleOf(p));
+  const confirm = draftConfirm(draft, me);
+  const above = waitsAbove ? <span className="muted small">Waiting for you, above</span> : null;
+  if (holds.includes("quiz")) {
+    const name = quizName(draft.title);
+    return (
+      <>
+        {above ?? <Link className="btn btn--sm" to={quizDraftHref(bank, draft)}><span>{verbLabel("open_quiz")}</span></Link>}
+        <AddToBank target={{ kind: "draft", bank, branch: draft.branch }} titles={[name]} {...confirm}
+          kind="secondary" size="sm" announce={false} onDone={() => onAdded({ kind: "quiz", name, stem: quizOf(draft) })} />
+      </>
+    );
+  }
+  if (holds.includes("rules") && !path) {
+    return <Link className="btn btn--sm" to={hrefFor("rules", { bank })}><span>See it in Rules</span></Link>;
+  }
+  if (!path) return null;
+  const seeIt = above ?? <Link className="btn btn--sm" to={draftHref(bank, path)}><span>{verbLabel("see_it")}</span></Link>;
+  if (holds.includes("questions")) {
+    return (
+      <>
+        {seeIt}
+        <AddToBank target={{ kind: "draft", bank, branch: draft.branch }} titles={titles} {...confirm}
+          kind="secondary" size="sm" announce={false} onDone={() => onAdded({ kind: "questions", paths: draft.questions, titles })} />
+      </>
+    );
+  }
+  if (holds.length === 1 && holds[0] === "plan") {
+    if (above) return above; // its card above has Carry on with the AI
+    const start = () => {
+      setStarting(true);
+      setRefused("");
+      carryOn(bank, draft.branch, path).then((why) => { if (why) setRefused(why); }).finally(() => setStarting(false));
+    };
+    return (
+      <>
+        {seeIt}
+        <Button size="sm" icon="chat" loading={starting} loadingLabel="Starting…" onClick={start}>{verbLabel("carry_on_with_ai")}</Button>
+        {refused ? <span className="field-error small" role="alert"><Icon name="alert" /><span>{refused}</span></span> : null}
+      </>
+    );
+  }
+  return seeIt;
+}
+
+/* After Add to bank on a row: it is in the bank, and Download for Moodle is the next step. */
+function AddedBar({ bank, added }: { bank: string; added: Added }) {
+  if (added.kind === "quiz") {
+    return (
+      <NextSteps page="drafts" state="quiz_added" vars={{ name: added.name }} params={{ bank, quiz: added.stem || undefined }}
+        on={{ download_for_moodle: added.stem ? <MoodleDownload target={{ kind: "quiz", bank, quiz: added.stem }} /> : false }} />
+    );
+  }
+  const what = added.titles.length === 1 ? `“${added.titles[0]}” is` : `${added.titles.length} questions are`;
+  return (
+    <NextSteps page="drafts" state="added" vars={{ what }} params={{ bank, path: added.paths[0] }}
+      on={{ download_for_moodle: <MoodleDownload target={{ kind: "questions", bank, paths: added.paths }} /> }} />
+  );
+}
+
+/* Where a batch stands, in a few words. */
+function batchWords(b: BatchBrief): string {
+  if (b.state === "draft") return "its list is being agreed";
+  if (b.paused === "restart") return "paused by a restart: Resume on its page";
+  return "running";
+}

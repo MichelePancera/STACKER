@@ -1,0 +1,60 @@
+---
+description: The bank's questions page, what Questions in the top bar opens. It covers Waiting for you, the list by category, search, ticking questions to download, quiz, move or delete them, and the empty bank's start card.
+page: questions
+---
+# The bank's questions
+
+This page lists every question in your [bank](../glossary.md#bank). **Questions** in the top bar opens it, in the last bank you used.
+
+![The bank's questions, grouped by category, with Waiting for you on top and a Status column showing open drafts and version counts.](../assets/screens/questions.png)
+
+## What it shows
+
+- **The bank's name**, with a **Your materials** link on the right ([Your materials](materials.md)).
+- **Waiting for you**, only when something waits for you. It shows at most two lines, then **All in To do (n) →** for the rest. A line can say:
+    - the question this tab's chat is writing with the AI is ready for your review, or its plan is ready to build (**Open it**);
+    - a [batch](../glossary.md#batch) is paused, ready to start, or has plans to approve (**Open the batch**);
+    - one of your [drafts](../glossary.md#draft) is not in your bank yet (**See it**);
+    - a question has only its plan so far (**Carry on with the AI**);
+    - an issue is assigned to you and has no open drafts (**Start working on this**);
+    - a quiz draft is waiting (**Finish it**).
+
+    Several lines of the same kind become one, with **See them**.
+- **Search and Category.** The search box finds questions by title, ID number or tag. The **Category** menu shows one [category](../glossary.md#category). Beside them: when the list was last read from the bank ("read 3 min ago"), and **Read the bank again**.
+- **The list**, grouped by category. A folded category shows how many questions it holds and its first two titles. A bank with only one category opens it. The columns are:
+    - **Question**: the title (it opens [the question](question.md)) and its tags;
+    - **ID number**;
+    - **Status**: **Draft open** when a draft of it isn't in the bank yet (it opens the draft), and **v3** for three [versions](../glossary.md#version) in the bank;
+    - **Changed**: the date, when the bank knows it.
+- **Tick boxes** on each question and each category. A category's box shows a dash when only some of its questions are ticked.
+
+### An empty bank
+
+A bank with no questions shows "Your bank has no questions yet." instead of the list, with **Write it with the AI** (the filled button only when an AI key is set up), **Write it myself** and **Tell the chat what you need**. The last one opens the chat with the cursor in its box. If the chat is already busy with another question, the page says so and offers **Open it**.
+
+## Buttons
+
+When you tick questions, a bar says how many are ticked and offers:
+
+- **Download for Moodle**: all the ticked questions in one file, with their categories. A dialog then says how to import it into Moodle (**Question bank › Import › Moodle XML**) and links to your import page, if you have set one. See [Get questions into Moodle](../tasks/get-into-moodle.md).
+- **Make a quiz from these**: opens [New quiz](new_quiz.md) with these questions already in it.
+- **Move to…**: choose another category, or **A new category…** (a slash puts one category inside another, as in "algebra / linear equations"). The app checks first and lists every reason the move can't be done before you confirm. The move goes into the bank's history as one change, and each question keeps its versions.
+- **Delete…**: removes the questions from the bank for everyone who works on it, and from downloads for Moodle.
+- **Clear**: unticks them all.
+
+Moving and deleting change the bank on GitHub for everyone, so they can take a few seconds. If GitHub doesn't accept the change, the dialog says "The change waits In progress", with a link to the change on GitHub.
+
+!!! note "You decide"
+    **Move to…** and **Delete…** change the bank at once, for everyone, with no draft first. Each dialog shows what will change and waits for you to confirm.
+
+## Next
+
+- Open a question to see it, try it as a student, or change it: [A question](question.md).
+- **+ New question** in the top bar starts a new one: [New question](new_question.md).
+- What isn't finished is under **To do**: [In progress](drafts.md) and [Issues](requests.md).
+
+## See also
+
+- [Write a question with the AI](../tasks/write-with-ai.md), [Write a question by hand](../tasks/write-by-hand.md)
+- [Make a quiz](../tasks/make-a-quiz.md)
+- [Banks, drafts and versions](../concepts/banks-and-versions.md)

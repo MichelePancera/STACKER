@@ -1,0 +1,14 @@
+{
+  "inputs": [
+    "/model planner claude-sonnet-5-5",
+    "/model author claude-sonnet-5-5",
+    "Vorrei creare una nuova domanda nella Test bank, in italiano, nel percorso calculus/fratti_semplici_sonnet. Tema: scomposizione in fratti semplici. f(x) = (m·x+q)/((x−a)(x−b)), con a, b interi negativi distinti e A, B interi non nulli casuali, così che f(x) = A/(x−a) + B/(x−b). (a) Scrivi f(x) come somma di fratti semplici, valutata con il test PartFrac; un ramo riconosce A e B scambiati (A/(x−b) + B/(x−a)) e uno l'espressione equivalente ma non scomposta, ciascuno con il suo feedback. (b) Usando la scomposizione calcola f′(x), valutata con il test Diff, con un ramo per il segno meno dimenticato. (c) Calcola l'integrale di f(x) fra 0 e 1 in forma decimale, accettato con errore relativo dell'1%, valutato con NumRelative. Tre input, uno per parte.\n",
+    "Sì, avvia pure il lavoro.",
+    "Sì, obiettivo e struttura vanno bene: tre parti indipendenti, niente follow-through, e il percorso va bene. Due precisazioni: A diverso da B, e scarta le estrazioni con l'integrale vicino a 0 (|I| < 0,1 va bene). Per la (c) basta un numero decimale: non serve accettare l'espressione esatta con i logaritmi.\n",
+    "Sì, il piano va bene così: costruiscila.\n",
+    "Rimandala all'Author con queste correzioni: (1) okdraw deve scartare davvero le estrazioni con |I| < 0,1; (2) in (b) usa il test Diff con opzione x, come nel piano, non AlgEquiv; (3) aggiungi tre qtest: A e B scambiati (0, sul nodo dei residui scambiati), segno meno dimenticato in (b) (0, sul suo nodo), e per (c) un valore dentro l'1% ma diverso da ta3, per esempio ta3·1,005, che deve dare 1.",
+    "Approvo così.",
+    "Per ora ho finito con questa, grazie.",
+    "Ho finito per oggi, grazie."
+  ]
+}

@@ -1,0 +1,116 @@
+QUESTIONTEXT:
+<p>[[lang code='it']]Determinare un'equazione cartesiana del piano in \( A^3(\mathbb{R}) \) passante per il punto \( P = {@P@}\) e parallelo al piano \( p:\; {@plane_eqn@}\).[[/lang]][[lang code='en']]Determine a Cartesian equation of the plane in \( A^3(\mathbb{R}) \) containing the point \( P = {@P@}\) and parallel to the plane \( p:\; {@plane_eqn@}\).[[/lang]]</p>
+<p>[[lang code='it']]Inserisci la tua risposta come un'equazione in \(x, y, z\) (ad esempio \(a\,x + b\,y + c\,z + d = 0\)):[[/lang]][[lang code='en']]Enter your answer as an equation in \(x, y, z\) (for example \(a\,x + b\,y + c\,z + d = 0\)):[[/lang]]</p>
+<p>[[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]</p>
+
+<hr>
+<p><b>[[lang code='it']]Domanda concettuale.[[/lang]][[lang code='en']]Concept check.[[/lang]]</b> [[lang code='it']]Due piani distinti nello spazio sono paralleli se e solo se:[[/lang]][[lang code='en']]Two distinct planes in space are parallel if and only if:[[/lang]]</p>
+<p>[[input:ans_cc]] [[validation:ans_cc]] [[feedback:prt_cc]]</p>
+
+QUESTIONVARIABLES:
+/* Unimodular integer matrix, giving two linearly independent integer direction vectors. */
+L: matrix([1, 0, 0],[rand(7)-3, 1, 0],[rand(7)-3, rand(7)-3, 1]);
+U: matrix([1, rand(7)-3, rand(7)-3],[0, 1, rand(7)-3],[0, 0, 1]);
+M: L.U;
+k1: col(M, 1);
+k2: col(M, 2);
+varvec: matrix([x], [y], [z]);
+/* A second point Q defines the given plane p (spanned by k1,k2 through Q). */
+Q: rand(matrix([4],[4],[4])) - matrix([1],[1],[1]);
+plane_eqn: expand(determinant(addcol(varvec-Q, k1, k2)))=0;
+/* Point P: distinct from Q and NOT on plane p, so the required parallel plane is genuinely different from p. */
+P: rand(matrix([4],[4],[4]));
+while P=Q or is(expand(determinant(addcol(P-Q, k1, k2)))=0) do P: rand(matrix([4],[4],[4]));
+ta1: expand(determinant(addcol(varvec-P, k1, k2)))=0;
+/* Normal vector of the plane (same for p and for the required plane). */
+nx: coeff(lhs(ta1), x, 1);
+ny: coeff(lhs(ta1), y, 1);
+nz: coeff(lhs(ta1), z, 1);
+nvec: matrix([nx],[ny],[nz]);
+/* Concept-check dropdown: what characterises two parallel planes (affine, no metric needed). */
+cc_opts: random_permutation([
+  ["prop_normals", true,  castext("[[lang code='it']]hanno vettori normali proporzionali (stessa direzione normale)[[/lang]][[lang code='en']]their normal vectors are proportional (same normal direction)[[/lang]]")],
+  ["common_point", false, castext("[[lang code='it']]passano per uno stesso punto[[/lang]][[lang code='en']]they pass through a common point[[/lang]]")],
+  ["one_line",     false, castext("[[lang code='it']]hanno in comune esattamente una retta[[/lang]][[lang code='en']]they share exactly one line[[/lang]]")],
+  ["normal_111",   false, castext("[[lang code='it']]hanno vettori normali proporzionali a \\((1,1,1)\\)[[/lang]][[lang code='en']]their normal vectors are proportional to \\((1,1,1)\\)[[/lang]]")]
+]);
+cc_ans: first(mcq_correct(cc_opts));
+
+GENERALFEEDBACK:
+<p><strong>[[lang code='it']]Svolgimento[[/lang]][[lang code='en']]Worked solution[[/lang]]</strong></p>
+<p>[[lang code='it']]Un piano parallelo a \(p\) ha lo stesso vettore normale. Leggendolo dall'equazione di \(p\),[[/lang]][[lang code='en']]A plane parallel to \(p\) has the same normal vector. Reading it off the equation of \(p\),[[/lang]]
+\[ \vec{n} = {@nvec@}. \]</p>
+<p>[[lang code='it']]Il piano richiesto ha questo stesso vettore normale e passa per \(P = {@P@}\), quindi soddisfa \(\vec{n}\cdot(\vec{r}-P)=0\). Scrivendo \(\vec{r}=(x,y,z)\) ed espandendo si ottiene[[/lang]][[lang code='en']]The required plane has this same normal and passes through \(P = {@P@}\), so it satisfies \(\vec{n}\cdot(\vec{r}-P)=0\). Writing \(\vec{r}=(x,y,z)\) and expanding gives[[/lang]]
+\[ {@ta1@}. \]</p>
+<p>[[lang code='it']]Qualunque multiplo scalare non nullo di questa equazione descrive lo stesso piano ed è accettato.[[/lang]][[lang code='en']]Any nonzero scalar multiple of this equation describes the same plane and is accepted.[[/lang]]</p>
+
+QUESTIONNOTE:
+\(P={@P@}\), normal \({@nvec@}\); equation \({@ta1@}\)
+
+INPUT ans1:
+TYPE: algebraic
+TANS: ta1
+ANSWERTEST: AlgEquiv
+BOXSIZE: 16
+
+INPUT ans_cc:
+TYPE: dropdown
+TANS: cc_opts
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+
+PRT prt_ans1:
+FEEDBACKVARIABLES:
+fs: expand(if atom(ans1) then ans1 elseif op(ans1)="=" then lhs(ans1)-rhs(ans1) else ans1);
+nsx: coeff(fs, x, 1);
+nsy: coeff(fs, y, 1);
+nsz: coeff(fs, z, 1);
+crs: [nsy*nz - nsz*ny, nsz*nx - nsx*nz, nsx*ny - nsy*nx];
+par: is(crs = [0,0,0]);
+n_ok: is([nsx,nsy,nsz] # [0,0,0]);
+p_on: is(ratsimp(subst([x=P[1,1], y=P[2,1], z=P[3,1]], fs)) = 0);
+same_plane: par and n_ok and p_on;
+par_ok: par and n_ok;
+NODE 0:
+SANS: same_plane
+TANS: true
+FALSENEXT: 1
+NODE 1:
+SANS: par_ok
+TANS: true
+TRUESCORE: 0.5
+TRUEFEEDBACK: [[lang code='it']]<p>Il tuo piano ha la direzione normale corretta (è parallelo al piano richiesto), ma non passa per \(P\). Controlla il termine noto.</p>[[/lang]][[lang code='en']]<p>Your plane has the correct normal direction (it is parallel to the required plane), but it does not pass through \(P\). Check the constant term.</p>[[/lang]]
+FALSEFEEDBACK: [[lang code='it']]<p>Non è un'equazione cartesiana corretta del piano richiesto. Il piano deve essere parallelo a \(p\) (stessa direzione normale) e passare per \(P\).</p>[[/lang]][[lang code='en']]<p>Not a correct Cartesian equation of the required plane. The plane must be parallel to \(p\) (same normal direction) and pass through \(P\).</p>[[/lang]]
+
+PRT prt_cc:
+NODE 0:
+SANS: ans_cc
+TANS: cc_ans
+FALSEFEEDBACK: [[lang code='it']]<p>Due piani sono paralleli esattamente quando hanno la stessa direzione normale, cioè vettori normali proporzionali. Passare per uno stesso punto o condividere una retta descrive piani incidenti, non paralleli.</p>[[/lang]][[lang code='en']]<p>Two planes are parallel exactly when they have the same normal direction, i.e. proportional normal vectors. Passing through a common point or sharing a line describes intersecting planes, not parallel ones.</p>[[/lang]]
+
+QTEST 1:
+DESCRIPTION: Exact correct equation and correct concept-check option
+INPUT ans1: ta1
+INPUT ans_cc: cc_ans
+EXPECT prt_ans1: NODE0-T
+EXPECT prt_cc: NODE0-T
+
+QTEST 2:
+DESCRIPTION: Nonzero scalar multiple of the correct equation - same plane, accepted
+INPUT ans1: expand(2*lhs(ta1)) = 0
+EXPECT prt_ans1: NODE0-T
+
+QTEST 3:
+DESCRIPTION: Correct normal direction but wrong constant (does not pass through P) - half credit
+INPUT ans1: lhs(ta1) + 1 = 0
+EXPECT prt_ans1: NODE1-T SCORE=0.5000000 PENALTY=0.1000000
+
+QTEST 4:
+DESCRIPTION: Wrong normal direction (orthogonal to the true normal) - fully wrong
+INPUT ans1: (ny-nz)*x + (nz-nx)*y + (nx-ny)*z = 0
+EXPECT prt_ans1: NODE1-F
+
+QTEST 5:
+DESCRIPTION: Concept check: the "share exactly one line" distractor (intersecting planes) is wrong
+INPUT ans_cc: "one_line"
+EXPECT prt_cc: NODE0-F

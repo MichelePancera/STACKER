@@ -1,0 +1,23 @@
+{
+  "_about": "The Moodle page's states (pages/QuizzesPage.tsx MoodlePage; docs/ui_restructure.md 2.4 P13a, 4.2, 8.9). The app never connects to Moodle (CLAUDE.md): Download for Moodle gives a file, and the page links to the person's own import page. download_for_moodle is the category menu with its button (the page gives it); open_import_page shows only when an import page is set, set_import_page only where it can be set (the desktop app) and isn't yet.",
+
+  "download": {
+    "ends": false,
+    "say": "This app doesn't connect to Moodle: you download a file and import it on your Moodle's import page.",
+    "primary": "download_for_moodle",
+    "actions": ["open_import_page", "set_import_page"]
+  },
+
+  "_gitsync": "A bank Moodle's gitsync plugin manages: its questions reach Moodle through gitsync's own tool, so a download is only for another course and isn't the filled button.",
+  "gitsync": {
+    "ends": false,
+    "say": "This bank is linked to Moodle: its questions reach your course when the bank is synced with gitsync's own tool, not from this app. A download is for another course.",
+    "actions": ["download_for_moodle", "open_import_page", "set_import_page"]
+  },
+
+  "empty": {
+    "ends": false,
+    "say": "Your bank has no questions yet, so there's nothing to download.",
+    "primary": "new_question"
+  }
+}

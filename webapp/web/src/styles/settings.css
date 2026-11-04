@@ -1,0 +1,49 @@
+/*
+ * The first run and Settings (desktop app step 3; mockup flow 14). Taken from the
+ * mockup's styles.css so the pages look as approved; the sticky section list sits
+ * below the app's top bar (the mockup also had its own bar above it).
+ */
+
+.settings { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--s5); align-items: start; }
+.settings-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: calc(var(--top-h) + var(--s4)); }
+.settings-nav a { padding: 8px 12px; border-radius: var(--r-control); text-decoration: none; color: var(--ink); }
+.settings-nav a:hover { background: var(--sunken); }
+.settings-nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; }
+/* Settings' three groups (Basics, Yours, For experts): a small heading over each. */
+.settings-nav__group { display: flex; flex-direction: column; gap: 2px; }
+.settings-nav__group + .settings-nav__group { margin-top: var(--s2); }
+.settings-nav__heading { padding: 0 12px 2px; font-size: var(--fs-small); font-weight: 650; color: var(--muted); }
+.set-uses { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: var(--s1); }
+.set-section { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+.set-row { display: flex; align-items: center; gap: var(--s3); justify-content: space-between; flex-wrap: wrap; padding: var(--s3); border-bottom: 1px solid var(--border); }
+.set-row:last-child { border-bottom: 0; }
+.set-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.set-row__actions { flex-wrap: wrap; justify-content: flex-end; }
+
+.switch { display: inline-flex; align-items: center; gap: var(--s1); border: 0; background: none; padding: 0; cursor: pointer; text-align: left; color: var(--ink); }
+.switch__track { width: 36px; height: 20px; border-radius: var(--r-pill); background: var(--border-strong); position: relative; flex: none; transition: background .15s; }
+.switch__track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); transition: transform .15s var(--ease); }
+.switch[aria-checked="true"] .switch__track { background: var(--accent); }
+.switch[aria-checked="true"] .switch__track::after { transform: translateX(16px); }
+
+.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--r-control); overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: transparent; padding: 4px 12px; cursor: pointer; color: var(--muted); font-weight: 600; min-height: 32px; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; box-shadow: inset 0 0 0 2px var(--accent); }
+
+.grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--s2) var(--s3); }
+.progress { height: 8px; border-radius: var(--r-pill); background: var(--sunken); overflow: hidden; }
+.progress > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width .3s var(--ease); }
+.device-code { font-family: var(--font-mono); font-size: var(--fs-display); line-height: var(--lh-display); font-weight: 700; letter-spacing: .08em; }
+.mono-path { font-family: var(--font-mono); font-size: var(--fs-code); overflow-wrap: anywhere; }
+.report { font-family: var(--font-mono); font-size: var(--fs-code); white-space: pre-wrap; max-height: 320px; overflow: auto; }
+
+/* Setup's brand line: the mark, the name and the Alpha tag in one row, as wide as they are
+   (in the page's column the tag stretched across the whole page). */
+.setup-brand { align-self: flex-start; }
+
+@media (max-width: 900px) {
+  .settings { grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+  .settings-nav { position: static; flex-direction: row; flex-wrap: wrap; }
+  .settings-nav__group { flex-direction: row; flex-wrap: wrap; align-items: center; }
+}

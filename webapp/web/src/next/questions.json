@@ -1,0 +1,8 @@
+{
+  "_about": "Questions, a bank's list (pages/BankPage.tsx; docs/ui_restructure.md 2.2 and 4.2). At rest it has no steps of its own: + New question is in the top bar, and the Waiting box (next/waiting.json) sits on top when something waits for you. An empty bank shows a start card instead of the list, with the AI road filled only when there is an AI key. Ticked questions get a bar with their steps.",
+
+  "empty_with_ai": { "ends": false, "say": "Your bank has no questions yet.", "primary": "write_with_ai", "actions": ["write_myself", "tell_the_chat"] },
+  "empty": { "ends": false, "say": "Your bank has no questions yet.", "primary": "write_myself", "actions": ["write_with_ai", "tell_the_chat"] },
+
+  "ticked": { "ends": false, "say": "{ticked} ticked", "primary": "download_for_moodle", "actions": ["make_quiz", "move_to", "delete"] }
+}

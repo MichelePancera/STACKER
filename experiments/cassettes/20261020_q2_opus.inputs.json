@@ -1,0 +1,12 @@
+{
+  "inputs": [
+    "/model planner claude-opus-5-5",
+    "/model author claude-opus-5-5",
+    "Vorrei creare una nuova domanda nella Test bank, in italiano. Tema: lancio verticale di una palla da un'altezza h0 con velocità iniziale v0 casuali, g = 9.8 m/s^2, attrito trascurabile. (a) l'altezza massima raggiunta, con l'unità di misura, a 3 cifre significative, valutata con il test Units; (b) gli istanti in cui la palla si trova a una quota H data, scritti come insieme {t1, t2}, valutati con Sets; (c) il tempo che impiega a tornare a terra, con 2 cifre decimali, valutato con NumDecPlaces. Tre input, uno per parte.",
+    "GOAL e STRUCTURE vanno bene. Sì, (b) e (c) solo numeri in secondi, senza unità. La bozza mi convince: puoi procedere.",
+    "Sì, rimandala all'Author con le correzioni. Per il qtest di (c) e di (a): invece di forzare due decimali fissi, scegli i dati in modo che il valore arrotondato non finisca con 0 (scarta quelle estrazioni), così il qtest può usare il numero com'è.",
+    "Sì, rimandala con le tolleranze più strette (0,5% in (a), 0,005 in (c)).",
+    "Approviamo così.",
+    "Lasciala in sospeso: era un confronto fra versioni, deciderò dopo. Per ora ho finito, grazie."
+  ]
+}

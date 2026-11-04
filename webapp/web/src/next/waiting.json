@@ -1,0 +1,5 @@
+{
+  "_about": "The Waiting for you box on top of Questions (work/WaitingForYou.tsx; docs/ui_restructure.md 2.2). Its lines and each line's verb are worked out in work/waiting.ts (a review ready, a batch to look at, your drafts, an issue assigned to you, your quiz drafts, in that order); several lines of one kind show as one (\"3 batches are paused\", See them), and the box shows at most two, then a link to the rest in To do (Michele, 2026-10-31: the first page looked clogged). Nothing shows when nothing waits.",
+
+  "some": { "ends": false, "say": "Waiting for you" }
+}

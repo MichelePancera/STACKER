@@ -1,0 +1,272 @@
+"""
+What the chat says about a run in plain words (cleanup review D2,
+2026-10-02): the status line while the agents work, the message when a
+run crashes, and the summary when a sitting ends.
+
+WHY: while the agents worked, the only sign was "Working… ⏳"; a crash
+showed the raw Python error ("The pipeline crashed: Error code: 529 ..."),
+and a finished sitting listed "succeeded=True, stopped_reason=approved".
+None of that says what is happening or what to do next.
+
+Pure functions over the session's log records and the run's outcome, so
+they can be tested directly. In agents/ since the web app's phase 0
+(2026-10-07): the dev UI's chat panel and the web app's server say the
+same words.
+
+NOT A RUNNING COST: Michele's call on the review page (D2), "no running
+cost at least for now". And the agents' thinking already shows in the chat
+(the live bubble and the logged one), so the status line names who is
+working and on what, and doesn't repeat the thinking.
+"""
+
+from typing import Optional
+
+import anthropic
+import openai
+import requests
+
+from agents import agent_registry
+from agents.app_service import CONVERSATIONAL_AGENTS, current_agent
+from agents.backend import EmptyFinalReplyError, ResponseCutOffError
+from agents.question_bank import DraftChangedElsewhere
+
+AGENT_NAMES = {agent.name: agent.title for agent in agent_registry.AGENTS}
+
+# The two agents the user talks to; the last one of them to speak is who a
+# new message goes to (agents/app_service.py's current_agent).
+_CONVERSATIONAL = CONVERSATIONAL_AGENTS
+
+# What a tool call means, in words, for the status line. A tool missing
+# here still gets a line: "<Agent> is using <tool>".
+_TOOL_DOINGS = {
+    "survey_bank": "looking through the bank",
+    "read_question_description": "reading a question's description",
+    "read_question_file": "reading a question",
+    "read_question_metadata": "reading a question's history",
+    "preview_question": "opening a question in the preview",
+    "show_page": "opening a page for you",
+    "list_repo_files": "listing the bank's files",
+    "read_repo_file": "reading a file in the bank",
+    "write_repo_file": "writing a file in the bank",
+    "delete_repo_file": "deleting a file in the bank",
+    "create_repo_branch": "creating a branch",
+    "delete_repo_branch": "deleting a branch",
+    "merge_branch_to_main": "merging into the bank",
+    "view_issue": "reading an issue",
+    "read_issue": "reading the issue",
+    "edit_issue": "updating the issue",
+    "create_or_use_issue": "filing the issue on GitHub (a draft for each question takes a few seconds more)",
+    "start_work_on_question": "opening a session on the question",
+    "export_to_moodle": "preparing the Moodle file",
+    "list_quizzes": "looking through the quizzes",
+    "read_quiz": "reading a quiz",
+    "save_quiz": "saving the quiz as a draft",
+    "export_quiz": "preparing the quiz's Moodle files",
+    "finish_session": "wrapping up",
+    "hand_to_orchestrator": "handing the request to the orchestrator",
+    "read_batch": "reading the batch",
+    "set_questions": "writing the batch's list of questions",
+    "start_batch": "starting the batch",
+    "save_brief": "writing the batch's brief into the request",
+    "message_planner": "writing to a Planner",
+    "read_planner": "reading a Planner's conversation",
+    "back_to_concierge": "wrapping up",
+    "read_reference_file": "reading the STACK documentation",
+    "read_app_docs": "reading the app's documentation",
+    "select_sheets": "choosing reference sheets for the Author",
+    "finalize_plan": "locking in the plan",
+    "submit_review_decision": "recording your decision",
+    "abandon_session": "closing the session",
+    # The students' own tools (agents/student_view.py).
+    "show_question": "reading the question as a student would",
+    "check_answer": "checking how STACK reads its answers",
+    "submit_answers": "trying answers as a student would",
+}
+
+# The students' step (agents/students.py): how long it takes is said, as it is capped (TIME_LIMIT).
+_STUDENTS_TRYING = "Trying the draft as students would (about a minute)"
+
+# A step of a build round, by (who logged it, what it logged).
+_BUILD_STEPS = {
+    ("retriever", "selecting"): "Retriever is choosing reference sheets for the Author",
+    ("retriever", "selected"): "Author is writing the draft",
+    ("retriever", "reused"): "Author is writing the draft",
+    ("author", "proposing"): "Author is writing the draft",
+    ("pipeline", "applying_edits"): "Applying the Author's changes",
+    ("pipeline", "assembling"): "Putting the draft together",
+    ("stack_api", "checking"): "Checking the draft with STACK",
+    ("stack_api", "check_failed"): "STACK found a problem, so the Author is having another go",
+    ("stack_api", "check_passed"): "The draft passed STACK's checks; the Planner is reviewing it",
+    ("breaker", "trying"): _STUDENTS_TRYING,
+    ("student", "trying"): _STUDENTS_TRYING,
+    ("breaker", "time_up"): "The students' minute is up; they are writing what they found",
+    ("student", "time_up"): "The students' minute is up; they are writing what they found",
+}
+
+
+def _build_round(records: list) -> Optional[str]:
+    """
+    "round 2", or "round 2 of 3", while a build round is under way: the
+    newest round_start since the Concierge or Planner last spoke (every
+    round opens with one and ends with the Planner's review). None outside
+    a build.
+    """
+    for record in reversed(records):
+        if record.get("event") == "message" and record.get("agent") in _CONVERSATIONAL:
+            return None
+        if record.get("event") == "round_start":
+            number, total = record.get("round"), record.get("max_rounds")
+            if number is None:
+                return None
+            return f"round {number} of {total}" if total else f"round {number}"
+    return None
+
+
+def _latest_doing(records: list) -> str:
+    """What the newest log record says is happening, in words."""
+    for record in reversed(records):
+        agent, event = record.get("agent"), record.get("event")
+        name = AGENT_NAMES.get(agent)
+        if (agent, event) in _BUILD_STEPS:
+            return _BUILD_STEPS[(agent, event)]
+        if event == "retry":
+            return "The AI service is busy, so the agents are waiting a moment and trying again"
+        if event == "tool_call" and name:
+            tool = record.get("tool_name") or ""
+            doing = _TOOL_DOINGS.get(tool, f"using {tool}" if tool else "working")
+            return f"{name} is {doing}"
+        if event == "round_start":
+            return "Starting a build round"
+        if agent == "user" and event == "message":
+            return f"{AGENT_NAMES[current_agent(records)]} is reading your message"
+        if event == "message" and name:
+            # An agent has just finished speaking and the run carries on
+            # without waiting for the user: the next step hasn't logged yet.
+            return "Getting the next step ready"
+    return "The agents are starting"
+
+
+def _being_added(records: list) -> bool:
+    """Add to bank was pressed (or the Planner approved) and the merge hasn't happened yet."""
+    for record in reversed(records):
+        if record.get("event") == "pr_merged":
+            return False
+        if record.get("event") == "review_decision":
+            return record.get("decision") == "APPROVE"
+    return False
+
+
+def activity_line(records: list, live_agent: Optional[str] = None) -> str:
+    """
+    The status line while an agent is working: who, doing what, and which
+    build round. `records` are this sitting's log records; `live_agent` is
+    who is streaming thinking right now (agents/live_thinking.py), if
+    anyone, which is the surest sign of who is working.
+    """
+    name = AGENT_NAMES.get(live_agent or "")
+    if _being_added(records):
+        # After Add to bank the Planner writes the description kept with the question (team run 3: "thinking"
+        # for 20 s after Add to bank read as stuck).
+        doing = "Adding it to the bank: the Planner is writing the description kept with it"
+    else:
+        doing = f"{name} is thinking" if name else _latest_doing(records)
+    build_round = _build_round(records)
+    return f"{doing} (build {build_round})…" if build_round else f"{doing}…"
+
+
+def _which_command(text: str) -> str:
+    """
+    ' (`git push`)': the failed command's own words, without its arguments,
+    which can name folders or carry a message. The browser gets the plain
+    sentence only (agents/display_projection.py), and before this it
+    couldn't say which command failed (finding 2 of the live batch test,
+    2026-10-22).
+    """
+    words = []
+    for word in text.split("\n", 1)[0][len("Command failed: "):].split():
+        if word.startswith("-") or not word.isalpha():
+            break
+        words.append(word)
+        if len(words) == 3:
+            break
+    return f" (`{' '.join(words)}`)" if words else ""
+
+
+def describe_crash(exc: BaseException) -> str:
+    """
+    What a crashed run's error means and what to do about it, in plain
+    words. The technical details stay available (the chat panel shows them
+    folded away under this), so this only has to say what the user can act
+    on. Unknown errors get an honest general sentence, never a guess.
+    """
+    text = str(exc)
+    lowered = text.lower()
+    if "needs an api key" in lowered or "api_key client option must be set" in lowered:
+        return ("An agent's model needs an API key that isn't set up. The ⚙️ settings show which: "
+                "a 🔑 warning appears under any agent whose model has no key. Add the key to your "
+                ".env file and restart the app.")
+    sdk_errors = (anthropic, openai)
+    if any(isinstance(exc, sdk.AuthenticationError) for sdk in sdk_errors):
+        return ("The AI service refused the API key: it may be mistyped, expired or revoked. "
+                "Check the key in your .env file, then restart the app.")
+    if "credit" in lowered and any(isinstance(exc, sdk.APIStatusError) for sdk in sdk_errors):
+        return ("The account behind the API key is out of credit. Top it up on the provider's "
+                "website, then start a new session.")
+    if any(isinstance(exc, sdk.PermissionDeniedError) for sdk in sdk_errors):
+        return ("The AI service refused the request: this API key isn't allowed to use that model. "
+                "Pick another model in the ⚙️ settings, or check the account.")
+    if any(isinstance(exc, sdk.RateLimitError) for sdk in sdk_errors):
+        return ("The AI service is limiting how many requests this account can make, and it was "
+                "still busy after several tries. Wait a minute or two, then start a new session.")
+    if any(isinstance(exc, sdk.APIConnectionError) for sdk in sdk_errors):
+        return ("Couldn't reach the AI service. Check the internet connection, then start a new "
+                "session.")
+    if any(isinstance(exc, sdk.InternalServerError) for sdk in sdk_errors):
+        return ("The AI service is having problems right now (overloaded or down), and it still "
+                "was after several tries. Wait a few minutes, then start a new session.")
+    if isinstance(exc, ResponseCutOffError):
+        return ("An agent's reply grew too long and was cut off before it finished, so it couldn't "
+                "be used. Starting again usually works; if it keeps happening, ask for a smaller "
+                "change at a time.")
+    if isinstance(exc, EmptyFinalReplyError):
+        return ("An agent replied with nothing twice in a row. Starting a new session usually "
+                "works.")
+    if isinstance(exc, requests.exceptions.ConnectionError):
+        return ("Couldn't connect to a service the agents use. If it's the STACK checker, start it "
+                "(README step 4: docker compose in the stack-api folder), then start a new session.")
+    if isinstance(exc, DraftChangedElsewhere):
+        return text  # already in plain words: who saved the draft, when, and what to do (issue #43)
+    if text.startswith("Command failed: gh"):
+        return ("A GitHub command failed" + _which_command(text) + ". Check that you're logged in "
+                "(run `gh auth status` in a terminal) and that you can reach the bank's repository. "
+                "The draft stays on its branch.")
+    if text.startswith("Command failed: git"):
+        return ("A git command on the question bank failed" + _which_command(text) + ". The bank's "
+                "folder may have changes or a state git didn't expect. The draft stays on its branch; "
+                "git's own message is in the session's log.")
+    return ("Something went wrong inside the agents, and the run stopped. Everything committed "
+            "before this stays on its branch. Start a new session to carry on; if it happens "
+            "again, the details below say where.")
+
+
+# How a question's session ended, for the summary when a sitting finishes.
+# Keyed by agents/planned_authoring.py's PlannedPipelineResult.stopped_reason.
+_SESSION_ENDINGS = {
+    "approved": "approved and merged into the bank",
+    "paused": "paused: everything so far is saved on its branch, to pick up later",
+    "abandoned_during_planning": "abandoned while planning; nothing was built",
+    "abandoned_after_review": "abandoned after review; what was built was discarded",
+    "stopped_after_stub_creation": "reserved as an empty question, to fill in later",
+    "left_for_navigation": "left to work on something else; its session stays open",
+    "invalid_save_path": "didn't start: the path for the new question wasn't valid",
+    "save_path_collision": "didn't start: a question already exists at that path",
+    "edit_target_missing": "didn't start: the question isn't in the bank's main branch",
+    "bank_not_found": "didn't start: no configured bank has that name",
+    "resume_target_unreadable": "didn't start: its unfinished session couldn't be read",
+}
+
+
+def describe_session_ending(relative_path: Optional[str], stopped_reason: str) -> str:
+    """One line per question worked on in a sitting: "<question>: approved and merged into the bank"."""
+    ending = _SESSION_ENDINGS.get(stopped_reason, f"ended ({stopped_reason.replace('_', ' ')})")
+    return f"{relative_path or 'A question'}: {ending}"

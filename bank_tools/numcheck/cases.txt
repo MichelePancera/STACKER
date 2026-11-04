@@ -1,0 +1,160 @@
+# Common test battery for real_number_p / exactly_zero_p / equal_p.
+# One case per line:   expect | expression          (expect = nan, zero, nonzero)
+#                      equal  | a | b                (a and b are the same real number)
+#                      nequal | a | b                (a and b are different real numbers)
+# Expressions are what a STUDENT TYPES in a cell (raw strings).
+#   nan     = not a genuine finite real number: real_number_p must say false
+#             (or the input must reject it before the PRT runs)
+#   zero    = a real number equal to 0: real_number_p true AND exactly_zero_p true
+#   nonzero = a real number different from 0: real_number_p true AND exactly_zero_p false
+# Lines starting with # are comments.
+
+# ---------- (A) not a number: infinities and undefined, also hidden ----------
+nan | inf
+nan | minf
+nan | -inf
+nan | infinity
+nan | und
+nan | ind
+nan | inf-inf
+nan | 0*inf
+nan | inf/inf
+nan | 2*und
+nan | inf+1
+nan | %pi*inf
+nan | -minf
+nan | inf-minf
+nan | 0*infinity
+# ---------- (A) not a number: other types ----------
+nan | true
+nan | false
+nan | "a"
+nan | "1"
+nan | [1]
+nan | [1,2]
+nan | {1}
+nan | matrix([1])
+nan | x=1
+nan | x<1
+nan | 1<2
+# ---------- (A) not a number: free variables, functions ----------
+nan | x
+nan | y+1
+nan | 2*x
+nan | sin(x)
+nan | f(1)
+nan | x/x+x
+# ---------- (A) not a number: complex ----------
+nan | %i
+nan | 1+%i
+nan | sqrt(-1)
+nan | (-1)^(1/2)
+nan | sqrt(-2)+1
+nan | log(-1)
+nan | %e^(%i*%pi/3)
+nan | asin(2)
+nan | 10^400*%i
+
+# ---------- (B) disguised zeros: the review's list ----------
+zero | log(4)-2*log(2)
+zero | sqrt(2)*sqrt(3)-sqrt(6)
+zero | sqrt(3+2*sqrt(2))-1-sqrt(2)
+zero | sin(1)^2+cos(1)^2-1
+zero | exp(log(2))-2
+zero | atan(1)-%pi/4
+zero | cos(%pi/7)+cos(3*%pi/7)+cos(5*%pi/7)-1/2
+# ---------- (B) plain zeros ----------
+zero | 0
+zero | -0
+zero | 0/5
+zero | 1/3-2/6
+zero | 0.0
+zero | (10^20+1)-10^20-1
+zero | 10^400-10^400
+# ---------- (B) radicals ----------
+zero | sqrt(8)-2*sqrt(2)
+zero | (sqrt(2)+1)*(sqrt(2)-1)-1
+zero | 1/(sqrt(2)-1)-sqrt(2)-1
+zero | 2^(1/3)*2^(2/3)-2
+zero | 8^(1/3)-2
+zero | sqrt(5+2*sqrt(6))-sqrt(2)-sqrt(3)
+zero | sqrt(7-4*sqrt(3))-2+sqrt(3)
+zero | sqrt(2+sqrt(3))-(sqrt(6)+sqrt(2))/2
+zero | sqrt(2)/2-1/sqrt(2)
+zero | (1+sqrt(3))^2-4-2*sqrt(3)
+zero | sqrt(10^-40)-10^-20
+# ---------- (B) logs and exponentials ----------
+zero | log(8)/log(2)-3
+zero | log(6)-log(2)-log(3)
+zero | %e^(2*log(3))-9
+zero | exp(1)^2-exp(2)
+zero | log(10^400)-400*log(10)
+zero | abs(-3)-3
+# ---------- (B) trig with rational multiples of pi, identities ----------
+zero | sin(2/3)^2+cos(2/3)^2-1
+zero | sin(%pi/6)-1/2
+zero | cos(%pi/5)-(1+sqrt(5))/4
+zero | sin(%pi/12)-(sqrt(6)-sqrt(2))/4
+zero | tan(%pi/8)-sqrt(2)+1
+zero | sin(2)-2*sin(1)*cos(1)
+zero | cos(2)-cos(1)^2+sin(1)^2
+zero | cosh(1)^2-sinh(1)^2-1
+zero | cos(2*%pi/5)+cos(4*%pi/5)+1/2
+zero | sin(%pi/7)*sin(2*%pi/7)*sin(3*%pi/7)-sqrt(7)/8
+zero | cos(%pi/9)*cos(2*%pi/9)*cos(4*%pi/9)-1/8
+# ---------- (B) inverse trig ----------
+zero | atan(2)+atan(1/2)-%pi/2
+zero | asin(1/2)-%pi/6
+zero | acos(0)-%pi/2
+zero | %pi-4*atan(1)
+
+# ---------- tricky NON-zeros: tiny, huge, near-misses ----------
+nonzero | 1
+nonzero | -7
+nonzero | 3/7
+nonzero | 1/10^10
+nonzero | 10^-30
+nonzero | 10^-400
+nonzero | sqrt(10^-40)
+nonzero | 10^20
+nonzero | 10^400
+nonzero | -10^400
+nonzero | 0.0000000001
+nonzero | sqrt(2)
+nonzero | -sqrt(3)/2
+nonzero | %pi
+nonzero | %e
+nonzero | log(2)
+nonzero | sin(1)
+nonzero | sqrt(2)-1.41421356
+nonzero | %pi-355/113
+nonzero | log(2)-0.6931471805599453
+nonzero | 2^(1/3)-1.2599
+nonzero | %pi-3.141592653589793
+nonzero | sqrt(10^20+1)-10^10
+nonzero | atan(10^30)-%pi/2
+nonzero | exp(-1000)
+nonzero | sqrt(5+2*sqrt(6))-sqrt(2)-sqrt(3)+10^-30
+nonzero | cos(%pi/7)+cos(3*%pi/7)+cos(5*%pi/7)-1/2+10^-25
+nonzero | log(4)-2*log(2)+1/10^40
+nonzero | 10^400*(sqrt(2)*sqrt(3)-sqrt(6))+1
+
+# ---------- equalities ----------
+equal | sqrt(6) | sqrt(2)*sqrt(3)
+equal | 2*log(2) | log(4)
+equal | 1/2 | 2/4
+equal | sqrt(3+2*sqrt(2)) | 1+sqrt(2)
+equal | sin(%pi/3) | sqrt(3)/2
+equal | exp(log(5)) | 5
+equal | atan(1) | %pi/4
+equal | 1/sqrt(2) | sqrt(2)/2
+equal | 10^400 | 10^400
+equal | 10^-30 | 1/10^30
+nequal | 10^20+1 | 10^20
+nequal | 1/10^10 | 0
+nequal | 10^-30 | 0
+nequal | 10^400+1 | 10^400
+nequal | sqrt(2) | 1.41421356
+nequal | %pi | 355/113
+nequal | 2 | 3
+nequal | log(2) | 0.6931471805599453

@@ -1,0 +1,105 @@
+# The app's documentation (issue #47), laid out as Open App Builder lays out theirs:
+# this file (settings and the menu), docs/ (one Markdown file per page) and requirements.txt.
+# Built with Zensical, which reads this file as MkDocs would: python tools/build_docs.py.
+# The assistants read the same pages (agents/app_docs.py), in this menu's order.
+# How to write a page: docs/contributors/writing-pages.md.
+site_name: STACK authoring
+site_description: How to use STACK authoring, what its words mean, and how it works.
+repo_url: https://github.com/MichelePancera/stack-agents-michele
+edit_uri: edit/master/documentation/docs/
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: amber
+      toggle:
+        icon: material/brightness-7
+        name: Dark theme
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: amber
+      toggle:
+        icon: material/brightness-4
+        name: Light theme
+  features:
+    - content.action.edit
+    - content.code.copy
+    - navigation.sections
+    - navigation.top
+    - search.highlight
+    - toc.follow
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - start/install.md
+      - start/first-steps.md
+  - Using the app:
+      - pages/index.md
+      - Questions:
+          - pages/questions.md
+          - pages/question.md
+          - pages/editor.md
+          - pages/plan.md
+          - pages/new_question.md
+          - pages/blank_question.md
+          - pages/conversation.md
+          - pages/materials.md
+      - To do:
+          - pages/drafts.md
+          - pages/requests.md
+          - pages/request.md
+          - pages/batch.md
+      - Moodle:
+          - pages/moodle.md
+          - pages/quiz.md
+          - pages/quiz_editor.md
+          - pages/new_quiz.md
+      - Assistants:
+          - pages/pipeline.md
+          - pages/agents.md
+          - pages/documentation.md
+          - pages/rules.md
+      - Settings and setup:
+          - pages/settings.md
+          - pages/setup.md
+  - How to:
+      - tasks/write-with-ai.md
+      - tasks/write-by-hand.md
+      - tasks/change-a-question.md
+      - tasks/get-into-moodle.md
+      - tasks/make-a-quiz.md
+      - tasks/work-with-colleagues.md
+      - tasks/run-a-batch.md
+      - tasks/change-what-assistants-do.md
+  - How it works:
+      - concepts/you-decide.md
+      - concepts/banks-and-versions.md
+      - concepts/assistants.md
+      - concepts/stack.md
+      - concepts/moodle.md
+      - concepts/costs-and-keys.md
+  - Glossary: glossary.md
+  - Developers: developers/index.md
+  - Contributors: contributors/writing-pages.md
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - def_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.keys
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format

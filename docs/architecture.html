@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-agent systems and STACK</title>
+<style>
+  :root{
+    --bg:#eef1ef;
+    --bg-panel:#ffffff;
+    --bg-sunken:#e4e9e6;
+    --ink:#182420;
+    --ink-soft:#4b5854;
+    --ink-faint:#7c8985;
+    --line:#c9d2ce;
+    --line-strong:#a9b6b0;
+    --agent:#1f6f5c;
+    --agent-soft:#dcece6;
+    --github:#a8451f;
+    --github-soft:#f3e0d5;
+    --gate:#9a6a1e;
+    --gate-soft:#f1e3c6;
+    --future:#4a5c86;
+    --future-soft:#dde3f0;
+    --radius:10px;
+    --font-display: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+    --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#12181a; --bg-panel:#1a2224; --bg-sunken:#161e20;
+      --ink:#e7ede9; --ink-soft:#aebbb5; --ink-faint:#7d8b86;
+      --line:#2c3a37; --line-strong:#3d4d49;
+      --agent:#5cc0a2; --agent-soft:rgba(92,192,162,0.13);
+      --github:#e6905f; --github-soft:rgba(230,144,95,0.13);
+      --gate:#e0b25c; --gate-soft:rgba(224,178,92,0.14);
+      --future:#93a6d4; --future-soft:rgba(147,166,212,0.13);
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#12181a; --bg-panel:#1a2224; --bg-sunken:#161e20;
+    --ink:#e7ede9; --ink-soft:#aebbb5; --ink-faint:#7d8b86;
+    --line:#2c3a37; --line-strong:#3d4d49;
+    --agent:#5cc0a2; --agent-soft:rgba(92,192,162,0.13);
+    --github:#e6905f; --github-soft:rgba(230,144,95,0.13);
+    --gate:#e0b25c; --gate-soft:rgba(224,178,92,0.14);
+    --future:#93a6d4; --future-soft:rgba(147,166,212,0.13);
+  }
+  :root[data-theme="light"]{
+    --bg:#eef1ef; --bg-panel:#ffffff; --bg-sunken:#e4e9e6;
+    --ink:#182420; --ink-soft:#4b5854; --ink-faint:#7c8985;
+    --line:#c9d2ce; --line-strong:#a9b6b0;
+    --agent:#1f6f5c; --agent-soft:#dcece6;
+    --github:#a8451f; --github-soft:#f3e0d5;
+    --gate:#9a6a1e; --gate-soft:#f1e3c6;
+    --future:#4a5c86; --future-soft:#dde3f0;
+  }
+
+  *{ box-sizing:border-box; }
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:var(--font-body); line-height:1.55;
+  }
+  ::selection{ background:var(--agent-soft); }
+
+  .page{
+    max-width:1180px; margin:0 auto;
+    padding:3.5rem 2rem 5rem;
+    display:flex; flex-direction:column; gap:3.4rem;
+  }
+
+  /* ---------- Header ---------- */
+  header{
+    display:flex; flex-direction:column; gap:0.9rem;
+    padding-bottom:2rem; border-bottom:1px solid var(--line);
+  }
+  .eyebrow{
+    font-family:var(--font-mono); font-size:0.72rem;
+    letter-spacing:0.12em; text-transform:uppercase; color:var(--ink-faint);
+  }
+  h1{
+    font-family:var(--font-display); font-weight:400;
+    font-size:2.5rem; margin:0; text-wrap:balance; letter-spacing:-0.01em;
+  }
+  .subtitle{
+    font-size:1.08rem; color:var(--ink-soft); max-width:60ch; text-wrap:pretty;
+  }
+
+  .disclaimer{
+    display:flex; gap:0.8rem; align-items:flex-start;
+    background:var(--gate-soft); border:1px solid var(--gate);
+    border-radius:var(--radius); padding:0.9rem 1.1rem; margin-top:0.5rem;
+  }
+  .disclaimer .dmark{ color:var(--gate); font-size:1rem; line-height:1.5; flex:none; }
+  .disclaimer p{ margin:0; font-size:0.9rem; color:var(--ink); max-width:82ch; }
+  .disclaimer strong{ color:var(--gate); }
+
+  section > h2{
+    font-family:var(--font-display); font-weight:400;
+    font-size:1.5rem; margin:0 0 0.3rem;
+  }
+  section > .section-note{
+    color:var(--ink-soft); font-size:0.94rem; margin:0 0 1.4rem; max-width:70ch;
+  }
+
+  /* ---------- Legend ---------- */
+  .legend{
+    display:flex; flex-wrap:wrap; gap:1.4rem; margin-bottom:1.6rem;
+    font-size:0.82rem; color:var(--ink-soft);
+  }
+  .legend .item{ display:flex; align-items:center; gap:0.5rem; }
+  .swatch{ width:0.85rem; height:0.85rem; border-radius:3px; flex:none; }
+  .swatch.agent{ background:var(--agent); }
+  .swatch.github{ background:var(--github); }
+  .swatch.gate{ background:var(--gate); }
+
+  /* ---------- Diagram ---------- */
+  .diagram-scroll{ overflow-x:auto; padding-bottom:0.4rem; }
+  .diagram{
+    display:grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap:0 1rem;
+    min-width:900px;
+  }
+  .node{
+    background:var(--bg-panel); border:1px solid var(--line);
+    border-top:3px solid var(--agent); border-radius:var(--radius);
+    padding:1rem 1.1rem; display:flex; flex-direction:column; gap:0.5rem;
+    grid-row:1;
+  }
+  .node .label{ font-weight:600; font-size:0.95rem; }
+  .node .label .who{ color:var(--ink-faint); font-weight:400; }
+  .node .label .user-tag{ color:var(--gate); font-weight:400; }
+  .node .desc{ font-size:0.82rem; color:var(--ink-soft); }
+  .node .desc code{
+    font-family:var(--font-mono); font-size:0.78rem;
+    background:var(--bg-sunken); padding:0.05rem 0.3rem; border-radius:4px;
+  }
+
+  /* sequence arrows row (dashed = ordering, not a message) */
+  .seq{
+    grid-row:2; min-height:2rem;
+    display:flex; align-items:center; justify-content:flex-end;
+    position:relative;
+  }
+  .seq .chev{
+    color:var(--ink-faint); font-size:1.2rem;
+    transform:translateX(1.6rem);
+  }
+  .seq.last .chev{ display:none; }
+
+  /* read / commit connector to the git rail */
+  .link{
+    grid-row:3; display:flex; flex-direction:column; align-items:center; gap:0.15rem;
+    padding-bottom:0.4rem;
+  }
+  .link .rd{ color:var(--agent); font-size:0.72rem; font-weight:600; display:flex; align-items:center; gap:0.25rem; }
+  .link .wr{ color:var(--github); font-size:0.72rem; font-weight:600; display:flex; align-items:center; gap:0.25rem; }
+  .link .none{ color:var(--ink-faint); font-size:0.7rem; font-style:italic; }
+  .link .stem{ width:1px; height:0.7rem; background:var(--line-strong); }
+
+  /* the GitHub rail, spanning all columns */
+  .rail{
+    grid-row:4; grid-column:1 / -1;
+    background:var(--github-soft); border:1.5px solid var(--github);
+    border-radius:8px; padding:0.7rem 1.1rem;
+    display:flex; align-items:center; gap:0.8rem;
+  }
+  .rail .rlabel{
+    font-family:var(--font-mono); font-size:0.72rem; letter-spacing:0.04em;
+    text-transform:uppercase; color:var(--github); font-weight:700; flex:none;
+  }
+  .rail .rtext{ font-size:0.82rem; color:var(--ink); }
+  .rail .rtext code{
+    font-family:var(--font-mono); font-size:0.78rem;
+    background:var(--bg-sunken); padding:0.05rem 0.3rem; border-radius:4px;
+  }
+
+  .diagram-caption{
+    grid-column:1 / -1; grid-row:5;
+    margin-top:0.6rem; font-size:0.78rem; color:var(--ink-faint); font-style:italic;
+  }
+
+  /* build-loop mini cluster inside its node */
+  .build-loop{ display:flex; flex-direction:column; gap:0.5rem; }
+  .build-loop .mini-row{ display:flex; align-items:center; gap:0.4rem; }
+  .mini-node{
+    flex:1; text-align:center; background:var(--bg-sunken);
+    border:1px solid var(--line); border-radius:7px;
+    padding:0.35rem 0.4rem; font-size:0.76rem; font-weight:600;
+  }
+  .mini-arrow{ color:var(--agent); font-size:0.95rem; }
+  .build-loop .cap{ font-family:var(--font-mono); font-size:0.64rem; color:var(--ink-faint); text-align:center; }
+  .build-loop .stack{
+    text-align:center; background:var(--agent-soft); border:1px solid var(--agent);
+    border-radius:7px; padding:0.3rem 0.4rem; font-size:0.73rem; font-weight:600; color:var(--agent);
+  }
+
+  .decision-list{
+    list-style:none; margin:0.1rem 0 0; padding:0;
+    display:flex; flex-direction:column; gap:0.25rem; font-size:0.78rem;
+  }
+  .decision-list li{ display:flex; gap:0.4rem; }
+  .decision-list b{
+    font-family:var(--font-mono); font-size:0.68rem; color:var(--gate);
+    flex:none; min-width:5.2rem;
+  }
+
+  /* ---------- Branch detail: 3 files ---------- */
+  .fhead, .lhead{
+    font-family:var(--font-mono); font-size:0.72rem; letter-spacing:0.06em;
+    text-transform:uppercase; color:var(--ink-faint); margin-bottom:0.7rem;
+  }
+  .branch-detail{ margin-top:1.8rem; }
+  .chips{ display:flex; flex-direction:column; gap:0.6rem; }
+  .chip{
+    background:var(--bg-panel); border:1px solid var(--line);
+    border-left:3px solid var(--github); border-radius:8px;
+    padding:0.7rem 0.95rem;
+    display:grid; grid-template-columns:11rem 1fr; column-gap:1rem; row-gap:0.3rem;
+    align-items:baseline;
+  }
+  .chip .fn{
+    font-family:var(--font-mono); font-size:0.8rem; font-weight:700; color:var(--ink);
+    white-space:nowrap;
+  }
+  .chip .fd{ font-size:0.82rem; color:var(--ink-soft); }
+  .chip .fd strong{ color:var(--ink); }
+  .chip .note{
+    grid-column:2; font-size:0.78rem; color:var(--ink-faint); font-style:italic; margin-top:-0.1rem;
+  }
+  @media (max-width:640px){
+    .chip{ grid-template-columns:1fr; }
+  }
+
+  /* ---------- Loops / failure path ---------- */
+  .loops{ margin-top:1.9rem; }
+  .lflow{ display:grid; grid-template-columns:1fr auto 1fr auto 1fr; gap:0.6rem; align-items:stretch; }
+  .lcard{
+    background:var(--bg-panel); border:1px solid var(--line);
+    border-radius:8px; padding:0.8rem 0.95rem;
+  }
+  .lcard.reject{ border-color:var(--gate); background:var(--gate-soft); }
+  .lcard .lt{ font-weight:600; font-size:0.86rem; margin-bottom:0.3rem; }
+  .lcard.reject .lt{ color:var(--gate); }
+  .lcard .ld{ font-size:0.8rem; color:var(--ink-soft); }
+  .lcard .ld strong{ color:var(--ink); }
+  .larrow{ display:flex; align-items:center; color:var(--ink-faint); font-size:1.4rem; }
+  @media (max-width:720px){
+    .lflow{ grid-template-columns:1fr; }
+    .larrow{ justify-content:center; transform:rotate(90deg); }
+  }
+
+  /* ---------- Principles ---------- */
+  .principles{
+    display:grid; grid-template-columns:repeat(auto-fit, minmax(255px, 1fr)); gap:1.1rem;
+  }
+  .principle{
+    background:var(--bg-panel); border:1px solid var(--line);
+    border-radius:var(--radius); padding:1.1rem 1.2rem;
+  }
+  .principle h3{ margin:0 0 0.4rem; font-size:0.98rem; font-weight:600; color:var(--agent); }
+  .principle p{ margin:0; font-size:0.88rem; color:var(--ink-soft); }
+  .principle code{
+    font-family:var(--font-mono); font-size:0.82rem; background:var(--bg-sunken);
+    padding:0.05rem 0.3rem; border-radius:4px; color:var(--ink);
+  }
+
+  /* ---------- Roadmap ---------- */
+  .roadmap{ display:flex; flex-direction:column; gap:1.4rem; }
+  .road-group h3{
+    font-family:var(--font-mono); font-size:0.74rem; letter-spacing:0.08em;
+    text-transform:uppercase; color:var(--future); margin:0 0 0.7rem;
+    display:flex; align-items:center; gap:0.6rem;
+  }
+  .road-group h3::after{ content:""; flex:1; height:1px; background:var(--line); }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:0.9rem; }
+  .card{
+    background:var(--future-soft); border:1px solid transparent;
+    border-left:3px solid var(--future); border-radius:8px; padding:0.85rem 1rem;
+  }
+  .card .t{ font-weight:600; font-size:0.9rem; margin-bottom:0.25rem; display:flex; align-items:baseline; gap:0.5rem; flex-wrap:wrap; }
+  .card .status{
+    font-family:var(--font-mono); font-size:0.62rem; letter-spacing:0.03em;
+    text-transform:uppercase; color:var(--future); border:1px solid var(--future);
+    border-radius:999px; padding:0.05rem 0.4rem; font-weight:700;
+  }
+  .card .d{ font-size:0.82rem; color:var(--ink-soft); }
+  .card .d code{ font-family:var(--font-mono); font-size:0.76rem; background:var(--bg-sunken); padding:0.03rem 0.28rem; border-radius:4px; }
+  .card .d strong{ color:var(--ink); }
+  .uh{ color:var(--gate); font-weight:600; }
+  .road-group.feature h3{ color:var(--future); }
+  .road-group.feature .cards{ grid-template-columns:1fr; }
+  .card.big{
+    border:1px solid var(--future); border-left:5px solid var(--future);
+    padding:1.15rem 1.35rem;
+  }
+  .card.big .t{ font-size:1.05rem; }
+  .card.big .d{ font-size:0.9rem; }
+
+  footer{
+    border-top:1px solid var(--line); padding-top:1.6rem;
+    font-size:0.88rem; color:var(--ink-soft); max-width:80ch;
+  }
+  footer code{
+    font-family:var(--font-mono); font-size:0.82rem; background:var(--bg-sunken);
+    padding:0.05rem 0.3rem; border-radius:4px; color:var(--ink);
+  }
+
+  @media (max-width:720px){
+    h1{ font-size:1.9rem; }
+    .callout{ grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <header>
+    <div class="eyebrow">MICHELE PANCERA · 15 JULY 2026 · UPDATED 2 OCTOBER 2026</div>
+    <h1>Multi-agent systems and STACK</h1>
+    <div class="subtitle">The Baby STACK Assistant Grew Up… and Made Some Friends.</div>
+    <div class="disclaimer">
+      <span class="dmark">▲</span>
+      <p><strong>A snapshot, not a settled design.</strong> This is a work in progress — and more than that, the overall architecture itself is still exploratory. Individual pieces will keep changing, and the shape of the whole system may still be substantially rebuilt. Read this as current thinking, not a final blueprint.</p>
+    </div>
+  </header>
+
+  <section>
+    <h2>Key principles</h2>
+    <div class="principles">
+
+      <div class="principle">
+        <h3>Model-agnostic backend</h3>
+        <p>A single <code>AgentBackend</code> interface isolates all provider-specific code. Behind it today: Grok (the default for Concierge, Planner and Author), Claude (the Retriever's default), DeepSeek, open models through OpenRouter, and a self-hosted Qwen. The UI, orchestration and GitHub integration don't know which one is running.</p>
+      </div>
+
+      <div class="principle">
+        <h3>GitHub is the source of truth</h3>
+        <p>Every session lives on its own branch. No agent commits or pushes on its own — only the orchestration layer touches git, and only after a validated round.</p>
+      </div>
+
+      <div class="principle">
+        <h3>Resumable, via GitHub</h3>
+        <p>A session's branch, PR, plan and change log live on GitHub, so it can be paused and picked up later, even in a different run. Inside one build the Retriever and Author pass values in memory: the orchestration reads the branch before a build and commits the result after it. The log is a trace, not a transport.</p>
+      </div>
+
+      <div class="principle">
+        <h3>The user is in control</h3>
+        <p>The plan is approved before building; the result is approved before merging. The Planner↔User loop is uncapped precisely because the user decides every round. A round only pauses for a fresh confirmation when a real agent setting just changed — friction is targeted, not constant.</p>
+      </div>
+
+      <div class="principle">
+        <h3>Real verification, not heuristics</h3>
+        <p>Every XML change goes through the actual STACK API (Docker + Maxima), not surface checks — at near-zero cost, so it's used freely at every handoff.</p>
+      </div>
+
+      <div class="principle">
+        <h3>Cost under control</h3>
+        <p>Reference material is split into short cheat-sheets, one per STACK construct, of which the Retriever picks only the few each question needs, plus the full STACK docs, fetched one file at a time on demand — so what is sent on <em>every single call</em> stays small however deep the documentation is. Model and effort are also chosen per agent, not uniformly, and prompt-cache TTL is a session-wide slider (<code>/cache 1h</code> vs. <code>5m</code>) traded off against how long a session is expected to sit idle between turns.</p>
+      </div>
+
+    </div>
+  </section>
+
+  <section>
+    <h2>The flow, step by step</h2>
+    <div class="section-note">Four agents run in sequence around a real build-and-verify loop. Concierge and Planner hand off through GitHub; inside the build, the Retriever and Author pass values to each other in memory.</div>
+
+    <div class="legend">
+      <div class="item"><span class="swatch agent"></span> reads from the branch</div>
+      <div class="item"><span class="swatch github"></span> commits to the branch</div>
+      <div class="item"><span class="swatch gate"></span> user decision / gate</div>
+    </div>
+
+    <div class="diagram-scroll">
+      <div class="diagram">
+
+        <!-- Row 1: nodes -->
+        <div class="node">
+          <div class="label">Concierge <span class="user-tag">+ User</span></div>
+          <div class="desc">Entry point. Shapes a real GitHub issue with the user — parent issues, sub-issues — for whatever work is intended; no session may reach Planner without one. The orchestration layer then eagerly creates every branch the issue names, pushed with an open PR, the moment the issue is resolved — not merely described.</div>
+        </div>
+
+        <div class="node">
+          <div class="label">Planner <span class="user-tag">+ User</span> — plan / review</div>
+          <div class="desc"><strong>Plan:</strong> goal, structure, randomization, interaction style — plus the PRT-branch and qtest-edge-case suggestions once envisioned for a separate Enricher agent, absorbed here instead. Doesn't know STACK/Maxima syntax — that's Author's craft. The user approves the plan before Author ever sees it. With no reviewing agent left below, this conversation <em>is</em> the critique — so a plan that is easy to approve without reading is a failed one.</div>
+          <div class="desc">Also owns the Author's on/off switch and effort — suggested live in conversation, never unilaterally, always the user's call. Planner itself can't be disabled: it gates every decision below and runs the approval loop the rest of the system depends on.</div>
+          <div class="desc" style="margin-bottom:0.15rem;"><strong>Review:</strong> once a build comes back, the user decides:</div>
+          <ul class="decision-list">
+            <li><b>APPROVE</b> merge to main</li>
+            <li><b>REJECT</b> new build round (uncapped)</li>
+            <li><b>PAUSE</b> leave open, resume later</li>
+            <li><b>ABANDON</b> close branch / PR</li>
+          </ul>
+        </div>
+
+        <div class="node">
+          <div class="label">Build loop</div>
+          <div class="desc">The Retriever reads the plan and picks which STACK cheat-sheets this question's constructs need; they are pasted verbatim in front of the Author. The Author then writes the <em>whole</em> question as <strong>fields</strong> — content, every input's PRT, and the qtests proving them — never hand-written XML, since a deterministic assembler builds that, sidestepping a whole class of malformed-XML bugs by construction. A failure re-runs the Retriever too: the retry changes what the Author is <em>reading</em>, not just what it is told.</div>
+          <div class="build-loop">
+            <div class="mini-row">
+              <div class="mini-node">Retriever</div>
+              <span class="mini-arrow">→</span>
+              <div class="mini-node">Author</div>
+            </div>
+            <div class="cap">max 3 rounds · circuit breaker on a repeated identical failure</div>
+            <div class="stack">STACK API — real check ↕</div>
+          </div>
+        </div>
+
+        <div class="node">
+          <div class="label">Multilingual pass <span class="who">(optional)</span></div>
+          <div class="desc">Only after approval: adds translations to the already-validated single-language question, instead of carrying several parallel copies through the whole build.</div>
+        </div>
+
+        <!-- Row 2: sequence arrows (ordering, not messages) -->
+        <div class="seq"><span class="chev">⇢</span></div>
+        <div class="seq"><span class="chev">⇄</span></div>
+        <div class="seq"><span class="chev">⇢</span></div>
+        <div class="seq last"></div>
+
+        <!-- Row 3: read / commit links to the rail -->
+        <div class="link">
+          <span class="rd">↑ read open issues</span>
+          <span class="wr">↓ creates issue + branch (reservation commit)</span>
+          <span class="stem"></span>
+        </div>
+        <div class="link">
+          <span class="rd">↑ read state (plan) · read result (review)</span>
+          <span class="wr">↓ merge → <code style="font-family:var(--font-mono)">main</code> on APPROVE</span>
+          <span class="stem"></span>
+        </div>
+        <div class="link">
+          <span class="rd">↑ read state</span>
+          <span class="wr">↓ commit each validated round</span>
+          <span class="stem"></span>
+        </div>
+        <div class="link">
+          <span class="rd">↑ read state</span>
+          <span class="wr">↓ commit + merge</span>
+          <span class="stem"></span>
+        </div>
+
+        <!-- Row 4: the GitHub rail -->
+        <div class="rail">
+          <span class="rlabel">GitHub · session branch</span>
+          <span class="rtext">Holds three files per question — <code>.xml</code>, change log, current-state description (detail below). Every branch is tied to a real GitHub issue — created eagerly the moment the issue is resolved, before Planner or Author ever run — committed on every validated round, merged to <code>main</code> only on the user's APPROVE.</span>
+        </div>
+
+        <div class="diagram-caption">Single arrows show ordering, not a message between agents. The double arrow between Planner and the build loop is the one real loop in this diagram — a plan goes out, and REJECT sends the whole thing back for another round, uncapped, since the user personally gates every round.</div>
+
+      </div>
+    </div>
+
+    <div class="branch-detail">
+      <div class="fhead">What lives on the branch — three files per question</div>
+      <div class="chips">
+        <div class="chip">
+          <span class="fn">question.xml</span>
+          <span class="fd">the STACK question itself.</span>
+        </div>
+        <div class="chip">
+          <span class="fn">*_logs.md</span>
+          <span class="fd">append-only history of every round, fed back to agents as context.</span>
+          <span class="note">Agents only read the slice of this log that belongs to the <strong>current branch/session</strong> — not the question's full cross-session history — so context stays bounded no matter how old or long-edited a question is.</span>
+        </div>
+        <div class="chip">
+          <span class="fn">*_description.md</span>
+          <span class="fd">a living <strong>current-state</strong> description, kept in sync with the XML as it evolves (the log above is history; this is current truth).</span>
+          <span class="note">Doubles as a quick-reference layer over the whole question bank: a human skimming GitHub, or Concierge answering "what does this question do?", reads this short description first — instead of the raw XML or the full change history. Its metadata also carries a pointer to the GitHub issue the branch belongs to — every agent gets a one-line reference, Planner gets the issue's full content forced into context.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="loops">
+      <div class="lhead">When a build doesn't pass</div>
+      <div class="lflow">
+        <div class="lcard">
+          <div class="lt">Inside the build loop</div>
+          <div class="ld">The STACK API checks every change, and its exact complaint goes back to the Author — and to the Retriever, which re-picks the reference sheets for that specific failure. Capped at <strong>3 rounds</strong> — and cut short sooner by a circuit breaker if the identical failure repeats, rather than burning every round on a dead end.</div>
+        </div>
+        <div class="larrow">→</div>
+        <div class="lcard">
+          <div class="lt">If it still fails</div>
+          <div class="ld">If 3 rounds can't produce a passing question — the STACK API keeps rejecting it — nothing is auto-merged and nothing is silently dropped. The best draft, plus <strong>what failed and why</strong>, is surfaced to the Planner + User review, exactly like a passing build. Hitting the cap is a <em>diagnostic</em>, not a budget: a question that has not converged by round 3 is failing on its plan, or on something STACK does that we have not documented — and more rounds fix neither.</div>
+        </div>
+        <div class="larrow">→</div>
+        <div class="lcard reject">
+          <div class="lt">The user decides — REJECT restarts the cycle</div>
+          <div class="ld"><strong>REJECT</strong> sends everything back for a whole new build round (optionally keeping the current draft as the starting point). This outer loop is <strong>uncapped</strong> — the user can keep iterating as many times as they want. PAUSE or ABANDON stop instead.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Where it's going</h2>
+    <div class="section-note">The pipeline above is the proven core. The roadmap turns it into an authoring <em>tool</em> — where the human edits alongside the agents, the workflow bends to the task, and the system eventually manages a whole question bank, not one question at a time.</div>
+
+    <div class="roadmap">
+
+      <div class="road-group feature">
+        <h3>A major direction — from authoring to a managed question bank</h3>
+        <div class="cards">
+          <div class="card big">
+            <div class="t">Question-bank management &amp; issue-raising <span class="status">first slice built</span></div>
+            <div class="d">The pipeline above builds one question. The larger vision turns it into a system that manages an entire bank: <strong>Concierge raises issues</strong> as first-class units of work — <span class="uh">“more questions of this kind”, “make this set more readable”, “fold this feedback into these questions”</span> — each resolved GitHub-natively through <strong>issue → branch → PR</strong>, with one broad issue possibly fanning out into several PRs (real GitHub sub-issues, not a label convention). This reframes the whole tool from a question generator into a bank-management assistant. <strong>Now built and gated on</strong>: no session may reach Planner without a resolved issue, and every branch it names is created eagerly the moment the issue is. Not yet exercised at real batch scale — one broad issue fanning out into many questions in one sitting is still to be proven live.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="road-group">
+        <h3>A configurable workflow</h3>
+        <div class="cards">
+          <div class="card">
+            <div class="t">Turn agents on / off <span class="status">built</span></div>
+            <div class="d"><span class="uh">Enable or disable the Author</span> to fit the job — turning it off re-checks the draft already on the branch instead of rebuilding it. Concierge, Planner and the Retriever stay always-on — Planner is structurally load-bearing, so it can't be switched off. <strong>Ownership sits with Planner, not the user directly</strong>: it suggests a change live in conversation when it judges one fits, and only ever applies it once the user has genuinely agreed that round — never a unilateral or carried-over decision.</div>
+          </div>
+          <div class="card">
+            <div class="t">Per-agent model / effort switcher <span class="status">built</span></div>
+            <div class="d"><span class="uh">Effort is a slider per agent</span>, in the UI's sidebar and as <code>/effort</code> at any terminal prompt — turn it at any time, and it applies from that agent's next turn without disturbing one already running. <span class="uh">Model is a dropdown, chosen before a session starts</span> and locked for its duration: switching it mid-conversation would throw away that agent's prompt cache and split the sitting's cost across two price lists. Both defaults live in one place, <code>agents/agent_settings.py</code>.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="road-group">
+        <h3>The editing UI</h3>
+        <div class="cards">
+          <div class="card">
+            <div class="t">Interactive preview <span class="status">built</span></div>
+            <div class="d">Render the draft question in the browser with <span class="uh">real inputs and a working <em>Submit</em> that actually grades</span> — reusing the STACK API directly, in any of a multilingual question's languages. <code>ui/interactive_preview.py</code>.</div>
+          </div>
+          <div class="card">
+            <div class="t">Human edits → commits <span class="status">built</span></div>
+            <div class="d"><span class="uh">Edit any previewed question by hand</span>, in a form laid out like Moodle's own, saved as a distinctly-tagged <em>human</em> commit. The Planner is told which fields changed at its next turn, and the next build round reads the edit as the new current state — the same git channel, now with a person on it.</div>
+          </div>
+          <div class="card">
+            <div class="t">The web app <span class="status">decided</span></div>
+            <div class="d">A Python backend (FastAPI) with a modern web front end; <span class="uh">log in with GitHub</span>, with other hosts such as Forgejo kept possible; <span class="uh">each user brings their own API keys</span>; uploaded course material searchable by the agents. Decided 2026-10-01. The current Streamlit UI stays as the developers' tool until the web app does everything it does.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="road-group">
+        <h3>More agents &amp; models</h3>
+        <div class="cards">
+          <div class="card">
+            <div class="t">Additional agents <span class="status">resolved differently</span></div>
+            <div class="d">Roles are split by <em>role</em>, never by question part — a PRT references the variables, the question text and the inputs, so an agent owning “just the PRT” would have to be handed the whole question anyway. The <strong>Enricher</strong> idea (proposing branching and edge cases) was absorbed into <strong>Planner's</strong> plan; the <strong>Reviewer</strong> was retired outright on 2026-07-31, once every node graded the same way and the Author could write its own grading. The <strong>Retriever</strong> took the free seat. Still four agents, still open to more if a genuinely distinct role surfaces.</div>
+          </div>
+          <div class="card">
+            <div class="t">Other model providers <span class="status">built</span></div>
+            <div class="d">The payoff of the agnostic backend: Grok, DeepSeek, four open models through OpenRouter and a self-hosted Qwen joined by touching one isolated layer (<code>agents/model_registry.py</code>, <code>agents/openai_backend.py</code>), not the agents. Each agent's model is its own setting.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="road-group">
+        <h3>Context &amp; knowledge</h3>
+        <div class="cards">
+          <div class="card">
+            <div class="t">Upload docs + RAG <span class="status">planned</span></div>
+            <div class="d"><span class="uh">Authors upload their own course material</span> so the assistant has user-specific context — a new, heterogeneous corpus, distinct from the curated STACK docs already built in.</div>
+          </div>
+          <div class="card">
+            <div class="t">Dynamic STACK docs <span class="status">deferred</span></div>
+            <div class="d">Fetch STACK documentation live instead of the current static mirror, keeping prompt-caching viable as the content stops being eternally stable.</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <footer>
+    A chat UI (Streamlit, <code>ui/app.py</code> and one file per part of the page) already drives this whole pipeline from the browser, reusing exactly the same orchestration — it's a third entry point alongside the scripts, not a parallel path. The page only draws: starting and stopping the agents, replies, browsing the banks and saving a hand edit live in <code>agents/app_service.py</code>, and what the agents do reaches it as each session's own stream of events (<code>agents/event_stream.py</code>; the log file stays as the record). A web app would use the same two. Everything on the roadmap attaches to that same core.
+  </footer>
+
+</div>
+
+</body>
+</html>

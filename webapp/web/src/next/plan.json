@@ -1,0 +1,13 @@
+{
+  "_about": "A question's plan (pages/PlanPage.tsx; docs/ui_restructure.md 4.2). While the plan has unsaved edits, Save is the page's filled button and these steps step aside. Plan it with the AI and Build it with the AI start a Planner on the question (on a draft: Carry on; in the bank: New question in its change mode), only with an AI key. While a Planner in this chat already works on the draft, Carry on with the AI goes back to its page instead of starting another.",
+
+  "none": { "ends": false, "say": "This question has no plan (written by hand, or before plans).", "primary": "plan_with_ai",
+    "actions": ["back"] },
+  "on_draft": { "ends": false, "primary": "build_with_ai", "actions": ["see_draft"] },
+  "in_bank": { "ends": false, "primary": "change_with_ai" },
+  "planner_on_it": { "ends": false, "say": "The Planner works on this plan with you: what you save here, it sees with your next message.",
+    "actions": ["carry_on_with_ai"] },
+  "saved": { "ends": true, "say": "Saved on the draft.", "primary": "build_with_ai", "actions": ["see_draft"] },
+  "saved_planner_sees": { "ends": true, "say": "Saved on the draft. The Planner sees it with your next message.",
+    "primary": "carry_on_with_ai", "actions": ["see_draft"] }
+}

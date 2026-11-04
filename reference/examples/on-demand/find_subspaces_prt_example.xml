@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<quiz>
+  <question type="stack">
+    <name>
+      <text>Find subspaces (prt example)</text>
+    </name>
+    <questiontext format="html">
+      <text><![CDATA[<p>
+Consider the following vector subspace of \( \mathbb{R}^{3} \).
+</p>
+
+<p>
+Determine \(U\). First write its general vector in terms of \(x\), then write \(U\) as the span of a vector with no variables.
+</p>
+
+<p>
+\( U=\left\{ {@mat_xyz@}\in\mathbb{R}^{3}\mid {@equ_1@},\; {@equ_2@}\right\} \)
+</p>
+
+<div style="display:flex; align-items:center;">
+\( U=\Bigg\{ \)
+[[input:ans1]][[validation:ans1]]
+\( ,\; x\in\mathbb{R}\Bigg\} \)
+</div>
+
+[[feedback:prt1]]
+
+<div style="display:flex; align-items:center;">
+\( U=\operatorname{Span}\Bigg\{ \)
+[[input:ans2]][[validation:ans2]]
+\( \Bigg\} \)
+</div>
+
+[[feedback:prt2]]]]></text>
+    </questiontext>
+    <generalfeedback format="html">
+      <text><![CDATA[<h3>Worked solution</h3>
+
+<p>
+We are given the subspace
+</p>
+
+<p>
+\( U=\left\{ {@mat_xyz@}\in\mathbb{R}^{3}\mid {@equ_1@},\; {@equ_2@}\right\}. \)
+</p>
+
+<p>
+From \( {@equ_2@} \) we obtain \(x=y\). Substituting this into
+\( {@equ_1@} \) gives
+</p>
+
+<p>
+\(
+z={@-coef_1-coef_2@}x.
+\)
+</p>
+
+<p>
+Hence
+</p>
+
+<p>
+\(
+U=
+\left\{
+{@matrix([x],[x],[(-coef_1-coef_2)*x])@}
+\mid x\in\mathbb{R}
+\right\}
+=
+\operatorname{Span}
+\left\{
+{@matrix([1],[1],[-coef_1-coef_2])@}
+\right\}.
+\)
+</p>]]></text>
+    </generalfeedback>
+    <defaultgrade>5</defaultgrade>
+    <idnumber>TS.AL.U4.12</idnumber>
+    <questionvariables>
+      <text>/* Random positive integer coefficients */
+coef_1: rand(5)+1;
+coef_2: rand(5)+1;
+
+/* Variables */
+mat_xyz: matrix([x],[y],[z]);
+
+/* Subspace U */
+equ_1: coef_1*x + coef_2*y + z = 0;
+equ_2: x - y = 0;
+
+/* Teacher answers */
+ta1: matrix([x],[x],[(-coef_1-coef_2)*x]);
+ta2: matrix([1],[1],[-coef_1-coef_2]);</text>
+    </questionvariables>
+    <questionnote format="moodle_auto_format">
+      <text>{@coef_1@}, {@coef_2@}</text>
+    </questionnote>
+    <input>
+      <name>ans1</name>
+      <type>matrix</type>
+      <tans>ta1</tans>
+      <syntaxhint>[x, 2*x, 5*x]</syntaxhint>
+      <syntaxattribute>1</syntaxattribute>
+      <forbidfloat>1</forbidfloat>
+      <showvalidation>3</showvalidation>
+    </input>
+    <input>
+      <name>ans2</name>
+      <type>matrix</type>
+      <tans>ta2</tans>
+      <syntaxhint>[y, 2*y, 5*y]</syntaxhint>
+      <syntaxattribute>1</syntaxattribute>
+      <forbidfloat>1</forbidfloat>
+      <showvalidation>3</showvalidation>
+    </input>
+    <prt>
+      <name>prt1</name>
+      <feedbackvariables>
+        <text>/* feedback variables or PRT support vars */
+sa: ans1;
+v: ta2;
+
+/* accept if student's column vector is a scalar multiple of v */
+prop_test:
+  is(
+    matrix_size(sa) = [3,1]
+    and determinant(matrix([sa[1,1],v[1,1]],[sa[2,1],v[2,1]])) = 0
+    and determinant(matrix([sa[1,1],v[1,1]],[sa[3,1],v[3,1]])) = 0
+    and not is(sa = zeromatrix(3,1))
+  );</text>
+      </feedbackvariables>
+      <node>
+        <name>0</name>
+        <answertest>AlgEquiv</answertest>
+        <sans>prop_test</sans>
+        <tans>true</tans>
+        <trueanswernote>prt1-1-T</trueanswernote>
+        <falseanswernote>prt1-1-F</falseanswernote>
+      </node>
+    </prt>
+    <prt>
+      <name>prt2</name>
+      <feedbackvariables>
+        <text>sa2_from_ans1: ev(subst(x=1, ans1), simp);
+
+ok: is(
+  ratsimp(ta2[1,1]*ans2[2,1] - ta2[2,1]*ans2[1,1]) = 0
+)
+and is(
+  ratsimp(ta2[1,1]*ans2[3,1] - ta2[3,1]*ans2[1,1]) = 0
+)
+and is(
+  ratsimp(ta2[2,1]*ans2[3,1] - ta2[3,1]*ans2[2,1]) = 0
+)
+and not(is(ans2 = matrix([0],[0],[0])));
+
+ok_follow:  is(
+  ratsimp(sa2_from_ans1[1,1]*ans2[2,1] - sa2_from_ans1[2,1]*ans2[1,1]) = 0
+)
+and is(
+  ratsimp(sa2_from_ans1[1,1]*ans2[3,1] - sa2_from_ans1[3,1]*ans2[1,1]) = 0
+)
+and is(
+  ratsimp(sa2_from_ans1[2,1]*ans2[3,1] - sa2_from_ans1[3,1]*ans2[2,1]) = 0
+)
+and not(is(ans2 = matrix([0],[0],[0])));</text>
+      </feedbackvariables>
+      <node>
+        <name>0</name>
+        <answertest>AlgEquiv</answertest>
+        <sans>ok</sans>
+        <tans>true</tans>
+        <truenextnode>2</truenextnode>
+        <trueanswernote>prt2-1-T</trueanswernote>
+        <falsenextnode>1</falsenextnode>
+        <falseanswernote>prt2-1-F</falseanswernote>
+      </node>
+      <node>
+        <name>1</name>
+        <answertest>AlgEquiv</answertest>
+        <sans>ok_follow</sans>
+        <tans>true</tans>
+        <trueanswernote>prt2-2-T</trueanswernote>
+        <truefeedback format="html">
+          <text>[[lang code='it']]
+La risposta non è corretta ma è coerente con la risposta precedente.
+[[/lang]]
+
+[[lang code='en,other']]
+The answer is not correct but it is consistent with the previous answer.
+[[/lang]]</text>
+        </truefeedback>
+        <falsescoremode>-</falsescoremode>
+        <falsescore>0</falsescore>
+        <falseanswernote>prt2-2-F</falseanswernote>
+        <falsefeedback format="html">
+          <text>[[lang code='it']]
+La risposta è scorretta anche se confrontata con la parte precedente.
+[[/lang]]
+
+[[lang code='en,other']]
+The answer is incorrect even when compared with the previous part.
+[[/lang]]</text>
+        </falsefeedback>
+      </node>
+      <node>
+        <name>2</name>
+        <answertest>AlgEquiv</answertest>
+        <sans>ok_follow</sans>
+        <tans>true</tans>
+        <truescoremode>+</truescoremode>
+        <truescore>0</truescore>
+        <trueanswernote>prt2-3-T</trueanswernote>
+        <falsescore>1</falsescore>
+        <falseanswernote>prt2-3-F</falseanswernote>
+        <falsefeedback format="html">
+          <text>[[lang code='it']]
+La risposta è corretta, ma non deriva dal risultato precedente.
+[[/lang]]
+
+[[lang code='en,other']]
+Correct answer, but not derived from previous result.
+[[/lang]]</text>
+        </falsefeedback>
+      </node>
+    </prt>
+    <deployedseed>303094308</deployedseed>
+    <deployedseed>836680574</deployedseed>
+    <qtest>
+      <testcase>1</testcase>
+      <testinput>
+        <name>ans1</name>
+        <value>ta1</value>
+      </testinput>
+      <testinput>
+        <name>ans2</name>
+        <value>ta2</value>
+      </testinput>
+      <expected>
+        <name>prt1</name>
+        <expectedscore>1.0000000</expectedscore>
+        <expectedpenalty>0.0000000</expectedpenalty>
+        <expectedanswernote>prt1-1-T</expectedanswernote>
+      </expected>
+      <expected>
+        <name>prt2</name>
+        <expectedscore>1.0000000</expectedscore>
+        <expectedpenalty>0.0000000</expectedpenalty>
+        <expectedanswernote>prt2-3-T</expectedanswernote>
+      </expected>
+    </qtest>
+  </question>
+</quiz>

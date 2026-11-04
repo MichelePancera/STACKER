@@ -1,0 +1,53 @@
+---
+description: The AI assistants, what each one does, and how a question passes from one to the next.
+---
+# The assistants
+
+The app's AI work is split between assistants, each with one job. You talk with three of them in the chat: the Guide, the Planner and the Coordinator. The others work behind them.
+
+```mermaid
+flowchart LR
+  You((You)) <--> Guide
+  Guide -- one question --> Planner
+  Guide -- an issue with several questions --> Coordinator
+  Coordinator -- one Planner per question --> Planner
+  Planner -- the approved plan --> Picker[Reference picker]
+  Picker -- reference sheets --> Author[AI author]
+  Author <-- every attempt --> STACK[(STACK)]
+  Author -- a draft that passes STACK --> Students[Tricky student<br/>Typical student]
+  Students -- findings --> Planner
+  Author -- the build --> Planner
+  Planner -- the decision --> Guide
+```
+
+| Assistant | What it does |
+|---|---|
+| **Guide** | Finds your way around the bank, answers in the chat, files [issues](../glossary.md#issues), and hands a question to the Planner or several to the Coordinator. |
+| **Coordinator** | Runs an issue with several questions as a [batch](../glossary.md#batch): one Planner for each. |
+| **Planner** | Plans a question with you, has it built, and reviews every draft with you. |
+| **Reference picker** | Chooses the [reference sheets](../glossary.md#reference-sheet) of STACK documentation the AI author reads. |
+| **AI author** | Writes the draft from the plan. STACK checks every attempt. |
+| **Tricky student** | Tries each draft that passes STACK as a student would, looking for answers it marks wrongly. |
+| **Typical student** | Makes the usual mistakes on each draft that passes STACK, and judges the feedback. |
+
+## A question's road
+
+1. You ask, in the chat or with **Write it with the AI**.
+2. The Planner agrees a [plan](../glossary.md#plan) with you: what the question asks, what varies, how it is marked.
+3. **Build it**: the AI author writes the question, and STACK checks each attempt.
+4. The two students try the draft. The Planner goes through the result with you, one plain question at a time ("Should this answer get full marks?").
+5. You decide: **Add to bank**, **Ask for changes**, or **Keep as a draft**.
+
+Nothing goes into your bank unless you press **Add to bank**, or ask for it in the chat; either way, STACK checks it and runs its own tests first.
+
+## Changing what they do
+
+- On the [Assistants](../pages/pipeline.md) page, each assistant's box sets its model and effort, and switches it off where that is possible. With the AI author off, you write by hand and a build only checks your draft with STACK. With a student off, the review goes ahead without its findings.
+- [Rules](../pages/rules.md) are standing instructions: yours reach the Guide, the Planner, the AI author and the Coordinator; a bank's rules reach all of them but the Guide.
+- [Instructions](../pages/agents.md) show what each assistant is told. You can keep your own copy of any part.
+
+See [Change what the assistants do](../tasks/change-what-assistants-do.md).
+
+## Asking them about the app
+
+The Guide, the Planner and the Coordinator can read this documentation. Ask them how something in the app works; they answer from these pages and can open the page they are talking about.

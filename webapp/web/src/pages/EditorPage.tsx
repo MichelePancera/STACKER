@@ -1,0 +1,790 @@
+/*
+ * Edit by hand (plan 3.3; mockup screens/editor.js): the question as a form with Moodle's
+ * sections in Moodle's order, each folded with a summary; the question tests folded
+ * together; Undo and Back to last save on every box; the student preview beside it,
+ * built from the edit as it stands (not saved anywhere); Check with STACK; Save draft;
+ * Add to bank; Download for Moodle. Its road: Write by hand → Check with STACK → In your
+ * bank (→ In Moodle, for a bank Moodle's gitsync plugin manages).
+ *
+ * WHAT'S NEXT (docs/ui_restructure.md 4.2 and 8.7): the page's states are in next/editor.json.
+ * Add to bank (the shared AddToBank) is the one filled button in the head, drawn off with its
+ * reason in words while there is nothing it can add (no question text, it doesn't build,
+ * nothing changed). After Add the page stays and shows a Next bar: Download for Moodle, back
+ * to where you came from, Write another. "Done editing" and the unsaved-changes dialog go back
+ * where you came from too (an issue, the question, New question), as the back link does. Any
+ * other way out with unsaved changes (the top bar, the browser's Back, the chat) asks the same
+ * question first (shell/leaveGuard.tsx).
+ * A blank form opens calm: the question text, the model answer and node 1 open, and no red
+ * until something is really wrong.
+ *
+ * WHAT THE PAGE HOLDS AND WHAT IT DOESN'T: the page keeps each section's text (the editor
+ * store's boxes, agents/editor_store.py) and sends them with the record number the server
+ * gave it; the server looks the question up, builds, checks and saves. The PRT and
+ * INPUT/QTEST forms are the server's (webapp/server/editor.py). Nothing is saved, sent or
+ * billed until Save draft or Add to bank, and no AI runs here.
+ *
+ * READ-ONLY FOR NOW: the name, ID number, default mark, specific feedback, description,
+ * options, penalty, tags and deployed variants are shown as the file has them; the edit
+ * goes through the fields view, which doesn't carry them yet.
+ *
+ * The address names the question and the version opened (?v=3), as the question page's.
+ */
+import { PREVIEW_WIDTH, ResizeHandle } from "../components/ResizeHandle";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { api, ApiError, type CheckResult, type Fields, type Prepared, type SaveChoice, type SaveOption, type Section, type Version } from "../api";
+import { categoryOf, editHref, fallbackTitle, versionWords, forgetBankListing, questionHref, useBankQuestions, useBanks } from "../bankData";
+import { NextSteps } from "../components/NextSteps";
+import { verbLabel } from "../components/nextActions";
+import { BackLink, Badge, Button, Dialog, ErrorCard, Icon, Road, useToast, type RoadEnd } from "../components/ui";
+import { editReducer, isChanged, nameIn, sectionsOf, type Box, type EditAction } from "../editor/editState";
+import { EditorSection } from "../editor/EditorSection";
+import { formChangesSettled } from "../editor/forms";
+import { CodeBox, CommitInput, Field, ReadOnly } from "../editor/fields";
+import { InputSection, QuestionTests } from "../editor/KeyedSection";
+import { PrtSection } from "../editor/PrtSection";
+import { formWords, hasQuestionText, undefinedAnswers } from "../editor/words";
+import { MoodleDownload } from "../moodle/MoodleDownload";
+import { handedOverPreview, previewKey } from "../preview/previewMemory";
+import { StudentPreview } from "../preview/StudentPreview";
+import { stepsBackTo, useCameFrom } from "../shell/backTrail";
+import { Keep, useKeptWindows } from "../shell/Keep";
+import { useLeaveGuard } from "../shell/leaveGuard";
+import { hrefFor, pageAt } from "../shell/pages";
+import { PREVIEW_ID, setPreviewHidden, usePreviewPlace } from "../preview/previewPlace";
+import { useSitting } from "../sitting";
+import { useScreen } from "../chat/useChat";
+import { AddToBank, offersAnyway } from "../work/AddToBank";
+import { draftConfirm, findDraft } from "../work/todo";
+import { personName, useDrafts } from "../work/workData";
+
+const SAVE_NOTE_KEY = "save-draft-note-seen";
+
+/* The blank form's "version": a question that isn't in the bank yet. */
+const BLANK_VERSION: Version = { index: -1, number: 0, latest: false, draft: false, label: "", date: "", ref_label: "", subject: "", commit: "" };
+
+/* What the address carries when Add to bank moved a blank form to its question's own editor. */
+interface Arrived { added?: number }
+
+/* A refusal in the form's words, with `keep` added only when it doesn't already say nothing was changed or lost. */
+function refusalLine(detail: string, keep: string): string {
+  detail = formWords(detail);
+  return /nothing was (changed|lost)/i.test(detail) ? detail : `${detail} ${keep}`;
+}
+
+/*
+ * `blank`: the hand road of + New question (/banks/<bank>/new/write?cat=&name=): a blank
+ * question shaped as Moodle's form starts one (agents/new_question.py). Its first Save
+ * draft makes its draft in the bank, and the page moves to that draft's own editor; Add to
+ * bank moves it there too, with its Next bar.
+ * With &draft=<path> (Start working on this on an issue), the draft already exists with
+ * an empty question at <path>, and the first save fills that one in.
+ */
+export function EditorPage({ blank = false }: { blank?: boolean }) {
+  const params = useParams();
+  const bank = params.bank ?? "";
+  // A blank question's path is the server's choice, from its category and name.
+  const [blankPath, setBlankPath] = useState("");
+  const path = blank ? blankPath : params["*"] ?? "";
+  const [search] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const toast = useToast();
+  // Where "Done editing" goes: the page you came from (an issue, the question, New question), as the back link does.
+  const cameFrom = useCameFrom();
+  const sitting = useSitting();
+  const { listing } = useBankQuestions(bank);
+  const { banks } = useBanks();
+  const item = listing?.questions.find((q) => q.path === path) ?? null;
+  const layout = banks?.find((b) => b.name === bank)?.layout;
+  const end: RoadEnd = layout === "gitsync" ? "moodle" : "";
+
+  // --- Which version is edited: the one asked for (?v=), else the open draft, else the current one.
+  const [versions, setVersions] = useState<Version[] | null>(null);
+  const [versionsError, setVersionsError] = useState<ApiError | null>(null);
+  const readVersions = useCallback(() => blank ? Promise.resolve(setVersions([])).then(() => [] as Version[]) : api.versions(bank, path).then(
+    (r) => { setVersions(r.versions); setVersionsError(null); return r.versions; },
+    (e) => { setVersionsError(e); return null; },
+  ), [bank, path, blank]);
+  useEffect(() => { readVersions(); }, [readVersions]);
+  const asked = Number(search.get("v"));
+  const opened = blank ? BLANK_VERSION : versions ? versions.find((v) => v.number === asked) ?? versions[0] ?? null : null;
+  const inBank = versions?.filter((v) => !v.draft).length ?? 0;
+  // An older version of the bank's, opened from its page (?v=1): added as it is, it becomes the
+  // current one again (the walk round of 2026-10-30: it said "no change from the bank's version").
+  const current = versions?.find((v) => v.latest && !v.draft) ?? null;
+  const older = !blank && !!opened && !opened.draft && !opened.latest && !!current;
+
+  // --- The question on the sitting, and its sections in the editor.
+  const [record, setRecord] = useState<{ seq: number; fields: Fields } | null>(null);
+  const [loadError, setLoadError] = useState<ApiError | null>(null);
+  const [boxes, reactDispatch] = useReducer(editReducer, [] as Box[]);
+  const boxesNow = useRef<Box[]>([]);
+  const dispatch = useCallback((action: EditAction) => {
+    boxesNow.current = editReducer(boxesNow.current, action); // the reducer is pure: same result as React's
+    reactDispatch(action);
+  }, []);
+  // Whether what's open is a draft (saved, not in the bank yet), and whether it was just added (as which version).
+  const [onDraft, setOnDraft] = useState(false);
+  // The draft Add to bank would add, when this edit is on one (or a blank form fills in an issue's
+  // draft, ?draft=): its issues and the others on it, from the drafts list To do and the question
+  // page read too, so Add to bank says "It closes issue #N" as it does there.
+  const drafts = useDrafts(bank);
+  const intoDraft = onDraft || (blank && !!search.get("draft"));
+  const draftItem = intoDraft ? findDraft(drafts.data?.drafts ?? [], path, opened?.draft ? opened.ref_label : null) : null;
+  const confirm = draftItem ? draftConfirm(draftItem, drafts.data?.me ?? "") : { closes: [], others: [] };
+  const arrived = (location.state as Arrived | null)?.added;
+  const [justAdded, setJustAdded] = useState(typeof arrived === "number");
+  const [addedNumber, setAddedNumber] = useState(arrived ?? 0);
+  // Which sections are unfolded: the question text always; on a blank form also Question
+  // variables (where ta1 goes), the first input and the first tree, so its model answer and
+  // node 1 show at once: the things to fill in first.
+  const [open, setOpen] = useState<Record<string, boolean>>({ text: true });
+  const load = useCallback((seq: number) => api.fields(sitting.id!, seq).then((fields) => {
+    setRecord({ seq, fields });
+    dispatch({ type: "load", sections: fields.sections });
+    setLoadError(null);
+    return fields;
+  }), [sitting.id, dispatch]);
+  const started = useRef("");
+  useEffect(() => {
+    if (!opened || !sitting.id) return;
+    // A blank question is made once per visit: its path arriving must not make another.
+    const which = blank ? `blank|${bank}|${search.toString()}` : `${bank}|${path}|${search.get("v") ?? ""}`;
+    if (started.current === which) return;
+    started.current = which;
+    setOnDraft(opened.draft);
+    // Another question (the chat can open one in this same page): "just added" only when Add to
+    // bank brought the page here (a blank form, moved to its question's own editor).
+    const added = (location.state as Arrived | null)?.added;
+    setJustAdded(typeof added === "number");
+    setAddedNumber(added ?? 0);
+    if (blank) {
+      api.blank(sitting.id, bank, search.get("cat") ?? "", search.get("name") ?? "", search.get("draft") ?? "")
+        .then((r) => { setBlankPath(r.relative_path); return load(r.seq); })
+        .then((fields) => {
+          const first = (kind: string) => fields.sections.map((s) => nameIn(s.label, kind)).find(Boolean);
+          const input = first("INPUT"), prt = first("PRT");
+          setOpen((all) => ({ ...all, vars: true, text: true, ...(input ? { [`in-${input}`]: true } : {}), ...(prt ? { [`prt-${prt}`]: true } : {}) }));
+        })
+        .catch((e) => setLoadError(e));
+      return;
+    }
+    api.previewVersion(sitting.id, bank, path, opened.index).then((r) => load(r.seq)).catch((e) => setLoadError(e));
+    // `which` names what was asked for; it is checked above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opened, sitting.id, bank, path, load]);
+
+  const sections = useMemo(() => sectionsOf(boxes), [boxes]);
+  const key = useMemo(() => JSON.stringify(sections), [sections]);
+  const changes = boxes.filter(isChanged).length;
+  const dirty = changes > 0;
+
+  // --- The preview, built from the edit as it stands.
+  const addSections = useCallback((added: Section[]) => dispatch({ type: "add", sections: added }), [dispatch]);
+  // The question page's preview of this version, shown until the edit's own is ready (see handOverPreview).
+  // Its key is the question page's, so the preview it moves in keeps its variant (shell/Keep.tsx).
+  const versionKey = previewKey(bank, path, search.get("v") ?? "");
+  const handed = useMemo(() => blank ? null : handedOverPreview(versionKey), [blank, versionKey]);
+  const preview = useEditPreview(sitting.id, record?.seq ?? null, sections, key, addSections, handed);
+
+  // A blank form nobody has touched shows no build chip: a green "Builds" on an empty question read as
+  // approval of it (polish A5, 2026-10-30). The first edit or the first Check with STACK brings it back,
+  // for good on this form. The server still builds the blank form, so the preview shows.
+  const [touched, setTouched] = useState(false);
+  if (dirty && !touched) setTouched(true);
+
+  // --- Check with STACK.
+  const [check, setCheck] = useState<{ key: string; running: boolean; result?: CheckResult; error?: ApiError } | null>(null);
+  const checkNow = check && check.key === key ? check : null;
+  const runCheck = () => {
+    if (!record || !sitting.id) return;
+    const asked = key;
+    setTouched(true);
+    setCheck({ key: asked, running: true });
+    api.check(sitting.id, record.seq, sections).then(
+      (result) => setCheck({ key: asked, running: false, result }),
+      (error) => setCheck({ key: asked, running: false, error }),
+    );
+  };
+
+  // --- Save draft, Add to bank, Download for Moodle.
+  const [busy, setBusy] = useState<"save" | "add" | null>(null);
+  const [failure, setFailure] = useState<{ what: string; error: ApiError } | null>(null);
+  const [choosing, setChoosing] = useState<{ action: "save" | "add"; options: SaveOption[] } | null>(null);
+  const [dialog, setDialog] = useState<"saved-note" | null>(null);
+  // Any way out with unsaved changes asks first; the boxes are read at the moment of the move
+  // (boxesNow), so a save or "Throw them away" just before it lets it through.
+  const guard = useLeaveGuard(() => boxesNow.current.some(isChanged));
+
+  // Back where you came from: a step back through the history (the page comes back as it was
+  // left), else its address; opened by address, the question (or, for a new one, your questions).
+  const fallback = blank || !path ? hrefFor("questions", { bank }) : questionHref(bank, path);
+  const backTo = cameFrom?.path ?? fallback;
+  const goBack = () => {
+    const steps = cameFrom ? stepsBackTo(cameFrom) : null;
+    if (steps != null) navigate(steps);
+    else navigate(backTo);
+  };
+
+  const after409 = (action: "save" | "add", e: ApiError) => {
+    const data = e.data as { options?: SaveOption[] } | undefined;
+    if (e.status === 409 && data?.options) { setChoosing({ action, options: data.options }); return true; }
+    return false;
+  };
+  /* The question now on record `seq` becomes the last save; boxes changed since `sent` keep their text. */
+  const settle = async (seq: number, sent: Section[]) => {
+    const fields = await api.fields(sitting.id!, seq);
+    setRecord({ seq, fields });
+    dispatch({ type: "saved", sent, stored: fields.sections });
+  };
+  /* Wait for form changes still on their way (a box left by clicking the button), then what to send. */
+  const ready = async () => { await formChangesSettled(); return sectionsOf(boxesNow.current); };
+  const save = async (choice?: SaveChoice, then?: () => void) => {
+    if (!record || !sitting.id) return;
+    setBusy("save");
+    setFailure(null);
+    // Where the person was when they pressed Save: the once-per-browser note opens only if they are
+    // still there when the save comes back, never over a box they moved on to (the walk round of
+    // 2026-10-30: it opened about 2.7 s later, over the question-test form).
+    const focusAtSave = document.activeElement;
+    const sent = await ready();
+    api.save(sitting.id, record.seq, sent, choice).then(async (r) => {
+      if (!r.saved) { toast(r.status?.message || "Nothing changed: nothing to save."); return; }
+      forgetBankListing(bank);
+      await settle(r.seq!, sent);
+      setOnDraft(true);
+      setJustAdded(false);
+      if (blank) {
+        toast("Saved as a draft · just now", true);
+        // Saved on the way out (the unsaved-changes dialog): leave, as asked. It used to move to
+        // the draft's editor instead, so "Save draft" there never left the page.
+        if (then) { then(); return; }
+        // Its draft exists now: carry on in that draft's own editor.
+        guard.letGo();
+        navigate(editHref(bank, path), { replace: true });
+        return;
+      }
+      readVersions();
+      toast("Saved as a draft · just now", true);
+      let seen = false;
+      try { seen = !!localStorage.getItem(SAVE_NOTE_KEY); } catch { /* storage blocked: show it */ }
+      const now = document.activeElement;
+      const stillThere = !now || now === document.body || now === focusAtSave;
+      if (!seen && !then && stillThere) setDialog("saved-note");
+      then?.();
+    }).catch((e: ApiError) => { if (!after409("save", e)) setFailure({ what: "save your draft", error: e }); })
+      .finally(() => setBusy(null));
+  };
+  /*
+   * Add to bank: the shared AddToBank sends the form as it is now (sectionsForAdd keeps what it
+   * sent, so the last-save mark can move to it). One click adds: the server checks with STACK
+   * first and refuses in words; the page then stays and shows its Next bar. The confirm it
+   * used to ask every time ("It becomes version 3…") is gone: the Next bar says the version.
+   */
+  const sentForAdd = useRef<Section[]>([]);
+  const sectionsForAdd = async () => { const sent = await ready(); sentForAdd.current = sent; return sent; };
+  const afterAdded = async (seq: number, sent: Section[]) => {
+    forgetBankListing(bank);
+    setFailure(null);
+    if (blank) {
+      // In the bank now as version 1: on to its own editor, as a save does (this address would
+      // start a new blank question on a reload), where the Next bar shows.
+      setJustAdded(true);
+      setAddedNumber(1);
+      guard.letGo();
+      navigate(editHref(bank, path), { replace: true, state: { added: 1 } satisfies Arrived });
+      return;
+    }
+    await settle(seq, sent);
+    setOnDraft(false);
+    const listed = await readVersions();
+    setAddedNumber(listed?.filter((v) => !v.draft).length ?? inBank + 1);
+    setJustAdded(true);
+  };
+  /* A refusal of Add to bank: the "which draft?" choice, or the reason, in the form's words, above the form. */
+  const addRefused = (e: ApiError) => {
+    if (after409("add", e)) return true;
+    if (offersAnyway(e)) return false;  // its own tests fail: Add to bank lists them, with Add anyway
+    setFailure({ what: "add it to your bank", error: e });
+    // The merge failed after the draft was saved: reopen the draft from the bank, so the
+    // next save goes to it (this page's record points at a branch folder the merge removed).
+    const data = e.data as { committed?: boolean } | undefined;
+    if (data && typeof data.committed === "boolean") {
+      const sent = sentForAdd.current;
+      (async () => {
+        forgetBankListing(bank);
+        const listed = await readVersions();
+        const draft = listed?.find((v) => v.draft);
+        if (draft && sitting.id) {
+          const opened = await api.previewVersion(sitting.id, bank, path, draft.index);
+          await settle(opened.seq, data.committed ? sent : sectionsOf(boxesNow.current));
+          setOnDraft(true);
+        }
+      })().catch(() => undefined); // the refusal is already on screen; reopening the draft is a bonus
+
+    }
+    return true;
+  };
+  /* Add to bank again, with the draft picked in the "which draft?" dialog. */
+  const addChosen = async (choice: SaveChoice) => {
+    if (!record || !sitting.id) return;
+    setBusy("add");
+    setFailure(null);
+    const sent = await sectionsForAdd();
+    api.add(sitting.id, record.seq, sent, choice).then((r) => afterAdded(r.seq, sent), (e: ApiError) => { addRefused(e); })
+      .finally(() => setBusy(null));
+  };
+
+  // Ctrl+S saves the draft; leaving the page with unsaved changes asks the browser to check first.
+  const saveRef = useRef(save);
+  useEffect(() => { saveRef.current = save; });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); if (dirty && !busy) saveRef.current(); }
+    };
+    const onLeave = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("beforeunload", onLeave);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("beforeunload", onLeave); };
+  }, [dirty, busy]);
+
+  // The header's height, so the preview column sits below it (--ed-head-h).
+  const head = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = head.current;
+    if (!el) return;
+    const set = () => document.documentElement.style.setProperty("--ed-head-h", `${el.offsetHeight}px`);
+    set();
+    const watch = new ResizeObserver(set);
+    watch.observe(el);
+    return () => watch.disconnect();
+  });
+
+  // Hidden, or in its own window: the form takes the whole width (preview/previewPlace.tsx).
+  const previewPlace = usePreviewPlace();
+  const previewShown = previewPlace === "page";
+  const keptWindows = useKeptWindows();
+  const title = record?.fields.settings.name || item?.title || fallbackTitle(path);
+  useEffect(() => { document.title = `Editing: ${title} · STACK authoring`; }, [title]);
+  useScreen({ page: "editor", bank_name: bank, relative_path: path || undefined, title,
+    version: blank ? undefined : versionWords(opened), unsaved: dirty });
+
+  if (versionsError || loadError || sitting.error) {
+    const e = versionsError ?? loadError ?? sitting.error!;
+    return (
+      <div className="page">
+        <BackLink to={fallback} label={blank ? "Questions" : title} />
+        <ErrorCard title={e.status === 422 ? "This question can't be edited here." : "We couldn't open this question for editing."}
+          safe={refusalLine(e.detail, "Nothing was changed.")}
+          actions={<Button onClick={goBack}>{blank ? "Back" : "Back to the question"}</Button>} />
+      </div>
+    );
+  }
+  if (!record || !opened) {
+    return <div className="page"><p className="row-s muted" role="status"><span className="spinner" aria-hidden="true" />Opening the editor…</p></div>;
+  }
+
+  const settings = record.fields.settings;
+  const buildFails = !!preview.buildError && preview.for === key;
+  const buildWhy = buildFails ? formWords(preview.buildError!.detail) : "";
+  const checkPassed = !!checkNow?.result?.passed;
+  const checkFailed = !!checkNow?.result && !checkNow.result.passed && !checkNow.result.unreachable;
+
+  // The boxes, by kind, in the order the question has them.
+  const box = (label: string) => boxes.find((b) => b.label === label);
+  const inputs = boxes.filter((b) => nameIn(b.label, "INPUT"));
+  const prts = boxes.filter((b) => nameIn(b.label, "PRT"));
+  const tests = boxes.filter((b) => nameIn(b.label, "QTEST"));
+  // What the student reads, and a model answer named ta1 that Question variables doesn't define yet.
+  const written = hasQuestionText(box("QUESTIONTEXT")?.body ?? "");
+  const undefinedNames = undefinedAnswers([box("QUESTIONVARIABLES")?.body ?? "", ...prts.map((b) => b.body)].join("\n"),
+    [...inputs, ...prts].map((b) => b.body));
+
+  /*
+   * Where the page is, by next/editor.json: just added (a Next bar: on a bank Moodle syncs, it
+   * says Moodle gets it at the next sync), the untouched blank form (a calm line, never red),
+   * then what keeps it out of the bank, then a draft, an older version opened unchanged (no
+   * Download for Moodle: it would hand over the older one while the bank holds the newer), or an
+   * edit.
+   */
+  const linked = layout === "gitsync";
+  const state = justAdded && !dirty ? (linked ? "added_linked" : "added")
+    : blank && !dirty ? "blank"
+      : buildFails ? "doesnt_build"
+        : !written ? "no_text"
+          : undefinedNames.length ? "answer_undefined"
+            : onDraft && !dirty ? "draft"
+              : older && !dirty ? "older"
+                : "editing";
+  const ended = state === "added" || state === "added_linked";
+  // Why Add to bank is off, said beside it (the server refuses these too).
+  const addReason = busy === "save" ? "Saving the draft…"
+    : busy === "add" ? "Adding…"
+      : buildFails ? "Fix what doesn't build first"
+        : !written ? "Write the question text first"
+          : checkFailed ? "Fix what STACK's check found first"
+            : !dirty && !onDraft && !older ? "Nothing to add: no change from the bank's version"
+              : undefined;
+  const roadAt = justAdded && !dirty ? "bank" : checkPassed ? "check" : "write";
+  const showRoad = blank || dirty || onDraft || justAdded;
+  // The Next bar's way back: not when it would lead where another step already goes (the
+  // question: Open it in your bank; New question: Write another).
+  const fromPage = cameFrom ? pageAt(cameFrom.path.split(/[?#]/)[0])?.page.id : undefined;
+  const backStep = fromPage === "question" || fromPage === "new_question" || fromPage === "blank_question" || fromPage === "editor" ? false : undefined;
+  const steps = (
+    <NextSteps page="editor" state={state}
+      vars={{ reason: buildWhy, name: undefinedNames[0], number: addedNumber || inBank }}
+      params={{ bank, path }}
+      on={{
+        add_to_bank: (
+          <AddToBank target={{ kind: "edit", sitting: sitting.id!, seq: record.seq, sections: sectionsForAdd, bank }}
+            titles={[title]} disabled={addReason} announce={false}
+            closes={confirm.closes} others={confirm.others.map((login) => personName(login, drafts.data?.me ?? ""))}
+            warning={undefinedNames.length ? <p>{`${undefinedNames[0]} isn't defined in Question variables, so students' answers would be compared with the bare name ${undefinedNames[0]}.`}</p> : undefined}
+            onDone={(result) => { if (result.kind === "edit") afterAdded(result.seq, sentForAdd.current); }}
+            onRefused={addRefused} />
+        ),
+        download_for_moodle: <MoodleDownload target={{ kind: "edit", sitting: sitting.id!, seq: record.seq, sections: ready }} />,
+        back_to_origin: backStep,
+      }} />
+  );
+  const badge = justAdded && !dirty ? <Badge tone="success">{`In your bank · v${inBank}`}</Badge>
+    : dirty ? <Badge tone="unsaved">Your edit · not saved yet</Badge>
+      : onDraft ? <Badge tone="draft">Draft · not in your bank yet</Badge>
+        : blank ? <Badge tone="unsaved">New · not saved yet</Badge>
+          : <Badge>{`Editing version ${opened.number}${opened.latest ? ", the current one" : older ? ` (the current one is ${current!.number})` : ""}`}</Badge>;
+  // What the preview shows, in the same words as the badge (Michele, 2026-10-23).
+  const showing = justAdded && !dirty ? { text: "In your bank", draft: false }
+    : dirty ? { text: "Your edit · not saved yet", draft: true }
+      : onDraft ? { text: "Draft · not in your bank yet", draft: true }
+        : blank ? { text: "New · not saved yet", draft: true }
+          : { text: opened.latest ? "In your bank · current" : `Version ${opened.number} · not the current one`, draft: false };
+  const chip = blank && !touched ? null
+    : checkNow?.running ? <span className="build-chip build-chip--busy"><span className="spinner" aria-hidden="true" />Checking…</span>
+    : buildFails ? <span className="build-chip build-chip--bad"><Icon name="alert" />Doesn't build</span>
+      : preview.for === key && preview.prepared ? <span className="build-chip build-chip--ok"><Icon name="check" />STACK accepts it</span>
+        : <span className="build-chip build-chip--busy">Building…</span>;
+
+  const known = new Set(["QUESTIONVARIABLES", "QUESTIONTEXT", "GENERALFEEDBACK", "QUESTIONNOTE", "PENALTY"]);
+  const others = boxes.filter((b) => !known.has(b.label) && !nameIn(b.label, "INPUT") && !nameIn(b.label, "PRT") && !nameIn(b.label, "QTEST"));
+  const typeInto = (label: string) => (body: string) => dispatch({ type: "type", label, body });
+  const leave = (label: string) => (before: string) => dispatch({ type: "record", label, before });
+  const change = (label: string) => (body: string) => dispatch({ type: "change", label, body });
+  const addTest = () => {
+    const numbers = tests.map((t) => Number(nameIn(t.label, "QTEST"))).filter((n) => Number.isFinite(n));
+    const label = `QTEST ${Math.max(0, ...numbers) + 1}`;
+    const body = ["DESCRIPTION: ", ...inputs.map((b) => `INPUT ${nameIn(b.label, "INPUT")}: `),
+      ...prts.filter((p) => p.body.trim()).map((p) => `EXPECT ${nameIn(p.label, "PRT")}: NODE0-T`)].join("\n");
+    dispatch({ type: "add", sections: [{ label, body }] });
+    return label;
+  };
+  const textBox = (label: string, name: string, minRows = 3) => {
+    const b = box(label);
+    return b ? <CodeBox value={b.body} onType={typeInto(label)} onLeave={leave(label)} label={name} minRows={minRows}
+      syntax={label === "QUESTIONVARIABLES" ? "cas" : "text"} /> : null;
+  };
+  const sec = (k: string, name: string, hint: string, summary: ReactNode, body: ReactNode, boxLabels: string[] = []) => (
+    <EditorSection key={k} id={k} name={name} hint={hint} summary={summary} open={!!open[k]}
+      onToggle={(o) => setOpen((all) => ({ ...all, [k]: o }))}
+      boxes={boxLabels.map(box).filter((b): b is Box => !!b)} dispatch={dispatch}>{body}</EditorSection>
+  );
+  const lines = (label: string) => {
+    const b = box(label);
+    const n = b && b.body.trim() ? b.body.split("\n").length : 0;
+    return n ? `${n} line${n === 1 ? "" : "s"}` : "empty";
+  };
+  const readOnlyNote = <p className="readonly-note">Shown as the file has it. Changing it here comes in a later step.</p>;
+  const options = settings.options;
+
+  return (
+    <div className="page editor-page">
+      <div className="editor-head" ref={head}>
+        <div className="editor-head__row">
+          <div className="row">
+            <DoneLink onBack={goBack} to={backTo} />
+            <h1 className="t-h2">{title}</h1>
+            {badge}
+            {dirty ? <>
+              <span className="muted small">{changes === 1 ? "1 section changed" : `${changes} sections changed`}</span>
+              <Button kind="quiet" size="sm" onClick={() => dispatch({ type: "restoreAll" })}>All back to last save</Button>
+            </> : null}
+          </div>
+          <div className="row-s">{chip}</div>
+        </div>
+        {/* The form's own tools, then what's next (next/editor.json): its line on the left, Add to bank filled. */}
+        <div className="editor-head__row editor-head__steps">
+          <div className="btn-group">
+            {previewPlace === "hidden" ? <Button size="sm" icon="eye" onClick={() => setPreviewHidden(false)}>Show preview</Button> : null}
+            {previewPlace === "window" ? <Button size="sm" icon="eye" onClick={() => keptWindows?.bringBack(PREVIEW_ID)}>Bring the preview back</Button> : null}
+            <Button size="sm" loading={checkNow?.running} loadingLabel="Checking…" onClick={runCheck} disabled={buildFails}>Check with STACK</Button>
+            <Button size="sm" loading={busy === "save"} loadingLabel="Saving…" disabled={!dirty} onClick={() => save()}>Save draft</Button>
+          </div>
+          {ended ? null : steps}
+        </div>
+        {showRoad ? <div className="road-row"><Road current={roadAt} made="hand" end={end} /></div> : null}
+        {ended ? steps : null}
+        {failure ? (
+          <ErrorCard title={`We couldn't ${failure.what}.`}
+            safe={refusalLine(failure.error.detail, "Your edits are still here; nothing was lost.")}
+            actions={<Button size="sm" onClick={() => setFailure(null)}>OK</Button>}
+            details={(failure.error.data as { technical?: string } | undefined)?.technical} />
+        ) : null}
+        {checkNow && !checkNow.running ? <CheckBanner check={checkNow} tests={tests.filter((t) => t.body.trim()).length} /> : null}
+      </div>
+
+      <div className={previewShown ? "editor" : "editor editor--solo"}>
+        <div className="editor__form">
+          <div className="ed-sections">
+            {sec("general", "General", "name, category, default mark", [item ? categoryOf(item) : "", settings.name || "no name"].filter(Boolean).join(" · "), <>
+              <div className="grid-form">
+                <ReadOnly plain label="Category" value={item ? categoryOf(item) : ""} />
+                <ReadOnly plain label="Question name" value={settings.name} />
+                <ReadOnly label="Default mark" value={settings.defaultmark} />
+                <ReadOnly label="ID number" value={settings.idnumber} />
+              </div>
+              {readOnlyNote}
+            </>)}
+            {sec("vars", "Question variables", "random values and calculations, in Maxima", lines("QUESTIONVARIABLES"), <>
+              {textBox("QUESTIONVARIABLES", "Question variables")}
+              {undefinedNames.length ? (
+                <p className="hint">The model answer is <code>{undefinedNames[0]}</code>{undefinedNames.length > 1 ? ` (and ${undefinedNames.slice(1).join(", ")})` : ""}:
+                  {" "}define it here, for example <code>{`${undefinedNames[0]}: 2*x;`}</code></p>
+              ) : null}
+            </>, ["QUESTIONVARIABLES"])}
+            {sec("text", "Question text", "what students see", `${inputs.length} answer box${inputs.length === 1 ? "" : "es"}`,
+              <>{textBox("QUESTIONTEXT", "Question text", 5)}
+                <p className="hint">Typing <code>[[input:ans2]]</code> here adds an answer box, ans2, below; <code>[[feedback:prt2]]</code> adds a tree.</p></>,
+              ["QUESTIONTEXT"])}
+            {sec("specific", "Specific feedback", "where each tree's feedback appears",
+              settings.specificfeedback?.trim() ? "set" : "empty", <>
+                <ReadOnly label="Specific feedback" value={settings.specificfeedback} />{readOnlyNote}</>)}
+            {sec("general-fb", "General feedback", "the worked solution students see after answering", lines("GENERALFEEDBACK"),
+              textBox("GENERALFEEDBACK", "General feedback"), ["GENERALFEEDBACK"])}
+            {sec("description", "Question description", "for teachers: what the question is meant to test",
+              settings.questiondescription?.trim() ? "set" : "empty", <>
+                <ReadOnly label="Question description" value={settings.questiondescription} />{readOnlyNote}</>)}
+            {sec("note", "Question note", "tells random variants apart", lines("QUESTIONNOTE"),
+              textBox("QUESTIONNOTE", "Question note", 2), ["QUESTIONNOTE"])}
+            {inputs.map((b) => {
+              const n = nameIn(b.label, "INPUT");
+              return sec(`in-${n}`, `Input: ${n}`, "an answer box", b.saved === null ? "new" : "",
+                <InputSection name={n} body={b.body} onChange={change(b.label)} onType={typeInto(b.label)} onLeave={leave(b.label)} />, [b.label]);
+            })}
+            {prts.map((b) => {
+              const n = nameIn(b.label, "PRT");
+              return sec(`prt-${n}`, `Potential response tree: ${n}`, "how an answer is marked: a chain of tests, each true or false",
+                b.body.trim() ? "" : "deleted",
+                <PrtSection name={n} body={b.body} onChange={change(b.label)} onType={typeInto(b.label)} onLeave={leave(b.label)}
+                  questionPenalty={settings.penalty || "0"} />, [b.label]);
+            })}
+            {sec("options", "Options", "question-wide settings and the standard feedback",
+              options.every((o) => o.value === null) ? "STACK's defaults" : "as the file sets them", <>
+                <div className="grid-form">{options.map((o) => <ReadOnly key={o.key} label={o.label} value={o.value} />)}</div>
+                {settings.standard_feedback.map((o) => <ReadOnly key={o.key} label={o.label} value={o.value} />)}
+                {readOnlyNote}
+              </>)}
+            {sec("tries", "Multiple tries", "penalty and hints", `Penalty ${settings.penalty}`, <>
+              <Field label="Penalty for each incorrect try"
+                hint={settings.penalty_declared || box("PENALTY") ? "Its question tests follow it." : `Not set in the file: STACK charges ${settings.penalty}.`}>
+                {(id, d) => <CommitInput id={id} describedBy={d} mono value={box("PENALTY")?.body.trim() ?? ""} placeholder={settings.penalty}
+                  onCommit={(v) => box("PENALTY") ? dispatch({ type: "change", label: "PENALTY", body: v.trim() })
+                    : v.trim() ? dispatch({ type: "add", sections: [{ label: "PENALTY", body: v.trim() }] }) : undefined} />}
+              </Field>
+              <p className="hint">{settings.hints.length ? `${settings.hints.length} hint(s).` : "Hints: none."}</p>
+            </>)}
+            {sec("tags", "Tags", "for finding questions", settings.tags.length ? settings.tags.join(" · ") : "none",
+              <><ReadOnly plain label="Tags" value={settings.tags.join(", ")} />{readOnlyNote}</>)}
+            {sec("tests", `Question tests (${tests.filter((t) => t.body.trim()).length})`, "answers STACK tries at every check",
+              checkNow?.result ? (checkNow.result.passed ? "as expected at the last check" : "the last check failed") : "",
+              <QuestionTests tests={tests} prts={prts.filter((p) => p.body.trim()).map((p) => ({ name: nameIn(p.label, "PRT"), body: p.body }))}
+                inputNames={inputs.map((b) => nameIn(b.label, "INPUT"))}
+                onChange={(l, b) => dispatch({ type: "change", label: l, body: b })}
+                onType={(l, b) => dispatch({ type: "type", label: l, body: b })}
+                onLeave={(l, b) => dispatch({ type: "record", label: l, before: b })}
+                onAdd={() => { const label = addTest(); setOpen((all) => ({ ...all, tests: true })); return label; }} />,
+              tests.map((t) => t.label))}
+            {sec("deployed", "Deployed variants", "the fixed random variants students get, if any",
+              settings.deployed_seeds.length ? `${settings.deployed_seeds.length}` : "none",
+              <><p className="hint">{settings.deployed_seeds.length ? `Seeds: ${settings.deployed_seeds.join(", ")}.` : "None: STACK picks a random variant for each student."}</p>{readOnlyNote}</>)}
+            {others.map((b) => sec(`other-${b.label}`, b.label, "a section this form doesn't know", "",
+              <CodeBox value={b.body} onType={typeInto(b.label)} onLeave={leave(b.label)} label={b.label} />, [b.label]))}
+          </div>
+        </div>
+        {previewShown ? (
+          <div className="editor__side">
+            <ResizeHandle panel={PREVIEW_WIDTH} />
+            <span className="eyebrow">Preview · follows your edits</span>
+            {buildFails && preview.prepared ? (
+              <p className="preview-note preview-note--bad" role="status">Showing your last edit that built. {buildWhy}</p>
+            ) : null}
+            {buildFails && !preview.prepared ? (
+              <ErrorCard title="This edit doesn't build yet, so there's nothing to show." safe={buildWhy} />
+            ) : (
+              <Keep id={PREVIEW_ID} title={`Preview: ${title}`}>
+                <StudentPreview prepared={preview.prepared} error={preview.prepareError} onRetry={preview.retry}
+                  onExpired={preview.retry} versionKey={versionKey} showing={showing} />
+              </Keep>
+            )}
+          </div>
+        ) : null}
+      </div>
+      {/* In its own window the preview still follows the edits: the page draws it, into an empty slot. */}
+      {previewPlace === "window" ? (
+        <Keep id={PREVIEW_ID} title={`Preview: ${title}`}>
+          <StudentPreview prepared={preview.prepared} error={preview.prepareError} onRetry={preview.retry}
+            onExpired={preview.retry} versionKey={versionKey} showing={showing} />
+        </Keep>
+      ) : null}
+
+      {guard.asking ? (
+        <Dialog title={changes === 1 ? "You have 1 unsaved change" : `You have ${changes} unsaved changes`} onClose={guard.stay}
+          foot={<>
+            <Button kind="quiet" onClick={() => { dispatch({ type: "restoreAll" }); guard.leave(); }}>Throw them away</Button>
+            <Button onClick={guard.stay}>Keep editing</Button>
+            <Button kind="primary" loading={busy === "save"} loadingLabel="Saving…"
+              onClick={() => save(undefined, guard.leave)}>Save draft</Button>
+          </>}>
+          <p>They're only in this page until you save them as a draft.</p>
+        </Dialog>
+      ) : null}
+      {dialog === "saved-note" ? (
+        <Dialog title="Saved as a draft" onClose={() => setDialog(null)}
+          foot={<Button kind="primary" onClick={() => { try { localStorage.setItem(SAVE_NOTE_KEY, "1"); } catch { /* fine */ } setDialog(null); }}>Got it</Button>}>
+          <p>Your change is saved as a draft of this question. Every save is kept.</p>
+          <p>Your bank's current version doesn't change until you press <b>Add to bank</b>, so colleagues, downloads and anything else that uses the bank still get the current one.</p>
+          <details className="thinking"><summary>What happens on GitHub? (for the curious)</summary>
+            <div className="thinking__text">Your first save makes a branch and a pull request. Later saves are commits on that branch. Add to bank merges it.</div></details>
+        </Dialog>
+      ) : null}
+      {choosing ? (
+        <ChoiceDialog options={choosing.options} action={choosing.action} onClose={() => setChoosing(null)}
+          from={blank || onDraft ? undefined : opened.number} current={current?.number}
+          onChoose={(choice) => { const action = choosing.action; setChoosing(null); if (action === "save") save(choice); else addChosen(choice); }} />
+      ) : null}
+    </div>
+  );
+}
+
+/* "Done editing": back where you came from; with unsaved changes the leave guard asks first. */
+function DoneLink({ onBack, to }: { onBack: () => void; to: string }) {
+  const leave = (e: React.MouseEvent) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // a new tab: the plain address
+    e.preventDefault();
+    onBack();
+  };
+  return <a className="back-link" href={to} onClick={leave}><Icon name="chev-left" />Done editing</a>;
+}
+
+/* What Check with STACK found, in plain words; each part named as the form names it ("Node 1"). */
+function CheckBanner({ check, tests }: { check: { result?: CheckResult; error?: ApiError }; tests: number }) {
+  if (check.error) {
+    return <div className="banner banner--error" role="alert"><Icon name="alert" /><div className="banner__text">
+      The check couldn't run: {formWords(check.error.detail)}</div></div>;
+  }
+  const r = check.result!;
+  if (r.unreachable) {
+    return <div className="banner banner--warning" role="status"><Icon name="alert" /><div className="banner__text">
+      STACK isn't answering right now, so the question couldn't be checked. Nothing was changed; try again in a moment.</div></div>;
+  }
+  if (!r.passed) {
+    return <div className="banner banner--error" role="alert"><Icon name="alert" /><div className="banner__text">
+      <b>STACK's check didn't pass.</b> STACK says:<ul>{r.messages.map((m, i) => <li key={i}>{formWords(m)}</li>)}</ul></div></div>;
+  }
+  return (
+    <div className="banner banner--success" role="status"><Icon name="check" /><div className="banner__text">
+      Checked with STACK just now: it builds{tests ? `, and its ${tests === 1 ? "question test runs" : `${tests} question tests run`} as expected` : ""}.
+      {r.observations.length ? <>
+        {" "}{r.observations.length === 1 ? "One test that expects less than full marks got a different mark" : `${r.observations.length} tests that expect less than full marks got a different mark`} (it doesn't fail the check):
+        <ul>{r.observations.map((o, i) => <li key={i}>{formWords(o)}</li>)}</ul></> : null}
+    </div></div>
+  );
+}
+
+/* A save or an add with more than one place to go, or a different version where it would go. */
+function ChoiceDialog({ options, action, onChoose, onClose, from, current }: {
+  options: SaveOption[]; action: "save" | "add"; onChoose: (c: SaveChoice) => void; onClose: () => void;
+  /* The version the edit started from and the bank's current one, to name them both. */
+  from?: number; current?: number;
+}) {
+  const [picked, setPicked] = useState(0);
+  const [replace, setReplace] = useState(false);
+  const option = options[picked];
+  const what = action === "save" ? "Save draft" : verbLabel("add_to_bank");
+  const title = options.length > 1 ? `This question has ${options.length} drafts. ${action === "save" ? "Save into" : "Add from"} which?`
+    : "There's a different version where this would go";
+  return (
+    <Dialog title={title} onClose={onClose}
+      foot={<>
+        <Button onClick={onClose}>Cancel</Button>
+        <Button kind="primary" disabled={option.different_version && !replace}
+          reason={option.different_version && !replace ? "Tick the box above first" : undefined}
+          onClick={() => onChoose({ branch_name: option.branch_name, replace })}>{what}</Button>
+      </>}>
+      {options.length > 1 ? (
+        <fieldset className="stack-s" style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className="sr-only">Which draft</legend>
+          {options.map((o, i) => (
+            <label className="check" key={o.branch_name ?? "new"}>
+              <input type="radio" name="into" checked={picked === i} onChange={() => { setPicked(i); setReplace(false); }} />
+              <span><b>{o.branch_name ? `The draft ${o.branch_name}` : "A new draft"}</b>
+                {o.different_version ? <><br /><span className="muted small">It holds a different version from the one you started from.</span></> : null}</span>
+            </label>
+          ))}
+        </fieldset>
+      ) : (
+        <p>{option.branch_name ? `The draft ${option.branch_name}` : "Your bank"} holds a different version from the one you started editing
+          {!option.branch_name && from && current && from !== current ? `: you started from version ${from}, and the current one is version ${current}.`
+            : from ? ` (version ${from}).` : " (a newer one, or you opened an older version)."}</p>
+      )}
+      {option.different_version ? (
+        <label className="check"><input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
+          <span>{!option.branch_name && current ? `Replace version ${current} with mine. Version ${current} stays in the history.`
+            : "Replace the version there with mine. The one there stays in the history."}</span></label>
+      ) : null}
+      <p className="muted small">Your edits are still here; nothing was lost.</p>
+    </Dialog>
+  );
+}
+
+/*
+ * The edit as the student preview shows it: a moment after the last change, the edit is
+ * built on the server (not saved) and prepared for STACK by its XML. An edit that doesn't
+ * build leaves the last one that did on screen, with the reason. The sections a new tag
+ * calls for (an [[input:ans2]] typed in the question text) come back with the build and
+ * are added to the form, as Moodle does.
+ */
+function useEditPreview(sittingId: string | null, seq: number | null, sections: Section[], key: string,
+  onNewSections: (s: Section[]) => void, handed: Prepared | null) {
+  const [state, setState] = useState<{ prepared: Prepared | null; buildError: ApiError | null; prepareError: ApiError | null; for: string }>(
+    { prepared: handed, buildError: null, prepareError: null, for: "" });
+  const [round, setRound] = useState(0);
+  const latest = useRef(sections);
+  // A retry (the server forgot the question) must replace it even under the same id, so it renders again.
+  const replace = useRef(false);
+  latest.current = sections;
+  useEffect(() => {
+    if (!sittingId || seq === null) return;
+    let live = true;
+    const timer = window.setTimeout(() => {
+      api.build(sittingId, seq, latest.current).then((built) => {
+        if (live && built.new_sections.length) onNewSections(built.new_sections);
+        return api.prepareXml(built.xml).then(
+          // The same question as on screen (the edit unchanged): keep what is shown, nothing to redraw.
+          (prepared) => {
+            if (!live) return;
+            const keep = !replace.current;
+            replace.current = false;
+            setState((s) => ({ prepared: keep && s.prepared?.preview_id === prepared.preview_id ? s.prepared : prepared,
+              buildError: null, prepareError: null, for: key }));
+          },
+          (e: ApiError) => live && setState((s) => ({ ...s, buildError: null, prepareError: e, for: key })),
+        );
+      }, (e: ApiError) => live && setState((s) => ({ ...s, buildError: e, for: key })));
+    }, state.for ? 500 : 0);
+    return () => { live = false; window.clearTimeout(timer); };
+    // `key` stands for the sections.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, seq, sittingId, round]);
+  return { ...state, retry: () => { replace.current = true; setRound((r) => r + 1); } };
+}

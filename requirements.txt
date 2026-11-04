@@ -1,0 +1,48 @@
+# The two AI SDKs are pinned to EXACT versions (2026-10-02, cleanup review F2).
+# agents/backend.py and agents/openai_backend.py depend on each SDK's exact
+# streaming-event and tool-call shapes, so an unpinned fresh install could
+# break every agent at once. On the day of pinning it would have: the latest
+# releases were anthropic 1.11 and openai 3.23, both new major versions.
+# These numbers are the versions every agent ran on in the 2026-10-01 live
+# runs. To upgrade, bump one number at a time, run the affected tests, then do
+# one short real call per backend before relying on it.
+anthropic==0.112.0
+# The OpenAI SDK, used only to talk to OpenAI-compatible models: Grok (xAI),
+# DeepSeek, OpenRouter and a self-hosted server (see agents/model_registry.py
+# and agents/openai_backend.py), each at its own base URL, never OpenAI's.
+# Not needed for a Claude-only run (the client is built lazily), but listed
+# here so switching an agent to one of those models just works.
+openai==2.38.0
+# >=1.2.2: the desktop app turns off every load_dotenv() with PYTHON_DOTENV_DISABLED
+# (webapp/server/desktop.py, load_settings), and 1.2.2 is the version that switch
+# was checked against; without it the project's .env would leak into desktop mode.
+python-dotenv>=1.2.2
+requests
+# Reads the text of PDF materials (agents/materials.py). BSD and pure Python;
+# PyMuPDF would be faster but is AGPL.
+pypdf==6.1.1
+# The desktop app keeps AI keys in Windows Credential Manager through keyring
+# (webapp/server/settings.py, WindowsKeyStore); nothing else uses it.
+keyring
+# >=1.57 specifically: ui/app.py uses st.iframe, which replaced the deprecated
+# st.components.v1.html (see that file's own comment). An older Streamlit has no
+# st.iframe at all, so an unpinned install would crash the preview panel outright
+# rather than degrade — and nothing else here would hint at why.
+streamlit>=1.57
+# The web app's server (webapp/server/, docs/webapp_plan.md phase 0).
+# >=0.135 for FastAPI's own server-sent events helpers (fastapi.sse), which
+# the events route uses; built and tested on 0.142.2. uvicorn runs it, and
+# httpx is what FastAPI's test client needs.
+fastapi>=0.135
+uvicorn
+httpx
+# Only needed to run the test suite (`pytest`), not to run the pipeline
+# itself. Kept in this one file rather than a separate requirements-dev.txt:
+# everyone running this project is developing it, and a second install step
+# is a second thing to forget.
+pytest
+# Runs the full suite in parallel (`pytest -n auto`): 1,355 tests in ~75 s
+# instead of ~3 min on a 20-core machine, all passing (2026-10-01). Not
+# switched on by default: for the handful of files a scoped run picks,
+# starting the extra worker processes costs more than it saves.
+pytest-xdist

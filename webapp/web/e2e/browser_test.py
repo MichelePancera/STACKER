@@ -1,0 +1,2771 @@
+"""Browser test of the web app's first screens, at desktop width (1440 x 900).
+
+    python webapp/web/e2e/browser_test.py [--shots DIR] [--axe] [--url http://127.0.0.1:5173]
+
+Without --url it starts its own stand-in server (webapp/server/standin.py: a
+stand-in bank and a fake STACK-API, no Docker, no network, nothing billed) and
+its own Vite dev server pointed at it, and stops both at the end. With --url it
+tests a web app already running against the stand-in. Its ports are 8766 (the stand-in)
+and 5174 (Vite) unless BROWSER_TEST_STANDIN_PORT and BROWSER_TEST_VITE_PORT say others,
+so two runs can go side by side.
+
+Desktop width only, run once at the end of a batch (plan section 0, "How to run
+the build"). Needs Playwright (Python), a local Chrome and `npm install` done in
+webapp/web. Exit code 1 if any check failed.
+
+What it checks: the top bar (docs/ui_restructure.md 2.1: the three places of your
+work, the current one marked on every page; the last bank opened, which "/" opens; the
+bank switcher keeping the place; Agents gone, Pipeline after the line; the area tabs of
+To do and the Pipeline, one page for the back link; the run pill's Finish later asking
+once); the map of the app, once, never over Setup; the list (categories, idnumbers, tags,
+versions, search, category filter, folding); a question (versions menu and an
+older version, the road on a bank Moodle uses and its one-time note); the
+student preview (render with maths, live validation, Check and its mark, fill
+in correct answers, start again, variants, languages, plots, STACK down; Hide remembered
+on every page, the preview in a window of its own: Check in it, kept on a page without a
+preview, back on close, and in the editor following the unsaved edits); the
+hand editor (Moodle's sections in order, the question page's preview moved in still loaded,
+the colours in the code boxes, the preview following the edit, a box's
+Undo, the tree from the server's parser with D3's quiet line, Check with STACK,
+Save draft, Add to bank, Download for Moodle, leaving with unsaved changes); the
+design page; + New question's two roads (the AI author's on the stand-in's
+scripted conversation: plan, Build it, a build, a review with a mark to confirm,
+Add to bank; Stop from the top bar; a photo attached, read into text, corrected
+and sent; the blank form filled in and saved as a draft); requests and drafts (issue
+#5: the stand-in GitHub's issues with assignees and nested sub-issues, New issue,
+comment, assign, Start working on this by hand and with the AI author, the Drafts tab,
+close as done; the lists read again when shown, and a batch's way back from In progress); the chat with the agents (issue #6: opened from the top bar, a message
+to the stand-in Concierge, the same panel on the next page with its "Sees:" line
+following, Hide and Show, in a window of its own and back (issue #18), no "Reconnecting" through the server's routine stream closes, a reload back to the same conversation, the AI author's page
+showing it in its column, and its messages joined across sittings); the plan editor (issue
+#6 part B: a question's plan as sections, edited and saved as a draft; the Planner's first
+draft opened from the AI author's page, a hand save the chat hears, and the Planner's
+Build it while edits are unsaved asking Keep mine / Take the Planner's); the Agents page (issue
+#13: a part of an assistant's instructions saved as your own copy, kept, put back to default, and
+the worked example's check); the Pipeline page (a box per assistant, its arrows, a name to its
+instructions); the restructure's pages (docs/ui_restructure.md 8.5-8.10: Waiting for you, the empty
+bank's start card, ticked questions into one Moodle file or a quiz, a plan-only draft, a question's
+draft added with its Next bar, the calm blank form, the Planner asking with the cursor in the chat,
+Change with the AI, Run as a batch from the row, the Moodle page's downloads and a quiz's two steps,
+Settings' groups, Setup's first question following the AI choice with the desktop answers faked); the
+polish of 2026-10-30 (the run pill's few words on one line beside the bank's whole name; the editor's chat
+as a narrow rail; an ended conversation left behind on a new question's page, a live one saying what it is
+about; Edit the plan once on the AI page; no build chip on an untouched blank form);
+every page has a way forward (docs/ui_restructure.md 8.11: a filled button or a Next
+bar, or a back link on an expert page, and one filled button at most); no script errors,
+no sideways scroll; both themes, with the preview light in the dark theme; with --axe,
+WCAG 2.1 A/AA by axe-core.
+"""
+import argparse
+import os
+import re
+import socket
+import stat
+import subprocess
+import sys
+import struct
+import time
+import zlib
+from pathlib import Path
+
+from playwright.sync_api import Page, expect, sync_playwright
+
+WEB = Path(__file__).resolve().parent.parent
+REPO = WEB.parent.parent
+AXE = "https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.2/axe.min.js"
+# Two runs side by side (two builders' worktrees, say) each give their own ports.
+STANDIN_PORT = int(os.environ.get("BROWSER_TEST_STANDIN_PORT") or 8766)
+VITE_PORT = int(os.environ.get("BROWSER_TEST_VITE_PORT") or 5174)
+# The servers and taskkill start with no console window of their own on Windows: started from a
+# process without one (an agent's shell), each flashed a window on Michele's desktop (2026-10-30).
+NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+# Short, so the chat checks live through the server's routine stream closes (5 minutes for real).
+STANDIN_STREAM_SECONDS = 5
+
+
+def wait_for(url: str, seconds: float = 60) -> None:
+    import urllib.request
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(url, timeout=2):
+                return
+        except Exception:
+            time.sleep(0.5)
+    raise RuntimeError(f"{url} didn't answer within {seconds}s")
+
+
+def port_free(port: int) -> bool:
+    with socket.socket() as s:
+        return s.connect_ex(("127.0.0.1", port)) != 0
+
+
+def start_servers(folder: str) -> list:
+    for port in (STANDIN_PORT, VITE_PORT):
+        if not port_free(port):
+            raise RuntimeError(f"Port {port} is in use: stop whatever runs there, or pass --url.")
+    standin = subprocess.Popen([sys.executable, "-m", "webapp.server.standin", "--port", str(STANDIN_PORT),
+                                "--stream-seconds", str(STANDIN_STREAM_SECONDS), "--folder", folder], cwd=REPO,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
+    env = {**os.environ, "WEBAPP_API": f"http://127.0.0.1:{STANDIN_PORT}"}
+    vite = subprocess.Popen(f"npx vite --port {VITE_PORT}", cwd=WEB, env=env, shell=True,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
+    wait_for(f"http://127.0.0.1:{STANDIN_PORT}/api/banks")
+    wait_for(f"http://127.0.0.1:{VITE_PORT}/")
+    return [standin, vite]
+
+
+def own_standin_folder() -> str:
+    """This run's own folder for the stand-in's banks (a short temporary path: git refuses long ones)."""
+    import tempfile
+    return tempfile.mkdtemp(prefix="stack-standin-browser-")
+
+
+def stop(processes: list, folder: str) -> None:
+    """
+    Stop the servers, then delete this run's stand-in folder, and only that one (the walk round of
+    2026-10-30: deleting every stack-standin-* folder that appeared during the run wiped other runs'
+    live banks mid-walk).
+    """
+    import shutil
+    for p in processes:
+        if os.name == "nt":  # the whole tree: npx starts node, which starts esbuild
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, creationflags=NO_WINDOW)
+        else:
+            p.terminate()
+    # Stopped this way, the stand-in can't delete its own folder: do it here.
+    # A killed process lets go of its files a moment later: try a few times.
+    for _ in range(10 if folder else 0):
+        if not os.path.exists(folder):
+            break
+        time.sleep(0.5)
+        try:
+            # git keeps its objects read-only, which Windows won't delete: clear that first.
+            shutil.rmtree(folder, onexc=lambda fn, path, _: (os.chmod(path, stat.S_IWRITE), fn(path)))
+        except OSError:
+            pass  # still held: the next try
+
+
+class Run:
+    """Collects failures instead of stopping at the first, so one run reports everything."""
+
+    def __init__(self, page: Page, shots):
+        self.page, self.shots, self.failures, self.errors = page, shots, [], []
+        page.on("pageerror", lambda e: self.errors.append(f"page error: {e}"))
+        # A resource that failed to load is named by its address, so a check can tell an expected one from the rest.
+        page.on("console", lambda m: self.errors.append(f"console: {m.text}" + (f" ({m.location.get('url', '')})" if "Failed to load resource" in m.text else ""))
+                if m.type == "error" and "favicon" not in m.text else None)
+
+    def check(self, name: str, fn) -> None:
+        self.errors.clear()
+        try:
+            fn()
+        except Exception as e:  # noqa: BLE001 - every failure is reported, with its check's name
+            lines = str(e).splitlines()
+            # Playwright's first line says what failed; its call log says which locator ("waiting for ...").
+            waited = next((line.strip() for line in lines if "waiting for" in line), "")
+            self.failures.append(f"{name}: {lines[0][:300]}" + (f" ({waited[:200]})" if waited else ""))
+            self.shot(f"FAILED-{re.sub(r'[^a-z0-9]+', '-', name.lower())[:40]}")
+        over = self.page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        if over > 1:
+            self.failures.append(f"{name}: the page scrolls sideways by {over}px")
+        for err in self.errors:
+            self.failures.append(f"{name}: {err[:300]}")
+        print(("ok    " if not any(f.startswith(name + ":") for f in self.failures) else "FAIL  ") + name)
+
+    def shot(self, name: str) -> None:
+        if self.shots:
+            self.page.screenshot(path=str(self.shots / f"{name}.png"), full_page=True)
+
+    def axe(self, name: str) -> None:
+        self.page.add_script_tag(url=AXE)
+        found = self.page.evaluate("axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a','wcag2aa','wcag21a','wcag21aa']}})"
+                                   ".then(r => r.violations.map(v => v.id + ' (' + v.impact + ') ' + v.nodes.slice(0,2).map(n => n.target.join(' ')).join(', ')))")
+        for v in found:
+            self.failures.append(f"{name}: axe {v}")
+
+
+def tiny_png() -> bytes:
+    """A real 40 x 20 PNG (grey), made here so the test needs no image file or library."""
+    width, height = 40, 20
+    rows = b"".join(b"\x00" + b"\x99\x99\x99" * width for _ in range(height))
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
+def frame(page: Page):
+    # The page's own preview: a kept one waiting off screen sits outside <main> (shell/Keep.tsx).
+    return page.frame_locator("main iframe.preview-iframe")
+
+
+def mark_frame(page: Page, value: str) -> None:
+    """Leaves a mark inside the preview's frame: a frame loaded again has lost it."""
+    page.locator("main iframe.preview-iframe").element_handle().content_frame().evaluate("v => { window.__mark = v; }", value)
+
+
+def frame_mark(page: Page):
+    return page.locator("main iframe.preview-iframe").element_handle().content_frame().evaluate("() => window.__mark ?? null")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--url")
+    ap.add_argument("--shots")
+    ap.add_argument("--axe", action="store_true")
+    args = ap.parse_args()
+    shots = Path(args.shots) if args.shots else None
+    if shots:
+        shots.mkdir(parents=True, exist_ok=True)
+    folder = "" if args.url else own_standin_folder()
+    processes = [] if args.url else start_servers(folder)
+    base = args.url or f"http://127.0.0.1:{VITE_PORT}"
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(channel="chrome")
+            context = browser.new_context(viewport={"width": 1440, "height": 900}, color_scheme="light")
+            page = context.new_page()
+            expect.set_options(timeout=15_000)
+            run = Run(page, shots)
+            q = lambda title: page.get_by_role("link", name=title, exact=True)  # noqa: E731
+            # What one check makes and a later one reads: the AI road's page (ai_url).
+            made = {}
+            filled = re.compile(r"\bbtn--primary\b")
+
+            def open_categories():
+                """Categories start closed (2026-10-08): open each one still closed."""
+                expect(page.locator(".qgroup__head").first).to_be_visible()
+                closed = page.locator(".qgroup__head button[aria-expanded='false']")
+                while closed.count():
+                    closed.first.click()
+
+            def pick(title):
+                """A question from the list, its category opened first."""
+                open_categories()
+                q(title).click()
+
+            def end_the_run():
+                """The run pill: Stop while an assistant works; while it waits for you, Finish later, which asks once."""
+                pill = page.locator(".run-pill")
+                later = pill.get_by_role("button", name="Finish later")
+                stop = pill.get_by_role("button", name="Stop", exact=True)
+                expect(later.or_(stop)).to_be_visible()
+                if later.is_visible():
+                    later.click()
+                    page.get_by_role("dialog").get_by_role("button", name="End it").click()
+                else:
+                    stop.click()
+
+            def bar_during_a_run():
+                """The top bar during a run (polish A1, 2026-10-30): the bank's name whole, the run pill's few
+                words on one line, the full sentence on hover. At 1440 px the pill's status line had wrapped
+                over two lines, cut, and squeezed the name to "Stand-…"."""
+                name = page.locator(".bank-switch__name")
+                expect(name).to_have_text("Stand-in bank")
+                assert name.evaluate("n => n.scrollWidth <= n.clientWidth"), "the bank's name is cut"
+                label = page.locator(".run-pill__label")
+                fits = label.evaluate("l => [l.getBoundingClientRect().height < 1.6 * parseFloat(getComputedStyle(l).fontSize),"
+                                      " l.scrollWidth <= l.clientWidth + 1]")
+                assert fits == [True, True], f"the pill's words on one line, not cut: {fits} {label.inner_text()!r}"
+                assert len(label.inner_text()) <= 30, label.inner_text()
+                assert page.locator(".run-pill__text").get_attribute("title"), "the full sentence is on hover"
+
+            def places():
+                """The top bar's three places of your work."""
+                return page.get_by_role("navigation", name="Your work")
+
+            def area_tabs(name):
+                """An area's tabs under the top bar: "To do" or "Assistants"."""
+                return page.get_by_role("navigation", name=name, exact=True)
+
+            def top_link(name):
+                return page.locator(".topbar").get_by_role("link", name=name, exact=True)
+
+            # --- What this app does: the map, by itself the first time on a bank page (never over
+            # Setup), then from Help ---
+            def overview():
+                dialog = page.get_by_role("dialog", name="What this app does")
+                page.goto(base + "/setup/github")
+                expect(page.locator("main")).to_be_visible()
+                page.wait_for_timeout(800)
+                expect(dialog).to_have_count(0)   # never over Setup (issue #7)
+                page.evaluate("localStorage.setItem('last-bank', 'Stand-in bank')")   # "/" pinned to the first bank
+                page.goto(base + "/")
+                expect(dialog).to_contain_text("Download for Moodle")
+                # The map: the places, in the bar's order, from the page list.
+                expect(dialog.locator(".overview dt")).to_have_text(["Questions", "To do", "Moodle", "Assistants", "Settings"])
+                run.shot("overview")
+                dialog.get_by_role("button", name="Got it").click()
+                expect(dialog).to_have_count(0)
+                # Opened by itself, it had no opener: focus goes to the page's heading, not <body> (the walk round, 2026-10-30).
+                assert page.evaluate("document.activeElement.tagName") == "H1", page.evaluate("document.activeElement.outerHTML.slice(0, 80)")
+                page.reload()
+                expect(page.get_by_role("heading", level=1)).to_have_text("Stand-in bank")
+                expect(dialog).to_have_count(0)   # once only
+                page.get_by_role("button", name="What this app does").click()
+                expect(dialog).to_be_visible()
+                page.keyboard.press("Escape")
+                expect(dialog).to_have_count(0)
+                # Later checks clear localStorage: keep it seen on every page they open (the
+                # app's own frame only: the preview's sandboxed frame has no localStorage).
+                context.add_init_script("if (window === window.top) { try { localStorage.setItem('overview-seen', '1'); } catch (e) {} }")
+            run.check("first open: what this app does, once, and again from Help", overview)
+
+            # --- The bank's list ---
+            def list_page():
+                page.evaluate("localStorage.setItem('last-bank', 'Stand-in bank')")   # "/" pinned to the first bank
+                page.goto(base + "/")
+                expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank$"))
+                expect(page.get_by_role("heading", level=1)).to_have_text("Stand-in bank")
+                expect(page.locator(".qgroup__head")).to_have_count(3)
+                expect(page.get_by_role("rowgroup", name="algebra, 3 questions")).to_be_visible()
+                # Categories start closed; opening one shows its rows and preloads their previews.
+                expect(page.locator(".qrow")).to_have_count(0)
+                # A closed category shows its count and its first two titles (docs/ui_restructure.md 8.5).
+                algebra = page.get_by_role("rowgroup", name="algebra, 3 questions")
+                expect(algebra.locator(".qgroup__peek")).to_have_text("Expand a square, Solve a linear equation, …")
+                with page.expect_request("**/api/banks/*/preload") as asked:
+                    page.get_by_role("button", name=re.compile("^algebra")).click()
+                sent = asked.value.post_data_json
+                assert sorted(sent["paths"]) == ["algebra/expand_a_square/expand_a_square.xml", "algebra/solve_a_linear_equation/solve_a_linear_equation.xml",
+                                                 "algebra/sum_of_two_integers/sum_of_two_integers.xml"], sent
+                expect(page.locator(".qrow")).to_have_count(3)
+                expect(algebra.locator(".qgroup__peek")).to_have_count(0)   # open, its rows instead
+                open_categories()
+                row = page.locator(".qrow", has=q("Sum of two integers"))
+                expect(row).to_contain_text("TS.DEMO.ALG.01")
+                # The repeated "In your bank" column became Status (the #28 slot): the version count, a draft open.
+                expect(row.locator(".qrow__status")).to_have_text("v3")
+                expect(page.locator(".qhead")).not_to_contain_text("In your bank")
+                expect(row.locator(".qtag")).to_have_text(["algebra", "warm-up"])
+                expect(page.locator(".qrow", has=q("Solve a linear equation"))).to_contain_text("no ID number")
+                expect(page.locator(".qhead")).to_contain_text("ID number")   # the editor's and Details' word, not "idnumber"
+                run.shot("list")
+                if args.axe:
+                    run.axe("list")
+            run.check("list: grouped by category, idnumber and tags on every row; a closed category shows its count and first titles", list_page)
+
+            def search_and_filter():
+                page.get_by_label("Search questions").fill("warm-up")
+                expect(page.locator(".qrow")).to_have_count(1)
+                expect(page).to_have_url(re.compile(r"\?q=warm-up"))
+                page.get_by_label("Search questions").fill("TS.DEMO.CAL")
+                expect(page.locator(".qrow")).to_have_count(3)
+                page.get_by_label("Search questions").fill("")
+                page.get_by_label("Category").select_option("calculus / derivatives")
+                expect(page.locator(".qrow")).to_have_count(1)
+                page.get_by_label("Category").select_option("")
+                page.get_by_label("Search questions").fill("no such thing")
+                expect(page.get_by_text("No question matches “no such thing”.")).to_be_visible()
+                page.get_by_role("button", name="Clear search").click()
+                expect(page.locator(".qrow")).to_have_count(6)
+                page.get_by_role("button", name=re.compile("^algebra")).click()
+                expect(page.locator(".qrow")).to_have_count(3)
+                page.get_by_role("button", name=re.compile("^algebra")).click()
+            run.check("list: search, category, folding", search_and_filter)
+
+            def bank_switch():
+                def switch_to(name):
+                    page.get_by_role("button", name=re.compile("^Bank:")).click()
+                    page.get_by_role("menuitemradio", name=re.compile(name)).click()
+                # It keeps you in the same place: To do in one bank -> To do in the other.
+                page.goto(base + "/banks/Stand-in%20bank/drafts")
+                switch_to("Stand-in gitsync bank")
+                expect(page).to_have_url(re.compile(r"/banks/Stand-in%20gitsync%20bank/drafts$"))
+                expect(area_tabs("To do").get_by_role("link", name=re.compile("^In progress"))).to_have_attribute("aria-current", "page")
+                # From deeper in Questions (Your materials), to the other bank's Questions.
+                page.goto(base + "/banks/Stand-in%20bank/materials")
+                switch_to("Stand-in gitsync bank")
+                expect(page).to_have_url(re.compile(r"/banks/Stand-in%20gitsync%20bank$"))
+                expect(page.get_by_role("heading", level=1)).to_have_text("Stand-in gitsync bank")
+                expect(page.locator(".qrow")).to_have_count(0)   # its categories start closed too
+                open_categories()
+                expect(page.locator(".qrow")).to_have_count(2)
+            run.check("top bar: the bank switcher keeps the place", bank_switch)
+
+            def home_is_the_last_bank():
+                # Outside a bank, the bar keeps the last bank opened, and "/" opens it (docs/ui_restructure.md 2.1, 2.2).
+                page.goto(base + "/settings/keys")
+                expect(page.locator(".bank-switch__name")).to_have_text("Stand-in gitsync bank")
+                expect(places().get_by_role("link", name="Questions")).to_have_attribute("href", "/banks/Stand-in%20gitsync%20bank")
+                page.goto(base + "/")
+                expect(page).to_have_url(re.compile(r"/banks/Stand-in%20gitsync%20bank$"))
+                expect(page.get_by_role("heading", level=1)).to_have_text("Stand-in gitsync bank")
+            run.check("home: / opens the last bank", home_is_the_last_bank)
+
+            # --- What waits for you, on top of Questions (docs/ui_restructure.md 2.2, 8.5) ---
+            def waiting_for_you():
+                page.goto(base + "/banks/Stand-in%20bank")
+                box = page.get_by_role("region", name="Waiting for you")
+                expect(box).to_contain_text(re.compile(r"Issue #\d+ “Questions on completing the square” is yours, no open drafts"), timeout=20_000)
+                line = box.locator(".work-card", has_text="Questions on completing the square")
+                expect(line.get_by_role("link", name="Start working on this")).to_have_attribute("href", re.compile(r"/requests/\d+\?start=1$"))
+                expect(box).not_to_have_attribute("aria-busy", "true", timeout=20_000)
+                # Two lines at most, and never two of one kind (Michele, 2026-10-31: the first page looked clogged).
+                cards = box.locator(".work-card")
+                assert cards.count() <= 2, cards.count()
+                kinds = [c.get_attribute("class") for c in cards.all()]
+                assert len(kinds) == len(set(kinds)), kinds
+                expect(page.locator("main .btn--primary:visible")).to_have_count(1)
+                expect(places().locator(".place__count")).to_be_visible()   # the To do number
+                run.shot("waiting-for-you")
+                page.goto(base + "/banks/Stand-in%20empty%20bank")
+                expect(page.get_by_role("heading", level=1)).to_have_text("Stand-in empty bank")
+                expect(page.get_by_role("region", name="Your first question")).to_be_visible(timeout=15_000)
+                expect(page.get_by_role("region", name="Waiting for you")).to_have_count(0)
+            run.check("Waiting for you: an issue assigned to you, at most three lines, one filled; none on an empty bank", waiting_for_you)
+
+            def empty_bank_start_card():
+                page.goto(base + "/banks/Stand-in%20empty%20bank")
+                card = page.get_by_role("region", name="Your first question")
+                expect(card).to_contain_text("Your bank has no questions yet.", timeout=15_000)
+                ai = card.get_by_role("link", name="Write it with the AI")
+                expect(ai).to_have_attribute("href", "/banks/Stand-in%20empty%20bank/new?way=ai")
+                expect(ai).to_have_class(filled)   # the stand-in has an AI key
+                expect(card.get_by_role("link", name="Write it myself")).to_have_attribute("href", "/banks/Stand-in%20empty%20bank/new?way=write")
+                expect(page.locator("main .btn--primary:visible")).to_have_count(1)
+                run.shot("empty-bank")
+                card.get_by_role("button", name="Tell the chat what you need").click()
+                composer = page.locator("#composer")
+                expect(composer).to_be_focused()
+                expect(composer).to_have_value("")
+            run.check("empty bank: the start card with both roads, and the chat ready to type", empty_bank_start_card)
+
+            def ticked_category_download():
+                from urllib.parse import unquote
+                page.goto(base + "/banks/Stand-in%20bank")
+                page.get_by_role("button", name=re.compile("^algebra")).click()
+                page.get_by_role("checkbox", name="Tick every question in algebra").check()
+                bar = page.get_by_role("region", name="Ticked questions")
+                expect(bar).to_contain_text("3 questions ticked")
+                download = bar.get_by_role("button", name="Download for Moodle")
+                expect(download).to_have_class(filled)
+                # The only filled button: the Waiting box's first line steps back while something is ticked.
+                expect(page.locator("main .btn--primary:visible")).to_have_count(1)
+                href = bar.get_by_role("link", name="Make a quiz from these").get_attribute("href")
+                assert href.startswith("/banks/Stand-in%20bank/new-quiz?questions="), href
+                assert unquote(href.split("questions=", 1)[1]).split(",") == [
+                    "algebra/expand_a_square/expand_a_square.xml", "algebra/solve_a_linear_equation/solve_a_linear_equation.xml",
+                    "algebra/sum_of_two_integers/sum_of_two_integers.xml"], href
+                run.shot("ticked")
+                with page.expect_download() as got:
+                    download.click()
+                assert got.value.suggested_filename == "Stand-in-bank_3-questions.xml", got.value.suggested_filename
+                dialog = page.get_by_role("dialog", name=re.compile("^Downloaded"))
+                expect(dialog).to_contain_text("Question bank › Import › Moodle XML")
+                dialog.locator(".dialog__foot").get_by_role("button", name="Close").click()
+                expect(dialog).to_have_count(0)
+                # The ticks live in the page's history entry, which a reload (or a goto to the same address) keeps: clear them.
+                page.locator(".bulk-bar").get_by_role("button", name="Clear").click()
+                expect(bar).to_have_count(0)
+            run.check("ticked category: Download for Moodle gives one file, Make a quiz from these takes the paths", ticked_category_download)
+
+            def ticks_kept_and_mixed():
+                # The walk round (2026-10-30): a partly ticked category showed no mixed state, and the ticks were
+                # lost after looking at one question.
+                page.goto(base + "/banks/Stand-in%20bank/requests")
+                places().get_by_role("link", name="Questions").click()   # a fresh visit: no ticks
+                expect(page.get_by_role("region", name="Ticked questions")).to_have_count(0)
+                page.get_by_role("button", name=re.compile("^algebra")).click()
+                page.get_by_role("checkbox", name="Tick Solve a linear equation").check()
+                page.get_by_role("checkbox", name="Tick Expand a square").check()
+                whole = page.get_by_role("checkbox", name="Tick every question in algebra")
+                assert whole.evaluate("el => el.indeterminate"), "a partly ticked category shows a dash"
+                q("Sum of two integers").click()
+                expect(page.get_by_role("heading", level=1)).to_have_text("Sum of two integers")
+                page.go_back()
+                bar = page.get_by_role("region", name="Ticked questions")
+                expect(bar).to_contain_text("2 questions ticked")
+                page.locator(".bulk-bar").get_by_role("button", name="Clear").click()
+                expect(bar).to_have_count(0)
+            run.check("ticked questions: a partly ticked category shows it, and the ticks survive a look at one question",
+                      ticks_kept_and_mixed)
+
+            def missing_bank_and_server_down():
+                # A link to a bank that isn't set up: a way out that works, and the switcher keeps a real bank;
+                # the server not answering behind the proxy: plain words, not "Bad Gateway" (the walk round, 2026-10-30).
+                page.goto(base + "/banks/No%20such%20bank")
+                expect(page.get_by_text("There is no bank called “No such bank”.")).to_be_visible(timeout=15_000)
+                expect(page.locator("main").get_by_role("link", name=re.compile(r"^Open "))).to_be_visible()
+                expect(page.locator("main").get_by_role("button", name="Try again")).to_have_count(0)
+                expect(page.locator(".bank-switch__name")).not_to_have_text("No such bank")
+                run.errors[:] = [e for e in run.errors if "404" not in e]
+                page.route("**/api/banks/Stand-in%20bank/questions*",
+                           lambda r: r.fulfill(status=502, body="Bad Gateway", content_type="text/plain"))
+                try:
+                    page.goto(base + "/banks/Stand-in%20bank")
+                    expect(page.get_by_text("The app's server isn't answering. Nothing was changed.")).to_have_count(1, timeout=15_000)
+                    expect(page.locator("main").get_by_text("Bad Gateway")).to_have_count(0)
+                finally:
+                    page.unroute("**/api/banks/Stand-in%20bank/questions*")
+                # The missing bank's own 404s, also those that land late (the chat's materials picker asks for its
+                # materials, and its answer can come after the filter above; browser run 1 of the polish, 2026-10-31).
+                run.errors[:] = [e for e in run.errors if "502" not in e and "No%20such%20bank" not in e]
+            run.check("a bank that isn't set up offers a way out; a gateway's error is said in words", missing_bank_and_server_down)
+
+            def plan_only_draft():
+                # Walk S1 #5: a draft holding only a plan has no question to preview yet: say so, ask nothing.
+                asked = []
+                listen = lambda r: asked.append(r.url)  # noqa: E731
+                page.on("request", listen)
+                try:
+                    page.goto(base + "/banks/Stand-in%20bank/questions/algebra/difference_of_two_squares/difference_of_two_squares.xml?v=draft")
+                    expect(page.get_by_text("Only the plan so far: the question isn't written yet.")).to_be_visible(timeout=20_000)
+                    expect(page.get_by_role("heading", level=1)).to_have_text("New question")
+                    expect(page.locator("main .btn--primary:visible")).to_have_text(["Carry on with the AI"])
+                    expect(page.locator("main").get_by_role("link", name="Write it myself")).to_have_attribute(
+                        "href", re.compile(r"/new/write\?draft=algebra%2Fdifference_of_two_squares%2Fdifference_of_two_squares\.xml"))
+                    expect(page.locator("details.plan-card[open]")).to_be_visible()
+                    expect(page.locator(".road__step.is-current")).to_contain_text("Build")
+                    run.shot("plan-only-draft")
+                    page.wait_for_timeout(1500)
+                finally:
+                    page.remove_listener("request", listen)
+                previews = [u for u in asked if re.search(r"/api/sittings/[^/]+/preview|/api/preview/prepare", u)]
+                assert not previews, previews
+                # Its plan page names it in words, not by its file (the walk round, 2026-10-30: "difference_of_two_squares").
+                page.locator(".plan-card-wrap").get_by_role("link", name="Edit the plan").click()
+                expect(page.get_by_role("heading", level=1)).to_have_text("Difference of two squares", timeout=15_000)
+                page.go_back()
+            run.check("a plan-only draft: only the plan, Carry on with the AI, no preview asked for", plan_only_draft)
+
+            def three_places():
+                # Questions · To do · Moodle on every page, the one you are in marked; Pipeline after the line.
+                bank = "/banks/Stand-in%20bank"
+                for address, marked in ((bank, "Questions"),
+                                        (bank + "/questions/algebra/sum_of_two_integers/sum_of_two_integers.xml", "Questions"),
+                                        (bank + "/materials", "Questions"), (bank + "/new", "Questions"),
+                                        (bank + "/drafts", "To do"), (bank + "/requests", "To do"), (bank + "/requests/1", "To do"),
+                                        (bank + "/quizzes", "Moodle"), (bank + "/new-quiz", "Moodle"),
+                                        ("/pipeline", "Assistants"), ("/agents", "Assistants"), (bank + "/rules", "Assistants"),
+                                        ("/settings/keys", None)):
+                    page.goto(base + address)
+                    expect(places().get_by_role("link")).to_have_count(3)
+                    for name in ("Questions", "To do", "Moodle"):
+                        link = places().get_by_role("link", name=re.compile("^" + name))
+                        if name == marked:
+                            expect(link).to_have_attribute("aria-current", re.compile("page|location"))
+                        else:
+                            expect(link).not_to_have_attribute("aria-current", re.compile(".+"))
+                    pipeline = top_link("Assistants")
+                    if marked == "Assistants":
+                        expect(pipeline).to_have_attribute("aria-current", re.compile("page|location"))
+                    else:
+                        expect(pipeline).not_to_have_attribute("aria-current", re.compile(".+"))
+                # Agents left the bar: it is the Pipeline's Instructions tab.
+                expect(page.locator(".topbar").get_by_role("link", name="Agents")).to_have_count(0)
+                page.goto(base + bank + "/drafts")
+                run.shot("top-bar-to-do")
+            run.check("top bar: three places, the current one marked, on every page", three_places)
+            # Back to the gitsync bank's list for the next check (it opens a question there).
+            page.goto(base + "/banks/Stand-in%20gitsync%20bank")
+
+            # --- A question on a bank Moodle uses: the road, and its note shown once ---
+            def road():
+                page.evaluate("localStorage.clear()")
+                pick("Area of a square")
+                expect(page.get_by_role("list", name="Where this question is")).to_contain_text("In your bank")
+                expect(page.get_by_role("list", name="Where this question is")).to_contain_text("In Moodle")
+                expect(page.locator(".road-note")).to_be_visible()
+                page.go_back()
+                pick("Perimeter of a rectangle")
+                expect(page.get_by_role("list", name="Where this question is")).to_be_visible()
+                expect(page.locator(".road-note")).to_have_count(0)
+            run.check("question: the road ends In Moodle, its note shows once (D1, D4)", road)
+
+            # --- A question with three versions, previewed on the fake STACK-API ---
+            def preview():
+                page.goto(base + "/banks/Stand-in%20bank")
+                pick("Sum of two integers")
+                expect(page.get_by_role("heading", level=1)).to_have_text("Sum of two integers")
+                expect(page.locator(".road")).to_have_count(0)  # a bank nothing is known to use: no road of one dot
+                f = frame(page)
+                expect(f.locator(".frame-content[data-shown] > .que")).to_contain_text("Add the two whole numbers")
+                expect(f.locator(".frame-content[data-shown] > .que .MathJax_CHTML").first).to_be_visible()
+                box = f.locator('.frame-content[data-shown] > .que input[name$="ans1"]')
+                box.fill("8")
+                expect(f.locator('[data-validation="ans1"]')).to_be_visible()
+                f.get_by_role("button", name="Check").click()
+                expect(f.locator(".mark")).to_contain_text("Mark")
+                f.get_by_role("button", name="Start again").click()
+                expect(box).to_have_value("")
+                expect(f.locator(".mark")).to_have_text("")
+                f.get_by_role("button", name="Fill in correct answers").click()
+                expect(box).not_to_have_value("")
+                height = page.locator("iframe.preview-iframe").evaluate("e => e.getBoundingClientRect().height")
+                assert height > 200, f"the frame didn't grow to its content ({height}px)"
+                run.shot("question")
+                if args.axe:
+                    run.axe("question")
+            run.check("preview: render, validation, Check, start again, fill in", preview)
+
+            def variants_and_versions():
+                variant = page.get_by_label("Variant", exact=True)
+                first = variant.input_value()
+                page.get_by_role("button", name="New variant").click()
+                expect(variant).not_to_have_value(first)
+                # Check on the new variant: the frame names the render it shows, the page grades that one.
+                f = frame(page)
+                expect(f.locator(f'.frame-content[data-shown][data-seed="{variant.input_value()}"] > .que')).to_have_count(1)
+                f.get_by_role("button", name="Fill in correct answers").click()
+                f.get_by_role("button", name="Check").click()
+                expect(f.locator(".mark")).to_contain_text("Mark")
+                page.get_by_role("button", name=re.compile(r"^Version 3 of 3")).click()
+                page.get_by_role("menuitemradio", name=re.compile("^Version 1")).click()
+                expect(page).to_have_url(re.compile(r"\?v=1$"))
+                expect(page.get_by_text("You're looking at version 1, not the current one.")).to_be_visible()
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_be_visible()
+                # Edit on an older version: it says which, and Add to bank can put it back (the walk round,
+                # 2026-10-30: "Nothing to add: no change from the bank's version").
+                page.get_by_role("link", name="Edit", exact=True).click()
+                expect(page.locator(".editor-head .badge")).to_have_text("Editing version 1 (the current one is 3)", timeout=15_000)
+                expect(page.get_by_text("Nothing to add: no change from the bank's version")).to_have_count(0)
+                expect(page.get_by_role("button", name="Add to bank", exact=True)).to_be_enabled()
+                # No Download for Moodle there: it would give version 1 while the bank holds 3 (walk V10's leftover).
+                expect(page.locator(".editor-head").get_by_role("button", name="Download for Moodle")).to_have_count(0)
+                expect(page.locator(".editor-head").get_by_role("link", name="Open it in your bank")).to_be_visible()
+                page.go_back()
+                expect(page).to_have_url(re.compile(r"\?v=1$"))
+                page.get_by_role("button", name="Go to current").click()
+                expect(page.get_by_role("button", name=re.compile(r"^Version 3 of 3 · current"))).to_be_visible()
+            run.check("question: variants, an older version, back to current", variants_and_versions)
+
+            def edit_keeps_the_preview():
+                # Edit takes over the question page's preview: the same variant, no second start (2026-10-08),
+                # and the very same frame, still loaded, never drawn again (2026-10-13: shell/Keep.tsx).
+                variant = page.get_by_label("Variant", exact=True)
+                variant.select_option("3")
+                expect(frame(page).locator('.frame-content[data-shown][data-seed="3"] > .que')).to_have_count(1)
+                mark_frame(page, "kept")
+                page.get_by_role("link", name="Edit", exact=True).click()
+                expect(page.get_by_role("heading", level=1)).to_have_text("Sum of two integers")
+                expect(page.get_by_label("Variant", exact=True)).to_have_value("3")
+                expect(frame(page).locator('.frame-content[data-shown][data-seed="3"] > .que')).to_have_count(1)
+                assert frame_mark(page) == "kept", "Edit loaded the preview again instead of moving it"
+                expect(page.locator(".preview-loading")).to_have_count(0)
+                page.get_by_role("button", name="Hide the preview").click()
+                page.get_by_role("button", name="Show preview").click()
+                expect(frame(page).locator('.frame-content[data-shown][data-seed="3"] > .que')).to_have_count(1)
+                assert frame_mark(page) == "kept", "Hide and Show loaded the preview again"
+                # Done editing steps back through the history, as Back does.
+                page.get_by_role("link", name="Done editing").click()
+                expect(page.get_by_label("Variant", exact=True)).to_have_value("3")
+                expect(frame(page).locator('.frame-content[data-shown][data-seed="3"] > .que')).to_have_count(1)
+                assert frame_mark(page) == "kept", "Back loaded the preview again"
+            run.check("edit: opens on the preview's variant, and Back keeps it", edit_keeps_the_preview)
+
+            def preview_never_shows_another_question():
+                # The walk round (2026-10-30): while a question's versions loaded, the previous question's
+                # preview stayed on screen under the new title. Here its versions are held back 2.5 s.
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_be_visible()
+                page.evaluate("""() => {
+                    const real = window.fetch; window.__realFetch = real;
+                    window.fetch = (input, init) => /\\/versions\\?/.test(String(input))
+                        ? new Promise((done) => setTimeout(done, 2500)).then(() => real(input, init)) : real(input, init);
+                }""")
+                try:
+                    places().get_by_role("link", name="Questions").click()
+                    pick("Solve a linear equation")
+                    expect(page.get_by_role("heading", level=1)).to_have_text("Solve a linear equation")
+                    expect(page.locator("main .preview-loading")).to_be_visible()
+                    expect(page.locator("main .preview-frame__body--frame.is-waiting")).to_have_count(1)
+                finally:
+                    page.evaluate("() => { if (window.__realFetch) window.fetch = window.__realFetch; }")
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_contain_text("Solve", timeout=15_000)
+                page.goto(base + "/banks/Stand-in%20bank/questions/algebra/sum_of_two_integers/sum_of_two_integers.xml")
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_be_visible(timeout=15_000)
+            run.check("question: another question's preview never shows while this one's versions load",
+                      preview_never_shows_another_question)
+
+            def preview_hidden_and_own_window():
+                # Michele, 2026-10-14: Hide on every page, remembered; the preview in a window of its
+                # own (shell/Keep.tsx), the page showing a line instead; on a page without a preview
+                # the window keeps the last question; closing it brings the preview back.
+                page.get_by_role("button", name="Hide the preview").click()
+                expect(page.get_by_text("The preview is hidden.")).to_be_visible()
+                expect(page.locator("main iframe.preview-iframe")).to_have_count(0)
+                page.reload()
+                expect(page.get_by_text("The preview is hidden.")).to_be_visible()
+                page.get_by_role("link", name="Edit", exact=True).click()
+                expect(page.locator(".editor.editor--solo")).to_have_count(1)
+                expect(page.get_by_role("button", name="Show preview")).to_be_visible()
+                page.go_back()
+                expect(page.get_by_text("The preview is hidden.")).to_be_visible()
+                with page.expect_popup() as opened:
+                    page.get_by_role("button", name="Open in its own window").click()
+                win = opened.value
+                in_window = win.frame_locator("iframe.preview-iframe").locator(".frame-content[data-shown] > .que")
+                expect(in_window).to_be_visible()
+                expect(win).to_have_title("Preview: Sum of two integers")
+                expect(page.get_by_text("The preview is in its own window.")).to_be_visible()
+                expect(page.locator("main iframe.preview-iframe")).to_have_count(0)
+                run.shot("preview-own-window-page")
+                if shots:
+                    win.screenshot(path=str(shots / "preview-own-window.png"))
+                # Check in the window: its frame speaks to the window, which asks the server.
+                win.frame_locator("iframe.preview-iframe").get_by_role("button", name="Fill in correct answers").click()
+                win.frame_locator("iframe.preview-iframe").get_by_role("button", name="Check").click()
+                expect(win.frame_locator("iframe.preview-iframe").locator(".mark")).to_contain_text("Mark")
+                # A page with no preview: the window keeps the last question.
+                page.locator(".brand").click()
+                expect(page.get_by_text("The preview is in its own window.")).to_have_count(0)
+                expect(in_window).to_be_visible()
+                expect(win).to_have_title("Preview: Sum of two integers")
+                page.go_back()  # within the page: a reload of the app would close the window with it
+                expect(page.get_by_text("The preview is in its own window.")).to_be_visible()
+                win.close()
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_be_visible()
+                expect(page.get_by_text("The preview is in its own window.")).to_have_count(0)
+            run.check("preview: Hide remembered on every page, its own window, back", preview_hidden_and_own_window)
+
+            def languages_and_plots():
+                page.goto(base + "/banks/Stand-in%20bank")
+                pick("Limit of a rational function")
+                language = page.get_by_label("Language of the question")
+                expect(language).to_be_visible()
+                language.select_option("it")
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_be_visible()
+                page.goto(base + "/banks/Stand-in%20bank")
+                pick("Where a parabola crosses the axis")
+                img = frame(page).locator(".frame-content[data-shown] > .que img").first
+                expect(img).to_have_attribute("src", re.compile(r"/api/preview/plots/"))
+                loaded = img.evaluate("i => i.complete && i.naturalWidth > 0")
+                assert loaded, "the plot didn't load"
+            run.check("preview: languages, plots", languages_and_plots)
+
+            def stack_down():
+                page.route("**/api/preview/render", lambda r: r.fulfill(status=503, json={"detail": "STACK isn't answering."}))
+                page.goto(base + "/banks/Stand-in%20bank")
+                pick("Expand a square")
+                expect(page.get_by_text("STACK, the question engine, isn't answering right now")).to_be_visible()
+                run.shot("stack-down")
+                page.unroute("**/api/preview/render")
+                run.errors.clear()  # the 503 itself is logged by the browser; that's the point of the check
+                page.get_by_role("button", name="Try again").click()  # as every error card says it (the walk round, 2026-10-30)
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_be_visible()
+            run.check("preview: STACK down, then back", stack_down)
+
+            def design():
+                page.goto(base + "/design")
+                expect(page.get_by_role("heading", level=1)).to_have_text("STACK authoring: design system")
+                expect(page.locator("[data-token='accent'] .r")).to_contain_text(":1 on surface")
+                run.shot("design")
+                if args.axe:
+                    run.axe("design")
+            run.check("design system page", design)
+
+            def question_steps():
+                page.goto(base + "/banks/Stand-in%20bank/questions/algebra/sum_of_two_integers/sum_of_two_integers.xml")
+                expect(page.get_by_role("heading", level=1)).to_have_text("Sum of two integers")
+                main = page.locator("main#main")
+                expect(main.locator(".btn--primary:visible")).to_have_text(["Edit"], timeout=15_000)
+                expect(main.get_by_role("link", name="Change with the AI")).to_have_attribute(
+                    "href", "/banks/Stand-in%20bank/new?change=algebra%2Fsum_of_two_integers%2Fsum_of_two_integers.xml")
+                with page.expect_download() as got:
+                    main.get_by_role("button", name="Download for Moodle").click()
+                assert got.value.suggested_filename.endswith(".xml"), got.value.suggested_filename
+                dialog = page.get_by_role("dialog", name=re.compile("^Downloaded"))
+                expect(dialog).to_contain_text("Question bank › Import › Moodle XML")
+                dialog.locator(".dialog__foot").get_by_role("button", name="Close").click()
+                # Its plan is in "...", with Move and Delete.
+                page.get_by_role("button", name="More for this question").click()
+                expect(page.get_by_role("menuitem")).to_have_text(["Its plan", "Details", "Move to…", "Delete…"])
+                run.shot("question-menu")
+                # Details: the file path and the ID number, folded here (the walk round, 2026-10-30).
+                page.get_by_role("menuitem", name="Details").click()
+                details = page.get_by_role("dialog", name="Details")
+                expect(details).to_contain_text("algebra/sum_of_two_integers/sum_of_two_integers.xml")
+                expect(details).to_contain_text("Version 3, the current one")
+                details.locator(".dialog__foot").get_by_role("button", name="Close").click()
+                expect(details).to_have_count(0)
+            run.check("question: Edit, Change with the AI, Download for Moodle; its plan in ...", question_steps)
+
+            # --- Edit by hand: the form, the preview from the edit, check, save, add, download ---
+            def editor_opens():
+                page.goto(base + "/banks/Stand-in%20bank")
+                pick("Expand a square")
+                page.get_by_role("link", name="Edit", exact=True).click()
+                expect(page).to_have_url(re.compile(r"/edit/algebra/expand_a_square/expand_a_square\.xml\?v=1$"))
+                expect(page.get_by_role("heading", level=1)).to_have_text("Expand a square")
+                expect(page.locator(".editor-head .badge")).to_have_text("Editing version 1, the current one")
+                titles = [t.strip() for t in page.locator(".ed-sec__title").all_inner_texts()]
+                assert titles == ["General", "Question variables", "Question text", "Specific feedback", "General feedback",
+                                  "Question description", "Question note", "Input: ans1", "Potential response tree: prt1",
+                                  "Options", "Multiple tries", "Tags", "Question tests (0)", "Deployed variants"], titles
+                assert page.locator("#sec-tests").get_attribute("open") is None, "question tests start folded"
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_contain_text("Expand")
+                # The colours: the STACK tag in the question text, under a box whose own letters are transparent.
+                expect(page.locator("#sec-text .code-area__back .t-block").first).to_contain_text("[[input:ans1]]")
+                text_box = page.get_by_role("textbox", name="Question text", exact=True)
+                assert text_box.evaluate("e => getComputedStyle(e).color") == "rgba(0, 0, 0, 0)", "the box's own letters show over the colours"
+                expect(page.locator(".chat-rail")).to_be_visible()   # the chat as a rail beside the form (polish A2)
+                run.shot("editor-rail")
+            run.check("editor: Moodle's sections in Moodle's order, tests folded, the preview, the colours", editor_opens)
+
+            def editor_types_and_undoes():
+                text = page.get_by_role("textbox", name="Question text", exact=True)
+                text.fill(text.input_value().replace("Expand", "Multiply out"))
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_contain_text("Multiply out")
+                expect(page.locator(".editor-head .badge")).to_have_text("Your edit · not saved yet")
+                expect(page.get_by_role("list", name="Where this question is")).to_contain_text("Write by hand")
+                text.press("Tab")  # leaving the box records one undo step
+                page.locator("#sec-text").get_by_role("button", name=re.compile("^Undo")).click()
+                expect(text).to_have_value(re.compile("Expand"))
+                text.fill(text.input_value().replace("Expand", "Multiply out"))
+                text.press("Tab")
+            run.check("editor: typing follows in the preview, a box's own Undo", editor_types_and_undoes)
+
+            def editor_preview_in_own_window():
+                # The window shows the editor's preview: it follows the unsaved edits, and comes back.
+                with page.expect_popup() as opened:
+                    page.get_by_role("button", name="Open the preview in its own window").click()
+                win = opened.value
+                in_window = win.frame_locator("iframe.preview-iframe").locator(".frame-content[data-shown] > .que")
+                expect(in_window).to_contain_text("Multiply out")
+                expect(page.locator(".editor.editor--solo")).to_have_count(1)
+                expect(page.get_by_role("button", name="Bring the preview back")).to_be_visible()
+                text = page.get_by_role("textbox", name="Question text", exact=True)
+                text.fill(text.input_value().replace("Multiply out", "Work out"))
+                expect(in_window).to_contain_text("Work out")
+                text.fill(text.input_value().replace("Work out", "Multiply out"))
+                text.press("Tab")
+                expect(in_window).to_contain_text("Multiply out")
+                win.get_by_role("button", name="Back into the app").click()
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_contain_text("Multiply out")
+                expect(page.locator(".editor.editor--solo")).to_have_count(0)
+                assert win.is_closed(), "Back into the app left the window open"
+            run.check("editor: the preview in its own window follows the edits, and comes back", editor_preview_in_own_window)
+
+            def editor_prt():
+                page.locator("#sec-prt-prt1 > summary").click()
+                prt = page.locator("#sec-prt-prt1")
+                expect(prt.locator(".prt-tree")).to_be_visible()
+                expect(prt.get_by_text("This node has no description, so the drawing shows its answer test instead.")).to_be_visible()
+                expect(prt.locator(".field-warn")).to_have_count(0)  # D3: one quiet line, no warning
+                expect(prt.get_by_label("Penalty").first).to_have_attribute("placeholder", "0")
+                description = prt.get_by_label("Description (optional)", exact=True)
+                description.fill("Is it the expansion?")
+                description.press("Enter")
+                expect(prt.locator(".prt-tree .cap").first).to_have_text("Is it the expansion?")
+                expect(prt.get_by_text("This node has no description")).to_have_count(0)
+                prt.get_by_role("button", name="Add node").click()
+                expect(prt.locator(".dtable--nodes tbody tr")).to_have_count(2)
+                expect(prt.get_by_text("Nothing leads to node 2")).to_be_visible()
+                run.shot("editor-prt")
+                prt.get_by_role("button", name=re.compile("^Undo")).click()
+                expect(prt.locator(".dtable--nodes tbody tr")).to_have_count(1)
+                if args.axe:
+                    run.axe("editor")
+            run.check("editor: the tree from the server's parser, D3's quiet line, add node, undo", editor_prt)
+
+            def editor_check_save_add():
+                page.get_by_role("button", name="Check with STACK").click()
+                expect(page.get_by_text("Checked with STACK just now: it builds")).to_be_visible()
+                # Moved on to a box before the save came back: the first-save note doesn't open over it (the walk
+                # round, 2026-10-30); it waits for a save the person stays with.
+                page.get_by_role("button", name="Save draft").click()
+                page.get_by_role("textbox", name="Question text", exact=True).focus()
+                expect(page.locator(".editor-head .badge")).to_have_text("Draft · not in your bank yet")
+                page.wait_for_timeout(300)
+                expect(page.get_by_role("dialog", name="Saved as a draft")).to_have_count(0)
+                # Regression (review 2026-10-07): a form box left by clicking Save draft is saved too, not lost.
+                prt = page.locator("#sec-prt-prt1")
+                prt.get_by_label("Description (optional)", exact=True).fill("Is it fully expanded?")
+                page.get_by_role("button", name="Save draft").click()
+                expect(page.get_by_role("dialog", name="Saved as a draft")).to_be_visible()
+                page.get_by_role("button", name="Got it").click()
+                expect(page.locator(".editor-head .badge")).to_have_text("Draft · not in your bank yet")
+                expect(prt.locator(".dtable--nodes tbody tr").first).to_contain_text("Is it fully expanded?")
+                # One click adds (no confirm unless it has something to say); the page stays with its Next bar.
+                # A draft added to the bank is one version, however many saves it had (2026-10-30): version 2.
+                page.get_by_role("button", name="Add to bank", exact=True).click()
+                bar = page.locator("main#main .next-bar")
+                expect(bar).to_contain_text("Done. In your bank as version 2.", timeout=15_000)
+                expect(page).to_have_url(re.compile(r"/edit/algebra/expand_a_square/"))
+                expect(page.locator(".editor-head .badge")).to_have_text("In your bank · v2")
+                expect(page.locator(".road__step.is-current")).to_contain_text("In your bank")
+                expect(page.locator("main#main .btn--primary:visible")).to_have_count(1)
+                expect(bar.get_by_role("link", name="Write another")).to_be_visible()
+                run.shot("editor-added")
+                with page.expect_download() as got:
+                    bar.get_by_role("button", name="Download for Moodle").click()
+                assert got.value.suggested_filename == "expand_a_square.xml", got.value.suggested_filename
+                downloaded = page.get_by_role("dialog", name="Downloaded expand_a_square.xml")
+                expect(downloaded).to_contain_text("Question bank › Import › Moodle XML")
+                downloaded.locator(".dialog__foot").get_by_role("button", name="Close").click()
+            run.check("editor: Check with STACK, Save draft, Add to bank, Download for Moodle", editor_check_save_add)
+
+            def editor_leave():
+                text = page.get_by_role("textbox", name="Question text", exact=True)
+                text.fill(text.input_value() + " ")
+                # Every way out asks first, not only Done editing (the walk round, 2026-10-30): a top-bar
+                # place, and the browser's Back; Keep editing stays with the edit.
+                leave = page.get_by_role("dialog", name="You have 1 unsaved change")
+                places().get_by_role("link", name="Moodle").click()
+                expect(leave).to_be_visible()
+                leave.get_by_role("button", name="Keep editing").click()
+                expect(page).to_have_url(re.compile(r"/edit/algebra/expand_a_square/"))
+                expect(text).to_have_value(re.compile(r" $"))
+                page.go_back()
+                expect(leave).to_be_visible()
+                leave.get_by_role("button", name="Keep editing").click()
+                expect(page).to_have_url(re.compile(r"/edit/algebra/expand_a_square/"))
+                expect(text).to_have_value(re.compile(r" $"))
+                page.get_by_role("link", name="Done editing").click()
+                page.get_by_role("button", name="Throw them away").click()
+                # Back to the page it was opened from: the question.
+                expect(page).to_have_url(re.compile(r"/questions/algebra/expand_a_square/expand_a_square\.xml"))
+                expect(page.get_by_role("button", name=re.compile(r"^Version 2 of 2 · current"))).to_be_visible()
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_contain_text("Multiply out")
+            run.check("editor: leaving with unsaved changes asks, by Done editing, the top bar or Back; the bank has version 2", editor_leave)
+
+            def editor_adds_a_question_test():
+                # The walk round (2026-10-30): a new test's empty "INPUT ans1:" turned the question red with
+                # "Input ans1 appears more than once" until its answer was filled in.
+                page.goto(base + "/banks/Stand-in%20bank/edit/calculus/derivatives/derivative_of_a_polynomial/derivative_of_a_polynomial.xml")
+                expect(page.get_by_role("heading", level=1)).to_have_text("Derivative of a polynomial", timeout=15_000)
+                expect(page.locator(".build-chip--ok")).to_be_visible(timeout=15_000)
+                page.locator("#sec-tests > summary").click()
+                page.get_by_role("button", name="Add a question test").click()
+                expect(page.locator(".editor-head .badge")).to_have_text("Your edit · not saved yet")
+                page.wait_for_timeout(1200)  # the edit's build, a moment after the change
+                expect(page.locator(".build-chip--ok")).to_be_visible(timeout=15_000)
+                expect(page.get_by_text("appears more than once")).to_have_count(0)
+                expect(page.locator(".build-chip--bad")).to_have_count(0)
+                page.get_by_role("button", name="All back to last save").click()
+                expect(page.locator(".editor-head .badge")).not_to_have_text("Your edit · not saved yet")
+            run.check("editor: Add a question test keeps the question building", editor_adds_a_question_test)
+
+            # --- A question's draft (S1): Draft open on its row, See the draft, Add to bank, the Next bar ---
+            def question_draft_added():
+                page.goto(base + "/banks/Stand-in%20bank/edit/calculus/parabola_crossing/parabola_crossing.xml")
+                expect(page.get_by_role("heading", level=1)).to_have_text("Where a parabola crosses the axis", timeout=15_000)
+                text = page.get_by_role("textbox", name="Question text", exact=True)
+                text.fill(text.input_value() + "<p>Give both points.</p>")
+                text.press("Tab")
+                page.get_by_role("button", name="Save draft").click()
+                expect(page.locator(".editor-head .badge")).to_have_text("Draft · not in your bank yet", timeout=30_000)
+                page.wait_for_timeout(500)
+                note = page.get_by_role("dialog", name="Saved as a draft")
+                if note.count():
+                    note.get_by_role("button", name="Got it").click()
+                page.goto(base + "/banks/Stand-in%20bank?cat=calculus")
+                open_categories()
+                row = page.locator(".qrow", has=q("Where a parabola crosses the axis"))
+                expect(row.get_by_role("link", name="Draft open")).to_be_visible(timeout=15_000)
+                q("Where a parabola crosses the axis").click()
+                main = page.locator("main#main")
+                expect(main.get_by_text("A draft of this question is open.")).to_be_visible(timeout=15_000)
+                see = main.get_by_role("link", name="See the draft")
+                expect(see).to_have_class(filled)
+                see.click()
+                expect(page).to_have_url(re.compile(r"\?v=draft$"))
+                expect(main).to_contain_text("Draft · not in your bank yet")
+                add = main.get_by_role("button", name="Add to bank", exact=True)
+                expect(add).to_have_class(filled)
+                add.click()   # no confirm: it closes no issue and nobody else is on it
+                bar = main.locator(".next-bar")
+                expect(bar).to_contain_text("Done. “Where a parabola crosses the axis” is in your bank.", timeout=30_000)
+                expect(bar.get_by_role("button", name="Download for Moodle")).to_have_class(filled)
+                expect(page).not_to_have_url(re.compile(r"\?v="))
+                expect(main.locator(".btn--primary:visible")).to_have_count(1)
+                run.shot("question-draft-added")
+            run.check("a question's draft: Draft open on its row, See the draft, Add to bank, the Next bar", question_draft_added)
+
+            # --- The dark theme: the app turns dark, the student preview stays light ---
+            def dark():
+                page.emulate_media(color_scheme="dark")
+                page.goto(base + "/banks/Stand-in%20bank")
+                pick("Sum of two integers")
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_be_visible()
+                bg = page.evaluate("getComputedStyle(document.body).backgroundColor")
+                assert bg == "rgb(15, 21, 23)", f"the page isn't dark: {bg}"
+                frame_bg = frame(page).locator("body").evaluate("b => getComputedStyle(b).backgroundColor")
+                assert frame_bg == "rgb(255, 255, 255)", f"the preview isn't light: {frame_bg}"
+                run.shot("question-dark")
+                if args.axe:
+                    run.axe("question-dark")
+                page.goto(base + "/banks/Stand-in%20bank")
+                open_categories()
+                expect(page.locator(".qrow")).to_have_count(6)
+                run.shot("list-dark")
+            run.check("dark theme, preview stays light", dark)
+
+            page.emulate_media(color_scheme="light")
+
+            # --- + New question: the AI author's road, on the stand-in's recorded conversation ---
+            def ai_road():
+                page.goto(base + "/banks/Stand-in%20bank")
+                page.get_by_role("link", name="New question").click()
+                expect(page.get_by_role("radio", name=re.compile("Write it with the AI author"))).to_have_attribute("aria-checked", "true")
+                page.get_by_label("What question do you want?").fill("Students factorise a monic quadratic with two whole-number roots")
+                page.get_by_role("button", name="Start planning").click()
+                expect(page).to_have_url(re.compile(r"/ai/[0-9a-f]+$"))
+                made["ai_url"] = page.url
+                expect(page.locator(".msg--you").last).to_contain_text("factorise a monic quadratic")
+                expect(page.locator(".run-pill")).to_be_visible()
+                expect(page.locator("main .chat-host .assistant")).to_be_visible()  # the tab's chat, in the page's column
+                # One Stop while it works, the run pill's (docs/ui_restructure.md 2.5; the walk round, 2026-10-30).
+                expect(page.locator("main .chat-host .assistant").get_by_role("button", name="Stop", exact=True)).to_have_count(0)
+                expect(page.get_by_text("The Planner asked you something. Answer in the chat beside this page.")).to_be_visible(timeout=30_000)
+                # The stand-in's plan is never "ready to build": this is the chat foot's quiet Build it.
+                build = page.get_by_role("button", name="Build it")
+                expect(build).to_be_visible(timeout=30_000)
+                run.shot("ai-planning")
+                build.click()
+                expect(page.get_by_role("region", name="The Planner's plan")).to_be_visible(timeout=30_000)
+                expect(page.locator(".card-kind", has_text="Build 1")).to_be_visible()
+                # While it builds and the Planner reviews: a few words, never the server's long status line.
+                if page.locator(".run-pill__label").count():
+                    expect(page.locator(".run-pill__label")).to_have_text(
+                        re.compile(r"^(Building, round 1|Planner reviewing the draft|Planner working on the plan|Review ready)$"))
+                    bar_during_a_run()
+                    run.shot("ai-building-top-bar")
+                expect(page.get_by_text("Answers to confirm (1 left)")).to_be_visible(timeout=60_000)
+                expect(page.locator(".thinking > summary", has_text=re.compile(r"Thought for \d"))).not_to_have_count(0)
+                expect(page.get_by_text("Confirm 1 answer first")).to_be_visible()
+                # The page's line beside an answer to confirm: never just "looking at the draft" (the Planner may
+                # still be reviewing, and the answer can be confirmed already), then "Review ready" (polish of 2026-10-30).
+                expect(page.locator("main .next-head__say")).to_have_text(re.compile(
+                    r"^(The Planner is still reviewing the draft\. You can confirm 1 answer beside this page now\."
+                    r"|Review ready: confirm 1 answer, then add it\.)$"))
+                # ... and the chat's head agrees: "Reviewing" while the Planner is mid-turn, never a bare "Working".
+                expect(page.locator("main .chat-host .assistant__state")).to_have_text(re.compile(r"^(Reviewing|Review ready)$"))
+                # The plan card, folded, says what it holds beside the page's fold marker (it read as an empty bar).
+                expect(page.locator("main .plan-card > summary")).to_have_text(re.compile(r"^The plan\s*· \d+ parts?$"))
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_be_visible(timeout=30_000)
+                run.shot("ai-review")
+                # Edit the plan once (polish A4): on the page's plan card, not again in the chat beside it.
+                expect(page.locator("main .plan-card-wrap").get_by_role("link", name="Edit the plan")).to_be_visible()
+                expect(page.locator("main .chat-host").get_by_role("link", name="Edit the plan")).to_have_count(0)
+                # Edit by hand (Michele, 2026-10-28: no page ever gave the review card its button): on the card.
+                expect(page.locator(".decision-bar").get_by_role("button", name="Edit by hand")).to_be_visible()
+                # From another page, Questions says the review waits, first (docs/ui_restructure.md 2.2).
+                page.goto(base + "/banks/Stand-in%20bank")
+                first = page.get_by_role("region", name="Waiting for you").locator(".work-card").first
+                expect(first).to_contain_text("Your question with the AI is ready for your review", timeout=20_000)
+                expect(first.get_by_role("link", name="Open it")).to_have_attribute(
+                    "href", re.compile(re.escape(made["ai_url"][len(base):]) + "$"))
+                page.go_back()
+                expect(page).to_have_url(made["ai_url"])
+                # The answer to confirm, asked in plain words (walk S1 #2); test and PRT names under Details.
+                card = page.locator(".mark-card")
+                expect(card).to_contain_text("Should this answer get full marks?", timeout=30_000)
+                # At 900 px the chat's foot stays inside its panel, the review's Yes / No in sight without
+                # scrolling the card (2026-10-30); the bar keeps the bank's name whole beside the run pill (polish A1).
+                panel = page.locator("main .chat-host .assistant")
+                fits = panel.evaluate("a => { const r = a.getBoundingClientRect(); const f = a.querySelector('.assistant__foot');"
+                                      " const yes = [...a.querySelectorAll('.mark-card button')].find(b => /^Yes/.test(b.textContent.trim()));"
+                                      " const p = a.querySelector('.assistant__pinned').getBoundingClientRect();"
+                                      " const y = yes.getBoundingClientRect();"
+                                      " return [f.getBoundingClientRect().bottom <= r.bottom + 1, y.top >= p.top - 1 && y.bottom <= p.bottom + 1]; }")
+                assert fits == [True, True], f"chat foot inside the panel, Yes in sight: {fits}"
+                # The review's acts in sight too, below Yes and No, none of them cut (the walk round, 2026-10-30).
+                acts = panel.evaluate("a => { const p = a.querySelector('.assistant__pinned').getBoundingClientRect();"
+                                      " const bar = a.querySelector('.assistant__pinned .decision-bar').getBoundingClientRect();"
+                                      " const yes = [...a.querySelectorAll('.mark-card button')].find(b => /^Yes/.test(b.textContent.trim())).getBoundingClientRect();"
+                                      " const named = (n) => [...a.querySelectorAll('.decision-bar button')].find(b => b.textContent.trim() === n);"
+                                      " const inside = (n) => { const b = named(n); if (!b) return n + ': none';"
+                                      "   const r = b.getBoundingClientRect(); return r.top >= p.top - 1 && r.bottom <= p.bottom + 1 ? 'in' : n + ': cut'; };"
+                                      " return [yes.bottom <= bar.top + 1, ...['Edit by hand', 'Keep as a draft', 'Discard this draft'].map(inside)]; }")
+                assert acts == [True, "in", "in", "in"], f"Yes above the acts, and the acts inside the box: {acts}"
+                # The test's own words first, the STACK code under Details (the walk round, 2026-10-30).
+                expect(card).to_contain_text("A student gives the expanded form (right value, not factorised)")
+                # No: the reply box in the teacher's words, no test number or tree name; nothing left to
+                # confirm, and the page says to ask for changes (it said "add it to your bank").
+                card.get_by_role("button", name=re.compile("^No")).click()
+                ask = page.get_by_label("Ask for changes", exact=True)
+                expect(ask).to_have_value(re.compile(r"^A student who gives the expanded form .* should get no marks"))
+                said = ask.input_value()
+                assert "prt_" not in said and "ans1=" not in said and "test 4" not in said, said
+                expect(page.get_by_text("Answers to confirm (0 left)")).to_be_visible()
+                expect(page.locator("main").get_by_text("A mark needs fixing")).to_be_visible()
+                card.get_by_role("button", name="Undo").click()
+                ask.fill("")
+                expect(page.get_by_text("Answers to confirm (1 left)")).to_be_visible()
+                bar_during_a_run()
+                card.get_by_role("button", name=re.compile("^Yes")).click()
+                expect(page.get_by_text("Answers to confirm (0 left)")).to_be_visible()
+                # No issue to close: Add to bank adds in one click. Here from the chat beside Questions, whose
+                # list then shows the question without Read the bank again (blind trial, 2026-10-31: it didn't).
+                name = page.locator("main h1").inner_text().strip()
+                places().get_by_role("link", name="Questions").click()
+                if page.locator(".chat-rail").is_visible():
+                    page.locator(".chat-rail").click()
+                page.locator(".chat-dock").get_by_role("button", name="Add to bank", exact=True).click()
+                page.get_by_label("Search questions").fill(name)
+                expect(page.locator("main").get_by_role("link", name=name, exact=True)).to_be_visible(timeout=60_000)
+                page.go_back()
+                expect(page).to_have_url(made["ai_url"])
+                bar = page.locator("main .next-bar")
+                expect(bar).to_contain_text("is in your bank", timeout=60_000)
+                expect(page.locator("main .btn--primary")).to_have_text(["Download for Moodle"])
+                expect(page.locator(".road__step.is-current")).to_contain_text("In your bank")
+                expect(page.locator(".run-pill")).to_have_count(0)
+                run.shot("ai-added")
+                page.get_by_role("link", name="Open it in your bank").click()
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_be_visible(timeout=30_000)
+            run.check("AI road: New question, plan, Build it, review with an answer to confirm, Add to bank", ai_road)
+
+            def fresh_tab_follows_its_conversation():
+                fresh = context.new_page()
+                try:
+                    fresh.goto(made["ai_url"])
+                    expect(fresh.locator("main .chat-host .assistant")).to_be_visible(timeout=15_000)
+                    expect(fresh.locator("main .chat-past")).to_have_count(0)
+                    expect(fresh.locator("main .msg--you").first).to_contain_text("factorise a monic quadratic", timeout=15_000)
+                finally:
+                    fresh.close()
+                # Beside any page but the question's own, the chat says what's next after its last question.
+                page.goto(base + "/banks/Stand-in%20bank")
+                expect(page.locator(".chat-dock .chat-ending .next-bar")).to_contain_text("is in your bank", timeout=15_000)
+            run.check("fresh tab: the AI page's column follows its conversation; the chat's ending beside another page",
+                      fresh_tab_follows_its_conversation)
+
+            def the_planner_asks():
+                # A fresh tab: on Questions the chat is the narrow rail, and opens on no list of past
+                # conversations (Michele, 2026-10-31: they took a third of the first page).
+                p2 = context.new_page()
+                try:
+                    p2.goto(base + "/banks/Stand-in%20bank")
+                    expect(p2.locator(".chat-rail")).to_be_visible(timeout=15_000)
+                    expect(p2.locator(".chat-past")).to_have_count(0)
+                    p2.goto(base + "/banks/Stand-in%20bank/new")
+                    p2.get_by_label("What question do you want?").fill("Expand a square")
+                    p2.get_by_role("button", name="Start planning").click()
+                    expect(p2.get_by_text("The Planner asked you something. Answer in the chat beside this page.")).to_be_visible(timeout=30_000)
+                    # Regression (2026-10-31): coming from the rail, the dock and this column both asked for the
+                    # chat at once, and it ended parked off screen; the column must hold it.
+                    expect(p2.locator("main .chat-host .assistant")).to_be_visible()
+                    expect(p2.locator(".kept-parking #composer")).to_have_count(0)
+                    expect(p2.locator("main .chat-past")).to_have_count(0)
+                    expect(p2.locator("main #composer")).to_be_focused()
+                    expect(p2.locator("main .btn--primary")).to_have_count(0)   # nothing filled while the Planner asks
+                    expect(p2.locator("main .plan-in-message summary").first).to_contain_text("The plan, in")
+                    if shots:
+                        p2.screenshot(path=str(shots / "ai-planner-asks.png"), full_page=True)
+                    # Still waiting for you, it follows you onto another question's page, its head saying what it
+                    # is about (polish A3); on an empty bank, Tell the chat doesn't put the cursor in its reply box (V12).
+                    p2.goto(base + "/banks/Stand-in%20bank/questions/algebra/sum_of_two_integers/sum_of_two_integers.xml")
+                    # There the chat is the rail (2026-10-31), saying the Planner waits for you; opened, its head says what it is about.
+                    expect(p2.locator(".chat-rail.is-waiting")).to_be_visible(timeout=15_000)
+                    p2.locator(".chat-rail").click()
+                    head = p2.locator(".chat-dock .assistant__head")
+                    expect(head).to_contain_text(re.compile(r"About: .+, Stand-in bank"), timeout=15_000)
+                    expect(p2.locator(".chat-dock .plan-in-message").first).to_be_visible()
+                    p2.goto(base + "/banks/Stand-in%20empty%20bank")
+                    p2.get_by_role("region", name="Your first question").get_by_role("button", name="Tell the chat what you need").click()
+                    p2.wait_for_timeout(300)
+                    expect(p2.locator("#composer")).not_to_be_focused()
+                    # ... and the card says why, with the way to that conversation (A's note 1).
+                    refused = p2.get_by_role("region", name="Your first question").get_by_role("status").filter(
+                        has_text="Your question in Stand-in bank is waiting for you.")
+                    expect(refused).to_be_visible()
+                    expect(refused.get_by_role("link", name="Open it")).to_have_attribute("href", re.compile(r"/banks/Stand-in%20bank/ai/"))
+                    expect(head).to_contain_text("About: ")
+                    p2.locator(".run-pill").get_by_role("button", name="Finish later").click()
+                    p2.get_by_role("dialog").get_by_role("button", name="End it").click()
+                    expect(p2.locator(".run-pill")).to_have_count(0, timeout=15_000)
+                finally:
+                    p2.close()
+            run.check("the Planner asks: the page says where to answer, and the cursor is in the chat", the_planner_asks)
+
+            def change_with_the_ai():
+                # A question with no draft open (the check above added its draft); this one leaves a draft on it.
+                page.goto(base + "/banks/Stand-in%20bank/new?change=calculus/parabola_crossing/parabola_crossing.xml")
+                page.get_by_label("What should change?").fill("Ask for both crossing points.")
+                page.get_by_role("button", name="Start planning").click()
+                expect(page.get_by_role("heading", level=1)).to_contain_text("Changing: ", timeout=15_000)
+                expect(page.locator(".qtitle-row")).to_contain_text("Changing a question in your bank")
+                expect(page.locator(".preview-frame__bar .badge")).to_have_text("In your bank: the draft starts from it", timeout=15_000)
+                run.shot("ai-change")
+                end_the_run()
+                expect(page.locator(".run-pill")).to_have_count(0, timeout=15_000)
+            run.check("Change with the AI: the title says Changing, the bank's version shows first", change_with_the_ai)
+
+            def ai_stop():
+                page.goto(base + "/banks/Stand-in%20bank/new")
+                page.get_by_label("What question do you want?").fill("Expand a square")
+                page.get_by_role("button", name="Start planning").click()
+                expect(page.get_by_role("button", name="Build it")).to_be_visible(timeout=30_000)
+                conversation = page.url
+                page.goto(base + "/banks/Stand-in%20bank")
+                # The pill goes back to the page the Planner works on, and the chat (Michele, 2026-10-28).
+                page.locator(".run-pill__text").click()
+                expect(page).to_have_url(conversation)
+                page.goto(base + "/banks/Stand-in%20bank")  # it ends from any page
+                # While the Planner waits for you, the pill's quiet Finish later asks once, in the Planner's words.
+                page.locator(".run-pill").get_by_role("button", name="Finish later").click()
+                ask = page.get_by_role("dialog", name="End this conversation?")
+                expect(ask).to_contain_text("The draft stays in To do")
+                ask.get_by_role("button", name="End it").click()
+                expect(page.locator(".run-pill")).to_have_count(0, timeout=15_000)
+                page.go_back()
+                # .last: a conversation can hold more than one sitting stopped by you (since polish A3 a new
+                # question's page starts a fresh chat when the last one ended, so here it is usually one).
+                expect(page.get_by_text(re.compile("Stopped by you")).last).to_be_visible(timeout=15_000)
+                expect(page.locator("main .next-bar")).to_contain_text("Stopped. The conversation ended")
+                # A stop isn't drawn as a success (the walk round, 2026-10-30): no "Done.", no green tick.
+                expect(page.locator("main .next-bar")).not_to_contain_text("Done.")
+                expect(page.locator("main .next-bar.next-bar--neutral")).to_have_count(1)
+                expect(page.locator("main .next-bar").get_by_role("button", name="Carry on with the AI")).to_be_visible()
+                # The message box stays: the next message starts the Concierge in the same conversation (issue #6).
+                expect(page.get_by_label("Message to the Guide")).to_be_visible()
+            run.check("AI road: the run pill opens the question's page; Finish later from the top bar asks, on another page", ai_stop)
+
+            def ended_conversation_stays_behind():
+                # Polish A3 (2026-10-30): the walk's blank form had, beside it, a Planner's conversation about another
+                # question, "Stopped by you", under a Concierge head. The check above stopped this tab's conversation:
+                # a new question's page starts the chat fresh, the ended one stays in Past conversations, and its own
+                # page still shows it.
+                stopped_at = page.url
+                page.locator(".topbar").get_by_role("link", name="New question").click()
+                dock = page.locator(".chat-dock")
+                expect(dock.get_by_text("Ask me to write a question, change one, make a quiz, or find something in your bank.")).to_be_visible(timeout=15_000)
+                expect(dock).not_to_contain_text("Stopped by you")
+                expect(dock.locator(".assistant__name b")).to_have_text("Guide")
+                dock.get_by_role("button", name="Conversations").click()
+                page.get_by_role("menuitem", name="Past conversations").click()
+                expect(dock.get_by_role("region", name="Past conversations").get_by_role("button", name=re.compile("Expand a square")).first).to_be_visible(timeout=15_000)
+                run.shot("ended-left-behind")
+                page.goto(stopped_at)
+                expect(page.get_by_text(re.compile("Stopped by you")).last).to_be_visible(timeout=15_000)
+            run.check("an ended conversation stays behind: a new question's chat starts fresh, the old one is in the list", ended_conversation_stays_behind)
+
+            def two_questions_at_once():
+                # Issue #38 (the blind team: the authors couldn't start a second question while the first was
+                # with the AI): the second gets a chat of its own, and the first goes on in the top bar's list.
+                page.goto(base + "/banks/Stand-in%20bank/new")
+                page.get_by_label("What question do you want?").fill("Expand a cube")
+                page.get_by_role("button", name="Start planning").click()
+                expect(page.get_by_role("button", name="Build it")).to_be_visible(timeout=30_000)
+                first = page.url
+                page.goto(base + "/banks/Stand-in%20bank/new")
+                expect(page.get_by_text("Your other question goes on in its own chat")).to_be_visible(timeout=15_000)
+                page.get_by_label("What question do you want?").fill("Factorise a difference of two squares")
+                page.get_by_role("button", name="Start planning").click()
+                expect(page).not_to_have_url(first)
+                expect(page).to_have_url(re.compile(r"/ai/[0-9a-f]+$"))
+                second = page.url
+                more = page.locator(".also-at-work")
+                expect(more).to_have_text(re.compile(r"1 more at work"), timeout=15_000)
+                run.shot("two-at-once")
+                for leaving in (first, second):
+                    more.click()
+                    page.get_by_role("menuitem", name=re.compile(r"^Open")).click()
+                    expect(page).to_have_url(leaving)
+                    # Its page brings its conversation into the chat: the run pill is now its own.
+                    page.locator(".run-pill").get_by_role("button", name="Finish later").click(timeout=15_000)
+                    page.get_by_role("dialog", name="End this conversation?").get_by_role("button", name="End it").click()
+                    if leaving == first:
+                        expect(more).to_have_text(re.compile(r"1 more at work"), timeout=15_000)
+                expect(page.locator(".run-pill")).to_have_count(0, timeout=15_000)
+                expect(more).to_have_count(0, timeout=15_000)
+            run.check("two questions with the AI at once: the second in a chat of its own, the first in the top bar", two_questions_at_once)
+
+            # --- A photo of a paper exercise on New question (plan decision 41): read into
+            # text when attached, the text checked and corrected, only the text sent. ---
+            def photo_road():
+                page.goto(base + "/banks/Stand-in%20bank/new")
+                page.locator('input[type="file"][accept="image/*"]').set_input_files(
+                    {"name": "esercizio.png", "mimeType": "image/png", "buffer": tiny_png()})
+                chip = page.locator(".chip--file", has_text="esercizio.png")
+                expect(chip).to_be_visible()
+                expect(chip).to_contain_text("Read", timeout=15_000)
+                page.locator(".attachments__text > summary").click()
+                text = page.get_by_label("The text read from esercizio.png")
+                expect(text).to_have_value(re.compile("Esercizio 1"))
+                text.fill("Esercizio 1. Calcola l'integrale di x^2 tra 0 e 1.")
+                run.shot("photo-attached")
+                page.get_by_role("button", name="Start planning").click()
+                expect(page).to_have_url(re.compile(r"/ai/[0-9a-f]+$"))
+                you = page.locator(".msg--you").last
+                expect(you).to_contain_text('[Image "esercizio.png", transcribed by AI]')
+                expect(you).to_contain_text("Calcola l'integrale di x^2")
+                expect(page.get_by_role("button", name="Build it")).to_be_visible(timeout=30_000)
+                expect(page.get_by_role("button", name=re.compile("Attach an image"))).to_be_visible()
+                end_the_run()
+                expect(page.locator(".run-pill")).to_have_count(0, timeout=15_000)
+            run.check("photo road: an image on New question is read, corrected and sent as text", photo_road)
+
+            # --- Materials: add (private, then shared with the bank as a commit), read the text,
+            # search, make a question from one, remove (agents/materials.py). ---
+            def materials_road():
+                page.goto(base + "/banks/Stand-in%20bank")
+                page.locator("main").get_by_role("link", name="Your materials").click()   # from the Questions head
+                expect(page.get_by_role("heading", name="Materials")).to_be_visible()
+                expect(page.get_by_text("No materials yet.")).to_be_visible(timeout=15_000)
+                picker = page.locator('input[type="file"][accept^=".pdf"]')
+                picker.set_input_files({"name": "appunti.md", "mimeType": "text/markdown",
+                                        "buffer": "Esercizio 3. Applica Gram-Schmidt ai vettori dati.".encode()})
+                expect(page.get_by_role("region", name="Only you").get_by_text("appunti.md")).to_be_visible(timeout=15_000)
+                # A Next bar: the step the file is for, with the file already picked.
+                expect(page.locator("main#main .next-bar")).to_contain_text("“appunti.md” is in your materials.")
+                expect(page.locator("main#main .next-bar").get_by_role("link", name="Write it with the AI")).to_have_attribute(
+                    "href", re.compile(r"/new\?way=ai&material=private%2Fappunti\.md$"))
+                page.get_by_label(re.compile("Everyone on Stand-in bank")).check()
+                picker.set_input_files({"name": "foglio.txt", "mimeType": "text/plain", "buffer": b"Foglio condiviso: matrici inverse."})
+                shared = page.get_by_role("region", name="Everyone on this bank")
+                expect(shared.get_by_text("foglio.txt")).to_be_visible(timeout=30_000)
+                page.get_by_role("button", name="Show text").first.click()
+                expect(page.get_by_text("What the assistants read from this file.")).to_be_visible()
+                page.get_by_label("Search your materials").fill("gram schmidt")
+                page.get_by_role("button", name="Search", exact=True).click()
+                expect(page.locator(".search-hit").first).to_contain_text("appunti.md")
+                run.shot("materials")
+                shared.get_by_role("button", name="Remove foglio.txt").click()
+                page.get_by_role("alertdialog").get_by_role("button", name="Remove").click()
+                expect(shared).to_have_count(0, timeout=30_000)
+                page.get_by_role("link", name="Make a question from this").first.click()
+                expect(page.locator(".chip--file", has_text="appunti.md")).to_be_visible()
+                page.get_by_role("button", name="Start planning").click()
+                expect(page.locator(".msg--you").last).to_contain_text('[Material "private/appunti.md": read it with read_material]', timeout=15_000)
+                expect(page.get_by_role("button", name=re.compile("Attach from your materials"))).to_be_visible(timeout=30_000)
+                end_the_run()
+                expect(page.locator(".run-pill")).to_have_count(0, timeout=15_000)
+            run.check("materials: add private and shared, show the text, search, make a question from one, remove", materials_road)
+
+            # --- Rules (issue #13): the layers that look the same; My rules saved on this
+            # computer, the bank's as a commit to its main; both still there after a reload. ---
+            def rules_road():
+                page.goto(base + "/banks/Stand-in%20bank")
+                # Rules is a Pipeline tab now, in the last bank opened.
+                top_link("Assistants").click()
+                area_tabs("Assistants").get_by_role("link", name="Rules").click()
+                expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/rules$"))
+                expect(page.get_by_role("heading", name="Rules", exact=True)).to_be_visible()
+                expect(page.get_by_role("tab", name="My rules")).to_have_attribute("aria-selected", "true")
+                page.get_by_role("textbox", name="My rules").fill("Write the worked solution in Italian.")
+                expect(page.get_by_role("tab", name=re.compile(r"My rules.*not saved"))).to_be_visible()
+                page.get_by_role("button", name="Save", exact=True).click()
+                expect(page.get_by_text("My rules saved.")).to_be_visible(timeout=15_000)
+                expect(page.get_by_role("tab", name="My rules", exact=True)).to_be_visible()
+                # My rules for this bank only, from the dropdown (2026-10-15).
+                page.get_by_label("Where my rules apply").select_option("Stand-in bank")
+                page.get_by_role("textbox", name="My rules for Stand-in bank").fill("Dropdowns for true/false here.")
+                page.get_by_role("button", name="Save", exact=True).click()
+                expect(page.get_by_text("Your rules for Stand-in bank saved.")).to_be_visible(timeout=15_000)
+                # The order of the layers: Up and Down (drag and drop does the same).
+                order = page.get_by_role("region", name="Which wins")
+                order.get_by_role("button", name="Move This bank's rules down").click()
+                expect(page.get_by_text("Order saved.", exact=False)).to_be_visible(timeout=15_000)
+                expect(order.locator(".rules-order__row").first).to_contain_text("My rules, in every bank")
+                # The bank's rules: a pull request, merged by someone with write access (the stand-in lets you).
+                page.get_by_role("tab", name="This bank's rules").click()
+                expect(page.get_by_text("A file shared with everyone working on Stand-in bank.")).to_be_visible()
+                page.get_by_role("textbox", name="Stand-in bank's rules").fill("Use a dropdown for true/false parts.")
+                page.get_by_role("button", name="Propose the change").click()
+                expect(page.get_by_text("Proposed: it applies once someone who can change the bank accepts it.")).to_be_visible(timeout=30_000)
+                expect(page.get_by_text("Waiting for review")).to_be_visible()
+                proposal = page.locator(".rules-proposal")
+                expect(proposal.get_by_role("link", name=re.compile(r"^On GitHub"))).to_be_visible()
+                expect(proposal).not_to_contain_text("pull request")
+                run.shot("rules")
+                page.reload()
+                expect(page.get_by_role("textbox", name="Stand-in bank's rules")).to_have_value("Use a dropdown for true/false parts.", timeout=15_000)
+                page.get_by_role("button", name="Accept the change", exact=True).click()
+                expect(page.get_by_text("Accepted: everyone on the bank follows them now.")).to_be_visible(timeout=30_000)
+                expect(page.get_by_text("Waiting for review")).to_have_count(0)
+                expect(page.get_by_role("textbox", name="Stand-in bank's rules")).to_have_value("Use a dropdown for true/false parts.")
+                page.get_by_role("tab", name="My rules").click()
+                page.get_by_label("Where my rules apply").select_option("")
+                expect(page.get_by_role("textbox", name="My rules")).to_have_value("Write the worked solution in Italian.")
+                # No "This issue" tab (it was always empty); its old address opens My rules.
+                expect(page.get_by_role("tab")).to_have_count(2)
+                page.goto(base + "/banks/Stand-in%20bank/rules?layer=request")
+                expect(page.get_by_role("tab", name="My rules")).to_have_attribute("aria-selected", "true")
+                # The old Everyone tab's address goes to Pipeline › Instructions.
+                page.goto(base + "/banks/Stand-in%20bank/rules?layer=everyone")
+                expect(page.get_by_role("heading", name="Instructions", exact=True)).to_be_visible()
+            run.check("rules: My rules for every bank and one bank, the order, the bank's change proposed and accepted, no This issue tab", rules_road)
+
+            # --- Agents (issue #13, 2026-10-15): each assistant's instructions part by part; your own
+            # copy of a part saved, kept after a reload, then back to the app's; a broken example refused. ---
+            def agents_road():
+                page.goto(base + "/banks/Stand-in%20bank")
+                # Agents left the top bar: it is the Pipeline's Instructions tab.
+                top_link("Assistants").click()
+                area_tabs("Assistants").get_by_role("link", name="Instructions").click()
+                expect(page).to_have_url(re.compile(r"/agents$"))
+                expect(page.get_by_role("heading", name="Instructions", exact=True)).to_be_visible()
+                # Rules is a link in the last bank opened (the area tabs have a Rules link too).
+                expect(page.locator(".page-head").get_by_role("link", name="Rules", exact=True)).to_have_attribute(
+                    "href", "/banks/Stand-in%20bank/rules")
+                # Every assistant in one table (2026-10-23): a name opens its parts below.
+                table = page.locator(".agents-table")
+                row = lambda name: table.locator("tr", has=page.get_by_role("button", name=name, exact=True))
+                # The pointer resting on a word explains it in one line (Michele, 2026-10-31): an assistant, its role.
+                table.get_by_role("button", name="Planner", exact=True).hover()
+                expect(page.get_by_role("tooltip")).to_have_text("Planner: plans a question with you and reviews every draft.")
+                table.get_by_role("button", name="Planner", exact=True).click()
+                expect(page.get_by_role("tooltip")).to_have_count(0)
+                expect(page.get_by_text("Planner · plans a question with you and reviews every draft")).to_be_visible()
+                parts = page.get_by_role("navigation", name="Planner's instructions")
+                parts.get_by_role("link", name="Talk").click()
+                text = page.get_by_role("textbox", name="Talk")
+                expect(text).to_have_value(re.compile("Never use the user's name"))
+                expect(page.get_by_text("The app's", exact=True)).to_be_visible()
+                text.fill("- Short messages.\n- Answer in Italian.")
+                expect(row("Planner")).to_contain_text("not saved")
+                # Leaving with a part not saved asks first, from the top bar too (the walk round, 2026-10-30).
+                places().get_by_role("link", name="Questions").click()
+                leave = page.get_by_role("dialog", name="You have unsaved changes")
+                expect(leave).to_be_visible()
+                leave.get_by_role("button", name="Keep editing").click()
+                expect(page).to_have_url(re.compile(r"/agents\?"))
+                expect(text).to_have_value("- Short messages.\n- Answer in Italian.")
+                page.get_by_role("button", name="Save", exact=True).click()
+                expect(page.get_by_text(re.compile("Talk: your copy is saved"))).to_be_visible(timeout=15_000)
+                expect(page.get_by_text("Your copy", exact=True)).to_be_visible()
+                expect(row("Planner")).to_contain_text("1 yours")
+                run.shot("agents")
+                page.reload()
+                expect(page.get_by_role("textbox", name="Talk")).to_have_value("- Short messages.\n- Answer in Italian.", timeout=15_000)
+                page.get_by_role("button", name="Back to default").click()
+                page.get_by_role("alertdialog").get_by_role("button", name="Back to default").click()
+                expect(page.get_by_role("textbox", name="Talk")).to_have_value(re.compile("Never use the user's name"), timeout=15_000)
+                # STACK's parts sit under their folder's name; the worked example is checked before it is kept.
+                table.get_by_role("button", name="AI author", exact=True).click()
+                author = page.get_by_role("navigation", name="AI author's instructions")
+                expect(author.get_by_text("STACK", exact=True)).to_be_visible()
+                author.get_by_role("link", name="Worked example").click()
+                page.get_by_role("textbox", name="Worked example").fill("QUESTIONTEXT:\nHello.")
+                page.get_by_role("button", name="Save", exact=True).click()
+                expect(page.get_by_role("alert")).to_contain_text("Worked example can't be kept as it is", timeout=15_000)
+                # The refusal is the point: the browser logs its 422 as an error. Only that one is expected.
+                run.errors[:] = [e for e in run.errors if "status of 422" not in e]
+                page.get_by_role("button", name="Discard changes").click()
+                expect(page.get_by_role("textbox", name="Worked example")).to_have_value(re.compile("QUESTIONVARIABLES:"))
+            run.check("instructions: parts per assistant, its role line, your copy saved and kept, back to default, the example checked", agents_road)
+
+            # --- The pipeline (2026-10-23): from the top bar, every assistant a box with its arrows;
+            # a name opens its instructions. (The stand-in isn't the desktop app: no switches here.) ---
+            def pipeline_road():
+                page.goto(base + "/banks/Stand-in%20bank")
+                top_link("Assistants").click()
+                expect(page.get_by_role("heading", name="Assistants", exact=True)).to_be_visible()
+                boxes = page.locator(".pipe-node")
+                expect(boxes).to_have_count(7)
+                expect(page.locator(".pipe__line")).to_have_count(11)
+                expect(page.get_by_text("a draft that passes STACK", exact=True).first).to_be_visible()
+                expect(page.get_by_text("The arrows can't be changed yet", exact=False)).to_be_visible()
+                expect(page.get_by_role("link", name="All instructions")).to_have_count(0)   # the area's tabs do it
+                # Outside the desktop app the boxes have no switch, model or effort, and the intro doesn't promise
+                # them; each box's Instructions names its assistant; the place is underlined as the others are
+                # (the walk round, 2026-10-30).
+                expect(page.get_by_text("Switch one on or off")).to_have_count(0)
+                expect(page.get_by_text("set by this server's .env file")).to_be_visible()
+                expect(page.get_by_role("link", name="Instructions for the Planner")).to_be_visible()
+                assert "inset" in top_link("Assistants").evaluate("a => getComputedStyle(a).boxShadow")
+                run.shot("pipeline")
+                page.locator(".pipe-node").filter(has_text="Planner").get_by_role("link", name="Planner", exact=True).click()
+                expect(page).to_have_url(re.compile(r"/agents\?agent=planner"))
+                expect(page.get_by_role("navigation", name="Planner's instructions")).to_be_visible()
+            run.check("pipeline: from the top bar, a box per assistant with its arrows, a name to its instructions", pipeline_road)
+
+            # --- The back link goes to the page you came from (issue #23), named after it. ---
+            def back_link_road():
+                # Settings › Assistants moved: an assistant's model and effort are changed on the Pipeline.
+                page.goto(base + "/settings/assistants")
+                expect(page).to_have_url(re.compile(r"/pipeline$"))
+                expect(page.get_by_role("heading", name="Assistants", exact=True)).to_be_visible()
+                page.goto(base + "/settings/keys")
+                page.get_by_role("navigation", name="Settings sections").get_by_role("link", name="Banks").click()
+                expect(page).to_have_url(re.compile(r"/settings/banks$"))
+                # Instructions, reached through the Pipeline: the Pipeline's tabs are one page for the back link.
+                top_link("Assistants").click()
+                area_tabs("Assistants").get_by_role("link", name="Instructions").click()
+                expect(page).to_have_url(re.compile(r"/agents$"))
+                back = page.get_by_role("link", name="Back to Settings")
+                expect(back).to_have_text("Settings")
+                # It landed on the Pipeline tab in 2 of 4 full runs on 2026-10-30, and never in 12 runs of this
+                # sequence alone: on a miss, say where the history and the back trail stood at the click.
+                before = page.evaluate("[history.state && history.state.idx, history.length, location.pathname]")
+                trail = page.evaluate("JSON.stringify(Object.entries(JSON.parse(sessionStorage.getItem('back-trail') || '{}'))"
+                                      ".filter(([k, v]) => /^[/](agents|pipeline|settings)/.test(v.path)).slice(-5))")
+                back.click()
+                # The section you were in, not the first one; and Settings' own back skips its sections.
+                try:
+                    expect(page).to_have_url(re.compile(r"/settings/banks$"))
+                except AssertionError:
+                    raise AssertionError(f"Back went to {page.url}; at the click (idx, length, page) = {before}; trail = {trail}")
+                page.get_by_role("link", name="Back to Questions").click()
+                expect(page).to_have_url(re.compile(r"/banks/[^/]+$"))
+                # Opened by address: no previous page inside the app, so today's fixed destination.
+                page.goto(base + "/agents")
+                page.get_by_role("link", name="Back to Questions").click()
+                expect(page).to_have_url(re.compile(r"/banks/[^/]+$"))
+            run.check("back link: to the page you came from, named after it (issue #23)", back_link_road)
+
+            def back_skips_sibling_tabs():
+                # A question, then the Pipeline's tabs one after the other: back goes to the question.
+                page.goto(base + "/banks/Stand-in%20bank")
+                pick("Sum of two integers")
+                expect(page.get_by_role("heading", level=1)).to_have_text("Sum of two integers")
+                top_link("Assistants").click()
+                tabs = area_tabs("Assistants")
+                tabs.get_by_role("link", name="Instructions").click()
+                tabs.get_by_role("link", name="Reference pages").click()
+                expect(page).to_have_url(re.compile(r"/agents\?agent=documentation$"))
+                expect(tabs.get_by_role("link", name="Reference pages")).to_have_attribute("aria-current", "page")
+                # Named after the question itself, not "Question" (docs/ui_restructure.md 4.1; the walk round, 2026-10-30).
+                back = page.get_by_role("link", name="Back to Sum of two integers")
+                expect(back).to_have_text("Sum of two integers")
+                back.click()
+                expect(page.get_by_role("heading", level=1)).to_have_text("Sum of two integers")
+            run.check("back from a tab skips its sibling tabs", back_skips_sibling_tabs)
+
+            # --- Documentation (issue #13, step 7): a reference page found, switched off and on;
+            # a page of your own added and deleted. ---
+            def documentation_road():
+                # Reference pages is the Pipeline's own tab, not a row of the assistants' table.
+                page.goto(base + "/agents")
+                area_tabs("Assistants").get_by_role("link", name="Reference pages").click()
+                expect(page).to_have_url(re.compile(r"/agents\?agent=documentation$"))
+                expect(page.get_by_role("heading", name="Reference pages", exact=True)).to_be_visible()
+                expect(page.locator(".agents-table")).to_have_count(0)
+                pages = page.get_by_role("navigation", name="Reference pages")
+                # Found by its title too, shown under its path; a search that finds nothing says so (walk V38).
+                pages.get_by_label("Find a page").fill("CAS-enabled")
+                expect(pages.get_by_role("link", name=re.compile("CASText.md"))).to_contain_text("CASText (CAS-enabled text)")
+                run.shot("documentation-by-title")
+                pages.get_by_label("Find a page").fill("no such page anywhere")
+                expect(pages.get_by_role("status")).to_have_text("No page has “no such page anywhere” in its title or its path.")
+                pages.get_by_label("Find a page").fill("Matrix_input")
+                # The same name is a cheat-sheet and a full documentation page: the cheat-sheet comes first.
+                pages.get_by_role("link", name="Authoring/Inputs/Matrix_input.md").first.click()
+                text = page.get_by_role("textbox", name="Authoring/Inputs/Matrix_input.md")
+                expect(text).not_to_have_value("", timeout=15_000)
+                expect(page.get_by_text("The app's", exact=True)).to_be_visible()
+                page.get_by_role("button", name="Switch off").click()
+                expect(page.get_by_text("Switched off", exact=True)).to_be_visible(timeout=15_000)
+                expect(pages.get_by_text("off", exact=True)).to_be_visible()
+                run.shot("documentation")
+                page.get_by_role("button", name="Switch on").click()
+                expect(page.get_by_text("The app's", exact=True)).to_be_visible(timeout=15_000)
+                expect(text).not_to_have_value("")
+                page.get_by_role("button", name="Add a page").click()
+                dialog = page.get_by_role("dialog")
+                dialog.get_by_label("Name").fill("CAS/My_trick.md")
+                dialog.get_by_label("Text").fill("Use ev(..., simp) for dates.")
+                dialog.get_by_role("button", name="Add the page").click()
+                expect(page.get_by_text("Your page", exact=True)).to_be_visible(timeout=15_000)
+                expect(page.get_by_role("textbox", name="CAS/My_trick.md")).to_have_value("Use ev(..., simp) for dates.")
+                page.get_by_role("button", name="Delete").click()
+                expect(page.get_by_text("Your page is deleted.")).to_be_visible(timeout=15_000)
+            run.check("documentation: a page found, switched off and on, a page of your own added and deleted", documentation_road)
+
+            def hand_road():
+                page.goto(base + "/banks/Stand-in%20bank/new")
+                page.get_by_role("radio", name=re.compile("Write it myself")).click()
+                page.get_by_label("Question name").fill("Double a number")
+                page.get_by_role("button", name="Open the form").click()
+                expect(page.locator(".editor-head .badge")).to_have_text("New · not saved yet", timeout=15_000)
+                expect(page.locator("#sec-in-ans1")).to_be_visible()
+                expect(page.locator("#sec-prt-prt1")).to_be_visible()
+                # The blank form builds from the start since the UI restructure (2026-10-30): its
+                # input and node 1 both name ta1 (agents/new_question.py's blank template).
+                expect(page.get_by_text("This edit doesn't build yet")).to_have_count(0)
+                run.shot("hand-blank")
+                # The blank form opens its input and tree itself (S3): no clicks on their summaries.
+                page.get_by_label("Model answer", exact=True).fill("2*x")
+                page.keyboard.press("Tab")
+                page.get_by_role("button", name="Node 1: open its form").click()
+                page.get_by_label("TAns", exact=True).fill("2*x")
+                page.keyboard.press("Tab")
+                expect(page.locator(".build-chip--ok")).to_be_visible(timeout=15_000)
+                page.get_by_role("button", name="Save draft").click()
+                expect(page).to_have_url(re.compile(r"/edit/"), timeout=30_000)
+                expect(page.locator(".editor-head .badge")).to_have_text("Draft · not in your bank yet", timeout=15_000)
+                run.shot("hand-saved")
+                # A half-filled form may not build for a moment.
+                run.errors[:] = [e for e in run.errors if "422" not in e]
+            run.check("hand road: a blank form with Moodle's first input and tree, filled in and saved as a draft", hand_road)
+
+            def new_category_remembered():
+                # A new question starts in the category of the last one started in this bank (walk V37), not at the top.
+                page.goto(base + "/banks/Stand-in%20bank/new")
+                page.get_by_role("radio", name=re.compile("Write it myself")).click()
+                page.get_by_label("Category").select_option("algebra")
+                page.get_by_role("button", name="Open the form").click()
+                expect(page.locator(".editor-head .badge")).to_have_text("New · not saved yet", timeout=15_000)
+                page.goto(base + "/banks/Stand-in%20bank/new")
+                expect(page.get_by_label("Category")).to_have_value("algebra", timeout=15_000)
+                # The road picked last time is picked again (Michele, 2026-10-31).
+                expect(page.get_by_role("radio", name=re.compile("Write it myself"))).to_have_attribute("aria-checked", "true")
+                page.evaluate("localStorage.removeItem('stack-authoring.new-category.Stand-in bank')")   # the later checks start at the top
+            run.check("new question: the category starts as the last one used in this bank", new_category_remembered)
+
+            def blank_form_calm():
+                page.goto(base + "/banks/Stand-in%20bank/new")
+                page.get_by_role("radio", name=re.compile("Write it myself")).click()
+                page.get_by_label("Question name").fill("Triple a number")
+                page.get_by_role("button", name="Open the form").click()
+                expect(page.locator(".editor-head .badge")).to_have_text("New · not saved yet", timeout=15_000)
+                # No build chip on a form nobody has touched (polish A5): a green "Builds" read as approval of an
+                # empty question. The preview still shows.
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_be_visible(timeout=15_000)
+                expect(page.locator(".build-chip")).to_have_count(0)
+                # The chat as a narrow rail (polish A2): the form gets the width; one click opens it, its X folds it back.
+                rail = page.locator(".chat-rail")
+                expect(rail).to_have_accessible_name(re.compile("^Open the chat"))
+                expect(page.locator(".chat-dock .assistant")).to_have_count(0)
+                width = page.locator(".editor__form").bounding_box()["width"]
+                assert width >= 560, f"the form is {width} px wide beside the rail"
+                rail.click()
+                expect(page.locator(".chat-dock .assistant")).to_be_visible()
+                expect(page.locator("#composer")).to_be_focused()
+                page.locator(".chat-dock").get_by_role("button", name="Narrow the chat").click()
+                expect(rail).to_be_focused()
+                expect(page.locator(".chat-dock .assistant")).to_have_count(0)
+                for sec in ("#sec-vars", "#sec-text", "#sec-in-ans1", "#sec-prt-prt1"):
+                    expect(page.locator(sec)).to_have_attribute("open", "")
+                expect(page.get_by_label("Model answer", exact=True)).to_be_visible()
+                expect(page.get_by_role("group", name="Node 1 of prt1")).to_be_visible()
+                for red in (".error-card", ".banner--error", ".field-warn", ".build-chip--bad", ".field-error", ".preview-note--bad"):
+                    expect(page.locator(f"main#main {red}:visible")).to_have_count(0)
+                expect(page.locator(".next-head__say")).to_have_text("Start with the question text and the model answer: ta1, in Question variables.")
+                main = page.locator("main#main")
+                expect(main.locator(".btn--primary:visible")).to_have_count(1)
+                add = page.get_by_role("button", name="Add to bank", exact=True)
+                expect(add).to_be_disabled()
+                expect(page.get_by_text("Write the question text first")).to_be_visible()
+                run.shot("hand-blank-calm")
+                # A node with no TAns: named as the form names it.
+                page.get_by_label("TAns", exact=True).fill("")
+                page.keyboard.press("Tab")
+                expect(page.locator(".next-head__say")).to_contain_text(
+                    "Doesn't build yet: Node 1 of potential response tree prt1 has no TAns", timeout=15_000)
+                expect(page.locator(".build-chip--bad")).to_be_visible()   # touched: the chip says how it stands
+                expect(page.locator(".editor-head")).not_to_contain_text("NODE 0")
+                page.locator("#sec-prt-prt1").get_by_role("button", name=re.compile("^Undo")).click()
+                expect(page.locator(".build-chip--ok")).to_be_visible(timeout=15_000)
+                # Words, then ta1 defined: one click adds, and the page stays with its Next bar.
+                text = page.get_by_role("textbox", name="Question text", exact=True)
+                text.fill("<p>Triple \\(x\\).</p>" + text.input_value())
+                page.keyboard.press("Tab")
+                expect(page.locator(".next-head__say")).to_contain_text("ta1 isn't defined yet", timeout=15_000)
+                page.get_by_role("textbox", name="Question variables", exact=True).fill("ta1: 3*x;")
+                page.keyboard.press("Tab")
+                expect(add).to_be_enabled(timeout=15_000)
+                add.click()
+                bar = page.locator("main#main .next-bar")
+                expect(bar).to_contain_text("Done. In your bank as version 1.", timeout=30_000)
+                expect(page).to_have_url(re.compile(r"/edit/"))
+                # Its name as typed: the file name drops "a", the question's name doesn't.
+                expect(page.get_by_role("heading", level=1)).to_have_text("Triple a number")
+                expect(main.locator(".btn--primary:visible")).to_have_count(1)
+                expect(bar.get_by_role("button", name="Download for Moodle")).to_be_visible()
+                run.shot("hand-added")
+                page.get_by_role("link", name="Done editing").click()
+                expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/new(\?|$)"))
+                run.errors[:] = [e for e in run.errors if "422" not in e]  # the TAns-less build is refused on purpose
+            run.check("blank form opens calm; an empty question can't be added", blank_form_calm)
+
+            def blank_leave_saves():
+                # Regression (S3): on a new question, the leave dialog's Save draft saved but never left.
+                page.goto(base + "/banks/Stand-in%20bank/new")
+                page.get_by_role("radio", name=re.compile("Write it myself")).click()
+                page.get_by_label("Question name").fill("Halve a number")
+                page.get_by_role("button", name="Open the form").click()
+                expect(page.locator(".editor-head .badge")).to_have_text("New · not saved yet", timeout=15_000)
+                text = page.get_by_role("textbox", name="Question text", exact=True)
+                text.fill("<p>Halve 8.</p>" + text.input_value())
+                text.press("Tab")
+                page.get_by_role("link", name="Done editing").click()
+                page.get_by_role("dialog").get_by_role("button", name="Save draft").click()
+                expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/new(\?|$)"), timeout=30_000)
+                expect(page.get_by_role("dialog")).to_have_count(0)
+            run.check("editor: Done editing › Save draft on a new question saves it and leaves", blank_leave_saves)
+
+            # --- Requests and drafts (issue #5): the stand-in GitHub's issues, read and acted on by hand ---
+            def requests_list():
+                page.goto(base + "/banks/Stand-in%20bank")
+                # Issues is To do's second tab (docs/ui_restructure.md 2.1).
+                places().get_by_role("link", name=re.compile("^To do")).click()
+                area_tabs("To do").get_by_role("link", name=re.compile("^Issues")).click()
+                expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/requests$"))
+                parent = page.locator("tr", has=page.get_by_role("link", name="We need 5 questions on eigenvalues"))
+                expect(parent).to_contain_text("0 of 2 sub-issues done", timeout=15_000)
+                # Where the issues live, said in the heading and on each row (Michele, 2026-11-01).
+                expect(page.locator(".todo-head")).to_contain_text("from GitHub")
+                expect(parent.get_by_role("link", name=re.compile(r"^#\d+ on GitHub"))).to_have_attribute("target", "_blank")
+                taken = page.locator("tr.subrow", has=page.get_by_role("link", name="Eigenvalues of a 2x2 matrix"))
+                expect(taken).to_contain_text("anna-standin is working on it")
+                # Issue #39: work is handed out from the list, and a new issue can say who it is for.
+                expect(parent.get_by_role("button", name="Assign")).to_be_visible()
+                page.get_by_role("button", name="New issue").click()
+                expect(page.get_by_label("For whom")).to_be_visible(timeout=15_000)
+                page.get_by_label("What's needed, in a line").fill("Questions on the dot product")
+                page.get_by_role("button", name="Create the issue").click()
+                expect(page.get_by_role("link", name="Questions on the dot product")).to_be_visible(timeout=15_000)
+                run.shot("requests")
+                if args.axe:
+                    run.axe("requests")
+            run.check("requests: the bank's issues with who is on them, sub-requests nested, New request", requests_list)
+
+            def a_request():
+                page.get_by_role("link", name="We need 5 questions on eigenvalues").click()
+                expect(page.get_by_role("heading", level=1)).to_have_text("We need 5 questions on eigenvalues", timeout=15_000)
+                expect(page.get_by_text("Nobody is working on this yet.")).to_be_visible()
+                # Its drafts are the open ones only: a question made for it may be in the bank already (walk V14).
+                expect(page.get_by_role("region", name="Drafts")).to_contain_text("No open drafts. Start working on this")
+                expect(page.get_by_role("link", name=re.compile("Diagonalise a symmetric 3x3 matrix"))).to_be_visible()
+                page.get_by_label("Add a comment").fill("I'll take the 3x3 one.")
+                page.get_by_role("button", name="Comment", exact=True).click()
+                expect(page.get_by_role("article", name="Comment by you-standin")).to_contain_text("I'll take the 3x3 one.", timeout=15_000)
+                page.get_by_role("button", name="Assign").click()
+                page.get_by_role("menuitemradio", name="luca-standin").click()
+                expect(page.locator(".flag-strip")).to_contain_text("luca-standin is working on it", timeout=15_000)
+                expect(page.get_by_role("button", name="Continue anyway")).to_be_visible()
+                run.shot("request")
+                if args.axe:
+                    run.axe("request")
+            run.check("a request: comment, assign someone, their soft flag", a_request)
+
+            def start_by_hand():
+                page.get_by_role("link", name=re.compile("Diagonalise a symmetric 3x3 matrix")).click()
+                expect(page.get_by_role("heading", level=1)).to_have_text("Diagonalise a symmetric 3x3 matrix", timeout=15_000)
+                page.get_by_role("button", name="Start working on this").click()
+                dialog = page.get_by_role("dialog")
+                # Nothing preselected (walk 2026-10-30: a fix became a new question by default): Start waits for a choice.
+                expect(dialog.get_by_role("button", name="Start working on it")).to_be_disabled()
+                dialog.get_by_role("radio", name=re.compile("A new question")).check()
+                expect(dialog.get_by_label("Its name")).to_have_value("Diagonalise a symmetric 3x3 matrix")
+                dialog.get_by_role("radio", name=re.compile("Myself, in the editor")).check()
+                run.shot("start-working")
+                dialog.get_by_role("button", name="Start working on it").click()
+                expect(page).to_have_url(re.compile(r"/new/write\?.*draft="), timeout=30_000)
+                expect(page.locator("#sec-in-ans1")).to_be_visible(timeout=15_000)
+                page.get_by_label("Model answer", exact=True).fill("3")
+                page.keyboard.press("Tab")
+                page.get_by_role("button", name="Node 1: open its form").click()
+                page.get_by_label("TAns", exact=True).fill("3")
+                page.keyboard.press("Tab")
+                # Words before the answer box: since 2026-10-30 a question with no text can't go in the bank,
+                # and this draft is added later ("in progress: … Add to bank").
+                text = page.get_by_role("textbox", name="Question text", exact=True)
+                text.fill("<p>How many distinct eigenvalues can a symmetric 3x3 matrix have at most?</p>" + text.input_value())
+                page.keyboard.press("Tab")
+                expect(page.locator(".build-chip--ok")).to_be_visible(timeout=15_000)
+                page.get_by_role("button", name="Save draft").click()
+                expect(page).to_have_url(re.compile(r"/edit/"), timeout=30_000)
+                run.errors[:] = [e for e in run.errors if "422" not in e]
+                page.goto(base + "/banks/Stand-in%20bank/drafts")
+                # The issue by its title once the issues are read (team run 4), "Issue #N" until then.
+                row = page.locator("tr", has=page.get_by_role("link", name=re.compile(r"^(Issue #\d+|#\d+ Diagonalise.*)$")))
+                expect(row).to_have_count(1, timeout=15_000)
+                expect(row).to_contain_text("You are working on it")
+                run.shot("drafts")
+                if args.axe:
+                    run.axe("drafts")
+            run.check("start working by hand: assigned, the draft tied to the issue, saved into it, listed in In progress", start_by_hand)
+
+            def start_with_the_ai_author():
+                page.goto(base + "/banks/Stand-in%20bank/requests")
+                page.locator("tr", has=page.get_by_role("link", name="Questions on the dot product")).get_by_role(
+                    "button", name="Start working on this").click()
+                dialog = page.get_by_role("dialog")
+                dialog.get_by_role("radio", name=re.compile("A new question")).check()
+                # An issue asking for several questions doesn't name its draft (issue #41): the person names it,
+                # and Start waits for that (team run 4: "Question for #2" went through before cai could change it).
+                expect(dialog.get_by_label("Its name")).to_have_value("")
+                expect(dialog.get_by_role("button", name="Start working on it")).to_be_disabled()
+                dialog.get_by_label("Its name").fill("Dot product of two vectors")
+                dialog.get_by_role("button", name="Start working on it").click()
+                expect(page).to_have_url(re.compile(r"/ai/"), timeout=30_000)
+                expect(page.locator(".msg--you").last).to_contain_text("Questions on the dot product", timeout=15_000)
+                expect(page.locator(".qtitle-row")).to_contain_text(re.compile(r"For issue #\d+"))
+                end_the_run()
+                expect(page.locator(".run-pill")).to_have_count(0, timeout=15_000)
+            run.check("start working with the AI author: the Planner opens on the draft with the request first", start_with_the_ai_author)
+
+            def close_and_reopen():
+                page.goto(base + "/banks/Stand-in%20bank/requests")
+                page.get_by_role("link", name="Sum of two integers: say why a wrong answer is wrong").click()
+                page.get_by_role("button", name="Close…").click()
+                page.get_by_role("menuitem", name=re.compile("Close: done")).click()
+                expect(page.get_by_text("Closed: done")).to_be_visible(timeout=15_000)
+                page.get_by_role("link", name="Back to Issues").click()
+                page.get_by_role("button", name="Closed").click()
+                expect(page.get_by_role("link", name="Sum of two integers: say why a wrong answer is wrong")).to_be_visible(timeout=15_000)
+            run.check("a request closed as done shows under Closed", close_and_reopen)
+
+            def run_as_batch_from_the_row():
+                # docs/ui_restructure.md 8.8: an issue with two or more open sub-issues offers Run as a batch on its
+                # row, and one click lands on "Start with N questions" (making it only reads the issue from GitHub).
+                page.goto(base + "/banks/Stand-in%20bank/requests")
+                row = page.locator("tr", has=page.get_by_role("link", name="We need 5 questions on eigenvalues"))
+                row.get_by_role("button", name="Run as a batch").click()
+                expect(page).to_have_url(re.compile(r"/requests/\d+/batch$"), timeout=30_000)
+                start = page.get_by_role("button", name=re.compile(r"^Start with 2 questions"))
+                expect(start).to_be_visible(timeout=15_000)
+                run.shot("batch-ready")
+                # A category no question could go in is refused before Start (the walk round, 2026-10-30: the
+                # batch started, every question failed, and it ended as "Done").
+                where = page.get_by_label("Where new questions go")
+                where.fill("linear algebra")
+                expect(page.locator("#batch-category-error")).to_contain_text("can't be a folder name")
+                expect(start).to_be_disabled()
+                where.fill("linear-algebra")
+                expect(page.locator("#batch-category-error")).to_have_count(0)
+                expect(start).to_be_enabled()
+                # Abandon is folded under More, not a red section (docs/ui_restructure.md 5).
+                abandon = page.get_by_role("button", name="Abandon the batch…")
+                expect(abandon).to_be_hidden()
+                page.locator("main details.more-section > summary").click()
+                expect(abandon).to_be_visible()
+                expect(abandon).not_to_have_class(re.compile(r"btn--danger"))
+                # The column is the orchestrator's only while the tab's chat is this batch's orchestrator.
+                expect(page.locator("main .chat-host-col")).to_have_count(0)
+                page.goto(base + "/banks/Stand-in%20bank/requests")
+                row = page.locator("tr", has=page.get_by_role("link", name="We need 5 questions on eigenvalues"))
+                expect(row.get_by_role("link", name="Open the batch")).to_be_visible(timeout=15_000)
+            run.check("Run as a batch from the row", run_as_batch_from_the_row)
+
+            # --- The chat with the agents on every page (issue #6, part A), on the stand-in's
+            # scripted Concierge (it echoes, and says how many interface notes came in front of the message) ---
+            def chat_open_and_send():
+                page.goto(base + "/banks/Stand-in%20bank")
+                # Open by default (Michele, 2026-10-13): no earlier check hides it, so it is open here unasked.
+                # (The Chat button opening it again is checked by Hide and Show, below.)
+                dock = page.locator(".chat-dock")
+                expect(dock).to_be_visible()
+                # Beside the page, never over it: the page narrows.
+                main_box, dock_box = page.locator("main").bounding_box(), dock.bounding_box()
+                assert main_box["x"] + main_box["width"] <= dock_box["x"] + 1, (main_box, dock_box)
+                # A fresh conversation, so these checks read only their own messages.
+                # New chat is a button in sight (2026-10-23), not only in the menu.
+                dock.locator(".assistant__head").get_by_role("button", name="New chat").click()
+                expect(dock.get_by_text("Ask me to write a question, change one, make a quiz, or find something in your bank.")).to_be_visible()
+                box = dock.get_by_label("Message to the Guide")
+                # Shift+Enter is a new line; Enter sends (Michele, 2026-10-13, chat/enterKey.ts).
+                box.fill("Which questions")
+                box.press("Shift+Enter")
+                box.press_sequentially("need work?")
+                expect(box).to_have_value("Which questions\nneed work?")
+                box.fill("Which questions need work?")
+                box.press("Enter")
+                expect(dock.locator(".msg--you").last).to_contain_text("Which questions need work?", timeout=15_000)
+                # While it works, before any thinking text: the box shows, with the time taken. Found by its
+                # live label, not its words: since 2026-10-23 the label is the run's status line when there
+                # is one ("Concierge is reading…"), "is thinking" only otherwise.
+                thinking = dock.locator(".msg", has=page.locator(".thinking-live__label"))
+                expect(thinking).to_contain_text("Its thinking shows here as it comes", timeout=15_000)
+                expect(thinking.locator(".run-pill__time")).to_have_text(re.compile(r"^\d+:\d\d$"))
+                run.shot("chat-thinking")
+                expect(dock.locator(".msg", has_text="You said: Which questions need work?")).to_be_visible(timeout=15_000)
+                expect(thinking).to_have_count(0)
+                # The bar's words since the UI restructure (the page sends its place and label).
+                expect(dock.locator(".chat-sees")).to_contain_text("Questions, Stand-in bank")
+                run.shot("chat-bank")
+                if args.axe:
+                    run.axe("chat-bank")
+            run.check("chat: open by default on the bank page, a message to the Concierge", chat_open_and_send)
+
+            def chat_follows_the_pages():
+                page.locator("[data-kept='chat']").evaluate("n => { n.__mark = 'kept'; }")
+                pick("Sum of two integers")
+                expect(page.get_by_role("heading", level=1)).to_have_text("Sum of two integers")
+                dock = page.locator(".chat-dock")
+                expect(dock.locator(".chat-sees")).to_contain_text("Sum of two integers")
+                assert page.locator("[data-kept='chat']").evaluate("n => n.__mark ?? null") == "kept", "the chat was drawn again on the page change"
+                expect(dock.locator(".msg--you").last).to_contain_text("Which questions need work?")
+                # The next message carries what is on screen: the stand-in Concierge says it was told.
+                dock.get_by_label("Message to the Guide").fill("Is this one fine?")
+                dock.get_by_role("button", name="Send", exact=True).click()
+                expect(dock.locator(".msg", has_text="You said: Is this one fine? (The interface told me 1 thing(s) first.)")).to_be_visible(timeout=15_000)
+                run.shot("chat-question")
+            run.check("chat: the panel survives a page change, Sees: follows the page, the note goes with the message", chat_follows_the_pages)
+
+            def chat_hide_and_show():
+                full = page.locator(".chat-dock:not(.chat-dock--rail)")
+                full.get_by_label("Message to the Guide").fill("half a thought")
+                page.locator("[data-kept='chat']").evaluate("n => { n.__mark = 'kept'; }")
+                # On Questions the X folds the chat to the rail (2026-10-31), which says the Concierge waits for you.
+                full.get_by_role("button", name="Narrow the chat").click()
+                expect(page.locator(".chat-rail.is-waiting")).to_be_visible()
+                page.locator(".chat-rail").click()
+                expect(full).to_be_visible()
+                assert page.locator("[data-kept='chat']").evaluate("n => n.__mark ?? null") == "kept", "the rail drew the chat again"
+                expect(full.get_by_label("Message to the Guide")).to_have_value("half a thought")
+                # The top bar's Chat hides it altogether: no rail, a dot on the button while it waits.
+                page.get_by_role("button", name=re.compile("^Chat")).click()
+                expect(page.locator(".chat-dock")).to_have_count(0)
+                expect(page.locator(".chat-toggle__dot")).to_be_visible()  # the Concierge waits for you
+                page.get_by_role("button", name=re.compile("^Chat")).click()
+                expect(full).to_be_visible()
+                assert page.locator("[data-kept='chat']").evaluate("n => n.__mark ?? null") == "kept", "Hide and Show drew the chat again"
+                expect(full.get_by_label("Message to the Guide")).to_have_value("half a thought")
+                full.get_by_label("Message to the Guide").fill("")
+            run.check("chat: the rail and Hide keep the same panel, the text being typed, and the dot while it waits", chat_hide_and_show)
+
+            def chat_in_own_window():
+                # Issue #18: the same chat moves into a window of its own and back, not a copy.
+                dock = page.locator(".chat-dock")
+                dock.get_by_label("Message to the Guide").fill("typed before the move")
+                page.locator("[data-kept='chat']").evaluate("n => { n.__mark = 'kept'; }")
+                with page.expect_popup() as opened:
+                    dock.get_by_role("button", name="Open the chat in its own window").click()
+                win = opened.value
+                box = win.get_by_label("Message to the Guide")
+                expect(box).to_have_value("typed before the move")
+                assert win.locator("[data-kept='chat']").evaluate("n => n.__mark ?? null") == "kept", "the chat was drawn again in its window"
+                expect(win).to_have_title("Chat · Stand-in bank")
+                # The page takes the whole width; a line floats in the corner; Chat is still on.
+                expect(page.get_by_text("The chat is in its own window.")).to_be_visible()
+                main_box = page.locator("main").bounding_box()
+                assert main_box["width"] > 1400, main_box
+                expect(page.get_by_role("button", name=re.compile("^Chat"))).to_have_attribute("aria-pressed", "true")
+                run.shot("chat-own-window-page")
+                if shots:
+                    win.screenshot(path=str(shots / "chat-own-window.png"))
+                # Sending from the window; the menu closes on a click elsewhere in the window.
+                box.fill("Sent from the window")
+                box.press("Enter")
+                expect(win.locator(".msg", has_text="You said: Sent from the window")).to_be_visible(timeout=15_000)
+                win.get_by_role("button", name="Conversations").click()
+                expect(win.get_by_role("menuitem", name="Past conversations")).to_be_visible()
+                box.click()  # elsewhere in the window (the head's New chat moved the menu over the log's corner)
+                expect(win.get_by_role("menu")).to_have_count(0)
+                # The app's page changes; the chat in the window follows what is on screen.
+                page.locator(".brand").click()
+                pick("Sum of two integers")
+                expect(win.locator(".chat-sees")).to_contain_text("Sum of two integers")
+                # Back into the app: the window closes, the same chat is in the dock with the text typed.
+                box.fill("typed in the window")
+                win.get_by_role("button", name="Back into the app").click()
+                expect(page.locator(".chat-dock .assistant")).to_be_visible()
+                assert win.is_closed(), "Back into the app left the window open"
+                expect(page.locator(".chat-dock").get_by_label("Message to the Guide")).to_have_value("typed in the window")
+                assert page.locator("[data-kept='chat']").evaluate("n => n.__mark ?? null") == "kept", "the chat was drawn again on its way back"
+                # Closing the window also brings it back. Reopened at once on purpose: the first
+                # window's watcher (every 0.5 s) once closed the next window (shell/Keep.tsx, bringBack's `from`).
+                with page.expect_popup() as opened:
+                    page.locator(".chat-dock").get_by_role("button", name="Open the chat in its own window").click()
+                win = opened.value
+                expect(win.get_by_label("Message to the Guide")).to_be_visible()
+                win.close()
+                expect(page.locator(".chat-dock").get_by_label("Message to the Guide")).to_have_value("typed in the window")
+                expect(page.get_by_text("The chat is in its own window.")).to_have_count(0)
+                page.locator(".chat-dock").get_by_label("Message to the Guide").fill("")
+            run.check("chat: its own window, the same chat moved there and back (issue #18)", chat_in_own_window)
+
+            def chat_quiet_through_reconnections():
+                # The server closes each events stream on purpose (every STANDIN_STREAM_SECONDS here,
+                # 5 minutes for real) and the browser reopens it within a second: that routine gap is
+                # never "Reconnecting", even with no event coming (the Concierge waits; an agent thinks).
+                dock = page.locator(".chat-dock")
+                expect(dock.locator(".msg--you").last).to_be_visible()
+                banner = page.get_by_text("Reconnecting to the server")
+                deadline = time.time() + 2.5 * STANDIN_STREAM_SECONDS
+                while time.time() < deadline:
+                    assert banner.count() == 0, "a routine reconnection showed Reconnecting"
+                    page.wait_for_timeout(200)
+            run.check("chat: no Reconnecting through the server's routine reconnections", chat_quiet_through_reconnections)
+
+            def chat_after_reload():
+                page.reload()
+                dock = page.locator(".chat-dock")
+                expect(dock).to_be_visible()  # open stays open
+                expect(dock.locator(".msg--you").first).to_contain_text("Which questions need work?", timeout=15_000)
+                expect(dock.locator(".msg", has_text="You said: Is this one fine?")).to_be_visible(timeout=15_000)
+                dock.get_by_role("button", name="Conversations").click()
+                expect(page.get_by_role("menuitem", name="New chat")).to_have_count(0)   # New chat is in the head only
+                page.get_by_role("menuitem", name="Past conversations").click()
+                past = dock.get_by_role("region", name="Past conversations")
+                expect(past.get_by_role("button", name=re.compile("Which questions need work"))).to_be_visible(timeout=15_000)
+                past.get_by_role("button", name="Back").click()
+                expect(dock.locator(".msg--you").first).to_be_visible()
+                # The app opened anew (a new tab: nothing remembered) starts as the rail, with an empty
+                # chat behind it, not inside the newest conversation nor on the list of past ones
+                # (Michele, 2026-10-31; the list first was 2026-10-23's); the list is one menu away.
+                # A running one would open by itself (its Stop in sight): end the Concierge's sitting first.
+                end_the_run()
+                expect(page.locator(".run-pill")).to_have_count(0, timeout=15_000)
+                fresh = context.new_page()
+                fresh.goto(base + "/banks/Stand-in%20empty%20bank")
+                expect(fresh.locator(".chat-rail")).to_be_visible(timeout=15_000)
+                # "Tell the chat what you need" opens the chat in full, the cursor in its box (S1's note 5).
+                fresh.get_by_role("region", name="Your first question").get_by_role("button", name="Tell the chat what you need").click()
+                expect(fresh.locator(".chat-past")).to_have_count(0)
+                expect(fresh.locator("#composer")).to_be_focused()
+                # Opened in full, it stays so on the next page of this sitting of the app.
+                fresh.goto(base + "/banks/Stand-in%20bank")
+                expect(fresh.locator(".chat-rail")).to_have_count(0)
+                expect(fresh.locator(".chat-dock .msg--you")).to_have_count(0)
+                fresh.locator(".chat-dock").get_by_role("button", name="Conversations").click()
+                fresh.get_by_role("menuitem", name="Past conversations").click()
+                listed = fresh.locator(".chat-dock").get_by_role("region", name="Past conversations")
+                listed.get_by_role("button", name=re.compile("Which questions need work")).first.click()
+                expect(fresh.locator(".chat-dock .msg--you").first).to_contain_text("Which questions need work?", timeout=15_000)
+                fresh.close()
+            run.check("chat: a reload comes back to the same conversation; Past conversations lists it; a new start is the rail", chat_after_reload)
+
+            # --- Remembering (issue #13): the stand-in Concierge calls the real remember_rule; the
+            # chat shows the notice, See rules opens the layer, Undo puts it back. ---
+            def chat_remember():
+                page.goto(base + "/banks/Stand-in%20bank")
+                dock = page.locator(".chat-dock")
+                box = dock.get_by_label("Message to the Guide")
+                box.fill("remember: Show every step of the worked solution.")
+                box.press("Enter")
+                notice = dock.locator(".rule-notice")
+                expect(notice).to_contain_text("Saved to My rules: Show every step of the worked solution.", timeout=20_000)
+                run.shot("chat-rule-saved")
+                notice.get_by_role("link", name="See rules").click()
+                expect(page.get_by_role("textbox", name="My rules")).to_have_value(
+                    re.compile("Show every step of the worked solution"), timeout=15_000)
+                page.locator(".chat-dock .rule-notice").get_by_role("button", name="Undo").click()
+                expect(page.locator(".chat-dock .rule-notice")).to_contain_text("Undone", timeout=15_000)
+                page.reload()
+                expect(page.get_by_role("textbox", name="My rules")).not_to_have_value(
+                    re.compile("Show every step"), timeout=15_000)
+            run.check("chat: an assistant saves a rule, the notice opens it, Undo puts it back", chat_remember)
+
+            # --- The agents move the screen when asked (issue #6 point 2, 2026-10-22): any page, back;
+            # the stand-in Concierge's "show: {...}" calls the real show_page tool. ---
+            def chat_moves_the_screen():
+                page.goto(base + "/banks/Stand-in%20bank")
+                dock = page.locator(".chat-dock")
+                box = dock.get_by_label("Message to the Guide")
+
+                def ask(target, url):
+                    # Send waits for the answer: the screen can move before the turn ends, and an Enter
+                    # pressed then is dropped (the flaky failure of 2026-10-30).
+                    expect(dock.get_by_role("button", name="Send")).to_be_enabled(timeout=20_000)
+                    box.fill("show: " + target)
+                    box.press("Enter")
+                    expect(page).to_have_url(re.compile(url), timeout=20_000)
+
+                ask('{"page": "drafts"}', r"/banks/Stand-in%20bank/drafts$")
+                expect(dock.get_by_text("Showing To do › In progress")).to_be_visible()
+                ask('{"page": "settings", "section": "banks"}', r"/settings/banks$")
+                ask('{"page": "question", "bank_name": "Stand-in bank", '
+                    '"relative_path": "algebra/sum_of_two_integers/sum_of_two_integers.xml"}',
+                    r"/questions/algebra/sum_of_two_integers/sum_of_two_integers\.xml$")
+                ask('{"page": "back"}', r"/settings/banks$")
+                # A name the bank doesn't have: the agent hears why, the screen stays.
+                expect(dock.get_by_role("button", name="Send")).to_be_enabled(timeout=20_000)
+                box.fill('show: {"page": "question", "bank_name": "Stand-in bank", "relative_path": "nope.xml"}')
+                box.press("Enter")
+                expect(dock.locator(".msg").last).to_contain_text("no question at 'nope.xml'", timeout=20_000)
+                expect(page).to_have_url(re.compile(r"/settings/banks$"))
+                # A reload doesn't follow the earlier moves again.
+                page.goto(base + "/banks/Stand-in%20bank/materials")
+                page.wait_for_timeout(3000)
+                expect(page).to_have_url(re.compile(r"/materials$"))
+            run.check("chat: an agent moves the screen to any page and back, when asked (issue #6)", chat_moves_the_screen)
+
+            def widths_adjustable():
+                # The chat's and the editor preview's widths (2026-10-23): dragged, remembered, Home resets.
+                page.goto(base + "/banks/Stand-in%20bank")
+                dock = page.locator(".chat-dock")
+                before = dock.bounding_box()["width"]
+                handle = page.get_by_role("separator", name="Chat width")
+                # A screen reader hears the width and its limits (the walk round, 2026-10-30).
+                assert abs(int(handle.get_attribute("aria-valuenow")) - before) < 3, handle.get_attribute("aria-valuenow")
+                assert handle.get_attribute("aria-valuemin") == "300" and int(handle.get_attribute("aria-valuemax")) > 300
+                box = handle.bounding_box()
+                page.mouse.move(box["x"] + 5, box["y"] + 200)
+                page.mouse.down()
+                page.mouse.move(box["x"] - 150, box["y"] + 200, steps=5)
+                page.mouse.up()
+                wider = dock.bounding_box()["width"]
+                assert wider > before + 100, (before, wider)
+                page.wait_for_timeout(200)  # the handle's number follows the panel's new width
+                assert abs(int(handle.get_attribute("aria-valuenow")) - wider) < 2, (handle.get_attribute("aria-valuenow"), wider)
+                page.reload()
+                expect(page.locator(".chat-dock")).to_be_visible()
+                assert abs(page.locator(".chat-dock").bounding_box()["width"] - wider) < 3, "the width is remembered"
+                page.get_by_role("separator", name="Chat width").focus()
+                page.keyboard.press("Home")
+                assert abs(page.locator(".chat-dock").bounding_box()["width"] - before) < 3, "Home goes back to the usual width"
+                page.goto(base + "/banks/Stand-in%20bank/edit/algebra/expand_a_square/expand_a_square.xml")
+                side = page.locator(".editor__side")
+                expect(side).to_be_visible(timeout=15_000)
+                start = side.bounding_box()["width"]
+                page.get_by_role("separator", name="Preview width").focus()
+                for _ in range(4):
+                    page.keyboard.press("ArrowLeft")
+                assert side.bounding_box()["width"] > start + 60, (start, side.bounding_box()["width"])
+                page.keyboard.press("Home")
+            run.check("chat and preview: their widths can be changed, and are remembered", widths_adjustable)
+
+            def in_progress_link():
+                # One In progress (2026-10-23): To do's first tab, no second button in the top bar (nor Agents).
+                page.goto(base + "/banks/Stand-in%20bank")
+                top = page.locator(".topbar")
+                expect(top.get_by_role("link", name="In progress")).to_have_count(0)
+                expect(top.get_by_role("link", name="Agents")).to_have_count(0)
+                places().get_by_role("link", name=re.compile("^To do")).click()
+                expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/drafts$"))
+                expect(area_tabs("To do").get_by_role("link", name=re.compile("^In progress"))).to_have_attribute("aria-current", "page")
+                expect(page.locator("tbody").get_by_role("link", name="See it").first).to_be_visible(timeout=15_000)
+                run.shot("in-progress")
+            run.check("In progress: To do's tab, not a second button in the top bar", in_progress_link)
+
+            def lists_follow_github_and_lead_back_to_a_batch():
+                # Michele, 2026-10-28: a batch made its issues and drafts on the server, out of the page's
+                # sight; In progress and Issues showed what they first read until the app was closed, and
+                # nothing led back to the batch's page. Here the issues are made past the page (its API
+                # straight), and the tabs are moved between inside the app, never reloaded.
+                api = base + "/api/banks/Stand-in%20bank/requests"
+                nav = area_tabs("To do")
+                page.goto(base + "/banks/Stand-in%20bank/requests")
+                expect(page.locator("main")).not_to_contain_text("Two questions, as a batch", timeout=15_000)
+                parent = page.request.post(api, data={"title": "Two questions, as a batch"}).json()["number"]
+                for title in ("Batch question one", "Batch question two"):
+                    page.request.post(api, data={"title": title, "parent": parent})
+                assert page.request.post(f"{api}/{parent}/batch").ok
+                page.wait_for_timeout(5500)  # past FRESH_MS (work/workData.ts)
+                nav.get_by_role("link", name=re.compile("^In progress")).click()
+                batches = page.get_by_role("region", name="Batches")
+                expect(batches.get_by_role("link", name="Two questions, as a batch")).to_be_visible(timeout=15_000)
+                nav.get_by_role("link", name=re.compile("^Issues")).click()
+                expect(page.get_by_role("link", name="Two questions, as a batch")).to_be_visible(timeout=15_000)
+                nav.get_by_role("link", name=re.compile("^In progress")).click()
+                page.get_by_role("region", name="Batches").get_by_role("link", name="Two questions, as a batch").click()
+                expect(page).to_have_url(re.compile(rf"/requests/{parent}/batch$"))
+            run.check("In progress and Issues read GitHub again when shown; a batch still going leads back to its page",
+                      lists_follow_github_and_lead_back_to_a_batch)
+
+            # --- Step 8 (issue #13): the stand-in Concierge calls the real edit_instructions on the
+            # person's own copy of a part; the Agents page open beside it follows; Undo puts it back. ---
+            def chat_edit_instructions():
+                page.goto(base + "/agents?agent=planner&part=planner%2F3_talk.md")
+                talk = page.get_by_role("textbox", name="Talk")
+                expect(talk).to_have_value(re.compile("Never use the user's name"), timeout=15_000)
+                box = page.locator(".chat-dock").get_by_label("Message to the Guide")
+                box.fill("instructions: planner/3_talk.md | Never use the user's name. | Use the user's first name.")
+                box.press("Enter")
+                notice = page.locator(".chat-dock .rule-notice").filter(has_text="Changed your copy of Planner: Talk")
+                expect(notice).to_be_visible(timeout=20_000)
+                expect(talk).to_have_value(re.compile("Use the user's first name"), timeout=15_000)
+                expect(page.get_by_text("Your copy", exact=True)).to_be_visible()
+                notice.get_by_role("button", name="Undo").click()
+                expect(notice).to_contain_text("Undone", timeout=15_000)
+                page.reload()
+                expect(page.get_by_role("textbox", name="Talk")).to_have_value(re.compile("Never use the user's name"), timeout=15_000)
+            run.check("chat: an assistant changes your copy of a part, the page follows, Undo puts it back", chat_edit_instructions)
+
+            # The Rules page open while the assistant saves from the chat: the page follows,
+            # keeps what the person is typing, and its Save never wipes the assistant's rule.
+            def rules_follow_the_chat():
+                page.goto(base + "/banks/Stand-in%20bank/rules?layer=mine")
+                mine = page.get_by_role("textbox", name="My rules")
+                expect(mine).to_be_visible(timeout=15_000)
+                box = page.locator(".chat-dock").get_by_label("Message to the Guide")
+                box.fill("remember: Number the steps of the solution.")
+                box.press("Enter")
+                expect(mine).to_have_value(re.compile("Number the steps of the solution"), timeout=20_000)
+                mine.fill("Typed on the page.")
+                box.fill("remember: Keep the feedback short.")
+                # Save only after the page has read the layers again (the chat's save makes it): that is
+                # when Save used to send the new rule as what it opened, and the typed text replaced it.
+                # Without this wait the check raced the read and passed or failed by luck (build 1).
+                reread = lambda r: r.request.method == "GET" and r.url.endswith("/rules")  # noqa: E731
+                with page.expect_response(reread, timeout=20_000):
+                    box.press("Enter")
+                expect(page.locator(".chat-dock .rule-notice").last).to_contain_text("Keep the feedback short", timeout=20_000)
+                expect(mine).to_have_value("Typed on the page.")
+                page.get_by_role("button", name="Save", exact=True).click()
+                expect(page.locator(".field-error")).to_contain_text("an assistant may have saved one", timeout=15_000)
+                # The refusal is this check's point: the browser logs its 409 as an error. Only that one is expected.
+                run.errors[:] = [e for e in run.errors if "status of 409" not in e]
+            run.check("rules: the page follows the chat's saves, keeps what you type, never saves over them", rules_follow_the_chat)
+
+            # --- Reports (issue #13 milestone 3): the stand-in Concierge calls the real report_problem on the
+            # stand-in's GitHub; filed by default, the chat shows its number and link, Close it closes it. ---
+            def chat_report():
+                page.goto(base + "/banks/Stand-in%20bank")
+                box = page.locator(".chat-dock").get_by_label("Message to the Guide")
+                box.fill("report: The preview loses the plot after Start again")
+                box.press("Enter")
+                row = page.locator(".chat-dock .rule-notice", has_text="Reported to the project as")
+                expect(row).to_contain_text("The preview loses the plot after Start again", timeout=20_000)
+                expect(row.get_by_role("link", name=re.compile(r"^#9\d\d$"))).to_have_attribute("href", re.compile(r"/issues/9\d\d$"))
+                run.shot("chat-report-filed")
+                row.get_by_role("button", name="Close it").click()
+                expect(row).to_contain_text("(closed)", timeout=15_000)
+            run.check("chat: a problem reported to the project by default, its link, Close it", chat_report)
+
+            # --- The plan editor (issue #6 part B): a question's plan by hand, and following the Planner ---
+            def plan_none():
+                page.goto(base + "/banks/Stand-in%20bank/plan/algebra/sum_of_two_integers/sum_of_two_integers.xml")
+                expect(page.get_by_text("This question has no plan")).to_be_visible(timeout=15_000)
+                expect(page.locator("main .btn--primary")).to_have_text(["Plan it with the AI"])
+                expect(page.locator(".next-head").get_by_role("link", name="Plan it with the AI")).to_have_attribute(
+                    "href", re.compile(r"/new\?change="))
+            run.check("plan: no plan offers Plan it with the AI", plan_none)
+
+            def plan_by_hand():
+                page.goto(base + "/banks/Stand-in%20bank")
+                pick("Derivative of a polynomial")
+                # Its plan is in the question's "..." menu now.
+                page.get_by_role("button", name="More for this question").click()
+                page.get_by_role("menuitem", name="Its plan").click()
+                expect(page).to_have_url(re.compile(r"/plan/calculus/derivatives/derivative_of_a_polynomial/derivative_of_a_polynomial\.xml$"))
+                expect(page.get_by_role("heading", level=1)).to_have_text("Derivative of a polynomial")
+                expect(page.locator(".plan-page .ed-sec")).to_have_count(8)
+                expect(page.locator(".editor-head .badge")).to_have_text("In your bank")
+                titles = [t.strip() for t in page.locator(".ed-sec__title").all_inner_texts()]
+                assert titles[:4] == ["What it's for", "How it's built", "What changes", "How it's marked"], titles
+                page.locator(".ed-sec", has=page.locator(".ed-sec__title", has_text="What changes")).locator("summary").click()
+                box = page.get_by_role("textbox", name="What changes", exact=True)
+                box.fill(box.input_value().replace("2 to 5", "2 to 9"))
+                expect(page.locator(".editor-head .badge")).to_have_text("Your edit · not saved yet")
+                expect(page.locator(".chat-dock .chat-sees")).to_contain_text("Derivative of a polynomial, its plan, not saved")
+                run.shot("plan-editing")
+                if args.axe:
+                    run.axe("plan")
+                page.get_by_role("button", name="Save", exact=True).click()
+                expect(page.locator(".editor-head .next-bar")).to_contain_text("Saved on the draft.", timeout=30_000)
+                expect(page.locator(".editor-head .next-bar").get_by_role("button", name="Build it with the AI")).to_be_visible()
+                expect(page).to_have_url(re.compile(r"\?branch="))  # the bank's plan saved: a draft now
+                expect(page.locator(".editor-head .badge")).to_have_text("On the draft · not in your bank yet")
+                page.reload()
+                page.locator(".ed-sec", has=page.locator(".ed-sec__title", has_text="What changes")).locator("summary").click()
+                expect(page.get_by_role("textbox", name="What changes", exact=True)).to_have_value(re.compile("2 to 9"))
+            run.check("plan: a question's plan as sections, edited, saved as a draft", plan_by_hand)
+
+            def plan_follows_the_planner():
+                page.goto(base + "/banks/Stand-in%20bank/new?way=ai")   # earlier checks picked Write it myself, which is remembered
+                page.get_by_label("What question do you want?").fill("Students factorise a monic quadratic with two whole-number roots")
+                page.get_by_role("button", name="Start planning").click()
+                expect(page).to_have_url(re.compile(r"/ai/[0-9a-f]+$"))
+                expect(page.get_by_role("button", name="Build it")).to_be_visible(timeout=30_000)
+                expect(page.get_by_text("The Planner saved the plan.")).to_be_visible()  # its save_plan_draft
+                # The AI page's head has no Plan button now: Edit the plan is on its plan card.
+                # Beside the fold, not inside its summary (a link inside a summary: the walk round, 2026-10-30).
+                expect(page.locator(".plan-card > summary a, .plan-card > summary button")).to_have_count(0)
+                page.locator(".plan-card-wrap").get_by_role("link", name="Edit the plan").click()
+                expect(page).to_have_url(re.compile(r"/plan/.*\?branch="))
+                expect(page.locator(".plan-page .ed-sec")).to_have_count(8, timeout=15_000)
+                dock = page.locator(".chat-dock")
+                expect(dock).to_be_visible()  # the chat stays on the right
+                section = lambda label: page.locator(".ed-sec", has=page.locator(".ed-sec__title", has_text=label))  # noqa: E731
+                expect(page.locator(".editor-head .next-head")).to_contain_text("The Planner works on this plan with you")
+                section("What changes").locator("summary").click()
+                box = page.get_by_role("textbox", name="What changes", exact=True)
+                box.fill(box.input_value() + " Mine, saved.")
+                page.get_by_role("button", name="Save", exact=True).click()
+                saved = page.locator(".editor-head .next-bar")
+                expect(saved).to_contain_text("Saved on the draft. The Planner sees it with your next message.", timeout=30_000)
+                expect(saved.get_by_role("link", name="Carry on with the AI")).to_have_attribute("href", re.compile(r"/ai/[0-9a-f]+$"))
+                expect(dock.get_by_text("You saved the plan.")).to_be_visible()
+                # Unsaved edits when the Planner writes the plan (Build it locks it): the page asks.
+                section("How it's marked").locator("summary").click()
+                marked = page.get_by_role("textbox", name="How it's marked", exact=True)
+                marked.fill(marked.input_value() + " Mine, not saved.")
+                dock.get_by_role("button", name="Build it").click()
+                banner = page.get_by_role("alert").filter(has_text="The Planner changed the plan while you were editing.")
+                expect(banner).to_be_visible(timeout=30_000)
+                run.shot("plan-conflict")
+                banner.get_by_role("button", name="Take the Planner's").click()
+                expect(marked).not_to_have_value(re.compile("Mine, not saved"))
+                expect(page.locator(".editor-head .badge")).to_have_text("On the draft · not in your bank yet")
+                expect(dock.get_by_role("link", name="Edit the plan")).to_be_visible(timeout=15_000)
+                end_the_run()
+                expect(page.locator(".run-pill")).to_have_count(0, timeout=30_000)
+            run.check("plan: the Planner's draft opens, a hand save is heard, its change while editing asks", plan_follows_the_planner)
+
+            # --- In progress (2026-10-23): where a draft stands (its page on the draft, the preview
+            # saying so, its plan), then Add to bank after a warning. Last: it ends a draft. ---
+            def draft_stands_and_merges():
+                # The draft start_by_hand saved a question into (the AI author's is still an empty stub).
+                page.goto(base + "/banks/Stand-in%20bank/drafts")
+                row = page.locator("tbody tr", has_text="Diagonalise")
+                # Yours, so its card is in Waiting for you: the row says so instead of a second See it (design question 9).
+                expect(row).to_contain_text("Waiting for you, above", timeout=15_000)
+                expect(row.get_by_role("link", name="See it")).to_have_count(0)
+                page.get_by_role("region", name="Waiting for you").locator(".work-card", has_text="Diagonalise").get_by_role(
+                    "link", name="See it").click()
+                expect(page).to_have_url(re.compile(r"\?v=draft$"))
+                expect(page.locator(".preview-frame__bar .badge")).to_have_text("Draft · not in your bank yet", timeout=15_000)
+                # A hand draft: Add to bank on its page, and its road (Write by hand done, Check now).
+                expect(page.locator("main").get_by_role("button", name="Add to bank")).to_be_visible()
+                expect(page.get_by_role("list", name="Where this question is")).to_contain_text("Check with STACK")
+                expect(page.locator("main .btn--primary:visible")).to_have_count(1)
+                run.shot("draft-stands")
+                page.goto(base + "/banks/Stand-in%20bank/drafts")
+                row = page.locator("tbody tr", has_text="Diagonalise")
+                expect(row).to_have_count(1, timeout=15_000)
+                # A draft whose question has no text yet ("Double a number", from the hand road): it closes no
+                # issue and nobody else is on it, so Add to bank asks nothing, and the refusal shows in its row,
+                # inside its cell (in 2026-10-30's first build the dialog took the cell's no-wrap and ran past it).
+                empty = page.locator("tbody tr", has_text="Double a number")
+                empty.get_by_role("button", name="Add to bank").click()
+                refusal = empty.get_by_role("alert")
+                expect(refusal).to_contain_text("“Double a number” needs its text", timeout=30_000)
+                inside = refusal.evaluate("e => { const cell = e.closest('td').getBoundingClientRect(); const r = e.getBoundingClientRect();"
+                                          " return r.right <= cell.right + 1 && r.left >= cell.left - 1; }")
+                assert inside, "the refusal runs past its cell"
+                run.errors[:] = [e for e in run.errors if "status of 422" not in e]   # the refusal is the point
+                drafts_before = page.locator("tbody tr").count()
+                # The Diagonalise draft closes its issue, so Add to bank does ask, once.
+                row.get_by_role("button", name="Add to bank").click()
+                dialog = page.get_by_role("alertdialog", name="Add this to your bank?")
+                expect(dialog).to_contain_text("STACK checks it first")
+                expect(dialog).to_contain_text("It closes issue #")
+                dialog.get_by_role("button", name="Add to bank").click()
+                bar = page.locator("main#main .next-bar")
+                expect(bar).to_contain_text("“Diagonalise a symmetric 3x3 matrix” is now in your bank.", timeout=30_000)
+                expect(bar.get_by_role("button", name="Download for Moodle")).to_be_visible()
+                expect(page.locator("tbody tr")).to_have_count(drafts_before - 1, timeout=15_000)
+            run.check("in progress: a draft's page shows the draft, and Add to bank puts it in the bank after a warning", draft_stands_and_merges)
+
+            # --- Managing the bank by hand (2026-10-23): tick a question, move it to a new category
+            # (one PR, merged at once), then delete it from its page's menu. ---
+            def movable(category):
+                """
+                A question the server would move: no draft open on it, and in no quiz or quiz draft (since
+                2026-10-30 the stand-in starts with the quiz draft "Algebra warm-up", which holds "Expand a
+                square", and a move is refused for a question a quiz draft uses). Asked of the server's own
+                check, so the next guard it gains doesn't break this.
+                """
+                listed = page.request.get(base + "/api/banks/Stand-in%20bank/questions").json()["questions"]
+                for q in listed:
+                    if q["open_branches"] or not q["title"]:
+                        continue
+                    check = page.request.post(base + "/api/banks/Stand-in%20bank/manage/check",
+                                              data={"action": "move", "paths": [q["path"]], "category": category}).json()
+                    if not check.get("refusals"):
+                        return q
+                raise AssertionError("no question the server would move")
+
+            def move_and_delete():
+                free = movable("moved-here")
+                page.goto(base + "/banks/Stand-in%20bank")
+                open_categories()
+                page.get_by_role("checkbox", name=f"Tick {free['title']}", exact=True).check()
+                bar = page.get_by_role("region", name="Ticked questions")
+                expect(bar).to_contain_text("1 question")
+                bar.get_by_role("button", name="Move to…").click()
+                dialog = page.get_by_role("dialog", name="Move the question")
+                dialog.get_by_label("Move to").select_option(label="A new category…")
+                dialog.get_by_label("The new category").fill("moved-here")
+                dialog.get_by_role("button", name="Move", exact=True).click()
+                expect(page.get_by_text("The question was moved to moved-here.")).to_be_visible(timeout=30_000)
+                run.shot("bank-moved")
+                open_categories()
+                q(free["title"]).click()
+                expect(page).to_have_url(re.compile(r"/questions/moved-here/"))
+                page.get_by_role("button", name="More for this question").click()
+                page.get_by_role("menuitem", name="Delete…").click()
+                sure = page.get_by_role("alertdialog", name="Delete the question?")
+                sure.get_by_role("button", name="Delete it").click()
+                expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank$"), timeout=30_000)
+                expect(page.get_by_text(re.compile("deleted from the bank"))).to_be_visible(timeout=15_000)
+            run.check("bank: a ticked question moved to a new category, then deleted from its page", move_and_delete)
+
+            # --- The same from the chat (issue #31): the stand-in Concierge's "bank:" calls the real
+            # apply_bank_change; the chat says it, and the bank page shows it without a refresh. ---
+            def move_from_the_chat():
+                free = movable("via-chat")
+                page.goto(base + "/banks/Stand-in%20bank")
+                expect(page.get_by_text("via-chat")).to_have_count(0)
+                box = page.locator(".chat-dock").get_by_label("Message to the Guide")
+                box.fill('bank: {"bank_name": "Stand-in bank", "action": "move", "relative_paths": ["'
+                         + free["path"] + '"], "category": "via-chat"}')
+                box.press("Enter")
+                expect(page.locator(".chat-dock").get_by_text("Moved 1 question to via-chat.")).to_be_visible(timeout=30_000)
+                expect(page.locator(".qgroup__head", has_text="via-chat")).to_be_visible(timeout=15_000)
+            run.check("chat: an assistant moves a question, the chat says so, the bank page follows (issue #31)", move_from_the_chat)
+
+            # --- The quiz editor (2026-10-30): New quiz with a question and random ones, saved as a
+            # draft; Edit moves a slot and a mark; the same name again shows its problem; Cancel asks. ---
+            def quiz_editor():
+                page.goto(base + "/banks/Stand-in%20bank/quizzes")
+                page.get_by_role("link", name="New quiz").click()
+                expect(page.get_by_role("heading", name="New quiz")).to_be_visible(timeout=15_000)
+                page.get_by_label("Name").fill("Browser quiz")
+                page.get_by_role("button", name="Questions from the bank").click()
+                pick = page.get_by_role("group", name="Add questions from the bank")
+                pick.get_by_role("list").get_by_role("checkbox").first.check(timeout=15_000)
+                pick.get_by_role("button", name="Add 1 question").click()
+                page.get_by_role("button", name="Random questions").click()
+                page.get_by_label("How many", exact=True).fill("2")
+                page.get_by_role("group", name="Add random questions").get_by_role("button", name="Add", exact=True).click()
+                expect(page.locator(".quiz-slot")).to_have_count(2)
+                page.get_by_role("button", name="Add page break").click()
+                page.get_by_label("How questions behave").select_option("interactive")
+                page.get_by_label("Attempts allowed").select_option("2")
+                run.shot("quiz-editor-new")
+                page.get_by_role("button", name="Make the quiz").click()
+                expect(page).to_have_url(re.compile(r"/quizzes/browser-quiz$"), timeout=30_000)
+                expect(page.locator("main#main .next-bar")).to_contain_text("is saved as a draft, not in your bank yet")
+                expect(page.get_by_role("heading", name="Browser quiz")).to_be_visible()
+                expect(page.get_by_text("Interactive with multiple tries")).to_be_visible()
+
+                page.get_by_role("link", name="Edit", exact=True).click()
+                expect(page.get_by_role("heading", name=re.compile("Edit .Browser quiz."))).to_be_visible(timeout=15_000)
+                # The review options table isn't cut off (its last column was).
+                wrap = page.locator(".table-wrap", has=page.locator("table.quiz-review"))
+                assert wrap.evaluate("w => w.scrollWidth <= w.clientWidth"), "the review options are cut off"
+                # The move must hold: a second read of the quiz (the development build runs every effect
+                # twice) used to land after it and put the slots back (2026-10-30).
+                page.get_by_role("button", name="Move slot 2 up").click()
+                page.get_by_label("Mark for slot 3").fill("3")
+                page.get_by_role("button", name="Save the change").click()
+                expect(page).to_have_url(re.compile(r"/quizzes/browser-quiz$"), timeout=30_000)
+                expect(page.locator("table.dtable").first.locator("tbody tr").last).to_contain_text("3")
+                run.shot("quiz-editor-saved")
+
+                page.goto(base + "/banks/Stand-in%20bank/new-quiz")
+                page.get_by_label("Name").fill("Browser quiz")
+                page.get_by_role("button", name="Make the quiz").click()
+                expect(page.get_by_text(re.compile("already exists"))).to_be_visible(timeout=30_000)
+                # The refusal is the point: the browser logs its 422 as an error. Only that one is expected.
+                run.errors[:] = [e for e in run.errors if "status of 422" not in e]
+                page.get_by_role("button", name="Cancel").click()
+                leave = page.get_by_role("dialog", name="You have unsaved changes")
+                expect(leave).to_be_visible()
+                leave.get_by_role("button", name="Throw them away").click()
+                expect(page).to_have_url(re.compile(r"/quizzes$"))
+            run.check("quizzes: the editor makes a quiz, changes it on its draft, shows a problem, asks before leaving",
+                      quiz_editor)
+
+            # --- The chat opens a quiz and its editor (2026-10-30), by the quiz's name. ---
+            def chat_opens_a_quiz():
+                page.goto(base + "/banks/Stand-in%20bank/quizzes")
+                dock = page.locator(".chat-dock")
+                box = dock.get_by_label("Message to the Guide")
+                send = dock.get_by_role("button", name="Send")
+                expect(send).to_be_enabled(timeout=20_000)
+                box.fill('show: {"page": "quiz", "bank_name": "Stand-in bank", "quiz": "Browser quiz"}')
+                box.press("Enter")
+                expect(page).to_have_url(re.compile(r"/quizzes/browser-quiz$"), timeout=20_000)
+                expect(send).to_be_enabled(timeout=20_000)  # the move comes before the turn ends
+                box.fill('show: {"page": "quiz_editor", "bank_name": "Stand-in bank", "quiz": "browser-quiz"}')
+                box.press("Enter")
+                expect(page).to_have_url(re.compile(r"/quizzes/browser-quiz/edit$"), timeout=20_000)
+                expect(page.get_by_role("heading", name=re.compile("Edit .Browser quiz."))).to_be_visible(timeout=15_000)
+            run.check("chat: an agent opens a quiz and its editor, by the quiz's name", chat_opens_a_quiz)
+
+            def quiz_download_two_steps():
+                # "Browser quiz" is the draft quiz_editor left; added here, so the way-forward check visits a quiz.
+                page.goto(base + "/banks/Stand-in%20bank/quizzes/browser-quiz")
+                main = page.locator("main#main")
+                expect(main.get_by_text("Draft · not in your bank yet.")).to_be_visible(timeout=20_000)
+                expect(main.locator(".btn--primary:visible")).to_have_text(["Add to bank"])
+                main.get_by_role("button", name="Add to bank").click()
+                bar = main.locator(".next-bar")
+                expect(bar).to_contain_text("“Browser quiz” is in your bank.", timeout=30_000)
+                expect(main.locator(".btn--primary:visible")).to_have_text(["Download for Moodle"])
+                with page.expect_download():
+                    bar.get_by_role("button", name="Download for Moodle").click()
+                dialog = page.get_by_role("dialog")
+                expect(dialog).to_contain_text("Moodle can't import a quiz, only its questions.")
+                expect(dialog.locator("ol.moodle-steps > li")).to_have_count(2)
+                run.shot("quiz-download")
+                with page.expect_download() as got:
+                    dialog.get_by_role("button", name="Download the steps").click()
+                assert got.value.suggested_filename.endswith("_moodle_steps.txt"), got.value.suggested_filename
+                dialog.get_by_role("button", name="Close").last.click()   # .last: the x is also named Close
+            run.check("a quiz's draft added to the bank, and its download gives the two steps", quiz_download_two_steps)
+
+            def quiz_from_ticked_questions():
+                from urllib.parse import quote
+                qs = page.request.get(base + "/api/banks/Stand-in%20bank/questions").json()["questions"]
+                paths = [q_["path"] for q_ in qs[:2]]
+                page.goto(base + "/banks/Stand-in%20bank/new-quiz?questions=" + quote(",".join(paths)))
+                expect(page.get_by_role("heading", name="New quiz")).to_be_visible(timeout=20_000)
+                expect(page.locator(".quiz-slot")).to_have_count(2)
+                expect(page.locator("main#main").get_by_text("It starts with the questions you ticked.")).to_be_visible()
+                # One page each, as its "New page: Every question" says (the walk round, 2026-10-30: all on page 1).
+                expect(page.locator(".quiz-page")).to_have_text(["Page 1", "Page 2"])
+                page.get_by_role("button", name="Questions from the bank").click()
+                pick = page.get_by_role("group", name="Add questions from the bank")
+                boxes = pick.get_by_role("list").get_by_role("checkbox")
+                boxes.nth(0).check()
+                boxes.nth(1).check()
+                pick.get_by_role("button", name="Add 2 questions").click()
+                expect(page.locator(".quiz-slot")).to_have_count(4)
+                # Regression (S5): a random pick's count missed subcategories named "a / b".
+                direct = sum(q_["category"] == "calculus" for q_ in qs)
+                under = sum(q_["category"] == "calculus" or q_["category"].startswith("calculus /") for q_ in qs)
+                page.get_by_role("button", name="Random questions").click()
+                rnd = page.get_by_role("group", name="Add random questions")
+                rnd.get_by_label("Category").select_option("calculus")
+                rnd.get_by_role("button", name="Add", exact=True).click()
+                slot = page.locator(".quiz-slot").last
+                expect(slot.get_by_text(re.compile(rf"^{direct} questions? to draw from"))).to_be_visible()
+                slot.get_by_label("Include subcategories").check()
+                expect(slot.get_by_text(re.compile(rf"^{under} questions? to draw from"))).to_be_visible()
+                page.get_by_role("button", name="Cancel").click()
+                leave = page.get_by_role("dialog", name="You have unsaved changes")
+                expect(leave).to_be_visible()
+                leave.get_by_role("button", name="Throw them away").click()
+                expect(page).to_have_url(re.compile(r"/quizzes$"))
+            run.check("a quiz from ticked questions: the editor starts with them, the picker adds several, a random pick counts subcategories",
+                      quiz_from_ticked_questions)
+
+            def moodle_page():
+                page.request.put(base + "/api/standin/moodle", data={"import_url": ""})
+                page.goto(base + "/banks/Stand-in%20bank/quizzes")
+                main = page.locator("main#main")
+                expect(main.get_by_text("This app doesn't connect to Moodle")).to_be_visible(timeout=20_000)
+                menu = main.get_by_label("Which questions")
+                expect(menu.locator("option").first).to_have_text(re.compile(r"^All questions \(\d+\)$"))
+                expect(main.locator(".btn--primary:visible")).to_have_count(1)
+                expect(main.get_by_role("link", name=re.compile("Open your import page"))).to_have_count(0)
+                expect(main.get_by_role("link", name="Set your import page")).to_have_count(0)   # not the desktop app
+                run.shot("moodle-page")
+                menu.select_option("calculus")   # the option's value is the category's name
+                n = int(re.search(r"\((\d+)\)", menu.locator("option[value='calculus']").inner_text()).group(1))
+                with page.expect_download() as got:
+                    main.get_by_role("button", name="Download for Moodle").click()
+                assert got.value.suggested_filename.endswith("_calculus.xml"), got.value.suggested_filename
+                assert Path(got.value.path()).read_text(encoding="utf-8").count('<question type="stack"') == n
+                dialog = page.get_by_role("dialog")
+                expect(dialog).to_contain_text("Question bank › Import › Moodle XML")
+                dialog.get_by_role("button", name="Close").last.click()   # .last: the x is also named Close
+                page.request.put(base + "/api/standin/moodle",
+                                 data={"import_url": "https://moodle.example/question/bank/importquestions/import.php?courseid=2"})
+                page.reload()   # MoodleDownload keeps the import page per page load
+                expect(main.get_by_role("link", name=re.compile("Open your import page"))).to_be_visible(timeout=20_000)
+                page.request.put(base + "/api/standin/moodle", data={"import_url": ""})
+                # A bank Moodle syncs through gitsync: said so, and its download not filled (it would duplicate).
+                page.goto(base + "/banks/Stand-in%20gitsync%20bank/quizzes")
+                expect(main.get_by_text("This bank is linked to Moodle")).to_be_visible(timeout=20_000)
+                expect(main.locator(".btn--primary:visible")).to_have_count(0)
+            run.check("Moodle page: a category downloads in one file, and the import link shows", moodle_page)
+
+            def settings_outside_the_desktop_app():
+                page.goto(base + "/settings/moodle")
+                expect(page.get_by_role("heading", name="Settings live in the desktop app.")).to_be_visible()
+                nav = page.get_by_role("navigation", name="Settings sections")
+                expect(nav.get_by_role("group")).to_have_count(3)
+                expect(nav.get_by_role("group", name="Basics").get_by_role("link")).to_have_text(["AI keys", "Banks", "GitHub", "Moodle"])
+                expect(nav.get_by_role("group", name="Yours").get_by_role("link")).to_have_text(["Display", "Language"])
+                expect(nav.get_by_role("group", name="For experts").get_by_role("link")).to_have_text(   # the design's order (question 12)
+                    ["STACK", "Reports", "Question defaults", "This computer"])
+                expect(nav.get_by_role("link", name="Assistants")).to_have_count(0)
+                expect(page.get_by_text("Every setting saves when you change it.")).to_have_count(0)
+                run.shot("settings-web")
+                page.get_by_role("link", name="Go to your questions").click()
+                expect(page).to_have_url(re.compile(r"/banks/[^/]+$"))
+            run.check("settings: outside the desktop app, three groups and a way out", settings_outside_the_desktop_app)
+
+            def setup_outside_the_desktop_app():
+                page.goto(base + "/setup/ready")
+                expect(page.get_by_role("heading", name="Setup is part of the desktop app.")).to_be_visible()
+                expect(page.get_by_role("list", name="Setup steps")).to_have_count(0)
+                assert page.locator(".alpha-tag").bounding_box()["width"] < 120, page.locator(".alpha-tag").bounding_box()
+            run.check("setup: outside the desktop app, no steps, and ALPHA as wide as its word", setup_outside_the_desktop_app)
+
+            # --- The desktop app's own states, its answers faked in this browser (S6): nothing reaches a
+            # real server's settings. Setup's first question follows the AI choice; a Pipeline box off its
+            # recommended model carries the mark; Instructions shows models read-only. ---
+            def desktop_states_faked():
+                import copy
+                agents = page.request.get(base + "/api/agents").json()["agents"]
+                settings = {
+                    "setup_done": True,
+                    "ai": {"providers": [{"id": "anthropic", "name": "Anthropic", "saved": True},
+                                         {"id": "xai", "name": "xAI", "saved": False}], "setup": {}},
+                    "github": {"login": "you-standin", "problem": None},
+                    "banks": [{"name": "Stand-in bank", "path": "C:\\banks\\standin", "layout": "native", "default": True}],
+                    "banks_problem": None,
+                    "stack": {"url": "https://stack.idems", "idems_url": "https://stack.idems", "is_idems": True,
+                              "edinburgh_url": "https://ed", "is_edinburgh": False},
+                    "moodle": {"import_url": ""},
+                    "batches": {"max_runs": 3, "default_max_runs": 3},
+                    "reporting": {"issues": "auto", "upstream": "draft", "fixes": "auto", "repo": "x/y", "default_repo": "x/y"},
+                    "computer": {"version": "0.1.1", "data_dir": "C:\\data", "logs": "C:\\data\\logs", "bank_folder": "C:\\banks"},
+                }
+                models = [{"id": "claude-sonnet-5-5", "name": "Claude Sonnet 5", "key": "ANTHROPIC_API_KEY", "efforts": ["low", "medium", "high"]},
+                          {"id": "grok-4.6", "name": "Grok 4.6", "key": "XAI_API_KEY", "efforts": ["low", "medium", "high"]}]
+                view = {"agents": [{"agent": a["agent"], "name": a["name"], "role": a["role"],
+                                    "model": "grok-4.6" if a["agent"] == "planner" else "claude-sonnet-5-5",
+                                    "effort": "high" if a["agent"] == "planner" else "medium", "efforts": ["low", "medium", "high"],
+                                    "recommended": {"model": "claude-sonnet-5-5", "effort": "medium"},
+                                    "can_switch_off": a["can_switch_off"], "enabled": True, "off_means": a["off_means"]}
+                                   for a in agents],
+                        "models": models, "author_enabled": True, "cache_ttl": "5m", "cache_ttls": ["5m", "1h"]}
+                saved = []
+
+                def desktop_page():
+                    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+                    ctx.add_init_script("try { localStorage.setItem('overview-seen', '1'); localStorage.setItem('last-bank', 'Stand-in bank'); } catch (e) {}")
+                    pg = ctx.new_page()
+                    pg.route("**/api/me", lambda r: r.fulfill(json={"login": "you-standin", "desktop": True}))
+                    pg.route("**/api/settings", lambda r: r.fulfill(json=settings))
+                    pg.route("**/api/settings/setup/done", lambda r: r.fulfill(json={"setup_done": True}))
+
+                    def assist(route):
+                        if route.request.method == "PUT":
+                            body = route.request.post_data_json
+                            saved.append(body)
+                            for row_ in view["agents"]:
+                                chosen = body["agents"].get(row_["agent"])
+                                row_["model"] = chosen["model"] if chosen else row_["recommended"]["model"]
+                                row_["effort"] = (chosen or {}).get("effort") or row_["recommended"]["effort"]
+                        route.fulfill(json=copy.deepcopy(view))
+                    pg.route("**/api/settings/assistants", assist)
+                    return ctx, pg
+
+                # A key saved, "Without AI for now" chosen: Ready offers Write it myself (the code finding S6 fixed).
+                ctx, pg = desktop_page()
+                try:
+                    pg.goto(base + "/setup/ai")
+                    pg.get_by_role("radio", name="Without AI for now").click()
+                    pg.get_by_role("button", name="Continue without AI").click()
+                    bar = pg.locator("main#main .next-bar")
+                    expect(bar.locator(".btn--primary")).to_have_text("Write it myself")
+                    expect(bar.get_by_role("button", name="Write it with the AI")).to_have_count(0)
+                    if shots:
+                        pg.screenshot(path=str(shots / "setup-ready-by-hand.png"), full_page=True)
+                    bar.get_by_role("button", name="Write it myself").click()
+                    expect(pg).to_have_url(base + "/banks/Stand-in%20bank/new?way=write")
+                finally:
+                    ctx.close()
+                # The key chosen: Write it with the AI first.
+                ctx, pg = desktop_page()
+                try:
+                    pg.goto(base + "/setup/ai")
+                    pg.get_by_role("button", name="Continue", exact=True).click()
+                    bar = pg.locator("main#main .next-bar")
+                    expect(bar.locator(".btn--primary")).to_have_text("Write it with the AI")
+                    bar.get_by_role("button", name="Write it with the AI").click()
+                    expect(pg).to_have_url(base + "/banks/Stand-in%20bank/new?way=ai")
+                finally:
+                    ctx.close()
+                # The Pipeline: the Planner's box is off its recommended model, so it carries the mark.
+                ctx, pg = desktop_page()
+                try:
+                    pg.goto(base + "/pipeline")
+                    planner = pg.locator(".pipe-node").filter(has=pg.get_by_role("link", name="Planner", exact=True))
+                    expect(planner.locator(".default-chip")).to_contain_text("Your choice")
+                    expect(pg.locator(".pipe-node .default-chip")).to_have_count(1)
+                    if shots:
+                        pg.screenshot(path=str(shots / "pipeline-desktop.png"), full_page=True)
+                    planner.get_by_role("button", name="Back to default").click()
+                    expect(planner.locator(".default-chip")).to_have_count(0)
+                    assert saved and "planner" not in saved[-1]["agents"], saved
+                    pg.get_by_role("navigation", name="Assistants", exact=True).get_by_role("link", name="Instructions").click()
+                    expect(pg.get_by_role("heading", name="Instructions", exact=True)).to_be_visible()
+                    expect(pg.locator(".agents-table select")).to_have_count(0)
+                    expect(pg.locator(".agents-table [role=switch]")).to_have_count(0)
+                finally:
+                    ctx.close()
+            run.check("desktop states, answers faked: Setup's first question follows the AI choice; the Pipeline box's mark", desktop_states_faked)
+
+            def quiz_draft_added_from_in_progress():
+                page.goto(base + "/banks/Stand-in%20bank/drafts")
+                row = page.locator("tbody tr", has_text="Algebra warm-up")
+                # Its name opens the quiz; Open the quiz isn't repeated beside its card's Finish it above (design question 9).
+                expect(row.get_by_role("link", name="Algebra warm-up")).to_have_attribute("href", re.compile(r"/quizzes/algebra-warm-up$"), timeout=15_000)
+                expect(row).to_contain_text("Waiting for you, above")
+                expect(row).not_to_contain_text("Quiz:")   # its name, without the draft's "Quiz: " prefix
+                row.get_by_role("button", name="Add to bank").click()
+                bar = page.locator("main#main .next-bar")
+                expect(bar).to_contain_text("Quiz “Algebra warm-up” is now in your bank.", timeout=30_000)
+                expect(bar.get_by_role("link", name="Open the quiz")).to_be_visible()
+                bar.get_by_role("button", name="Download for Moodle").click()
+                dialog = page.get_by_role("dialog", name=re.compile("^Downloaded"))
+                expect(dialog).to_contain_text("Moodle can't import a quiz, only its questions", timeout=20_000)
+                page.keyboard.press("Escape")
+                expect(page.locator("tbody tr", has_text="Algebra warm-up")).to_have_count(0, timeout=15_000)
+            run.check("a quiz draft added to the bank from In progress", quiz_draft_added_from_in_progress)
+
+            # --- Every page has a way forward (docs/ui_restructure.md 8.11). Each page of the list the
+            # stand-in can reach shows, inside <main> (the top bar and the chat dock don't count), a
+            # filled button or a Next bar, or, on an expert page with no ending, a back link; and at most
+            # one filled button (one obvious primary). A basic page is held to it through its
+            # next/<page>.json, the same switch as test 4 of tests/test_page_registry.py: since the page
+            # slices landed (2026-10-30) every basic page has one. The AI page is visited on the AI road's
+            # own conversation (made["ai_url"]). ---
+            def way_forward():
+                import json
+                from urllib.parse import quote
+                src = WEB / "src"
+                listed = json.loads((src / "shell" / "pages.json").read_text(encoding="utf-8"))["pages"]
+                next_files = {p.stem for p in (src / "next").glob("*.json")} - {"actions"}
+                issues = page.request.get(base + "/api/banks/Stand-in%20bank/requests?state=open").json()["requests"]
+                quizzes = page.request.get(base + "/api/banks/Stand-in%20bank/quizzes").json()["quizzes"]
+                batches = page.request.get(base + "/api/banks/Stand-in%20bank/batches").json()["batches"]
+                # An issue run as a batch (this run makes one), so its page and its batch page read a real
+                # batch: for an issue without one the server answers 404 "isn't run as a batch", which the
+                # page expects and the browser logs as an error.
+                eigen = [i["number"] for i in issues if "eigenvalues" in i["title"]]
+                params = {"bank": "Stand-in bank", "path": "algebra/expand_a_square/expand_a_square.xml",
+                          "number": ([b["issue"] for b in batches] or eigen or [i["number"] for i in issues] or [None])[0],
+                          "quiz": next((q["stem"] for q in quizzes if q["on_main"]), None),
+                          "sitting": made["ai_url"].rsplit("/", 1)[-1] if made.get("ai_url") else None,
+                          "section": "keys", "step": "github"}
+
+                def address_of(entry):
+                    """The page's address on the stand-in, or None when it needs something only a run makes (a sitting)."""
+                    parts = []
+                    for seg in entry["path"].split("/"):
+                        name = "path" if seg == "*" else seg[1:] if seg.startswith(":") else None
+                        if name is None:
+                            parts.append(seg)
+                        elif params.get(name) is None:
+                            return None
+                        else:
+                            parts.append("/".join(quote(str(s), safe="") for s in str(params[name]).split("/")))
+                    query = "&".join(f"{k}={quote(str(v))}" for k, v in (entry.get("query") or {}).items())
+                    return "/".join(parts) + (f"?{query}" if query else "")
+
+                failed, not_yet, not_visited = [], [], []
+                for entry in listed:
+                    if entry["level"] == "unlisted":   # "/" (it opens Questions) and the design page
+                        continue
+                    address = address_of(entry)
+                    if address is None:
+                        not_visited.append(entry["id"])
+                        continue
+                    errors_before = len(run.errors)
+                    page.goto(base + address)
+                    main = page.locator("main#main")
+                    expect(main).to_be_visible()
+                    # Settled: nothing in main still reading (a spinner, skeleton rows).
+                    expect(main.locator(".spinner:visible, [aria-busy='true']:visible")).to_have_count(0, timeout=15_000)
+                    page.wait_for_timeout(300)
+                    filled = main.locator(".btn--primary:visible").count()
+                    bar = main.locator(".next-bar:visible").count()
+                    back = main.locator(".back-link:visible").count()
+                    seen = f"{filled} filled button(s), {'a' if bar else 'no'} Next bar, {'a' if back else 'no'} back link"
+                    run.shot(f"way-forward-{entry['id']}")
+                    # A script error or a failed request, named by the page that made it.
+                    failed += [f"{entry['id']} ({address}): {e[:200]}" for e in run.errors[errors_before:]]
+                    del run.errors[errors_before:]
+                    if entry.get("next", entry["id"]) is False:   # an expert page with no ending
+                        if not back:
+                            failed.append(f"{entry['id']} ({address}): no back link")
+                        if filled > 1:
+                            failed.append(f"{entry['id']} ({address}): {filled} filled buttons, one at most")
+                        continue
+                    if entry.get("next", entry["id"]) not in next_files:
+                        not_yet.append(f"{entry['id']}: {seen}")
+                        continue
+                    if not (filled or bar):
+                        failed.append(f"{entry['id']} ({address}): no filled button and no Next bar")
+                    if filled > 1:
+                        failed.append(f"{entry['id']} ({address}): {filled} filled buttons, one at most")
+                if not_yet:
+                    print("      way forward, not held to it (no next/<page>.json):")
+                    for line in not_yet:
+                        print(f"        {line}")
+                if not_visited:
+                    print(f"      not visited (they need something the run didn't make): {', '.join(not_visited)}")
+                assert not failed, "; ".join(failed)
+            run.check("every page has a way forward", way_forward)
+
+            browser.close()
+    finally:
+        stop(processes, folder)
+    for line in run.failures:
+        print(line)
+    print(f"\n{len(run.failures)} problem(s)")
+    return 1 if run.failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

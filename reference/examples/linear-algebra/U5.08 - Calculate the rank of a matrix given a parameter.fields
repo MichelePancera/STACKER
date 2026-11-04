@@ -1,0 +1,412 @@
+QUESTIONTEXT:
+<p>
+[[lang code='it']]
+Considera la matrice
+[[/lang]]
+[[lang code='en']]
+Consider the matrix
+[[/lang]]
+\[
+A_\lambda = {@A@}
+\]
+</p>
+
+<p><b>1.</b>
+[[lang code='it']]
+Determina una forma a scala semplificata di \(A_\lambda\). Mantieni \(\lambda\) come parametro — non dividere l'ultima riga per il suo pivot (che dipende da \(\lambda\)).
+[[/lang]]
+[[lang code='en']]
+Determine a simplified row-echelon form of \(A_\lambda\). Keep \(\lambda\) as a parameter — do not divide the last row by its pivot (which depends on \(\lambda\)).
+[[/lang]]
+</p>
+
+<p>\(A'_\lambda =\) [[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]</p>
+
+<hr>
+
+<p><b>2a.</b>
+[[lang code='it']]
+Il rango di \(A_\lambda\) non è massimo per un particolare valore di \(\lambda\). Per quale valore di \(\lambda\) si ha \(\operatorname{rank}(A_\lambda)<3\)?
+[[/lang]]
+[[lang code='en']]
+The rank of \(A_\lambda\) is not maximal for one particular value of \(\lambda\). For which value of \(\lambda\) is \(\operatorname{rank}(A_\lambda)<3\)?
+[[/lang]]
+</p>
+
+<p>\(\lambda =\) [[input:ans_c]] [[validation:ans_c]] [[feedback:prt_ans_c]]</p>
+
+<p><b>2b.</b>
+[[lang code='it']]
+Quanto vale \(\operatorname{rank}(A_\lambda)\) per quel valore di \(\lambda\)?
+[[/lang]]
+[[lang code='en']]
+What is \(\operatorname{rank}(A_\lambda)\) for that value of \(\lambda\)?
+[[/lang]]
+</p>
+
+<p>\(\operatorname{rank}(A_{\lambda})=\) [[input:ans2]] [[validation:ans2]] [[feedback:prt_ans2]]</p>
+
+<p><b>2c.</b>
+[[lang code='it']]
+E per tutti gli altri valori di \(\lambda\)?
+[[/lang]]
+[[lang code='en']]
+And for all other values of \(\lambda\)?
+[[/lang]]
+</p>
+
+<p>\(\operatorname{rank}(A_\lambda)=\) [[input:ans3]] [[validation:ans3]] [[feedback:prt_ans3]]</p>
+
+<hr>
+
+<p><b>3.</b>
+[[lang code='it']]
+Determina per quali valori di \(\lambda\) la matrice \(A_\lambda\) è invertibile.
+[[/lang]]
+[[lang code='en']]
+Determine for which values of \(\lambda\) the matrix \(A_\lambda\) is invertible.
+[[/lang]]
+</p>
+
+<p>\(A_\lambda\)
+[[lang code='it']]
+è invertibile se e solo se
+[[/lang]]
+[[lang code='en']]
+is invertible if and only if
+[[/lang]]
+[[input:ans4]] [[validation:ans4]] [[feedback:prt_ans4]]</p>
+
+<hr>
+
+<p><b>4.</b>
+[[lang code='it']]
+Determina la matrice inversa \((A_\lambda)^{-1}\) di \(A_\lambda\) per i valori di \(\lambda\) per cui \(A_\lambda\) è invertibile.
+[[/lang]]
+[[lang code='en']]
+Determine the inverse matrix \((A_\lambda)^{-1}\) of \(A_\lambda\) for those values of \(\lambda\) where \(A_\lambda\) is invertible.
+[[/lang]]
+</p>
+
+<p>\((A_\lambda)^{-1} =\) [[input:ans5]] [[validation:ans5]] [[feedback:prt_ans5]]</p>
+
+QUESTIONVARIABLES:
+/* --- A_lambda is built by "starting from the diagonal": take D = diag(1,1,lambda-a)
+   and multiply it by integer, determinant-1 operations. L mixes the ROWS; U mixes
+   only columns 1 and 2 (its (1,2) entry u1). Crucially U does NOT mix columns 1,2
+   INTO column 3 -- that is what would leave un-clearable entries above the last pivot
+   and make the reduced form triangular. Because column 3 stays a pure multiple of the
+   pivot, the simplified (reduced) echelon form is the clean DIAGONAL diag(1,1,lambda-a).
+   Behaviour is fixed by construction:
+       det(A_lambda) = det(L)*det(D)*det(U) = 1*(lambda-a)*1 = lambda-a,
+   so A_lambda is invertible iff lambda # a, with rank 3 for lambda # a and rank 2
+   for lambda = a. The critical value 'a' is RANDOM (it can be 0, the classic case, or
+   a nonzero integer), so students must actually find WHERE the rank drops. The matrix
+   A still varies richly (through l1,l2,l3,u1,a); the reduced form varies through a. */
+nz: [-2,-1,1,2];
+l1: nz[rand(4)+1];
+l3: nz[rand(4)+1];
+u1: nz[rand(4)+1];
+l2: rand(5)-2;
+a: rand(5)-2;               /* critical value in {-2,-1,0,1,2}; 0 is allowed */
+crit: a;                    /* the value of lambda where rank drops / A is singular */
+L: matrix([1,0,0],[l1,1,0],[l2,l3,1]);
+U: matrix([1,u1,0],[0,1,0],[0,0,1]);
+D: matrix([1,0,0],[0,1,0],[0,0,lambda-a]);
+A: ev(L . D . U, simp);
+/* The simplified echelon form: DIAGONAL, with the pivot left un-normalised as
+   lambda-a. It varies per student only through the critical value a (as intended --
+   A'_lambda should be diagonal). */
+Ecorr: matrix([1,0,0],[0,1,0],[0,0,lambda-a]);
+/* What you get if you (wrongly here) divide the last row by its pivot lambda-a: over
+   the field of rational functions A is invertible, so full reduction gives the
+   identity. Used as the half-credit diagnostic target. */
+red_full: ident(3);
+det_A: determinant(A);      /* = lambda - a */
+adj_A: adjoint(A);
+/* fullratsimp so the displayed model inverse has clean denominators (= lambda-a),
+   not the raw un-collected form invert() returns. */
+inver_A: fullratsimp(invert(A));
+ta1: Ecorr;
+ta_c: crit;                 /* Part 2a: the critical value */
+ta2: 2;                     /* rank at lambda = crit */
+ta3: 3;                     /* rank for lambda # crit */
+/* Part 3 dropdown: invertible iff lambda # crit; labels show the student's own
+   critical value crit (interpolated with {@crit@}). */
+inv_yes: 1;
+inv_no: 0;
+ta4opts: [
+  [inv_yes, true,  castext("\\(\\lambda \\neq {@crit@}\\)")],
+  [inv_no,  false, castext("\\(\\lambda = {@crit@}\\)")]
+];
+ta4opts: random_permutation(ta4opts);
+ta4: first(mcq_correct(ta4opts));
+ta5: inver_A;
+
+GENERALFEEDBACK:
+<p><strong>
+[[lang code='it']]Svolgimento[[/lang]]
+[[lang code='en']]Worked solution[[/lang]]
+</strong></p>
+
+<p>
+[[lang code='it']]Data la matrice:[[/lang]]
+[[lang code='en']]Given matrix:[[/lang]]
+</p>
+\[ A_\lambda = {@A@} \]
+
+<p><strong>
+[[lang code='it']]Passo 1: una forma a scala semplificata.[[/lang]]
+[[lang code='en']]Step 1: a simplified row-echelon form.[[/lang]]
+</strong></p>
+<p>
+[[lang code='it']]
+Riducendo \(A_\lambda\) a scala con operazioni elementari sulle righe e mantenendo \(\lambda\) come parametro (cioè senza dividere l'ultima riga per il suo pivot), si ottiene una forma a scala semplificata
+[[/lang]]
+[[lang code='en']]
+Row-reducing \(A_\lambda\) with elementary row operations while keeping \(\lambda\) as a parameter (that is, without dividing the last row by its pivot), one obtains a simplified echelon form
+[[/lang]]
+\[ A'_\lambda = {@ta1@} \]
+</p>
+<p>
+[[lang code='it']]
+(Ogni forma a scala equivalente con pivot \(1,\,1,\,{@lambda-a@}\) è corretta; l'ultimo pivot resta \({@lambda-a@}\) proprio perché non lo normalizziamo.)
+[[/lang]]
+[[lang code='en']]
+(Any equivalent echelon form with pivots \(1,\,1,\,{@lambda-a@}\) is correct; the last pivot stays \({@lambda-a@}\) precisely because we do not normalise it.)
+[[/lang]]
+</p>
+
+<p><strong>
+[[lang code='it']]Passo 2: rango per diversi valori di \(\lambda\).[[/lang]]
+[[lang code='en']]Step 2: rank for different values of \(\lambda\).[[/lang]]
+</strong></p>
+<p>
+[[lang code='it']]
+L'ultimo pivot è \({@lambda-a@}\) e si annulla per \(\lambda = {@crit@}\). Quindi per \(\lambda = {@crit@}\) l'ultima riga si annulla e restano due righe non nulle, cioè \(\operatorname{rank}(A_\lambda)=2\). Per ogni altro \(\lambda \neq {@crit@}\) tutte e tre le righe sono non nulle, quindi \(\operatorname{rank}(A_\lambda)=3\).
+[[/lang]]
+[[lang code='en']]
+The last pivot is \({@lambda-a@}\), which vanishes when \(\lambda = {@crit@}\). So for \(\lambda = {@crit@}\) the last row vanishes, leaving two non-zero rows, i.e. \(\operatorname{rank}(A_\lambda)=2\). For every other \(\lambda \neq {@crit@}\) all three rows are non-zero, so \(\operatorname{rank}(A_\lambda)=3\).
+[[/lang]]
+</p>
+
+<p><strong>
+[[lang code='it']]Passo 3: invertibilità.[[/lang]]
+[[lang code='en']]Step 3: invertibility.[[/lang]]
+</strong></p>
+<p>
+[[lang code='it']]
+Una matrice \(3\times3\) è invertibile se e solo se il suo rango è \(3\), quindi \(A_\lambda\) è invertibile se e solo se \(\lambda \neq {@crit@}\). Infatti \(\det(A_\lambda) = {@det_A@}\), che si annulla esattamente per \(\lambda = {@crit@}\).
+[[/lang]]
+[[lang code='en']]
+A \(3\times3\) matrix is invertible iff its rank is \(3\), hence \(A_\lambda\) is invertible if and only if \(\lambda \neq {@crit@}\). Indeed \(\det(A_\lambda) = {@det_A@}\), which vanishes exactly at \(\lambda = {@crit@}\).
+[[/lang]]
+</p>
+
+<p><strong>
+[[lang code='it']]Passo 4: l'inversa (per \(\lambda \neq {@crit@}\)).[[/lang]]
+[[lang code='en']]Step 4: the inverse (for \(\lambda \neq {@crit@}\)).[[/lang]]
+</strong></p>
+<p>
+[[lang code='it']]Usando \(A_\lambda^{-1} = \frac{1}{\det(A_\lambda)}\operatorname{adj}(A_\lambda)\) con \(\operatorname{adj}(A_\lambda) = {@adj_A@}\), si ottiene[[/lang]]
+[[lang code='en']]Using \(A_\lambda^{-1} = \frac{1}{\det(A_\lambda)}\operatorname{adj}(A_\lambda)\) with \(\operatorname{adj}(A_\lambda) = {@adj_A@}\), we obtain[[/lang]]
+\[ A_\lambda^{-1} = {@inver_A@} \]
+</p>
+
+QUESTIONNOTE:
+\(A_\lambda = {@A@}\)
+
+INPUT ans1:
+TYPE: matrix
+TANS: ta1
+ANSWERTEST: AlgEquiv
+
+INPUT ans_c:
+TYPE: algebraic
+TANS: ta_c
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+
+INPUT ans2:
+TYPE: algebraic
+TANS: ta2
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+
+INPUT ans3:
+TYPE: algebraic
+TANS: ta3
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+
+INPUT ans4:
+TYPE: dropdown
+TANS: ta4opts
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+
+INPUT ans5:
+TYPE: matrix
+TANS: ta5
+ANSWERTEST: AlgEquiv
+
+PRT prt_ans1:
+FEEDBACKVARIABLES:
+As:ans1;
+/* T is the change-of-basis a student's row operations applied to A. If the student
+   only used LEGITIMATE operations (no dividing by the pivot lambda-a) then
+   T = As.A^-1 is a CONSTANT invertible matrix, so As has the same rank as A at every
+   lambda, including lambda=a. If instead they divided by lambda-a, T carries a
+   1/(lambda-a) and is NOT free of lambda -> that is the half-credit case. */
+Tres:errcatch(fullratsimp(As . invert(A)));
+Tok:not emptyp(Tres);
+Tm:if Tok then first(Tres) else ident(3);
+belowzero:is(As[2,1]=0) and is(As[3,1]=0) and is(As[3,2]=0);
+leadones:is(fullratsimp(As[1,1])=1) and is(fullratsimp(As[2,2])=1);
+piv3lam:is(fullratsimp(As[3,3]-(lambda-a))=0);
+piv3const:freeof(lambda,fullratsimp(As[3,3])) and is(fullratsimp(As[3,3])#0);
+Tconst:Tok and freeof(lambda,Tm) and is(fullratsimp(determinant(Tm))#0);
+Tinvk:Tok and is(fullratsimp(determinant(Tm))#0);
+fullok:if belowzero and leadones and piv3lam and Tconst then 1 else 0;
+halfok:if belowzero and leadones and piv3const and Tinvk then 1 else 0;
+NODE 0:
+SANS: fullok
+TANS: 1
+FALSENEXT: 1
+NODE 1:
+SANS: halfok
+TANS: 1
+TRUESCORE: 0.5
+TRUEFEEDBACK: <p>[[lang code='it']]Hai ridotto completamente l'ultimo pivot a \(1\). È una forma ridotta valida quando \(\lambda\neq{@crit@}\), ma qui manteniamo il pivot non normalizzato per rendere visibile il calo di rango in \(\lambda={@crit@}\). Metà punteggio.[[/lang]][[lang code='en']]You fully reduced the last pivot to \(1\). That is a valid reduced echelon form when \(\lambda\neq{@crit@}\), but here we keep the pivot un-normalised so that the rank drop at \(\lambda={@crit@}\) is visible. Half marks.[[/lang]]</p>
+FALSEFEEDBACK: <p>[[lang code='it']]Non è una forma a scala semplificata corretta di \(A_\lambda\). Deve essere a scala (zeri sotto i pivot), con pivot \(1,\,1,\,{@lambda-a@}\), ed equivalente per righe ad \(A_\lambda\).[[/lang]][[lang code='en']]Not a correct simplified echelon form of \(A_\lambda\). It must be in echelon form (zeros below the pivots), with pivots \(1,\,1,\,{@lambda-a@}\), and row-equivalent to \(A_\lambda\).[[/lang]]</p>
+
+PRT prt_ans_c:
+NODE 0:
+TANS: crit
+FALSENEXT: 1
+NODE 1:
+TANS: -crit
+TRUESCORE: 0
+TRUEFEEDBACK: <p>[[lang code='it']]Attenzione al segno: il determinante (e l'ultimo pivot) è \({@lambda-a@}\), che si annulla per \(\lambda={@crit@}\).[[/lang]][[lang code='en']]Watch the sign: the determinant (and the last pivot) is \({@lambda-a@}\), which vanishes at \(\lambda={@crit@}\).[[/lang]]</p>
+
+PRT prt_ans2:
+FEEDBACKVARIABLES:
+sform:ans1;
+cval:ans_c;
+/* FOLLOW-THROUGH: Part 2b asks for the rank "at that value of lambda", i.e. at the
+   critical value the student gave in Part 2a. So grade against rank of the student's
+   OWN Part 1 form evaluated at lambda = cval (their ans_c); ft_rg is its generic rank
+   (the Part 2c diagnostic). Correct work gives ft_rcrit=2, ft_rg=3. errcatch falls
+   back to 2/3 if anything fails. */
+rcc:errcatch(rank(ev(sform,lambda=cval)));
+rgc:errcatch(rank(sform));
+ft_rcrit:if emptyp(rcc) then 2 else first(rcc);
+ft_rg:if emptyp(rgc) then 3 else first(rgc);
+NODE 0:
+TANS: ft_rcrit
+TRUEFEEDBACK: <p>[[lang code='it']]{@if is(ft_rcrit#2) then "Valutato rispetto alla forma della Parte 1 e al valore che hai indicato nella Parte 2a (credito di trascinamento)." else ""@}[[/lang]][[lang code='en']]{@if is(ft_rcrit#2) then "Marked against your Part 1 form and the value you gave in Part 2a (follow-through credit)." else ""@}[[/lang]]</p>
+FALSENEXT: 1
+NODE 1:
+TANS: ft_rg
+TRUESCORE: 0
+TRUEFEEDBACK: <p>[[lang code='it']]Questo è il rango per un valore generico di \(\lambda\). Nel valore critico l'ultimo pivot si annulla, quindi il rango cala.[[/lang]][[lang code='en']]That is the rank for a generic value of \(\lambda\). At the critical value the last pivot vanishes, so the rank drops.[[/lang]]</p>
+
+PRT prt_ans3:
+FEEDBACKVARIABLES:
+sform:ans1;
+cval:ans_c;
+/* FOLLOW-THROUGH (see prt_ans2): the rank away from the critical value is graded
+   against the generic rank of the student's OWN Part 1 form; the rank AT their
+   critical value is the diagnostic. Correct work gives ft_rg=3, ft_rcrit=2. */
+rcc:errcatch(rank(ev(sform,lambda=cval)));
+rgc:errcatch(rank(sform));
+ft_rcrit:if emptyp(rcc) then 2 else first(rcc);
+ft_rg:if emptyp(rgc) then 3 else first(rgc);
+NODE 0:
+TANS: ft_rg
+TRUEFEEDBACK: <p>[[lang code='it']]{@if is(ft_rg#3) then "Valutato rispetto alla forma a scala che hai dato nella Parte 1 (credito di trascinamento)." else ""@}[[/lang]][[lang code='en']]{@if is(ft_rg#3) then "Marked against the echelon form you gave in Part 1 (follow-through credit)." else ""@}[[/lang]]</p>
+FALSENEXT: 1
+NODE 1:
+TANS: ft_rcrit
+TRUESCORE: 0
+TRUEFEEDBACK: <p>[[lang code='it']]Questo è il rango nel valore critico, dove l'ultimo pivot si annulla. Per tutti gli altri \(\lambda\) il pivot è non nullo, quindi il rango è \(3\).[[/lang]][[lang code='en']]That is the rank at the critical value, where the last pivot vanishes. For all other \(\lambda\) the pivot is nonzero, so the rank is \(3\).[[/lang]]</p>
+
+PRT prt_ans4:
+NODE 0:
+TANS: ta4
+
+PRT prt_ans5:
+NODE 0:
+TANS: ta5
+FALSENEXT: 1
+NODE 1:
+TANS: adj_A
+TRUESCORE: 0
+TRUEFEEDBACK: <p>[[lang code='it']]Questa è la matrice aggiunta (dei cofattori). L'inversa è \(\frac{1}{\det(A_\lambda)}\operatorname{adj}(A_\lambda)\): dividi ancora per \(\det(A_\lambda)={@det_A@}\).[[/lang]][[lang code='en']]That is the adjugate (cofactor) matrix. The inverse is \(\frac{1}{\det(A_\lambda)}\operatorname{adj}(A_\lambda)\): you still need to divide by \(\det(A_\lambda)={@det_A@}\).[[/lang]]</p>
+
+QTEST 1:
+DESCRIPTION: All parts correct
+INPUT ans1: ta1
+INPUT ans_c: ta_c
+INPUT ans2: ta2
+INPUT ans3: ta3
+INPUT ans4: ta4
+INPUT ans5: ta5
+EXPECT prt_ans1: NODE0-T
+EXPECT prt_ans_c: NODE0-T
+EXPECT prt_ans2: NODE0-T
+EXPECT prt_ans3: NODE0-T
+EXPECT prt_ans4: NODE0-T
+EXPECT prt_ans5: NODE0-T
+
+QTEST 2:
+DESCRIPTION: Part 1 fully reduced (divided last row by its pivot lambda-a) - partial credit diagnostic
+INPUT ans1: red_full
+EXPECT prt_ans1: NODE1-T SCORE=0.5000000 PENALTY=0.1000000
+
+QTEST 3:
+DESCRIPTION: Part 1 robustness: a valid echelon form (pivot lambda-a) that still has the u1 entry above the 2nd pivot (not fully reduced to diagonal) must still get full credit
+INPUT ans1: matrix([1,u1,0],[0,1,0],[0,0,lambda-a])
+EXPECT prt_ans1: NODE0-T
+
+QTEST 4:
+DESCRIPTION: Part 1 not reduced at all (A itself, not in echelon form) is rejected
+INPUT ans1: A
+EXPECT prt_ans1: NODE1-F
+
+QTEST 5:
+DESCRIPTION: Part 2a: a plainly wrong critical value (crit+5) is rejected
+INPUT ans_c: crit+5
+EXPECT prt_ans_c: NODE1-F
+
+QTEST 6:
+DESCRIPTION: Part 2b gives the generic rank (3) instead of the drop at the critical value - Part 1 and 2a correct, so follow-through target is 2
+INPUT ans1: ta1
+INPUT ans_c: ta_c
+INPUT ans2: 3
+EXPECT prt_ans2: NODE1-T SCORE=0.0000000 PENALTY=0.1000000
+
+QTEST 7:
+DESCRIPTION: Part 2c gives the drop rank (2) instead of the generic rank - Part 1 and 2a correct, follow-through target is 3
+INPUT ans1: ta1
+INPUT ans_c: ta_c
+INPUT ans3: 2
+EXPECT prt_ans3: NODE1-T SCORE=0.0000000 PENALTY=0.1000000
+
+QTEST 8:
+DESCRIPTION: Follow-through: Part 1 wrong (divided by pivot -> identity, full rank everywhere), correct critical value, Part 2b answered 3 consistently with that full-rank form -> full follow-through credit
+INPUT ans1: red_full
+INPUT ans_c: ta_c
+INPUT ans2: 3
+EXPECT prt_ans1: NODE1-T SCORE=0.5000000 PENALTY=0.1000000
+EXPECT prt_ans2: NODE0-T
+
+QTEST 9:
+DESCRIPTION: Part 4 wrong inverse (off by a nonzero constant) is rejected
+INPUT ans5: ev(ta5 + matrix([1,0,0],[0,0,0],[0,0,0]),simp)
+EXPECT prt_ans5: NODE1-F
+
+QTEST 10:
+DESCRIPTION: Part 4 gives the adjugate (forgot to divide by det) - targeted diagnostic
+INPUT ans5: adj_A
+EXPECT prt_ans5: NODE1-T SCORE=0.0000000 PENALTY=0.1000000

@@ -1,0 +1,89 @@
+---
+description: Settings, in the desktop app, holds your AI keys, banks, GitHub sign-in, Moodle import page, display and language, the STACK server, reports, the question defaults and this computer's details.
+page: settings
+---
+# Settings
+
+Settings holds what the desktop app keeps for you: your AI keys, your banks, your GitHub sign-in and the rest. Open it with the gear at the top right; it is only in the desktop app.
+
+![The Settings menu in three groups, Basics, Yours and For experts, with the AI keys section open.](../assets/screens/settings.png)
+
+## What it shows
+
+- **The menu**, in three groups: **Basics** (AI keys, Banks, GitHub, Moodle), **Yours** (Display, Language) and **For experts** (STACK, Reports, Question defaults, This computer).
+- **The section you chose**, beside it. Every setting saves when you change it, except the few with their own **Save** or **Use it**.
+- The assistants' models and switches aren't here: they are on the [Assistants page](pipeline.md).
+
+Outside the desktop app the page says "Settings live in the desktop app." and offers **Go to your questions**. If your settings can't be read, **Try again**.
+
+## Basics
+
+### AI keys
+
+The keys you have saved, each "Kept by Windows on this computer", with **Check** (it says **Works**, **Refused** or that it couldn't reach the provider), **Replace** and **Delete**. Deleting asks first; the assistants on that provider stop until you add a key or choose another model.
+
+**Add an Anthropic key** and **Add an xAI key** open a box where you paste the key, then **Check and save**: the app checks it with a free request, then Windows keeps it, and it is never shown again. One key is enough: every assistant then runs on that provider. Without any key, writing by hand, checking with STACK and adding to the bank all work. Where the AI can't start without a key, the page offers **Add an AI key**, which opens this section. See [Costs and AI keys](../concepts/costs-and-keys.md).
+
+### Banks
+
+Each [bank](../glossary.md#bank): its name (**default** for the one that opens first), its folder, and its layout ("one folder per question", or "Moodle Gitsync layout" for a bank [linked to Moodle](../glossary.md#linked-to-moodle)). Its buttons: **Open folder**, **Make default**, and **Remove from the app**, which leaves its folder and the bank on GitHub untouched.
+
+**Add a bank** offers three ways:
+
+- **Use a bank already on this computer**: type or **Choose…** the folder, then **Look inside**. It says how many questions it found, whether you can save to it, and its layout; **Add this bank** adds it without moving or changing anything.
+- **Copy a bank from GitHub**: pick one of the repositories your account can open, its name in the app and the folder to copy it into, then **Copy it**.
+- **Start a new bank**: choose the owner (you or an organization), the name, **Private** or **Public**, and its folder, then **Create it**.
+
+### GitHub
+
+Signed in, it shows your GitHub name, and **Sign out on this computer** (git and the gh tool sign out too). Not signed in, **Sign in with GitHub** gives you a code: **Copy** it, **Open GitHub**, type it there and allow access; the app carries on by itself. Saving and sharing need GitHub.
+
+### Moodle
+
+**Your Moodle import page** (optional): the address of the Import page of your course's question bank in Moodle, then **Save**. The app never connects to [Moodle](../glossary.md#moodle). This link is offered as **Open your import page ↗** after every **Download for Moodle**, and on the [Moodle](moodle.md) page. Without it, those places offer **Set your import page**, which opens this section.
+
+## Yours
+
+### Display
+
+**Theme**: **System**, **Light** or **Dark**. **Enter in the chat**: **Sends** or **New line**; Ctrl+Enter always sends.
+
+### Language
+
+The app is in English. **Preview multilingual questions in** chooses the language the student preview shows, when a question has it: English, Italiano, Español, Français, Deutsch or Português.
+
+## For experts
+
+### STACK
+
+**Check questions with**: **IDEMS's STACK server** (recommended, nothing to install), **Edinburgh's STACK server**, or **My own STACK server**, with its **Address** and **Use it**. **Check it answers** says how fast it answered. Only the question and test answers go to the STACK server, never student data. While it doesn't answer, checking, the student preview and builds wait; writing and editing by hand still work.
+
+### Reports
+
+What happens when the assistants find a problem every user would hit. Reports never include anything from your banks.
+
+- **Problems in this app or its assistants**: **Report them automatically** (recommended: the chat shows each with its link), **Ask me first** (the chat shows a draft with **File this issue**), or **Don't report them**.
+- **Small fixes to the assistants' instructions**: **Propose them as a pull request automatically** (recommended: a maintainer reviews it first), or **Only report them**.
+- **Problems in STACK or Maxima**: **Draft a report for me to file** (recommended), or **File them on STACK's GitHub automatically**, in your name.
+- **Where reports go**: the project's repository on GitHub, then **Save**.
+
+### Question defaults
+
+Shown, not changed here: the [penalty](../glossary.md#penalty) for each wrong try is 0; a later part done correctly from a wrong earlier answer gets full marks ([follow-through](../glossary.md#follow-through)); new questions are in English.
+
+### This computer
+
+The app's **Version** and the folder of your **Settings and logs**, with **Open the folder** and **Copy details for a bug report** (versions, the STACK server and the end of the log, never your keys). New versions are downloaded and installed by hand.
+
+!!! note "You decide"
+    Which STACK server checks your questions, and whether problems are reported for you, after asking, or not at all. Both can be changed here at any time.
+
+## Next
+
+- [Setup](setup.md), which sets most of this up on the first run.
+- [The Assistants page](pipeline.md), for each assistant's model.
+
+## See also
+
+- [Costs and AI keys](../concepts/costs-and-keys.md)
+- [Install the app](../start/install.md)

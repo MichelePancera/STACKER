@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<quiz>
+<question type="stack">
+<name>
+<text>Venn diagram (randomised counts + shaded region) — JSXGraph</text>
+</name>
+<questiontext format="html">
+<text><![CDATA[<p>In a group of \({@nU@}\) students, \(A\) is the set of students who study Algebra and \(B\) the set of students who study Biology. The Venn diagram shows how many students lie in each region; \(U\) is the whole group.</p>
+[[jsxgraph width="420px" height="260px"]]
+// Everything random comes from the question variables, injected with STACK's raw-value hash tags.
+// Two CASText gotchas: never write a literal hash-tag pair inside a comment (CASText evaluates it),
+// and only use // comments here, since STACK rejects slash-star comments anywhere in question text.
+var counts = {#[n_a, n_ab, n_b, n_out]#};   // [A only, both, B only, neither]
+var shade  = {#shade#};                     // 1 = shaded, same order as counts
+
+var board = JXG.JSXGraph.initBoard(divid, {
+    boundingbox: [-4, 2.5, 4, -2.5], axis: false, showNavigation: false,
+    showCopyright: false, pan: {enabled: false}, zoom: {enabled: false}});
+
+var fill = {fillColor: '#1f77b4', fillOpacity: 0.35, strokeWidth: 0, highlight: false, fixed: true};
+var ring = {strokeColor: '#000000', strokeWidth: 2, fillOpacity: 0, highlight: false, fixed: true};
+
+// The universal set U (a rectangle) and the two circles.
+var U  = board.create('polygon', [[-3.8, -2.3], [3.8, -2.3], [3.8, 2.3], [-3.8, 2.3]],
+             {fillOpacity: 0, highlight: false, fixed: true,
+              borders: {strokeColor: '#000000', strokeWidth: 2, highlight: false},
+              vertices: {visible: false}});
+var cA = board.create('circle', [[-1, 0], 1.7], ring);
+var cB = board.create('circle', [[ 1, 0], 1.7], ring);
+
+// Shade whichever regions Maxima asked for, using JSXGraph's boolean
+// operations on closed shapes (available since JSXGraph 1.0; STACK bundles 1.5).
+if (shade[0] === 1) { board.create('curvedifference',   [cA, cB], fill); }  // A only
+if (shade[1] === 1) { board.create('curveintersection', [cA, cB], fill); }  // A and B
+if (shade[2] === 1) { board.create('curvedifference',   [cB, cA], fill); }  // B only
+if (shade[3] === 1) {                                                        // neither
+    var AB = board.create('curveunion', [cA, cB], {visible: false});
+    board.create('curvedifference', [U, AB], fill);
+}
+
+// The numbers in each region, and the set labels (plain text: no MathJax needed).
+var txt = {fontSize: 18, anchorX: 'middle', anchorY: 'middle', fixed: true, highlight: false};
+board.create('text', [-1.9,  0.0, String(counts[0])], txt);
+board.create('text', [ 0.0,  0.0, String(counts[1])], txt);
+board.create('text', [ 1.9,  0.0, String(counts[2])], txt);
+board.create('text', [ 3.2, -1.9, String(counts[3])], txt);
+board.create('text', [-2.7,  1.95, 'A'], txt);
+board.create('text', [ 2.7,  1.95, 'B'], txt);
+board.create('text', [-3.45, 2.0, 'U'], txt);
+[[/jsxgraph]]
+<p>How many students are in the shaded region, \( {@shade_tex@} \)?</p>
+<p>[[input:ans1]] [[validation:ans1]]</p>]]></text>
+</questiontext>
+<questionvariables>
+<text>/* The four regions of a two-set Venn diagram, each count randomised separately. */
+n_ab:  rand(4) + 2;      /* in A and B      : 2..5 */
+n_a:   rand(6) + 3;      /* in A only       : 3..8 */
+n_b:   rand(6) + 3;      /* in B only       : 3..8 */
+n_out: rand(5) + 1;      /* in neither      : 1..5 */
+nU: n_a + n_ab + n_b + n_out;
+
+/* Which region gets shaded: one of five set expressions, each equally likely.
+   Every entry is [LaTeX for the expression, shading pattern over [A only, both, B only, neither]]. */
+regions: [["A \\cap B",         [0,1,0,0]],
+          ["A \\setminus B",    [1,0,0,0]],
+          ["(A \\cup B)'",      [0,0,0,1]],
+          ["A'",                [0,0,1,1]],
+          ["A \\cup B",         [1,1,1,0]]];
+k: rand(length(regions)) + 1;
+shade_tex: regions[k][1];
+shade:     regions[k][2];
+
+/* Teacher's answer: add up the counts of the shaded regions. */
+ta: ev(apply("+", shade * [n_a, n_ab, n_b, n_out]), simp);</text>
+</questionvariables>
+<generalfeedback format="html">
+<text><![CDATA[<p>The shaded region \( {@shade_tex@} \) is made of the regions whose counts are highlighted, so it contains \({@ta@}\) students. (Region counts: \(A\) only \({@n_a@}\), both \({@n_ab@}\), \(B\) only \({@n_b@}\), neither \({@n_out@}\).)</p>]]></text>
+</generalfeedback>
+<questionnote format="moodle_auto_format">
+<text>counts={@[n_a,n_ab,n_b,n_out]@}, shaded={@shade_tex@}, ta={@ta@}</text>
+</questionnote>
+<input>
+<name>ans1</name>
+<type>numerical</type>
+<tans>ta</tans>
+</input>
+<prt>
+  <name>prt1</name>
+  <node>
+    <name>0</name>
+    <answertest>AlgEquiv</answertest>
+    <sans>ans1</sans>
+    <tans>ta</tans>
+    <trueanswernote>prt1-1-T</trueanswernote>
+    <truefeedback format="html">
+      <text><![CDATA[<p>Correct.</p>]]></text>
+    </truefeedback>
+    <falseanswernote>prt1-1-F</falseanswernote>
+    <falsefeedback format="html">
+      <text><![CDATA[<p>Not quite — add up only the numbers that sit inside the shaded part of the diagram.</p>]]></text>
+    </falsefeedback>
+  </node>
+</prt>
+<qtest>
+  <testcase>1</testcase>
+  <description>Correct count of the shaded region</description>
+  <testinput>
+    <name>ans1</name>
+    <value>CT:{#ta#}</value>
+  </testinput>
+  <expected>
+    <name>prt1</name>
+    <expectedscore>1.0000000</expectedscore>
+    <expectedpenalty>0.0000000</expectedpenalty>
+    <expectedanswernote>prt1-1-T</expectedanswernote>
+  </expected>
+</qtest>
+<qtest>
+  <testcase>2</testcase>
+  <description>Whole group instead of the shaded region</description>
+  <testinput>
+    <name>ans1</name>
+    <value>CT:{#nU#}</value>
+  </testinput>
+  <expected>
+    <name>prt1</name>
+    <expectedscore>0.0000000</expectedscore>
+    <expectedpenalty>0.1000000</expectedpenalty>
+    <expectedanswernote>prt1-1-F</expectedanswernote>
+  </expected>
+</qtest>
+<deployedseed>1</deployedseed>
+<deployedseed>2</deployedseed>
+<deployedseed>3</deployedseed>
+<deployedseed>4</deployedseed>
+<deployedseed>5</deployedseed>
+</question>
+</quiz>

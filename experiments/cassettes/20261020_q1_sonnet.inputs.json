@@ -1,0 +1,14 @@
+{
+  "inputs": [
+    "/model planner claude-sonnet-5-5",
+    "/model author claude-sonnet-5-5",
+    "Vorrei creare una nuova domanda nella Test bank, in italiano. Tema: studio di una parabola. Dato p(x) = a·x^2 + b·x + c con coefficienti casuali scelti in modo che le radici siano intere: (a) scomponi p(x) in fattori, valutato con il test FacForm; (b) scrivi p(x) nella forma a(x-h)^2+k, valutato con CompSquare; (c) trova una primitiva di p(x), valutata con Int. Tre input, uno per parte.",
+    "Sì, avvialo adesso.",
+    "Sì, l'obiettivo è quello; tre parti indipendenti, un input ciascuna, tutte sullo stesso p(x); il nome va bene. Due richieste: il coefficiente a diverso da 1 (per esempio 2, 3 o anche negativo), così la scomposizione e la forma canonica non sono banali; h e k possono essere frazioni, va bene.",
+    "Sì, mi torna. Procedi con la costruzione.",
+    "Approvo il piano così com'è: avvia la costruzione.",
+    "Sì, rimandala all'Author con queste correzioni, tenendo la bozza.",
+    "Approvo così com'è.",
+    "Per ora ho finito, grazie."
+  ]
+}

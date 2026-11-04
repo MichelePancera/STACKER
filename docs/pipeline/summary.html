@@ -1,0 +1,208 @@
+<title>STACK Pipeline at a Glance</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one short page; a five-card strip for the phases, one rail for the build round, then two short lists. Same colour code as the full map. */
+:root{
+  --bg:#f3f4f2; --panel:#ffffff; --sunken:#e8ebe8; --ink:#1b2321; --soft:#4d5a56; --faint:#7d8985;
+  --line:#cfd6d2; --line2:#aab5b0;
+  --human:#a3610b; --human-bg:#fbeedb;
+  --agent:#1d6b58; --agent-bg:#dcefe8;
+  --code:#365a8c; --code-bg:#dfe8f5;
+  --stack:#7444a0; --stack-bg:#ece2f6;
+  --git:#a8441f; --git-bg:#f6e2d8;
+  --bad:#b3261e; --good:#2e7d32;
+  --f-display:"Fraunces", Georgia, "Times New Roman", serif;
+  --f-body:"IBM Plex Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --f-mono:"IBM Plex Mono", Consolas, "Liberation Mono", monospace;
+  --r:8px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#121716; --panel:#1a2120; --sunken:#151b1a; --ink:#e6ece9; --soft:#acb9b4; --faint:#7f8c88;
+  --line:#2b3633; --line2:#3e4b48;
+  --human:#e9a94e; --human-bg:rgba(233,169,78,.13);
+  --agent:#5cc3a3; --agent-bg:rgba(92,195,163,.13);
+  --code:#8db0e6; --code-bg:rgba(141,176,230,.13);
+  --stack:#c39ae8; --stack-bg:rgba(195,154,232,.14);
+  --git:#ec9469; --git-bg:rgba(236,148,105,.13);
+  --bad:#f08a80; --good:#7dc983; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#121716; --panel:#1a2120; --sunken:#151b1a; --ink:#e6ece9; --soft:#acb9b4; --faint:#7f8c88;
+  --line:#2b3633; --line2:#3e4b48;
+  --human:#e9a94e; --human-bg:rgba(233,169,78,.13);
+  --agent:#5cc3a3; --agent-bg:rgba(92,195,163,.13);
+  --code:#8db0e6; --code-bg:rgba(141,176,230,.13);
+  --stack:#c39ae8; --stack-bg:rgba(195,154,232,.14);
+  --git:#ec9469; --git-bg:rgba(236,148,105,.13);
+  --bad:#f08a80; --good:#7dc983; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55;margin:0}
+a{color:var(--code)}
+.wrap{max-width:1100px;margin:0 auto;padding-block:2.5rem 3.5rem;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:2.6rem}
+h1,h2{font-family:var(--f-display);font-weight:400;text-wrap:balance;margin:0}
+h1{font-size:2.3rem;letter-spacing:-.01em}
+h2{font-size:1.45rem}
+p{margin:0}
+code{font-family:var(--f-mono);font-size:.82em;background:var(--sunken);padding:.05em .3em;border-radius:4px}
+.eyebrow{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+.lede{color:var(--soft);max-width:70ch;font-size:1.04rem}
+section{display:flex;flex-direction:column;gap:1rem}
+
+.t{--c:var(--code);--cb:var(--code-bg)}
+.t.human{--c:var(--human);--cb:var(--human-bg)}
+.t.agent{--c:var(--agent);--cb:var(--agent-bg)}
+.t.code{--c:var(--code);--cb:var(--code-bg)}
+.t.stack{--c:var(--stack);--cb:var(--stack-bg)}
+.t.git{--c:var(--git);--cb:var(--git-bg)}
+.legend{display:flex;flex-wrap:wrap;gap:.4rem 1.1rem;font-size:.82rem;color:var(--soft)}
+.legend span{display:inline-flex;align-items:center;gap:.4rem}
+.legend span::before{content:"";width:.7rem;height:.7rem;border-radius:2px;background:var(--c)}
+
+/* five phases */
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.6rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:.9rem .9rem 1rem;display:flex;flex-direction:column;gap:.55rem;position:relative;min-width:0}
+.card .lt{font-family:var(--f-display);font-size:1.5rem;color:var(--faint);line-height:1}
+.card h3{margin:0;font-size:1rem;font-weight:600}
+.card .who{font-family:var(--f-mono);font-size:.7rem;color:var(--agent)}
+.card p{font-size:.85rem;color:var(--soft)}
+.row{font-size:.8rem;border-left:3px solid var(--c);background:var(--cb);padding:.3rem .5rem;border-radius:0 5px 5px 0}
+.row b{color:var(--c);font-weight:600}
+.card:not(:last-child)::after{content:"→";position:absolute;right:-.55rem;top:.9rem;color:var(--line2);font-size:1rem;background:var(--bg);line-height:1;padding:.1rem 0}
+.loopnote{font-size:.85rem;color:var(--soft);border:1.5px dashed var(--line2);border-radius:var(--r);padding:.55rem .8rem}
+
+/* build round rail */
+.rail{display:flex;flex-direction:column;gap:0;border-left:2px solid var(--line2);margin-left:.6rem}
+.st{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem;padding:.35rem 0 .35rem 1.1rem;position:relative;align-items:baseline}
+.st::before{content:"";position:absolute;left:-.42rem;top:.75rem;width:.7rem;height:.7rem;border-radius:50%;background:var(--c)}
+.st .what{font-size:.92rem}
+.st .what b{font-weight:600}
+.st .if{font-size:.82rem;color:var(--soft)}
+.st .if.bad{color:var(--bad)}
+
+/* two columns of lists */
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.2rem}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:1rem 1.15rem;display:flex;flex-direction:column;gap:.6rem}
+.panel h2{font-size:1.2rem}
+.panel ul,.panel ol{margin:0;padding-left:1.15rem;display:flex;flex-direction:column;gap:.35rem;font-size:.88rem}
+.panel li span{color:var(--soft)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:.8rem}
+.fact{border-top:3px solid var(--c);background:var(--panel);border-radius:var(--r);padding:.75rem .9rem;font-size:.87rem;border-left:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.fact b{display:block;margin-bottom:.2rem}
+
+.more{display:inline-block;font-weight:600;text-decoration:none;border:1px solid var(--code);border-radius:999px;padding:.35rem .9rem;font-size:.9rem;align-self:flex-start}
+.more:hover{background:var(--code-bg)}
+.more:focus-visible{outline:2px solid var(--code);outline-offset:2px}
+
+@media (max-width:900px){
+  .strip{grid-template-columns:1fr}
+  .card:not(:last-child)::after{content:"↓";right:auto;left:1rem;top:auto;bottom:-.8rem}
+}
+@media (max-width:640px){
+  h1{font-size:1.85rem}
+  .st{grid-template-columns:1fr;gap:.1rem}
+}
+</style>
+
+<div class="wrap">
+
+<header style="display:flex;flex-direction:column;gap:.8rem">
+  <div class="eyebrow">stack-agents-michele · summary · 22 October 2026</div>
+  <h1>The pipeline at a glance</h1>
+  <p class="lede">Four agents and a lot of plain code take a teacher's request to a STACK question merged into a GitHub bank. A person approves the plan and decides at the end; in between, the code checks everything it can before the STACK engine runs.</p>
+  <div class="legend"><span class="t human">Person</span><span class="t agent">AI agent</span><span class="t code">Code</span><span class="t stack">STACK engine</span><span class="t git">GitHub</span></div>
+  <div style="display:flex;flex-wrap:wrap;gap:.5rem">
+    <a class="more" href="https://claude.ai/artifact/HkNH114kzsoq193xyCcgLe" target="_blank" rel="noopener">Open the full map →</a>
+    <a class="more" href="https://claude.ai/artifact/8CF32FDq4pVrkRMt4GRxG4" target="_blank" rel="noopener">The whole system, screens included →</a>
+  </div>
+</header>
+
+<section>
+  <h2>Five phases</h2>
+  <div class="strip">
+    <div class="card"><span class="lt">A</span><h3>Request</h3><span class="who">Concierge</span>
+      <p>Answers questions about the banks, writes the issue, hands one branch to the Planner.</p>
+      <div class="row t human"><b>You:</b> ask, and say when to open an issue</div>
+      <div class="row t git"><b>GitHub:</b> issue + branch + PR at once</div></div>
+    <div class="card"><span class="lt">B</span><h3>Plan</h3><span class="who">Planner</span>
+      <p>Drafts the plan early: goal, structure, randomisation, answer tests, feedback with the likely mistakes written as answers.</p>
+      <div class="row t human"><b>You:</b> discuss, edit the file, approve</div>
+      <div class="row t git"><b>GitHub:</b> "plan locked" commit</div></div>
+    <div class="card"><span class="lt">C</span><h3>Build</h3><span class="who">Retriever → Author</span>
+      <p>Sheets picked, question written as fields, then checked by code and by the engine. Up to 3 rounds.</p>
+      <div class="row t code"><b>Code:</b> fixes names, runs checks, writes the qtests</div>
+      <div class="row t git"><b>GitHub:</b> one commit, import-safe XML</div></div>
+    <div class="card"><span class="lt">D</span><h3>Review</h3><span class="who">Planner as critic</span>
+      <p>Six checks, one at a time, trying answers and showing the question on the engine.</p>
+      <div class="row t human"><b>You:</b> try it, mark each observation intended or bug</div>
+      <div class="row t stack"><b>Engine:</b> <code>try_answer</code>, <code>show_question</code></div></div>
+    <div class="card"><span class="lt">E</span><h3>Decision</h3><span class="who">You, through the Planner</span>
+      <p>Approve, retry with changes, keep for later, or discard. Then back to the Concierge.</p>
+      <div class="row t human"><b>You:</b> Add to bank / Keep / Discard</div>
+      <div class="row t git"><b>GitHub:</b> PR merged, issue closed</div></div>
+  </div>
+  <p class="loopnote">Two loops: inside the build, at most 3 rounds, stopped sooner if the same error repeats. Between review and build, as many rounds as you want, because you decide each one.</p>
+</section>
+
+<section>
+  <h2>The whole pipeline as a graph</h2>
+  <p style="color:var(--soft);font-size:.9rem;max-width:80ch">Columns are who acts, bands are the phases. Click a box to see what it does, the file that holds it and what it connects to; the rest fades. Solid arrow: a step. Dashed red: a failure or a way back. Dotted grey: context the piece reads (instructions, rules, logs).</p>
+  <div data-graph="pipeline"></div>
+</section>
+
+<section>
+  <h2>One build round</h2>
+  <div class="rail">
+    <div class="st t agent"><div class="what"><b>Retriever</b> picks the few cheat-sheets the plan needs</div><div class="if">After a STACK error it picks again, for that error</div></div>
+    <div class="st t agent"><div class="what"><b>Author</b> writes the question as fields, never XML</div><div class="if">Sonnet 5.5; instructions ~13,000 characters</div></div>
+    <div class="st t code"><div class="what"><b>Forbidden names</b> fixed where the fix is exact</div><div class="if">Never blocks; reported to the review</div></div>
+    <div class="st t code"><div class="what"><b>Local checks</b>: fields, scope, argument counts, integration constant, answer tests, scores; then the XML is assembled</div><div class="if bad">Fails → one free retry, no engine call spent</div></div>
+    <div class="st t stack"><div class="what"><b>Unknown functions</b> asked to Maxima</div><div class="if bad">Found → same free retry</div></div>
+    <div class="st t stack"><div class="what"><b>qtests observed</b>: the code tries the model answers, other forms, 0 and each named mistake on 10 variants</div><div class="if bad">Model answer below full marks → round fails</div></div>
+    <div class="st t stack"><div class="what"><b>Full STACK check</b> on 10 variants</div><div class="if bad">Fails → the engine's message goes to the next round</div></div>
+    <div class="st t git"><div class="what"><b>One commit</b> on the branch, pass or fail</div><div class="if">Then the summary goes to the Planner's review</div></div>
+  </div>
+</section>
+
+<div class="two">
+  <div class="panel">
+    <h2>Where you come in</h2>
+    <ol>
+      <li>Ask the Concierge, and say when to open an issue <span>(or use New question / Requests)</span></li>
+      <li>Approve the plan <span>(or edit its file by hand)</span></li>
+      <li>Review: try the question, mark each qtest observation</li>
+      <li>Decide: Add to bank, ask for changes, Keep, Discard</li>
+      <li>Edit the question by hand <span>(becomes a "Human edit" commit)</span></li>
+    </ol>
+    <p style="font-size:.86rem;color:var(--soft)">Any time: rules (Rules page, or "remember that…"), your own copy of an agent's instructions (Agents page), model and effort per agent, report settings, Stop.</p>
+  </div>
+  <div class="panel">
+    <h2>New since 2 October</h2>
+    <ul>
+      <li>The rules onion: bank rules, my rules, my rules per bank; the Agents page <span>(issue #13)</span></li>
+      <li>Problems every user would hit are filed as issues automatically; small instruction fixes become PRs</li>
+      <li>Sonnet 5.5 and Haiku 5.5 are the defaults</li>
+      <li>Four checks before the engine: forbidden names, argument counts, integration constant, unknown functions</li>
+      <li>qtests written from what the engine does, not from the Author's predictions; the Author leaves EXPECT out</li>
+      <li>The plan names each likely mistake as the wrong answer itself</li>
+      <li>The review is a critic's, with six checks <span>(adopted today)</span></li>
+      <li>Two benches to measure changes: Author bench, review bench</li>
+    </ul>
+  </div>
+</div>
+
+<section>
+  <h2>Three things worth knowing</h2>
+  <div class="facts">
+    <div class="fact t git"><b>Nothing is created unless asked</b>No issue, branch or PR without a request. The one exception: reports to the project's own repo.</div>
+    <div class="fact t code"><b>Nothing is written during a build</b>Everything stays in memory; one commit at the end of each round, always import-safe XML.</div>
+    <div class="fact t stack"><b>No connection to Moodle</b>The app writes an importable file; the person imports it. Validation is the STACK-API, locally or on IDEMS's server.</div>
+  </div>
+</section>
+
+<a class="more" href="https://claude.ai/artifact/HkNH114kzsoq193xyCcgLe" target="_blank" rel="noopener">Every step, tool and file: the full map →</a>
+</div>
+<script src="graph-core.js"></script>
+<script src="pipeline-graph.js"></script>

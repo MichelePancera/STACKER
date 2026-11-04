@@ -1,0 +1,65 @@
+---
+description: The editor, where you change a question by hand in a form laid out like Moodle's, with the preview beside it. It covers Check with STACK, Save draft, Add to bank, the form's sections, the marking tree and the question tests.
+page: editor
+---
+# The editor
+
+The editor is where you change a question by hand, in a form laid out like Moodle's, with the student preview beside it. **Edit** on [a question](question.md) opens it. No AI runs here, and nothing is saved, sent or charged until you press **Save draft** or **Add to bank**.
+
+![The editor: the form's folded sections on the left, the preview beside it, and Add to bank as the filled button in the head.](../assets/screens/editor.png)
+
+## What it shows
+
+- **The head**:
+    - **Done editing**;
+    - the title, and a badge such as "Editing version 3, the current one", "Your edit · not saved yet" or "Draft · not in your bank yet";
+    - how many sections you changed, with **All back to last save**;
+    - on the right, **STACK accepts it** or **Doesn't build**.
+- **The road**, once you change something: Write by hand → Check with STACK → In your bank.
+- **The form**, in Moodle's order. Each section is folded and shows a summary, and each has its own **Undo** and **Back to last save**. A dot marks a section you changed but haven't saved. The sections:
+    - **Question variables**: Maxima code that picks each student's numbers and works out the answers ([Question variables](https://docs.stack-assessment.org/en/Authoring/Variables/));
+    - **Question text**: typing `[[input:ans2]]` adds an answer box ans2 below, and `[[feedback:prt2]]` adds a tree ([CASText](https://docs.stack-assessment.org/en/Authoring/CASText/));
+    - **General feedback** and **Question note** ([Question note](https://docs.stack-assessment.org/en/Authoring/Question_note/));
+    - **Input: ans1**, one for each answer box ([Inputs](https://docs.stack-assessment.org/en/Authoring/Inputs/));
+    - **Potential response tree: prt1**, one for each tree, covered below;
+    - **Multiple tries**: the [penalty](../glossary.md#penalty) for each wrong try;
+    - **Question tests**, covered below;
+    - **General**, **Specific feedback**, **Question description**, **Options**, **Tags** and **Deployed variants**: shown as the file has them, and not changed here.
+- **The preview**, "Preview · follows your edits": the question as a student sees it, built from the form as it stands. When your edit doesn't build, it shows your last edit that did, and why.
+
+### A potential response tree
+
+A [potential response tree](../glossary.md#potential-response-tree) is how STACK marks an answer: a chain of tests, each giving a score and feedback ([Potential response trees](https://docs.stack-assessment.org/en/Authoring/Potential_response_trees/)). Each tree's section has:
+
+- the tree's settings: **Question value**, **Auto-simplify**, **PRT feedback style** and **Feedback variables**;
+- a drawing of the tree. True branches are solid green with T, false branches dashed red with F. A [node](../glossary.md#node) that nothing leads to is hatched;
+- a table of its nodes. Click a node to open it: **Description**, **Answer test** ([Answer tests](https://docs.stack-assessment.org/en/Authoring/Answer_Tests/)), **SAns**, **TAns**, **Test options**, **Quiet**, then for each branch **Mod**, **Score**, **Penalty**, **Next** and **Answer note**;
+- **Add node** and **Delete this tree…**.
+
+### Question tests
+
+[Question tests](../glossary.md#question-tests) are answers STACK tries at every check, each with where each tree should end ([Testing](https://docs.stack-assessment.org/en/STACK_question_admin/Testing/)). The table shows each test's **Description**, **Typed** and **Expected**. Click a test's number to change or delete it, and use **Add a question test** to add one.
+
+## Buttons
+
+- **Check with STACK**: runs the question on STACK, on several variants, with every question test. It says "it builds, and its question tests run as expected", or lists what STACK found. A test that expects less than full marks but got a different mark is listed without failing the check. Nothing is saved.
+- **Save draft**: keeps your change as a [draft](../glossary.md#draft). Your bank's current version doesn't change until **Add to bank**, so colleagues and downloads still get it.
+- **Add to bank**: the filled button. While it can't add, the reason shows beside it: "Write the question text first", "Fix what doesn't build first", "Fix what STACK's check found first", or "Nothing to add: no change from the bank's version". STACK checks the question first and runs its own question tests on every variant the check tries. If a test fails, they are listed, with **Add anyway**. It asks once more when the draft closes an issue, when someone else is working on it, or when the model answer isn't defined in Question variables.
+- **Download for Moodle**: the question as the form has it now, saved or not, once it builds.
+
+!!! note "You decide"
+    Nothing goes into the bank until you press **Add to bank** (or ask the Guide for it in the chat, which runs the same check), and **Add anyway** is yours alone. **Save draft** keeps your work without changing the bank.
+
+An older version opened here says "Not the current version: Add to bank puts it back as it is.", and offers **Open it in your bank** instead of **Download for Moodle**. If you leave with unsaved changes, the app asks first: **Throw them away**, **Keep editing** or **Save draft**.
+
+After **Add to bank**, a Next bar says "Done. In your bank as version 4." with **Download for Moodle**, **Open it in your bank**, **Write another** and a way back to where you came from. In a bank linked to Moodle it adds that Moodle gets the question the next time the bank is synced.
+
+## Next
+
+- [Get questions into Moodle](../tasks/get-into-moodle.md), from **Download for Moodle**.
+- Back to [the question](question.md), or a new one with **Write another**.
+
+## See also
+
+- [Write a question by hand](../tasks/write-by-hand.md), [Change a question](../tasks/change-a-question.md)
+- [STACK in this app](../concepts/stack.md)

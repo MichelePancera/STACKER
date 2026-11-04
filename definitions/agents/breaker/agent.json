@@ -1,0 +1,13 @@
+{
+  "title": "Tricky student",
+  "role": "tries each passing draft as a student would, looking for answers it marks wrongly",
+  "order": 6,
+  "default": {"model": "claude-sonnet-5-5", "effort": "medium"},
+  "xai_only": {"model": "grok-4.6", "effort": "medium"},
+  "can_switch_off": true,
+  "off_means": "the review goes ahead without its findings",
+  "placeholders": {},
+  "hands_to": [
+    {"to": "planner", "what": "its findings, for the review"}
+  ]
+}

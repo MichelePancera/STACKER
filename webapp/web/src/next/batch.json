@@ -1,0 +1,12 @@
+{
+  "_about": "An issue run as a batch (pages/BatchPage.tsx; docs/ui_restructure.md 4.2, 8.8). While it is agreed, runs or is paused, its one filled button is on the page itself (Start with N questions; Approve all plans; Resume or Raise the cap on the strip that says why), so those states draw nothing here. When it ends, a Next bar.",
+
+  "none": { "ends": false, "say": "Issue #{number} isn't run as a batch. A batch gives each of its questions a Planner of its own, a few at a time, followed on one page. Making it only reads the issue from GitHub; nothing is created until you start it.", "primary": "run_as_batch" },
+  "not_started": { "ends": false },
+  "running": { "ends": false },
+  "paused": { "ends": false },
+  "done": { "ends": true, "say": "Every question is in your bank{closed}.", "primary": "download_all_for_moodle", "actions": ["make_quiz", "back_to_issue"] },
+  "ended": { "ends": true, "lead": "Ended.", "tone": "neutral", "say": "The batch has ended: {added} in your bank. The others' drafts wait in To do › In progress.", "primary": "download_all_for_moodle", "actions": ["make_quiz", "back_to_issue"] },
+  "ended_none": { "ends": true, "lead": "Ended.", "tone": "neutral", "say": "The batch has ended with no question in your bank. Each row says why its question stopped.", "actions": ["back_to_issue"] },
+  "abandoned": { "ends": true, "lead": "Abandoned.", "tone": "neutral", "say": "A question already in your bank stays there.", "actions": ["back_to_issue"] }
+}

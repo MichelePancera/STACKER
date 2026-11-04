@@ -1,0 +1,155 @@
+"""
+Moodle, the routes (the UI restructure, 2026-10-30, docs/ui_restructure.md
+§8.4): getting questions into the person's Moodle course, by download.
+
+- GET /api/moodle: the person's Moodle import page (Settings › Moodle,
+  MOODLE_IMPORT_URL), or null when none is set, and whether it can be set
+  here (only the desktop app has Settings).
+- POST /api/banks/{bank}/moodle-export: ticked questions, a category or the
+  whole bank as ONE Moodle XML file the browser downloads (one name for the
+  act everywhere: Download for Moodle). The bank's categories are kept and
+  every question is made import-safe (agents/moodle_export.py's
+  bank_export). Nothing is sent to Moodle: this codebase makes no call to
+  Moodle (CLAUDE.md, "No Moodle connection, by design").
+
+A real sync with Moodle (the qbank_gitsync plugin route, issue #25) lands
+here later, as another kind of hand-over beside the download.
+"""
+
+import os
+from typing import Callable, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import Response
+from pydantic import BaseModel
+
+from agents import question_bank
+from agents.moodle_export import (bank_export, bank_export_file_name, category_text_of, moodle_import_url,
+                                  plain_file_name)
+
+
+class MoodleExportBody(BaseModel):
+    """
+    Which questions: `paths` (the ticked ones), or `category` (a category of
+    the bank as its list names it, "algebra / linear", its subcategories
+    included; "" for every question). `branch`: a draft's branch, to download
+    the questions as that draft has them instead of as the bank does.
+    """
+
+    paths: Optional[list[str]] = None
+    category: Optional[str] = None
+    branch: Optional[str] = None
+
+
+def _norm_category(category: str) -> str:
+    """ "algebra / linear" or "algebra/linear" -> "algebra/linear" (agents/quiz.py's bank_category form)."""
+    return "/".join(part.strip() for part in category.replace("\\", "/").split("/") if part.strip())
+
+
+def moodle_routes(guard: Callable, browser_for: Callable) -> APIRouter:
+    """`browser_for(request, workspace)`: the workspace's BankBrowser (the bank as the list shows it)."""
+    router = APIRouter()
+
+    @router.get("/api/moodle")
+    def moodle(request: Request, allowed=Depends(guard("account.read", "workspace"))):
+        """
+        The import page the Download for Moodle dialog links to (None when
+        none is set), and `can_set`: whether this app can set it (the desktop
+        app's Settings › Moodle); elsewhere the dialog shows only the plain line.
+        """
+        return {"import_url": moodle_import_url(),
+                "can_set": getattr(request.app.state, "desktop_settings", None) is not None}
+
+    @router.post("/api/banks/{bank_name}/moodle-export")
+    def moodle_export(bank_name: str, body: MoodleExportBody, request: Request,
+                      allowed=Depends(guard("bank.read", "bank"))):
+        """
+        The questions asked for, as one Moodle XML file to import (a download).
+        Refused, with nothing downloaded, for a path the bank (or the draft)
+        doesn't hold, a category with no question, or a question not written
+        yet. `X-Question-Count` says how many questions the file holds.
+        """
+        if body.paths is None and body.category is None:
+            raise HTTPException(422, "Say which questions to download: tick some, or pick a category.")
+        if body.paths is not None and body.category is not None:
+            raise HTTPException(422, "Download ticked questions or a category, not both at once.")
+        browser = browser_for(request, allowed.workspace)
+        root, layout = request.app.state.bank_root(bank_name), browser.layout(bank_name)
+        from agents.quiz import in_category
+
+        try:
+            if body.branch:
+                ref, available = _draft_questions(browser, bank_name, body.branch, root, layout)
+            else:
+                ref, available = "origin/main", list(browser.questions(bank_name))
+        except _NotADraft as exc:
+            raise HTTPException(422, f"{exc}, so nothing was downloaded. Read the list again.") from exc
+        except (RuntimeError, ValueError) as exc:
+            raise HTTPException(502, f"Couldn't read the bank, so nothing was downloaded: {exc}") from exc
+        where = "this draft" if body.branch else "the bank"
+        if body.paths is not None:
+            wanted = list(dict.fromkeys(body.paths))
+            if not wanted:
+                raise HTTPException(422, "Tick at least one question to download.")
+            missing = [path for path in wanted if path not in available]
+            if missing:
+                raise HTTPException(422, f"'{missing[0]}' isn't in {where}, so nothing was downloaded. "
+                                         "Reload the list and tick it again.")
+        else:
+            category = _norm_category(body.category)
+            wanted = [path for path in available if in_category(path, category, True, layout)]
+            if not wanted:
+                raise HTTPException(422, f"There's no question in the category '{body.category}', so nothing was downloaded.")
+        try:
+            questions = _read_questions(root, layout, ref, wanted)
+            gitsync_categories = _gitsync_categories(root, layout, ref, wanted) if layout == "gitsync" else None
+            content = bank_export(bank_name, questions, layout, gitsync_categories)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(502, f"Couldn't read the bank, so nothing was downloaded: {exc}") from exc
+        filename = bank_export_file_name(bank_name, wanted, body.category if body.paths is None else None)
+        return Response(content, media_type="application/xml",
+                        headers={"Content-Disposition": f'attachment; filename="{plain_file_name(filename)}"',
+                                 "X-Question-Count": str(len(wanted))})
+
+    return router
+
+
+class _NotADraft(ValueError):
+    """A branch no open draft of the bank names."""
+
+
+def _draft_questions(browser, bank_name: str, branch: str, root: str, layout: str) -> tuple:
+    """
+    (ref, question paths) of an open draft: only a branch the bank's open
+    drafts name is read (so a name like "--upload-pack=…" never reaches git),
+    and every question on it, as a list read from it.
+    """
+    open_branches = {b for branches in browser.open_session_branches(bank_name).values() for b in branches}
+    if branch not in open_branches:
+        raise _NotADraft(f"There's no open draft '{branch}' with questions on it")
+    return f"origin/{branch}", question_bank._list_xml_files_on_ref(f"origin/{branch}", root, layout=layout)
+
+
+def _read_questions(root: str, layout: str, ref: str, paths: list) -> dict:
+    """{path: XML} for `paths` on `ref`: the bank's main in two git calls, a draft's one question at a time."""
+    if ref == "origin/main":
+        everything = question_bank.read_all_question_files(bank_root=root, layout=layout)
+        return {path: everything.get(path, "") for path in paths}
+    return {path: question_bank.read_question_file_at_commit(ref, path, bank_root=root, layout=layout) for path in paths}
+
+
+def _gitsync_categories(root: str, layout: str, ref: str, paths: list) -> dict:
+    """{folder: the Moodle category its gitsync_category.xml names}, for each folder the questions sit in."""
+    top = question_bank._layout_for(layout).root_folder
+    named = {}
+    for folder in sorted({os.path.dirname(path.replace("\\", "/")) for path in paths}):
+        category_file = "/".join(part for part in (top, folder, "gitsync_category.xml") if part)
+        try:
+            text = category_text_of(question_bank._read_blob_at_rev(ref, category_file, root))
+        except RuntimeError:
+            text = None  # no category file there: moodle_category_for names the folder itself
+        if text:
+            named[folder] = text
+    return named

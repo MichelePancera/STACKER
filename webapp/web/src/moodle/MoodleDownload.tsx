@@ -1,0 +1,144 @@
+/*
+ * Download for Moodle: the one piece that hands the person a file for their Moodle, in all
+ * five places (a question, ticked questions or a category, the hand editor, a finished
+ * batch, a quiz; docs/ui_restructure.md sections 4.2 and 6.1). The app never connects to
+ * Moodle (CLAUDE.md, "No Moodle connection, by design"): it gives a file, then says how to
+ * import it and links to the person's own import page (Settings › Moodle).
+ *
+ * What it downloads, by kind:
+ *   { kind: "questions", bank, paths } or { kind: "questions", bank, category }  one file, the categories kept
+ *   { kind: "edit", sitting, seq, sections }   the hand editor's question, saved or not
+ *   { kind: "quiz", bank, quiz }               a quiz's questions (Moodle can't import a quiz itself)
+ * After the download, its dialog gives the import line and the import page; for a quiz, the
+ * two numbered steps (import its questions, then build the quiz in Moodle by the steps).
+ * "Set your import page" shows only where it can be set (the desktop app).
+ */
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { api, ApiError, desktopBridge, moodleApi, type MoodleView, type Section } from "../api";
+import { verbLabel } from "../components/nextActions";
+import { Button, Dialog, Icon } from "../components/ui";
+import { hrefFor } from "../shell/pages";
+
+export type MoodleTarget =
+  | { kind: "questions"; bank: string; paths: string[]; branch?: string }
+  | { kind: "questions"; bank: string; category: string; branch?: string }
+  | { kind: "edit"; sitting: string; seq: number; sections: () => Section[] | Promise<Section[]> }
+  | { kind: "quiz"; bank: string; quiz: string };
+
+/* The import page, read once per page load (it changes only in Settings, which reloads the app's settings). */
+let moodleView: Promise<MoodleView> | null = null;
+function readMoodleView(): Promise<MoodleView> {
+  if (!moodleView) {
+    // An older server without the route: no import page known, nothing to set here.
+    moodleView = moodleApi.view().catch(() => ({ import_url: null, can_set: false }));
+  }
+  return moodleView;
+}
+/* Settings › Moodle changed the import page: the next dialog reads it again. */
+export function forgetMoodleView(): void { moodleView = null; }
+
+async function fetchFile(target: MoodleTarget): Promise<string> {
+  switch (target.kind) {
+    case "questions":
+      return moodleApi.exportQuestions(target.bank, "paths" in target
+        ? { paths: target.paths, ...(target.branch ? { branch: target.branch } : {}) }
+        : { category: target.category, ...(target.branch ? { branch: target.branch } : {}) });
+    case "edit":
+      return api.exportFile(target.sitting, target.seq, await target.sections());
+    case "quiz":
+      return api.quizExport(target.bank, target.quiz, "xml");
+  }
+}
+
+export function MoodleDownload({ target, label, kind = "secondary", size, disabled, onDone }: {
+  target: MoodleTarget;
+  /* Another name where the page needs one ("Download all for Moodle" on a finished batch). */
+  label?: string;
+  kind?: "primary" | "secondary" | "quiet";
+  size?: "sm";
+  /* Why it can't be downloaded now, in words, shown beside it. */
+  disabled?: string;
+  onDone?: (fileName: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [done, setDone] = useState<string | null>(null);
+  const name = label ?? verbLabel("download_for_moodle");
+  const download = () => {
+    setBusy(true);
+    setProblem("");
+    fetchFile(target).then(
+      (file) => { setDone(file); onDone?.(file); },
+      (e) => setProblem(`${e instanceof ApiError ? e.detail : String(e)} Nothing was downloaded.`),
+    ).finally(() => setBusy(false));
+  };
+  return (
+    <span className="moodle-download">
+      <Button kind={kind} size={size} icon="download" onClick={download} disabled={!!disabled} reason={disabled}
+        loading={busy} loadingLabel="Making the file…">{name}</Button>
+      {problem ? <span className="field-error small" role="alert"><Icon name="alert" /><span>{problem}</span></span> : null}
+      {done ? <AfterDownload file={done} target={target} onClose={() => setDone(null)} /> : null}
+    </span>
+  );
+}
+
+/* What to do with the file in Moodle, and the way to the person's import page. */
+function AfterDownload({ file, target, onClose }: { file: string; target: MoodleTarget; onClose: () => void }) {
+  const [view, setView] = useState<MoodleView | null>(null);
+  const [steps, setSteps] = useState<{ busy: boolean; problem: string; file: string }>({ busy: false, problem: "", file: "" });
+  useEffect(() => { readMoodleView().then(setView); }, []);
+  const importLink = view?.import_url ? <ImportLink url={view.import_url} filled={target.kind !== "quiz"} /> : null;
+  const setIt = !view?.import_url && view?.can_set
+    ? <Link className="btn btn--sm" to={hrefFor("settings", { section: "moodle" })} onClick={onClose}>{verbLabel("set_import_page")}</Link>
+    : null;
+  if (target.kind === "quiz") {
+    const downloadSteps = () => {
+      setSteps({ busy: true, problem: "", file: "" });
+      api.quizExport(target.bank, target.quiz, "steps").then(
+        (name) => setSteps({ busy: false, problem: "", file: name }),
+        (e) => setSteps({ busy: false, problem: e instanceof ApiError ? e.detail : String(e), file: "" }),
+      );
+    };
+    return (
+      <Dialog title={`Downloaded ${file}`} onClose={onClose}
+        foot={<Button kind="quiet" onClick={onClose}>Close</Button>}>
+        <div className="stack">
+          <p>Moodle can't import a quiz, only its questions.</p>
+          <ol className="moodle-steps">
+            <li>
+              <p>Import this file: <b>Question bank › Import › Moodle XML</b>.</p>
+              {importLink ?? setIt}
+            </li>
+            <li>
+              <p>Build the quiz in Moodle by the steps.</p>
+              <Button kind="primary" size="sm" icon="download" loading={steps.busy} loadingLabel="Making the steps…"
+                onClick={downloadSteps}>{verbLabel("download_steps")}</Button>
+              {steps.file ? <p className="muted small" role="status">Downloaded {steps.file}.</p> : null}
+              {steps.problem ? <p className="field-error small" role="alert"><Icon name="alert" /><span>{steps.problem}</span></p> : null}
+            </li>
+          </ol>
+        </div>
+      </Dialog>
+    );
+  }
+  return (
+    <Dialog title={`Downloaded ${file}`} onClose={onClose}
+      foot={<>{importLink ? null : setIt}<Button kind={importLink ? "quiet" : "primary"} onClick={onClose}>Close</Button>{importLink}</>}>
+      <p>In Moodle: <b>Question bank › Import › Moodle XML</b>, then this file.</p>
+    </Dialog>
+  );
+}
+
+/* The person's own import page, in their browser (the desktop app opens it outside itself). */
+function ImportLink({ url, filled }: { url: string; filled: boolean }) {
+  const open = (e: React.MouseEvent) => {
+    const bridge = desktopBridge();
+    if (bridge.openExternal) { e.preventDefault(); bridge.openExternal(url); }
+  };
+  return (
+    <a className={filled ? "btn btn--primary" : "btn btn--sm"} href={url} target="_blank" rel="noreferrer" onClick={open}>
+      <span>{verbLabel("open_import_page")}</span><span className="sr-only"> (opens in your browser)</span>
+    </a>
+  );
+}

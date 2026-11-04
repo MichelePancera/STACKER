@@ -1,0 +1,15 @@
+{
+  "title": "AI author",
+  "role": "writes the drafts",
+  "order": 5,
+  "default": {"model": "claude-sonnet-5-5", "effort": "low"},
+  "xai_only": {"model": "grok-4.6", "effort": "low"},
+  "can_switch_off": true,
+  "off_means": "you write by hand, and a build only checks your draft with STACK",
+  "placeholders": {"input_option_keys": "the input options the app accepts"},
+  "hands_to": [
+    {"to": "breaker", "what": "a draft that passes STACK"},
+    {"to": "student", "what": "a draft that passes STACK"},
+    {"to": "planner", "what": "the build, for the review"}
+  ]
+}

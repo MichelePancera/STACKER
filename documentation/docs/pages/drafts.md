@@ -1,0 +1,48 @@
+---
+description: "To do › In progress, the bank's unfinished work for the whole team: what waits for you, the batches still running, and every draft not in the bank yet, with who is working on it and its next step."
+page: drafts
+---
+# In progress
+
+**In progress** lists everything that isn't in your bank yet, yours and your colleagues'. Open it with **To do** in the top bar; it is the first of To do's two tabs, beside **Issues**.
+
+![In progress: Waiting for you on top, then the drafts table with who is working on each draft and its own steps, such as See it and Add to bank.](../assets/screens/drafts.png)
+
+## What it shows
+
+- **The head**: the bank's name. When nothing waits for you, a line says so, with **New question**.
+- **Waiting for you**: one card for each thing that needs you. That can be the question this tab's chat is writing with the AI, when its plan or review is ready, a batch with plans to approve, a paused batch or one ready to start, a [draft](../glossary.md#draft) of yours, an issue assigned to you with no draft yet, or a [quiz](../glossary.md#quiz) draft of yours. Each card has its one step: **Open it**, **Open the batch**, **See it**, **Carry on with the AI**, **Start working on this** or **Finish it**. The first card's button is the page's filled button. The number beside **To do** in the top bar counts these, except the question this tab's chat is on, which the top bar shows already.
+- **With the AI author, in this chat**: the question this browser tab's chat is writing with the AI, while that work is open, with **Open it**.
+- **Batches**: each [batch](../glossary.md#batch) still being agreed or running, with its issue, how many questions it has and where it stands.
+- **Drafts**, yours first. For each draft:
+  - **Draft**: the question or quiz it holds, marked "new question" when the bank doesn't have it yet. A batch's draft says which batch it is in. **On GitHub ↗** opens its [pull request](../glossary.md#pull-request).
+  - **For**: the issue it answers, or "No issue".
+  - **Who is working on it**: the people on it, and where the draft stands, for example "Ready for review", "Didn't pass STACK's checks" or "anna's assistant is writing it".
+  - **Last saved**, and the draft's own steps (see Buttons).
+
+Colleagues, downloads for Moodle and everything else that uses the bank keep getting the bank's own version until a draft is added.
+
+## Buttons
+
+- **See it**: opens the question's page, showing the draft.
+- **Add to bank**: makes the draft the bank's current [version](../glossary.md#version). STACK checks it first and runs the question's own tests on every variant the check tries. If a test fails, nothing is added: the row lists the failing tests, with **Add anyway**. If adding closes an issue or someone else is on the draft, it asks you once more first.
+- **Carry on with the AI**: for a draft that holds only its plan. The Planner starts again from that plan.
+- **Open the quiz** and **Add to bank**: for a quiz draft.
+- **Open the batch**: for a draft that belongs to a batch. Its question carries on from the batch's page.
+- **See it in Rules**: for a draft of the bank's rules.
+- **I'm working on it** / **Stop working on it**: puts you on the draft, or takes you off it, so colleagues can see who is on it. It is a flag, not a lock.
+
+A draft whose card is already under Waiting for you says "Waiting for you, above" instead of repeating that card's step.
+
+!!! note "You decide"
+    Nothing goes into the bank until someone presses **Add to bank**, or asks the Guide for it in the chat; either way, STACK checks it and runs its own tests first. **Add anyway** is your call: the question goes in even though its own tests fail.
+
+## Next
+
+After **Add to bank**, a **Next** bar says what is now in your bank and offers **Download for Moodle**, and **Open it in your bank** (or **Open the quiz**). At any point you can change a draft by hand from its question's page, or ask in the chat.
+
+## See also
+
+- [Work with colleagues](../tasks/work-with-colleagues.md)
+- [Banks, drafts and versions](../concepts/banks-and-versions.md)
+- [Issues](requests.md)

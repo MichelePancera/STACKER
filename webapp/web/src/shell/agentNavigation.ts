@@ -1,0 +1,168 @@
+/*
+ * The page follows the agents (issue #6 point 2; Michele, 2026-10-22: "any page of the app,
+ * also go back and similar"). The Concierge, the Planner and the orchestrator have one tool, show_page
+ * (agents/show_page_tool.py), which checks the names it is given and writes a "show_page"
+ * record with its target; here the record becomes an address, from the app's own routes,
+ * and the screen moves. Nothing is changed: it is a navigation like a click.
+ *
+ * WHICH RECORDS ARE FOLLOWED: only the ones written after this tab opened. A conversation's
+ * earlier records arrive again on every load (the transcript), and following them would
+ * jump the screen to wherever an agent sent it last week. Records carry the server's clock,
+ * and so does the sitting's state (server_time): the tab works out the server's time at its
+ * own load from the first state it sees, and follows records from then on. What it followed
+ * is remembered per sitting (sessionStorage), so a reload doesn't follow it again.
+ */
+import { useEffect, useRef } from "react";
+import { useLocation, useNavigate } from "react-router";
+import { api, type EventItem } from "../api";
+import { bankInAddress, forgetBankListing, useBanks } from "../bankData";
+import { useChat } from "../chat/useChat";
+import { stepsBackTo, useCameFrom } from "./backTrail";
+import { hrefFor, lastBank } from "./pages";
+
+export interface PageTarget {
+  page: string;
+  bank_name?: string;
+  relative_path?: string;
+  version?: number;
+  branch_name?: string;
+  number?: number;
+  search?: string;
+  closed?: boolean;
+  layer?: string;
+  agent?: string;
+  part?: string;
+  doc_page?: string;
+  section?: string;
+  quiz?: string;
+  quiz_stem?: string;
+}
+
+/*
+ * The address of `target`; `bank` is the one to use when it names none, `sitting` the chat's
+ * live sitting. null when there is nowhere to go (no bank at all). "back" and "forward" have
+ * none. Each case keeps the name the assistants use (agents/show_page_tool.py's PAGES; a test
+ * ties the two), and its address comes from the page list (shell/pages.json).
+ */
+export function addressFor(target: PageTarget, bank: string | null, sitting: string | null): string | null {
+  const b = target.bank_name || bank;
+  const path = target.relative_path;
+  switch (target.page) {
+    case "questions": return b ? hrefFor("questions", { bank: b }, { q: target.search }) : null;
+    case "question": return b && path ? hrefFor("question", { bank: b, path }, { v: target.version }) : null;
+    case "editor": return b && path ? hrefFor("editor", { bank: b, path }, { v: target.version }) : null;
+    case "plan": return b && path ? hrefFor("plan", { bank: b, path }, { branch: target.branch_name }) : null;
+    case "new_question": return b ? hrefFor("new_question", { bank: b }) : null;
+    case "blank_question": return b ? hrefFor("blank_question", { bank: b }) : null;
+    case "conversation": return b && sitting ? hrefFor("conversation", { bank: b, sitting }) : null;
+    case "requests": return b ? hrefFor("requests", { bank: b }, { state: target.closed ? "closed" : undefined }) : null;
+    case "request": return b && target.number ? hrefFor("request", { bank: b, number: target.number }) : null;
+    case "batch": return b && target.number ? hrefFor("batch", { bank: b, number: target.number }) : null;
+    case "drafts": return b ? hrefFor("drafts", { bank: b }) : null;
+    case "materials": return b ? hrefFor("materials", { bank: b }) : null;
+    case "quizzes": return b ? hrefFor("moodle", { bank: b }) : null;
+    case "quiz": return b && target.quiz_stem ? hrefFor("quiz", { bank: b, quiz: target.quiz_stem }) : null;
+    case "quiz_editor":
+      if (!b) return null;
+      return target.quiz_stem ? hrefFor("quiz_editor", { bank: b, quiz: target.quiz_stem }) : hrefFor("new_quiz", { bank: b });
+    case "rules": return b ? hrefFor("rules", { bank: b }, { layer: target.layer }) : null;
+    case "agents": return hrefFor("agents", {}, { agent: target.agent, part: target.agent ? target.part : undefined });
+    case "pipeline": return hrefFor("pipeline");
+    case "documentation": return hrefFor("documentation", {}, { page: target.doc_page });
+    case "settings":
+      // Settings > Assistants moved (2026-10-30): an assistant's on/off, model and effort are changed on the Pipeline.
+      return target.section === "assistants" ? hrefFor("pipeline") : hrefFor("settings", { section: target.section || "keys" });
+    case "design": return hrefFor("design");
+    default: return null;
+  }
+}
+
+const STORE = "agent-navigation-followed";
+const loadedAt = Date.now();
+// The server's clock minus this tab's, from the first sitting state seen; null until then.
+let serverOffset: number | null = null;
+
+function followedUpTo(sitting: string): number {
+  try { return Number(JSON.parse(sessionStorage.getItem(STORE) ?? "{}")[sitting] ?? 0); } catch { return 0; }
+}
+function rememberFollowed(sitting: string, seq: number) {
+  try {
+    const all = JSON.parse(sessionStorage.getItem(STORE) ?? "{}");
+    all[sitting] = seq;
+    sessionStorage.setItem(STORE, JSON.stringify(all));
+  } catch { /* storage blocked: a reload may follow the last move again, harmlessly */ }
+}
+
+/* Written after this tab opened (server clock; whole seconds, so a second's slack). */
+function writtenSinceLoad(event: EventItem): boolean {
+  if (serverOffset == null || !event.timestamp) return false;
+  return new Date(event.timestamp).getTime() >= loadedAt + serverOffset - 1500;
+}
+
+/* Called once, in the shell: the screen follows the agents' show_page records. */
+export function useFollowAgentNavigation() {
+  const chat = useChat();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const from = useCameFrom();
+  const { banks } = useBanks();
+  const sitting = chat.sitting;
+  const handled = useRef(new Map<string, number>());
+
+  const serverTime = sitting?.state?.server_time;
+  useEffect(() => {
+    if (serverTime && serverOffset == null) serverOffset = new Date(serverTime).getTime() - Date.now();
+  }, [serverTime]);
+
+  useEffect(() => {
+    if (!sitting?.id || serverOffset == null) return;
+    const id = sitting.id;
+    const done = handled.current.get(id) ?? followedUpTo(id);
+    const fresh = sitting.events.filter((e) => e.event === "show_page" && e.seq > done && writtenSinceLoad(e));
+    if (!fresh.length) return;
+    const last = fresh[fresh.length - 1]; // several at once: only where the agent left the screen matters
+    handled.current.set(id, last.seq);
+    rememberFollowed(id, last.seq);
+    const target = (last.details?.target ?? {}) as PageTarget;
+    if (target.page === "back") {
+      const steps = from ? stepsBackTo(from) : null;
+      if (steps != null) navigate(steps);
+      else if (from) navigate(from.path);
+      else navigate(-1);
+      return;
+    }
+    if (target.page === "forward") { navigate(1); return; }
+    // The bank the target names, else the one on screen, else the sitting's, else the last one opened.
+    const bank = bankInAddress(location.pathname) ?? chat.sitting?.state?.conversation.question.bank_name ?? lastBank(banks);
+    const address = addressFor(target, bank, id);
+    if (address) navigate(address);
+    // Only the newest record decides; the location and the back trail are read, not watched.
+  }, [sitting?.id, sitting?.events, serverTime]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/*
+ * Called once, in the shell: when an assistant moved or deleted questions (the Concierge's
+ * apply_bank_change, issue #31: a `bank_changed` record), or a draft went into the bank (the
+ * Planner's merge after Add to bank: `pr_merged`), the bank is read again, on the server and on
+ * this page, so the list shows the change without Read the bank again. Here, not on the AI page:
+ * added from the chat beside Questions, the new question stayed out of the list (blind trial,
+ * 2026-10-31).
+ */
+export function useFollowBankChanges() {
+  const chat = useChat();
+  const sitting = chat.sitting;
+  const handled = useRef(new Map<string, number>());
+  useEffect(() => {
+    if (!sitting?.id || serverOffset == null) return;
+    const done = handled.current.get(sitting.id) ?? -1;
+    const fresh = sitting.events.filter((e) => (e.event === "bank_changed" || e.event === "pr_merged") && e.seq > done && writtenSinceLoad(e));
+    if (!fresh.length) return;
+    handled.current.set(sitting.id, fresh[fresh.length - 1].seq);
+    // A merge names no bank: it is the sitting's question's.
+    const ownBank = sitting.state?.conversation.question.bank_name ?? "";
+    const bankOf = (e: typeof fresh[number]) => e.event === "pr_merged" ? ownBank : String(e.details?.bank_name ?? "");
+    for (const bank of new Set(fresh.map(bankOf).filter(Boolean))) {
+      api.refresh(bank).catch(() => undefined).finally(() => forgetBankListing(bank));
+    }
+  }, [sitting?.id, sitting?.events]);
+}

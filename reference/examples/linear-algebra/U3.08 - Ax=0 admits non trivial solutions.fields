@@ -1,0 +1,331 @@
+QUESTIONTEXT:
+[[lang code='it']]
+<h5>Enunciato:</h5>
+<p>
+Sia \( A x = 0 \) un sistema lineare omogeneo costituito da \( m \) equazioni in \( n \) incognite, con coefficienti in un campo \( \mathbb{K} \). Dimostrare che, se \( m < n \), allora \( A x = 0 \) ammette almeno una soluzione non banale.
+</p>
+
+<p>Fai doppio clic sui blocchi a destra oppure trascinali a sinistra. Disponili nell'ordine corretto per costruire la dimostrazione. <i>Nota</i>: alcuni blocchi potrebbero non essere necessari per la dimostrazione.</p>
+[[/lang]]
+
+[[lang code='en']]
+<h5>Statement:</h5>
+<p>
+Let \( A x = 0 \) be a homogeneous linear system consisting of \( m \) equations in \( n \) unknowns, with coefficients in a field \( \mathbb{K} \). Prove that, if \( m < n \), then \( A x = 0 \) has at least one non-trivial solution.
+</p>
+
+<p>Double-click on the blocks on the right or drag them to the left. Arrange them in the correct order to construct the proof. <i>Note</i>: some blocks may not be needed for the proof.</p>
+[[/lang]]
+
+[[parsons input="ans1"]]
+{# parsons_encode(proof_steps) #}
+[[/parsons]]
+
+<p style="display:none">[[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]</p>
+
+[[lang code='it']]
+<h5>Seconda parte:</h5>
+<p>
+Quale passaggio della dimostrazione smette di essere valido se, invece, fosse \( m \geq n \)?
+</p>
+[[/lang]]
+
+[[lang code='en']]
+<h5>Part two:</h5>
+<p>
+Which step of the proof stops being valid if instead \( m \geq n \)?
+</p>
+[[/lang]]
+
+<p>[[input:ans2]] [[validation:ans2]] [[feedback:prt_ans2]]</p>
+
+QUESTIONVARIABLES:
+stack_include("contribl://prooflib.mac");
+
+proof_steps:[
+
+["block1",
+castext("
+[[lang code='it']]
+Consideriamo la matrice \\(A\\) associata al sistema omogeneo \\(Ax=0\\), con \\(A\\in M_{m,n}(\\mathbb K)\\).
+[[/lang]]
+[[lang code='en']]
+Consider the matrix \\(A\\) associated with the homogeneous system \\(Ax=0\\), with \\(A\\in M_{m,n}(\\mathbb K)\\).
+[[/lang]]
+")
+],
+
+["block2",
+castext("
+[[lang code='it']]
+Riduciamo \\(A\\) a una matrice a scala mediante operazioni elementari sulle righe. Tali operazioni non modificano l'insieme delle soluzioni del sistema.
+[[/lang]]
+[[lang code='en']]
+Reduce \\(A\\) to row echelon form by elementary row operations. These operations do not change the solution set of the system.
+[[/lang]]
+")
+],
+
+["block3",
+castext("
+[[lang code='it']]
+Nella matrice a scala il numero di colonne pivot è uguale al rango della matrice e non può superare il numero di righe. Quindi il numero di colonne pivot è al più \\(m\\).
+[[/lang]]
+[[lang code='en']]
+In the row echelon matrix, the number of pivot columns equals the rank of the matrix and cannot exceed the number of rows. Therefore the number of pivot columns is at most \\(m\\).
+[[/lang]]
+")
+],
+
+["block4",
+castext("
+[[lang code='it']]
+Poiché il sistema ha \\(n\\) incognite, il numero di variabili libere è uguale al numero di colonne non pivot. Esso vale quindi almeno \\(n-m\\).
+[[/lang]]
+[[lang code='en']]
+Since the system has \\(n\\) unknowns, the number of free variables equals the number of non-pivot columns. Hence it is at least \\(n-m\\).
+[[/lang]]
+")
+],
+
+["block5",
+castext("
+[[lang code='it']]
+Dato che \\( m < n \\), si ha \\( n-m > 0 \\). Ne segue che esiste almeno una variabile libera.
+[[/lang]]
+[[lang code='en']]
+Since \\( m < n \\), we have \\( n-m > 0 \\). It follows that there is at least one free variable.
+[[/lang]]
+")
+],
+
+["block6",
+castext("
+[[lang code='it']]
+Assegniamo dei parametri alle variabili libere e scegliamo almeno uno di tali parametri diverso da zero.
+[[/lang]]
+[[lang code='en']]
+Assign parameters to the free variables and choose at least one of these parameters to be non-zero.
+[[/lang]]
+")
+],
+
+["block7",
+castext("
+[[lang code='it']]
+Le variabili pivot risultano allora determinate dalle equazioni della matrice a scala in funzione dei parametri scelti.
+[[/lang]]
+[[lang code='en']]
+The pivot variables are then determined from the equations of the row echelon matrix in terms of the chosen parameters.
+[[/lang]]
+")
+],
+
+["block8",
+castext("
+[[lang code='it']]
+Si ottiene così una soluzione del sistema. Poiché almeno un parametro è stato scelto non nullo, tale soluzione non coincide con il vettore nullo.
+[[/lang]]
+[[lang code='en']]
+In this way we obtain a solution of the system. Since at least one parameter was chosen to be non-zero, this solution is not the zero vector.
+[[/lang]]
+")
+],
+
+["block9",
+castext("
+[[lang code='it']]
+Pertanto il sistema omogeneo \\(Ax=0\\) ammette almeno una soluzione non banale.
+[[/lang]]
+[[lang code='en']]
+Therefore the homogeneous system \\(Ax=0\\) has at least one non-trivial solution.
+[[/lang]]
+")
+],
+
+/* Distrattori */
+
+["block10",
+castext("
+[[lang code='it']]
+Poiché il sistema è omogeneo, il vettore nullo è sempre una soluzione.
+[[/lang]]
+[[lang code='en']]
+Since the system is homogeneous, the zero vector is always a solution.
+[[/lang]]
+")
+],
+
+["block11",
+castext("
+[[lang code='it']]
+Ogni sistema lineare con più incognite che equazioni ha rango uguale a \\(m\\).
+[[/lang]]
+[[lang code='en']]
+Every linear system with more unknowns than equations has rank equal to \\(m\\).
+[[/lang]]
+")
+]
+
+];
+
+ta:proof(
+      "block1",
+      "block2",
+      "block3",
+      "block4",
+      "block5",
+      "block6",
+      "block7",
+      "block8",
+      "block9"
+     );
+
+ta1:proof_alternatives(ta);
+
+proof_steps:random_permutation(proof_steps);
+
+/* Part 2: MCQ on which step fails if m >= n. */
+ta2:[
+  [freevar, true, castext("
+[[lang code='it']]
+Il passaggio che conclude \\(n-m>0\\) e quindi l'esistenza di una variabile libera.
+[[/lang]]
+[[lang code='en']]
+The step concluding \\(n-m>0\\) and hence that a free variable exists.
+[[/lang]]
+")],
+  [rowreduce, false, castext("
+[[lang code='it']]
+Il passaggio in cui si riduce \\(A\\) a una matrice a scala mediante operazioni elementari sulle righe.
+[[/lang]]
+[[lang code='en']]
+The step where \\(A\\) is reduced to row echelon form by elementary row operations.
+[[/lang]]
+")],
+  [rankbound, false, castext("
+[[lang code='it']]
+Il passaggio in cui si osserva che il numero di colonne pivot (il rango) è al più \\(m\\).
+[[/lang]]
+[[lang code='en']]
+The step observing that the number of pivot columns (the rank) is at most \\(m\\).
+[[/lang]]
+")],
+  [pivotdet, false, castext("
+[[lang code='it']]
+Il passaggio in cui le variabili pivot vengono determinate in funzione dei parametri scelti.
+[[/lang]]
+[[lang code='en']]
+The step where the pivot variables are determined in terms of the chosen parameters.
+[[/lang]]
+")]
+];
+ta2:random_permutation(ta2);
+
+GENERALFEEDBACK:
+<p> {@proof_display(ta, proof_steps)@} </p>
+
+[[lang code='it']]
+<p>
+Il passaggio cruciale è quello che usa l'ipotesi \( m < n \) per concludere che \( n - m > 0 \), garantendo così l'esistenza di almeno una variabile libera. Se invece fosse \( m \geq n \), questa conclusione non potrebbe più essere tratta, e il sistema potrebbe ammettere solo la soluzione banale. Gli altri passaggi (riduzione a scala, limitazione del rango, determinazione delle variabili pivot) restano validi indipendentemente dal confronto tra \(m\) e \(n\).
+</p>
+[[/lang]]
+
+[[lang code='en']]
+<p>
+The crucial step is the one using the hypothesis \( m < n \) to conclude that \( n - m > 0 \), guaranteeing the existence of at least one free variable. If instead \( m \geq n \), this conclusion could no longer be drawn, and the system might only admit the trivial solution. The other steps (row reduction, the bound on the rank, determining the pivot variables) remain valid regardless of the comparison between \(m\) and \(n\).
+</p>
+[[/lang]]
+
+QUESTIONNOTE:
+Part 1 order: {@map(first, proof_steps)@}; Part 2 options order: {@maplist(first, ta2)@}
+
+INPUT ans1:
+TYPE: parsons
+TANS: [ta, proof_steps]
+ANSWERTEST: AlgEquiv
+BOXSIZE: 15
+FORBIDFLOAT: 1
+SHOWVALIDATION: 0
+HIDEANSWER: yes
+
+INPUT ans2:
+TYPE: radio
+TANS: ta2
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+
+PRT prt_ans1:
+FEEDBACKVARIABLES:
+sa: parsons_decode(ans1);
+sa_flat: args(proof_flatten(sa));
+is_empty: emptyp(sa_flat);
+asr: if is_empty then [1, sa] else proof_assessment(sa, proof_alternatives(ta));
+pd: first(asr);
+saa: second(asr);
+NODE 0:
+SANS: is_empty
+TANS: true
+TRUESCORE: 0
+TRUEPENALTY: 0
+TRUEFEEDBACK: <p>[[lang code='it']]Nessun ordinamento inviato.[[/lang]][[lang code='en']]No ordering was submitted.[[/lang]]</p>
+FALSENEXT: 1
+FALSESCORE: 0
+NODE 1:
+SANS: pd
+TANS: 0
+TRUESCORE: 1
+TRUEPENALTY: 0
+TRUEFEEDBACK: <p>[[lang code='it']]Corretto — la dimostrazione è ben ordinata.[[/lang]][[lang code='en']]Correct — the proof is well ordered.[[/lang]]</p>
+FALSESCORE: 0
+FALSEFEEDBACK: {@proof_assessment_display(saa, proof_steps)@}
+
+PRT prt_ans2:
+NODE 0:
+TANS: first(mcq_correct(ta2))
+TRUESCORE: 1
+TRUEPENALTY: 0
+FALSESCORE: 0
+FALSEFEEDBACK: [[if test="is(ans2=rowreduce)"]]<p>Row reduction by elementary row operations remains valid regardless of how \(m\) compares to \(n\) — that is not the step that fails.</p>[[elif test="is(ans2=rankbound)"]]<p>The bound "rank \(\le m\)" always holds — that is not the step that fails.</p>[[elif test="is(ans2=pivotdet)"]]<p>Determining the pivot variables from the chosen parameters always works once you have free variables — that is not the step that fails.</p>[[else]]<p>Incorrect.</p>[[/if]]
+
+QTEST 1:
+DESCRIPTION: Perfect ordering, correct MCQ option
+INPUT ans1: parsons_answer(ta, proof_steps)
+INPUT ans2: first(mcq_correct(ta2))
+EXPECT prt_ans1: NODE1-T
+EXPECT prt_ans2: NODE0-T
+
+QTEST 2:
+DESCRIPTION: Adjacent swap (block4/block5) — not a valid proof order, rejected (structural grading)
+INPUT ans1: parsons_answer(proof("block1","block2","block3","block5","block4","block6","block7","block8","block9"), proof_steps)
+EXPECT prt_ans1: NODE1-F PENALTY=0.0000000
+
+QTEST 3:
+DESCRIPTION: One distractor substituted for a required block — rejected (structural grading)
+INPUT ans1: parsons_answer(proof("block10","block2","block3","block4","block5","block6","block7","block8","block9"), proof_steps)
+EXPECT prt_ans1: NODE1-F PENALTY=0.0000000
+
+QTEST 4:
+DESCRIPTION: Answer containing only distractors — rejected (structural grading)
+INPUT ans1: parsons_answer(proof("block10","block11"), proof_steps)
+EXPECT prt_ans1: NODE1-F PENALTY=0.0000000
+
+QTEST 5:
+DESCRIPTION: Blank/untouched submission — must not divide by zero or error
+INPUT ans1: parsons_answer(proof(), proof_steps)
+EXPECT prt_ans1: NODE0-T SCORE=0.0000000
+
+QTEST 6:
+DESCRIPTION: Part 2 wrong option — row reduction distractor
+INPUT ans2: rowreduce
+EXPECT prt_ans2: NODE0-F PENALTY=0.0000000
+
+QTEST 7:
+DESCRIPTION: Part 2 wrong option — rank bound distractor
+INPUT ans2: rankbound
+EXPECT prt_ans2: NODE0-F PENALTY=0.0000000
+
+QTEST 8:
+DESCRIPTION: Part 2 wrong option — pivot determination distractor
+INPUT ans2: pivotdet
+EXPECT prt_ans2: NODE0-F PENALTY=0.0000000

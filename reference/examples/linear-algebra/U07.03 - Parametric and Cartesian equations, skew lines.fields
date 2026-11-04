@@ -1,0 +1,254 @@
+QUESTIONTEXT:
+<p>[[lang code='it']]In \( A_3(\mathbb{R}) \) con il riferimento canonico, si considerino i punti \( P = {@P@} \), \( P' = {@Pp@} \) e i vettori \( v = {@v@} \), \( v' = {@vp@} \in \mathbb{R}^3 \). Sia \( r \) la retta passante per \( P \) con direzione \( \mathrm{Span}(v) \), e \( r' \) la retta passante per \( P' \) con direzione \( \mathrm{Span}(v') \).[[/lang]][[lang code='en']]In \( A_3(\mathbb{R}) \) with the canonical reference, consider the points \( P = {@P@} \), \( P' = {@Pp@} \) and the vectors \( v = {@v@} \), \( v' = {@vp@} \in \mathbb{R}^3 \). Let \( r \) be the line through \( P \) with direction \( \mathrm{Span}(v) \), and \( r' \) the line through \( P' \) with direction \( \mathrm{Span}(v') \).[[/lang]]</p>
+
+<p><b>(a)</b> [[lang code='it']]Fornire un'equazione parametrica di ciascuna retta (nel parametro \(t\)), come colonna \({@xyz@}=\ldots\)[[/lang]][[lang code='en']]Give a parametric equation of each line (in the parameter \(t\)), as a column \({@xyz@}=\ldots\)[[/lang]]</p>
+<p>\( r:\; {@xyz@} = \) [[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]</p>
+<p>\( r':\; {@xyz@} = \) [[input:ans2]] [[validation:ans2]] [[feedback:prt_ans2]]</p>
+
+<p><b>(b)</b> [[lang code='it']]Fornire una coppia di equazioni cartesiane per ciascuna retta (come lista di due equazioni in \(x,y,z\), ad esempio <code>[(x-1)/2=(y-2)/3, (y-2)/3=(z-3)/4]</code>).[[/lang]][[lang code='en']]Give a pair of Cartesian equations for each line (as a list of two equations in \(x,y,z\), e.g. <code>[(x-1)/2=(y-2)/3, (y-2)/3=(z-3)/4]</code>).[[/lang]]</p>
+<p>\( r:\) [[input:ans3]] [[validation:ans3]] [[feedback:prt_ans3]]</p>
+<p>\( r':\) [[input:ans4]] [[validation:ans4]] [[feedback:prt_ans4]]</p>
+
+<p><b>(c)</b> [[lang code='it']]Calcolare il prodotto vettoriale \( v \times v' \) (come vettore colonna):[[/lang]][[lang code='en']]Compute the cross product \( v \times v' \) (as a column vector):[[/lang]]</p>
+<p>[[input:ans5]] [[validation:ans5]] [[feedback:prt_ans5]]</p>
+
+<p><b>(d)</b> [[lang code='it']]Qual è la posizione reciproca di \( r \) e \( r' \)?[[/lang]][[lang code='en']]What is the mutual position of \( r \) and \( r' \)?[[/lang]]</p>
+<p>[[input:ans6]] [[validation:ans6]] [[feedback:prt_ans6]]</p>
+
+<p><b>(e)</b> [[lang code='it']]Determinare due piani paralleli \( \Pi \supset r \) e \( \Pi' \supset r' \). Fornire ciascuno come equazione cartesiana in \(x,y,z\) (è accettato qualunque multiplo scalare non nullo).[[/lang]][[lang code='en']]Determine two parallel planes \( \Pi \supset r \) and \( \Pi' \supset r' \). Give each as a Cartesian equation in \(x,y,z\) (any nonzero scalar multiple is accepted).[[/lang]]</p>
+<p>\( \Pi:\) [[input:ans7]] [[validation:ans7]] [[feedback:prt_ans7]]</p>
+<p>\( \Pi':\) [[input:ans8]] [[validation:ans8]] [[feedback:prt_ans8]]</p>
+
+QUESTIONVARIABLES:
+/* --- helpers --- */
+cross3(a,b) := [a[2]*b[3]-a[3]*b[2], a[3]*b[1]-a[1]*b[3], a[1]*b[2]-a[2]*b[1]];
+rc() := rand_with_prohib(1,10,[5]) - 5;  /* nonzero integer in [-4,4], so symmetric Cartesian form never divides by 0 */
+/* Does the list of two equations eqs define the line through point pt (list) with direction dir (list)? */
+line_ok(eqs, pt, dir) := if not listp(eqs) or not is(length(eqs)=2) then false
+  else block([f1,f2,n1,n2],
+    f1: expand(lhs(eqs[1])-rhs(eqs[1])),
+    f2: expand(lhs(eqs[2])-rhs(eqs[2])),
+    n1: [coeff(f1,x,1),coeff(f1,y,1),coeff(f1,z,1)],
+    n2: [coeff(f2,x,1),coeff(f2,y,1),coeff(f2,z,1)],
+    is(ratsimp(subst([x=pt[1],y=pt[2],z=pt[3]], f1))=0)
+      and is(ratsimp(subst([x=pt[1],y=pt[2],z=pt[3]], f2))=0)
+      and is(ratsimp(n1.dir)=0) and is(ratsimp(n2.dir)=0)
+      and is(cross3(n1,n2) # [0,0,0]) );
+/* Does the equation eq define the plane with normal parallel to nrm (list) through point pt (list)? */
+plane_ok(eq, nrm, pt) := block([fe,ns],
+  fe: expand(if atom(eq) then eq elseif op(eq)="=" then lhs(eq)-rhs(eq) else eq),
+  ns: [coeff(fe,x,1),coeff(fe,y,1),coeff(fe,z,1)],
+  is(cross3(ns,nrm) = [0,0,0]) and is(ns # [0,0,0])
+    and is(ratsimp(subst([x=pt[1],y=pt[2],z=pt[3]], fe)) = 0) );
+
+/* --- data: two guaranteed-skew lines --- */
+Pl: [rc(),rc(),rc()];   vl: [rc(),rc(),rc()];
+Ppl: [rc(),rc(),rc()];  vpl: [rc(),rc(),rc()];
+while is(cross3(vl,vpl) = [0,0,0]) do vpl: [rc(),rc(),rc()];   /* directions not parallel */
+ncross: cross3(vl,vpl);
+while is((Ppl-Pl) . ncross = 0) do Ppl: [rc(),rc(),rc()];       /* not coplanar => not intersecting => skew */
+
+P: transpose(matrix(Pl));  v: transpose(matrix(vl));
+Pp: transpose(matrix(Ppl)); vp: transpose(matrix(vpl));
+xyz: matrix([x],[y],[z]);
+
+/* --- teacher answers --- */
+ta1: P + t*v;
+ta2: Pp + t*vp;
+cart_r:  [ (x-Pl[1])/vl[1] = (y-Pl[2])/vl[2], (y-Pl[2])/vl[2] = (z-Pl[3])/vl[3] ];
+cart_rp: [ (x-Ppl[1])/vpl[1] = (y-Ppl[2])/vpl[2], (y-Ppl[2])/vpl[2] = (z-Ppl[3])/vpl[3] ];
+ta5: transpose(matrix(ncross));
+eq_pi:  expand(ncross . ([x,y,z]-Pl)) = 0;
+eq_pip: expand(ncross . ([x,y,z]-Ppl)) = 0;
+
+/* classification dropdown - the lines are always skew by construction */
+skew_opts: [
+  [sk_skew,       true,  castext("[[lang code='it']]sghembe (non complanari)[[/lang]][[lang code='en']]skew (non-coplanar)[[/lang]]")],
+  [sk_incident,   false, castext("[[lang code='it']]incidenti (si intersecano in un punto)[[/lang]][[lang code='en']]incident (they intersect in one point)[[/lang]]")],
+  [sk_parallel,   false, castext("[[lang code='it']]parallele e distinte[[/lang]][[lang code='en']]parallel and distinct[[/lang]]")],
+  [sk_coincident, false, castext("[[lang code='it']]coincidenti (la stessa retta)[[/lang]][[lang code='en']]coincident (the same line)[[/lang]]")]
+];
+skew_opts: random_permutation(skew_opts);
+ta6: first(mcq_correct(skew_opts));
+
+GENERALFEEDBACK:
+<p><strong>[[lang code='it']]Svolgimento[[/lang]][[lang code='en']]Worked solution[[/lang]]</strong></p>
+<p><b>(a)</b> [[lang code='it']]Una retta passante per un punto con direzione assegnata è \(\{\,\text{punto}+t\cdot\text{direzione}\,\}\):[[/lang]][[lang code='en']]A line through a point with a given direction is \(\{\,\text{point}+t\cdot\text{direction}\,\}\):[[/lang]]
+\[ r:\ {@xyz@} = {@ta1@}, \qquad r':\ {@xyz@} = {@ta2@}. \]</p>
+<p><b>(b)</b> [[lang code='it']]Eliminando \(t\) si ottengono le equazioni cartesiane simmetriche[[/lang]][[lang code='en']]Eliminating \(t\) gives the symmetric Cartesian equations[[/lang]]
+\[ r:\ {@cart_r@}, \qquad r':\ {@cart_rp@}. \]
+[[lang code='it']](È accettata qualunque coppia equivalente di equazioni che definisce la stessa retta.)[[/lang]][[lang code='en']](Any equivalent pair of equations defining the same line is accepted.)[[/lang]]</p>
+<p><b>(c)</b> \( v \times v' = {@ta5@}. \) [[lang code='it']]Poiché questo non è il vettore nullo, le direzioni non sono proporzionali, quindi le rette non sono parallele.[[/lang]][[lang code='en']]Since this is not the zero vector, the directions are not proportional, so the lines are not parallel.[[/lang]]</p>
+<p><b>(d)</b> [[lang code='it']]Il prodotto misto \((P'-P)\cdot(v\times v') = {@ (Ppl-Pl).ncross @}\neq 0\), quindi \(P,P',v,v'\) non sono complanari: le rette non si intersecano né sono parallele — sono <strong>sghembe</strong>.[[/lang]][[lang code='en']]The scalar triple product \((P'-P)\cdot(v\times v') = {@ (Ppl-Pl).ncross @}\neq 0\), so \(P,P',v,v'\) are not coplanar: the lines neither intersect nor are parallel — they are <strong>skew</strong>.[[/lang]]</p>
+<p><b>(e)</b> [[lang code='it']]Due piani paralleli che contengono le rette hanno la stessa normale \( v\times v' = {@ta5@}\). Passanti rispettivamente per \(P\) e \(P'\), essi sono[[/lang]][[lang code='en']]Two parallel planes containing the lines share the normal \( v\times v' = {@ta5@}\). Through \(P\) and \(P'\) respectively they are[[/lang]]
+\[ \Pi:\ {@eq_pi@}, \qquad \Pi':\ {@eq_pip@}. \]</p>
+
+QUESTIONNOTE:
+\(P={@P@}, v={@v@}, P'={@Pp@}, v'={@vp@}\); \(v\times v'={@ta5@}\); \(\Pi: {@eq_pi@}\)
+
+INPUT ans1:
+TYPE: matrix
+TANS: ta1
+ANSWERTEST: AlgEquiv
+
+INPUT ans2:
+TYPE: matrix
+TANS: ta2
+ANSWERTEST: AlgEquiv
+
+INPUT ans3:
+TYPE: algebraic
+TANS: cart_r
+ANSWERTEST: AlgEquiv
+BOXSIZE: 25
+SYNTAXHINT: [(x-1)/2=(y-2)/3, (y-2)/3=(z-3)/4]
+
+INPUT ans4:
+TYPE: algebraic
+TANS: cart_rp
+ANSWERTEST: AlgEquiv
+BOXSIZE: 25
+SYNTAXHINT: [(x-1)/2=(y-2)/3, (y-2)/3=(z-3)/4]
+
+INPUT ans5:
+TYPE: matrix
+TANS: ta5
+ANSWERTEST: AlgEquiv
+
+INPUT ans6:
+TYPE: dropdown
+TANS: skew_opts
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+
+INPUT ans7:
+TYPE: algebraic
+TANS: eq_pi
+ANSWERTEST: AlgEquiv
+BOXSIZE: 20
+
+INPUT ans8:
+TYPE: algebraic
+TANS: eq_pip
+ANSWERTEST: AlgEquiv
+BOXSIZE: 20
+
+PRT prt_ans1:
+FEEDBACKVARIABLES:
+sdir: [coeff(ans1[1,1],t,1), coeff(ans1[2,1],t,1), coeff(ans1[3,1],t,1)];
+spt: [coeff(ans1[1,1],t,0), coeff(ans1[2,1],t,0), coeff(ans1[3,1],t,0)];
+dir_ok: is(sdir # [0,0,0]) and is(ratsimp(cross3(vl,sdir)) = [0,0,0]);
+pt_ok: is(ratsimp(cross3(spt - Pl, vl)) = [0,0,0]);
+lsc: (if dir_ok then 1 else 0)/2 + (if pt_ok then 1 else 0)/2;
+lpen: if is(lsc=1) then 0 else 0.1;
+NODE 0:
+SANS: true
+TANS: true
+TRUESCORE: lsc
+TRUEPENALTY: lpen
+TRUEFEEDBACK: [[if test="is(lsc=1)"]][[else]]<p>[[if test="dir_ok"]][[lang code='it']]La direzione della tua retta è corretta.[[/lang]][[lang code='en']]The direction of your line is correct.[[/lang]][[else]][[lang code='it']]Il vettore direzione della tua retta non è proporzionale a \(v\).[[/lang]][[lang code='en']]The direction vector of your line is not proportional to \(v\).[[/lang]][[/if]] [[if test="pt_ok"]][[lang code='it']]Il tuo punto base giace su \(r\).[[/lang]][[lang code='en']]Your base point lies on \(r\).[[/lang]][[else]][[lang code='it']]Il tuo punto base non giace su \(r\).[[/lang]][[lang code='en']]Your base point does not lie on \(r\).[[/lang]][[/if]]</p>[[/if]]
+
+PRT prt_ans2:
+FEEDBACKVARIABLES:
+sdir: [coeff(ans2[1,1],t,1), coeff(ans2[2,1],t,1), coeff(ans2[3,1],t,1)];
+spt: [coeff(ans2[1,1],t,0), coeff(ans2[2,1],t,0), coeff(ans2[3,1],t,0)];
+dir_ok: is(sdir # [0,0,0]) and is(ratsimp(cross3(vpl,sdir)) = [0,0,0]);
+pt_ok: is(ratsimp(cross3(spt - Ppl, vpl)) = [0,0,0]);
+lsc: (if dir_ok then 1 else 0)/2 + (if pt_ok then 1 else 0)/2;
+lpen: if is(lsc=1) then 0 else 0.1;
+NODE 0:
+SANS: true
+TANS: true
+TRUESCORE: lsc
+TRUEPENALTY: lpen
+TRUEFEEDBACK: [[if test="is(lsc=1)"]][[else]]<p>[[if test="dir_ok"]][[lang code='it']]La direzione della tua retta è corretta.[[/lang]][[lang code='en']]The direction of your line is correct.[[/lang]][[else]][[lang code='it']]Il vettore direzione della tua retta non è proporzionale a \(v'\).[[/lang]][[lang code='en']]The direction vector of your line is not proportional to \(v'\).[[/lang]][[/if]] [[if test="pt_ok"]][[lang code='it']]Il tuo punto base giace su \(r'\).[[/lang]][[lang code='en']]Your base point lies on \(r'\).[[/lang]][[else]][[lang code='it']]Il tuo punto base non giace su \(r'\).[[/lang]][[lang code='en']]Your base point does not lie on \(r'\).[[/lang]][[/if]]</p>[[/if]]
+
+PRT prt_ans3:
+FEEDBACKVARIABLES:
+sl: line_ok(ans3, Pl, vl);
+NODE 0:
+SANS: sl
+TANS: true
+FALSEFEEDBACK: [[lang code='it']]<p>Queste non sono una coppia corretta di equazioni cartesiane per \(r\): la retta deve passare per \(P\), avere direzione \(v\), e le due equazioni devono essere indipendenti.</p>[[/lang]][[lang code='en']]<p>These are not a correct pair of Cartesian equations for \(r\): the line must pass through \(P\), have direction \(v\), and the two equations must be independent.</p>[[/lang]]
+
+PRT prt_ans4:
+FEEDBACKVARIABLES:
+sl: line_ok(ans4, Ppl, vpl);
+NODE 0:
+SANS: sl
+TANS: true
+FALSEFEEDBACK: [[lang code='it']]<p>Queste non sono una coppia corretta di equazioni cartesiane per \(r'\).</p>[[/lang]][[lang code='en']]<p>These are not a correct pair of Cartesian equations for \(r'\).</p>[[/lang]]
+
+PRT prt_ans5:
+NODE 0:
+TANS: ta5
+
+PRT prt_ans6:
+NODE 0:
+TANS: ta6
+
+PRT prt_ans7:
+FEEDBACKVARIABLES:
+sp: plane_ok(ans7, ncross, Pl);
+NODE 0:
+SANS: sp
+TANS: true
+FALSEFEEDBACK: [[lang code='it']]<p>\(\Pi\) deve contenere \(r\) (passare per \(P\) con \(v\) parallelo ad esso) e avere normale \(v\times v'\). È accettato qualunque multiplo scalare non nullo dell'equazione corretta.</p>[[/lang]][[lang code='en']]<p>\(\Pi\) must contain \(r\) (pass through \(P\) with \(v\) parallel to it) and have normal \(v\times v'\). Any nonzero scalar multiple of the correct equation is accepted.</p>[[/lang]]
+
+PRT prt_ans8:
+FEEDBACKVARIABLES:
+sp: plane_ok(ans8, ncross, Ppl);
+NODE 0:
+SANS: sp
+TANS: true
+FALSEFEEDBACK: [[lang code='it']]<p>\(\Pi'\) deve contenere \(r'\) ed essere parallelo a \(\Pi\) (stessa normale \(v\times v'\)).</p>[[/lang]][[lang code='en']]<p>\(\Pi'\) must contain \(r'\) and be parallel to \(\Pi\) (same normal \(v\times v'\)).</p>[[/lang]]
+
+QTEST 1:
+DESCRIPTION: All parts correct
+INPUT ans1: ta1
+INPUT ans2: ta2
+INPUT ans3: cart_r
+INPUT ans4: cart_rp
+INPUT ans5: ta5
+INPUT ans6: ta6
+INPUT ans7: eq_pi
+INPUT ans8: eq_pip
+EXPECT prt_ans1: NODE0-T
+EXPECT prt_ans2: NODE0-T
+EXPECT prt_ans3: NODE0-T
+EXPECT prt_ans4: NODE0-T
+EXPECT prt_ans5: NODE0-T
+EXPECT prt_ans6: NODE0-T
+EXPECT prt_ans7: NODE0-T
+EXPECT prt_ans8: NODE0-T
+
+QTEST 2:
+DESCRIPTION: Cartesian lines given in a different but equivalent form; plane scaled
+INPUT ans3: [(x-Pl[1])/vl[1]=(z-Pl[3])/vl[3], (x-Pl[1])/vl[1]=(y-Pl[2])/vl[2]]
+INPUT ans7: expand(-3*(ncross.([x,y,z]-Pl)))=0
+EXPECT prt_ans3: NODE0-T
+EXPECT prt_ans7: NODE0-T
+
+QTEST 3:
+DESCRIPTION: Wrong cross product (sign flipped) and wrong classification are rejected
+INPUT ans5: ev(-ta5, simp)
+INPUT ans6: sk_parallel
+EXPECT prt_ans5: NODE0-F
+EXPECT prt_ans6: NODE0-F
+
+QTEST 4:
+DESCRIPTION: A plane with the correct normal but not passing through P is rejected
+INPUT ans7: lhs(eq_pi) + 5 = 0
+EXPECT prt_ans7: NODE0-F
+
+QTEST 5:
+DESCRIPTION: Part (a): same line r via a different base point (P+v) and scaled direction (2v) - now full marks
+INPUT ans1: ev((P + v) + t*2*v, simp)
+INPUT ans2: ev((Pp - vp) + t*3*vp, simp)
+EXPECT prt_ans1: NODE0-T
+EXPECT prt_ans2: NODE0-T
+
+QTEST 6:
+DESCRIPTION: Part (a): correct direction but base point off the line r (offset by the normal) - half credit
+INPUT ans1: ev(P + transpose(matrix(ncross)) + t*v, simp)
+EXPECT prt_ans1: NODE0-T SCORE=0.5000000 PENALTY=0.1000000

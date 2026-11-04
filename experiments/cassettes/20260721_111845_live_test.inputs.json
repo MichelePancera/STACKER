@@ -1,0 +1,15 @@
+{
+  "inputs": [
+    "/effort concierge low",
+    "/effort author high",
+    "/effort reviewer medium",
+    "/effort planner low",
+    "I'd like to work on the Test bank. Let's create a new question on completing the square to find the vertex form of a quadratic — a fresh algebra topic, doesn't overlap with anything already in the bank.",
+    "That path looks good — go with algebra/vertex_form_completing_square/. On your questions: (1) allow a to be a small nonzero integer other than 1 (say -3 to 3 excluding 0 and 1), so the student actually has to factor a out before completing the square, not just the trivial a=1 case; (2) ask for both the vertex form expression a(x-h)^2+k AND the vertex coordinates (h,k) as separate inputs, so partial credit is possible if they get one right but not the other; (3) keep it to one worked concept, no multi-part branching — similar scope to the other single-topic algebra questions already in the bank. Ready to proceed.",
+    "Yes, Test bank, correct.",
+    "Yes, exact name: Test bank.",
+    "Go ahead, please retry once.",
+    "Let's stop here for this one — leave issue #52 open as you suggested, no need to keep retrying.",
+    "I'm finished for now, thanks."
+  ]
+}

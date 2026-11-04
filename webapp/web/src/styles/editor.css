@@ -1,0 +1,143 @@
+/* The hand editor (phase 1 step 2): the mockup's editor, tree, tables, dialogs and toasts
+   (docs/webapp/mockup/src/styles.css, "Editor" and "Menus, dialogs, drawers, toasts"), adapted:
+   the real app has no mockup bar above its top bar, so --mk-h is gone. Tokens only. */
+
+/* ---------- Banners, key-value lists, chips ---------- */
+.banner { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); flex-wrap: wrap; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--sunken); font-size: var(--fs-small); }
+.banner--info { background: var(--draft-soft); color: var(--ink); }
+.banner--warning { background: var(--warning-soft); }
+.banner--error { background: var(--danger-soft); }
+.banner--success { background: var(--success-soft); }
+.banner__text { flex: 1 1 280px; min-width: 0; }
+.banner__text ul { margin: var(--s1) 0 0; padding-left: 1.2em; }
+.banner .icon { color: var(--muted); }
+.banner--warning .icon { color: var(--warning); }
+.banner--error .icon { color: var(--danger); }
+.banner--success .icon { color: var(--success); }
+.kv { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: var(--s1) var(--s3); margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.chip__x { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 0; background: transparent; cursor: pointer; color: var(--muted); flex: none; }
+.chip__x:hover { background: var(--sunken); color: var(--ink); }
+
+/* ---------- Dialogs and toasts ---------- */
+.scrim { position: fixed; inset: 0; z-index: 80; background: var(--scrim); display: grid; place-items: center; padding: var(--s3); }
+.dialog { width: min(560px, 100%); max-height: calc(100dvh - 32px); overflow: auto; background: var(--raised); border-radius: var(--r-card); border: 1px solid var(--border); box-shadow: var(--shadow); display: flex; flex-direction: column; }
+/* A dialog drawn inside a table cell (In progress's Add to bank) inherited the cell's no-wrap and small type,
+   so its lines ran past its edge, cut off (2026-10-30): a dialog sets its own. */
+.dialog { white-space: normal; font-size: var(--fs-body); }
+.dialog__head { padding: var(--s4) var(--s4) var(--s2); display: flex; justify-content: space-between; gap: var(--s2); align-items: flex-start; }
+.dialog__body { padding: 0 var(--s4) var(--s3); display: flex; flex-direction: column; gap: var(--s3); }
+.dialog__body p { margin: 0; }
+.dialog__foot { padding: var(--s3) var(--s4); border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: var(--s1); flex-wrap: wrap; align-items: center; }
+.toast-region { position: fixed; left: var(--s3); bottom: var(--s3); z-index: 90; display: flex; flex-direction: column; gap: var(--s1); max-width: min(440px, calc(100vw - 32px)); }
+.toast { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s2) var(--s2) var(--s3); border-radius: var(--r-card); background: var(--ink); color: var(--bg); box-shadow: var(--shadow); animation: rise .15s var(--ease); }
+.toast .chip__x { color: var(--bg); }
+.toast .chip__x:hover { background: transparent; }
+@keyframes rise { from { transform: translateY(6px); opacity: .4; } to { transform: none; opacity: 1; } }
+
+/* ---------- The editor's header and layout ---------- */
+.editor-page { padding-top: 0; }
+.editor-head {
+  position: sticky; top: var(--top-h); z-index: 30; display: flex; flex-direction: column; gap: var(--s2);
+  padding: var(--s2) var(--gutter); background: var(--bg); border-bottom: 1px solid var(--border); margin: 0 calc(-1 * var(--gutter)) var(--s3);
+}
+.editor-head__row { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); flex-wrap: wrap; }
+.editor-head h1 { margin: 0; }
+/* The second row (pages/EditorPage.tsx): what's next on the left (its line, from next/editor.json),
+   then the form's own tools and the steps, Add to bank filled, on the right. NextSteps draws its
+   line and its buttons in one box: here the box steps aside, so they sit in the row itself. */
+.editor-head__steps { justify-content: flex-end; }
+.editor-head__steps .next-head { display: contents; }
+.editor-head__steps .next-head__say { order: -1; flex: 1 1 320px; min-width: 0; }
+.editor { display: grid; grid-template-columns: minmax(0, 1.25fr) var(--preview-w, minmax(320px, 1fr)); gap: var(--s4); align-items: start; }
+.editor--solo { grid-template-columns: minmax(0, 1fr); }
+.editor__form { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+.editor__side { position: sticky; top: calc(var(--top-h) + var(--ed-head-h, 120px) + var(--s2)); display: flex; flex-direction: column; gap: var(--s2); min-width: 0; max-height: calc(100dvh - var(--top-h) - var(--ed-head-h, 120px) - var(--s4)); overflow: auto; }
+.build-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--r-pill); font-size: var(--fs-small); font-weight: 650; border: 1px solid var(--border-strong); background: var(--surface); white-space: nowrap; }
+.build-chip--ok { color: var(--success); border-color: var(--success); }
+.build-chip--bad { color: var(--danger); border-color: var(--danger); }
+.build-chip--busy { color: var(--muted); }
+.preview-note { font-size: var(--fs-small); color: var(--muted); }
+.preview-note--bad { color: var(--danger); }
+
+/* ---------- Sections, folded (Moodle's order) ---------- */
+.ed-sections { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); }
+.ed-sec + .ed-sec { border-top: 1px solid var(--border); }
+.ed-sec > summary { list-style: none; display: grid; grid-template-columns: 14px minmax(140px, max-content) minmax(0, 1fr) minmax(0, 1fr); gap: var(--s2); align-items: center; padding: 10px var(--s3); cursor: pointer; }
+.ed-sec > summary::-webkit-details-marker { display: none; }
+.ed-sec > summary::before { content: ""; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s var(--ease); }
+.ed-sec[open] > summary::before { transform: rotate(45deg); }
+.ed-sec__title { font-weight: 700; display: flex; align-items: center; gap: 6px; font-size: inherit; line-height: inherit; margin: 0; }
+.ed-sec__hint { color: var(--muted); font-size: var(--fs-small); min-width: 0; }
+.ed-sec > summary .fold__sum { overflow-wrap: anywhere; margin: 0; text-align: right; }
+.ed-sec__body { padding: 0 var(--s3) var(--s3); display: flex; flex-direction: column; gap: var(--s3); }
+.ed-sec__tools { display: flex; gap: var(--s1); flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+.changed-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--unsaved); flex: none; }
+.readonly-note { font-size: var(--fs-small); color: var(--muted); }
+.ro-value { font-family: var(--font-mono); font-size: var(--fs-code); background: var(--sunken); border: 1px solid var(--border); border-radius: var(--r-control); padding: 6px 10px; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 2.2em; }
+.ro-value--plain { font-family: var(--font-ui); font-size: var(--fs-body); }
+.textarea--code { font-family: var(--font-mono); font-size: var(--fs-code); line-height: 1.55; min-height: 2.8em; resize: vertical; tab-size: 2; }
+
+/* A code box with colours (fields.tsx, CodeArea): the coloured copy under a box whose own
+   letters are transparent. Both wrap the same way and keep the same room for a scroll bar, so
+   every letter of the copy sits under its letter in the box. Colour only (see highlight.ts). */
+.code-area { position: relative; min-width: 0; }
+.code-area__back, .code-area__text { white-space: pre-wrap; overflow-wrap: break-word; scrollbar-gutter: stable; }
+.code-area__back { position: absolute; inset: 0; overflow: hidden; pointer-events: none; border-color: transparent; min-height: 0; resize: none; }
+.code-area__text { position: relative; display: block; background: transparent; color: transparent; caret-color: var(--ink); }
+.code-area__text::placeholder { color: var(--muted); }
+.code-area__text::selection { background: color-mix(in srgb, var(--focus) 30%, transparent); color: transparent; }
+.code-area .t-block { color: var(--code-block); }
+.code-area .t-cas { color: var(--code-cas); }
+.code-area .t-tex { color: var(--code-tex); }
+.code-area .t-html { color: var(--code-html); }
+.code-area .t-com { color: var(--code-comment); }
+.grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--s2) var(--s3); }
+
+/* ---------- The tree: nodes down a column, each captioned (mockup C.prtTree) ---------- */
+.prt-tree { display: block; max-width: 100%; height: auto; }
+.prt-tree .n circle { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5; }
+.prt-tree .n.is-open circle { stroke: var(--accent); stroke-width: 3; }
+.prt-tree .n .num { fill: var(--ink); font: 700 13px var(--font-ui); }
+.prt-tree .cap { font: 400 13px var(--font-ui); fill: var(--ink); }
+.prt-tree .cap--test { font: 400 12px var(--font-mono); fill: var(--muted); }
+.prt-tree .n.is-open .cap { font-weight: 700; }
+.prt-tree .e-true { stroke: var(--success); stroke-width: 2; fill: none; }
+.prt-tree .e-false { stroke: var(--danger); stroke-width: 2; stroke-dasharray: 5 4; fill: none; }
+.prt-tree .lbl { font: 600 11px var(--font-ui); }
+.prt-tree .lbl-t { fill: var(--success); }
+.prt-tree .lbl-f { fill: var(--danger); }
+.prt-tree .score { font: 700 12px var(--font-ui); fill: var(--ink); }
+.prt-tree .stop rect, .prt-tree .jump rect { fill: var(--sunken); stroke: var(--border-strong); }
+.prt-tree .n { cursor: pointer; }
+.prt-tree .n:focus-visible circle { stroke: var(--focus); stroke-width: 3; }
+.prt-tree .a-true { fill: var(--success); }
+.prt-tree .a-false { fill: var(--danger); }
+.prt-tree .hatch-bg { fill: var(--surface); }
+.prt-tree .hatch-line { stroke: var(--muted); stroke-width: 2; }
+.prt-tree .n.is-unreached circle { stroke-dasharray: 3 2; }
+
+/* ---------- Tables: the nodes and the question tests ---------- */
+.table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface); }
+.dtable { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
+.dtable th, .dtable td { padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; vertical-align: top; }
+.dtable th { background: var(--sunken); color: var(--muted); font-weight: 650; }
+.dtable tr.is-open td { background: var(--accent-soft); }
+.dtable td.wrap { white-space: normal; min-width: 140px; overflow-wrap: anywhere; }
+.dtable tbody tr:last-child td { border-bottom: 0; }
+.dtable tr.test-form-row td { white-space: normal; padding: var(--s2); }
+.dtable .row-btn { border: 0; background: none; color: var(--accent-ink); cursor: pointer; font-weight: 700; padding: 0; text-decoration: underline; }
+.dtable code { overflow-wrap: anywhere; }
+.node-form, .test-form { border: 2px solid var(--accent); border-radius: var(--r-card); padding: var(--s3); display: flex; flex-direction: column; gap: var(--s3); background: var(--surface); }
+.branch-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+.branch { border: 1px solid var(--border); border-radius: var(--r-card); padding: var(--s2) var(--s3); display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
+.branch--true { border-top: 3px solid var(--success); }
+.branch--false { border-top: 3px dashed var(--danger); }
+.branch .label { margin: 0; }
+@media (max-width: 1199px) { .branch-pair { grid-template-columns: 1fr; } }
+
+/* The plan editor (pages/PlanPage.tsx): the hand editor's sections, one column; the save's quiet line. */
+.plan-page .ed-sec > summary .fold__sum { font-style: italic; }
+.plan-saved { display: inline-flex; align-items: center; gap: 6px; color: var(--success); }
+.plan-saved .icon { width: 16px; height: 16px; }

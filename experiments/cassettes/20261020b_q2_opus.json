@@ -1,0 +1,530 @@
+{
+  "records": [
+    {
+      "call_index": 0,
+      "agent_label": "concierge",
+      "request_fingerprint": "2950833f9ee95579",
+      "user_message_preview": "Vorrei creare una nuova domanda nella Test bank, in italiano, nel percorso algebra/induzione_dispari_opus. Tema: dimostr",
+      "response": {
+        "text": "",
+        "model": "claude-sonnet-5-5",
+        "input_tokens": 6,
+        "output_tokens": 832,
+        "duration_seconds": 29.64915370941162,
+        "cache_creation_input_tokens": 34065,
+        "cache_read_input_tokens": 8350,
+        "cache_ttl": "1h",
+        "cache_creation_5m_input_tokens": 25715,
+        "tool_calls": [
+          "survey_bank({'bank_name': 'Test bank'})",
+          "create_or_use_issue({'bank_name': 'Test bank', 'action': 'CREATE_NEW', 'issue_title': 'Nuova domanda (IT): induzione sulla somma dei dispari 1+3+…+(2n−1)=n² — FacForm + Parsons', 'issue_body': 'Nuova domanda in italiano in algebra/induzione_dispari_opus, sulla dimostrazione per induzione che 1+3+5+…+(2n−1) = n² per ogni n ≥ 1.\\n\\nDue input, uno per parte.\\n\\n(a) Scrivere n² + (2n+1) come un quadrato. Valutazione con il test FacForm. Ramo per chi scrive la forma equivalente ma sviluppata (n² + 2n + 1): punteggio parziale e feedback.\\n\\n(b) Riordinare i passaggi della dimostrazione: Parsons con 6–7 blocchi più un blocco distrattore, ad esempio «Supponiamo vera P(n+1)». Punteggio parziale in base a quanti blocchi sono fuori posto.\\n\\nFatto quando: la domanda è unita al ramo principale, con entrambe le parti funzionanti e verificate con STACK.', 'new_question_paths': ['algebra/induzione_dispari_opus.xml'], 'user_language': 'Italian', 'start_now': True})"
+        ],
+        "tool_calls_detail": [
+          {
+            "name": "survey_bank",
+            "input": {
+              "bank_name": "Test bank"
+            }
+          },
+          {
+            "name": "create_or_use_issue",
+            "input": {
+              "bank_name": "Test bank",
+              "action": "CREATE_NEW",
+              "issue_title": "Nuova domanda (IT): induzione sulla somma dei dispari 1+3+…+(2n−1)=n² — FacForm + Parsons",
+              "issue_body": "Nuova domanda in italiano in algebra/induzione_dispari_opus, sulla dimostrazione per induzione che 1+3+5+…+(2n−1) = n² per ogni n ≥ 1.\n\nDue input, uno per parte.\n\n(a) Scrivere n² + (2n+1) come un quadrato. Valutazione con il test FacForm. Ramo per chi scrive la forma equivalente ma sviluppata (n² + 2n + 1): punteggio parziale e feedback.\n\n(b) Riordinare i passaggi della dimostrazione: Parsons con 6–7 blocchi più un blocco distrattore, ad esempio «Supponiamo vera P(n+1)». Punteggio parziale in base a quanti blocchi sono fuori posto.\n\nFatto quando: la domanda è unita al ramo principale, con entrambe le parti funzionanti e verificate con STACK.",
+              "new_question_paths": [
+                "algebra/induzione_dispari_opus.xml"
+              ],
+              "user_language": "Italian",
+              "start_now": true
+            }
+          }
+        ],
+        "hit_tool_round_limit": false,
+        "deviations": "",
+        "agent_label": "concierge"
+      }
+    },
+    {
+      "call_index": 1,
+      "agent_label": "planner",
+      "request_fingerprint": "f12599b5988e0b50",
+      "user_message_preview": "A new question, reserved at this path in the bank, agreed with the user in\nan earlier conversation with a different assi",
+      "response": {
+        "text": "Ho salvato la bozza, quindi può anche modificarla direttamente.",
+        "model": "claude-opus-5-5",
+        "input_tokens": 8,
+        "output_tokens": 3701,
+        "duration_seconds": 41.63977360725403,
+        "cache_creation_input_tokens": 5522,
+        "cache_read_input_tokens": 28174,
+        "cache_ttl": "1h",
+        "cache_creation_5m_input_tokens": 4677,
+        "tool_calls": [
+          "read_reference_file({'path': 'Specialist_tools/Drag_and_drop/Parsons.md'})",
+          "save_plan_draft({'plan': \"GOAL (non-negotiable): Lo studente sa svolgere il passo induttivo per 1+3+…+(2n−1)=n² (riconoscere n²+(2n+1) come (n+1)²) e conosce la struttura di una dimostrazione per induzione (definizione di P(n), base, ipotesi induttiva, passo, conclusione), incluso il fatto che si suppone P(n) e non P(n+1).\\n\\nSTRUCTURE (non-negotiable): Due parti indipendenti, un input ciascuna, ciascuna con la propria PRT. (a) Scrivere n² + (2n+1) come quadrato di un binomio (input algebrico). (b) Riordinare i passaggi della dimostrazione (input Parsons). Nessun follow-through: (b) non dipende dalla risposta di (a).\\n\\nRANDOMIZATION (negotiable): Identità fissa. In (b) l'ordine di visualizzazione dei blocchi è mescolato (random_permutation). Il blocco distrattore è scelto a caso tra tre: «Supponiamo vera P(n+1).», «Supponiamo vera P(n) per ogni n ≥ 1.», «Verifichiamo P(n+1) per n = 1.» (scelta del planner).\\n\\nANSWER TESTS (negotiable):\\n(a) Risposta algebrica in n. FacForm rispetto a (n+1)^2; accettata anche (-n-1)^2 a punteggio pieno. Forma equivalente non fattorizzata (n^2+2n+1, o n^2+(2n+1) ricopiato): punteggio 0.5. Non equivalente: 0.\\n(b) Parsons con 7 blocchi in ordine fisso, più il distrattore:\\n 1. «Sia P(n): 1+3+…+(2n−1) = n².»\\n 2. «Base: per n = 1 si ha 1 = 1², quindi P(1) è vera.»\\n 3. «Supponiamo vera P(n) per un certo n ≥ 1.»\\n 4. «Allora 1+3+…+(2n−1)+(2n+1) = n² + (2n+1)»\\n 5. «= (n+1)²,»\\n 6. «cioè vale P(n+1).»\\n 7. «Per il principio di induzione, P(n) vale per ogni n ≥ 1.»\\nPunteggio parziale basato sulla distanza di edit dall'ordine corretto: ogni blocco fuori posto o il distrattore inserito costa 1/7, minimo 0.\\nPeso: (a) e (b) uguali (scelta del planner).\\n\\nFEEDBACK (negotiable):\\n(a) Corretta: conferma, notando che è il passaggio chiave del passo induttivo in (b). Forma sviluppata/equivalente non fattorizzata: «è equivalente, ma si chiede di scriverla come un quadrato». Sbagliata: richiamo a (a+b)² = a²+2ab+b².\\n(b) Indicare quali blocchi spostare. Ramo dedicato se lo studente include il distrattore: spiegare che supporre P(n+1) (o P(n) per ogni n) significa assumere ciò che si deve dimostrare (ragionamento circolare); per «P(n+1) per n=1», che la base è P(1).\\nSoluzione completa: la dimostrazione ordinata con i 7 blocchi.\\n\\nPRT/QTEST SUGGESTIONS: (a) (-n-1)^2 deve ricevere punteggio pieno.\\n\\nREFERENCE POINTERS (optional):\\nSpecialist_tools/Drag_and_drop/Parsons.md\\nSpecialist_tools/Drag_and_drop/Proof_assessment.md\\nAuthoring/Answer_Tests/Form.md\\n\\nADDITIONAL LANGUAGES (optional): (none)\"})"
+        ],
+        "tool_calls_detail": [
+          {
+            "name": "read_reference_file",
+            "input": {
+              "path": "Specialist_tools/Drag_and_drop/Parsons.md"
+            }
+          },
+          {
+            "name": "save_plan_draft",
+            "input": {
+              "plan": "GOAL (non-negotiable): Lo studente sa svolgere il passo induttivo per 1+3+…+(2n−1)=n² (riconoscere n²+(2n+1) come (n+1)²) e conosce la struttura di una dimostrazione per induzione (definizione di P(n), base, ipotesi induttiva, passo, conclusione), incluso il fatto che si suppone P(n) e non P(n+1).\n\nSTRUCTURE (non-negotiable): Due parti indipendenti, un input ciascuna, ciascuna con la propria PRT. (a) Scrivere n² + (2n+1) come quadrato di un binomio (input algebrico). (b) Riordinare i passaggi della dimostrazione (input Parsons). Nessun follow-through: (b) non dipende dalla risposta di (a).\n\nRANDOMIZATION (negotiable): Identità fissa. In (b) l'ordine di visualizzazione dei blocchi è mescolato (random_permutation). Il blocco distrattore è scelto a caso tra tre: «Supponiamo vera P(n+1).», «Supponiamo vera P(n) per ogni n ≥ 1.», «Verifichiamo P(n+1) per n = 1.» (scelta del planner).\n\nANSWER TESTS (negotiable):\n(a) Risposta algebrica in n. FacForm rispetto a (n+1)^2; accettata anche (-n-1)^2 a punteggio pieno. Forma equivalente non fattorizzata (n^2+2n+1, o n^2+(2n+1) ricopiato): punteggio 0.5. Non equivalente: 0.\n(b) Parsons con 7 blocchi in ordine fisso, più il distrattore:\n 1. «Sia P(n): 1+3+…+(2n−1) = n².»\n 2. «Base: per n = 1 si ha 1 = 1², quindi P(1) è vera.»\n 3. «Supponiamo vera P(n) per un certo n ≥ 1.»\n 4. «Allora 1+3+…+(2n−1)+(2n+1) = n² + (2n+1)»\n 5. «= (n+1)²,»\n 6. «cioè vale P(n+1).»\n 7. «Per il principio di induzione, P(n) vale per ogni n ≥ 1.»\nPunteggio parziale basato sulla distanza di edit dall'ordine corretto: ogni blocco fuori posto o il distrattore inserito costa 1/7, minimo 0.\nPeso: (a) e (b) uguali (scelta del planner).\n\nFEEDBACK (negotiable):\n(a) Corretta: conferma, notando che è il passaggio chiave del passo induttivo in (b). Forma sviluppata/equivalente non fattorizzata: «è equivalente, ma si chiede di scriverla come un quadrato». Sbagliata: richiamo a (a+b)² = a²+2ab+b².\n(b) Indicare quali blocchi spostare. Ramo dedicato se lo studente include il distrattore: spiegare che supporre P(n+1) (o P(n) per ogni n) significa assumere ciò che si deve dimostrare (ragionamento circolare); per «P(n+1) per n=1», che la base è P(1).\nSoluzione completa: la dimostrazione ordinata con i 7 blocchi.\n\nPRT/QTEST SUGGESTIONS: (a) (-n-1)^2 deve ricevere punteggio pieno.\n\nREFERENCE POINTERS (optional):\nSpecialist_tools/Drag_and_drop/Parsons.md\nSpecialist_tools/Drag_and_drop/Proof_assessment.md\nAuthoring/Answer_Tests/Form.md\n\nADDITIONAL LANGUAGES (optional): (none)"
+            }
+          }
+        ],
+        "hit_tool_round_limit": false,
+        "deviations": "",
+        "agent_label": "planner"
+      }
+    },
+    {
+      "call_index": 2,
+      "agent_label": "planner",
+      "request_fingerprint": "8b6c6c93783b2653",
+      "user_message_preview": "Sì, obiettivo e struttura vanno bene: due parti indipendenti, niente follow-through, e il percorso va bene. Le mie scelt",
+      "response": {
+        "text": "Ho aggiornato e salvato la bozza con le sue scelte:\n\n- **(a)**: test FacForm su (n+1)²; la forma sviluppata vale 0,5 e riceve un feedback suo; accetto anche (n+1)·(n+1) con punteggio pieno.\n- **(b)**: 7 blocchi più il distrattore «Supponiamo vera P(n+1)». Il punteggio è 1 − d/7, dove d è la distanza di modifica, cioè quanti blocchi andrebbero spostati, aggiunti o tolti. Con 3 errori si ottiene ancora 4/7; da 4 errori in su il punteggio è 0. Usare il distrattore al posto di un blocco giusto conta come un errore. Lo studente riceve anche il feedback sul ragionamento circolare, ma il punteggio non cambia.\n\nUna decisione è ancora aperta. Ho previsto di accettare come corretti due ordini: caso base prima del passo induttivo, oppure dopo (sempre prima della conclusione). Le va bene, o vuole che sia corretto solo l'ordine con il caso base per primo?",
+        "model": "claude-opus-5-5",
+        "input_tokens": 8,
+        "output_tokens": 3724,
+        "duration_seconds": 46.2309091091156,
+        "cache_creation_input_tokens": 8877,
+        "cache_read_input_tokens": 33333,
+        "cache_ttl": "1h",
+        "cache_creation_5m_input_tokens": 6715,
+        "tool_calls": [
+          "read_reference_file({'path': 'Specialist_tools/Drag_and_drop/Proof_assessment.md'})",
+          "save_plan_draft({'plan': \"GOAL (non-negotiable): Verificare che lo studente sappia condurre la dimostrazione per induzione di 1+3+5+…+(2n−1) = n² per ogni n ≥ 1: (a) il passaggio algebrico chiave del passo induttivo, riconoscere n² + (2n+1) come il quadrato (n+1)²; (b) la struttura logica della dimostrazione, riordinando i passaggi e scartando un passaggio circolare.\\n\\nSTRUCTURE (non-negotiable): Due parti indipendenti, ciascuna con un proprio input e un proprio PRT, stesso peso (1 punto ciascuna). Nessun follow-through.\\n(a) Input algebrico: «Scrivi n² + (2n+1) come quadrato di un'espressione in n.»\\n(b) Input Parsons: riordinare i passaggi della dimostrazione. 7 blocchi corretti + 1 distrattore.\\nBlocchi corretti, nell'ordine di riferimento:\\n 1. «Sia P(n) l'affermazione 1+3+…+(2n−1) = n².»\\n 2. «Caso base: per n = 1 il primo membro vale 1 = 1², quindi P(1) è vera.»\\n 3. «Passo induttivo: supponiamo vera P(n) per un certo n ≥ 1 (ipotesi induttiva).»\\n 4. «Allora 1+3+…+(2n−1)+(2(n+1)−1) = n² + (2n+1), per l'ipotesi induttiva.»\\n 5. «Ma n² + 2n + 1 = (n+1)².»\\n 6. «Quindi P(n+1) è vera.»\\n 7. «Per il principio di induzione, P(n) è vera per ogni n ≥ 1.»\\nDistrattore: «Supponiamo vera P(n+1).»\\nOrdini accettati come corretti: quello sopra, e quello con il caso base (blocco 2) spostato dopo il blocco 6 (passo induttivo prima, caso base dopo, conclusione in fondo). [scelta mia, da confermare]\\n\\nRANDOMIZATION (negotiable): La dimostrazione è fissa; nessuna variabile matematica casuale. In (b) l'ordine di visualizzazione dei blocchi (distrattore compreso) è mescolato a caso a ogni variante.\\n\\nANSWER TESTS (negotiable):\\n(a) Risposta di riferimento (n+1)². Equivalente a (n+1)² e in forma fattorizzata (test FacForm, variabile n): punteggio 1. Accettate anche (1+n)² e (n+1)·(n+1). Equivalente ma non fattorizzata (es. n² + 2n + 1): 0,5. Non equivalente: 0.\\n(b) Punteggio dalla distanza di modifica (Damerau-Levenshtein, tramite proof_assessment) rispetto all'ordine accettato più vicino: punteggio = 1 − d/7, posto a 0 se inferiore a 0,5. Quindi d = 0 → 1; 1 → 6/7; 2 → 5/7; 3 → 4/7; d ≥ 4 → 0. L'uso del distrattore al posto di un blocco giusto conta come una modifica, senza altre penalità. Risposta vuota: 0.\\n\\nFEEDBACK (negotiable):\\n(a) Corretta: conferma, con il collegamento al passo induttivo (è proprio la forma n² della proposizione con n+1 al posto di n). Forma sviluppata: «L'espressione è equivalente, ma è richiesta come quadrato: n² + 2n + 1 è un quadrato di binomio» (0,5). Errata: invito a sviluppare la propria risposta e confrontarla con n² + 2n + 1.\\n(b) Corretta: conferma. Altrimenti: indicazione grafica dei blocchi da spostare (proof_assessment_display) e il punteggio ottenuto. Se lo studente ha inserito il distrattore «Supponiamo vera P(n+1)», feedback aggiuntivo: è ragionamento circolare, perché P(n+1) è esattamente ciò che il passo induttivo deve dimostrare; si assume P(n) e se ne deduce P(n+1). Il punteggio resta quello calcolato dalla distanza.\\nSoluzione completa: la dimostrazione nell'ordine corretto, con il passaggio n² + (2n+1) = (n+1)² evidenziato come collegamento tra le due parti.\\n\\nPRT/QTEST SUGGESTIONS:\\n- (a) (n+1)*(n+1): punteggio 1.\\n- (b) Dimostrazione corretta con il blocco 3 sostituito dal distrattore: punteggio 6/7, compare il feedback sul ragionamento circolare.\\n- (b) Ordine con caso base dopo il passo induttivo (blocchi 1,3,4,5,6,2,7): punteggio 1.\\n\\nREFERENCE POINTERS (optional):\\nSpecialist_tools/Drag_and_drop/Proof_assessment.md\\nSpecialist_tools/Drag_and_drop/Parsons.md\\nAuthoring/Answer_Tests/Form.md\\n\\nADDITIONAL LANGUAGES (optional): (none)\"})"
+        ],
+        "tool_calls_detail": [
+          {
+            "name": "read_reference_file",
+            "input": {
+              "path": "Specialist_tools/Drag_and_drop/Proof_assessment.md"
+            }
+          },
+          {
+            "name": "save_plan_draft",
+            "input": {
+              "plan": "GOAL (non-negotiable): Verificare che lo studente sappia condurre la dimostrazione per induzione di 1+3+5+…+(2n−1) = n² per ogni n ≥ 1: (a) il passaggio algebrico chiave del passo induttivo, riconoscere n² + (2n+1) come il quadrato (n+1)²; (b) la struttura logica della dimostrazione, riordinando i passaggi e scartando un passaggio circolare.\n\nSTRUCTURE (non-negotiable): Due parti indipendenti, ciascuna con un proprio input e un proprio PRT, stesso peso (1 punto ciascuna). Nessun follow-through.\n(a) Input algebrico: «Scrivi n² + (2n+1) come quadrato di un'espressione in n.»\n(b) Input Parsons: riordinare i passaggi della dimostrazione. 7 blocchi corretti + 1 distrattore.\nBlocchi corretti, nell'ordine di riferimento:\n 1. «Sia P(n) l'affermazione 1+3+…+(2n−1) = n².»\n 2. «Caso base: per n = 1 il primo membro vale 1 = 1², quindi P(1) è vera.»\n 3. «Passo induttivo: supponiamo vera P(n) per un certo n ≥ 1 (ipotesi induttiva).»\n 4. «Allora 1+3+…+(2n−1)+(2(n+1)−1) = n² + (2n+1), per l'ipotesi induttiva.»\n 5. «Ma n² + 2n + 1 = (n+1)².»\n 6. «Quindi P(n+1) è vera.»\n 7. «Per il principio di induzione, P(n) è vera per ogni n ≥ 1.»\nDistrattore: «Supponiamo vera P(n+1).»\nOrdini accettati come corretti: quello sopra, e quello con il caso base (blocco 2) spostato dopo il blocco 6 (passo induttivo prima, caso base dopo, conclusione in fondo). [scelta mia, da confermare]\n\nRANDOMIZATION (negotiable): La dimostrazione è fissa; nessuna variabile matematica casuale. In (b) l'ordine di visualizzazione dei blocchi (distrattore compreso) è mescolato a caso a ogni variante.\n\nANSWER TESTS (negotiable):\n(a) Risposta di riferimento (n+1)². Equivalente a (n+1)² e in forma fattorizzata (test FacForm, variabile n): punteggio 1. Accettate anche (1+n)² e (n+1)·(n+1). Equivalente ma non fattorizzata (es. n² + 2n + 1): 0,5. Non equivalente: 0.\n(b) Punteggio dalla distanza di modifica (Damerau-Levenshtein, tramite proof_assessment) rispetto all'ordine accettato più vicino: punteggio = 1 − d/7, posto a 0 se inferiore a 0,5. Quindi d = 0 → 1; 1 → 6/7; 2 → 5/7; 3 → 4/7; d ≥ 4 → 0. L'uso del distrattore al posto di un blocco giusto conta come una modifica, senza altre penalità. Risposta vuota: 0.\n\nFEEDBACK (negotiable):\n(a) Corretta: conferma, con il collegamento al passo induttivo (è proprio la forma n² della proposizione con n+1 al posto di n). Forma sviluppata: «L'espressione è equivalente, ma è richiesta come quadrato: n² + 2n + 1 è un quadrato di binomio» (0,5). Errata: invito a sviluppare la propria risposta e confrontarla con n² + 2n + 1.\n(b) Corretta: conferma. Altrimenti: indicazione grafica dei blocchi da spostare (proof_assessment_display) e il punteggio ottenuto. Se lo studente ha inserito il distrattore «Supponiamo vera P(n+1)», feedback aggiuntivo: è ragionamento circolare, perché P(n+1) è esattamente ciò che il passo induttivo deve dimostrare; si assume P(n) e se ne deduce P(n+1). Il punteggio resta quello calcolato dalla distanza.\nSoluzione completa: la dimostrazione nell'ordine corretto, con il passaggio n² + (2n+1) = (n+1)² evidenziato come collegamento tra le due parti.\n\nPRT/QTEST SUGGESTIONS:\n- (a) (n+1)*(n+1): punteggio 1.\n- (b) Dimostrazione corretta con il blocco 3 sostituito dal distrattore: punteggio 6/7, compare il feedback sul ragionamento circolare.\n- (b) Ordine con caso base dopo il passo induttivo (blocchi 1,3,4,5,6,2,7): punteggio 1.\n\nREFERENCE POINTERS (optional):\nSpecialist_tools/Drag_and_drop/Proof_assessment.md\nSpecialist_tools/Drag_and_drop/Parsons.md\nAuthoring/Answer_Tests/Form.md\n\nADDITIONAL LANGUAGES (optional): (none)"
+            }
+          }
+        ],
+        "hit_tool_round_limit": false,
+        "deviations": "",
+        "agent_label": "planner"
+      }
+    },
+    {
+      "call_index": 3,
+      "agent_label": "planner",
+      "request_fingerprint": "6cc9d73b34901289",
+      "user_message_preview": "Sì, il piano va bene così: costruiscila. Una precisazione: anche (n+1)(n+1) è un quadrato scritto come prodotto, quindi ",
+      "response": {
+        "text": "",
+        "model": "claude-opus-5-5",
+        "input_tokens": 4,
+        "output_tokens": 2887,
+        "duration_seconds": 26.994462728500366,
+        "cache_creation_input_tokens": 6035,
+        "cache_read_input_tokens": 8434,
+        "cache_ttl": "1h",
+        "cache_creation_5m_input_tokens": 0,
+        "tool_calls": [
+          "finalize_plan({'plan': \"GOAL (non-negotiable): Domanda in italiano sulla dimostrazione per induzione che 1+3+5+…+(2n−1) = n² per ogni n ≥ 1. Verifica (a) il passaggio algebrico chiave del passo induttivo, cioè riconoscere n² + (2n+1) come quadrato di binomio, e (b) la struttura logica della dimostrazione per induzione: caso base, ipotesi induttiva P(n), deduzione di P(n+1), conclusione. Lo studente deve anche riconoscere come circolare l'ipotesi «Supponiamo vera P(n+1)».\\n\\nSTRUCTURE (non-negotiable): Due parti indipendenti, un input e un PRT ciascuna, senza follow-through. Le due parti pesano uguale (stesso valore del PRT).\\n(a) Input algebrico: scrivere n² + (2n+1) come un quadrato.\\n(b) Input Parsons: riordinare i blocchi della dimostrazione completa. Sono 7 blocchi corretti più 1 distrattore.\\n\\nRANDOMIZATION (negotiable): Nessuna randomizzazione matematica, perché l'enunciato è fisso. In (b) l'ordine di presentazione dei blocchi viene mescolato (random_permutation) per ogni variante. La nota della domanda riporta l'ordine mostrato.\\n\\nANSWER TESTS (negotiable):\\n(a) Risposta del docente: (n+1)^2. Si controlla l'equivalenza a (n+1)² e la forma fattorizzata (test FacForm).\\n- Forma fattorizzata equivalente, cioè (n+1)^2 oppure (n+1)*(n+1): punteggio pieno. Anche (n+1)(n+1) è un quadrato scritto come prodotto.\\n- Equivalente ma non fattorizzata, per esempio n^2+2n+1: punteggio 0,5 con un ramo di feedback dedicato.\\n- Non equivalente: 0.\\n(b) I blocchi del Parsons, testi in italiano con LaTeX inline:\\n 1. «Sia P(n) l'affermazione: 1+3+5+…+(2n−1) = n².»\\n 2. «Caso base: per n = 1 il primo membro vale 1 e il secondo vale 1² = 1, quindi P(1) è vera.»\\n 3. «Passo induttivo: supponiamo vera P(n) per un certo n ≥ 1.»\\n 4. «Allora 1+3+…+(2n−1)+(2n+1) = n² + (2n+1), per l'ipotesi induttiva.»\\n 5. «Ma n² + 2n + 1 = (n+1)².»\\n 6. «Quindi 1+3+…+(2n+1) = (n+1)², cioè P(n+1) è vera.»\\n 7. «Per il principio di induzione, P(n) è vera per ogni n ≥ 1.»\\n Distrattore: «Supponiamo vera P(n+1).»\\n È corretto UN SOLO ordine: 1,2,3,4,5,6,7, con il caso base per primo. Si costruisce come proof piatto, senza alternative.\\n Punteggio continuo dalla distanza di Damerau-Levenshtein d rispetto all'ordine corretto (proof_assessment): punteggio = 1 − d/7, e 0 se il risultato è sotto 0,5 (pmin = 0,5). Quindi d = 0 vale 1, d = 1 vale 6/7, d = 2 vale 5/7, d = 3 vale 4/7, d ≥ 4 vale 0. Una consegna vuota vale 0 (nodo di guardia iniziale). Usare il distrattore al posto di un blocco corretto conta come una modifica nella distanza. Il distrattore NON modifica il punteggio oltre a quanto calcolato dalla distanza.\\n\\nFEEDBACK (negotiable):\\n(a) Risposta corretta: conferma che n² + 2n + 1 = (n+1)² e che questo è esattamente P(n+1). Forma sviluppata (0,5): «L'espressione è giusta, ma va scritta come quadrato: riconosci il quadrato di binomio n² + 2n + 1 = (n+1)².» Risposta non equivalente: si ricorda di sommare il termine (2n+1) a n² e di cercare un quadrato di binomio. Soluzione svolta: n² + (2n+1) = n² + 2n + 1 = (n+1)².\\n(b) Se il punteggio è positivo ma non pieno, si mostra proof_assessment_display, cioè quali blocchi spostare e dove. Se il punteggio è pieno, si conferma. Se il punteggio è 0 per troppi errori, si dice che la struttura è lontana da quella corretta e si mostra comunque la visualizzazione. Ramo aggiuntivo, indipendente dal punteggio: se la risposta contiene il distrattore, si aggiunge «Supporre vera P(n+1) significa assumere proprio ciò che si deve dimostrare: è un ragionamento circolare. Nel passo induttivo si suppone vera P(n) e da questa si deduce P(n+1).» La soluzione svolta mostra la dimostrazione completa nell'ordine corretto.\\n\\nPRT/QTEST SUGGESTIONS:\\n- (a) (n+1)*(n+1): punteggio pieno.\\n- (a) n^2+2n+1: punteggio 0,5, nota del ramo «forma sviluppata».\\n- (b) Ordine corretto con il blocco 3 sostituito dal distrattore: d = 1, punteggio 6/7, con il feedback sul ragionamento circolare presente.\\n\\nREFERENCE POINTERS (optional):\\n- Specialist_tools/Drag_and_drop/Parsons.md\\n- Specialist_tools/Drag_and_drop/Proof_assessment.md\\n- Authoring/Answer_Tests/Form.md\\n\\nADDITIONAL LANGUAGES (optional): (none)\"})"
+        ],
+        "tool_calls_detail": [
+          {
+            "name": "finalize_plan",
+            "input": {
+              "plan": "GOAL (non-negotiable): Domanda in italiano sulla dimostrazione per induzione che 1+3+5+…+(2n−1) = n² per ogni n ≥ 1. Verifica (a) il passaggio algebrico chiave del passo induttivo, cioè riconoscere n² + (2n+1) come quadrato di binomio, e (b) la struttura logica della dimostrazione per induzione: caso base, ipotesi induttiva P(n), deduzione di P(n+1), conclusione. Lo studente deve anche riconoscere come circolare l'ipotesi «Supponiamo vera P(n+1)».\n\nSTRUCTURE (non-negotiable): Due parti indipendenti, un input e un PRT ciascuna, senza follow-through. Le due parti pesano uguale (stesso valore del PRT).\n(a) Input algebrico: scrivere n² + (2n+1) come un quadrato.\n(b) Input Parsons: riordinare i blocchi della dimostrazione completa. Sono 7 blocchi corretti più 1 distrattore.\n\nRANDOMIZATION (negotiable): Nessuna randomizzazione matematica, perché l'enunciato è fisso. In (b) l'ordine di presentazione dei blocchi viene mescolato (random_permutation) per ogni variante. La nota della domanda riporta l'ordine mostrato.\n\nANSWER TESTS (negotiable):\n(a) Risposta del docente: (n+1)^2. Si controlla l'equivalenza a (n+1)² e la forma fattorizzata (test FacForm).\n- Forma fattorizzata equivalente, cioè (n+1)^2 oppure (n+1)*(n+1): punteggio pieno. Anche (n+1)(n+1) è un quadrato scritto come prodotto.\n- Equivalente ma non fattorizzata, per esempio n^2+2n+1: punteggio 0,5 con un ramo di feedback dedicato.\n- Non equivalente: 0.\n(b) I blocchi del Parsons, testi in italiano con LaTeX inline:\n 1. «Sia P(n) l'affermazione: 1+3+5+…+(2n−1) = n².»\n 2. «Caso base: per n = 1 il primo membro vale 1 e il secondo vale 1² = 1, quindi P(1) è vera.»\n 3. «Passo induttivo: supponiamo vera P(n) per un certo n ≥ 1.»\n 4. «Allora 1+3+…+(2n−1)+(2n+1) = n² + (2n+1), per l'ipotesi induttiva.»\n 5. «Ma n² + 2n + 1 = (n+1)².»\n 6. «Quindi 1+3+…+(2n+1) = (n+1)², cioè P(n+1) è vera.»\n 7. «Per il principio di induzione, P(n) è vera per ogni n ≥ 1.»\n Distrattore: «Supponiamo vera P(n+1).»\n È corretto UN SOLO ordine: 1,2,3,4,5,6,7, con il caso base per primo. Si costruisce come proof piatto, senza alternative.\n Punteggio continuo dalla distanza di Damerau-Levenshtein d rispetto all'ordine corretto (proof_assessment): punteggio = 1 − d/7, e 0 se il risultato è sotto 0,5 (pmin = 0,5). Quindi d = 0 vale 1, d = 1 vale 6/7, d = 2 vale 5/7, d = 3 vale 4/7, d ≥ 4 vale 0. Una consegna vuota vale 0 (nodo di guardia iniziale). Usare il distrattore al posto di un blocco corretto conta come una modifica nella distanza. Il distrattore NON modifica il punteggio oltre a quanto calcolato dalla distanza.\n\nFEEDBACK (negotiable):\n(a) Risposta corretta: conferma che n² + 2n + 1 = (n+1)² e che questo è esattamente P(n+1). Forma sviluppata (0,5): «L'espressione è giusta, ma va scritta come quadrato: riconosci il quadrato di binomio n² + 2n + 1 = (n+1)².» Risposta non equivalente: si ricorda di sommare il termine (2n+1) a n² e di cercare un quadrato di binomio. Soluzione svolta: n² + (2n+1) = n² + 2n + 1 = (n+1)².\n(b) Se il punteggio è positivo ma non pieno, si mostra proof_assessment_display, cioè quali blocchi spostare e dove. Se il punteggio è pieno, si conferma. Se il punteggio è 0 per troppi errori, si dice che la struttura è lontana da quella corretta e si mostra comunque la visualizzazione. Ramo aggiuntivo, indipendente dal punteggio: se la risposta contiene il distrattore, si aggiunge «Supporre vera P(n+1) significa assumere proprio ciò che si deve dimostrare: è un ragionamento circolare. Nel passo induttivo si suppone vera P(n) e da questa si deduce P(n+1).» La soluzione svolta mostra la dimostrazione completa nell'ordine corretto.\n\nPRT/QTEST SUGGESTIONS:\n- (a) (n+1)*(n+1): punteggio pieno.\n- (a) n^2+2n+1: punteggio 0,5, nota del ramo «forma sviluppata».\n- (b) Ordine corretto con il blocco 3 sostituito dal distrattore: d = 1, punteggio 6/7, con il feedback sul ragionamento circolare presente.\n\nREFERENCE POINTERS (optional):\n- Specialist_tools/Drag_and_drop/Parsons.md\n- Specialist_tools/Drag_and_drop/Proof_assessment.md\n- Authoring/Answer_Tests/Form.md\n\nADDITIONAL LANGUAGES (optional): (none)"
+            }
+          }
+        ],
+        "hit_tool_round_limit": false,
+        "deviations": "",
+        "agent_label": "planner"
+      }
+    },
+    {
+      "call_index": 4,
+      "agent_label": "retriever",
+      "request_fingerprint": "d34167f1c25a7288",
+      "user_message_preview": "GOAL (non-negotiable): Domanda in italiano sulla dimostrazione per induzione che 1+3+5+…+(2n−1) = n² per ogni n ≥ 1. Ver",
+      "response": {
+        "text": "Costrutti usati dalla domanda:\n- Input algebrico con verifica di forma fattorizzata (FacForm su (n+1)^2, con ramo a 0,5 per la forma sviluppata).\n- Input Parsons con 8 blocchi (7 corretti e un distrattore), senza alternative, con ordine mescolato.\n- Punteggio continuo da distanza di Damerau-Levenshtein (proof_assessment) con soglia pmin e nodo di guardia per la consegna vuota.\n- Ramo di feedback indipendente dal punteggio che riconosce il distrattore.",
+        "model": "claude-haiku-5-5",
+        "input_tokens": 2193,
+        "output_tokens": 894,
+        "duration_seconds": 8.006978750228882,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 87268,
+        "cache_ttl": "1h",
+        "cache_creation_5m_input_tokens": 0,
+        "tool_calls": [
+          "select_sheets({'paths': ['Authoring/Answer_Tests/Grading_recipes.md', 'Authoring/Answer_Tests/Form.md', 'Specialist_tools/Drag_and_drop/Parsons.md', 'Specialist_tools/Drag_and_drop/Proof_assessment.md']})"
+        ],
+        "tool_calls_detail": [
+          {
+            "name": "select_sheets",
+            "input": {
+              "paths": [
+                "Authoring/Answer_Tests/Grading_recipes.md",
+                "Authoring/Answer_Tests/Form.md",
+                "Specialist_tools/Drag_and_drop/Parsons.md",
+                "Specialist_tools/Drag_and_drop/Proof_assessment.md"
+              ]
+            }
+          }
+        ],
+        "hit_tool_round_limit": false,
+        "deviations": "",
+        "agent_label": "retriever"
+      }
+    },
+    {
+      "call_index": 5,
+      "agent_label": "author",
+      "request_fingerprint": "85ca532276446194",
+      "user_message_preview": "Topic: GOAL (non-negotiable): Domanda in italiano sulla dimostrazione per induzione che 1+3+5+…+(2n−1) = n² per ogni n ≥",
+      "response": {
+        "text": "QUESTIONTEXT:\n<p>Vogliamo dimostrare per induzione che, per ogni \\(n \\ge 1\\),</p>\n<p>\\[1+3+5+\\ldots+(2n-1)=n^2.\\]</p>\n<p><b>(a)</b> Nel passo induttivo compare l'espressione \\(n^2+(2n+1)\\). Scrivila come un quadrato.</p>\n<p>\\(n^2+(2n+1)=\\) [[input:ans1]] [[validation:ans1]]</p>\n[[feedback:prt_ans1]]\n<p><b>(b)</b> Trascina i blocchi nell'ordine giusto per ottenere la dimostrazione completa. Attenzione: uno dei blocchi non fa parte della dimostrazione.</p>\n[[parsons input=\"ans2\"]]\n{# parsons_encode(proof_steps) #}\n[[/parsons]]\n<p>[[input:ans2]] [[validation:ans2]]</p>\n[[feedback:prt_ans2]]\n\nQUESTIONVARIABLES:\nstack_include(\"contribl://prooflib.mac\");\nta1: (n+1)^2;\nproof_steps: [[\"s1\", \"Sia \\\\(P(n)\\\\) l'affermazione: \\\\(1+3+5+\\\\ldots+(2n-1)=n^2\\\\).\"], [\"s2\", \"Caso base: per \\\\(n=1\\\\) il primo membro vale \\\\(1\\\\) e il secondo vale \\\\(1^2=1\\\\), quindi \\\\(P(1)\\\\) è vera.\"], [\"s3\", \"Passo induttivo: supponiamo vera \\\\(P(n)\\\\) per un certo \\\\(n \\\\ge 1\\\\).\"], [\"s4\", \"Allora \\\\(1+3+\\\\ldots+(2n-1)+(2n+1)=n^2+(2n+1)\\\\), per l'ipotesi induttiva.\"], [\"s5\", \"Ma \\\\(n^2+2n+1=(n+1)^2\\\\).\"], [\"s6\", \"Quindi \\\\(1+3+\\\\ldots+(2n+1)=(n+1)^2\\\\), cioè \\\\(P(n+1)\\\\) è vera.\"], [\"s7\", \"Per il principio di induzione, \\\\(P(n)\\\\) è vera per ogni \\\\(n \\\\ge 1\\\\).\"], [\"dis\", \"Supponiamo vera \\\\(P(n+1)\\\\).\"]];\nproof_steps: random_permutation(proof_steps);\nta: proof(\"s1\",\"s2\",\"s3\",\"s4\",\"s5\",\"s6\",\"s7\");\ntb: [ta, proof_steps];\n\nGENERALFEEDBACK:\n<p><b>(a)</b> Sommando i termini: \\(n^2+(2n+1)=n^2+2n+1\\), e questo è il quadrato di binomio \\({@ta1@}\\).</p>\n<p><b>(b)</b> La dimostrazione completa è:</p>\n<ol>\n<li>Sia \\(P(n)\\) l'affermazione: \\(1+3+5+\\ldots+(2n-1)=n^2\\).</li>\n<li>Caso base: per \\(n=1\\) il primo membro vale \\(1\\) e il secondo vale \\(1^2=1\\), quindi \\(P(1)\\) è vera.</li>\n<li>Passo induttivo: supponiamo vera \\(P(n)\\) per un certo \\(n \\ge 1\\).</li>\n<li>Allora \\(1+3+\\ldots+(2n-1)+(2n+1)=n^2+(2n+1)\\), per l'ipotesi induttiva.</li>\n<li>Ma \\(n^2+2n+1=(n+1)^2\\).</li>\n<li>Quindi \\(1+3+\\ldots+(2n+1)=(n+1)^2\\), cioè \\(P(n+1)\\) è vera.</li>\n<li>Per il principio di induzione, \\(P(n)\\) è vera per ogni \\(n \\ge 1\\).</li>\n</ol>\n<p>Il blocco «Supponiamo vera \\(P(n+1)\\)» non va usato: assume proprio ciò che si deve dimostrare, quindi è un ragionamento circolare.</p>\n\nQUESTIONNOTE:\nOrdine dei blocchi mostrato: {@map(first, proof_steps)@}\n\nINPUT ans1:\nTYPE: algebraic\nTANS: ta1\nFORBIDWORDS: factor,expand\n\nINPUT ans2:\nTYPE: parsons\nTANS: tb\nMUSTVERIFY: 0\nSHOWVALIDATION: 0\n\nPRT prt_ans1:\nNODE 0:\nDESCRIPTION: Equivalente e fattorizzata\nTEST: FacForm\nTESTOPTIONS: n\nTANS: ta1\nQUIET: 1\nTRUESCORE: 1\nFALSENEXT: 1\nTRUEFEEDBACK: <p>Esatto: \\(n^2+2n+1=(n+1)^2\\), ed è proprio il secondo membro di \\(P(n+1)\\).</p>\nNODE 1:\nDESCRIPTION: Equivalente ma sviluppata\nTEST: AlgEquiv\nTANS: ta1\nTRUESCORE: 0.5\nFALSESCORE: 0\nTRUEFEEDBACK: <p>L'espressione è giusta, ma va scritta come quadrato: riconosci il quadrato di binomio \\(n^2+2n+1=(n+1)^2\\).</p>\nFALSEFEEDBACK: <p>Non è corretto. Somma il termine \\(2n+1\\) a \\(n^2\\) e cerca un quadrato di binomio.</p>\n\nPRT prt_ans2:\nFEEDBACKVARIABLES:\nsa: parsons_decode(ans2);\nsa_flat: args(proof_flatten(sa));\nis_empty: emptyp(sa_flat);\nhas_d: member(\"dis\", sa_flat);\nasr: if is_empty then [1, sa] else proof_assessment(sa, proof_alternatives(ta));\npd: first(asr);\nsaa: second(asr);\nnb: length(args(proof_flatten(ta)));\npmin: 0.5;\npraw: max(0, 1 - pd/nb);\npscore: if praw >= pmin then praw else 0;\nNODE 0:\nDESCRIPTION: Consegna vuota\nSANS: is_empty\nTANS: true\nTRUESCORE: 0\nFALSENEXT: 1\nTRUEFEEDBACK: <p>Non hai inserito nessun blocco.</p>\nNODE 1:\nDESCRIPTION: Ordine perfetto\nSANS: pd\nTANS: 0\nTRUESCORE: 1\nFALSENEXT: 2\nTRUEFEEDBACK: <p>Ottimo: la dimostrazione è completa e nell'ordine corretto.</p>\nNODE 2:\nDESCRIPTION: Punteggio parziale positivo?\nSANS: is(pscore > 0)\nTANS: true\nTRUESCORE: pscore\nFALSESCORE: 0\nTRUEFEEDBACK: <p>La struttura è quasi corretta. Ecco quali blocchi spostare:</p>{@proof_assessment_display(saa, proof_steps)@}[[if test=\"has_d\"]]<p>Supporre vera \\(P(n+1)\\) significa assumere proprio ciò che si deve dimostrare: è un ragionamento circolare. Nel passo induttivo si suppone vera \\(P(n)\\) e da questa si deduce \\(P(n+1)\\).</p>[[/if]]\nFALSEFEEDBACK: <p>La struttura è lontana da quella di una dimostrazione per induzione corretta. Ecco le correzioni necessarie:</p>{@proof_assessment_display(saa, proof_steps)@}[[if test=\"has_d\"]]<p>Supporre vera \\(P(n+1)\\) significa assumere proprio ciò che si deve dimostrare: è un ragionamento circolare. Nel passo induttivo si suppone vera \\(P(n)\\) e da questa si deduce \\(P(n+1)\\).</p>[[/if]]\n\nQTEST 1:\nDESCRIPTION: Tutto corretto\nINPUT ans1: ta1\nINPUT ans2: parsons_answer(ta, proof_steps)\nEXPECT prt_ans1: NODE0-T\nEXPECT prt_ans2: NODE1-T\n\nQTEST 2:\nDESCRIPTION: (n+1)*(n+1); distrattore al posto del blocco 3 (d=1)\nINPUT ans1: (n+1)*(n+1)\nINPUT ans2: parsons_answer(proof(\"s1\",\"s2\",\"dis\",\"s4\",\"s5\",\"s6\",\"s7\"), proof_steps)\nEXPECT prt_ans1: NODE0-T\nEXPECT prt_ans2: NODE2-T SCORE=0.8571\n\nQTEST 3:\nDESCRIPTION: Forma sviluppata; dimostrazione al contrario\nINPUT ans1: n^2+2*n+1\nINPUT ans2: parsons_answer(proof(\"s7\",\"s6\",\"s5\",\"s4\",\"s3\",\"s2\",\"s1\"), proof_steps)\nEXPECT prt_ans1: NODE1-T\nEXPECT prt_ans2: NODE2-F\n\nQTEST 4:\nDESCRIPTION: Risposta banale 0 in (a)\nINPUT ans1: 0\nINPUT ans2: parsons_answer(ta, proof_steps)\nEXPECT prt_ans1: NODE1-F\nEXPECT prt_ans2: NODE1-T\n\nDEVIATIONS:\nFEEDBACK (negotiable): the plan asked for a separate distractor branch that does not depend on the score. I put that feedback in the two partial-score branches of node 2 instead, shown with [[if test=\"has_d\"]]. Any answer using the distractor is at least one edit away, so it always reaches node 2. This way the score comes only from the distance, and no \"+\"-mode node is needed. ANSWER TESTS (negotiable): the plan's score formula is unchanged. The proof length is read from ta (nb), not written as 7. I named it nb, not n, so it doesn't clash with the variable n the student types in (a). QTESTS: 6/7 is written as SCORE=0.8571 in QTEST 2. The case for an empty submission is left out, because I'm not sure how to encode a blank Parsons answer. Node 0 still guards against an empty submission.",
+        "model": "claude-opus-5-5",
+        "input_tokens": 2725,
+        "output_tokens": 5165,
+        "duration_seconds": 42.729249715805054,
+        "cache_creation_input_tokens": 12838,
+        "cache_read_input_tokens": 5137,
+        "cache_ttl": "1h",
+        "cache_creation_5m_input_tokens": 0,
+        "tool_calls": [],
+        "tool_calls_detail": [],
+        "hit_tool_round_limit": false,
+        "deviations": "",
+        "agent_label": "author"
+      }
+    },
+    {
+      "call_index": 6,
+      "agent_label": "planner",
+      "request_fingerprint": "836e40fc0b598b59",
+      "user_message_preview": "The approved plan was built. Result:\n\nBuild SUCCEEDED (passed).\n\nScores, every way each PRT can end (check each against ",
+      "response": {
+        "text": "The build passed and does what the plan asked, with one problem I missed when planning.\n\n**Matches the plan:**\n- **(a)** Full marks for a factored answer, either `(n+1)^2` or `(n+1)*(n+1)`. The expanded form gets 0.5 with its own feedback. A non-equivalent answer gets 0 and a hint that doesn't give the answer away.\n- **(b)** The score is 1 − d/7, where d is the number of edits away from the correct order. Below 0.5 it scores 0, so a partial score runs from 4/7 to 6/7 and is always below 1. Feedback shows which blocks to move, and the circular-reasoning message appears whenever the \"Supponiamo vera P(n+1)\" block is used.\n- **The Author's changes are reasonable.**\n  - **Circular-reasoning message:** it now sits inside the partial-score branches. Any answer containing that block is at least one edit away from the correct order, so it always reaches that point, and the effect is the same.\n  - **Proof length:** it's read from the teacher's answer, not hard-coded as 7. Same result, and safer if a block is ever added.\n  - **Empty submission:** there's no test for it. The guard against it is still in the scoring tree, and the plan didn't ask for that test.\n\n**The problem:** part (b) is on screen at the same time as part (a), and its block 5 reads «Ma \\(n^2+2n+1=(n+1)^2\\)». That is the answer to (a), written out. P(n+1) already hints at (n+1)², but this gives it away completely.\n\n**Proposed fix:** reword two blocks so they no longer state the answer:\n- 5. «Ma \\(n^2+(2n+1)\\) è un quadrato di binomio, come visto in (a).»\n- 6. «Quindi la somma dei primi \\(n+1\\) numeri dispari è \\((n+1)^2\\), cioè \\(P(n+1)\\) è vera.»\n\nBlock 6 still shows (n+1)², but only as the conclusion P(n+1), not as the step that rewrites n²+2n+1 as a square. If you want to avoid even that, it could say «…cioè vale \\(P(n+1)\\)» and drop the formula.\n\nShould I send it back to the Author with this change (one more build), or approve it as it is?",
+        "model": "claude-opus-5-5",
+        "input_tokens": 4,
+        "output_tokens": 2078,
+        "duration_seconds": 21.441309452056885,
+        "cache_creation_input_tokens": 14688,
+        "cache_read_input_tokens": 8434,
+        "cache_ttl": "1h",
+        "cache_creation_5m_input_tokens": 0,
+        "tool_calls": [],
+        "tool_calls_detail": [],
+        "hit_tool_round_limit": false,
+        "deviations": "",
+        "agent_label": "planner"
+      }
+    },
+    {
+      "call_index": 7,
+      "agent_label": "planner",
+      "request_fingerprint": "6fb28dce0400bdcd",
+      "user_message_preview": "Sì, rimandala all'Author: riformula i blocchi 5 e 6 come proponi, e il 6 senza formula («…cioè vale P(n+1)»). Aggiungi a",
+      "response": {
+        "text": "",
+        "model": "claude-opus-5-5",
+        "input_tokens": 4,
+        "output_tokens": 3423,
+        "duration_seconds": 26.277987957000732,
+        "cache_creation_input_tokens": 859,
+        "cache_read_input_tokens": 23122,
+        "cache_ttl": "1h",
+        "cache_creation_5m_input_tokens": 0,
+        "tool_calls": [
+          "submit_review_decision({'decision': 'REJECT', 'keep_draft': True, 'plan_changed': True, 'feedback_to_author': 'Keep the current draft and make only these changes.\\n1) In proof_steps, reword two blocks. They currently give away the answer to part (a), which is on screen at the same time:\\n- \"s5\" becomes: \"Ma \\\\\\\\(n^2+(2n+1)\\\\\\\\) è un quadrato di binomio, come visto in (a).\"\\n- \"s6\" becomes: \"Quindi la somma dei primi \\\\\\\\(n+1\\\\\\\\) numeri dispari è un quadrato, cioè vale \\\\\\\\(P(n+1)\\\\\\\\).\" This block must contain no (n+1)^2 formula.\\nKeep the keys s5 and s6 unchanged, so the existing qtests stay valid.\\n2) Update the matching lines 5 and 6 of the list in the general feedback to the new wording. Directly after line 5, add a sentence giving the algebra explicitly: \\\\(n^2+(2n+1)=n^2+2n+1=(n+1)^2\\\\). The worked solution comes after submission and should show the method.\\n3) Add a qtest. Part (a) gets the correct answer ta1. Part (b) gets the correct order with two adjacent blocks swapped and no distractor. Use proof(\"s1\",\"s2\",\"s3\",\"s5\",\"s4\",\"s6\",\"s7\"), or build the swap from ta as the Proof_assessment sheet shows. Expected for prt_ans2: d=1, score 6/7, written as 0.8571, note prt_ans2-3-T. Expected for prt_ans1: score 1, note prt_ans1-1-T.\\nChange nothing else: scoring, nodes and the other feedback stay as they are.', 'revised_plan': \"GOAL (non-negotiable): Domanda in italiano sulla dimostrazione per induzione che 1+3+5+…+(2n−1) = n² per ogni n ≥ 1. Verifica (a) il passaggio algebrico chiave del passo induttivo, cioè riconoscere n² + (2n+1) come quadrato di binomio, e (b) la struttura logica della dimostrazione per induzione: caso base, ipotesi induttiva P(n), deduzione di P(n+1), conclusione. Lo studente deve anche riconoscere come circolare l'ipotesi «Supponiamo vera P(n+1)».\\n\\nSTRUCTURE (non-negotiable): Due parti indipendenti, un input e un PRT ciascuna, senza follow-through. Le due parti pesano uguale (stesso valore del PRT).\\n(a) Input algebrico: scrivere n² + (2n+1) come un quadrato.\\n(b) Input Parsons: riordinare i blocchi della dimostrazione completa. Sono 7 blocchi corretti più 1 distrattore. Nessun blocco di (b) deve rivelare la risposta di (a).\\n\\nRANDOMIZATION (negotiable): Nessuna randomizzazione matematica, perché l'enunciato è fisso. In (b) l'ordine di presentazione dei blocchi viene mescolato (random_permutation) per ogni variante. La nota della domanda riporta l'ordine mostrato.\\n\\nANSWER TESTS (negotiable):\\n(a) Risposta del docente: (n+1)^2. Si controlla l'equivalenza a (n+1)² e la forma fattorizzata (test FacForm).\\n- Forma fattorizzata equivalente, cioè (n+1)^2 oppure (n+1)*(n+1): punteggio pieno.\\n- Equivalente ma non fattorizzata, per esempio n^2+2n+1: punteggio 0,5 con un ramo di feedback dedicato.\\n- Non equivalente: 0.\\n(b) I blocchi del Parsons, testi in italiano con LaTeX inline:\\n 1. «Sia P(n) l'affermazione: 1+3+5+…+(2n−1) = n².»\\n 2. «Caso base: per n = 1 il primo membro vale 1 e il secondo vale 1² = 1, quindi P(1) è vera.»\\n 3. «Passo induttivo: supponiamo vera P(n) per un certo n ≥ 1.»\\n 4. «Allora 1+3+…+(2n−1)+(2n+1) = n² + (2n+1), per l'ipotesi induttiva.»\\n 5. «Ma n² + (2n+1) è un quadrato di binomio, come visto in (a).»\\n 6. «Quindi la somma dei primi n+1 numeri dispari è un quadrato, cioè vale P(n+1).» (senza la formula (n+1)²)\\n 7. «Per il principio di induzione, P(n) è vera per ogni n ≥ 1.»\\n Distrattore: «Supponiamo vera P(n+1).»\\n È corretto UN SOLO ordine: 1,2,3,4,5,6,7. Si costruisce come proof piatto, senza alternative.\\n Punteggio continuo dalla distanza di Damerau-Levenshtein d rispetto all'ordine corretto (proof_assessment): punteggio = 1 − d/7, e 0 se il risultato è sotto 0,5 (pmin = 0,5). Quindi d = 0 vale 1, d = 1 vale 6/7, d = 2 vale 5/7, d = 3 vale 4/7, d ≥ 4 vale 0. Una consegna vuota vale 0 (nodo di guardia iniziale). Usare il distrattore al posto di un blocco corretto conta come una modifica nella distanza. Il distrattore NON modifica il punteggio oltre a quanto calcolato dalla distanza.\\n\\nFEEDBACK (negotiable):\\n(a) Risposta corretta: conferma che n² + 2n + 1 = (n+1)² e che questo è esattamente P(n+1). Forma sviluppata (0,5): «L'espressione è giusta, ma va scritta come quadrato: riconosci il quadrato di binomio n² + 2n + 1 = (n+1)².» Risposta non equivalente: si ricorda di sommare il termine (2n+1) a n² e di cercare un quadrato di binomio. Soluzione svolta: n² + (2n+1) = n² + 2n + 1 = (n+1)².\\n(b) Se il punteggio è positivo ma non pieno, si mostra proof_assessment_display, cioè quali blocchi spostare e dove. Se il punteggio è pieno, si conferma. Se il punteggio è 0 per troppi errori, si dice che la struttura è lontana da quella corretta e si mostra comunque la visualizzazione. Il feedback sul distrattore si mostra ogni volta che la risposta lo contiene: «Supporre vera P(n+1) significa assumere proprio ciò che si deve dimostrare: è un ragionamento circolare. Nel passo induttivo si suppone vera P(n) e da questa si deduce P(n+1).» Può stare dentro i rami a punteggio parziale, perché ogni risposta con il distrattore ci arriva. La soluzione svolta mostra la dimostrazione completa nell'ordine corretto, con i blocchi riformulati, e scrive esplicitamente l'algebra n² + (2n+1) = n² + 2n + 1 = (n+1)².\\n\\nPRT/QTEST SUGGESTIONS:\\n- (a) (n+1)*(n+1): punteggio pieno.\\n- (a) n^2+2n+1: punteggio 0,5, nota del ramo «forma sviluppata».\\n- (b) Ordine corretto con il blocco 3 sostituito dal distrattore: d = 1, punteggio 6/7, con il feedback sul ragionamento circolare presente.\\n- (b) Ordine corretto con due blocchi adiacenti scambiati (es. 4 e 5), senza distrattore: d = 1, punteggio 6/7.\\n\\nREFERENCE POINTERS (optional):\\nSpecialist_tools/Drag_and_drop/Parsons.md\\nSpecialist_tools/Drag_and_drop/Proof_assessment.md\\nAuthoring/Answer_Tests/Form.md\\n\\nADDITIONAL LANGUAGES (optional): (none)\"})"
+        ],
+        "tool_calls_detail": [
+          {
+            "name": "submit_review_decision",
+            "input": {
+              "decision": "REJECT",
+              "keep_draft": true,
+              "plan_changed": true,
+              "feedback_to_author": "Keep the current draft and make only these changes.\n1) In proof_steps, reword two blocks. They currently give away the answer to part (a), which is on screen at the same time:\n- \"s5\" becomes: \"Ma \\\\(n^2+(2n+1)\\\\) è un quadrato di binomio, come visto in (a).\"\n- \"s6\" becomes: \"Quindi la somma dei primi \\\\(n+1\\\\) numeri dispari è un quadrato, cioè vale \\\\(P(n+1)\\\\).\" This block must contain no (n+1)^2 formula.\nKeep the keys s5 and s6 unchanged, so the existing qtests stay valid.\n2) Update the matching lines 5 and 6 of the list in the general feedback to the new wording. Directly after line 5, add a sentence giving the algebra explicitly: \\(n^2+(2n+1)=n^2+2n+1=(n+1)^2\\). The worked solution comes after submission and should show the method.\n3) Add a qtest. Part (a) gets the correct answer ta1. Part (b) gets the correct order with two adjacent blocks swapped and no distractor. Use proof(\"s1\",\"s2\",\"s3\",\"s5\",\"s4\",\"s6\",\"s7\"), or build the swap from ta as the Proof_assessment sheet shows. Expected for prt_ans2: d=1, score 6/7, written as 0.8571, note prt_ans2-3-T. Expected for prt_ans1: score 1, note prt_ans1-1-T.\nChange nothing else: scoring, nodes and the other feedback stay as they are.",
+              "revised_plan": "GOAL (non-negotiable): Domanda in italiano sulla dimostrazione per induzione che 1+3+5+…+(2n−1) = n² per ogni n ≥ 1. Verifica (a) il passaggio algebrico chiave del passo induttivo, cioè riconoscere n² + (2n+1) come quadrato di binomio, e (b) la struttura logica della dimostrazione per induzione: caso base, ipotesi induttiva P(n), deduzione di P(n+1), conclusione. Lo studente deve anche riconoscere come circolare l'ipotesi «Supponiamo vera P(n+1)».\n\nSTRUCTURE (non-negotiable): Due parti indipendenti, un input e un PRT ciascuna, senza follow-through. Le due parti pesano uguale (stesso valore del PRT).\n(a) Input algebrico: scrivere n² + (2n+1) come un quadrato.\n(b) Input Parsons: riordinare i blocchi della dimostrazione completa. Sono 7 blocchi corretti più 1 distrattore. Nessun blocco di (b) deve rivelare la risposta di (a).\n\nRANDOMIZATION (negotiable): Nessuna randomizzazione matematica, perché l'enunciato è fisso. In (b) l'ordine di presentazione dei blocchi viene mescolato (random_permutation) per ogni variante. La nota della domanda riporta l'ordine mostrato.\n\nANSWER TESTS (negotiable):\n(a) Risposta del docente: (n+1)^2. Si controlla l'equivalenza a (n+1)² e la forma fattorizzata (test FacForm).\n- Forma fattorizzata equivalente, cioè (n+1)^2 oppure (n+1)*(n+1): punteggio pieno.\n- Equivalente ma non fattorizzata, per esempio n^2+2n+1: punteggio 0,5 con un ramo di feedback dedicato.\n- Non equivalente: 0.\n(b) I blocchi del Parsons, testi in italiano con LaTeX inline:\n 1. «Sia P(n) l'affermazione: 1+3+5+…+(2n−1) = n².»\n 2. «Caso base: per n = 1 il primo membro vale 1 e il secondo vale 1² = 1, quindi P(1) è vera.»\n 3. «Passo induttivo: supponiamo vera P(n) per un certo n ≥ 1.»\n 4. «Allora 1+3+…+(2n−1)+(2n+1) = n² + (2n+1), per l'ipotesi induttiva.»\n 5. «Ma n² + (2n+1) è un quadrato di binomio, come visto in (a).»\n 6. «Quindi la somma dei primi n+1 numeri dispari è un quadrato, cioè vale P(n+1).» (senza la formula (n+1)²)\n 7. «Per il principio di induzione, P(n) è vera per ogni n ≥ 1.»\n Distrattore: «Supponiamo vera P(n+1).»\n È corretto UN SOLO ordine: 1,2,3,4,5,6,7. Si costruisce come proof piatto, senza alternative.\n Punteggio continuo dalla distanza di Damerau-Levenshtein d rispetto all'ordine corretto (proof_assessment): punteggio = 1 − d/7, e 0 se il risultato è sotto 0,5 (pmin = 0,5). Quindi d = 0 vale 1, d = 1 vale 6/7, d = 2 vale 5/7, d = 3 vale 4/7, d ≥ 4 vale 0. Una consegna vuota vale 0 (nodo di guardia iniziale). Usare il distrattore al posto di un blocco corretto conta come una modifica nella distanza. Il distrattore NON modifica il punteggio oltre a quanto calcolato dalla distanza.\n\nFEEDBACK (negotiable):\n(a) Risposta corretta: conferma che n² + 2n + 1 = (n+1)² e che questo è esattamente P(n+1). Forma sviluppata (0,5): «L'espressione è giusta, ma va scritta come quadrato: riconosci il quadrato di binomio n² + 2n + 1 = (n+1)².» Risposta non equivalente: si ricorda di sommare il termine (2n+1) a n² e di cercare un quadrato di binomio. Soluzione svolta: n² + (2n+1) = n² + 2n + 1 = (n+1)².\n(b) Se il punteggio è positivo ma non pieno, si mostra proof_assessment_display, cioè quali blocchi spostare e dove. Se il punteggio è pieno, si conferma. Se il punteggio è 0 per troppi errori, si dice che la struttura è lontana da quella corretta e si mostra comunque la visualizzazione. Il feedback sul distrattore si mostra ogni volta che la risposta lo contiene: «Supporre vera P(n+1) significa assumere proprio ciò che si deve dimostrare: è un ragionamento circolare. Nel passo induttivo si suppone vera P(n) e da questa si deduce P(n+1).» Può stare dentro i rami a punteggio parziale, perché ogni risposta con il distrattore ci arriva. La soluzione svolta mostra la dimostrazione completa nell'ordine corretto, con i blocchi riformulati, e scrive esplicitamente l'algebra n² + (2n+1) = n² + 2n + 1 = (n+1)².\n\nPRT/QTEST SUGGESTIONS:\n- (a) (n+1)*(n+1): punteggio pieno.\n- (a) n^2+2n+1: punteggio 0,5, nota del ramo «forma sviluppata».\n- (b) Ordine corretto con il blocco 3 sostituito dal distrattore: d = 1, punteggio 6/7, con il feedback sul ragionamento circolare presente.\n- (b) Ordine corretto con due blocchi adiacenti scambiati (es. 4 e 5), senza distrattore: d = 1, punteggio 6/7.\n\nREFERENCE POINTERS (optional):\nSpecialist_tools/Drag_and_drop/Parsons.md\nSpecialist_tools/Drag_and_drop/Proof_assessment.md\nAuthoring/Answer_Tests/Form.md\n\nADDITIONAL LANGUAGES (optional): (none)"
+            }
+          }
+        ],
+        "hit_tool_round_limit": false,
+        "deviations": "",
+        "agent_label": "planner"
+      }
+    },
+    {
+      "call_index": 8,
+      "agent_label": "concierge",
+      "request_fingerprint": "30fbc9178b1f6714",
+      "user_message_preview": "The user has just come back to you. They went off to work on a question —\nplanning it, building it, reviewing it — that ",
+      "response": {
+        "text": "Il lavoro su algebra/induzione_dispari_opus si è interrotto per un errore, non per una tua scelta. Git non è riuscito ad aggiungere il file di log (`induzione_dispari_opus_logs.md`) perché non ha avuto il permesso di leggere `.git/config` nella cartella `test-stack-questions`. Quello che era già stato salvato prima dell'errore resta sul branch della domanda, quindi si può riprendere.\n\nIl problema sembra legato ai permessi di quella cartella sul tuo computer. Se non li sistemi, è probabile che l'errore si ripresenti.\n\nCosa preferisci fare?\n- Riprendere il lavoro su questa domanda, magari dopo aver controllato i permessi.\n- Passare a un'altra domanda.\n- Fermarci qui.",
+        "model": "claude-sonnet-5-5",
+        "input_tokens": 4,
+        "output_tokens": 281,
+        "duration_seconds": 3.4579713344573975,
+        "cache_creation_input_tokens": 423,
+        "cache_read_input_tokens": 8350,
+        "cache_ttl": "1h",
+        "cache_creation_5m_input_tokens": 0,
+        "tool_calls": [],
+        "tool_calls_detail": [],
+        "hit_tool_round_limit": false,
+        "deviations": "",
+        "agent_label": "concierge"
+      }
+    },
+    {
+      "call_index": 9,
+      "agent_label": "concierge",
+      "request_fingerprint": "f7dcf66d7a2a8cfb",
+      "user_message_preview": "Riprendi il lavoro su questa domanda: l'errore era una collisione fra più sessioni che usavano git in contemporanea, i p",
+      "response": {
+        "text": "",
+        "model": "claude-sonnet-5-5",
+        "input_tokens": 6,
+        "output_tokens": 352,
+        "duration_seconds": 17.70804452896118,
+        "cache_creation_input_tokens": 36472,
+        "cache_read_input_tokens": 17956,
+        "cache_ttl": "1h",
+        "cache_creation_5m_input_tokens": 36062,
+        "tool_calls": [
+          "survey_bank({'bank_name': 'Test bank'})",
+          "start_work_on_question({'bank_name': 'Test bank', 'relative_path': 'algebra/induzione_dispari_opus/induzione_dispari_opus.xml', 'resume_branch': 'question-edit/new-question-20261020_123852-d4c01d', 'user_language': 'Italian'})"
+        ],
+        "tool_calls_detail": [
+          {
+            "name": "survey_bank",
+            "input": {
+              "bank_name": "Test bank"
+            }
+          },
+          {
+            "name": "start_work_on_question",
+            "input": {
+              "bank_name": "Test bank",
+              "relative_path": "algebra/induzione_dispari_opus/induzione_dispari_opus.xml",
+              "resume_branch": "question-edit/new-question-20261020_123852-d4c01d",
+              "user_language": "Italian"
+            }
+          }
+        ],
+        "hit_tool_round_limit": false,
+        "deviations": "",
+        "agent_label": "concierge"
+      }
+    },
+    {
+      "call_index": 10,
+      "agent_label": "planner",
+      "request_fingerprint": "b94052082d46c46b",
+      "user_message_preview": "The user wants to EDIT this existing question:\n\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<quiz>\n<question type=\"stack\">\n<n",
+      "response": {
+        "text": "La sessione si era interrotta subito dopo che avevi approvato il piano (quello con i blocchi 5 e 6 nella forma originale: «Ma n² + 2n + 1 = (n+1)²» e «Quindi 1+3+…+(2n+1) = (n+1)²…»).\n\nC'è però un punto da chiarire. In una revisione successiva il piano era stato cambiato: i blocchi 5 e 6 del Parsons erano stati riformulati perché, visibili accanto alla parte (a), ne rivelano la risposta (n+1)². Inoltre era stato aggiunto un test con due blocchi adiacenti scambiati. Il piano approvato che riprenderei così com'è non contiene queste modifiche.\n\nVuoi proseguire con il piano approvato senza cambiarlo, o preferisci la versione rivista, che non rivela la risposta di (a)?",
+        "model": "claude-opus-5-5",
+        "input_tokens": 4,
+        "output_tokens": 759,
+        "duration_seconds": 10.021388530731201,
+        "cache_creation_input_tokens": 19174,
+        "cache_read_input_tokens": 8434,
+        "cache_ttl": "1h",
+        "cache_creation_5m_input_tokens": 0,
+        "tool_calls": [],
+        "tool_calls_detail": [],
+        "hit_tool_round_limit": false,
+        "deviations": "",
+        "agent_label": "planner"
+      }
+    },
+    {
+      "call_index": 11,
+      "agent_label": "planner",
+      "request_fingerprint": "4b838fcd4a3227c3",
+      "user_message_preview": "La versione rivista: blocchi 5 e 6 riformulati in modo che non rivelino la risposta di (a), il 6 senza formula («…cioè v",
+      "response": {
+        "text": "",
+        "model": "claude-opus-5-5",
+        "input_tokens": 4,
+        "output_tokens": 2865,
+        "duration_seconds": 22.44323229789734,
+        "cache_creation_input_tokens": 411,
+        "cache_read_input_tokens": 27608,
+        "cache_ttl": "1h",
+        "cache_creation_5m_input_tokens": 0,
+        "tool_calls": [
+          "finalize_plan({'plan': 'MODIFICA di una domanda esistente (Induzione dispari opus). Si parte dalla bozza attuale e si cambia solo questo: (1) si riformulano i blocchi s5 e s6 del Parsons, perché ora rivelano la risposta di (a), che è sullo schermo nello stesso momento; (2) si aggiornano le righe 5 e 6 della soluzione svolta e si aggiunge l\\'algebra esplicita; (3) si aggiunge un qtest con due blocchi adiacenti scambiati. Punteggi, nodi dei PRT e il resto del feedback restano come sono.\\n\\nGOAL (non-negotiable): Domanda in italiano sulla dimostrazione per induzione che 1+3+5+…+(2n−1) = n² per ogni n ≥ 1. Verifica (a) il passaggio algebrico chiave del passo induttivo, cioè riconoscere n² + (2n+1) come quadrato di binomio, e (b) la struttura logica della dimostrazione per induzione: caso base, ipotesi induttiva P(n), deduzione di P(n+1), conclusione. Lo studente deve anche riconoscere come circolare l\\'ipotesi «Supponiamo vera P(n+1)».\\n\\nSTRUCTURE (non-negotiable): Due parti indipendenti, un input e un PRT ciascuna, senza follow-through. Le due parti pesano uguale (stesso valore del PRT).\\n(a) Input algebrico: scrivere n² + (2n+1) come un quadrato.\\n(b) Input Parsons: riordinare i blocchi della dimostrazione completa. Sono 7 blocchi corretti più 1 distrattore. Nessun blocco di (b) deve rivelare la risposta di (a).\\n\\nRANDOMIZATION (negotiable): Nessuna randomizzazione matematica, perché l\\'enunciato è fisso. In (b) l\\'ordine di presentazione dei blocchi viene mescolato (random_permutation) per ogni variante. La nota della domanda riporta l\\'ordine mostrato. Nessuna modifica.\\n\\nANSWER TESTS (negotiable):\\n(a) Nessuna modifica. Risposta del docente: (n+1)^2. Si controlla l\\'equivalenza a (n+1)² e la forma fattorizzata (test FacForm).\\n- Forma fattorizzata equivalente, cioè (n+1)^2 oppure (n+1)*(n+1): punteggio pieno.\\n- Equivalente ma non fattorizzata, per esempio n^2+2n+1: punteggio 0,5 con un ramo di feedback dedicato.\\n- Non equivalente: 0.\\n(b) I blocchi del Parsons, testi in italiano con LaTeX inline. Le chiavi restano s1…s7 e dis.\\n 1. «Sia P(n) l\\'affermazione: 1+3+5+…+(2n−1) = n².»\\n 2. «Caso base: per n = 1 il primo membro vale 1 e il secondo vale 1² = 1, quindi P(1) è vera.»\\n 3. «Passo induttivo: supponiamo vera P(n) per un certo n ≥ 1.»\\n 4. «Allora 1+3+…+(2n−1)+(2n+1) = n² + (2n+1), per l\\'ipotesi induttiva.»\\n 5. MODIFICATO: «Ma \\\\\\\\(n^2+(2n+1)\\\\\\\\) è un quadrato di binomio, come visto in (a).»\\n 6. MODIFICATO: «Quindi la somma dei primi \\\\\\\\(n+1\\\\\\\\) numeri dispari è un quadrato, cioè vale \\\\\\\\(P(n+1)\\\\\\\\).» Questo blocco non deve contenere la formula (n+1)².\\n 7. «Per il principio di induzione, P(n) è vera per ogni n ≥ 1.»\\n Distrattore: «Supponiamo vera P(n+1).»\\n È corretto UN SOLO ordine: 1,2,3,4,5,6,7. Si costruisce come proof piatto, senza alternative.\\n Punteggio invariato: continuo dalla distanza di Damerau-Levenshtein d rispetto all\\'ordine corretto (proof_assessment), punteggio = 1 − d/7, e 0 se il risultato è sotto 0,5 (pmin = 0,5). Quindi d = 0 vale 1, d = 1 vale 6/7, d = 2 vale 5/7, d = 3 vale 4/7, d ≥ 4 vale 0. Una consegna vuota vale 0 (nodo di guardia iniziale). Usare il distrattore al posto di un blocco corretto conta come una modifica nella distanza. Il distrattore NON modifica il punteggio oltre a quanto calcolato dalla distanza.\\n\\nFEEDBACK (negotiable):\\n(a) Nessuna modifica. Risposta corretta: conferma che n² + 2n + 1 = (n+1)² e che questo è esattamente P(n+1). Forma sviluppata (0,5): «L\\'espressione è giusta, ma va scritta come quadrato: riconosci il quadrato di binomio n² + 2n + 1 = (n+1)².» Risposta non equivalente: si ricorda di sommare il termine (2n+1) a n² e di cercare un quadrato di binomio. Soluzione svolta: n² + (2n+1) = n² + 2n + 1 = (n+1)².\\n(b) Se il punteggio è positivo ma non pieno, si mostra proof_assessment_display, cioè quali blocchi spostare e dove. Se il punteggio è pieno, si conferma. Se il punteggio è 0 per troppi errori, si dice che la struttura è lontana da quella corretta e si mostra comunque la visualizzazione. Il feedback sul distrattore si mostra ogni volta che la risposta lo contiene: «Supporre vera P(n+1) significa assumere proprio ciò che si deve dimostrare: è un ragionamento circolare. Nel passo induttivo si suppone vera P(n) e da questa si deduce P(n+1).» Può stare nei rami a punteggio parziale, come ora, perché ogni risposta con il distrattore ci arriva.\\nSoluzione svolta (MODIFICATA): mostra la dimostrazione completa nell\\'ordine corretto, con le righe 5 e 6 nella nuova formulazione dei blocchi. Subito dopo la riga 5 si aggiunge l\\'algebra esplicita \\\\(n^2+(2n+1)=n^2+2n+1=(n+1)^2\\\\). Il resto della soluzione svolta resta invariato.\\n\\nPRT/QTEST SUGGESTIONS:\\n- Si tengono i qtest esistenti, tutti ancora validi perché le chiavi dei blocchi non cambiano.\\n- NUOVO: (a) ta1 → prt_ans1 punteggio 1, nota prt_ans1-1-T. (b) ordine corretto con due blocchi adiacenti scambiati e senza distrattore, cioè proof(\"s1\",\"s2\",\"s3\",\"s5\",\"s4\",\"s6\",\"s7\") (oppure lo scambio costruito a partire da ta) → prt_ans2 con d = 1, punteggio 6/7 (0.8571), nota prt_ans2-3-T.\\n\\nREFERENCE POINTERS (optional):\\nSpecialist_tools/Drag_and_drop/Parsons.md\\nSpecialist_tools/Drag_and_drop/Proof_assessment.md\\nAuthoring/Answer_Tests/Form.md\\n\\nADDITIONAL LANGUAGES (optional): (none)'})"
+        ],
+        "tool_calls_detail": [
+          {
+            "name": "finalize_plan",
+            "input": {
+              "plan": "MODIFICA di una domanda esistente (Induzione dispari opus). Si parte dalla bozza attuale e si cambia solo questo: (1) si riformulano i blocchi s5 e s6 del Parsons, perché ora rivelano la risposta di (a), che è sullo schermo nello stesso momento; (2) si aggiornano le righe 5 e 6 della soluzione svolta e si aggiunge l'algebra esplicita; (3) si aggiunge un qtest con due blocchi adiacenti scambiati. Punteggi, nodi dei PRT e il resto del feedback restano come sono.\n\nGOAL (non-negotiable): Domanda in italiano sulla dimostrazione per induzione che 1+3+5+…+(2n−1) = n² per ogni n ≥ 1. Verifica (a) il passaggio algebrico chiave del passo induttivo, cioè riconoscere n² + (2n+1) come quadrato di binomio, e (b) la struttura logica della dimostrazione per induzione: caso base, ipotesi induttiva P(n), deduzione di P(n+1), conclusione. Lo studente deve anche riconoscere come circolare l'ipotesi «Supponiamo vera P(n+1)».\n\nSTRUCTURE (non-negotiable): Due parti indipendenti, un input e un PRT ciascuna, senza follow-through. Le due parti pesano uguale (stesso valore del PRT).\n(a) Input algebrico: scrivere n² + (2n+1) come un quadrato.\n(b) Input Parsons: riordinare i blocchi della dimostrazione completa. Sono 7 blocchi corretti più 1 distrattore. Nessun blocco di (b) deve rivelare la risposta di (a).\n\nRANDOMIZATION (negotiable): Nessuna randomizzazione matematica, perché l'enunciato è fisso. In (b) l'ordine di presentazione dei blocchi viene mescolato (random_permutation) per ogni variante. La nota della domanda riporta l'ordine mostrato. Nessuna modifica.\n\nANSWER TESTS (negotiable):\n(a) Nessuna modifica. Risposta del docente: (n+1)^2. Si controlla l'equivalenza a (n+1)² e la forma fattorizzata (test FacForm).\n- Forma fattorizzata equivalente, cioè (n+1)^2 oppure (n+1)*(n+1): punteggio pieno.\n- Equivalente ma non fattorizzata, per esempio n^2+2n+1: punteggio 0,5 con un ramo di feedback dedicato.\n- Non equivalente: 0.\n(b) I blocchi del Parsons, testi in italiano con LaTeX inline. Le chiavi restano s1…s7 e dis.\n 1. «Sia P(n) l'affermazione: 1+3+5+…+(2n−1) = n².»\n 2. «Caso base: per n = 1 il primo membro vale 1 e il secondo vale 1² = 1, quindi P(1) è vera.»\n 3. «Passo induttivo: supponiamo vera P(n) per un certo n ≥ 1.»\n 4. «Allora 1+3+…+(2n−1)+(2n+1) = n² + (2n+1), per l'ipotesi induttiva.»\n 5. MODIFICATO: «Ma \\\\(n^2+(2n+1)\\\\) è un quadrato di binomio, come visto in (a).»\n 6. MODIFICATO: «Quindi la somma dei primi \\\\(n+1\\\\) numeri dispari è un quadrato, cioè vale \\\\(P(n+1)\\\\).» Questo blocco non deve contenere la formula (n+1)².\n 7. «Per il principio di induzione, P(n) è vera per ogni n ≥ 1.»\n Distrattore: «Supponiamo vera P(n+1).»\n È corretto UN SOLO ordine: 1,2,3,4,5,6,7. Si costruisce come proof piatto, senza alternative.\n Punteggio invariato: continuo dalla distanza di Damerau-Levenshtein d rispetto all'ordine corretto (proof_assessment), punteggio = 1 − d/7, e 0 se il risultato è sotto 0,5 (pmin = 0,5). Quindi d = 0 vale 1, d = 1 vale 6/7, d = 2 vale 5/7, d = 3 vale 4/7, d ≥ 4 vale 0. Una consegna vuota vale 0 (nodo di guardia iniziale). Usare il distrattore al posto di un blocco corretto conta come una modifica nella distanza. Il distrattore NON modifica il punteggio oltre a quanto calcolato dalla distanza.\n\nFEEDBACK (negotiable):\n(a) Nessuna modifica. Risposta corretta: conferma che n² + 2n + 1 = (n+1)² e che questo è esattamente P(n+1). Forma sviluppata (0,5): «L'espressione è giusta, ma va scritta come quadrato: riconosci il quadrato di binomio n² + 2n + 1 = (n+1)².» Risposta non equivalente: si ricorda di sommare il termine (2n+1) a n² e di cercare un quadrato di binomio. Soluzione svolta: n² + (2n+1) = n² + 2n + 1 = (n+1)².\n(b) Se il punteggio è positivo ma non pieno, si mostra proof_assessment_display, cioè quali blocchi spostare e dove. Se il punteggio è pieno, si conferma. Se il punteggio è 0 per troppi errori, si dice che la struttura è lontana da quella corretta e si mostra comunque la visualizzazione. Il feedback sul distrattore si mostra ogni volta che la risposta lo contiene: «Supporre vera P(n+1) significa assumere proprio ciò che si deve dimostrare: è un ragionamento circolare. Nel passo induttivo si suppone vera P(n) e da questa si deduce P(n+1).» Può stare nei rami a punteggio parziale, come ora, perché ogni risposta con il distrattore ci arriva.\nSoluzione svolta (MODIFICATA): mostra la dimostrazione completa nell'ordine corretto, con le righe 5 e 6 nella nuova formulazione dei blocchi. Subito dopo la riga 5 si aggiunge l'algebra esplicita \\(n^2+(2n+1)=n^2+2n+1=(n+1)^2\\). Il resto della soluzione svolta resta invariato.\n\nPRT/QTEST SUGGESTIONS:\n- Si tengono i qtest esistenti, tutti ancora validi perché le chiavi dei blocchi non cambiano.\n- NUOVO: (a) ta1 → prt_ans1 punteggio 1, nota prt_ans1-1-T. (b) ordine corretto con due blocchi adiacenti scambiati e senza distrattore, cioè proof(\"s1\",\"s2\",\"s3\",\"s5\",\"s4\",\"s6\",\"s7\") (oppure lo scambio costruito a partire da ta) → prt_ans2 con d = 1, punteggio 6/7 (0.8571), nota prt_ans2-3-T.\n\nREFERENCE POINTERS (optional):\nSpecialist_tools/Drag_and_drop/Parsons.md\nSpecialist_tools/Drag_and_drop/Proof_assessment.md\nAuthoring/Answer_Tests/Form.md\n\nADDITIONAL LANGUAGES (optional): (none)"
+            }
+          }
+        ],
+        "hit_tool_round_limit": false,
+        "deviations": "",
+        "agent_label": "planner"
+      }
+    },
+    {
+      "call_index": 12,
+      "agent_label": "retriever",
+      "request_fingerprint": "5fd8b7d76bd699bf",
+      "user_message_preview": "MODIFICA di una domanda esistente (Induzione dispari opus). Si parte dalla bozza attuale e si cambia solo questo: (1) si",
+      "response": {
+        "text": "Costrutti della domanda: input algebrico (a) con controllo di forma fattorizzata (FacForm); input Parsons (b) con blocchi LaTeX, proof piatto e punteggio da distanza di Damerau-Levenshtein (proof_assessment); qtest nuovi con note di risposta e scambio di blocchi adiacenti.",
+        "model": "claude-haiku-5-5",
+        "input_tokens": 2728,
+        "output_tokens": 696,
+        "duration_seconds": 5.579885244369507,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 87268,
+        "cache_ttl": "1h",
+        "cache_creation_5m_input_tokens": 0,
+        "tool_calls": [
+          "select_sheets({'paths': ['Specialist_tools/Drag_and_drop/Parsons.md', 'Specialist_tools/Drag_and_drop/Proof_assessment.md', 'Authoring/Answer_Tests/Form.md', 'STACK_question_admin/Testing.md']})"
+        ],
+        "tool_calls_detail": [
+          {
+            "name": "select_sheets",
+            "input": {
+              "paths": [
+                "Specialist_tools/Drag_and_drop/Parsons.md",
+                "Specialist_tools/Drag_and_drop/Proof_assessment.md",
+                "Authoring/Answer_Tests/Form.md",
+                "STACK_question_admin/Testing.md"
+              ]
+            }
+          }
+        ],
+        "hit_tool_round_limit": false,
+        "deviations": "",
+        "agent_label": "retriever"
+      }
+    },
+    {
+      "call_index": 13,
+      "agent_label": "author",
+      "request_fingerprint": "891721071e10bae2",
+      "user_message_preview": "Topic: MODIFICA di una domanda esistente (Induzione dispari opus). Si parte dalla bozza attuale e si cambia solo questo:",
+      "response": {
+        "text": "[{\"old_string\": \"[\\\"s5\\\", \\\"Ma \\\\\\\\(n^2+2n+1=(n+1)^2\\\\\\\\).\\\"], [\\\"s6\\\", \\\"Quindi \\\\\\\\(1+3+\\\\\\\\ldots+(2n+1)=(n+1)^2\\\\\\\\), cioè \\\\\\\\(P(n+1)\\\\\\\\) è vera.\\\"]\", \"new_string\": \"[\\\"s5\\\", \\\"Ma \\\\\\\\(n^2+(2n+1)\\\\\\\\) è un quadrato di binomio, come visto in (a).\\\"], [\\\"s6\\\", \\\"Quindi la somma dei primi \\\\\\\\(n+1\\\\\\\\) numeri dispari è un quadrato, cioè vale \\\\\\\\(P(n+1)\\\\\\\\).\\\"]\"}, {\"old_string\": \"<li>Ma \\\\(n^2+2n+1=(n+1)^2\\\\).</li>\\n<li>Quindi \\\\(1+3+\\\\ldots+(2n+1)=(n+1)^2\\\\), cioè \\\\(P(n+1)\\\\) è vera.</li>\", \"new_string\": \"<li>Ma \\\\(n^2+(2n+1)\\\\) è un quadrato di binomio, come visto in (a). Infatti \\\\(n^2+(2n+1)=n^2+2n+1=(n+1)^2\\\\).</li>\\n<li>Quindi la somma dei primi \\\\(n+1\\\\) numeri dispari è un quadrato, cioè vale \\\\(P(n+1)\\\\).</li>\"}, {\"old_string\": \"QTEST 4:\\nDESCRIPTION: Risposta banale 0 in (a)\", \"new_string\": \"QTEST 5:\\nDESCRIPTION: (a) corretta; blocchi 4 e 5 scambiati, senza distrattore (d=1)\\nINPUT ans1: ta1\\nINPUT ans2: parsons_answer(proof(\\\"s1\\\",\\\"s2\\\",\\\"s3\\\",\\\"s5\\\",\\\"s4\\\",\\\"s6\\\",\\\"s7\\\"), proof_steps)\\nEXPECT prt_ans1: NODE0-T\\nEXPECT prt_ans2: NODE2-T SCORE=0.8571\\n\\nQTEST 4:\\nDESCRIPTION: Risposta banale 0 in (a)\"}]\n\nDEVIATIONS:\nNessuna deviazione dal piano. Ho cambiato i testi dei blocchi s5 e s6 e ho lasciato invariate le chiavi. Ho aggiornato le righe 5 e 6 della soluzione svolta e ho aggiunto l'algebra esplicita nella riga 5. Ho aggiunto il QTEST 5, con i blocchi 4 e 5 scambiati.\n\nUna nota sul QTEST 5. Nel piano la nota attesa è scritta come prt_ans2-3-T. Nel formato di questi campi la stessa cosa si scrive NODE2-T. Il punteggio atteso è 6/7, cioè 0.8571. Per prt_ans1 il piano dice prt_ans1-1-T, che qui si scrive NODE0-T.\n\nNon ho ancora eseguito questa modifica nel motore STACK. Perciò il QTEST 5 è verificato solo a mano rispetto all'albero del PRT.",
+        "model": "claude-opus-5-5",
+        "input_tokens": 6917,
+        "output_tokens": 1111,
+        "duration_seconds": 10.475780963897705,
+        "cache_creation_input_tokens": 18098,
+        "cache_read_input_tokens": 5137,
+        "cache_ttl": "1h",
+        "cache_creation_5m_input_tokens": 0,
+        "tool_calls": [],
+        "tool_calls_detail": [],
+        "hit_tool_round_limit": false,
+        "deviations": "",
+        "agent_label": "author"
+      }
+    },
+    {
+      "call_index": 14,
+      "agent_label": "planner",
+      "request_fingerprint": "8caa49d19e6aadb7",
+      "user_message_preview": "The approved plan was built. Result:\n\nBuild SUCCEEDED (passed).\n\nScores, every way each PRT can end (check each against ",
+      "response": {
+        "text": "La build è passata e la bozza fa quello che chiedeva il piano. Consiglio di approvarla.\n\n**Le tre modifiche richieste ci sono tutte:**\n- **I blocchi s5 e s6 sono riformulati.** Nessun blocco del Parsons contiene più (n+1)², quindi la parte (b) non suggerisce la risposta della (a). Le chiavi non sono cambiate.\n- **La soluzione svolta è aggiornata.** Le righe 5 e 6 hanno il nuovo testo. Alla riga 5 c'è l'algebra esplicita n²+(2n+1) = n²+2n+1 = (n+1)², quindi la soluzione mostra il metodo.\n- **Il nuovo test (caso 4) c'è.** Scambia i blocchi 4 e 5, senza distrattore. Deve dare 6/7 (0,8571) e finire nel ramo «quasi corretta».\n\n**Il resto è come prima:**\n- In (a), (n+1)² e (n+1)·(n+1) valgono 1. La forma sviluppata vale 0,5 e ha il suo feedback. Una risposta non equivalente vale 0 e riceve comunque un feedback.\n- In (b) il punteggio è 1 − d/7, e vale 0 se scende sotto 0,5. Nessun ramo che toglie punti resta senza feedback. Il messaggio sul ragionamento circolare compare sia con punteggio parziale sia con punteggio 0, ogni volta che lo studente usa il distrattore.\n\n**Una cosa da sapere:** l'Author dice nel suo messaggio di non aver eseguito la modifica nel motore STACK, e chiama il nuovo test «QTEST 5» con note scritte come «NODE…». Il messaggio non corrisponde al file. Nell'XML il test è il caso 4, le note sono nel formato giusto (`prt_ans2-3-T`) e la build è passata. Quindi tutti i test sono stati controllati da STACK, anche il nuovo.\n\nVuoi che la approvi così com'è?",
+        "model": "claude-opus-5-5",
+        "input_tokens": 4,
+        "output_tokens": 1202,
+        "duration_seconds": 15.018849611282349,
+        "cache_creation_input_tokens": 21786,
+        "cache_read_input_tokens": 8434,
+        "cache_ttl": "1h",
+        "cache_creation_5m_input_tokens": 0,
+        "tool_calls": [],
+        "tool_calls_detail": [],
+        "hit_tool_round_limit": false,
+        "deviations": "",
+        "agent_label": "planner"
+      }
+    },
+    {
+      "call_index": 15,
+      "agent_label": "planner",
+      "request_fingerprint": "574bd0967323d9e8",
+      "user_message_preview": "Approvo così.",
+      "response": {
+        "text": "",
+        "model": "claude-opus-5-5",
+        "input_tokens": 4,
+        "output_tokens": 2401,
+        "duration_seconds": 19.294496536254883,
+        "cache_creation_input_tokens": 719,
+        "cache_read_input_tokens": 30220,
+        "cache_ttl": "1h",
+        "cache_creation_5m_input_tokens": 0,
+        "tool_calls": [
+          "submit_review_decision({'decision': 'APPROVE', 'keep_draft': True, 'final_description': 'GOAL: Domanda in italiano sulla dimostrazione per induzione che 1+3+5+…+(2n−1) = n² per ogni n ≥ 1. Verifica (a) il passaggio algebrico chiave del passo induttivo, cioè riconoscere n² + (2n+1) come quadrato di binomio, e (b) la struttura logica della dimostrazione per induzione: caso base, ipotesi induttiva P(n), deduzione di P(n+1), conclusione. Lo studente deve anche riconoscere come circolare l\\'ipotesi «Supponiamo vera P(n+1)».\\n\\nDESCRIPTION: Lo studente vede l\\'enunciato e due parti. (a) Un input algebrico: «n²+(2n+1) =» da scrivere come un quadrato. (b) Un input Parsons (drag and drop) con 8 blocchi in ordine casuale, cioè 7 della dimostrazione e 1 distrattore, da riordinare nella dimostrazione completa.\\n\\nSTRUCTURE: Due parti indipendenti, un input e un PRT ciascuna, senza follow-through. I due PRT pesano uguale (value 1).\\n(a) Input algebrico ans1, scrivere n² + (2n+1) come un quadrato. Le parole factor ed expand sono vietate e i numeri decimali non sono ammessi.\\n(b) Input Parsons ans2 con 7 blocchi corretti più 1 distrattore. Nessun blocco di (b) rivela la risposta di (a): nessun blocco contiene la formula (n+1)².\\n\\nRANDOMIZATION: Nessuna randomizzazione matematica, perché l\\'enunciato è fisso. In (b) l\\'ordine di presentazione dei blocchi viene mescolato con random_permutation per ogni variante. La nota della domanda riporta l\\'ordine mostrato.\\n\\nANSWER TESTS:\\n(a) Risposta del docente ta1 = (n+1)^2.\\n- Nodo 0, FacForm: forma fattorizzata equivalente, cioè (n+1)^2 oppure (n+1)*(n+1). Punteggio 1.\\n- Nodo 1, AlgEquiv: equivalente ma non fattorizzata, per esempio n^2+2n+1. Punteggio 0,5.\\n- Non equivalente: punteggio 0.\\n(b) Blocchi (chiavi s1…s7 e dis):\\n s1 «Sia P(n) l\\'affermazione: 1+3+5+…+(2n−1) = n².»\\n s2 «Caso base: per n = 1 il primo membro vale 1 e il secondo vale 1² = 1, quindi P(1) è vera.»\\n s3 «Passo induttivo: supponiamo vera P(n) per un certo n ≥ 1.»\\n s4 «Allora 1+3+…+(2n−1)+(2n+1) = n² + (2n+1), per l\\'ipotesi induttiva.»\\n s5 «Ma n²+(2n+1) è un quadrato di binomio, come visto in (a).»\\n s6 «Quindi la somma dei primi n+1 numeri dispari è un quadrato, cioè vale P(n+1).»\\n s7 «Per il principio di induzione, P(n) è vera per ogni n ≥ 1.»\\n dis «Supponiamo vera P(n+1).»\\n L\\'unico ordine corretto è s1…s7, costruito come proof piatto. Il punteggio dipende dalla distanza di Damerau-Levenshtein d dall\\'ordine corretto, calcolata con proof_assessment: punteggio = 1 − d/7, che diventa 0 se scende sotto 0,5. Quindi d=0 vale 1, d=1 vale 6/7, d=2 vale 5/7, d=3 vale 4/7, d≥4 vale 0. Un nodo di guardia iniziale assegna 0 a una consegna vuota. Usare il distrattore al posto di un blocco conta come una modifica e non influisce sul punteggio in nessun altro modo.\\n\\nFEEDBACK:\\n(a) Risposta corretta: conferma che n²+2n+1 = (n+1)², cioè il secondo membro di P(n+1). Forma sviluppata: «L\\'espressione è giusta, ma va scritta come quadrato: riconosci il quadrato di binomio n²+2n+1=(n+1)².» Risposta non equivalente: invita a sommare 2n+1 a n² e a cercare un quadrato di binomio.\\n(b) Consegna vuota: «Non hai inserito nessun blocco.» Ordine perfetto: conferma. Punteggio parziale positivo: «quasi corretta» con proof_assessment_display, che mostra quali blocchi spostare. Punteggio 0 per troppi errori: «lontana da quella corretta» e mostra comunque la visualizzazione. In entrambi i rami non perfetti, se la risposta contiene il distrattore, si aggiunge il messaggio sul ragionamento circolare: supporre P(n+1) significa assumere ciò che si deve dimostrare; si suppone P(n) e se ne deduce P(n+1).\\nSoluzione svolta: per (a) l\\'algebra n²+(2n+1)=n²+2n+1=(n+1)². Per (b) la dimostrazione completa nell\\'ordine corretto, con alla riga 5 l\\'algebra esplicita n²+(2n+1)=n²+2n+1=(n+1)², e una nota sul perché il distrattore è circolare.\\n\\nIMPLEMENTATION NOTES: Il feedback sul distrattore non sta in un nodo separato. È dentro i due rami del nodo 2, condizionato da [[if test=\"has_d\"]]: ogni risposta con il distrattore dista almeno una modifica e quindi arriva al nodo 2, così il punteggio dipende solo dalla distanza. La lunghezza della dimostrazione si chiama nb, letta da ta, per non entrare in conflitto con la variabile n che lo studente scrive in (a). Manca un qtest per la consegna vuota del Parsons, perché la codifica di una risposta vuota è incerta. Il nodo 0 di prt_ans2 la gestisce comunque. 6/7 nei qtest è scritto come 0.8571.'})"
+        ],
+        "tool_calls_detail": [
+          {
+            "name": "submit_review_decision",
+            "input": {
+              "decision": "APPROVE",
+              "keep_draft": true,
+              "final_description": "GOAL: Domanda in italiano sulla dimostrazione per induzione che 1+3+5+…+(2n−1) = n² per ogni n ≥ 1. Verifica (a) il passaggio algebrico chiave del passo induttivo, cioè riconoscere n² + (2n+1) come quadrato di binomio, e (b) la struttura logica della dimostrazione per induzione: caso base, ipotesi induttiva P(n), deduzione di P(n+1), conclusione. Lo studente deve anche riconoscere come circolare l'ipotesi «Supponiamo vera P(n+1)».\n\nDESCRIPTION: Lo studente vede l'enunciato e due parti. (a) Un input algebrico: «n²+(2n+1) =» da scrivere come un quadrato. (b) Un input Parsons (drag and drop) con 8 blocchi in ordine casuale, cioè 7 della dimostrazione e 1 distrattore, da riordinare nella dimostrazione completa.\n\nSTRUCTURE: Due parti indipendenti, un input e un PRT ciascuna, senza follow-through. I due PRT pesano uguale (value 1).\n(a) Input algebrico ans1, scrivere n² + (2n+1) come un quadrato. Le parole factor ed expand sono vietate e i numeri decimali non sono ammessi.\n(b) Input Parsons ans2 con 7 blocchi corretti più 1 distrattore. Nessun blocco di (b) rivela la risposta di (a): nessun blocco contiene la formula (n+1)².\n\nRANDOMIZATION: Nessuna randomizzazione matematica, perché l'enunciato è fisso. In (b) l'ordine di presentazione dei blocchi viene mescolato con random_permutation per ogni variante. La nota della domanda riporta l'ordine mostrato.\n\nANSWER TESTS:\n(a) Risposta del docente ta1 = (n+1)^2.\n- Nodo 0, FacForm: forma fattorizzata equivalente, cioè (n+1)^2 oppure (n+1)*(n+1). Punteggio 1.\n- Nodo 1, AlgEquiv: equivalente ma non fattorizzata, per esempio n^2+2n+1. Punteggio 0,5.\n- Non equivalente: punteggio 0.\n(b) Blocchi (chiavi s1…s7 e dis):\n s1 «Sia P(n) l'affermazione: 1+3+5+…+(2n−1) = n².»\n s2 «Caso base: per n = 1 il primo membro vale 1 e il secondo vale 1² = 1, quindi P(1) è vera.»\n s3 «Passo induttivo: supponiamo vera P(n) per un certo n ≥ 1.»\n s4 «Allora 1+3+…+(2n−1)+(2n+1) = n² + (2n+1), per l'ipotesi induttiva.»\n s5 «Ma n²+(2n+1) è un quadrato di binomio, come visto in (a).»\n s6 «Quindi la somma dei primi n+1 numeri dispari è un quadrato, cioè vale P(n+1).»\n s7 «Per il principio di induzione, P(n) è vera per ogni n ≥ 1.»\n dis «Supponiamo vera P(n+1).»\n L'unico ordine corretto è s1…s7, costruito come proof piatto. Il punteggio dipende dalla distanza di Damerau-Levenshtein d dall'ordine corretto, calcolata con proof_assessment: punteggio = 1 − d/7, che diventa 0 se scende sotto 0,5. Quindi d=0 vale 1, d=1 vale 6/7, d=2 vale 5/7, d=3 vale 4/7, d≥4 vale 0. Un nodo di guardia iniziale assegna 0 a una consegna vuota. Usare il distrattore al posto di un blocco conta come una modifica e non influisce sul punteggio in nessun altro modo.\n\nFEEDBACK:\n(a) Risposta corretta: conferma che n²+2n+1 = (n+1)², cioè il secondo membro di P(n+1). Forma sviluppata: «L'espressione è giusta, ma va scritta come quadrato: riconosci il quadrato di binomio n²+2n+1=(n+1)².» Risposta non equivalente: invita a sommare 2n+1 a n² e a cercare un quadrato di binomio.\n(b) Consegna vuota: «Non hai inserito nessun blocco.» Ordine perfetto: conferma. Punteggio parziale positivo: «quasi corretta» con proof_assessment_display, che mostra quali blocchi spostare. Punteggio 0 per troppi errori: «lontana da quella corretta» e mostra comunque la visualizzazione. In entrambi i rami non perfetti, se la risposta contiene il distrattore, si aggiunge il messaggio sul ragionamento circolare: supporre P(n+1) significa assumere ciò che si deve dimostrare; si suppone P(n) e se ne deduce P(n+1).\nSoluzione svolta: per (a) l'algebra n²+(2n+1)=n²+2n+1=(n+1)². Per (b) la dimostrazione completa nell'ordine corretto, con alla riga 5 l'algebra esplicita n²+(2n+1)=n²+2n+1=(n+1)², e una nota sul perché il distrattore è circolare.\n\nIMPLEMENTATION NOTES: Il feedback sul distrattore non sta in un nodo separato. È dentro i due rami del nodo 2, condizionato da [[if test=\"has_d\"]]: ogni risposta con il distrattore dista almeno una modifica e quindi arriva al nodo 2, così il punteggio dipende solo dalla distanza. La lunghezza della dimostrazione si chiama nb, letta da ta, per non entrare in conflitto con la variabile n che lo studente scrive in (a). Manca un qtest per la consegna vuota del Parsons, perché la codifica di una risposta vuota è incerta. Il nodo 0 di prt_ans2 la gestisce comunque. 6/7 nei qtest è scritto come 0.8571."
+            }
+          }
+        ],
+        "hit_tool_round_limit": false,
+        "deviations": "",
+        "agent_label": "planner"
+      }
+    },
+    {
+      "call_index": 16,
+      "agent_label": "concierge",
+      "request_fingerprint": "e457a568d4daa463",
+      "user_message_preview": "[SYSTEM REPORT — not something the user said]\nThe user went off to work on a question and has come back to you. What\nhap",
+      "response": {
+        "text": "",
+        "model": "claude-sonnet-5-5",
+        "input_tokens": 4,
+        "output_tokens": 27,
+        "duration_seconds": 1.7142469882965088,
+        "cache_creation_input_tokens": 248,
+        "cache_read_input_tokens": 9183,
+        "cache_ttl": "1h",
+        "cache_creation_5m_input_tokens": 0,
+        "tool_calls": [
+          "finish_session({})"
+        ],
+        "tool_calls_detail": [
+          {
+            "name": "finish_session",
+            "input": {}
+          }
+        ],
+        "hit_tool_round_limit": false,
+        "deviations": "",
+        "agent_label": "concierge"
+      }
+    }
+  ]
+}

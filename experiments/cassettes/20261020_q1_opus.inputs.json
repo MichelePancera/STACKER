@@ -1,0 +1,14 @@
+{
+  "inputs": [
+    "/model planner claude-opus-5-5",
+    "/model author claude-opus-5-5",
+    "Vorrei creare una nuova domanda nella Test bank, in italiano. Tema: studio di una parabola. Dato p(x) = a·x^2 + b·x + c con coefficienti casuali scelti in modo che le radici siano intere: (a) scomponi p(x) in fattori, valutato con il test FacForm; (b) scrivi p(x) nella forma a(x-h)^2+k, valutato con CompSquare; (c) trova una primitiva di p(x), valutata con Int. Tre input, uno per parte.",
+    "Sì, va bene. Chiama però il file algebra/studio_parabola_opus.xml, perché sto confrontando più versioni della stessa domanda. Avvia pure.",
+    "Sì, l'obiettivo è quello; tre parti indipendenti, un input ciascuna, tutte sullo stesso p(x); il nome va bene. Due richieste: il coefficiente a diverso da 1 (per esempio 2, 3 o anche negativo), così la scomposizione e la forma canonica non sono banali; h e k possono essere frazioni, va bene. Per il resto la bozza mi convince.",
+    "Sì, mi torna. Procedi con la costruzione.",
+    "Sì, rimandala all'Author con queste tre correzioni: i rami degli errori devono dare 0, la frase su h nella soluzione, e il qtest con (2x-2)(x+3).",
+    "Sì, va bene: rimandala con le due correzioni (il test 5 con radici non nulle, e i segni nella soluzione svolta).",
+    "Approvo così, la frase va bene.",
+    "Per ora ho finito, grazie."
+  ]
+}

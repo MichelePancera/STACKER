@@ -1,0 +1,915 @@
+"""
+Settings and the first run, for the desktop app (docs/desktop_plan.md, step 3;
+the screens are flow 14 of the mockup, docs/webapp/mockup/src/screens/desktop.js).
+
+Everything lives in the person's folder (webapp/server/desktop.py's data
+dir) or with Windows:
+- AI keys: Windows Credential Manager (WindowsKeyStore), never a file. One
+  provider is enough (Michele, 2026-10-08); agent_settings.recommended_for_keys()
+  picks the setup from the keys there are.
+- GitHub: gh's own sign-in, shared with git and gh on the computer (Gh).
+- Banks: question_banks.json, written through agents/question_banks.py.
+- STACK's address, the Moodle import page: settings.env.
+- The assistants' models and efforts: assistants.json, applied to every new
+  sitting (apply_assistants).
+- Whether the first run is done: app.json.
+
+THE ROUTES (all under /api/settings, all through guard()):
+  GET  ""                     everything a Settings or first-run page shows
+  POST /keys                  {provider, key}: test it, then keep it
+  POST /keys/{p}/test, DELETE /keys/{p}
+  GET  /github, POST /github/login (gh's one-time code), GET /github/login, POST /github/logout
+  GET  /github/repos          the repositories this GitHub account can open, and its organizations
+  POST /banks/inspect         {path}: is this folder a bank?
+  POST /banks, DELETE /banks/{name}, POST /banks/{name}/default
+  POST /banks/clone, POST /banks/create   (jobs: GET /jobs/{id})
+  PUT  /stack, POST /stack/test
+  GET/PUT /assistants, POST /assistants/reset
+  PUT  /batches               {max_runs}: how many of a batch's questions run at once (agents/batch.py), in settings.env
+  PUT  /moodle, POST /setup/done, GET /computer/report
+
+Slow work (GitHub's sign-in, copying or creating a bank) runs as a job the
+page asks about, so no request waits on GitHub. gh, the key check and the
+key store are passed in, so the tests use stand-ins and nothing here ever
+reaches GitHub or an AI provider from a test.
+"""
+
+import json
+import os
+import platform
+import re
+import subprocess
+import threading
+import time
+import uuid
+from typing import Callable, Optional
+
+import requests
+from dotenv import dotenv_values, set_key, unset_key
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel
+
+from agents import agent_registry, agent_settings, batch, model_registry, question_banks, reporting
+from agents.question_banks import BankInfo
+
+APP_VERSION = "0.1.2"   # the same as desktop/package.json (a test checks)
+SETTINGS_FILE = "settings.env"
+ASSISTANTS_FILE = "assistants.json"
+APP_FILE = "app.json"
+# The University of Edinburgh's STACK-API (the server SRM-Textbook's
+# publication.ptx uses). A choice in Settings, never the default.
+EDINBURGH_STACK_API_URL = "https://stack-api.maths.ed.ac.uk"
+
+PROVIDERS = {
+    "anthropic": {"env": "ANTHROPIC_API_KEY", "name": "Anthropic (Claude)"},
+    "xai": {"env": "XAI_API_KEY", "name": "xAI (Grok)"},
+}
+
+# Asking a provider for its list of models proves a key works and costs nothing.
+_KEY_CHECKS = {
+    "anthropic": ("https://api.anthropic.com/v1/models", lambda key: {"x-api-key": key, "anthropic-version": "2023-06-01"}),
+    "xai": ("https://api.x.ai/v1/models", lambda key: {"Authorization": f"Bearer {key}"}),
+}
+
+# Each assistant's name and role, in the pipeline's order: from its agent.json
+# (agents/agent_registry.py), so a new agent appears here by being registered.
+AGENT_ROLES = {agent.name: (agent.title, agent.role) for agent in agent_registry.AGENTS}
+
+
+def enabled_choices(data: dict) -> dict:
+    """
+    The person's on/off choice per switchable assistant, from assistants.json:
+    `enabled` ({agent: bool}, since 2026-10-22), or the older `author_enabled`.
+    An assistant not named keeps its default (agent.json's on_by_default).
+    """
+    chosen = {agent.name: agent.on_by_default for agent in agent_registry.AGENTS if agent.can_switch_off}
+    if data.get("author_enabled") is False and "author" in chosen:
+        chosen["author"] = False
+    for agent, on in (data.get("enabled") or {}).items():
+        if agent in chosen and isinstance(on, bool):
+            chosen[agent] = on
+    return chosen
+
+
+def drop_byte_order_mark(path: str) -> None:
+    """
+    Rewrite `path` without the invisible mark PowerShell's Out-File puts at
+    its start (a BOM). python-dotenv's set_key/unset_key don't skip it, so
+    with it the first line's name never matches and a key there could never
+    be removed (review, 2026-10-08).
+    """
+    if not os.path.exists(path):
+        return
+    with open(path, "rb") as f:
+        content = f.read()
+    if content.startswith(b"\xef\xbb\xbf"):
+        with open(path, "wb") as f:
+            f.write(content[3:])
+
+
+def check_key(provider: str, key: str) -> tuple:
+    """("works" | "refused" | "unreachable", detail): one free request to the provider (its list of models)."""
+    url, headers = _KEY_CHECKS[provider]
+    try:
+        response = requests.get(url, headers=headers(key), timeout=20)
+    except requests.exceptions.InvalidHeader:   # its message holds the key itself: never sent back
+        return "refused", "The key has characters a key can't have."
+    except requests.RequestException as problem:
+        return "unreachable", str(problem)
+    if response.status_code == 200:
+        return "works", ""
+    if response.status_code in (401, 403):
+        return "refused", f"{response.status_code} {response.text[:200]}"
+    return "unreachable", f"{response.status_code} {response.text[:200]}"
+
+
+# --- Where the AI keys are kept ---------------------------------------------------------
+
+
+class KeyStore:
+    """Keys in this process only (its environment, where the agents read them). The base for the Windows store, and the tests' store."""
+
+    def __init__(self, environ=os.environ):
+        self.environ = environ
+
+    def saved(self, env: str) -> bool:
+        return bool(self.environ.get(env))
+
+    def save(self, env: str, key: str) -> None:
+        self.environ[env] = key
+
+    def delete(self, env: str) -> None:
+        self.environ.pop(env, None)
+
+
+class WindowsKeyStore(KeyStore):
+    """
+    Keys in Windows Credential Manager (Python's keyring), under SERVICE,
+    copied into this process's environment when the app starts (load) and
+    whenever one is saved. A key found in settings.env (where step 2 kept
+    them) moves into Credential Manager and out of the file.
+    """
+
+    SERVICE = "STACK Authoring"
+
+    def load(self, settings_path: str) -> None:
+        import keyring
+
+        drop_byte_order_mark(settings_path)
+        in_file = dotenv_values(settings_path, encoding="utf-8") if os.path.exists(settings_path) else {}
+        for spec in PROVIDERS.values():
+            env = spec["env"]
+            if in_file.get(env):
+                keyring.set_password(self.SERVICE, env, in_file[env])
+                removed, _ = unset_key(settings_path, env, encoding="utf-8")
+                if removed is None:   # the server log; never fatal, the key is already safe in Credential Manager
+                    print(f"settings: couldn't take {env} out of {settings_path}; remove that line by hand.", flush=True)
+            key = keyring.get_password(self.SERVICE, env)
+            if key:
+                self.environ[env] = key
+            else:
+                self.environ.pop(env, None)
+
+    def save(self, env: str, key: str) -> None:
+        import keyring
+
+        keyring.set_password(self.SERVICE, env, key)
+        super().save(env, key)
+
+    def delete(self, env: str) -> None:
+        import keyring
+        from keyring.errors import PasswordDeleteError
+
+        try:
+            keyring.delete_password(self.SERVICE, env)
+        except PasswordDeleteError:
+            pass
+        super().delete(env)
+
+
+# --- GitHub, through gh ------------------------------------------------------------------
+
+_DEVICE_CODE = re.compile(r"one-time code:\s*([A-Z0-9]{4}-[A-Z0-9]{4})")
+_DEVICE_URL = re.compile(r"(https://github\.com/login/device\S*)")
+_GITHUB_REMOTE = re.compile(r"github\.com[:/]([^/\s]+)/([^/\s]+?)(?:\.git)?/?$")
+_SAVING_PERMISSIONS = {"ADMIN", "MAINTAIN", "WRITE"}
+
+
+class Gh:
+    """The gh commands the settings need. Every call has a time limit; nothing here prompts."""
+
+    def __init__(self, program: str = "gh"):
+        self.program = program
+
+    def run(self, args: list, cwd: Optional[str] = None, timeout: float = 60) -> subprocess.CompletedProcess:
+        return subprocess.run([self.program, *args], cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=timeout)
+
+    def login_name(self) -> tuple:
+        """(the GitHub login this computer is signed in as, or None; a problem reaching GitHub, or None)."""
+        try:
+            out = self.run(["api", "user", "--jq", ".login"], timeout=20)
+        except OSError as problem:
+            return None, f"The app couldn't start gh: {problem}"
+        except subprocess.TimeoutExpired:
+            return None, "GitHub didn't answer within 20 seconds."
+        if out.returncode == 0 and out.stdout.strip():
+            return out.stdout.strip(), None
+        text = out.stderr + out.stdout
+        if "auth login" in text or "not logged" in text.lower() or "401" in text:
+            return None, None
+        return None, text.strip()[:300] or "gh couldn't reach GitHub"
+
+    def start_login(self) -> subprocess.Popen:
+        """gh's browser sign-in, which prints a one-time code and the address to type it at, then waits for GitHub."""
+        return subprocess.Popen([self.program, "auth", "login", "--hostname", "github.com", "--git-protocol", "https",
+                                 "--web", "--skip-ssh-key"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                                env={**os.environ, "BROWSER": "none"})
+
+    def logout(self, login: str) -> subprocess.CompletedProcess:
+        return self.run(["auth", "logout", "--hostname", "github.com", "--user", login], timeout=30)
+
+    def repos(self) -> list:
+        """[{repo, private, can_save}] for every repository this account can open (own, collaborator, organization)."""
+        out = self.run(["api", "--paginate", "user/repos?per_page=100&affiliation=owner,collaborator,organization_member",
+                        "--jq", ".[] | {repo: .full_name, private: .private, can_save: (.permissions.push // false)}"],
+                       timeout=60)
+        if out.returncode != 0:
+            raise RuntimeError(out.stderr.strip()[:300] or "gh couldn't list your repositories")
+        return [json.loads(line) for line in out.stdout.splitlines() if line.strip()]
+
+    def orgs(self) -> list:
+        out = self.run(["api", "user/orgs", "--jq", ".[].login"], timeout=30)
+        return [line.strip() for line in out.stdout.splitlines() if line.strip()] if out.returncode == 0 else []
+
+    def can_save(self, repo: str) -> Optional[bool]:
+        """Whether this account can push to `repo`; None when GitHub can't say (offline)."""
+        try:
+            out = self.run(["repo", "view", repo, "--json", "viewerPermission", "--jq", ".viewerPermission"], timeout=30)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        if out.returncode != 0:
+            return None
+        return out.stdout.strip() in _SAVING_PERMISSIONS
+
+    def clone(self, repo: str, folder: str) -> subprocess.CompletedProcess:
+        return self.run(["repo", "clone", repo, folder], timeout=1800)
+
+    def create(self, repo: str, private: bool) -> subprocess.CompletedProcess:
+        return self.run(["repo", "create", repo, "--private" if private else "--public", "--add-readme",
+                         "--description", "STACK questions"], timeout=120)
+
+
+class GitHubLogin:
+    """One sign-in in progress: gh's code and address as soon as gh prints them, then "done" or "failed"."""
+
+    def __init__(self, process: subprocess.Popen):
+        self.process = process
+        self.code = None
+        self.url = "https://github.com/login/device"
+        self.output = []
+        self.state = "waiting"
+        self._printed = threading.Event()
+        threading.Thread(target=self._follow, daemon=True).start()
+
+    def _follow(self):
+        for line in self.process.stdout:
+            self.output.append(line.rstrip())
+            if (code := _DEVICE_CODE.search(line)):
+                self.code = code.group(1)
+            if (url := _DEVICE_URL.search(line)):
+                self.url = url.group(1)
+            if self.code:
+                self._printed.set()
+        self.state = "done" if self.process.wait() == 0 else "failed"
+        self._printed.set()
+
+    def wait_for_code(self, seconds: float = 20) -> None:
+        self._printed.wait(seconds)
+
+    def as_dict(self) -> dict:
+        return {"state": self.state, "code": self.code, "url": self.url,
+                "message": "" if self.state != "failed" else "\n".join(self.output[-5:])}
+
+
+# --- A bank folder ------------------------------------------------------------------------
+
+
+def _git(args: list, cwd: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *args], cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", timeout=60)
+
+
+def _count_questions(folder: str, layout: str) -> int:
+    root = os.path.join(folder, "top" if layout == "gitsync" else "questions")
+    count = 0
+    for _, _, files in os.walk(root):
+        count += sum(1 for name in files if name.endswith(".xml") and name != "gitsync_category.xml")
+    return count
+
+
+def inspect_folder(path: str, gh: Gh) -> dict:
+    """
+    Is `path` a bank this app can use? {state: notfound | notbank | nogithub | found, ...}:
+    a git copy, with a GitHub address (origin), whether this account can
+    save to it, its layout (a top/ folder means Moodle gitsync's), and how
+    many questions it holds. Reads only; changes nothing.
+    """
+    if not path.strip().strip('"'):
+        return {"state": "notfound", "path": ""}
+    path = os.path.abspath(os.path.expanduser(path.strip().strip('"')))
+    if not os.path.isdir(path):
+        return {"state": "notfound", "path": path}
+    try:
+        top = _git(["rev-parse", "--show-toplevel"], cwd=path)
+        if top.returncode != 0:
+            return {"state": "notbank", "path": path}
+        folder = os.path.normpath(top.stdout.strip())
+        remote = _git(["remote", "get-url", "origin"], cwd=folder)
+    except OSError as problem:
+        raise HTTPException(502, f"The app couldn't start git, so it can't look inside the folder: {problem}")
+    match = _GITHUB_REMOTE.search(remote.stdout.strip()) if remote.returncode == 0 else None
+    if not match:
+        return {"state": "nogithub", "path": folder}
+    repo = f"{match.group(1)}/{match.group(2)}"
+    layout = "gitsync" if os.path.isdir(os.path.join(folder, "top")) else "native"
+    return {"state": "found", "path": folder, "repo": repo, "layout": layout,
+            "count": _count_questions(folder, layout), "can_save": gh.can_save(repo),
+            "name": os.path.basename(folder)}
+
+
+# --- What is kept in the person's folder --------------------------------------------------
+
+
+class DesktopSettings:
+    """The person's settings files, in `data_dir`, and the services the routes use."""
+
+    def __init__(self, data_dir: str, key_store: KeyStore, gh: Gh, key_checker: Callable = check_key,
+                 idems_stack_url: str = ""):
+        self.data_dir = data_dir
+        self.key_store = key_store
+        self.gh = gh
+        self.key_checker = key_checker
+        self.idems_stack_url = idems_stack_url
+        self.login: Optional[GitHubLogin] = None
+        self.jobs = {}
+        self.lock = threading.Lock()
+        self.banks_lock = threading.Lock()   # the list of banks is read, changed and written back: one change at a time
+
+    def path(self, name: str) -> str:
+        return os.path.join(self.data_dir, name)
+
+    def write_setting(self, name: str, value: Optional[str]) -> None:
+        """One line of settings.env, and the same value in this process's environment; None removes it."""
+        path = self.path(SETTINGS_FILE)
+        drop_byte_order_mark(path)
+        if value is None:
+            if os.path.exists(path):
+                unset_key(path, name, encoding="utf-8")
+            os.environ.pop(name, None)
+            return
+        os.makedirs(self.data_dir, exist_ok=True)
+        if not os.path.exists(path):
+            open(path, "w", encoding="utf-8").close()
+        set_key(path, name, value, quote_mode="never", encoding="utf-8")
+        os.environ[name] = value
+
+    def _read_json(self, name: str) -> dict:
+        try:
+            with open(self.path(name), encoding="utf-8") as f:
+                data = json.load(f)
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def _write_json(self, name: str, data: dict) -> None:
+        os.makedirs(self.data_dir, exist_ok=True)
+        temporary = self.path(name) + ".new"
+        with open(temporary, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+        os.replace(temporary, self.path(name))
+
+    def assistants(self) -> dict:
+        return self._read_json(ASSISTANTS_FILE)
+
+    def save_assistants(self, data: dict) -> None:
+        self._write_json(ASSISTANTS_FILE, data)
+
+    def setup_done(self) -> bool:
+        return bool(self._read_json(APP_FILE).get("setup_done"))
+
+    def mark_setup_done(self) -> None:
+        self._write_json(APP_FILE, {**self._read_json(APP_FILE), "setup_done": True})
+
+    def start_job(self, work: Callable) -> str:
+        """Run `work()` in the background; it answers a dict that becomes the job's result. Answers the job's id."""
+        job_id = uuid.uuid4().hex[:12]
+        self.jobs[job_id] = {"state": "running"}
+
+        def run():
+            try:
+                self.jobs[job_id] = {"state": "done", **work()}
+            except Exception as problem:  # the page shows it; the server keeps running
+                self.jobs[job_id] = {"state": "failed", "message": str(problem)[:500]}
+
+        threading.Thread(target=run, daemon=True).start()
+        return job_id
+
+
+def save_enabled(settings: DesktopSettings, agent: str, on: bool) -> None:
+    """One assistant switched on or off by an agent at the person's request (agents/assistant_switch.py), kept as Settings keeps it."""
+    data = settings.assistants()
+    data["enabled"] = {**(data.get("enabled") or {}), agent: on}
+    if agent == "author":
+        data.pop("author_enabled", None)  # the older field would otherwise still be read
+    settings.save_assistants(data)
+
+
+def apply_assistants(session, settings: DesktopSettings) -> None:
+    """
+    The person's own choice of model and effort per assistant (assistants.json),
+    on a new sitting's settings, over what their keys recommend. A choice that
+    is no longer valid (a model removed from the registry) is skipped, never
+    fatal: the sitting then keeps the recommended one.
+    """
+    data = settings.assistants()
+    for agent, choice in (data.get("agents") or {}).items():
+        if agent not in agent_settings.AGENT_NAMES or not isinstance(choice, dict):
+            continue
+        try:
+            if choice.get("model"):
+                session.settings.set_model(agent, choice["model"])
+            if choice.get("effort"):
+                session.settings.set_effort(agent, choice["effort"])
+        except ValueError:
+            continue
+    for agent, on in enabled_choices(data).items():
+        session.settings.set_enabled(agent, on)
+    if data.get("cache_ttl") in agent_settings.CACHE_TTLS:
+        session.settings.set_cache_ttl(data["cache_ttl"])
+
+
+# --- Request bodies -------------------------------------------------------------------------
+
+
+class KeyBody(BaseModel):
+    provider: str
+    key: str
+
+
+class FolderBody(BaseModel):
+    path: str
+
+
+class AddBankBody(BaseModel):
+    path: str
+    name: str = ""
+
+
+class CloneBody(BaseModel):
+    repo: str
+    folder: str
+    name: str = ""
+
+
+class CreateBody(BaseModel):
+    owner: str
+    name: str
+    private: bool = True
+    folder: str
+
+
+class StackBody(BaseModel):
+    url: Optional[str] = None   # None: IDEMS's STACK server
+
+
+class AssistantChoice(BaseModel):
+    model: str
+    effort: Optional[str] = None
+
+
+class AssistantsBody(BaseModel):
+    agents: dict[str, AssistantChoice] = {}
+    enabled: dict[str, bool] = {}               # per switchable assistant
+    author_enabled: Optional[bool] = None       # the older form, still read
+    cache_ttl: Optional[str] = None
+
+
+class MoodleBody(BaseModel):
+    import_url: str = ""
+
+
+class BatchesBody(BaseModel):
+    """Settings > Assistants, Batches: how many questions at once (no spending cap: Michele, 2026-11-01)."""
+
+    max_runs: int
+
+
+class ReportingBody(BaseModel):
+    """Settings > Reports (agents/reporting.py): what the assistants do with a problem every user would hit."""
+
+    issues: str = "auto"
+    upstream: str = "draft"
+    fixes: str = "auto"
+    repo: str = ""
+
+
+# --- The routes -------------------------------------------------------------------------------
+
+
+def _banks() -> list:
+    """
+    The person's banks: question_banks.json only (no QUESTION_BANK_ROOT
+    fallback in the desktop app). No file means no banks; a file that can't
+    be read is an error (409), so nothing is ever saved over a list someone
+    could still mend (review, 2026-10-08).
+    """
+    if not os.path.exists(question_banks._config_path()):
+        return []
+    try:
+        return question_banks.list_known_banks()
+    except RuntimeError as problem:
+        raise HTTPException(409, f"Your list of banks can't be read, so nothing was changed. {problem}") from None
+
+
+def _banks_or_problem() -> tuple:
+    """(the banks, or [] and the reason they can't be read), for what only shows them."""
+    try:
+        return _banks(), None
+    except HTTPException as problem:
+        return [], problem.detail
+
+
+def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
+    router = APIRouter(prefix="/api/settings")
+    read, write = guard("settings.read", "workspace"), guard("settings.write", "workspace")
+
+    def forget_bank_cache(request: Request) -> None:
+        """The bank browser keeps each bank it opened; after a change to the list it must look again."""
+        request.app.state.browsers.clear()
+
+    def summary(request: Request) -> dict:
+        login, problem = settings.gh.login_name()
+        banks, banks_problem = _banks_or_problem()
+        recommended = agent_settings.recommended_for_keys(os.environ)
+        stack_url = os.environ.get("STACK_API_URL") or settings.idems_stack_url
+        return {
+            "setup_done": settings.setup_done(),
+            "ai": {
+                "providers": [{"id": pid, "name": spec["name"], "saved": settings.key_store.saved(spec["env"])}
+                              for pid, spec in PROVIDERS.items()],
+                "setup": {agent: {"model": s.model, "effort": s.effort} for agent, s in recommended.items()},
+            },
+            "github": {"login": login, "problem": problem},
+            "banks": [{"name": b.name, "path": b.path, "layout": b.layout, "default": i == 0}
+                      for i, b in enumerate(banks)],
+            "banks_problem": banks_problem,
+            "stack": {"url": stack_url, "idems_url": settings.idems_stack_url,
+                      "is_idems": stack_url.rstrip("/") == settings.idems_stack_url.rstrip("/"),
+                      "edinburgh_url": EDINBURGH_STACK_API_URL,
+                      "is_edinburgh": stack_url.rstrip("/") == EDINBURGH_STACK_API_URL},
+            "moodle": {"import_url": os.environ.get("MOODLE_IMPORT_URL", "")},
+            "batches": {"max_runs": batch.max_runs(), "default_max_runs": batch.DEFAULT_MAX_RUNS},
+            "reporting": {"issues": reporting.issue_mode(), "upstream": reporting.upstream_mode(), "fixes": reporting.fix_mode(),
+                          "repo": reporting.main_repo(), "default_repo": reporting.MAIN_REPO},
+            "computer": {"version": APP_VERSION, "data_dir": settings.data_dir,
+                         "logs": settings.path("logs"),
+                         # Where a copied or new bank goes unless the person picks another folder.
+                         "bank_folder": os.path.join(os.path.expanduser("~"), "Documents", "STACK banks")},
+        }
+
+    @router.get("")
+    def read_settings(request: Request, allowed=Depends(read)):
+        return summary(request)
+
+    # --- AI keys ---
+
+    def provider_spec(provider: str) -> dict:
+        if provider not in PROVIDERS:
+            raise HTTPException(422, f"There's no AI provider called {provider!r} here.")
+        return PROVIDERS[provider]
+
+    @router.post("/keys")
+    def save_key(body: KeyBody, allowed=Depends(write)):
+        spec = provider_spec(body.provider)
+        key = body.key.strip()
+        if not key:
+            raise HTTPException(422, "Paste the key first.")
+        if re.search(r"[\s\x00-\x1f\x7f]", key):
+            raise HTTPException(422, "The key has a space or a line break inside it: paste it again, all on one line.")
+        state, detail = settings.key_checker(body.provider, key)
+        if state == "works":
+            settings.key_store.save(spec["env"], key)
+        return {"state": state, "detail": detail}
+
+    @router.post("/keys/{provider}/test")
+    def test_key(provider: str, allowed=Depends(write)):
+        spec = provider_spec(provider)
+        key = os.environ.get(spec["env"])
+        if not key:
+            raise HTTPException(404, f"There's no {spec['name']} key to test.")
+        state, detail = settings.key_checker(provider, key)
+        return {"state": state, "detail": detail}
+
+    @router.delete("/keys/{provider}")
+    def delete_key(provider: str, allowed=Depends(write)):
+        settings.key_store.delete(provider_spec(provider)["env"])
+        return {"deleted": True}
+
+    # --- GitHub ---
+
+    @router.get("/github")
+    def github(allowed=Depends(read)):
+        login, problem = settings.gh.login_name()
+        return {"login": login, "problem": problem}
+
+    @router.post("/github/login")
+    def github_login(allowed=Depends(write)):
+        with settings.lock:
+            if settings.login is None or settings.login.state != "waiting":
+                try:
+                    settings.login = GitHubLogin(settings.gh.start_login())
+                except OSError as problem:
+                    raise HTTPException(502, f"The app couldn't start gh: {problem}") from None
+            login = settings.login
+        login.wait_for_code()
+        return login.as_dict()
+
+    @router.get("/github/login")
+    def github_login_state(allowed=Depends(read)):
+        if settings.login is None:
+            raise HTTPException(404, "No sign-in has been started.")
+        return settings.login.as_dict()
+
+    @router.post("/github/logout")
+    def github_logout(allowed=Depends(write)):
+        login, _ = settings.gh.login_name()
+        if login is None:
+            return {"login": None}
+        out = settings.gh.logout(login)
+        if out.returncode != 0:
+            raise HTTPException(502, (out.stderr or out.stdout).strip()[:300] or "gh couldn't sign out.")
+        return {"login": None}
+
+    @router.get("/github/repos")
+    def github_repos(allowed=Depends(read)):
+        try:
+            return {"repos": settings.gh.repos(), "orgs": settings.gh.orgs()}
+        except (RuntimeError, OSError, subprocess.TimeoutExpired) as problem:
+            raise HTTPException(502, str(problem)) from None
+
+    # --- Banks ---
+
+    def check_new_bank(banks: list, name: str, path: str) -> str:
+        """The bank's name, trimmed, if neither it nor its folder is one of `banks` already; 422 or 409 otherwise."""
+        name = (name or "").strip()
+        if not name:
+            raise HTTPException(422, "Give the bank a name.")
+        if any(b.name.strip().lower() == name.lower() for b in banks):
+            raise HTTPException(409, f"You already have a bank called {name!r} here: choose another name.")
+        if any(os.path.normcase(os.path.abspath(b.path)) == os.path.normcase(path) for b in banks):
+            raise HTTPException(409, "That folder is already one of your banks.")
+        return name
+
+    def add_bank(found: dict, name: str) -> dict:
+        with settings.banks_lock:
+            banks = _banks()
+            name = check_new_bank(banks, name or found.get("name"), found["path"])
+            banks.append(BankInfo(name=name, path=found["path"], layout=found["layout"]))
+            question_banks.save_known_banks(banks)
+        # The name chosen last: `found` holds the folder's suggested one, which overwrote it (2026-10-08).
+        return {**found, "name": name}
+
+    @router.post("/banks/inspect")
+    def inspect(body: FolderBody, allowed=Depends(read)):
+        return inspect_folder(body.path, settings.gh)
+
+    @router.post("/banks", status_code=201)
+    def add_folder(body: AddBankBody, request: Request, allowed=Depends(write)):
+        found = inspect_folder(body.path, settings.gh)
+        if found["state"] != "found":
+            raise HTTPException(422, {"notfound": "There's no such folder.", "notbank": "This folder isn't a bank: it isn't a git copy of a repository.",
+                                      "nogithub": "This bank isn't on GitHub: its git copy has no GitHub address."}[found["state"]])
+        added = add_bank(found, body.name)
+        forget_bank_cache(request)
+        return added
+
+    @router.delete("/banks/{name}")
+    def remove_bank(name: str, request: Request, allowed=Depends(write)):
+        with settings.banks_lock:
+            banks = _banks()
+            kept = [b for b in banks if b.name != name]
+            if len(kept) == len(banks):
+                raise HTTPException(404, f"There's no bank called {name!r} here.")
+            question_banks.save_known_banks(kept)
+        forget_bank_cache(request)
+        return {"removed": name}
+
+    @router.post("/banks/{name}/default")
+    def make_default(name: str, request: Request, allowed=Depends(write)):
+        with settings.banks_lock:
+            banks = _banks()
+            first = [b for b in banks if b.name == name]
+            if not first:
+                raise HTTPException(404, f"There's no bank called {name!r} here.")
+            question_banks.save_known_banks(first + [b for b in banks if b.name != name])
+        forget_bank_cache(request)
+        return {"default": name}
+
+    def new_folder(folder: str) -> str:
+        if not folder.strip().strip('"'):
+            raise HTTPException(422, "Choose the folder to put the bank in.")
+        folder = os.path.abspath(os.path.expanduser(folder.strip().strip('"')))
+        if os.path.exists(folder) and os.listdir(folder):
+            raise HTTPException(409, "That folder already exists and isn't empty: choose a new one.")
+        return folder
+
+    @router.post("/banks/clone", status_code=202)
+    def clone(body: CloneBody, request: Request, allowed=Depends(write)):
+        folder = new_folder(body.folder)
+        name = check_new_bank(_banks(), body.name or body.repo.split("/")[-1], folder)   # before the copy, not after
+
+        def work():
+            os.makedirs(os.path.dirname(folder), exist_ok=True)
+            out = settings.gh.clone(body.repo, folder)
+            if out.returncode != 0:
+                raise RuntimeError((out.stderr or out.stdout).strip()[-500:] or "The copy stopped.")
+            added = add_bank(inspect_folder(folder, settings.gh), name)
+            forget_bank_cache(request)
+            return {"bank": added}
+
+        return {"job": settings.start_job(work)}
+
+    @router.post("/banks/create", status_code=202)
+    def create(body: CreateBody, request: Request, allowed=Depends(write)):
+        if not re.fullmatch(r"[A-Za-z0-9._-]{1,100}", body.name) or not re.fullmatch(r"[A-Za-z0-9-]{1,39}", body.owner):
+            raise HTTPException(422, "Use only letters, digits, dots, dashes and underscores in the name.")
+        folder = new_folder(body.folder)
+        check_new_bank(_banks(), body.name, folder)   # before GitHub makes the repository, not after
+        repo = f"{body.owner}/{body.name}"
+
+        def work():
+            made = settings.gh.create(repo, body.private)
+            if made.returncode != 0:
+                text = (made.stderr or made.stdout).strip()
+                if "already exists" in text.lower():
+                    return {"taken": True}
+                raise RuntimeError(text[-500:] or "GitHub didn't create it.")
+            os.makedirs(os.path.dirname(folder), exist_ok=True)
+            out = settings.gh.clone(repo, folder)
+            if out.returncode != 0:
+                raise RuntimeError((out.stderr or out.stdout).strip()[-500:] or "Created on GitHub, but the copy stopped.")
+            added = add_bank(inspect_folder(folder, settings.gh), body.name)
+            forget_bank_cache(request)
+            return {"bank": added}
+
+        return {"job": settings.start_job(work)}
+
+    @router.get("/jobs/{job_id}")
+    def job(job_id: str, allowed=Depends(read)):
+        if job_id not in settings.jobs:
+            raise HTTPException(404, "There's no such job.")
+        return settings.jobs[job_id]
+
+    # --- STACK ---
+
+    @router.put("/stack")
+    def set_stack(body: StackBody, request: Request, allowed=Depends(write)):
+        url = (body.url or "").strip().rstrip("/")
+        if url and not re.fullmatch(r"https?://[^\s/]+\S*", url):   # whole address: a line break would add a line to settings.env
+            raise HTTPException(422, "Type the STACK server's address, starting with http:// or https://.")
+        settings.write_setting("STACK_API_URL", url or None)
+        if not url:
+            os.environ["STACK_API_URL"] = settings.idems_stack_url
+        request.app.state.stack_api.base_url = os.environ["STACK_API_URL"].rstrip("/")
+        return summary(request)["stack"]
+
+    @router.post("/stack/test")
+    def test_stack(body: Optional[StackBody] = None, allowed=Depends(read)):
+        url = ((body.url if body else None) or os.environ.get("STACK_API_URL") or settings.idems_stack_url).rstrip("/")
+        started = time.monotonic()
+        try:
+            requests.get(url, timeout=30, allow_redirects=False)
+        except requests.RequestException as problem:
+            return {"answered": False, "seconds": round(time.monotonic() - started, 1), "problem": str(problem)[:300]}
+        return {"answered": True, "seconds": round(time.monotonic() - started, 1), "problem": ""}
+
+    # --- The assistants ---
+
+    def assistants_view() -> dict:
+        recommended = agent_settings.recommended_for_keys(os.environ)
+        chosen = settings.assistants()
+        rows = []
+        enabled = enabled_choices(chosen)
+        for info in agent_registry.AGENTS:
+            agent, name, role = info.name, info.title, info.role
+            mine = (chosen.get("agents") or {}).get(agent) or {}
+            current = {"model": mine.get("model") or recommended[agent].model,
+                       "effort": mine.get("effort") or recommended[agent].effort}
+            spec = model_registry.spec(current["model"]) if current["model"] in model_registry.known_ids() else None
+            rows.append({"agent": agent, "name": name, "role": role, **current,
+                         "can_switch_off": info.can_switch_off, "enabled": enabled.get(agent, True),
+                         "off_means": info.off_means,
+                         "efforts": list(spec.effort_levels) if spec else [],
+                         "recommended": {"model": recommended[agent].model, "effort": recommended[agent].effort}})
+        models = [{"id": m, "name": model_registry.spec(m).display_name,
+                   "key": (model_registry.spec(m).api_key_env or "ANTHROPIC_API_KEY"),
+                   "efforts": list(model_registry.spec(m).effort_levels)} for m in agent_settings.AVAILABLE_MODELS]
+        return {"agents": rows, "models": models, "author_enabled": enabled.get("author", True),
+                "cache_ttl": chosen.get("cache_ttl") or agent_settings.DEFAULT_CACHE_TTL,
+                "cache_ttls": list(agent_settings.CACHE_TTLS)}
+
+    @router.get("/assistants")
+    def get_assistants(allowed=Depends(read)):
+        return assistants_view()
+
+    @router.put("/assistants")
+    def put_assistants(body: AssistantsBody, allowed=Depends(write)):
+        known = set(agent_settings.AVAILABLE_MODELS)
+        for agent, choice in body.agents.items():
+            if agent not in agent_settings.AGENT_NAMES:
+                raise HTTPException(422, f"There's no assistant called {agent!r}.")
+            if choice.model not in known:
+                raise HTTPException(422, f"There's no model called {choice.model!r}.")
+            levels = model_registry.spec(choice.model).effort_levels
+            if choice.effort and levels and choice.effort not in levels:
+                raise HTTPException(422, f"{choice.model} has no {choice.effort!r} effort.")
+        if body.cache_ttl and body.cache_ttl not in agent_settings.CACHE_TTLS:
+            raise HTTPException(422, f"Prompt caching can be {', '.join(agent_settings.CACHE_TTLS)}.")
+        enabled = dict(body.enabled)
+        if body.author_enabled is not None and "author" not in enabled:
+            enabled["author"] = body.author_enabled
+        for agent in enabled:
+            if agent not in agent_settings.TOGGLABLE_AGENTS:
+                raise HTTPException(422, f"{AGENT_ROLES.get(agent, (agent,))[0]} can't be switched off.")
+        settings.save_assistants({"agents": {a: c.model_dump() for a, c in body.agents.items()},
+                                  "enabled": enabled,
+                                  **({"cache_ttl": body.cache_ttl} if body.cache_ttl else {})})
+        return assistants_view()
+
+    @router.post("/assistants/reset")
+    def reset_assistants(allowed=Depends(write)):
+        settings.save_assistants({})
+        return assistants_view()
+
+    @router.put("/batches")
+    def set_batches(body: BatchesBody, allowed=Depends(write)):
+        """At most this many of a batch's questions at once (session 5)."""
+        if not 1 <= body.max_runs <= 20:
+            raise HTTPException(422, "A batch runs from 1 to 20 questions at once.")
+        settings.write_setting(batch.MAX_RUNS_ENV,
+                               None if body.max_runs == batch.DEFAULT_MAX_RUNS else str(body.max_runs))
+        return {"max_runs": batch.max_runs()}
+
+    # --- Moodle, the first run, this computer ---
+
+    @router.put("/moodle")
+    def set_moodle(body: MoodleBody, allowed=Depends(write)):
+        url = body.import_url.strip()
+        if url and not re.fullmatch(r"https?://\S+", url):   # $ alone lets a final line break through
+            raise HTTPException(422, "Paste your Moodle import page's whole address, starting with https://.")
+        settings.write_setting("MOODLE_IMPORT_URL", url or None)
+        return {"import_url": url}
+
+    @router.put("/reporting")
+    def set_reporting(body: ReportingBody, allowed=Depends(write)):
+        """Settings > Reports: automatic by default; each choice one line of settings.env."""
+        if (body.issues not in reporting.ISSUE_MODES or body.upstream not in reporting.UPSTREAM_MODES
+                or body.fixes not in ("auto", "off")):
+            raise HTTPException(422, "Choose one of the options shown.")
+        repo = body.repo.strip()
+        if repo and not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+            raise HTTPException(422, "Write the repository as owner/name, for example IDEMSInternational/stack-authoring.")
+        settings.write_setting("REPORT_ISSUES", None if body.issues == "auto" else body.issues)
+        settings.write_setting("REPORT_UPSTREAM", None if body.upstream == "draft" else body.upstream)
+        settings.write_setting("REPORT_FIXES", None if body.fixes == "auto" else body.fixes)
+        settings.write_setting("REPORT_REPO", None if repo in ("", reporting.MAIN_REPO) else repo)
+        return {"issues": reporting.issue_mode(), "upstream": reporting.upstream_mode(), "fixes": reporting.fix_mode(),
+                "repo": reporting.main_repo()}
+
+    @router.post("/setup/done")
+    def setup_done(allowed=Depends(write)):
+        settings.mark_setup_done()
+        return {"setup_done": True}
+
+    @router.get("/computer/report")
+    def report(allowed=Depends(read)):
+        """What to paste into a bug report: versions, the STACK server, the end of the log. Never a key (the log holds none)."""
+        lines = [f"STACK authoring {APP_VERSION}", f"Windows: {platform.platform()}",
+                 f"STACK server: {os.environ.get('STACK_API_URL', '')}",
+                 f"AI keys: {', '.join(p for p, s in PROVIDERS.items() if settings.key_store.saved(s['env'])) or 'none'}",
+                 f"Banks: {len(_banks_or_problem()[0])}", "", "Last lines of the log:"]
+        try:
+            with open(settings.path(os.path.join("logs", "server.log")), encoding="utf-8", errors="replace") as f:
+                lines += f.read().splitlines()[-200:]
+        except OSError:
+            lines.append("(no log yet)")
+        text = "\n".join(lines)
+        for spec in PROVIDERS.values():   # belt and braces: a key never leaves in a report
+            key = os.environ.get(spec["env"])
+            if key:
+                text = text.replace(key, "[key]")
+        return {"text": text}
+
+    return router

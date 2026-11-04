@@ -1,0 +1,121 @@
+{
+  "_about": "The app's map (docs/ui_restructure.md section 6.1): every page with its address, its place in the top bar, basic or expert, its name, its parent (for the back link), what the assistants call it (agent: agents/show_page_tool.py's PAGES) and what the 'Sees:' line calls it (screen: agents/app_service.py). Also the places, each area's tabs, the roads and the redirects. No states here: a page's states are in next/<page>.json. Read by shell/pages.ts and by tests/test_page_registry.py. Every field is 'fixed' (code and tests rely on it) or 'layerable' (words and arrangement a person's copy may change one day): see schema.",
+
+  "schema": {
+    "page": {
+      "fixed": ["id", "path", "also", "query", "screen", "agent", "road", "next", "one_page"],
+      "layerable": ["label", "place", "level", "parent", "description"]
+    },
+    "place": {
+      "fixed": ["id"],
+      "layerable": ["label", "order", "side", "home", "description", "destinations"]
+    },
+    "area": {
+      "fixed": ["id"],
+      "layerable": ["label", "place", "tabs"]
+    },
+    "redirect": {
+      "fixed": ["from", "to"],
+      "layerable": []
+    }
+  },
+
+  "places": [
+    { "id": "questions", "label": "Questions", "order": 1, "side": "work", "home": "questions",
+      "description": "Your bank: write, check and change questions; tick some to download them or make a quiz." },
+    { "id": "todo", "label": "To do", "order": 2, "side": "work", "home": "drafts",
+      "description": "What isn't finished: drafts not in your bank yet (In progress) and what people asked for (Issues)." },
+    { "id": "moodle", "label": "Moodle", "order": 3, "side": "work", "home": "moodle",
+      "destinations": { "book": "Book" },
+      "description": "Getting it into your course: Download for Moodle gives you a file to import, for questions and quizzes, with the link to your Moodle's import page. The app never connects to Moodle itself." },
+    { "id": "pipeline", "label": "Assistants", "order": 4, "side": "how", "home": "pipeline",
+      "description": "How the assistants work: who passes what to whom, what each one is told, and the rules they follow." },
+    { "id": "settings", "label": "Settings", "order": 5, "side": "how", "home": "settings",
+      "description": "Your AI keys, banks, GitHub and Moodle's import page (the gear, in the desktop app)." }
+  ],
+
+  "map": {
+    "title": "What this app does",
+    "intro": "STACK authoring helps you write STACK questions, check them on STACK and get them into Moodle, with every version kept.",
+    "after": "+ New question starts one, by hand or with the AI; Chat talks with the assistants from any page. Only messages to the AI cost money, on your own AI key.",
+    "again": "Open this again any time with ? at the top right.", "help_page": "Help for this page", "help_all": "All the help"
+  },
+
+  "areas": [
+    { "id": "todo", "label": "To do", "place": "todo", "tabs": ["drafts", "requests"] },
+    { "id": "pipeline", "label": "Assistants", "place": "pipeline", "tabs": ["pipeline", "agents", "documentation", "rules"] }
+  ],
+
+  "roads": {
+    "ai": [{ "id": "plan", "label": "Plan" }, { "id": "build", "label": "Build" }, { "id": "review", "label": "Review" }],
+    "hand": [{ "id": "write", "label": "Write by hand" }, { "id": "check", "label": "Check with STACK" }],
+    "quick": [{ "id": "change", "label": "Quick change" }, { "id": "check", "label": "Check with STACK" }],
+    "bank": []
+  },
+  "road_ends": {
+    "bank": "In your bank",
+    "moodle": "In Moodle",
+    "book": "In the book",
+    "both": "In Moodle and the book"
+  },
+
+  "redirects": [
+    { "from": "/settings/assistants", "to": "pipeline" }
+  ],
+
+  "pages": [
+    { "id": "home", "path": "/", "place": null, "level": "unlisted", "label": "Questions", "parent": null,
+      "screen": "home" },
+
+    { "id": "questions", "path": "/banks/:bank", "place": "questions", "level": "basic", "label": "Questions", "parent": null,
+      "screen": "bank", "agent": "questions" },
+    { "id": "question", "path": "/banks/:bank/questions/*", "place": "questions", "level": "basic", "label": "Question", "parent": "questions",
+      "screen": "question", "agent": "question" },
+    { "id": "editor", "path": "/banks/:bank/edit/*", "place": "questions", "level": "basic", "label": "Editor", "parent": "question",
+      "screen": "editor", "agent": "editor", "road": "hand" },
+    { "id": "plan", "path": "/banks/:bank/plan/*", "place": "questions", "level": "basic", "label": "Plan", "parent": "question",
+      "screen": "plan", "agent": "plan" },
+    { "id": "new_question", "path": "/banks/:bank/new", "place": "questions", "level": "basic", "label": "New question", "parent": "questions",
+      "screen": "new", "agent": "new_question" },
+    { "id": "blank_question", "path": "/banks/:bank/new/write", "place": "questions", "level": "basic", "label": "New question", "parent": "new_question",
+      "screen": "editor", "agent": "blank_question", "road": "hand", "next": "editor" },
+    { "id": "conversation", "path": "/banks/:bank/ai/:sitting", "place": "questions", "level": "basic", "label": "Writing with the AI", "parent": "questions",
+      "screen": "ai", "agent": "conversation", "road": "ai" },
+    { "id": "materials", "path": "/banks/:bank/materials", "place": "questions", "level": "basic", "label": "Your materials", "parent": "questions",
+      "screen": "materials", "agent": "materials" },
+
+    { "id": "drafts", "path": "/banks/:bank/drafts", "place": "todo", "level": "basic", "label": "In progress", "parent": null,
+      "screen": "drafts", "agent": "drafts" },
+    { "id": "requests", "path": "/banks/:bank/requests", "place": "todo", "level": "basic", "label": "Issues", "parent": null,
+      "screen": "requests", "agent": "requests" },
+    { "id": "request", "path": "/banks/:bank/requests/:number", "place": "todo", "level": "basic", "label": "Issue #{number}", "parent": "requests",
+      "screen": "request", "agent": "request" },
+    { "id": "batch", "path": "/banks/:bank/requests/:number/batch", "place": "todo", "level": "basic", "label": "Batch for issue #{number}", "parent": "request",
+      "screen": "batch", "agent": "batch" },
+
+    { "id": "moodle", "path": "/banks/:bank/quizzes", "place": "moodle", "level": "basic", "label": "Moodle", "parent": null,
+      "screen": "quizzes", "agent": "quizzes" },
+    { "id": "quiz", "path": "/banks/:bank/quizzes/:quiz", "place": "moodle", "level": "basic", "label": "Quiz", "parent": "moodle",
+      "screen": "quiz", "agent": "quiz" },
+    { "id": "quiz_editor", "path": "/banks/:bank/quizzes/:quiz/edit", "place": "moodle", "level": "basic", "label": "Quiz editor", "parent": "quiz",
+      "screen": "quiz", "agent": "quiz_editor" },
+    { "id": "new_quiz", "path": "/banks/:bank/new-quiz", "place": "moodle", "level": "basic", "label": "New quiz", "parent": "moodle",
+      "screen": "quizzes", "next": "quiz_editor" },
+
+    { "id": "pipeline", "path": "/pipeline", "place": "pipeline", "level": "expert", "label": "Assistants", "parent": null,
+      "screen": "pipeline", "agent": "pipeline", "next": false },
+    { "id": "documentation", "path": "/agents", "query": { "agent": "documentation" }, "place": "pipeline", "level": "expert", "label": "Reference pages", "parent": null,
+      "screen": "agents", "agent": "documentation", "next": false },
+    { "id": "agents", "path": "/agents", "place": "pipeline", "level": "expert", "label": "Instructions", "parent": null,
+      "screen": "agents", "agent": "agents", "next": false },
+    { "id": "rules", "path": "/banks/:bank/rules", "place": "pipeline", "level": "expert", "label": "Rules", "parent": null,
+      "screen": "rules", "agent": "rules", "next": false },
+
+    { "id": "settings", "path": "/settings/:section", "also": ["/settings"], "one_page": true, "place": "settings", "level": "expert", "label": "Settings", "parent": null,
+      "screen": "settings", "agent": "settings", "next": false },
+    { "id": "setup", "path": "/setup/:step", "also": ["/setup"], "one_page": true, "place": null, "level": "basic", "label": "Setup", "parent": null,
+      "screen": "other" },
+    { "id": "design", "path": "/design", "place": null, "level": "unlisted", "label": "Design system", "parent": null,
+      "screen": "other", "agent": "design" }
+  ]
+}

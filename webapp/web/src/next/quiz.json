@@ -1,0 +1,55 @@
+{
+  "_about": "A quiz's states (pages/QuizzesPage.tsx QuizPage; docs/ui_restructure.md 2.4 P13b, 4.2, 8.9): one filled button per state. Moodle can't import a quiz, only its questions: Download for Moodle gives the questions, and its dialog the two numbered steps (moodle/MoodleDownload.tsx). edit opens the quiz editor (the page gives its address).",
+
+  "in_bank": {
+    "ends": false,
+    "primary": "download_for_moodle",
+    "actions": ["edit"]
+  },
+
+  "_draft": "A quiz only in a draft (GET /quizzes/<quiz>'s on_main is false): the page shows the draft's version.",
+  "draft": {
+    "ends": false,
+    "say": "Draft · not in your bank yet.",
+    "primary": "add_to_bank",
+    "actions": ["edit", "download_for_moodle"]
+  },
+
+  "_changed_draft": "A quiz in the bank with changes in a draft (on_main true): the page shows the draft's version; the bank still has the one before.",
+  "changed_draft": {
+    "ends": false,
+    "say": "Changes in a draft · your bank still has the version before them.",
+    "primary": "add_to_bank",
+    "actions": ["edit", "download_for_moodle"]
+  },
+
+  "_saved": "Just saved in the quiz editor (it opens this page after Make the quiz or Save the change).",
+  "saved": {
+    "ends": true,
+    "say": "“{name}” is saved as a draft, not in your bank yet.",
+    "primary": "add_to_bank",
+    "actions": ["edit", "download_for_moodle"]
+  },
+
+  "_changes_saved": "The same, on a quiz the bank already has.",
+  "changes_saved": {
+    "ends": true,
+    "say": "Your changes to “{name}” are saved in a draft, not in your bank yet.",
+    "primary": "add_to_bank",
+    "actions": ["edit", "download_for_moodle"]
+  },
+
+  "added": {
+    "ends": true,
+    "say": "“{name}” is in your bank.",
+    "primary": "download_for_moodle",
+    "actions": ["edit"]
+  },
+
+  "_problems": "The quiz's check found something that keeps it from being built in Moodle (listed under the head): neither Add to bank nor the download would work, so the editor is the way on.",
+  "problems": {
+    "ends": false,
+    "say": "Change what's listed below in its editor first.",
+    "primary": "edit"
+  }
+}

@@ -1,0 +1,326 @@
+/*
+ * Questions: a bank's questions (docs/ui_restructure.md 2.2 and 2.4 P3; mockup screens/questions.js).
+ * The place "/" opens: the last bank you used.
+ *
+ * From the top:
+ *   - the bank's head (work/parts.tsx BankHead: its name and Your materials);
+ *   - Waiting for you (work/WaitingForYou.tsx), only when something waits: at most two lines, one per kind,
+ *     drawn beside the list, never before it (its GitHub reads join when they return);
+ *   - an empty bank: a start card with both roads instead of the list (next/questions.json);
+ *   - the list: rows grouped by category, each group closed until opened (Michele, 2026-10-08),
+ *     a closed one showing its count and its first two titles, so the first view isn't a few
+ *     grey rows. A bank with one category opens it, without rendering its previews ahead.
+ *     Opening a category by hand renders its questions' previews in the background (the
+ *     server's preload), so a question opened from it shows at once. Every row shows its
+ *     idnumber and its tags (Michele, 2026-10-05); the last column is the row's status: a
+ *     draft open on it (a link to the draft), its version count, and later its review (#28).
+ *     The columns are only those the bank has something to show in (one view, decision 45).
+ *
+ * The search and the category live in the address (?q=, ?cat=), so a filtered list can be
+ * linked and comes back with Back. Looking at the list sends, bills and creates nothing.
+ *
+ * Tick questions (one by one, or a whole category from its head) and a bar offers their steps:
+ * Download for Moodle (one file), Make a quiz from these (the quiz editor, with them in it),
+ * Move to… and Delete… (work/bankDialogs.tsx, 2026-10-23).
+ */
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useParams, useSearchParams } from "react-router";
+import { api, type QuestionItem } from "../api";
+import { categoryOf, draftHref, fallbackTitle, plural, questionHref, shortDate, useBankQuestions, useBanks } from "../bankData";
+import { NextSteps } from "../components/NextSteps";
+import { Button, EmptyState, ErrorCard, Icon, IconButton, SkeletonRows, Tags } from "../components/ui";
+import { MoodleDownload } from "../moodle/MoodleDownload";
+import { BankHead } from "../work/parts";
+import { DeleteDialog, MoveDialog } from "../work/bankDialogs";
+import { WaitingForYou } from "../work/WaitingForYou";
+import { preferredPreviewLanguage } from "../preview/previewMemory";
+import { useChat, useScreen } from "../chat/useChat";
+import { useCompose } from "../chat/chatWindow";
+import { useAiReady } from "../chat/aiParts";
+import { hrefFor, lastBank } from "../shell/pages";
+import { useDesktopSettings } from "../settings/parts";
+
+/* The categories opened or closed by hand in each bank, kept while the app runs: Back from a question finds the list as it was left. */
+const openedIn = new Map<string, Record<string, boolean>>();
+
+/*
+ * The questions ticked, kept in this page's own entry of the browser's history: opening one
+ * question and coming Back finds them still ticked (the walk round of 2026-10-30: they were
+ * lost), while the list opened afresh starts with none.
+ */
+type KeptTicks = { ticked?: { bank: string; paths: string[] } };
+function readTicked(bank: string): Set<string> {
+  const kept = (window.history.state as KeptTicks | null)?.ticked;
+  return new Set(kept && kept.bank === bank ? kept.paths : []);
+}
+function keepTicked(bank: string, paths: Set<string>): void {
+  const state = (window.history.state ?? {}) as object;
+  window.history.replaceState({ ...state, ticked: { bank, paths: [...paths] } }, "");
+}
+
+/* A category was opened: its questions' previews are rendered in the background (failures don't matter here). */
+function preload(bank: string, questions: QuestionItem[], cat: string): void {
+  const paths = questions.filter((q) => categoryOf(q) === cat).map((q) => q.path);
+  if (paths.length) api.preload(bank, paths, preferredPreviewLanguage()).catch(() => undefined);
+}
+
+/* Writing with the AI can start: the chat's own rule (chat/aiParts.tsx); not known yet counts as no. */
+function useAiCanStart(): boolean {
+  return useAiReady() === true;
+}
+
+export function BankPage() {
+  const bank = useParams().bank ?? "";
+  const { listing, error, loading, reread, retry } = useBankQuestions(bank);
+  const [params, setParams] = useSearchParams();
+  const search = params.get("q") ?? "";
+  const cat = params.get("cat") ?? "";
+  const [, redraw] = useState(0);
+  const [pickedIn, setPickedIn] = useState<{ bank: string; paths: Set<string> }>(() => ({ bank, paths: readTicked(bank) }));
+  if (pickedIn.bank !== bank) setPickedIn({ bank, paths: readTicked(bank) }); // another bank: its own ticks
+  const picked = pickedIn.paths;
+  const setPicked = (paths: Set<string>) => setPickedIn({ bank, paths });
+  // Written again after every move of the address (a search, a category): the router's own writes replace the entry's state.
+  const location = useLocation();
+  useEffect(() => { keepTicked(bank, picked); }, [bank, picked, location]);
+  const [dialog, setDialog] = useState<"move" | "delete" | null>(null);
+  const aiReady = useAiCanStart();
+  // A link to a bank that isn't set up (404): the way out is a bank that is (the walk round of 2026-10-30).
+  const { banks } = useBanks();
+  const desktop = useDesktopSettings();
+  const otherBank = lastBank(banks?.filter((b) => b.name !== bank) ?? null);
+  // "Tell the chat what you need": the chat, or, while a conversation about another question is
+  // running or waiting for you, why not and a way to it (compose refuses then; walk finding V12).
+  const compose = useCompose();
+  const chat = useChat();
+  const [tellRefused, setTellRefused] = useState<{ bank: string; why: string } | null>(null);
+  const tellTheChat = () => { const why = compose(); setTellRefused(why ? { bank, why } : null); };
+  const elsewhere = chat.subject.sittings[chat.subject.sittings.length - 1];
+  const elsewhereHref = chat.subject.bank && elsewhere ? hrefFor("conversation", { bank: chat.subject.bank, sitting: elsewhere }) : null;
+  const opened = openedIn.get(bank) ?? {};
+  const setOpened = (next: Record<string, boolean>) => { openedIn.set(bank, next); redraw((n) => n + 1); };
+
+  useEffect(() => { document.title = `${bank} · STACK authoring`; }, [bank]);
+  useScreen({ page: "bank", bank_name: bank });
+
+  const all = useMemo(() => listing?.questions ?? [], [listing]);
+  const cats = useMemo(() => [...new Set(all.map(categoryOf))].sort(), [all]);
+  const catShown = cats.includes(cat) ? cat : "";
+  // Only what is still in the list counts as ticked (a reread may have moved some away).
+  const ticked = all.filter((q) => picked.has(q.path)).map((q) => q.path);
+  const titles = Object.fromEntries(all.map((q) => [q.path, q.title || fallbackTitle(q.path)]));
+  // The one category every ticked question is in, if they share one: not offered as where to move them.
+  const tickedFrom = new Set(all.filter((q) => picked.has(q.path)).map((q) => q.category));
+  const pick = (paths: string[], on: boolean) => {
+    const next = new Set(picked);
+    paths.forEach((p) => (on ? next.add(p) : next.delete(p)));
+    setPicked(next);
+  };
+  const changed = () => { setDialog(null); setPicked(new Set()); reread(); };
+  const needle = search.trim().toLowerCase();
+  const shown = all.filter((q) =>
+    (!catShown || categoryOf(q) === catShown) &&
+    (!needle || [q.title, q.idnumber, ...q.tags].some((t) => (t || "").toLowerCase().includes(needle))));
+  const empty = !!listing && !all.length;
+
+  // Choosing a category in the menu opens it too.
+  useEffect(() => {
+    if (catShown && all.length) preload(bank, all, catShown);
+  }, [bank, catShown, all]);
+
+  const setParam = (key: string, value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value); else next.delete(key);
+    setParams(next, { replace: true });
+  };
+
+  // A category is open when opened by hand; a bank with one category starts with it open
+  // (there is nothing else to choose from), and no previews are rendered ahead for it.
+  const openByDefault = cats.length === 1;
+  const isOpenByHand = (c: string) => opened[c] ?? openByDefault;
+
+  let body;
+  if (loading) {
+    body = (
+      <>
+        <p className="row-s muted" role="status"><span className="spinner" aria-hidden="true" />Opening your bank…</p>
+        <SkeletonRows n={6} />
+      </>
+    );
+  } else if (error) {
+    body = (
+      <ErrorCard
+        title={error.status === 404 ? `There is no bank called “${bank}”.` : `We couldn't open ${bank}.`}
+        safe="Your questions are safe; nothing was changed."
+        actions={error.status === 404
+          ? (otherBank ? <Button to={hrefFor("questions", { bank: otherBank })}>{`Open ${otherBank}`}</Button>
+            : desktop.available ? <Button to="/settings/banks">Settings › Banks</Button> : <Button to="/">Go to your questions</Button>)
+          : <Button onClick={retry}>Try again</Button>}
+        details={`${error.status || "no answer"}: ${error.detail}`}
+      />
+    );
+  } else if (empty) {
+    // The start card: both roads, the AI's filled only when there is a key (docs/ui_restructure.md 4.2).
+    body = (
+      <section className="start-card" aria-label="Your first question">
+        {aiReady
+          ? <NextSteps page="questions" state="empty_with_ai" params={{ bank }} on={{ tell_the_chat: tellTheChat }} />
+          : <NextSteps page="questions" state="empty" params={{ bank }} on={{ tell_the_chat: tellTheChat }} />}
+        {tellRefused && tellRefused.bank === bank && chat.live
+          ? <p className="muted small" role="status">{tellRefused.why}{elsewhereHref ? <> <Link to={elsewhereHref}>Open it</Link></> : null}</p>
+          : null}
+      </section>
+    );
+  } else if (!shown.length) {
+    body = (
+      <EmptyState
+        title={needle ? `No question matches “${search.trim()}”.` : "No question in this category."}
+        actions={<Button onClick={() => setParams(new URLSearchParams(), { replace: true })}>{needle ? "Clear search" : "Show all categories"}</Button>}
+      />
+    );
+  } else {
+    // A search or a chosen category shows its questions open: nothing found is ever hidden.
+    const allOpen = !!needle || !!catShown;
+    body = <QuestionList bank={bank} questions={shown} isOpen={(c) => allOpen || isOpenByHand(c)} canFold={!allOpen}
+      picked={picked} onPick={pick}
+      onFold={(c) => {
+        const opening = !isOpenByHand(c);
+        if (opening) preload(bank, all, c);
+        setOpened({ ...opened, [c]: opening });
+      }} />;
+  }
+
+  return (
+    <div className="page">
+      <BankHead bank={bank} tab="questions" />
+      <div className="stack">
+        {/* One filled button on the page: the ticked questions' bar or the start card's, else the first waiting line's. */}
+        <WaitingForYou bank={bank} filled={!ticked.length && !empty} />
+        {listing && all.length ? (
+          <div className="toolbar" role="search">
+            <label className="sr-only" htmlFor="q-search">Search questions</label>
+            <input className="input" id="q-search" type="search" placeholder="Search questions, ID numbers, tags…"
+              value={search} onChange={(e) => setParam("q", e.target.value)} autoComplete="off" spellCheck={false} />
+            <select className="select" aria-label="Category" value={catShown} onChange={(e) => setParam("cat", e.target.value)}>
+              <option value="">Category: All</option>
+              {cats.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <span className="toolbar__fresh muted small" title="When the list was read from your bank">
+              <ReadAgo at={listing.readAt} />
+              <IconButton icon="refresh" label="Read the bank again" onClick={reread} />
+            </span>
+          </div>
+        ) : null}
+        {ticked.length ? (
+          <div className="bulk-bar" role="region" aria-label="Ticked questions">
+            <NextSteps page="questions" state="ticked" vars={{ ticked: plural(ticked.length, "question") }} params={{ bank }}
+              on={{
+                download_for_moodle: <MoodleDownload target={{ kind: "questions", bank, paths: ticked }} />,
+                // The quiz editor starts with them in it: their paths, comma-separated, in one ?questions=.
+                make_quiz: hrefFor("new_quiz", { bank }, { questions: ticked.join(",") }),
+                move_to: () => setDialog("move"),
+                delete: () => setDialog("delete"),
+              }} />
+            <Button size="sm" kind="quiet" onClick={() => setPicked(new Set())}>Clear</Button>
+          </div>
+        ) : null}
+        {dialog === "move" ? <MoveDialog bank={bank} paths={ticked} titles={titles} categories={[...new Set(all.map((q) => q.category))].sort()}
+          current={tickedFrom.size === 1 ? [...tickedFrom][0] : undefined} onClose={() => setDialog(null)} onDone={changed} /> : null}
+        {dialog === "delete" ? <DeleteDialog bank={bank} paths={ticked} titles={titles} onClose={() => setDialog(null)} onDone={changed} /> : null}
+        {/* A search says how many it found (WCAG 4.1.3). */}
+        <p className="live-status" role="status">{listing && needle ? (shown.length ? `${plural(shown.length, "question")} found.` : `No question matches ${search.trim()}.`) : ""}</p>
+        {body}
+      </div>
+    </div>
+  );
+}
+
+/* "read just now" / "read 3 min ago", kept current while the page is open. */
+function ReadAgo({ at }: { at: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const minutes = Math.floor((now - at) / 60_000);
+  return <span>{minutes < 1 ? "read just now" : `read ${minutes} min ago`}</span>;
+}
+
+/* A category's tick: ticked when all its questions are, a dash when only some are (set on the element: HTML has no attribute for it). */
+function CategoryTick({ all, some, onChange, label }: { all: boolean; some: boolean; onChange: () => void; label: string }) {
+  const box = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => { if (box.current) box.current.indeterminate = some; });
+  return <input ref={box} type="checkbox" className="qtick" checked={all} onChange={onChange} aria-label={label} />;
+}
+
+function QuestionList({ bank, questions, isOpen, canFold, onFold, picked, onPick }:
+  { bank: string; questions: QuestionItem[]; isOpen: (cat: string) => boolean; canFold: boolean; onFold: (cat: string) => void;
+    picked: Set<string>; onPick: (paths: string[], on: boolean) => void }) {
+  const showDates = questions.some((q) => q.changed);
+  // The list's columns: only those this bank has something to show in.
+  const lg = ["minmax(0, 1fr)", "160px", "150px", ...(showDates ? ["110px"] : [])].join(" ");
+  const md = ["minmax(0, 1fr)", "140px", "150px"].join(" ");
+  const span = 3 + (showDates ? 1 : 0);
+  const cats = [...new Set(questions.map(categoryOf))].sort();
+  return (
+    <div className="qlist" role="table" aria-label={`Questions in ${bank}`}
+      style={{ "--qcols": lg, "--qcols-md": md } as React.CSSProperties}>
+      <div role="rowgroup">
+        <div className="qhead" role="row">
+          <span role="columnheader">Question</span>
+          <span role="columnheader" className="col-id">ID number</span>
+          <span role="columnheader" className="col-status">Status</span>
+          {showDates ? <span role="columnheader" className="col-date">Changed</span> : null}
+        </div>
+      </div>
+      {cats.map((cat) => {
+        const rows = questions.filter((q) => categoryOf(q) === cat);
+        const isFolded = !isOpen(cat);
+        const allTicked = rows.every((q) => picked.has(q.path));
+        // Some but not all ticked: the box shows a dash (the walk round of 2026-10-30), as Moodle's bank does.
+        const someTicked = !allTicked && rows.some((q) => picked.has(q.path));
+        // A closed category shows what is in it: its first two titles.
+        const peek = rows.slice(0, 2).map((q) => q.title || fallbackTitle(q.path)).join(", ") + (rows.length > 2 ? ", …" : "");
+        return (
+          <div className="qgroup" role="rowgroup" key={cat} aria-label={`${cat}, ${plural(rows.length, "question")}`}>
+            <div className="qgroup__head" role="row">
+              <div role="rowheader" aria-colspan={span} className="qgroup__cell">
+                <CategoryTick all={allTicked} some={someTicked} onChange={() => onPick(rows.map((q) => q.path), !allTicked)}
+                  label={`Tick every question in ${cat}`} />
+                <button type="button" aria-expanded={!isFolded} disabled={!canFold} onClick={() => onFold(cat)}>
+                  <Icon name={isFolded ? "chev-right" : "chev-down"} />
+                  <span>{cat}</span><span className="muted">· {plural(rows.length, "question")}</span>
+                  {isFolded ? <span className="qgroup__peek">{peek}</span> : null}
+                </button>
+              </div>
+            </div>
+            {isFolded ? null : rows.map((q) => (
+              <div className="qrow" role="row" key={q.path}>
+                <div role="rowheader" className="qrow__title">
+                  <span className="qrow__pick">
+                    <input type="checkbox" className="qtick" checked={picked.has(q.path)} onChange={() => onPick([q.path], !picked.has(q.path))}
+                      aria-label={`Tick ${q.title || fallbackTitle(q.path)}`} />
+                    <Link to={questionHref(bank, q.path)}>{q.title || fallbackTitle(q.path)}</Link>
+                  </span>
+                  <Tags tags={q.tags} />
+                </div>
+                <span role="cell" className="col-meta col-id">{q.idnumber || <span className="muted">no ID number</span>}</span>
+                {/* The row's status (the #28 slot: its review, later): a draft open on it, and how many versions the bank holds. */}
+                <span role="cell" className="col-status qrow__status">
+                  {q.open_branches.length ? (
+                    <Link className="badge badge--draft qrow__draft" to={draftHref(bank, q.path)}
+                      title="See the draft: saved, not in your bank yet">Draft open</Link>
+                  ) : null}
+                  {q.version_count ? (
+                    <span className="muted small" title={`${plural(q.version_count, "version")} in your bank`}>v{q.version_count}</span>
+                  ) : null}
+                </span>
+                {showDates ? <span role="cell" className="col-meta col-date">{shortDate(q.changed)}</span> : null}
+              </div>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

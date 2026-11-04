@@ -1,0 +1,710 @@
+"""
+webapp/server/settings.py: the desktop app's Settings and first run
+(docs/desktop_plan.md, step 3, 2026-10-08). Driven through the desktop
+server, with a stand-in gh, a stand-in key check and keys kept in this
+process: nothing reaches GitHub, an AI provider or Windows Credential
+Manager. The bank folders are real git repositories in a temporary folder.
+"""
+
+import io
+import json
+import os
+import re
+import subprocess
+import time
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from agents import assistant_switch, question_banks
+from agents.session import new_session
+from webapp.server import desktop, settings as settings_module
+from tests.test_webapp_server import all_api_routes
+from webapp.server.settings import KeyStore, WindowsKeyStore, apply_assistants
+
+KEY = "launch-key"
+PORT = 8123
+
+
+class FakeProcess:
+    """What gh auth login --web prints without a terminal, then exits with `code`."""
+
+    def __init__(self, code=0):
+        self.stdout = io.StringIO("\n! First copy your one-time code: ABCD-1234\n"
+                                  "Open this URL to continue in your web browser: https://github.com/login/device\n")
+        self.code = code
+
+    def wait(self):
+        return self.code
+
+
+class FakeGh:
+    def __init__(self):
+        self.login = "someone"
+        self.logged_out = False
+        self.created = []
+        self.clone_fails = False
+        self.taken = False
+
+    def login_name(self):
+        return (None if self.logged_out else self.login), None
+
+    def start_login(self):
+        self.logged_out = False
+        return FakeProcess()
+
+    def logout(self, login):
+        self.logged_out = True
+        return subprocess.CompletedProcess([], 0, "", "")
+
+    def repos(self):
+        return [{"repo": "school/algebra", "private": True, "can_save": True}]
+
+    def orgs(self):
+        return ["school"]
+
+    def can_save(self, repo):
+        return repo != "idems/read-only"
+
+    def clone(self, repo, folder):
+        if self.clone_fails:
+            return subprocess.CompletedProcess([], 128, "", "fatal: unable to access")
+        _git_repo(folder, f"https://github.com/{repo}.git", questions=2)
+        return subprocess.CompletedProcess([], 0, "", "")
+
+    def create(self, repo, private):
+        if self.taken:
+            return subprocess.CompletedProcess([], 1, "", "GraphQL: Name already exists on this account (createRepository)")
+        self.created.append((repo, private))
+        return subprocess.CompletedProcess([], 0, "", "")
+
+
+def _git_repo(folder, remote=None, questions=0, gitsync=False):
+    os.makedirs(folder, exist_ok=True)
+    subprocess.run(["git", "init", "-q", folder], check=True)
+    if remote:
+        subprocess.run(["git", "remote", "add", "origin", remote], cwd=folder, check=True)
+    root = os.path.join(folder, "top" if gitsync else "questions")
+    for n in range(questions):
+        os.makedirs(os.path.join(root, f"q{n}"), exist_ok=True)
+        with open(os.path.join(root, f"q{n}", f"q{n}.xml"), "w", encoding="utf-8") as f:
+            f.write("<quiz/>")
+    if gitsync:
+        os.makedirs(root, exist_ok=True)
+        with open(os.path.join(root, "gitsync_category.xml"), "w", encoding="utf-8") as f:
+            f.write("<quiz/>")
+    return folder
+
+
+def _checker(results):
+    """A stand-in key check: answers from `results` by key, and records each key it saw."""
+    seen = []
+
+    def check(provider, key):
+        seen.append((provider, key))
+        return results.get(key, ("refused", "401"))
+
+    check.seen = seen
+    return check
+
+
+@pytest.fixture(autouse=True)
+def isolated(monkeypatch, tmp_path):
+    for module, name in ((question_banks, "_config_path"),):
+        monkeypatch.setattr(module, name, getattr(module, name))
+    # setenv first: delenv alone records nothing for an unset name, and the
+    # routes then set these straight into os.environ, past the test (review).
+    for name in ("ANTHROPIC_API_KEY", "XAI_API_KEY", "STACK_API_URL", "MOODLE_IMPORT_URL"):
+        monkeypatch.setenv(name, "")
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")
+    # The desktop app registers where an agent's switch_assistant saves: undone after each test.
+    monkeypatch.setattr(assistant_switch, "_saver", None)
+
+
+@pytest.fixture
+def gh():
+    return FakeGh()
+
+
+@pytest.fixture
+def checker():
+    return _checker({"good-key": ("works", "")})
+
+
+@pytest.fixture
+def client(tmp_path, gh, checker):
+    pages = tmp_path / "pages"
+    pages.mkdir()
+    (pages / "index.html").write_text("<title>STACK authoring</title>", encoding="utf-8")
+    app = desktop.create_desktop_app(str(tmp_path / "data"), KEY, PORT, pages_dir=str(pages),
+                                     key_store=KeyStore(), gh=gh, key_checker=checker)
+    client = TestClient(app, base_url=f"http://127.0.0.1:{PORT}")
+    client.get(f"/desktop/open?key={KEY}")
+    return client
+
+
+def _wait_job(client, job_id):
+    for _ in range(100):
+        job = client.get(f"/api/settings/jobs/{job_id}").json()
+        if job["state"] != "running":
+            return job
+        time.sleep(0.05)
+    raise AssertionError("the job never finished")
+
+
+def test_every_settings_route_asks_the_one_permission_check(client):
+    routes = [r for r in all_api_routes(client.app) if r.path.startswith("/api/settings")]
+    assert len(routes) >= 20
+    assert [r.path for r in routes if not any(hasattr(d.call, "permission_check") for d in r.dependant.dependencies)] == []
+
+
+def test_a_new_person_sees_no_keys_no_banks_and_idems_stack(client):
+    view = client.get("/api/settings").json()
+    assert view["setup_done"] is False
+    assert [p["saved"] for p in view["ai"]["providers"]] == [False, False]
+    assert view["banks"] == []
+    assert view["github"]["login"] == "someone"
+    assert view["stack"]["is_idems"] is True
+
+
+# --- AI keys ------------------------------------------------------------------------------
+
+
+def test_a_key_that_works_is_kept_and_puts_every_assistant_on_its_provider(client, checker):
+    saved = client.post("/api/settings/keys", json={"provider": "anthropic", "key": " good-key "})
+    assert saved.json()["state"] == "works"
+    assert os.environ["ANTHROPIC_API_KEY"] == "good-key"
+    view = client.get("/api/settings").json()
+    assert view["ai"]["providers"][0]["saved"] is True
+    assert view["ai"]["setup"]["planner"]["model"] == "claude-sonnet-5-5"   # one provider is enough
+    assert checker.seen == [("anthropic", "good-key")]
+
+
+def test_a_refused_key_is_not_kept(client):
+    refused = client.post("/api/settings/keys", json={"provider": "xai", "key": "typo"})
+    assert refused.json()["state"] == "refused"
+    assert "XAI_API_KEY" not in os.environ
+    assert client.post("/api/settings/keys", json={"provider": "openai", "key": "x"}).status_code == 422
+    assert client.post("/api/settings/keys", json={"provider": "xai", "key": "  "}).status_code == 422
+
+
+def test_a_key_can_be_tested_again_and_deleted(client):
+    client.post("/api/settings/keys", json={"provider": "anthropic", "key": "good-key"})
+    assert client.post("/api/settings/keys/anthropic/test").json()["state"] == "works"
+    assert client.delete("/api/settings/keys/anthropic").status_code == 200
+    assert "ANTHROPIC_API_KEY" not in os.environ
+    assert client.post("/api/settings/keys/anthropic/test").status_code == 404
+
+
+class _MemoryKeyring:
+    """keyring's interface, in memory: stands in for Windows Credential Manager."""
+
+    def __init__(self):
+        self.store = {}
+
+    def get_password(self, service, user):
+        return self.store.get((service, user))
+
+    def set_password(self, service, user, value):
+        self.store[(service, user)] = value
+
+    def delete_password(self, service, user):
+        from keyring.errors import PasswordDeleteError
+        if (service, user) not in self.store:
+            raise PasswordDeleteError(user)
+        del self.store[(service, user)]
+
+
+def test_windows_keeps_the_keys_and_a_key_left_in_settings_env_moves_there(tmp_path, monkeypatch):
+    import keyring
+
+    memory = _MemoryKeyring()
+    for name in ("get_password", "set_password", "delete_password"):
+        monkeypatch.setattr(keyring, name, getattr(memory, name))
+    settings_env = tmp_path / "settings.env"
+    settings_env.write_text("XAI_API_KEY=old-file-key\nSTACK_API_URL=http://localhost:3080\n", encoding="utf-8")
+    environ = {"ANTHROPIC_API_KEY": "from-the-shell"}
+
+    store = WindowsKeyStore(environ)
+    store.load(str(settings_env))
+
+    assert memory.store == {("STACK Authoring", "XAI_API_KEY"): "old-file-key"}
+    assert environ == {"XAI_API_KEY": "old-file-key"}   # only Credential Manager's keys count
+    assert "XAI_API_KEY" not in settings_env.read_text(encoding="utf-8")
+    assert "STACK_API_URL" in settings_env.read_text(encoding="utf-8")
+    store.save("ANTHROPIC_API_KEY", "new")
+    store.delete("XAI_API_KEY")
+    store.delete("XAI_API_KEY")   # deleting twice is fine
+    assert memory.store == {("STACK Authoring", "ANTHROPIC_API_KEY"): "new"}
+    assert environ == {"ANTHROPIC_API_KEY": "new"}
+
+
+def test_a_key_on_the_first_line_of_a_settings_env_powershell_wrote_leaves_the_file(tmp_path, monkeypatch):
+    """(review) With PowerShell's BOM in front, the key was read but never removed, so it came back at every launch."""
+    import keyring
+
+    memory = _MemoryKeyring()
+    for name in ("get_password", "set_password", "delete_password"):
+        monkeypatch.setattr(keyring, name, getattr(memory, name))
+    settings_env = tmp_path / "settings.env"
+    settings_env.write_bytes(b"\xef\xbb\xbfXAI_API_KEY=old-file-key\nSTACK_API_URL=http://localhost:3080\n")
+
+    WindowsKeyStore({}).load(str(settings_env))
+
+    assert memory.store == {("STACK Authoring", "XAI_API_KEY"): "old-file-key"}
+    assert settings_env.read_text(encoding="utf-8").splitlines() == ["STACK_API_URL=http://localhost:3080"]
+
+
+def test_back_to_idems_sticks_when_settings_env_has_a_bom(client, tmp_path):
+    """(review) write_setting(name, None) removed nothing from a file starting with a BOM."""
+    settings_env = tmp_path / "data" / "settings.env"
+    settings_env.parent.mkdir(parents=True, exist_ok=True)
+    settings_env.write_bytes(b"\xef\xbb\xbfSTACK_API_URL=http://localhost:3080\n")
+    client.put("/api/settings/stack", json={"url": None})
+    assert "STACK_API_URL" not in settings_env.read_text(encoding="utf-8")
+
+
+def test_a_key_with_a_space_or_line_break_inside_is_refused_before_any_check(client, checker):
+    """(review) requests' error for such a header holds the key, and the page showed it."""
+    for key in ("sk-ant\nrest", "sk-ant rest", "sk\x00ant"):
+        refused = client.post("/api/settings/keys", json={"provider": "anthropic", "key": key})
+        assert refused.status_code == 422 and "rest" not in refused.text
+    assert checker.seen == []
+
+
+def test_the_key_check_never_sends_the_key_back_in_its_message(monkeypatch):
+    def invalid_header(*args, **kwargs):
+        raise settings_module.requests.exceptions.InvalidHeader("Invalid header value b'secret-key\\n'")
+
+    monkeypatch.setattr(settings_module.requests, "get", invalid_header)
+    state, detail = settings_module.check_key("anthropic", "secret-key\n")
+    assert state == "refused" and "secret" not in detail
+
+
+# --- GitHub ---------------------------------------------------------------------------------
+
+
+def test_signing_in_shows_ghs_code_then_finishes(client, gh):
+    gh.logged_out = True
+    started = client.post("/api/settings/github/login").json()
+    assert started["code"] == "ABCD-1234"
+    assert started["url"] == "https://github.com/login/device"
+    for _ in range(50):
+        if client.get("/api/settings/github/login").json()["state"] == "done":
+            break
+        time.sleep(0.02)
+    assert client.get("/api/settings/github/login").json()["state"] == "done"
+
+
+def test_signing_out(client, gh):
+    assert client.post("/api/settings/github/logout").json() == {"login": None}
+    assert gh.logged_out
+    assert client.get("/api/settings/github").json()["login"] is None
+
+
+def test_the_repositories_and_organizations_for_a_new_or_copied_bank(client):
+    listed = client.get("/api/settings/github/repos").json()
+    assert listed == {"repos": [{"repo": "school/algebra", "private": True, "can_save": True}], "orgs": ["school"]}
+
+
+# --- Banks ------------------------------------------------------------------------------------
+
+
+def test_a_folder_already_on_the_computer_becomes_a_bank(client, tmp_path):
+    folder = _git_repo(str(tmp_path / "linear-algebra"), "https://github.com/school/linear-algebra.git", questions=3)
+    found = client.post("/api/settings/banks/inspect", json={"path": folder}).json()
+    assert found == {"state": "found", "path": folder, "repo": "school/linear-algebra", "layout": "native",
+                     "count": 3, "can_save": True, "name": "linear-algebra"}
+
+    added = client.post("/api/settings/banks", json={"path": folder, "name": "Linear algebra"})
+
+    assert added.status_code == 201
+    assert added.json()["name"] == "Linear algebra"   # the name chosen, not the folder's (2026-10-08)
+    banks = client.get("/api/settings").json()["banks"]
+    assert banks == [{"name": "Linear algebra", "path": folder, "layout": "native", "default": True}]
+    with open(question_banks._config_path(), encoding="utf-8") as f:
+        assert json.load(f) == [{"name": "Linear algebra", "path": folder}]
+    assert client.get("/api/banks").json()["banks"][0]["name"] == "Linear algebra"   # the browser sees it
+
+
+def test_what_isnt_a_usable_bank_is_named(client, tmp_path):
+    assert client.post("/api/settings/banks/inspect", json={"path": str(tmp_path / "nowhere")}).json()["state"] == "notfound"
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    assert client.post("/api/settings/banks/inspect", json={"path": str(plain)}).json()["state"] == "notbank"
+    local = _git_repo(str(tmp_path / "local"))
+    assert client.post("/api/settings/banks/inspect", json={"path": local}).json()["state"] == "nogithub"
+    assert client.post("/api/settings/banks", json={"path": local}).status_code == 422
+    readonly = _git_repo(str(tmp_path / "ro"), "git@github.com:idems/read-only.git")
+    assert client.post("/api/settings/banks/inspect", json={"path": readonly}).json()["can_save"] is False
+    gitsync = _git_repo(str(tmp_path / "gs"), "https://github.com/school/gs", questions=2, gitsync=True)
+    found = client.post("/api/settings/banks/inspect", json={"path": gitsync}).json()
+    assert (found["layout"], found["count"]) == ("gitsync", 2)   # its category file isn't a question
+
+
+def test_the_same_bank_twice_is_refused_and_one_can_be_removed_or_made_the_default(client, tmp_path):
+    one = _git_repo(str(tmp_path / "one"), "https://github.com/a/one.git")
+    two = _git_repo(str(tmp_path / "two"), "https://github.com/a/two.git")
+    client.post("/api/settings/banks", json={"path": one, "name": "One"})
+    client.post("/api/settings/banks", json={"path": two, "name": "Two"})
+    assert client.post("/api/settings/banks", json={"path": two, "name": "one"}).status_code == 409   # name
+    assert client.post("/api/settings/banks", json={"path": two, "name": "Three"}).status_code == 409   # folder
+
+    client.post("/api/settings/banks/Two/default")
+    assert [b["name"] for b in client.get("/api/settings").json()["banks"]] == ["Two", "One"]
+    client.delete("/api/settings/banks/Two")
+    assert [b["name"] for b in client.get("/api/settings").json()["banks"]] == ["One"]
+    assert os.path.isdir(two)   # removing never touches the folder
+    assert client.delete("/api/settings/banks/Two").status_code == 404
+
+
+def test_a_blank_folder_is_no_folder(client):
+    """(review) abspath("") is the server's own folder, which inspect then called a bank."""
+    assert client.post("/api/settings/banks/inspect", json={"path": "  "}).json() == {"state": "notfound", "path": ""}
+    assert client.post("/api/settings/banks", json={"path": ""}).status_code == 422
+    assert client.post("/api/settings/banks/clone", json={"repo": "school/algebra", "folder": ""}).status_code == 422
+
+
+def test_a_broken_list_of_banks_is_shown_as_a_problem_and_never_written_over(client, tmp_path):
+    """(review) A list that couldn't be read counted as no banks, and adding one replaced the whole file."""
+    broken = '[{"name": "Mine", "path": "C:/banks/mine"},]'
+    with open(question_banks._config_path(), "w", encoding="utf-8") as f:
+        f.write(broken)
+    view = client.get("/api/settings").json()
+    assert view["banks"] == [] and "can't be read" in view["banks_problem"]
+
+    folder = _git_repo(str(tmp_path / "new"), "https://github.com/a/new.git")
+    assert client.post("/api/settings/banks", json={"path": folder, "name": "New"}).status_code == 409
+    assert client.post("/api/settings/banks/clone", json={"repo": "a/b", "folder": str(tmp_path / "b")}).status_code == 409
+    with open(question_banks._config_path(), encoding="utf-8") as f:
+        assert f.read() == broken
+
+
+def test_a_bank_name_already_taken_is_refused_before_github_is_asked(client, gh, tmp_path):
+    """(review) The repository was made (or copied) first, and only then the name refused."""
+    one = _git_repo(str(tmp_path / "one"), "https://github.com/a/algebra.git")
+    client.post("/api/settings/banks", json={"path": one, "name": "algebra"})
+
+    create = client.post("/api/settings/banks/create", json={"owner": "someone", "name": "Algebra", "folder": str(tmp_path / "c")})
+    assert create.status_code == 409 and gh.created == []
+    copy = client.post("/api/settings/banks/clone", json={"repo": "school/algebra", "folder": str(tmp_path / "d")})
+    assert copy.status_code == 409 and not os.path.exists(tmp_path / "d")
+
+
+def test_changes_to_the_list_of_banks_made_at_once_are_all_kept(client, tmp_path, monkeypatch):
+    """(review) Each change read, changed and wrote back the list with no lock, so one could undo another."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    folders = [_git_repo(str(tmp_path / f"b{n}"), f"https://github.com/a/b{n}.git") for n in range(8)]
+    real_save = question_banks.save_known_banks
+
+    def slow_save(banks):   # widens the gap between reading the list and writing it back
+        time.sleep(0.02)
+        real_save(banks)
+
+    monkeypatch.setattr(question_banks, "save_known_banks", slow_save)
+    with ThreadPoolExecutor(8) as pool:
+        codes = list(pool.map(lambda n: client.post("/api/settings/banks", json={"path": folders[n], "name": f"B{n}"}).status_code, range(8)))
+    assert codes == [201] * 8
+    assert sorted(b["name"] for b in client.get("/api/settings").json()["banks"]) == [f"B{n}" for n in range(8)]
+
+
+def test_without_gh_github_just_cant_say(monkeypatch):
+    """(review) A missing gh made /banks/inspect a server error."""
+    def missing(*args, **kwargs):
+        raise FileNotFoundError("gh")
+
+    monkeypatch.setattr(settings_module.subprocess, "run", missing)
+    assert settings_module.Gh().can_save("a/b") is None
+
+
+def _cant_start(*args, **kwargs):
+    raise OSError(6, "The handle is invalid")
+
+
+def test_gh_that_cant_start_is_named_not_taken_for_no_internet(monkeypatch):
+    """2026-10-12: a colleague read "check your internet connection"; the cause was gh not starting (WinError 6)."""
+    monkeypatch.setattr(settings_module.subprocess, "run", _cant_start)
+    login, problem = settings_module.Gh().login_name()
+    assert login is None
+    assert problem.startswith("The app couldn't start gh:") and "handle is invalid" in problem
+
+
+def test_signing_in_when_gh_cant_start_says_so(client, gh, monkeypatch):
+    monkeypatch.setattr(gh, "start_login", _cant_start)
+    answer = client.post("/api/settings/github/login")
+    assert answer.status_code == 502
+    assert "couldn't start gh" in answer.json()["detail"]
+
+
+def test_looking_inside_a_folder_when_git_cant_start_says_so(client, tmp_path, monkeypatch):
+    """Same day, the same colleague: choosing the first bank's folder failed as a bare server error."""
+    monkeypatch.setattr(settings_module, "_git", _cant_start)
+    answer = client.post("/api/settings/banks/inspect", json={"path": str(tmp_path)})
+    assert answer.status_code == 502
+    assert "couldn't start git" in answer.json()["detail"]
+
+
+def test_copying_a_bank_from_github(client, gh, tmp_path):
+    folder = str(tmp_path / "banks" / "algebra")
+    job = client.post("/api/settings/banks/clone", json={"repo": "school/algebra", "folder": folder}).json()["job"]
+    done = _wait_job(client, job)
+    assert done["state"] == "done"
+    assert done["bank"]["name"] == "algebra" and done["bank"]["count"] == 2
+    assert [b["name"] for b in client.get("/api/settings").json()["banks"]] == ["algebra"]
+
+    assert client.post("/api/settings/banks/clone", json={"repo": "school/algebra", "folder": folder}).status_code == 409
+    gh.clone_fails = True
+    job = client.post("/api/settings/banks/clone", json={"repo": "school/x", "folder": str(tmp_path / "x")}).json()["job"]
+    failed = _wait_job(client, job)
+    assert failed["state"] == "failed" and "unable to access" in failed["message"]
+
+
+def test_starting_a_new_bank(client, gh, tmp_path):
+    folder = str(tmp_path / "banks" / "stack-questions")
+    job = client.post("/api/settings/banks/create", json={"owner": "someone", "name": "stack-questions", "folder": folder}).json()["job"]
+    done = _wait_job(client, job)
+    assert done["state"] == "done"
+    assert gh.created == [("someone/stack-questions", True)]   # private unless asked
+    assert done["bank"]["layout"] == "native"
+
+    gh.taken = True
+    job = client.post("/api/settings/banks/create", json={"owner": "someone", "name": "taken", "folder": str(tmp_path / "t")}).json()["job"]
+    assert _wait_job(client, job) == {"state": "done", "taken": True}
+    assert client.post("/api/settings/banks/create", json={"owner": "someone", "name": "a b", "folder": str(tmp_path / "u")}).status_code == 422
+
+
+# --- STACK, Moodle, assistants, the first run, this computer -----------------------------------
+
+
+def test_the_stack_server_can_be_your_own_and_back_to_idems(client, tmp_path):
+    own = client.put("/api/settings/stack", json={"url": "http://localhost:3080/"}).json()
+    assert own == {"url": "http://localhost:3080", "idems_url": desktop.IDEMS_STACK_API_URL, "is_idems": False,
+                   "edinburgh_url": settings_module.EDINBURGH_STACK_API_URL, "is_edinburgh": False}
+    assert client.app.state.stack_api.base_url == "http://localhost:3080"   # the preview uses it at once
+    assert "STACK_API_URL=http://localhost:3080" in (tmp_path / "data" / "settings.env").read_text(encoding="utf-8")
+
+    edinburgh = client.put("/api/settings/stack", json={"url": settings_module.EDINBURGH_STACK_API_URL + "/"}).json()
+    assert edinburgh["is_edinburgh"] is True and edinburgh["is_idems"] is False
+    assert client.app.state.stack_api.base_url == settings_module.EDINBURGH_STACK_API_URL
+
+    back = client.put("/api/settings/stack", json={"url": None}).json()
+    assert back["is_idems"] is True and back["is_edinburgh"] is False
+    assert "STACK_API_URL" not in (tmp_path / "data" / "settings.env").read_text(encoding="utf-8")
+    assert client.put("/api/settings/stack", json={"url": "localhost:3080"}).status_code == 422
+    # (review) only the start was checked: a line break added a line of its own to settings.env
+    assert client.put("/api/settings/stack", json={"url": "http://x\nXAI_BASE_URL=http://elsewhere"}).status_code == 422
+    assert client.put("/api/settings/moodle", json={"import_url": "https://m.example/import.php\nX=1"}).status_code == 422
+
+
+def test_the_moodle_import_page(client):
+    assert client.put("/api/settings/moodle", json={"import_url": "https://moodle.example/question/import.php?courseid=4"}).status_code == 200
+    assert client.get("/api/settings").json()["moodle"]["import_url"].endswith("courseid=4")
+    assert client.put("/api/settings/moodle", json={"import_url": "moodle.example"}).status_code == 422
+
+
+def test_a_batchs_limit_is_a_setting_with_its_default_and_there_is_no_spending_cap(client, monkeypatch):
+    """Session 5: how many questions at once (6), in settings.env. No spending cap (Michele, 2026-11-01)."""
+    monkeypatch.setenv("BATCH_MAX_RUNS", "")
+    assert client.get("/api/settings").json()["batches"]["max_runs"] == 6
+    assert client.put("/api/settings/batches", json={"max_runs": 3}).json() == {"max_runs": 3}
+    assert client.get("/api/settings").json()["batches"] == {"max_runs": 3, "default_max_runs": 6}
+    assert client.put("/api/settings/batches", json={"max_runs": 0}).status_code == 422
+
+
+def test_choosing_models_per_assistant_reaches_every_new_sitting(client, tmp_path):
+    view = client.get("/api/settings/assistants").json()
+    assert [a["agent"] for a in view["agents"]] == ["concierge", "orchestrator", "planner", "retriever", "author", "breaker", "student"]
+    saved = client.put("/api/settings/assistants", json={
+        "agents": {"planner": {"model": "claude-opus-4-8", "effort": "high"}}, "author_enabled": False, "cache_ttl": "5m"})
+    assert saved.status_code == 200
+    planner = next(a for a in saved.json()["agents"] if a["agent"] == "planner")
+    assert (planner["model"], planner["effort"]) == ("claude-opus-4-8", "high")
+
+    session = new_session(write_log_file=False)
+    apply_assistants(session, client.app.state.desktop_settings)
+    assert session.settings.get("planner").model == "claude-opus-4-8"
+    assert session.settings.get("author").enabled is False
+    # The newer form: an on/off per switchable assistant (session 3); a non-switchable one is refused.
+    assert client.put("/api/settings/assistants", json={"enabled": {"breaker": False}}).status_code == 200
+    breaker = next(a for a in client.get("/api/settings/assistants").json()["agents"] if a["agent"] == "breaker")
+    assert (breaker["can_switch_off"], breaker["enabled"]) == (True, False)
+    assert client.put("/api/settings/assistants", json={"enabled": {"planner": False}}).status_code == 422
+
+    assert client.put("/api/settings/assistants", json={"agents": {"planner": {"model": "gpt-9"}}}).status_code == 422
+    assert client.put("/api/settings/assistants", json={"agents": {"nobody": {"model": "claude-opus-4-8"}}}).status_code == 422
+    reset = client.post("/api/settings/assistants/reset").json()
+    assert next(a for a in reset["agents"] if a["agent"] == "planner")["model"] == reset["agents"][1]["recommended"]["model"]
+
+
+def _a_batch_on_a_configured_bank(tmp_path, questions=()):
+    """Request #10 of a bank called "Bank", run as a batch, in the desktop app's own batches folder."""
+    from agents import batch as batches
+    folder = tmp_path / "a-bank"
+    folder.mkdir()
+    (tmp_path / "data" / "question_banks.json").write_text(json.dumps([{"name": "Bank", "path": str(folder)}]),
+                                                           encoding="utf-8")
+    made = batches.Batch(id="b" * 12, bank_name="Bank", issue=10, title="Unit 8", created_at="2026-10-22T09:00:00",
+                         questions=list(questions))
+    batches.store().save(made)
+    return "/api/banks/Bank/requests/10/batch"
+
+
+def test_the_batch_page_sees_the_orchestrator_switched_off_in_settings(client, tmp_path):
+    """Fix session 2026-10-22 (A3): the choice reached only new sittings, so the page still offered the orchestrator."""
+    base = _a_batch_on_a_configured_bank(tmp_path)
+    assert client.get(base).json()["orchestrator_on"] is True
+    assert client.put("/api/settings/assistants", json={"enabled": {"orchestrator": False}}).status_code == 200
+    assert client.get(base).json()["orchestrator_on"] is False
+    talk = client.post(base + "/talk", json={})
+    assert talk.status_code == 409 and "switched off" in talk.json()["detail"]
+
+
+def test_start_on_the_batch_page_returns_before_any_draft_is_made(client, tmp_path, monkeypatch):
+    """Fix session 2026-10-22 (A5): the first step (a draft on GitHub per question) ran inside the Start request."""
+    from agents import batch as batches
+
+    def no_github_in_the_request(*args):
+        raise AssertionError("the Start request read GitHub")
+
+    monkeypatch.setattr(batches, "_read_request", no_github_in_the_request)
+    base = _a_batch_on_a_configured_bank(tmp_path, [batches.BatchQuestion(title="A", issue=11),
+                                                    batches.BatchQuestion(title="B", issue=12)])
+    started = client.post(base + "/start", json={"category": "eigen"})
+    assert started.status_code == 200 and started.json()["state"] == "running"
+    assert [(q["stage"], q["problem"]) for q in started.json()["questions"]] == [("queued", ""), ("queued", "")]
+    assert batches.runner().woken == 1, "the scheduler's thread takes the first step"
+
+
+def test_the_first_run_is_remembered(client):
+    assert client.post("/api/settings/setup/done").json() == {"setup_done": True}
+    assert client.get("/api/settings").json()["setup_done"] is True
+
+
+def test_the_version_the_app_reports_is_the_installers():
+    """2026-10-12: 0.1.1 fixed WinError 6; a bug report must say which build it came from."""
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "desktop", "package.json"),
+              encoding="utf-8") as f:
+        assert settings_module.APP_VERSION == json.load(f)["version"]
+
+
+def test_the_bug_report_never_holds_a_key(client, tmp_path):
+    client.post("/api/settings/keys", json={"provider": "anthropic", "key": "good-key"})
+    logs = tmp_path / "data" / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    (logs / "server.log").write_text("started\nsomething said good-key\n", encoding="utf-8")
+    text = client.get("/api/settings/computer/report").json()["text"]
+    assert f"STACK authoring {settings_module.APP_VERSION}" in text and "AI keys: anthropic" in text
+    assert "good-key" not in text and "[key]" in text
+
+
+def test_reports_are_automatic_by_default_and_each_choice_is_one_setting(client):
+    from agents.reporting import MAIN_REPO
+    assert client.get("/api/settings").json()["reporting"] == {
+        "issues": "auto", "upstream": "draft", "fixes": "auto", "repo": MAIN_REPO, "default_repo": MAIN_REPO}
+    saved = client.put("/api/settings/reporting", json={"issues": "ask", "upstream": "auto", "fixes": "off",
+                                                         "repo": "IDEMSInternational/stack-authoring"})
+    assert saved.json() == {"issues": "ask", "upstream": "auto", "fixes": "off", "repo": "IDEMSInternational/stack-authoring"}
+    assert client.get("/api/settings").json()["reporting"]["issues"] == "ask"
+    assert client.put("/api/settings/reporting", json={"issues": "always"}).status_code == 422
+    assert client.put("/api/settings/reporting", json={"repo": "not a repo"}).status_code == 422
+    # Back to the defaults: nothing left in settings.env.
+    client.put("/api/settings/reporting", json={"issues": "auto", "upstream": "draft", "repo": ""})
+    assert client.get("/api/settings").json()["reporting"]["repo"] == MAIN_REPO
+
+
+# --- The pages' own code (docs/ui_restructure.md 8.10): read as text, there is no runner for the front end. ---
+
+WEB_SRC = Path(__file__).resolve().parent.parent / "webapp" / "web" / "src"
+
+
+def _code(path: str) -> str:
+    """A front-end file without its comments."""
+    text = (WEB_SRC / path).read_text(encoding="utf-8")
+    return re.sub(r"^\s*//.*$", "", re.sub(r"/\*.*?\*/", "", text, flags=re.S), flags=re.M)
+
+
+def test_settings_shows_its_sections_in_three_groups_basics_first():
+    """
+    Section 2.4 P19: a newcomer sees the four basics first. Each section names its group as the
+    third element of SECTIONS, which stays one array in its old order (show_page reads its ids).
+    """
+    from agents.show_page_tool import SETTINGS_SECTIONS
+    page = _code("pages/SettingsPage.tsx")
+    block = page[page.index("const SECTIONS"):page.index("] as const")]
+    sections = re.findall(r'\["([a-z]+)", "[^"]+", "([a-z]+)"\]', block)
+    assert tuple(section for section, _ in sections) == SETTINGS_SECTIONS
+    groups = {}
+    for section, group in sections:
+        groups.setdefault(group, []).append(section)
+    assert groups["basics"] == ["keys", "banks", "github", "moodle"]
+    assert groups["yours"] == ["display", "language"]
+    assert set(groups) == {"basics", "yours", "experts"}
+    order = page[page.index("const GROUPS"):page.index(";", page.index("const GROUPS"))]
+    assert re.findall(r'"(basics|yours|experts)"', order) == ["basics", "yours", "experts"]
+    # The menu's own order holds every section once; For experts reads as the design lists it
+    # (design question 12, 2026-10-30), Assistants left out of the menu (it opens the Pipeline).
+    menu = page[page.index("const MENU_ORDER"):page.index(";", page.index("const MENU_ORDER"))]
+    menu_order = re.findall(r'"([a-z]+)"', menu.split("=", 1)[1])
+    assert sorted(menu_order) == sorted(section for section, _ in sections)
+    experts = [s for s in menu_order if s in groups["experts"] and s != "assistants"]
+    assert experts == ["stack", "reports", "defaults", "computer"]
+    assert [s for s in menu_order if s in groups["basics"]] == ["keys", "banks", "github", "moodle"]
+
+
+def test_settings_says_where_the_moodle_link_is_used_and_a_server_without_settings_has_a_way_out():
+    page = _code("pages/SettingsPage.tsx")
+    moodle = page[page.index("function Moodle("):page.index("function Display(")]
+    assert "Where this link is used" in moodle and "Download for Moodle" in moodle and 'hrefFor("moodle"' in moodle
+    # The developer's server and the stand-in: "Settings live in the desktop app.", then a way on.
+    out = page[page.index('"Settings live in the desktop app."'):page.index("else if (!view)")]
+    assert '<Button kind="primary" to="/">Go to your questions</Button>' in out
+
+
+def test_setup_s_first_question_follows_the_ai_choice():
+    """
+    The code finding of 2026-10-30 (docs/ui_restructure.md 2.4 P2): Ready's "Make my first question"
+    opened New question, which picked the AI road even after "Without AI for now". Ready's Next bar
+    now opens the road chosen: Write it with the AI only with a key saved and AI chosen.
+    """
+    steps = json.loads((WEB_SRC / "next" / "setup.json").read_text(encoding="utf-8"))
+    verbs = json.loads((WEB_SRC / "next" / "actions.json").read_text(encoding="utf-8"))["verbs"]
+    assert steps["ready_ai"]["primary"] == "write_with_ai" and steps["ready_by_hand"]["primary"] == "write_myself"
+    assert "write_with_ai" not in [steps["ready_by_hand"].get("primary"), *steps["ready_by_hand"].get("actions", [])]
+    page = _code("pages/SetupPage.tsx")
+    assert 'return keySaved && chosen !== "none" ? "ai" : "write";' in page
+    assert 'onNext={(choice) => { setAiChosen(choice); go("ready"); }}' in page
+    assert '() => onNext("none")' in page
+    # Each button says which road in the address, so New question can't pick another.
+    assert 'hrefFor("new_question", { bank }, { way: w })' in page
+    assert verbs["write_with_ai"]["label"] and verbs["write_myself"]["label"]
+    # Ready shows the map in the ? words, and the map then doesn't open by itself again.
+    assert "<OverviewMap />" in page and "markOverviewSeen()" in page
+
+
+def test_setup_s_alpha_tag_sits_in_the_brand_row():
+    """It was a child of the page's column, so it stretched across the whole page (2.4 P2)."""
+    page = _code("pages/SetupPage.tsx")
+    assert re.search(r'<div className="row-s setup-brand">.*?<AlphaTag />\s*</div>', page)
+
+
+def test_setup_names_the_models_each_assistant_really_starts_on():
+    """
+    Setup's AI step named "Claude Sonnet 5" and "Claude Haiku 4.5" after the
+    defaults had moved to 5.5 (found writing the documentation, 2026-11-04).
+    The names are typed in the page, so they are held to each agent's
+    agent.json here: the Planner, the AI author and the Guide on the main
+    model, the Reference picker on the small one.
+    """
+    from agents import agent_registry, model_registry
+    page = _code("settings/parts.tsx")
+    agents = {agent.name: agent for agent in agent_registry.AGENTS}
+    for provider, model_of in (("anthropic", lambda a: a.model), ("xai", lambda a: a.xai_model)):
+        found = re.search(provider + r': \{ name: "[^"]+", main: "([^"]+)", small: "([^"]+)" \}', page)
+        assert found, f"PROVIDER_SETUP's {provider} entry isn't where the test reads it"
+        main, small = found.groups()
+        for name in ("planner", "author", "concierge"):
+            assert main == model_registry.spec(model_of(agents[name])).display_name, (provider, name)
+        assert small == model_registry.spec(model_of(agents["retriever"])).display_name, provider

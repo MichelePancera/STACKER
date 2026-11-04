@@ -1,0 +1,9 @@
+{
+  "_about": "One issue (pages/RequestPage.tsx; docs/ui_restructure.md 4.2, 8.8). The steps sit in the page head. A closed issue has none (Reopen is on its strip), and one someone else is working on keeps its soft flag's own two ways (Ask them on GitHub, Continue anyway), so neither state is drawn from here. Each of its drafts has its own row, opening as a draft, with Add to bank when it has something to add.",
+
+  "not_started": { "ends": false, "primary": "start_working" },
+  "not_started_batch": { "ends": false, "say": "It has {subs} open sub-issues: a batch gives each its own Planner, followed on one page.", "primary": "run_as_batch", "actions": ["start_working"] },
+  "batch": { "ends": false, "say": "It runs as a batch.", "primary": "open_batch" },
+  "started": { "ends": false, "say": "A draft for it is open, not in your bank yet.", "primary": "see_draft", "actions": ["start_working"] },
+  "added": { "ends": true, "say": "{what} now in your bank.", "primary": "download_for_moodle", "actions": ["open_in_bank"] }
+}

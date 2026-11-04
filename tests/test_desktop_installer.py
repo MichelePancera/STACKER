@@ -1,0 +1,152 @@
+"""
+The desktop app's installer settings and the checks its build runs
+(docs/desktop_plan.md, step 6): desktop/package.json's "build" section and
+packaging/build_app.py. No build here: the settings are read as data, and the
+fuse reader is tried on stand-in programs (and on the development Electron,
+when it is installed). The real build is checked by build_app.py itself.
+"""
+
+import json
+import os
+import struct
+import sys
+
+import pytest
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(PROJECT_ROOT, "packaging"))
+import build_app  # noqa: E402
+import build_server  # noqa: E402
+
+PACKAGE_FILE = os.path.join(PROJECT_ROOT, "desktop/package.json")
+ICON_FILE = os.path.join(PROJECT_ROOT, "desktop/installer/icon.ico")
+SHELL_SERVER_FILE = os.path.join(PROJECT_ROOT, "desktop/src/server.js")
+SHELL_MAIN_FILE = os.path.join(PROJECT_ROOT, "desktop/src/main.js")
+DEV_ELECTRON = os.path.join(PROJECT_ROOT, "desktop", "node_modules", "electron", "dist", "electron.exe")
+
+
+@pytest.fixture(scope="module")
+def build():
+    with open(PACKAGE_FILE, encoding="utf-8") as handle:
+        return json.load(handle)["build"]
+
+
+def _read(path):
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()
+
+
+def test_the_fuses_that_run_other_code_are_off(build):
+    """RunAsNode, NODE_OPTIONS and --inspect: each would let whoever starts the exe run their own code in it."""
+    names = {"RunAsNode": "runAsNode", "EnableNodeOptionsEnvironmentVariable": "enableNodeOptionsEnvironmentVariable",
+             "EnableNodeCliInspectArguments": "enableNodeCliInspectArguments"}
+    assert sorted(names) == sorted(build_app.FUSES_OFF)
+    for name in build_app.FUSES_OFF:
+        assert build["electronFuses"][names[name]] is False, name
+
+
+def test_the_server_folder_goes_where_the_shell_starts_it(build):
+    """extraResources puts build_server.py's folder in resources\\server, where server.js looks for its exe."""
+    (resource,) = build["extraResources"]
+    assert resource["to"] == "server"
+    source = os.path.normpath(os.path.join(PROJECT_ROOT, "desktop", resource["from"]))
+    assert source == os.path.normpath(os.path.join(build_server.BUILD, "dist", build_server.NAME))
+    assert source == os.path.normpath(build_app.SERVER_FOLDER)
+    server_js = _read(SHELL_SERVER_FILE)
+    assert 'path.join(resourcesPath, "server")' in server_js
+    assert f'const SERVER_EXE = "{build_server.NAME}.exe";' in server_js
+
+
+def test_installed_per_user_and_the_persons_folder_survives_uninstall(build):
+    """
+    Michele's answer 4: in %LOCALAPPDATA%\\Programs, no administrator. And
+    deleteAppDataOnUninstall would remove %APPDATA%\\<productName>, which is
+    exactly the person's folder (settings.env, the banks list, the logs).
+    """
+    nsis = build["nsis"]
+    assert nsis["perMachine"] is False
+    assert nsis["deleteAppDataOnUninstall"] is False
+    assert f'const APP_FOLDER_NAME = "{build["productName"]}";' in _read(SHELL_MAIN_FILE)
+
+
+def test_the_installer_asks_for_a_folder_but_never_for_administrator_rights(build):
+    """
+    Issue #3: the assisted installer, with the install folder to choose. Its
+    "for me / for everyone" page is skipped (installer.nsh forces "for me"),
+    and it never asks to run as administrator. The finish page offers to
+    start the app; the shortcuts are still always made.
+    """
+    nsis = build["nsis"]
+    assert nsis["oneClick"] is False
+    assert nsis["allowToChangeInstallationDirectory"] is True
+    assert nsis["allowElevation"] is False
+    assert nsis["runAfterFinish"] is True
+    assert nsis["createDesktopShortcut"] is True and nsis["createStartMenuShortcut"] is True
+    script = _read(os.path.join(PROJECT_ROOT, "desktop", nsis["include"]))
+    assert "!macro customInstallMode" in script
+    assert 'StrCpy $isForceCurrentInstall "1"' in script
+
+
+def test_only_the_shells_own_files_go_in(build):
+    """The shell's src and package.json: not its tests, not the icon's source, not a developer's leftovers."""
+    assert build["files"] == ["src/**/*", "package.json"]
+
+
+def test_the_icon_holds_every_size_windows_asks_for(build):
+    """packaging/make_icon.py's .ico: a valid icon directory with the sizes up to 256."""
+    assert build["win"]["icon"] == "installer/icon.ico"
+    with open(ICON_FILE, "rb") as handle:
+        data = handle.read()
+    reserved, kind, count = struct.unpack_from("<HHH", data, 0)
+    assert (reserved, kind) == (0, 1)
+    sizes = []
+    for i in range(count):
+        width, _, _, _, _, _, length, offset = struct.unpack_from("<BBBBHHII", data, 6 + 16 * i)
+        assert offset + length <= len(data)
+        sizes.append(width or 256)
+    assert {16, 32, 48, 256} <= set(sizes)
+
+
+def _fake_electron(wire: bytes) -> bytes:
+    return b"MZ" + b"\0" * 100 + build_app.FUSE_SENTINEL + bytes([1, len(wire)]) + wire + b"\0" * 50
+
+
+def test_the_fuse_reader():
+    fuses = build_app.read_fuses(_fake_electron(b"01011r10"))
+    assert fuses["RunAsNode"] is False
+    assert fuses["EnableCookieEncryption"] is True
+    assert fuses["EnableNodeCliInspectArguments"] is True
+    assert fuses["OnlyLoadAppFromAsar"] is False      # "r", removed: Electron no longer reads it
+    with pytest.raises(ValueError):
+        build_app.read_fuses(b"MZ not an Electron program")
+    with pytest.raises(ValueError):
+        build_app.read_fuses(build_app.FUSE_SENTINEL + bytes([2, 1]) + b"1")
+
+
+@pytest.mark.skipif(not os.path.isfile(DEV_ELECTRON), reason="Electron isn't installed: run `npm install` in desktop/")
+def test_the_development_electron_still_has_them_on():
+    """Electron as downloaded: the reader finds the fuses in a real exe, and they are on until a build turns them off."""
+    with open(DEV_ELECTRON, "rb") as handle:
+        fuses = build_app.read_fuses(handle.read())
+    assert all(fuses[name] for name in build_app.FUSES_OFF)
+
+
+def test_an_app_folder_is_checked_for_its_fuses_and_its_parts(tmp_path, build):
+    folder = tmp_path / "win-unpacked"
+    exe = folder / f"{build['productName']}.exe"
+    for part in ["resources/app.asar", "resources/server/stack-authoring-server.exe",
+                 "resources/server/tools/git/cmd/git.exe", "resources/server/tools/gh/bin/gh.exe"]:
+        (folder / part).parent.mkdir(parents=True, exist_ok=True)
+        (folder / part).write_bytes(b"x")
+    exe.write_bytes(_fake_electron(b"01001111"))
+    assert build_app.app_problems(str(folder)) == []
+
+    exe.write_bytes(_fake_electron(b"11011111"))        # as Electron ships: RunAsNode and --inspect on
+    assert build_app.app_problems(str(folder)) == ["the RunAsNode fuse is on", "the EnableNodeCliInspectArguments fuse is on"]
+
+    exe.write_bytes(_fake_electron(b"01001111"))
+    (folder / "resources/server/tools/gh/bin/gh.exe").unlink()
+    assert build_app.app_problems(str(folder)) == ["resources/server/tools/gh/bin/gh.exe is missing"]
+
+    exe.unlink()
+    assert build_app.app_problems(str(folder)) == [f"{exe} is missing"]

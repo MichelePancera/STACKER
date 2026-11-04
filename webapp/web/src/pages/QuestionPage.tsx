@@ -1,0 +1,378 @@
+/*
+ * A question's page (mockup screens/question.js; docs/ui_restructure.md 2.4 P4 and 4.2): its
+ * title, idnumber and tags; the version menu; its next steps in the head (next/question.json);
+ * the road while it is a draft; and the student preview, live on STACK.
+ *
+ * What it shows, and the steps each offers (one filled):
+ *   - the bank's version: Edit · Change with the AI · Download for Moodle;
+ *   - an older version (?v=2): Edit, and the line back to the current one;
+ *   - the bank's version while a draft of it is open: "A draft of this question is open." See the draft;
+ *   - the draft (?v=draft, In progress's See it): its road, its plan folded, its preview, and
+ *     Add to bank · Carry on with the AI · Edit;
+ *   - a draft holding only its plan: "Only the plan so far", the plan open, NO preview (its
+ *     question is an empty stub: previewing it was an error, walk S1 #5), and
+ *     Carry on with the AI · Write it myself (or Edit, for a question already in the bank) · Its plan;
+ *   - a draft with nothing written yet: Write it myself (or Edit) · Carry on with the AI;
+ *   - once its draft is in the bank: a Next bar, "Done. “…” is in your bank." Download for Moodle.
+ * What a draft holds comes from the bank's drafts list (work/workData.ts, a GitHub read shared
+ * with To do and the Waiting box), so a draft's preview waits for it; when it can't be read,
+ * the draft is previewed as before. Its plan, Move and Delete are in the "..." menu.
+ *
+ * Opening it, or picking another version, sends, bills and creates nothing: the version is put
+ * on this tab's sitting for the preview only (no issue, branch or PR: standing rule,
+ * 2026-09-29), then prepared for STACK once and referred to by its id (tech plan 8.1).
+ *
+ * The version shown is in the address (?v=3), so an older version can be linked. A version
+ * saved as a draft (not in the bank yet) is listed above the bank's own, and never counted as
+ * one of them. Edit opens the version shown in the editor.
+ *
+ * Under the title, the issues the question belongs to and who else is working on its draft
+ * (work/QuestionWork.tsx, issue #5).
+ */
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { api, ApiError, type Prepared, type Version } from "../api";
+import { categoryOf, draftHref, editHref, fallbackTitle, planHref, versionWords, questionHref, shortDate, useBankQuestions, useBanks } from "../bankData";
+import { NextSteps } from "../components/NextSteps";
+import { verbLabel } from "../components/nextActions";
+import { BackLink, Badge, Button, ErrorCard, Icon, MenuButton, Road, Tags, type RoadEnd } from "../components/ui";
+import { MoodleDownload } from "../moodle/MoodleDownload";
+import { useSitting } from "../sitting";
+import { handedOverPreview, handOverPreview, previewKey, questionPreviewKey } from "../preview/previewMemory";
+import { StudentPreview } from "../preview/StudentPreview";
+import { PreviewPlace } from "../preview/previewPlace";
+import { hrefFor, pageById, type RoadMade, nameThisAddress } from "../shell/pages";
+import { AddToBank } from "../work/AddToBank";
+import { useCarryOnWithAI } from "../work/carryOn";
+import { QuestionWork } from "../work/QuestionWork";
+import { holdsOf } from "../work/waiting";
+import { personName, useDrafts } from "../work/workData";
+import { findDraft } from "../work/todo";
+import { PlanCard } from "./ConversationPage";
+import { QuestionMenu } from "../work/bankDialogs";
+import { useScreen } from "../chat/useChat";
+
+/* What the page is showing: the bank's version (current or older), a draft in one of its shapes, or a draft still being looked up. */
+type View = "bank" | "old" | "draft" | "plan_only" | "nothing_yet" | "reading";
+
+export function QuestionPage() {
+  const params = useParams();
+  const bank = params.bank ?? "";
+  const path = params["*"] ?? "";
+  const [search] = useSearchParams();
+  const navigate = useNavigate();
+  const { listing } = useBankQuestions(bank);
+  const { banks } = useBanks();
+  const drafts = useDrafts(bank);
+  const item = listing?.questions.find((q) => q.path === path) ?? null;
+
+  // The question's versions, newest first.
+  const [versions, setVersions] = useState<{ list: Version[] | null; error: ApiError | null; for: string }>({ list: null, error: null, for: "" });
+  const [versionsRound, setVersionsRound] = useState(0);
+  useEffect(() => {
+    let live = true;
+    api.versions(bank, path).then(
+      (r) => live && setVersions({ list: r.versions, error: null, for: bank + path }),
+      (e) => live && setVersions({ list: null, error: e, for: bank + path }),
+    );
+    return () => { live = false; };
+  }, [bank, path, versionsRound]);
+  const list = versions.for === bank + path ? versions.list : null;
+  const versionsError = versions.for === bank + path ? versions.error : null;
+
+  // The bank's own versions; a draft above them is listed but never counted.
+  const count = list?.filter((v) => !v.draft).length ?? 0;
+  // ?v=draft: the open draft (In progress's See it), whatever its number.
+  const wantsDraft = search.get("v") === "draft";
+  const asked = wantsDraft ? list?.find((v) => v.draft)?.number : Number(search.get("v"));
+  const shown = list?.find((v) => v.number === asked) ?? list?.find((v) => v.latest) ?? list?.[0] ?? null;
+  const isLatest = !!shown?.latest;
+
+  // The draft this page is about, from the bank's drafts list: what it holds decides what is shown.
+  const onDraft = wantsDraft || !!shown?.draft;
+  const draftsKnown = !!(drafts.data || drafts.error);
+  const draftItem = findDraft(drafts.data?.drafts ?? [], path, shown?.draft ? shown.ref_label : null);
+  const holds = draftItem ? holdsOf(draftItem) : [];
+  const written = holds.includes("questions");
+  let view: View;
+  if (!onDraft) view = !shown || isLatest ? "bank" : "old";
+  else if (!draftsKnown) view = "reading";
+  else if (draftItem && !written) view = holds.includes("plan") ? "plan_only" : "nothing_yet";
+  else view = shown?.draft ? "draft" : "bank";   // the draft is gone (added meanwhile): the bank's version
+  const draftBranch = draftItem?.branch ?? (shown?.draft ? shown.ref_label : null);
+  const me = drafts.data?.me ?? "";
+
+  // Only a version with a question in it is previewed (never a draft's empty stub).
+  const previewed = view === "bank" || view === "old" || view === "draft" ? shown : null;
+  const prepared = usePreparedVersion(bank, path, previewed);
+  // Edit opens with this preview at once (see handOverPreview).
+  useEffect(() => {
+    if (previewed && prepared.prepared) handOverPreview(previewKey(bank, path, previewed.number), prepared.prepared);
+  }, [bank, path, previewed, prepared.prepared]);
+  // A draft of a new question has no name until it is written: "New question" until then.
+  const title = prepared.prepared?.title || item?.title || draftItem?.titles[path] || (onDraft && !item ? "New question" : fallbackTitle(path));
+
+  useEffect(() => { document.title = `${title} · STACK authoring`; }, [title]);
+  // A way back here (a back link, a Next bar's Back to…) names the question, not "Question".
+  const { pathname } = useLocation();
+  useEffect(() => { nameThisAddress(pathname, title); }, [pathname, title]);
+  useScreen({ page: "question", bank_name: bank, relative_path: path, title, version: versionWords(shown) });
+
+  // Its draft went into the bank from here: a Next bar until the person goes elsewhere.
+  const [addedFor, setAddedFor] = useState("");
+  const added = addedFor === `${bank}|${path}` && view === "bank";
+
+  // The road (D1, decided 2026-10-07): how a question already in the bank was made isn't
+  // recorded, so its road starts at In your bank; it ends where the bank is used. A bank
+  // Moodle's gitsync plugin manages is used by Moodle. Which book uses a bank isn't known
+  // to these screens yet. A road of one dot says nothing the badge doesn't, so it isn't drawn.
+  // A draft shows where it stands (docs/ui_restructure.md 4.3): with a plan it is on the AI's
+  // road (planned, or built and waiting for your review), else on the hand road (written,
+  // checked by STACK when it is added).
+  const layout = banks?.find((b) => b.name === bank)?.layout;
+  const end: RoadEnd = layout === "gitsync" ? "moodle" : "";
+  const draftRoad = view === "draft" || view === "plan_only" || view === "nothing_yet" ? roadOf(holds) : null;
+
+  // What the preview shows, always said (Michele, 2026-10-23).
+  const showing = !previewed ? undefined : previewed.draft ? { text: "Draft · not in your bank yet", draft: true }
+    : { text: isLatest ? "In your bank · current" : `Version ${previewed.number} · not the current one`, draft: false };
+
+  const pickVersion = (v: Version) => {
+    setAddedFor("");   // the Next bar was about the moment it went in: another version moves on from it
+    navigate(v.draft ? draftHref(bank, path) : questionHref(bank, path, v.latest ? undefined : v.number));
+  };
+  // The menu lists one draft (its newest save), above the bank's versions.
+  const firstDraft = list?.findIndex((v) => v.draft) ?? -1;
+  const menuVersions = list?.filter((v, i) => !v.draft || i === firstDraft) ?? [];
+
+  const download = <MoodleDownload target={{ kind: "questions", bank, paths: [path] }} />;
+  const edit = shown ? editHref(bank, path, shown.number) : editHref(bank, path);
+  const draftName = draftItem?.titles[path] || item?.title || "";
+  // A draft with nothing written yet (only a plan, or nothing at all): the AI carries on, or you write it.
+  const unwrittenSteps = (branch: string) => ({
+    carry_on_with_ai: <CarryOnWithAI bank={bank} branch={branch} path={path} />,
+    // A new question: the blank form fills in the draft's own question. One already in the bank: the editor.
+    write_myself: item ? false as const : hrefFor("blank_question", { bank }, { draft: path, name: draftName }),
+    edit: item ? editHref(bank, path) : false as const,
+    its_plan: planHref(bank, path, branch),
+  });
+  const steps = added ? (
+    <NextSteps page="question" state="added" vars={{ name: title }} params={{ bank, path }} on={{ download_for_moodle: download }} />
+  ) : view === "bank" && shown ? (
+    item?.open_branches.length
+      ? <NextSteps page="question" state="draft_open" params={{ bank, path }} on={{ download_for_moodle: download }} />
+      : <NextSteps page="question" state="bank" params={{ bank, path }}
+          on={{ edit, change_with_ai: hrefFor("new_question", { bank }, { change: path }), download_for_moodle: download }} />
+  ) : view === "old" ? (
+    <NextSteps page="question" state="old_version" params={{ bank, path }} on={{ edit }} />
+  ) : view === "draft" && draftBranch ? (
+    <NextSteps page="question" state="draft" params={{ bank, path }}
+      on={{
+        add_to_bank: <AddToBank target={{ kind: "draft", bank, branch: draftBranch }} titles={[title]} announce={false}
+          closes={draftItem?.requests.filter((r) => r.closes).map((r) => r.number) ?? []}
+          others={draftItem ? draftItem.working.filter((login) => login !== me).map((login) => personName(login, me)) : []}
+          onDone={() => {
+            setAddedFor(`${bank}|${path}`);
+            setVersionsRound((r) => r + 1);
+            navigate(questionHref(bank, path), { replace: true });
+          }} />,
+        carry_on_with_ai: <CarryOnWithAI bank={bank} branch={draftBranch} path={path} />,
+        edit,
+      }} />
+  ) : view === "plan_only" && draftBranch ? (
+    <NextSteps page="question" state="draft_plan_only" params={{ bank, path }} on={unwrittenSteps(draftBranch)} />
+  ) : view === "nothing_yet" && draftBranch ? (
+    <NextSteps page="question" state="draft_empty" params={{ bank, path }} on={unwrittenSteps(draftBranch)} />
+  ) : null;
+
+  return (
+    <div className="page">
+      <div className="qpage qpage--single">
+        <div className="qmain">
+          <div className="qhead-bar">
+            <BackLink to={hrefFor("questions", { bank })} label={pageById("questions").label} />
+            <div className="qtitle-row">
+              <div className="page-head__title">
+                <h1 className="t-h1">{title}</h1>
+                <div className="row-s">
+                  {count ? <Badge tone="success">{`In your bank · v${count}`}</Badge> : null}
+                  <span className="muted small">{item ? item.idnumber || "no idnumber" : ""}</span>
+                  {item ? <Tags tags={item.tags} inline /> : null}
+                </div>
+                {item ? <p className="muted small">{categoryOf(item)}</p> : null}
+              </div>
+              <div className="btn-group">
+                {menuVersions.length > 1 && shown && previewed ? (
+                  <MenuButton
+                    id="versions"
+                    right
+                    items={menuVersions.map((v) => ({
+                      text: v.draft ? "Draft · not in your bank yet" : `Version ${v.number}${v.latest ? " · current" : ""}`,
+                      hint: shortDate(v.date),
+                      checked: v.draft ? !!shown.draft : v.number === shown.number,
+                      onSelect: () => pickVersion(v),
+                    }))}
+                    button={(open, toggle) => (
+                      <Button size="sm" kind="quiet" icon="clock" onClick={toggle} expanded={open} haspopup="menu">
+                        {shown.draft ? "Draft · not in your bank yet"
+                          : isLatest ? `Version ${shown.number} of ${count} · current` : `Version ${shown.number} of ${count}`}
+                      </Button>
+                    )}
+                  />
+                ) : null}
+                <QuestionMenu bank={bank} path={path} planTo={planHref(bank, path, onDraft ? draftBranch : null)}
+                  shown={shown ? { words: shown.draft ? "The draft, not in your bank yet" : `Version ${shown.number}${isLatest ? ", the current one" : ""}`, commit: shown.commit } : null}
+                  draftUrl={onDraft ? draftItem?.url : undefined} />
+              </div>
+            </div>
+            {steps}
+            {draftRoad ? (
+              <div className="road-row"><Road current={draftRoad.current} made={draftRoad.made} end={end} /></div>
+            ) : end && (view === "bank" || view === "old") ? (
+              <>
+                <div className="road-row"><Road current="bank" made="bank" end={end} /></div>
+                <RoadNoteOnce />
+              </>
+            ) : null}
+            <QuestionWork bank={bank} path={path} />
+            {view === "old" && shown ? (
+              <div className="version-bar" role="status">
+                <Icon name="clock" />
+                <span className="grow">You're looking at version {shown.number}, not the current one.</span>
+                {count ? <Button size="sm" onClick={() => navigate(questionHref(bank, path))}>Go to current</Button> : null}
+              </div>
+            ) : null}
+          </div>
+
+          {view === "reading" ? (
+            <p className="row-s muted" role="status"><span className="spinner" aria-hidden="true" />Opening the draft…</p>
+          ) : null}
+
+          {/* Where a draft stands (2026-10-23): its plan above its preview, folded; open when the plan is all there is. */}
+          {(view === "draft" || view === "plan_only") && draftBranch
+            ? <PlanCard bank={bank} path={path} branch={draftBranch} open={view === "plan_only"} saves={0} /> : null}
+
+          {versionsError ? (
+            <ErrorCard
+              title={versionsError.status === 502 ? "We couldn't read this question's history." : "We couldn't open this question."}
+              safe="Nothing was changed."
+              actions={<Button onClick={() => setVersionsRound((r) => r + 1)}>Try again</Button>}
+              details={`${versionsError.status || "no answer"}: ${versionsError.detail}`}
+            />
+          ) : view === "reading" || view === "plan_only" || view === "nothing_yet" ? null : (
+            // Kept by the shell, so Edit moves this same preview into the editor (shell/Keep.tsx);
+            // hidden or in its own window, a line instead (preview/previewPlace.tsx).
+            <PreviewPlace title={title}>
+              <StudentPreview prepared={prepared.prepared} error={prepared.error} onRetry={prepared.retry}
+                onExpired={prepared.expired} versionKey={previewed ? previewKey(bank, path, previewed.number) : ""}
+                questionKey={questionPreviewKey(bank, path)} showing={showing} />
+            </PreviewPlace>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* The draft on this question: the one on `branch` when the version shown names it, else the first that changes it. */
+/* Where a draft stands on its road, from what it holds (see the page's road note above). */
+function roadOf(holds: string[]): { made: RoadMade; current: string } {
+  const written = holds.includes("questions");
+  if (holds.includes("plan")) return { made: "ai", current: written ? "review" : "build" };
+  return { made: "hand", current: written ? "check" : "write" };
+}
+
+/*
+ * Carry on with the AI: a Planner on the draft (POST drafts/continue, work/carryOn.ts), its page
+ * opened. Its refusal (no AI key, an assistant already on it) is said beside it, in the server's words.
+ */
+function CarryOnWithAI({ bank, branch, path, kind = "secondary", size }:
+  { bank: string; branch: string; path: string; kind?: "primary" | "secondary"; size?: "sm" }) {
+  const carryOn = useCarryOnWithAI();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const start = () => {
+    setBusy(true);
+    setProblem("");
+    carryOn(bank, branch, path).then((refused) => { if (refused) setProblem(refused); }).finally(() => setBusy(false));
+  };
+  return (
+    <span className="carry-on">
+      <Button kind={kind} size={size} icon="chat" loading={busy} loadingLabel="Starting…" onClick={start}>{verbLabel("carry_on_with_ai")}</Button>
+      {problem ? <span className="field-error small" role="alert"><Icon name="alert" /><span>{problem}</span></span> : null}
+    </span>
+  );
+}
+
+/*
+ * The road's one line of explanation, shown once (D4, decided 2026-10-07: "the road
+ * flag shows once, not on every question"). Remembered in this browser; if the
+ * browser can't remember, it simply shows again.
+ */
+const ROAD_NOTE_KEY = "road-note-seen";
+function RoadNoteOnce() {
+  const [show] = useState(() => {
+    try {
+      if (localStorage.getItem(ROAD_NOTE_KEY)) return false;
+      localStorage.setItem(ROAD_NOTE_KEY, "1");
+    } catch { /* storage blocked: show it */ }
+    return true;
+  });
+  if (!show) return null;
+  return (
+    <p className="road-note" role="note">
+      <Icon name="info" />
+      <span>How a question already in your bank was made isn't recorded, so its road starts at In your bank.
+        It ends where the bank is used.</span>
+    </p>
+  );
+}
+
+/*
+ * The shown version, put on this tab's sitting and prepared for STACK. Each step
+ * needs the one before: the sitting (made when the tab opened), the version on
+ * it (a record number), then the prepared preview (an id, its variants and
+ * languages). Nothing at all while `version` is null.
+ */
+function usePreparedVersion(bank: string, path: string, version: Version | null) {
+  const sitting = useSitting();
+  const [state, setState] = useState<{ prepared: Prepared | null; error: ApiError | null; key: string }>({ prepared: null, error: null, key: "" });
+  const [round, setRound] = useState(0);
+  // The server forgot the prepared question (410): prepare it again, once per version. A
+  // second 410 for the same version is shown as an error, never a loop of re-prepares.
+  const expiredFor = useRef("");
+  const [expiredTwice, setExpiredTwice] = useState("");
+  const key = version ? `${bank}|${path}|${version.commit}|${round}` : "";
+  useEffect(() => {
+    if (!version || !sitting.id) return;
+    let live = true;
+    api.previewVersion(sitting.id, bank, path, version.index)
+      .then((r) => api.prepare(sitting.id!, r.seq))
+      .then(
+        // The same question as already prepared (back from the editor): the same object, so the
+        // preview on screen isn't drawn again. Not after a retry: that one must draw again.
+        (prepared) => {
+          const before = round === 0 ? handedOverPreview(previewKey(bank, path, version.number)) : null;
+          if (live) setState({ prepared: before?.preview_id === prepared.preview_id ? before : prepared, error: null, key });
+        },
+        (error) => live && setState({ prepared: null, error: error instanceof ApiError ? error : new ApiError(0, String(error)), key }),
+      );
+    return () => { live = false; };
+    // `key` names everything this depends on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, sitting.id]);
+  const current = state.key === key;
+  const versionId = version ? `${bank}|${path}|${version.commit}` : "";
+  return {
+    prepared: current ? state.prepared : null,
+    error: sitting.error ?? (expiredTwice === versionId && versionId
+      ? new ApiError(410, "The preview keeps expiring on the server. Try again in a moment.")
+      : current ? state.error : null),
+    retry: () => { expiredFor.current = ""; setExpiredTwice(""); setRound((r) => r + 1); },
+    expired: () => {
+      if (expiredFor.current === versionId) { setExpiredTwice(versionId); return; }
+      expiredFor.current = versionId;
+      setRound((r) => r + 1);
+    },
+  };
+}

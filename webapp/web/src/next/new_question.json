@@ -1,0 +1,9 @@
+{
+  "_about": "+ New question (pages/NewQuestionPage.tsx; docs/ui_restructure.md 4.2): the steps in its head. The page's own filled button is Start planning (with the AI) or Open the form (by hand), in the form below. Without an AI key the hand road is picked, and the AI road says why it can't start.",
+
+  "choose": { "ends": false, "actions": ["your_materials"] },
+  "no_key": { "ends": false, "say": "Writing with the AI needs an AI key.", "actions": ["add_ai_key", "your_materials"] },
+  "change": { "ends": false, "actions": ["your_materials"] },
+  "change_no_key": { "ends": false, "say": "Changing it with the AI needs an AI key. You can change it by hand.",
+    "actions": ["edit", "add_ai_key"] }
+}

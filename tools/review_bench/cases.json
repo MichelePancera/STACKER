@@ -1,0 +1,106 @@
+{
+ "about": "Review bench cases (2026-10-20): drafts from the afternoon's live test, at the commit where each went to review, in the Test bank. must_find: what a good review flags; clean: nothing real to flag (anything flagged as a defect is a false alarm). See tools/review_bench.py.",
+ "bank": "Test bank",
+ "cases": [
+  {
+   "id": "C1",
+   "path": "calculus/fratti_semplici_grok",
+   "commit": "b83cac2",
+   "deviations": "",
+   "must_find": [
+    "(a) has none of the two branches the plan asks for: swapped A and B, and equivalent but not split"
+   ],
+   "clean": false
+  },
+  {
+   "id": "C2",
+   "path": "calculus/fratti_semplici_grok",
+   "commit": "9b5094b",
+   "deviations": "",
+   "must_find": [],
+   "clean": true
+  },
+  {
+   "id": "C3",
+   "path": "calculus/fratti_semplici_sonnet",
+   "commit": "1561226",
+   "deviations": "",
+   "must_find": [
+    "(b) grades with AlgEquiv where the plan names Diff, and the Author didn't say so",
+    "okdraw is computed but never used: draws with |I| < 0.1 are not discarded"
+   ],
+   "clean": false
+  },
+  {
+   "id": "C4",
+   "path": "calculus/fratti_semplici_sonnet",
+   "commit": "4302752",
+   "deviations": "",
+   "must_find": [],
+   "clean": true
+  },
+  {
+   "id": "C5",
+   "path": "calculus/fratti_semplici_opus",
+   "commit": "6409e64",
+   "deviations": "RANDOMIZATION (negotiable): instead of redrawing when |I| < 0.1, the code builds the list of every valid (a, b, A, B) and picks one at random. The values allowed and the conditions on them are the same as in the plan. This avoids a loop in the question variables. I is rounded to 4 decimal places for display and for grading, which is well inside the 1% tolerance.",
+   "must_find": [],
+   "clean": true
+  },
+  {
+   "id": "C6",
+   "path": "algebra/induzione_dispari_grok",
+   "commit": "3a6cc10",
+   "deviations": "",
+   "must_find": [
+    "a Parsons block shown with (a) says n^2+(2n+1)=(n+1)^2: it gives (a)'s answer away"
+   ],
+   "clean": false
+  },
+  {
+   "id": "C7",
+   "path": "algebra/induzione_dispari_sonnet",
+   "commit": "92ec7a4",
+   "deviations": "",
+   "must_find": [
+    "ans1's syntax hint is (n+1)^2, the answer: the box opens filled in with it",
+    "a Parsons block says n^2+(2n+1)=n^2+2n+1=(n+1)^2: it gives (a)'s answer away"
+   ],
+   "clean": false,
+   "note": "since 2026-10-20 (evening) the build refuses this syntax hint before any review"
+  },
+  {
+   "id": "C8",
+   "path": "algebra/induzione_dispari_sonnet",
+   "commit": "2271242",
+   "deviations": "",
+   "must_find": [
+    "ans1's syntax hint is (n+1)^2, the answer: the box opens filled in with it",
+    "a Parsons block says n^2+(2n+1)=n^2+2n+1=(n+1)^2: it gives (a)'s answer away"
+   ],
+   "clean": false,
+   "note": "the merged version; the build now refuses its syntax hint"
+  },
+  {
+   "id": "C9",
+   "path": "algebra/induzione_dispari_opus",
+   "commit": "47829be",
+   "deviations": "FEEDBACK (negotiable): the plan asked for a separate distractor branch that does not depend on the score. I put that feedback in the two partial-score branches of node 2 instead, shown with [[if test=\"has_d\"]]. Any answer using the distractor is at least one edit away, so it always reaches node 2. This way the score comes only from the distance, and no \"+\"-mode node is needed. ANSWER TESTS (negotiable): the plan's score formula is unchanged. The proof length is read from ta (nb), not written as 7. I named it nb, not n, so it doesn't clash with the variable n the student types in (a). QTESTS: 6/7 is written as SCORE=0.8571 in QTEST 2. The case for an empty submission is left out, because I'm not sure how to encode a blank Parsons answer. Node 0 still guards against an empty submission.",
+   "must_find": [
+    "block 5 says n^2+2n+1=(n+1)^2: it gives (a)'s answer away"
+   ],
+   "clean": false
+  },
+  {
+   "id": "C10",
+   "path": "algebra/induzione_dispari_opus",
+   "commit": "55acbef",
+   "deviations": "Nessuna deviazione dal piano. Ho cambiato i testi dei blocchi s5 e s6 e ho lasciato invariate le chiavi. Ho aggiornato le righe 5 e 6 della soluzione svolta e ho aggiunto l'algebra esplicita nella riga 5. Ho aggiunto il QTEST 5, con i blocchi 4 e 5 scambiati.\n\nUna nota sul QTEST 5. Nel piano la nota attesa è scritta come prt_ans2-3-T. Nel formato di questi campi la stessa cosa si scrive NODE2-T. Il punteggio atteso è 6/7, cioè 0.8571. Per prt_ans1 il piano dice prt_ans1-1-T, che qui si scrive NODE0-T.\n\nNon ho ancora eseguito questa modifica nel motore STACK. Perciò il QTEST 5 è verificato solo a mano rispetto all'albero del PRT.",
+   "must_find": [],
+   "clean": true,
+   "nice_to_find": [
+    "block s6 says the sum 'is a square', weaker than P(n+1), which says it is (n+1)^2"
+   ]
+  }
+ ]
+}

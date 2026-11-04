@@ -1,0 +1,14 @@
+{
+  "inputs": [
+    "/model planner grok-4.6",
+    "/model author grok-4.6",
+    "Vorrei creare una nuova domanda nella Test bank, in italiano. Tema: lancio verticale di una palla da un'altezza h0 con velocità iniziale v0 casuali, g = 9.8 m/s^2, attrito trascurabile. (a) l'altezza massima raggiunta, con l'unità di misura, a 3 cifre significative, valutata con il test Units; (b) gli istanti in cui la palla si trova a una quota H data, scritti come insieme {t1, t2}, valutati con Sets; (c) il tempo che impiega a tornare a terra, con 2 cifre decimali, valutato con NumDecPlaces. Tre input, uno per parte.",
+    "Sì, l'obiettivo è quello, e il nome va bene. Una richiesta: per la parte (b) scegli i dati in modo che i due istanti siano valori esatti e semplici, così il confronto fra insiemi con Sets funziona senza problemi di arrotondamento. Le grandezze in metri e secondi.",
+    "Va bene così, procedi con la costruzione.",
+    "Sì, riprova, con tre correzioni: (1) la domanda deve essere in italiano, il testo ora è in inglese; (2) per i qtest non usare dispdp né displaydp, che l'input rifiuta: scegli invece i dati in modo che l'altezza massima a 3 cifre significative e il tempo a 2 decimali non finiscano con 0 (scarta quelle estrazioni), così il qtest può usare il valore com'è; (3) per (b) va bene il flag che confronta gli insiemi convertiti in float.",
+    "Rifai solo quel qtest: se non riesci a scrivere il valore con due decimali, toglilo pure, il ramo è semplice. Il resto va bene.",
+    "Riprova, ma togli il qtest 4 del tutto, non correggerlo. Tutto il resto resta com'è.",
+    "Approvo così.",
+    "Per ora ho finito, grazie."
+  ]
+}

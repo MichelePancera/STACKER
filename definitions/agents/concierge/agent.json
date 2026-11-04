@@ -1,0 +1,13 @@
+{
+  "title": "Guide",
+  "role": "finds your way around the bank",
+  "order": 1,
+  "default": {"model": "claude-sonnet-5-5", "effort": "low"},
+  "xai_only": {"model": "grok-4.6", "effort": "low"},
+  "can_switch_off": false,
+  "placeholders": {"bank_list": "the list of your banks"},
+  "hands_to": [
+    {"to": "planner", "what": "one question"},
+    {"to": "orchestrator", "what": "an issue with several questions"}
+  ]
+}

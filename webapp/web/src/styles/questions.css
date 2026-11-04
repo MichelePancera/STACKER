@@ -1,0 +1,40 @@
+/* Questions, home and your materials (slice S1 of docs/ui_restructure.md): the bank list, the Waiting box,
+   the empty bank's start card, the question page. Tokens only, so both themes hold. */
+
+/* Waiting for you (work/WaitingForYou.tsx): a quiet box on top of the list, its lines one under another. */
+.waiting { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2) var(--s3);
+  border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--r-card); background: var(--sunken); }
+.waiting__title { margin: 0; font-size: var(--fs-eyebrow); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.waiting__lines { display: flex; flex-direction: column; gap: var(--s1); }
+.waiting__more { align-self: flex-end; color: var(--accent-ink); }
+
+/* The empty bank's start card: what it says reads as its title, its two roads below at full size. */
+.start-card { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s5) var(--s4);
+  border: 1px dashed var(--border-strong); border-radius: var(--r-card); background: var(--surface); }
+.start-card .next-head { gap: var(--s2); }
+.start-card .next-head__say { font-size: var(--fs-h2); line-height: var(--lh-h2); font-weight: 650; color: var(--ink); }
+.start-card .btn--sm { min-height: 36px; padding: 6px 14px; font-size: inherit; }
+
+/* The ticked questions' bar: what is ticked, then its steps, on one line (they wrap when narrow). */
+.bulk-bar .next-head { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
+.bulk-bar .next-head__say { color: var(--ink); font-weight: 700; font-size: inherit; }
+.bulk-bar .moodle-download, .bulk-bar .add-to-bank { display: inline-flex; align-items: center; gap: var(--s1); }
+
+/* A closed category shows its first titles after its count, cut to one line. */
+.qgroup__head button { min-width: 0; }
+.qgroup__peek { flex: 1 1 auto; min-width: 0; margin-left: var(--s1); font-weight: 400; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A row's status (the #28 slot): a draft open on it, as a link to it, and its version count. */
+.qrow__status { display: flex; align-items: center; gap: var(--s1); flex-wrap: wrap; min-width: 0; }
+.qrow__draft { text-decoration: none; }
+.qrow__draft:hover { text-decoration: underline; }
+
+/* The question page: Carry on with the AI and its refusal, like Add to bank's. */
+.carry-on { display: inline-flex; align-items: center; gap: var(--s1); flex-wrap: wrap; }
+.qhead-bar > .next-head .btn-group { flex-wrap: wrap; }
+
+/* A question's Details (its "..." menu): the file, the ID number, the category, the version shown. */
+.details-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s1) var(--s3); margin: 0; }
+.details-list dt { color: var(--muted); }
+.details-list dd { margin: 0; overflow-wrap: anywhere; }

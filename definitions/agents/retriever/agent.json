@@ -1,0 +1,12 @@
+{
+  "title": "Reference picker",
+  "role": "chooses the STACK reference sheets the AI author reads; a small, fast model is enough",
+  "order": 4,
+  "default": {"model": "claude-haiku-5-5", "effort": "low"},
+  "xai_only": {"model": "grok-4.20-0309-non-reasoning", "effort": "low"},
+  "can_switch_off": false,
+  "placeholders": {},
+  "hands_to": [
+    {"to": "author", "what": "the reference sheets to read"}
+  ]
+}

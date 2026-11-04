@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<quiz>
+<question type="stack">
+<name>
+<text>Venn diagram (randomised counts + shaded region) — inline SVG, no JavaScript</text>
+</name>
+<questiontext format="html">
+<text><![CDATA[<p>In a group of \({@nU@}\) students, \(A\) is the set of students who study Algebra and \(B\) the set of students who study Biology. The Venn diagram shows how many students lie in each region; \(U\) is the whole group.</p>
+<svg width="380" height="230" viewBox="0 0 380 230" role="img" aria-label="Venn diagram of A and B inside U">
+  <defs>
+    <!-- clip to circle B: painting circle A through this clip gives exactly the lens A∩B -->
+    <clipPath id="[[quid id='lens'/]]"><circle cx="230" cy="115" r="80"/></clipPath>
+  </defs>
+  <!-- Paint order matters: U, then A, then B (covers the lens), then the lens on top, then outlines, then numbers.
+       Each fill colour is a Maxima string: shaded or white, decided in the question variables. -->
+  <rect x="5" y="5" width="370" height="220" fill="{@cols[4]@}" stroke="black" stroke-width="2"/>
+  <circle cx="150" cy="115" r="80" fill="{@cols[1]@}"/>
+  <circle cx="230" cy="115" r="80" fill="{@cols[3]@}"/>
+  <circle cx="150" cy="115" r="80" fill="{@cols[2]@}" clip-path="url(#[[quid id='lens'/]])"/>
+  <circle cx="150" cy="115" r="80" fill="none" stroke="black" stroke-width="2"/>
+  <circle cx="230" cy="115" r="80" fill="none" stroke="black" stroke-width="2"/>
+  <!-- Region counts: the raw-value hash tag inserts the bare number (no MathJax inside SVG, so keep it plain text) -->
+  <text x="105" y="121" font-size="18" text-anchor="middle">{#n_a#}</text>
+  <text x="190" y="121" font-size="18" text-anchor="middle">{#n_ab#}</text>
+  <text x="275" y="121" font-size="18" text-anchor="middle">{#n_b#}</text>
+  <text x="345" y="212" font-size="18" text-anchor="middle">{#n_out#}</text>
+  <text x="85"  y="35"  font-size="18" font-style="italic" text-anchor="middle">A</text>
+  <text x="295" y="35"  font-size="18" font-style="italic" text-anchor="middle">B</text>
+  <text x="20"  y="28"  font-size="18" font-style="italic" text-anchor="middle">U</text>
+</svg>
+<p>How many students are in the shaded region, \( {@shade_tex@} \)?</p>
+<p>[[input:ans1]] [[validation:ans1]]</p>]]></text>
+</questiontext>
+<questionvariables>
+<text>/* The four regions of a two-set Venn diagram, each count randomised separately. */
+n_ab:  rand(4) + 2;      /* in A and B      : 2..5 */
+n_a:   rand(6) + 3;      /* in A only       : 3..8 */
+n_b:   rand(6) + 3;      /* in B only       : 3..8 */
+n_out: rand(5) + 1;      /* in neither      : 1..5 */
+nU: n_a + n_ab + n_b + n_out;
+
+/* Which region gets shaded: one of five set expressions, each equally likely.
+   Every entry is [LaTeX for the expression, shading pattern over [A only, both, B only, neither]]. */
+regions: [["A \\cap B",         [0,1,0,0]],
+          ["A \\setminus B",    [1,0,0,0]],
+          ["(A \\cup B)'",      [0,0,0,1]],
+          ["A'",                [0,0,1,1]],
+          ["A \\cup B",         [1,1,1,0]]];
+k: rand(length(regions)) + 1;
+shade_tex: regions[k][1];
+shade:     regions[k][2];
+
+/* Fill colour per region for the SVG: shaded blue or white. Strings come out bare with {@...@}. */
+cols: map(lambda([s], if is(equal(s,1)) then "#9ecae1" else "#ffffff"), shade);
+
+/* Teacher's answer: add up the counts of the shaded regions. */
+ta: ev(apply("+", shade * [n_a, n_ab, n_b, n_out]), simp);</text>
+</questionvariables>
+<generalfeedback format="html">
+<text><![CDATA[<p>The shaded region \( {@shade_tex@} \) contains \({@ta@}\) students. (Region counts: \(A\) only \({@n_a@}\), both \({@n_ab@}\), \(B\) only \({@n_b@}\), neither \({@n_out@}\).)</p>]]></text>
+</generalfeedback>
+<questionnote format="moodle_auto_format">
+<text>counts={@[n_a,n_ab,n_b,n_out]@}, shaded={@shade_tex@}, ta={@ta@}</text>
+</questionnote>
+<input>
+<name>ans1</name>
+<type>numerical</type>
+<tans>ta</tans>
+</input>
+<prt>
+  <name>prt1</name>
+  <node>
+    <name>0</name>
+    <answertest>AlgEquiv</answertest>
+    <sans>ans1</sans>
+    <tans>ta</tans>
+    <trueanswernote>prt1-1-T</trueanswernote>
+    <truefeedback format="html">
+      <text><![CDATA[<p>Correct.</p>]]></text>
+    </truefeedback>
+    <falseanswernote>prt1-1-F</falseanswernote>
+    <falsefeedback format="html">
+      <text><![CDATA[<p>Not quite — add up only the numbers that sit inside the shaded part of the diagram.</p>]]></text>
+    </falsefeedback>
+  </node>
+</prt>
+<qtest>
+  <testcase>1</testcase>
+  <description>Correct count of the shaded region</description>
+  <testinput>
+    <name>ans1</name>
+    <value>CT:{#ta#}</value>
+  </testinput>
+  <expected>
+    <name>prt1</name>
+    <expectedscore>1.0000000</expectedscore>
+    <expectedpenalty>0.0000000</expectedpenalty>
+    <expectedanswernote>prt1-1-T</expectedanswernote>
+  </expected>
+</qtest>
+<qtest>
+  <testcase>2</testcase>
+  <description>Whole group instead of the shaded region</description>
+  <testinput>
+    <name>ans1</name>
+    <value>CT:{#nU#}</value>
+  </testinput>
+  <expected>
+    <name>prt1</name>
+    <expectedscore>0.0000000</expectedscore>
+    <expectedpenalty>0.1000000</expectedpenalty>
+    <expectedanswernote>prt1-1-F</expectedanswernote>
+  </expected>
+</qtest>
+<deployedseed>1</deployedseed>
+<deployedseed>2</deployedseed>
+<deployedseed>3</deployedseed>
+<deployedseed>4</deployedseed>
+<deployedseed>5</deployedseed>
+</question>
+</quiz>

@@ -1,0 +1,29 @@
+# STACK 4.13 (2026062900), the same build as Edinburgh's server; the Maxima
+# image matches the API's own Maxima version. Moved from 2026042200 (4.12) on
+# 2026-10-14 after every bank question's qtests gave identical results on
+# both (PROJECT_LOG.md, that day; issue #9).
+services:
+  maxima:
+    image: mathinstitut/goemaxima:2026062900-latest
+    tmpfs:
+      - "/tmp"
+    restart: unless-stopped
+    cap_add:
+      - SETGID
+      - SETUID
+    cap_drop:
+      - ALL
+    environment:
+      GOEMAXIMA_QUEUE_LEN: 32
+    read_only: true
+  stack:
+    # STACK's image plus our compiled-question cache (Dockerfile here, 2026-11-02):
+    # built on the first `docker compose up -d`; after changing it, add --build.
+    build:
+      context: .
+      args:
+        STACK_API_IMAGE: stackmaths/stackapi:2026062900-latest
+    image: stack-agents/stackapi:2026062900-compiled-cache
+    restart: unless-stopped
+    ports:
+      - '3080:80'

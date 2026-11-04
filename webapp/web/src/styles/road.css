@@ -1,0 +1,33 @@
+/* The AI road and the chat (slice S2 of docs/ui_restructure.md): New question, the page of a question
+   being written with the AI, its plan. Tokens only, so both themes hold. */
+
+/* The chat's head: the assistant's name, its role under it in small words (2.6). */
+.assistant__name { display: inline-flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.assistant__role { font-weight: 400; overflow-wrap: anywhere; }
+
+/* "Writing “…” with the Planner · Open its page": a quiet line with its link. */
+.started-line a { color: var(--accent-ink); font-weight: 600; }
+
+/* The last question's next steps in the chat, under its ending line (next/chat.json). */
+.chat-ending { padding-left: 38px; }
+.chat-ending .next-bar { padding: var(--s2); gap: var(--s1) var(--s2); }
+/* The chat is narrow: its steps at the small buttons' size (as .btn--sm). */
+.chat-ending .btn { min-height: 28px; padding: 2px 10px; font-size: var(--fs-small); }
+
+/* A plan written inside a Planner's message: a short folded card, its parts in plain words. */
+.plan-in-message { border: 1px solid var(--border); border-radius: var(--r-card); background: var(--sunken); max-width: 72ch; }
+.plan-in-message > summary {
+  display: flex; align-items: center; gap: var(--s1); padding: var(--s1) var(--s2); cursor: pointer;
+  font-size: var(--fs-small); font-weight: 600; color: var(--ink);
+}
+.plan-in-message[open] > summary { border-bottom: 1px solid var(--border); }
+.plan-in-message > .plan-rows { padding: var(--s2); font-size: var(--fs-small); }
+
+/* An answer to confirm at the review: the answer set as maths, the test's names folded. */
+.mark-answer { font-family: "Cambria Math", "Times New Roman", serif; font-style: italic; font-size: 1.05em; overflow-wrap: anywhere; }
+.mark-answer sup { font-size: .72em; }
+.mark-card__details > summary { cursor: pointer; color: var(--muted); }
+.mark-card__details p { margin: 4px 0 0; }
+
+/* Build it at the foot of the plan card, when the plan is ready. */
+.plan-card__next { padding-top: var(--s2); border-top: 1px solid var(--border); }

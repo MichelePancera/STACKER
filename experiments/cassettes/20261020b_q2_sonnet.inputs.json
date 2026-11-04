@@ -1,0 +1,12 @@
+{
+  "inputs": [
+    "/model planner claude-sonnet-5-5",
+    "/model author claude-sonnet-5-5",
+    "Vorrei creare una nuova domanda nella Test bank, in italiano, nel percorso algebra/induzione_dispari_sonnet. Tema: dimostrazione per induzione che 1+3+5+…+(2n−1) = n² per ogni n ≥ 1. (a) Scrivi n² + (2n+1) come un quadrato, valutata con il test FacForm, con un ramo per chi scrive la forma equivalente ma sviluppata (punteggio parziale e feedback). (b) Riordina i passaggi della dimostrazione: un Parsons con 6–7 blocchi più un blocco distrattore come «Supponiamo vera P(n+1)», con punteggio parziale in base a quanti blocchi sono fuori posto. Due input, uno per parte.\n",
+    "Sì, obiettivo e struttura vanno bene: due parti indipendenti, niente follow-through, e il percorso va bene. Le mie scelte: (a) e (b) pesano uguale; in (a) la forma sviluppata vale 0,5. In (b) 7 blocchi e un solo distrattore, «Supponiamo vera P(n+1)», con punteggio 1 − (spostamenti)/7 e zero sotto 0,5. Se lo studente usa il distrattore, aggiungi un feedback che spiega perché è un ragionamento circolare, ma il punteggio resta quello calcolato dalla distanza.",
+    "Sì, il piano va bene così: costruiscila. Una precisazione: anche (n+1)(n+1) è un quadrato scritto come prodotto, quindi punteggio pieno.",
+    "Rimandala all'Author con due qtest in più: (1) due blocchi adiacenti scambiati, punteggio atteso 6/7 (la distanza di Damerau conta uno scambio come una sola modifica); (2) l'ordine corretto con il distrattore inserito, per vedere il messaggio sul ragionamento circolare. Il resto va bene.",
+    "No, non serve: FacForm controlla anche l'equivalenza, quindi (n+2)² dà falso già al nodo 0, arriva al nodo 2 (falso) e riceve il richiamo al quadrato del binomio; il ramo falso del nodo 1 non si raggiunge. Approvo così.",
+    "Per ora ho finito con questa, grazie."
+  ]
+}

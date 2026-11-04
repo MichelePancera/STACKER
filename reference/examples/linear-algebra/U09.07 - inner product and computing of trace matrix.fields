@@ -1,0 +1,192 @@
+QUESTIONTEXT:
+<p>[[lang code='it']]Si consideri lo spazio vettoriale \( V = M_2(\mathbb{R}) \) delle matrici reali \( 2\times2 \), con la funzione[[/lang]][[lang code='en']]Consider the vector space \( V = M_2(\mathbb{R}) \) of \( 2\times2 \) real matrices, with the function[[/lang]]</p>
+<p>\[ \langle A, B \rangle = \operatorname{tr}(A\,B^{T}), \]</p>
+<p>[[lang code='it']]dove \( \operatorname{tr} \) è la traccia e \( B^{T} \) la trasposta.[[/lang]][[lang code='en']]where \( \operatorname{tr} \) is the trace and \( B^{T} \) the transpose.[[/lang]]</p>
+<p><strong>(a)</strong> [[lang code='it']]Dimostrare che \( \langle A, B \rangle \) è un prodotto scalare su \( V \). Trascina i blocchi a destra (oppure fai doppio clic) nell'ordine corretto; non tutti i blocchi sono necessari.[[/lang]][[lang code='en']]Prove that \( \langle A, B \rangle \) is an inner product on \( V \). Drag the blocks on the right (or double-click) into the correct order; not every block is needed.[[/lang]]</p>
+<p>[[parsons input="ans1"]] {# parsons_encode(proof_steps) #} [[/parsons]]</p>
+<p style="display:none">[[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]</p>
+
+<p><strong>(b)</strong> [[lang code='it']]Fornire una base ortonormale di \( V \) rispetto a \( \langle\cdot,\cdot\rangle \). (Digita <code>sqrt(x)</code> per \(\sqrt{x}\); è accettata qualunque base ortonormale valida.)[[/lang]][[lang code='en']]Give an orthonormal basis of \( V \) with respect to \( \langle\cdot,\cdot\rangle \). (Type <code>sqrt(x)</code> for \(\sqrt{x}\); any valid orthonormal basis is accepted.)[[/lang]]</p>
+<p>\( \{\) [[input:ans_b1]] , [[input:ans_b2]] , [[input:ans_b3]] , [[input:ans_b4]] \( \} \)</p>
+<p>[[validation:ans_b1]] [[validation:ans_b2]] [[validation:ans_b3]] [[validation:ans_b4]] [[feedback:prt_b]]</p>
+
+<p><strong>(c)</strong> [[lang code='it']]Per \( A = {@A@} \) e \( B = {@B@} \), calcolare:[[/lang]][[lang code='en']]For \( A = {@A@} \) and \( B = {@B@} \), compute:[[/lang]]</p>
+<p>\( \|A\| = \) [[input:ans2]] [[validation:ans2]] [[feedback:prt_ans2]]</p>
+<p>\( \|B\| = \) [[input:ans3]] [[validation:ans3]] [[feedback:prt_ans3]]</p>
+<p>\( \langle A, B \rangle = \) [[input:ans4]] [[validation:ans4]] [[feedback:prt_ans4]]</p>
+
+QUESTIONVARIABLES:
+stack_include("contribl://prooflib.mac");
+tr2(M) := sum(M[i,i], i, 1, length(M));
+sp(A,B) := tr2(A . transpose(B));
+proof_steps: [
+  ["lin1", castext("[[lang code='it']]Per dimostrare la linearità, mostriamo che \\(\\langle \\alpha A + \\beta B, C \\rangle = \\alpha \\langle A, C \\rangle + \\beta \\langle B, C \\rangle\\) per tutte le matrici \\(A,B,C\\) e per tutti gli scalari \\(\\alpha,\\beta\\).[[/lang]][[lang code='en']]To show linearity, we show that \\(\\langle \\alpha A + \\beta B, C \\rangle = \\alpha \\langle A, C \\rangle + \\beta \\langle B, C \\rangle\\) for all matrices \\(A,B,C\\) and scalars \\(\\alpha,\\beta\\).[[/lang]]")],
+  ["linearity2", castext("[[lang code='it']]Ciò segue dalla linearità del prodotto di matrici e della traccia: \\(\\operatorname{tr}((\\alpha A + \\beta B)C^T) = \\alpha\\operatorname{tr}(AC^T) + \\beta\\operatorname{tr}(BC^T)\\).[[/lang]][[lang code='en']]This follows from linearity of matrix multiplication and of the trace: \\(\\operatorname{tr}((\\alpha A + \\beta B)C^T) = \\alpha\\operatorname{tr}(AC^T) + \\beta\\operatorname{tr}(BC^T)\\).[[/lang]]")],
+  ["symmetry1", castext("[[lang code='it']]Per dimostrare la simmetria, mostriamo che \\(\\langle A, B \\rangle = \\langle B, A \\rangle\\).[[/lang]][[lang code='en']]To show symmetry, we show that \\(\\langle A, B \\rangle = \\langle B, A \\rangle\\).[[/lang]]")],
+  ["symmetry2", castext("[[lang code='it']]Ciò vale perché \\(\\operatorname{tr}(A B^T) = \\operatorname{tr}((A B^T)^T) = \\operatorname{tr}(B A^T)\\).[[/lang]][[lang code='en']]This holds because \\(\\operatorname{tr}(A B^T) = \\operatorname{tr}((A B^T)^T) = \\operatorname{tr}(B A^T)\\).[[/lang]]")],
+  ["positive_definite", castext("[[lang code='it']]Per la definita positività, osserviamo che \\(\\operatorname{tr}(A A^T) = A_{11}^2 + A_{12}^2 + A_{21}^2 + A_{22}^2\\).[[/lang]][[lang code='en']]For positive definiteness, note \\(\\operatorname{tr}(A A^T) = A_{11}^2 + A_{12}^2 + A_{21}^2 + A_{22}^2\\).[[/lang]]")],
+  ["positive_definite1", castext("[[lang code='it']]Essendo una somma di quadrati, \\(\\langle A, A \\rangle = \\operatorname{tr}(A A^T) \\geq 0\\) per ogni \\(A\\).[[/lang]][[lang code='en']]As a sum of squares, \\(\\langle A, A \\rangle = \\operatorname{tr}(A A^T) \\geq 0\\) for all \\(A\\).[[/lang]]")],
+  ["positive_definite2", castext("[[lang code='it']]Inoltre \\(\\operatorname{tr}(A A^T) = 0\\) se e solo se ogni elemento di \\(A\\) è \\(0\\), cioè \\(A = 0\\).[[/lang]][[lang code='en']]Moreover \\(\\operatorname{tr}(A A^T) = 0\\) iff every entry of \\(A\\) is \\(0\\), i.e. \\(A = 0\\).[[/lang]]")],
+  ["false_block1", castext("[[lang code='it']]Abbiamo quindi \\(\\langle A, B \\rangle = \\operatorname{tr}(A B^T) \\geq 0\\).[[/lang]][[lang code='en']]We therefore have \\(\\langle A, B \\rangle = \\operatorname{tr}(A B^T) \\geq 0\\).[[/lang]]")],
+  ["false_block2", castext("[[lang code='it']]Ciò segue da \\(\\operatorname{tr}(A A^T) = \\operatorname{tr}((A A^T)^T)\\).[[/lang]][[lang code='en']]This follows from \\(\\operatorname{tr}(A A^T) = \\operatorname{tr}((A A^T)^T)\\).[[/lang]]")],
+  ["false_block3", castext("[[lang code='it']]Per dimostrare la normalità, mostriamo che \\(\\operatorname{tr}(A A^T) = 1\\).[[/lang]][[lang code='en']]To show normality, we show that \\(\\operatorname{tr}(A A^T) = 1\\).[[/lang]]")]
+];
+ta: proof_c(
+  proof("lin1", "linearity2"),
+  proof("symmetry1", "symmetry2"),
+  proof("positive_definite", proof_c("positive_definite1", "positive_definite2"))
+);
+proof_steps: random_permutation(proof_steps);
+/* One correct orthonormal basis (any other is accepted by the Gram-matrix check). */
+ta_b1: matrix([1,0],[0,1])/sqrt(2);
+ta_b2: matrix([1,0],[0,-1])/sqrt(2);
+ta_b3: matrix([0,1],[1,0])/sqrt(2);
+ta_b4: matrix([0,-1],[1,0])/sqrt(2);
+A: matrix([rand(9)-4, rand(9)-4],[rand(9)-4, rand(9)-4]);
+B: matrix([rand(9)-4, rand(9)-4],[rand(9)-4, rand(9)-4]);
+norm_A: sqrt(sp(A,A));
+norm_B: sqrt(sp(B,B));
+inner_product: sp(A,B);
+AAT: A . transpose(A);  BBT: B . transpose(B);  ABT: A . transpose(B);
+
+GENERALFEEDBACK:
+<p>{@proof_display(ta, proof_steps)@}</p>
+<p><strong>(b)</strong> [[lang code='it']]Una base ortonormale (ottenuta normalizzando le matrici standard simmetriche/antisimmetriche) è[[/lang]][[lang code='en']]One orthonormal basis (obtained by normalising the symmetric/antisymmetric standard matrices) is[[/lang]]
+\( F_1=\tfrac{1}{\sqrt2}{@matrix([1,0],[0,1])@}, F_2=\tfrac{1}{\sqrt2}{@matrix([1,0],[0,-1])@}, F_3=\tfrac{1}{\sqrt2}{@matrix([0,1],[1,0])@}, F_4=\tfrac{1}{\sqrt2}{@matrix([0,-1],[1,0])@} \).
+[[lang code='it']]È accettato qualunque insieme la cui matrice di Gram \(\big(\langle F_i,F_j\rangle\big)\) è uguale a \(I_4\).[[/lang]][[lang code='en']]Any set whose Gram matrix \(\big(\langle F_i,F_j\rangle\big)\) equals \(I_4\) is accepted.[[/lang]]</p>
+<p><strong>(c)</strong> [[lang code='it']]La norma è \(\|A\|=\sqrt{\langle A,A\rangle}=\sqrt{\operatorname{tr}(AA^T)}\). Qui[[/lang]][[lang code='en']]The norm is \(\|A\|=\sqrt{\langle A,A\rangle}=\sqrt{\operatorname{tr}(AA^T)}\). Here[[/lang]]
+[[lang code='it']]\( AA^T={@AAT@},\ \operatorname{tr}(AA^T)={@tr2(AAT)@} \), quindi \( \|A\|={@norm_A@} \);
+analogamente \( \|B\|={@norm_B@} \); e \( \langle A,B\rangle=\operatorname{tr}(AB^T)={@inner_product@} \).[[/lang]][[lang code='en']]\( AA^T={@AAT@},\ \operatorname{tr}(AA^T)={@tr2(AAT)@} \), so \( \|A\|={@norm_A@} \);
+similarly \( \|B\|={@norm_B@} \); and \( \langle A,B\rangle=\operatorname{tr}(AB^T)={@inner_product@} \).[[/lang]]</p>
+
+QUESTIONNOTE:
+Proof order: {@map(first, proof_steps)@}; \(A={@A@}, B={@B@}\); \(\|A\|={@norm_A@}, \langle A,B\rangle={@inner_product@}\)
+
+INPUT ans1:
+TYPE: parsons
+TANS: [ta, proof_steps]
+ANSWERTEST: AlgEquiv
+BOXSIZE: 15
+FORBIDFLOAT: 1
+SHOWVALIDATION: 0
+HIDEANSWER: yes
+
+INPUT ans_b1:
+TYPE: matrix
+TANS: ta_b1
+ANSWERTEST: AlgEquiv
+BOXSIZE: 8
+
+INPUT ans_b2:
+TYPE: matrix
+TANS: ta_b2
+ANSWERTEST: AlgEquiv
+BOXSIZE: 8
+
+INPUT ans_b3:
+TYPE: matrix
+TANS: ta_b3
+ANSWERTEST: AlgEquiv
+BOXSIZE: 8
+
+INPUT ans_b4:
+TYPE: matrix
+TANS: ta_b4
+ANSWERTEST: AlgEquiv
+BOXSIZE: 8
+
+INPUT ans2:
+TYPE: algebraic
+TANS: norm_A
+ANSWERTEST: AlgEquiv
+FORBIDFLOAT: 1
+BOXSIZE: 7
+
+INPUT ans3:
+TYPE: algebraic
+TANS: norm_B
+ANSWERTEST: AlgEquiv
+FORBIDFLOAT: 1
+BOXSIZE: 7
+
+INPUT ans4:
+TYPE: algebraic
+TANS: inner_product
+ANSWERTEST: AlgEquiv
+BOXSIZE: 7
+
+PRT prt_ans1:
+FEEDBACKVARIABLES:
+sa: parsons_decode(ans1);
+[pd, saa]: proof_assessment(sa, proof_alternatives(ta));
+NODE 0:
+SANS: pd
+TANS: 0
+FALSEFEEDBACK: {@proof_assessment_display(saa, proof_steps)@}
+
+PRT prt_b:
+FEEDBACKVARIABLES:
+answers: [ans_b1, ans_b2, ans_b3, ans_b4];
+sp_mat: apply(matrix, makelist(makelist(sp(aa,bb), aa, answers), bb, answers));
+offsum: sum(sum(if i=j then 0 else sp_mat[i,j]^2, j, 1, 4), i, 1, 4);
+diagprod: product(sp_mat[i,i], i, 1, 4);
+is_orth: is(offsum = 0) and is(diagprod # 0);
+NODE 0:
+SANS: sp_mat
+TANS: ident(4)
+FALSENEXT: 1
+NODE 1:
+SANS: is_orth
+TANS: true
+TRUESCORE: 0.5
+TRUEFEEDBACK: [[lang code='it']]<p>La tua base è ortogonale ma non normalizzata (ogni matrice dovrebbe avere norma \(1\)).</p>[[/lang]][[lang code='en']]<p>Your basis is orthogonal but not normalised (each matrix should have norm \(1\)).</p>[[/lang]]
+FALSEFEEDBACK: [[lang code='it']]<p>Queste quattro matrici non sono una base ortonormale: la loro matrice di Gram non è l'identità.</p>[[/lang]][[lang code='en']]<p>These four matrices are not an orthonormal basis: their Gram matrix is not the identity.</p>[[/lang]]
+
+PRT prt_ans2:
+NODE 0:
+TANS: norm_A
+
+PRT prt_ans3:
+NODE 0:
+TANS: norm_B
+
+PRT prt_ans4:
+NODE 0:
+TANS: inner_product
+
+QTEST 1:
+DESCRIPTION: All parts correct
+INPUT ans1: apply(parsons_answer, [ta, proof_steps])
+INPUT ans_b1: ta_b1
+INPUT ans_b2: ta_b2
+INPUT ans_b3: ta_b3
+INPUT ans_b4: ta_b4
+INPUT ans2: norm_A
+INPUT ans3: norm_B
+INPUT ans4: inner_product
+EXPECT prt_ans1: NODE0-T
+EXPECT prt_b: NODE0-T
+EXPECT prt_ans2: NODE0-T
+EXPECT prt_ans3: NODE0-T
+EXPECT prt_ans4: NODE0-T
+
+QTEST 2:
+DESCRIPTION: Orthogonal but not normalised basis - half credit
+INPUT ans_b1: ev(sqrt(2)*ta_b1, simp)
+INPUT ans_b2: ev(sqrt(2)*ta_b2, simp)
+INPUT ans_b3: ev(sqrt(2)*ta_b3, simp)
+INPUT ans_b4: ev(sqrt(2)*ta_b4, simp)
+EXPECT prt_b: NODE1-T SCORE=0.5000000 PENALTY=0.1000000
+
+QTEST 3:
+DESCRIPTION: All-zero "basis" is rejected (not just accepted as trivially orthogonal)
+INPUT ans_b1: matrix([0,0],[0,0])
+INPUT ans_b2: matrix([0,0],[0,0])
+INPUT ans_b3: matrix([0,0],[0,0])
+INPUT ans_b4: matrix([0,0],[0,0])
+EXPECT prt_b: NODE1-F
+
+QTEST 4:
+DESCRIPTION: Wrong norm of A is rejected
+INPUT ans2: norm_A + 1
+EXPECT prt_ans2: NODE0-F

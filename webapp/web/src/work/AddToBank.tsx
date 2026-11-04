@@ -1,0 +1,194 @@
+/*
+ * Add to bank: the one button that puts work into the bank, wherever it appears (docs/
+ * ui_restructure.md sections 2.6 and 6.1): the review card, the hand editor, a draft (a
+ * question's or a quiz's), a batch row. It replaces "Merge into the bank", "Merge" and
+ * "merged on GitHub", so one act has one name.
+ *
+ * It owns:
+ *   - the words ("Add to bank", the confirm, the busy line);
+ *   - the one confirm rule: it asks a second time ONLY when it has something to say (it
+ *     closes an issue, someone else is working on it, or there is a warning); otherwise one
+ *     click adds (the review card, or the page around it, is already the decision);
+ *   - the busy and error states (the server's words, beside the button; nothing is lost);
+ *   - Add anyway, when the server refused because the question's own tests fail (agents/own_tests.py,
+ *     Michele 2026-11-02): the refusal lists them, and adding it anyway is the person's own act;
+ *   - telling the page when it is done (onDone), so the page shows its Next bar.
+ * The server decides: it checks with STACK first and refuses while an assistant works on it.
+ *
+ * What it adds, by kind:
+ *   { kind: "draft", bank, branch }            a draft on GitHub (In progress, a question's draft, a quiz draft)
+ *   { kind: "edit", sitting, seq, sections }   the hand editor's question (sections: the form as it is now)
+ *   { kind: "review", sitting, review }        the AI review's question (the "decide: add" command)
+ *   { kind: "batch", bank, n, position }       a batch row whose add stopped on an error
+ */
+import { useState, type ReactNode } from "react";
+import {
+  api, ApiError, batchApi, workApi,
+  type BatchView, type Command, type DraftHolds, type SaveChoice, type Section,
+} from "../api";
+import { forgetBankListing } from "../bankData";
+import { verbLabel } from "../components/nextActions";
+import { Button, Dialog, Icon, useToast } from "../components/ui";
+import { forgetBankWork } from "./workData";
+
+export type AddTarget =
+  | { kind: "draft"; bank: string; branch: string }
+  | { kind: "edit"; sitting: string; seq: number; sections: () => Section[] | Promise<Section[]>; choice?: SaveChoice; bank?: string }
+  /* `send`: the conversation's own way to send a command (chat/conversation.tsx), when the page has one. */
+  | { kind: "review"; sitting: string; review: number; send?: (command: Command) => Promise<ApiError | null>; bank?: string }
+  | { kind: "batch"; bank: string; n: number; position: number };
+
+export type AddResult =
+  | { kind: "draft"; merged: boolean; questions: string[]; holds?: DraftHolds[] }
+  | { kind: "edit"; added: boolean; seq: number }
+  | { kind: "review" }
+  | { kind: "batch"; batch: BatchView };
+
+export interface AddToBankProps {
+  target: AddTarget;
+  /* What goes in, named in the confirm when it asks. */
+  titles?: string[];
+  /* The issues it closes: said in the confirm. */
+  closes?: number[];
+  /* Other people working on it (their names as the page shows them): said in the confirm. */
+  others?: string[];
+  /* Anything else worth a second look before it goes in: said in the confirm. */
+  warning?: ReactNode;
+  /* Why it can't be added now, in words, shown beside it (the button is off). */
+  disabled?: string;
+  kind?: "primary" | "secondary";
+  size?: "sm";
+  /* Another name for it where the page needs one ("Add to bank again" on a batch row). */
+  label?: string;
+  /* A toast when done; off where the page's Next bar says it at once. */
+  announce?: boolean;
+  onDone?: (result: AddResult) => void;
+  /* A refusal the page handles itself (the editor's "which draft?" choice, a 409): true when it did. */
+  onRefused?: (error: ApiError) => boolean;
+}
+
+/* "issue #12", "issues #12 and #14". */
+function issuesWords(numbers: number[]): string {
+  const named = numbers.map((n) => `#${n}`);
+  const list = named.length === 1 ? named[0] : `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}`;
+  return `${numbers.length === 1 ? "issue" : "issues"} ${list}`;
+}
+
+function peopleWords(names: string[]): string {
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `${list} ${names.length === 1 ? "is" : "are"} also working on it.`;
+}
+
+/* The server's refusal, saying "Nothing was changed." once: most of its refusals already say it. */
+function refusalWords(detail: string): string {
+  return /nothing was changed/i.test(detail) ? detail : `${detail} Nothing was changed.`;
+}
+
+/* The list a refusal carries beside its words (a quiz draft's check: {message, problems}), else []. */
+function refusalProblems(error: ApiError): string[] {
+  const data = error.data as { problems?: unknown } | null | undefined;
+  return data && typeof data === "object" && Array.isArray(data.problems)
+    ? data.problems.filter((p): p is string => typeof p === "string") : [];
+}
+
+/* Whether a refusal offers Add anyway: the question's own tests fail ({message, problems, anyway: true}). */
+export function offersAnyway(error: ApiError): boolean {
+  const data = error.data as { anyway?: unknown } | null | undefined;
+  return !!data && typeof data === "object" && data.anyway === true;
+}
+
+async function perform(target: AddTarget, anyway: boolean): Promise<AddResult> {
+  switch (target.kind) {
+    case "draft": {
+      const done = await workApi.mergeDraft(target.bank, target.branch, anyway);
+      forgetBankWork(target.bank);
+      forgetBankListing(target.bank);
+      return { kind: "draft", ...done };
+    }
+    case "edit": {
+      const sections = await target.sections();
+      const done = await api.add(target.sitting, target.seq, sections, target.choice, anyway);
+      if (target.bank) forgetBankListing(target.bank);
+      return { kind: "edit", ...done };
+    }
+    case "review": {
+      const command: Command = { type: "decide", review: target.review, decision: "add", ...(anyway ? { anyway } : {}) };
+      const refused = target.send ? await target.send(command) : await api.command(target.sitting, command).then(() => null);
+      if (refused) throw refused;
+      if (target.bank) forgetBankListing(target.bank);
+      return { kind: "review" };
+    }
+    case "batch": {
+      const batch = await batchApi.addAgain(target.bank, target.n, target.position);
+      forgetBankWork(target.bank);
+      forgetBankListing(target.bank);
+      return { kind: "batch", batch };
+    }
+  }
+}
+
+export function AddToBank({ target, titles = [], closes = [], others = [], warning, disabled, kind = "primary", size, label,
+  announce = true, onDone, onRefused }: AddToBankProps) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  /* What a quiz's check found, listed under the refusal's words (else the person sees no reason). */
+  const [problems, setProblems] = useState<string[]>([]);
+  /* The refusal offers Add anyway (its own tests fail): a second button beside its list. */
+  const [canForce, setCanForce] = useState(false);
+  const toast = useToast();
+  const name = label ?? verbLabel("add_to_bank");
+  // The one confirm rule: a second question only when it has something to say.
+  const hasSomethingToSay = closes.length > 0 || others.length > 0 || !!warning;
+
+  const add = (anyway = false) => {
+    setBusy(true);
+    setProblem("");
+    setProblems([]);
+    setCanForce(false);
+    perform(target, anyway).then(
+      (result) => {
+        setAsking(false);
+        if (announce) toast("In your bank now.", true);
+        onDone?.(result);
+      },
+      (e) => {
+        const error = e instanceof ApiError ? e : new ApiError(0, String(e));
+        if (onRefused?.(error)) { setAsking(false); return; }
+        setProblem(error.detail);
+        setProblems(refusalProblems(error));
+        setCanForce(offersAnyway(error));
+      },
+    ).finally(() => setBusy(false));
+  };
+  const click = () => { setProblem(""); setProblems([]); setCanForce(false); if (hasSomethingToSay) setAsking(true); else add(); };
+  const problemList = problems.length ? <ul className="small">{problems.map((p) => <li key={p}>{p}</li>)}</ul> : null;
+  const anywayButton = canForce
+    ? <Button kind="secondary" size="sm" onClick={() => add(true)} loading={busy} loadingLabel="Adding…">Add anyway</Button> : null;
+
+  return (
+    <span className="add-to-bank">
+      <Button kind={kind} size={size} icon="check" onClick={click} disabled={!!disabled} reason={disabled}
+        loading={busy && !asking} loadingLabel="Checking and adding…">{name}</Button>
+      {/* What the wait is (the walk round of 2026-10-30: "Adding…" for up to half a minute, and nothing more). */}
+      {busy && !asking ? <span className="muted small" role="status">STACK checks it, then it goes into your bank on GitHub: up to half a minute.</span> : null}
+      {problem && !asking ? <span className="field-error small" role="alert"><Icon name="alert" /><span>{refusalWords(problem)}{problemList}{anywayButton}</span></span> : null}
+      {asking ? (
+        <Dialog title="Add this to your bank?" onClose={() => setAsking(false)} blocking={busy} alert
+          foot={<>
+            <Button kind="quiet" onClick={() => setAsking(false)} disabled={busy}>Cancel</Button>
+            <Button kind="primary" onClick={() => add()} loading={busy} loadingLabel="Checking and adding…">{name}</Button>
+          </>}>
+          <div className="stack">
+            {titles.length ? <ul>{titles.map((t) => <li key={t}><b>{t}</b></li>)}</ul> : null}
+            {closes.length ? <p>It closes {issuesWords(closes)}.</p> : null}
+            {others.length ? <p>{peopleWords(others)}</p> : null}
+            {warning ? <div>{warning}</div> : null}
+            <p className="muted small">STACK checks it first; if the check doesn't pass, nothing changes.</p>
+            {problem ? <div className="field-error" role="alert"><Icon name="alert" /><span>{problem}{problemList}{anywayButton}</span></div> : null}
+          </div>
+        </Dialog>
+      ) : null}
+    </span>
+  );
+}

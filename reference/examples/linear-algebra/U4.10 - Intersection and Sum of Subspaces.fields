@@ -1,0 +1,604 @@
+QUESTIONTEXT:
+<p>
+  [[lang code='it']]Si considerino i sottospazi vettoriali \( U \) e \( W \) di \(\mathbb{R}^3\):[[/lang]]
+  [[lang code='en']]Consider the vector subspaces \( U \) and \( W \) of \(\mathbb{R}^3\):[[/lang]]
+</p>
+
+\[
+\displaystyle
+U = \left\{ \begin{pmatrix} x \\ y \\ z \end{pmatrix} \in \mathbb{R}^3 \mid {@eqn1@}, \, {@eqn2@} \right\}
+\]
+
+\[
+\displaystyle
+W = \left\{ \begin{pmatrix} x \\ y \\ z \end{pmatrix} \in \mathbb{R}^3 \mid {@eqn3@}, \, {@eqn4@} \right\}
+\]
+
+<p>
+  1. [[lang code='it']]Determinare dei vettori generatori per \(U\) e \(W\):[[/lang]]
+  [[lang code='en']]Find generator vectors for \(U\) and \(W\):[[/lang]]
+</p>
+
+<table>
+  <tr>
+    <td>\(U = \text{Span} \left\{\begin{matrix}\\ \\ \\ \\ \\ \end{matrix}\right.\)</td>
+    <td>[[input:ans_U]]</td>
+    <td>[[validation:ans_U]]</td>
+    <td>\(\left.\begin{matrix}\\ \\ \\ \\ \\ \end{matrix}\right\}\)</td>
+    <td>[[feedback:prt_U]]</td>
+  </tr>
+
+  <tr>
+    <td>\(W = \text{Span} \left\{\begin{matrix}\\ \\ \\ \\ \\ \end{matrix}\right.\)</td>
+    <td>[[input:ans_W]]</td>
+    <td>[[validation:ans_W]]</td>
+    <td>\(\left.\begin{matrix}\\ \\ \\ \\ \\ \end{matrix}\right\}\)</td>
+    <td>[[feedback:prt_W]]</td>
+  </tr>
+</table>
+
+<hr>
+
+<p>
+  2. [[lang code='it']]Determinare l’intersezione \(U \cap W\), cioè i vettori che appartengono sia a \(U\) sia a \(W\).[[/lang]]
+  [[lang code='en']]Find the intersection \(U \cap W\), the vectors in \(U\) and \(W\) which satisfy both subspace conditions.[[/lang]]
+</p>
+
+<table>
+  <tr>
+    <td>\( U \cap W = \text{Span} \left\{\begin{matrix}\\ \\ \\ \\ \\ \end{matrix}\right.\)</td>
+    <td>[[input:ans_2]]</td>
+    <td>[[validation:ans_2]]</td>
+    <td>\(\left.\begin{matrix}\\ \\ \\ \\ \\ \end{matrix}\right\}\)</td>
+    <td>[[feedback:prt_2]]</td>
+  </tr>
+</table>
+
+<hr>
+
+<p>
+  3. [[lang code='it']]Determinare la somma:[[/lang]]
+  [[lang code='en']]Determine the sum:[[/lang]]
+</p>
+
+<table style="border-collapse: collapse;">
+  <tr>
+    <td style="vertical-align: middle;">
+      \(U + W = \text{Span} \left\{\begin{matrix}\\ \\ \\ \\ \\ \end{matrix}\right.\)
+    </td>
+
+    <td style="vertical-align: middle;">
+      [[input:ans_31]]
+    </td>
+    <td>
+      [[validation:ans_31]]
+    </td>
+
+    <td style="vertical-align: middle;">
+      \(,\)
+    </td>
+
+    <td style="vertical-align: middle;">
+      [[input:ans_32]]
+    </td>
+    <td>
+      [[validation:ans_32]]
+    </td>
+
+    <td style="vertical-align: middle;">
+      \(\left.\begin{matrix}\\ \\ \\ \\ \\ \end{matrix}\right\}\)
+    </td>
+  </tr>
+</table>
+
+<p>
+  [[feedback:prt_3a]]
+</p>
+
+<p>
+  [[lang code='it']]Questa somma genera tutto lo spazio \(\mathbb{R}^3\)?[[/lang]]
+  [[lang code='en']]Does this sum span the whole space \(\mathbb{R}^3\)?[[/lang]]
+</p>
+
+<table>
+  <tr>
+    <td>[[input:ans_3b]]</td>
+    <td>[[validation:ans_3b]]</td>
+    <td>[[feedback:prt_3b]]</td>
+  </tr>
+</table>
+
+<p>
+  [[lang code='it']]La somma \(U + W\) è diretta?[[/lang]]
+  [[lang code='en']]Is this sum \(U + W\) direct?[[/lang]]
+</p>
+
+<table>
+  <tr>
+    <td>[[input:ans_3c]]</td>
+    <td>[[validation:ans_3c]]</td>
+    <td>[[feedback:prt_3c]]</td>
+  </tr>
+</table>
+
+QUESTIONVARIABLES:
+/* Define random non-zero values for the coefficients alpha, beta, gamma, delta, epsilon, and zeta. */
+/* Additional restrictions prevent degenerate cases where the subspaces U and W coincide. */
+
+alpha: rand_with_prohib(-4, 4, [0]); /* alpha: random non-zero value */
+
+beta: rand_with_prohib(-4, 4, [0, alpha]); 
+/* beta: random non-zero value, different from alpha */
+
+gamma: rand_with_prohib(-4, 4, [0, alpha, beta]); 
+/* gamma: random non-zero value, different from alpha and beta */
+
+delta: rand_with_prohib(-4, 4, [0]); 
+/* delta: random non-zero value */
+
+epsilon: rand_with_prohib(-4, 4, [0, alpha, beta, gamma, beta*delta/alpha]); 
+/* epsilon: random non-zero value, different from alpha, beta, gamma, 
+   and chosen so that U and W are guaranteed to be distinct subspaces */
+
+zeta: rand_with_prohib(-4, 4, [0, alpha, beta, gamma, epsilon]); 
+/* zeta: random non-zero value, different from alpha, beta, gamma, and epsilon */
+
+/* Define two linear equations eqn1 and eqn2 based on the random values. */
+eqn1: alpha*x + beta*y + gamma*z = 0; /* First equation */
+eqn2: delta*x - epsilon*y = 0; /* Second equation */
+
+/* Solve eqn1 for z in terms of x and y */
+solved_z: solve(eqn1, z)[1]; /* solved_z: solution for z from eqn1 */
+
+/* Solve eqn2 for y in terms of x */
+solved_y: solve(eqn2, y)[1]; /* solved_y: solution for y from eqn2 */
+
+/* Substitute the solved y (from eqn2) into the solved z (from eqn1) */
+substituted_z: subst(solved_y, solved_z); /* substituted_z: expression for z with y substituted */
+
+/* Construct the solution vector representing (x, y, z) */
+solution_vector: matrix([x], [lhs(solved_y)], [lhs(substituted_z)]); /* solution vector for x, y, z (LHS) */
+solution_vector_rhs: matrix([x], [rhs(solved_y)], [rhs(substituted_z)]); /* solution vector for x, y, z (RHS) */
+
+/* Construct the unit vector (u) representing how x relates to y and z */
+unit_vector_u: matrix([1], [coeff(rhs(solved_y), x)], [coeff(rhs(substituted_z), x)]); /* Unit vector for x-related coefficients */
+
+/* Define two new linear equations eqn3 and eqn4 for another set of variables */
+eqn3: alpha*x - beta*y = 0; /* Third equation: alpha*x + beta*y = 0 */
+eqn4: gamma*y - zeta*z = 0; /* Fourth equation: epsilon*y - zeta*z = 0 */
+
+/* Solve eqn4 for z in terms of y */
+solved_z2: solve(eqn4, z)[1]; /* solved_z2: solution for z from eqn4 */
+
+/* Solve eqn3 for x in terms of y */
+solved_x: solve(eqn3, x)[1]; /* solved_x: solution for x from eqn3 */
+
+/* Construct the solution vector for this second set of variables (x, y, z) */
+solution_vector2_rhs: matrix([rhs(solved_x)], [y], [rhs(solved_z2)]); /* solution vector (RHS) for second system */
+
+/* Construct the unit vector (w) for the second system, representing how y relates to x and z */
+unit_vector_w: matrix([coeff(rhs(solved_x), y)], [1], [coeff(rhs(solved_z2), y)]); /* Unit vector for y-related coefficients */
+
+/* Extract elements from unit_vector_w for easy reference */
+w1: row(unit_vector_w, 1)[1][1]; /* Extract the first element of unit_vector_w */
+w2: row(unit_vector_w, 2)[1][1]; /* Extract the second element of unit_vector_w */
+w3: row(unit_vector_w, 3)[1][1]; /* Extract the third element of unit_vector_w */
+
+/* Extract elements from unit_vector_u for easy reference */
+u1: row(unit_vector_u, 1)[1][1]; /* Extract the first element of unit_vector_u */
+u2: row(unit_vector_u, 2)[1][1]; /* Extract the second element of unit_vector_u */
+u3: row(unit_vector_u, 3)[1][1]; /* Extract the third element of unit_vector_u */
+
+/* Construct a matrix that combines the u and w unit vectors to form U + W */
+Matrix_u_plus_w:matrix([u1,w1],[u2,w2],[u3,w3]); /* Matrix representing U + W */
+u_col:col(Matrix_u_plus_w,1);
+v_col:col(Matrix_u_plus_w,2);
+u_plus_v:{u_col,v_col};
+
+/* Calculate the rank of the U + W matrix to determine the span */
+rankUW:rank(Matrix_u_plus_w); /* Calculate the rank of U + W to check if it spans the full space */
+
+intersection_UW: intersection({unit_vector_u},{unit_vector_w}); /* Define the unit vectors from subspaces U and W */
+zero_vector: matrix([0], [0], [0]); /* Define a zero vector (3x1) to represent the trivial intersection */
+intersection_check: if cardinality (intersection_UW) > 0 then intersection_UW else zero_vector; /* Output the result of the intersection check */
+
+text: if intersection_check = zero_vector then
+    castext("[[lang code='it']]Questo significa che l’unico vettore comune a entrambi i sottospazi è il vettore nullo.[[/lang]][[lang code='en']]This means that the only vector common to both subspaces is the zero vector.[[/lang]]")
+else
+    castext("[[lang code='it']]Questo è il vettore comune condiviso da entrambi i sottospazi.[[/lang]][[lang code='en']]This is the common vector shared by both subspaces.[[/lang]]");
+
+sum_span: if rankUW = 3 then
+    castext("[[lang code='it']]genera tutto lo spazio \\(\\mathbb{R}^3\\).[[/lang]][[lang code='en']]spans the whole space \\(\\mathbb{R}^3\\).[[/lang]]")
+else
+    castext("[[lang code='it']]non genera tutto lo spazio \\(\\mathbb{R}^3\\).[[/lang]][[lang code='en']]does not span the whole space \\(\\mathbb{R}^3\\).[[/lang]]");
+yes_label: castext("[[lang code='it']]Sì[[/lang]][[lang code='en']]Yes[[/lang]]");
+no_label: castext("[[lang code='it']]No[[/lang]][[lang code='en']]No[[/lang]]");
+notsure_label: castext("[[lang code='it']]Non so[[/lang]][[lang code='en']]Not sure[[/lang]]");
+
+
+/* Check if U + W spans the entire space R^3 */
+ans_sum_span_b: [
+    [0, false, yes_label],
+    [1, true,  no_label],
+    [2, false, notsure_label]
+];
+
+
+ans_sum_direct_b: [
+    [0, true, yes_label],
+    [1, false, no_label],
+    [2, false, notsure_label]
+];
+
+sum_direct: if cardinality(intersection_UW) = 0 then
+    castext("[[lang code='it']]è diretta, cioè ogni vettore della somma può essere scritto in modo unico come somma di un vettore di \\(U\\) e di un vettore di \\(W\\).[[/lang]][[lang code='en']]is direct, meaning that every vector in the sum can be written uniquely as a sum of the two vectors.[[/lang]]")
+else
+    castext("[[lang code='it']]non è diretta.[[/lang]][[lang code='en']]is not direct.[[/lang]]");
+
+GENERALFEEDBACK:
+<p>
+  [[lang code='it']]Soluzione[[/lang]]
+  [[lang code='en']]Solution[[/lang]]
+</p>
+
+<p>
+  1.
+  [[lang code='it']]
+  Consideriamo il sottospazio vettoriale \(U\) definito dal sistema:
+  [[/lang]]
+  [[lang code='en']]
+  Consider the vector subspace \(U\) defined by the system:
+  [[/lang]]
+
+  \[
+  {@eqn1@}, \qquad {@eqn2@}
+  \]
+</p>
+
+<p>
+  \(\displaystyle {@solved_y@}\)
+  [[lang code='it']]dall’equazione (2).[[/lang]]
+  [[lang code='en']]from equation (2).[[/lang]]
+</p>
+
+<p>
+  [[lang code='it']]
+  Sostituendo nell’equazione (1), otteniamo:
+  [[/lang]]
+  [[lang code='en']]
+  Substituting this into equation (1), we obtain:
+  [[/lang]]
+
+  \[
+  {@solved_z@}, \qquad {@substituted_z@}
+  \]
+</p>
+
+<p>
+  [[lang code='it']]
+  Quindi i vettori di \(U\) possono essere scritti come
+  [[/lang]]
+  [[lang code='en']]
+  Hence the vectors in \(U\) can be written as
+  [[/lang]]
+
+  \[
+  {@solution_vector_rhs@}
+  =
+  x{@unit_vector_u@}
+  \]
+
+  [[lang code='it']]
+  e quindi
+  [[/lang]]
+  [[lang code='en']]
+  and therefore
+  [[/lang]]
+
+  \[
+  U = \text{Span}\left\{ {@unit_vector_u@} \right\}.
+  \]
+</p>
+
+<p>
+  [[lang code='it']]
+  Analogamente, dalle equazioni
+  [[/lang]]
+  [[lang code='en']]
+  Similarly, from the equations
+  [[/lang]]
+
+  \[
+  {@eqn3@}, \qquad {@eqn4@}
+  \]
+
+  [[lang code='it']]
+  che definiscono \(W\), otteniamo:
+  [[/lang]]
+  [[lang code='en']]
+  defining \(W\), we obtain:
+  [[/lang]]
+
+  \[
+  {@solved_x@}, \qquad {@solved_z2@}
+  \]
+</p>
+
+<p>
+  [[lang code='it']]
+  Quindi
+  [[/lang]]
+  [[lang code='en']]
+  Thus
+  [[/lang]]
+
+  \[
+  {@solution_vector2_rhs@}
+  =
+  y{@unit_vector_w@}
+  \]
+
+  [[lang code='it']]
+  e quindi
+  [[/lang]]
+  [[lang code='en']]
+  and therefore
+  [[/lang]]
+
+  \[
+  W = \text{Span}\left\{ {@unit_vector_w@} \right\}.
+  \]
+</p>
+
+<p>
+  2.
+  [[lang code='it']]
+  Per determinare \(U \cap W\), uguagliamo i due generatori:
+  [[/lang]]
+  [[lang code='en']]
+  To find \(U \cap W\), we set the two generators equal:
+  [[/lang]]
+
+  \[
+  x{@unit_vector_u@}
+  =
+  y{@unit_vector_w@}
+  \]
+</p>
+
+<p>
+  [[lang code='it']]
+  Uguagliando le componenti si ottiene un sistema di equazioni. Risolvendolo, otteniamo:
+  [[/lang]]
+  [[lang code='en']]
+  Equating the components gives a system of equations. Solving it, we find:
+  [[/lang]]
+
+  \[
+  U \cap W = {@intersection_check@}.
+  \]
+
+  {@text@}
+</p>
+
+<p>
+  3.
+  [[lang code='it']]
+  La somma \(U+W\) consiste di tutti i vettori che possono essere scritti come somma di vettori di \(U\) e \(W\):
+  [[/lang]]
+  [[lang code='en']]
+  The sum \(U+W\) consists of all vectors that can be written as sums of vectors from \(U\) and \(W\):
+  [[/lang]]
+
+  \[
+  U + W
+  =
+  \text{Span}
+  \left\{
+  {@col(Matrix_u_plus_w,1)@},
+  {@col(Matrix_u_plus_w,2)@}
+  \right\}
+  \]
+</p>
+
+<p>
+  [[lang code='it']]
+  Per determinare se questa somma genera tutto lo spazio \(\mathbb{R}^3\), consideriamo la matrice
+  [[/lang]]
+  [[lang code='en']]
+  To determine whether this sum spans the whole space \(\mathbb{R}^3\), we consider the matrix
+  [[/lang]]
+
+  \[
+  A = {@Matrix_u_plus_w@}.
+  \]
+</p>
+
+<p>
+  [[lang code='it']]
+  Calcoliamo il rango di questa matrice. Poiché
+  [[/lang]]
+  [[lang code='en']]
+  We compute the rank of this matrix. Since
+  [[/lang]]
+
+  \[
+  \operatorname{rank}(A)= {@rankUW@},
+  \]
+
+  [[lang code='it']]
+  il sottospazio \(U+W\)
+  [[/lang]]
+  [[lang code='en']]
+  the subspace \(U+W\)
+  [[/lang]]
+
+  {@sum_span@}
+</p>
+
+<p>
+  [[lang code='it']]
+  Infine, poiché
+  [[/lang]]
+  [[lang code='en']]
+  Finally, since
+  [[/lang]]
+
+  \[
+  U \cap W = \{0\},
+  \]
+
+  [[lang code='it']]
+  la somma \(U+W\)
+  [[/lang]]
+  [[lang code='en']]
+  the sum \(U+W\)
+  [[/lang]]
+
+  {@sum_direct@}
+</p>
+
+QUESTIONNOTE:
+<br>Consider the vector subspaces \( U \) and \( W \) of \(\mathbb{R}^3\):
+<br>
+   \[ \displaystyle
+U = \left\{ \begin{pmatrix} x \\ y \\ z \end{pmatrix} \in \mathbb{R}^3 \mid {@eqn1@}, \, {@eqn2@} \right\}
+ \]
+<br> <br>
+   \[ \displaystyle
+W = \left\{ \begin{pmatrix} x \\ y \\ z \end{pmatrix} \in \mathbb{R}^3 \mid {@eqn3@}, \, {@eqn4@} \right\}
+ \]
+<br>
+
+INPUT ans_U:
+TYPE: matrix
+TANS: unit_vector_u
+ANSWERTEST: AlgEquiv
+BOXSIZE: 4
+
+INPUT ans_W:
+TYPE: matrix
+TANS: unit_vector_w
+ANSWERTEST: AlgEquiv
+BOXSIZE: 4
+
+INPUT ans_2:
+TYPE: matrix
+TANS: intersection_check
+ANSWERTEST: AlgEquiv
+BOXSIZE: 4
+
+INPUT ans_31:
+TYPE: matrix
+TANS: u_col
+ANSWERTEST: AlgEquiv
+BOXSIZE: 4
+
+INPUT ans_32:
+TYPE: matrix
+TANS: v_col
+ANSWERTEST: AlgEquiv
+BOXSIZE: 4
+
+INPUT ans_3b:
+TYPE: dropdown
+TANS: ans_sum_span_b
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+
+INPUT ans_3c:
+TYPE: dropdown
+TANS: ans_sum_direct_b
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+
+PRT prt_U:
+FEEDBACKVARIABLES:
+uok: is(rank(addcol(ans_U, unit_vector_u)) = 1) and is(ans_U # zero_vector);
+NODE 0:
+SANS: uok
+TANS: true
+FALSEFEEDBACK: [[lang code='it']]<p>Un generatore di \(U\) è un qualunque multiplo non nullo di \({@unit_vector_u@}\).</p>[[/lang]][[lang code='en']]<p>A generator of \(U\) is any nonzero multiple of \({@unit_vector_u@}\).</p>[[/lang]]
+
+PRT prt_W:
+FEEDBACKVARIABLES:
+wok: is(rank(addcol(ans_W, unit_vector_w)) = 1) and is(ans_W # zero_vector);
+NODE 0:
+SANS: wok
+TANS: true
+FALSEFEEDBACK: [[lang code='it']]<p>Un generatore di \(W\) è un qualunque multiplo non nullo di \({@unit_vector_w@}\).</p>[[/lang]][[lang code='en']]<p>A generator of \(W\) is any nonzero multiple of \({@unit_vector_w@}\).</p>[[/lang]]
+
+PRT prt_2:
+NODE 0:
+SANS: ans_2
+TANS: intersection_check
+FALSEFEEDBACK: [[lang code='it']]<p>L'intersezione è formata dai vettori che soddisfano contemporaneamente le condizioni di \(U\) e di \(W\). Uguaglia i due generatori e risolvi il sistema.</p>[[/lang]][[lang code='en']]<p>The intersection consists of the vectors satisfying the conditions of both \(U\) and \(W\). Set the two generators equal and solve the resulting system.</p>[[/lang]]
+
+PRT prt_3a:
+FEEDBACKVARIABLES:
+sm: matrix([ans_31[1,1], ans_32[1,1]], [ans_31[2,1], ans_32[2,1]], [ans_31[3,1], ans_32[3,1]]);
+r_indep: rank(sm);
+r_span: rank(addcol(sm, Matrix_u_plus_w));
+NODE 0:
+SANS: r_indep
+TANS: 2
+TRUENEXT: 1
+FALSEFEEDBACK: [[lang code='it']]<p>I tuoi due vettori non sono linearmente indipendenti, quindi non formano una base di \(U+W\).</p>[[/lang]][[lang code='en']]<p>Your two vectors are not linearly independent, so they cannot form a basis of \(U+W\).</p>[[/lang]]
+NODE 1:
+SANS: r_span
+TANS: 2
+FALSEFEEDBACK: [[lang code='it']]<p>I tuoi vettori sono indipendenti ma non generano \(U+W\).</p>[[/lang]][[lang code='en']]<p>Your vectors are independent but do not span \(U+W\).</p>[[/lang]]
+
+PRT prt_3b:
+NODE 0:
+SANS: ans_3b
+TANS: first(mcq_correct(ans_sum_span_b))
+FALSEFEEDBACK: [[lang code='it']]<p>Confronta \(\dim(U+W)\) con \(3\): \(U+W\) è generato da due vettori indipendenti, quindi ha dimensione \(2\) e non può coincidere con \(\mathbb{R}^3\).</p>[[/lang]][[lang code='en']]<p>Compare \(\dim(U+W)\) with \(3\): \(U+W\) is spanned by two independent vectors, so it has dimension \(2\) and cannot equal \(\mathbb{R}^3\).</p>[[/lang]]
+
+PRT prt_3c:
+FEEDBACKVARIABLES:
+sm: matrix([ans_31[1,1], ans_32[1,1]], [ans_31[2,1], ans_32[2,1]], [ans_31[3,1], ans_32[3,1]]);
+student_direct_ans: if is(rank(sm) = 2) then 0 else 1;
+NODE 0:
+SANS: ans_3c
+TANS: first(mcq_correct(ans_sum_direct_b))
+FALSENEXT: 1
+NODE 1:
+SANS: ans_3c
+TANS: student_direct_ans
+TRUESCORE: 0.5
+TRUEFEEDBACK: [[lang code='it']]<p>La tua conclusione è coerente con i vettori che hai fornito, che però non sono una base corretta di \(U+W\). Metà punteggio.</p>[[/lang]][[lang code='en']]<p>Your conclusion is consistent with the sum vectors you gave, but those were not a correct basis of \(U+W\). Half credit.</p>[[/lang]]
+
+QTEST 1:
+DESCRIPTION: All parts correct
+INPUT ans_U: unit_vector_u
+INPUT ans_W: unit_vector_w
+INPUT ans_2: intersection_check
+INPUT ans_31: u_col
+INPUT ans_32: v_col
+INPUT ans_3b: first(mcq_correct(ans_sum_span_b))
+INPUT ans_3c: first(mcq_correct(ans_sum_direct_b))
+EXPECT prt_U: NODE0-T
+EXPECT prt_W: NODE0-T
+EXPECT prt_2: NODE0-T
+EXPECT prt_3a: NODE1-T
+EXPECT prt_3b: NODE0-T
+EXPECT prt_3c: NODE0-T
+
+QTEST 2:
+DESCRIPTION: Generators as nonzero scalar multiples - accepted
+INPUT ans_U: ev(2*unit_vector_u, simp)
+INPUT ans_W: ev(-3*unit_vector_w, simp)
+EXPECT prt_U: NODE0-T
+EXPECT prt_W: NODE0-T
+
+QTEST 3:
+DESCRIPTION: Zero vector is NOT a valid generator (regression check)
+INPUT ans_U: zero_vector
+EXPECT prt_U: NODE0-F
+
+QTEST 4:
+DESCRIPTION: Sum given with a different valid basis of U+W - accepted
+INPUT ans_31: u_col
+INPUT ans_32: ev(u_col + v_col, simp)
+EXPECT prt_3a: NODE1-T

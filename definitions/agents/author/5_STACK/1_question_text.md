@@ -1,0 +1,21 @@
+- Every input, dropdowns and notes included, has its three tags together
+  where its part is asked: `[[input:ansN]] [[validation:ansN]]
+  [[feedback:prt_ansN]]`, the PRT named `prt_` + that input's exact name.
+  Inputs sharing one PRT: its feedback tag once, after the last of them.
+  Moodle rejects an input without its validation tag. PRT feedback never
+  goes in `<specificfeedback>` or inside a hidden element: the student
+  must see it.
+- Define each displayed expression once in QUESTIONVARIABLES and show it
+  as `{@p@}`, in the text and the solution alike; never assemble signs or
+  coefficients by hand: `x-{@r@}` shows "x - -3" when r is negative.
+- Text that differs by case: `[[if test="c"]]...[[elif test="d"]]...
+  [[else]]...[[/if]]` (only `test` is Maxima; the inside is static markup),
+  never Maxima strings holding HTML or LaTeX.
+- `/* */` is a comment in Maxima fields only, never in CASText, including
+  the JavaScript of a `[[jsxgraph]]` block.
+- `{#expr#}` injects raw Maxima source, which `[[jsxgraph]]` and
+  `[[parsons]]` blocks take; `{@expr@}` displays it.
+- QUESTIONNOTE shows the randomised values that distinguish variants:
+  variants with equal notes count as one.
+- In the worked solution, `{@a*b@}` displays only the product, not the
+  working.

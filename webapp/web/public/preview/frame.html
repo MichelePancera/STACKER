@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- What the teacher's HTML in here may do: run this app's scripts, show images (the
+     plots, and pictures questions link to), and nothing else: no network calls, no
+     forms, no frames but the question's interactive parts, which this server serves
+     (/stackjs/widget/..., stackjs.js; tech plan 8.2). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https:; connect-src 'none'; form-action 'none'; frame-src 'self'; base-uri 'none'">
+<title>Question preview</title>
+<!-- The student preview's frame. It runs sandboxed (opaque origin, see
+     src/preview/StudentPreview.tsx): plain scripts only, no modules, and no
+     network calls of its own besides MathJax and plots. MathJax 2.7.9 is the
+     version STACK's own scripts call; it is served by this app (vite.config.ts),
+     never from a public CDN (tech plan 8.1). -->
+<link rel="stylesheet" href="frame.css">
+<script src="frame-config.js"></script>
+<script src="/mathjax/MathJax.js?config=TeX-MML-AM_CHTML"></script>
+</head>
+<body>
+<div id="stage"></div>
+<!-- Last, so the page it fills exists. -->
+<script src="stackjs.js"></script>
+<script src="frame.js"></script>
+</body>
+</html>

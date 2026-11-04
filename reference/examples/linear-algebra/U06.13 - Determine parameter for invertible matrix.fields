@@ -1,0 +1,174 @@
+QUESTIONTEXT:
+<p>
+[[lang code='it']]
+Si consideri la seguente matrice a coefficienti in \( \mathbb{C} \):
+[[/lang]]
+[[lang code='en']]
+Consider the following matrix with coefficients in \( \mathbb{C} \):
+[[/lang]]
+</p>
+
+<p>\[ A_{\lambda}={@A@} \]</p>
+
+<p><b>a)</b>
+[[lang code='it']]Calcolare il determinante di \(A_{\lambda}\).[[/lang]]
+[[lang code='en']]Compute the determinant of \(A_{\lambda}\).[[/lang]]
+</p>
+<p>\( \det(A_{\lambda})=\) [[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]</p>
+
+<p><b>b)</b>
+[[lang code='it']]Determinare i valori di \( \lambda\in\mathbb{C} \) per i quali \(A_{\lambda}\) non è invertibile. Fornire la risposta sotto forma di insieme.[[/lang]]
+[[lang code='en']]Determine the values of \( \lambda\in\mathbb{C} \) for which \(A_{\lambda}\) is not invertible. Give your answer as a set.[[/lang]]
+</p>
+<p>
+[[lang code='it']]Nota: inserire gli insiemi con le parentesi graffe, ad esempio <code>{1}</code> oppure <code>{1,2}</code>; l'insieme vuoto è <code>{}</code>. Usare <code>sqrt(x)</code> per \( \sqrt{x} \) e <code>i</code> per l'unità immaginaria.[[/lang]]
+[[lang code='en']]Note: enter sets with curly braces, e.g. <code>{1}</code> or <code>{1,2}</code>; the empty set is <code>{}</code>. Use <code>sqrt(x)</code> for \( \sqrt{x} \) and <code>i</code> for the imaginary unit.[[/lang]]
+</p>
+<p>[[input:ans2]] [[validation:ans2]] [[feedback:prt_ans2]]</p>
+
+<p><b>c)</b>
+[[lang code='it']]Per quali di questi campi \(K\) la matrice \(A_\lambda\) è invertibile per ogni \( \lambda\in K \)?[[/lang]]
+[[lang code='en']]For which of these fields \(K\) is \(A_\lambda\) invertible for every \( \lambda\in K \)?[[/lang]]
+</p>
+<p>[[input:ans_choices]] [[validation:ans_choices]] [[feedback:prt_choices]]</p>
+
+<p><b>d)</b>
+[[lang code='it']]Calcolare \( \det(A_\lambda)\cdot A_\lambda^{-1} \) per i valori di \( \lambda \) per cui \(A_\lambda\) è invertibile.[[/lang]]
+[[lang code='en']]Compute \( \det(A_\lambda)\cdot A_\lambda^{-1} \) for those values of \( \lambda \) for which \(A_\lambda\) is invertible.[[/lang]]
+</p>
+<p>\( \det(A_\lambda)\cdot A_\lambda^{-1}=\) [[input:ans4]] [[validation:ans4]] [[feedback:prt_ans4]]</p>
+
+QUESTIONVARIABLES:
+/* Four cases distinguish where the two non-invertibility values (the roots of det) live:
+   0 = distinct rational roots, 1 = irrational real roots, 2 = complex roots, 3 = no roots. */
+case: rand(4);
+r: rand(4)+1;
+s: rand([2, 3, 5]);
+/* a=0 gives det(A_lambda) = -(lambda-p)(lambda-q), whose roots are exactly {p,q}.
+   (The imported version used a=2, whose determinant does NOT have roots {p,q} at all.) */
+if case = 0 then ( a: 0, p: rand(7) - 3, q: rand_with_prohib(-3, 3, [0, p]) );
+if case = 1 then ( a: 0, p: r-sqrt(s), q: r+sqrt(s) );
+if case = 2 then ( a: 0, p: r-%i, q: r+%i );
+roots: {p, q};
+/* a=1 collapses the quadratic to the nonzero constant p^2, so A is invertible for every lambda. */
+if case = 3 then ( a: 1, p: rand_with_prohib(-3, 3, [0]), q: -p, roots: {} );
+val_lambda: roots;
+A: matrix([a*lambda, lambda-p], [lambda-q, lambda]);
+det_A: expand(determinant(A));
+ta1: det_A;
+ta2: val_lambda;
+ta_choices: [
+  ["Q",    if case >= 1 then true else false, castext("[[lang code='it']]\\(\\mathbb{Q}\\)[[/lang]][[lang code='en']]\\(\\mathbb{Q}\\)[[/lang]]")],
+  ["R",    if case >= 2 then true else false, castext("[[lang code='it']]\\(\\mathbb{R}\\)[[/lang]][[lang code='en']]\\(\\mathbb{R}\\)[[/lang]]")],
+  ["C",    if case = 3 then true else false,  castext("[[lang code='it']]\\(\\mathbb{C}\\)[[/lang]][[lang code='en']]\\(\\mathbb{C}\\)[[/lang]]")],
+  ["none", if case = 0 then true else false,  castext("[[lang code='it']]nessuna delle precedenti[[/lang]][[lang code='en']]none of the above[[/lang]]")]
+];
+ta4: ratsimp(ev(det_A*invert(A), simp));
+
+GENERALFEEDBACK:
+<h3>[[lang code='it']]Svolgimento[[/lang]][[lang code='en']]Worked solution[[/lang]]</h3>
+
+<p><b>a)</b> [[lang code='it']]Il determinante è[[/lang]][[lang code='en']]The determinant is[[/lang]]
+\[ \det(A_\lambda)={@ta1@}. \]</p>
+
+<p><b>b)</b>
+[[lang code='it']]La matrice non è invertibile esattamente dove \(\det(A_\lambda)=0\), cioè[[/lang]]
+[[lang code='en']]The matrix fails to be invertible exactly where \(\det(A_\lambda)=0\), i.e.[[/lang]]
+\[ \lambda\in {@ta2@}. \]</p>
+
+<p><b>c)</b>
+[[lang code='it']]\(A_\lambda\) è invertibile per ogni \(\lambda\in K\) esattamente quando \(K\) non contiene nessuno di tali valori. Ciò vale per: {@mcq_correct(ta_choices)@}.[[/lang]]
+[[lang code='en']]\(A_\lambda\) is invertible for every \(\lambda\in K\) precisely when \(K\) contains none of these values. This holds for: {@mcq_correct(ta_choices)@}.[[/lang]]</p>
+
+<p><b>d)</b>
+[[lang code='it']]Per \(\lambda\) invertibile, \(\det(A_\lambda)\cdot A_\lambda^{-1}\) è la matrice aggiunta:[[/lang]]
+[[lang code='en']]For invertible \(\lambda\), \(\det(A_\lambda)\cdot A_\lambda^{-1}\) is the adjugate matrix:[[/lang]]
+\[ \det(A_\lambda)\cdot A_\lambda^{-1} = {@ta4@}. \]</p>
+
+QUESTIONNOTE:
+Case {@case@}: \(A = {@A@}\), \(\det = {@ta1@}\), \(\lambda\notin {@ta2@}\), invertible over \({@mcq_correct(ta_choices)@}\)
+
+INPUT ans1:
+TYPE: algebraic
+TANS: ta1
+ANSWERTEST: AlgEquiv
+BOXSIZE: 15
+
+INPUT ans2:
+TYPE: algebraic
+TANS: ta2
+ANSWERTEST: AlgEquiv
+BOXSIZE: 20
+
+INPUT ans_choices:
+TYPE: checkbox
+TANS: ta_choices
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+
+INPUT ans4:
+TYPE: matrix
+TANS: ta4
+ANSWERTEST: AlgEquiv
+
+PRT prt_ans1:
+NODE 0:
+TANS: ta1
+
+PRT prt_ans2:
+FEEDBACKVARIABLES:
+s_sols: setify(map(rhs, solve(ans1, lambda)));
+NODE 0:
+TANS: ta2
+FALSENEXT: 1
+NODE 1:
+TANS: s_sols
+TRUESCORE: 0.5
+TRUEFEEDBACK: <p>[[lang code='it']]Hai trovato correttamente le radici del tuo determinante, ma il determinante della parte (a) non era corretto.[[/lang]][[lang code='en']]You correctly found the roots of your own determinant, but the determinant in part (a) was not correct.[[/lang]]</p>
+
+PRT prt_choices:
+FEEDBACKVARIABLES:
+scls: if not setp(ans2) then -1 elseif ans2 = {} then 3 else block([val], val: rat(radcan(first(ans2))), if is(imagpart(val) # 0) then 2 elseif ratnump(val) then 0 else 1);
+s_choices: [["Q", is(scls>=1), "Q"], ["R", is(scls>=2), "R"], ["C", is(scls=3), "C"], ["none", is(scls=0), "none"]];
+NODE 0:
+SANS: ans_choices
+TANS: mcq_correct(ta_choices)
+FALSENEXT: 1
+NODE 1:
+SANS: ans_choices
+TANS: mcq_correct(s_choices)
+TRUESCORE: 0.5
+TRUEFEEDBACK: <p>[[lang code='it']]Il tuo insieme di valori di non invertibilità era errato, ma hai classificato correttamente i campi per l'insieme che hai fornito.[[/lang]][[lang code='en']]Your set of non-invertibility values was incorrect, but you classified the fields correctly for the set you gave.[[/lang]]</p>
+
+PRT prt_ans4:
+NODE 0:
+TANS: ta4
+
+QTEST 1:
+DESCRIPTION: All parts correct
+INPUT ans1: ta1
+INPUT ans2: ta2
+INPUT ans_choices: mcq_correct(ta_choices)
+INPUT ans4: ta4
+EXPECT prt_ans1: NODE0-T
+EXPECT prt_ans2: NODE0-T
+EXPECT prt_choices: NODE0-T
+EXPECT prt_ans4: NODE0-T
+
+QTEST 2:
+DESCRIPTION: Follow-through - wrong determinant, but roots and field classification consistent with it
+INPUT ans1: if case=0 then lambda-%i else lambda-1
+INPUT ans2: if case=0 then {%i} else {1}
+INPUT ans_choices: if case=0 then {"Q","R"} else {"none"}
+INPUT ans4: ta4
+EXPECT prt_ans1: NODE0-F
+EXPECT prt_ans2: NODE1-T SCORE=0.5000000 PENALTY=0.1000000
+EXPECT prt_choices: NODE1-T SCORE=0.5000000 PENALTY=0.1000000
+EXPECT prt_ans4: NODE0-T
+
+QTEST 3:
+DESCRIPTION: Wrong roots not consistent with the submitted determinant - no follow-through credit
+INPUT ans1: ta1 + 1
+INPUT ans2: {99}
+EXPECT prt_ans1: NODE0-F
+EXPECT prt_ans2: NODE1-F

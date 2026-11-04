@@ -1,0 +1,62 @@
+---
+description: The Writing with the AI page, a question being written with the Planner and the AI author. It covers the road Plan → Build → Review, the plan card, Build it, the build, the students, the review's marks and findings, Add to bank, Ask for changes, Keep as a draft, Stop and Carry on.
+page: conversation
+---
+# Writing with the AI
+
+On this page a question is written with the AI: the Planner agrees a [plan](../glossary.md#plan) with you, the AI author builds it, and you review it together. **Start planning** on [New question](new_question.md) opens it, as do **Carry on with the AI** and **Build it with the AI**. When you ask for a question in the chat, the chat says "Writing a new question with the Planner" and offers **Open its page**, which opens this page.
+
+![Writing with the AI: the road Plan → Build → Review → In your bank, the plan card and the draft's preview, with the chat in its column on the right.](../assets/screens/conversation.png)
+
+## What it shows
+
+- **The head**: the question's name ("New question" until it has one, "Changing: …" for a change), "Draft · not in your bank yet", and where it began ("From New question", "For issue #12", "In the batch for issue #12", ...).
+- **The road**: Plan → Build → Review → In your bank, with the current step marked. In a bank linked to Moodle it ends at In Moodle.
+- **A line saying where things stand**, from the table below.
+- **The plan card**, "The plan · 5 parts": open while there is no draft yet, then folded. **Edit the plan** opens [the plan](plan.md).
+- **The draft**: it appears as soon as it passes STACK's tests, as the student preview ([A question](question.md) describes it), so you can try it while the Planner reviews it.
+- **The chat**, in its own column: your conversation with the Planner, each build as a card ("Build 1", its steps and time), and the review.
+
+| The page says | What you do |
+|---|---|
+| "The Planner is reading your description…" | Wait. |
+| "The Planner asked you something. Answer in the chat beside this page." | Answer in the chat. The cursor is already there. Once a draft exists, **Edit by hand** is offered too. |
+| "The plan is ready. Reply in the chat to change it." | **Build it**, on the plan card. |
+| "The AI author is writing it. You can leave; it carries on." | Nothing, or send a note (below). |
+| "The next build waits for you: say Continue in the chat beside this page." | **Continue** in the chat. |
+| "The Planner is looking at the draft…" | Wait, or try the draft. |
+| "Review ready: confirm 2 answers, then add it." | Confirm each answer (below), then **Add to bank**. |
+| "A mark needs fixing: ask for changes in the chat beside this page, or undo your No." | **Ask for changes**, or **Undo**. |
+
+## The build
+
+The AI author writes the question in STACK from the plan, and STACK checks every attempt. While it works, the chat's box sends a note instead of a message. Choose **AI author** (it reads the note at its next step, without stopping) or **Planner** (it reads it with the review), then **Send note**.
+
+To make the question's tests, the build tries answers along the routes of the marking: the model answer in several forms and the mistakes the marking tests for. Those that get the same mark on every variant it tries become [question tests](../glossary.md#question-tests), and the Planner is told which routes no test reaches. After a build that passes, the Tricky student and the Typical student try the draft blind, as students would, for about a minute each. The Tricky student looks for answers it marks wrongly. The Typical student makes the usual mistakes and judges the feedback.
+
+## The review
+
+The review sits at the foot of the chat:
+
+- **Answers to confirm**: each test that got a different mark from the plan's. For example, "A student gives the expanded form. STACK gives it full marks; the plan expected no marks." followed by **Should this answer get full marks?** **Yes** or **No**. A No goes back to the AI author when you ask for changes. **Details** names the test and its tree.
+- **What the students found**: each finding, with the student, the variant, the answers it gave, what STACK did, and the Planner's verdict. Yours overrules it: **It's a real problem** or **It isn't**.
+- **Add to bank**. While it can't add, it says why: "Confirm 2 answers first", "A marking mistake can't go into the bank. Ask for changes, or say it's right after all", "A student found a real problem. Ask for changes, or say it isn't one". Before adding, STACK runs the question's own tests on every variant the check tries. If one fails, they are listed, with **Add anyway**.
+- **Ask for changes** (the chat's box, "What should change?", then **Send to the Planner**), **Keep as a draft**, **Discard this draft**, and **Edit by hand**.
+
+!!! note "You decide"
+    You agree the plan before anything is built. In the review, you confirm each answer's mark and can overrule the Planner on each finding. Then you choose: **Add to bank**, **Ask for changes**, **Keep as a draft** or **Discard this draft**.
+
+You can step in at any point. Reply in the chat, edit the plan, or edit the draft by hand. **Stop** in the top bar stops the assistant while it works, and **Finish later** ends a conversation that waits for you. What was saved stays on the draft.
+
+## Next
+
+When it ends, a Next bar says how:
+
+- "Done. “…” is in your bank.": **Download for Moodle**, **Open it in your bank**, **Write another**, and **Back to issue #12** or **Open the batch** when it came from one.
+- "The draft is kept. It waits in To do › In progress.", "Stopped." or "Something went wrong.": **Carry on with the AI**, **See the draft**, **Write another**.
+- "Discarded. The draft was discarded. Your bank wasn't changed.": **Write another**.
+
+## See also
+
+- [Write a question with the AI](../tasks/write-with-ai.md)
+- [The assistants](../concepts/assistants.md)

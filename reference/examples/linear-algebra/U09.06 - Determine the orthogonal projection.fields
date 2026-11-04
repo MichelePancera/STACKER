@@ -1,0 +1,203 @@
+QUESTIONTEXT:
+<p>[[lang code='it']]Nello spazio vettoriale \( \mathbb{R}^3 \), si consideri la forma bilineare \( g: \mathbb{R}^3 \times \mathbb{R}^3 \to \mathbb{R} \) definita da[[/lang]][[lang code='en']]In the vector space \( \mathbb{R}^3 \), consider the bilinear form \( g: \mathbb{R}^3 \times \mathbb{R}^3 \to \mathbb{R} \) defined by[[/lang]]</p>
+<p>\[ g\!\left( \begin{pmatrix} x_1 \\ y_1 \\ z_1 \end{pmatrix}, \begin{pmatrix} x_2 \\ y_2 \\ z_2 \end{pmatrix} \right) = {@defn@}. \]</p>
+<p><b>(a)</b> [[lang code='it']]Determinare la matrice \( M_B(g) \) che rappresenta \( g \) rispetto alla base canonica \( B \) di \( \mathbb{R}^3 \).[[/lang]][[lang code='en']]Determine the matrix \( M_B(g) \) representing \( g \) with respect to the standard basis \( B \) of \( \mathbb{R}^3 \).[[/lang]]</p>
+<p>[[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]</p>
+<p><b>(b)</b> [[lang code='it']]Verificare, tramite il criterio di Sylvester, che \( g \) è definita positiva: calcolare i tre minori principali di guida di \( M_B(g) \) (i determinanti delle sottomatrici \( 1\times1 \), \( 2\times2 \) e \( 3\times3 \) in alto a sinistra). La matrice è già simmetrica per costruzione, quindi questo basta a garantire che \( g \) sia un autentico prodotto scalare. Digita la tua risposta come una lista, ad esempio <code>[m1,m2,m3]</code>.[[/lang]][[lang code='en']]Verify, via Sylvester's criterion, that \( g \) is positive definite: compute the three leading principal minors of \( M_B(g) \) (the determinants of the top-left \( 1\times1 \), \( 2\times2 \) and \( 3\times3 \) submatrices). The matrix is already symmetric by construction, so this alone is enough to confirm \( g \) is a genuine inner product. Type your answer as a list, e.g. <code>[m1,m2,m3]</code>.[[/lang]]</p>
+<p>[[input:ans_minors]] [[validation:ans_minors]] [[feedback:prt_ans_minors]]</p>
+<p><b>(c)</b> [[lang code='it']]Usando \( g \) come prodotto scalare, determinare una base \( g \)-ortonormale \( \{w_1,w_2\} \) del sottospazio \( U = \operatorname{Span}\left\{ {@u1@},\ {@u2@} \right\} \) (applicare Gram-Schmidt e poi normalizzare). È accettata qualunque base \( g \)-ortonormale valida di \( U \).[[/lang]][[lang code='en']]Using \( g \) as an inner product, determine a \( g \)-orthonormal basis \( \{w_1,w_2\} \) of the subspace \( U = \operatorname{Span}\left\{ {@u1@},\ {@u2@} \right\} \) (apply Gram-Schmidt, then normalise). Any valid \( g \)-orthonormal basis of \( U \) is accepted.[[/lang]]</p>
+<p>\( w_1 = \) [[input:ansv1]] [[validation:ansv1]]&nbsp;&nbsp; \( w_2 = \) [[input:ansv2]] [[validation:ansv2]] [[feedback:prt_ortho]]</p>
+<p><b>(d)</b> [[lang code='it']]Usando la base \( \{w_1,w_2\} \) trovata al punto (c), determinare la proiezione ortogonale \( P_U(e_3) \) di \( e_3 = {@e3@} \) su \( U \).[[/lang]][[lang code='en']]Using the basis \( \{w_1,w_2\} \) found in part (c), determine the orthogonal projection \( P_U(e_3) \) of \( e_3 = {@e3@} \) onto \( U \).[[/lang]]</p>
+<p>\( P_U(e_3) = \) [[input:ans2]] [[validation:ans2]] [[feedback:prt_ans2]]</p>
+
+QUESTIONVARIABLES:
+a: rand([-1,1]);  c: rand([-1,1]);  f: rand([-1,1]);
+zo: rand([0,1]);  b: rand([-1,1])*zo;  d: rand([-1,1])*(1-zo);
+e: rand([-1,1,2]);
+f_matrix: matrix([a,b,d],[0,c,e],[0,0,f]);
+g_matrix: transpose(f_matrix) . f_matrix;   /* symmetric positive definite: a genuine inner product */
+vec1: matrix([x1],[y1],[z1]);  vec2: matrix([x2],[y2],[z2]);
+sc(A) := if matrixp(A) then A[1,1] else A;   /* a 1x1 dot product may come back as a scalar or a 1x1 matrix */
+bform(v1,v2) := sc(transpose(v1) . g_matrix . v2);
+defn: expand(bform(vec1,vec2));
+u1: matrix([1],[0],[0]);
+u2: matrix([rand(3)+2],[1],[0]);
+e3: matrix([0],[0],[1]);
+ta1: g_matrix;
+minors(M) := [M[1,1], determinant(submatrix(3,M,3)), determinant(M)];   /* the three leading principal minors (Sylvester's criterion) */
+ta_minors: minors(g_matrix);
+/* g-orthonormal basis of U = Span(u1,u2): Gram-Schmidt, then normalise. onbasis(M) does the same w.r.t. any inner-product matrix M, so it also drives the follow-through qtests below. */
+onbasis(M) := block([w1, u2o, w2],
+  w1: u1 / sqrt(sc(transpose(u1) . M . u1)),
+  u2o: u2 - sc(transpose(u2) . M . u1) / sc(transpose(u1) . M . u1) * u1,
+  w2: u2o / sqrt(sc(transpose(u2o) . M . u2o)),
+  [w1, w2]);
+tw1: onbasis(g_matrix)[1];
+tw2: onbasis(g_matrix)[2];
+ta2: bform(e3,tw1)*tw1 + bform(e3,tw2)*tw2;
+e3o: e3 - ta2;   /* the U-perp component: a common wrong answer */
+
+GENERALFEEDBACK:
+<p><strong>[[lang code='it']]Svolgimento[[/lang]][[lang code='en']]Worked solution[[/lang]]</strong></p>
+<p><b>(a)</b> [[lang code='it']]\(M_B(g)\) ha come elementi \(g(e_i,e_j)\); con \(g\) come dato,[[/lang]][[lang code='en']]\(M_B(g)\) has entries \(g(e_i,e_j)\); with \(g\) as given,[[/lang]]
+\[ M_B(g) = {@ta1@}. \]</p>
+<p><b>(b)</b> [[lang code='it']]I tre minori principali di guida di \(M_B(g)\) sono \({@ta_minors@}\). Essendo tutti non nulli con segno costante (e la matrice già simmetrica per costruzione), il criterio di Sylvester garantisce che \(g\) è definita positiva, dunque un autentico prodotto scalare.[[/lang]][[lang code='en']]The three leading principal minors of \(M_B(g)\) are \({@ta_minors@}\). Since they are all nonzero with consistent sign (and the matrix is already symmetric by construction), Sylvester's criterion guarantees \(g\) is positive definite, hence a genuine inner product.[[/lang]]</p>
+<p><b>(c)</b> [[lang code='it']]Ortogonalizziamo l'insieme generatore: poniamo \(u_1' = u_1\) e \(u_2' = u_2 - \dfrac{g(u_2,u_1')}{g(u_1',u_1')}u_1'\), poi normalizziamo: \(w_1 = u_1'/\sqrt{g(u_1',u_1')}\), \(w_2 = u_2'/\sqrt{g(u_2',u_2')}\).[[/lang]][[lang code='en']]Orthogonalise the spanning set: set \(u_1' = u_1\) and \(u_2' = u_2 - \dfrac{g(u_2,u_1')}{g(u_1',u_1')}u_1'\), then normalise: \(w_1 = u_1'/\sqrt{g(u_1',u_1')}\), \(w_2 = u_2'/\sqrt{g(u_2',u_2')}\).[[/lang]]
+\[ w_1 = {@tw1@}, \qquad w_2 = {@tw2@}. \]
+[[lang code='it']](Qualunque altra base \(g\)-ortonormale di \(U\) è accettata: si controlla che la matrice di Gram rispetto a \(g\) sia l'identità.)[[/lang]][[lang code='en']](Any other \(g\)-orthonormal basis of \(U\) is accepted: we check that its Gram matrix with respect to \(g\) is the identity.)[[/lang]]</p>
+<p><b>(d)</b> [[lang code='it']]Poiché \(\{w_1,w_2\}\) è \(g\)-ortonormale,[[/lang]][[lang code='en']]Since \(\{w_1,w_2\}\) is \(g\)-orthonormal,[[/lang]]
+\[ P_U(e_3) = g(e_3,w_1)w_1 + g(e_3,w_2)w_2 = {@ta2@}. \]
+[[lang code='it']](Il vettore complementare \(e_3 - P_U(e_3) = {@e3o@}\) è la proiezione su \(U^\perp\), un errore comune.)[[/lang]][[lang code='en']](The complementary vector \(e_3 - P_U(e_3) = {@e3o@}\) is the projection onto \(U^\perp\), a common mix-up.)[[/lang]]</p>
+
+QUESTIONNOTE:
+\(M_B(g)={@ta1@}\); minors \(={@ta_minors@}\); \(w_1={@tw1@}\), \(w_2={@tw2@}\); \(P_U(e_3)={@ta2@}\); \(u_2={@u2@}\)
+
+INPUT ans1:
+TYPE: matrix
+TANS: ta1
+ANSWERTEST: AlgEquiv
+BOXSIZE: 5
+
+INPUT ans_minors:
+TYPE: algebraic
+TANS: ta_minors
+ANSWERTEST: AlgEquiv
+BOXSIZE: 25
+
+INPUT ansv1:
+TYPE: matrix
+TANS: tw1
+ANSWERTEST: AlgEquiv
+BOXSIZE: 5
+
+INPUT ansv2:
+TYPE: matrix
+TANS: tw2
+ANSWERTEST: AlgEquiv
+BOXSIZE: 5
+
+INPUT ans2:
+TYPE: matrix
+TANS: ta2
+ANSWERTEST: AlgEquiv
+BOXSIZE: 5
+
+PRT prt_ans1:
+NODE 0:
+TANS: ta1
+
+PRT prt_ans_minors:
+FEEDBACKVARIABLES:
+ta_minors_ft: minors(ans1);   /* follow-through: the leading principal minors of the student's OWN part-(a) matrix */
+NODE 0:
+TANS: ta_minors
+FALSENEXT: 1
+NODE 1:
+TANS: ta_minors_ft
+TRUESCORE: 0.5
+TRUEFEEDBACK: [[lang code='it']]<p>I minori sono coerenti con la matrice che hai fornito nella parte (a), ma quella matrice non era corretta — metà punteggio.</p>[[/lang]][[lang code='en']]<p>These minors are consistent with the matrix you gave in part (a), but that matrix was not correct — half credit.</p>[[/lang]]
+FALSEFEEDBACK: [[lang code='it']]<p>Non sono i tre minori principali di guida corretti.</p>[[/lang]][[lang code='en']]<p>Not the correct three leading principal minors.</p>[[/lang]]
+
+PRT prt_ortho:
+FEEDBACKVARIABLES:
+bform_ft(v1,v2) := sc(transpose(v1) . ans1 . v2);   /* follow-through metric: the student's OWN part-(a) matrix */
+in_u: determinant(addcol(u1,u2,ansv1))^2 + determinant(addcol(u1,u2,ansv2))^2;   /* 0 iff both w1,w2 lie in U = Span(u1,u2); sign-independent */
+target_on: [1,1,0,0];
+check_true: [bform(ansv1,ansv1), bform(ansv2,ansv2), bform(ansv1,ansv2), in_u];
+check_ft: [bform_ft(ansv1,ansv1), bform_ft(ansv2,ansv2), bform_ft(ansv1,ansv2), in_u];
+NODE 0:
+SANS: check_true
+TANS: target_on
+FALSENEXT: 1
+NODE 1:
+SANS: check_ft
+TANS: target_on
+TRUESCORE: 0.5
+TRUEFEEDBACK: [[lang code='it']]<p>\(\{w_1,w_2\}\) è coerente, come base ortonormale di \(U\), con la matrice che hai fornito nella parte (a), ma quella matrice non era corretta — metà punteggio.</p>[[/lang]][[lang code='en']]<p>\(\{w_1,w_2\}\) is consistent, as an orthonormal basis of \(U\), with the matrix you gave in part (a), but that matrix was not correct — half credit.</p>[[/lang]]
+FALSEFEEDBACK: [[lang code='it']]<p>\(\{w_1,w_2\}\) non è una base \(g\)-ortonormale di \(U\): controlla che entrambi i vettori appartengano a \(U\), abbiano norma \(1\) e siano ortogonali fra loro.</p>[[/lang]][[lang code='en']]<p>\(\{w_1,w_2\}\) is not a \(g\)-orthonormal basis of \(U\): check that both vectors lie in \(U\), have norm \(1\), and are orthogonal to each other.</p>[[/lang]]
+
+PRT prt_ans2:
+FEEDBACKVARIABLES:
+proj_ft: bform(e3,ansv1)*ansv1 + bform(e3,ansv2)*ansv2;   /* follow-through: the projection formula applied to the student's OWN part-(c) basis */
+NODE 0:
+TANS: ta2
+FALSENEXT: 1
+NODE 1:
+TANS: e3o
+TRUESCORE: 0.5
+TRUEFEEDBACK: [[lang code='it']]<p>Hai calcolato la proiezione su \(U^\perp\) (la componente complementare) invece che su \(U\). Metà punteggio.</p>[[/lang]][[lang code='en']]<p>You computed the projection onto \(U^\perp\) (the complementary component) rather than onto \(U\). Half credit.</p>[[/lang]]
+FALSENEXT: 2
+NODE 2:
+TANS: proj_ft
+TRUESCORE: 0.5
+TRUEFEEDBACK: [[lang code='it']]<p>La tua proiezione è coerente con la base che hai fornito nella parte (c), ma quella base non era \(g\)-ortonormale — metà punteggio.</p>[[/lang]][[lang code='en']]<p>Your projection is consistent with the basis you gave in part (c), but that basis was not \(g\)-orthonormal — half credit.</p>[[/lang]]
+FALSEFEEDBACK: [[lang code='it']]<p>Non è la proiezione ortogonale corretta di \(e_3\) su \(U\).</p>[[/lang]][[lang code='en']]<p>Not the correct orthogonal projection of \(e_3\) onto \(U\).</p>[[/lang]]
+
+QTEST 1:
+DESCRIPTION: Everything correct
+INPUT ans1: ta1
+INPUT ans_minors: ta_minors
+INPUT ansv1: tw1
+INPUT ansv2: tw2
+INPUT ans2: ta2
+EXPECT prt_ans1: NODE0-T
+EXPECT prt_ans_minors: NODE0-T
+EXPECT prt_ortho: NODE0-T
+EXPECT prt_ans2: NODE0-T
+
+QTEST 2:
+DESCRIPTION: Projection onto U-perp instead of U - half credit diagnostic
+INPUT ans1: ta1
+INPUT ans_minors: ta_minors
+INPUT ansv1: tw1
+INPUT ansv2: tw2
+INPUT ans2: e3o
+EXPECT prt_ans2: NODE1-T SCORE=0.5000000 PENALTY=0.1000000
+
+QTEST 3:
+DESCRIPTION: Wrong matrix in (a), everything downstream self-consistently follows through - half credit each
+INPUT ans1: ev(g_matrix + ident(3), simp)
+INPUT ans_minors: minors(ev(g_matrix + ident(3), simp))
+INPUT ansv1: onbasis(ev(g_matrix + ident(3), simp))[1]
+INPUT ansv2: onbasis(ev(g_matrix + ident(3), simp))[2]
+INPUT ans2: bform(e3,onbasis(ev(g_matrix + ident(3), simp))[1])*onbasis(ev(g_matrix + ident(3), simp))[1] + bform(e3,onbasis(ev(g_matrix + ident(3), simp))[2])*onbasis(ev(g_matrix + ident(3), simp))[2]
+EXPECT prt_ans1: NODE0-F
+EXPECT prt_ans_minors: NODE1-T SCORE=0.5000000 PENALTY=0.1000000
+EXPECT prt_ortho: NODE1-T SCORE=0.5000000 PENALTY=0.1000000
+EXPECT prt_ans2: NODE2-T SCORE=0.5000000 PENALTY=0.1000000
+
+QTEST 4:
+DESCRIPTION: Un-orthonormalised "basis" (just u1,u2 themselves) is rejected, not accidentally accepted
+INPUT ans1: ta1
+INPUT ans_minors: ta_minors
+INPUT ansv1: u1
+INPUT ansv2: u2
+INPUT ans2: ta2
+EXPECT prt_ortho: NODE1-F
+
+QTEST 5:
+DESCRIPTION: A vector outside U entirely is rejected (exercises the "not in U" branch, not just "not normalised")
+INPUT ans1: ta1
+INPUT ans_minors: ta_minors
+INPUT ansv1: e3
+INPUT ansv2: tw2
+INPUT ans2: ta2
+EXPECT prt_ortho: NODE1-F
+
+QTEST 6:
+DESCRIPTION: Totally wrong final projection is rejected, not confused for either diagnostic
+INPUT ans1: ta1
+INPUT ans_minors: ta_minors
+INPUT ansv1: tw1
+INPUT ansv2: tw2
+INPUT ans2: matrix([0],[0],[0])
+EXPECT prt_ans2: NODE2-F
+
+QTEST 7:
+DESCRIPTION: Totally wrong minors are rejected, not confused for the follow-through
+INPUT ans1: ta1
+INPUT ans_minors: [0,0,0]
+INPUT ansv1: tw1
+INPUT ansv2: tw2
+INPUT ans2: ta2
+EXPECT prt_ans_minors: NODE1-F

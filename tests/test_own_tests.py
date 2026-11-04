@@ -1,0 +1,75 @@
+"""
+A question's own tests, run on the version that would go into the bank
+(agents/own_tests.py; Michele, 2026-11-02). No engine: a fake check that
+records what it was given.
+"""
+from dataclasses import asdict
+from types import SimpleNamespace
+
+from agents import own_tests
+from agents.stack_api_client import QtestObservation
+
+MARK = QtestObservation(testcase="2", prt_name="prt1", entered="ans1=0", expected_score="0", expected_penalty="0",
+                        expected_note="prt1-1-F", observed_score="1", observed_penalty="0", observed_note="prt1-1-T",
+                        description="0 is never the answer")
+
+
+class Check:
+    """A STACK check stood in: answers `result`, keeps every XML it was given."""
+
+    def __init__(self, passed=True, messages=(), observations=(), down=False):
+        self.seen = []
+        self.result = SimpleNamespace(connection_error="Could not reach STACK" if down else None, passed=passed,
+                                      messages=list(messages), observations=list(observations))
+
+    def check_question(self, xml):
+        self.seen.append(xml)
+        return self.result
+
+
+def test_each_failing_test_is_one_line_in_words_and_a_failed_check_comes_first():
+    assert own_tests.in_words(Check().result) == []
+    invalid = QtestObservation(**{**asdict(MARK), "testcase": "4", "description": "", "invalid": True})
+    lines = own_tests.in_words(Check(passed=False, messages=["Test 1 failed on seed 7."], observations=[MARK, invalid]).result)
+    assert lines == ["Test 1 failed on seed 7.",
+                     "Test 2 (“0 is never the answer”): it expects a mark of 0, STACK gives 1.",
+                     "Test 4: the answer it enters isn't accepted by its box."]
+
+
+def test_the_marks_kept_are_written_in_before_the_check(monkeypatch):
+    """The live test of 2026-11-01: one variant's mark kept in a test made it fail on the others, unchecked."""
+    monkeypatch.setattr(own_tests, "apply_confirmed_expectations",
+                        lambda xml, marks: xml + "|kept " + ",".join(m.testcase for m in marks))
+    check = Check(observations=[QtestObservation(**{**asdict(MARK), "testcase": "3"})])
+    assert own_tests.failing("<q/>", check, [MARK], {("2", "prt1"): "intended"}) == [
+        "Test 3 (“0 is never the answer”): it expects a mark of 0, STACK gives 1."]
+    assert check.seen == ["<q/>|kept 2"]
+    own_tests.failing("<q/>", check, [MARK], {("2", "prt1"): "bug"})
+    assert check.seen[-1] == "<q/>", "only the marks kept as STACK gave them are written in"
+
+
+def test_stack_not_answering_is_none_and_a_mark_that_cant_be_written_is_said():
+    assert own_tests.failing("<q/>", Check(down=True)) is None
+    problem = own_tests.failing("<q/>", Check(), [MARK], {("2", "prt1"): "intended"})
+    assert len(problem) == 1 and problem[0].startswith("A confirmed mark couldn't be written into its test")
+
+
+def test_the_guides_merge_refusal_names_each_question_and_says_nothing_when_all_pass():
+    assert own_tests.merge_refusal([("a/a.xml", "<a/>")], Check()) == ""
+    assert own_tests.merge_refusal([], Check(observations=[MARK])) == "", "a branch with no question to check"
+    refusal = own_tests.merge_refusal([("a/a.xml", "<a/>"), ("b/b.xml", "<b/>")], Check(observations=[MARK]))
+    assert refusal.startswith("Error: not merged. " + own_tests.REFUSAL)
+    assert "\n- a/a.xml: Test 2" in refusal and "\n- b/b.xml: Test 2" in refusal
+    assert own_tests.merge_refusal([("a/a.xml", "<a/>")], Check(down=True)).startswith("Error: STACK isn't answering")
+
+
+def test_the_review_holds_its_draft_for_the_button_and_reads_it_as_it_is_now():
+    review = own_tests.ReviewTests()
+    assert review.failing({}) == [], "no review open: the other checks stand"
+    draft = ["<v1/>"]
+    check = Check(observations=[MARK])
+    review.open(lambda: draft[0], [], check)
+    draft[0] = "<v2/>"
+    assert review.failing({}) and check.seen == ["<v2/>"]
+    review.open(lambda: "<v3/>", [], None)
+    assert review.failing({}) == [], "no engine to check against"

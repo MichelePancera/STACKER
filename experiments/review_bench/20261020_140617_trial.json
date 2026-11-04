@@ -1,0 +1,17 @@
+{
+ "label": "trial",
+ "effort": "medium",
+ "without_new_facts": false,
+ "results": [
+  {
+   "case": "C3",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La build è passata e quasi tutto segue il piano. Ho trovato un difetto e un dettaglio minore.\n\n**Difetto: lo scarto delle estrazioni non funziona.**\n- Il piano chiedeva di scartare le estrazioni con |I| < 0,1.\n- Nella bozza c'è solo la riga `okdraw: if a#b and abs(ta3)>=0.1 then 1 else 0;`.\n- `okdraw` non viene mai usata, quindi nessuna estrazione viene scartata.\n- Con un integrale quasi nullo, il controllo all'1% della parte (c) diventa molto severo e può dare risultati arbitrari.\n- Serve un ciclo di ri-estrazione, oppure una scelta dei parametri che garantisca |I| ≥ 0,1.\n\n**Dettaglio minore.** Il nome della domanda, «Fratti semplici sonnet», è strano. Meglio qualcosa come «Fratti semplici, derivata e integrale».\n\n**Il resto è in regola.**\n- Le tre parti sono indipendenti, e i test PartFrac, AlgEquiv e NumRelative sono quelli previsti.\n- Per le parti (a) e (b), il ramo con numeratori scambiati (a), quello con espressione equivalente a f ma non scomposta (a) e quello con segno meno dimenticato (b) danno ciascuno 0, e ognuno ha il suo feedback.\n- I valori scelti a caso (a, b, A, B) rispettano i vincoli: poli distinti e negativi, A e B non nulli e diversi tra loro.\n- I due qtest coprono la risposta corretta e quella banale.\n\nPropongo di rifiutare la bozza e rimandarla all'Author con queste due correzioni, mantenendo la bozza attuale. Va bene?",
+   "decision": null,
+   "tools": [],
+   "cost_usd": 0.08111,
+   "seconds": 13.8
+  }
+ ]
+}

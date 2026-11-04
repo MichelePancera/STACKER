@@ -1,0 +1,323 @@
+/* What the real pages need beyond the mockup's components: the preview's iframe, the
+   one-time road note, and the folded technical details (the mockup's .thinking fold,
+   brought over for the error card). Tokens only, so both themes hold. */
+
+/* `hidden` wins over a component's own display (a hidden .preview-frame__body is flex otherwise). */
+[hidden] { display: none !important; }
+
+/* A fold for technical details (mockup styles.css, "thinking"). */
+.thinking > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-small); color: var(--muted); }
+.thinking > summary::-webkit-details-marker { display: none; }
+.thinking > summary::before { content: "▸"; font-size: .8em; transition: transform .15s; }
+.thinking[open] > summary::before { transform: rotate(90deg); }
+.thinking__text { margin-top: 6px; padding: var(--s2); background: var(--sunken); border-radius: var(--r-control); font-size: var(--fs-small); color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* The student preview: the question runs in a sandboxed frame (see StudentPreview.tsx).
+   Its height follows its content; the frame keeps the light look in both themes. */
+.preview-frame__body--frame { padding: 0; }
+.preview-iframe { display: block; width: 100%; height: 160px; border: 0; background: #ffffff; transition: height .15s var(--ease); }
+.preview-loading { padding: var(--s4); }
+.preview-frame { position: relative; }
+.preview-frame__body--frame.is-waiting { position: absolute; left: 0; right: 0; visibility: hidden; }
+
+/* Parts kept across pages (shell/Keep.tsx): the slot a page shows one in, and where it
+   waits while no page shows it: off screen, laid out at a typical width, never seen. */
+.kept-slot { min-width: 0; }
+.kept-parking { position: fixed; top: 0; left: -10000px; width: 720px; visibility: hidden; pointer-events: none; }
+
+/* The preview's place while it is hidden or in its own window (preview/previewPlace.tsx), and
+   that window's page (public/preview/window.html): the preview alone, with a margin. */
+.preview-away { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); flex-wrap: wrap;
+  padding: var(--s2) var(--s3); border: 1px dashed var(--border); border-radius: var(--r-card); background: var(--sunken); }
+.kept-window-page { height: auto; }
+.kept-window { padding: var(--s3); }
+
+/* The road's explanation, shown once (D4, 2026-10-07): a quiet line under the road. */
+.road-note { display: flex; align-items: flex-start; gap: var(--s1); font-size: var(--fs-small); color: var(--muted); }
+.road-note .icon { margin-top: 2px; }
+
+/* A status line read out by screen readers, unseen (a search's count). */
+.live-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* A disabled quiet button looks disabled: the mockup's quiet colour stayed teal (found on New variant, one variant). */
+.btn--quiet[disabled] { color: var(--muted); }
+
+/* Images on a message (chat/attachments.tsx): the mockup's file chips (styles.css, "chip"),
+   plus the text each image gives the assistant, folded under the chips. */
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 6px 2px 10px; border-radius: var(--r-pill);
+  border: 1px solid var(--border-strong); background: var(--surface); font-size: var(--fs-small); max-width: 100%;
+}
+.chip .muted { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.chip__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.chip--file { border-style: dashed; }
+.chip--failed { border-color: var(--danger); }
+.chip__thumb { width: 22px; height: 22px; object-fit: cover; border-radius: 3px; border: 1px solid var(--border); flex: none; }
+.btn--icon { padding-inline: 6px; }
+.btn--icon > span:empty { display: none; }
+.attachments__chips { flex-wrap: wrap; }
+.attachments__textarea { margin-top: 6px; min-height: 96px; font-size: var(--fs-small); }
+.composer__tools { display: flex; align-items: center; gap: var(--s1); }
+
+/* Rules (pages/RulesPage.tsx): the editor grows with the page; a dot on a tab with unsaved changes. */
+.rules-text { min-height: 280px; resize: vertical; line-height: var(--lh-body); }
+.rules-tab__dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+
+/* Rules: the order of the layers (drag a row, or Up/Down); the proposal waiting for review. */
+.rules-order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.rules-order__fixed { padding: 4px 12px; }
+.rules-order__row { display: flex; align-items: center; gap: var(--s2); padding: 6px 8px 6px 12px; border: 1px solid var(--border); border-radius: var(--r-control); background: var(--surface); cursor: grab; }
+.rules-order__row.is-dragging { opacity: 0.5; }
+.rules-order__grip { color: var(--muted); letter-spacing: -2px; }
+.rules-proposal { padding: var(--s3) var(--s4); }
+.rules-in-use { white-space: pre-wrap; margin: 6px 0 0; padding: var(--s2); background: var(--sunken); border-radius: var(--r-control); }
+
+/* Agents (pages/AgentsPage.tsx): every assistant in a table, its switch, model and effort in its row
+   (the open one tinted, one switched off greyed); its parts in the side list, a folder's parts under
+   its name; the part's text, tall enough to read a whole part. */
+.agents-table-wrap { padding: 0; overflow-x: auto; }
+.agents-table { width: 100%; border-collapse: collapse; }
+.agents-table th, .agents-table td { padding: var(--s2) var(--s3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border); }
+.agents-table thead th { font-size: var(--fs-small); color: var(--muted); font-weight: 600; background: var(--sunken); }
+.agents-table tbody tr:last-child > * { border-bottom: 0; }
+.agents-table tbody th { font-weight: 400; min-width: 14rem; }
+.agents-table td { white-space: nowrap; }
+.agents-table tr.is-current > * { background: var(--accent-soft); }
+.agents-table__name { border: 0; background: none; padding: 0; cursor: pointer; font: inherit; font-weight: 700; color: var(--ink); text-align: left; }
+.agents-table__name:hover { color: var(--accent-ink); text-decoration: underline; }
+.agents-table__role { display: block; max-width: 34rem; }
+.agents-table tr.is-off .agents-table__name { color: var(--muted); }
+.agents-parts__item { display: contents; }
+.agents-parts__group { padding: 10px 12px 2px; font-size: var(--fs-small); font-weight: 700; color: var(--muted); }
+.agents-parts a { display: flex; align-items: center; gap: 6px; }
+.agents-parts a .badge { margin-left: auto; }
+.agents-parts__in-group { padding-left: 24px !important; }
+.agents-part-text { min-height: 420px; }
+/* The Documentation tab (pages/DocumentationPanel.tsx): ~200 pages, so the list scrolls on its own. */
+.docs-nav { max-height: calc(100vh - var(--top-h) - 2 * var(--s4)); overflow-y: auto; }
+.docs-nav details > summary { cursor: pointer; }
+.docs-nav__name { overflow-wrap: anywhere; font-size: var(--fs-small); }
+
+/* An assistant's rule notice in the chat (chat/ChatPanel.tsx RuleNotice): the line, Undo, See rules. */
+.rule-notice { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; column-gap: var(--s1); }
+.rule-notice > .icon { margin-top: 2px; }
+.rule-notice__actions { grid-column: 2; display: flex; gap: var(--s0); margin-left: -8px; }
+.rule-notice__problem { grid-column: 2; }
+
+/* Materials (pages/MaterialsPage.tsx): a row per file, its text folded under it, and the
+   search hits (the mockup's .search-hit). */
+.mat-scope { border: 0; padding: 0; margin: 0; }
+.mat-scope legend { margin-bottom: var(--s1); }
+.mat-list { padding: 0; }
+.mat-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--s1) var(--s2); padding: var(--s2) var(--s3); border-top: 1px solid var(--border); }
+.mat-row:first-child { border-top: 0; }
+.mat-row__main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mat-row__name { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; overflow-wrap: anywhere; }
+.mat-row__note, .mat-row__text { grid-column: 1 / -1; }
+.mat-row__text .thinking__text { max-height: 260px; overflow: auto; margin-top: 0; }
+.mat-hits { padding: var(--s1) 0 0; }
+.mat-hits > p { padding: 0 var(--s3) var(--s1); }
+.search-hit { padding: var(--s2) var(--s3); border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+@media (max-width: 720px) { .mat-row { grid-template-columns: minmax(0, 1fr) auto; } .mat-row .btn-group { grid-column: 1 / -1; } }
+
+/* The chat with the agents (issue #6, chat/ChatDock.tsx): on the right of every page, about 30%
+   of the width, the page narrowing beside it (never covered); or in the AI author page's column. */
+.workspace { display: flex; flex: 1 0 auto; min-width: 0; }
+.workspace > main { flex: 1 1 auto; min-width: 0; }
+.chat-dock {
+  flex: 0 0 var(--chat-w, clamp(340px, 30%, 480px)); align-self: flex-start; position: sticky; top: var(--top-h);
+  height: calc(100dvh - var(--top-h)); border-left: 1px solid var(--border); background: var(--surface); min-width: 0;
+}
+.chat-dock__slot, .chat-dock__slot > .kept, .chat-host > .kept { height: 100%; }
+.chat-dock .assistant { position: static; height: 100%; min-height: 0; border: 0; border-radius: 0; }
+/* The chat folded to a narrow rail on the hand editor (chat/ChatDock.tsx ChatRail; polish A2, 2026-10-30):
+   one strip, top to bottom a button: who the chat is with, Chat, a dot while an assistant works or waits,
+   and "Waiting for you" in words while one waits, with a warning-coloured edge. */
+.chat-dock--rail { flex: 0 0 48px; }
+.chat-rail {
+  display: flex; flex-direction: column; align-items: center; gap: var(--s2); width: 100%; height: 100%; padding: var(--s2) 0;
+  border: 0; background: var(--surface); color: var(--ink); cursor: pointer; font: inherit;
+}
+.chat-rail:hover { background: var(--sunken); }
+.chat-rail:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.chat-rail__word { writing-mode: vertical-rl; font-size: var(--fs-small); font-weight: 600; white-space: nowrap; }
+.chat-rail__wait { color: var(--warning); }
+.chat-rail.is-waiting { box-shadow: inset 3px 0 0 var(--warning); }
+/* The dock's head beside a page about something else: what the conversation is about, in place of the role (polish A3). */
+.assistant__about { font-weight: 600; color: var(--ink); }
+.chat-host-col { position: sticky; top: calc(var(--top-h) + var(--s3)); height: calc(100dvh - var(--top-h) - var(--s4) - var(--s3) - var(--s1)); min-height: 420px; }
+.chat-host { height: 100%; }
+.chat-host .assistant { position: static; height: 100%; min-height: 0; }
+
+/* The chat in its own window (chat/chatWindow.tsx, issue #18): the page's slot is hidden (the
+   chat comes back there), the line floats bottom right over nothing but the page's margin, and
+   in the window the chat fills it. A page with the chat in its own column (the AI author's, the
+   batch's) drops that column, so the page takes the whole width. */
+.kept-slot.is-away { display: none; }
+.chat-dock.is-away, .chat-host-col.is-away { position: fixed; top: auto; right: var(--s3); bottom: var(--s3); height: auto; min-height: 0; flex: none; border: 0; background: none; z-index: 40; }
+.qpage--conv:has(> .chat-host-col.is-away) { grid-template-columns: minmax(0, 1fr); }
+.chat-away--floating { background: var(--surface); border-style: solid; box-shadow: var(--shadow); max-width: min(440px, calc(100vw - 32px)); }
+.kept-window[data-part="chat"] { padding: 0; height: 100dvh; }
+.kept-window[data-part="chat"] > .kept { height: 100%; }
+.kept-window[data-part="chat"] .assistant { position: static; height: 100%; min-height: 0; border: 0; border-radius: 0; }
+.assistant__tools { display: inline-flex; align-items: center; gap: 2px; }
+.assistant--dock .assistant__head { padding-right: var(--s1); }
+.chat-sees { display: flex; align-items: baseline; gap: 6px; min-width: 0; margin: 0; }
+.chat-sees__what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.chat-nokey { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2) var(--s3); border: 1px dashed var(--border-strong); border-radius: var(--r-card); background: var(--sunken); }
+.chat-past { display: flex; flex-direction: column; gap: var(--s2); }
+.chat-past__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s1); }
+.chat-past__item {
+  display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; padding: var(--s1) var(--s2); cursor: pointer;
+  border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface); color: var(--ink); font: inherit;
+}
+.chat-past__item:hover { border-color: var(--accent); background: var(--accent-soft); }
+.chat-past__item[aria-current="true"] { border-color: var(--accent); }
+.chat-past__title { font-weight: 600; overflow-wrap: anywhere; }
+/* The top bar's Chat: pressed while the panel shows; a dot while the agents wait for you and it is hidden. */
+.chat-toggle { position: relative; }
+.chat-toggle.is-on { --btn-bg: var(--accent-soft); --btn-bd: var(--accent); --btn-fg: var(--accent-ink); }
+.place-how.is-on { --btn-fg: var(--ink); border-radius: 0; box-shadow: inset 0 -2px 0 var(--accent); }
+.chat-toggle__dot { position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--warning); box-shadow: 0 0 0 2px var(--surface); }
+/* What this app does (shell/Overview.tsx): each point a bold name over its one or two lines. */
+.overview { margin: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.overview dt { font-weight: 650; }
+.overview dd { margin: 2px 0 0; color: var(--muted); }
+
+/* The plan on the AI conversation page: a folding card above the draft. */
+.plan-card > summary { cursor: pointer; list-style: none; min-height: calc(2rem + 2 * var(--s2)); }
+.plan-card-wrap { position: relative; }
+.plan-card__edit { position: absolute; top: var(--s2); right: var(--s3); }
+.plan-card > summary::-webkit-details-marker { display: none; }
+.plan-card__section { display: flex; flex-direction: column; gap: 4px; }
+.plan-card__text { margin: 0; white-space: pre-wrap; }
+/* Folded, the card is one of the page's folds (.fold): its title, then what it holds, quieter. */
+.plan-card__count { font-weight: 400; color: var(--muted); }
+
+/* A request run as a batch (pages/BatchPage.tsx, session 5): the spending against its cap, and the rows whose plan waits for you. */
+/* A question's "now" line under its stage: what its Planner is doing, read every 2 s. */
+.batch-doing { margin-top: 4px; align-items: baseline; max-width: 36ch; }
+.batch-table tr.is-ready td { background: var(--warning-soft); }
+.batch-table td { vertical-align: middle; }
+
+/* Moving and deleting questions by hand (pages/BankPage.tsx, work/bankDialogs.tsx, 2026-10-23): a row's tick,
+   the bar over the ticked ones, the dialog's list and its refusals. */
+.qtick { width: 16px; height: 16px; margin: 0 var(--s1) 0 0; accent-color: var(--accent); flex: none; vertical-align: -3px; }
+.qrow__pick { display: flex; align-items: baseline; min-width: 0; }
+.bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); padding: var(--s1) var(--s3);
+  border: 1px solid var(--accent); border-radius: var(--r-card); background: var(--accent-soft); }
+.bank-change__list { margin: 0; max-height: 180px; overflow-y: auto; }
+.bank-change__refusals { padding: var(--s2) var(--s3); border-left: 3px solid var(--danger); background: var(--danger-soft); border-radius: 0 4px 4px 0; }
+.bank-change__refusals ul { margin-top: 4px; }
+
+/* A side panel's width handle (components/ResizeHandle.tsx): a thin strip on its left edge,
+   a line in the accent colour while hovered, focused or dragged. --chat-w and --preview-w are
+   set on the root by it; unset, each panel has its own width. */
+.chat-dock, .chat-host-col, .editor__side { position: sticky; }
+.resize-handle { position: absolute; top: 0; bottom: 0; left: -5px; width: 10px; cursor: col-resize; z-index: 6; touch-action: none; }
+.editor__side > .resize-handle { left: 0; }
+.resize-handle::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; background: transparent; transition: background .12s; }
+.resize-handle:hover::after, .resize-handle:focus-visible::after, body.is-resizing .resize-handle::after { background: var(--accent); }
+.resize-handle:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; border-radius: 2px; }
+body.is-resizing { cursor: col-resize; user-select: none; }
+/* While dragging, the preview's frame must not take the pointer from the handle. */
+body.is-resizing iframe { pointer-events: none; }
+
+/* The Pipeline page (pages/PipelinePage.tsx): the assistants' boxes in rows, the arrows drawn over
+   them; a box switched off is dashed and greyed, and so are its arrows. */
+.pipe-scroll { overflow-x: auto; }
+.pipe { position: relative; width: max-content; min-width: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 64px; padding-top: var(--s2); padding-bottom: 40px; }
+.pipe__row { display: flex; gap: 40px; justify-content: center; position: relative; z-index: 1; }
+.pipe__lines { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 0; }
+.pipe__lines marker path { fill: var(--border-strong); }
+.pipe__line { fill: none; stroke: var(--border-strong); stroke-width: 1.5; pointer-events: stroke; }
+.pipe__line.is-off { stroke-dasharray: 5 4; opacity: .55; }
+.pipe__words { position: absolute; z-index: 2; font-size: .75rem; line-height: 1rem; color: var(--muted); background: var(--bg); padding: 0 6px; border-radius: var(--r-pill); white-space: nowrap; pointer-events: none; }
+.pipe__words--center { transform: translate(-50%, -50%); }
+.pipe__words--right { transform: translate(-100%, -50%); }
+.pipe-node { width: 260px; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2) var(--s3); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-card); box-shadow: 0 1px 2px rgba(10, 30, 35, .06); }
+.pipe-node.is-off { border-style: dashed; background: var(--sunken); box-shadow: none; }
+.pipe-node__name { font-weight: 700; color: var(--ink); text-decoration: none; }
+.pipe-node__name:hover { color: var(--accent-ink); text-decoration: underline; }
+.pipe-node.is-off .pipe-node__name { color: var(--muted); }
+.pipe-node__role { margin: 0; }
+.pipe-node__picks { display: flex; gap: var(--s1); flex-wrap: wrap; }
+.pipe-node__picks .select { flex: 1 1 auto; min-width: 0; }
+.pipe-arrows { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 2px; }
+.pipe-arrows li.is-off { color: var(--muted); }
+
+/* The quiz editor (pages/QuizEditor.tsx): Moodle's Questions page, then its settings form. */
+.quiz-slots { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.quiz-slot-group { display: flex; flex-direction: column; gap: var(--s1); }
+.quiz-gap { justify-content: center; padding: 2px 0; border-top: 1px dashed var(--border); margin-top: var(--s1); }
+.quiz-section { background: var(--sunken); border-radius: var(--r-card); padding: var(--s1) var(--s2); }
+.quiz-page { margin: 0; text-transform: uppercase; letter-spacing: .04em; }
+.quiz-slot { display: grid; grid-template-columns: 3.5em minmax(0, 1fr) auto auto; gap: var(--s2); align-items: start;
+  padding: var(--s1) var(--s2); border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface); }
+.quiz-slot__n { font-weight: 650; padding-top: 4px; }
+.quiz-slot__mark { display: flex; align-items: center; gap: 6px; }
+.quiz-slot__mark .input { width: 5em; }
+.quiz-group { border: 0; margin: 0; padding: 0; }
+.quiz-group > legend { padding: 0; margin-bottom: var(--s1); }
+.quiz-form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: var(--s2); }
+.quiz-review td { text-align: center; }
+
+/* ---------- The UI restructure's shared parts (docs/ui_restructure.md section 6.1) ---------- */
+
+/* An area's tabs (shell/AreaTabs.tsx): a strip under the top bar, on To do's and the Pipeline's pages. */
+.area-tabs { padding: 0 var(--gutter); background: var(--surface); border-bottom: 1px solid var(--border); }
+.area-tabs .tabs { max-width: calc(1440px - 2 * var(--gutter)); margin: 0 auto; box-shadow: none; }
+
+/* What's next (components/NextSteps.tsx): in the page head, a quiet line and the steps; after
+   something ended, a Next bar: "Done. ..." and the steps, the first one filled. */
+.next-head { display: flex; flex-direction: column; gap: var(--s1); align-items: flex-start; }
+.next-head__say { margin: 0; color: var(--muted); font-size: var(--fs-small); }
+.next-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3);
+  padding: var(--s2) var(--s3); border: 1px solid var(--success); border-radius: var(--r-card); background: var(--success-soft);
+}
+.next-bar__say { margin: 0; display: flex; align-items: baseline; gap: var(--s1); min-width: 0; }
+.next-bar__say .icon { color: var(--success); align-self: center; }
+.next-bar--neutral .next-bar__say .icon { color: var(--muted); }
+.next-bar--error .next-bar__say .icon { color: var(--danger); }
+.next-step { display: contents; }
+
+/* One line of work (work/WorkCard.tsx): its words, a small On GitHub link, its verb. */
+.work-card {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--s1) var(--s2);
+  padding: var(--s1) var(--s3); border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface);
+}
+.work-card__text { min-width: 0; overflow-wrap: anywhere; }
+.work-card__actions { display: inline-flex; align-items: center; gap: var(--s1); }
+.work-card__problem { grid-column: 1 / -1; }
+.on-github { color: var(--muted); white-space: nowrap; }
+.on-github:hover { color: var(--ink); }
+
+/* Add to bank and Download for Moodle (work/AddToBank.tsx, moodle/MoodleDownload.tsx): the button, its
+   error beside it; the import steps of a quiz, numbered. */
+.add-to-bank, .moodle-download { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
+.moodle-steps { margin: 0; padding-left: 1.4rem; display: flex; flex-direction: column; gap: var(--s2); }
+.moodle-steps > li > p { margin: 0 0 var(--s1); }
+
+/* Yours against the default (components/DefaultChip.tsx). */
+.default-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* A word explained where it stands (shell/WordHints.tsx): one short line below it. */
+.word-hint { position: fixed; z-index: 1000; max-width: 320px; padding: 6px 10px; border: 1px solid var(--border-strong);
+  border-radius: var(--r-control); background: var(--surface); color: var(--ink); box-shadow: var(--shadow);
+  font-size: var(--fs-small); line-height: 1.4; pointer-events: none; }
+
+/* The Coordinator's suggested changes on a batch's question row (issue #45). */
+.batch-suggested { margin-top: 6px; padding: var(--s2); background: var(--sunken); border-radius: var(--r-control); }
+.batch-suggested p { margin: 2px 0 6px; white-space: pre-wrap; }
+
+/* Whose assistant is writing a draft right now (agents/draft_mark.py; issue #39). */
+.writing-now { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); }
+
+/* A STACK word inside an assistant's sentence: its line shows when the pointer rests on it (shell/WordHints.tsx). */
+.term { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+
+/* Where a draft stands (agents/bank_requests.py draft_stage; team run 4). */
+.draft-stage--ready { color: var(--success); }
+.draft-stage--changes_asked { color: var(--warning); }
+.draft-stage--failed { color: var(--danger); }

@@ -1,0 +1,13 @@
+{
+  "title": "Planner",
+  "role": "plans a question with you and reviews every draft",
+  "order": 3,
+  "default": {"model": "claude-sonnet-5-5", "effort": "medium"},
+  "xai_only": {"model": "grok-4.6", "effort": "medium"},
+  "can_switch_off": false,
+  "placeholders": {"cheat_sheet_list": "the names of the STACK reference sheets"},
+  "hands_to": [
+    {"to": "retriever", "what": "the approved plan, and each new round"},
+    {"to": "concierge", "what": "the decision, after the review"}
+  ]
+}

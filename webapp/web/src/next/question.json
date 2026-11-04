@@ -1,0 +1,13 @@
+{
+  "_about": "A question's page (pages/QuestionPage.tsx; docs/ui_restructure.md 4.2). The bank's version, an older one, the bank's version while a draft of it is open, and the draft itself in its three shapes (written, only a plan, nothing yet). After its draft goes in the bank, a Next bar. Its plan, versions, Move and Delete are in the page's '...' menu (work/bankDialogs.tsx QuestionMenu), not here.",
+
+  "bank": { "ends": false, "primary": "edit", "actions": ["change_with_ai", "download_for_moodle"] },
+  "old_version": { "ends": false, "primary": "edit" },
+  "draft_open": { "ends": false, "say": "A draft of this question is open.", "primary": "see_draft", "actions": ["download_for_moodle"] },
+
+  "draft": { "ends": false, "say": "Draft · not in your bank yet", "primary": "add_to_bank", "actions": ["carry_on_with_ai", "edit"] },
+  "draft_plan_only": { "ends": false, "say": "Only the plan so far: the question isn't written yet.", "primary": "carry_on_with_ai", "actions": ["write_myself", "edit", "its_plan"] },
+  "draft_empty": { "ends": false, "say": "Nothing is written on this draft yet.", "primary": "write_myself", "actions": ["edit", "carry_on_with_ai"] },
+
+  "added": { "ends": true, "say": "“{name}” is in your bank.", "primary": "download_for_moodle", "actions": ["back_to_origin"] }
+}

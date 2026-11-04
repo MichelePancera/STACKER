@@ -1,0 +1,112 @@
+/* The design system's tokens: every colour, type size, space and radius the web app uses.
+   Copied from the mockup (docs/webapp/mockup/src/styles.css), its reference, minus the mockup's
+   own chrome. Light by default; dark from the system, or forced with data-theme on <html>.
+   webapp/web/tools/contrast_check.py measures every text and edge pair here in both themes. */
+
+:root {
+  /* Neutrals: a cool paper with a slight teal bias, so the accent belongs. */
+  --bg: #f4f6f6;
+  --surface: #ffffff;
+  --sunken: #eaeeee;
+  --raised: #ffffff;
+  --ink: #15232a;
+  --muted: #4c5b61;
+  --border: #d3dcdc;
+  --border-strong: #7a898e;
+  /* Accent: deep teal. One filled button per view, links, focus. */
+  --accent: #0b6b6b;
+  --accent-hover: #085757;
+  --accent-ink: #0a6464;
+  --accent-soft: #e0efee;
+  --on-accent: #ffffff;
+  --focus: #0b6b6b;
+  /* Status colours, always with a word beside them. */
+  --success: #1d6a43;
+  --success-soft: #e3f1e9;
+  --warning: #8a5000;
+  --warning-soft: #fbeed6;
+  --danger: #b0261c;
+  --danger-soft: #fce7e4;
+  --danger-solid: #b0261c;
+  --on-danger: #ffffff;
+  --draft: #2a52a0;
+  --draft-soft: #e4ebf8;
+  --unsaved: #6a45ad;
+  --unsaved-soft: #ede7f8;
+  /* Agents' monogram rings: Concierge amber, Planner indigo, AI author teal, orchestrator violet. */
+  --agent-concierge: #8a5000;
+  --agent-planner: #2a52a0;
+  --agent-author: #0b6b6b;
+  --agent-orchestrator: #6a4a9c;
+  /* Code-field token colours. */
+  --code-block: #8a3fb5;
+  --code-cas: #0a6464;
+  --code-tex: #2a52a0;
+  --code-html: #8a5000;
+  --code-comment: #5c6a70;
+  --shadow: 0 1px 2px rgba(10, 30, 35, .06), 0 8px 24px rgba(10, 30, 35, .12);
+  --scrim: rgba(12, 22, 26, .45);
+
+  /* Type. IBM Plex Sans keeps l, 1 and I apart (the l has a tail, the I
+     serifs) and draws a plain zero, so "Ax=0" can't read as "Ax=∅".
+     Plex Mono for code, answer notes and technical names. */
+  --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+  --fs-display: 1.75rem;   /* 28 / 36  setup headings */
+  --lh-display: 2.25rem;
+  --fs-h1: 1.375rem;       /* 22 / 30  page and question titles */
+  --lh-h1: 1.875rem;
+  --fs-h2: 1.125rem;       /* 18 / 26  card and dialog titles */
+  --lh-h2: 1.625rem;
+  --fs-h3: 1rem;           /* 16 / 24  editor section titles */
+  --lh-h3: 1.5rem;
+  --fs-body: 1rem;         /* 16 / 24 */
+  --lh-body: 1.5rem;
+  --fs-small: .875rem;     /* 14 / 20  hints, captions */
+  --lh-small: 1.25rem;
+  --fs-eyebrow: .75rem;    /* 12 / 16  card kinds, panel labels: the only capitals */
+  --fs-code: .84375rem;    /* 13.5 / 20 */
+
+  /* Spacing on a 4 px base. */
+  --s-1: 2px; --s0: 4px; --s1: 8px; --s2: 12px; --s3: 16px; --s4: 24px; --s5: 32px; --s6: 48px; --s7: 64px;
+  --r-control: 4px;
+  --r-card: 8px;
+  --r-pill: 999px;
+  --top-h: 56px;           /* app top bar */
+  --row-h: 40px;
+  --panel-w: 440px;
+  --gutter: 24px;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1517; --surface: #172024; --sunken: #0b1012; --raised: #1c272b;
+    --ink: #e4ebeb; --muted: #a2b1b5; --border: #2a373c; --border-strong: #71848a;
+    --accent: #4fb7b0; --accent-hover: #6cc7c1; --accent-ink: #6cc7c1; --accent-soft: #163331;
+    --on-accent: #052020; --focus: #6cc7c1;
+    --success: #62c48f; --success-soft: #12291d; --warning: #e4ab4c; --warning-soft: #2c2210;
+    --danger: #f28c82; --danger-soft: #371a17; --danger-solid: #f28c82; --on-danger: #2a0d0a;
+    --draft: #93b4f2; --draft-soft: #16233c; --unsaved: #bba3f2; --unsaved-soft: #241c38;
+    --agent-concierge: #e4ab4c; --agent-planner: #93b4f2; --agent-author: #4fb7b0; --agent-orchestrator: #b69ce6;
+    --code-block: #cfa3f0; --code-cas: #6cc7c1; --code-tex: #93b4f2; --code-html: #e4ab4c; --code-comment: #8d9da1;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 10px 30px rgba(0, 0, 0, .45);
+    --scrim: rgba(0, 0, 0, .6);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1517; --surface: #172024; --sunken: #0b1012; --raised: #1c272b;
+  --ink: #e4ebeb; --muted: #a2b1b5; --border: #2a373c; --border-strong: #71848a;
+  --accent: #4fb7b0; --accent-hover: #6cc7c1; --accent-ink: #6cc7c1; --accent-soft: #163331;
+  --on-accent: #052020; --focus: #6cc7c1;
+  --success: #62c48f; --success-soft: #12291d; --warning: #e4ab4c; --warning-soft: #2c2210;
+  --danger: #f28c82; --danger-soft: #371a17; --danger-solid: #f28c82; --on-danger: #2a0d0a;
+  --draft: #93b4f2; --draft-soft: #16233c; --unsaved: #bba3f2; --unsaved-soft: #241c38;
+  --agent-concierge: #e4ab4c; --agent-planner: #93b4f2; --agent-author: #4fb7b0; --agent-orchestrator: #b69ce6;
+  --code-block: #cfa3f0; --code-cas: #6cc7c1; --code-tex: #93b4f2; --code-html: #e4ab4c; --code-comment: #8d9da1;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 10px 30px rgba(0, 0, 0, .45);
+  --scrim: rgba(0, 0, 0, .6);
+  color-scheme: dark;
+}

@@ -1,0 +1,3 @@
+# What builds the documentation site (python tools/build_docs.py), pinned as Open App Builder pins theirs.
+# Zensical, the successor of Material for MkDocs (in maintenance since 2025-11-05), reads mkdocs.yml as it is.
+zensical==0.0.74

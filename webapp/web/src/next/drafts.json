@@ -1,0 +1,9 @@
+{
+  "_about": "To do › In progress (pages/DraftsPage.tsx; docs/ui_restructure.md 4.2, 8.8). 'Waiting for you' comes first, as work cards (work/WorkCard.tsx): when something waits, the first card's verb is the page's one filled button, so the 'waiting' state draws nothing in the head. Every draft's row has its own steps in words (See it, Add to bank, Carry on with the AI; a quiz draft: Open the quiz, Add to bank). After Add to bank on a row, the page shows the Next bar of 'added' or 'quiz_added'.",
+
+  "empty": { "ends": false, "say": "Nothing in progress. Drafts wait here until they're in your bank.", "primary": "new_question" },
+  "nothing_for_you": { "ends": false, "say": "None of these is waiting for you. Anyone can open one, check it and add it: {count} below.", "primary": "new_question" },
+  "waiting": { "ends": false },
+  "added": { "ends": true, "say": "{what} now in your bank.", "primary": "download_for_moodle", "actions": ["open_in_bank"] },
+  "quiz_added": { "ends": true, "say": "Quiz “{name}” is now in your bank.", "primary": "download_for_moodle", "actions": ["open_quiz"] }
+}

@@ -1,0 +1,45 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python \"C:\\\\Users\\\\ACER\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\c--Users-ACER-stack-agents-michele\\\\e1eb52db-6e6b-49f4-8c03-e4cbeb64edd0\\\\scratchpad\\\\smoke_test_reshape.py\")",
+      "Bash(python -c \"from agents.pricing import PRICE_PER_MILLION_TOKENS; print\\(list\\(PRICE_PER_MILLION_TOKENS.keys\\(\\)\\)[:5]\\)\")",
+      "Bash(python tools/affected_tests.py)",
+      "Bash(python tools/affected_tests.py *)",
+      "Bash(python -m pytest tests/test_*)",
+      "Bash(python -m pytest -m \"not slow\" -q)",
+      "Bash(git checkout *)",
+      "Bash(rm -rf live_test_turns)",
+      "Bash(mkdir -p live_test_turns)",
+      "Bash(python run_live_test.py)",
+      "Bash(cd \"C:\\\\Users\\\\ACER\\\\question-banks\\\\test-stack-questions\" && find questions -maxdepth 2 -type d | sort)",
+      "Read(//c/Users/ACER/question-banks/test-stack-questions/**)",
+      "Bash(python -)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(*pytest*)",
+            "command": "python \"$CLAUDE_PROJECT_DIR/tools/full_suite_guard.py\" || true",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "PowerShell(*pytest*)",
+            "command": "python \"$CLAUDE_PROJECT_DIR/tools/full_suite_guard.py\" || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

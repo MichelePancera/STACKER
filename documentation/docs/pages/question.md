@@ -1,0 +1,55 @@
+---
+description: One question's page. It shows the student preview, the versions, its open draft and where the draft stands, and the buttons Edit, Change with the AI, Add to bank, Carry on with the AI and Download for Moodle, plus the … menu.
+page: question
+---
+# A question
+
+This is one question's page: you try it as a student, see its versions, and decide what to do with it. You open it from a title on [the bank's questions](questions.md), or from **See it** on a [draft](../glossary.md#draft).
+
+![A question's page: its title and version, Edit as the filled button, and the student preview with its variant menu.](../assets/screens/question.png)
+
+## What it shows
+
+- **The head**: the title, **In your bank · v3** (how many [versions](../glossary.md#version) the bank holds), its ID number, tags and [category](../glossary.md#category).
+- **The version menu**, when there is more than one version: "Version 3 of 3 · current". It lists every version with its date, and a draft that isn't in the bank yet above them. An older version says "You're looking at version 1, not the current one." with **Go to current**.
+- **The … menu** (More for this question): **Its plan**, **Details** (its file, ID number, category, tags and the version shown) and, for a question in the bank, **Move to…** and **Delete…**.
+- **Who else is on it**: the issues the question is for, as links, and anyone else working on its draft, with **Ask on GitHub**. Nobody is locked out: you can still edit.
+- **On a draft, where it stands**: its road. A draft with a [plan](../glossary.md#plan) is on Plan → Build → Review → In your bank. One written by hand is on Write by hand → Check with STACK → In your bank. In a bank [linked to Moodle](../glossary.md#linked-to-moodle) the road ends at In Moodle. The draft's plan sits above the preview, folded ("The plan · 5 parts"), with **Edit the plan**.
+- **Try it as a student**: the question as STACK shows it, with a badge saying which version this is. You can type answers, then **Check**, **Fill in correct answers** or **Start again**. **Variant** picks a [variant](../glossary.md#variant) and **New variant** shows another. **Language** appears when the question has several. **Own window** moves the preview into a window of its own, and **Hide** hides it.
+
+Opening a question or choosing a version only shows it. Nothing is saved or charged.
+
+## Buttons
+
+What the head offers depends on what you are looking at:
+
+| You are looking at | It says | Buttons |
+|---|---|---|
+| The bank's version | | **Edit** (filled), **Change with the AI**, **Download for Moodle** |
+| An older version | | **Edit**, which opens that version in [the editor](editor.md) |
+| The bank's version, with a draft open | "A draft of this question is open." | **See the draft**, **Download for Moodle** |
+| The draft | "Draft · not in your bank yet" | **Add to bank** (filled), **Carry on with the AI**, **Edit** |
+| A draft with only its plan | "Only the plan so far: the question isn't written yet." | **Carry on with the AI** (filled), **Write it myself** (**Edit** for a question already in the bank), **Its plan** |
+| A draft with nothing written | "Nothing is written on this draft yet." | **Write it myself** (or **Edit**), **Carry on with the AI** |
+
+- **Edit** opens the version shown in [the editor](editor.md).
+- **Change with the AI** opens [New question](new_question.md), set up to change this question.
+- **Carry on with the AI** starts the Planner on the draft and opens [Writing with the AI](conversation.md). It needs an AI key. If it can't start, it says why beside the button.
+- **Download for Moodle** gives this question as a file to import into Moodle.
+- **Add to bank** makes the draft the bank's current version. First STACK checks it and runs the question's own [question tests](../glossary.md#question-tests) on every variant the check tries. If a test fails, nothing changes: the tests are listed, with **Add anyway**. It asks a second time only when the draft closes an issue or someone else is working on it.
+
+!!! note "You decide"
+    **Add to bank** is your call. Until you press it, colleagues and downloads keep getting the bank's version. **Add anyway** puts a question in even though its own tests fail.
+
+After **Add to bank**, a Next bar says "Done. “…” is in your bank." with **Download for Moodle** and a way back to where you came from.
+
+## Next
+
+- Change it by hand: [The editor](editor.md). Change it with the AI: [New question](new_question.md).
+- Read or change what it should do: [A plan](plan.md).
+- Get it into your course: [Get questions into Moodle](../tasks/get-into-moodle.md).
+
+## See also
+
+- [Change a question](../tasks/change-a-question.md)
+- [Banks, drafts and versions](../concepts/banks-and-versions.md)

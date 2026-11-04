@@ -1,0 +1,184 @@
+<title>STACK Authoring System Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one wide column; the system graph first, a table of the screens, then the full pipeline graph it zooms into. Colours say what kind of piece a box is. */
+:root{
+  --bg:#f3f4f2; --panel:#ffffff; --sunken:#e8ebe8; --ink:#1b2321; --soft:#4d5a56; --faint:#7d8985;
+  --line:#cfd6d2; --line2:#aab5b0;
+  --human:#a3610b; --human-bg:#fbeedb;
+  --agent:#1d6b58; --agent-bg:#dcefe8;
+  --code:#365a8c; --code-bg:#dfe8f5;
+  --stack:#7444a0; --stack-bg:#ece2f6;
+  --git:#a8441f; --git-bg:#f6e2d8;
+  --ui:#9a2f68; --ui-bg:#f7e1ec;
+  --ext:#56606b; --ext-bg:#e6e9ec;
+  --bad:#b3261e; --good:#2e7d32;
+  --f-display:"Fraunces", Georgia, "Times New Roman", serif;
+  --f-body:"IBM Plex Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --f-mono:"IBM Plex Mono", Consolas, "Liberation Mono", monospace;
+  --r:8px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#121716; --panel:#1a2120; --sunken:#151b1a; --ink:#e6ece9; --soft:#acb9b4; --faint:#7f8c88;
+  --line:#2b3633; --line2:#3e4b48;
+  --human:#e9a94e; --human-bg:rgba(233,169,78,.13);
+  --agent:#5cc3a3; --agent-bg:rgba(92,195,163,.13);
+  --code:#8db0e6; --code-bg:rgba(141,176,230,.13);
+  --stack:#c39ae8; --stack-bg:rgba(195,154,232,.14);
+  --git:#ec9469; --git-bg:rgba(236,148,105,.13);
+  --ui:#ee8fc2; --ui-bg:rgba(238,143,194,.13);
+  --ext:#a9b3be; --ext-bg:rgba(169,179,190,.12);
+  --bad:#f08a80; --good:#7dc983; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#121716; --panel:#1a2120; --sunken:#151b1a; --ink:#e6ece9; --soft:#acb9b4; --faint:#7f8c88;
+  --line:#2b3633; --line2:#3e4b48;
+  --human:#e9a94e; --human-bg:rgba(233,169,78,.13);
+  --agent:#5cc3a3; --agent-bg:rgba(92,195,163,.13);
+  --code:#8db0e6; --code-bg:rgba(141,176,230,.13);
+  --stack:#c39ae8; --stack-bg:rgba(195,154,232,.14);
+  --git:#ec9469; --git-bg:rgba(236,148,105,.13);
+  --ui:#ee8fc2; --ui-bg:rgba(238,143,194,.13);
+  --ext:#a9b3be; --ext-bg:rgba(169,179,190,.12);
+  --bad:#f08a80; --good:#7dc983; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55;margin:0}
+a{color:var(--code)}
+.wrap{max-width:1200px;margin:0 auto;padding-block:2.5rem 4rem;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:3rem}
+h1,h2{font-family:var(--f-display);font-weight:400;text-wrap:balance;margin:0}
+h1{font-size:2.4rem;letter-spacing:-.01em}
+h2{font-size:1.6rem}
+p{margin:0}
+code{font-family:var(--f-mono);font-size:.82em;background:var(--sunken);padding:.05em .3em;border-radius:4px;overflow-wrap:anywhere}
+.eyebrow{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+.lede{color:var(--soft);max-width:74ch;font-size:1.04rem}
+.note{color:var(--soft);font-size:.9rem;max-width:82ch}
+section{display:flex;flex-direction:column;gap:1rem;scroll-margin-top:1rem}
+section>header{display:flex;flex-direction:column;gap:.35rem}
+.links{display:flex;flex-wrap:wrap;gap:.5rem}
+.links a{font-size:.88rem;font-weight:600;text-decoration:none;border:1px solid var(--code);border-radius:999px;padding:.3rem .85rem}
+.links a:hover{background:var(--code-bg)}
+.links a:focus-visible{outline:2px solid var(--code);outline-offset:2px}
+
+.k{--c:var(--code)}
+.k.human{--c:var(--human)} .k.agent{--c:var(--agent)} .k.code{--c:var(--code)} .k.stack{--c:var(--stack)}
+.k.git{--c:var(--git)} .k.ui{--c:var(--ui)} .k.ext{--c:var(--ext)}
+.legend{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center}
+.legend button{font:inherit;font-size:.84rem;display:inline-flex;align-items:center;gap:.45rem;padding:.32rem .72rem;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);cursor:pointer}
+.legend button .sw{width:.7rem;height:.7rem;border-radius:2px;background:var(--c)}
+.legend button[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.legend button:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+.lines{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;font-size:.82rem;color:var(--soft)}
+.lines span{display:inline-flex;align-items:center;gap:.45rem}
+.lines i{display:inline-block;width:1.8rem;border-top:2px solid var(--soft)}
+.lines i.loop{border-top:2px dashed var(--bad)} .lines i.feed{border-top:2px dotted var(--line2)}
+.lines i.region{border-top:2px dashed var(--agent)}
+
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r)}
+table{border-collapse:collapse;width:100%;font-size:.87rem;background:var(--panel)}
+th,td{text-align:left;padding:.55rem .75rem;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--sunken);font-weight:600;font-size:.8rem}
+tr:last-child td{border-bottom:0}
+td:first-child{font-weight:600;white-space:nowrap}
+td.starts{white-space:nowrap;color:var(--soft)}
+.pill{display:inline-block;font-family:var(--f-mono);font-size:.68rem;padding:.06rem .45rem;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+
+footer{border-top:1px solid var(--line);padding-top:1.4rem;font-size:.86rem;color:var(--soft);display:flex;flex-direction:column;gap:.5rem;max-width:92ch}
+@media (max-width:760px){ h1{font-size:1.9rem} }
+</style>
+
+<div class="wrap">
+
+<header style="display:flex;flex-direction:column;gap:.85rem">
+  <div class="eyebrow">stack-agents-michele · the whole system · 22 October 2026 · commit 1641969</div>
+  <h1>Everything we have built, on one map</h1>
+  <p class="lede">The screens a person uses, the web server behind them, the app core, the other ways in, the files and outside services, and in the middle the pipeline that writes the questions. The first graph shows how it all connects. The pipeline is the outlined region, and the second graph further down opens it up piece by piece.</p>
+  <div class="links">
+    <a href="#pipeline-detail">The pipeline in detail ↓</a>
+    <a href="https://claude.ai/artifact/SPqPnsQNt6GSjuUZpoN6tn" target="_blank" rel="noopener">Pipeline summary</a>
+    <a href="https://claude.ai/artifact/HkNH114kzsoq193xyCcgLe" target="_blank" rel="noopener">Pipeline full map</a>
+  </div>
+  <div class="legend" role="group" aria-label="Highlight one kind of box">
+    <button class="k human" data-f="human" aria-pressed="false"><span class="sw"></span>Person</button>
+    <button class="k ui" data-f="ui" aria-pressed="false"><span class="sw"></span>Screen</button>
+    <button class="k code" data-f="code" aria-pressed="false"><span class="sw"></span>Code</button>
+    <button class="k agent" data-f="agent" aria-pressed="false"><span class="sw"></span>AI agent</button>
+    <button class="k stack" data-f="stack" aria-pressed="false"><span class="sw"></span>STACK engine</button>
+    <button class="k git" data-f="git" aria-pressed="false"><span class="sw"></span>GitHub / files</button>
+    <button class="k ext" data-f="ext" aria-pressed="false"><span class="sw"></span>Outside system</button>
+  </div>
+  <div class="lines"><span><i></i>a step or a call</span><span><i class="loop"></i>a failure or a way back</span><span><i class="feed"></i>context it reads</span><span><i class="region"></i>the pipeline region</span><span>Click a colour above to highlight only those boxes, in both graphs.</span></div>
+</header>
+
+<section id="system">
+  <header>
+    <div class="eyebrow">Graph 1 · the whole system</div>
+    <h2>From the screen to the bank, and everything in between</h2>
+    <p class="note">85 boxes, 74 connections. Each row band is one thing a person does. Read a band left to right: who acts, on which screen, through which server route and which part of the core, to which file or outside service. Every way in (the web app, the desktop app, the Streamlit tool, the terminal) reaches the same pipeline through <code>run_and_report</code>.</p>
+  </header>
+  <div data-graph="system"></div>
+</section>
+
+<section>
+  <header>
+    <div class="eyebrow">The screens</div>
+    <h2>Fifteen pages in the web app, and what each one starts</h2>
+    <p class="note">The desktop app shows these same pages. Only three of them start an AI sitting; everything else is free.</p>
+  </header>
+  <div class="tbl"><table>
+    <thead><tr><th>Page</th><th>What you do there</th><th>Starts</th></tr></thead>
+    <tbody>
+      <tr><td>Setup</td><td>Sign in to GitHub, add or clone a bank, paste AI keys (all optional), see which STACK server is used.</td><td class="starts">nothing</td></tr>
+      <tr><td>Settings</td><td>Keys, assistants' models and effort, banks, STACK server, GitHub, reports, Moodle address, display, language.</td><td class="starts">nothing</td></tr>
+      <tr><td>Bank</td><td>Browse the bank's questions by category, search; tabs In the bank / Drafts / Requests.</td><td class="starts">nothing</td></tr>
+      <tr><td>Question</td><td>A question's versions, its student preview, its requests and who is on its draft.</td><td class="starts">nothing</td></tr>
+      <tr><td>Editor</td><td>Edit by hand in a Moodle-like form; Save draft, Add to bank, Download for Moodle.</td><td class="starts">a branch and PR on save</td></tr>
+      <tr><td>New question</td><td>Write it yourself, or with the AI author; can start from a material.</td><td class="starts"><span class="pill k agent" style="color:var(--agent)">Planner sitting</span></td></tr>
+      <tr><td>Conversation</td><td>Follow one question being written: plan, build, review, in your bank.</td><td class="starts">(the sitting's page)</td></tr>
+      <tr><td>Chat (every page)</td><td>Talk to the assistants; reply, build, stop, confirm marks, decide.</td><td class="starts"><span class="pill k agent" style="color:var(--agent)">Concierge sitting</span></td></tr>
+      <tr><td>Plan</td><td>Edit the plan file section by section; keep yours or take the Planner's.</td><td class="starts">nothing</td></tr>
+      <tr><td>Requests</td><td>The bank's issues: write, comment, assign, close; Start working on one.</td><td class="starts"><span class="pill k agent" style="color:var(--agent)">Planner sitting</span> or the Editor</td></tr>
+      <tr><td>Drafts</td><td>The bank's open PRs; mark yourself on one.</td><td class="starts">nothing</td></tr>
+      <tr><td>Rules</td><td>My rules, this bank's rules (through a PR), the order of the layers.</td><td class="starts">a PR for bank rules</td></tr>
+      <tr><td>Agents</td><td>Each assistant's instruction parts, your own copy of any of them; the Documentation tab.</td><td class="starts">nothing</td></tr>
+      <tr><td>Materials</td><td>Your course files, shared or private; keyword search.</td><td class="starts">a billed call per image</td></tr>
+      <tr><td>Design · Help</td><td>The design system page and the "What this app does" overview.</td><td class="starts">nothing</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="pipeline-detail">
+  <header>
+    <div class="eyebrow">Graph 2 · inside the outlined region</div>
+    <h2>The pipeline, piece by piece</h2>
+    <p class="note">The same graph as on the pipeline pages: 56 pieces, 56 connections. Columns are who acts, bands are the phases of a sitting. <a href="#system">Back to the whole system ↑</a></p>
+  </header>
+  <div data-graph="pipeline"></div>
+</section>
+
+<footer>
+  <p><b>Left out of the graph on purpose:</b> <code>archive/</code> (finished research), the live-test turn folders (<code>live_test_turns*/</code>, <code>lt_*</code>, <code>lt2_*</code>), <code>experiments/</code>' drafts and cassettes, <code>log/</code> (old months of the project log), and Claude Code's own settings and hooks in <code>.claude/</code>.</p>
+  <p><b>Found while mapping:</b> the web server has 101 routes (76 outside desktop mode), not the "about 66" written earlier. The plain development server (outside desktop mode) checks only the request's origin. Access is one local account for now, built so hosting can add real accounts later.</p>
+  <p>Sources: the code in <code>webapp/</code>, <code>ui/</code>, <code>desktop/</code>, <code>packaging/</code>, <code>agents/</code>, the scripts and <code>.claude/commands/</code>, read on 22/10/2026. The data lives in <code>docs/pipeline/</code> in the repo: <code>system-graph.js</code>, <code>pipeline-graph.js</code>, <code>graph-core.js</code>.</p>
+</footer>
+</div>
+
+<script src="graph-core.js"></script>
+<script src="pipeline-graph.js"></script>
+<script src="system-graph.js"></script>
+<script>
+(function(){
+  var btns=document.querySelectorAll('.legend button');
+  btns.forEach(function(b){
+    b.addEventListener('click',function(){
+      var f=b.getAttribute('data-f'), on=document.body.getAttribute('data-focus')===f;
+      btns.forEach(function(x){x.setAttribute('aria-pressed','false')});
+      if(on){document.body.removeAttribute('data-focus')}
+      else{document.body.setAttribute('data-focus',f);b.setAttribute('aria-pressed','true')}
+    });
+  });
+})();
+</script>

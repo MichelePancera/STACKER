@@ -1,0 +1,665 @@
+<title>STACK Pipeline, October 2026</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one wide reading column; each phase has its own diagram; colour says WHO does a step (person, agent, code, engine, GitHub) */
+:root{
+  --bg:#f3f4f2; --panel:#ffffff; --sunken:#e8ebe8; --ink:#1b2321; --soft:#4d5a56; --faint:#7d8985;
+  --line:#cfd6d2; --line2:#aab5b0;
+  --human:#a3610b; --human-bg:#fbeedb;
+  --agent:#1d6b58; --agent-bg:#dcefe8;
+  --code:#365a8c; --code-bg:#dfe8f5;
+  --stack:#7444a0; --stack-bg:#ece2f6;
+  --git:#a8441f; --git-bg:#f6e2d8;
+  --bad:#b3261e; --good:#2e7d32;
+  --f-display:"Fraunces", Georgia, "Times New Roman", serif;
+  --f-body:"IBM Plex Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --f-mono:"IBM Plex Mono", Consolas, "Liberation Mono", monospace;
+  --r:8px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#121716; --panel:#1a2120; --sunken:#151b1a; --ink:#e6ece9; --soft:#acb9b4; --faint:#7f8c88;
+  --line:#2b3633; --line2:#3e4b48;
+  --human:#e9a94e; --human-bg:rgba(233,169,78,.13);
+  --agent:#5cc3a3; --agent-bg:rgba(92,195,163,.13);
+  --code:#8db0e6; --code-bg:rgba(141,176,230,.13);
+  --stack:#c39ae8; --stack-bg:rgba(195,154,232,.14);
+  --git:#ec9469; --git-bg:rgba(236,148,105,.13);
+  --bad:#f08a80; --good:#7dc983; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#121716; --panel:#1a2120; --sunken:#151b1a; --ink:#e6ece9; --soft:#acb9b4; --faint:#7f8c88;
+  --line:#2b3633; --line2:#3e4b48;
+  --human:#e9a94e; --human-bg:rgba(233,169,78,.13);
+  --agent:#5cc3a3; --agent-bg:rgba(92,195,163,.13);
+  --code:#8db0e6; --code-bg:rgba(141,176,230,.13);
+  --stack:#c39ae8; --stack-bg:rgba(195,154,232,.14);
+  --git:#ec9469; --git-bg:rgba(236,148,105,.13);
+  --bad:#f08a80; --good:#7dc983; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55;margin:0}
+a{color:var(--code)}
+.wrap{max-width:1200px;margin:0 auto;padding-block:2.5rem 4rem;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:3.2rem}
+h1,h2,h3{font-family:var(--f-display);font-weight:400;text-wrap:balance;margin:0}
+h1{font-size:2.4rem;letter-spacing:-.01em}
+h2{font-size:1.6rem}
+h3{font-size:1.12rem;font-weight:600;font-family:var(--f-body)}
+p{margin:0}
+code,.mono{font-family:var(--f-mono);font-size:.82em}
+code{background:var(--sunken);padding:.05em .3em;border-radius:4px;overflow-wrap:anywhere}
+.eyebrow{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+.lede{color:var(--soft);max-width:72ch;font-size:1.04rem}
+.note{color:var(--soft);font-size:.9rem;max-width:80ch}
+section{display:flex;flex-direction:column;gap:1.2rem}
+section>header{display:flex;flex-direction:column;gap:.35rem}
+
+.t{--c:var(--code);--cb:var(--code-bg)}
+.t.human{--c:var(--human);--cb:var(--human-bg)}
+.t.agent{--c:var(--agent);--cb:var(--agent-bg)}
+.t.code{--c:var(--code);--cb:var(--code-bg)}
+.t.stack{--c:var(--stack);--cb:var(--stack-bg)}
+.t.git{--c:var(--git);--cb:var(--git-bg)}
+.tag{display:inline-flex;align-items:center;gap:.35rem;font-family:var(--f-mono);font-size:.66rem;letter-spacing:.06em;text-transform:uppercase;color:var(--c);font-weight:500;white-space:nowrap}
+.tag::before{content:"";width:.6rem;height:.6rem;border-radius:2px;background:var(--c)}
+
+.legend{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.legend button{font:inherit;font-size:.85rem;display:inline-flex;align-items:center;gap:.45rem;padding:.35rem .75rem;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);cursor:pointer}
+.legend button .sw{width:.7rem;height:.7rem;border-radius:2px;background:var(--c)}
+.legend button[aria-pressed="true"]{background:var(--cb);border-color:var(--c)}
+.legend button:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+.dim-able{transition:opacity .2s}
+body[data-focus="human"] .dim-able:not(.human),
+body[data-focus="agent"] .dim-able:not(.agent),
+body[data-focus="code"] .dim-able:not(.code),
+body[data-focus="stack"] .dim-able:not(.stack),
+body[data-focus="git"] .dim-able:not(.git){opacity:.18}
+
+.scroll{overflow-x:auto;padding-bottom:.4rem}
+.lanes{display:grid;grid-template-columns:8.5rem repeat(5,minmax(170px,1fr));min-width:1040px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);overflow:hidden}
+.lanes .ph{padding:.7rem .8rem;border-bottom:1px solid var(--line);background:var(--sunken);font-weight:600;font-size:.88rem;display:flex;flex-direction:column;gap:.1rem}
+.lanes .ph small{font-weight:400;color:var(--faint);font-family:var(--f-mono);font-size:.68rem}
+.lanes .lh{padding:.7rem .8rem;border-top:1px solid var(--line);font-size:.8rem;font-weight:600;color:var(--c);background:var(--cb);display:flex;align-items:flex-start}
+.lanes .cell{padding:.55rem .55rem;border-top:1px solid var(--line);border-left:1px dashed var(--line);display:flex;flex-direction:column;gap:.4rem;min-width:0}
+.step{border:1px solid var(--c);background:var(--cb);border-radius:6px;padding:.35rem .5rem;font-size:.78rem;line-height:1.35;display:flex;gap:.4rem}
+.step b{font-family:var(--f-mono);font-size:.7rem;color:var(--c);flex:none;min-width:1.4rem}
+.step span{min-width:0}
+.step.loop{border-style:dashed}
+
+.phase{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:1.4rem 1.5rem;display:flex;flex-direction:column;gap:1.2rem}
+.phase-head{display:flex;gap:1rem;align-items:baseline;flex-wrap:wrap}
+.phase-head .letter{font-family:var(--f-display);font-size:2rem;color:var(--faint);line-height:1}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem}
+.box{border:1px solid var(--line);border-top:3px solid var(--c);border-radius:var(--r);padding:.85rem 1rem;display:flex;flex-direction:column;gap:.5rem;min-width:0;background:var(--panel)}
+.box h3{font-size:.98rem}
+.box ul{margin:0;padding-left:1.1rem;display:flex;flex-direction:column;gap:.25rem;font-size:.88rem}
+.box p{font-size:.88rem;color:var(--soft)}
+.box .file{font-family:var(--f-mono);font-size:.72rem;color:var(--faint)}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:.25rem .8rem;font-size:.86rem;margin:0}
+.kv dt{font-family:var(--f-mono);font-size:.78rem;color:var(--c);font-weight:500}
+.kv dd{margin:0;color:var(--soft)}
+
+.rail{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,.62fr);gap:.2rem 1.2rem}
+.rail .st{position:relative;padding:.7rem .9rem .7rem 3.1rem;border:1px solid var(--line);border-left:4px solid var(--c);border-radius:var(--r);background:var(--panel);display:flex;flex-direction:column;gap:.3rem;min-width:0}
+.rail .st .n{position:absolute;left:.7rem;top:.7rem;width:1.7rem;height:1.7rem;border-radius:50%;background:var(--c);color:var(--panel);font-family:var(--f-mono);font-size:.74rem;display:grid;place-items:center;font-weight:500}
+.rail .st h4{margin:0;font-size:.93rem;font-weight:600}
+.rail .st p,.rail .st li{font-size:.85rem;color:var(--soft)}
+.rail .st ul{margin:0;padding-left:1.05rem}
+.rail .side{font-size:.8rem;color:var(--soft);border-left:2px dashed var(--line2);padding:.55rem .8rem;align-self:stretch;display:flex;flex-direction:column;justify-content:center;gap:.25rem;min-width:0}
+.rail .side.fail{border-left-color:var(--bad)}
+.rail .side.fail strong{color:var(--bad)}
+.rail .side.ok strong{color:var(--good)}
+.rail .gap{height:.9rem;grid-column:1;margin-left:1.55rem;border-left:2px solid var(--line2)}
+.loopband{border:1.5px dashed var(--line2);border-radius:12px;padding:1rem;display:flex;flex-direction:column;gap:.2rem}
+.loopband>.lbl{font-family:var(--f-mono);font-size:.72rem;color:var(--faint);letter-spacing:.05em;text-transform:uppercase;margin-bottom:.6rem}
+
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r)}
+table{border-collapse:collapse;width:100%;font-size:.86rem;background:var(--panel)}
+th,td{text-align:left;padding:.55rem .75rem;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--sunken);font-weight:600;font-size:.8rem}
+tr:last-child td{border-bottom:0}
+td:first-child{white-space:nowrap}
+.pill{display:inline-block;font-family:var(--f-mono);font-size:.66rem;padding:.08rem .45rem;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.pill.block{color:var(--bad)} .pill.fix{color:var(--good)}
+
+.decisions{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:1rem}
+.dec{border:1px solid var(--line);border-radius:var(--r);padding:.9rem 1rem;display:flex;flex-direction:column;gap:.45rem;background:var(--panel)}
+.dec .k{font-family:var(--f-mono);font-weight:500;font-size:.95rem}
+.dec .ui{font-size:.78rem;color:var(--human)}
+.dec ol{margin:0;padding-left:1.15rem;font-size:.85rem;color:var(--soft);display:flex;flex-direction:column;gap:.2rem}
+
+.humans{counter-reset:h;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:.9rem}
+.hum{counter-increment:h;border:1px solid var(--line);border-left:4px solid var(--human);border-radius:var(--r);padding:.8rem 1rem .8rem 3rem;position:relative;background:var(--panel);display:flex;flex-direction:column;gap:.3rem}
+.hum::before{content:counter(h);position:absolute;left:.85rem;top:.75rem;font-family:var(--f-display);font-size:1.35rem;color:var(--human)}
+.hum h3{font-size:.95rem}
+.hum p{font-size:.86rem;color:var(--soft)}
+
+.onion{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.4rem;align-items:center}
+.ring{border:2px solid var(--c);border-radius:16px;padding:.8rem 1rem 1rem;display:flex;flex-direction:column;gap:.7rem;background:var(--cb)}
+.ring>.rl{font-size:.82rem;font-weight:600;color:var(--c)}
+.ring>.rl small{font-weight:400;color:var(--soft);display:block}
+.ring .ring{background:var(--panel)}
+
+.agents{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem}
+.ag{border:1px solid var(--line);border-top:4px solid var(--agent);border-radius:var(--r);padding:1rem;display:flex;flex-direction:column;gap:.55rem;background:var(--panel);min-width:0}
+.ag h3{font-family:var(--f-display);font-weight:400;font-size:1.35rem}
+.ag .model{font-family:var(--f-mono);font-size:.75rem;color:var(--agent)}
+.ag .sub{font-size:.75rem;font-family:var(--f-mono);color:var(--faint);text-transform:uppercase;letter-spacing:.06em;margin-top:.3rem}
+.ag ul{margin:0;padding-left:1.05rem;font-size:.85rem;color:var(--soft);display:flex;flex-direction:column;gap:.15rem}
+.ag p{font-size:.86rem;color:var(--soft)}
+
+footer{border-top:1px solid var(--line);padding-top:1.4rem;font-size:.86rem;color:var(--soft);display:flex;flex-direction:column;gap:.5rem;max-width:90ch}
+
+@media (max-width:760px){
+  h1{font-size:1.9rem}
+  .rail{grid-template-columns:1fr}
+  .rail .side{margin-left:1.4rem}
+  .rail .gap{display:none}
+  .onion{grid-template-columns:1fr}
+  .phase{padding:1rem}
+  .kv{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+
+<header style="display:flex;flex-direction:column;gap:.8rem">
+  <div class="eyebrow">stack-agents-michele · as of 22 October 2026 · commit 1641969</div>
+  <h1>How the pipeline works today</h1>
+  <p class="lede">From a person's request to a validated STACK question merged into the bank. Each step is coloured by who does it: a person, an AI agent, deterministic code, the STACK engine, or GitHub. Rebuilt from today's code, not from the documentation (<code>docs/architecture.html</code> was last updated on 2 October).</p>
+  <p class="note" id="summary-link">Short on time? <a href="https://claude.ai/artifact/SPqPnsQNt6GSjuUZpoN6tn" target="_blank" rel="noopener">Read the one-page summary first →</a> · For everything around the pipeline (the screens, the server, the other ways in): <a href="https://claude.ai/artifact/8CF32FDq4pVrkRMt4GRxG4" target="_blank" rel="noopener">the whole system map →</a></p>
+  <div class="legend" role="group" aria-label="Highlight one kind of step">
+    <button class="t human" data-f="human" aria-pressed="false"><span class="sw"></span>Person</button>
+    <button class="t agent" data-f="agent" aria-pressed="false"><span class="sw"></span>AI agent (a model call)</button>
+    <button class="t code" data-f="code" aria-pressed="false"><span class="sw"></span>Deterministic code</button>
+    <button class="t stack" data-f="stack" aria-pressed="false"><span class="sw"></span>STACK engine (STACK-API)</button>
+    <button class="t git" data-f="git" aria-pressed="false"><span class="sw"></span>GitHub / bank</button>
+    <span class="note" style="font-size:.8rem">Click a colour to highlight only those steps across the page.</span>
+  </div>
+</header>
+
+<!-- ============ OVERVIEW ============ -->
+<section>
+  <header>
+    <div class="eyebrow">Overview</div>
+    <h2>Five phases, five lanes</h2>
+    <p class="note">Follow the numbers. Columns are the phases of a sitting, rows are who acts. Dashed steps are loops: the inner build loop (at most 3 rounds) and the outer review → new build loop (no limit; the person decides).</p>
+  </header>
+  <div class="scroll">
+  <div class="lanes">
+    <div class="ph" style="background:var(--panel)"></div>
+    <div class="ph">A · Request<small>Concierge</small></div>
+    <div class="ph">B · Plan<small>Planner</small></div>
+    <div class="ph">C · Build<small>Retriever + Author + checks</small></div>
+    <div class="ph">D · Review<small>Planner as critic</small></div>
+    <div class="ph">E · Decision<small>and what the code does</small></div>
+
+    <div class="lh t human">Person</div>
+    <div class="cell"><div class="step t human dim-able"><b>1</b><span>Asks in the chat: a new question, an edit, something about the bank</span></div><div class="step t human dim-able"><b>3</b><span>Explicitly asks for an issue / branch (nothing is created otherwise)</span></div></div>
+    <div class="cell"><div class="step t human dim-able"><b>7</b><span>Discusses the plan; can edit the plan file by hand</span></div><div class="step t human dim-able"><b>8</b><span>Approves the plan (or types "start")</span></div></div>
+    <div class="cell"><div class="step t human dim-able"><b>·</b><span>Usually nothing. A pause only if the Planner has just switched the Author on/off. Can press Stop.</span></div></div>
+    <div class="cell"><div class="step t human dim-able"><b>20</b><span>Reads the review, tries the question in the preview, confirms each qtest observation</span></div></div>
+    <div class="cell"><div class="step t human dim-able"><b>22</b><span>Decides: Add to bank / asks for changes / Keep / Discard</span></div></div>
+
+    <div class="lh t agent">AI agents</div>
+    <div class="cell"><div class="step t agent dim-able"><b>2</b><span>Concierge looks through the bank (survey, descriptions, issues)</span></div><div class="step t agent dim-able"><b>4</b><span>Concierge opens or uses the issue and hands the branch to the Planner</span></div></div>
+    <div class="cell"><div class="step t agent dim-able"><b>6</b><span>Planner drafts a full plan early, then refines it</span></div><div class="step t agent dim-able"><b>9</b><span><code>finalize_plan</code></span></div></div>
+    <div class="cell"><div class="step t agent dim-able"><b>11</b><span>Retriever picks the STACK cheat-sheets</span></div><div class="step t agent dim-able loop"><b>12</b><span>Author writes the fields (or a diff)</span></div></div>
+    <div class="cell"><div class="step t agent dim-able"><b>19</b><span>Planner reviews as a critic: 6 checks, <code>try_answer</code>, <code>show_question</code></span></div></div>
+    <div class="cell"><div class="step t agent dim-able"><b>23</b><span>Planner calls <code>submit_review_decision</code></span></div><div class="step t agent dim-able"><b>26</b><span>Back to the Concierge with a report</span></div></div>
+
+    <div class="lh t code">Code</div>
+    <div class="cell"><div class="step t code dim-able"><b>·</b><span>The bank is picked from a fixed list (<code>question_banks.json</code>)</span></div></div>
+    <div class="cell"><div class="step t code dim-able"><b>·</b><span>Before every turn, re-reads the branch and the plan file (BRANCH / PLAN UPDATE)</span></div></div>
+    <div class="cell"><div class="step t code dim-able loop"><b>13</b><span>Forbidden names fixed automatically</span></div><div class="step t code dim-able loop"><b>14</b><span>Local checks + XML assembly</span></div><div class="step t code dim-able"><b>17</b><span>Summary for the review</span></div></div>
+    <div class="cell"><div class="step t code dim-able"><b>·</b><span>Refuses APPROVE if the build failed or a verdict is missing</span></div></div>
+    <div class="cell"><div class="step t code dim-able"><b>24</b><span>Writes confirmed qtests, translations, final description</span></div><div class="step t code dim-able loop"><b>·</b><span>REJECT → a new build round (back to step 11)</span></div></div>
+
+    <div class="lh t stack">STACK engine</div>
+    <div class="cell"></div>
+    <div class="cell"></div>
+    <div class="cell"><div class="step t stack dim-able loop"><b>15</b><span><code>/render</code> for unknown functions; <code>/test</code> to observe the qtests</span></div><div class="step t stack dim-able loop"><b>16</b><span>Full check on 10 variants</span></div></div>
+    <div class="cell"><div class="step t stack dim-able"><b>·</b><span><code>/test</code> and <code>/render</code> for the review tools and the preview</span></div></div>
+    <div class="cell"></div>
+
+    <div class="lh t git">GitHub / bank</div>
+    <div class="cell"><div class="step t git dim-able"><b>5</b><span>Issue + branch <code>question-edit/…</code> + PR opened at once</span></div></div>
+    <div class="cell"><div class="step t git dim-able"><b>10</b><span>Plan committed as "plan locked"</span></div></div>
+    <div class="cell"><div class="step t git dim-able"><b>18</b><span>One commit per round (import-safe XML + log); PR updated on a pass</span></div></div>
+    <div class="cell"><div class="step t git dim-able"><b>21</b><span>A person's hand edit becomes a "Human edit" commit</span></div></div>
+    <div class="cell"><div class="step t git dim-able"><b>25</b><span>PR merged → <code>main</code>; the issue closes through "Closes #N"</span></div></div>
+  </div>
+  </div>
+</section>
+
+<!-- ============ GRAPH ============ -->
+<section>
+  <header>
+    <div class="eyebrow">The pipeline as a graph</div>
+    <h2>Every piece, and what passes between them</h2>
+    <p class="note">56 pieces, 56 connections. Columns are who acts, bands are the phases. Click a box to see what it does, the file that holds it and what it connects to; the rest fades. Solid arrow: a step. Dashed red: a failure or a way back. Dotted grey: context the piece reads (instructions, rules, logs).</p>
+  </header>
+  <div data-graph="pipeline"></div>
+</section>
+
+<!-- ============ PHASE A ============ -->
+<section class="phase">
+  <div class="phase-head"><span class="letter">A</span><div><div class="eyebrow">Phase A · Request</div><h2>The Concierge: where every sitting starts</h2></div></div>
+  <p class="note">The Concierge answers questions about the banks, writes issues and reserves the branches that will close them, then hands one branch to the Planner. It never designs or judges question content. The person comes back to it after each question, with the same history plus a report of what happened.</p>
+  <div class="cols">
+    <div class="box t agent dim-able">
+      <span class="tag">Agent · Concierge</span>
+      <h3>What it can do (tools)</h3>
+      <ul>
+        <li><b>Look:</b> <code>survey_bank</code> (questions, open sessions and issues in one call), <code>read_question_description</code>, <code>read_question_file</code>, <code>read_question_metadata</code>, <code>view_issue</code>, <code>list_repo_files</code>, <code>read_repo_file</code>, <code>read_material</code></li>
+        <li><b>Show:</b> <code>preview_question</code> (opens the preview for the person; tells the agent nothing), <code>export_to_moodle</code> (writes an importable file)</li>
+        <li><b>Work:</b> <code>create_or_use_issue</code>, <code>edit_issue</code>, <code>start_work_on_question</code> (the handoff), <code>finish_session</code></li>
+        <li><b>Admin</b> (only on an explicit request, straight to main): <code>write_repo_file</code>, <code>delete_repo_file</code>, <code>create_repo_branch</code>, <code>delete_repo_branch</code>, <code>merge_branch_to_main</code></li>
+        <li><b>Rules and reports:</b> <code>remember_rule</code>, <code>read_rules</code>, <code>edit_instructions</code>, <code>report_problem</code></li>
+      </ul>
+      <span class="file">agents/concierge.py · definitions/agents/concierge/ (1_job, 2_talk, 3_remembering_and_reporting)</span>
+    </div>
+    <div class="box t code dim-able">
+      <span class="tag">Code · planned_authoring.py</span>
+      <h3>What happens when the person asks for an issue</h3>
+      <ul>
+        <li><code>_execute_issue_action</code> creates the issue (or uses an existing one); the person's attachments go into its body or a comment.</li>
+        <li>For each question named, <code>reserve_branch_for_issue</code>: a stub for a new one, a reserved branch for an edit.</li>
+        <li>A PR is opened at once: "New question: …" or "Edit: …". Its body ends with "Closes #N." when there is a single branch, otherwise "Part of #N.".</li>
+        <li>The handoff to the Planner carries: mode, bank, path, branch, the person's language. A branch that doesn't exist on GitHub is refused, and the real one is named.</li>
+      </ul>
+    </div>
+    <div class="box t human dim-able">
+      <span class="tag">Person · other ways in</span>
+      <h3>Skipping the Concierge</h3>
+      <ul>
+        <li><b>New question</b> in the web app: straight to the Planner, no issue (<code>new_question.py</code>).</li>
+        <li><b>Requests → Start working</b>: assigns the person and reserves the branch for an existing issue (<code>bank_requests.py</code>).</li>
+        <li><b>Navigation row</b> (bank / question / version): picking only previews and sends nothing. The agent learns what the person is looking at with their next message. Only the Concierge↔Planner switch travels as a request.</li>
+      </ul>
+      <p><b>Standing rule (29/09):</b> no issue, branch or PR unless asked. Looking at or selecting a question is not asking.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PHASE B ============ -->
+<section class="phase">
+  <div class="phase-head"><span class="letter">B</span><div><div class="eyebrow">Phase B · Plan</div><h2>The Planner writes the plan with the person</h2></div></div>
+  <p class="note">The Planner is the teaching expert: it decides what the question must do, not how to build it in STACK. Its plan must be something the Author can carry out without deciding anything.</p>
+  <div class="cols">
+    <div class="box t code dim-able">
+      <span class="tag">Code · what the Planner is given</span>
+      <ul>
+        <li>The issue and its parent issue, always at the end of its instructions (<code>issue_context</code>).</li>
+        <li>The XML, history and plan file from the branch.</li>
+        <li>A different opening message for a new question, an edit, or a resumed session.</li>
+        <li>Before <b>every</b> turn it re-reads the branch and the plan file: if someone changed them, a BRANCH UPDATE or PLAN UPDATE block is added.</li>
+        <li>The rules from every layer (see "The onion").</li>
+      </ul>
+    </div>
+    <div class="box t agent dim-able">
+      <span class="tag">Agent · the plan</span>
+      <dl class="kv t agent">
+        <dt>GOAL</dt><dd>what it tests (non-negotiable)</dd>
+        <dt>STRUCTURE</dt><dd>one part or numbered parts (non-negotiable)</dd>
+        <dt>RANDOMIZATION</dt><dd>dimensions and ranges</dd>
+        <dt>ANSWER TESTS</dt><dd>per part, what to check; a named STACK test only if the person asks</dd>
+        <dt>FEEDBACK</dt><dd>what a wrong answer is told; worked solution; <b>1–2 likely mistakes per part written as the wrong answer itself</b> (e.g. <code>(n-1)^2</code>), with score and hint</dd>
+        <dt>PRT/QTEST SUGG.</dt><dd>extra tests explicitly asked for</dd>
+        <dt>REFERENCE POINTERS</dt><dd>sheets suggested to the Retriever</dd>
+        <dt>ADDITIONAL LANG.</dt><dd>languages, added only after approval</dd>
+      </dl>
+    </div>
+    <div class="box t agent dim-able">
+      <span class="tag">Agent · planning tools</span>
+      <ul>
+        <li><code>save_plan_draft</code>: saves the plan file on the branch without ending the chat.</li>
+        <li><code>finalize_plan</code>: locks the plan and starts the build; can carry a settings change (Author on/off) only if the person agreed to it.</li>
+        <li><code>abandon_session</code>.</li>
+        <li><code>read_reference_file</code>, <code>read_issue</code>, <code>read_material</code>, <code>search_materials</code>.</li>
+        <li><code>remember_rule</code>, <code>edit_instructions</code>, <code>report_problem</code>.</li>
+      </ul>
+      <p>The same tool list in planning and review (so the cache holds); each phase refuses the other phase's tools.</p>
+    </div>
+    <div class="box t human dim-able">
+      <span class="tag">Person</span>
+      <ul>
+        <li>Discusses, corrects, approves. Approval is read from meaning; typing "start" forces it.</li>
+        <li>Can edit the plan file by hand from the first saved draft (the plan editor in the web app). If the Planner tries to save over an edit it hasn't seen: <code>PlanChangedMeanwhile</code>, refused.</li>
+      </ul>
+    </div>
+    <div class="box t git dim-able">
+      <span class="tag">GitHub</span>
+      <p>The plan is <b>one text file per question</b> on the branch (<code>X_description.md</code>). <code>finalize_plan</code> commits it labelled "plan locked". On approval it is replaced by the final description.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PHASE C ============ -->
+<section class="phase">
+  <div class="phase-head"><span class="letter">C</span><div><div class="eyebrow">Phase C · Build</div><h2>One build round, step by step</h2></div></div>
+  <p class="note">Nothing is written to GitHub during the build: everything stays in memory, and there is one commit at the end of the round. On the left, the steps in order; on the right, what happens when a step fails.</p>
+
+  <div class="loopband">
+    <div class="lbl">Before the round · retrieved_authoring.build_question</div>
+    <div class="rail">
+      <div class="st t code dim-able"><span class="n">0</span><h4>Preparation</h4>
+        <ul>
+          <li>If the Planner changed the settings, a pause for confirmation. If the plan was edited by hand, the file wins and a new "plan locked" is committed.</li>
+          <li>Reads the current draft from the branch (<code>session_draft.read_current_draft</code>): XML → fields. A new question = empty fields.</li>
+          <li><b>Author switched off?</b> Then no models: the existing draft is only re-checked.</li>
+        </ul></div>
+      <div class="side">The Author's instruction: the Planner's <code>feedback_to_author</code>, or a default "Write…" / "Revise…".</div>
+      <div class="gap"></div><div></div>
+      <div class="st t agent dim-able"><span class="n">1</span><h4>The Retriever picks the sheets</h4>
+        <p>From the plan it works out which STACK constructs are needed (input types, answer tests, blocks) and calls <code>select_sheets</code>. The sheets are pasted word for word, without their front matter. Skipped if the plan and suggestions are the same as last round.</p></div>
+      <div class="side">Default model: Haiku 5.5, low effort. No rule layers.</div>
+      <div class="gap"></div><div></div>
+      <div class="st t code dim-able"><span class="n">2</span><h4>Answer-test entries next to the plan</h4>
+        <p><code>plan_answer_tests</code>: for each test named in ANSWER TESTS, its sheet entry goes into the Author's task, next to the plan, and is taken out of the pasted sheets so it isn't sent twice.</p></div>
+      <div></div>
+    </div>
+  </div>
+
+  <div class="loopband">
+    <div class="lbl">The round · authoring_loop.propose_and_validate_question · at most 3 rounds</div>
+    <div class="rail">
+      <div class="st t agent dim-able"><span class="n">3</span><h4>The Author writes the question as fields</h4>
+        <p>Never XML: it writes the fields (text, variables, inputs, PRTs, qtests) or a JSON diff on the existing fields, plus any <code>DEVIATIONS:</code> from the plan. It can read documentation (<code>read_reference_file</code>) and the issue (<code>read_issue</code>). Round 1's sheets stay in the cached block, unchanged, for every round.</p></div>
+      <div class="side">Model: Sonnet 5.5, low effort. Instructions ~12,950 characters (cap 13,000). Gets the rule layers.</div>
+      <div class="gap"></div><div></div>
+      <div class="st t code dim-able"><span class="n">4</span><h4>Reading the reply</h4>
+        <p>It must be a fields block or a valid diff; an empty diff when there is an error to fix is refused; the diff is applied (<code>edit_apply</code>), and a piece that can't be found comes back with the nearest matching text.</p></div>
+      <div class="side fail"><strong>Fails →</strong> the Author is asked again <b>once, for free</b>, in the same round. A second failure uses up the round.</div>
+      <div class="gap"></div><div></div>
+      <div class="st t code dim-able"><span class="n">5</span><h4>Forbidden names fixed automatically</h4>
+        <p><code>forbidden_names</code> fixes them where the fix is exact: a variable with a forbidden name renamed everywhere (<code>key</code> → <code>key_1</code>), <code>random(</code> → <code>rand(</code>, <code>stack_include_contrib</code> → <code>stack_include("contribl://…")</code>. The list comes from STACK's source (the security map: 486 functions + 307 variables).</p></div>
+      <div class="side ok"><strong>Doesn't block.</strong> Each fix goes into the deviations the review reads, and is told to the Author if there is another round.</div>
+      <div class="gap"></div><div></div>
+      <div class="st t code dim-able"><span class="n">6</span><h4>Local checks + XML assembly</h4>
+        <p>A set of checks with no model and no engine (table below), then <code>question_assembler</code> builds the XML from the fields: CDATA, <code>forbidfloat 0</code> where needed, PRTs and qtests expanded from their specs.</p></div>
+      <div class="side fail"><strong>Fails →</strong> same as step 4: one free retry, then the round is lost. No STACK-API call is spent.</div>
+      <div class="gap"></div><div></div>
+      <div class="st t stack dim-able"><span class="n">7</span><h4>Functions that don't exist</h4>
+        <p><code>unknown_functions</code>: one <code>/render</code> asks Maxima (<code>fboundp</code>) about every name the question calls and doesn't define. Runs only if everything else is clean.</p></div>
+      <div class="side fail"><strong>Found →</strong> a local problem, the Author retries. If the engine can't answer, it says nothing.</div>
+      <div class="gap"></div><div></div>
+      <div class="st t stack dim-able"><span class="n">8</span><h4>Observing the qtests (new on 21/10)</h4>
+        <p><code>qtest_observation.observe_qtests</code>, one <code>/test</code> on 10 variants. The code tries by itself:</p>
+        <ul>
+          <li>every input at its model answer (by type: the correct option, the Parsons blocks…);</li>
+          <li>the model answer expanded, factored, simplified, and 0;</li>
+          <li>every variable a node compares the input with (the mistakes the plan names);</li>
+          <li>the Author's cases written without EXPECT.</li>
+        </ul>
+        <p>An outcome that is the same on every variant becomes a qtest. One that changes with the variant is not kept and goes to the review.</p></div>
+      <div class="side fail"><strong>The model answers don't get full marks on every variant →</strong> the round fails with what the engine saw, before the STACK check.</div>
+      <div class="gap"></div><div></div>
+      <div class="st t stack dim-able"><span class="n">9</span><h4>The full STACK check</h4>
+        <ul>
+          <li>Before sending: HTML with no CDATA around it → blocks.</li>
+          <li><code>/render</code> on one seed: CAS text left unevaluated (<code>{@</code>) → blocks.</li>
+          <li><code>/test</code> on seeds 1–10 if the question is randomised (in groups, up to 4 in parallel). A failed case is re-run on its own before it counts.</li>
+          <li><b>Blocking:</b> a full-marks expectation not met, or unreadable. <b>Not blocking:</b> every other difference becomes an "observation" for the review.</li>
+          <li>Then: a syntax hint that is itself the right answer → blocks (one more <code>/test</code>).</li>
+        </ul>
+        <p>Every round writes one row to <code>experiments/api_check_log.csv</code>.</p></div>
+      <div class="side fail"><strong>Fails →</strong> the engine's exact message goes back to the Author for the next round, and the <b>Retriever runs again in fix mode</b>: new sheets arrive in that round's message, next to the error.<br><strong>Same error twice in a row →</strong> stops (<code>stuck_error</code>).<br><strong>Engine unreachable →</strong> stops (<code>api_unreachable</code>).<br><strong>3 rounds used up →</strong> <code>author_failed</code>, with the last draft.</div>
+      <div class="gap"></div><div></div>
+      <div class="st t code dim-able"><span class="n">10</span><h4>The result and the summary</h4>
+        <p>A <code>BuildResult</code>: passed or not, why it stopped, rounds used, sheets picked, deviations, every round's error word for word, observations, the table of answers tried (plus the PRT routes no test reaches). <code>summarize_build_result</code> turns it into the Planner's message.</p></div>
+      <div class="side ok"><strong>Passed →</strong> on to the review.</div>
+      <div class="gap"></div><div></div>
+      <div class="st t git dim-able"><span class="n">11</span><h4>One commit on the branch</h4>
+        <p><code>commit_build_result</code>: the XML goes through <code>make_import_safe</code> (every element written out, never compact), plus an "author" log entry with the outcome, sheets and deviations. On a pass the PR is updated with the plan. The bank's pre-commit hook refuses compact XML anyway.</p></div>
+      <div class="side">A failed build is committed too and goes to review: the person decides whether to retry, revise the plan, or stop.</div>
+    </div>
+  </div>
+
+  <h3>The local checks of step 6 (all blocking; none costs a model call or the engine)</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Check</th><th>Module</th><th>What it catches</th><th>Outcome</th></tr></thead>
+    <tbody>
+      <tr><td>Fields</td><td><code>author_fields</code></td><td>unknown headers, missing text or variables, no input, duplicate inputs, an input with no TYPE / TANS / ANSWERTEST</td><td><span class="pill block">blocks</span></td></tr>
+      <tr><td>Scope</td><td><code>author_scope_check</code></td><td>stray XML tags, an input with no PRT, no QTEST, <code>[[feedback:X]]</code> naming a missing PRT, a node with no description, hidden feedback, misspelt <code>[[elseif]]</code>/<code>[[endif]]</code></td><td><span class="pill block">blocks</span></td></tr>
+      <tr><td>Forbidden names</td><td><code>forbidden_names</code></td><td>forbidden names left after the automatic fixes, with the usual alternative</td><td><span class="pill fix">fixes</span> <span class="pill block">or blocks</span></td></tr>
+      <tr><td>Argument count</td><td><code>call_arity</code></td><td>a STACK function called with the wrong number of arguments (842 signatures read from STACK's Maxima files)</td><td><span class="pill block">blocks</span></td></tr>
+      <tr><td>Integration constant</td><td><code>integration_constant</code></td><td>an Int node whose model answer has no <code>+c</code> (unless NOCONST)</td><td><span class="pill block">blocks</span></td></tr>
+      <tr><td>Answer tests</td><td><code>answer_tests</code></td><td>an unknown test (41 known), required options missing, over 255 characters</td><td><span class="pill block">blocks</span></td></tr>
+      <tr><td>Scores</td><td><code>prt_score_problems</code></td><td>a branch that ends the tree with no score; no route reaches full marks</td><td><span class="pill block">blocks</span></td></tr>
+      <tr><td>PRTs and qtests</td><td><code>prt_qtest_format</code></td><td>non-numeric TRUENEXT, missing TANS, a jump to a missing node, an EXPECT that can never pass</td><td><span class="pill block">blocks</span></td></tr>
+      <tr><td>Assembly</td><td><code>question_assembler</code></td><td>wraps in CDATA, adds <code>forbidfloat 0</code> to inputs with numerical tests</td><td><span class="pill fix">fixes silently</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============ PHASE D ============ -->
+<section class="phase">
+  <div class="phase-head"><span class="letter">D</span><div><div class="eyebrow">Phase D · Review</div><h2>The Planner reviews as a critic, the person decides</h2></div></div>
+  <p class="note">A fresh conversation that starts with "The approved plan was built…". The "critic" paragraph was adopted today: on the review bench Grok finds 6.5 of 9 known defects instead of 3.3; Sonnet 4.0 instead of 3.7.</p>
+  <div class="cols">
+    <div class="box t code dim-able">
+      <span class="tag">Code · what reaches the Planner</span>
+      <ul>
+        <li>Outcome: SUCCEEDED or FAILED, with the engine's error for every failed round.</li>
+        <li>Numbered qtest observations (open questions).</li>
+        <li>Each PRT's score routes.</li>
+        <li>What the student sees before answering (syntax hints, Parsons blocks).</li>
+        <li>The build's table of answers tried.</li>
+        <li>The draft XML and the Author's deviations (including the name fixes).</li>
+      </ul>
+    </div>
+    <div class="box t agent dim-able">
+      <span class="tag">Agent · six checks, one at a time</span>
+      <ol style="margin:0;padding-left:1.1rem;font-size:.88rem;display:flex;flex-direction:column;gap:.2rem">
+        <li><b>The tests</b> of each node against the plan: a choice the person made, changed silently, goes back.</li>
+        <li><b>What the student sees</b>: nothing that gives the answer away.</li>
+        <li><b>The answers tried</b>: another correct form keeps its marks; each named mistake ends where the plan says; an outcome that changes with the variant is worth asking about.</li>
+        <li><b>The score table</b>: a recognised mistake scores less than 1; every mistake route is reached.</li>
+        <li><b>Maths and display</b> (<code>show_question</code>).</li>
+        <li><b>House rules and FEEDBACK</b>: follow-through scores 1, no branch that loses marks is silent, no hint is the answer.</li>
+      </ol>
+    </div>
+    <div class="box t stack dim-able">
+      <span class="tag">Engine · review tools</span>
+      <ul>
+        <li><code>try_answer(answers, seed)</code>: grades answers on the engine; for each PRT the score, penalty and the branch it ended on.</li>
+        <li><code>show_question(seed)</code>: the rendered text and worked solution.</li>
+      </ul>
+      <p>The Planner must check with these two before stating how the draft grades or shows something. No model calls, only the engine.</p>
+    </div>
+    <div class="box t human dim-able">
+      <span class="tag">Person</span>
+      <ul>
+        <li>Tries the question in the interactive preview (real inputs, a Submit that grades).</li>
+        <li>For each qtest observation: "intended" (the outcome is what they want) or "bug". APPROVE and REJECT need every verdict.</li>
+        <li>Can edit the question by hand in the editor (laid out like Moodle's form): it becomes a "Human edit" commit; the Planner sees it as a BRANCH UPDATE, the Author reads it as the new draft next round.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PHASE E ============ -->
+<section class="phase">
+  <div class="phase-head"><span class="letter">E</span><div><div class="eyebrow">Phase E · Decision</div><h2>Four decisions, and what the code does for each</h2></div></div>
+  <p class="note">A decision exists only through <code>submit_review_decision</code>. In the web app only the <b>Add to bank</b> button approves; asking for changes is always a chat message. After any decision the person goes back to the Concierge.</p>
+  <div class="decisions">
+    <div class="dec t git dim-able"><span class="k" style="color:var(--good)">APPROVE</span><span class="ui">button: Add to bank</span>
+      <ol><li>The code refuses if the build didn't pass (it becomes REJECT), a verdict is missing, or a verdict is "bug".</li><li>"Intended" observations become qtests in the XML (<code>qtest_confirm</code>), committed.</li><li>If the plan asked for other languages: a translation pass (<code>multilingual_pass</code>, reuses the build) and a second review.</li><li>The final description replaces the plan in its file.</li><li>The PR is merged into main; the issue closes through "Closes #N".</li></ol></div>
+    <div class="dec t code dim-able"><span class="k" style="color:var(--code)">REJECT</span><span class="ui">in the chat: "retry with…"</span>
+      <ol><li><code>feedback_to_author</code> + the "bug" observations, word for word, become the next round's instruction.</li><li>If the plan changed, a new "plan locked" commit.</li><li>If the draft isn't kept, a commit puts back the original content.</li><li>Back to phase C. <b>No limit</b>: the person decides.</li></ol></div>
+    <div class="dec t human dim-able"><span class="k" style="color:var(--human)">PAUSE</span><span class="ui">button: Keep</span>
+      <ol><li>Nothing is touched: branch and PR stay open.</li><li>The Concierge will offer to resume it later.</li></ol></div>
+    <div class="dec t git dim-able"><span class="k" style="color:var(--bad)">ABANDON</span><span class="ui">button: Discard</span>
+      <ol><li>Asks: delete the branch?</li><li>If not, a commit puts back the content from before the sitting.</li><li>The PR is closed; the branch deleted if yes.</li></ol></div>
+  </div>
+</section>
+
+<!-- ============ PEOPLE ============ -->
+<section>
+  <header>
+    <div class="eyebrow">Human steps</div>
+    <h2>Where a person steps in, in order</h2>
+    <p class="note">The first five happen inside a sitting; the others can be done at any time, and reach the agents on their next turn.</p>
+  </header>
+  <div class="humans">
+    <div class="hum t human dim-able"><h3>Ask the Concierge</h3><p>And explicitly ask for an issue or a reserved branch. Alternatives: New question, Requests → Start working.</p></div>
+    <div class="hum t human dim-able"><h3>Discuss and approve the plan</h3><p>In the chat, or by editing the plan file by hand: the build follows the file.</p></div>
+    <div class="hum t human dim-able"><h3>Confirm a settings change</h3><p>A pause before a round, only if the Planner has just switched the Author on or off (with the person's agreement).</p></div>
+    <div class="hum t human dim-able"><h3>Review and decide</h3><p>Interactive preview, a verdict for each qtest observation, then Add to bank / Keep / Discard, or a request for changes.</p></div>
+    <div class="hum t human dim-able"><h3>Edit the question by hand</h3><p>An editor laid out like Moodle's form → a "Human edit" commit. If the question has no open branch, one is created off main, with no issue.</p></div>
+    <div class="hum t human dim-able"><h3>Rules (Rules page or the chat)</h3><p>"Remember that…" → <code>remember_rule</code>, with Undo in the chat. A bank rule becomes a PR on the <code>bank-rules/&lt;login&gt;</code> branch; it can't come from an agent's guess.</p></div>
+    <div class="hum t human dim-able"><h3>The Agents page</h3><p>A personal copy of any part of an agent's instructions (in <code>my_agents/</code>). A blank part = switched off; an identical copy = deleted; Reset brings back the default. Agents can change it too, only when asked, with Undo.</p></div>
+    <div class="hum t human dim-able"><h3>Settings</h3><p>Model and effort per agent, cache time (5 min / 1 h), from the UI or with <code>/model</code>, <code>/effort</code>, <code>/agent</code>, <code>/cache</code>. They apply from the next turn. Only the Author can be switched off.</p></div>
+    <div class="hum t human dim-able"><h3>Reports to the project</h3><p>Settings → Reports: <code>auto</code> / <code>ask</code> / <code>off</code>. The one exception to "nothing unless asked" (see Infrastructure).</p></div>
+    <div class="hum t human dim-able"><h3>Stop</h3><p>Stops the run at safe points (before a call, during streaming, while waiting). Work already committed stays on the branch with its PR open.</p></div>
+  </div>
+</section>
+
+<!-- ============ ONION ============ -->
+<section>
+  <header>
+    <div class="eyebrow">The onion of rules (issue #13)</div>
+    <h2>How an agent's instructions are put together</h2>
+    <p class="note"><code>definitions.agent_prompt</code> takes the numbered parts in order (a personal copy replaces the default, blank parts disappear, <code>{…}</code> placeholders are filled by code). Then <code>rules.with_rules</code> adds "Rules from other layers" with the non-empty layers, in the order the person chose: the last one wins. With two or more layers, the agent asks the first time two layers disagree.</p>
+  </header>
+  <div class="onion">
+    <div class="ring t agent">
+      <div class="rl">The agent's instructions<small>definitions/agents/&lt;agent&gt;/n_name.md, or the copy in my_agents/</small></div>
+      <div class="ring t git">
+        <div class="rl">This bank's rules<small>bank_rules.md on the bank's main; changed through a PR</small></div>
+        <div class="ring t human">
+          <div class="rl">My rules<small>my_rules.md, for every bank</small></div>
+          <div class="ring t human">
+            <div class="rl">My rules for this bank<small>my_rules_by_bank/&lt;bank&gt;.md</small></div>
+            <div class="ring t code">
+              <div class="rl">The request itself<small>the issue (always at the end of the Planner's instructions) and the plan, in the conversation</small></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="tbl"><table>
+      <thead><tr><th>Agent</th><th>Layers it gets</th></tr></thead>
+      <tbody>
+        <tr><td>Concierge</td><td>"My rules" only; reads a bank's with <code>read_rules</code></td></tr>
+        <tr><td>Planner</td><td>all</td></tr>
+        <tr><td>Author</td><td>all (without being able to ask the person about a conflict, according to the module's docstring; not verified)</td></tr>
+        <tr><td>Retriever</td><td>none</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<!-- ============ AGENTS ============ -->
+<section>
+  <header>
+    <div class="eyebrow">The agents</div>
+    <h2>Four roles, split by role, never by question part</h2>
+    <p class="note">Today's default models (<code>agent_settings.RECOMMENDED</code>). With only an xAI key, another set is used: Grok 4.6, and Grok 4.20 non-reasoning for the Retriever.</p>
+  </header>
+  <div class="agents">
+    <div class="ag t agent dim-able"><h3>Concierge</h3><span class="model">Sonnet 5.5 · low effort</span>
+      <p>The way in, knowledge of the banks, issues and branches, handoff to the Planner; the person comes back to it after each question.</p>
+      <div class="sub">Parts</div><ul><li>1_job · 2_talk · 3_remembering_and_reporting</li></ul></div>
+    <div class="ag t agent dim-able"><h3>Planner</h3><span class="model">Sonnet 5.5 · medium effort</span>
+      <p>Teaching: the plan with the person, then the critic's review of the draft. Writes no XML. Can't be switched off: every decision runs through it.</p>
+      <div class="sub">Parts</div><ul><li>1_job · 2_teaching_choices · 3_talk · 4_STACK</li><li>5_remembering_and_reporting · 6_reference · 7_review</li></ul></div>
+    <div class="ag t agent dim-able"><h3>Retriever</h3><span class="model">Haiku 5.5 · low effort</span>
+      <p>Picks the few STACK sheets this question needs (the rest stay out). Two modes: planning, and fixing after an error. One tool: <code>select_sheets</code>.</p>
+      <div class="sub">Parts</div><ul><li>1_job</li></ul></div>
+    <div class="ag t agent dim-able"><h3>Author</h3><span class="model">Sonnet 5.5 · low effort</span>
+      <p>Writes the whole question as fields, grading included. Can be switched off: then the existing draft is only re-checked.</p>
+      <div class="sub">Parts</div><ul><li>1_job · 2_worked_example · 3_teaching_choices · 4_writing_style</li><li>5_STACK: question_text · question_variables · inputs · grading · tests</li><li>6_reply (the reply form, which used to be hidden in the code)</li></ul></div>
+  </div>
+</section>
+
+<!-- ============ INFRASTRUCTURE ============ -->
+<section>
+  <header>
+    <div class="eyebrow">Infrastructure</div>
+    <h2>The code around the agents</h2>
+  </header>
+  <div class="cols">
+    <div class="box t code dim-able"><span class="tag">Models</span><h3>Provider-agnostic</h3>
+      <ul>
+        <li><code>backend_router</code>: on every call, picks the backend for the model set at that moment; times it, records the cost, emits the "cost" event.</li>
+        <li><code>backend.py</code> (Anthropic) and <code>openai_backend.py</code> (xAI Grok, DeepSeek, OpenRouter).</li>
+        <li><code>model_registry</code>: Claude (Opus 5.5 / 4.8, Sonnet 5.5 / 5, Haiku 5.5 / 4.5), Grok 4.6, Grok 4.20, DeepSeek V4 Pro, 4 OpenRouter models, self-hosted Qwen.</li>
+        <li><code>replay_backend</code>: records a run once (billed) and replays it for free.</li>
+      </ul></div>
+    <div class="box t git dim-able"><span class="tag">Banks</span><h3>One GitHub repo per bank</h3>
+      <ul>
+        <li>Picked by name with <code>resolve_bank()</code> from <code>question_banks.json</code>.</li>
+        <li><b>native</b>: one folder per question under <code>questions/</code> with <code>X.xml</code>, <code>X_fields.md</code> (what the agents read and edit), <code>X_description.md</code> (plan / description), <code>X_logs.md</code> (history).</li>
+        <li><b>gitsync</b>: one flat <code>.xml</code> per question under <code>top/</code>, managed by the Moodle plugin; delete and rename refused.</li>
+        <li>Each sitting: a <code>question-edit/…</code> branch in a worktree, through <code>git</code> and <code>gh</code> with the login of whoever runs the app.</li>
+      </ul></div>
+    <div class="box t git dim-able"><span class="tag">Three guards</span><h3>Never compact XML in the bank</h3>
+      <ul>
+        <li><code>make_import_safe</code> on every write (Moodle would fill missing elements with its own values, not STACK's).</li>
+        <li><code>stackcheck.py test</code> warns NOT IMPORT-SAFE.</li>
+        <li>A pre-commit hook in the bank clone (<code>check_import_safe.py</code>), installed at every sitting.</li>
+      </ul>
+      <p>No connection to Moodle: <code>export_to_moodle</code> writes a file into <code>moodle_exports/</code> and the person imports it.</p></div>
+    <div class="box t stack dim-able"><span class="tag">STACK-API</span><h3>The real engine</h3>
+      <ul>
+        <li>Local Docker (<code>stack-api/docker-compose.yml</code>, STACK 4.13, port 3080), or IDEMS's hosted server in the desktop app. Edinburgh is a third choice in Settings.</li>
+        <li>Pipeline: <code>/render</code> and <code>/test</code>. Preview: also <code>/validate</code> and <code>/grade</code>, called from the browser.</li>
+      </ul></div>
+    <div class="box t code dim-able"><span class="tag">Applications</span><h3>Three faces on the same core</h3>
+      <ul>
+        <li><code>app_service</code> + <code>event_stream</code>: start and stop the agents, replies, banks, saving hand edits; no UI dependency.</li>
+        <li><b>Streamlit</b> (<code>ui/</code>): the developers' tool.</li>
+        <li><b>Web app</b> (<code>webapp/</code>): FastAPI (101 routes) + React. Pages: Agents, Bank, Conversation, Documentation, Drafts, Editor, Materials, New question, Plan, Question, Requests, Rules, Settings, Setup.</li>
+        <li><b>Desktop</b> (<code>desktop/</code>): Electron 0.1.2, starts the Python server and opens the window; keys in Windows Credential Manager.</li>
+      </ul></div>
+    <div class="box t git dim-able"><span class="tag">Reports · reporting.py</span><h3>The one thing created on its own</h3>
+      <ul>
+        <li><b>app / instructions</b>: an issue on the project's repo, automatic by default (<code>REPORT_ISSUES=auto</code>), after a duplicate check.</li>
+        <li><b>A small fix to the instructions</b>: an automatic PR "Instructions: …" (<code>REPORT_FIXES=auto</code>); CI tests it, a person merges it.</li>
+        <li><b>stack</b>: only a draft for STACK's GitHub; the person files it.</li>
+        <li>Never on a bank's repo; refused if it names a bank.</li>
+      </ul></div>
+    <div class="box t code dim-able"><span class="tag">Logs</span><h3>What stays written down</h3>
+      <ul>
+        <li><code>experiments/pipeline_usage_log.csv</code> and <code>…_journal.csv</code>: every call, tokens, cache, cost.</li>
+        <li><code>experiments/api_check_log.csv</code>: every round against the STACK-API.</li>
+        <li><code>progress_log.jsonl</code> (terminal) and <code>ui_sessions/</code> (one per tab).</li>
+        <li>In the desktop app everything goes to <code>%APPDATA%\STACK Authoring\logs</code>.</li>
+      </ul></div>
+    <div class="box t code dim-able"><span class="tag">For developers</span><h3>Measure instead of guessing</h3>
+      <ul>
+        <li><code>author_bench</code>: the build alone, on 10 fixed plans; headline "right first time" (6/10 today, ~$1.30).</li>
+        <li><code>review_bench</code>: the review alone, on drafts with known defects.</li>
+        <li><code>affected_tests --run</code>; the full suite with <code>FULL_SUITE=1</code>; CI on Windows on every PR and push.</li>
+        <li><code>stack_forbidden_names --check</code>, <code>compare_stack_servers</code>, <code>answer_test_brief</code>, <code>numcheck/</code>.</li>
+        <li><code>reference/</code>: 64 cheat-sheets, 170 pages of STACK documentation, example questions.</li>
+      </ul></div>
+  </div>
+</section>
+
+<footer>
+  <p><b>Found while reading the code:</b> <code>question_assembler.check_well_formed()</code> and <code>agents/reference_rules.py</code> exist, but nothing calls them. The older <code>answer_probes</code> (one seed) remains as a fallback when the qtest observation produces no table.</p>
+  <p><b>Not verified:</b> whether the Author's instructions state the 3-round limit; the exact content of the "already read" block (<code>ReferenceCache.preamble</code>); whether the Author gets the rules with the option to ask.</p>
+  <p>Sources: the code in <code>agents/</code>, <code>definitions/agents/</code>, <code>webapp/</code>, <code>desktop/</code>, and the <code>PROJECT_LOG.md</code> entries up to 22/10/2026. For now this replaces the "flow" part of <code>docs/architecture.html</code>, which was not changed.</p>
+</footer>
+</div>
+
+<script src="graph-core.js"></script>
+<script src="pipeline-graph.js"></script>
+<script>
+(function(){
+  var btns=document.querySelectorAll('.legend button');
+  btns.forEach(function(b){
+    b.addEventListener('click',function(){
+      var f=b.getAttribute('data-f'), on=document.body.getAttribute('data-focus')===f;
+      btns.forEach(function(x){x.setAttribute('aria-pressed','false')});
+      if(on){document.body.removeAttribute('data-focus')}
+      else{document.body.setAttribute('data-focus',f);b.setAttribute('aria-pressed','true')}
+    });
+  });
+})();
+</script>

@@ -1,0 +1,117 @@
+/*
+ * Where the window may go, and what may leave it (docs/desktop_plan.md, step 5).
+ * Pure functions, so desktop/tests/rules.test.js checks them without a window.
+ *
+ * The rules:
+ * - The window shows this launch's server only: http://127.0.0.1:<port>, the
+ *   port the server printed. Not "localhost" (the server's open address uses
+ *   127.0.0.1, so nothing needs it), not another port of this machine.
+ * - A link to the web (http or https) opens in the person's browser; anything
+ *   else (file:, javascript:, a custom scheme) goes nowhere.
+ * - The student preview (a sandboxed frame) may show this server's pages and
+ *   its own blank or srcdoc page, nothing else.
+ * - The app's own windows open on one page only: /preview/window.html on this
+ *   server, nothing else. It holds the student preview or the chat, one window
+ *   each (Michele, 2026-10-14; the chat's, issue #18).
+ */
+
+"use strict";
+
+/* The URL, parsed; null for one that isn't a URL at all. */
+function parse(url) {
+  try {
+    return new URL(String(url));
+  } catch {
+    return null;
+  }
+}
+
+/* A page of this launch's server: http, 127.0.0.1, exactly this port. */
+function isAppUrl(url, port) {
+  const u = parse(url);
+  if (!u || !Number.isInteger(port)) return false;
+  return u.protocol === "http:" && u.hostname === "127.0.0.1" && u.port === String(port)
+    && u.username === "" && u.password === "";
+}
+
+/* An address for the person's browser: http or https with a host, and no user name or password in it. */
+function isWebAddress(url) {
+  const u = parse(url);
+  return !!u && (u.protocol === "http:" || u.protocol === "https:") && u.hostname !== ""
+    && u.username === "" && u.password === "";
+}
+
+/* The shell's own starting page (a file in desktop/src), whatever its ?state=. */
+function isStartPage(url, startPageUrl) {
+  const u = parse(url);
+  const start = parse(startPageUrl);
+  return !!u && !!start && u.protocol === "file:" && u.pathname === start.pathname;
+}
+
+/*
+ * What to do when the window's page tries to go to `url`, by a link, a
+ * redirect or a script: "stay" (let it), "browser" (send it to the person's
+ * browser instead) or "block".
+ */
+function mainFrameDecision(url, port, startPageUrl) {
+  if (isAppUrl(url, port) || isStartPage(url, startPageUrl)) return "stay";
+  return isWebAddress(url) ? "browser" : "block";
+}
+
+/*
+ * A frame inside the page (the student preview) going to `url`: this server,
+ * or its own blank or srcdoc page. Never to the browser: a question's own
+ * script could otherwise open it again and again.
+ */
+function subFrameMayGo(url, port) {
+  return isAppUrl(url, port) || url === "about:blank" || url === "about:srcdoc";
+}
+
+/* The page a part (the student preview, the chat) opens in a window of its own (webapp/web/src/shell/Keep.tsx's KEPT_WINDOW_PAGE). */
+const PREVIEW_WINDOW_PATH = "/preview/window.html";
+
+/*
+ * What the page may open in a new window: "app" for a part's own window, the
+ * preview's or the chat's (exactly its page, on this server), "browser" for a web address,
+ * "block" for anything else.
+ */
+function newWindowDecision(url, port) {
+  const u = parse(url);
+  if (u && isAppUrl(url, port) && u.pathname === PREVIEW_WINDOW_PATH && u.search === "" && u.hash === "") return "app";
+  return isWebAddress(url) ? "browser" : "block";
+}
+
+/*
+ * The one permission a page of the app gets: writing to the clipboard (the
+ * Copy buttons). No camera, microphone, location, notifications, and so on.
+ */
+const ALLOWED_PERMISSIONS = new Set(["clipboard-sanitized-write"]);
+
+function permissionAllowed(permission, requestingUrl, port) {
+  return ALLOWED_PERMISSIONS.has(permission) && isAppUrl(requestingUrl, port);
+}
+
+/*
+ * The server's ready line: READY_PREFIX and JSON {port, open}
+ * (webapp/server/desktop.py's ready_line). Answers {port, open}, or null for
+ * any other line, or one whose address isn't this machine's.
+ */
+const READY_PREFIX = "STACK_DESKTOP_READY ";
+
+function parseReadyLine(line) {
+  if (typeof line !== "string" || !line.startsWith(READY_PREFIX)) return null;
+  let details;
+  try {
+    details = JSON.parse(line.slice(READY_PREFIX.length));
+  } catch {
+    return null;
+  }
+  if (!details || !Number.isInteger(details.port) || typeof details.open !== "string") return null;
+  if (!isAppUrl(details.open, details.port)) return null;
+  return { port: details.port, open: details.open };
+}
+
+module.exports = {
+  isAppUrl, isWebAddress, isStartPage, mainFrameDecision, subFrameMayGo, newWindowDecision,
+  permissionAllowed, parseReadyLine, READY_PREFIX,
+};

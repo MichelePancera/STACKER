@@ -1,0 +1,488 @@
+"""
+The ONE place that says what each model can do — its provider, how many
+effort levels it accepts, and whether the caching dial applies to it.
+
+WHY THIS FILE EXISTS:
+Until now, three facts about "the models" lived as flat, global tuples in
+agents/agent_settings.py — EFFORT_LEVELS (five, the ones Claude Sonnet 5
+accepts), AVAILABLE_MODELS (a list of names), and the assumption that the
+5m/1h cache dial applies to everything. That was fine while every model was
+a Claude model that worked the same way. It stops being fine the moment a
+second provider is added whose models genuinely differ:
+
+  - DeepSeek V4 Pro accepts only TWO graded effort levels ("high"/"max"),
+    not Claude's five.
+  - Claude Haiku 4.5 accepts NO effort parameter at all.
+  - DeepSeek caches automatically, with no 5-minute/1-hour choice to make —
+    so the cache-freshness dial is meaningless for it (see
+    agents/agent_settings.py's CACHE_TTLS and agents/pricing.py).
+
+So "which effort levels are valid" and "does the cache dial apply" are not
+one global answer anymore — they are per-model answers. This file is where a
+model declares them, and the rest of the code (the sliders in ui/app.py, the
+/effort and /cache commands in agents/settings_command.py, the validation in
+agents/agent_settings.py) asks HERE instead of reading a global tuple.
+
+WHAT LIVES HERE VS. WHAT LIVES IN agents/pricing.py:
+This file holds a model's *capabilities* (provider, effort levels, caching
+style as the UI sees it). agents/pricing.py holds a model's *price*. They are
+kept deliberately separate — pricing is real-world money data with no bearing
+on how the agents work (see that file's own docstring) — and the two are
+cross-checked by tests rather than by importing one into the other, the same
+discipline this project already uses between pricing.py and agent_settings.py.
+
+ADDING A MODEL IS STILL A SMALL, LOCAL CHANGE: add one ModelSpec below and one
+price in agents/pricing.py. tests/test_model_registry.py holds the invariant
+that every selectable model here is priceable there, so the two can't drift.
+"""
+
+from dataclasses import dataclass
+from typing import Optional
+
+# The provider tags a model can carry. A provider is "who to talk to and in
+# what shape" — it decides which backend actually makes the call
+# (see agents/backend_router.py): "anthropic" -> AnthropicBackend, and
+# "openai_compatible" -> OpenAICompatibleBackend (DeepSeek, and any other
+# model that speaks the OpenAI ChatCompletions shape).
+ANTHROPIC = "anthropic"
+OPENAI_COMPATIBLE = "openai_compatible"
+
+# Claude's five effort levels, cheapest/fastest first — the order is what
+# makes a slider a slider (see ui/app.py) rather than a dropdown, so keep it
+# sorted by how hard the model works. Shared by every Claude model but Haiku 4.5.
+CLAUDE_EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
+
+# DeepSeek V4 Pro's graded reasoning effort. It exposes exactly two levels
+# through its `reasoning_effort` parameter — "high" (its default thinking
+# depth) and "max" (maximum) — plus a non-thinking mode this project doesn't
+# use (our authoring work always wants reasoning). Deliberately NOT mapped
+# onto Claude's five: Michele's call is that the slider should show a model's
+# REAL states, not a made-up 5->2 translation (see PROJECT_LOG.md).
+DEEPSEEK_EFFORT_LEVELS = ("high", "max")
+
+# Grok 4.6's graded reasoning effort — xAI's `reasoning_effort` accepts
+# exactly these four, default "high" (per docs.x.ai, verified 2026-09-03).
+# Pleasantly, they're real named states almost identical to Claude's ladder
+# (minus "max"), so the same no-translation rule holds with no compromise.
+GROK_EFFORT_LEVELS = ("low", "medium", "high", "xhigh")
+
+# OpenRouter's reasoning effort. Its API accepts a longer list ("minimal" up
+# to "max", per openrouter.ai/docs, checked 2026-09-30) and translates each
+# into the model's own control; we offer the three every reasoning model
+# there honours, rather than rungs some models would quietly collapse.
+OPENROUTER_EFFORT_LEVELS = ("low", "medium", "high")
+
+# One gateway, one key, many open-weight models: every OpenRouter entry below
+# shares these connection facts.
+_OPENROUTER = dict(
+    provider=OPENAI_COMPATIBLE,
+    effort_levels=OPENROUTER_EFFORT_LEVELS,
+    default_effort="high",
+    supports_cache_ttl=False,   # caching is automatic, per host, no TTL to pick
+    api_key_env="OPENROUTER_API_KEY",
+    base_url_env="OPENROUTER_BASE_URL",
+    default_base_url="https://openrouter.ai/api/v1",
+    api_key_url="https://openrouter.ai/keys",
+)
+
+
+@dataclass(frozen=True)
+class ModelSpec:
+    """
+    Everything the non-pricing parts of this project need to know about one
+    model. Frozen (immutable) because a spec is a fixed fact about a model,
+    not something any run should be able to edit underneath another.
+    """
+    # The exact model id the API expects (and this project stores in settings
+    # and cost logs), e.g. "claude-sonnet-5" or "deepseek-v4-pro".
+    id: str
+    # A human-friendly name for the UI dropdown. Kept short.
+    display_name: str
+    # Which backend makes the call — see ANTHROPIC / OPENAI_COMPATIBLE above.
+    provider: str
+    # The effort levels this model accepts, cheapest first. EMPTY means the
+    # model takes no effort parameter at all (Claude Haiku) — the UI draws no
+    # working slider for it, and /effort refuses to set one, rather than
+    # offering a control that silently does nothing.
+    effort_levels: tuple = ()
+    # What to snap an agent's effort to when it switches TO this model and its
+    # current effort isn't one this model accepts — e.g. a Planner at Claude's
+    # "low" moving to DeepSeek (which has no "low") lands on "high". None for a
+    # model with no effort levels (nothing to snap to, and nothing reads it).
+    default_effort: Optional[str] = None
+    # Whether the 5m/1h cache-freshness dial means anything for this model.
+    # True for Claude (Anthropic prices a cache write differently per TTL —
+    # see agents/pricing.py). False for DeepSeek, which caches automatically
+    # with no TTL to choose: the dial is disabled in the UI when no model in
+    # the session supports it (Michele's call — see ui/app.py).
+    supports_cache_ttl: bool = True
+    # The HTTP header, if any, that this model's vendor uses to route one
+    # conversation's requests to the same server so its automatic prompt
+    # cache can actually be hit. xAI's cache is PER SERVER — its docs say to
+    # "always set x-grok-conv-id" (a UUID or the app's session id), because
+    # without it requests bounce between servers and miss even on a
+    # byte-identical prefix (docs.x.ai, verified 2026-09-03; the probe in
+    # scripts/run_grok_cache_probe.py measured it). None for a vendor whose cache
+    # needs no such hint (DeepSeek) and for Anthropic, whose caching is
+    # explicit breakpoints, not routing. The OpenAI-compatible backend sends
+    # it as `extra_headers`, valued with its own per-instance conversation id.
+    cache_affinity_header: Optional[str] = None
+    # Whether this id should appear in the UI's model dropdown / the /model
+    # command. False hides a dated alias that is the same choice to a person
+    # (e.g. claude-haiku-4-5-20251001) from showing up as a duplicate.
+    selectable: bool = True
+    # --- Connection facts, for OPENAI_COMPATIBLE models only ---------------
+    # Two vendors now speak the OpenAI shape (DeepSeek and xAI's Grok), so
+    # "whose key" and "which endpoint" stopped being one hardcoded answer in
+    # agents/openai_backend.py and became per-model facts declared here —
+    # that backend builds its client from these three fields. None for
+    # Anthropic models: their key is the session's own (see agents/backend.py).
+    # Name of the environment/.env variable holding this vendor's API key.
+    api_key_env: Optional[str] = None
+    # Name of an OPTIONAL env var overriding the endpoint (for a proxy or a
+    # self-hosted OpenAI-compatible server), and the documented default used
+    # when it's unset.
+    base_url_env: Optional[str] = None
+    default_base_url: Optional[str] = None
+    # --- Self-hosted models only (added 2026-09-30 with Qwen) ---------------
+    # A model people run on their OWN server (vLLM, Ollama...) differs from a
+    # vendor's API in two ways. (1) Such a server usually needs no key, so the
+    # key env var becomes optional: False here means "a missing key is an
+    # error" (every paid vendor), True means "send a placeholder" — the
+    # OpenAI SDK refuses to build a client with no key at all. (2) Each
+    # server names the model its own way (vLLM serves "qwen3-30b-a3b" if told
+    # to, Ollama calls it "qwen3:30b-a3b"), so this env var, when set,
+    # replaces the id on the wire. Settings, pricing and the cost log keep
+    # using this spec's own `id`, so one person's server naming can't break
+    # anything else.
+    api_key_optional: bool = False
+    served_model_name_env: Optional[str] = None
+    # --- Models reached through a gateway (added 2026-09-30 with OpenRouter) -
+    # The name the gateway knows the model by, when it differs from our own
+    # id — OpenRouter prefixes the maker ("qwen/qwen3.8-27b"). None means the
+    # id itself is sent. Like served_model_name_env above, only the wire name
+    # changes; settings, pricing and the cost log keep using `id`.
+    wire_model_id: Optional[str] = None
+    # Where to get this model's key, for the "no key set" message (see
+    # agents/api_keys.py). None for a model that needs none.
+    api_key_url: Optional[str] = None
+    # --- Output budget -----------------------------------------------------
+    # The max_tokens this model's calls ask for (thinking counts against it
+    # too). Per-model because safe ceilings genuinely differ: raising a
+    # shared constant past a model's real limit would 400 EVERY call on that
+    # model (the reason 64000 was chosen as the Anthropic-side budget — see
+    # PROJECT_LOG.md 2026-09-01). None means "use the backend's own
+    # conservative default". Today this field drives the OpenAI-compatible
+    # backend; agents/backend.py's Anthropic path still carries its own
+    # constant (all Claude models currently share 64000), to be unified here
+    # the day two Claude models need different budgets.
+    max_output_tokens: Optional[int] = None
+    # --- Images ------------------------------------------------------------
+    # Whether this model accepts an image in a request. Only the image reader
+    # (agents/attachments.py) sends one: plan decision 41 (Michele,
+    # 2026-10-12) turns an attached image into text once, so every agent
+    # stays text-only and any model can run them. False unless the vendor's
+    # docs say so: a text-only model given an image fails the call.
+    reads_images: bool = False
+
+
+# Every model this project knows about, most capable first — this order is
+# what the UI's dropdown offers (see AVAILABLE_MODELS in agents/agent_settings.py,
+# which is derived from the selectable ones here).
+_SPECS = (
+    # The current Opus (added 2026-10-19). Cheaper than Opus 4.8 ($4/$20 vs
+    # $5/$25). Two things it refuses with a 400: turning thinking off, and
+    # forcing a tool call (tool_choice "any"/"tool"). The Anthropic backend
+    # does neither: it always sends adaptive thinking and an explicit effort,
+    # which also matters because this model's own default effort is "medium",
+    # not "high".
+    ModelSpec(
+        id="claude-opus-5-5",
+        reads_images=True,
+        display_name="Claude Opus 5.5",
+        provider=ANTHROPIC,
+        effort_levels=CLAUDE_EFFORT_LEVELS,
+        default_effort="high",
+        supports_cache_ttl=True,
+    ),
+    ModelSpec(
+        id="claude-opus-4-8",
+        reads_images=True,
+        display_name="Claude Opus 4.8",
+        provider=ANTHROPIC,
+        effort_levels=CLAUDE_EFFORT_LEVELS,
+        default_effort="high",
+        supports_cache_ttl=True,
+    ),
+    # The current Sonnet (added 2026-10-19). Same price as Sonnet 5 ($2/$10),
+    # cache reads at half the usual price (see agents/pricing.py). Like Opus
+    # 5.5 it refuses a request that turns thinking off or forces a tool call,
+    # and the Anthropic backend does neither. Its effort levels have the same
+    # names as Sonnet 5's but are recalibrated, so the same level is not the
+    # same amount of work: compare before moving an agent across.
+    ModelSpec(
+        id="claude-sonnet-5-5",
+        reads_images=True,
+        display_name="Claude Sonnet 5.5",
+        provider=ANTHROPIC,
+        effort_levels=CLAUDE_EFFORT_LEVELS,
+        default_effort="high",
+        supports_cache_ttl=True,
+    ),
+    ModelSpec(
+        id="claude-sonnet-5",
+        reads_images=True,
+        display_name="Claude Sonnet 5",
+        provider=ANTHROPIC,
+        effort_levels=CLAUDE_EFFORT_LEVELS,
+        default_effort="high",
+        supports_cache_ttl=True,
+    ),
+    ModelSpec(
+        id="grok-4.6",
+        reads_images=True,  # xAI docs: text and image input (checked 2026-10-12)
+        display_name="Grok 4.6",
+        provider=OPENAI_COMPATIBLE,
+        effort_levels=GROK_EFFORT_LEVELS,
+        default_effort="high",     # xAI's own default
+        supports_cache_ttl=False,  # xAI caches automatically, no TTL to pick
+        cache_affinity_header="x-grok-conv-id",  # ...but per server: see the field's comment
+        api_key_env="XAI_API_KEY",
+        api_key_url="https://console.x.ai",
+        base_url_env="XAI_BASE_URL",
+        default_base_url="https://api.x.ai/v1",
+        # xAI documents no output ceiling below this; matching the Anthropic
+        # backend's 64000 keeps a Grok-vs-Claude A/B from being quietly
+        # lopsided (a question one model has the budget to finish and the
+        # other doesn't isn't comparing the models).
+        max_output_tokens=64000,
+    ),
+    # xAI's small, fast choice for the reference picker when xAI is the only
+    # provider (Michele, 2026-10-08: "a small model is needed; Haiku for
+    # Claude and a similar one for xAI"). docs.x.ai/docs/models, read that
+    # day, lists no "mini" or "fast" model any more (Grok 4.1 Fast is gone);
+    # this one is the closest to Haiku: $1.25 in / $2.50 out per million
+    # tokens, no reasoning, so it answers quickly. Not yet tried on the
+    # reference picker's job (TODO.md).
+    ModelSpec(
+        id="grok-4.20-0309-non-reasoning",
+        display_name="Grok 4.20 (fast, no reasoning)",
+        provider=OPENAI_COMPATIBLE,
+        effort_levels=(),          # no reasoning, so no reasoning_effort is sent
+        default_effort=None,
+        supports_cache_ttl=False,
+        cache_affinity_header="x-grok-conv-id",
+        api_key_env="XAI_API_KEY",
+        api_key_url="https://console.x.ai",
+        base_url_env="XAI_BASE_URL",
+        default_base_url="https://api.x.ai/v1",
+    ),
+    # The current Haiku (added 2026-10-19), a tenth of Haiku 4.5's price
+    # ($0.10/$0.50 for prompts up to 100K tokens). Unlike Haiku 4.5 it takes
+    # adaptive thinking and all five effort levels; its own default effort is
+    # "medium", but the backend always sends one explicitly.
+    ModelSpec(
+        id="claude-haiku-5-5",
+        reads_images=True,
+        display_name="Claude Haiku 5.5",
+        provider=ANTHROPIC,
+        effort_levels=CLAUDE_EFFORT_LEVELS,
+        default_effort="medium",
+        supports_cache_ttl=True,
+    ),
+    ModelSpec(
+        id="claude-haiku-4-5",
+        reads_images=True,
+        display_name="Claude Haiku 4.5",
+        provider=ANTHROPIC,
+        effort_levels=(),          # Haiku rejects the effort parameter outright
+        default_effort=None,
+        supports_cache_ttl=True,
+    ),
+    ModelSpec(
+        id="deepseek-v4-pro",
+        display_name="DeepSeek V4 Pro",
+        provider=OPENAI_COMPATIBLE,
+        effort_levels=DEEPSEEK_EFFORT_LEVELS,
+        default_effort="high",
+        supports_cache_ttl=False,  # DeepSeek caches automatically, no TTL to pick
+        api_key_env="DEEPSEEK_API_KEY",
+        api_key_url="https://platform.deepseek.com",
+        base_url_env="DEEPSEEK_BASE_URL",
+        default_base_url="https://api.deepseek.com",
+        # Kept at the old shared 32000 on purpose: DeepSeek's real output
+        # ceiling is unverified, and raising it blind risks a 400 on every
+        # call (PROJECT_LOG.md 2026-09-01). Raise only with evidence.
+        max_output_tokens=32000,
+    ),
+    # The one OPEN-WEIGHT model in the list (added 2026-09-30, Michele: "I
+    # need an open model in the list"). Qwen3-30B-A3B, Apache-2.0, chosen
+    # because it's the Qwen text model the FarmHack Ethical Tech Assessment
+    # registry rates ETA-eligible (88/100) — and that rating assumes it's
+    # SELF-HOSTED ("self-host; no egress"). So there is deliberately no
+    # default endpoint pointing at a vendor's cloud: whoever picks it sets
+    # QWEN_BASE_URL to their own server, and a run with it unset stops with
+    # a clear message instead of guessing. Other options considered: the
+    # newer Qwen3.8-27B through Alibaba's API (would need a Qwen key and
+    # sends data to Alibaba — fails the same registry's no-egress gate), and
+    # Qwen2.5-VL-7B (a vision model, not what the agents need).
+    ModelSpec(
+        id="qwen3-30b-a3b",
+        display_name="Qwen3 30B-A3B (open, self-hosted)",
+        provider=OPENAI_COMPATIBLE,
+        # No slider: the open Qwen3 models have no graded effort, only
+        # thinking on/off (and they think by default on vLLM and Ollama).
+        # Same "show a model's REAL states" rule as DeepSeek and Haiku: an
+        # empty tuple means no working slider and no reasoning_effort sent.
+        effort_levels=(),
+        default_effort=None,
+        supports_cache_ttl=False,  # nothing to tune on a server you run yourself
+        api_key_env="QWEN_API_KEY",
+        api_key_optional=True,      # vLLM/Ollama usually run without one
+        base_url_env="QWEN_BASE_URL",
+        default_base_url=None,      # deliberately none: see the comment above
+        served_model_name_env="QWEN_MODEL_NAME",
+        # Qwen's own recommended output length for its thinking models. A
+        # server started with a short context (e.g. Ollama's default) will
+        # reject this; README.md says to give it a long one.
+        max_output_tokens=32768,
+    ),
+    # --- Open-weight models through OpenRouter (added 2026-09-30) ----------
+    # Michele: "I want the API connection to be possible and the names in the
+    # list ... I want open models to be there." Reached with ONE key
+    # (OPENROUTER_API_KEY) instead of one account per maker; adding another
+    # is one more entry here plus a price. Each one's weights are public
+    # (licence checked on Hugging Face 2026-09-30, noted per entry). Unlike
+    # the self-hosted Qwen above, these run in a host's cloud, so the data
+    # does leave — the ETA registry's self-hosted rating doesn't carry over.
+    # None has been run on this pipeline yet.
+    # Kimi K3.1 Pro (added 2026-10-27, Michele: billed as near Opus 5.5 for
+    # less; to be measured against Opus 5.5 and Sonnet 5.5 here). The one
+    # exception to "weights public" above: on OpenRouter since 2026-10-24,
+    # weights only promised for early November, hence no "open" in its name.
+    # OpenRouter lists tools, reasoning_effort and image input for it.
+    ModelSpec(
+        id="kimi-k3.1-pro",
+        display_name="Kimi K3.1 Pro (via OpenRouter)",
+        wire_model_id="moonshotai/kimi-k3.1-pro",
+        max_output_tokens=64000,
+        reads_images=True,
+        **_OPENROUTER,
+    ),
+    ModelSpec(
+        id="qwen3.8-27b",
+        display_name="Qwen3.8 27B (open, via OpenRouter)",
+        wire_model_id="qwen/qwen3.8-27b",
+        # Apache-2.0. Can also be self-hosted later, like qwen3-30b-a3b.
+        max_output_tokens=64000,
+        **_OPENROUTER,
+    ),
+    ModelSpec(
+        id="glm-5.3",
+        display_name="GLM-5.3 (open weights, via OpenRouter)",
+        wire_model_id="z-ai/glm-5.3",
+        # Weights public, under Z.ai's own "glm-5.3" licence, not a standard
+        # open-source one — hence "open weights" rather than "open" above.
+        max_output_tokens=64000,
+        **_OPENROUTER,
+    ),
+    ModelSpec(
+        id="deepseek-v4.1-flash",
+        display_name="DeepSeek V4.1 Flash (open, via OpenRouter)",
+        wire_model_id="deepseek/deepseek-v4.1-flash",
+        # MIT. Very cheap — a candidate for the Concierge or Planner.
+        max_output_tokens=64000,
+        **_OPENROUTER,
+    ),
+    ModelSpec(
+        id="gpt-oss-120b",
+        display_name="gpt-oss-120b (open, via OpenRouter)",
+        wire_model_id="openai/gpt-oss-120b",
+        # Apache-2.0. A 131K context window, so a smaller output budget than
+        # the others: 64000 plus a long prompt would not fit.
+        max_output_tokens=32000,
+        **_OPENROUTER,
+    ),
+)
+
+_BY_ID = {spec.id: spec for spec in _SPECS}
+
+
+def known_ids() -> tuple:
+    """Every model id this file knows, selectable or not — in declared order."""
+    return tuple(spec.id for spec in _SPECS)
+
+
+def selectable_ids() -> tuple:
+    """
+    The model ids the UI offers and /model accepts, most capable first. This
+    is what agents/agent_settings.py's AVAILABLE_MODELS is built from.
+    """
+    return tuple(spec.id for spec in _SPECS if spec.selectable)
+
+
+def spec(model: str) -> ModelSpec:
+    """The ModelSpec for `model`, or raise if it's one this file doesn't know."""
+    if model not in _BY_ID:
+        raise ValueError(
+            f"Unknown model '{model}'. Known models: {', '.join(known_ids())}. "
+            f"To add one, give it a ModelSpec in agents/model_registry.py and a "
+            f"price in agents/pricing.py."
+        )
+    return _BY_ID[model]
+
+
+def provider(model: str) -> str:
+    """Which backend makes this model's calls — ANTHROPIC or OPENAI_COMPATIBLE."""
+    return spec(model).provider
+
+
+def effort_levels(model: str) -> tuple:
+    """
+    The effort levels `model` accepts, cheapest first — possibly empty (a
+    model that takes no effort parameter, e.g. Claude Haiku). Callers use this
+    instead of the old global EFFORT_LEVELS tuple, which only ever described
+    Claude's five.
+    """
+    return spec(model).effort_levels
+
+
+def default_effort(model: str) -> Optional[str]:
+    """
+    What to snap an agent's effort to when it moves to `model` and its current
+    effort isn't valid here. None for a model with no effort levels.
+    """
+    return spec(model).default_effort
+
+
+def reads_images(model: str) -> bool:
+    """Whether `model` accepts an image in a request (see ModelSpec.reads_images)."""
+    return spec(model).reads_images
+
+
+def supports_cache_ttl(model: str) -> bool:
+    """
+    Whether the 5m/1h cache-freshness dial applies to `model`. True for
+    Anthropic models, False for DeepSeek (automatic caching, no TTL).
+    """
+    return spec(model).supports_cache_ttl
+
+
+def cache_affinity_header(model: str) -> Optional[str]:
+    """
+    The conversation-routing header `model`'s vendor wants on every call so
+    its per-server prompt cache is hit ("x-grok-conv-id" for Grok), or None
+    when the vendor needs no hint. See ModelSpec.cache_affinity_header.
+    """
+    return spec(model).cache_affinity_header
+
+
+def any_supports_cache_ttl(models) -> bool:
+    """
+    True if ANY model id in `models` supports the cache-TTL dial. Used to
+    decide whether the cache-freshness control is live at all this session:
+    the dial is a whole-session setting (see agents/agent_settings.py's
+    set_cache_ttl), so it stays meaningful as long as at least one agent is on
+    a model it affects.
+    """
+    return any(supports_cache_ttl(m) for m in models)

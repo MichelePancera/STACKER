@@ -1,0 +1,145 @@
+QUESTIONTEXT:
+<p>[[lang code='it']]Si consideri il sottospazio affine di \( A^3(\mathbb{R}) \) definito dal sistema[[/lang]][[lang code='en']]Consider the affine subspace of \( A^3(\mathbb{R}) \) defined by the system[[/lang]]</p>
+<p>\[ L := \begin{cases} {@s_1@} \\ {@s_2@} \end{cases} \]</p>
+<p><b>1.</b> [[lang code='it']]Verificare che \( L \) sia una retta e determinarne l'equazione parametrica (usa <code>tau</code> come parametro reale):[[/lang]][[lang code='en']]Verify that \( L \) is a line and determine its parametric equation (use <code>tau</code> as the real parameter):[[/lang]]</p>
+<p>\({@xyz@} = \) [[input:ans1_s]] [[validation:ans1_s]] [[feedback:prt_ans1_s]]</p>
+<p><b>2.</b> [[lang code='it']]Determinare equazioni parametriche e cartesiane del piano \( \pi \) contenente \( L \) e passante per il punto \( Q = {@Q@} \).[[/lang]][[lang code='en']]Determine parametric and Cartesian equations of the plane \( \pi \) containing \( L \) and passing through the point \( Q = {@Q@} \).[[/lang]]</p>
+<p>[[lang code='it']]Equazione parametrica (usa due parametri reali, ad esempio <code>t</code> e <code>s</code>): \({@xyz@} = \)[[/lang]][[lang code='en']]Parametric equation (use two real parameters, e.g. <code>t</code> and <code>s</code>): \({@xyz@} = \)[[/lang]] [[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]</p>
+<p>[[lang code='it']]Equazione cartesiana (in termini di \(x,y,z\); è accettato qualunque multiplo scalare non nullo):[[/lang]][[lang code='en']]Cartesian equation (in terms of \(x,y,z\); any nonzero scalar multiple is accepted):[[/lang]] [[input:ans2]] [[validation:ans2]] [[feedback:prt_ans2]]</p>
+
+QUESTIONVARIABLES:
+cross3(p,q) := [p[2]*q[3]-p[3]*q[2], p[3]*q[1]-p[1]*q[3], p[1]*q[2]-p[2]*q[1]];
+plane_ok(eq,nrm,pt) := block([fe,ns],
+  fe: expand(if atom(eq) then eq elseif op(eq)="=" then lhs(eq)-rhs(eq) else eq),
+  ns: [coeff(fe,x,1),coeff(fe,y,1),coeff(fe,z,1)],
+  is(cross3(ns,nrm)=[0,0,0]) and is(ns#[0,0,0]) and is(ratsimp(subst([x=pt[1],y=pt[2],z=pt[3]],fe))=0));
+M: matrix([1,0,0],[rand(7)-3,1,0],[rand(7)-3,rand([-1,1]),1]) . matrix([1,rand(7)-3,rand([-1,1])],[0,1,rand([-1,1])],[0,0,1]);
+k1: col(M,1);  k2: col(M,2);
+k1l: [k1[1,1],k1[2,1],k1[3,1]];  k2l: [k2[1,1],k2[2,1],k2[3,1]];
+P: rand(matrix([4],[4],[4])) - matrix([1],[1],[1]);
+Pv: [P[1,1],P[2,1],P[3,1]];
+xyz: matrix([x],[y],[z]);
+line: tau*k1 + P;
+Q: P + k2;
+plane_param: P + t*k1 + s*k2;
+ncross: cross3(k1l,k2l);
+cart_det: expand(determinant(addcol(k1,k2,xyz-P)));
+plane_eqn: cart_det = 0;
+/* Cartesian equations of L: eliminate tau using x (k1[1,1]=1 is always nonzero, so L is always a line). */
+s_1: k1[2,1]*x - k1[1,1]*y = k1[2,1]*P[1,1] - k1[1,1]*P[2,1];
+s_2: k1[3,1]*x - k1[1,1]*z = k1[3,1]*P[1,1] - k1[1,1]*P[3,1];
+ta1: plane_param;
+ta2: plane_eqn;
+
+GENERALFEEDBACK:
+<p><strong>[[lang code='it']]Svolgimento[[/lang]][[lang code='en']]Worked solution[[/lang]]</strong></p>
+<p><b>1.</b> [[lang code='it']]Risolvendo il sistema[[/lang]][[lang code='en']]Solving the system[[/lang]] \( \begin{cases} {@s_1@} \\ {@s_2@} \end{cases} \) [[lang code='it']](i due piani si incontrano in una retta, poiché le loro normali sono indipendenti) si ottiene la forma parametrica[[/lang]][[lang code='en']](the two planes meet in a line, since their normals are independent) gives the parametric form[[/lang]]
+\[ L:\ {@xyz@} = {@line@}, \]
+[[lang code='it']]quindi \(L\) è la retta passante per \(P={@P@}\) con direzione \(v_1={@k1@}\).[[/lang]][[lang code='en']]so \(L\) is the line through \(P={@P@}\) with direction \(v_1={@k1@}\).[[/lang]]</p>
+<p><b>2.</b> [[lang code='it']]Il piano \(\pi\) contiene \(L\) e il punto \(Q={@Q@}\). Poniamo \(v_2 = Q-P = {@k2@}\), indipendente da \(v_1\); allora[[/lang]][[lang code='en']]The plane \(\pi\) contains \(L\) and the point \(Q={@Q@}\). Take \(v_2 = Q-P = {@k2@}\), independent of \(v_1\); then[[/lang]]
+\[ \pi:\ {@xyz@} = {@plane_param@}. \]
+[[lang code='it']]Disponendo \(v_1, v_2, {@xyz@}-P\) come colonne e ponendo il determinante uguale a zero si ottiene l'equazione cartesiana[[/lang]][[lang code='en']]Putting \(v_1, v_2, {@xyz@}-P\) as columns and setting the determinant to zero gives the Cartesian equation[[/lang]]
+\[ {@plane_eqn@}. \]
+[[lang code='it']](È accettato qualunque multiplo scalare non nullo.)[[/lang]][[lang code='en']](Any nonzero scalar multiple is accepted.)[[/lang]]</p>
+
+QUESTIONNOTE:
+\(L: {@line@}\); \(Q={@Q@}\); \(\pi: {@plane_eqn@}\)
+
+INPUT ans1_s:
+TYPE: matrix
+TANS: line
+ANSWERTEST: AlgEquiv
+
+INPUT ans1:
+TYPE: matrix
+TANS: ta1
+ANSWERTEST: AlgEquiv
+
+INPUT ans2:
+TYPE: algebraic
+TANS: ta2
+ANSWERTEST: AlgEquiv
+BOXSIZE: 18
+
+PRT prt_ans1_s:
+FEEDBACKVARIABLES:
+sdir: [coeff(ans1_s[1,1],tau,1), coeff(ans1_s[2,1],tau,1), coeff(ans1_s[3,1],tau,1)];
+spt: [coeff(ans1_s[1,1],tau,0), coeff(ans1_s[2,1],tau,0), coeff(ans1_s[3,1],tau,0)];
+dir_ok: is(sdir # [0,0,0]) and is(ratsimp(cross3(k1l,sdir)) = [0,0,0]);
+pt_ok: is(ratsimp(cross3(spt - Pv, k1l)) = [0,0,0]);
+lsc: (if dir_ok then 1 else 0)/2 + (if pt_ok then 1 else 0)/2;
+lpen: if is(lsc=1) then 0 else 0.1;
+NODE 0:
+SANS: true
+TANS: true
+TRUESCORE: lsc
+TRUEPENALTY: lpen
+TRUEFEEDBACK: [[if test="is(lsc=1)"]][[else]]<p>[[if test="dir_ok"]][[lang code='it']]La direzione è corretta.[[/lang]][[lang code='en']]The direction is correct.[[/lang]][[else]][[lang code='it']]La direzione della tua retta non è proporzionale a quella di \(L\).[[/lang]][[lang code='en']]The direction of your line is not proportional to that of \(L\).[[/lang]][[/if]] [[if test="pt_ok"]][[lang code='it']]Il tuo punto base giace su \(L\).[[/lang]][[lang code='en']]Your base point lies on \(L\).[[/lang]][[else]][[lang code='it']]Il tuo punto base non giace su \(L\).[[/lang]][[lang code='en']]Your base point does not lie on \(L\).[[/lang]][[/if]]</p>[[/if]]
+
+PRT prt_ans1:
+FEEDBACKVARIABLES:
+vars: listofvars(ans1);
+n2: is(length(vars)=2);
+sv: if n2 then coeff(expand(ans1),vars[1]) else 0;
+tv: if n2 then coeff(expand(ans1),vars[2]) else 0;
+bv: if n2 then coeff(coeff(expand(ans1),vars[1],0),vars[2],0) else 0;
+lin: if n2 then (is(length(listofvars(diff(ans1,vars[1])))=0) and is(length(listofvars(diff(ans1,vars[2])))=0)) else false;
+indep: if n2 then is(rank(addcol(sv,tv))=2) else false;
+insub: if n2 then is(rank(addcol(sv,tv,k1,k2))=2) else false;
+containsQ: if n2 then is(subst([x=bv[1,1],y=bv[2,1],z=bv[3,1]], plane_eqn)) else false;
+allok: n2 and lin and indep and insub and containsQ;
+psc: if allok then 1 else 0;
+ppen: if allok then 0 else 0.1;
+NODE 0:
+SANS: true
+TANS: true
+TRUESCORE: psc
+TRUEPENALTY: ppen
+TRUEFEEDBACK: [[if test="allok"]][[else]]<p>[[if test="not n2"]][[lang code='it']]La tua equazione parametrica deve usare esattamente due parametri.[[/lang]][[lang code='en']]Your parametric equation should use exactly two parameters.[[/lang]] [[elif test="not lin"]][[lang code='it']]La tua espressione deve essere lineare (affine) nei due parametri.[[/lang]][[lang code='en']]Your expression must be linear (affine) in the two parameters.[[/lang]] [[elif test="not indep"]][[lang code='it']]I due vettori direzione non sono linearmente indipendenti, quindi generano una retta o un punto, non un piano.[[/lang]][[lang code='en']]The two direction vectors are not linearly independent, so they span a line or a point, not a plane.[[/lang]] [[elif test="not insub"]][[lang code='it']]I tuoi vettori direzione non generano la stessa giacitura di \(\pi\).[[/lang]][[lang code='en']]Your direction vectors do not span the same plane direction as \(\pi\).[[/lang]] [[else]][[lang code='it']]Il tuo piano non passa per \(P\) (equivalentemente, non contiene \(L\)).[[/lang]][[lang code='en']]Your plane does not pass through \(P\) (equivalently, does not contain \(L\)).[[/lang]] [[/if]]</p>[[/if]]
+
+PRT prt_ans2:
+FEEDBACKVARIABLES:
+vars: listofvars(ans1);
+n2: is(length(vars)=2);
+snorm: if n2 then cross3([coeff(expand(ans1[1,1]),vars[1],1),coeff(expand(ans1[2,1]),vars[1],1),coeff(expand(ans1[3,1]),vars[1],1)], [coeff(expand(ans1[1,1]),vars[2],1),coeff(expand(ans1[2,1]),vars[2],1),coeff(expand(ans1[3,1]),vars[2],1)]) else [0,0,0];
+sbase: if n2 then [coeff(coeff(expand(ans1[1,1]),vars[1],0),vars[2],0), coeff(coeff(expand(ans1[2,1]),vars[1],0),vars[2],0), coeff(coeff(expand(ans1[3,1]),vars[1],0),vars[2],0)] else [0,0,0];
+ptrue: plane_ok(ans2, ncross, Pv);
+pfollow: if n2 then plane_ok(ans2, snorm, sbase) else false;
+NODE 0:
+SANS: ptrue
+TANS: true
+FALSENEXT: 1
+NODE 1:
+SANS: pfollow
+TANS: true
+TRUESCORE: 0.5
+TRUEFEEDBACK: [[lang code='it']]<p>Il tuo piano parametrico nella parte 2 non era corretto, ma questa equazione cartesiana è coerente con il piano che hai fornito — credito parziale.</p>[[/lang]][[lang code='en']]<p>Your parametric plane in part 2 was not correct, but this Cartesian equation is consistent with the plane you gave — partial credit.</p>[[/lang]]
+FALSEFEEDBACK: [[lang code='it']]<p>Non è un'equazione cartesiana corretta di \(\pi\). Il piano deve avere normale \(v_1\times v_2\) e passare per \(P\).</p>[[/lang]][[lang code='en']]<p>Not a correct Cartesian equation of \(\pi\). The plane must have normal \(v_1\times v_2\) and pass through \(P\).</p>[[/lang]]
+
+QTEST 1:
+DESCRIPTION: All parts correct
+INPUT ans1_s: line
+INPUT ans1: ta1
+INPUT ans2: ta2
+EXPECT prt_ans1_s: NODE0-T
+EXPECT prt_ans1: NODE0-T
+EXPECT prt_ans2: NODE0-T
+
+QTEST 2:
+DESCRIPTION: Line with scaled direction (reparametrised) - full marks
+INPUT ans1_s: ev(P + tau*2*k1, simp)
+EXPECT prt_ans1_s: NODE0-T
+
+QTEST 3:
+DESCRIPTION: Plane with a different valid basis and a scaled Cartesian equation - full marks
+INPUT ans1: ev(P + t*k1 + s*(k1+k2), simp)
+INPUT ans2: ev(2*lhs(ta2), simp) = 0
+EXPECT prt_ans1: NODE0-T
+EXPECT prt_ans2: NODE0-T
+
+QTEST 4:
+DESCRIPTION: Wrong parametric plane (base off the plane) but Cartesian consistent with it - follow-through 0.5
+INPUT ans1: ev(P + transpose(matrix(ncross)) + t*k1 + s*k2, simp)
+INPUT ans2: ncross . ([x,y,z] - (Pv + ncross)) = 0
+EXPECT prt_ans1: NODE0-T SCORE=0.0000000 PENALTY=0.1000000
+EXPECT prt_ans2: NODE1-T SCORE=0.5000000

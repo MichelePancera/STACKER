@@ -1,0 +1,15 @@
+{
+  "_about": "Setup's next steps (pages/SetupPage.tsx; docs/ui_restructure.md 2.2 and 8.10). The first three steps (GitHub, Your banks, AI) are a form: each moves on with its own Continue and Back, so they have no state here. Outside the desktop app Setup has nothing to set up and shows one way out, Go to your questions, as an error state does (4.1). The Ready step ends Setup: a Next bar whose filled button follows the AI choice, so a person who chose 'Without AI for now' isn't sent down the AI road (the code finding of 2026-10-30). Both buttons mark Setup as done before they open New question.",
+
+  "ready_ai": {
+    "ends": true,
+    "say": "Next, your first question.",
+    "primary": "write_with_ai",
+    "actions": ["write_myself"]
+  },
+  "ready_by_hand": {
+    "ends": true,
+    "say": "Next, your first question, written by hand. You can add an AI key any time in Settings › AI keys.",
+    "primary": "write_myself"
+  }
+}

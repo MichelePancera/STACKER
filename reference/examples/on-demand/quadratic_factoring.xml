@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<quiz>
+  <question type="stack">
+    <name>
+      <text>Factorise a monic quadratic (randomised)</text>
+    </name>
+    <questiontext format="html">
+      <text><![CDATA[
+        <p>Factorise the following expression completely:</p>
+        <p>\[ {@poly_expr@} \]</p>
+        <div>[[input:ans1]] [[validation:ans1]] [[feedback:prt1]]</div>
+      ]]></text>
+    </questiontext>
+    <generalfeedback format="html">
+      <text><![CDATA[
+        <p>We need two numbers that multiply to \({@c@}\) and add to \({@b@}\).
+        Those numbers are \({@-alpha@}\) and \({@-beta@}\), so:</p>
+        <p>\[ {@poly_expr@} = {@ta@} \]</p>
+      ]]></text>
+    </generalfeedback>
+    <questionvariables>
+      <text>
+        alpha: rand_with_prohib(-5, 5, [0]);
+        beta: rand_with_prohib(-5, 5, [0, alpha]);
+        b: -(alpha + beta);
+        c: alpha * beta;
+        poly_expr: x^2 + b*x + c;
+        ta: (x - alpha) * (x - beta);
+        wrong_ans: (x + alpha) * (x + beta);
+      </text>
+    </questionvariables>
+    <questionnote format="moodle_auto_format">
+      <text>\({@ta@}\)</text>
+    </questionnote>
+    <input>
+      <name>ans1</name>
+      <type>algebraic</type>
+      <tans>ta</tans>
+      <forbidfloat>1</forbidfloat>
+    </input>
+    <prt>
+      <name>prt1</name>
+      <node>
+        <name>0</name>
+        <answertest>AlgEquiv</answertest>
+        <sans>ans1</sans>
+        <tans>ta</tans>
+        <trueanswernote>prt1-1-T</trueanswernote>
+        <falseanswernote>prt1-1-F</falseanswernote>
+        <falsefeedback format="html">
+          <text><![CDATA[
+            <p>Not quite. Look for two numbers that multiply to \({@c@}\) and add to \({@b@}\).</p>
+          ]]></text>
+        </falsefeedback>
+      </node>
+    </prt>
+    <qtest>
+      <testcase>1</testcase>
+      <description>Correct answer</description>
+      <testinput>
+        <name>ans1</name>
+        <value>ta</value>
+      </testinput>
+      <expected>
+        <name>prt1</name>
+        <expectedscore>1.0000000</expectedscore>
+        <expectedpenalty>0.0000000</expectedpenalty>
+        <expectedanswernote>prt1-1-T</expectedanswernote>
+      </expected>
+    </qtest>
+    <qtest>
+      <testcase>2</testcase>
+      <description>Wrong answer — sign error on both roots</description>
+      <testinput>
+        <name>ans1</name>
+        <value>wrong_ans</value>
+      </testinput>
+      <expected>
+        <name>prt1</name>
+        <expectedscore>0.0000000</expectedscore>
+        <expectedpenalty>0.1000000</expectedpenalty>
+        <expectedanswernote>prt1-1-F</expectedanswernote>
+      </expected>
+    </qtest>
+  </question>
+</quiz>

@@ -1,0 +1,53 @@
+---
+description: Setup, the desktop app's first run, takes you through GitHub, your banks and an optional AI key, then shows the map of the app and your first question.
+page: setup
+---
+# Setup
+
+Setup is what the desktop app shows the first time it opens: four steps, **GitHub**, **Your banks**, **AI (optional)** and **Ready**, marked along the top. Until you leave the Ready step with one of its buttons, opening the app brings you back here.
+
+![The Setup steps along the top, on the AI step: Without AI for now, Anthropic (Claude) and xAI (Grok) as three choices.](../assets/screens/setup.png)
+
+## What it shows
+
+### GitHub
+
+Your questions live in your own [banks](../glossary.md#bank) on GitHub, and the app uses your GitHub account to save and share them. If this computer is already signed in, it says so with your GitHub name. If not, **Sign in with GitHub** gives you a code to type on GitHub's page; there is also a link to create a free GitHub account.
+
+### Your banks
+
+Add at least one bank, in one of three ways: **Use a bank already on this computer**, **Copy a bank from GitHub**, or **Start a new bank**. They work as in [Settings › Banks](settings.md#banks). The banks you added are listed with a tick.
+
+### AI (optional)
+
+Choose **Without AI for now**, **Anthropic (Claude)** or **xAI (Grok)**. With a provider, paste its key and **Check and save**: the app checks it, then Windows keeps it on this computer. The step then shows which model the Planner, the AI author and the Guide get, and which the Reference picker gets. Everything except the AI assistants works without a key.
+
+### Ready
+
+"You're set up.", then the map of the app (the same as **?** in the top bar), the way to your first question, and **What you set up**: your GitHub name, your banks, your AI key, the STACK server that checks your questions, and the folder of your settings and logs.
+
+## Buttons
+
+- **Continue as @<your name>**, or **Continue without signing in**: the next step. Without GitHub, saving and sharing wait until you sign in in [Settings › GitHub](settings.md#github).
+- **Continue**, on Your banks: off until you have added a bank.
+- **Continue without AI**, or **Continue** once the key is checked and saved.
+- **Back**: the step before.
+- On Ready:
+    - **Write it with the AI**: filled when you saved a key and chose a provider. It opens New question on the AI's road. Without AI, it isn't offered.
+    - **Write it myself**: filled when you chose no AI. It opens New question on the hand road.
+    - **Look around first**: opens your questions.
+
+!!! note "You decide"
+    Whether to use the AI assistants at all. Without a key you write, check and add questions by hand; you can add a key later in [Settings › AI keys](settings.md#ai-keys).
+
+Outside the desktop app, Setup says it is part of the desktop app and offers **Go to your questions**.
+
+## Next
+
+- [New question](new_question.md), for your first question.
+- [First steps](../start/first-steps.md).
+
+## See also
+
+- [Install the app](../start/install.md)
+- [Costs and AI keys](../concepts/costs-and-keys.md)

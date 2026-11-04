@@ -1,0 +1,13 @@
+{
+  "_about": "The chat's endings (chat/ChatPanel.tsx): when the conversation's last question ended, the chat beside any other page offers the same next steps as the question's own page (next/conversation.json), in the same words, so 'in your bank' reads the same in both (docs/ui_restructure.md 4.1). On the question's own page the page's Next bar says it, and the chat doesn't.",
+
+  "added": { "ends": true, "say": "“{name}” is in your bank.", "primary": "download_for_moodle",
+    "actions": ["open_in_bank"] },
+  "kept": { "ends": true, "say": "The draft is kept. It waits in To do › In progress.", "primary": "carry_on_with_ai",
+    "actions": ["see_draft"] },
+  "stopped": { "ends": true, "lead": "Stopped.", "tone": "neutral", "say": "The conversation ended. What was saved stays on the draft.", "primary": "carry_on_with_ai",
+    "actions": ["see_draft"] },
+  "crashed": { "ends": true, "lead": "Something went wrong.", "tone": "error", "say": "The assistant stopped because of an error. What was saved stays on the draft.",
+    "primary": "carry_on_with_ai", "actions": ["see_draft"] },
+  "discarded": { "ends": true, "lead": "Discarded.", "tone": "neutral", "say": "The draft was discarded. Your bank wasn't changed.", "primary": "write_another" }
+}

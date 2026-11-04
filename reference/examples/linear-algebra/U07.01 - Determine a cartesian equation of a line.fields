@@ -1,0 +1,564 @@
+QUESTIONTEXT:
+<p>
+[[lang code='it']]
+Determina un'equazione cartesiana della retta in \( A^2(\mathbb{R}) \) passante per i punti \( P \) e \( Q \) in ciascuno dei seguenti casi.
+[[/lang]]
+[[lang code='en']]
+Determine a Cartesian equation of the line in \( A^2(\mathbb{R}) \) passing through the points \( P \) and \( Q \) in each of the following cases.
+[[/lang]]
+</p>
+
+<p><strong>(a)</strong> \( P = {@point1_line1@} \), \( Q = {@point2_line1@}\).</p>
+
+<p>
+[[lang code='it']]
+Trova un vettore direttore:
+[[/lang]]
+[[lang code='en']]
+Find a direction vector:
+[[/lang]]
+[[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]
+</p>
+
+<p>
+[[lang code='it']]
+Determina le equazioni parametriche della retta in funzione del parametro \(t\):
+[[/lang]]
+[[lang code='en']]
+Determine the parametric equations of the line in terms of the parameter \(t\):
+[[/lang]]
+</p>
+
+<table style="margin-left: 0; border-collapse: collapse;">
+  <tr>
+    <td style="vertical-align: middle; white-space: nowrap;">
+      \( {@varvec@} = \)
+    </td>
+    <td style="vertical-align: middle;">
+      [[input:ans2]]
+    </td>
+    <td style="vertical-align: middle;">
+      [[validation:ans2]] [[feedback:prt_ans2]]
+    </td>
+  </tr>
+</table>
+<p>
+[[lang code='it']]
+Deduci l'equazione cartesiana della retta, in funzione di \(x\) e \(y\):
+[[/lang]]
+[[lang code='en']]
+Deduce the Cartesian equation of the line, in terms of \(x\) and \(y\):
+[[/lang]]
+[[input:ans3]] [[validation:ans3]] [[feedback:prt_ans3]]
+</p>
+
+<p><strong>(b)</strong> \( P = {@point1_line2@} \), \( Q = {@point2_line2@}\).</p>
+
+<p>
+[[lang code='it']]
+Determina un'equazione cartesiana della retta.
+[[/lang]]
+[[lang code='en']]
+Determine a Cartesian equation of the line.
+[[/lang]]
+[[input:ans4]] [[validation:ans4]] [[feedback:prt_ans4]]
+<br>
+[[lang code='it']]
+Per scrivere \( \pi \), digita <code>%pi</code>.
+[[/lang]]
+[[lang code='en']]
+To type \( \pi \), write <code>%pi</code>.
+[[/lang]]
+</p>
+
+<hr>
+<p><b>[[lang code='it']]Domanda concettuale.[[/lang]][[lang code='en']]Concept check.[[/lang]]</b> [[lang code='it']]Una retta passante per due punti \(P\) e \(Q\) ha vettore direttore \(Q-P\). Quale affermazione è corretta?[[/lang]][[lang code='en']]A line through two points \(P\) and \(Q\) has direction vector \(Q-P\). Which statement is correct?[[/lang]]</p>
+<p>[[input:ans_cc]] [[validation:ans_cc]] [[feedback:prt_cc]]</p>
+
+QUESTIONVARIABLES:
+/* ========================================================= */
+/* Generate two non-horizontal, non-vertical lines             */
+/* ========================================================= */
+
+varvec: matrix([x],[y]);
+
+/* ------------------------- */
+/* Line 1                    */
+/* ------------------------- */
+
+/* Direction vector: both components non-zero */
+k1: matrix(
+    [rand_with_prohib(-4,4,[0])],
+    [rand_with_prohib(-4,4,[0])]
+);
+
+/* First point */
+P: matrix(
+    [rand(7)-3],
+    [rand(7)-3]
+);
+
+/* Second point on the same line, either side of P */
+m1: rand_with_prohib(-3,3,[0]);
+point1_line1: P;
+point2_line1: P + m1*k1;
+
+/* Parametric equation */
+x1par: P[1,1] + t*k1[1,1];
+y1par: P[2,1] + t*k1[2,1];
+
+line1_parametric: matrix([x1par],[y1par]);
+ta2: line1_parametric;
+
+/* Cartesian equation by eliminating t */
+t1: rhs(solve(x=x1par,t)[1]);
+line1_eqn: expand(lhs(ev(y=y1par,t=t1))-rhs(ev(y=y1par,t=t1)))=0;
+ta3: line1_eqn;
+
+/* Direction vector answer */
+ta1: k1;
+
+
+/* ------------------------- */
+/* Line 2                    */
+/* ------------------------- */
+
+/* Direction vector: both components non-zero */
+k2: matrix(
+    [rand_with_prohib(-4,4,[0])],
+    [rand_with_prohib(-4,4,[0])]
+);
+
+/* First point, preserving the pi feature */
+Q: matrix(
+    [%pi],
+    [rand(7)-3]
+);
+
+/* Second point on the same line, either side of Q */
+m2: rand_with_prohib(-3,3,[0]);
+point1_line2: Q;
+point2_line2: Q + m2*k2;
+
+/* Parametric equation */
+x2par: Q[1,1] + s*k2[1,1];
+y2par: Q[2,1] + s*k2[2,1];
+
+line2_parametric: matrix([x2par],[y2par]);
+
+/* Cartesian equation by eliminating s */
+s1: rhs(solve(x=x2par,s)[1]);
+line2_eqn: expand(lhs(ev(y=y2par,s=s1))-rhs(ev(y=y2par,s=s1)))=0;
+ta4: line2_eqn;
+
+/* Concept-check dropdown: a direction vector is defined up to a nonzero scalar (affine). */
+cc_opts: random_permutation([
+  ["any_multiple", true,  castext("[[lang code='it']]Qualunque multiplo scalare non nullo di \\(Q-P\\) è un vettore direttore valido per la retta.[[/lang]][[lang code='en']]Any nonzero scalar multiple of \\(Q-P\\) is a valid direction vector for the line.[[/lang]]")],
+  ["only_qp",      false, castext("[[lang code='it']]Solo \\(Q-P\\) può essere usato come vettore direttore.[[/lang]][[lang code='en']]Only \\(Q-P\\) itself can be used as the direction vector.[[/lang]]")],
+  ["sign",         false, castext("[[lang code='it']]\\(P-Q\\) individua una retta diversa da quella con direttore \\(Q-P\\).[[/lang]][[lang code='en']]\\(P-Q\\) determines a different line from the one with direction \\(Q-P\\).[[/lang]]")],
+  ["scale_eqn",    false, castext("[[lang code='it']]Moltiplicare il vettore direttore per uno scalare non nullo cambia l'equazione cartesiana della retta.[[/lang]][[lang code='en']]Multiplying the direction vector by a nonzero scalar changes the Cartesian equation of the line.[[/lang]]")]
+]);
+cc_ans: first(mcq_correct(cc_opts));
+
+GENERALFEEDBACK:
+<h3>
+[[lang code='it']]Soluzione svolta[[/lang]]
+[[lang code='en']]Worked solution[[/lang]]
+</h3>
+
+<p>
+[[lang code='it']]
+Una retta passante per due punti \(P\) e \(Q\) può essere descritta in due passaggi: prima usando un vettore direttore, e poi eliminando il parametro dalle equazioni parametriche.
+[[/lang]]
+[[lang code='en']]
+A line through two points \(P\) and \(Q\) can be described in two steps: first by using a direction vector, and then by eliminating the parameter from the parametric equations.
+[[/lang]]
+</p>
+
+<hr>
+
+<h4>(a)</h4>
+
+<p>
+[[lang code='it']]
+I punti dati sono
+[[/lang]]
+[[lang code='en']]
+The given points are
+[[/lang]]
+\[
+P = {@point1_line1@}, \qquad Q = {@point2_line1@}.
+\]
+</p>
+
+<p>
+[[lang code='it']]
+Un vettore direttore si può ottenere calcolando \(Q-P\). In questo caso,
+[[/lang]]
+[[lang code='en']]
+A direction vector can be obtained by computing \(Q-P\). In this case,
+[[/lang]]
+\[
+Q-P = {@point2_line1-point1_line1@}.
+\]
+[[lang code='it']]
+Questo vettore è parallelo a
+[[/lang]]
+[[lang code='en']]
+This vector is collinear with
+[[/lang]]
+\[
+{@k1@},
+\]
+[[lang code='it']]
+quindi possiamo usare \( {@k1@} \) come vettore direttore.
+[[/lang]]
+[[lang code='en']]
+so we can use \( {@k1@} \) as a direction vector.
+[[/lang]]
+</p>
+
+<p>
+[[lang code='it']]
+L'equazione parametrica di una retta passante per un punto \(P\) con vettore direttore \(v\) è
+[[/lang]]
+[[lang code='en']]
+The parametric equation of a line passing through a point \(P\) with direction vector \(v\) is
+[[/lang]]
+\[
+\begin{pmatrix}x\\y\end{pmatrix}
+=
+P+t\,v,
+\qquad t\in\mathbb{R}.
+\]
+[[lang code='it']]
+Quindi, in questo caso,
+[[/lang]]
+[[lang code='en']]
+Therefore, in this case,
+[[/lang]]
+\[
+\begin{pmatrix}x\\y\end{pmatrix}
+=
+{@P@}+t{@k1@}.
+\]
+</p>
+
+<p>
+[[lang code='it']]
+Dunque le equazioni parametriche sono
+[[/lang]]
+[[lang code='en']]
+Hence the parametric equations are
+[[/lang]]
+\[
+x = {@t*k1[1,1] + P[1,1]@}, \qquad
+y = {@t*k1[2,1] + P[2,1]@}.
+\]
+</p>
+
+<p>
+[[lang code='it']]
+Per ottenere un'equazione cartesiana, eliminiamo il parametro \(t\). 
+[[/lang]]
+[[lang code='en']]
+To obtain a Cartesian equation, we eliminate the parameter \(t\).
+[[/lang]]
+
+<p>
+[[lang code='it']]
+Otteniamo
+[[/lang]]
+[[lang code='en']]
+We obtain
+[[/lang]]
+\[
+{@line1_eqn@}.
+\]
+</p>
+
+<hr>
+
+<h4>(b)</h4>
+
+<p>
+[[lang code='it']]
+I punti dati sono
+[[/lang]]
+[[lang code='en']]
+The given points are
+[[/lang]]
+\[
+P = {@point1_line2@}, \qquad Q = {@point2_line2@}.
+\]
+</p>
+
+<p>
+[[lang code='it']]
+Anche in questo caso, un vettore direttore si può ottenere dalla differenza \(Q-P\). In questo caso,
+[[/lang]]
+[[lang code='en']]
+Again, a direction vector can be obtained from the difference \(Q-P\). In this case,
+[[/lang]]
+\[
+Q-P = {@point2_line2-point1_line2@}.
+\]
+[[lang code='it']]
+Questo vettore è parallelo a
+[[/lang]]
+[[lang code='en']]
+This vector is collinear with
+[[/lang]]
+\[
+{@k2@},
+\]
+[[lang code='it']]
+quindi possiamo usare \( {@k2@} \) come vettore direttore.
+[[/lang]]
+[[lang code='en']]
+so we can use \( {@k2@} \) as a direction vector.
+[[/lang]]
+</p>
+
+<p>
+[[lang code='it']]
+L'equazione parametrica della retta è quindi
+[[/lang]]
+[[lang code='en']]
+The parametric equation of the line is therefore
+[[/lang]]
+\[
+\begin{pmatrix}x\\y\end{pmatrix}
+=
+{@Q@}+t{@k2@},
+\qquad t\in\mathbb{R}.
+\]
+</p>
+
+<p>
+[[lang code='it']]
+Cioè,
+[[/lang]]
+[[lang code='en']]
+That is,
+[[/lang]]
+\[
+x = {@t*k2[1,1] + Q[1,1]@}, \qquad
+y = {@t*k2[2,1] + Q[2,1]@}.
+\]
+</p>
+
+<p>
+[[lang code='it']]
+Per ottenere l'equazione cartesiana imponiamo che
+\[
+\begin{pmatrix}x\\y\end{pmatrix}-Q
+\]
+sia parallelo al vettore direttore \( {@k2@} \). Quindi
+[[/lang]]
+[[lang code='en']]
+To obtain the Cartesian equation we impose that
+\[
+\begin{pmatrix}x\\y\end{pmatrix}-Q
+\]
+is collinear with the direction vector \( {@k2@} \). Hence
+[[/lang]]
+\[
+\det\left(
+\begin{array}{cc}
+x-({@Q[1,1]@}) & {@k2[1,1]@}\\
+y-({@Q[2,1]@}) & {@k2[2,1]@}
+\end{array}
+\right)=0.
+\]
+</p>
+
+<p>
+[[lang code='it']]
+Sviluppando il determinante si ottiene l'equazione cartesiana
+[[/lang]]
+[[lang code='en']]
+Expanding the determinant gives the Cartesian equation
+[[/lang]]
+\[
+{@line2_eqn@}.
+\]
+</p>
+
+QUESTIONNOTE:
+Cartesian equation of line 1: \({@line1_eqn@}\)
+Cartesian equation of line 2: \({@line2_eqn@}\)
+
+INPUT ans1:
+TYPE: matrix
+TANS: k1
+ANSWERTEST: AlgEquiv
+BOXSIZE: 4
+FORBIDFLOAT: 1
+
+INPUT ans_cc:
+TYPE: dropdown
+TANS: cc_opts
+ANSWERTEST: AlgEquiv
+SHOWVALIDATION: 0
+
+INPUT ans2:
+TYPE: matrix
+TANS: ta2
+ANSWERTEST: AlgEquiv
+BOXSIZE: 4
+FORBIDFLOAT: 1
+
+INPUT ans3:
+TYPE: algebraic
+TANS: line1_eqn
+ANSWERTEST: AlgEquiv
+BOXSIZE: 15
+FORBIDFLOAT: 1
+
+INPUT ans4:
+TYPE: algebraic
+TANS: line2_eqn
+ANSWERTEST: AlgEquiv
+BOXSIZE: 15
+FORBIDFLOAT: 1
+
+PRT prt_ans1:
+FEEDBACKVARIABLES:
+cross1: ans1[1,1]*k1[2,1] - ans1[2,1]*k1[1,1];
+collinear1: is(cross1=0) and not(ans1=matrix([0],[0]));
+NODE 0:
+TANS: k1
+TRUESCORE: 1
+FALSENEXT: 1
+FALSESCORE: 0
+NODE 1:
+SANS: collinear1
+TANS: true
+TRUESCORE: 0.5
+TRUEFEEDBACK: <p>[[lang code='it']]Il tuo vettore è parallelo a un vettore direttore corretto, ma non è esso stesso un vettore direttore valido corrispondente a quello atteso (o non è nella forma più semplice/attesa).[[/lang]][[lang code='en']]Your vector is parallel to a correct direction vector, but is not itself a valid direction vector matching the expected one (or is not in simplest/expected form).[[/lang]]</p>
+FALSESCORE: 0
+FALSEFEEDBACK: <p>[[lang code='it']]Il tuo vettore non è parallelo ad alcun vettore direttore corretto per questa retta.[[/lang]][[lang code='en']]Your vector is not collinear with any correct direction vector for this line.[[/lang]]</p>
+
+PRT prt_ans2:
+FEEDBACKVARIABLES:
+ans2_expected: matrix([P[1,1]+t*ans1[1,1]],[P[2,1]+t*ans1[2,1]]);
+NODE 0:
+TANS: ans2_expected
+TRUESCORE: 1
+FALSESCORE: 0
+
+PRT prt_ans3:
+FEEDBACKVARIABLES:
+sa2: ans2;
+x2p: sa2[1,1];
+y2p: sa2[2,1];
+tsol: rhs(solve(x=x2p,t)[1]);
+ans2_cart_eqn: expand(lhs(ev(y=y2p,t=tsol))-rhs(ev(y=y2p,t=tsol)))=0;
+NODE 0:
+TANS: ans2_cart_eqn
+TRUESCORE: 1
+FALSESCORE: 0
+
+PRT prt_ans4:
+FEEDBACKVARIABLES:
+sa4: ans4;
+is_equation: safe_op(sa4)="=";
+diffexpr: if is_equation then lhs(sa4)-rhs(sa4) else 0;
+degx: degree(diffexpr,x);
+degy: degree(diffexpr,y);
+cx: coeff(diffexpr,x,1);
+cy: coeff(diffexpr,y,1);
+is_linear: is_equation and is(degx<=1) and is(degy<=1) and not(is(cx=0) and is(cy=0));
+passes_Q: is_equation and is(ev(diffexpr, x=Q[1,1], y=Q[2,1]) = 0);
+partial_ok: is_linear and passes_Q;
+NODE 0:
+TANS: line2_eqn
+TRUESCORE: 1
+FALSENEXT: 1
+FALSESCORE: 0
+NODE 1:
+SANS: partial_ok
+TANS: true
+TRUESCORE: 0.5
+TRUEFEEDBACK: <p>[[lang code='it']]La tua equazione passa per il punto \(Q\), ma non ha la direzione/pendenza corretta.[[/lang]][[lang code='en']]Your equation does pass through the point \(Q\), but it does not have the correct direction/slope.[[/lang]]</p>
+FALSESCORE: 0
+FALSEFEEDBACK: <p>[[lang code='it']]La tua equazione non passa per \(Q\), oppure non è un'equazione valida (non degenere) di una retta.[[/lang]][[lang code='en']]Your equation either does not pass through \(Q\), or is not a valid (non-degenerate) equation of a line.[[/lang]]</p>
+
+PRT prt_cc:
+NODE 0:
+SANS: ans_cc
+TANS: cc_ans
+FALSEFEEDBACK: [[lang code='it']]<p>Un vettore direttore è definito a meno di un multiplo scalare non nullo: \(Q-P\), \(P-Q\) e \(2(Q-P)\) individuano tutti la stessa retta e la stessa equazione cartesiana.</p>[[/lang]][[lang code='en']]<p>A direction vector is defined up to a nonzero scalar multiple: \(Q-P\), \(P-Q\) and \(2(Q-P)\) all determine the same line and the same Cartesian equation.</p>[[/lang]]
+
+QTEST 1:
+DESCRIPTION: All correct
+INPUT ans1: k1
+INPUT ans2: ta2
+INPUT ans3: line1_eqn
+INPUT ans4: line2_eqn
+INPUT ans_cc: cc_ans
+EXPECT prt_ans1: NODE0-T
+EXPECT prt_ans2: NODE0-T
+EXPECT prt_ans3: NODE0-T
+EXPECT prt_ans4: NODE0-T
+EXPECT prt_cc: NODE0-T
+
+QTEST 2:
+DESCRIPTION: Concept check: the "only Q-P works" distractor is wrong
+INPUT ans_cc: "only_qp"
+EXPECT prt_cc: NODE0-F
+
+QTEST 3:
+DESCRIPTION: ans1 wrong but collinear (scalar multiple)
+INPUT ans1: ev(2*k1,simp)
+EXPECT prt_ans1: NODE1-T SCORE=0.5000000 PENALTY=0.1000000
+
+QTEST 4:
+DESCRIPTION: ans1 wrong and not collinear (perpendicular vector)
+INPUT ans1: matrix([k1[2,1]],[-k1[1,1]])
+EXPECT prt_ans1: NODE1-F
+
+QTEST 5:
+DESCRIPTION: ans2 follow-through correctly from a wrong ans1
+INPUT ans1: matrix([k1[2,1]],[-k1[1,1]])
+INPUT ans2: matrix([P[1,1]+t*k1[2,1]],[P[2,1]-t*k1[1,1]])
+EXPECT prt_ans2: NODE0-T
+
+QTEST 6:
+DESCRIPTION: ans2 does not follow through from the (wrong) ans1 submitted
+INPUT ans1: matrix([k1[2,1]],[-k1[1,1]])
+INPUT ans2: ta2
+EXPECT prt_ans2: NODE0-F
+
+QTEST 7:
+DESCRIPTION: ans3 follow-through correctly from a shifted (wrong) ans2
+INPUT ans2: matrix([P[1,1]+t*k1[1,1]],[P[2,1]+t*k1[2,1]+1])
+INPUT ans3: k1[1,1]*(y - P[2,1] - 1) - k1[2,1]*(x - P[1,1]) = 0
+EXPECT prt_ans3: NODE0-T
+
+QTEST 8:
+DESCRIPTION: ans3 does not match the (wrong) ans2 actually submitted
+INPUT ans2: matrix([P[1,1]+t*k1[1,1]],[P[2,1]+t*k1[2,1]+1])
+INPUT ans3: line1_eqn
+EXPECT prt_ans3: NODE0-F
+
+QTEST 9:
+DESCRIPTION: ans4 wrong direction but passes through Q (partial credit)
+INPUT ans4: k2[1,1]*(x-Q[1,1]) + k2[2,1]*(y-Q[2,1]) = 0
+EXPECT prt_ans4: NODE1-T SCORE=0.5000000 PENALTY=0.1000000
+
+QTEST 10:
+DESCRIPTION: ans4 does not pass through Q at all
+INPUT ans4: (lhs(line2_eqn)-rhs(line2_eqn)+1)=0
+EXPECT prt_ans4: NODE1-F
+
+QTEST 11:
+DESCRIPTION: ans4 degenerate answer (0=0)
+INPUT ans4: 0=0
+EXPECT prt_ans4: NODE1-F
+
+QTEST 12:
+DESCRIPTION: ans4 non-linear equation
+INPUT ans4: x^2+y=0
+EXPECT prt_ans4: NODE1-F

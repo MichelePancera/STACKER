@@ -1,0 +1,16 @@
+{
+  "about": "The Author bench's plans (tools/author_bench.py): each is a plan as the Planner locked it, at that 'Planner: plan finalized' commit of the bank. Chosen 2026-10-21 for variety: answer tests, input types, randomisation, a Parsons, a graph, units.",
+  "bank": "Test bank",
+  "cases": [
+    {"id": "A1", "commit": "c770dac", "path": "calculus/fratti_semplici_sonnet", "covers": "PartFrac, Diff, NumRelative; integer draws"},
+    {"id": "A2", "commit": "962a8c0", "path": "algebra/induzione_dispari_sonnet", "covers": "FacForm, Parsons with a distractor, partial credit by edit distance"},
+    {"id": "A3", "commit": "68b0514", "path": "physics/vertical_ball_throw", "covers": "units, significant figures, a set answer, decimals"},
+    {"id": "A4", "commit": "536d629", "path": "algebra/studio_parabola", "covers": "factored and vertex forms, a primitive (Int), rand_with_prohib"},
+    {"id": "A5", "commit": "7ce8981", "path": "linear-algebra/please_create_linear_algebra_create_three_random", "covers": "a classification that must take each value, three random vectors"},
+    {"id": "A6", "commit": "cdfe3c5", "path": "Tests/lines_intersection_for_santiago", "covers": "classifying two lines, a choice input"},
+    {"id": "A7", "commit": "2a644f6", "path": "physics/simple_pendulum_period", "covers": "a numerical answer with a tolerance"},
+    {"id": "A8", "commit": "abb094a", "path": "algebra/solve_linear_equation", "covers": "a linear equation with a genuine division"},
+    {"id": "A9", "commit": "bb53f51", "path": "linear-algebra/dot_product_orthogonality", "covers": "a matrix input, orthogonality, follow-through"},
+    {"id": "A10", "commit": "950086d", "path": "algebra/parabola_drag_vertex", "covers": "a JSXGraph point the student drags"}
+  ]
+}

@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STACK authoring</title>
+<!-- A part of the app in a window of its own (src/shell/Keep.tsx): the student preview or the
+     chat. The app moves the live part into #kept-window and copies its own stylesheets and
+     theme in here. This page loads only the preview's relay (window.js), which its frame needs. -->
+<script src="window.js"></script>
+</head>
+<body class="kept-window-page">
+<p id="kept-window-empty" style="font-family: sans-serif; padding: 16px;">The preview or the chat shows here when you open it in its own window from the app.</p>
+<main id="kept-window" class="kept-window"></main>
+</body>
+</html>

@@ -1,0 +1,74 @@
+# Judge's adversarial extras
+nan | 1/(sqrt(2)*sqrt(3)-sqrt(6))
+nan | 1/(log(4)-2*log(2))
+nan | log(sqrt(2)*sqrt(3)-sqrt(6))
+nan | (cos(%pi/7)+cos(3*%pi/7)+cos(5*%pi/7)-1/2)^(-1)
+nan | sqrt(1-sqrt(2))
+nan | log(1-sqrt(2))
+nan | asin(sqrt(2))
+nan | acos(1+10^-30)
+nan | sqrt(-10^-40)
+nan | sqrt(sqrt(2)-2)
+nan | tan(%pi/2+log(4)-2*log(2))
+nan | 1/(sin(1)^2+cos(1)^2-1)
+nan | 2+[1]
+nan | a
+nan | e^x
+zero | sqrt(sqrt(2)*sqrt(3)-sqrt(6))
+zero | sin(10^400)^2+cos(10^400)^2-1
+zero | 10^400*(log(4)-2*log(2))
+zero | (log(4)-2*log(2))/10^400
+zero | 10^-300*(sqrt(2)*sqrt(3)-sqrt(6))
+zero | 2^(1/3)*3^(1/3)-6^(1/3)
+zero | (sqrt(2)+sqrt(3))^2-5-2*sqrt(6)
+zero | log(sqrt(%e))-1/2
+zero | cos(2*%pi/5)-(sqrt(5)-1)/4
+zero | sqrt(2)^2-2
+zero | acos(-1)-%pi
+zero | pi-4*atan(1)
+zero | e^(2*ln(3))-9
+zero | sinh(1)-(e-1/e)/2
+zero | (sqrt(2)+1)^20-(sqrt(2)-1)^(-20)
+zero | 2*sin(%pi/12)*cos(%pi/12)-1/2
+zero | atan(1/2)+atan(1/3)-%pi/4
+zero | exp(1000)*(sqrt(2)*sqrt(3)-sqrt(6))
+zero | 10^400*sqrt(2)-sqrt(2*10^800)
+nonzero | 10^-300*sqrt(3)
+nonzero | sqrt(2)-14142135623730950488016887242096980785696718753769/10^49
+nonzero | sqrt(2)-sqrt(2+10^-100)
+nonzero | 1-cos(10^-30)
+nonzero | sin(10^400)
+nonzero | sqrt(10^800+1)-10^400
+nonzero | log(10^400+1)-log(10^400)
+nonzero | exp(1000)
+nonzero | 10^400*sqrt(2)
+nonzero | (1+10^-50)*sqrt(2)-sqrt(2)
+nonzero | sqrt(2)*sqrt(3)-sqrt(6)+10^-200
+nonzero | 10^-200*(cos(%pi/7)+cos(3*%pi/7)+cos(5*%pi/7))
+# Known limit, deliberate: a piece smaller than 10^-1000 is too slow to decide, so it is refused
+# as "not a number" (the safe direction: never a false "zero").
+nan | exp(-10^4)
+nonzero | 2^sqrt(2)
+nonzero | (-8)^(1/3)
+nonzero | asin(1)
+nonzero | 10^-30*sqrt(2)
+nonzero | sin(%pi/7)
+nonzero | log(3)/log(2)
+nonzero | atan(10^400)-%pi/2
+nonzero | sqrt(10^-40+1)-1
+nonzero | exp(10^-50)-1
+nonzero | log(1+10^-100)
+nonzero | 10^-100*(sin(1)^2+cos(1)^2)
+nonzero | sqrt(10^400+1)-10^200
+nonzero | pi
+nonzero | e
+nonzero | ln(2)
+nonzero | sqrt(3)/10^30-sqrt(3)/10^31
+equal | 10^-30*sqrt(2) | sqrt(2)/10^30
+equal | (sqrt(2)+1)^20 | (sqrt(2)-1)^-20
+equal | 10^400*sqrt(2) | sqrt(2*10^800)
+equal | cos(%pi/7)+cos(3*%pi/7)+cos(5*%pi/7) | 1/2
+nequal | sqrt(2) | 14142135623730950488/10^19
+nequal | 10^400*sqrt(2) | 10^400*sqrt(2)+1
+nequal | 10^-30*sqrt(2) | 10^-30*sqrt(3)
+nequal | atan(10^400) | %pi/2

@@ -1,0 +1,22 @@
+/* To do (slice S4 of docs/ui_restructure.md): In progress, Issues, an issue, a batch.
+   Tokens only, so both themes hold. */
+
+/* The page's name with its bank beneath, and its next steps beside them (work/todo.tsx's TodoHead). */
+.todo-head .page-head__title p { margin: 0; }
+
+/* A row's own steps, in words (See it, Add to bank, Carry on with the AI...): they wrap inside their
+   cell, and so does a refusal shown beside them (the table's cells otherwise never wrap). */
+.dtable td.todo-steps-cell { white-space: normal; min-width: 17rem; }
+.todo-steps { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
+.todo-steps .field-error { flex-basis: 100%; overflow-wrap: anywhere; }
+
+/* The Start dialog's question picker: found by name or category, a short list that scrolls. */
+.question-picker {
+  display: flex; flex-direction: column; gap: var(--s1); max-height: 14rem; overflow-y: auto;
+  padding: var(--s1) var(--s2); border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface);
+}
+.question-picker__item { overflow-wrap: anywhere; }
+
+/* The batch's rare acts (Abandon), folded under More (docs/ui_restructure.md 5; the walk round of 2026-10-30). */
+.more-section > summary { cursor: pointer; color: var(--muted); font-size: var(--fs-small); width: max-content; }
+.more-section[open] > summary { margin-bottom: var(--s1); }

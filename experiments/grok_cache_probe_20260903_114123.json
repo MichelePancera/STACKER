@@ -1,0 +1,163 @@
+{
+  "model": "grok-4.6",
+  "effort": "low",
+  "header": "x-grok-conv-id",
+  "base_url": "https://api.x.ai/v1",
+  "arm_d": {
+    "reasoning_chars": 80,
+    "reasoning_content_accepted": true
+  },
+  "rows": [
+    {
+      "label": "A1 no-header",
+      "prompt_tokens": 4012,
+      "cached_tokens": 512,
+      "cached_fraction": 0.128,
+      "completion_tokens": 6,
+      "finish_reason": "stop",
+      "seconds": 6.4,
+      "cost_usd": 0.007292,
+      "reply": "Token-padding filler facts.",
+      "had_reasoning_content": true,
+      "tool_calls": []
+    },
+    {
+      "label": "A2 no-header",
+      "prompt_tokens": 4012,
+      "cached_tokens": 512,
+      "cached_fraction": 0.128,
+      "completion_tokens": 5,
+      "finish_reason": "stop",
+      "seconds": 5.9,
+      "cost_usd": 0.007286,
+      "reply": "Token padding for prefixes.",
+      "had_reasoning_content": true,
+      "tool_calls": []
+    },
+    {
+      "label": "A3 no-header",
+      "prompt_tokens": 4012,
+      "cached_tokens": 3968,
+      "cached_fraction": 0.989,
+      "completion_tokens": 6,
+      "finish_reason": "stop",
+      "seconds": 3.3,
+      "cost_usd": 0.002108,
+      "reply": "Dummy facts occupying prefix tokens.",
+      "had_reasoning_content": true,
+      "tool_calls": []
+    },
+    {
+      "label": "B1 header",
+      "prompt_tokens": 4012,
+      "cached_tokens": 0,
+      "cached_fraction": 0.0,
+      "completion_tokens": 7,
+      "finish_reason": "stop",
+      "seconds": 5.5,
+      "cost_usd": 0.008066,
+      "reply": "Unremarkable prefix token filler.",
+      "had_reasoning_content": true,
+      "tool_calls": []
+    },
+    {
+      "label": "B2 header",
+      "prompt_tokens": 4012,
+      "cached_tokens": 0,
+      "cached_fraction": 0.0,
+      "completion_tokens": 6,
+      "finish_reason": "stop",
+      "seconds": 4.3,
+      "cost_usd": 0.00806,
+      "reply": "Token padding for stable prefix.",
+      "had_reasoning_content": true,
+      "tool_calls": []
+    },
+    {
+      "label": "B3 header",
+      "prompt_tokens": 4012,
+      "cached_tokens": 512,
+      "cached_fraction": 0.128,
+      "completion_tokens": 8,
+      "finish_reason": "stop",
+      "seconds": 7.3,
+      "cost_usd": 0.007304,
+      "reply": "Token-filling unremarkable sentences.",
+      "had_reasoning_content": true,
+      "tool_calls": []
+    },
+    {
+      "label": "C1 changed-tail",
+      "prompt_tokens": 4015,
+      "cached_tokens": 3968,
+      "cached_fraction": 0.988,
+      "completion_tokens": 8,
+      "finish_reason": "stop",
+      "seconds": 5.4,
+      "cost_usd": 0.002126,
+      "reply": "Frasi dummy per occupare token.",
+      "had_reasoning_content": true,
+      "tool_calls": []
+    },
+    {
+      "label": "D1 tool-call",
+      "prompt_tokens": 4106,
+      "cached_tokens": 0,
+      "cached_fraction": 0.0,
+      "completion_tokens": 8,
+      "finish_reason": "tool_calls",
+      "seconds": 1.1,
+      "cost_usd": 0.00826,
+      "reply": "",
+      "had_reasoning_content": true,
+      "tool_calls": [
+        "get_secret_number"
+      ]
+    },
+    {
+      "label": "D2 replay no-reasoning",
+      "prompt_tokens": 4143,
+      "cached_tokens": 512,
+      "cached_fraction": 0.124,
+      "completion_tokens": 1,
+      "finish_reason": "stop",
+      "seconds": 1.2,
+      "cost_usd": 0.007524,
+      "reply": "42",
+      "had_reasoning_content": true,
+      "tool_calls": []
+    },
+    {
+      "label": "D3 replay with-reasoning",
+      "prompt_tokens": 4143,
+      "cached_tokens": 4096,
+      "cached_fraction": 0.989,
+      "completion_tokens": 1,
+      "finish_reason": "stop",
+      "seconds": 1.2,
+      "cost_usd": 0.002148,
+      "reply": "42",
+      "had_reasoning_content": true,
+      "tool_calls": []
+    },
+    {
+      "label": "E1 backend",
+      "prompt_tokens": 4012,
+      "cached_tokens": 512,
+      "completion_tokens": 10,
+      "cost_usd": 0.007316,
+      "reply": "Unremarkable token-occupying filler facts.",
+      "conversation_id": "074fb01fe87d45908990dc740ca9cfef"
+    },
+    {
+      "label": "E2 backend",
+      "prompt_tokens": 4012,
+      "cached_tokens": 3968,
+      "completion_tokens": 8,
+      "cost_usd": 0.00212,
+      "reply": "Token-filling unremarkable prefix.",
+      "conversation_id": "074fb01fe87d45908990dc740ca9cfef"
+    }
+  ],
+  "total_cost_usd": 0.06961
+}

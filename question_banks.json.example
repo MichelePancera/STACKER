@@ -1,0 +1,5 @@
+[
+  {"name": "My main bank", "path": "/absolute/path/to/my-main-bank"},
+  {"name": "Another bank", "path": "/absolute/path/to/another-bank"},
+  {"name": "My gitsync bank", "path": "/absolute/path/to/my-gitsync-bank", "layout": "gitsync"}
+]

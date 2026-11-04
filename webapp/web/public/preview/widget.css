@@ -1,0 +1,19 @@
+/* What an interactive part (Parsons) of the preview takes from Bootstrap 5.3 and Font
+   Awesome 4.7, which STACK's sortable.min.css imports from public CDNs: the few classes
+   stacksortable uses, written out here (webapp/server/preview.py, library_file). */
+*, *::before, *::after { box-sizing: border-box; }
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; font-size: 1rem; line-height: 1.5; color: #212529; }
+.container { width: 100%; padding-right: .75rem; padding-left: .75rem; margin-right: auto; margin-left: auto; }
+.row { display: flex; flex-wrap: wrap; margin-right: -.75rem; margin-left: -.75rem; }
+.row > * { flex-shrink: 0; width: 100%; max-width: 100%; padding-right: .75rem; padding-left: .75rem; }
+.col { flex: 1 0 0%; }
+.list-group { display: flex; flex-direction: column; padding-left: 0; margin-bottom: 0; border-radius: .375rem; }
+.list-group-item { position: relative; display: block; padding: .5rem 1rem; color: #212529; background-color: #fff; border: 1px solid rgba(0, 0, 0, .175); }
+.list-group-item:first-child { border-top-left-radius: inherit; border-top-right-radius: inherit; }
+.list-group-item:last-child { border-bottom-right-radius: inherit; border-bottom-left-radius: inherit; }
+.list-group-item + .list-group-item { border-top-width: 0; }
+.list-group-item-info { color: #055160; background-color: #cff4fc; }
+.text-danger { color: #dc3545; }
+.fa { display: inline-block; font-style: normal; line-height: 1; }
+.fa-expand::before { content: "\2922"; }
+.fa-exclamation-circle::before { content: "\26A0"; }

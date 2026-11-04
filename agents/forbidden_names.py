@@ -1,0 +1,235 @@
+"""
+Names STACK forbids in a question's Maxima, caught before the STACK-API
+(2026-10-21; PROJECT_LOG.md of that day).
+
+WHY. STACK refuses 486 function names and 307 variable names, every
+identifier its security map marks "f" (copied in
+agents/stack_forbidden_names.py by tools/stack_forbidden_names.py). Its
+documentation lists none of them: "some are forbidden, use other names".
+Three of the Author's 38 failed checks between September and 2026-10-20 were
+such a name (`concat`, `printf`, `key`): each a round spent on a one-word fix.
+Michele's decision (2026-10-21): the code makes the fix wherever it is exact,
+and otherwise says what to use instead, without spending a round.
+
+WHAT IT DOES, on the Author's fields text:
+- fix_forbidden_names() makes the exact fixes. A variable the question
+  sets under a forbidden name (`key: ...`) is renamed wherever the Maxima
+  uses it (`key` -> `key_1`), so the question does exactly what it did;
+  `random(` becomes `rand(`, STACK's seeded twin, which takes the same
+  arguments; and `stack_include_contrib("f.mac")`, which STACK allows but
+  the house rule doesn't, becomes `stack_include("contribl://f.mac")`. Each
+  fix comes back as a sentence for the review.
+- forbidden_name_problems() lists every forbidden name left, one line each,
+  with the usual alternative when there is one. agents/authoring_loop.py
+  adds these lines to its local checks, so the Author is re-asked in the
+  same round, before the STACK-API.
+
+ONLY MAXIMA IS READ: the Maxima fields (QUESTIONVARIABLES, FEEDBACKVARIABLES,
+a node's SANS/TANS/TESTOPTIONS, an input's TANS, a qtest's INPUT recipes)
+and, inside CASText, the {@...@} and {#...#} injections and the attributes of
+[[...]] blocks. Prose, strings and comments are left alone: "time (in s)" in
+a question text is not the forbidden function `time`.
+"""
+
+import re
+
+from agents.author_fields import _INPUT_OPTION_KEYS, _TOP_LEVEL_KEYWORDS
+from agents.prt_qtest_format import _NODE_KEYS, _PRT_BODY_KEYWORDS
+from agents.stack_forbidden_names import FORBIDDEN_FUNCTIONS, FORBIDDEN_VARIABLES
+
+_MAXIMA, _CASTEXT = "maxima", "castext"
+
+# A label line of the fields format: "QUESTIONVARIABLES:", "INPUT ans1:",
+# "NODE 0:", "TANS: ta1", "INPUT ans1: ta1+1" (a qtest's recipe).
+_LABEL = re.compile(r"^([A-Z][A-Z0-9_]*)(?:[ \t]+([^\s:]+))?:[ \t]?(.*)$")
+
+# What a top-level field holds; the others hold neither Maxima nor CASText.
+_TOP_KINDS = {"QUESTIONVARIABLES": _MAXIMA, "QUESTIONTEXT": _CASTEXT,
+              "GENERALFEEDBACK": _CASTEXT, "QUESTIONNOTE": _CASTEXT}
+
+# The labels inside each kind of top-level block (any of them ends the
+# stretch before it), and what the ones that matter hold.
+_NESTED_LABELS = {
+    "INPUT": {key.upper() for key in _INPUT_OPTION_KEYS} | {"TYPE", "TANS", "ANSWERTEST", "OPTIONS"},
+    "PRT": set(_PRT_BODY_KEYWORDS) | set(_NODE_KEYS),
+    "QTEST": {"DESCRIPTION", "INPUT", "EXPECT"},
+}
+_NESTED_KINDS = {
+    ("INPUT", "TANS"): _MAXIMA,
+    ("PRT", "FEEDBACKVARIABLES"): _MAXIMA, ("PRT", "SANS"): _MAXIMA,
+    ("PRT", "TANS"): _MAXIMA, ("PRT", "TESTOPTIONS"): _MAXIMA,
+    ("PRT", "TRUEFEEDBACK"): _CASTEXT, ("PRT", "FALSEFEEDBACK"): _CASTEXT,
+    ("QTEST", "INPUT"): _MAXIMA,
+}
+
+# Inside CASText, the Maxima: {@...@}, {#...#}, and the attribute values of
+# a [[...]] block ([[if test="..."]], [[foreach x="..."]]).
+_CASTEXT_MAXIMA = re.compile(r"\{@(.*?)@\}|\{#(.*?)#\}", re.S)
+_BLOCK_TAG = re.compile(r"\[\[[^\]]*\]\]")
+_ATTRIBUTE_VALUE = re.compile(r"=\s*\"([^\"]*)\"|=\s*'([^']*)'")
+# Strings and comments, blanked out (same length) before reading names.
+_STRING_OR_COMMENT = re.compile(r'"(?:[^"\\]|\\.)*"|/\*.*?\*/', re.S)
+_IDENTIFIER = re.compile(r"(?<![A-Za-z0-9_%])([A-Za-z_%][A-Za-z0-9_%]*)")
+_CONTRIB_INCLUDE = re.compile(r"stack_include_contrib\s*\(\s*\"([^\"]+)\"\s*\)")
+
+# The usual way round a forbidden function, for the ones an author reaches for.
+_ALTERNATIVES = {
+    "concat": "use sconcat(...) to join text, or stack_var_makelist(k, n) for the names k0, ..., kn",
+    "printf": "use string(x) or sconcat(...) for text, and dispdp(x, n) to show a number with n decimals",
+    "sprint": "use string(x) or sconcat(...) for text",
+    "print": "use string(x) or sconcat(...) for text",
+    "display": "CASText shows a value with {@x@}, nothing more is needed",
+    "ldisplay": "CASText shows a value with {@x@}, nothing more is needed",
+    "ldisp": "CASText shows a value with {@x@}, nothing more is needed",
+    "plot2d": "use plot(...), STACK's own",
+    "define": "use f(x) := ... or lambda([x], ...)",
+    "kill": "to use a constant such as e or i as a plain symbol, use stack_reset_vars(true)",
+    "eval_string": "build the expression directly: STACK doesn't evaluate strings",
+    "parse_string": "build the expression directly: STACK doesn't evaluate strings",
+    "load": 'use stack_include("contribl://file.mac") for a contributed library',
+    "vector": "use a column matrix, matrix([a],[b],[c]), or a list",
+}
+
+
+def _spans(text: str) -> list:
+    """(start, end, kind, where) of every Maxima or CASText stretch of the fields text."""
+    spans = []
+    open_span = None  # (start, kind, where) of the stretch being read
+    block, block_label, node_label = None, "", ""
+    offset = 0
+    for line in text.splitlines(keepends=True):
+        line_start, content = offset, line.rstrip("\r\n")
+        offset += len(line)
+        match = _LABEL.match(content)
+        if not match:
+            continue
+        key, rest = match.group(1), match.group(3)
+        top = key in _TOP_LEVEL_KEYWORDS and not rest.strip()
+        nested = not top and block is not None and key in _NESTED_LABELS.get(block, ())
+        if not (top or nested):
+            continue
+        if open_span:
+            spans.append((open_span[0], line_start, open_span[1], open_span[2]))
+            open_span = None
+        if top:
+            block = key
+            block_label, node_label = content.rstrip(":").strip(), ""
+            if key in _TOP_KINDS:
+                open_span = (offset, _TOP_KINDS[key], block_label)  # the content starts on the next line
+            continue
+        if key == "NODE":
+            node_label = content.rstrip(":").strip()
+        kind = _NESTED_KINDS.get((block, key))
+        if kind:
+            label = f"{key} {match.group(2)}" if match.group(2) else key
+            where = " ".join(part for part in (block_label, node_label, label) if part)
+            open_span = (line_start + match.start(3), kind, where)
+    if open_span:
+        spans.append((open_span[0], len(text), open_span[1], open_span[2]))
+    return spans
+
+
+def _maxima_stretches(text: str) -> list:
+    """(start, end, where) of the Maxima in the fields text, CASText's injections included."""
+    stretches = []
+    for start, end, kind, where in _spans(text):
+        piece = text[start:end]
+        if kind == _MAXIMA:
+            if piece.lstrip().startswith("RAW:"):
+                continue  # a qtest's literal student input: sent as typed, never evaluated
+            if piece.lstrip().startswith("CT:"):
+                kind = _CASTEXT  # a qtest input built as CASText
+            else:
+                stretches.append((start, end, where))
+                continue
+        for injection in _CASTEXT_MAXIMA.finditer(piece):
+            group = 1 if injection.group(1) is not None else 2
+            stretches.append((start + injection.start(group), start + injection.end(group), where))
+        for tag in _BLOCK_TAG.finditer(piece):
+            for value in _ATTRIBUTE_VALUE.finditer(tag.group(0)):
+                group = 1 if value.group(1) is not None else 2
+                stretches.append((start + tag.start() + value.start(group),
+                                  start + tag.start() + value.end(group), where))
+    return stretches
+
+
+def maxima_names(text: str) -> list:
+    """Every identifier in the Maxima: (name, is_call, is_assignment, start, where), strings and comments skipped."""
+    found = []
+    for start, end, where in _maxima_stretches(text):
+        code = _STRING_OR_COMMENT.sub(lambda m: " " * len(m.group(0)), text[start:end])
+        for match in _IDENTIFIER.finditer(code):
+            after = code[match.end():].lstrip()
+            is_call = after.startswith("(")
+            is_assignment = after.startswith(":") and not after.startswith(("::", ":="))
+            found.append((match.group(1), is_call, is_assignment, start + match.start(), where))
+    return found
+
+
+def _input_names(text: str) -> set:
+    """The inputs the fields define (`INPUT ans1:` on a line of its own)."""
+    return {m.group(1) for m in re.finditer(r"^INPUT[ \t]+(\S+?):[ \t]*$", text, re.M)}
+
+
+def _unused_name(base: str, text: str) -> str:
+    """base_1, base_2, ...: the first that neither appears in the text nor is forbidden."""
+    used = set(_IDENTIFIER.findall(text))
+    n = 1
+    while f"{base}_{n}" in used or f"{base}_{n}" in FORBIDDEN_VARIABLES:
+        n += 1
+    return f"{base}_{n}"
+
+
+def fix_forbidden_names(text: str) -> tuple:
+    """(fixed text, one sentence per fix): the question's own variables under a forbidden name renamed, random( -> rand(."""
+    names = maxima_names(text)
+    inputs = _input_names(text)
+    replacements = []  # (start, old length, new text)
+    fixes = []
+    # A variable the question itself sets: renamed wherever the Maxima uses it.
+    assigned = {name for name, is_call, is_assignment, _, _ in names
+                if is_assignment and name in FORBIDDEN_VARIABLES and name not in inputs}
+    for name in sorted(assigned):
+        new_name = _unused_name(name, text)
+        replacements += [(start, len(name), new_name) for found, is_call, _, start, _ in names
+                         if found == name and not is_call]
+        fixes.append(f"The build renamed the variable `{name}` to `{new_name}` everywhere: "
+                     f"STACK forbids the name {name}.")
+    # random(n) is Maxima's; rand(n) is STACK's own, seeded by the variant, with the same arguments.
+    calls = [(start, len("random"), "rand") for name, is_call, _, start, _ in names if name == "random" and is_call]
+    if calls:
+        replacements += calls
+        fixes.append("The build changed `random(` to `rand(`: STACK forbids random, and rand is its seeded twin.")
+    # The house rule since 2026-07 (log of the √2 Parsons sitting): a contrib
+    # library loads from the server's own STACK, not over the network. STACK
+    # allows both; the network form failed on the STACK-API.
+    includes = [(start + m.start(), len(m.group(0)), f'stack_include("contribl://{m.group(1)}")')
+                for start, end, _ in _maxima_stretches(text)
+                for m in _CONTRIB_INCLUDE.finditer(text[start:end])]
+    if includes:
+        replacements += includes
+        fixes.append('The build changed `stack_include_contrib("f.mac")` to `stack_include("contribl://f.mac")`: '
+                     "the same library, from the server's own STACK.")
+    for start, length, new_text in sorted(replacements, reverse=True):
+        text = text[:start] + new_text + text[start + length:]
+    return text, fixes
+
+
+def forbidden_name_problems(text: str) -> list:
+    """One line per forbidden name the Maxima still uses, naming where, with the usual alternative."""
+    problems = []
+    seen = set()
+    for name, is_call, _, _, where in maxima_names(text):
+        if is_call and name in FORBIDDEN_FUNCTIONS:
+            key = (name, "function", where)
+            alternative = _ALTERNATIVES.get(name, "write it another way")
+            line = f"`{name}(` in {where}: STACK forbids this function; {alternative}."
+        elif not is_call and name in FORBIDDEN_VARIABLES:
+            key = (name, "variable", where)
+            line = f"`{name}` in {where}: STACK forbids {name} as a variable name; choose another name."
+        else:
+            continue
+        if key not in seen:
+            seen.add(key)
+            problems.append(line)
+    return problems
