@@ -31,16 +31,16 @@ The orchestration layer (which agent runs after which, how state flows between a
 **Measured how.** `tools/author_bench.py --settings stop_after_core=true --step-models maxima=<model> --models glm-5.3-flash`: the core only, the varied set's ten cases (B6 ... B89, as in M1), one build each, the Maxima author on the candidate and every other step on GLM-5.3 Flash, today's code (STACK's Maxima sheet always in view), GLM-5.3 Flash itself as the reference arm. One build a case, not the two planned: OpenRouter had $2.63 left. A trial first (one build): Qwen3.8 27B cost $0.21 real (14 Maxima calls, ten minutes of long reasoning), about five times the others, so it stopped at that build (failed: two of three variants with a zero dot product, the same outcome).
 
 **Result** (core accepted, of 10; in the first round):
-- GLM-5.3 Flash 7 (1); DeepSeek V4 Flash 0731 6 (3); MiniMax M3.1 Flash 6 (2); MiMo V2.6 Flash: see below.
+- GLM-5.3 Flash 7 (1); DeepSeek V4 Flash 0731 6 (3); MiniMax M3.1 Flash 6 (2); MiMo V2.6 Flash 6 (2), of 9 real builds: one died on its host (below). MiMo was also by far the slowest through OpenRouter's hosts: 53 minutes a build on average, one almost three hours (the hosts', not the model's, speed).
 - On ten builds one apart is noise (about ±15 points), and the cases one model wins and another loses swap almost at random.
-- **By kind** (`tools/failure_kinds.py`): Maxima's own language errors (a variable never defined, a runtime error) are 0, 1 and 1 of about 19 failures a side; the rest is design: draws degenerate or with the same outcome on two variants (26-32%), the wording, the blind student disagreeing, the answer-box tags.
+- **By kind** (`tools/failure_kinds.py`): Maxima's own language errors (a variable never defined, a runtime error) are 0, 1, 1 and 0 of 15-19 failures a side; the rest is design: draws degenerate or with the same outcome on two variants (26-32%), the wording, the blind student disagreeing, the answer-box tags.
 - The full builds of the first measure (M1) say the same: language errors 8 of 100 failures (B) and 14 of 121 (A). Where STACK's Maxima knowledge matters (the right answer scoring 0, a named mistake without its own node, a sign printed twice) is another 25-30%, in the grading and the display, which a core-only measure doesn't reach.
 
 **What it means.** No candidate up to GLM-5.3 Flash's size is better on the step measured, and that step fails on designing the draws, not on Maxima: the next gain there is in the design, not the model. A model better at STACK's Maxima could still help the grading; measuring that takes whole builds (about $0.08-0.10 each; GLM, DeepSeek 0731 and MiniMax, 10 cases x 2, about $5-6).
 
 **Limits.** One build a case. OpenRouter routes each call to any of a model's hosts, served at 4 to 16 bits, not pinned (M1 wasn't either). The reports' costs are estimates at the dearest host, well above the bill.
 
-**Cost.** $1.97 real for the trial and four arms (OpenRouter's credit before and after), MiMo's last builds on top.
+**Cost.** $2.29 real for the trial and the four arms (OpenRouter's credit before and after); $0.34 left of the $20.
 
 **A lost build, fixed** (`agents/openai_backend.py`, regression test in `tests/test_openai_backend.py`). One of MiMo's builds died on "Unexpected finish_reason from the model: 'error'": OpenRouter ends the stream that way when the host behind it fails. It is the same trouble as the error event mid-stream already retried since 2026-11-04 (`ProviderStoppedMidReply`), said the other way, so it is now retried the same way, its usage counted. Before, the whole build ended on one host's failure.
 
