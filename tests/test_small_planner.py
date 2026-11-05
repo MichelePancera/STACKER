@@ -226,3 +226,19 @@ def test_a_yes_never_waives_what_the_build_needs():
     for _ in range(4):
         turn = planner.reply("Yes.")
     assert not turn.ready and "GOAL" not in planner.waived, "a plan with no goal is never ready"
+
+
+def test_the_voice_writes_in_the_teacher_s_script():
+    # The bench, 2026-11-05, B2: a question in Chinese to a teacher writing English.
+    planner, agents = _planner(plan_voice=["关于它考查什么的问题还没说。", "Should it test the derivative of x^n?"])
+    turn = planner.start("A question on differentiating a power of x.")
+    assert turn.text.startswith("Should it test") and "teacher's language" in agents.last("plan_voice")
+
+
+def test_a_yes_to_a_plan_that_can_t_be_built_says_so():
+    # The bench, 2026-11-05, B2: "I'll go ahead and build the question now", with the goal missing.
+    planner, agents = _planner(plan_drafter=["not a row"] * 3, plan_router=["yes"])
+    planner.start("Something.")
+    planner.reply("Yes, build it.")
+    assert "can't be built yet" in agents.last("plan_voice")
+    assert planner.form.origin.get("GOAL") != PERSON, "an empty goal is nobody's agreement"

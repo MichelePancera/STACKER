@@ -1,6 +1,7 @@
 # Small steps' Planner
 
-Status (2026-11-05): **built and tested free; not measured**. Nothing in it has run on a real model. Branch
+Status (2026-11-05): **built, and measured on GLM-5.3 Flash** (§ Measured below, and PROJECT_LOG.md's
+"2026-11-05 (evening)" entry). Branch
 `small-planner` (from `small-steps`), worktree `C:\Users\ACER\stack-agents-small-planner`. The app's chat
 still plans with ours: the Small steps pipeline file names the new plan block, and the planner bench
 runs it. Wiring it into the app's planning session is a later step.
@@ -113,10 +114,29 @@ The case's own question is never proposed to it.
 Dry runs, all three arms, B2 and B21, with `--build` on the local engine: every wire works, $0. The
 numbers of a dry run mean nothing (scripted steps).
 
+## Measured (2026-11-05 evening, GLM-5.3 Flash; the teacher on Haiku 5.5)
+
+One run a case. Set A: the ten held-out simple cases; set B: the varied set. Ready = the plan reached Build it
+within 8 of the teacher's messages; fidelity as above.
+
+| Round | A with-own | A neighbours | A off | B neighbours | B with-own |
+|---|---|---|---|---|---|
+| 1 (before the mends) | 7/10 | 10/10 | 5/10 | 5/10 | 6/10 |
+| 2 | 9/10, 0.85 | 9/10, 0.89 | 8/10, 0.88 | 8/10, 0.77 | 5/10, 0.77 |
+| 3 (own always there; the teacher may pick it) | 10/10, 0.955 | | | | 9/10, 0.84 |
+
+Read by hand (round 2, library on): simple set 6 good, 3 fair, 1 poor; varied set 3 good, 5 fair, 2 poor. Neighbours
+alone don't show a gain in structure (they shorten the talk: 4.1 teacher messages against 5.5 off on set A); the
+question itself in the library does: set A 0.955 against 0.885, the original's mistakes 15 of 26 against 9. About 0.8 cents of GLM per conversation, plus the teacher's 0.5 cents.
+
+What the plans still get wrong, and the code each calls for: names used but never drawn; a slip a teacher must
+catch (`a#b` as a cross product, an "entrywise product" that isn't one, `rand(-3,3)`); a task that names a form
+("decompose into partial fractions") graded as any equivalent form. Next: the plan's answers and mistakes on
+the engine, a required-form question, an undefined-name check, the plan reader's words on the library.
+
 ## Not yet
 
-- **The first measure**, on Michele's go: today's Planner on GLM (`--planner ours --model glm-5.3-flash`),
-  then the small one, on the simple set; then `--build`.
+- `--build`: the ready plans built by Small steps, end to end (the plans are measured, not yet built from).
 - The plan reader's words on the library (a sample first).
 - The app: the planning session choosing the plan block from the pipeline file; the form in the plan
   editor; buttons for approve and the proposals (`docs/ui_restructure.md`'s rules for a page's states).

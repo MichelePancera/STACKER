@@ -126,9 +126,11 @@ def teacher_turn(backend, original: str, transcript: list) -> tuple:
     if not transcript:
         task = "Write your first message: the request."
     else:
-        talk = "\n\n".join(f"{'YOU' if t['who'] == 'teacher' else 'THE ASSISTANT'}: {t['text']}" for t in transcript[-8:])
-        task = (f"THE CONVERSATION SO FAR:\n{talk}\n\nTHE ASSISTANT'S LAST MESSAGE: {transcript[-1]['text'][:400]}\n\n"
-                "Write your next message.")
+        # The last message whole, once: cut at 400 characters it read as a plan cut off, and the teacher spent
+        # turns asking for the rest (the bench, 2026-11-05: B71, B80, B10).
+        talk = "\n\n".join(f"{'YOU' if t['who'] == 'teacher' else 'THE ASSISTANT'}: {t['text']}" for t in transcript[-9:-1])
+        task = (f"THE CONVERSATION SO FAR:\n{talk or '(nothing before)'}\n\nTHE ASSISTANT'S LAST MESSAGE:\n"
+                f"{transcript[-1]['text']}\n\nWrite your next message.")
     response = backend.generate(system_prompt=_teacher_prompt(), user_message=f"THE QUESTION YOU WANT:\n{shown}\n\n{task}",
                                 agent_label=TEACHER_LABEL, strip_code_fence=False)
     text, _dropped = teacher_reply(response.text or "")
@@ -202,15 +204,19 @@ def _backend(agent: str, model: str, dry_run: bool, scripted):
 
 
 def talk_small(case: dict, bank_name: str, teacher, original: str, model: str, dry_run: bool, max_turns: int,
-               index=None) -> dict:
-    """The small Planner and the teacher, until ready, stopped or out of turns."""
+               index=None, library: str = "on") -> dict:
+    """
+    The small Planner and the teacher, until ready, stopped or out of turns. `library`: "on", the plan library
+    without the case's own question (only its neighbours); "with-own", the case's own question in it too (a
+    request for a question almost identical to one the bank holds); "off", no similar questions at all.
+    """
     from agents.small_planner import AGENTS, SmallPlanner
     scripted = ScriptedSmallSteps() if dry_run else None
     backends = {agent: _backend(agent, model, dry_run, scripted) for agent in AGENTS}
     own_id = f"bank:{bank_name}/{case['path']}"
     own_title = case["path"].rsplit("/", 1)[-1].replace("_", " ").lower()
-    planner = SmallPlanner(backends, index=index,
-                           exclude=lambda entry: entry.id == own_id or entry.title.replace("_", " ").lower() == own_title)
+    exclude = None if library == "with-own" else         (lambda entry: entry.id == own_id or entry.title.replace("_", " ").lower() == own_title)
+    planner = SmallPlanner(backends, index=None if library == "off" else index, exclude=exclude)
     teacher_responses = []
     request, response = teacher_turn(teacher, original, [])
     teacher_responses.append(response)
@@ -223,7 +229,8 @@ def talk_small(case: dict, bank_name: str, teacher, original: str, model: str, d
         turn = planner.reply(message)
     return {"ready": turn.ready, "abandoned": turn.abandoned, "teacher_messages": turns,
             "transcript": planner.transcript, "plan": planner.plan_text(), "form": planner.form,
-            "responses": planner.responses, "teacher_responses": teacher_responses, "notes": planner.notes}
+            "responses": planner.responses, "teacher_responses": teacher_responses, "notes": planner.notes,
+            "calls": planner.calls}
 
 
 def talk_ours(case: dict, bank_root: str, teacher, original: str, model: str, dry_run: bool, max_turns: int) -> dict:
@@ -289,6 +296,36 @@ def _cost(responses: list) -> dict:
     return by_agent
 
 
+def with_own(index, case: dict, bank_name: str, xml: str):
+    """
+    The index with the case's own question in it: the bank's entry when today's bank still holds it, else one
+    read from the question as the case's commit has it, so "with-own" always means the question is there.
+    """
+    from agents.plan_library import PlanEntry
+    from agents.plan_form import to_rows
+    from agents.plan_search import PlanIndex
+    own_id = f"bank:{bank_name}/{case['path']}"
+    if own_id in index.library or not xml:
+        return index
+    form = form_from_xml(xml, own=True, source=f"{bank_name}/{case['path']}")
+    if form is None:
+        return index
+    import tools.author_bench as author_bench
+    try:
+        plan = author_bench.load_case(case, resolve_bank_path(case["bank"]))[0]
+    except Exception:  # noqa: BLE001 - a case without a plan still has its question
+        plan = ""
+    title = case["path"].rsplit("/", 1)[-1].replace("_", " ").capitalize()
+    entry = PlanEntry(id=own_id, title=title, kind="bank", topic=case["path"].rsplit("/", 1)[0], rows=to_rows(form),
+                      plan=plan, source=f"{bank_name}/{case['path']}")
+    return PlanIndex({**index.library, own_id: entry})
+
+
+def resolve_bank_path(name: str) -> str:
+    from agents.question_banks import resolve_bank
+    return resolve_bank(name).path
+
+
 def run_case(case: dict, args, index=None, teacher=None) -> dict:
     from agents.question_banks import resolve_bank
     bank = resolve_bank(case["bank"])
@@ -301,7 +338,12 @@ def run_case(case: dict, args, index=None, teacher=None) -> dict:
         return record
     started = time.time()
     if teacher is None:
-        teacher = ScriptedTeacher() if args.dry_run else _backend(TEACHER_LABEL, args.teacher_model, False, None)
+        if args.dry_run:
+            teacher = ScriptedTeacher()
+        else:
+            # No agent of the app: built on the model alone, as the author bench's simulated teacher is.
+            from agents.backend_router import build_backend
+            teacher = build_backend(model=args.teacher_model)
     if args.planner == "bank":
         import tools.author_bench as author_bench
         plan = author_bench.load_case(case, bank.path)[0]
@@ -310,10 +352,22 @@ def run_case(case: dict, args, index=None, teacher=None) -> dict:
     elif args.planner == "ours":
         talk = talk_ours(case, bank.path, teacher, original, args.model, args.dry_run, args.max_turns)
     else:
-        talk = talk_small(case, bank.name, teacher, original, args.model, args.dry_run, args.max_turns, index)
+        if args.library == "with-own" and index is not None:
+            index = with_own(index, case, bank.name, xml)
+        talk = talk_small(case, bank.name, teacher, original, args.model, args.dry_run, args.max_turns, index,
+                          library=args.library)
+        record["library"] = args.library
+        record["proposed"] = [line for t in talk["transcript"] if t["who"] == "planner" and "SIMILAR QUESTIONS" in t["text"]
+                              for line in t["text"].split("SIMILAR QUESTIONS", 1)[1].splitlines()[1:]]
     form = talk["form"]
     record.update(ready=talk["ready"], abandoned=talk["abandoned"], teacher_messages=talk["teacher_messages"],
-                  plan=talk["plan"], transcript=talk["transcript"], notes=talk["notes"])
+                  plan=talk["plan"], transcript=talk["transcript"], notes=talk["notes"], calls=talk.get("calls", []))
+    if isinstance(form, PlanForm):
+        from agents.plan_form import to_rows
+        record["rows"] = to_rows(form)
+    if original_form is not None:
+        from agents.plan_form import to_rows
+        record["original_rows"] = to_rows(original_form)
     if isinstance(form, PlanForm) and original_form is not None:
         record["fidelity"] = fidelity(form, original_form)
         record["differences"] = compare(form, original_form)
@@ -379,6 +433,8 @@ def main():
     parser.add_argument("--set", default="", help="only the cases of this set (simple, choice, ...)")
     parser.add_argument("--cases", default="", help="case ids, comma separated")
     parser.add_argument("--max-turns", type=int, default=MAX_TURNS)
+    parser.add_argument("--library", choices=("on", "with-own", "off"), default="on",
+                        help="small arm: the plan library without the case's own question (on), with it (with-own), none (off)")
     parser.add_argument("--build", action="store_true", help="build each ready plan with Small steps' block")
     parser.add_argument("--dry-run", action="store_true", help="scripted Planner and teacher: free")
     parser.add_argument("--label", default="")
@@ -387,7 +443,7 @@ def main():
     cases = load_cases(args.cases_file, args.cases, args.set)
     if not cases:
         sys.exit("No case matches.")
-    label = args.label or f"{args.planner}-{args.model}" + ("-dry" if args.dry_run else "")
+    label = args.label or f"{args.planner}-{args.model}" + (f"-{args.library}" if args.planner == "small" else "")         + ("-dry" if args.dry_run else "")
     out_dir = os.path.join(RESULTS_DIR, f"{datetime.datetime.now():%Y%m%d_%H%M%S}_{label}")
     os.makedirs(out_dir, exist_ok=True)
     index = None

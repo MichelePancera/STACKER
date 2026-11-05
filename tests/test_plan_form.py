@@ -112,3 +112,65 @@ def test_today_s_plan_is_written_from_the_form_with_every_section():
     assert text.splitlines()[-1].startswith("ADDITIONAL LANGUAGES (optional):")
     assert "(2) its value at x=1 (may use the answer of part 1: follow-through)" in text
     assert "rounded to 3 significant figures" in text and "zzsearchword" not in text
+
+
+def test_the_teacher_s_mistake_rows_change_or_add_one_each_and_remove_one_only_when_told():
+    # The bench, 2026-11-05, B2: the listener rewrote only the mistake the teacher named, and the
+    # replace rule dropped the others, three times in one conversation.
+    form = from_rows("PART 1 ASK | a\nPART 1 BOX | algebraic\nPART 1 ACCEPT | any equivalent form\n"
+                     "PART 1 MISTAKE | x | 0 | h1\nPART 1 MISTAKE | y | 0 | h2")
+    form, changed, _k = apply_rows(form, read_rows("PART 1 MISTAKE | y | 0.5 | h3\nPART 1 MISTAKE | z | 0 | h4\n"
+                                                   "PART 1 MISTAKE | x | (remove)"), PERSON, mistakes="merge")
+    assert [(m.expression, m.score, m.hint) for m in form.part(1).mistakes] == [("y", "0.5", "h3"), ("z", "0", "h4")]
+    assert "PART 1 MISTAKES" in changed
+
+
+def test_a_mistake_row_with_a_fourth_cell_goes_back_naming_marking():
+    # The bench, 2026-11-05, B2: `| 0.5 | penalty 0.1 | hint` put the penalty into the hint.
+    form = from_rows("PART 1 ASK | a\nPART 1 BOX | algebraic\nPART 1 ACCEPT | any equivalent form")
+    with pytest.raises(ReplyError, match="MARKING"):
+        apply_rows(form, read_rows("PART 1 MISTAKE | x | 0.5 | penalty 0.1 | the hint"), PERSON, mistakes="merge")
+
+
+def test_a_known_field_written_with_a_colon_reads_as_its_row():
+    # The bench, 2026-11-05, B2: `GOAL: ...` three times running, and the goal was never drafted.
+    rows = read_rows("GOAL: the derivative of a power\nPART 1 ASK: the derivative")
+    assert [(r.key, r.cells) for r in rows] == [("GOAL", ["the derivative of a power"]), ("PART 1 ASK", ["the derivative"])]
+    with pytest.raises(ReplyError, match="line 1"):
+        read_rows("Note: this is prose")
+
+
+def test_remove_where_a_small_model_puts_it_has_one_reading():
+    # The bench, 2026-11-05 (B72, B76, B68): `(remove)` in a mistake's last cell, on a value, on a part's ask.
+    form = from_rows(ROWS + "\nCASES | balanced")
+    form, _c, _k = apply_rows(form, read_rows("PART 1 MISTAKE | 2*x*a*e^(a*x) | 0 | (remove)\nPARAMETER a | (remove)\n"
+                                              "CASES | (remove)"), PERSON, mistakes="merge")
+    assert form.part(1).mistakes == [] and form.parameter("a") is None and not form.get("CASES")
+    form, _c, _k = apply_rows(form, read_rows("PART 2 ASK | (remove)"), PERSON, mistakes="merge")
+    assert [p.number for p in form.parts] == [1]
+
+
+def test_a_value_that_repeats_its_label_loses_it_and_a_one_value_field_takes_one():
+    form, _c, _k = apply_rows(from_rows(ROWS), read_rows("PART 2 FOLLOWS | Uses the answer of: part 1"), PERSON)
+    assert form.part(2).follows == "part 1"
+    with pytest.raises(ReplyError, match="has one value"):
+        apply_rows(from_rows(ROWS), read_rows("PART 2 FOLLOWS | part 1 | 1"), PERSON)
+
+
+def test_a_hint_with_bars_in_it_stays_whole():
+    form, _c, _k = apply_rows(from_rows(ROWS), read_rows("PART 1 MISTAKE | x | 0 | the size |x| is not x"), PERSON,
+                              mistakes="merge")
+    assert form.part(1).mistakes[-1].hint == "the size | x | is not x"
+
+
+def test_decimal_values_with_an_exact_answer_are_asked_about():
+    # The bench, 2026-11-05, B73: masses of 0.4 kg and "any equivalent form".
+    form = from_rows("GOAL | g\nPARAMETER m | one of 0.4, 0.6\nPART 1 ASK | v\nPART 1 BOX | numerical\nPART 1 ACCEPT | any equivalent form")
+    assert "PART 1 ROUNDING" in dict(problems(form))
+    form = from_rows("GOAL | g\nPARAMETER m | one of 0.4, 0.6\nPART 1 ASK | v\nPART 1 BOX | numerical\nPART 1 ACCEPT | within 1% of the answer")
+    assert not problems(form)
+
+
+def test_rows_code_stored_with_a_bar_inside_a_value_read_back():
+    # Round 2 of the bench, 2026-11-05: a library entry's `PART 1 ASK | ... |x| ...` stopped the plan index.
+    assert from_rows("PART 1 ASK | find |x| when x = -2").part(1).ask == "find | x | when x = -2"

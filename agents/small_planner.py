@@ -33,6 +33,7 @@ from agents.definitions import agent_prompt
 from agents.plan_form import (ASKS_MENU, ASSISTANT, BOX_KINDS, PERSON, PlanForm, accept_menu_text, apply_rows,
                               chosen, label, problems, read_rows, render, to_plan_text, to_rows, unconfirmed)
 from agents.plan_search import PlanIndex, adopt, example_block, proposal_lines
+from agents.castext_tidy import language_problems
 from agents.small_steps_format import ReplyError
 
 AGENTS = ("plan_router", "plan_listener", "plan_drafter", "plan_voice")
@@ -45,7 +46,7 @@ GROUPS = {
     "what": ({"GOAL", "ASKS", "COURSE", "KEYWORDS", "PART ASK"},
              "GOAL (what it tests, one sentence); ASKS (one of: " + ", ".join(ASKS_MENU) + "); COURSE (the notions "
              "it needs); KEYWORDS (English words to find similar questions by); PART n ASK for each part (a few "
-             "words): one part unless the request needs more."),
+             "words, never its answer): one part per answer box, one part unless the request needs more."),
     "values": ({"PARAMETER", "CASES"},
                "a PARAMETER row for each value drawn at random: `PARAMETER a | integer -6..6, not 0` or `PARAMETER p "
                "| one of 2, 3, 5`. Draw what the question must control (the roots, then expand). CASES: how each "
@@ -60,7 +61,7 @@ GROUPS = {
 }
 # The problems a teacher's yes may leave as they are: what the build can do without (the cases to balance, a
 # mistake's hint). The rest (no goal, a part with no box or no right answer) the build needs: asked until fixed.
-WAIVABLE = re.compile(r"^(CASES|PART \d+ MISTAKES)$")
+WAIVABLE = re.compile(r"^(CASES|PART \d+ (MISTAKES|ROUNDING))$")
 # A change to these (the teacher's) redrafts the groups after them, where nobody decided.
 UPPER_KEYS = ("GOAL",)
 # What code says when a message isn't about the plan.
@@ -101,6 +102,7 @@ class SmallPlanner:
     ready: bool = False
     abandoned: bool = False
     _last_reply: dict = field(default_factory=dict)  # agent -> its last reply, read or not
+    calls: list = field(default_factory=list)        # [{"agent", "message", "reply"}]: every call, for the bench to read
 
     # --- The conversation ---------------------------------------------------------------------------
 
@@ -132,7 +134,7 @@ class SmallPlanner:
             for key in unconfirmed(self.form):
                 self.form.origin[key] = PERSON
             self.notes.append("The teacher said to go ahead: the proposed goal and parts taken as agreed.")
-            return self._next(approving=True)
+            return self._next(approving=True, agreed=True)
         if route == "yes":
             return self._yes()
         self._listen(message)
@@ -142,21 +144,22 @@ class SmallPlanner:
 
     def _agreed(self, asked: str) -> None:
         """What the teacher just answered counts as theirs: the goal, the parts, or both when asked together."""
-        if asked in ("GOAL", "GOAL+STRUCTURE"):
+        if asked in ("GOAL", "GOAL+STRUCTURE") and self.form.get("GOAL"):
             self.form.origin["GOAL"] = PERSON
         if asked in ("STRUCTURE", "GOAL+STRUCTURE"):
             for part in self.form.parts:
-                self.form.origin[f"PART {part.number} ASK"] = PERSON
+                if part.ask:
+                    self.form.origin[f"PART {part.number} ASK"] = PERSON
 
     def _yes(self) -> Turn:
         asked = self.asked.key if self.asked else ""
         if asked in ("GOAL", "STRUCTURE", "GOAL+STRUCTURE"):
             self._agreed(asked)
         elif asked == "APPROVAL":
-            return self._next(approving=True)
+            return self._next(approving=True, agreed=True)
         elif WAIVABLE.match(asked):
             self.waived.add(asked)
-        return self._next()
+        return self._next(agreed=True)
 
     def _pick(self, number: int) -> Turn:
         if not 1 <= number <= len(self.proposals):
@@ -179,7 +182,7 @@ class SmallPlanner:
 
         def parse(reply: str, strict: bool = True):
             rows = read_rows(reply)
-            new, changed, _kept = apply_rows(self.form, rows, PERSON)
+            new, changed, _kept = apply_rows(self.form, rows, PERSON, mistakes="merge")
             wrong = [what for key, what in problems(new) if key in changed]
             if wrong and strict:
                 raise ReplyError("these rows don't read as the plan needs: " + "; ".join(wrong))
@@ -207,7 +210,7 @@ class SmallPlanner:
 
     # --- Choosing the next question -----------------------------------------------------------------
 
-    def _next(self, first: bool = False, approving: bool = False) -> Turn:
+    def _next(self, first: bool = False, approving: bool = False, agreed: bool = False) -> Turn:
         """The one thing to ask now, the plan below when it changed, the similar questions when new."""
         new_proposals = first
         if not self.searched_with_form and not unconfirmed(self.form) and self.form.parts:
@@ -225,6 +228,8 @@ class SmallPlanner:
             self.ready = True
             self.asked = None
             return self._say(self._voice("The plan is ready: they can press Build it.", ""), show_plan=True)
+        if agreed and (left or open_keys):
+            say = (say + " It can't be built yet: one thing is still open.").strip()
         if "GOAL" in open_keys and not self.form.get("GOAL"):
             self.asked = _Asked("GOAL", "What should the question test?")
         elif "GOAL" in open_keys and self.form.parts and len(open_keys) > 1:
@@ -327,8 +332,12 @@ class SmallPlanner:
             text = "\n".join(line for line in reply.strip().splitlines() if "|" not in line).strip()
             if not text:
                 raise ReplyError("write the message: one or two short sentences")
-            if len(text) > 700:
-                raise ReplyError("one or two short sentences only")
+            wrong_script = language_problems(text, " ".join(teacher), "your message")
+            if wrong_script:
+                raise ReplyError(wrong_script[0].replace("the question's language", "the teacher's language"))
+            # Longer, and it retells the plan, the teacher's changes called its own (bench, 2026-11-05, B2).
+            if len(text) > 350:
+                raise ReplyError("one or two short sentences only: say what SAY gives and ask what ASK gives, nothing else")
             return text
 
         return self._ask("plan_voice", prompt, parse) or " ".join(x for x in (say, ask) if x)
@@ -367,14 +376,18 @@ class SmallPlanner:
         return False
 
     def _menus(self) -> str:
-        return ("ANSWER BOXES: " + ", ".join(BOX_KINDS) + "\nWHAT COUNTS AS RIGHT (ACCEPT), one of:\n"
-                + accept_menu_text())
+        # DRAFT for Michele: a part is one answer box (the bench, 2026-11-05, B81: "part 2 should have three boxes").
+        return ("A PART HAS ONE ANSWER BOX: a part with several boxes is several parts, one per box.\n"
+                "ANSWER BOXES: " + ", ".join(BOX_KINDS) + "\nKIND OF TASK (ASKS): " + ", ".join(ASKS_MENU)
+                + "\nWHAT COUNTS AS RIGHT (ACCEPT), one of:\n" + accept_menu_text())
 
     def _ask(self, agent: str, message: str, parse: Callable):
         """One call, read by `parse`; a reply that doesn't read goes back, free, `format_retries` times; then None."""
         system = agent_prompt(agent)
         reply = self._call(agent, system, message)
-        retries = self.settings.get("format_retries", 2)
+        # The voice has code's own words to fall back on: one more try is enough (the bench, 2026-11-05: three
+        # tries running, too long each time, in 9 of 50 conversations).
+        retries = 1 if agent == "plan_voice" else self.settings.get("format_retries", 2)
         for attempt in range(retries + 1):
             try:
                 return parse(reply)
@@ -391,6 +404,7 @@ class SmallPlanner:
                                                  strip_code_fence=False)
         self.responses.append(response)
         self._last_reply[agent] = response.text or ""
+        self.calls.append({"agent": agent, "message": message, "reply": response.text or ""})
         return response.text or ""
 
     def _say(self, words: str, show_plan: bool = False, show_proposals: bool = False, ended: bool = False) -> Turn:

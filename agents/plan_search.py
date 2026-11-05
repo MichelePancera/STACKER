@@ -23,8 +23,9 @@ from agents.examples_search import ExampleIndex
 from agents.plan_form import EXAMPLE, PlanForm, accept_category, apply_rows, read_rows, to_rows
 from agents.plan_library import PlanEntry
 
-# How much the plan's shape adds, once it has parts (the words and the Maxima run from 0 to about 1).
+# How much the plan's shape and its Maxima add, once it has parts (the words run from 0 to 1).
 SHAPE_WEIGHT = 0.5
+PLAN_CODE_WEIGHT = 0.3
 
 
 def search_text(entry: PlanEntry) -> str:
@@ -83,10 +84,15 @@ class PlanIndex:
         if not self.library:
             return []
         code = _code(form) if form is not None else ""
-        ranked = self.index.ranked(words or "", code)
+        ranked = self.index.ranked(words or "", "")
+        # A plan's Maxima is a few expressions: one common function (`exp`) made the words' best neighbours
+        # lose to questions about something else (the bench, 2026-11-05, B2: radioactive decay for an
+        # integral). So it counts for less here than in the author's search, where it is a whole question's.
+        code_scores = {self.index._ids[position]: value for position, value in self.index._code_scores("", code).items()}             if code.strip() else {}
         shape = _shape(form) if form is not None and form.parts else None
         scored = []
         for key, score in ranked:
+            score += PLAN_CODE_WEIGHT * code_scores.get(key, 0.0)
             entry = self.library[key]
             if exclude is not None and exclude(entry):
                 continue

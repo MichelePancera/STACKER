@@ -22,6 +22,46 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-05 (evening) — The small Planner on GLM-5.3 Flash: simple questions planned, the library's help not shown, and the slips code can take
+
+**Why.** Michele: "Fai test con GLM, lo stesso che usiamo per l'author ... e valuta tu come sono i piani finali", with questions almost identical to ones the bank holds (how much that helps) and, where it makes sense, different or more complex ones.
+
+**How it was measured.** `tools/planner_bench.py`, every small step on GLM-5.3 Flash, the simulated teacher on Haiku 5.5 (fixed). Set A: the ten held-out simple cases (B67-B80); set B: the varied set (B6 ... B89, four banks, more parts). Library conditions (`--library`): `with-own` (the case's own question among the plans), `on` (only its neighbours), `off`. One run a case, so one or two cases either way is noise. Fidelity is code-read structure only (per part: box, what counts as right, follow-through; number of parts; values drawn or not); every final plan of round 2 was also read by hand.
+
+**Round 1** (before the mends below): A with-own 7/10 ready, on 10/10, off 5/10; B on 5/10, with-own 6/10.
+
+**What round 1 showed, and what changed (all code, plus one line of the listener's draft and one of the teacher's):**
+- *The bench cut the assistant's last message at 400 characters* for the teacher, who then asked for "the rest of the plan" (B71, B80, B10): a bench bug; most of round 1's "off" failures were it.
+- *The listener dropped mistakes*: told to change one, it rewrote only that one, and "MISTAKE rows replace the list" erased the others (B2, three times). The teacher's mistake rows now change or add one each; `| (remove)` removes one, read in any cell (B72 wrote `expr | 0 | (remove)`).
+- *`(remove)` kept as text* (`PARAMETER c | (remove)`, `CASES | (remove)`, `PART 2 ASK | (remove)`): read as emptying the field, or removing the part.
+- *A field's label copied into its value* (`FOLLOWS | Uses the answer of: part 1`): the label dropped. *A one-value field with more cells* (`FOLLOWS | part 1 | 1`): sent back. *A fourth cell on a mistake row* holding a penalty: sent back to MARKING; holding a hint's bars (`|x|`): joined.
+- *`GOAL: ...` with colons*, three replies running, so the goal was never drafted: read as its row when the key is a field.
+- *"What the student does"* read as a description by the teacher, who asked four times to reword a menu value (B67, B72, B58): now "Kind of task".
+- *TESTS* took "what it tests": renamed EXTRA_TESTS.
+- *The voice*: in Chinese once (the castext script check, now on it), and retelling the plan as its own proposals (now at most 350 characters, one retry, then code's words); "I'll build it now" on a plan that couldn't be: code now says it can't yet.
+- *The drafter made a part of its own while writing boxes*, and put the answer in a part's ASK: a line in its group instruction ("one part per answer box", "never its answer"; DRAFT).
+- *A part with several boxes* (B81: "three boxes for x, y, z"): the listener is told a part is one box (DRAFT line).
+- *Decimal values with an exact comparison* (B73): asked about (`PART n ROUNDING`), waivable.
+- *The reader* took B2's derivative comparison for "any equivalent form": derivatives compared now read "up to an added constant".
+- *The search with the form* ranked an integral's neighbours below questions sharing only `exp`: the plan's Maxima counts 0.3 there, not 1.
+
+**Round 2** (same cases, the mends in): A with-own 9/10, on 9/10, off 8/10 (fidelity 0.85, 0.89, 0.88); B on 8/10, with-own 5/10 (0.77, 0.77). Teacher's messages to a ready plan: 4.1 with the library on set A, 5.5 off. The original question's named mistakes reaching the plan: 7 of 26 with-own, 9 of 26 neighbours, 7 of 26 off. **The library's help is not shown** on plan structure; it shortens the talk a little. And with-own measured less than it said: 9 of the 20 cases' questions are no longer in today's bank (moved or gone since their commit), and where it was there, shown first 7 times out of 11, the simulated teacher never picked it (its instructions didn't say it could).
+
+**Round 3: the near-identical question really there.** `with-own` now puts the case's own question in the library from the bank's history when today's bank lacks it, and the teacher's instructions say it may pick a similar question by its number (a DRAFT line). Set A: **10/10 ready, fidelity 0.955** (0.885 with neighbours only in round 2), the original's named mistakes in the plan **15 of 26** (9), 3.3 teacher messages to a ready plan (4.1). Set B: **9/10, fidelity 0.84** (0.77). The teacher still never picked it: the drafter, shown it first among the similar plans, carried its structure and mistakes over. So a question the bank almost holds helps clearly; mere neighbours don't show it. Caveat: the neighbours and off conditions weren't rerun with the teacher's new line (it never used it), and one run a case.
+
+**The plans, read by hand (round 2, library on).**
+- *Simple set*: 6 good (B68, B70, B71, B72, B73, B76: right formulas, plausible mistakes, sensible draws; B72's sign convention, wrong in round 1, now right), 3 fair (B67: `A.B` with A never drawn; B75: a named "entrywise product" mistake that isn't one; B80: draws in words), 1 poor (B74).
+- *Varied set*: 3 good (B58, B78, B85), 5 fair (B6: a meaningless mistake; B42: `a#b` called the cross product, `#` is Maxima's "not equal"; **B61: "decompose into partial fractions" with "any equivalent form", so the original function scores**; B77: `rand(-3,3)`; B89: over-built draws), 2 poor (B10, B81: too intricate for it).
+- *What recurs*: names used and never drawn (A, g, x0, E2, PART1); words inside expressions; follow-through marked where the answer doesn't use the earlier part; long parameter lists. And twice a real mathematical slip a teacher must catch.
+
+**Next, by what the hand reading found (not built):**
+1. The plan's answers and mistakes computed on the engine over a few draws (the Maxima author's EVAL, at plan level): `rand(-3,3)`, undefined names, a mistake equal to the answer, signs.
+2. A required form when the task names one ("decompose", "factor", "complete the square", "simplify") and ACCEPT says any equivalent form: asked, like ROUNDING (B61).
+3. Names in ANSWER and MISTAKE that are neither drawn nor the question's variable: back to the drafter.
+4. The plan reader's words on the library: today a library plan is found by its title and topic only (`Int_exp_1` for an e^(kx) integral was not).
+
+**Cost** (estimates from the journal's prices): round 1 and the trials, 54 conversations, $0.64 ($0.38 the Planner on GLM, $0.26 the teacher); round 2, 50 conversations, $0.68 ($0.42 the Planner, $0.26 the teacher). Round 3, 20 conversations, $0.20. OpenRouter billed 15.09 → 16.96 over the evening, which includes another session's author measures.
+
 ## 2026-11-05 (late afternoon) — A form to fill, not a page to write: Small steps' Planner, built and not yet measured
 
 **Why.** Michele: what Small steps must minimise is the largest model anywhere in the pipeline, and "non ha senso tenere un modello grosso". The author's loops run on GLM-5.3 Flash, but the author bench builds from the plans the Sonnet Planner wrote, so "GLM passes 90%" meant "GLM plus a Sonnet plan": the Planner was the largest model left. The reference model for its tests is the loops' own, GLM-5.3 Flash ("deve essere lo stesso"); if it proves too small, we talk. Michele agreed the design in the conversation (the plan as a form, code leading the conversation, the person carrying the teaching judgment, the review mostly by construction, measure first) and added his own: similar questions proposed at the start and again "when the plan starts to become clear", a plan for every library question that the person and the Planner can search, and pieces of those plans suggested to the Planner as the author gets quotes. Then: "per la costruzione degli small steps del planner fai tutto in autonomia, finché non siamo pronti per i test".

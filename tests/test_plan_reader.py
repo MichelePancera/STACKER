@@ -90,3 +90,11 @@ def test_compare_and_fidelity_count_what_code_reads():
     assert fidelity(other, original) < 0.3
     lines = compare(other, original)
     assert "parts: 1 planned, 2 built" in lines and any("radio planned, algebraic built" in line for line in lines)
+
+
+def test_derivatives_compared_read_as_right_up_to_a_constant():
+    # B2, 2026-11-05: diff(sa,x) against diff(model,x) through the feedback variables.
+    question = QUESTION.replace("<feedbackvariables><text></text></feedbackvariables>",
+                                "<feedbackvariables><text>d1: diff(ans1,x); d2: diff(ta1,x);</text></feedbackvariables>", 1)
+    question = question.replace("<sans>ans1</sans><tans>ta1</tans>", "<sans>d1</sans><tans>d2</tans>", 1)
+    assert form_from_xml(question, own=True).parts[0].accept == "up to an added constant"

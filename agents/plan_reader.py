@@ -124,6 +124,16 @@ def _test_accept(node) -> str:
     return written
 
 
+def _compares_derivatives(prt, node) -> bool:
+    """Whether a node compares derivatives: both sides a diff(...) call, directly or through a feedback variable."""
+    defined = assignments(prt.feedback_variables)
+
+    def is_diff(expression: str) -> bool:
+        expression = (expression or "").strip()
+        return bool(re.match(r"^diff\s*\(", defined.get(expression, expression)))
+    return is_diff(node.sans) and is_diff(node.tans)
+
+
 def _is_full(score: str) -> bool:
     try:
         return float(score) >= 1
@@ -230,6 +240,9 @@ def form_from_question(model, *, own: bool, source: str = "", licence: str = "")
         elif prt is not None and prt.nodes:
             first = prt.nodes[0]
             part.accept = _test_accept(first)
+            # Derivatives compared (`diff(ans1,x)` against the answer's): right up to an added constant.
+            if (first.answer_test or "AlgEquiv") == "AlgEquiv" and _compares_derivatives(prt, first):
+                part.accept = "up to an added constant"
             right = (first.tans or "").strip()
             # A later node checking the form of the same right answer says which form is required.
             for node in prt.nodes[1:]:

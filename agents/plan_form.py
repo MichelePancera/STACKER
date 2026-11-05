@@ -79,13 +79,13 @@ _ACCEPT_PATTERNS = [(category, re.compile(pattern, re.I)) for category, _written
 # The fields of the whole question, in the order they are shown; KEYWORDS (English search words for
 # the library, agents/plan_search.py) is code's and the search's, never shown to the person.
 QUESTION_FIELDS = ("GOAL", "ASKS", "COURSE", "CASES", "MARKING", "SOLUTION", "SOURCE", "LANGUAGES",
-                   "REFERENCES", "TESTS", "KEYWORDS")
+                   "REFERENCES", "EXTRA_TESTS", "KEYWORDS")
 PART_FIELDS = ("ASK", "BOX", "ANSWER", "ACCEPT", "FOLLOWS", "FEEDBACK")
 LABELS = {
-    "GOAL": "What it tests", "ASKS": "What the student does", "COURSE": "What the course has taught",
+    "GOAL": "What it tests", "ASKS": "Kind of task", "COURSE": "What the course has taught",
     "CASES": "Cases to balance", "MARKING": "Marking", "SOLUTION": "Solution and hints",
     "SOURCE": "Source", "LANGUAGES": "Other languages", "REFERENCES": "Documentation to read",
-    "TESTS": "Extra test cases", "ASK": "Asks", "BOX": "Answer box", "ANSWER": "Right answer",
+    "EXTRA_TESTS": "Extra test cases", "ASK": "Asks", "BOX": "Answer box", "ANSWER": "Right answer",
     "ACCEPT": "Counts as right", "FOLLOWS": "Uses the answer of", "FEEDBACK": "A right answer is told",
 }
 # What the student is asked to do (the Planner's teaching choices): recall ... criticise a fallacy.
@@ -176,8 +176,13 @@ def read_rows(text: str, *, allowed: Optional[set] = None) -> list:
         if not line or line.lower() in ("(nothing to change)", "(no change)", NONE):
             continue
         if "|" not in line:
-            problems.append(f"line {number} is not a row `KEY | value`: {raw.strip()[:120]}")
-            continue
+            # `GOAL: the derivative` has one reading when GOAL is a field: read as its row.
+            colon = re.match(r"^([A-Za-z][A-Za-z0-9_ ]*?)\s*:\s*(\S.*)$", line)
+            if colon and _key(colon.group(1)) is not None:
+                line = f"{colon.group(1)} | {colon.group(2)}"
+            else:
+                problems.append(f"line {number} is not a row `KEY | value`: {raw.strip()[:120]}")
+                continue
         head, *cells = [cell.strip() for cell in line.split("|")]
         key = _key(head)
         if key is None:
@@ -226,23 +231,37 @@ def _family(key: str) -> str:
 
 # --- Applying rows ------------------------------------------------------------------------------------
 
-def apply_rows(form: PlanForm, rows: list, who: str) -> tuple:
+def apply_rows(form: PlanForm, rows: list, who: str, mistakes: str = "replace") -> tuple:
     """
     (the new form, the keys it changed): `rows` set by `who`. A field the person decided is not changed
     by anyone else: such a row is dropped and its key returned in the third place, so code can say so
     ("you chose that; I left it") rather than overwrite the person's word. Problems a single row has
     (a part number out of reach, a score not a number) are ReplyErrors, named by line.
+
+    `mistakes`: "replace", a part's MISTAKE rows are its whole list (a draft); "merge", each row changes the
+    mistake with the same expression or adds one, and `| (remove)` takes one out (the teacher's message:
+    on the bench, 2026-11-05, B2, rewriting only the mistake the teacher named dropped the others, three
+    times in one conversation).
     """
     new = form.copy()
     changed, kept, problems = [], [], []
-    mistakes_given = {}
+    mistakes_given, removals = {}, {}
 
     def owned_by_person(key: str) -> bool:
         return who != PERSON and new.origin.get(key) == PERSON
 
     for row in rows:
-        key, cells = row.key, row.cells
+        key, cells = row.key, _mended(row)
         value = cells[0]
+        one_value = 2 if key.startswith("PARAMETER ") else 1
+        if who == CODE and not key.endswith("MISTAKE") and len(cells) > one_value:
+            # What code itself stored (a library entry): a bar inside a value, |x|, joined back.
+            cells = cells[:one_value - 1] + [" | ".join(cells[one_value - 1:])]
+        if not key.endswith("MISTAKE") and len(cells) > one_value:
+            # `PART 2 FOLLOWS | part 1 | 1` (the bench, 2026-11-05, B76): one value only, said with the row.
+            shape = "`PARAMETER name | draw | why`" if key.startswith("PARAMETER ") else f"`{key} | value`"
+            problems.append(f"line {row.line}: {shape} has one value; this row has {len(cells)}")
+            continue
         if key in QUESTION_FIELDS:
             if owned_by_person(key):
                 kept.append(key)
@@ -268,6 +287,8 @@ def apply_rows(form: PlanForm, rows: list, who: str) -> tuple:
                 problems.append(f"line {row.line}: there is no part {number} (parts: 1 to {len(new.parts)}; "
                                 f"a new one is part {len(new.parts) + 1})")
                 continue
+            if sub == "ASK" and value == REMOVE:
+                sub = ""   # `PART 2 ASK | (remove)` (B68): the part goes
             if not sub:
                 if value != REMOVE:
                     problems.append(f"line {row.line}: `PART {number}` alone only takes {REMOVE}")
@@ -287,12 +308,24 @@ def apply_rows(form: PlanForm, rows: list, who: str) -> tuple:
                 if value == NONE:
                     mistakes_given.setdefault(number, [])
                     continue
+                if REMOVE in cells[1:]:
+                    # `| (remove)` in any cell after the expression removes it (the bench, 2026-11-05: B72
+                    # wrote `expr | 0 | (remove)`); a draft that replaces the list just leaves it out.
+                    if mistakes == "merge":
+                        removals.setdefault(number, []).append(value)
+                    continue
+                if len(cells) > 3:
+                    if any(cell.lower().startswith("penalty") for cell in cells[2:]):
+                        problems.append(f"line {row.line}: a MISTAKE row is `expression | score | hint`; a penalty or "
+                                        f"anything else about the marking goes in MARKING")
+                        continue
+                    cells = cells[:2] + [" | ".join(cells[2:])]   # a hint with bars in it: |x|
                 score = cells[1] if len(cells) > 1 else "0"
                 if not _is_score(score):
                     problems.append(f"line {row.line}: a mistake's score is a number from 0 to under 1, not `{score}`")
                     continue
                 mistakes_given.setdefault(number, []).append(
-                    Mistake(value, _score_text(score), " | ".join(cells[2:]) if len(cells) > 2 else ""))
+                    Mistake(value, _score_text(score), cells[2] if len(cells) > 2 else ""))
                 continue
             pkey = f"PART {number} {sub}"
             if owned_by_person(pkey):
@@ -301,15 +334,45 @@ def apply_rows(form: PlanForm, rows: list, who: str) -> tuple:
             setattr(part, sub.lower(), "" if value == NONE else " | ".join(cells))
             new.origin[pkey] = who
             changed.append(pkey)
-    for number, mistakes in mistakes_given.items():
+    for number in sorted(set(mistakes_given) | set(removals)):
         part = new.part(number)
-        if part is not None:
-            part.mistakes = mistakes
-            new.origin[f"PART {number} MISTAKES"] = who
-            changed.append(f"PART {number} MISTAKES")
+        if part is None:
+            continue
+        given = mistakes_given.get(number, [])
+        if mistakes == "merge":
+            gone = {_bare(e) for e in removals.get(number, [])}
+            merged = [m for m in part.mistakes if _bare(m.expression) not in gone]
+            for mistake in given:
+                at = next((i for i, m in enumerate(merged) if _bare(m.expression) == _bare(mistake.expression)), None)
+                if at is None:
+                    merged.append(mistake)
+                else:
+                    merged[at] = mistake
+            given = merged
+        part.mistakes = given
+        new.origin[f"PART {number} MISTAKES"] = who
+        changed.append(f"PART {number} MISTAKES")
     if problems:
         raise ReplyError("; ".join(problems))
     return new, changed, kept
+
+
+def _mended(row: Row) -> list:
+    """
+    A row's cells with what has one reading mended: `(remove)` on a field that isn't a part or a mistake
+    empties it, as `(none)` does (B76's `PARAMETER c | (remove)` was kept as the draw "(remove)"); a value
+    that repeats its own label (`PART 2 FOLLOWS | Uses the answer of: part 1`) loses the label.
+    """
+    cells = list(row.cells)
+    sub = row.key.split()[2] if row.key.startswith("PART ") and len(row.key.split()) > 2 else row.key
+    if cells[0] == REMOVE and not row.key.startswith("PART ") and not row.key.endswith("MISTAKE"):
+        cells[0] = NONE
+    elif cells[0] == REMOVE and row.key.startswith("PART ") and sub not in ("ASK", "MISTAKE") and len(row.key.split()) > 2:
+        cells[0] = NONE
+    name = LABELS.get(sub, "")
+    if name and cells[0].lower().startswith(name.lower() + ":"):
+        cells[0] = cells[0][len(name) + 1:].strip() or NONE
+    return cells
 
 
 def _add_part(form: PlanForm) -> Part:
@@ -339,6 +402,11 @@ def _remove_part(form: PlanForm, number: int) -> None:
             part.follows = ""
         elif followed and followed > number:
             part.follows = f"part {followed - 1}"
+
+
+def _bare(expression: str) -> str:
+    """An expression without its spaces: two rows naming the same mistake, written apart."""
+    return re.sub(r"\s+", "", expression or "")
 
 
 def _is_score(text: str) -> bool:
@@ -419,6 +487,7 @@ def problems(form: PlanForm, *, silent_marks_allowed: bool = False) -> list:
     if not form.parts:
         found.append(("PART 1 ASK", "the question has no part yet"))
     names = {p.name for p in form.parameters}
+    decimals = any(re.search(r"\d\.\d", p.draw) for p in form.parameters)
     silent = silent_marks_allowed or "silent marks: allowed" in form.get("MARKING").lower()
     for part in form.parts:
         n = part.number
@@ -442,6 +511,11 @@ def problems(form: PlanForm, *, silent_marks_allowed: bool = False) -> list:
             if not mistake.hint and not silent:
                 found.append((f"PART {n} MISTAKES", f"part {n}'s mistake {index} has no hint: every way to lose "
                                                     f"marks gets one, unless MARKING says `Silent marks: allowed`"))
+        # Decimal values and an exact comparison: a right answer rounded by the student is marked wrong (the
+        # bench, 2026-11-05, B73: masses of 0.4 kg, "any equivalent form"; the question itself used a tolerance).
+        if decimals and part.box.lower() in ("numerical", "algebraic") and accept_category(part.accept)[0] in ("equivalent", "same"):
+            found.append((f"PART {n} ROUNDING", f"part {n}'s values are decimals but its answer must equal the right one "
+                                                f"exactly: say a tolerance or a rounding, or that exact is meant"))
         if part.box.lower() in ("boolean", "radio", "dropdown") and names and not form.get("CASES"):
             found.append(("CASES", f"part {n}'s answer is a choice that changes with the values: say how each "
                                    f"answer comes up about equally often"))
@@ -510,6 +584,8 @@ def label(key: str) -> str:
     """A field's name for the person: "Part 2, counts as right"."""
     if key.startswith("PARAMETER "):
         return f"the value {key.split(' ', 1)[1]}"
+    if key.endswith(" ROUNDING"):
+        return f"part {key.split()[1]}, how close counts as right"
     bits = key.split()
     if bits[0] == "PART" and len(bits) > 2:
         what = "mistakes" if bits[2] == "MISTAKES" else LABELS.get(bits[2], bits[2]).lower()
@@ -549,7 +625,7 @@ def render(form: PlanForm, *, mark: str = " *") -> str:
             lines.append(f"  - Mistakes with their own feedback:{star}")
             for m in part.mistakes:
                 lines.append(f"    - {m.expression} (scores {m.score})" + (f": {m.hint}" if m.hint else ""))
-    for key in ("MARKING", "SOLUTION", "SOURCE", "LANGUAGES", "REFERENCES", "TESTS"):
+    for key in ("MARKING", "SOLUTION", "SOURCE", "LANGUAGES", "REFERENCES", "EXTRA_TESTS"):
         show(key, LABELS[key], form.get(key))
     if picked:
         lines.append(f"\n({mark.strip()} = proposed by the assistant; change anything you like.)")
@@ -600,7 +676,7 @@ def to_plan_text(form: PlanForm) -> str:
         f"RANDOMIZATION (negotiable): {chr(10).join(randomization) if randomization else NONE}",
         f"ANSWER TESTS (negotiable): {chr(10).join(tests) if tests else NONE}",
         f"FEEDBACK (negotiable): {chr(10).join(feedback) if feedback else NONE}",
-        f"PRT/QTEST SUGGESTIONS: {or_none(form.get('TESTS'))}",
+        f"PRT/QTEST SUGGESTIONS: {or_none(form.get('EXTRA_TESTS'))}",
         f"REFERENCE POINTERS (optional): {or_none(form.get('REFERENCES'))}",
         f"ADDITIONAL LANGUAGES (optional): {or_none(form.get('LANGUAGES'))}",
     ])

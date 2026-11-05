@@ -77,3 +77,37 @@ def test_the_report_says_how_many_plans_were_ready_and_how_close_they_came(tmp_p
 
 def test_a_question_s_fields_view_is_what_the_teacher_remembers():
     assert "QUESTIONTEXT" in bench._fields_view(QUESTION.replace("<quiz>", "").replace("</quiz>", ""))
+
+
+def test_the_library_can_hold_the_case_s_own_question_or_be_off():
+    from agents.plan_library import PlanEntry
+    from agents.plan_search import PlanIndex
+    own = PlanEntry(id="bank:Test bank/calculus/x", title="x", kind="bank", rows="GOAL | the derivative of a power of x\n"
+                    "KEYWORDS | derivative power rule\nPART 1 ASK | d\nPART 1 BOX | algebraic\nPART 1 ACCEPT | any equivalent form")
+    index = PlanIndex({own.id: own})
+    case = {"id": "B0", "path": "calculus/x"}
+    shown = {}
+    for library in ("on", "with-own", "off"):
+        talk = bench.talk_small(case, "Test bank", bench.ScriptedTeacher(), "Q", bench.REFERENCE_MODEL, dry_run=True,
+                                max_turns=8, index=index, library=library)
+        shown[library] = "SIMILAR QUESTIONS" in talk["transcript"][1]["text"]
+    assert shown == {"on": False, "with-own": True, "off": False}
+
+
+def test_the_teacher_sees_the_assistant_s_last_message_whole():
+    # The bench, 2026-11-05: cut at 400 characters, it read as a plan cut off (B71, B80, B10).
+    teacher = bench.ScriptedTeacher()
+    long_plan = "THE PLAN\n" + "- a line of the plan\n" * 60 + "- the last line"
+    bench.teacher_turn(teacher, "Q", [{"who": "teacher", "text": "hi"}, {"who": "planner", "text": long_plan}])
+    assert "- the last line" in teacher.messages[0] and teacher.messages[0].count("- the last line") == 1
+
+
+def test_with_own_puts_the_case_s_question_in_the_library_when_the_bank_no_longer_has_it():
+    # Round 2, 2026-11-05: 9 of the 20 cases' questions had moved or gone from today's bank.
+    from agents.plan_search import PlanIndex
+    index = PlanIndex({})
+    case = {"id": "B0", "path": "calculus/tangent", "bank": "No such bank", "commit": "x"}
+    new = bench.with_own(index, case, "Test bank", QUESTION)
+    entry = new.library["bank:Test bank/calculus/tangent"]
+    assert entry.title == "Tangent" and [p.box for p in entry.form().parts] == ["algebraic", "numerical"]
+    assert bench.with_own(new, case, "Test bank", QUESTION) is new, "already there: the index as it is"
