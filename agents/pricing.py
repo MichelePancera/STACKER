@@ -75,11 +75,12 @@ PRICE_PER_MILLION_TOKENS = {
     "glm-5.3-flash": (0.225, 0.75),
     "deepseek-v4.1-flash": (0.0198, 0.396),
     "gpt-oss-120b": (0.037, 0.17),
-    # Small models that fit one GPU, for the Maxima measure (listed 2026-11-05, OpenRouter's /models).
-    "qwen3-coder-30b-a3b": (0.15, 0.60),
-    "gemma-4-31b": (0.20, 0.40),
-    "gpt-oss-20b": (0.03, 0.13),
-    "mistral-small-3.2-24b": (0.075, 0.20),
+    # The Maxima author's candidates (OpenRouter's hosts, 2026-11-05): the
+    # dearest host, like GLM-5.3 Flash above (cheapest: $0.0434/$0.30,
+    # $0.075/$0.30 and $0.10/$0.28).
+    "deepseek-v4-flash-0731": (0.44, 1.32),
+    "minimax-m3.1-flash": (0.15, 0.60),
+    "mimo-v2.6-flash": (0.175, 0.35),
     # Listed 2026-10-27. Moonshot is its only host there, at two prices:
     # this one and $4/$20; which requests get the dearer one is unverified.
     "kimi-k3.1-pro": (2.00, 10.00),
@@ -127,10 +128,9 @@ CACHE_STYLE_BY_MODEL = {
     "deepseek-v4.1-flash": DEEPSEEK_CACHE_STYLE,
     "gpt-oss-120b": DEEPSEEK_CACHE_STYLE,
     "kimi-k3.1-pro": DEEPSEEK_CACHE_STYLE,
-    "qwen3-coder-30b-a3b": DEEPSEEK_CACHE_STYLE,
-    "gemma-4-31b": DEEPSEEK_CACHE_STYLE,
-    "gpt-oss-20b": DEEPSEEK_CACHE_STYLE,
-    "mistral-small-3.2-24b": DEEPSEEK_CACHE_STYLE,
+    "deepseek-v4-flash-0731": DEEPSEEK_CACHE_STYLE,
+    "minimax-m3.1-flash": DEEPSEEK_CACHE_STYLE,
+    "mimo-v2.6-flash": DEEPSEEK_CACHE_STYLE,
 }
 
 # Keyed on the same "5m"/"1h" strings as agents/agent_settings.py's
@@ -163,11 +163,10 @@ DEEPSEEK_CACHE_HIT_PRICE_PER_MILLION = {
     "deepseek-v4.1-flash": 0.0029,
     "gpt-oss-120b": 0.037,  # OpenRouter lists no cached rate: priced as uncached
     "kimi-k3.1-pro": 0.20,
-    # OpenRouter lists no cached rate for these: priced as uncached.
-    "qwen3-coder-30b-a3b": 0.15,
-    "gemma-4-31b": 0.20,
-    "gpt-oss-20b": 0.03,
-    "mistral-small-3.2-24b": 0.075,
+    # The same dearest hosts' cached rates.
+    "deepseek-v4-flash-0731": 0.044,
+    "minimax-m3.1-flash": 0.015,
+    "mimo-v2.6-flash": 0.0037,
 }
 
 

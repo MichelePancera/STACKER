@@ -22,6 +22,33 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-05 (late) — No open model up to GLM-5.3 Flash's size writes the core better: the core fails on design, not on Maxima
+
+**Why.** Michele: "il punto per il modello di maxima non è che sia piccolo, ma che sia minore o uguale di glm e più bravo in maxima, se esiste. Prima dimmi i candidati secondo questi criteri e poi fai 1" (1: the core-only measure of the Maxima author).
+
+**The candidates** (`agents/model_registry.py`, `agents/pricing.py`). Open weights, at most GLM-5.3 Flash's 321B in all (Hugging Face's own parameter count), tool calls on OpenRouter, and Artificial Analysis's indexes as OpenRouter's `/models` lists them (GLM-5.3 Flash: coding 71.5, intelligence 27.8, agentic 50.9). No public index measures Maxima, hence the measure. None of this size is above GLM-5.3 Flash on coding; the closest: DeepSeek V4 Flash 0731 (304B, MIT, coding 69.1), Qwen3.8 27B (28B dense, Apache-2.0, 68.1; already in), MiniMax M3.1 Flash (220B, MiniMax's own licence, intelligence 29.1, above GLM, not on the coding index yet), MiMo V2.6 Flash (Xiaomi, 311B, MIT, intelligence 26.7). The morning's four 20-31B models (Gemma 4 31B coding 43.4, gpt-oss-20b 20.7, Qwen3 Coder 30B-A3B, Mistral Small 3.2 24B, both from 2025) came out of the registry: the criterion is no longer "small". Prices are the dearest host's, like GLM-5.3 Flash's.
+
+**Measured how.** `tools/author_bench.py --settings stop_after_core=true --step-models maxima=<model> --models glm-5.3-flash`: the core only, the varied set's ten cases (B6 ... B89, as in M1), one build each, the Maxima author on the candidate and every other step on GLM-5.3 Flash, today's code (STACK's Maxima sheet always in view), GLM-5.3 Flash itself as the reference arm. One build a case, not the two planned: OpenRouter had $2.63 left. A trial first (one build): Qwen3.8 27B cost $0.21 real (14 Maxima calls, ten minutes of long reasoning), about five times the others, so it stopped at that build (failed: two of three variants with a zero dot product, the same outcome).
+
+**Result** (core accepted, of 10; in the first round):
+- GLM-5.3 Flash 7 (1); DeepSeek V4 Flash 0731 6 (3); MiniMax M3.1 Flash 6 (2); MiMo V2.6 Flash: see below.
+- On ten builds one apart is noise (about ±15 points), and the cases one model wins and another loses swap almost at random.
+- **By kind** (`tools/failure_kinds.py`): Maxima's own language errors (a variable never defined, a runtime error) are 0, 1 and 1 of about 19 failures a side; the rest is design: draws degenerate or with the same outcome on two variants (26-32%), the wording, the blind student disagreeing, the answer-box tags.
+- The full builds of the first measure (M1) say the same: language errors 8 of 100 failures (B) and 14 of 121 (A). Where STACK's Maxima knowledge matters (the right answer scoring 0, a named mistake without its own node, a sign printed twice) is another 25-30%, in the grading and the display, which a core-only measure doesn't reach.
+
+**What it means.** No candidate up to GLM-5.3 Flash's size is better on the step measured, and that step fails on designing the draws, not on Maxima: the next gain there is in the design, not the model. A model better at STACK's Maxima could still help the grading; measuring that takes whole builds (about $0.08-0.10 each; GLM, DeepSeek 0731 and MiniMax, 10 cases x 2, about $5-6).
+
+**Limits.** One build a case. OpenRouter routes each call to any of a model's hosts, served at 4 to 16 bits, not pinned (M1 wasn't either). The reports' costs are estimates at the dearest host, well above the bill.
+
+**Cost.** $1.97 real for the trial and four arms (OpenRouter's credit before and after), MiMo's last builds on top.
+
+**A lost build, fixed** (`agents/openai_backend.py`, regression test in `tests/test_openai_backend.py`). One of MiMo's builds died on "Unexpected finish_reason from the model: 'error'": OpenRouter ends the stream that way when the host behind it fails. It is the same trouble as the error event mid-stream already retried since 2026-11-04 (`ProviderStoppedMidReply`), said the other way, so it is now retried the same way, its usage counted. Before, the whole build ended on one host's failure.
+
+**Other options considered.**
+- *Two builds a case, as planned:* no credit for it.
+- *Pinning the hosts' quantisation* (OpenRouter's `provider.quantizations`): dearer, and the reference measure didn't pin it either.
+- *Keeping the 20-31B models as a "small" reference:* off the criterion Michele set; the indexes put them far below (coding 21-43).
+
 ## 2026-11-05 (after the measure) — A teacher who never sees the question, variants chosen only as a marked last resort, STACK's Maxima always in view, and small models to try
 
 **Why.** Michele, on the first measure: "L'insegnante non deve vedere la domanda. Deve simulare un vero insegnante" (the 48% → 88% was with the bank's finished question in its view: an upper bound); "Possiamo dare alla pipeline più potere decisionale di disegno?"; leaving the bad variants out "funziona, però significa che non scriviamo un buon codice, quindi deve essere proprio un'ultima spiaggia e probabilmente deve essere segnalata nella domanda"; and on the Maxima failures: "mi chiedo se non stiamo usando un modello piccolo sbagliato ... e inoltre bisogna anche assicurarsi che questo modello sia a conoscenza delle differenze fra Maxima Standard e Maxima Stack".

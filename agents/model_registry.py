@@ -415,41 +415,39 @@ _SPECS = (
         max_output_tokens=32000,
         **_OPENROUTER,
     ),
-    # --- Small models that fit one GPU (added 2026-11-05) -----------------
-    # Michele, after the first Small-steps measure: "mi chiedo se non stiamo
-    # usando un modello piccolo sbagliato ... altri modelli piccoli, più o meno
-    # della dimensione di GLM, o magari anche più piccoli, che con Maxima sono
-    # forti". GLM-5.3 Flash is 320B in all (18B active); these are 20-31B in
-    # all, so one GPU can hold them at 4 bits: candidates for the Maxima
-    # author's measure (tools/author_bench.py --step-models maxima=...,
-    # --settings stop_after_core=true). Their licences are not checked yet:
-    # to check on Hugging Face before any is self-hosted.
+    # --- Candidates for the Maxima author (added 2026-11-05) --------------
+    # Michele: "il punto per il modello di maxima non è che sia piccolo, ma che
+    # sia minore o uguale di glm e più bravo in maxima, se esiste". So: open
+    # weights, at most GLM-5.3 Flash's 321B in all (Hugging Face's own count,
+    # read that day), and close to it on Artificial Analysis's indexes as
+    # OpenRouter lists them (GLM-5.3 Flash: coding 71.5, intelligence 27.8).
+    # No public index measures Maxima, hence the measure
+    # (tools/author_bench.py --step-models maxima=...,
+    # --settings stop_after_core=true; Qwen3.8 27B above is the fourth).
     ModelSpec(
-        id="qwen3-coder-30b-a3b",
-        display_name="Qwen3 Coder 30B-A3B (open, via OpenRouter)",
-        wire_model_id="qwen/qwen3-coder-30b-a3b-instruct",
-        max_output_tokens=32000,
+        id="deepseek-v4-flash-0731",
+        # MIT, 304B in all (13B active); coding 69.1, agentic 41.
+        display_name="DeepSeek V4 Flash 0731 (open, via OpenRouter)",
+        wire_model_id="deepseek/deepseek-v4-flash-0731",
+        max_output_tokens=64000,
         **_OPENROUTER,
     ),
     ModelSpec(
-        id="gemma-4-31b",
-        display_name="Gemma 4 31B (open weights, via OpenRouter)",
-        wire_model_id="google/gemma-4-31b-it",
-        max_output_tokens=32000,
+        id="minimax-m3.1-flash",
+        # MiniMax's own licence, 220B in all; intelligence 29.1 (above GLM
+        # Flash), not on the coding index yet.
+        display_name="MiniMax M3.1 Flash (open weights, via OpenRouter)",
+        wire_model_id="minimax/minimax-m3.1-flash",
+        max_output_tokens=64000,
         **_OPENROUTER,
     ),
     ModelSpec(
-        id="gpt-oss-20b",
-        display_name="gpt-oss-20b (open, via OpenRouter)",
-        wire_model_id="openai/gpt-oss-20b",
-        max_output_tokens=32000,
-        **_OPENROUTER,
-    ),
-    ModelSpec(
-        id="mistral-small-3.2-24b",
-        display_name="Mistral Small 3.2 24B (open, via OpenRouter)",
-        wire_model_id="mistralai/mistral-small-3.2-24b-instruct",
-        max_output_tokens=32000,
+        id="mimo-v2.6-flash",
+        # MIT, 311B in all (15B active); intelligence 26.7, not on the coding
+        # index yet. OpenRouter lists no reasoning_effort for it.
+        display_name="MiMo V2.6 Flash (open, via OpenRouter)",
+        wire_model_id="xiaomi/mimo-v2.6-flash",
+        max_output_tokens=64000,
         **_OPENROUTER,
     ),
 )

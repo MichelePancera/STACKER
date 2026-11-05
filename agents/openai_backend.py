@@ -629,6 +629,12 @@ class OpenAICompatibleBackend(AgentBackend):
                     # AnthropicBackend does for thinking.
                     emit(agent_label, "thinking", full_reasoning, console=False)
 
+                # The same trouble as an error event, said the other way: OpenRouter ends the stream
+                # with finish_reason "error" when the host behind it fails (MiMo V2.6 Flash, live
+                # 2026-11-05, one build lost). Its usage is already counted above.
+                if finish_reason == "error":
+                    raise ProviderStoppedMidReply("The provider ended the reply with finish_reason 'error'.")
+
                 # Tool calls in ascending index order — the order the model asked.
                 ordered_tool_calls = [streamed_tool_calls[i] for i in sorted(streamed_tool_calls)]
                 return {

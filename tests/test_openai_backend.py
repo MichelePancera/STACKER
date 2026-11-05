@@ -1002,3 +1002,34 @@ def test_a_reply_the_provider_ends_with_an_error_is_retried_not_fatal(monkeypatc
     assert response.text == "hello" and queue == [], "one retry, the partial text discarded"
     refused = openai.BadRequestError("bad", response=httpx.Response(400, request=request), body=None)
     assert not _sent_mid_reply(refused), "an error with an HTTP status keeps failing loudly"
+
+
+def test_a_reply_that_finishes_with_error_is_retried_not_fatal(monkeypatch):
+    """Live 2026-11-05: a stream OpenRouter ended with finish_reason "error" (MiMo V2.6 Flash) lost a build."""
+    import agents.backend as backend_module
+
+    def failed_stream():
+        yield SimpleNamespace(
+            choices=[SimpleNamespace(
+                delta=SimpleNamespace(content="par", reasoning_content=None, tool_calls=None),
+                finish_reason="error",
+            )],
+            usage=None,
+        )
+
+    queue = [failed_stream(), iter([_stop_chunk("hello")])]
+
+    class FakeCompletions:
+        def create(self, **kwargs):
+            return queue.pop(0)
+
+    class FakeClient:
+        chat = SimpleNamespace(completions=FakeCompletions())
+
+    monkeypatch.setattr(backend_module, "sleep_unless_stopped", lambda seconds: None)
+    backend = OpenAICompatibleBackend(model="glm-5.3-flash", effort="high")
+    monkeypatch.setattr(backend, "_get_client", lambda model: FakeClient())
+
+    response = backend.generate(system_prompt="SYS", user_message="hi", agent_label="maxima")
+
+    assert response.text == "hello" and queue == [], "one retry, the failed reply's text discarded"
