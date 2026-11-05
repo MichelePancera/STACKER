@@ -9,6 +9,17 @@ from agents.seed_choice import CANDIDATE_SEEDS, RIGHT_ANSWER_TOO_OFTEN, choose_s
 from agents.stack_api_client import _DEPLOYED_SEED
 
 
+
+def choose_seeds_40(xml, client, **kwargs):
+    """These scenarios were written for 40 draws tried (the first default); since 2026-11-05 it is 20."""
+    kwargs.setdefault("candidates", 40)
+    return choose_seeds(xml, client, **kwargs)
+
+
+def test_twenty_draws_are_tried_by_default():
+    """Michele, 2026-11-05: "non vedo nulla di male a fare 20 seed" (the local Maxima was the bench's bottleneck)."""
+    assert CANDIDATE_SEEDS == 20
+
 QUESTION = """<?xml version="1.0" encoding="UTF-8"?>
 <quiz>
 <question type="stack">
@@ -117,14 +128,14 @@ EQUALS_THE_ANSWER = (1, "prt_ans1-1-T")
 
 def test_enough_good_seeds_deploys_exactly_the_first_ten_and_says_why_one_was_dropped():
     stack = FakeStack(wrong={(3, "2"): EQUALS_THE_ANSWER})
-    choice = choose_seeds(QUESTION, stack)
+    choice = choose_seeds_40(QUESTION, stack)
     assert choice.kept == [1, 2, 4, 5, 6, 7, 8, 9, 10, 11]
     assert [int(s) for s in _DEPLOYED_SEED.findall(choice.xml)] == choice.kept
     assert choice.problems == []
     assert choice.dropped[3] == "the mistake m1_1 ends on node 0 of prt_ans1: it equals the answer under AlgEquiv"
     assert choice.dropped[12].startswith("not needed")
     assert choice.dropped[40].startswith("not tried")
-    assert set(choice.kept) | set(choice.dropped) == set(range(1, CANDIDATE_SEEDS + 1))
+    assert set(choice.kept) | set(choice.dropped) == set(range(1, 41)), "the 40 asked for, each accounted for"
     # Only the question's seeds changed.
     assert _DEPLOYED_SEED.sub("", choice.xml).replace("\n</question>", "</question>").strip() == \
         QUESTION.replace("\n</question>", "</question>").strip()
@@ -135,7 +146,7 @@ def test_enough_good_seeds_deploys_exactly_the_first_ten_and_says_why_one_was_dr
 def test_too_few_good_seeds_returns_no_question_and_the_counts_per_test_case():
     wrong = {(seed, "2"): EQUALS_THE_ANSWER for seed in range(4, 41)}
     wrong[(2, "1")] = (0, "prt_ans1-1-F")   # the right answer scores 0 on seed 2
-    choice = choose_seeds(QUESTION, FakeStack(wrong=wrong))
+    choice = choose_seeds_40(QUESTION, FakeStack(wrong=wrong))
     assert choice.xml is None
     assert choice.kept == [1, 3]
     assert choice.problems[0].startswith("Only 2 of the 40 variants tried can be shown to students")
@@ -151,14 +162,14 @@ def test_too_few_good_seeds_returns_no_question_and_the_counts_per_test_case():
 
 def test_fewer_than_ten_but_at_least_the_minimum_are_deployed():
     wrong = {(seed, "2"): EQUALS_THE_ANSWER for seed in range(7, 41)}
-    choice = choose_seeds(QUESTION, FakeStack(wrong=wrong))
+    choice = choose_seeds_40(QUESTION, FakeStack(wrong=wrong))
     assert choice.kept == [1, 2, 3, 4, 5, 6]
     assert [int(s) for s in _DEPLOYED_SEED.findall(choice.xml)] == [1, 2, 3, 4, 5, 6]
 
 
 def test_a_seed_with_an_earlier_kept_seeds_note_is_dropped():
     stack = FakeStack(note=lambda seed: "\\(a = {1}\\)" if seed in (5, 6) else f"\\(a = {{{seed}}}\\)")
-    choice = choose_seeds(QUESTION, stack)
+    choice = choose_seeds_40(QUESTION, stack)
     assert choice.dropped[5] == "same question note as seed 1"
     assert choice.dropped[6] == "same question note as seed 1"
     assert choice.kept == [1, 2, 3, 4, 7, 8, 9, 10, 11, 12]
@@ -167,7 +178,7 @@ def test_a_seed_with_an_earlier_kept_seeds_note_is_dropped():
 def test_too_many_repeated_notes_are_counted():
     # Repeats on top of failing draws: some different questions are lost to the failures.
     wrong = {(seed, "2"): EQUALS_THE_ANSWER for seed in range(1, 41) if seed % 4 == 0}
-    choice = choose_seeds(QUESTION, FakeStack(wrong=wrong, note=lambda seed: f"\\(a = {{{seed % 3}}}\\)"))
+    choice = choose_seeds_40(QUESTION, FakeStack(wrong=wrong, note=lambda seed: f"\\(a = {{{seed % 3}}}\\)"))
     assert choice.xml is None
     assert choice.kept == [1, 2, 3]
     assert "27 of the 30 variants that pass every test repeat an earlier one's question note" in choice.problems[-1]
@@ -178,7 +189,7 @@ def test_too_many_repeated_notes_are_counted():
 def test_a_handful_of_different_questions_all_good_are_all_deployed():
     # `a: rand([2,3,4])` (the review of 2026-11-05): every draw passes, and three questions are all there are.
     # Deploying the three is right; sending the author back to widen the draws went against the plan.
-    choice = choose_seeds(QUESTION, FakeStack(note=lambda seed: f"\\(a = {{{seed % 3}}}\\)"))
+    choice = choose_seeds_40(QUESTION, FakeStack(note=lambda seed: f"\\(a = {{{seed % 3}}}\\)"))
     assert choice.kept == [1, 2, 3]
     assert [int(s) for s in _DEPLOYED_SEED.findall(choice.xml)] == [1, 2, 3]
     assert choice.dropped[4] == "same question note as seed 1"
@@ -187,7 +198,7 @@ def test_a_handful_of_different_questions_all_good_are_all_deployed():
 
 def test_a_failure_that_passes_alone_does_not_count():
     stack = FakeStack(wrong={(2, "1"): (0, "prt_ans1-1-F")}, mixed={(2, "1")})
-    choice = choose_seeds(QUESTION, stack)
+    choice = choose_seeds_40(QUESTION, stack)
     assert 2 in choice.kept
     assert ["2"] in stack.tests   # the re-run, on that seed alone
 
@@ -200,7 +211,7 @@ def test_a_question_with_nothing_random_is_returned_unchanged():
             raise AssertionError("nothing to choose: STACK isn't asked")
         render = test
 
-    choice = choose_seeds(fixed, NoCalls())
+    choice = choose_seeds_40(fixed, NoCalls())
     assert choice.xml == fixed
     assert choice.kept == [] and choice.dropped == {} and choice.problems == []
 
@@ -210,28 +221,28 @@ def test_rand_in_a_comment_is_not_a_draw_and_stack_seed_is():
     # B24 varied through stack_seed alone and was returned unchanged, its 45 degree draw on 8 of 40 seeds.
     commented = QUESTION.replace("rand_with_prohib(-5,5,[0])", "3 /* fixed values: nothing random */")
     assert not is_randomised(commented)
-    assert choose_seeds(commented, FakeStack()).xml == commented
+    assert choose_seeds_40(commented, FakeStack()).xml == commented
     seeded = QUESTION.replace("rand_with_prohib(-5,5,[0])", "[1,2,3,4,5][1+mod(stack_seed,5)]")
     assert is_randomised(seeded)
-    assert [int(s) for s in _DEPLOYED_SEED.findall(choose_seeds(seeded, FakeStack()).xml)] == list(range(1, 11))
+    assert [int(s) for s in _DEPLOYED_SEED.findall(choose_seeds_40(seeded, FakeStack()).xml)] == list(range(1, 11))
     assert is_randomised(QUESTION.replace("rand_with_prohib(-5,5,[0])", "random_permutation([1,2,3])[1]"))
 
 
 def test_the_right_answer_wrong_on_a_few_draws_drops_them():
     wrong = {(seed, "1"): (0, "prt_ans1-1-F") for seed in (2, 5)}
     stack = FakeStack(wrong=wrong)
-    choice = choose_seeds(QUESTION, stack)
+    choice = choose_seeds_40(QUESTION, stack)
     assert choice.kept == [1, 3, 4, 6, 7, 8, 9, 10, 11, 12]
     assert choice.dropped[2] == "the right answer scored 0 on prt_ans1: it ends on node 0, F branch"
     # Its share is counted on every candidate, not on the first 15 alone.
-    assert max(int(s) for seeds in stack.tests for s in seeds) == CANDIDATE_SEEDS
+    assert max(int(s) for seeds in stack.tests for s in seeds) == 40, "all 40 asked for"
 
 
 def test_the_right_answer_wrong_on_too_many_draws_deploys_nothing():
     # B5 (the review of 2026-11-05): full marks only when `case = 1`, 26 of 40 draws marked wrong; keeping the
     # 14 lucky ones stored a question that never asks its other cases.
     wrong = {(seed, "1"): (0, "prt_ans1-1-F") for seed in range(1, 41) if seed % 3}
-    choice = choose_seeds(QUESTION, FakeStack(wrong=wrong))
+    choice = choose_seeds_40(QUESTION, FakeStack(wrong=wrong))
     assert choice.xml is None
     assert len(choice.kept) == 10, "enough good draws: the right answer's share alone refuses them"
     line = ("Test case 1 (The model answers) fails on 27 of 40 variants: the right answer scored 0 on prt_ans1: "
@@ -242,7 +253,7 @@ def test_the_right_answer_wrong_on_too_many_draws_deploys_nothing():
 
 def test_a_test_case_failing_on_every_draw_says_nothing_about_the_draws():
     # B69 (the review of 2026-11-05): a mistake failing on all 40 draws is the grading's or the test's.
-    choice = choose_seeds(QUESTION, FakeStack(wrong={(seed, "2"): EQUALS_THE_ANSWER for seed in range(1, 41)}))
+    choice = choose_seeds_40(QUESTION, FakeStack(wrong={(seed, "2"): EQUALS_THE_ANSWER for seed in range(1, 41)}))
     assert choice.xml is None and choice.kept == []
     assert choice.problems[1].startswith("Test case 2 (The mistake m1_1: sign slip) fails on 40 of 40 variants")
     assert choice.draw_problems == [] and choice.grading_problems == []
@@ -250,14 +261,14 @@ def test_a_test_case_failing_on_every_draw_says_nothing_about_the_draws():
 
 def test_the_choice_is_the_same_every_time():
     wrong = {(seed, "2"): EQUALS_THE_ANSWER for seed in (2, 9, 13)}
-    first, second = choose_seeds(QUESTION, FakeStack(wrong=wrong)), choose_seeds(QUESTION, FakeStack(wrong=wrong))
+    first, second = choose_seeds_40(QUESTION, FakeStack(wrong=wrong)), choose_seeds_40(QUESTION, FakeStack(wrong=wrong))
     assert (first.xml, first.kept, first.dropped, first.problems) == \
         (second.xml, second.kept, second.dropped, second.problems)
 
 
 def test_seeds_the_question_already_had_are_replaced():
     seeded = QUESTION.replace("</question>", "<deployedseed>777</deployedseed></question>")
-    choice = choose_seeds(seeded, FakeStack())
+    choice = choose_seeds_40(seeded, FakeStack())
     assert "777" not in choice.xml
     assert [int(s) for s in _DEPLOYED_SEED.findall(choice.xml)] == list(range(1, 11))
 
@@ -267,7 +278,7 @@ def test_an_unreachable_api_comes_back_as_a_problem():
         def test(self, xml):
             return None, "Could not reach the STACK API at http://localhost:3080/test: refused"
 
-    choice = choose_seeds(QUESTION, Down())
+    choice = choose_seeds_40(QUESTION, Down())
     assert choice.xml is None
     assert choice.problems == ["The variants could not be tested: Could not reach the STACK API at "
                                "http://localhost:3080/test: refused"]
@@ -278,7 +289,7 @@ def test_a_client_that_raises_is_handled_without_raising():
         def render(self, xml):
             raise RuntimeError("socket closed")
 
-    choice = choose_seeds(QUESTION, Broken())
+    choice = choose_seeds_40(QUESTION, Broken())
     assert choice.xml is None
     assert choice.problems == ["The variants could not be chosen: socket closed"]
 
@@ -288,6 +299,6 @@ def test_tests_that_did_not_run_are_never_a_pass():
         def test(self, xml):
             return {"results": [], "isupgradeerror": True, "messages": "<p>Missing alt text</p>"}, None
 
-    choice = choose_seeds(QUESTION, Skipped())
+    choice = choose_seeds_40(QUESTION, Skipped())
     assert choice.xml is None
     assert "did not run the test cases: Missing alt text" in choice.problems[0]

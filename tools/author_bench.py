@@ -273,9 +273,29 @@ _CODE_LIKE = re.compile(r":=|\{@|\{#|\[\[|`[^`]{40,}`"
 _SENTENCE_END = re.compile(r"(?<=[.!?])(?<!\be\.g\.)(?<!\bi\.e\.)(?<!\bvs\.)(?<!\bcf\.)\s+", re.I)
 
 
+# A list's numbering ("1. ", "2) ") and markdown emphasis are no sentences and no code: the trial of
+# 2026-11-05 (B10) answered "1. ... 2. ...", and "1." and "2." counted as two of the three sentences, so
+# the one decision that mattered, the third real sentence, was dropped.
+# Only where a list item can start (the text's start, a new line, after a sentence's end), and only the
+# numbers 1, 2, 3... in order: "without 0. Accept" and "e.g. 3. Exclude" are sentences with a number in them.
+_NUMBERING = re.compile(r"(?:^|(?<=\n)|(?<=[.!?:;] ))(\d{1,2})[.)](?=\s)")
+_EMPHASIS = re.compile(r"\*{1,2}([^*\n]+)\*{1,2}")
+
+
+def _without_numbering(text: str) -> str:
+    """The text with a numbered list's "1.", "2.", ... taken out, and any other number left alone."""
+    out, position, expected = [], 0, 1
+    for match in _NUMBERING.finditer(text):
+        if int(match.group(1)) == expected:
+            out += [text[position:match.start()], " "]
+            position, expected = match.end(), expected + 1
+    return "".join(out) + text[position:]
+
+
 def teacher_reply(text: str) -> tuple:
     """(the reply as the build gets it, the sentences dropped): at most three sentences, none of them code."""
-    sentences = [s.strip() for s in _SENTENCE_END.split((text or "").strip()) if s.strip()]
+    text = _EMPHASIS.sub(r"\1", _without_numbering(text or ""))
+    sentences = [s.strip() for s in _SENTENCE_END.split(text.strip()) if s.strip()]
     kept = [s for s in sentences if not _CODE_LIKE.search(s)]
     dropped = [s for s in sentences if _CODE_LIKE.search(s)] + kept[3:]
     return " ".join(kept[:3]), dropped

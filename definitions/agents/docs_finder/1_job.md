@@ -10,3 +10,4 @@ Authoring/Inputs/Matrix_input.md
 
 - Only the pages this request needs; none: `PAGES:` and no line.
 - Never a page already read.
+- The index also lists solved example questions: name one or two when seeing how a question does it would help the step.

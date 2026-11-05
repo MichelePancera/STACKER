@@ -22,6 +22,31 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-05 (late night) — The first measure: two rounds with a teacher take Small steps from 48% to 88%, and the chosen variants find defects in the baseline's passes
+
+**Why.** Michele: "vai con i test con i costi che dicevamo e le tue rec": a trial on one case, then the varied set (10 cases never used for mending) × 4 runs, every step on GLM-5.3 Flash, in two arms run side by side the same afternoon: A with every tool of the day on and two rounds with a simulated teacher (GLM-5.3), B with the new tools off (the 2026-11-04 "documentation only" configuration on today's code). Budget: what was left on OpenRouter, $7.80.
+
+**Before the measure, the trial (B10, $0.03) found two things, fixed:** the docs finder never named an example (its instructions speak of documentation pages only, so with the one index of 2026-11-04 the examples shelf had likely never been opened): one line added to `definitions/agents/docs_finder/1_job.md`, **a draft for Michele** ("The index also lists solved example questions: name one or two when seeing how a question does it would help the step."); and the simulated teacher's filter counted "1." and "2." of a numbered answer as two of its three sentences and dropped the decision that mattered: a list's numbering (1, 2, 3... in order only) is now taken out first.
+
+**Results** (`experiments/author_bench/20261105_16165*_small_steps-M1-*`, `tools/failure_kinds.py`):
+
+| | B (new tools off) | A (all on) |
+|---|---|---|
+| passed at the first build | 23 of 40 (58%) | 19 of 40 (48%) |
+| right first time | 6 | 3 |
+| after one teacher round | — | 30 of 40 (75%) |
+| after two teacher rounds | — | 35 of 40 (88%) |
+| "a named mistake doesn't end on its own node" | 13 | 0 |
+| "the right answer scored 0" | 6 | 18 |
+
+- **At the first build the package gained nothing** (48% against 58%, within chance on 40 builds), but A's bar is higher: it checks 40 draws, not 10, and recomputes the mistakes. Run as A would on all 40 draws, **4 of B's 23 passes have a real grading defect on some draws** (B10 r1 and B58 r2: a mistake scores full marks; B42 r4: a mistake ends on another's node; B58 r4: no usable draw), and 4 more only repeated variants. Stored without fixed seeds, as our banks' questions usually are, a student could get those draws.
+- **The rounds with the teacher are the day's clearest result**: 48% → 75% → 88%, supporting Michele's idea that a failed question going back to the Planner and the user, with their indications, can bring Small steps to a satisfying rate. It is an upper bound: the simulated teacher has read the original question; a real teacher's answers will be vaguer. 31 teacher answers cost about $0.41 by the journal's (stale) prices.
+- **The tools:** the variants were chosen by code in 28 of 40 builds, and "a mistake not on its own node" went from 13 to 0; the mistake recomputation raised 4 disagreements; library examples were read in about one lookup in five, and to the point (linear systems for Rouché-Capelli, the dot product, polynomial equations, the Radio feature example); **EVAL was never used**: GLM reads the offer and ignores it.
+- **Cost:** $4.80 real on OpenRouter for the trial and both arms (the bench's estimate, on stale prices, said about $10). About 2 h 20 for A, 1 h 25 for B; the local Maxima ran at 15 of the machine's 20 threads with eight builds at once, so more in parallel would have added timeouts, not speed.
+- **After the measure, on Michele's word** ("non vedo nulla di male a fare 20 seed"): `CANDIDATE_SEEDS` is 20 from now on; this measure ran with 40.
+
+**What it suggests (proposals, not decisions).** Build the rounds into the product: when a build fails, the Planner turns the stuck point into one narrow question for the person (the simulated teacher's job, done by the Planner and answered by a person). Make EVAL code's own (show the author its variables' values on three draws as soon as it writes them) since the model won't ask. Look at why "the text author's reading of the wording" rose (14 → 21). Calibrate the simulated teacher against Michele's own answers on a few cases. Decide whether ours chooses its variants too: our banks' questions have the same exposure B's passes showed.
+
 ## 2026-11-05 (night) — Code chooses the variants, a second model recomputes the mistakes, the nearest question waits to be measured, and the bench runs a simulated teacher
 
 **Why.** Michele agreed to all the ideas of the day ("procedi in maniera più automatizzata possibile, anche con la prossima costruzione"), with two conditions: what Small steps must shrink is the largest model anywhere in the pipeline, since the reason for it is the barrier to entry (an account, STACK and the app to learn, and then an API key and a continuing spend); and "prima di misurare ti fermerai e ne parleremo". Looking at the code before building changed the plan: the PRT is already written by code (`prt_block`), so most of the 29% of grading failures are "a named mistake doesn't end on its own node": on some draw the mistake equals the answer, or another mistake, under the PRT's test. And STACK shows students only a question's deployed variants; its own guidance for AI authors (upstream issue 1925) asks that every deployed seed keep each wrong answer wrong and each note distinct. So code can choose the draws, which aims at the grading (29%), degenerate draws (20%) and mistake-equals-answer (11%) failures at once, with no model.

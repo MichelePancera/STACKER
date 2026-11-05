@@ -383,3 +383,13 @@ def test_the_report_counts_the_passes_after_each_round(tmp_path):
     assert "($0.01 of it the simulated teacher)" in report
     assert '- Teacher, round 2: "Exclude b = 0." Then: passed.' in report
     assert "author_failed; passed at teacher round 2" in report
+
+
+def test_a_numbered_answer_keeps_its_sentences():
+    """The trial of 2026-11-05 (B10): "1. ... 2. ..." made "1." and "2." two of the three sentences kept."""
+    from tools.author_bench import teacher_reply
+    reply, dropped = teacher_reply("1. Points print as (x, y) with one comma. 2. In the circle case use three "
+                                   "*different* quarter-turn rotations. 3. Keep the line case as it is.")
+    assert reply == ("Points print as (x, y) with one comma. In the circle case use three different quarter-turn "
+                     "rotations. Keep the line case as it is.")
+    assert dropped == []

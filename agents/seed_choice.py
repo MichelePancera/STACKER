@@ -54,10 +54,12 @@ from agents.stack_api_client import (
 )
 
 
-# How many draws are tried, and how few good ones are still enough to deploy (2026-11-05, the brief: 40
-# tried, the check's 10 kept, at least 5). Fewer than MIN_GOOD good draws out of 40 means the question's
-# randomisation itself is the problem, which is the Maxima author's to fix.
-CANDIDATE_SEEDS = 40
+# How many draws are tried, and how few good ones are still enough to deploy (2026-11-05: the check's 10
+# kept, at least 5). Fewer than MIN_GOOD good draws means the question's randomisation itself is the
+# problem, which is the Maxima author's to fix. 40 were tried at first; the first bench run with it showed
+# the local Maxima using 15 of the machine's 20 threads with eight builds at once, and Michele: "non vedo
+# nulla di male a fare 20 seed" (the first measure, M1, still ran with 40).
+CANDIDATE_SEEDS = 20
 MIN_GOOD = 5
 
 # The first round of tries: the seeds to keep and a few spare. A question whose draws mostly pass needs no
