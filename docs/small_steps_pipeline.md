@@ -277,7 +277,7 @@ STACK's guidance for AI authors (upstream issue 1925, branch `iss1925`, commit 6
 
 The order for all of it: §7.
 
-- The Planner, the review and the Guide in small steps (the next conversation).
+- The Planner in small steps: **built, not measured** (2026-11-05, branch `small-planner`; `docs/small_steps_planner.md`). The review and the Guide: not yet.
 - **Showing this pipeline in the interface** (Michele, 2026-11-02: "at some point I
   want this pipeline visible in the user interface too"), with its steps and templates
   as pieces a person can open.

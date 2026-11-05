@@ -1,0 +1,12 @@
+{
+  "title": "Plan voice",
+  "role": "writes the Planner's next message to the teacher: one question, in their words (Small steps' Planner)",
+  "order": 17,
+  "default": {"model": "claude-haiku-5-5", "effort": "low"},
+  "xai_only": {"model": "grok-4.20-0309-non-reasoning", "effort": "low"},
+  "can_switch_off": false,
+  "placeholders": {},
+  "hands_to": [
+    {"to": "plan_router", "what": "the question asked, which the teacher's reply answers"}
+  ]
+}

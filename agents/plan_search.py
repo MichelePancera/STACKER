@@ -1,0 +1,143 @@
+"""
+Similar questions for a plan being written (Michele, 2026-11-05: select them "at the start of the plan,
+to have proposals", and again "when the plan starts to become clear", not only from the request).
+
+THE SEARCH. The author's examples index (agents/examples_search.py): the words, weighted by how rare
+they are, against each plan's words (what it tests, what it asks, its search words, its topic and
+title), plus the Maxima it computes against the plan's expressions. Once the plan has parts, their
+shape counts too: the same number of parts, the same answer boxes, the same kind of right answer.
+
+THE TWO MOMENTS. At the start, only the request's words are known (the drafter's KEYWORDS, in English,
+since the library is); once what it tests and its parts are agreed, the form searches with everything
+it holds.
+
+WHAT A PROPOSAL IS FOR. Ideas: the person may start from one (adopt()), and the drafter is shown the
+nearest plans' rows. From STACK's library only the plan in our words is used, never the question's
+text (issue #52); each idea taken keeps its source and licence in the plan's SOURCE.
+"""
+
+from typing import Callable, Optional
+
+from agents.examples_catalog import Example
+from agents.examples_search import ExampleIndex
+from agents.plan_form import EXAMPLE, PlanForm, accept_category, apply_rows, read_rows, to_rows
+from agents.plan_library import PlanEntry
+
+# How much the plan's shape adds, once it has parts (the words and the Maxima run from 0 to about 1).
+SHAPE_WEIGHT = 0.5
+
+
+def search_text(entry: PlanEntry) -> str:
+    """The words a plan is found by: its own words, its search words, its first words, a bank plan's goal."""
+    form = entry.form()
+    words = [form.get(key) for key in ("GOAL", "ASKS", "COURSE", "KEYWORDS")]
+    words += [part.ask for part in form.parts]
+    words.append(entry.description)
+    if entry.plan:
+        words.append(entry.plan[:600])
+    return " ".join(w for w in words if w)
+
+
+def _code(form: PlanForm) -> str:
+    """The plan's Maxima, for the Maxima half of the score: its draws, answers and mistakes."""
+    lines = [p.draw for p in form.parameters]
+    for part in form.parts:
+        lines.append(part.answer)
+        lines += [m.expression for m in part.mistakes]
+    return ";\n".join(line for line in lines if line)
+
+
+def _shape(form: PlanForm) -> tuple:
+    return (len(form.parts), sorted(p.box.lower() for p in form.parts),
+            sorted(accept_category(p.accept)[0] for p in form.parts))
+
+
+def _overlap(a: list, b: list) -> float:
+    if not a and not b:
+        return 1.0
+    common, rest = 0, list(b)
+    for item in a:
+        if item in rest:
+            rest.remove(item)
+            common += 1
+    return common / max(len(a), len(b))
+
+
+class PlanIndex:
+    """The plan library, indexed once, searched for each plan."""
+
+    def __init__(self, library: dict):
+        self.library = dict(library)
+        self.index = ExampleIndex({key: Example(id=key, title=entry.title, level=entry.kind, topic=entry.topic,
+                                                description=search_text(entry), fingerprint=list(entry.fingerprint),
+                                                tags=list(entry.tags))
+                                   for key, entry in self.library.items()})
+        self._shapes = {key: _shape(entry.form()) for key, entry in self.library.items()}
+
+    def propose(self, words: str, form: Optional[PlanForm] = None, k: int = 3,
+                exclude: Optional[Callable[[PlanEntry], bool]] = None) -> list:
+        """
+        [(PlanEntry, score)], at most `k`, best first, only plans that match something. `form`, when it has
+        parts, adds the Maxima it holds and its shape. `exclude` drops entries (the question being built).
+        """
+        if not self.library:
+            return []
+        code = _code(form) if form is not None else ""
+        ranked = self.index.ranked(words or "", code)
+        shape = _shape(form) if form is not None and form.parts else None
+        scored = []
+        for key, score in ranked:
+            entry = self.library[key]
+            if exclude is not None and exclude(entry):
+                continue
+            if shape is not None and score > 0:
+                count, boxes, accepts = self._shapes[key]
+                score += SHAPE_WEIGHT * ((count == shape[0]) + _overlap(boxes, shape[1]) + _overlap(accepts, shape[2])) / 3
+            if score > 0:
+                scored.append((score, key))
+        scored.sort(key=lambda pair: (-round(pair[0], 9), pair[1]))
+        return [(self.library[key], round(score, 3)) for score, key in scored[:max(k, 0)]]
+
+
+def proposal_lines(proposals: list) -> str:
+    """The proposals as the person reads them: number, title, where it is from, what it tests if we know."""
+    lines = []
+    for number, (entry, _score) in enumerate(proposals, 1):
+        where = "your bank" if entry.kind == "bank" else f"STACK's library, {entry.licence}"
+        goal = entry.form().get("GOAL")
+        lines.append(f"{number}. {entry.title} — {entry.topic or entry.source} ({where})" + (f": {goal}" if goal else ""))
+    return "\n".join(lines)
+
+
+def example_block(proposals: list, k: int = 2) -> str:
+    """The nearest plans' rows, for the drafter: ideas from other questions, never their text."""
+    blocks = []
+    for entry, _score in proposals[:k]:
+        rows = to_rows(entry.form(), keywords=False)
+        rows = "\n".join(line for line in rows.splitlines() if not line.startswith("SOURCE |"))
+        blocks.append(f"({entry.title}; {entry.topic or entry.source})\n{rows}")
+    return "SIMILAR PLANS (ideas from other questions):\n\n" + "\n\n".join(blocks) if blocks else ""
+
+
+def adopt(form: PlanForm, entry: PlanEntry) -> tuple:
+    """
+    (the form, what changed) once the person starts from `entry`: every field of its plan the person hasn't
+    decided, as an idea from it (EXAMPLE + its id); their parts kept as they confirmed them. Its source
+    and licence go into SOURCE, by code.
+    """
+    who = EXAMPLE + entry.id
+    theirs = entry.form()
+    structure_agreed = any(form.origin.get(f"PART {p.number} ASK") == "person" for p in form.parts)
+    rows = []
+    for line in to_rows(theirs, keywords=False).splitlines():
+        key = line.split("|", 1)[0].strip()
+        if key in ("SOURCE", "MARKING", "SOLUTION", "LANGUAGES"):
+            continue
+        if key.startswith("PART ") and structure_agreed and int(key.split()[1]) > len(form.parts):
+            continue
+        rows.append(line)
+    new, changed, _kept = apply_rows(form, read_rows("\n".join(rows)) if rows else [], who)
+    where = entry.source + (f", {entry.licence}" if entry.licence else "")
+    new.values["SOURCE"] = f"ideas from {entry.title} ({where})"
+    new.origin["SOURCE"] = "code"
+    return new, changed + ["SOURCE"]

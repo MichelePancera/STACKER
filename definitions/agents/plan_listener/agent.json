@@ -1,0 +1,12 @@
+{
+  "title": "Plan listener",
+  "role": "writes the teacher's message as changes to the plan's rows (Small steps' Planner)",
+  "order": 15,
+  "default": {"model": "claude-haiku-5-5", "effort": "low"},
+  "xai_only": {"model": "grok-4.20-0309-non-reasoning", "effort": "low"},
+  "can_switch_off": false,
+  "placeholders": {},
+  "hands_to": [
+    {"to": "plan_drafter", "what": "the teacher's changes, and the fields left to propose"}
+  ]
+}

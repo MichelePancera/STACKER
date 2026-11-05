@@ -1,0 +1,114 @@
+"""The plan as a form (agents/plan_form.py): rows read and written, who decided what, the checks, today's plan."""
+
+import pytest
+
+from agents.plan_form import (ASSISTANT, CODE, PERSON, accept_category, apply_rows, chosen, from_rows, problems,
+                              read_rows, render, to_plan_text, to_rows, unconfirmed)
+from agents.small_steps_format import ReplyError
+
+ROWS = """GOAL | Differentiate a product with the product rule
+PARAMETER a | integer -6..6, not 0
+PART 1 ASK | the derivative of x^2*e^(a*x)
+PART 1 BOX | algebraic
+PART 1 ANSWER | 2*x*e^(a*x)+a*x^2*e^(a*x)
+PART 1 ACCEPT | any equivalent form
+PART 1 MISTAKE | 2*x*a*e^(a*x) | 0 | the derivative of a product is not the product of the derivatives
+PART 2 ASK | its value at x=1
+PART 2 BOX | numerical
+PART 2 ACCEPT | rounded to 3 significant figures
+PART 2 FOLLOWS | part 1"""
+
+
+def test_rows_round_trip_and_a_model_s_bullets_and_backticks_read():
+    form = from_rows(ROWS)
+    assert from_rows(to_rows(form)).parts == form.parts
+    assert read_rows("- `GOAL | x`")[0].key == "GOAL"
+    assert read_rows("**PART 1 BOX** | algebraic")[0].key == "PART 1 BOX"
+
+
+def test_a_line_that_is_not_a_row_is_named_with_its_number():
+    with pytest.raises(ReplyError) as error:
+        read_rows("GOAL | fine\nthis is prose\nFOO | x")
+    assert "line 2" in str(error.value) and "line 3" in str(error.value) and "FOO" in str(error.value)
+
+
+def test_a_step_may_only_write_its_own_rows():
+    with pytest.raises(ReplyError, match="not yours"):
+        read_rows("GOAL | changed", allowed={"PART BOX"})
+    assert read_rows("PART 2 BOX | matrix", allowed={"PART BOX"})[0].key == "PART 2 BOX"
+
+
+def test_the_person_s_field_is_never_changed_by_an_assistant():
+    form, _changed, _kept = apply_rows(from_rows(ROWS), read_rows("GOAL | the teacher's goal"), PERSON)
+    form, changed, kept = apply_rows(form, read_rows("GOAL | another goal\nPART 1 BOX | matrix"), ASSISTANT)
+    assert form.get("GOAL") == "the teacher's goal" and kept == ["GOAL"]
+    assert form.part(1).box == "matrix" and "PART 1 BOX" in changed
+
+
+def test_mistake_rows_replace_the_part_s_list_and_scores_are_checked():
+    form = from_rows(ROWS)
+    form, _c, _k = apply_rows(form, read_rows("PART 1 MISTAKE | x | 0.5 | half\nPART 1 MISTAKE | y | 50% | also"), ASSISTANT)
+    assert [(m.expression, m.score) for m in form.part(1).mistakes] == [("x", "0.5"), ("y", "0.5")]
+    with pytest.raises(ReplyError, match="score"):
+        apply_rows(form, read_rows("PART 1 MISTAKE | x | 1 | full"), ASSISTANT)
+
+
+def test_removing_a_part_moves_the_later_ones_up_and_their_follow_through():
+    form = from_rows(ROWS + "\nPART 3 ASK | its value at x=2\nPART 3 BOX | numerical\nPART 3 ACCEPT | any equivalent form\nPART 3 FOLLOWS | part 2")
+    form, _c, _k = apply_rows(form, read_rows("PART 1 | (remove)"), PERSON)
+    assert [p.number for p in form.parts] == [1, 2]
+    assert form.part(1).follows == "" and form.part(2).follows == "part 1"
+    assert form.origin.get("PART 2 FOLLOWS") == CODE
+
+
+def test_a_part_beyond_the_next_one_is_refused():
+    with pytest.raises(ReplyError, match="no part 4"):
+        apply_rows(from_rows(ROWS), read_rows("PART 4 ASK | too far"), ASSISTANT)
+
+
+def test_the_accept_menu_reads_its_entries_and_their_numbers():
+    assert accept_category("rounded to 3 significant figures") == ("sig figs", "3")
+    assert accept_category("within 0.01 of the answer") == ("tolerance", "0.01")
+    assert accept_category("factored form")[0] == "factored"
+    assert accept_category("other: a vector parallel to v")[0] == "other"
+    assert accept_category("whatever the student likes") == ("", "")
+
+
+def test_problems_name_what_is_missing_and_what_breaks_a_rule():
+    form = from_rows("PART 1 ASK | x\nPART 1 BOX | slider\nPART 1 ACCEPT | close enough\nPART 1 MISTAKE | y | 0\n"
+                     "PARAMETER simp | integer 1..3\nPART 2 ASK | z\nPART 2 BOX | boolean\nPART 2 ACCEPT | the right option\n"
+                     "PART 2 FOLLOWS | part 3")
+    found = dict(problems(form))
+    assert "GOAL" in found
+    assert "slider" in found["PART 1 BOX"]
+    assert "menu" in found["PART 1 ACCEPT"]
+    assert "hint" in found["PART 1 MISTAKES"]
+    assert "keeps for itself" in found["PARAMETER simp"]
+    assert "earlier part" in found["PART 2 FOLLOWS"]
+    assert "equally often" in found["CASES"]
+    assert not problems(from_rows(ROWS))
+
+
+def test_silent_marks_allowed_lets_a_mistake_go_without_a_hint():
+    form = from_rows(ROWS.replace(" | the derivative of a product is not the product of the derivatives", "")
+                     + "\nMARKING | penalty 0; Silent marks: allowed")
+    assert not problems(form)
+
+
+def test_the_goal_and_the_parts_wait_for_the_person_and_the_rest_shows_as_proposed():
+    form = from_rows(ROWS, ASSISTANT)
+    assert unconfirmed(form) == ["GOAL", "PART 1 ASK", "PART 2 ASK"]
+    assert "PART 1 BOX" in chosen(form)
+    shown = render(form)
+    assert "* = proposed by the assistant" in shown and "KEYWORDS" not in shown
+
+
+def test_today_s_plan_is_written_from_the_form_with_every_section():
+    text = to_plan_text(from_rows(ROWS + "\nKEYWORDS | zzsearchword"))
+    for heading in ("GOAL (non-negotiable):", "STRUCTURE (non-negotiable):", "RANDOMIZATION (negotiable):",
+                    "ANSWER TESTS (negotiable):", "FEEDBACK (negotiable):", "PRT/QTEST SUGGESTIONS:",
+                    "REFERENCE POINTERS (optional):"):
+        assert heading in text
+    assert text.splitlines()[-1].startswith("ADDITIONAL LANGUAGES (optional):")
+    assert "(2) its value at x=1 (may use the answer of part 1: follow-through)" in text
+    assert "rounded to 3 significant figures" in text and "zzsearchword" not in text

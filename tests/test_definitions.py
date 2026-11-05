@@ -16,7 +16,8 @@ from agents.planner import build_planner_system_prompt
 
 def test_every_agent_has_its_instructions():
     assert agent_names() == ["author", "breaker", "concierge", "diagnostician", "docs_finder", "docs_reader", "maxima",
-                             "orchestrator", "planner", "retriever", "solver", "student", "writer"]
+                             "orchestrator", "plan_drafter", "plan_listener", "plan_reader", "plan_router", "plan_voice",
+                             "planner", "retriever", "solver", "student", "writer"]
     for agent in agent_names():
         values = {"input_types": "algebraic"} if agent == "maxima" else {}
         assert agent_prompt(agent, **values).strip(), agent

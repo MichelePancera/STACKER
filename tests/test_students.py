@@ -93,7 +93,8 @@ def test_every_agent_folder_is_registered_and_the_order_is_the_pipelines():
     folders = sorted(n for n in os.listdir(definitions.AGENTS_DIR) if os.path.isdir(os.path.join(definitions.AGENTS_DIR, n)))
     assert sorted(agent_registry.names()) == folders
     assert agent_registry.names() == ("concierge", "orchestrator", "planner", "retriever", "author", "breaker", "student",
-                                      "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader")
+                                      "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader",
+                                      "plan_router", "plan_listener", "plan_drafter", "plan_voice", "plan_reader")
 
 
 def test_every_list_of_agents_comes_from_the_registry():

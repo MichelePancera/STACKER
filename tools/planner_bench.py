@@ -1,0 +1,419 @@
+"""
+The planner bench (2026-11-05; docs/small_steps_planner.md): how well a Planner plans a question with a
+teacher, measured end to end from a question of our banks.
+
+    python tools/planner_bench.py --dry-run --cases B2,B21                     # scripted: free
+    python tools/planner_bench.py --planner small --cases-file tools/author_bench/bank_cases.json --set simple
+    python tools/planner_bench.py --planner ours --model glm-5.3-flash ...     # today's Planner, on GLM
+    python tools/planner_bench.py --planner small --build ...                  # then built by Small steps
+
+Every real run is billed and waits for Michele's go.
+
+ONE CASE. A question of our banks (tools/author_bench/bank_cases.json) is what a simulated teacher wants
+(tools/planner_bench/teacher.md; a fixed model, --teacher-model, so it doesn't move when the Planner's
+does). The teacher writes a short request, as a teacher would, then answers the Planner, turn by turn,
+until the plan is ready for Build it, the teacher stops, or --max-turns.
+
+THE ARMS (--planner):
+- small: Small steps' Planner (agents/small_planner.py), every step on --model (GLM-5.3 Flash, the
+  model of the Small steps loops: Michele, 2026-11-05, "deve essere lo stesso"), the plan library
+  searched with the case's own question left out;
+- ours: today's Planner (agents/planner.py's plan_turn), on --model;
+- bank: no conversation, the plan the teacher agreed in the bank (the ceiling: today's author bench).
+
+WHAT IS MEASURED, per case: ready or not, how many messages the teacher wrote, how close the plan came
+to the question (agents/plan_reader.py's fidelity: per part its box, what counts as right and
+follow-through, the number of parts, values drawn or not; for the small arm from the plan's form, and
+for every arm from the built question with --build), the differences in words, the cost by agent, the
+time. With --build the plan is built by the pipeline's block (Small steps), as the author bench builds.
+"""
+
+import argparse
+import datetime
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import traceback
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, PROJECT_ROOT)
+
+from agents.backend import AgentResponse  # noqa: E402
+from agents.plan_form import PlanForm  # noqa: E402
+from agents.plan_reader import compare, fidelity, form_from_xml  # noqa: E402
+from agents.pricing import response_cost_usd  # noqa: E402
+
+RESULTS_DIR = os.path.join(PROJECT_ROOT, "experiments", "planner_bench")
+TEACHER_PROMPT_PATH = os.path.join(PROJECT_ROOT, "tools", "planner_bench", "teacher.md")
+REFERENCE_MODEL = "glm-5.3-flash"            # the model of the Small steps loops
+TEACHER_MODEL = "claude-haiku-5-5"           # the instrument: fixed, whatever the Planner's model
+TEACHER_LABEL = "simulated_teacher"
+MAX_TURNS = 8
+BUILD_IT = "yes, build it"
+
+
+# --- The cases ------------------------------------------------------------------------------------------
+
+def load_cases(path: str, wanted: str = "", set_name: str = "") -> list:
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    cases = data["cases"] if isinstance(data, dict) else data
+    if set_name:
+        cases = [c for c in cases if c.get("set") == set_name]
+    if wanted:
+        ids = [w.strip() for w in wanted.split(",") if w.strip()]
+        cases = [c for c in cases if c["id"] in ids]
+    return cases
+
+
+def original_xml(case: dict, bank_root: str) -> str:
+    """The case's question as it was finally built (its `final` commit, else the last one to change it); "" if never."""
+    name = case["path"].rsplit("/", 1)[-1]
+    xml_path = f"questions/{case['path']}/{name}.xml"
+    final = case.get("final") or subprocess.run(
+        ["git", "log", "--all", "-1", "--format=%h", "--", xml_path], cwd=bank_root, capture_output=True,
+        text=True, encoding="utf-8", stdin=subprocess.DEVNULL).stdout.strip()
+    if not final:
+        return ""
+    result = subprocess.run(["git", "show", f"{final}:{xml_path}"], cwd=bank_root, capture_output=True, text=True,
+                            encoding="utf-8", stdin=subprocess.DEVNULL)
+    return result.stdout if result.returncode == 0 else ""
+
+
+def _fields_view(xml: str) -> str:
+    from agents.human_edit import fields_text_from_xml
+    try:
+        return fields_text_from_xml(xml)
+    except ValueError:
+        return xml
+
+
+# --- The simulated teacher ------------------------------------------------------------------------------
+
+def _teacher_prompt() -> str:
+    with open(TEACHER_PROMPT_PATH, encoding="utf-8") as f:
+        return f.read().split("\n---\n", 1)[-1].strip()
+
+
+class ScriptedTeacher:
+    """--dry-run's teacher: a fixed request, then yes to everything, then "Yes, build it." Free."""
+
+    REQUEST = "A question on differentiating a power of x, with the power drawn at random."
+
+    def __init__(self):
+        self.messages = []
+
+    def generate(self, **kwargs):
+        message = kwargs.get("user_message", "")
+        self.messages.append(message)
+        if "Write your first message" in message:
+            text = self.REQUEST
+        elif "ready" in message.lower().split("the assistant's last message:")[-1][:400] or "build" in message[-600:].lower():
+            text = "Yes, build it."
+        else:
+            text = "Yes."
+        return AgentResponse(text=text, model="claude-haiku-4-5", input_tokens=0, output_tokens=0,
+                             agent_label=kwargs.get("agent_label", ""))
+
+
+def teacher_turn(backend, original: str, transcript: list) -> tuple:
+    """(the teacher's message, its response): the request when the transcript is empty, else the next answer."""
+    from tools.author_bench import teacher_reply
+    shown = original.strip()[:20000]
+    if not transcript:
+        task = "Write your first message: the request."
+    else:
+        talk = "\n\n".join(f"{'YOU' if t['who'] == 'teacher' else 'THE ASSISTANT'}: {t['text']}" for t in transcript[-8:])
+        task = (f"THE CONVERSATION SO FAR:\n{talk}\n\nTHE ASSISTANT'S LAST MESSAGE: {transcript[-1]['text'][:400]}\n\n"
+                "Write your next message.")
+    response = backend.generate(system_prompt=_teacher_prompt(), user_message=f"THE QUESTION YOU WANT:\n{shown}\n\n{task}",
+                                agent_label=TEACHER_LABEL, strip_code_fence=False)
+    text, _dropped = teacher_reply(response.text or "")
+    return text or (response.text or "").strip(), response
+
+
+# --- The scripted Planners (--dry-run) ----------------------------------------------------------------
+
+class ScriptedSmallSteps:
+    """--dry-run's small Planner steps, one backend for all four: valid rows for whatever is asked. Free."""
+
+    DRAFTS = {
+        "what": "GOAL | the derivative of a power of x\nASKS | calculate\nCOURSE | the power rule\n"
+                "KEYWORDS | derivative power rule\nPART 1 ASK | the derivative of x^n",
+        "values": "PARAMETER n | integer 2..9\nCASES | (none)",
+        "parts": "PART 1 BOX | algebraic\nPART 1 ACCEPT | any equivalent form\nPART 1 ANSWER | n*x^(n-1)\n"
+                 "PART 1 FOLLOWS | (none)",
+        "mistakes": "PART 1 MISTAKE | x^(n-1) | 0 | the power comes down in front",
+    }
+
+    def generate(self, **kwargs):
+        label, message = kwargs.get("agent_label", ""), kwargs.get("user_message", "")
+        if label == "plan_router":
+            said = message.rsplit("THE TEACHER'S MESSAGE:", 1)[-1].strip().lower()
+            text = "stop" if said.startswith("stop") else ("pick 1" if said.startswith("pick") else
+                                                           ("yes" if said.startswith("yes") else "plan"))
+        elif label == "plan_listener":
+            reply = message.rsplit("THE TEACHER'S REPLY:", 1)[-1]
+            rows = [line for line in reply.splitlines() if "|" in line]
+            text = "\n".join(rows) or "(nothing to change)"
+        elif label == "plan_drafter":
+            wanted = message.rsplit("WRITE THESE ROWS:", 1)[-1]
+            group = ("what" if wanted.strip().startswith("GOAL") else "values" if "PARAMETER row" in wanted
+                     else "parts" if "BOX (one of" in wanted else "mistakes")
+            text = self.DRAFTS[group]
+        else:   # plan_voice: the question asked, as it is
+            ask = message.rsplit("ASK:", 1)[-1].strip()
+            say = message.split("SAY:", 1)[-1].split("\n\nASK:", 1)[0].strip()
+            text = " ".join(x for x in (say, ask) if x and x != "(nothing)") or "Here it is."
+        return AgentResponse(text=text, model="claude-haiku-4-5", input_tokens=0, output_tokens=0, agent_label=label)
+
+
+class ScriptedOurs:
+    """--dry-run's Planner for the `ours` arm: saves a fixed plan ready to build on its second turn. Free."""
+
+    PLAN = ("GOAL (non-negotiable): the derivative of a power of x\nSTRUCTURE (non-negotiable): Single part\n"
+            "RANDOMIZATION (negotiable): n from 2 to 9\nANSWER TESTS (negotiable): algebraic; any equivalent form\n"
+            "FEEDBACK (negotiable): mistake x^(n-1), scores 0\nPRT/QTEST SUGGESTIONS: (none)\n"
+            "REFERENCE POINTERS (optional): (none)\nADDITIONAL LANGUAGES (optional): (none)")
+
+    def __init__(self):
+        self.turns = 0
+
+    def generate(self, **kwargs):
+        self.turns += 1
+        if self.turns >= 2 and kwargs.get("tool_executor"):
+            kwargs["tool_executor"]("save_plan_draft", {"plan": self.PLAN, "ready_to_build": True})
+            text = "The plan is ready: press Build it."
+        else:
+            text = f"Here is a first plan:\n\n{self.PLAN}\n\nIs this what you want?"
+        return AgentResponse(text=text, model="claude-haiku-4-5", input_tokens=0, output_tokens=0, agent_label="planner")
+
+
+# --- One conversation -------------------------------------------------------------------------------------
+
+def _backend(agent: str, model: str, dry_run: bool, scripted):
+    if dry_run:
+        return scripted
+    from agents.backend_router import build_backend
+    return build_backend(agent_name=agent, model=model)
+
+
+def talk_small(case: dict, bank_name: str, teacher, original: str, model: str, dry_run: bool, max_turns: int,
+               index=None) -> dict:
+    """The small Planner and the teacher, until ready, stopped or out of turns."""
+    from agents.small_planner import AGENTS, SmallPlanner
+    scripted = ScriptedSmallSteps() if dry_run else None
+    backends = {agent: _backend(agent, model, dry_run, scripted) for agent in AGENTS}
+    own_id = f"bank:{bank_name}/{case['path']}"
+    own_title = case["path"].rsplit("/", 1)[-1].replace("_", " ").lower()
+    planner = SmallPlanner(backends, index=index,
+                           exclude=lambda entry: entry.id == own_id or entry.title.replace("_", " ").lower() == own_title)
+    teacher_responses = []
+    request, response = teacher_turn(teacher, original, [])
+    teacher_responses.append(response)
+    turn = planner.start(request)
+    turns = 1
+    while not (turn.ready or turn.abandoned) and turns < max_turns:
+        message, response = teacher_turn(teacher, original, planner.transcript)
+        teacher_responses.append(response)
+        turns += 1
+        turn = planner.reply(message)
+    return {"ready": turn.ready, "abandoned": turn.abandoned, "teacher_messages": turns,
+            "transcript": planner.transcript, "plan": planner.plan_text(), "form": planner.form,
+            "responses": planner.responses, "teacher_responses": teacher_responses, "notes": planner.notes}
+
+
+def talk_ours(case: dict, bank_root: str, teacher, original: str, model: str, dry_run: bool, max_turns: int) -> dict:
+    """Today's Planner and the teacher: ready when it saves the plan ready to build, or locks it."""
+    from agents.planner import build_planning_signal_executor, plan_turn
+    backend = ScriptedOurs() if dry_run else _backend("planner", model, False, None)
+    saved = {"plan": "", "ready": False}
+
+    def save_draft(plan: str, ready: bool = False):
+        saved["plan"], saved["ready"] = plan, saved["ready"] or ready
+
+    executor, outcome = build_planning_signal_executor(save_draft=save_draft)
+    history, transcript, responses, teacher_responses = [], [], [], []
+    turns = 0
+    while turns < max_turns:
+        message, response = teacher_turn(teacher, original, transcript)
+        teacher_responses.append(response)
+        turns += 1
+        transcript.append({"who": "teacher", "text": message})
+        reply = plan_turn(backend, history, message, bank_root=bank_root, signal_executor=executor,
+                          stop_when=outcome.decided)
+        responses.append(reply)
+        history += [{"role": "user", "content": message}, {"role": "assistant", "content": reply.text or ""}]
+        transcript.append({"who": "planner", "text": reply.text or ""})
+        if saved["ready"] or outcome.finalized_plan is not None or outcome.abandoned:
+            break
+    plan = outcome.finalized_plan or saved["plan"]
+    return {"ready": bool(saved["ready"] or outcome.finalized_plan), "abandoned": outcome.abandoned,
+            "teacher_messages": turns, "transcript": transcript, "plan": plan, "form": None,
+            "responses": responses, "teacher_responses": teacher_responses, "notes": []}
+
+
+def build_plan(case: dict, plan: str, bank_root: str, model: str, dry_run: bool) -> dict:
+    """The plan built by Small steps' block, as the author bench builds (its helpers, read only)."""
+    import tools.author_bench as author_bench
+    from agents.build_blocks import build as build_with_block
+    from agents.pipelines import get as get_pipeline
+    from agents.stack_api_client import StackApiClient
+    pipeline = get_pipeline("small_steps")
+    _bank_plan, cache, name = author_bench.load_case(case, bank_root)
+    steps = author_bench._step_backends("" if dry_run else model, {}, dry_run)
+    if dry_run:
+        author = retriever = author_bench._ScriptedAuthor(False)
+    else:
+        from agents.agent_settings import RECOMMENDED
+        from agents.backend_router import build_backend
+        author = build_backend(agent_name="author")
+        retriever = build_backend(agent_name="retriever", model=RECOMMENDED["retriever"].model)
+    result = build_with_block(pipeline.block, author, plan, settings=pipeline.settings, question_title=name,
+                              step_backends=steps, retriever_backend=retriever, stack_api_client=StackApiClient(),
+                              reference_cache=cache, bank_root=bank_root)
+    return {"succeeded": result.succeeded, "stopped_reason": result.stopped_reason, "xml": result.final_xml or "",
+            "responses": [r for r in result.responses if r is not None]}
+
+
+def _cost(responses: list) -> dict:
+    by_agent = {}
+    for response in responses:
+        if response is None:
+            continue
+        label = getattr(response, "agent_label", "") or "?"
+        by_agent[label] = round(by_agent.get(label, 0.0) + response_cost_usd(response), 5)
+    return by_agent
+
+
+def run_case(case: dict, args, index=None, teacher=None) -> dict:
+    from agents.question_banks import resolve_bank
+    bank = resolve_bank(case["bank"])
+    xml = original_xml(case, bank.path)
+    original_form = form_from_xml(xml, own=True) if xml else None
+    original = _fields_view(xml) if xml else ""
+    record = {"case": case["id"], "planner": args.planner, "model": args.model, "path": case["path"]}
+    if not original.strip():
+        record["error"] = "the case's question isn't in the bank: nothing for the teacher to want"
+        return record
+    started = time.time()
+    if teacher is None:
+        teacher = ScriptedTeacher() if args.dry_run else _backend(TEACHER_LABEL, args.teacher_model, False, None)
+    if args.planner == "bank":
+        import tools.author_bench as author_bench
+        plan = author_bench.load_case(case, bank.path)[0]
+        talk = {"ready": True, "abandoned": False, "teacher_messages": 0, "transcript": [], "plan": plan,
+                "form": None, "responses": [], "teacher_responses": [], "notes": []}
+    elif args.planner == "ours":
+        talk = talk_ours(case, bank.path, teacher, original, args.model, args.dry_run, args.max_turns)
+    else:
+        talk = talk_small(case, bank.name, teacher, original, args.model, args.dry_run, args.max_turns, index)
+    form = talk["form"]
+    record.update(ready=talk["ready"], abandoned=talk["abandoned"], teacher_messages=talk["teacher_messages"],
+                  plan=talk["plan"], transcript=talk["transcript"], notes=talk["notes"])
+    if isinstance(form, PlanForm) and original_form is not None:
+        record["fidelity"] = fidelity(form, original_form)
+        record["differences"] = compare(form, original_form)
+    costs = _cost(talk["responses"])
+    costs.update(_cost(talk["teacher_responses"]))
+    if args.build and talk["ready"] and talk["plan"].strip():
+        built = build_plan(case, talk["plan"], bank.path, args.model, args.dry_run)
+        record["built"] = built["succeeded"]
+        record["stopped_reason"] = built["stopped_reason"]
+        built_form = form_from_xml(built["xml"], own=True) if built["xml"] else None
+        if built_form is not None and original_form is not None:
+            record["fidelity_built"] = fidelity(built_form, original_form)
+            record["differences_built"] = compare(built_form, original_form)
+        for agent, cost in _cost(built["responses"]).items():
+            costs[agent] = round(costs.get(agent, 0.0) + cost, 5)
+    record["cost_by_agent"] = costs
+    record["cost_usd"] = round(sum(costs.values()), 5)
+    record["planning_cost_usd"] = round(sum(_cost(talk["responses"]).values()), 5)
+    record["seconds"] = round(time.time() - started, 1)
+    return record
+
+
+# --- The report --------------------------------------------------------------------------------------------
+
+def write_report(records: list, out_dir: str, label: str) -> str:
+    ready = [r for r in records if r.get("ready")]
+    lines = [f"# Planner bench: {label}", "",
+             f"{len(ready)} of {len(records)} plans ready; "
+             f"cost ${sum(r.get('cost_usd', 0) for r in records):.4f} "
+             f"(planning ${sum(r.get('planning_cost_usd', 0) for r in records):.4f}).", "",
+             "| Case | Ready | Teacher's messages | Fidelity | Built | Fidelity built | Planning $ | s |",
+             "|---|---|---|---|---|---|---|---|"]
+    for r in records:
+        lines.append(f"| {r['case']} | {'yes' if r.get('ready') else ('stopped' if r.get('abandoned') else 'no')} | "
+                     f"{r.get('teacher_messages', '')} | {r.get('fidelity', '')} | "
+                     f"{'' if 'built' not in r else ('yes' if r['built'] else 'no')} | {r.get('fidelity_built', '')} | "
+                     f"{r.get('planning_cost_usd', '')} | {r.get('seconds', '')} |")
+    for r in records:
+        if r.get("error"):
+            lines += ["", f"**{r['case']}**: {r['error']}"]
+        if r.get("differences"):
+            lines += ["", f"**{r['case']}**, the plan against the question: " + "; ".join(r["differences"])]
+    path = os.path.join(out_dir, "report.md")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    return path
+
+
+def _transcript_md(record: dict) -> str:
+    lines = [f"# {record['case']} ({record['planner']}, {record['model']})", ""]
+    for t in record.get("transcript", []):
+        lines += [f"**{t['who']}**:", "", t["text"], ""]
+    lines += ["## The plan", "", "```", record.get("plan", ""), "```"]
+    return "\n".join(lines) + "\n"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--planner", choices=("small", "ours", "bank"), default="small")
+    parser.add_argument("--model", default=REFERENCE_MODEL, help="the Planner's model (every small step's)")
+    parser.add_argument("--teacher-model", default=TEACHER_MODEL)
+    parser.add_argument("--cases-file", default=os.path.join(PROJECT_ROOT, "tools", "author_bench", "bank_cases.json"))
+    parser.add_argument("--set", default="", help="only the cases of this set (simple, choice, ...)")
+    parser.add_argument("--cases", default="", help="case ids, comma separated")
+    parser.add_argument("--max-turns", type=int, default=MAX_TURNS)
+    parser.add_argument("--build", action="store_true", help="build each ready plan with Small steps' block")
+    parser.add_argument("--dry-run", action="store_true", help="scripted Planner and teacher: free")
+    parser.add_argument("--label", default="")
+    args = parser.parse_args()
+
+    cases = load_cases(args.cases_file, args.cases, args.set)
+    if not cases:
+        sys.exit("No case matches.")
+    label = args.label or f"{args.planner}-{args.model}" + ("-dry" if args.dry_run else "")
+    out_dir = os.path.join(RESULTS_DIR, f"{datetime.datetime.now():%Y%m%d_%H%M%S}_{label}")
+    os.makedirs(out_dir, exist_ok=True)
+    index = None
+    if args.planner == "small":
+        from agents.plan_library import load_library
+        from agents.plan_search import PlanIndex
+        library = load_library()
+        if not library:
+            print("The plan library isn't built (tools/build_plan_library.py): no similar questions.")
+        index = PlanIndex(library) if library else None
+    records = []
+    for case in cases:
+        try:
+            record = run_case(case, args, index)
+        except Exception as error:  # noqa: BLE001 - one case's crash is recorded; the others run
+            record = {"case": case["id"], "planner": args.planner, "model": args.model,
+                      "error": f"{type(error).__name__}: {error}", "traceback": traceback.format_exc()}
+        records.append(record)
+        with open(os.path.join(out_dir, f"{case['id']}.md"), "w", encoding="utf-8") as f:
+            f.write(_transcript_md(record))
+        print(f"{case['id']}: {'ready' if record.get('ready') else record.get('error') or 'not ready'}, "
+              f"fidelity {record.get('fidelity', '-')}, ${record.get('cost_usd', 0):.4f}")
+    with open(os.path.join(out_dir, "results.json"), "w", encoding="utf-8") as f:
+        json.dump(records, f, ensure_ascii=False, indent=1, default=str)
+    print(f"Report: {os.path.relpath(write_report(records, out_dir, label), PROJECT_ROOT)}")
+
+
+if __name__ == "__main__":
+    main()

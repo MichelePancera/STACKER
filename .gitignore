@@ -91,3 +91,7 @@ reference/examples/golden_steps.json
 reference/examples/examples_catalog.json
 # The built help site (python tools/build_docs.py); its source is documentation/docs/.
 documentation/site/
+# The plan library (tools/build_plan_library.py): plans of STACK's library and of the banks, rebuilt from them
+reference/plans/
+# The planner bench's runs (tools/planner_bench.py): models' plans of bank questions
+experiments/planner_bench/
