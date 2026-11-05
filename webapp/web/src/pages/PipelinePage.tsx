@@ -22,6 +22,7 @@ import { BackLink, Button, ErrorCard, Icon, SkeletonRows } from "../components/u
 import { useChat, useScreen } from "../chat/useChat";
 import { hrefFor } from "../shell/pages";
 import { EffortPick, ForAllAssistants, ModelPick, OnOff, offRecommended, useAssistants, type Assistants } from "../settings/assistants";
+import { APP_NAME } from "../shell/appName";
 
 type Arrow = { from: string; to: string; what: string; kind: "down" | "skip" | "back" };
 
@@ -61,7 +62,7 @@ export function PipelinePage() {
   const changedFromChat = chat.sitting?.events.filter((e) => e.event === "instructions_changed").length ?? 0;
   useEffect(() => { if (changedFromChat) load(); }, [changedFromChat, load]);
   useScreen({ page: "pipeline" });
-  useEffect(() => { document.title = "Assistants · STACK authoring"; }, []);
+  useEffect(() => { document.title = `Assistants · ${APP_NAME}`; }, []);
 
   const on = (agent: string) => assistants.row(agent)?.enabled ?? true;
   const name = (agent: string) => agents?.find((a) => a.agent === agent)?.name ?? agent;

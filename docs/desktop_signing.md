@@ -1,4 +1,4 @@
-# Signing the STACK Authoring desktop app (Windows)
+# Signing the STACKER desktop app (Windows)
 
 For whoever signs a release. Three files get your signature, in two
 rounds, because one of them goes inside another. Nothing else needs to
@@ -20,14 +20,14 @@ Sign exactly these two files, in place:
 
 | File | What it is |
 |---|---|
-| `STACK Authoring.exe` | the app (Electron) |
+| `STACKER.exe` | the app (Electron) |
 | `resources\server\stack-authoring-server.exe` | its local server (Python, packed by PyInstaller; unsigned ones of these are often flagged by antivirus programs) |
 
 With SHA-256 and a timestamp, so the signature stays valid after the
 certificate expires. With signtool, for example:
 
 ```
-signtool sign /fd SHA256 /tr <your CA's RFC 3161 timestamp address> /td SHA256 /n "<your certificate's name>" "STACK Authoring.exe" "resources\server\stack-authoring-server.exe"
+signtool sign /fd SHA256 /tr <your CA's RFC 3161 timestamp address> /td SHA256 /n "<your certificate's name>" "STACKER.exe" "resources\server\stack-authoring-server.exe"
 ```
 
 Please do **not**:
@@ -50,7 +50,7 @@ packaging/build_app.py --from-signed <folder>`). It copies the two signed
 programs into the installer byte for byte (checked on 2026-10-08 with a
 throwaway certificate: the installed copies were identical and carried the
 signature). You then sign
-`STACK-Authoring-Setup-<version>.exe` the same way.
+`STACKER-Setup-<version>.exe` the same way.
 
 ## Checking
 

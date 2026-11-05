@@ -51,6 +51,7 @@ from pydantic import BaseModel
 
 from agents import agent_registry, agent_settings, batch, model_registry, question_banks, reporting
 from agents.question_banks import BankInfo
+from agents.app_name import APP_NAME
 
 APP_VERSION = "0.1.2"   # the same as desktop/package.json (a test checks)
 SETTINGS_FILE = "settings.env"
@@ -880,7 +881,7 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
             raise HTTPException(422, "Choose one of the options shown.")
         repo = body.repo.strip()
         if repo and not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
-            raise HTTPException(422, "Write the repository as owner/name, for example IDEMSInternational/stack-authoring.")
+            raise HTTPException(422, "Write the repository as owner/name, for example MichelePancera/STACKER.")
         settings.write_setting("REPORT_ISSUES", None if body.issues == "auto" else body.issues)
         settings.write_setting("REPORT_UPSTREAM", None if body.upstream == "draft" else body.upstream)
         settings.write_setting("REPORT_FIXES", None if body.fixes == "auto" else body.fixes)
@@ -896,7 +897,7 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
     @router.get("/computer/report")
     def report(allowed=Depends(read)):
         """What to paste into a bug report: versions, the STACK server, the end of the log. Never a key (the log holds none)."""
-        lines = [f"STACK authoring {APP_VERSION}", f"Windows: {platform.platform()}",
+        lines = [f"{APP_NAME} {APP_VERSION}", f"Windows: {platform.platform()}",
                  f"STACK server: {os.environ.get('STACK_API_URL', '')}",
                  f"AI keys: {', '.join(p for p, s in PROVIDERS.items() if settings.key_store.saved(s['env'])) or 'none'}",
                  f"Banks: {len(_banks_or_problem()[0])}", "", "Last lines of the log:"]

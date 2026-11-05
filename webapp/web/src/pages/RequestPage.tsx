@@ -32,6 +32,7 @@ import { OnGitHub, PeopleMenu, WorkFlag } from "../work/parts";
 import { draftConfirm, goingBatchOf, IssueQuestions, issueQuestions, openSubIssues, useBankBatches, useRunAsBatch } from "../work/todo";
 import { holdsOf, nameFromFile, quizDraftHref, quizOf } from "../work/waiting";
 import { forgetBankWork, personName, requestHref, sinceWords } from "../work/workData";
+import { APP_NAME } from "../shell/appName";
 
 /* What was just added from this page, for its Next bar. */
 type Added = { paths: string[]; titles: string[]; quiz: string };
@@ -63,7 +64,7 @@ export function RequestPage() {
   }, [bank, number]);
   useEffect(() => { read(); }, [read]);
   useEffect(() => { workApi.people(bank).then((p) => setPeople(p.people), () => setPeople([])); }, [bank]);
-  useEffect(() => { document.title = `${request ? request.title : `Issue #${number}`} · STACK authoring`; }, [request, number]);
+  useEffect(() => { document.title = `${request ? request.title : `Issue #${number}`} · ${APP_NAME}`; }, [request, number]);
   useScreen({ page: "request", bank_name: bank, request_number: number, title: request?.title });
 
   // ?start=1 (a Waiting line's "Start working on this…"): the issue opens with its Start dialog, once,

@@ -67,7 +67,7 @@ def check_server(exe, data, with_stack):
     window = requests.Session()
     try:
         page = window.get(details["open"], timeout=20)
-        if page.status_code != 200 or "STACK authoring" not in page.text:
+        if page.status_code != 200 or "STACKER" not in page.text:
             fail(f"the page: {page.status_code}")
         ok("the page opens with the key")
         script = page.text.split('src="', 1)[1].split('"', 1)[0]

@@ -8,6 +8,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Badge, Button, EmptyState, ErrorCard, Icon, ICON_NAMES, IconButton, MenuButton, Road, SkeletonRows, Tags } from "../components/ui";
 import { useScreen } from "../chat/useChat";
+import { APP_NAME } from "../shell/appName";
 
 const TOKENS: [string, [string, string][]][] = [
   ["Neutrals", [["bg", "page"], ["surface", "cards, panels, dialogs"], ["sunken", "code fields, table heads"], ["ink", "body text"], ["muted", "hints, summaries"], ["border", "hairlines (decorative)"], ["border-strong", "control edges (3:1)"]]],
@@ -49,13 +50,13 @@ function useMeasuredSwatches(root: React.RefObject<HTMLDivElement | null>) {
 export function DesignPage() {
   const root = useRef<HTMLDivElement>(null);
   useMeasuredSwatches(root);
-  useEffect(() => { document.title = "Design system · STACK authoring"; }, []);
+  useEffect(() => { document.title = `Design system · ${APP_NAME}`; }, []);
   useScreen({ page: "other" });
   return (
     <div className="page" ref={root}>
       <div className="page-head"><div className="page-head__title">
         <p className="eyebrow">Design system</p>
-        <h1 className="t-h1">STACK authoring: design system</h1>
+        <h1 className="t-h1">{APP_NAME}: design system</h1>
         <p className="muted prose">Tokens, one type family, a 4 px spacing scale and the components the built screens use, in both themes, WCAG 2.1 AA. The mockup's design page is the reference for those not built yet.</p>
       </div></div>
 

@@ -41,6 +41,7 @@ import { batchOfDraft, draftConfirm, GOING, TodoHead, useBankBatches } from "../
 import { draftTarget, holdsOf, isYours, nameFromFile, quizDraftHref, quizName, quizOf, useWaiting, type WorkLine } from "../work/waiting";
 import { WorkCard } from "../work/WorkCard";
 import { forgetBankWork, requestHref, sinceWords, useDrafts, useRequests } from "../work/workData";
+import { APP_NAME } from "../shell/appName";
 
 const ENDED = new Set(["finished", "stopped", "crashed"]);
 
@@ -62,7 +63,7 @@ export function DraftsPage() {
   // What was just added, for the Next bar; kept with its bank, so another bank's page doesn't show it.
   const [added, setAdded] = useState<{ bank: string; what: Added } | null>(null);
   const chat = useChat();
-  useEffect(() => { document.title = `In progress · ${bank} · STACK authoring`; }, [bank]);
+  useEffect(() => { document.title = `In progress · ${bank} · ${APP_NAME}`; }, [bank]);
   useScreen({ page: "drafts", bank_name: bank });
 
   const me = data?.me ?? "";

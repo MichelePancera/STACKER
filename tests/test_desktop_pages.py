@@ -131,7 +131,7 @@ def test_a_bank_added_in_settings_shows_at_once_on_home_and_in_the_top_bar(page,
 
     # The top bar knows the bank without a reload, and home opens it.
     expect(page.locator(".bank-switch__name")).to_have_text("Linear algebra")
-    page.get_by_role("link", name="STACK authoring").click()
+    page.get_by_role("link", name="STACKER").click()
     expect(page).to_have_url(re.compile(r"/banks/Linear%20algebra$"))
     expect(page.get_by_role("link", name="New question")).to_be_visible()
     assert page.errors == []

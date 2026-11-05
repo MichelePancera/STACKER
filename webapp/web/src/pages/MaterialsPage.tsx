@@ -24,6 +24,7 @@ import { NextSteps } from "../components/NextSteps";
 import { BackLink, Badge, Button, Dialog, EmptyState, ErrorCard, Icon, SkeletonRows } from "../components/ui";
 import { useScreen } from "../chat/useChat";
 import { hrefFor, pageById } from "../shell/pages";
+import { APP_NAME } from "../shell/appName";
 
 type Scope = "private" | "shared";
 type Adding = { id: number; filename: string; problem?: string };
@@ -52,7 +53,7 @@ export function MaterialsPage() {
   const nextId = useRef(1);
   // Its name, as the Questions head and the back links call it.
   const name = pageById("materials").label;
-  useEffect(() => { document.title = `${name} · STACK authoring`; }, [name]);
+  useEffect(() => { document.title = `${name} · ${APP_NAME}`; }, [name]);
   useScreen({ page: "materials", bank_name: bank });
 
   const load = useCallback(() => {

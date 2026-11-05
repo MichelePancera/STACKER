@@ -48,6 +48,7 @@ from typing import Optional
 
 from agents import question_bank, quiz
 from agents.new_question import save_path_for
+from agents.app_name import APP_NAME
 
 MOVE, DELETE = "move", "delete"
 BRANCH_PREFIX = "bank-edit/"
@@ -308,7 +309,7 @@ def apply_change(bank_root: str, layout: str, action: str, paths: list, category
         question_bank._cleanup_scratch_clone(scratch)
     title, _, body = message.partition("\n\n")
     made = question_bank._run(["gh", "pr", "create", "--base", "main", "--head", branch, "--title", title,
-                               "--body", body + "\n\nMade by hand from the STACK authoring app."], cwd=root)
+                               "--body", body + f"\n\nMade by hand from the {APP_NAME} app."], cwd=root)
     url = (made.strip().splitlines() or [""])[-1]  # gh prints the pull request's address last
     try:
         question_bank.merge_branch_to_main(branch, bank_root=root)

@@ -1,9 +1,9 @@
 ---
-description: What STACK authoring is for, what it automates and what it leaves to you, and where to start reading.
+description: What STACKER is for, what it automates and what it leaves to you, and where to start reading.
 ---
-# STACK authoring
+# STACKER
 
-STACK authoring makes writing [STACK](glossary.md#stack) questions for Moodle faster and easier to manage, on your own or in a team. It keeps your questions in a [bank](glossary.md#bank) with every version, keeps track of the work people ask for in [issues](glossary.md#issues), and lets AI assistants plan, write and test questions with you.
+STACKER makes writing [STACK](glossary.md#stack) questions for Moodle faster and easier to manage, on your own or in a team. It keeps your questions in a [bank](glossary.md#bank) with every version, keeps track of the work people ask for in [issues](glossary.md#issues), and lets AI assistants plan, write and test questions with you.
 
 It doesn't automate everything. It takes over the parts where that makes sense, such as writing STACK's XML, checking it on STACK, trying many answers and keeping versions. It stops where your choices matter: the plan, the mark each answer should get, what goes into the bank. At any moment you can step in, by hand or by telling the assistants in the chat. See [What the app does, and what you decide](concepts/you-decide.md).
 

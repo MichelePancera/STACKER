@@ -51,6 +51,7 @@ import { findDraft } from "../work/todo";
 import { PlanCard } from "./ConversationPage";
 import { QuestionMenu } from "../work/bankDialogs";
 import { useScreen } from "../chat/useChat";
+import { APP_NAME } from "../shell/appName";
 
 /* What the page is showing: the bank's version (current or older), a draft in one of its shapes, or a draft still being looked up. */
 type View = "bank" | "old" | "draft" | "plan_only" | "nothing_yet" | "reading";
@@ -112,7 +113,7 @@ export function QuestionPage() {
   // A draft of a new question has no name until it is written: "New question" until then.
   const title = prepared.prepared?.title || item?.title || draftItem?.titles[path] || (onDraft && !item ? "New question" : fallbackTitle(path));
 
-  useEffect(() => { document.title = `${title} · STACK authoring`; }, [title]);
+  useEffect(() => { document.title = `${title} · ${APP_NAME}`; }, [title]);
   // A way back here (a back link, a Next bar's Back to…) names the question, not "Question".
   const { pathname } = useLocation();
   useEffect(() => { nameThisAddress(pathname, title); }, [pathname, title]);

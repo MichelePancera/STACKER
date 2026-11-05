@@ -28,6 +28,7 @@ import { LeaveDialog } from "../shell/LeaveDialog";
 import { useLeaveGuard } from "../shell/leaveGuard";
 import { hrefFor } from "../shell/pages";
 import { OnGitHub } from "../work/parts";
+import { APP_NAME } from "../shell/appName";
 
 type Tab = "mine" | "bank";
 
@@ -68,7 +69,7 @@ export function RulesPage() {
   const draftOf = (k: string) => drafts[k] ?? (data ? savedText(data, k) : "");
   const unsavedKey = (k: string) => data !== null && drafts[k] !== undefined && drafts[k] !== savedText(data, k);
   const dirty = Object.keys(drafts).some(unsavedKey);
-  useEffect(() => { document.title = "Rules · STACK authoring"; }, []);
+  useEffect(() => { document.title = `Rules · ${APP_NAME}`; }, []);
   useScreen({ page: "rules", bank_name: bank, unsaved: dirty });
 
   // A read that lands after the person started typing (a slow answer, or React's development

@@ -66,6 +66,7 @@ from xml.sax.saxutils import escape as xml_escape
 
 from agents import question_bank
 from agents.moodle_import_defaults import make_import_safe
+from agents.app_name import APP_NAME
 
 QUIZZES_FOLDER = "quizzes"
 QUIZ_FILE_SUFFIX = "_quiz.json"  # gitsync's cli_helper::QUIZ_FILE
@@ -980,7 +981,7 @@ def save_quiz_draft(quiz: Quiz, bank_root: Optional[str] = None, layout: str = "
             raise QuizProblems(["Nothing changed: the quiz is already exactly this on the bank's main."])
         question_bank._run(["gh", "pr", "create", "--base", "main", "--head", branch,
                             "--title", f"Quiz: {quiz.name}",
-                            "--body", (f"The quiz '{quiz.name}', proposed from the STACK authoring app: "
+                            "--body", (f"The quiz '{quiz.name}', proposed from the {APP_NAME} app: "
                                        f"`{quiz_file_path(quiz.stem, layout)}` (qbank_gitsync's quiz file) and "
                                        f"`{settings_file_path(quiz.stem, layout)}` (its Moodle settings). "
                                        f"It is in the bank once this is merged.")], cwd=root)

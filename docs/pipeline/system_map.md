@@ -45,7 +45,7 @@ All of them reach the same pipeline through `agents/pipeline_runner.run_and_repo
   2. the web build;
   3. `build_server.py`;
   4. `check_build.py`;
-  5. electron-builder → `packaging/build/app/STACK-Authoring-Setup-<ver>.exe` (NSIS, current user, `%LOCALAPPDATA%\Programs\stack-authoring-desktop`).
+  5. electron-builder → `packaging/build/app/STACKER-Setup-<ver>.exe` (NSIS, current user, `%LOCALAPPDATA%\Programs\stack-authoring-desktop`).
 - **Signing** is by hand in two rounds (`docs/desktop_signing.md`). There is no auto-update. Windows only.
 - **Data:** `%APPDATA%\STACK Authoring`. It holds `settings.env`, `question_banks.json`, `assistants.json`, `app.json`, `logs\`, `moodle_exports\`, `materials`, the conversations, and `window\` (Chromium's files).
 

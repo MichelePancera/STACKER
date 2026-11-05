@@ -45,6 +45,7 @@ import { StudentPreview } from "../preview/StudentPreview";
 import { Keep } from "../shell/Keep";
 import { hrefFor } from "../shell/pages";
 import { PreviewPlace } from "../preview/previewPlace";
+import { APP_NAME } from "../shell/appName";
 
 const ROAD_STEP: Record<string, string> = { planning: "plan", building: "build", review: "review", finishing: "review" };
 
@@ -163,7 +164,7 @@ export function ConversationPage() {
   const heading = changing ? `Changing: ${named}` : added ? named : name || "New question";
 
   useScreen({ page: "ai", bank_name: bank, relative_path: path || undefined, title: name || undefined });
-  useEffect(() => { document.title = `${heading} · STACK authoring`; }, [heading]);
+  useEffect(() => { document.title = `${heading} · ${APP_NAME}`; }, [heading]);
   // Added: the server lists the bank again (it reads it once, then locally), and so does this page.
   useEffect(() => {
     if (!added) return;

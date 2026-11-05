@@ -8,7 +8,7 @@
  * the chat in its window (chat/chatWindow.tsx).
  *
  * THE TOP BAR, from the page list (shell/pages.json):
- *   [mark] STACK authoring ALPHA  [bank v] | Questions  To do (2)  Moodle   [run pill]  Chat  [+ New question] | Pipeline  ?  (gear)
+ *   [mark] STACKER ALPHA  [bank v] | Questions  To do (2)  Moodle   [run pill]  Chat  [+ New question] | Pipeline  ?  (gear)
  *   - your work: three places, always in sight, the current one marked on every page (a
  *     question, the editor, the AI page and your materials sit under Questions; an issue and a
  *     batch under To do; a quiz under Moodle). The third is the bank's destination: "Moodle"
@@ -46,6 +46,7 @@ import {
   type PlaceEntry,
 } from "./pages";
 import { CHAT_WIDTH, ResizeHandle } from "../components/ResizeHandle";
+import { APP_NAME } from "./appName";
 
 function TopBar({ onHelp }: { onHelp: () => void }) {
   const { pathname, search } = useLocation();
@@ -80,7 +81,7 @@ function TopBar({ onHelp }: { onHelp: () => void }) {
   return (
     <header className="topbar">
       <Link className="brand" to="/">
-        <BrandMark /><span className="brand__name">STACK authoring</span><span className="sr-only"> (home, your questions)</span>
+        <BrandMark /><span className="brand__name">{APP_NAME}</span><span className="sr-only"> (home, your questions)</span>
       </Link>
       <AlphaTag />
       <span className="topbar__sep" aria-hidden="true" />

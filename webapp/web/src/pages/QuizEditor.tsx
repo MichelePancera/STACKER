@@ -30,6 +30,7 @@ import { LeaveDialog } from "../shell/LeaveDialog";
 import { useLeaveGuard } from "../shell/leaveGuard";
 import { hrefFor, pageById } from "../shell/pages";
 import { markQuizSaved } from "../moodle/justSaved";
+import { APP_NAME } from "../shell/appName";
 
 /*
  * The questions a new quiz starts with, from ?questions= : their paths, given as one
@@ -138,7 +139,7 @@ export function QuizEditorPage() {
   const [saving, setSaving] = useState(false);
   const [saveFailure, setSaveFailure] = useState<{ message: string; problems: string[] } | null>(null);
 
-  useEffect(() => { document.title = `${stem ? "Edit quiz" : "New quiz"} · ${bank} · STACK authoring`; }, [bank, stem]);
+  useEffect(() => { document.title = `${stem ? "Edit quiz" : "New quiz"} · ${bank} · ${APP_NAME}`; }, [bank, stem]);
   useScreen(stem ? { page: "quiz", bank_name: bank, relative_path: stem, title: base?.name } : { page: "quizzes", bank_name: bank });
 
   // `current`: whether this read is still the page's. A read that lands after a newer one, or after

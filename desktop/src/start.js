@@ -7,7 +7,7 @@
 
 const STATES = {
   failed: {
-    title: "STACK authoring didn't start.",
+    title: "STACKER didn't start.",
     text: "Its server didn't answer. Nothing in your banks was changed. Try again; if it happens again, the log says why.",
   },
   settings: {
@@ -15,7 +15,7 @@ const STATES = {
     text: "",   // the server's own message, word for word
   },
   stopped: {
-    title: "STACK authoring's server stopped.",
+    title: "STACKER's server stopped.",
     text: "The window can't reach it any more. Start it again; if it happens again, the log says why.",
     retry: "Start again",
   },
@@ -40,7 +40,7 @@ if (!shown) {
     // Where the shell writes why it didn't start, with the server's last lines.
     byId("log-path").textContent = `${params.get("logs") || ""}\\shell.log`;
   }
-  document.title = `${shown.title} STACK authoring`;
+  document.title = `${shown.title} STACKER`;
 }
 
 const start = window.stackStart;

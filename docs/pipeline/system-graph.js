@@ -32,7 +32,7 @@
   var NODES = [
     // ---- Getting started
     { id: "install", col: "P", row: 0, kind: "human", lines: ["Install and open"],
-      what: "Run the installer (per user, no admin rights) and open STACK Authoring from the Start menu. Only one copy runs at a time.",
+      what: "Run the installer (per user, no admin rights) and open STACKER from the Start menu. Only one copy runs at a time.",
       file: "packaging/build_app.py · desktop/installer/" },
     { id: "desktop", col: "UI", row: 0, kind: "ui", lines: ["Desktop app", "Electron 0.1.2"],
       what: "Starts the Python server, waits for its READY line, opens a sandboxed window on it; closing stops the server. Web links open in the system browser. Windows only, no auto-update (download and reinstall); signed by hand in two rounds.",

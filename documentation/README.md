@@ -1,6 +1,6 @@
 # The app's documentation
 
-How to use STACK authoring, what its words mean, and how it works (issue #47), laid out as Open App Builder lays out theirs:
+How to use STACKER, what its words mean, and how it works (issue #47), laid out as Open App Builder lays out theirs:
 
 - `mkdocs.yml`: the settings and the menu, split by reader;
 - `docs/`: one Markdown file per page, with the screenshots in `docs/assets/screens/`;

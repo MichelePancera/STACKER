@@ -318,7 +318,7 @@ def test_the_starting_page_says_what_went_wrong(tmp_path, pages):
         for process in shell.servers():
             process.kill()
         shell.wait_for_start_page("stopped")
-        assert shell.page.text_content("#problem-title") == "STACK authoring's server stopped."
+        assert shell.page.text_content("#problem-title") == "STACKER's server stopped."
         shell.page.click("#retry")
         shell.wait_for_app()
         shell.close_window()
@@ -341,7 +341,7 @@ def test_a_server_that_cant_start(tmp_path, pages, python):
     shell = Shell(tmp_path, pages, data, python=str(program))
     try:
         shell.wait_for_start_page("failed")
-        assert shell.page.text_content("#problem-title") == "STACK authoring didn't start."
+        assert shell.page.text_content("#problem-title") == "STACKER didn't start."
         shell.page.click("#logs")
         shell.wait_for(lambda: {"kind": "folder", "value": str(data / "logs")} in shell.recorded(), "the log folder", 10)
         assert "couldn't be started" in shell.shell_log()

@@ -11,7 +11,7 @@ In order: git and gh (fetch_tools.py, only when missing), the pages
 (check_build.py), then electron-builder (desktop/package.json, "build"),
 which puts the server folder in resources\\server, turns Electron's fuses off
 and makes the per-user installer. Every result goes in packaging/build/app/:
-the app folder win-unpacked\\ and STACK-Authoring-Setup-<version>.exe.
+the app folder win-unpacked\\ and STACKER-Setup-<version>.exe.
 
 Signing is a colleague's job, in two rounds (docs/desktop_signing.md):
 --for-signing gives the folder whose two programs they sign; --from-signed

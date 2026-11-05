@@ -60,13 +60,18 @@ def test_the_server_folder_goes_where_the_shell_starts_it(build):
 def test_installed_per_user_and_the_persons_folder_survives_uninstall(build):
     """
     Michele's answer 4: in %LOCALAPPDATA%\\Programs, no administrator. And
-    deleteAppDataOnUninstall would remove %APPDATA%\\<productName>, which is
-    exactly the person's folder (settings.env, the banks list, the logs).
+    deleteAppDataOnUninstall would remove %APPDATA%\\<productName>, which was
+    the person's folder (settings.env, the banks list, the logs). Since the app
+    became STACKER (2026-11-05) the folder keeps its old name while the
+    productName doesn't, so the shell and the server must still agree on it.
     """
+    from webapp.server import desktop
+
     nsis = build["nsis"]
     assert nsis["perMachine"] is False
     assert nsis["deleteAppDataOnUninstall"] is False
-    assert f'const APP_FOLDER_NAME = "{build["productName"]}";' in _read(SHELL_MAIN_FILE)
+    assert desktop.APP_FOLDER_NAME == "STACK Authoring"   # what installed copies already use
+    assert f'const APP_FOLDER_NAME = "{desktop.APP_FOLDER_NAME}";' in _read(SHELL_MAIN_FILE)
 
 
 def test_the_installer_asks_for_a_folder_but_never_for_administrator_rights(build):

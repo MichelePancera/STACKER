@@ -3,8 +3,8 @@
 # Built with Zensical, which reads this file as MkDocs would: python tools/build_docs.py.
 # The assistants read the same pages (agents/app_docs.py), in this menu's order.
 # How to write a page: docs/contributors/writing-pages.md.
-site_name: STACK authoring
-site_description: How to use STACK authoring, what its words mean, and how it works.
+site_name: STACKER
+site_description: How to use STACKER, what its words mean, and how it works.
 repo_url: https://git.idems.international/IDEMSInternational/STACKER
 edit_uri: _edit/master/documentation/docs/
 

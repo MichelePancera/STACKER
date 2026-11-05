@@ -66,6 +66,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from agents import assistant_switch, moodle_export, question_banks
+from agents.app_name import APP_NAME
 from webapp.server import foundations
 from webapp.server.app import create_app, guard
 from webapp.server.log_folder import use_log_folder
@@ -307,7 +308,7 @@ def create_desktop_app(data_dir: str, key: str, port: int, pages_dir: str = DEFA
             if origin is not None and origin not in own_origins:
                 return JSONResponse(status_code=403, content={"detail": "Only the app's own pages may call it."})
             if not _PLOT_PATH.match(path) and not _key_matches(request.cookies.get(cookie, ""), key):
-                return JSONResponse(status_code=401, content={"detail": "Only the STACK Authoring app may use this server."})
+                return JSONResponse(status_code=401, content={"detail": f"Only the {APP_NAME} app may use this server."})
         return await call_next(request)
 
     @app.middleware("http")
@@ -331,7 +332,7 @@ def create_desktop_app(data_dir: str, key: str, port: int, pages_dir: str = DEFA
         sign-in, not a thing in a workspace, so it has no guard().
         """
         if not _key_matches(request.query_params.get("key", ""), key):
-            return JSONResponse(status_code=403, content={"detail": "This address only opens from the STACK Authoring app."})
+            return JSONResponse(status_code=403, content={"detail": f"This address only opens from the {APP_NAME} app."})
         response = RedirectResponse("/", status_code=303)
         response.set_cookie(cookie, key, httponly=True, samesite="strict", path="/")
         return response

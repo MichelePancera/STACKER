@@ -92,6 +92,7 @@ from agents.question_metadata import (
     MetadataEntry, append_entry, new_metadata_file, next_sequence, parse_closes_on_merge, parse_issue_ref,
 )
 from agents.question_plan import is_placeholder_plan, new_plan_file
+from agents.app_name import APP_NAME
 
 
 def _resolve_bank_root(bank_root: Optional[str] = None) -> str:
@@ -3015,7 +3016,7 @@ def _commit_as_the_person(scratch_path: str) -> None:
     not an agent, added the file. Falls back to a plain app identity when
     the machine has none, so the commit still happens.
     """
-    for key, fallback in (("user.email", "stack-authoring@localhost"), ("user.name", "STACK authoring")):
+    for key, fallback in (("user.email", "stack-authoring@localhost"), ("user.name", APP_NAME)):
         subprocess.run(["git", "config", "--local", "--unset", key], cwd=scratch_path, stdin=subprocess.DEVNULL,
                        capture_output=True)
         own = subprocess.run(["git", "config", key], cwd=scratch_path, stdin=subprocess.DEVNULL,

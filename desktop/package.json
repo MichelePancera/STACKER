@@ -1,6 +1,6 @@
 {
   "name": "stack-authoring-desktop",
-  "productName": "STACK Authoring",
+  "productName": "STACKER",
   "version": "0.1.2",
   "private": true,
   "description": "The desktop shell: starts the local server and opens the app's window (docs/desktop_plan.md, step 5).",
@@ -15,7 +15,7 @@
   },
   "build": {
     "appId": "stack-authoring.desktop",
-    "productName": "STACK Authoring",
+    "productName": "STACKER",
     "directories": {
       "output": "../packaging/build/app",
       "buildResources": "installer"
@@ -58,10 +58,10 @@
       "include": "installer/installer.nsh",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "STACK Authoring",
+      "shortcutName": "STACKER",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
-      "artifactName": "STACK-Authoring-Setup-${version}.exe"
+      "artifactName": "STACKER-Setup-${version}.exe"
     }
   }
 }

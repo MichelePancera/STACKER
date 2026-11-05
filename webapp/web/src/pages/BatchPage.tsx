@@ -36,6 +36,7 @@ import { useCarryOnWithAI } from "../work/carryOn";
 import { newQuizHref } from "../work/todo";
 import { forgetBankWork, requestHref } from "../work/workData";
 import { HostedChat } from "./ConversationPage";
+import { APP_NAME } from "../shell/appName";
 
 // How often the page reads the batch again while it runs: often enough that each row's "now" line
 // follows its Planner step by step (Michele, 2026-10-23: "live updates, pretty frequent").
@@ -120,7 +121,7 @@ export function BatchPage() {
     const timer = window.setInterval(read, POLL_MS);
     return () => window.clearInterval(timer);
   }, [live, read]);
-  useEffect(() => { document.title = `Batch · ${batch?.title ?? `Issue #${number}`} · STACK authoring`; }, [batch?.title, number]);
+  useEffect(() => { document.title = `Batch · ${batch?.title ?? `Issue #${number}`} · ${APP_NAME}`; }, [batch?.title, number]);
   useScreen({ page: "batch", bank_name: bank, request_number: number, title: batch?.title });
 
   // A tick kept only while it can still be approved.

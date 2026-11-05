@@ -24,6 +24,7 @@ import { useScreen } from "../chat/useChat";
 import { enterSends, rememberEnterSends } from "../chat/enterKey";
 import { hrefFor, useLastBank } from "../shell/pages";
 import { forgetMoodleView } from "../moodle/MoodleDownload";
+import { APP_NAME } from "../shell/appName";
 
 /* Each section: its id (its address, and show_page's), its name, and its group in the menu. */
 const SECTIONS = [
@@ -54,7 +55,7 @@ export function SettingsPage() {
   const section = (SECTIONS.some(([id]) => id === params.section) ? params.section : "keys") as Section;
   const title = SECTIONS.find(([id]) => id === section)![1];
   const { view, available, error } = useDesktopSettings();
-  useEffect(() => { document.title = `${title} · Settings · STACK authoring`; }, [title]);
+  useEffect(() => { document.title = `${title} · Settings · ${APP_NAME}`; }, [title]);
   useScreen({ page: "settings" });
 
   let content: ReactNode;

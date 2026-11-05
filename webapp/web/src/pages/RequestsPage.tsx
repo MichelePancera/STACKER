@@ -29,6 +29,7 @@ import { NewRequestDialog, StartWorkingDialog } from "../work/dialogs";
 import { PeopleMenu, WorkFlag } from "../work/parts";
 import { goingBatchOf, openSubIssues, TodoHead, useBankBatches, useRunAsBatch } from "../work/todo";
 import { requestHref, sinceWords, useRequests } from "../work/workData";
+import { APP_NAME } from "../shell/appName";
 
 export function RequestsPage() {
   const bank = useParams().bank ?? "";
@@ -39,7 +40,7 @@ export function RequestsPage() {
   const asBatch = useRunAsBatch(bank);
   const toast = useToast();
   const [dialog, setDialog] = useState<null | { kind: "new" } | { kind: "start"; request: RequestItem }>(null);
-  useEffect(() => { document.title = `Issues · ${bank} · STACK authoring`; }, [bank]);
+  useEffect(() => { document.title = `Issues · ${bank} · ${APP_NAME}`; }, [bank]);
   useScreen({ page: "requests", bank_name: bank });
 
   const requests = data?.requests ?? [];

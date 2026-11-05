@@ -22,6 +22,32 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-05 — A new name on the door, the same keys inside: the app is STACKER
+
+**Why.** Michele: "Change the name of the app to STACKER". He asked whether it was one edit to one variable. It wasn't: "STACK authoring" was written out in about 40 files.
+
+**What changed.** The name people see is now STACKER:
+- the window and the pages' titles, and the brand in the bar;
+- the start screen and its messages;
+- the installer (`STACKER-Setup-<version>.exe`) and the shortcut;
+- the help;
+- the lines the app writes in issues and commits ("Reported from the STACKER app").
+
+It is set in one place for each kind of code: `agents/app_name.py` (`APP_NAME`), `webapp/web/src/shell/appName.ts`, and `desktop/package.json`'s `productName`, which the window reads with `app.getName()`. Only the static pages (the start screen, the `index.html` titles) and the help pages write it out. `agents/app_name.py` lists every copy, so the next rename (STACKER is a working name) is one edit plus those copies.
+
+**What stays "STACK Authoring", on purpose.** These are the names an installed copy finds its things by:
+- the person's folder `%APPDATA%\STACK Authoring`;
+- the stored AI keys (the keyring service);
+- the installer's `appId` and package name, which are what let a new installer update the old install instead of adding a second one;
+- the server program's file name;
+- the pages' saved preferences (`stack-authoring.*`).
+
+Renamed, every installed copy would have started empty and lost its keys. The tests' stand-in pages keep their old titles, since those are only test data.
+
+**Considered:** renaming the folder and the keys as well, with code that moves them across on the first start. Not done: it is a migration to get right and test on real installs, for a name that will change again.
+
+**Found on the way:** after the edit, seven of the pages' source files (the ones checked out with Windows line endings) had an extra `\r` on every line, so git showed every line as changed. The cause isn't clear: the script keeps line endings as it finds them, and the same files in the other folders are fine. They were put right before the commit, so the change shows only the rename. If a small edit ever shows a whole file changed, look for `\r\r\n`.
+
 ## 2026-11-05 — Moved in: STACKER on IDEMS's Forgejo, its mirror on GitHub, small steps and the bench along
 
 **Why.** Yesterday's decision (option A): IDEMS's Forgejo is the main repo, with a push mirror to GitHub so the app's reports and the Windows tests keep working. The name is a working one (Michele: "per ora chiamiamolo STACKER ma lo cambieremo", not stack-agents-michele). Michele also wanted all his work on Forgejo, small steps included ("so all of the work that I've been doing sits on Forgejo").

@@ -39,6 +39,7 @@ import urllib.parse
 from typing import Optional
 
 from agents import agent_registry
+from agents.app_name import APP_NAME
 
 # The GitHub mirror of the Forgejo repo (2026-11-05): people's own gh files reports there.
 MAIN_REPO = "MichelePancera/STACKER"
@@ -229,7 +230,7 @@ def _gh(args: list) -> str:
 
 
 def _footer(agent: str) -> str:
-    return f"\n\n---\nReported from the STACK authoring app by the {AGENT_NAMES.get(agent, agent)}."
+    return f"\n\n---\nReported from the {APP_NAME} app by the {AGENT_NAMES.get(agent, agent)}."
 
 
 def _names_a_bank(text: str) -> str:
@@ -301,7 +302,7 @@ def file_issue(repo: str, title: str, body: str, same_as: int = 0) -> tuple:
 
 def close_issue(repo: str, number: int) -> None:
     """Close an issue the app filed (the chat's Close it)."""
-    _gh(["issue", "close", str(number), "--repo", repo, "--comment", "Closed from the STACK authoring app."])
+    _gh(["issue", "close", str(number), "--repo", repo, "--comment", f"Closed from the {APP_NAME} app."])
 
 
 def execute_report_tool(tool_input: dict, agent: str) -> str:

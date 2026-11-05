@@ -10,7 +10,7 @@
 "use strict";
 
 const path = require("path");
-const { BrowserWindow, Menu, screen } = require("electron");
+const { app, BrowserWindow, Menu, screen } = require("electron");
 const rules = require("./rules");
 
 const START_PAGE = path.join(__dirname, "start.html");
@@ -26,7 +26,7 @@ function createWindow({ devTools }) {
     height: Math.min(900, area.height),
     minWidth: 960,
     minHeight: 640,
-    title: "STACK authoring",
+    title: app.getName(),   // package.json's productName
     show: false,
     autoHideMenuBar: true,
     webPreferences: { ...safeWebPreferences(devTools), preload: path.join(__dirname, "preload.js") },

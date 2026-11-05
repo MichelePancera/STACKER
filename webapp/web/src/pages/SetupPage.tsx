@@ -20,6 +20,7 @@ import { BankAdder, BanksProblem, ChoiceCards, GitHubSignIn, KeyForm, Mono, PROV
 import { useScreen } from "../chat/useChat";
 import { markOverviewSeen, OverviewMap } from "../shell/Overview";
 import { hrefFor, lastBank, MAP_WORDS } from "../shell/pages";
+import { APP_NAME } from "../shell/appName";
 
 /* The AI step's choice: no AI, or one provider. */
 type AiChoice = "none" | "anthropic" | "xai";
@@ -58,7 +59,7 @@ export function SetupPage() {
   const navigate = useNavigate();
   // What the person chose on the AI step, kept while they move between the steps.
   const [aiChosen, setAiChosen] = useState<AiChoice | null>(null);
-  useEffect(() => { document.title = "Set up · STACK authoring"; }, []);
+  useEffect(() => { document.title = `Set up · ${APP_NAME}`; }, []);
   useScreen({ page: "other" });
   // Ready shows the map, so it won't open by itself over the first bank page as well.
   useEffect(() => { if (step === "ready") markOverviewSeen(); }, [step]);
@@ -160,7 +161,7 @@ export function SetupPage() {
   return (
     <div className="page page--setup">
       <div className="stack-l">
-        <div className="row-s setup-brand"><span className="brand"><BrandMark /><span className="brand__name">STACK authoring</span></span><AlphaTag /></div>
+        <div className="row-s setup-brand"><span className="brand"><BrandMark /><span className="brand__name">{APP_NAME}</span></span><AlphaTag /></div>
         {available === false ? null : <Stepper step={step} />}
         {body}
       </div>

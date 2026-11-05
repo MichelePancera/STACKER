@@ -57,6 +57,7 @@ import { useScreen } from "../chat/useChat";
 import { AddToBank, offersAnyway } from "../work/AddToBank";
 import { draftConfirm, findDraft } from "../work/todo";
 import { personName, useDrafts } from "../work/workData";
+import { APP_NAME } from "../shell/appName";
 
 const SAVE_NOTE_KEY = "save-draft-note-seen";
 
@@ -366,7 +367,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const previewShown = previewPlace === "page";
   const keptWindows = useKeptWindows();
   const title = record?.fields.settings.name || item?.title || fallbackTitle(path);
-  useEffect(() => { document.title = `Editing: ${title} · STACK authoring`; }, [title]);
+  useEffect(() => { document.title = `Editing: ${title} · ${APP_NAME}`; }, [title]);
   useScreen({ page: "editor", bank_name: bank, relative_path: path || undefined, title,
     version: blank ? undefined : versionWords(opened), unsaved: dirty });
 

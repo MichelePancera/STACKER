@@ -1,9 +1,9 @@
 ---
-description: How to install the STACK authoring desktop app on Windows, where it keeps your data, how to get a new version, and what to do if it doesn't start.
+description: How to install the STACKER desktop app on Windows, where it keeps your data, how to get a new version, and what to do if it doesn't start.
 ---
 # Install the app
 
-STACK authoring is a desktop app for Windows (64-bit). It installs for you only, so it needs no administrator rights.
+STACKER is a desktop app for Windows (64-bit). It installs for you only, so it needs no administrator rights.
 
 !!! note "Where to download it"
     There is no public download page: get the installer from whoever gave you the app.
@@ -16,9 +16,9 @@ STACK authoring is a desktop app for Windows (64-bit). It installs for you only,
 
 ## Install it
 
-1. Run the installer, `STACK-Authoring-Setup-<version>.exe`.
+1. Run the installer, `STACKER-Setup-<version>.exe`.
 2. Choose the folder to install it in, or keep the one it suggests.
-3. When it finishes, the app opens. It also puts **STACK Authoring** on your desktop and in the Start menu.
+3. When it finishes, the app opens. It also puts **STACKER** on your desktop and in the Start menu.
 4. The first time, the app opens [Setup](../pages/setup.md): GitHub, your banks, and an AI key if you want one.
 
 Only one copy of the app runs at a time: opening it again brings its window to the front.
@@ -33,10 +33,10 @@ The app doesn't update itself. To get a new version, download its installer and 
 
 ## If it doesn't start
 
-While it starts, the window says "Starting STACK authoring…", usually for a few seconds. If it can't:
+While it starts, the window says "Starting STACKER…", usually for a few seconds. If it can't:
 
-- **"STACK authoring didn't start."**: **Try again**. If it happens again, **Open the log folder**: the window names the log file that says why. Nothing in your banks was changed.
+- **"STACKER didn't start."**: **Try again**. If it happens again, **Open the log folder**: the window names the log file that says why. Nothing in your banks was changed.
 - **"Your settings file can't be read."**: the window says what is wrong with the file, and **Show the file** opens its folder with the file selected.
-- **"STACK authoring's server stopped."**: **Start again**.
+- **"STACKER's server stopped."**: **Start again**.
 
 For a bug report, [Settings › This computer](../pages/settings.md#this-computer) has **Copy details for a bug report**, without your keys.

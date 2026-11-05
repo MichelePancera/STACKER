@@ -42,6 +42,7 @@ import { BackLink, Button, ErrorCard } from "../components/ui";
 import { useDesktopSettings } from "../settings/parts";
 import { hrefFor } from "../shell/pages";
 import { lastNewCategory, rememberNewCategory } from "../work/newCategory";
+import { APP_NAME } from "../shell/appName";
 
 type RoadChoice = "ai" | "write";
 
@@ -80,7 +81,7 @@ export function NewQuestionPage() {
   const attachments = useAttachments(fromMaterial ? [fromMaterial] : []);
   const dropZone = pasteAndDrop(attachments);
   const title = changePath ? "Change with the AI" : "New question";
-  useEffect(() => { document.title = `${title} · STACK authoring`; }, [title]);
+  useEffect(() => { document.title = `${title} · ${APP_NAME}`; }, [title]);
 
   // The bank's categories, as its questions name them ("algebra / linear").
   const categories = useMemo(() => [...new Set((listing?.questions ?? []).map((q) => q.category).filter(Boolean))].sort(), [listing]);

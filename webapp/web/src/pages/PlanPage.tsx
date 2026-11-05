@@ -41,6 +41,7 @@ import { hrefFor } from "../shell/pages";
 import { editReducer, isChanged, type Box, type EditAction } from "../editor/editState";
 import { EditorSection } from "../editor/EditorSection";
 import { ProseBox } from "../editor/fields";
+import { APP_NAME } from "../shell/appName";
 
 /* A box's label is the section's place in the plan: headings can repeat, places can't. */
 const labelOf = (i: number) => String(i);
@@ -101,7 +102,7 @@ export function PlanPage() {
   useScreen({ page: "plan", bank_name: bank, relative_path: path || undefined, title, unsaved: dirty });
   // Any way out with unsaved changes asks first (shell/leaveGuard.tsx), read from the boxes at the move.
   const guard = useLeaveGuard(() => boxesNow.current.some(isChanged));
-  useEffect(() => { document.title = `Plan: ${title} · STACK authoring`; }, [title]);
+  useEffect(() => { document.title = `Plan: ${title} · ${APP_NAME}`; }, [title]);
 
   // --- Save.
   const [busy, setBusy] = useState(false);

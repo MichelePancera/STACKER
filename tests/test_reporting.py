@@ -54,7 +54,7 @@ def test_by_default_a_problem_is_filed_on_the_main_repo_and_the_chat_gets_its_li
     assert answer.startswith("Filed as #42: https://github.com/" + MAIN_REPO)
     create = next(args for args in github.ran if args[:2] == ["issue", "create"])
     assert create[create.index("--repo") + 1] == MAIN_REPO
-    assert create[create.index("--body") + 1].endswith("Reported from the STACK authoring app by the Planner.")
+    assert create[create.index("--body") + 1].endswith("Reported from the STACKER app by the Planner.")
     [record] = records
     assert record["event"] == "report_filed" and record["number"] == 42 and record["url"].endswith("/issues/42")
 

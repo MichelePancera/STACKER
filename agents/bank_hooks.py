@@ -61,6 +61,7 @@ import os
 import stat
 import subprocess
 import sys
+from agents.app_name import APP_NAME
 
 # First line of every hook this module writes; how a later run recognises the hook as its own.
 HOOK_MARKER = "# stack-agents-michele: import-safe guard (installed by agents/bank_hooks.py)"
@@ -99,12 +100,12 @@ def _app_hook_text() -> str:
 {HOOK_MARKER}
 # Refuses to commit a COMPACT STACK question XML: Moodle's importer fills the missing elements with its
 # own defaults (STACK 4.11.1 turns a missing <falsescore> into 1, so wrong answers score full marks).
-# Installed by the STACK authoring desktop app. Fix a flagged file by opening it in the app and saving it:
+# Installed by the {APP_NAME} desktop app. Fix a flagged file by opening it in the app and saving it:
 # the app writes import-safe XML. This file is rewritten automatically; edit agents/bank_hooks.py instead.
 app="{app}"
 if [ ! -f "$app" ]; then
-  echo "pre-commit: $app not found (STACK authoring moved or uninstalled?) - cannot check import safety; refusing to commit." >&2
-  echo "pre-commit: open a bank in STACK authoring again to reinstall this check, or delete this hook file." >&2
+  echo "pre-commit: $app not found ({APP_NAME} moved or uninstalled?) - cannot check import safety; refusing to commit." >&2
+  echo "pre-commit: open a bank in {APP_NAME} again to reinstall this check, or delete this hook file." >&2
   exit 1
 fi
 # One checker call over every staged .xml (NUL-separated, so paths with spaces survive); no .xml -> nothing runs.

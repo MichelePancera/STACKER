@@ -249,7 +249,7 @@ if (!app.requestSingleInstanceLock()) {
       } else {
         leave = dialog.showMessageBoxSync(win, {
           type: "question", buttons: ["Leave", "Stay"], defaultId: 1, cancelId: 1, noLink: true,
-          title: "STACK authoring", message: "Leave without saving?", detail: "Changes you haven't saved will be lost.",
+          title: app.getName(), message: "Leave without saving?", detail: "Changes you haven't saved will be lost.",
         }) === 0;
       }
       if (leave) event.preventDefault();

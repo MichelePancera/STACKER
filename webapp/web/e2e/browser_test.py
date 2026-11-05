@@ -750,7 +750,7 @@ def main() -> int:
 
             def design():
                 page.goto(base + "/design")
-                expect(page.get_by_role("heading", level=1)).to_have_text("STACK authoring: design system")
+                expect(page.get_by_role("heading", level=1)).to_have_text("STACKER: design system")
                 expect(page.locator("[data-token='accent'] .r")).to_contain_text(":1 on surface")
                 run.shot("design")
                 if args.axe:

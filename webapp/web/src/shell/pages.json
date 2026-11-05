@@ -36,7 +36,7 @@
 
   "map": {
     "title": "What this app does",
-    "intro": "STACK authoring helps you write STACK questions, check them on STACK and get them into Moodle, with every version kept.",
+    "intro": "STACKER helps you write STACK questions, check them on STACK and get them into Moodle, with every version kept.",
     "after": "+ New question starts one, by hand or with the AI; Chat talks with the assistants from any page. Only messages to the AI cost money, on your own AI key.",
     "again": "Open this again any time with ? at the top right.", "help_page": "Help for this page", "help_all": "All the help"
   },

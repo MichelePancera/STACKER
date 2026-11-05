@@ -39,6 +39,7 @@ import { useCompose } from "../chat/chatWindow";
 import { useAiReady } from "../chat/aiParts";
 import { hrefFor, lastBank } from "../shell/pages";
 import { useDesktopSettings } from "../settings/parts";
+import { APP_NAME } from "../shell/appName";
 
 /* The categories opened or closed by hand in each bank, kept while the app runs: Back from a question finds the list as it was left. */
 const openedIn = new Map<string, Record<string, boolean>>();
@@ -100,7 +101,7 @@ export function BankPage() {
   const opened = openedIn.get(bank) ?? {};
   const setOpened = (next: Record<string, boolean>) => { openedIn.set(bank, next); redraw((n) => n + 1); };
 
-  useEffect(() => { document.title = `${bank} · STACK authoring`; }, [bank]);
+  useEffect(() => { document.title = `${bank} · ${APP_NAME}`; }, [bank]);
   useScreen({ page: "bank", bank_name: bank });
 
   const all = useMemo(() => listing?.questions ?? [], [listing]);

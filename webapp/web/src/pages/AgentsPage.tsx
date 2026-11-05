@@ -31,6 +31,7 @@ import { useLeaveGuard } from "../shell/leaveGuard";
 import { hrefFor, useLastBank } from "../shell/pages";
 import { DocumentationPanel } from "./DocumentationPanel";
 import { EffortShown, ModelShown, OnShown, useAssistants } from "../settings/assistants";
+import { APP_NAME } from "../shell/appName";
 
 /* A part's address in the page: its path, which is also where its file lives. */
 const partHref = (agent: string, path: string) => hrefFor("agents", {}, { agent, part: path });
@@ -74,7 +75,7 @@ export function AgentsPage() {
   useEffect(() => { if (changedFromChat) load(); }, [changedFromChat, load]);
   // The Reference pages tab (pages/DocumentationPanel.tsx) shares this page's address.
   const docs = params.get("agent") === "documentation";
-  useEffect(() => { document.title = `${docs ? "Reference pages" : "Instructions"} · STACK authoring`; }, [docs]);
+  useEffect(() => { document.title = `${docs ? "Reference pages" : "Instructions"} · ${APP_NAME}`; }, [docs]);
   // Rules, the Pipeline's other tab, in the last bank opened (its address needs a bank).
   const { banks } = useBanks();
   const bank = useLastBank(banks);

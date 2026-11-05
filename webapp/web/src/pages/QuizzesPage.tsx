@@ -28,6 +28,7 @@ import { MoodleDownload } from "../moodle/MoodleDownload";
 import { hrefFor, pageById } from "../shell/pages";
 import { AddToBank } from "../work/AddToBank";
 import { OnGitHub } from "../work/parts";
+import { APP_NAME } from "../shell/appName";
 
 // --- The Moodle page ---------------------------------------------------------------------------
 
@@ -83,7 +84,7 @@ export function QuizzesPage() {
   const [view, setView] = useState<MoodleView | null>(null);
   const [items, setItems] = useState<QuizListing[] | null>(null);
   const [failure, setFailure] = useState<ApiError | null>(null);
-  useEffect(() => { document.title = `${placeName} · ${bank} · STACK authoring`; }, [bank, placeName]);
+  useEffect(() => { document.title = `${placeName} · ${bank} · ${APP_NAME}`; }, [bank, placeName]);
   useScreen({ page: "quizzes", bank_name: bank });
 
   // The import page (Settings › Moodle), read each time the page opens: a change there shows here.
@@ -179,7 +180,7 @@ export function QuizPage() {
   const [ending, setEnding] = useState<{ kind: "saved" | "added"; stem: string } | null>(
     () => (wasJustSaved(bank, stem) ? { kind: "saved", stem } : null));
   useEffect(() => { forgetJustSaved(bank, stem); }, [bank, stem]);
-  useEffect(() => { document.title = `${quiz?.name ?? "Quiz"} · ${bank} · STACK authoring`; }, [bank, quiz?.name]);
+  useEffect(() => { document.title = `${quiz?.name ?? "Quiz"} · ${bank} · ${APP_NAME}`; }, [bank, quiz?.name]);
   useScreen({ page: "quiz", bank_name: bank, relative_path: stem, title: quiz?.name });
 
   const load = useCallback(() => {

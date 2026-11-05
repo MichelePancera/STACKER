@@ -596,7 +596,7 @@ def test_the_bug_report_never_holds_a_key(client, tmp_path):
     logs.mkdir(parents=True, exist_ok=True)
     (logs / "server.log").write_text("started\nsomething said good-key\n", encoding="utf-8")
     text = client.get("/api/settings/computer/report").json()["text"]
-    assert f"STACK authoring {settings_module.APP_VERSION}" in text and "AI keys: anthropic" in text
+    assert f"STACKER {settings_module.APP_VERSION}" in text and "AI keys: anthropic" in text
     assert "good-key" not in text and "[key]" in text
 
 

@@ -45,13 +45,14 @@ import { useBanks } from "./bankData";
 import { AppShell } from "./shell/AppShell";
 import { devStop, hrefFor, lastBank, PAGES, REDIRECTS } from "./shell/pages";
 import { SittingProvider } from "./sitting";
+import { APP_NAME } from "./shell/appName";
 
 /* Home: the last bank you opened, or how to set one up (the desktop app's first run until it is done). */
 function Home() {
   const { banks, error } = useBanks();
   const desktop = useDesktopSettings();
   useScreen({ page: "home" });
-  useEffect(() => { document.title = "STACK authoring"; }, []);
+  useEffect(() => { document.title = APP_NAME; }, []);
   if (desktop.view && !desktop.view.setup_done) return <Navigate to="/setup/github" replace />;
   if (error) {
     return (
