@@ -18,14 +18,16 @@ THE ARMS (--planner):
 - small: Small steps' Planner (agents/small_planner.py), every step on --model (GLM-5.3 Flash, the
   model of the Small steps loops: Michele, 2026-11-05, "deve essere lo stesso"), the plan library
   searched with the case's own question left out;
-- ours: today's Planner (agents/planner.py's plan_turn), on --model;
+- ours: today's Planner (agents/planner.py's plan_turn), on --model, with its similar_questions tool
+  (agents/similar_questions.py) searching the same library, or answering "off" with --library off;
 - bank: no conversation, the plan the teacher agreed in the bank (the ceiling: today's author bench).
 
 WHAT IS MEASURED, per case: ready or not, how many messages the teacher wrote, how close the plan came
 to the question (agents/plan_reader.py's fidelity: per part its box, what counts as right and
-follow-through, the number of parts, values drawn or not; for the small arm from the plan's form, and
-for every arm from the built question with --build), the differences in words, the cost by agent, the
-time. With --build the plan is built by the pipeline's block (Small steps), as the author bench builds.
+follow-through, the number of parts, values drawn or not; for the small arm from the plan's form, for
+ours from its prose plan written as the form's rows by the plan listener on --reader-model, and for every
+arm from the built question with --build), the original's mistakes found in the plan, the differences in
+words, the cost by agent, the time. With --build the plan is built by the pipeline's block (Small steps), as the author bench builds.
 """
 
 import argparse
@@ -186,6 +188,8 @@ class ScriptedOurs:
 
     def generate(self, **kwargs):
         self.turns += 1
+        if self.turns == 1 and kwargs.get("tool_executor"):
+            kwargs["tool_executor"]("similar_questions", {"words": "derivative power rule"})
         if self.turns >= 2 and kwargs.get("tool_executor"):
             kwargs["tool_executor"]("save_plan_draft", {"plan": self.PLAN, "ready_to_build": True})
             text = "The plan is ready: press Build it."
@@ -213,9 +217,7 @@ def talk_small(case: dict, bank_name: str, teacher, original: str, model: str, d
     from agents.small_planner import AGENTS, SmallPlanner
     scripted = ScriptedSmallSteps() if dry_run else None
     backends = {agent: _backend(agent, model, dry_run, scripted) for agent in AGENTS}
-    own_id = f"bank:{bank_name}/{case['path']}"
-    own_title = case["path"].rsplit("/", 1)[-1].replace("_", " ").lower()
-    exclude = None if library == "with-own" else         (lambda entry: entry.id == own_id or entry.title.replace("_", " ").lower() == own_title)
+    exclude = None if library == "with-own" else _own_excluded(case, bank_name)
     # The local engine checks the drafter's Maxima (agents/plan_check.py), as it will in the app; a dry run has
     # none, and the names are checked anyway.
     client = None
@@ -239,8 +241,13 @@ def talk_small(case: dict, bank_name: str, teacher, original: str, model: str, d
             "calls": planner.calls}
 
 
-def talk_ours(case: dict, bank_root: str, teacher, original: str, model: str, dry_run: bool, max_turns: int) -> dict:
-    """Today's Planner and the teacher: ready when it saves the plan ready to build, or locks it."""
+def talk_ours(case: dict, bank_root: str, teacher, original: str, model: str, dry_run: bool, max_turns: int,
+              similar=None) -> dict:
+    """
+    Today's Planner and the teacher: ready when it saves the plan ready to build, or locks it. `similar`: the
+    conversation's similar questions (agents/similar_questions.py), shown in the system prompt's tail as the
+    planning session shows them.
+    """
     from agents.planner import build_planning_signal_executor, plan_turn
     backend = ScriptedOurs() if dry_run else _backend("planner", model, False, None)
     saved = {"plan": "", "ready": False}
@@ -248,7 +255,7 @@ def talk_ours(case: dict, bank_root: str, teacher, original: str, model: str, dr
     def save_draft(plan: str, ready: bool = False):
         saved["plan"], saved["ready"] = plan, saved["ready"] or ready
 
-    executor, outcome = build_planning_signal_executor(save_draft=save_draft)
+    executor, outcome = build_planning_signal_executor(save_draft=save_draft, similar=similar)
     history, transcript, responses, teacher_responses = [], [], [], []
     turns = 0
     while turns < max_turns:
@@ -256,8 +263,8 @@ def talk_ours(case: dict, bank_root: str, teacher, original: str, model: str, dr
         teacher_responses.append(response)
         turns += 1
         transcript.append({"who": "teacher", "text": message})
-        reply = plan_turn(backend, history, message, bank_root=bank_root, signal_executor=executor,
-                          stop_when=outcome.decided)
+        reply = plan_turn(backend, history, message, already_fetched=similar.block() if similar else "",
+                          bank_root=bank_root, signal_executor=executor, stop_when=outcome.decided)
         responses.append(reply)
         history += [{"role": "user", "content": message}, {"role": "assistant", "content": reply.text or ""}]
         transcript.append({"who": "planner", "text": reply.text or ""})
@@ -267,6 +274,66 @@ def talk_ours(case: dict, bank_root: str, teacher, original: str, model: str, dr
     return {"ready": bool(saved["ready"] or outcome.finalized_plan), "abandoned": outcome.abandoned,
             "teacher_messages": turns, "transcript": transcript, "plan": plan, "form": None,
             "responses": responses, "teacher_responses": teacher_responses, "notes": []}
+
+
+def read_plan(plan: str, model: str, dry_run: bool) -> tuple:
+    """
+    (the form or None, the responses): a prose plan written as the form's rows by the plan listener, as if a
+    teacher had dictated it whole, so ours' plans are measured as the small one's. An instrument, like the
+    teacher: one fixed model, whatever the Planner's. The reading loses some (on the bank's plans, 2026-11-05,
+    GLM read 63 of 79), the same for every arm.
+    """
+    from agents.definitions import agent_prompt
+    from agents.plan_form import ASKS_MENU, ASSISTANT, BOX_KINDS, accept_menu_text, apply_rows, read_rows
+    from agents.small_steps_format import ReplyError
+    backend = ScriptedSmallSteps() if dry_run else _backend("plan_listener", model, False, None)
+    menus = ("A PART HAS ONE ANSWER BOX: a part with several boxes is several parts, one per box.\n"
+             "ANSWER BOXES: " + ", ".join(BOX_KINDS) + "\nKIND OF TASK (ASKS): " + ", ".join(ASKS_MENU)
+             + "\nWHAT COUNTS AS RIGHT (ACCEPT), one of:\n" + accept_menu_text())
+    message = (f"THE PLAN:\n(empty)\n\nWHAT THE TEACHER WAS ASKED:\nThe whole plan of the question.\n\n"
+               f"THE TEACHER'S REPLY:\n{plan.strip()[:8000]}\n\n{menus}")
+    responses, problem = [], ""
+    for attempt in range(3):
+        response = backend.generate(system_prompt=agent_prompt("plan_listener"), agent_label="plan_reading",
+                                    user_message=message + (f"\n\nYOUR LAST REPLY DIDN'T READ: {problem}" if attempt else ""),
+                                    strip_code_fence=False)
+        responses.append(response)
+        try:
+            form, _changed, _kept = apply_rows(PlanForm(), read_rows(response.text or ""), ASSISTANT, mistakes="merge")
+            return form, responses
+        except ReplyError as error:
+            problem = str(error)
+    # What of each reply reads, row by row: one the form has no field for (`WORKED SOLUTION`, the trial of
+    # 2026-11-05) is dropped, not the whole plan; the reply that reads best is kept (the third try can be the
+    # worst: B70). An instrument, not a step: nothing is asked again.
+    def leniently(text: str) -> PlanForm:
+        form = PlanForm()
+        for line in (text or "").splitlines():
+            try:
+                form, _changed, _kept = apply_rows(form, read_rows(line), ASSISTANT, mistakes="merge")
+            except ReplyError:
+                continue
+        return form
+
+    def size(form: PlanForm) -> tuple:
+        filled = sum(1 for p in form.parts for value in (p.ask, p.box, p.answer, p.accept) if value)
+        return (len(form.parts) > 0, filled, bool(form.get("GOAL")))
+
+    best = max((leniently(r.text) for r in responses), key=size)
+    return (best if best.parts or best.get("GOAL") else None), responses
+
+
+def mistakes_kept(planned: PlanForm, original: PlanForm) -> tuple:
+    """(how many of the original's mistakes the plan names, how many there are), part by part, written alike."""
+    def same(text: str) -> str:
+        return re.sub(r"\s+", "", text or "").lower()
+    found = total = 0
+    for number, part in enumerate(original.parts):
+        theirs = {same(m.expression) for m in planned.parts[number].mistakes} if number < len(planned.parts) else set()
+        for mistake in part.mistakes:
+            total += 1
+            found += same(mistake.expression) in theirs
+    return found, total
 
 
 def build_plan(case: dict, plan: str, bank_root: str, model: str, dry_run: bool) -> dict:
@@ -327,6 +394,13 @@ def with_own(index, case: dict, bank_name: str, xml: str):
     return PlanIndex({**index.library, own_id: entry})
 
 
+def _own_excluded(case: dict, bank_name: str):
+    """The case's own question, by its id or its title: left out unless the arm wants it (with-own)."""
+    own_id = f"bank:{bank_name}/{case['path']}"
+    own_title = case["path"].rsplit("/", 1)[-1].replace("_", " ").lower()
+    return lambda entry: entry.id == own_id or entry.title.replace("_", " ").lower() == own_title
+
+
 def resolve_bank_path(name: str) -> str:
     from agents.question_banks import resolve_bank
     return resolve_bank(name).path
@@ -356,7 +430,18 @@ def run_case(case: dict, args, index=None, teacher=None) -> dict:
         talk = {"ready": True, "abandoned": False, "teacher_messages": 0, "transcript": [], "plan": plan,
                 "form": None, "responses": [], "teacher_responses": [], "notes": []}
     elif args.planner == "ours":
-        talk = talk_ours(case, bank.path, teacher, original, args.model, args.dry_run, args.max_turns)
+        from agents.similar_questions import SimilarQuestions
+        if args.library == "with-own" and index is not None:
+            index = with_own(index, case, bank.name, xml)
+        similar = SimilarQuestions(k=0 if args.library == "off" else 3, index=index, load=None,
+                                   exclude=None if args.library == "with-own" else _own_excluded(case, bank.name))
+        talk = talk_ours(case, bank.path, teacher, original, args.model, args.dry_run, args.max_turns, similar)
+        record["library"] = args.library
+        record["searches"] = similar.searches
+        record["proposed"] = [f"{entry.title} ({entry.id})" for entry, _ in similar.proposals]
+        if talk["plan"].strip():
+            read, reading = read_plan(talk["plan"], args.reader_model, args.dry_run)
+            talk["form"], talk["reading_responses"] = read, reading
     else:
         if args.library == "with-own" and index is not None:
             index = with_own(index, case, bank.name, xml)
@@ -377,8 +462,11 @@ def run_case(case: dict, args, index=None, teacher=None) -> dict:
     if isinstance(form, PlanForm) and original_form is not None:
         record["fidelity"] = fidelity(form, original_form)
         record["differences"] = compare(form, original_form)
+    if isinstance(form, PlanForm) and original_form is not None:
+        record["mistakes_kept"] = mistakes_kept(form, original_form)
     costs = _cost(talk["responses"])
     costs.update(_cost(talk["teacher_responses"]))
+    costs.update(_cost(talk.get("reading_responses", [])))
     if args.build and talk["ready"] and talk["plan"].strip():
         built = build_plan(case, talk["plan"], bank.path, args.model, args.dry_run)
         record["built"] = built["succeeded"]
@@ -440,7 +528,9 @@ def main():
     parser.add_argument("--cases", default="", help="case ids, comma separated")
     parser.add_argument("--max-turns", type=int, default=MAX_TURNS)
     parser.add_argument("--library", choices=("on", "with-own", "off"), default="on",
-                        help="small arm: the plan library without the case's own question (on), with it (with-own), none (off)")
+                        help="the plan library without the case's own question (on), with it (with-own), none (off)")
+    parser.add_argument("--reader-model", default=TEACHER_MODEL,
+                        help="ours: the model that writes its prose plan as the form's rows, to measure it")
     parser.add_argument("--build", action="store_true", help="build each ready plan with Small steps' block")
     parser.add_argument("--dry-run", action="store_true", help="scripted Planner and teacher: free")
     parser.add_argument("--label", default="")
@@ -449,11 +539,11 @@ def main():
     cases = load_cases(args.cases_file, args.cases, args.set)
     if not cases:
         sys.exit("No case matches.")
-    label = args.label or f"{args.planner}-{args.model}" + (f"-{args.library}" if args.planner == "small" else "")         + ("-dry" if args.dry_run else "")
+    label = args.label or f"{args.planner}-{args.model}" + (f"-{args.library}" if args.planner != "bank" else "")         + ("-dry" if args.dry_run else "")
     out_dir = os.path.join(RESULTS_DIR, f"{datetime.datetime.now():%Y%m%d_%H%M%S}_{label}")
     os.makedirs(out_dir, exist_ok=True)
     index = None
-    if args.planner == "small":
+    if args.planner in ("small", "ours") and args.library != "off":
         from agents.plan_library import load_library
         from agents.plan_search import PlanIndex
         library = load_library()

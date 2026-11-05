@@ -70,7 +70,10 @@ BUILD_BLOCKS = {
 # assistant; and Small steps' Planner, code leading the conversation over the plan's form with small calls
 # (agents/small_planner.py, docs/small_steps_planner.md). Same kinds of settings as the build blocks.
 PLAN_BLOCKS = {
-    "planner": {},
+    "planner": {
+        # Similar questions the Planner can ask for, from the plan library (agents/similar_questions.py); 0: none.
+        "similar_questions": ("int", 3),
+    },
     "small_planner": {
         # A reply that doesn't read is sent back this many times, free.
         "format_retries": ("int", 2),

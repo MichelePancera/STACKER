@@ -1,7 +1,9 @@
 """A finished question read back into a plan's form by code (agents/plan_reader.py), and two forms compared."""
 
 from agents.plan_form import from_rows
-from agents.plan_reader import assignments, compare, fidelity, form_from_xml, readable_draw
+from agents.plan_reader import (
+    answer_tests_used, assignments, compare, fidelity, form_from_xml, read_back, readable_draw,
+)
 
 QUESTION = """<quiz><question type="stack">
 <name><text>Tangent</text></name>
@@ -98,3 +100,29 @@ def test_derivatives_compared_read_as_right_up_to_a_constant():
                                 "<feedbackvariables><text>d1: diff(ans1,x); d2: diff(ta1,x);</text></feedbackvariables>", 1)
     question = question.replace("<sans>ans1</sans><tans>ta1</tans>", "<sans>d1</sans><tans>d2</tans>", 1)
     assert form_from_xml(question, own=True).parts[0].accept == "up to an added constant"
+
+
+def test_a_relative_tolerance_reads_as_a_percentage():
+    """NumRelative 0.01 is 1% of the answer: read as "within 0.01" it sounded absolute (2026-11-05)."""
+    relative = QUESTION.replace("<answertest>NumSigFigs</answertest><sans>ans2</sans><tans>ta2</tans><testoptions>3",
+                                "<answertest>NumRelative</answertest><sans>ans2</sans><tans>ta2</tans><testoptions>0.01")
+    assert form_from_xml(relative, own=True).parts[1].accept == "within 1% of the answer"
+    default = relative.replace("<testoptions>0.01", "<testoptions>")
+    assert form_from_xml(default, own=True).parts[1].accept == "within 5% of the answer"
+
+
+def test_a_draft_reads_back_as_a_plan_for_the_review():
+    read = read_back(QUESTION)
+    assert read.splitlines() == [
+        "- values drawn: a, x0",
+        "- part 1: algebraic box; counts as right: any equivalent form; right answer `2*a*x0`",
+        "  - `a*x0` scores 0.5: The power comes down too.",
+        "- part 2: numerical box; counts as right: rounded to 3 significant figures; right answer `-a*x0^2`; "
+        "may use the answer of part 1",
+    ]
+    assert read_back("<quiz>not a question</quiz>") == "" and read_back("") == ""
+
+
+def test_the_tests_a_draft_uses_each_once_in_order():
+    assert answer_tests_used(QUESTION) == ["AlgEquiv", "NumSigFigs"]
+    assert answer_tests_used("not xml") == []

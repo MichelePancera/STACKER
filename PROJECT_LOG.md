@@ -22,6 +22,43 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-05 (late night) — Ours gets the similar questions and a draft read back as a plan; the rest measured and left
+
+**Why.** Michele, on the proposed order for ours (`docs/small_steps_for_ours.md`): "Tutto come da tue raccomandazioni". Each step measured before and after, on billed benches only where a free measure couldn't answer; about $6 of Anthropic credit set aside, none of OpenRouter's (shared with another session).
+
+**1. Similar questions for ours' Planner: built, on.**
+- A `similar_questions(words)` tool (`agents/similar_questions.py`): the small Planner's plan library and search. The Planner writes the search words, in English because the library is; a code search on the person's words would miss an Italian request. Code searches again on the first saved draft, with its GOAL and STRUCTURE only. Whole plans searched worse: every plan of ours has the same headers, and the bank's agreed plans matched on those (a derivative found "Gradient line through two points"). What was found stays in the prompt tail. The plan block's `similar_questions` setting (ours 3; 0 answers "off"). The library is read on the first search, not when a plan starts.
+- One line in `planner/3_talk.md` (DRAFT): call it before the first draft; "When one is nearly the question asked, say so, by name, and offer to start from it."
+- Measured on set A (10 simple held-out bank questions), the Planner on Sonnet 5.5, the teacher on Haiku 5.5; ours' prose plans written as the form's rows by the plan listener on Haiku, to compare them with the question. That reading is noisy: by hand, B80's three plans are equally good, read as 0.8, 0.8 and 0.4.
+
+| | Off | Neighbours | Near-identical in it | Near-identical, sharper line |
+|---|---|---|---|---|
+| Ready | 10/10 | 10/10 | 10/10 | 10/10 |
+| Teacher's messages | 2.6 | 2.5 | 2.2 | 2.6 |
+| Fidelity, as read | 0.83 | 0.92 | 0.80 | 0.87 |
+| The tool called | | 10/10 | 10/10 | 10/10 |
+| The near-identical among the three found | | | 10/10 | 10/10 |
+| A question found named to the teacher | | 2/10 | 3/10 | 7/10 |
+| The Planner's cost | $0.52 | $0.74 | $0.64 | $0.75 |
+
+  On simple questions Sonnet's plans don't change with the library: they were good without it. What it adds is the person hearing that the bank already has nearly this question, which the first line left to the Planner's judgement (3 of 10); the sharper line has it said 7 times in 10 ("Your bank already has a question that is nearly this one... I can start from it or draft a new one"). The price: one more tool round and the questions in the tail, about 2 cents a plan.
+
+**2. The plan library's words in the examples search: measured, not taken.** The plan reader's words for each STACK library example added to the words it is found by (`ExampleIndex`), for the desk of both pipelines. On 16 requests, an example in the top 8 whose title is on the topic: 85 of 128 without the words, 77 to 82 with them, whichever fields went in (GOAL and KEYWORDS, plus the course, plus each part's question, KEYWORDS alone). HELM was left out, as #53 will leave it. The yardstick favours titles (a pattern on the title, written before the run), and side by side on 11 of the bank's goals the lists moved both ways: better for an arithmetic sequence and free fall, worse for a line through two points (`Straight_Line_Equations_1` from first to seventh) and a cubic's stationary points. No sign of a gain, then. The index counts an example's title and topic twice; the plan's words are longer and more general ("integration", "constant of integration", "linear") and dilute them. Reverted. Both searches fail the same way on an Italian goal (partial fractions, a pendulum), which this step didn't touch.
+
+**3. The draft read back as a plan, in the review: built, on.** `summarize_build_result` now says, by code, which answer tests the plan names that no node uses, and which a node uses that the plan doesn't name; then the draft read back as a plan (`plan_reader.read_back`): the values drawn, per part its box, what counts as right, its right answer, follow-through, and the answers with feedback of their own with their scores. Measured on the review bench, Sonnet 5.5, three calls a case, with and without (`--without-read-back`):
+- C3, where the plan names Diff and the draft uses AlgEquiv, unsaid: named to the person 2 of 3 (0 of 3 without; 0 of 3 on 2026-10-20, with the plan's tests already listed), each time as a minor difference, which it is (the two differ only in their feedback);
+- C1 (the plan's two mistakes without a branch): 3 of 3 both ways;
+- C4, clean: no false alarm either way;
+- the cost the same: $0.58 against $0.56 for nine calls.
+
+Found on the way and mended: the reader said a relative tolerance as an absolute one (NumRelative 0.01 as "within 0.01 of the answer", now "within 1%").
+
+**4. `choose_seeds` in ours**: not touched, Michele's decision (it changes what the bank stores). The count below is the argument for it.
+
+**5, 6. `maxima_eval` and `mistake_check` for ours' author: not built.** Ours' failures by kind (`tools/failure_kinds.py` on its varied-set runs of 2026-11-04, read only): with the desk, 9 failed rounds in 20 builds; none a Maxima function unknown or wrongly called, none a named mistake off its node, the two kinds these tools are for. 5 of the 9 are "the right answer scored 0", grading, the kind a better choice of seeds aims at. Without the desk, 1 Maxima failure in 17. A measure of these two on ours would need a set ours fails on, and about $8 of author bench.
+
+**Cost**: the planner bench, 41 conversations of ours on Sonnet with the teacher and the reading on Haiku, $2.93, and $0.10 to read the plans again with the mended reader; the review bench, 18 calls, $1.14. The rest free (the examples-search probes, the failure count).
+
 ## 2026-11-05 (late evening) — The plan's Maxima tried on the engine, the library given words, and what ours can take
 
 **Why.** Michele: "Fai pure i passi che proponi e inoltre cerca di capire cosa e quanto di quello che stiamo costruendo può essere passato all'altra pipeline." The four steps were the ones the hand reading of the evening's plans called for.

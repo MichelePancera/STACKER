@@ -120,6 +120,12 @@ def _test_accept(node) -> str:
         options = (node.test_options or "").strip().strip("[]").split(",")[0].strip()
         if not options and test == "NumRelative":
             options = _RELATIVE_DEFAULT
+        elif test == "NumRelative":
+            # A fraction of the answer: 0.01 is 1%, not "within 0.01" (read back for a review, 2026-11-05).
+            try:
+                options = f"{float(options) * 100:g}%"
+            except ValueError:
+                pass
         written = written.replace("{n}", options or "?")
     return written
 
@@ -367,3 +373,44 @@ def form_from_xml(xml: str, *, own: bool, source: str = "", licence: str = "") -
         return form_from_question(parse_question_xml(text), own=own, source=source, licence=licence)
     except Exception:   # a question the reader can't parse has no form: the caller counts it
         return None
+
+
+def read_back(xml: str) -> str:
+    """
+    A draft read back as a plan, by code, for the review (docs/small_steps_for_ours.md, step 3): the values
+    it draws, and per part its answer box, what counts as right, its right answer, whether it may use an
+    earlier part's answer, and the answers with feedback of their own, with their scores. In the plan's
+    terms, so the reviewer sets it beside the plan rather than reading it out of the XML. "" when the XML
+    doesn't read as a question.
+    """
+    form = form_from_xml(xml, own=True) if xml else None
+    if form is None or not form.parts:
+        return ""
+    lines = []
+    if form.parameters:
+        lines.append("- values drawn: " + ", ".join(p.name for p in form.parameters))
+    for part in form.parts:
+        said = [f"{part.box} box" if part.box else "", f"counts as right: {part.accept}" if part.accept else "",
+                f"right answer `{part.answer}`" if part.answer else "",
+                f"may use the answer of {part.follows}" if part.follows else ""]
+        lines.append(f"- part {part.number}: " + "; ".join(s for s in said if s))
+        for mistake in part.mistakes:
+            hint = re.sub(r"\s+", " ", mistake.hint or "").strip()
+            lines.append(f"  - `{mistake.expression}` scores {mistake.score}"
+                         + (f": {hint[:120]}" + ("..." if len(hint) > 120 else "") if hint else ""))
+    return "\n".join(lines)
+
+
+def answer_tests_used(xml: str) -> list:
+    """The STACK answer tests the draft's nodes use, in order, each once; [] when the XML doesn't read."""
+    from agents.question_model import parse_question_xml
+    try:
+        model = parse_question_xml(xml if "<quiz" in xml else f"<quiz>{xml}</quiz>")
+    except Exception:   # an aid for the review, never a reason to fail it
+        return []
+    used = []
+    for prt in model.prts:
+        for node in prt.nodes:
+            if node.answer_test and node.answer_test not in used:
+                used.append(node.answer_test)
+    return used

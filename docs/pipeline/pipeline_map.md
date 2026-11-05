@@ -67,7 +67,8 @@ For a request (an issue) with more than one question, and, since the one road (2
 - **What it is given:**
   - XML, metadata and plan file from the branch;
   - the issue and its parent, with their comments, always in the prompt tail (`issue_context.fetch_issue_context_block`), then the names of the person's materials (`materials.names_line`), both read once per conversation (`planning_session._issue_and_materials`);
-  - an opening message for a new question, an edit, or a resumed session.
+  - an opening message for a new question, an edit, or a resumed session;
+  - since 2026-11-05 (late night), the similar questions found so far, last in the tail (below).
 - **Before every turn** the code re-reads the branch and the plan file (`_resync_with_branch`, `_resync_plan`) and adds BRANCH UPDATE / PLAN UPDATE blocks.
 - **The plan** is one text file per question (`X_description.md`); there is no dataclass. Its headings:
   - GOAL, STRUCTURE (non-negotiable);
@@ -78,7 +79,11 @@ For a request (an issue) with more than one question, and, since the one road (2
   `split_additional_languages` and `split_reference_pointers` take the last two off before the build.
 - **Tools.** `PLANNER_TOOLS` is the same list in every phase, so the cache holds; each phase refuses the other phase's tools.
   - **Always:** `read_reference_file`, `read_issue`, `read_material`, `search_materials`, `remember_rule`, `edit_instructions`, `show_page`, `read_app_docs`, `report_problem`.
-  - **Planning:** `save_plan_draft`, `finalize_plan(plan, agent_settings_change)`, `abandon_session`.
+  - **Planning:** `save_plan_draft`, `finalize_plan(plan, agent_settings_change)`, `abandon_session`, `similar_questions(words)`.
+- **Similar questions** (`agents/similar_questions.py`, since 2026-11-05, late night): the plan library (section B2) searched with
+  the English words the Planner writes, before its first draft (3_talk), and again by code on its first saved draft, with
+  that draft's GOAL and STRUCTURE (what turned up new comes back with "Saved"). What was found stays in the prompt tail.
+  How many: the plan block's `similar_questions` (ours: 3; 0 answers "off"). No library built: the tool says so.
   - **Review:** `submit_review_decision`, `try_answer(answers, seed)`, `show_question(seed)` (`agents/review_checks.py`).
 - **Person.**
   - Approval is read from meaning; typing "start" forces `finalize_plan`.
@@ -203,7 +208,8 @@ For each round:
 - **`summarize_build_result`**, the message to the Planner:
   - the verdict, with every failed round's engine text;
   - numbered observations;
-  - the score routes per PRT (`describe_score_routes`), then the answer tests the plan names (`plan_answer_tests.named_tests`);
+  - the score routes per PRT (`describe_score_routes`), then the answer tests the plan names (`plan_answer_tests.named_tests`), then, said by code, those no node uses and those used that the plan doesn't name (`plan_reader.answer_tests_used`, since 2026-11-05);
+  - the draft read back as a plan (`plan_reader.read_back`, since 2026-11-05): the values drawn, per part its box, what counts as right, its right answer, follow-through, and the answers with their own feedback and scores;
   - what the student sees first;
   - the table of answers tried;
   - the draft XML;

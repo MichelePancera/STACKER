@@ -111,3 +111,43 @@ def test_with_own_puts_the_case_s_question_in_the_library_when_the_bank_no_longe
     entry = new.library["bank:Test bank/calculus/tangent"]
     assert entry.title == "Tangent" and [p.box for p in entry.form().parts] == ["algebraic", "numerical"]
     assert bench.with_own(new, case, "Test bank", QUESTION) is new, "already there: the index as it is"
+
+
+def test_the_ours_arm_searches_the_library_when_asked_and_again_on_the_first_draft():
+    from agents.similar_questions import SimilarQuestions
+    from tests.test_similar_questions import LIBRARY
+    from agents.plan_search import PlanIndex
+    similar = SimilarQuestions(k=3, index=PlanIndex(LIBRARY), load=None)
+    talk = bench.talk_ours({"id": "B0", "path": "x/y"}, "", bench.ScriptedTeacher(), "Q", bench.REFERENCE_MODEL,
+                           dry_run=True, max_turns=8, similar=similar)
+    assert talk["ready"]
+    assert similar.searches == ["derivative power rule", "(the first draft)"]
+    assert similar.proposals and similar.proposals[0][0].title == "Diff of one power"
+
+
+def test_reading_ours_plan_keeps_the_reply_that_reads_best(monkeypatch):
+    """The third try of the reader can be its worst (B70, 2026-11-05): each reply is read row by row, the best kept."""
+    from agents.backend import AgentResponse
+    replies = iter([
+        "PART 1 ASK | the derivative\nPART 1 BOX | algebraic\nPART 1 ANSWER | 3*x^2\nPART 1 MISTAKE | x^2 | a hint",
+        "GOAL | the derivative of a cube\nWORKED SOLUTION | ...",
+        "GOAL | the derivative of a cube\nANSWER BOX | algebraic",
+    ])
+
+    class Reader:
+        def generate(self, **kwargs):
+            return AgentResponse(text=next(replies), model="claude-haiku-4-5", input_tokens=0, output_tokens=0,
+                                 agent_label=kwargs["agent_label"])
+
+    monkeypatch.setattr(bench, "_backend", lambda *args: Reader())
+    form, responses = bench.read_plan("GOAL: the derivative of a cube", "any", dry_run=False)
+    assert len(responses) == 3
+    assert form.parts[0].box == "algebraic" and form.parts[0].answer == "3*x^2"
+    assert form.parts[0].mistakes == [], "the row that doesn't read is dropped, the others kept"
+
+
+def test_mistakes_kept_counts_the_original_s_mistakes_the_plan_names():
+    from agents.plan_form import from_rows
+    original = from_rows("PART 1 ASK | a\nPART 1 MISTAKE | B.A | 0 | x\nPART 1 MISTAKE | A*B | 0 | y")
+    planned = from_rows("PART 1 ASK | a\nPART 1 MISTAKE | B . A | 0 | z")
+    assert bench.mistakes_kept(planned, original) == (1, 2)

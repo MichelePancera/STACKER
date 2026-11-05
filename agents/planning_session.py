@@ -152,6 +152,7 @@ from agents.session import current_session
 from agents.question_banks import list_known_banks
 from agents.question_metadata import MetadataEntry, append_entry, entries_since, latest_entry_body, next_sequence
 from agents.reference_cache import ReferenceCache
+from agents.similar_questions import SimilarQuestions, chosen_count as similar_count
 
 
 def _issue_and_materials(issue_ref: str, bank_root) -> str:
@@ -165,7 +166,7 @@ def _issue_and_materials(issue_ref: str, bank_root) -> str:
     return "\n\n".join(p for p in parts if p)
 
 
-def _already_fetched(issue_context_block: str, reference_cache: ReferenceCache) -> str:
+def _already_fetched(issue_context_block: str, reference_cache: ReferenceCache, similar: str = "") -> str:
     """
     Combine the (Planner-only, forced) issue-context block with the shared
     reference-cache preamble into one string for plan_turn()'s
@@ -181,8 +182,11 @@ def _already_fetched(issue_context_block: str, reference_cache: ReferenceCache) 
     along with the RAG that was its only reader (see PROJECT_LOG.md). The open
     question it carried — what Planner's "topic" even is — goes with it, and
     would need answering again by anything that reintroduces retrieval here.
+
+    `similar`: the similar questions found so far (agents/similar_questions.py), last, so the turns after
+    a search still have them; the block changes only when a search finds something new.
     """
-    parts = [p for p in (issue_context_block, reference_cache.preamble()) if p]
+    parts = [p for p in (issue_context_block, reference_cache.preamble(), similar) if p]
     return "\n\n".join(parts)
 
 # What the user can type, during the INITIAL planning conversation only, to
@@ -711,15 +715,18 @@ def run_planning_session(
 
     conversation_history = []
     responses = []
+    # Similar questions from the plan library, as many as the pipeline's plan block says (agents/pipelines.py).
+    similar = SimilarQuestions(k=similar_count())
     signal_executor, outcome = build_planning_signal_executor(
         save_draft=_save_draft, before_lock=lambda: _check_plan_unchanged("call finalize_plan again"),
+        similar=similar,
     )
 
     def _turn(message):
         """One Planner turn with the signal tools attached — the outcome object above is where a finalize/abandon lands."""
         response = plan_turn(
             backend, conversation_history, message,
-            already_fetched=_already_fetched(issue_context_block, reference_cache),
+            already_fetched=_already_fetched(issue_context_block, reference_cache, similar.block()),
             bank_root=session.bank_root,
             signal_executor=signal_executor, stop_when=outcome.decided,
         )

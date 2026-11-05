@@ -47,15 +47,15 @@ and it would bring ours toward the small one's shape.
 | Piece | In ours today | Can go? | How, and how much work | Evidence |
 |---|---|---|---|---|
 | Tidy Maxima, tidy CASText, the docs desk, the examples shelf | on | done | | ours 20/20 vs 17/20, varied set ×2 |
-| `maxima_eval` | no | yes | an `eval_maxima` tool for the AI author, which has tools already; medium | ours' failed checks are rarely form (1 parse error in 165), more often runtime: unmeasured in ours |
+| `maxima_eval` | no | yes, not now | an `eval_maxima` tool for the AI author, which has tools already; medium | ours' failures by kind (late night): 0 of 9 failed rounds with the desk a Maxima function unknown or wrongly called |
 | `choose_seeds` | no | yes | on the built question and its tests, block-agnostic; small-medium | changes what the bank stores: Michele's decision, open since 2026-11-05 |
-| `mistake_check` | no | with work | needs each mistake's description: the plan's FEEDBACK and the author's nodes; medium | unmeasured in ours |
+| `mistake_check` | no | with work, not now | needs each mistake's description: the plan's FEEDBACK and the author's nodes; medium | ours' failures by kind (late night): 0 of 9 a named mistake off its node |
 | `golden_examples` | no | no | step-shaped examples; ours has the examples shelf | |
 | `nearest_question` | no | waits | a whole library question to adapt: the licences (#52) | |
 | The plan library (and its words) | no | **yes, as is** | data both pipelines read | built today: 1,248 library + 154 bank plans |
-| Similar questions for the Planner | no | **yes** | a `similar_questions` tool for ours' Planner, or the three nearest attached when a plan starts, shown to the person; small | small Planner: the question itself in the library lifted fidelity 0.885 → 0.955 and the original's mistakes 9 → 15 of 26; neighbours alone, no gain. Ours: to measure with `tools/planner_bench.py --planner ours` |
-| The plan reader's words in the examples search | no | **yes** | the library's GOAL and KEYWORDS added to `agents/examples_search.py`'s words, for the desk in both pipelines; small | today an e^(kx) integral didn't find `Int_exp_1`: it is found by its title and topic only |
-| The draft read back as a plan, in the review | partly (each node's test is shown) | yes | `agents/plan_reader.py` on the draft: "part 1: algebraic box, counts as right: any equivalent form", beside the plan's ANSWER TESTS; code only, small | review bench 2026-10-20: no model called the undeclared Diff → AlgEquiv swap a defect; to measure on that bench |
+| Similar questions for the Planner | **on (late night)** | done | `similar_questions` (`agents/similar_questions.py`) | small Planner: the question itself in the library lifted fidelity 0.885 → 0.955. Ours on Sonnet (below): plans unchanged on simple questions; the person told of a near-identical one |
+| The plan reader's words in the examples search | no | **no (measured)** | the library's words added to `agents/examples_search.py`'s | 16 requests, on target in the top 8: 85 of 128 without, 77-82 with (late night) |
+| The draft read back as a plan, in the review | **on (late night)** | done | `plan_reader.read_back` and the plan's tests against the nodes', in `summarize_build_result` | review bench: C3's undeclared Diff → AlgEquiv named 2 of 3 (0 of 3 before), no false alarm on C4 |
 | The form, `problems()`, `plan_check` | no | not now | needs ours' Planner to write rows | measured above: style, not defects |
 | `check_built` (plan against draft, by code) | no | not now | needs the form | |
 | The planner bench and the simulated teacher | no | **yes, as is** | `--planner ours` runs today's Planner on any model | the way to ask the same question of ours: how small its Planner can be |
@@ -74,3 +74,19 @@ and it would bring ours toward the small one's shape.
 
 Not proposed: the form and its checks for ours. The measure shows they find style in ours' plans, not
 defects. They would only pay with a Planner that writes rows, which is the small Planner.
+
+## Done, 2026-11-05 (late night)
+
+Michele: "Tutto come da tue raccomandazioni". The numbers and why are in the log entry "2026-11-05 (late night)".
+
+1. **Similar questions for ours' Planner: on.** The `similar_questions` tool; the Planner writes English search
+   words before its first draft, code searches again on the first saved draft (its GOAL and STRUCTURE). On set A
+   with Sonnet the plans are as good with as without; what changes is that the person can hear the bank already
+   has nearly this question. About 2 cents a plan.
+2. **The library's words in the examples search: not taken.** Measured on 16 requests, no gain in any of four
+   variants; reverted.
+3. **The draft read back as a plan, and the plan's tests against the nodes': on.** The undeclared swap the review
+   missed on 2026-10-20 now reaches the person 2 times in 3, with no false alarm on a clean draft.
+4. **`choose_seeds`: Michele's decision.** The most common failure of ours' author, "the right answer scored 0"
+   (5 of 9 failed rounds), is the kind it aims at.
+5. **`maxima_eval` and 6. `mistake_check`: not now.** Ours' author showed neither of their failure kinds (0 of 9).
