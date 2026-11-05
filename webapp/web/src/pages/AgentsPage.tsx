@@ -17,7 +17,8 @@
  * Above the parts, every assistant in one table with its role line, and whether it is on, its
  * model and its thinking effort, read-only: they are changed on the Pipeline page only
  * (docs/ui_restructure.md 9 Q3; the table still shows them side by side, Michele 2026-10-23).
- * A name opens its parts.
+ * A name opens its parts. The table lists the pipeline in use's assistants (agents/pipelines.py,
+ * 2026-11-02), as the Pipeline page does; another one's still opens from its address.
  */
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -50,6 +51,7 @@ const fileName = (path: string) => path.replace(/\//g, "-");
 export function AgentsPage() {
   const [params, setParams] = useSearchParams();
   const [agents, setAgents] = useState<AgentInstructions[] | null>(null);
+  const [inUse, setInUse] = useState<string[] | null>(null);
   const [failure, setFailure] = useState<ApiError | null>(null);
   // Unsaved text per part path; a part not in here shows what the assistant reads.
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -64,7 +66,8 @@ export function AgentsPage() {
   const assistants = useAssistants();
 
   const load = useCallback(() => {
-    api.agents().then((r) => { setFailure(null); setAgents(r.agents); }, (e: ApiError) => setFailure(e));
+    api.agents().then((r) => { setFailure(null); setAgents(r.agents); setInUse(r.pipeline.agents); },
+      (e: ApiError) => setFailure(e));
   }, []);
   useEffect(load, [load]);
   // An assistant changed the person's copy of a part from the chat: read the parts again
@@ -190,7 +193,8 @@ export function AgentsPage() {
 
       {!docs && agents && agent ? (
         <>
-          <AssistantsTable agents={agents} current={agent.agent} assistants={assistants}
+          <AssistantsTable agents={inUse ? agents.filter((a) => inUse.includes(a.agent) || a.agent === agent.agent) : agents}
+            current={agent.agent} assistants={assistants}
             unsaved={(a) => a.parts.some(unsaved)}
             open={(id) => { setProblem(null); setParams({ agent: id }, { replace: true }); }} />
 

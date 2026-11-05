@@ -679,6 +679,21 @@ def test_a_long_question_is_tested_in_groups_of_seeds_and_the_replies_merged(mon
     assert data["isupgradeerror"] is False
 
 
+def test_a_question_with_a_matrix_input_is_tested_one_seed_per_call(monkeypatch):
+    """B74, 2026-11-03: the grid of the first seed in a call stayed for the others; 2x2 variants read as invalid."""
+    calls = _recording_test_server(monkeypatch)
+    matrix = _question(["1", "2", "3"], 2).replace(
+        "<question>", "<question><input><name>ans1</name><type>matrix</type></input>")
+
+    data, error = StackApiClient(base_url="http://fake").test(matrix)
+
+    assert error is None
+    assert sorted(call["seeds"] for call in calls) == [["1"], ["2"], ["3"]]
+    assert sorted(data["results"]) == ["1", "2", "3"]
+    algebraic = matrix.replace("<type>matrix</type>", "<type>algebraic</type>")
+    assert stack_api_client._seed_groups(algebraic) == [["1", "2", "3"]], "other inputs: one call, as before"
+
+
 def test_one_group_failing_fails_the_whole_test_run(monkeypatch):
     def reply_for(seeds):
         if "103" in seeds:

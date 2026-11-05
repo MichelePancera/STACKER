@@ -646,3 +646,80 @@ def test_changed_planner_suggestions_call_the_retriever_again():
     )
 
     assert len(_retriever_calls(second)) == 1
+
+
+# --- The reference desk in ours (the docs_reader tool, agents/docs_reader.py, 2026-11-04) -------------
+
+_REVEAL = "Authoring/Question_blocks/Dynamic_blocks.md"
+_REVEAL_LINE = ("Shows content on a **single direct string match** of an input's value. No `else` clause. "
+                "Best with true/false or MCQ inputs.")
+
+
+class _Desk:
+    """The docs finder (always the reveal sheet) and the readers (its line, where the part holds it)."""
+
+    def __init__(self):
+        self.calls = []
+
+    def generate(self, **kwargs):
+        self.calls.append(kwargs)
+        if kwargs["agent_label"] == "docs_finder":
+            return FakeResponse(text=f"PAGES:\n{_REVEAL}", agent_label="docs_finder")
+        text = f"QUOTE:\n{_REVEAL_LINE}" if _REVEAL_LINE in kwargs["user_message"] else "NOTHING"
+        return FakeResponse(text=text, agent_label="docs_reader")
+
+
+class _AskingAuthor(_ScriptedBackend):
+    """Asks the desk once, with the ask_docs tool, then writes; its answers are kept in `answers`."""
+
+    def __init__(self, author_replies):
+        super().__init__([], author_replies)
+        self.answers = []
+
+    def generate(self, **kwargs):
+        if kwargs.get("agent_label") == "author" and not self.answers:
+            self.answers.append(kwargs["tool_executor"]("ask_docs", {"question": "how do I show a part by a choice?"}))
+        return super().generate(**kwargs)
+
+
+def test_with_the_docs_reader_the_desk_takes_the_retrievers_place_in_ours():
+    from agents.author import ASK_DOCS_OFFER
+    author, desk = _AskingAuthor([FIELDS_FORMAT_EXAMPLE, FIELDS_FORMAT_EXAMPLE]), _Desk()
+    result = build_question(author, "a plan", question_title="Q", stack_api_client=_FailThenPassApi(),
+                            code_tools=("docs_reader",), docs_backends={"docs_finder": desk, "docs_reader": desk})
+
+    assert result.succeeded and not _retriever_calls(author), "no Reference picker with the desk"
+    first, second = _author_calls(author)
+    assert f"STACK'S DOCUMENTATION FOR THIS (quoted from it):\n=== {_REVEAL} ===\n{_REVEAL_LINE}" in first["system_prompt_tail"]
+    assert ASK_DOCS_OFFER in first["user_message"]
+    tools = [tool["name"] for tool in first["tools"]]
+    assert "ask_docs" in tools and "read_reference_file" not in tools, "the same desk the Small-steps authors ask"
+    assert _REVEAL_LINE in author.answers[0]
+    finder = [call["user_message"] for call in desk.calls if call["agent_label"] == "docs_finder"]
+    assert any("WHAT WENT WRONG:\nsynthetic failure: TANS is undefined" in m for m in finder), "a failure is looked up"
+    assert any(getattr(r, "agent_label", "") == "docs_reader" for r in result.responses), "the desk's calls are counted"
+    assert _REVEAL in result.selected_references
+
+
+def test_with_the_examples_reader_alone_ours_keeps_its_retriever_and_adds_pieces_of_examples(monkeypatch):
+    from agents.examples_catalog import Example
+    line = '[[reveal input="ans1" value="2"]]<p>[[input:ans2]]</p>[[/reveal]]'
+    catalog = {"Doc-Examples/Reveal": Example("Doc-Examples/Reveal", "Reveal", "STACK's documentation example",
+                                              ["block:reveal"], "How many?", f"QUESTIONTEXT:\n{line}\n")}
+    monkeypatch.setattr("agents.retrieved_authoring.load_catalog", lambda: catalog)
+
+    class _Library:
+        def generate(self, **kwargs):
+            if kwargs["agent_label"] == "docs_finder":
+                return FakeResponse(text="PAGES:\nDoc-Examples/Reveal", agent_label="docs_finder")
+            return FakeResponse(text=f"QUOTE:\n{line}" if line in kwargs["user_message"] else "NOTHING",
+                                agent_label="docs_reader")
+
+    backend = _ScriptedBackend([[_REAL_SHEET]], [FIELDS_FORMAT_EXAMPLE])
+    result = build_question(backend, "a plan", question_title="Q", stack_api_client=_PassingApi(),
+                            code_tools=("examples_reader",), docs_backends={"docs_finder": _Library(), "docs_reader": _Library()})
+
+    assert result.succeeded and _retriever_calls(backend), "without docs_reader the Reference picker stays"
+    tail = _author_calls(backend)[0]["system_prompt_tail"]
+    assert _REAL_SHEET in tail and f"SOLVED EXAMPLES FOR THIS (pieces quoted from them):\n=== Doc-Examples/Reveal ===\n{line}" in tail
+    assert "read_reference_file" in [tool["name"] for tool in _author_calls(backend)[0]["tools"]]

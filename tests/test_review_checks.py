@@ -95,3 +95,11 @@ def test_the_text_views_drop_the_braces_stack_puts_around_inserted_values():
     kept = r"\(\frac{1}{2} + x^{2} + a_{1} + \sqrt{3}\)"
     assert _as_text(kept) == kept, "braces that do something stay"
     assert _as_text("a set {3} outside the maths") == "a set {3} outside the maths", "text a student reads as is"
+
+
+def test_the_text_view_keeps_a_less_than_sign_that_starts_no_tag():
+    """GLM-5.3 Flash loops, 2026-11-03 (B46): `x<0` was eaten up to the next `>`, so the reader saw a cut formula."""
+    from agents.review_checks import _as_text
+    assert _as_text(r"<p>\( 1 & x\ge 0 \\ -1 & x<0 \end{cases} \)</p><p>Next.</p>") == (
+        "\\( 1 & x\\ge 0 \\\\ -1 & x<0 \\end{cases} \\)\nNext.")
+    assert _as_text("<!-- a note --><b>bold</b> text") == "bold text"

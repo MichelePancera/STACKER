@@ -1,6 +1,6 @@
 ---
 title: Dynamic blocks (reveal, hint, adapt, javascript, ...)
-summary: Show/hide-on-interaction blocks and JS integration — including the reveal-matches-numbered-value trap for MCQ.
+summary: Show/hide-on-interaction blocks and JS integration — including the reveal-matches-numbered-value trap for MCQ, and a hidden box needing allowempty.
 covers: [block:reveal, block:hint, block:adapt, block:adaptbutton, block:adaptauto,
          block:javascript, block:jsstring, block:jsxgraph]
 source: on-demand/Authoring/Question_blocks/Dynamic_blocks.md
@@ -13,6 +13,7 @@ source: on-demand/Authoring/Question_blocks/Dynamic_blocks.md
 ## `[[reveal input="ans1" value="true"]]...[[/reveal]]`
 Shows content on a **single direct string match** of an input's value. No `else` clause. Best with true/false or MCQ inputs.
 - **Trap: with an MCQ input, match the NUMBERED value, not the CAS value** — `value="5"`, not `value="X"`. The reveal runs client-side where options are just numbered; the number→Maxima mapping happens server-side. (Common idiom: reveal an "Other" algebraic input when a radio option is chosen.)
+- **Trap: a box inside a reveal is blank whenever it stays hidden, and a PRT on a blank box is never traversed** — so a variant that rightly hides the box can never reach full marks, and its test case gets a null result. Give the box the `allowempty` option ([Input options](../Inputs/Input_options.md)) and make its model answer `EMPTYANSWER` on the variants that hide it (`ta2: if n = 2 then r else EMPTYANSWER`): the PRT then runs, and `EMPTYANSWER` matches `EMPTYANSWER`. (Checked on STACK 4.13.) STACK's own reveal example instead gives the hidden boxes' PRTs weight 0, which only works when the same boxes are hidden on every variant.
 
 ## `[[hint title="button text"]]...[[/hint]]`
 Show/hide behind a button; nestable; styled in a `stack-hint-content` div.

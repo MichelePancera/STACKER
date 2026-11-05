@@ -80,6 +80,7 @@ know anything about Concierge's or Planner's existence. Only this file
 knows about wiring the whole session together.
 """
 
+import functools
 import json
 import os
 import re
@@ -114,6 +115,7 @@ from agents.question_metadata import (
     MetadataEntry, append_entry, latest_entry_recommended_files, new_metadata_file, next_sequence,
 )
 from agents.question_plan import new_plan_file
+from agents.build_blocks import build as build_with_block, choose as choose_block
 from agents.retrieved_authoring import build_question, summarize_build_result
 from agents.agent_notes import begin_round, close_notes, review_notes_text
 from agents import students
@@ -1401,6 +1403,9 @@ def _plan_build_and_review(
     # round's plan is unchanged (see agents/retrieved_authoring.py's
     # PlanningSelection) — one Retriever call fewer per such round.
     previous_selection = None
+    # Which block builds this question (agents/build_blocks.py): the pipeline in use, decided at its
+    # first build round and kept for every later one. "author" (ours) unless another is chosen.
+    block = None
 
     while True:
         round_number += 1
@@ -1425,7 +1430,12 @@ def _plan_build_and_review(
         # previous round's review, which used to reach the Author only
         # indirectly, by being committed to the log for it to read back.
         branch_xml, metadata, branch_fields, reference_cache = read_current_draft(session, relative_path)
-        build_result = build_question(
+        if block is None:
+            block, block_settings = choose_block(new_question=not branch_fields.strip())
+        # Ours builds exactly as it always has; another pipeline's block goes through build_blocks.
+        build_call = build_question if block == "author" else functools.partial(
+            build_with_block, block, settings=block_settings)
+        build_result = build_call(
             author_backend, plan_text,
             question_title=derive_question_title(relative_path),
             existing_fields=branch_fields, existing_xml=branch_xml,

@@ -14,6 +14,19 @@ print:
 - a product with a negative factor written bare: `3·-2`, `3\\cdot -2`;
 - a maths delimiter left open or closed twice: `\\(` without `\\)`.
 
+Since 2026-11-03 (GLM-5.3 Flash's loops: questions that passed every check
+and still showed these to the student), four more:
+- a value that never printed: `@q@` as typed (an injection without its braces);
+- Maxima as typed: `%pi`, `%e`, `%i` (a string holding maths);
+- Markdown's `**` as typed;
+and, across the two fields, a worked solution in a script the question text
+doesn't use (B18's feedback came in Chinese under an English question).
+
+Since 2026-11-04, every answer box on the page in every variant: B6 passed
+every check with its second part inside an `[[if]]` that was false on all of
+them, so the student never saw two of its three boxes. The render keeps each
+box as `[[input:ansN]]`, hidden or not (a `[[reveal]]` hides it in the page).
+
 Each is a plain pattern, so the check is free apart from the renders
 (local, four at a time). A parenthesised negative, `x - (-3)`, is fine and
 not flagged. Only the question text and the worked solution are rendered by
@@ -32,6 +45,33 @@ _TIMES = re.compile(r"\\cdot|\\times|[·×]")
 _DELIMITERS = re.compile(r"(?<!\\)\\[()\[\]]")  # not the `\\[2pt]` of an array's line break
 _DOUBLE_SIGN = re.compile(r"(?<![-+])[-+−] *[-−] *(?=[\w.\\])")
 _BARE_NEGATIVE_FACTOR = re.compile(r"· *[-−] *(?=[\w.\\])")
+_UNPRINTED = re.compile(r"(?<![\w@])@[A-Za-z_]\w*@(?![\w@])")
+# In an expression only (next to an operator or `=`): "to type π, enter %pi" is an instruction (bank sweep, U07.01).
+_MAXIMA_TYPED = re.compile(r"[-+*/=(^]\s*%(?:pi|e|i)\b|%(?:pi|e|i)\b\s*[-+*/^)]")
+_MARKDOWN = re.compile(r"\*\*\S")
+# A LaTeX command that lost its backslash in the maths: a string holding LaTeX, shown with {@s@}, prints
+# `30^{circ}` (B24, 2026-11-03, on the engine). Only next to a brace, a power or an index, inside \( \).
+_LOST_BACKSLASH = re.compile(r"(?<![\\\w])(circ|cdot|frac|sqrt|times|infty|lambda|theta|alpha|beta|pm|neq)(?=\s*[{}^_])")
+_MATHS = re.compile(r"\\\((.*?)\\\)|\\\[(.*?)\\\]", re.S)
+_SCRIPTS = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\u0400-\u04ff\u0600-\u06ff]")
+
+# What each kind of problem asks the author to do.
+_ADVICE = {
+    "a sign written twice": "SIGNS", "a bare negative factor": "SIGNS",
+    "a value that never printed": "Write each value as `{@name@}`, braces included.",
+    "Maxima as typed": "Keep maths out of strings: the text shows a value with {@...@}, and `%pi` prints as pi.",
+    "Markdown as typed": "Write bold as <b>...</b>: Markdown isn't read here.",
+    "LaTeX that lost its backslash": "Keep LaTeX out of strings: write the symbol in the text, and only the value "
+                                     "as {@...@}.",
+    "another script than the question": "Write it in the question's language.",
+    "an answer box not on the page": "Put every answer box where it shows on every variant: the question text is "
+                                     "made from the drawn values, before the student answers.",
+}
+_INPUT_NAMES = re.compile(r"<input>\s*<name>\s*([^<\s]+)\s*</name>")
+# A calculation shown inside the braces, so the engine writes its signs (Michele, 2026-11-03; checked on the
+# engine: with a=-5, b=-2, c=3, {@ev(a*b+c, simp=false)@} = {@a*b+c@} prints -5·(-2)+3 = 13).
+_SIGNS = ("Write the calculation inside the braces, so the engine writes the signs: {@ev(a*b+c, simp=false)@} "
+          "shows the step, {@a*b+c@} its result, and {@x-a@} rather than x - {@a@}.")
 
 
 def _readable(rendered: str) -> str:
@@ -69,19 +109,33 @@ def text_problems(rendered: str) -> list:
         match = pattern.search(readable)
         if match:
             problems.append(f"{what}: `{_context(readable, match.start(), match.end())}`")
+    for pattern, what in ((_UNPRINTED, "a value that never printed"), (_MAXIMA_TYPED, "Maxima as typed"),
+                          (_MARKDOWN, "Markdown as typed")):
+        match = pattern.search(readable)
+        if match:
+            problems.append(f"{what}: `{_context(readable, match.start(), match.end())}`")
+    for maths in _MATHS.finditer(_TAGS.sub(" ", rendered or "")):
+        lost = _LOST_BACKSLASH.search(maths.group(1) or maths.group(2) or "")
+        if lost:
+            problems.append(f"LaTeX that lost its backslash: `{lost.group(1)}` in `{maths.group(0)[:60]}`")
+            break
     stray = _unbalanced(rendered)
     if stray:
         problems.append(f"a maths delimiter `{stray}` left open or closed twice")
     return problems
 
 
-def display_problems(xml: str, client, seeds: list, first_render: dict = None, first_seed: str = "") -> list:
+def display_problems(xml: str, client, seeds: list, first_render: dict = None, first_seed: str = "",
+                     feedback: dict = None) -> list:
     """
     Retry feedback, one line per field and kind of problem, naming the
     first variant it was seen on ([] when every variant reads well).
     `first_render` is the render the check already has, for `first_seed`,
     so that variant is not rendered again. A variant the engine can't
     render is skipped: /render's own failure is reported elsewhere.
+    `feedback` is {seed: [(label, html)]}, each PRT's feedback after each
+    test case as /test showed it (stack_api_client.branch_feedback): read
+    the same way, so every branch the tests reach is read too.
     """
     from agents.stack_api_client import _xml_with_seeds
 
@@ -96,17 +150,37 @@ def display_problems(xml: str, client, seeds: list, first_render: dict = None, f
                 if error is None and data:
                     renders[seed] = data
     found = {}  # (field, problem kind) -> line
+    boxes = _INPUT_NAMES.findall(xml or "")
     for seed in seeds:
         data = renders.get(seed)
         if not data:
             continue
+        unseen = [box for box in boxes if f"[[input:{box}]]" not in data.get("questionrender", "")]
+        if unseen:
+            found.setdefault(("questionrender", "an answer box not on the page"),
+                             f"Variant {seed}, question text: an answer box not on the page: "
+                             f"{', '.join(unseen)}, so the student can't answer it.")
         for field, label in (("questionrender", "question text"), ("questionsamplesolutiontext", "worked solution")):
             for problem in text_problems(data.get(field, "")):
                 kind = problem.split(":")[0]
                 found.setdefault((field, kind), f"Variant {seed}, {label}: {problem}.")
+        solution = _readable(data.get("questionsamplesolutiontext", ""))
+        if _SCRIPTS.search(solution) and not _SCRIPTS.search(_readable(data.get("questionrender", ""))):
+            found.setdefault(("questionsamplesolutiontext", "another script than the question"),
+                             f"Variant {seed}, worked solution: written in another script than the question.")
+    for seed in seeds:
+        for label, html in (feedback or {}).get(seed, []):
+            for problem in text_problems(html):
+                kind = problem.split(":")[0]
+                found.setdefault((label, kind), f"Variant {seed}, {label}: {problem}.")
     if not found:
         return []
-    return list(found.values()) + [
-        "Compute such an expression in Maxima so it prints in the right form "
-        "(e.g. {@x-a@} rather than x - {@a@}), or put the variable in parentheses."
-    ]
+    advice = []
+    for _field, kind in found:
+        line = _ADVICE.get(kind, "SIGNS")
+        line = _SIGNS if line == "SIGNS" else line
+        if line not in advice and not kind.startswith("a maths delimiter"):
+            advice.append(line)
+    if any(kind.startswith("a maths delimiter") for _field, kind in found) and _SIGNS not in advice:
+        advice.append(_SIGNS)   # as before 2026-11-03: the delimiter problem came with the signs' advice
+    return list(found.values()) + advice

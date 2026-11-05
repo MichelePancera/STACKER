@@ -1,0 +1,13 @@
+{
+  "title": "Diagnostician",
+  "role": "says whose a failure is, and what to change, when the code can't tell (Small steps)",
+  "order": 11,
+  "default": {"model": "claude-sonnet-5-5", "effort": "medium"},
+  "xai_only": {"model": "grok-4.6", "effort": "medium"},
+  "can_switch_off": false,
+  "placeholders": {},
+  "hands_to": [
+    {"to": "maxima", "what": "what to change in the Maxima"},
+    {"to": "writer", "what": "what to change in the text"}
+  ]
+}

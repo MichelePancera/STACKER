@@ -94,6 +94,644 @@ There are two routes. One is to rewrite the history (git filter-repo): every com
 
 **Agent text: approved by Michele (2026-11-04), as drafted:** the line added to `concierge/2_talk.md`, `planner/3_talk.md` and `orchestrator/1_job.md` ("For a question about the app itself … read its documentation with read_app_docs and answer from it; when it doesn't say, say so and offer to open the page."), `read_app_docs`' description (`agents/app_docs.py`), and the Reference pages line on who reads the app's documentation. **New, after that:** the Guide's `add_anyway` ("Only when the user, told which of the question's own tests fail, still asks to merge it.", the Planner's approved line with "merge" for "add") and its refusal (`own_tests.merge_refusal`).
 
+## 2026-11-04 (afternoon) — One documentation, two shelves: the examples read at every moment, the docente on by default
+
+**Why.** Michele asked whether we really use the same system for the documentation and the examples: both are chosen from a short description or tags, then another agent reads what was chosen and passes on the relevant pieces, so "there is no difference between how one piece and another is treated. Or am I wrong?" He was right about the design, and the code was not quite there. The finder, the readers and the code check were the same, but the examples were read only before a job. After a failure and for an author's question, only the documentation was read. He also said: keep the docente on by default.
+
+**What changed.**
+- `ReferenceDesk` (`agents/docs_reader.py`) has shelves, each on its own switch: the cheat-sheets (`docs_reader`) and the solved examples (`examples_reader`). Every moment reads every open shelf: before a job, after a failure, an author's question.
+  - The shelves are read in parallel, each under its own heading.
+  - The Planner's and code's hints name sheets, so they go to the documentation's shelf only.
+  - An answer with nothing on any shelf says so for both.
+- Small steps: a failure is looked up at the desk whenever it is open. With the examples shelf alone, the sheets the failure calls for are still pasted whole, as before, since only the documentation's shelf replaces the sheets. The numbers sheet follows the same rule (it was left out with the examples shelf alone, a slip of mine).
+- Ours: with the examples shelf alone, a failure gets the Retriever's new sheets and the examples' quotes, as the first round already did.
+- The author's question (Small steps' ASK, ours' ask_docs) stays tied to `docs_reader`, because it replaces opening a page. The desk answers it from every shelf.
+- Small steps' pipeline file turns on `docs_reader` and `examples_reader` (Michele: the docente on by default). Ours turns neither on until the 10 x 2 measure. Without a local catalog (it is gitignored, built by `tools/build_examples_catalog.py`), the examples shelf adds nothing.
+
+**Other options considered.**
+- One index for both shelves, so the finder picks pages and examples in one call. That is one call fewer, but the finder's context grows from about 3,900 or 6,800 tokens to about 10,700, and at most three picks would make pages and examples crowd each other out. Two indexes keep each context small, which is Michele's rule for these agents. To revisit if a measure says otherwise.
+- One switch for the whole docente. Two switches keep each shelf removable and measurable on its own, as Michele asked of these pieces ("trasportarle di qua e di là, toglierle, aggiungerle").
+
+**Still different, proposed, not built:** `golden_examples`, which is on in Small steps, gives each step two whole solved steps chosen by code by the plan's likeness. It bypasses the desk. By Michele's principle it should become one more shelf, tagged by code like the catalog, once a colleague's golden questions arrive.
+
+**Unmeasured.** The examples shelf at the default has had one trial (B6, $0.0015). The next billed measure tells whether it helps.
+
+**A red test found.** `tests/test_webapp_settings.py`'s list of assistants had been red since 5a7019f: the docs finder and reader joined the registry, and the Settings page rightly lists them. That file wasn't in my run then. Fixed; the run of the affected tests (1,715) is green.
+
+## 2026-11-04 (noon) — The blind solver on three variants, choice boxes included: B6's wrong key would now be caught
+
+**Why.** It is the agreed order's next item. B6 passed with a radio key wrong on two cases of three. The solver answered variant 1 only, and it left every choice box out: in the question text it read, a choice box was a bare `[[input:ans1]]`, its options unseen.
+
+**What changed** (`agents/small_steps.py`'s `_solve`, `_solver_variants`, `_solver_view`).
+- The solver answers up to three variants (`SOLVER_VARIANTS`) whose question notes, the drawn values, differ. Each costs one render, one call and one grading.
+- A radio or dropdown box is shown with its options, numbered by their place on the page: "(a choice: answer with the number of the option you pick: 1 = 0; 2 = 1; 3 = 2)". It is code's line in the message, not a prompt line.
+- A choice is compared by its place with the teacher's. The place is the render's sample solution for the box, in the same numbering, shuffled or not. No CAS value is involved: on the local 4.13 an option's number is its place, not its value, and B6's values were 0, 1, 2 (`_grade` with the place would have graded the wrong option; found by trying each option on the engine).
+- A typed answer is graded as before. A disagreement names its variant by the note.
+
+**Checked on the engine, free.** V0's B6 build had the wrong key. A scripted student answering right was run through the new `_solve` on the local STACK. Variants 1 and 3 agree. On variant 2 (x²+x−12) it says "the student chose option 3 (2); your model answer ta1 is option 1 (0)". The old solver could not see it.
+
+**A red test I committed.** 5a7019f's reveal check read every box's `.type`, and `tests/test_castext_tidy.py` passes boxes by name only. That file wasn't among the ones I ran. Mended, `getattr`; 895 tests pass in every file that names the touched modules. The full suite waits for the merge, as agreed.
+
+## 2026-11-04 (late morning) — Solved examples at the same desk: a catalog from STACK's library, tagged by code
+
+**Why.** Michele: examples inside the documentation, "descritti o taggati ... ben esplorabili da un agente". One agent advises which examples to look at, another reads their fields and passes the relevant pieces to the authors, as with the docs. Then: "Commit e push tutto. Poi procedi senza di me per almeno mezzora."
+
+**What was built.**
+- *The catalog* (`agents/examples_catalog.py`, built by `tools/build_examples_catalog.py`, kept out of git): one entry per example, with its id, title, level, tags and a line on what it asks. It holds the fields as the agents read them.
+  - The tags are read by code from the fields:
+    - answer boxes;
+    - answer tests;
+    - CASText blocks (`block:reveal`, `block:jsxgraph`...);
+    - how it draws (`rand:rand_with_prohib`...);
+    - plots, languages, the number of boxes.
+  - The first source is STACK's own library in the clone `STACK_SOURCE_DIR` names: the documentation's examples and the feature examples. That makes 92 examples (13 our reader can't parse); the finder's index is ~6,800 tokens.
+- *The desk reads a collection* (`Corpus` in `agents/docs_reader.py`): the cheat-sheets, or the examples. The same finder and readers serve both, with a cut at the fields' headings for examples.
+- *The `examples_reader` tool,* on a switch of its own and called by both blocks:
+  - before each job, the desk adds "SOLVED EXAMPLES FOR THIS (pieces quoted from them)";
+  - alone, the sheets or the Retriever stay as they are;
+  - with docs_reader, the desk does both.
+- *The desk's fix lookups, one per step a round:* they were 41% of Small steps' estimated cost.
+
+**Mended after the trials** (both on B6's plan, GLM-5.3 Flash, real cost $0.0015):
+- The reader quoted the reveal example right, fenced in ``` with a remark of its own, and the whole reply was refused twice. Now a fence goes, a line that isn't in the part is dropped, and the reply is sent back only when no line is there.
+- The finder wrote example ids as files (`Radio.md`); that is one reading.
+
+After the mends:
+- The text author's job gets the reveal example's structure, with the `[[reveal input="ans1" value="true"]]` blocks and the boxes inside them, plus the Radio and Algebraic input examples.
+- The Maxima author's job gets Radio's option list and the reveal example's variables.
+
+**A mistake of mine, found and fixed.** A dry run of ours with examples_reader alone billed about a cent on Anthropic: the bench gave the desk scripted agents only with docs_reader, so the desk built real ones. Now `_desk_backends` serves either tool, with a test.
+
+**Other options.**
+- *Examples in the docs finder's one index:* it would mix two kinds of rows and double the index.
+- *Examples from the bench's banks:* our machine-checked questions carry our pipeline's habits, so they are kept for later, with their level.
+
+## 2026-11-04 (midday) — One reference desk for both pipelines: quotes in place of sheets, the best Small-steps arm yet, ours 19% cheaper
+
+**Why.**
+- Michele asked how much context the docs reader saves next to the Retriever. It saves a lot:
+  - the Retriever's context is ~49,900 tokens, the finder's ~3,900 plus the request;
+  - the Author got ~3,900 tokens of whole sheets on average (25 logged picks), against 500-1,060 tokens of quotes.
+- He asked why it was off by default. My mistake: in Small steps I had added the quotes to the fixed sheets instead of replacing them, so the context grew there.
+- Then: "perché non uguale nelle due pipelines?" There was no reason but each pipeline's history.
+
+**What changed.**
+- *`ReferenceDesk`* (`agents/docs_reader.py`): one per build, three moments, the same in both pipelines:
+  - `for_job`, before a step writes;
+  - `for_failure`, after a failure, with the sheets code knows it calls for as hints;
+  - `answer`, an author's question.
+
+  It caches each request, and its calls and pages count with the build's.
+- *With the docs_reader tool on, nothing else of the documentation:*
+  - In Small steps, no sheet fixed by the job. Each writing step (core, grading, text, feedback, solution) gets its own job's quotes, and each TO FIX the quotes for what went wrong.
+  - In ours, the Reference picker isn't called. The Author gets the quotes and `ask_docs` (`agents/author.py`) in `read_reference_file`'s place.
+  - In ours, the reference cache's whole pages are left out (`preamble(documents=False)`); facts and history stay.
+  - With the tool off, both run as before.
+- *The tool* is called by both blocks (`agents/code_tools.py`).
+- *The bench:* the desk's agents are scripted in a dry run, and on their recommended model (Haiku, as the Retriever) in a real one.
+- *Drafts for Michele:* `ASK_DOCS_OFFER`, the Author's line about ask_docs. Its Reference part still names read_reference_file; the line in the task says it isn't part of the build.
+
+**The measures.**
+
+Small steps, the varied set ×2, GLM-5.3 Flash:
+
+| | Off | Quotes added to the sheets | Quotes in place of the sheets |
+|---|---|---|---|
+| Passed | 7/20 | 8/20 | **10/20** |
+| Right first time | 2 | 2 | 3 |
+| Mean time | 349 s | 362 s | **285 s** |
+| Cost, the journal's estimate (docs agents) | $1.25 | $1.38 ($0.18) | $1.54 ($0.64) |
+
+- The quotes-in-place arm's real cost on OpenRouter was $0.58.
+- B58 (an antiderivative graded by Int): 0/2 in both earlier arms, 2/2 here. B61: 2/2. B6: 0/2.
+- Three builds in twenty is still close to noise, but the direction is the expected one and the time fell.
+
+Ours, 6 cases ×1 (B6, B42, B58 from the varied set; B67, B70, B72 held out), Sonnet 5.5, the desk on Haiku 5.5:
+
+| | Off | On |
+|---|---|---|
+| Passed | 6/6 | 6/6 |
+| Right first time | 3 | 3 |
+| Cost (estimate) | $0.59 (Retriever $0.063, Author $0.526) | **$0.48** (desk $0.024, Author $0.453) |
+| Time | 21-80 s | 26-95 s (+10-30 s a question) |
+
+On these six cases Sonnet is at its ceiling either way. The gain is the cost (−19%) and a smaller Author context. B42 took one more round, and B72 two format re-asks.
+
+**What it teaches.**
+- Michele's idea works as he meant it: quotes *instead of* whole sheets.
+- The docs share of Small steps' cost (41% of the estimate) comes from a lookup at every fix. One per step per round would be enough.
+
+**Decision, for Michele:**
+- on by default in Small steps;
+- in ours, after a larger measure (10 cases ×2 a side).
+
+Budgets: OpenRouter $4.87 of the fresh $5 (reset at 5.34) is used, and Anthropic's estimate is ~$4.62 of $5. Both need his word before the next measure.
+
+**Other options.**
+- *The quotes added to the sheets:* measured, no gain.
+- *Keeping read_reference_file next to ask_docs in ours:* whole pages again.
+
+## 2026-11-04 (morning) — The docs reader measured: used well, no gain in passes on the varied set; now a tool
+
+**Why.** Michele: "andresti avanti con i test? Facciamolo pure", and every change as modular as possible, "in modo che possiamo trasportarle di qua e di là, toglierle, aggiungerle".
+
+**Made modular first.**
+- The docs reader is no longer a block setting. It is a tool in `agents/code_tools.py`, like the tidy tools and the solved examples:
+  - a pipeline turns it on by listing it in its file's `tools`;
+  - it says which blocks call it: Small steps only. Ours could call it once its block knows how.
+- The bench's new `--tools docs_reader` (and `-name`) turns a tool on or off for one run.
+
+**The measure.**
+- The varied set, 10 cases × 2, GLM-5.3 Flash.
+- Today's code: the morning's B6 fixes in both arms.
+- The two arms ran side by side.
+
+| | Off | On |
+|---|---|---|
+| Passed | 7/20 (35%) | 8/20 (40%) |
+| Right first time | 2 | 2 |
+| Cases passing both runs | 0 | 1 (B42) |
+| Mean time, rounds | 349 s, 3.5 | 362 s, 3.4 |
+| Cost, the journal's estimate | $1.25 | $1.38 (docs agents $0.18) |
+
+Real cost of both arms on OpenRouter: $1.09.
+
+**What it shows.**
+- One build in twenty is noise: no measurable gain in passes on this set.
+- *The docs are used, and well.* The authors wrote ASK lines that are real questions:
+  - "Does STACK support a `[[reveal input="ans1" value="1"]]` block ... and what is its exact syntax?";
+  - "Confirm that dropdown options are numbered 1, 2, ... in display order";
+  - "How can I show or hide an input's three tags based on the live value of another input...".
+- *B6 used `[[reveal]]` in both arms.* The morning's fixes already gave it the page at the error and allowed the block, so the docs reader had nothing left to win there.
+- *Today's checks are stricter than last night's.* B81 is now refused where it hid a box, so this off arm is not comparable with V1's 10/20.
+- The failures are the same long tail as last night: Maxima syntax, the plan's logic, Int with no +c (B58), statistics.
+
+**Decision, for Michele.** It stays a tool and stays off by default. Where it may matter is not measured yet: a smaller model, or questions that need a feature the fixed sheets don't hold. Ours could take it later as the same tool, with a bench before and after.
+
+**Other options.**
+- *More runs to see a small gain:* a difference of one or two builds needs about 100 builds to tell from noise, about $5. Not now.
+- *On by default:* +4% time, +13% cost (estimate), with no gain shown.
+
+## 2026-11-04 — A finder and a reader between the documentation and the step: a few quoted lines, small contexts
+
+**Why.** After B6, Michele: "È ovvio che gli agenti falliranno se non hanno le parti giuste della documentazione. Però sto pensando come mantenere minimale il contesto." His idea: after the Retriever, a small agent whose only job is to read the documentation and the request, and pass on only the relevant parts. The author can ask it more, and it can ask the Retriever for more pages.
+
+I first proposed one agent doing both jobs. He: "Il contesto del docente in questo caso non sarebbe troppo?" He was right. Together, the index (~3,800 tokens) and the pages would make one context of 10-15 thousand tokens with two jobs in it. Then: "Le pagine complete della documentazione dovrebbero non essere necessarie. Usiamo i nostri riassunti come punto di partenza."
+
+**What was built** (`agents/docs_reader.py`; the `docs_reader` tool of `agents/code_tools.py`, which a pipeline turns on in its file's tools: Small steps' doesn't yet).
+- *The docs finder* reads the cheat-sheets' index with the request (the plan and the step's job, or a question) and names at most three sheets. The Planner's suggested sheets come as a hint. It never sees a sheet.
+- *Code cuts each sheet into parts* at its headings, ~2,500 tokens at most. Most sheets are one part.
+- *A docs reader per part, all at once,* gets the request and that one part, never the index. It copies out the lines needed, under QUOTE:, or replies NOTHING.
+  - Code checks every copied line is in the part as written: a reworded line is sent back once, then dropped.
+  - A passage already quoted line by line goes.
+- *When no part had anything,* the finder is asked once more, told what was read. Michele's design had the reader ask the finder itself; here code decides, since a reader sees one part and can't tell what the whole is missing.
+- *Wiring:*
+  - Before the core, the Maxima author's job and the text author's job are each looked up, both at once. Their quotes go in the two authors' messages.
+  - Both authors may reply `ASK: <question>`, at most twice per step. Code answers from the documentation and asks the same message again.
+- *Registered as two assistants* (Docs finder, Docs reader) on the Pipeline page and the map. The pipeline file lists them, and code doesn't require them in a person's own pipeline.
+
+**The trial** (GLM-5.3 Flash, B6's plan):
+- *The text author's job:* CASText, Multiple choice and Dynamic blocks. The quotes hold `[[reveal]]` and its trap: on a choice box the value is the option's number. That is what B6's text author never had.
+- *The Maxima author's job:* Random, Multiple choice and Unsorted inputs (the two roots as a set).
+- *An ASK* ("how do I show the boxes only after the student picked how many roots"): Dynamic blocks first, the reveal passage quoted.
+- *Each call:*
+  - the finder: ~4,800 tokens in, ~80-180 out;
+  - a reader: 800-1,400 in, 35-600 out;
+  - 4-14 s a request.
+- *Cost, real:* $0.0047 for the two runs of three requests.
+- *After the trial:*
+  - the index moved after the instructions, so it is cached across requests;
+  - a repeated line of CASText showed the need for the de-duplication.
+- B6's Planner had suggested the full page (`stack-docs/...Dynamic_blocks.md`), which names no sheet, so the hint was empty. The finder found it alone.
+
+**Drafts for Michele** (prompt lines, minimal):
+- `definitions/agents/docs_finder/1_job.md`;
+- `definitions/agents/docs_reader/1_job.md`;
+- the authors' one line, `ASK_OFFER` in `agents/small_steps.py`. It is said only with the setting on, so it lives in code for now.
+
+**Other options.**
+- *One agent finding and reading:* the context Michele objected to.
+- *Ours' Retriever:* its prompt carries every sheet in full, ~40,000 tokens.
+- *STACK's full pages for the reader:* not needed (Michele); the summaries first.
+- *The reader asking the finder:* each reader sees one part only.
+
+**Next:** measure it on cases where the documentation matters, with and without the setting (about $1 on GLM, on his go).
+
+Tests: `tests/test_docs_reader.py` (7) and 3 in `tests/test_small_steps.py`. The agent lists in 3 tests now hold the two new assistants. 109 + 336 passed.
+
+## 2026-11-04 — B6 wanted a `[[reveal]]` no step had read about; two "passed" builds hid an answer box
+
+**Why.** Michele, on B6 (boxes for the roots shown by the student's choice): "Non è nella documentazione con i blocchi condizionali?" It is: STACK's `[[reveal input="ans1" value="2"]]`, which compiles on the local 4.13. His rule: no new lines in the agents' prompts; "gli agenti devono ricevere la documentazione giusta e saperla usare".
+
+**What went wrong, in order.**
+1. Each Small-steps agent reads sheets fixed by its job. The text author gets only CASText, so STACK's page on dynamic blocks never reached it, though B6's plan named it.
+2. The text author's prompt has a line of mine, of 2026-11-02, teaching `[[if]]` for text that differs by case: half the documentation, and the wrong tool here.
+3. Code answered an `[[if]]` on an unknown name with "ask for it with a NEED line": a question variable, which can't hold the student's answer.
+4. The Maxima author said so ("reveal/adapt block conditions on ans1") in an `UNSUPPORTED:` under `ADD:`, and code refused it as prose.
+5. A build passed with its `[[if]]` false on every variant: two of its three boxes never shown. `ans1value` slipped past the student's-answer guard (`\bans\d+\b`). Its radio key was also wrong in 2 of 3 cases, unseen because the blind solver solves the first variant only.
+
+**What changed** (3, 4 and 5; 1 and 2 are open).
+- *The documentation comes with the fix* (`DOCS_FOR` in `agents/small_steps.py`): a failure about `[[if]]`, `[[reveal]]`, the student's answer or a box not on the page brings STACK's sheets on conditional and dynamic blocks, in the retry and in TO FIX. Code picks them from the failure; no model does.
+- `[[reveal]]` is allowed. Its box must exist, and on a choice box its value is the option's place: on the local 4.13 B6's options "0", "1", "2" are values 1, 2, 3, and "Clear my choice" is ''.
+- A question-text NEED about the student's answer or choice is sent back at once. Additions that only the student's answer could give go back to the text author, the need dropped.
+- `UNSUPPORTED:` on any line of the additions or a grading goes to the AI author.
+- A name made on an answer (`ans1value`) is refused in question variables unless defined there.
+- *Every answer box on the page in every variant* (`agents/display_check.py`, both pipelines). On V1's builds it found B6 and **B81**: its part (d) is inside `[[if test="isinf"]]`, so on the variants with no solution the student can't answer it. Both had passed.
+
+**Other options.**
+- *A line for the text author about `[[reveal]]`:* no (Michele): the documentation, not a rule.
+- *Code's docs map only, no retrieval:* a start. Choosing the sheets by the plan, and Michele's idea of a reading agent between the Retriever and the author, are open.
+
+Tests: 145 in the touched files (8 new), 248 more where the STACK check runs with fakes; one fake render made faithful (STACK keeps `[[input:ansN]]` in the page). No billed run.
+
+## 2026-11-03 (late night) — A varied set says we fit our kind of question: 90% there, 45-50% elsewhere; the sheet in one reply doesn't help yet
+
+**Why.** Michele: "stiamo probabilmente aggiungendo codice che migliora il tipo di domande che stiamo testando ma questo non rappresenta tutte le domande". Then:
+- the Maxima core needs a better pipeline: "uno pseudocodice, questo viene controllato, poi costruisce il codice e viene controllato";
+- the worked solution should do its calculations inside `{@ @}`;
+- implement Sangwin's advice (our #49: STACK's own review list, upstream issue 1925), and keep the plan's part for the Planner's small steps.
+
+The budget was reset after the changes: OpenRouter from total_usage 5.34.
+
+**The measures** (GLM-5.3 Flash, every case run twice):
+
+| Set | Without the sheet | With the sheet |
+|---|---|---|
+| Held out (B67-B80, our kind) | H5: 18/20, **8 right first time** (H4: 19/20, 5) | not run |
+| Varied, new (10 cases from 4 banks, never mended) | V0: 8/20; V1, after two fixes: 10/20 | V1: 7/20; V2, after the sheet's fixes: 9/20 |
+| Hard draws (the 10 cases whose core failed most on draws) | 11/20, 2 right first time | 12/20, 0 right first time |
+
+The varied set:
+- B6, radio and algebra;
+- B10, a circle through three points;
+- B42, a dot product;
+- B58, a parabola's forms;
+- B61, partial fractions in Italian;
+- B77, 4×4 matrices;
+- B78, statistics;
+- B81, a parametric system (Rouché-Capelli);
+- B85, sample size;
+- B89, De Morgan, five choices.
+
+Its failures are a long tail, few of them twice:
+- a value shown from the student's own answer, which the pipeline can't do;
+- degenerate geometry;
+- index errors in 4×4 matrices;
+- Int with no `+c`;
+- statistics' rounding conventions;
+- a variable named `inf`;
+- signs typed by hand in a system of equations.
+
+**What changed.**
+- *The sheet, second version* (`agents/small_steps_sheet.py`, off by default). The core is now one reply: PARAMETERS, CONDITIONS, VALUES, then ANSWERS and MISTAKES with their expressions.
+  - The engine computes it on every good draw: every combination, or 200 random draws when there are more, catching errors line by line. It sends back the draws where a line can't be computed or a mistake equals its answer, as a free re-ask.
+  - Code writes the Maxima.
+  - Of three sheets, the one with the most different answers is kept, not the first.
+  - The first version's three calls are gone, and so is the old draw hint when the sheet is on.
+- *The repeat-variants check* ran on a candidate core before any question text existed. Every candidate then read "alike", so the choice among the three candidates never worked in a build's first round. Fixed.
+- *The worked solution's steps inside the braces* (Michele's rule; checked on the engine). `{@ev(a*b+c, simp=false)@} = {@a*b+c@}` prints -5·(-2)+3 = 13.
+  - The text author may now write steps on the variables in the feedback and the solution, every name checked. No LaTeX or string inside: B89 wrote `{@\sconcat("\\left(", ...)@}`.
+  - The question text keeps one name per pair of braces.
+  - The signs' advice says the same in both pipelines.
+- *Sangwin's list.*
+  - The display check reads every feedback branch the tests reach (`branch_feedback`; both pipelines). A bank sweep of 155 questions gave no false alarm, and found 3 real defects in bank feedback (`v(x) = -4x^2 + -1`, `0 - -9`, `m · -1`), not changed.
+  - Every passed build says who checked what: "By a person: not yet; passing checks are not a person's approval".
+  - Draft lines in the text author's parts: feedback from a property, standing alone; the solution's decisive choices; shortcuts for the reader.
+  - The items that belong to the plan are kept for the Planner (docs/small_steps_pipeline.md §4).
+- *Smaller mends:*
+  - `{@a@ ...` taken for a LaTeX group becomes `{{@a@} ...` (B78);
+  - the numcheck functions keep their names;
+  - the bench's `--settings` (sheet on for one run).
+
+**Mistakes of mine, found by the runs and fixed.**
+- The sheet read `not all of u1,u2,u3 zero` as "leave out 1, 2, 3".
+- One bad line made "an error" of every draw, so the model couldn't tell which line was bad.
+- Nine conditioned parameters were refused for making millions of combinations; they are now drawn again until the conditions hold.
+- The steps rule let LaTeX into the braces.
+
+**What it teaches.**
+- Michele's doubt holds: the day's mends made our kind of question nearly unattended (90-95%, more right first time), and the rest is not there.
+- The varied set is the yardstick for the pipeline review, measured rarely and never mended on.
+- The sheet's check finds real problems (B42: on 34 of 193 draws a mistake equals the answer). A small model still can't mend them in three tries, and the reader keeps asking for other cases.
+- Next for the sheet, by code:
+  - add the condition itself where a mistake equals its answer;
+  - give the reader variants that cover the cases (the `caso` values).
+- Speed: the time is the model's. 890 calls averaged 12 s, 32 took over a minute. 9 builds at once gave one engine timeout in 60 builds.
+
+**Other options.**
+- *Measure the varied set on the code of the afternoon,* to see whether the day's mends helped the rest too: $1 more, left for the review.
+- *Keep mending on the varied set:* it would stop being a yardstick.
+- *Lower the reasoning effort for speed:* no (Michele).
+
+Costs, real: OpenRouter $3.19 of the fresh $5; Anthropic $0.
+
+## 2026-11-03 (night) — The matrices were our check's fault: held out 95%, and code pastes the block a sheet asks for
+
+**Why.** The third held-out measure decided whether the loops stopped (two measures in a row without a gain). It gave 80% against 75%, so they went on: loop 15, a Haiku check, then the final phase. Michele, after loop 15: "dopo questo giro potremmo rivedere la pipeline", then a fuller bank of cases, golden examples and Sangwin's criteria for a good question.
+
+**The measures.**
+
+| What | Cases | Result |
+|---|---|---|
+| Held out, never used for mending | B67-B80, 10 × 2 | H2 50% → H3 80% → H4 **95%**, 5 right first time, $0.65 |
+| Rotation, the same cases as loop 10 | B32-B53, 10 × 2 | loop 10: 50% → loop 15: 75%, 4 right first time |
+| Haiku, all agents | B2-B14, 5 × 2 | 9/10, 4 right first time, 14 cents (8/10 twice before) |
+| Small steps all on Sonnet | 6 held out × 1 | 6/6, 3 right first time, $1.19 (the recommended mix before the night's changes: 5/6, $1.25) |
+| Ours on Sonnet with the code tools (evening entry) | the same 6 | 6/6, 5 right first time, $0.39 |
+
+**What was found and fixed.** Each was checked on the local STACK first, which was free.
+- *Matrix inputs.* STACK-API's `/test` keeps a matrix input's grid from the first seed of a call for every other seed. With `n: rand([2,3])`, every 2×2 variant after a 3×3 one read "Invalid ... question mark characters", the model answer included, while each seed alone passed. A student gets one variant at a time, so the question was fine and our check was wrong. A question with a matrix input is now tested one seed per call (`agents/stack_api_client.py`). B74 went from 0/2 to 2/2, both right first time.
+  - This is a real STACK-API bug and worth reporting upstream. Nothing filed: Michele decides.
+- *A draw loop written as a row* (`for ... do (...) |`). The `|` stayed and became `|;`, which the engine refused. It happened in nearly every loop of the day, 29 times in the reports. The loop is now read as a statement.
+- *A question variable named `ok`*, the grading flag's name. It is renamed `ok_draw`.
+- *Invented names.* `alg_equivalence` became `algebraic_equivalence` (STACK's name). A function defined with `:` instead of `:=` gets its `:=`.
+- *`real_number_p` and `equal_p`*, 55 times in one evening's replies. I first mended them to Maxima's `real_numberp`, and that was wrong: the bank sweep showed they are the house numcheck functions. The sheet *Genuine numbers and zero* teaches them, and 18 bank questions define them. The models call them and leave out the block that defines them. Code now adds the block (`bank_tools/numcheck/numcheck.mac`) to a finished question that calls one and defines none, in both pipelines (`agents/numcheck_block.py`). The models never see it. A trial on the engine passed.
+- *A NEED for an expression* (`k*x^2`): code names it `shown_e1` and the text follows. Haiku was refused three replies running on this, in two builds of ten.
+- *The bench* read `--models claude-sonnet-5-5` as "recommended". Fixed, which made the all-Sonnet run possible.
+
+**What's left, for the pipeline review.**
+- *B73.* A model answer with decimals (`4.9-3.9*%e^-(2*t)`) fails its own AlgEquiv test once printed and read back. The rule would be exact fractions (g = 98/10); that is a design decision.
+- *Long reasoning.* Some core calls think for 5-8 minutes (52,000 tokens, 4 cents), mostly in builds that fail anyway: a sign of a badly specified step. Michele: keep the effort high and talk it over first.
+- *The sheet* (off), choice questions, draws.
+- *The test cases' reach.* Every case comes from one bank of simple questions, so a mend may help only that kind. Proposed: a second held-out set from other banks (units, dependent parts, text answers), measured rarely, before the review.
+
+**Other options.**
+- *Maxima's `real_numberp` for `real_number_p`:* turned down after the sweep. The house function is stricter (a disguised zero is caught) and is what the sheet teaches.
+- *Telling the model to keep a matrix's size fixed:* it would narrow the questions to work around a check's bug.
+- *Lowering the reasoning effort for speed:* Michele, "non passare a sforzo medio. Parliamone". Speed is the third priority.
+
+Costs, real: OpenRouter $1.62 of the fresh $5; Anthropic $3.55 of the fresh $5.
+
+## 2026-11-03 (evening) — Loops 6-14, five changes to the pipeline itself, ours tidied too
+
+**Why.** Michele's mandate of the evening:
+- loops of measure and mend on GLM-5.3 Flash with every change I judged useful, $5 on OpenRouter and $5 on Anthropic;
+- a Haiku check every five loops, Sonnet at the end;
+- the mends also in ours where they make sense.
+
+Then: "finisci questo ultimo giro poi fai in autonomia tutti e 5", the structural changes I had proposed, and the budget reset. He decided `escalate` is a setting the user turns on, off in the loops: "vogliamo una lente per scoprire cosa migliorare".
+
+**The measures.**
+
+| What | Cases | Result |
+|---|---|---|
+| Held out, never used for mending | B67-B80, 10 × 2 | 60% → 75% (H0 → H1); H2 below |
+| Rotation, the same cases twice | B21-B31 | loop 6: 55% → loop 9: 95% → loop 14: 80%, 6 right first time |
+| Rotation, the same cases twice | B32-B53 | loop 7: 75% → loop 10: 50% (luck: B32 went 2/2 → 0/2 on one invented function) |
+| Choice | 10 × 2 | loop 8: 65%; loop 12: 30%, with the flag bug below |
+| Haiku, all agents | B2-B14, 5 × 2 | 8/10 and 8/10, 5 right first time (2 November: 7-8/10, 2-4), 1.2-1.4 cents a build |
+| Small steps, recommended models (Sonnet as the Maxima author, Haiku for the rest) | 6 held out × 1 | 5/6, 21 cents a build |
+| Ours, Sonnet, without and with the code tools | 6 held out × 1 | 6/6 both; right first time 4 → 5, re-asks 2 → 0, $0.45 → $0.39 |
+
+The bench turned `--models claude-sonnet-5-5` into "recommended" (the Author's own model), so the all-Sonnet Small steps run was not made; the budget went to ours' before and after.
+
+**What changed, and what it did.**
+- *In both pipelines.* The display check finds:
+  - a value that never printed (`@q@`);
+  - Maxima as typed (`= %pi -`);
+  - Markdown `**`;
+  - LaTeX that lost its backslash (`30^{circ}`, a string holding LaTeX);
+  - a solution in another script than the question.
+
+  The text view (`agents/review_checks.py`) ate `x<0` up to the next `>`, so readers, and ours' review, saw sound formulas cut off; now real tags only, as a browser reads them. Ours runs tidy_maxima and tidy_castext on a new question's fields (`agents/fields_tidy.py`); not on edits, where they would change what nobody asked to change. Bank sweeps (155 questions) before each: no false alarm left.
+- *Small steps.*
+  - readers see renders without STACK's grouping braces;
+  - the display advice goes with the step it is about;
+  - a cut-off reply is asked again;
+  - the flags a node tests are made true or false;
+  - an expression in ANSWERS or MISTAKES becomes a variable;
+  - and the smaller mends listed in the commits.
+- *The five structural changes* (settings of the block):
+  1. `escalate`: a stuck step goes up a model, then back down; off;
+  2. `sheet`: parameters and conditions first, draws written by code (verified on the engine);
+  3. with the sheet, the core in parts: answers, then mistakes, each redone alone;
+  4. `grading_candidates`: two gradings at once, the engine keeps the better; on;
+  5. with the sheet, the reader reads against it, and a wrong value becomes a condition.
+
+  The sheet helped where it was aimed (B14 and B44 passed in its trials), but on loop 13's cases it gave 50%, then 60% after mending its wiring, against 95% without. It is **off by default**: definitions lost between steps, a rename undone each round and the grading written among the definitions still to mend.
+
+**Mistakes of mine, found and corrected the same evening.**
+- *The flag wrapper*, `is((E) = true)`: false for every flag written as a comparison (`is((3>0)=true)` is false on the engine), and it cut a two-line definition in half. It ran in loops 11-12, which explains part of the choice drop. Now `is(is(E) = true)`, statement by statement, checked on the engine.
+- *A claimed defect that wasn't one*: `\frac{@a@}{@b@}` (logged in the afternoon entry, corrected there).
+- *Two over-broad rules*, caught by the bank sweeps before they shipped: `[[feedback:prt_ansN]]` added in ours, where PRTs are named freely; LaTeX in strings, which texput and choice options use rightly.
+
+**What it teaches.**
+- The cheap model is a good lens, and code removes its slips for every model: Haiku holds at 80% with more right first time, and ours loses nothing.
+- Every claim of a defect is now checked on the local engine before it is reported.
+- On simple questions ours with Sonnet is the best and cheapest of what was measured (6/6, 7-8 cents). Small steps' case is the small model, not Sonnet.
+- What is left in Small steps is mostly semantic: draws, invented functions, choice questions. The sheet is the right shape for the draws but needs its own loops.
+
+**Other options.**
+- *Keep the sheet on and mend it in place:* each mend showed a new failure of the wiring; better done in its own loops.
+- *All-Sonnet Small steps:* $1.5-2 more for a pipeline whose case is the small model.
+- *More rotation loops instead of the structural changes:* the easy mends were running out (loop 11's failures had no single reading).
+
+Costs: OpenRouter about $3.7 in the first budget and about $0.8 of the fresh one; Anthropic about $0.1 then $2.2.
+
+## 2026-11-03 (afternoon) — Five loops on GLM-5.3 Flash: simple questions 6 → 8 of 10, by code alone
+
+**Why.** Michele: "fai andare le 10, individua i migliori modi per rendere migliore la pipeline sia in senso di meno loops ma soprattutto in senso di qualità finale della domanda [...] continua così anche 5 loops. Se devi fare modifiche agli agenti, ricorda che il loro contesto deve rimanere minimale." Each loop: the 10 simple cases (B2-B19, those Haiku and Grok had run), every agent on GLM-5.3 Flash, one build a case. The bench now counts apart the builds that left something for the review, and every built question was checked again on the local STACK and read by hand: text, each node's feedback, the solution, the tests. The causes found were mended before the next loop. Loop 5 ran on the 10 choice cases, which no loop had seen.
+
+**Result.** Simple: 6, 6, 6, 8 of 10 passed; from loop 2 on, none left anything for review. Choice (held out): 3 of 10. Haiku on the same cases: 15/20 and 10/20. Billed by OpenRouter: $0.75 in all, $0.10-0.27 a loop, 1-3 ¢ a build (the bench's estimate, at the dearest host, said $1.85). One run a case, so a loop's number moves by about 2 with luck alone: 6 → 8 is a direction, not a proof.
+
+**What the loops mended, all in code** (no agent's instructions changed; tests with each):
+- *Quality a student would have seen, which no check caught:*
+  - "OK: each variant reads well" left in the question text: plain lines after the last answer tag go;
+  - ~~`\frac{@a@}{@k@}`, which prints `\frac-12-3`~~. **Correction, the same evening:** it doesn't. STACK puts each value in braces itself: on the local engine `\frac{@a@}{@b@}` with a = -12, b = -3 renders `\frac{-12}{-3}`. That was an inference, never checked, and the mend that added braces was removed. The other defects here were checked the same way, rendered on the local engine, and are real;
+  - `@q_disp@` with no braces in an integral's limit, and Markdown `**bold**`, mended;
+  - feedback on part (b) in Chinese, under an English question: a text in another script goes back;
+  - "theta = %pi - theta0" in a string the solution showed: `%pi`, `%e`, `%i` inside a string go back.
+- *Gradings that only seemed to work:* a named mistake that is the model answer itself (B7, `(b-d)/(a-c)` = x0) goes back to the core, not to a form test. The first trial's form fix (a flag of the model's own refused) is the morning's entry.
+- *Loops spent on one reading:*
+  - a line of prose where a statement starts becomes a comment;
+  - other languages' spellings become Maxima's: `==`, `!=`, `to_string`, `num2str`, `det`, `pi`, an `if ... end`;
+  - `x - {@a@}` is shown by a variable code defines;
+  - `lam`, which STACK forbids a student, is allowed when the answers use it;
+  - `FEEDBACK ans1 wrong:` reads; `FOLLOW: none — a reason` reads;
+  - a question variable copied unchanged into the feedback variables is dropped;
+  - an antiderivative with one free letter is graded by `Int` by code;
+  - a feedback reply missing a slot keeps what it wrote;
+  - an addition with no `ADD:` line reads.
+- *Sent back with what to do:* `s_assert` used to keep out draws (with how to exclude them); a NEED for a value of the student's answer; draws that repeat the question (two repeats in five variants, from renders the collision probe already makes). The text author now reads variants that differ.
+
+**What it teaches.**
+- The cheap model is a good lens: most of its slips were ones a code rule removes for every model.
+- The bench's "passed" was not the question's quality. The real defects above (four, after the correction) were in questions that passed every check; only reading them found them. A blind reader of the finished question, code or a model, belongs in the pipeline.
+- Choice questions are the weak spot: options with no right one ("The teacher did not indicate at least one correct answer", twice), mistakes coinciding with an option or with each other, and grading failures on the second part.
+
+**Other options.**
+- *Prompt lines for the same slips:* Michele asked to keep the agents' context minimal, and each of these has one reading, so code took them. None was added.
+- *Two runs a case:* would halve the luck in each loop's number at twice the cost and time; one run each kept five loops within the afternoon. The next measure should run each case at least twice.
+- *A new held-out simple set (B21-B31) for loop 5:* would test the simple-question mends on unseen cases. The choice set was the one announced, and it showed where the pipeline is weakest.
+
+## 2026-11-03 — GLM-5.3 Flash's first build, and a form is graded by STACK's form test, not a flag
+
+**Why.** Michele wants Haiku-level work from a model a small IDEMS server could hold. On 2026-11-03's indexes (OpenRouter, Artificial Analysis v5) the best such open model is GLM-5.3 Flash: MIT, 320B total and 18B active, about 160 GB at 4 bits (2-4 data-centre GPUs). It scores 28 on the general index (Haiku 5.5: 36), but is close to GLM-5.3 on code (71.5 vs 74.8) and agent work (50.9 vs 53.1). It joined the registry, priced at its dearest OpenRouter host ($0.225/$0.75).
+
+**The trial** (his go: one build, B15, every step agent on GLM-5.3 Flash): passed in 4 rounds, 106 s, $0.0098 billed by OpenRouter ($0.023 at the dearest host's price). The core was right first time, from 3 candidates. Two of them were sent back: one named a variable `numer`, caught by the settings check of the night before; the other left `m1_1` undefined. The text was read right on 3 variants, and the blind solver agreed with the model answers.
+
+**What went wrong.** The named mistake is the uncancelled fraction, equal to the answer in value. Code already knew this and told the grading step "test the form, not AlgEquiv". GLM wrote a flag of its own instead (`ok: algebraic_equivalence(...)`, then `... and is(equal(denom(ans1), 1))`). The first version let the mistake score 1. In the second, `is(equal(...))` gives `unknown` on a symbol, so the node errors (`ATAlgEquiv_SA_not_logic`): the mistake scores 0 only by falling off the end, and its feedback never shows. On the last round that observation goes to the review by design, so the bench counts the build as passed. In the bench nobody reviews it.
+
+**What changed.** Michele: STACK already does this, it only has to be set right. When a named mistake equals the model answer on every draw, `agents/small_steps.py` now refuses a hand-made flag as well as AlgEquiv, and names STACK's own tests, which check the value too (EqualComAss, FacForm, PartFrac, CompSquare). The mistake node then catches the mistake by value. Regression test with the change.
+
+**Other options.**
+- *Refusing only flags whose `ok` uses algebraic_equivalence:* narrower, but a model would find the next way round.
+- *Code writing the CHECK itself in that case:* which form test fits depends on the form (factored, cancelled, partial fractions), and code can't yet tell which.
+
+Still open: the bench's "passed" includes builds with a named mistake left for review. Its report should count them apart.
+
+## 2026-11-02 (late night, later) — Small steps all on Grok 4.20: weaker than Haiku and four times dearer
+
+**Why.** Michele: "Fai un test tutto Grok. Prima dimmi quanto ti aspetti che costi" (the Anthropic credit was out). Estimate given from round 4's real tokens repriced: Grok 4.20 without reasoning 9-14 ¢ a build, about $11 for the 100 builds Haiku had run; Grok 4.6 with reasoning $30-45. He chose the recommendation (Grok 4.20, every agent, one trial build first), then cut the simple set from 40 to 10 while it ran ("40 troppe fai 10"): the set's first 10 cases (B2-B19), not picked by hand, two runs each; the choice set stayed 10 x 2.
+
+**Result** (same code as round 5, plus the checkbox fix):
+- Simple, 10 x 2: **7/20** (35%). Haiku on the same ten in round 4: 15/20.
+- Choice, 10 x 2: **3/20** (15%). Haiku: 10/20.
+- Cost: 6 ¢ a simple build, 10 ¢ a choice build (Haiku: about 2 ¢). **$3.95 in all**, trial and the stopped 40-case run included; in the main journal.
+
+**What it teaches.** Grok's failures are mostly ones code already names precisely, but it doesn't mend them in three tries:
+- a change note written as a line of the code ("changed P range to ...", "replaced s_assert ..."): 7 of the 30 failed builds;
+- a choice box's options written in ANSWERS (`ans1 | radio | [[1, true, ...]]`) instead of a variable: 7;
+- `concat` again after being told STACK forbids it: 3;
+- a variable named `simp` (the trial, B15), which turned simplification off: every test entered `false`.
+The first two have one reading each, so code could mend them, for every model; not built yet, waiting for Michele. The third is caught already. The fourth is now caught: `agents/maxima_tidy.py` sends back a variable named after one of Maxima's own settings (`simp`, `domain`, `numer`, ...) unless it is set to a setting's value (`simp: false` stays), with its test.
+
+**Other options.**
+- *Grok 4.6 with reasoning:* likely better, but $30-45 for the same run, 15-20 times Haiku; not tried.
+- *Mending the two patterns before the run:* would have measured Grok on code Haiku never had; the run kept round 5's code so the two compare.
+
+## 2026-11-02 (late night) — A checkbox with one right option no longer fails its own check
+
+**Why.** Michele: "Fix 4", the shared defect found in the stretch and left for him to decide because it touches our pipeline too. The observation of test cases tries "a right option left out" on every checkbox, as `rest(mcq_correct(ta))`. With one right option that is an empty list: the answer arrives blank, the PRT doesn't run, and the case was kept as a test case anyway. Reproduced on the local STACK: the draft then fails the check on every variant ("Empty question tests are not permitted!"), so a checkbox question with one right option could not pass, in either pipeline.
+
+**What changed** (`agents/qtest_observation.py`, shared):
+- With one right option, the case puts a wrong option in its place: `if length(mcq_correct(ta)) > 1 then rest(mcq_correct(ta)) else [first(mcq_incorrect(ta))]`, named so in the test's description. Still a near miss the grading must score below full marks.
+- An answer entered blank on every input, on any variant, is never kept as a test case, whatever recipe produced it (a mistake variable that is an empty list would do the same). The table says why.
+
+Checked on the local STACK with one and with two right options: both drafts pass the full check, each wrong case scoring 0. Regression test with the change; affected tests 1628 passed.
+
+**Other options.**
+- *Only the guard:* enough to stop the failure, but a checkbox with one right option would lose a test that checks a wrong option scores 0.
+- *Skip the case when there is one right option:* the number is known only when the question runs (it can change per variant), so code can't decide before; the `if` decides on each variant.
+
+## 2026-11-02 (night) — Small steps, unattended: the bench from the banks, then candidates, solved examples and a tidy text
+
+**Why.** Michele: "you have all the information you need: from now on build this pipeline as automatically as possible; don't lose time on useless or redundant steps. Go." and "you may use ultracode or spawn other agents if useful". Rules taken for the stretch, said to him at the start: a $10 cap on billed runs (as the unattended sessions of October), a commit and push on the branch at each closed step, no master, issue or PR, agent instructions kept minimal and listed for his review.
+
+**Step 0, the instrument.** `tools/bench_cases.py` reads every question's first finalized plan in the native banks: 92 questions, 40 *simple* (one or two algebraic, numerical or matrix boxes; no JSXGraph, Parsons, GeoGebra or units), 10 with a choice box, 42 others (`tools/author_bench/bank_cases.json`). The bench takes `--cases-file`, `--set`, `--runs`, `--workers`, and each case's own bank. **Baseline** (40 simple x 2 runs, Haiku as the Maxima author, `tidy_maxima` and the rows on; `…_small_steps-baseline-haiku`): **53 of 80 builds passed (66%)**, 14 right first time, 20 of 40 questions passed both runs, 7 neither; **$0.97**, about 1.2 cents and 105 s a build. Failures by step: the text author's question text 60 and worked solution 35, the Maxima author's grading 32, the check 17, the core 25. By kind: a test case failing 42, **a sign written twice 35**, the text author's reading of the variants 25, a named mistake not on its own node 19.
+
+**Steps 1 and 2, and a first part of 3** (two agents built the two new modules in parallel, on separate files; I wired them, and built the candidates):
+- `golden_examples`, a code tool (`agents/golden_steps.py`, `tools/build_golden_steps.py`): each step reads two solved examples of itself from the finished questions with the most similar plan (TF-IDF), never the question being built. From the banks: 83 questions, 52 cores, 132 gradings, 61 texts. The corpus (`reference/examples/golden_steps.json`) stays out of git: it copies plans and questions of four banks, some not Michele's alone (Ghana, SRM), and in the app the examples should come from the person's own banks.
+- `core_candidates` (3): generate and verify for the core.
+- `tidy_castext`, a code tool (`agents/castext_tidy.py`): missing validation and feedback tags placed by code; a variable that can be negative after a sign sent back free (ranges followed through the Maxima, so `n - 1` with `n` from 2 up isn't flagged); comparisons inside maths written `\lt`, `\gt`, `\le`, `\ge` (B9: `-\pi < \theta` lost as an HTML tag).
+
+**Measured with the three on** (same 40 x 2, Haiku; `…_small_steps-levers-haiku`): **65 of 80 passed (81%)**, 33 right first time, 29 of 40 questions passed both runs, 4 neither; **$1.32**, 1.65 cents a build, 106 s. The proposed finish line (80% unattended, Haiku, under 5 cents and 3 minutes) is met on this bench, two runs only. The doubled sign fell from 35 to 8. Cost by agent: the Maxima author $1.01 (three candidates, longer messages with examples), the text author $0.30.
+
+**What the second run still showed, and what was done** (each with its test):
+- *The reading sent degenerate draws to the text author* (two variants alike, perpendicular vectors, a zero intercept, coinciding points: B14, B18, B22, B52), who can't change them: most of the failed builds. The reading's fix lines now say whose they are (`values:` the Maxima author's, `text:` the text author's; one line in `3_reading.md`), and code routes them.
+- *A named mistake equal to its model answer, or to another mistake, on some draw* (B15, B23, B24, B68): found only at the grading, round after round. Now checked once the engine accepts the core, and in every candidate, by STACK's own `ATAlgEquiv` evaluated in a probe of the question on every variant (`_mistake_collisions`; tried on the real local STACK first: a mistake equal to the answer when `a = 1` found on exactly those variants).
+- *A sign before a fraction with a negative numerator* (`+ \frac{{@a@}}{x}`, B35, B40) and *`<` inside maths* (B9, B80): both in `tidy_castext`.
+- Not done: a flag too permissive for a form (B35, B41: an expanded answer accepted where the factored one is asked), the grading menu's job; the ladder below Haiku, which needs an OpenRouter key or a local model server (neither is set up).
+
+**Third measure** (`…_small_steps-round3-haiku`, with the routing, the collision check and the signs): **64 of 80**, level with the second (65) within the noise; misplaced mistakes fell from 17 to 4 and reading objections from 32 to 22, but core rounds rose from 5 to 37 and the cost to $1.58. Moving problems earlier didn't yet pass more questions. A slip of mine during it: I edited the Maxima author's instructions (the choice-box lines) while it ran, for about two minutes; a build starting then could have read them. Restored at once, re-applied after. (I also thought it ran slow; it didn't, 106 s a build as before: I had misjudged its start.) Its 16 failures showed three things code can do, now done, each with its test:
+- *A mistake equal to the answer on every variant is a form, not a collision* (B35, B21, B41: the expanded answer where the factored one is asked; my collision check sent them back as collisions, round after round). Now noted for the grading, which is told the difference is the form, and a CHECK of AlgEquiv, which can't see a form, is asked again free.
+- *An input refusing a decimal model answer* ("entered '36.6' … contains floating point numbers", B18, B53, B72's null results): code lets that input take decimals (`FORBIDFLOAT: 0`) and checks again, no model call.
+- *`name: expression | meaning`* and *DEVIATIONS inside an ADD*, as Haiku writes them, read (B14, B34 failed three re-asks on them).
+
+**Choice boxes** (§7 step 4, built during the third measure): radio, dropdown, checkbox in Small steps' `input_types`; the Maxima author writes the options as the model answer and a mistake as a wrong option's value (two lines in `2_core.md`; "a choice" left the UNSUPPORTED list); code writes the input without validation, the PRT against `first(mcq_correct(ta1))` (a checkbox as sets), the test values, and the grading, with no model call; the blind solver leaves them out. The examples now hold 73 cores, 21 with a choice box.
+
+**Fourth measure** (`…_small_steps-round4-haiku`): **65 of 80**, a plateau (65, 64, 65 over three runs). Six questions failed nearly always: B53 (significant figures; a rational model answer typed into NumSigFigs), B18, B14, B41 (degenerate draws the Maxima author was asked three times to exclude and never did), B2 (`+c` graded without Int), B74 (question variables reading `ans2`). Mended or asked free by code, each with its test: the test cases type a NumSigFigs/NumDecPlaces model answer with `dispsf`/`dispdp`; a model answer ending in `+c` (c not drawn) must be graded by Int; question variables reading a student's answer go back; every fix about the drawn values carries the recipe for excluding draws (draw from the list of good ones); a meaning holding `|` stays a meaning.
+
+**The choice boxes' first measure: 0 of 20**, a bug of mine, not the model's: the core's own test case (`fields`, when no test cases are given) typed the whole options list as the answer. Fixed (`model_value`), and this time tried on the real local STACK before any billed run: a radio and a dropdown pass, core and final, once the option values are fixed keys (`[1, true, string(a)]`); with drawn values (`[a, true, …]`) STACK's tests compare them with another variant's options ("received 4 but this is not listed"). So the instruction line says fixed keys, and code sends drawn option values back free. Found in the shared observation code, not changed: for a checkbox with one right option, its "a right option left out" case is an empty list, which STACK refuses ("Empty question tests are not permitted!"); it would touch ours.
+
+**Fifth measure and the end of the stretch.** Simple set: 31 of 80 builds crashed when the Anthropic API credit ran out ("Your credit balance is too low"); of the 49 that completed, **42 passed (86%)**, against 38 of the same 49 in round four. The choice set: **10 of 20** (0 before the fix), 4 builds cut by the credit; its failures are degenerate draws (B13), a mistake typed as an empty value (B69), a lost `<` inside a `cases` block (B46), a grading test (B5). Michele was sent a notification: the credit also stops the app's Claude agents. Spent in the stretch: **$7.74** (6,536 calls, all copied into the main usage journal), under the $10 cap. The two agents: about 7 and 11 minutes, about 150k and 132k tokens.
+
+**Instruction lines I wrote in the stretch, for Michele to look over:** `definitions/agents/writer/3_reading.md` (fix lines marked `text:` or `values:`, and the line saying the values are the Maxima author's); `definitions/agents/maxima/2_core.md` (a choice box no longer UNSUPPORTED; the options line with fixed keys).
+
+**Other options.**
+- *Ultracode:* not used. The new work split into two separate modules; two briefed agents cost less than a workflow.
+- *The examples by embeddings:* plain TF-IDF first, no dependency and model-free; to revisit if the examples look off.
+- *Committing the corpus:* turned down (above).
+
+## 2026-11-02 (evening) — Small steps: levels as well as pieces, and the plan for the next steps
+
+**Why.** Michele, after the tidy tool: besides splitting the author by field, "within a context, several loops going ever more specific": the plan, then at each step something more detailed, closer to the fields' format, "ever closer to pseudocode, then to XML". Then: "a part on the levels, and let's make a plan for the next steps".
+
+**What changed.** `docs/small_steps_pipeline.md` §6, *Levels, not only pieces*: plan (prose) → skeleton (parts, boxes and their kinds, named mistakes, template or AI author) → the question spec, filled → XML, the last step code's alone; every level gets the plan too, and code checks the plan is covered. §7, the plan: twelve steps, from measuring the rows (0) and the small mends the Haiku runs showed (1), the explicit spec (2), the grading menu (3), choice boxes (4), draws computed by code (5), mistakes computed twice (6), the model ladder (7), templates (8), the Planner writing the skeleton (9), the interface (10), to which tools ours turns on (11). Each with what it targets in the runs.
+
+**Other options.**
+- *Levels in prose (a more detailed plan, then pseudocode as text):* turned down as the default. Code can't check a prose level, so its errors pass on unseen, and each hand-over can lose part of the plan; a structured level is checked at once. Draft → reading → revision loops stay where code checks little (text, feedback, worked solution).
+- *The plan in TODO.md:* the project stopped using it (issues and the log took over); the plan belongs with its design. Issues for the steps: not opened, none was asked for.
+
+**Revised the same evening.** Michele: "I wonder whether this plan will really give us an author made of small agents that works. Could we do better?" My answer: not as it stood. It was steered by 10 cases run once (A7 passed or failed by chance); code removes surface slips, not the hard core (the right formulas, mistakes and grading); the text side had little; there was no finish line. Michele liked the alternative and gave the reason for small: self-hosting the app as soon as possible, so agents cost as little as possible ("the smaller the single agents, the sooner we get there"), and "in this pipeline everything will have to be made smaller", not the author alone. He expects a colleague's golden examples to matter. §7 now: (0) the instrument, a bench of 50 to 100 simple questions from the 135 finalized plans in the banks, three runs each, plus golden inputs and outputs per step, a colleague's examples joining both; (1) examples per step, by retrieval; (2) generate and verify where code or the CAS can judge; (3) the determinism steps of the first plan, ranked by what step 0 measures; (4) the ladder down to self-hosted models; (5) the same method for every other agent, the Planner asking the person clear choices rather than reasoning for them; (6) templates; (7) the interface; (8) tools for ours. A finish line is proposed, to set with Michele (80% of simple questions with no person, every step on Haiku or smaller, under 5 cents and 3 minutes).
+- *Keeping the first order and measuring as we go:* turned down; each step would be judged by noise.
+- *A strong Planner writing the whole spec, small models only transcribing:* the likeliest way to something that works soon, but not the end state once everything must shrink; kept as a stage, with the person's judgment carrying the plan in the end.
+
+## 2026-11-02 — Small steps, measured: its slips are form, so code tidies them, with a tool that belongs to no pipeline
+
+**Why.** Michele asked to test the new build on his machine (the branch, checked out as a worktree next to the main folder, which had another session's work open). Three bench runs on the ten Author-bench plans (`docs/small_steps_pipeline.md` §4 has the tables):
+
+- **Recommended models** (`20261102_111202_small_steps-first`, $1.03, plus a one-case trial for $0.09): Small steps built 6 cases, the AI author the other 4 (Parsons, units, two choices). On the 6: 3 passed against 4 for ours on 2026-10-22, 1 right first time against 4, $0.39 against $0.61, about 520 s against 300 s. 90% of its cost was the Maxima author on Sonnet. 5 of the Maxima author's 12 failures were form (prose after the code, `≠`, backticks, an open bracket, a sentence as test options); A7 ran out of core rounds on them alone.
+- **The Maxima author on Haiku** (`…_haiku-maxima`, $0.36 per the bench, $0.37 in the journal; $0.28 of it the AI author on the two cases Haiku passed on): of the 4 it built, 3 passed, as with Sonnet; $0.06 instead of $0.21 on them, but slower. Its failures were form again, of another kind: `CHECK: PartFrac, x` (a whole round each, in 3 of 4 cases), FacForm without its variable, the text author's `x-{@a@}`, a NEED holding an expression.
+
+Michele's direction after the numbers: the smallest models possible, local and free one day, so they can run many times and loop between themselves; as much as possible deterministic in code; the build must still produce questions on its own, simple ones above all, with little from him; and the pipeline visible in the interface when its time comes. Then: "the tools we build aren't for this pipeline specifically: they are tools, and we decide which pipelines call them", since they also "make the other road, the one we've used so far with Sonnet and Opus, better". The design and the build order agreed are in `docs/small_steps_pipeline.md` §6.
+
+**What changed.**
+- `agents/maxima_tidy.py`, the first code tool, `tidy_maxima`: before STACK reads the Maxima an agent wrote, it mends what has one reading (`≠` `#`, `π` `%pi` with its `*`, dashes, `×`, backticks, comments outside ASCII, a `;` missing where the next line starts a definition) and names the statement and line of what it can't (prose, an open bracket, a string left open, LaTeX outside a string). Strings are left as written. In Small steps it runs on QUESTIONVARIABLES, ADD, FEEDBACKVARIABLES and a test's options; it also reads a loose CHECK line (`PartFrac, x`, `PartFrac(x)`, `algequiv.`) and asks again, free, for options a test can't do without (`agents/answer_tests.py`'s table). What it mended goes to the review's deviations.
+- `agents/code_tools.py`: the code tools, each with what it does and the blocks that call it. A pipeline turns tools on in its file (`"tools": [...]`); a tool its block doesn't call, or an unknown one, makes the file unusable, said in words (`PipelineProblem`), so a tool is never silently ignored. Small steps turns `tidy_maxima` on; ours, none.
+- `format_retries`, a Small steps block setting (1 when unset, as before; 2 in Small steps' file): a reply that doesn't read goes back that many times, free.
+- Tests: `tests/test_maxima_tidy.py` (8, the bench's cases), and 6 in `tests/test_small_steps.py` (the core mended with no retry, prose back with its line and no round spent, the loose CHECK line, a missing option asked free, the old reading without the tool, the pipeline file's rules). The free bench passes 10 of 10 on the new code.
+
+**Other options.**
+- *More core rounds:* turned down. A round's error today is the engine's ("line 23 character 386"); the model rewrites the whole core and breaks something else. More rounds pay only once each retry is about one line, which is what the tool does.
+- *Only an instruction line ("only Maxima in QUESTIONVARIABLES"):* a small model doesn't always obey, and code catches the slip whatever the model. The line, and the `name | expression | meaning` format that gives an explanation its own place, wait to be written with Michele.
+- *The tool inside Small steps:* what was first sketched; Michele's call was tools that belong to no pipeline.
+- *Turning it on in ours now:* the data says not yet. Of 165 failed checks of ours in `api_check_log.csv` (2026-07-04 to 2026-11-01), one was a parse error; Sonnet and Opus hardly make these slips. Ours would gain from the later steps (the grading menu, draws computed by code, templates). The `author` block doesn't call the tool yet either.
+- *STACK's own unicode table* (`maximaparser/unicode/symbols-stack.json`): made for what students type; it has no `≠` and turns `π` into `pi`, where an author's variables need `%pi`. Ours is a dozen lines.
+- *Filling in a test's missing variable (FacForm's `x`) by itself:* not done; guessing the variable can be wrong. Asking again, free, with the exact need costs a cent on Haiku.
+
+**Then, the same afternoon.** Michele on the Maxima author's instructions: "whatever you choose, as long as it's truly minimal"; and a go for a billed run, a commit and a push.
+- *The run* (Haiku as the Maxima author, `tidy_maxima` on, A1, A4, A7, A8; `…_small_steps-haiku-tidy`, $0.06): 3 of 4 passed (A4, A7, A8; A7 for the first time, one case, so not credited to the tool), A1 stuck on its partial-fraction grading. No round lost to the CHECK line; 12 replies sent back free. It showed three slips in the new reading, mended with a regression test each (`test_lines_as_haiku_wrote_them_on_the_bench_read`): `CHECK: PartFrac, TESTOPTIONS: x` kept the label in the options (STACK evaluated `TESTOPTIONS: x` to `x`, so the questions worked by accident; now the label goes, and another field's label, `, TANS: ta2`, ends the options); `FOLLOW: (none)` was taken for a flag's name (3 free retries); `NEED: a, b | …` is now two names.
+- *Variables as rows* (QUESTIONVARIABLES and ADD): `name | Maxima expression | what it is`; code writes `name: expression;` line for line (`variable_rows`), so prose has a column of its own and a problem's line number is the author's; a Maxima statement still reads, so an old-style reply costs nothing. The text author reads each variable with what it is, as a comment (`with_meanings`); the meanings never reach the question. Instructions, the whole change: two format lines, the `p: x-r` example as `p | x-r`, and the line "comments are fine here" gone (the explanation has its column). Not measured on a billed run yet. The free bench's scripted Maxima author writes rows now, so the dry run reads them.
+- Tests: 3 for the rows, 1 for the regressions; the affected tests pass.
+
+**Not done.** A check before render of the text author's `x-{@a@}`; the question text missing `[[feedback:prt_ans1]]` (code could place it, as it knows the input's tags); a NEED holding an expression; A1's partial-fraction grading; a billed run on the rows.
+
+## 2026-11-02 (night) — Small steps: replies as small models write them; Instructions lists the pipeline in use
+
+Michele asked to test the new build. Not possible in this cloud session: no Docker for the local STACK-API, IDEMS's and Edinburgh's servers refused by the session's network policy, and no model key. Nothing was run on a real engine or model; the test stays the bench on Michele's machine (TODO).
+
+What could be done without them: the reply readers now take the markup small models add (code fences, `## LABEL` headings, `**LABEL:**`, bullets, backticks, `FEEDBACK (wrong):`, a sentence of prose after `CHECK`, a reason after `FORBID`, `**OK**`, `**ans1:**`), recognising a label without ever changing a content line (Maxima's `**` is its power). New tests through the real assembler and local checks: such replies with no retry, a matrix answer with a partial-score mistake caught by its flag, a numerical answer whose mistake is compared to the same figures. Pipeline › Instructions now lists the pipeline in use's assistants, as the Pipeline page does, so ours reads as before; another one's opens from its address.
+
+## 2026-11-02 (later still) — Several pipelines, ours untouched; the Small steps build, built and tested free
+
+Michele, after the design above: the structure he proposed ("a loop between a Maxima agent and a question-text agent until the two work together, then the rest, asking the Maxima agent for pieces where needed, the GF too; the PRT super simple; an agent for a few basic qtests and a loop with the STACK-API; maybe an overviewer"), "go, do everything, for the choices the recommended; when the author is done we test it and then move to the others". Mid-way: "from now on we will have several pipelines, some default ones we provide and some made by the users", and "the old pipeline is not being modified, right? we are building a new one". Nothing billed; no engine in this session, so nothing has run on a real model or STACK yet.
+
+**Several pipelines (`agents/pipelines.py`, `definitions/pipelines/`).** A pipeline file names its assistants (one pool, `definitions/agents/`), the arrows it adds, and the block that builds a question from a locked plan with that block's settings; ours in `definitions/pipelines/`, a person's own in `my_pipelines/` (`MY_PIPELINES_DIR`, the data folder in the desktop app), never under one of our names, checked when read. The one in use is `PIPELINE`, `standard` when unset. A pipeline wires blocks and assistants that exist: a person's code never runs from one (plan §5.2). The Pipeline page shows the one in use, its own boxes and arrows (`/api/agents`'s `pipeline`); for ours it reads as before.
+
+**Ours is untouched.** Its agents' files, instructions and code are as they were: `_plan_build_and_review` calls `build_question` exactly as before when the block is `author`, and goes through `agents/build_blocks.py` otherwise. The first draft of this change renumbered the students and gave the Planner an arrow to the Maxima author; both were taken back after Michele's question, the arrow moved into the Small steps pipeline file.
+
+**The Small steps build (`agents/small_steps.py`, formats in `agents/small_steps_format.py`).** Michele's shape, with the recommended choices: split by language, not by question part (the Maxima author owns all the Maxima, the text author everything the student reads and shows only variables, `NEED` for what it lacks); the core loop until code's checks and the engine pass on every variant and the text author's reading of three variants says OK (3 rounds); a blind solver on variant 1 (switchable), the Maxima author keeping or fixing its model answer; then the core fixed, additions only; the grading per answer as an answer test or a flag (the project's convention), FOLLOW for follow-through, ALSO RIGHT, FORBID; the PRT written by code in one shape; the test cases written by code (no agent: the model answers, the other correct forms, each mistake on its node, then the observed qtests); the check loop with failures routed by the engine's words, and the overviewer is code, with a diagnostician only for what code can't place. Edits and other answer boxes go to the AI author, and the review is told. Four new agents (`maxima`, `writer`, `solver`, `diagnostician`), their instructions carrying the AI author's hard-won rules that belong to their job (forbidden names, `if then else`, draws to exclude, the grading recipes, the writing style). Defaults: Sonnet for the Maxima author and the diagnostician, Haiku for the text author and the solver: a starting point for the ladder, not a measured floor.
+
+**Measured how:** `tools/author_bench.py --pipeline small_steps` on the same ten plans as ours, with `--models` (every step agent, one build per model: the ladder) and `--step-models agent=model` (one step's floor); cost and calls per agent in `results.json`.
+
+Other options considered: an LLM overviewer (it needs the whole question in its context, which is the Author again, and the Reviewer retired on 2026-07-31); an agent writing the basic qtests (the code already does it from the model answers and named mistakes, and now from the ALSO RIGHT answers); the PRT as AlgEquiv against the model answer only (misses grading by property and follow-through, rules 1.2 and 1.4: the flag keeps one shape and covers both); moving our agents into the pipeline folders (a large change to ours, against Michele's "not modified"); choosing the pipeline on a screen now (after the first measurements).
+
+Tests: `tests/test_small_steps.py` (the whole build with scripted agents and a stand-in engine: the order of the steps, the one-name rule re-asked free, NEED added and never redefining, the reading sent back, the solver's disagreement and KEEP, a failure back to its owner, the diagnostician, stuck, a core that never comes together, a mistake missing its node, the fallback to the AI author, the Author switched off, a revision round; the formats; the pipelines, ours and a person's), the switch in `tests/test_session_loop.py`, the page's pipeline in `tests/test_webapp_agents_page.py`, the bench's dry run in `tests/test_author_bench.py`; the agent lists updated where they are pinned.
+
+## 2026-11-02 (later) — A second pipeline, cut into the smallest checked steps, to find how small a model each piece needs (design only)
+
+Michele: a second pipeline, offered as a default next to ours and to the ones people will define, that splits today's work into the smallest sub-agents possible, "and see in this way how small the model can be". Design only, nothing built, nothing billed: `docs/small_steps_pipeline.md`.
+
+**It reopens a question closed on 2026-07-31, on purpose.** That day the same idea (one sub-agent per question part, to use cheaper models) was turned down by argument: shared context paid N times, a chain that can't run in parallel, drift between parts, and a model floor set by what a program can check, not by the size of the task. None of it was measured. What changed since: most of the checks a small step needs now exist (the build's checks table, the observed qtests that try the model answers and each named mistake, the display check, the students); a local model makes input tokens free, so a small context is about speed, not money; drift between steps can be refused mechanically with a symbol table built by code. So the design keeps the July rule and makes it the cutting rule: **a step is as small as its check allows**, and where a step has no check for what matters (feedback quality, a worked solution's correctness), that is where the floor is reported. Our pipeline stays the default; this one is the measurement.
+
+**The shape.** First slice, the build only, behind today's seam (a locked plan in, a `BuildResult` out): S0 the plan read into a spec, S1 variables, S2 inputs (mostly code), S3 question text, S4 one call per PRT, S5 one call per feedback string, S6 the worked solution, S7 the tests (code), then today's assembly and full check. Each step gets only what it needs, returns one typed piece, is checked in code, and gets its own failures back (twice, then the Planner and the person, as today). The review's six checks (mostly small yes/no questions once code has made the tables) and a router for the Guide's thirty tools come later. The Planner's conversation stays on a large model: it is the judgment the rest transcribes, as July concluded.
+
+**How "how small" is measured.** A bench per step with golden inputs derived from the Author bench's ten cases, so a failure is that step's own; a ladder from Sonnet 5.5 down through Haiku, the open models already in the list, to smaller ones to add; a step's floor is the smallest model passing (proposed) 9 of 10 within one fix. Then end to end with each step on its floor, against ours.
+
+**As a piece** (plan §5.2): `definitions/pipelines/<name>/pipeline.json` read by one runner, `agents/step_pipeline.py`, with each step's instructions in the usual part files; ours described the same way. This is the second pipeline shape the TODO's "declarative orchestrator for the inner build loop" was waiting for.
+
+Other options considered: splitting by question part as in July (the parts' boundaries only sometimes match a check, so the floor would be set by the hardest part); a smaller model for today's single Author (measures one point, not where the judgment is); starting with the Guide (its thirty tools are where small models fail at tool use, but it is the part people talk to, so it comes last). Six decisions wait for Michele (§7 of the document): the first slice, who writes the spec, the ladder and where it runs, the floor's threshold, edits, the name.
 ## 2026-11-02 — The local STACK compiles each question once, as Moodle does
 
 **Why.** Michele: "in Moodle creating the preview is very fast, for us it's slow. Why?" Measured that morning on the local STACK (the same 4.13 build as before):

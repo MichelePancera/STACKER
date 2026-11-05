@@ -94,7 +94,9 @@ def _client(monkeypatch, hint_score):
     def fake_post(url, json, timeout):
         route = url.rsplit("/", 1)[-1]
         if route == "render":
-            return _FakeResponse({"questionrender": "<p>ok</p>", "questionsamplesolutiontext": ""})
+            # As STACK renders it: each box stays `[[input:ansN]]` (agents/display_check.py reads them).
+            return _FakeResponse({"questionrender": "<p>[[input:ans1]]</p><p>[[input:ans10]]</p>",
+                                  "questionsamplesolutiontext": ""})
         if "<testcase>9001</testcase>" in json["questionDefinition"]:
             return _FakeResponse(_reply(hint_score))
         return _FakeResponse({"results": {"1": {"fails": 0, "outcomes": {"1": {"passed": True}}}}})

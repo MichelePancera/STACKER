@@ -170,9 +170,10 @@ def test_only_the_author_and_the_students_are_togglable():
     PROJECT_LOG.md's "Planner-owned per-agent enable/disable" design) is a
     judgement call, not an implementation detail that should drift silently.
     The Reviewer left this set on 2026-07-31 along with the agent itself; the
-    two students joined it on 2026-10-22 (session 3), each with its switch.
+    two students joined it on 2026-10-22 (session 3), each with its switch;
+    Small steps' blind solver on 2026-11-02 (agents/small_steps.py).
     """
-    assert set(TOGGLABLE_AGENTS) == {"orchestrator", "author", "breaker", "student"}
+    assert set(TOGGLABLE_AGENTS) == {"orchestrator", "author", "breaker", "student", "solver"}
 
 
 def test_set_enabled_changes_what_get_returns():

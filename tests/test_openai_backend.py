@@ -962,3 +962,43 @@ def test_a_connection_dropped_mid_stream_is_retried_not_fatal(monkeypatch):
 
     assert response.text == "hello", "the retry restarts the call; the dropped partial text is discarded"
     assert queue == [], "exactly one retry"
+
+
+def test_a_reply_the_provider_ends_with_an_error_is_retried_not_fatal(monkeypatch):
+    """Live 2026-11-04: OpenRouter's "Upstream error from Relace: The model stopped before completing the response" lost a build."""
+    import httpx
+    import openai
+    import agents.backend as backend_module
+    from agents.openai_backend import _sent_mid_reply
+
+    request = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+
+    def stopped_stream():
+        yield SimpleNamespace(
+            choices=[SimpleNamespace(
+                delta=SimpleNamespace(content="par", reasoning_content=None, tool_calls=None),
+                finish_reason=None,
+            )],
+            usage=None,
+        )
+        raise openai.APIError("Upstream error from Relace: The model stopped before completing the response.",
+                              request=request, body={"code": 502})
+
+    queue = [stopped_stream(), iter([_stop_chunk("hello")])]
+
+    class FakeCompletions:
+        def create(self, **kwargs):
+            return queue.pop(0)
+
+    class FakeClient:
+        chat = SimpleNamespace(completions=FakeCompletions())
+
+    monkeypatch.setattr(backend_module, "sleep_unless_stopped", lambda seconds: None)
+    backend = OpenAICompatibleBackend(model="deepseek-v4-pro", effort="high")
+    monkeypatch.setattr(backend, "_get_client", lambda model: FakeClient())
+
+    response = backend.generate(system_prompt="SYS", user_message="hi", agent_label="docs_finder")
+
+    assert response.text == "hello" and queue == [], "one retry, the partial text discarded"
+    refused = openai.BadRequestError("bad", response=httpx.Response(400, request=request), body=None)
+    assert not _sent_mid_reply(refused), "an error with an HTTP status keeps failing loudly"

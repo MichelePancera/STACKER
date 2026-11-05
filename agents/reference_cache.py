@@ -184,7 +184,7 @@ class ReferenceCache:
             if path not in self.current_session_paths:
                 self.current_session_paths.append(path)
 
-    def preamble(self, plan_shown_elsewhere: str = "", pasted_sheets=()) -> str:
+    def preamble(self, plan_shown_elsewhere: str = "", pasted_sheets=(), documents: bool = True) -> str:
         """
         The full context block to prepend to the next agent call's user
         message — key facts first (if any), then session history (if any),
@@ -212,6 +212,11 @@ class ReferenceCache:
         history are replaced by _PLAN_POINTER rather than sent again. The
         Planner passes nothing — the session history is where IT reads the
         plan during a review.
+
+        `documents` False leaves out the reference material (the files read and
+        the Planner's recommendations): with the docs_reader tool on, the
+        reference desk quotes the documentation instead, and no whole page goes
+        to the Author (agents/docs_reader.py, 2026-11-04).
         """
         parts = []
         if self.issue_ref:
@@ -242,6 +247,8 @@ class ReferenceCache:
                 "what's needed — it includes the plan, and any findings, escalations, "
                 "or instructions from earlier in this same session):\n\n" + history
             )
+        if not documents:
+            return "\n\n".join(parts)
         # Full content only for this session's own fetches; anything from an
         # earlier session gets a path-only mention instead — see
         # current_session_paths's own docstring for why (unbounded cost

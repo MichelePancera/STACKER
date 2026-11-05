@@ -1,0 +1,14 @@
+{
+  "title": "Maxima author",
+  "role": "writes all of a question's Maxima: the variables, the model answers, the named mistakes and how each answer is graded (Small steps)",
+  "order": 8,
+  "default": {"model": "claude-sonnet-5-5", "effort": "low"},
+  "xai_only": {"model": "grok-4.6", "effort": "low"},
+  "can_switch_off": false,
+  "placeholders": {"input_types": "the answer boxes this pipeline builds"},
+  "hands_to": [
+    {"to": "writer", "what": "the question variables, and each variable it asks for"},
+    {"to": "solver", "what": "the core, once STACK and the text author agree on it"},
+    {"to": "docs_finder", "what": "a question about STACK's documentation (ASK), with the docs reader on"}
+  ]
+}

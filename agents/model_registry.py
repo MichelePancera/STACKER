@@ -386,6 +386,18 @@ _SPECS = (
         max_output_tokens=64000,
         **_OPENROUTER,
     ),
+    # GLM-5.3 Flash (added 2026-11-03, Michele: the candidate for a small
+    # IDEMS server). MIT (Hugging Face, zai-org/GLM-5.3-Flash, checked that
+    # day); 320B total, 18B active, so about 160 GB at 4 bits: 2-4
+    # data-centre GPUs. Close to GLM-5.3 on code and agent work (OpenRouter's
+    # indexes, 2026-10-28: coding 71.5 vs 74.8, agentic 50.9 vs 53.1).
+    ModelSpec(
+        id="glm-5.3-flash",
+        display_name="GLM-5.3 Flash (open, via OpenRouter)",
+        wire_model_id="z-ai/glm-5.3-flash",
+        max_output_tokens=64000,
+        **_OPENROUTER,
+    ),
     ModelSpec(
         id="deepseek-v4.1-flash",
         display_name="DeepSeek V4.1 Flash (open, via OpenRouter)",

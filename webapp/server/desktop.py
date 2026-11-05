@@ -271,6 +271,8 @@ def create_desktop_app(data_dir: str, key: str, port: int, pages_dir: str = DEFA
     os.environ["MY_RULES_FILE"] = os.path.join(data_dir, "my_rules.md")
     # And their own copies of the assistants' instructions (agents/definitions.py, the Agents page).
     os.environ["MY_AGENTS_DIR"] = os.path.join(data_dir, "my_agents")
+    # And the pipelines they make (agents/pipelines.py).
+    os.environ["MY_PIPELINES_DIR"] = os.path.join(data_dir, "my_pipelines")
     # And their own reference pages (agents/reference_files.py, the Documentation tab).
     os.environ["MY_REFERENCE_DIR"] = os.path.join(data_dir, "my_reference")
     # The batches (agents/batch.py, session 5), kept so a restart loses none.

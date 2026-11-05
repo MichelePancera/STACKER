@@ -63,7 +63,12 @@ _FORMS = (
 _NEAR_MISSES = {
     "radio": (("its first wrong option", "first(mcq_incorrect({tans}))"),
               ("its last wrong option", "last(mcq_incorrect({tans}))")),
-    "checkbox": (("a right option left out", "rest(mcq_correct({tans}))"),
+    # With one right option, leaving it out is a blank answer, which STACK
+    # refuses as a test ("Empty question tests are not permitted!",
+    # 2026-11-02): a wrong option in its place instead.
+    "checkbox": (("a right option left out (a wrong one instead, when only one is right)",
+                  "if length(mcq_correct({tans})) > 1 then rest(mcq_correct({tans})) "
+                  "else [first(mcq_incorrect({tans}))]"),
                  ("a wrong option added", "append(mcq_correct({tans}), [first(mcq_incorrect({tans}))])")),
     # No block([...]) with local variables: a CT:{#...#} recipe can't assign.
     "parsons": (("its last two blocks swapped",
@@ -330,6 +335,11 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
                 continue
         if invalid and attempt.kind == "probe":
             lines.append(f"  {attempt.label}: {shown}: the input refuses it ({'; '.join(invalid)}), not kept")
+            continue
+        if any(all(not value for _, value, _, _ in seed_entered) for seed_entered in entered):
+            # Every answer blank on some variant: STACK refuses that test case and
+            # the whole check fails (2026-11-02, a checkbox with one right option).
+            lines.append(f"  {attempt.label}: {shown}: every answer blank, not kept (STACK refuses an empty test)")
             continue
         if not stable:
             varying = "; ".join(sorted({_describe(o) for o in outcomes}))

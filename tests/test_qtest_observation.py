@@ -186,8 +186,33 @@ def test_a_choice_input_gets_two_wrong_options_tried():
 
 def test_a_checkbox_gets_a_right_option_left_out_and_a_wrong_one_added():
     tried = {a.label: a.inputs[0][1] for a in attempts(_as_type("checkbox"))}
-    assert tried["ans1: a right option left out"] == "rest(mcq_correct(ta1))"
+    # With one right option, leaving it out would be a blank answer: a wrong option instead (2026-11-02).
+    assert tried["ans1: a right option left out (a wrong one instead, when only one is right)"] == (
+        "if length(mcq_correct(ta1)) > 1 then rest(mcq_correct(ta1)) else [first(mcq_incorrect(ta1))]")
     assert tried["ans1: a wrong option added"] == "append(mcq_correct(ta1), [first(mcq_incorrect(ta1))])"
+
+
+class _BlankEngine(_Engine):
+    """Enters the `0` probe as a blank answer, as a checkbox's empty list of options arrives."""
+
+    def test(self, xml):
+        reply, error = super().test(xml)
+        for seed in reply["results"].values():
+            for case in seed["outcomes"].values():
+                if case["inputs"]["ans1"]["inputentered"] == "0":
+                    case["inputs"]["ans1"]["inputentered"] = ""
+                    case["outcomes"] = {}
+        return reply, error
+
+
+def test_an_answer_entered_blank_everywhere_is_not_kept_as_a_test_case():
+    """2026-11-02, local STACK: a kept blank case failed every variant ("Empty question tests are not permitted!")."""
+    observation = observe_qtests(XML, _BlankEngine())
+
+    assert observation.observed and observation.problems == []
+    assert "ans1: 0" not in observation.kept
+    assert "ans1: 0: ans1 = (blank): every answer blank, not kept" in observation.table
+    assert "<value>CT:{#0#}</value>" not in observation.xml
 
 
 def test_a_parsons_answer_gets_its_last_two_blocks_swapped_without_local_variables():

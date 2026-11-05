@@ -381,6 +381,16 @@ export type AgentInstructions = {
   placeholders: Record<string, string>;  // {bank_list} -> "the list of your banks": kept in any edit
   parts: AgentPart[];
 };
+/* The pipeline in use (agents/pipelines.py, 2026-11-02): ours by default; its assistants and arrows are the Pipeline page's. */
+export type PipelineInUse = {
+  name: string;
+  title: string;
+  description: string;
+  ours: boolean;
+  agents: string[];
+  arrows: { from: string; to: string; what: string }[];
+  problem: string;                       // why the one chosen couldn't be used (then this is ours)
+};
 /* A quiz in a bank (agents/quiz.py): on its main, in an open draft (a pull request), or both. */
 export interface QuizDraft { number: number | null; url: string; branch: string }
 export interface QuizListing { stem: string; name: string; on_main: boolean; draft: QuizDraft | null }
@@ -477,7 +487,7 @@ export const api = {
     call<{ number: number; url: string }>("POST", "/api/reports/file", { repo, title, body }),
   closeReport: (repo: string, number: number) => call<{ closed: number }>("POST", "/api/reports/close", { repo, number }),
   /* The assistants' own instructions, part by part; keep your own copy of a part, or go back to the app's. */
-  agents: () => call<{ agents: AgentInstructions[] }>("GET", "/api/agents"),
+  agents: () => call<{ agents: AgentInstructions[]; pipeline: PipelineInUse }>("GET", "/api/agents"),
   saveAgentPart: (agent: string, path: string, text: string, openedAs: string) =>
     call<AgentInstructions>("PUT", `/api/agents/${encodeURIComponent(agent)}/part?path=${encodeURIComponent(path)}`,
       { text, opened_as: openedAs }),

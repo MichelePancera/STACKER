@@ -10,13 +10,15 @@
  *
  * The arrows come from each agent's agent.json (`hands_to`, agents/agent_registry.py): they say
  * how the code passes work along, and are not edited here yet (the editable pipeline, issue #27).
+ * Since 2026-11-02 there are several pipelines (agents/pipelines.py): the page shows the one in
+ * use, its assistants in its own order and only the arrows among them (the server works them out).
  * Layout: an arrow to an agent later in the pipeline's order goes down, to the next row, or round
  * the left when it skips a row; one to an earlier agent goes back up round the right. Each box
  * is put in the row below everything that hands work down to it.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { api, ApiError, type AgentInstructions } from "../api";
+import { api, ApiError, type AgentInstructions, type PipelineInUse } from "../api";
 import { DefaultChip } from "../components/DefaultChip";
 import { BackLink, Button, ErrorCard, Icon, SkeletonRows } from "../components/ui";
 import { useChat, useScreen } from "../chat/useChat";
@@ -48,12 +50,26 @@ const LANE = 18, SKIP_WORDS = 96;
 type Drawn = { d: string; off: boolean; title: string };
 type Words = { x: number; y: number; text: string; align: "center" | "right" };
 
+/* The pipeline's own assistants, in its order, each with the arrows the pipeline has from it. */
+function inPipeline(agents: AgentInstructions[], pipeline: PipelineInUse): AgentInstructions[] {
+  return pipeline.agents.flatMap((name) => {
+    const agent = agents.find((a) => a.agent === name);
+    if (!agent) return [];
+    return [{ ...agent, hands_to: pipeline.arrows.filter((a) => a.from === name).map(({ to, what }) => ({ to, what })) }];
+  });
+}
+
 export function PipelinePage() {
   const [agents, setAgents] = useState<AgentInstructions[] | null>(null);
+  const [pipeline, setPipeline] = useState<PipelineInUse | null>(null);
   const [failure, setFailure] = useState<ApiError | null>(null);
   const assistants = useAssistants();
   const load = useCallback(() => {
-    api.agents().then((r) => { setFailure(null); setAgents(r.agents); }, (e: ApiError) => setFailure(e));
+    api.agents().then((r) => {
+      setFailure(null);
+      setPipeline(r.pipeline);
+      setAgents(inPipeline(r.agents, r.pipeline));
+    }, (e: ApiError) => setFailure(e));
   }, []);
   useEffect(load, [load]);
   // A part changed from the chat changes a box's "yours" count.
@@ -82,6 +98,11 @@ export function PipelinePage() {
               the one place to change them, and new conversations use them.</> : null}
             {" "}A name opens what that assistant is told.
             {assistants.available === false ? <> Their models and thinking efforts are set by this server's .env file.</> : null}</p>
+          {/* Ours says nothing more: the page reads as it always has. */}
+          {pipeline && pipeline.name !== "standard" ? (
+            <p className="muted prose">The pipeline in use: <b>{pipeline.title}</b>. {pipeline.description}</p>
+          ) : null}
+          {pipeline?.problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{pipeline.problem} These are ours.</span></p> : null}
         </div>
       </div>
 

@@ -72,6 +72,7 @@ def test_every_selectable_model_can_actually_be_priced():
     ("qwen3-30b-a3b", model_registry.OPENAI_COMPATIBLE),
     ("qwen3.8-27b", model_registry.OPENAI_COMPATIBLE),
     ("glm-5.3", model_registry.OPENAI_COMPATIBLE),
+    ("glm-5.3-flash", model_registry.OPENAI_COMPATIBLE),
     ("deepseek-v4.1-flash", model_registry.OPENAI_COMPATIBLE),
     ("gpt-oss-120b", model_registry.OPENAI_COMPATIBLE),
     ("kimi-k3.1-pro", model_registry.OPENAI_COMPATIBLE),
@@ -247,6 +248,7 @@ def test_no_anthropic_model_declares_an_affinity_header():
 OPENROUTER_MODELS = {
     "qwen3.8-27b": "qwen/qwen3.8-27b",
     "glm-5.3": "z-ai/glm-5.3",
+    "glm-5.3-flash": "z-ai/glm-5.3-flash",
     "deepseek-v4.1-flash": "deepseek/deepseek-v4.1-flash",
     "gpt-oss-120b": "openai/gpt-oss-120b",
     "kimi-k3.1-pro": "moonshotai/kimi-k3.1-pro",

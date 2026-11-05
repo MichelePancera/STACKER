@@ -69,7 +69,7 @@ unchanged: auto-generated `Answer_Tests/Results/*` tables and navigational
 |---|---|---|
 | `Authoring/Question_blocks/Conditional_blocks.md` | if/elif/else, foreach, define; predicate-evaluation trap. | `block:if/foreach/define` |
 | `Authoring/Question_blocks/Static_blocks.md` | comment/todo/debug/template/quid/entityescape/format. | `block:comment/todo/debug/template/quid/entityescape/jsstring/textdownload/include` |
-| `Authoring/Question_blocks/Dynamic_blocks.md` | reveal/hint/adapt/javascript; reveal-numbered-value trap. | `block:reveal/hint/adapt/adaptbutton/adaptauto/javascript/jsstring/jsxgraph` |
+| `Authoring/Question_blocks/Dynamic_blocks.md` | reveal/hint/adapt/javascript; reveal-numbered-value trap; a box a reveal hides needs allowempty. | `block:reveal/hint/adapt/adaptbutton/adaptauto/javascript/jsstring/jsxgraph` |
 | `Authoring/Question_blocks/Fact_sheets.md` | `[[facts:tag]]` built-in formula sheets + tag list. | `block:facts` |
 
 ## CAS
