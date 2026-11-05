@@ -16,7 +16,9 @@ already have words keep them: a second run only adds.
 import argparse
 import os
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, PROJECT_ROOT)
@@ -57,6 +59,7 @@ def main():
     parser.add_argument("--out", default="", help="where to save (the library's own file by default; a dry run's "
                                                     "goes beside it, so scripted words never reach the real one)")
     parser.add_argument("--no-banks", action="store_true", help="leave the person's banks out")
+    parser.add_argument("--workers", type=int, default=8, help="plan reader calls at once")
     args = parser.parse_args()
     args.out = args.out or (LIBRARY_PATH.replace(".json", ".dry_run.json") if args.dry_run else LIBRARY_PATH)
 
@@ -93,20 +96,24 @@ def main():
         system = agent_prompt("plan_reader")
         spent = 0.0
 
+        lock = threading.Lock()
+
         def ask(message: str) -> str:
             nonlocal spent
             response = backend.generate(system_prompt=system, user_message=message, agent_label="plan_reader",
                                         strip_code_fence=False)
-            spent += response_cost_usd(response) if not args.dry_run else 0.0
+            with lock:
+                spent += response_cost_usd(response) if not args.dry_run else 0.0
             return response.text or ""
 
         chosen = sample(wanted, count)
         by_id = {e.id: i for i, e in enumerate(entries)}
         written = 0
-        for entry in chosen:
-            new = write_words(entry, ask)
-            entries[by_id[entry.id]] = new
-            written += new.words
+        # One call per entry, independent: --workers of them at once (1,400 in a row took hours).
+        with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+            for new in pool.map(lambda entry: write_words(entry, ask), chosen):
+                entries[by_id[new.id]] = new
+                written += new.words
         print(f"Words written for {written} of {len(chosen)}; ${spent:.4f}.")
         if chosen and not args.dry_run:
             print("One message the plan reader got, for checking:\n" + words_message(chosen[0])[:1500])

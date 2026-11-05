@@ -322,7 +322,8 @@ def apply_rows(form: PlanForm, rows: list, who: str, mistakes: str = "replace") 
                     cells = cells[:2] + [" | ".join(cells[2:])]   # a hint with bars in it: |x|
                 score = cells[1] if len(cells) > 1 else "0"
                 if not _is_score(score):
-                    problems.append(f"line {row.line}: a mistake's score is a number from 0 to under 1, not `{score}`")
+                    problems.append(f"line {row.line}: a mistake's score is a number from 0 to 1 (1 for another right "
+                                    f"answer), not `{score}`")
                     continue
                 mistakes_given.setdefault(number, []).append(
                     Mistake(value, _score_text(score), cells[2] if len(cells) > 2 else ""))
@@ -414,7 +415,7 @@ def _is_score(text: str) -> bool:
         value = float(text.strip().rstrip("%")) / (100 if text.strip().endswith("%") else 1)
     except ValueError:
         return False
-    return 0 <= value < 1
+    return 0 <= value <= 1   # 1: another right answer, written otherwise ("also right")
 
 
 def _score_text(text: str) -> str:
@@ -508,7 +509,7 @@ def problems(form: PlanForm, *, silent_marks_allowed: bool = False) -> list:
         for index, mistake in enumerate(part.mistakes, 1):
             if part.answer and _same_text(mistake.expression, part.answer):
                 found.append((f"PART {n} MISTAKES", f"part {n}'s mistake {index} is written as the right answer itself"))
-            if not mistake.hint and not silent:
+            if not mistake.hint and not silent and not _also_right(mistake):
                 found.append((f"PART {n} MISTAKES", f"part {n}'s mistake {index} has no hint: every way to lose "
                                                     f"marks gets one, unless MARKING says `Silent marks: allowed`"))
         # Decimal values and an exact comparison: a right answer rounded by the student is marked wrong (the
@@ -516,6 +517,10 @@ def problems(form: PlanForm, *, silent_marks_allowed: bool = False) -> list:
         if decimals and part.box.lower() in ("numerical", "algebraic") and accept_category(part.accept)[0] in ("equivalent", "same"):
             found.append((f"PART {n} ROUNDING", f"part {n}'s values are decimals but its answer must equal the right one "
                                                 f"exactly: say a tolerance or a rounding, or that exact is meant"))
+        named = _form_named(f"{part.ask} {form.get('GOAL') if len(form.parts) == 1 else ''}")
+        if named and accept_category(part.accept)[0] == "equivalent":
+            found.append((f"PART {n} FORM", f"part {n} asks to {named}, but any equivalent answer counts as right, "
+                                            f"the question's own expression too: should only that form count?"))
         if part.box.lower() in ("boolean", "radio", "dropdown") and names and not form.get("CASES"):
             found.append(("CASES", f"part {n}'s answer is a choice that changes with the values: say how each "
                                    f"answer comes up about equally often"))
@@ -538,6 +543,33 @@ def problems(form: PlanForm, *, silent_marks_allowed: bool = False) -> list:
             seen.add((key, what))
             unique.append((key, what))
     return unique
+
+
+# A task that names the form of its answer (English and Italian, the banks' languages): (pattern, the form).
+_FORM_WORDS = (
+    (r"\bfactori[sz]e|\bfactor\b|\bfattorizz|scomponi in fattori", "factor"),
+    (r"partial fractions?|fratti semplici|decompos|scomponi", "decompose into partial fractions"),
+    (r"complet\w* the square|completa\w* (il )?quadrato|vertex form|forma canonica", "complete the square"),
+    (r"\bexpand|\bsviluppa|\bespandi", "expand"),
+    (r"\bsimplif|\bsemplific", "simplify"),
+    (r"lowest terms|minimi termini|\breduce the fraction|\briduci", "reduce to lowest terms"),
+)
+
+
+def _form_named(text: str) -> str:
+    """The form a part's words ask for ("factor", "complete the square"), or ""."""
+    for pattern, form in _FORM_WORDS:
+        if re.search(pattern, text or "", re.I):
+            return form
+    return ""
+
+
+def _also_right(mistake: Mistake) -> bool:
+    """A row scoring full marks: another right answer, written otherwise."""
+    try:
+        return float(mistake.score) >= 1
+    except ValueError:
+        return False
 
 
 def _same_text(a: str, b: str) -> bool:
@@ -586,6 +618,8 @@ def label(key: str) -> str:
         return f"the value {key.split(' ', 1)[1]}"
     if key.endswith(" ROUNDING"):
         return f"part {key.split()[1]}, how close counts as right"
+    if key.endswith(" FORM"):
+        return f"part {key.split()[1]}, the form of the answer"
     bits = key.split()
     if bits[0] == "PART" and len(bits) > 2:
         what = "mistakes" if bits[2] == "MISTAKES" else LABELS.get(bits[2], bits[2]).lower()
@@ -624,7 +658,8 @@ def render(form: PlanForm, *, mark: str = " *") -> str:
             star = mark if f"PART {part.number} MISTAKES" in picked else ""
             lines.append(f"  - Mistakes with their own feedback:{star}")
             for m in part.mistakes:
-                lines.append(f"    - {m.expression} (scores {m.score})" + (f": {m.hint}" if m.hint else ""))
+                scores = "also right" if _also_right(m) else f"scores {m.score}"
+                lines.append(f"    - {m.expression} ({scores})" + (f": {m.hint}" if m.hint else ""))
     for key in ("MARKING", "SOLUTION", "SOURCE", "LANGUAGES", "REFERENCES", "EXTRA_TESTS"):
         show(key, LABELS[key], form.get(key))
     if picked:
@@ -661,6 +696,9 @@ def to_plan_text(form: PlanForm) -> str:
         if p.feedback:
             lines.append(f"right: {p.feedback}")
         for m in p.mistakes:
+            if _also_right(m):
+                lines.append(f"also right (full marks): `{m.expression}`" + (f", told: {m.hint}" if m.hint else ""))
+                continue
             lines.append(f"mistake `{m.expression}`, scores {m.score}" + (f", hint: {m.hint}" if m.hint else ""))
         if lines:
             feedback.append(f"{head}" + "; ".join(lines))

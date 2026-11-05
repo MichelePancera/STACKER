@@ -22,6 +22,47 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-05 (late evening) — The plan's Maxima tried on the engine, the library given words, and what ours can take
+
+**Why.** Michele: "Fai pure i passi che proponi e inoltre cerca di capire cosa e quanto di quello che stiamo costruendo può essere passato all'altra pipeline." The four steps were the ones the hand reading of the evening's plans called for.
+
+**Built.**
+- **The plan's Maxima checked as the drafter writes it** (`agents/plan_check.py`): each draw read into Maxima from the plan's vocabulary (`integer -5..5, not r1`, `multiple of 5 from 10 to 60`, `3×3 matrix of integers -5..5`, `one of 2, 3, 4, not f2`, Maxima itself); every name a right answer or a mistake uses is drawn, a function, a keyword or a one-letter variable; no words inside an expression; then the local engine on three draws, one render each with every expression in one list: what it refuses (B77's `rand(-3,3)`) and a mistake equal to the answer on every draw. Only the drafter's rows; the teacher's are theirs. Problems go back with the drafter's retry, six at most. On the evening's 20 round-2 plans it named the real slips (B77's `rand(-3,3)`, `PART1`, `x0`, `E2`, `mean5`, words in mistakes) in about 0.1 s a plan. The values group's instruction now lists the draw forms (DRAFT).
+- **A required form, asked** (`PART n FORM`, waivable): a part that asks to factor, decompose into partial fractions, complete the square, expand, simplify or reduce (English and Italian) graded as any equivalent form (B61).
+- **The plan reader's words on the whole library**, on Haiku 5.5 rather than GLM: one-off data, less than half GLM-5.3 Flash's price per token, and not the OpenRouter credit another session was measuring on. 1,282 of 1,402 entries have words; $0.74; 8 calls at once (`--workers`). A trial of 20 first, read: plain, own words, no copy flagged. The e^(kx) integral that found nothing close now finds three near-identical library questions.
+
+**What ours can take** (`docs/small_steps_for_ours.md`, the full table). In short: on the author's side 4 of the 9 code tools are on in ours already, 3 can go with work (`maxima_eval`, `choose_seeds`, `mistake_check`), 2 can't or not yet. On the Planner's side about half of its 2,826 lines works for ours as is (the plan library and its words, the search, the reader of a finished question, the planner bench), a third needs a Planner that writes the form, and the conversation led by code stays Small steps'. **Measured**: the form's checks on the 79 plans ours' Planner agreed in the banks (written as rows by the plan listener on GLM, $0.09) find style, not defects: draws and expressions in words, which a Sonnet author reads fine; none of the teacher-level checks (required form, decimals, a mistake equal to the answer) fired. 16 of the 79 didn't even read as rows. So the plan lint is not proposed for ours. Proposed, in order: similar questions for ours' Planner (the one piece measured to help a Planner); the library's words in the examples search (both pipelines; with #53, which touches the same file); the draft read back as a plan in ours' review; `choose_seeds` (Michele's decision); `maxima_eval` and `mistake_check` for ours' author.
+
+**Measured after** (GLM-5.3 Flash, the teacher on Haiku 5.5, one run a case):
+
+| | Set A, neighbours | Set A, with-own | Set B, neighbours | Set B, with-own |
+|---|---|---|---|---|
+| Before (rounds 2 and 3) | 9/10, 0.885 | 10/10, 0.955 | 8/10, 0.767 | 9/10, 0.842 |
+| Round 4: check, form question, the library's words | **10/10, 0.897** | 10/10, 0.943 | 6/10, 0.713 | 6/10, 0.778 |
+| Round 5: mends to the check | | | **8/10, 0.790** | 7/10, 0.829 |
+
+On set A the library's words made the neighbours help a little for the first time: the original's mistakes in the plan 12 of 26 (9), 3.8 teacher messages (4.1). Read by hand, the slips of the evening are gone in the plans that had them: B67 draws its matrices and names `A*B` as the entrywise mistake, B75's "entrywise" mistake is one, B74's draws read. Round 4's drop on set B was the check's own doing, mended for round 5:
+- told a name was never drawn, the drafter of the parts couldn't add its PARAMETER row (now the parts and mistakes groups may);
+- Maxima was recognised by a few characters, so `if qtype = 3 then "" else r1` and `{a,b,c}` were refused (now by what Maxima reads, with no prose; `∪` still goes back);
+- a mistake scoring 1 was refused where the teacher wanted another right answer (now "also right").
+
+After round 5, also mended:
+- `simp` in `ev(..., simp)` taken for an undrawn name;
+- `Maxima: (m*g)/k` with its label.
+
+The price of the check: the drafter gives up on a group more often (7 times in round 5's ten B conversations), leaving fields for the teacher; on simple questions it costs nothing measurable.
+
+**What stays hard for it**: a part with several boxes (B81, "one part, three boxes x, y, z": the form has one box a part); long systematic rewrites of a big plan (B89, B10). The first is a design choice: the form could allow several boxes in a part.
+
+**Cost**:
+- the plan reader $0.74 (Haiku);
+- the lint of ours' plans $0.09;
+- rounds 4 and 5, 60 conversations, $1.09 estimated (the Planner on GLM about 60%, the teacher the rest).
+
+**Options weighed.** The plan reader on GLM, the model of the measures: dearer per token and on the credit another session was spending, for data built once; Haiku is the smaller cost and is small itself. The engine check as a question to the teacher: no, the teacher doesn't write Maxima, so the drafter fixes its own. Porting the form's checks to ours by converting its prose plans with a small model: measured, not worth it.
+
+**Tests.** `test_plan_check.py` (new: the draw vocabulary, undrawn names, words, the engine's refusal, a mistake equal to the answer, one render a draw, an engine down, the teacher's rows left alone, a choice, EMPTYANSWER); `test_plan_form.py` (the required form); `test_small_planner.py` (the drafter's Maxima sent back).
+
 ## 2026-11-05 (evening) — The small Planner on GLM-5.3 Flash: simple questions planned, the library's help not shown, and the slips code can take
 
 **Why.** Michele: "Fai test con GLM, lo stesso che usiamo per l'author ... e valuta tu come sono i piani finali", with questions almost identical to ones the bank holds (how much that helps) and, where it makes sense, different or more complex ones.

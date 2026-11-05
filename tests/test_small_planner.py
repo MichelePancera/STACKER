@@ -242,3 +242,15 @@ def test_a_yes_to_a_plan_that_can_t_be_built_says_so():
     planner.reply("Yes, build it.")
     assert "can't be built yet" in agents.last("plan_voice")
     assert planner.form.origin.get("GOAL") != PERSON, "an empty goal is nobody's agreement"
+
+
+def test_the_drafter_s_maxima_goes_back_with_what_is_wrong():
+    # The bench, 2026-11-05: names never drawn (x0, PART1) reached the plan; now the drafter's retry names them.
+    planner, agents = _planner(plan_drafter=[
+        ScriptedSmallSteps.DRAFTS["what"], ScriptedSmallSteps.DRAFTS["values"],
+        "PART 1 BOX | algebraic\nPART 1 ACCEPT | any equivalent form\nPART 1 ANSWER | n*x0^(n-1)\nPART 1 FOLLOWS | (none)",
+        ScriptedSmallSteps.DRAFTS["parts"]])
+    planner.start("A question on differentiating a power of x.")
+    retry = [m for label, m in agents.calls if label == "plan_drafter"][3]
+    assert "`x0`" in retry and "never draws" in retry
+    assert planner.form.part(1).answer == "n*x^(n-1)"

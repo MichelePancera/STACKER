@@ -216,7 +216,13 @@ def talk_small(case: dict, bank_name: str, teacher, original: str, model: str, d
     own_id = f"bank:{bank_name}/{case['path']}"
     own_title = case["path"].rsplit("/", 1)[-1].replace("_", " ").lower()
     exclude = None if library == "with-own" else         (lambda entry: entry.id == own_id or entry.title.replace("_", " ").lower() == own_title)
-    planner = SmallPlanner(backends, index=None if library == "off" else index, exclude=exclude)
+    # The local engine checks the drafter's Maxima (agents/plan_check.py), as it will in the app; a dry run has
+    # none, and the names are checked anyway.
+    client = None
+    if not dry_run:
+        from agents.stack_api_client import StackApiClient
+        client = StackApiClient()
+    planner = SmallPlanner(backends, index=None if library == "off" else index, exclude=exclude, client=client)
     teacher_responses = []
     request, response = teacher_turn(teacher, original, [])
     teacher_responses.append(response)

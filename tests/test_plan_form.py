@@ -50,7 +50,7 @@ def test_mistake_rows_replace_the_part_s_list_and_scores_are_checked():
     form, _c, _k = apply_rows(form, read_rows("PART 1 MISTAKE | x | 0.5 | half\nPART 1 MISTAKE | y | 50% | also"), ASSISTANT)
     assert [(m.expression, m.score) for m in form.part(1).mistakes] == [("x", "0.5"), ("y", "0.5")]
     with pytest.raises(ReplyError, match="score"):
-        apply_rows(form, read_rows("PART 1 MISTAKE | x | 1 | full"), ASSISTANT)
+        apply_rows(form, read_rows("PART 1 MISTAKE | x | 1.5 | more than full marks"), ASSISTANT)
 
 
 def test_removing_a_part_moves_the_later_ones_up_and_their_follow_through():
@@ -174,3 +174,23 @@ def test_decimal_values_with_an_exact_answer_are_asked_about():
 def test_rows_code_stored_with_a_bar_inside_a_value_read_back():
     # Round 2 of the bench, 2026-11-05: a library entry's `PART 1 ASK | ... |x| ...` stopped the plan index.
     assert from_rows("PART 1 ASK | find |x| when x = -2").part(1).ask == "find | x | when x = -2"
+
+
+def test_a_task_that_names_its_form_graded_as_any_equivalent_answer_is_asked_about():
+    # The bench, 2026-11-05, B61: "decompose into partial fractions" with any equivalent form, so the question's
+    # own expression would score.
+    form = from_rows("GOAL | g\nPART 1 ASK | Decompose f into partial fractions\nPART 1 BOX | algebraic\n"
+                     "PART 1 ACCEPT | any equivalent form")
+    assert "partial fractions" in dict(problems(form))["PART 1 FORM"]
+    assert "PART 1 FORM" in dict(problems(from_rows(
+        "GOAL | g\nPART 1 ASK | Scomponi in fattori p(x)\nPART 1 BOX | algebraic\nPART 1 ACCEPT | any equivalent form")))
+    assert not problems(from_rows(
+        "GOAL | g\nPART 1 ASK | Factor p(x)\nPART 1 BOX | algebraic\nPART 1 ACCEPT | factored form"))
+
+
+def test_a_row_scoring_full_marks_is_another_right_answer():
+    # Round 4 of the bench, 2026-11-05, B10: the teacher wanted the expanded line to score 1.
+    form, _c, _k = apply_rows(from_rows(ROWS), read_rows("PART 1 MISTAKE | expand(2*x*e^(a*x)+a*x^2*e^(a*x)) | 1"),
+                              PERSON, mistakes="merge")
+    assert not problems(form), "no hint needed for a right answer"
+    assert "(also right)" in render(form) and "also right (full marks)" in to_plan_text(form)

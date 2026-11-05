@@ -34,6 +34,7 @@ from agents.plan_form import (ASKS_MENU, ASSISTANT, BOX_KINDS, PERSON, PlanForm,
                               chosen, label, problems, read_rows, render, to_plan_text, to_rows, unconfirmed)
 from agents.plan_search import PlanIndex, adopt, example_block, proposal_lines
 from agents.castext_tidy import language_problems
+from agents.plan_check import DRAW_FORMS, check as plan_check
 from agents.small_steps_format import ReplyError
 
 AGENTS = ("plan_router", "plan_listener", "plan_drafter", "plan_voice")
@@ -48,20 +49,25 @@ GROUPS = {
              "it needs); KEYWORDS (English words to find similar questions by); PART n ASK for each part (a few "
              "words, never its answer): one part per answer box, one part unless the request needs more."),
     "values": ({"PARAMETER", "CASES"},
-               "a PARAMETER row for each value drawn at random: `PARAMETER a | integer -6..6, not 0` or `PARAMETER p "
-               "| one of 2, 3, 5`. Draw what the question must control (the roots, then expand). CASES: how each "
-               "answer of a yes/no or a choice comes up about equally often, or (none)."),
-    "parts": ({"PART BOX", "PART ACCEPT", "PART ANSWER", "PART FOLLOWS"},
+               "a PARAMETER row for each value drawn at random, written as " + ", ".join(DRAW_FORMS) + "; and a "
+               "row for each value made from them (`PARAMETER b | a^2+1`). Draw what the question must control (the "
+               "roots, then expand). CASES: how each answer of a yes/no or a choice comes up about equally often, "
+               "or (none)."),
+    "parts": ({"PART BOX", "PART ACCEPT", "PART ANSWER", "PART FOLLOWS", "PARAMETER"},
               "for each part: BOX (one of: " + ", ".join(BOX_KINDS) + "); ACCEPT (from the menu below); ANSWER (the "
               "right answer, in Maxima, in the values drawn; none for a choice); FOLLOWS (`part k` when this answer "
               "may use an earlier one's, else (none))."),
-    "mistakes": ({"PART MISTAKE"},
+    "mistakes": ({"PART MISTAKE", "PARAMETER"},
                  "for each part, one or two `PART n MISTAKE | the wrong answer itself, in Maxima | its score | the "
                  "hint`: mistakes students really make here."),
 }
 # The problems a teacher's yes may leave as they are: what the build can do without (the cases to balance, a
 # mistake's hint). The rest (no goal, a part with no box or no right answer) the build needs: asked until fixed.
-WAIVABLE = re.compile(r"^(CASES|PART \d+ (MISTAKES|ROUNDING))$")
+WAIVABLE = re.compile(r"^(CASES|PART \d+ (MISTAKES|ROUNDING|FORM))$")
+# The groups whose Maxima is checked as they are drafted, and how many problems one retry names at most
+# (B74 on the bench had 18: a retry that long is a wall for a small model).
+CHECKED_GROUPS = ("values", "parts", "mistakes")
+MAX_PROBLEMS = 6
 # A change to these (the teacher's) redrafts the groups after them, where nobody decided.
 UPPER_KEYS = ("GOAL",)
 # What code says when a message isn't about the plan.
@@ -90,6 +96,7 @@ class SmallPlanner:
     index: Optional[PlanIndex] = None
     settings: dict = field(default_factory=lambda: {"format_retries": 2, "proposals": 3, "examples": 2})
     exclude: Optional[Callable] = None          # library entries never proposed (the bench's own case)
+    client: object = None                       # the STACK engine, for agents/plan_check.py (None: names only)
     form: PlanForm = field(default_factory=PlanForm)
     transcript: list = field(default_factory=list)   # [{"who": "teacher" | "planner", "text": ...}]
     responses: list = field(default_factory=list)    # every model reply, for the costs
@@ -314,6 +321,10 @@ class SmallPlanner:
             rows = read_rows(reply, allowed=allowed)
             new, changed, _kept = apply_rows(self.form, rows, ASSISTANT)
             wrong = [what for key, what in problems(new) if keys(key) and key in changed]
+            if group in CHECKED_GROUPS:
+                # Its Maxima: names never drawn, words in an expression, what the engine refuses (plan_check).
+                wrong += [what for key, what in plan_check(new, self.client) if keys(key) and key in changed]
+                wrong = wrong[:MAX_PROBLEMS]
             if wrong:
                 raise ReplyError("; ".join(wrong))
             return new
@@ -426,6 +437,6 @@ def _group_keys(group: str) -> Callable[[str], bool]:
         if group == "values":
             return key == "CASES" or key.startswith("PARAMETER ")
         if group == "parts":
-            return bool(re.match(r"^PART \d+ (BOX|ACCEPT|ANSWER|FOLLOWS)$", key))
-        return bool(re.match(r"^PART \d+ MISTAKES$", key))
+            return bool(re.match(r"^PART \d+ (BOX|ACCEPT|ANSWER|FOLLOWS)$", key)) or key.startswith("PARAMETER ")
+        return bool(re.match(r"^PART \d+ MISTAKES$", key)) or key.startswith("PARAMETER ")
     return belongs

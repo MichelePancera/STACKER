@@ -34,7 +34,8 @@ code holds the whole plan.
 Agents: `definitions/agents/plan_{router,listener,drafter,voice,reader}/`. Code:
 `agents/plan_form.py` (the form), `agents/plan_reader.py` (a finished question read into a form, and two
 forms compared), `agents/plan_library.py` and `tools/build_plan_library.py` (the plan library),
-`agents/plan_search.py` (the search), `agents/small_planner.py` (the conversation),
+`agents/plan_search.py` (the search), `agents/plan_check.py` (the drafter's Maxima: draws read into Maxima, names
+never drawn, words in an expression, the engine on three draws), `agents/small_planner.py` (the conversation),
 `tools/planner_bench.py` (the bench). The pipeline file's `"plan": {"block": "small_planner", ...}`
 (`agents/pipelines.py`'s `PLAN_BLOCKS`; ours is `planner`, the default).
 
@@ -77,7 +78,7 @@ and Small steps build from it unchanged.
    plan starts to become clear"): words, the Maxima of its answers and mistakes, and its shape (number
    of parts, boxes, kind of right answer). New proposals are shown.
 4. Code asks next about what is still wrong (`plan_form.problems()`: a box off the list, an ACCEPT off
-   the menu, a mistake without a hint, a choice that varies with no CASES, a value named like a Maxima
+   the menu, a task that names a form graded as any equivalent answer, decimals with an exact answer, a mistake without a hint, a choice that varies with no CASES, a value named like a Maxima
    setting, follow-through from a later part...). A yes to such a question waives it.
 5. Then the whole plan, asking for approval; a yes makes it ready for Build it. A change after that makes
    it not ready again.
@@ -97,7 +98,7 @@ git: other people's content, rebuilt from its sources):
 Code reads every question into its form. From STACK's library it copies no text (Michele chose search
 and inspiration, #52); from our banks it keeps each part's words and the mistakes' feedback. The words
 (GOAL, ASKS, COURSE, CASES, KEYWORDS, each part's ASK, each mistake's hint) are the plan reader's, one
-call per question: `--words 20` on a sample, `--words all`. Not run yet (billed). What code reads, on the
+call per question: `--words 20` on a sample, `--words all`. Written on 2026-11-05 on Haiku 5.5 (1,282 of 1,402, $0.74). What code reads, on the
 1,248: 1,845 parts; what counts as right read for all but 12 (notes boxes, ungraded ones).
 
 ## The bench
@@ -134,10 +135,11 @@ catch (`a#b` as a cross product, an "entrywise product" that isn't one, `rand(-3
 ("decompose into partial fractions") graded as any equivalent form. Next: the plan's answers and mistakes on
 the engine, a required-form question, an undefined-name check, the plan reader's words on the library.
 
+What can go to ours, piece by piece and measured: `docs/small_steps_for_ours.md`.
+
 ## Not yet
 
 - `--build`: the ready plans built by Small steps, end to end (the plans are measured, not yet built from).
-- The plan reader's words on the library (a sample first).
 - The app: the planning session choosing the plan block from the pipeline file; the form in the plan
   editor; buttons for approve and the proposals (`docs/ui_restructure.md`'s rules for a page's states).
 - The review in small steps: the model's part (reading the maths and the feedback for sense, one call per
