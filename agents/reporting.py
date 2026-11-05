@@ -40,7 +40,8 @@ from typing import Optional
 
 from agents import agent_registry
 
-MAIN_REPO = "MichelePancera/stack-agents-michele"
+# The GitHub mirror of the Forgejo repo (2026-11-05): people's own gh files reports there.
+MAIN_REPO = "MichelePancera/STACKER"
 UPSTREAM_REPO = "maths/moodle-qtype_stack"
 REPORT_PROBLEM = "report_problem"
 ISSUE_MODES = ("auto", "ask", "off")

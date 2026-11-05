@@ -279,7 +279,7 @@ Each of these would delete code on our side:
 - `--dry-run` for import;
 - reading the token from an environment variable or file instead of argv in child calls (G9).
 
-REC: offer these as PRs (decision 58). Michele's contact with the STACK core team (memory: Sangwin/IDEMS thread) makes
+REC: offer these as PRs (decision 58). Michele's contact with the STACK core team (memory: the thread with the STACK core team) makes
 this realistic. Until they ship, the driver above is the adapter, isolated in one module.
 
 ---

@@ -3,7 +3,7 @@ title: Genuine numbers and exact zero — checking numbers a student types
 summary: How to grade a cell the student fills with a number (a vector component, a matrix entry, a coefficient) when the PRT tests a property (non-zero, eigenvector, parallel, rank): forbid inf/und at the input, then the shared numcheck block (real_number_p, exactly_zero_p, equal_p, zero_vector_p, parallel_p, exact_rank). Never constantp, radcan alone or a float tolerance. Battery-tested against the STACK-API 2026-10-06.
 covers: [concept:numeric-entry, concept:zero-vector, concept:parallel-vectors, concept:rank, concept:counterexample,
          concept:grading, input-type:matrix, maxima:constantp, maxima:radcan, maxima:rank]
-source: synthesised (Bottacin U16 bank review + a 3-design judged battery on the STACK-API, 2026-10-06 — see PROJECT_LOG.md); the block and its test battery live in bank_tools/numcheck/
+source: synthesised (MOOC U16 bank review + a 3-design judged battery on the STACK-API, 2026-10-06 — see PROJECT_LOG.md); the block and its test battery live in bank_tools/numcheck/
 ---
 
 # Genuine numbers and exact zero — cheat sheet

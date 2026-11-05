@@ -53,9 +53,13 @@ def test_every_file_the_code_reads_from_the_project_is_bundled_or_left_out_on_pu
     assert loose == [], "Add each to packaging/runtime_files.py (RUNTIME_DATA, or NOT_BUNDLED with the reason)"
 
 
+# Made by the build, not kept in git: absent from a fresh checkout like the CI's (its run of 2026-11-04).
+BUILT_BY_THE_BUILD = {"webapp/web/dist", "documentation/site"}
+
+
 def test_what_the_app_carries_exists():
     for item in RUNTIME_DATA:
-        assert os.path.exists(os.path.join(ROOT, item)) or item == "webapp/web/dist", item
+        assert os.path.exists(os.path.join(ROOT, item)) or item in BUILT_BY_THE_BUILD, item
 
 
 def test_the_server_never_loads_a_library_the_build_leaves_out():

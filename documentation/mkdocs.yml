@@ -5,8 +5,8 @@
 # How to write a page: docs/contributors/writing-pages.md.
 site_name: STACK authoring
 site_description: How to use STACK authoring, what its words mean, and how it works.
-repo_url: https://github.com/MichelePancera/stack-agents-michele
-edit_uri: edit/master/documentation/docs/
+repo_url: https://git.idems.international/IDEMSInternational/STACKER
+edit_uri: _edit/master/documentation/docs/
 
 theme:
   name: material

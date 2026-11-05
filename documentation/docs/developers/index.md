@@ -7,13 +7,13 @@ This documentation is for the people using the app. For working on the app itsel
 
 | To... | Read |
 |---|---|
-| Set the project up from scratch | [README.md](https://github.com/MichelePancera/stack-agents-michele/blob/master/README.md) |
-| Learn the rules for working in the repository | [CLAUDE.md](https://github.com/MichelePancera/stack-agents-michele/blob/master/CLAUDE.md) |
-| See how the pipeline works, piece by piece | [docs/pipeline/pipeline_map.md](https://github.com/MichelePancera/stack-agents-michele/blob/master/docs/pipeline/pipeline_map.md) |
-| See the UI, the server and the desktop app | [docs/pipeline/system_map.md](https://github.com/MichelePancera/stack-agents-michele/blob/master/docs/pipeline/system_map.md) |
-| See how the pieces fit together | [docs/architecture.html](https://github.com/MichelePancera/stack-agents-michele/blob/master/docs/architecture.html) |
-| Find why a decision was made | [PROJECT_LOG.md](https://github.com/MichelePancera/stack-agents-michele/blob/master/PROJECT_LOG.md), newest first |
-| Learn the house rules every question follows | [AUTHORING_RULES.md](https://github.com/MichelePancera/stack-agents-michele/blob/master/AUTHORING_RULES.md) |
+| Set the project up from scratch | [README.md](https://git.idems.international/IDEMSInternational/STACKER/src/branch/master/README.md) |
+| Learn the rules for working in the repository | [CLAUDE.md](https://git.idems.international/IDEMSInternational/STACKER/src/branch/master/CLAUDE.md) |
+| See how the pipeline works, piece by piece | [docs/pipeline/pipeline_map.md](https://git.idems.international/IDEMSInternational/STACKER/src/branch/master/docs/pipeline/pipeline_map.md) |
+| See the UI, the server and the desktop app | [docs/pipeline/system_map.md](https://git.idems.international/IDEMSInternational/STACKER/src/branch/master/docs/pipeline/system_map.md) |
+| See how the pieces fit together | [docs/architecture.html](https://git.idems.international/IDEMSInternational/STACKER/src/branch/master/docs/architecture.html) |
+| Find why a decision was made | [PROJECT_LOG.md](https://git.idems.international/IDEMSInternational/STACKER/src/branch/master/PROJECT_LOG.md), newest first |
+| Learn the house rules every question follows | [AUTHORING_RULES.md](https://git.idems.international/IDEMSInternational/STACKER/src/branch/master/AUTHORING_RULES.md) |
 | Change what an assistant is told | `definitions/agents/<agent>/`, one file per part |
 
 ## The tests

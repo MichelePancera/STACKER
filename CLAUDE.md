@@ -1,4 +1,4 @@
-# CLAUDE.md — stack-agents-michele
+# CLAUDE.md — STACKER
 
 A pipeline of AI agents that takes mathematics content and produces
 validated STACK questions in Moodle XML format. Originally built by
@@ -61,6 +61,17 @@ and the browser test's "every page has a way forward" fail otherwise (Michele,
 Nothing is hardcoded to one machine: every environment-specific value lives
 in `.env` (untracked; see `.env.example`).
 
+- **Where the code lives** (since 2026-11-05, log of that day): IDEMS's
+  Forgejo, `IDEMSInternational/STACKER`, is the main repo; issues, PRs and
+  every push go there (its API with `FORGEJO_TOKEN`; `gh` doesn't reach it).
+  A push mirror copies it to `github.com/MichelePancera/STACKER`, where the
+  tests run (Forgejo Actions are off) and the app's reports arrive as issues
+  (`MAIN_REPO`, through people's own `gh`). Nothing is committed or merged on
+  the mirror, since the next push overwrites it: a fix PR the app opens there
+  is applied on Forgejo. The bench's runs are in the private `STACKER-bench`,
+  cloned into `experiments/author_bench/`. The old
+  `MichelePancera/stack-agents-michele` is the private archive of the full
+  history.
 - **Question banks.** Each bank is a separate GitHub repo whose default
   branch is `main`. The pipeline reads and writes questions there through
   real branches and PRs (`agents/question_bank.py`); README step 3 sets one up.
@@ -151,10 +162,12 @@ fails for no real reason gets ignored. So, for anyone changing code here:
   whatever it flags: either a real regression, or a test whose assumption
   is now stale. Never commit past a red test without knowing which.
   A quick check not tied to a change: `python -m pytest -m "not slow" -q`.
-- **On GitHub, the whole suite runs on every pull request and every push to
-  master** (`.github/workflows/tests.yml`, Windows, Python 3.14), above all
-  for the fixes the app proposes to the assistants' instructions on its own
-  (`agents/reporting.py`). A red run there blocks the merge.
+- **On the GitHub mirror, the whole suite runs on every push to master and
+  every pull request** (`.github/workflows/tests.yml`, Windows, Python 3.14),
+  above all for the fixes the app proposes to the assistants' instructions
+  on its own (`agents/reporting.py`). A red run on such a PR means it is not
+  applied. A PR on Forgejo gets no run: the full suite runs locally before
+  it is merged.
 - **The full suite is the exception**: when a change touches shared
   infrastructure (`tests/conftest.py`, `agents/backend*.py`,
   `agents/question_bank.py`, `agents/question_model.py`, or anything

@@ -22,6 +22,35 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-05 — Moved in: STACKER on IDEMS's Forgejo, its mirror on GitHub, small steps and the bench along
+
+**Why.** Yesterday's decision (option A): IDEMS's Forgejo is the main repo, with a push mirror to GitHub so the app's reports and the Windows tests keep working. The name is a working one (Michele: "per ora chiamiamolo STACKER ma lo cambieremo", not stack-agents-michele). Michele also wanted all his work on Forgejo, small steps included ("so all of the work that I've been doing sits on Forgejo").
+
+**Where things are now:**
+- **`IDEMSInternational/STACKER` on Forgejo**, private until Michele's separate yes to go public. Its history starts fresh: one commit (`90aa4f2`) holding the files of yesterday's cleaned `c7a52a8`. The old history holds the removed questions, the old run logs, the names and the 2026-10-14 wording. Rewriting it (git filter-repo) would have changed every commit code and the codes cited in files. The full history stays in the private GitHub repo `MichelePancera/stack-agents-michele`, the archive. It keeps its name and stays open, because the apps already installed still file their reports there.
+- **The 51 GitHub issues and PRs**, copied in order so their numbers stay the same (Forgejo numbers issues and PRs in one sequence), so every "#47" in the code and the log still points to the right one. Names became roles, as in the files. No @-mentions. Each one starts with a line saying where and when it was opened. The 41 comments came too, and each item's open or closed state matches GitHub's. The blind team's tester names (ana, cai, dee, Ben) are pseudonyms and stay.
+- **The mirror**, `github.com/MichelePancera/STACKER`: Forgejo pushes to it on every push and every 8 hours, with a GitHub token that reaches only that repo. The tests run there (Forgejo Actions are off: no Windows runner). The app's reports arrive there as issues (`MAIN_REPO` in `agents/reporting.py`). Nothing is committed or merged there, since the next push would overwrite it. `CLAUDE.md` says so.
+- **Small steps**, as one commit on the branch `small-steps` (`c27e5f7`). It holds the 36 commits of 2026-11-02 to 11-04, plus the evening of 11-04's unfinished changes, committed as found. Master's four newer commits were merged in. Three files conflicted: `.gitignore` and `CLAUDE.md` kept both sides, and the log took both sets of entries in date order. "Santiago" became "a colleague" in three files. The 37 original commits are in the archive, branch `ccr-a4bd3737-w74ld8`.
+- **The bench's runs**, in the private `IDEMSInternational/STACKER-bench`, cloned into `experiments/author_bench/`: 73 runs (2026-10-21 to 11-04), plus 105 console logs that had never been tracked. Michele: "I still want small steps to have reference in order to understand how good or bad the new results are". The runs are the questions the models built from the banks' plans, so they can't be public. One empty run folder (`20261102_151940`) wasn't stored, because git keeps no empty folders.
+
+**Fixed on the way:**
+- The mirror's first test run failed on one test: `test_what_the_app_carries_exists` wanted `documentation/site`. That is the built help, which is not in git, so it exists only where the help was built. The test now treats it as it already treated `webapp/web/dist` (`BUILT_BY_THE_BUILD`). It was checked with the folder there and with it hidden, as on GitHub.
+- Yesterday's entry listed which person each role stood for, which undid the roles. It now names the roles only. Two more names turned up: a cheat sheet's source line (now "MOOC U16") and one mention of private correspondence in `docs/webapp/tech_sync_addendum.md`.
+- The README, the help's links and edit button, and `CLAUDE.md` point to Forgejo.
+
+**Considered:**
+- *Replaying small steps' 36 commits one by one:* not done. Each would have repeated the same conflicts and needed its own message checked for names. One commit matches master's fresh start, and the archive keeps the 36.
+- *For the bench:* only the scores (`results.json`, `report.md`) in the public repo; or the runs kept on this computer only. The scores alone were not enough: their failure texts quote pieces of the questions. And on this computer alone, nothing would be backed up or shared.
+- *The Forgejo token's scope:* Michele chose all permissions over a short list. A leak would also reach the org's membership and his account, while writes still wait for his yes.
+
+**Still open:**
+- Making STACKER and its mirror public (Michele's separate yes).
+- Colleagues on Forgejo.
+- The help on Forgejo's pages.
+- The final name.
+- `review_resolution.md` still sums up the security findings.
+- One bench case points to a bank folder named after a colleague (`Tests/lines_intersection_for_santiago`). It must match the bank, so it stays unless the folder is renamed there.
+
 ## 2026-11-04 — Ready to go public: the questions, the tax notes and other people's names come out
 
 **Why.** Michele: this repo moves to IDEMS's Forgejo and becomes public. Forgejo is the main repo, with a push mirror to GitHub so the reports and the Windows CI keep working there ("facciamo la A"). First: "cerca cose personali o che comunque non dovrebbero essere pubblicate". The move itself waits for the other session at work to finish.
@@ -32,16 +61,9 @@ The orchestration layer (which agent runs after which, how state flows between a
 - **Questions out.** These are the retrieval snapshot in `archive/evaluation/retrieval/snapshot/` (bank questions and their logs; its scripts and README stay), the bench results in `experiments/author_bench/`, and the 99 `experiments/*.xml` run outputs. Some questions are used in real quizzes, so publishing them would publish the answers. `.gitignore` now stops both from being tracked again; until now they were tracked on purpose, as kept results. `reference/examples/` stays (Michele).
 - **Tax notes out.** `docs/webapp/check_tax_terms.md` goes, and so do the lines in `checklist.md`, `attack_cost.md` and `review_resolution.md` about Michele's own regime (forfettario, INPS, employment income, and the 20-27% estimate built on it). They were the "still open" of 2026-10-14. The app is IDEMS's now, so the seller's tax is for IDEMS's accountant. The general tax, copyright and terms material stays.
 - **The two security reviews out** (`attack_sec-secrets.md`, `attack_sec-injection.md`): they list the weak points of a server we have yet to build. `review_resolution.md` still sums up their findings.
-- **Names become roles** in 33 files:
-  - Ian → IDEMS;
-  - David → an IDEMS colleague;
-  - Santiago → a colleague;
-  - Ben Davies → an earlier STACK-agents project;
-  - Chris Sangwin, in private emails and calls → a STACK developer; Sangwin stays where a published work is cited;
-  - Georg → a colleague;
-  - Bottacin → MOOC (the bank and its folders).
+- **Names become roles** in 33 files. Other people are named by their role: IDEMS, "an IDEMS colleague", "a colleague", "a STACK developer" (for private emails and calls; a published work is still cited by its author), "an earlier STACK-agents project". A bank named after a person is now "MOOC" (the bank and its folders). Which person each role stands for is written nowhere here (fixed on 2026-11-05: this list first named them); the original wording stays in the private archive.
 
-  Michele's own name stays: he makes the decisions, and the rules cite them that way. A script made the changes, and every line it changed, beyond the plain renames, was read. One fix came out of that: Santiago the city, in a textbook dataset in the mockup, was put back.
+  Michele's own name stays: he makes the decisions, and the rules cite them that way. A script made the changes, and every line it changed, beyond the plain renames, was read. One fix came out of that: a city in a textbook dataset in the mockup, which the script took for a person, was put back.
 - **`CLAUDE.md`** now gives Michele's IDEMS address instead of his Gmail.
 - **No licence for now** (Michele: "let's go without for the moment"). A public repo without one stays all rights reserved.
 

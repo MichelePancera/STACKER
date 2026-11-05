@@ -1,4 +1,9 @@
-# stack-agents-michele
+# STACKER
+
+The code lives on IDEMS's Forgejo: <https://git.idems.international/IDEMSInternational/STACKER>.
+[github.com/MichelePancera/STACKER](https://github.com/MichelePancera/STACKER) is a mirror of it:
+the tests run there, and the problems the app reports arrive there as issues. Every change is made
+on Forgejo. (STACKER is a working name.)
 
 A question-bank management system for STACK (Moodle math question type) questions, built around a multi-agent authoring loop (Concierge/Planner/Retriever/Author). This is also a vehicle for Michele to learn how multi-agent systems work, so it's being built incrementally, with small, disposable experiments before anything becomes "the real pipeline."
 
@@ -105,8 +110,8 @@ All git/GitHub operations in this codebase shell out to `git`/`gh` directly (see
 ### 2. Clone this repo and install Python dependencies
 
 ```
-git clone <this-repo-url>
-cd stack-agents-michele
+git clone https://git.idems.international/IDEMSInternational/STACKER.git
+cd STACKER
 ```
 
 A virtual environment is recommended (both `venv/` and `.venv/` are already gitignored):
@@ -152,7 +157,7 @@ Everyone with push access shares the same `main` and works through the same PR f
 
 #### Option B: create your own, separate bank
 
-If you want full independence instead — your own bank nobody else touches. From a directory **outside** this repo (a sibling folder is ideal — never nest it inside `stack-agents-michele`, which would leave it inside the wrong git repo):
+If you want full independence instead — your own bank nobody else touches. From a directory **outside** this repo (a sibling folder is ideal — never nest it inside `STACKER`, which would leave it inside the wrong git repo):
 
 ```
 gh repo create my-stack-questions --private --add-readme --clone
@@ -389,7 +394,7 @@ and open `http://127.0.0.1:5173`. Keep it on this machine: `npm run dev -- --hos
 
 **This is now the preferred way to run the app**: the web app, started from PowerShell. The terminal pipeline and the Streamlit dev UI above still work, as developers' tools.
 
-The same steps as above, typed into PowerShell from the repo root (`cd C:\path\to\stack-agents-michele`). Steps 1–6 must be done first.
+The same steps as above, typed into PowerShell from the repo root (`cd C:\path\to\STACKER`). Steps 1–6 must be done first.
 
 Once per computer: Windows refuses to run downloaded scripts by default, and both the virtual environment's `Activate.ps1` and `npm` are such scripts ("running scripts is disabled on this system"). Allow them for your own user:
 
