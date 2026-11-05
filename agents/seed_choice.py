@@ -478,3 +478,70 @@ def _number(value: Optional[float]) -> str:
 def _cut(text: str, limit: int = 160) -> str:
     text = " ".join(str(text).split())
     return text if len(text) <= limit else text[:limit - 1].rstrip() + "…"
+
+
+# --- The last resort: choosing the variants, marked in the question ---------------------------------
+# Michele, 2026-11-05: leaving out the variants that don't work "funziona, però significa che non scriviamo un
+# buon codice, quindi deve essere proprio un'ultima spiaggia e probabilmente deve essere segnalata nella
+# domanda". So the build first sends the failing draws to the Maxima author to fix; only when they fail again,
+# or on the check's last round, does code deploy the good variants, and the question says so in a STACK todo
+# block: never shown to students, flagged by STACK's bulk tester, listed on its question dashboard
+# (doc/en/Authoring/Question_blocks/Static_blocks.md).
+TODO_TAG = "variants-chosen-by-code"
+# DRAFT for Michele: what the Maxima author is told the first time some draws break the question.
+DRAWS_TO_FIX = ("Change the draws so that every draw works: code chooses the variants students see only as a "
+                "last resort, and then marks the question for a person.")
+# DRAFT for Michele: the todo a person reads in the question text when code had to choose the variants.
+TODO_TEXT = ("Code deployed only seeds {kept}: on {failing} of {tried} draws tried a test failed ({why}). Fix the "
+             "random draws so that every draw works, then remove this note and the fixed seeds.")
+
+
+def failing_draws(choice: SeedChoice) -> dict:
+    """seed -> why, for the draws where a test fails: not the ones left out as repeats or as not needed."""
+    return {seed: why for seed, why in choice.dropped.items()
+            if not why.startswith(("not needed", "not tried", "same question note"))}
+
+
+def _reasons(failing: dict, shown: int = 3) -> str:
+    """The failing draws' reasons, the commonest first, each with how many draws it covers."""
+    counts = {}
+    for why in failing.values():
+        counts[why] = counts.get(why, 0) + 1
+    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:shown]
+    return "; ".join(f"{why} ({count} draw{'s' if count != 1 else ''})" for why, count in ranked)
+
+
+def draws_to_fix(choice: SeedChoice) -> list:
+    """What the Maxima author is told about the failing draws, before code would choose: the counts and the ask."""
+    failing = failing_draws(choice)
+    tried = len(choice.kept) + len([why for why in choice.dropped.values() if not why.startswith("not tried")])
+    return [f"On {len(failing)} of {tried} draws tried a test case fails: {_reasons(failing)}.", DRAWS_TO_FIX]
+
+
+def todo_text(choice: SeedChoice) -> str:
+    """The todo's words: plain text, nothing CASText would read as a tag or an injection."""
+    failing = failing_draws(choice)
+    tried = len(choice.kept) + len([why for why in choice.dropped.values() if not why.startswith("not tried")])
+    text = TODO_TEXT.format(kept=", ".join(map(str, choice.kept)), failing=len(failing), tried=tried,
+                            why=_reasons(failing, shown=2))
+    return re.sub(r"[\[\]{}@#<>]", "", text)
+
+
+def with_todo(xml: str, text: str) -> str:
+    """The question with `text` in a todo block at the end of its question text (a CDATA one, or escaped)."""
+    block = f'<p>[[todo tags="{TODO_TAG}"]]{text}[[/todo]]</p>'
+    cdata = re.compile(r"(<questiontext\b[^>]*>\s*<text>\s*<!\[CDATA\[)(.*?)(\]\]>)", re.S)
+    if cdata.search(xml):
+        return cdata.sub(lambda m: m.group(1) + m.group(2) + block + m.group(3), xml, count=1)
+    plain = re.compile(r"(<questiontext\b[^>]*>\s*<text>)(.*?)(</text>)", re.S)
+    escaped = block.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return plain.sub(lambda m: m.group(1) + m.group(2) + escaped + m.group(3), xml, count=1)
+
+
+def fields_with_todo(fields_text: str, text: str) -> str:
+    """The fields view with the same todo at the end of its QUESTIONTEXT section."""
+    block = f'<p>[[todo tags="{TODO_TAG}"]]{text}[[/todo]]</p>'
+    match = re.search(r"^QUESTIONTEXT:\s*\n(.*?)(?=\n\n[A-Z][A-Z]+(?: [\w.]+)?:\s*\n|\Z)", fields_text or "", re.S | re.M)
+    if not match:
+        return fields_text
+    return fields_text[:match.end(1)] + "\n" + block + fields_text[match.end(1):]

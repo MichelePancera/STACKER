@@ -62,6 +62,10 @@ BUILD_BLOCKS = {
         "sheet": ("flag", False),
         # Gradings asked at once for each answer box, the one with the fewest failing tests kept (2026-11-03).
         "grading_candidates": ("int", 1),
+        # The bench's Maxima measure (2026-11-05, tools/author_bench.py --core-only): the build ends once the
+        # core (the Maxima author's variables, answers and mistakes, with the text author's question text) is
+        # accepted, so models are compared on the Maxima author's step alone, at a fraction of a build's cost.
+        "stop_after_core": ("flag", False),
     },
 }
 

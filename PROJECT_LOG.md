@@ -22,6 +22,24 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-05 (after the measure) — A teacher who never sees the question, variants chosen only as a marked last resort, STACK's Maxima always in view, and small models to try
+
+**Why.** Michele, on the first measure: "L'insegnante non deve vedere la domanda. Deve simulare un vero insegnante" (the 48% → 88% was with the bank's finished question in its view: an upper bound); "Possiamo dare alla pipeline più potere decisionale di disegno?"; leaving the bad variants out "funziona, però significa che non scriviamo un buon codice, quindi deve essere proprio un'ultima spiaggia e probabilmente deve essere segnalata nella domanda"; and on the Maxima failures: "mi chiedo se non stiamo usando un modello piccolo sbagliato ... e inoltre bisogna anche assicurarsi che questo modello sia a conoscenza delle differenze fra Maxima Standard e Maxima Stack".
+
+**What changed.**
+- **The simulated teacher** (`tools/author_bench.py`, `tools/author_bench/simulated_user.md`, draft) sees the plan, the draft built so far and where the build got stuck, never the bank's question. Seeing only what the pipeline sees, the same prompt run by the pipeline's own small model is the pipeline's designer: the design power Michele asked about, without a larger model. Two runs of the same rounds compare them: the teacher on GLM-5.3, the designer on GLM-5.3 Flash.
+- **Choosing the variants is a last resort** (`agents/seed_choice.py`, `agents/small_steps.py`): the first time some draws break the question, the counts go to the Maxima author to fix its draws and nothing is deployed; only when they fail again, or on the check's last round, does code deploy the good variants, and then the question text carries `[[todo tags="variants-chosen-by-code"]]...[[/todo]]` saying which seeds and why. STACK's docs (Question_blocks/Static_blocks.md): never shown to students, flagged as an error by the bulk tester, listed on the STACK question dashboard (our issue #10). Leaving out repeats alone hides no fault and stays unmarked. Drafts for Michele: `DRAWS_TO_FIX`, `TODO_TEXT`.
+- **STACK's Maxima deltas always reach the Maxima author** (`ALWAYS_SHEETS` in `agents/small_steps.py`): `CAS/Maxima_background.md` (only what STACK changes, adds or forbids: `rand` not `random`, no `kill` or `define`, `plot` not `plot2d`, `safe_op`, sequences...), whole, in its system tail, with the desk on or off; about 800 tokens.
+- **Small models to measure on Maxima.** Our registry says GLM-5.3 Flash is 320B in all (18B active, about 160 GB at 4 bits): small per token, not small to host. Added through OpenRouter, each 20-31B in all, so one GPU holds it: Qwen3 Coder 30B-A3B, Gemma 4 31B, gpt-oss-20b, Mistral Small 3.2 24B (Qwen3.8 27B was already in); licences to check before self-hosting. A block setting `stop_after_core` (bench: `--settings stop_after_core=true`, with `--step-models maxima=<model>`) ends a build once the core is accepted, so models are compared on the Maxima author's step alone, where builds die, at a fraction of a build's cost.
+
+**Other options considered.**
+- *Keeping the original in the teacher's view and discounting its numbers:* no way to know by how much; the honest simulation is what a teacher sees.
+- *Removing the seed choice altogether:* it found real defects in the baseline's passes; as a marked last resort it keeps that value without hiding draws written badly.
+- *A note for the review only, instead of the todo:* the review is gone once the question is in the bank; the todo travels with the question, where STACK's own tools find it.
+- *Pasting STACK's Maxima sheets for every agent:* the text author writes no Maxima.
+
+**Not measured yet** (two proposals for Michele): the rounds with the teacher that doesn't see the question and with the pipeline's own designer (varied set, the failed builds only); the Maxima author on the small models (core only).
+
 ## 2026-11-05 (late night) — The first measure: two rounds with a teacher take Small steps from 48% to 88%, and the chosen variants find defects in the baseline's passes
 
 **Why.** Michele: "vai con i test con i costi che dicevamo e le tue rec": a trial on one case, then the varied set (10 cases never used for mending) × 4 runs, every step on GLM-5.3 Flash, in two arms run side by side the same afternoon: A with every tool of the day on and two rounds with a simulated teacher (GLM-5.3), B with the new tools off (the 2026-11-04 "documentation only" configuration on today's code). Budget: what was left on OpenRouter, $7.80.

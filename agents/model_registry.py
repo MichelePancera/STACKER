@@ -415,6 +415,43 @@ _SPECS = (
         max_output_tokens=32000,
         **_OPENROUTER,
     ),
+    # --- Small models that fit one GPU (added 2026-11-05) -----------------
+    # Michele, after the first Small-steps measure: "mi chiedo se non stiamo
+    # usando un modello piccolo sbagliato ... altri modelli piccoli, più o meno
+    # della dimensione di GLM, o magari anche più piccoli, che con Maxima sono
+    # forti". GLM-5.3 Flash is 320B in all (18B active); these are 20-31B in
+    # all, so one GPU can hold them at 4 bits: candidates for the Maxima
+    # author's measure (tools/author_bench.py --step-models maxima=...,
+    # --settings stop_after_core=true). Their licences are not checked yet:
+    # to check on Hugging Face before any is self-hosted.
+    ModelSpec(
+        id="qwen3-coder-30b-a3b",
+        display_name="Qwen3 Coder 30B-A3B (open, via OpenRouter)",
+        wire_model_id="qwen/qwen3-coder-30b-a3b-instruct",
+        max_output_tokens=32000,
+        **_OPENROUTER,
+    ),
+    ModelSpec(
+        id="gemma-4-31b",
+        display_name="Gemma 4 31B (open weights, via OpenRouter)",
+        wire_model_id="google/gemma-4-31b-it",
+        max_output_tokens=32000,
+        **_OPENROUTER,
+    ),
+    ModelSpec(
+        id="gpt-oss-20b",
+        display_name="gpt-oss-20b (open, via OpenRouter)",
+        wire_model_id="openai/gpt-oss-20b",
+        max_output_tokens=32000,
+        **_OPENROUTER,
+    ),
+    ModelSpec(
+        id="mistral-small-3.2-24b",
+        display_name="Mistral Small 3.2 24B (open, via OpenRouter)",
+        wire_model_id="mistralai/mistral-small-3.2-24b-instruct",
+        max_output_tokens=32000,
+        **_OPENROUTER,
+    ),
 )
 
 _BY_ID = {spec.id: spec for spec in _SPECS}

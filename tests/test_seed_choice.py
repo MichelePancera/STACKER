@@ -302,3 +302,24 @@ def test_tests_that_did_not_run_are_never_a_pass():
     choice = choose_seeds_40(QUESTION, Skipped())
     assert choice.xml is None
     assert "did not run the test cases: Missing alt text" in choice.problems[0]
+
+
+def test_the_todo_goes_at_the_end_of_the_question_text_in_the_xml_and_the_fields():
+    """The last resort is marked where STACK's tools see it: a todo block, never shown to students."""
+    from agents.seed_choice import TODO_TAG, fields_with_todo, with_todo
+    xml = '<questiontext format="html"><text><![CDATA[<p>Find {@a@}.</p>]]></text></questiontext>'
+    assert with_todo(xml, "Fix the draws.") == ('<questiontext format="html"><text><![CDATA[<p>Find {@a@}.</p>'
+                                              f'<p>[[todo tags="{TODO_TAG}"]]Fix the draws.[[/todo]]</p>]]></text></questiontext>')
+    fields = "QUESTIONTEXT:\n<p>Find {@a@}.</p>\n\nQUESTIONVARIABLES:\na: 2;\n"
+    assert fields_with_todo(fields, "Fix the draws.") == (
+        f'QUESTIONTEXT:\n<p>Find {{@a@}}.</p>\n<p>[[todo tags="{TODO_TAG}"]]Fix the draws.[[/todo]]</p>\n\n'
+        "QUESTIONVARIABLES:\na: 2;\n")
+
+
+def test_the_todo_text_holds_nothing_castext_would_read():
+    from agents.seed_choice import SeedChoice, todo_text
+    choice = SeedChoice(xml="x", kept=[2, 3], dropped={1: "the mistake m1_1 ends on node 0 of prt_ans1: {@x@} [[y]]",
+                                                       4: "same question note as seed 3"})
+    text = todo_text(choice)
+    assert "Code deployed only seeds 2, 3: on 1 of 4 draws tried a test failed" in text
+    assert not any(ch in text for ch in "[]{}@#<>")

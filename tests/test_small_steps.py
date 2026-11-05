@@ -1582,7 +1582,11 @@ def test_with_the_docs_reader_each_author_starts_with_the_question_s_quoted_docu
         call = steps.asked(label, ask)[0]
         assert f"STACK'S DOCUMENTATION FOR THIS (quoted from it):\n=== {REVEAL_SHEET} ===\n{REVEAL_LINE}" in call["user_message"]
         assert call["user_message"].endswith(ASK_OFFER), "the authors may ask"
-        assert not call["system_prompt_tail"], "no whole sheet besides the quotes (the same in both pipelines)"
+        # No whole sheet besides the quotes (the same in both pipelines), but STACK's Maxima deltas for the Maxima
+        # author (Michele, 2026-11-05: it must know how STACK's Maxima differs from the standard one).
+        tail = call["system_prompt_tail"] or ""
+        assert ("===== CAS/Maxima_background.md =====" in tail) == (label == "maxima")
+        assert tail.count("=====") == (2 if label == "maxima" else 0), "that sheet only"
     assert all(ASK_OFFER not in call["user_message"] for call in steps.asked("solver")), "a blind student reads no docs"
     # Michele, 2026-11-04: the lookup at the start, once, for the whole question (a lookup per job made 28
     # finder calls a build).
@@ -1845,6 +1849,11 @@ class _Chooser:
         from agents.seed_choice import SeedChoice, with_deployed_seeds
         self.given.append(xml)
         plan = self.plans.pop(0) if self.plans else "good"
+        if plan == "clean":
+            # Only repeats left out: no draw breaks the question, so nothing is hidden by leaving them out.
+            return SeedChoice(xml=with_deployed_seeds(xml, CHOSEN), kept=list(CHOSEN), dropped={
+                4: "same question note as seed 3", 12: "not needed: the first 10 good variants are kept",
+                16: "not tried: 10 good variants came before it"})
         if plan == "good":
             return SeedChoice(xml=with_deployed_seeds(xml, CHOSEN), kept=list(CHOSEN), dropped={
                 1: "the mistake m1_1 ends on node 0 of prt_ans1: it equals the answer under AlgEquiv",
@@ -1869,8 +1878,8 @@ class _Chooser:
                           problems=problems, draw_problems=list(problems))
 
 
-def test_with_choose_seeds_the_question_stored_keeps_exactly_the_chosen_variants(monkeypatch):
-    chooser = _Chooser("good")
+def test_with_choose_seeds_repeats_alone_are_left_out_at_once_and_unmarked(monkeypatch):
+    chooser = _Chooser("clean")
     monkeypatch.setattr("agents.small_steps.choose_seeds", chooser)
     stack = FakeStack()
     result, _ = _build(Steps(), stack, settings=SEEDS)
@@ -1880,13 +1889,42 @@ def test_with_choose_seeds_the_question_stored_keeps_exactly_the_chosen_variants
         "once, on the finished question with its test cases; never on a core"
     assert _seeds_of(result.final_xml) == CHOSEN
     assert _seeds_of(stack.checked[-1]) == CHOSEN, "the check after it runs on the chosen seeds, not 1..10"
-    assert "The variants students see: code tried 8 draws and deployed seeds 2, 3, 5, 7, 11" in result.deviations
-    assert "seed 1: the mistake m1_1 ends on node 0" in result.deviations and "seed 4: same question note" in result.deviations
+    assert "The variants students see: code tried 7 draws and deployed seeds 2, 3, 5, 7, 11" in result.deviations
+    assert "seed 4: same question note" in result.deviations
     assert "not needed" not in result.deviations and "not tried" not in result.deviations
-    assert "code chose the variants students see on 8 draws" in result.deviations
+    assert "[[todo" not in result.final_xml, "repeats hide no fault: no todo"
+
+
+def test_failing_draws_go_to_the_maxima_author_first_and_code_chooses_only_as_a_marked_last_resort(monkeypatch):
+    """
+    Michele, 2026-11-05: leaving the bad variants out "funziona, però significa che non scriviamo un buon
+    codice, quindi deve essere proprio un'ultima spiaggia e probabilmente deve essere segnalata nella domanda".
+    """
+    from agents.seed_choice import DRAWS_TO_FIX, TODO_TAG
+    chooser = _Chooser("good", "good")
+    monkeypatch.setattr("agents.small_steps.choose_seeds", chooser)
+    steps = Steps()
+    result, _ = _build(steps, settings=SEEDS)
+
+    assert result.succeeded and len(chooser.given) == 2
+    fix = steps.asked("maxima", "core")[-1]["user_message"]
+    assert DRAWS_TO_FIX in fix and "the mistake m1_1 ends on node 0" in fix, "first: the author fixes its draws"
+    assert _seeds_of(result.final_xml) == CHOSEN, "then, the draws failing again: code's last resort"
+    assert f'[[todo tags="{TODO_TAG}"]]Code deployed only seeds 2, 3, 5, 7, 11' in result.final_xml
+    assert f'[[todo tags="{TODO_TAG}"]]' in result.final_fields, "in the fields stored too"
+    assert "A last resort: the question says so in a todo for a person." in result.deviations
+
+
+def test_failing_draws_on_the_last_round_are_left_out_and_marked_at_once(monkeypatch):
+    from agents.seed_choice import TODO_TAG
+    monkeypatch.setattr("agents.small_steps.choose_seeds", _Chooser("good"))
+    result, _ = _build(Steps(), settings={**SEEDS, "check_rounds": 1})
+    assert result.succeeded and _seeds_of(result.final_xml) == CHOSEN
+    assert f'[[todo tags="{TODO_TAG}"]]' in result.final_xml
 
 
 def test_with_too_few_good_variants_the_counts_go_to_the_maxima_author(monkeypatch):
+    from agents.seed_choice import TODO_TAG
     from agents.small_steps import EXCLUDE_DRAWS
     chooser = _Chooser("too few", "good")
     monkeypatch.setattr("agents.small_steps.choose_seeds", chooser)
@@ -1896,7 +1934,8 @@ def test_with_too_few_good_variants_the_counts_go_to_the_maxima_author(monkeypat
     assert result.succeeded and len(chooser.given) == 2
     fix = steps.asked("maxima", "core")[-1]["user_message"]
     assert "fails on 39 of 40 variants" in fix and EXCLUDE_DRAWS in fix
-    assert _seeds_of(result.final_xml) == CHOSEN, "the next round's choice is the one stored"
+    assert _seeds_of(result.final_xml) == CHOSEN, "told once already: the next round's choice is code's last resort"
+    assert f'[[todo tags="{TODO_TAG}"]]' in result.final_xml
     assert "too few good variants" not in result.deviations
 
 
@@ -2125,3 +2164,12 @@ def test_with_the_sheet_the_nearest_question_isn_t_claimed_in_the_review(monkeyp
     result, _ = _build(steps, SheetStack(), settings={**SHEET_SETTINGS, "tools": ["nearest_question"]})
     assert result.succeeded and NEAREST_HEADER.split("(")[0] not in steps.asked("maxima", "sheet")[0]["user_message"]
     assert "nearest the plan" not in result.deviations
+
+
+def test_stop_after_core_ends_the_build_once_the_core_is_accepted():
+    """The bench's Maxima measure (2026-11-05): models compared on the Maxima author's step alone."""
+    steps = Steps()
+    result, _ = _build(steps, settings={**SETTINGS, "stop_after_core": True})
+    assert result.succeeded and result.stopped_reason == "core_passed"
+    assert "QUESTIONVARIABLES:" in (result.final_fields or "")
+    assert not steps.asked("maxima", "grading") and not steps.asked("writer", "feedback"), "nothing after the core"

@@ -242,11 +242,14 @@ def test_the_rounds_are_at_most_n(tmp_path, monkeypatch):
     assert "WHAT YOU SAID IN EARLIER ROUNDS:\n- Keep the numbers small." in teacher.calls[1]["user_message"]
 
 
-def test_the_original_question_and_the_stuck_point_reach_the_simulated_teacher(tmp_path, monkeypatch):
+def test_the_plan_the_draft_and_the_stuck_point_reach_the_simulated_teacher_never_the_original(tmp_path, monkeypatch):
+    """Michele, 2026-11-05: "L'insegnante non deve vedere la domanda. Deve simulare un vero insegnante"."""
     teacher = _Teacher(bench._ScriptedUser.ANSWER)
     _small_steps_rounds(tmp_path, monkeypatch, teacher, rounds=1)
     message = teacher.calls[0]["user_message"]
-    assert "THE ORIGINAL QUESTION" in message and "What is 1+1?" in message
+    assert "ORIGINAL" not in message and "What is 1+1?" not in message, "the bank's finished question stays out"
+    assert "THE DRAFT BUILT SO FAR:\nQUESTIONTEXT:" in message, "the draft, as a teacher would see it"
+    assert "THE PLAN THE BUILD FOLLOWED (yours):" in message
     assert "GOAL (non-negotiable): the locked plan." in message
     # The scripted core calls rand with two arguments: the stuck point names it, with its kind.
     assert "WHERE THE BUILD GOT STUCK:" in message and "rand(" in message
@@ -310,10 +313,10 @@ def test_a_round_whose_build_crashes_ends_the_rounds_and_keeps_the_first_build(t
     assert entry["stopped_reason"].startswith("crashed (build): TimeoutError") and len(result["user_rounds"]) == 1
 
 
-def test_a_long_original_is_cut_and_says_so():
-    """Review of 2026-11-05: 12,000 characters cut five bank cases' originals where their grading is, unsaid."""
+def test_a_long_draft_is_cut_and_says_so():
+    """Review of 2026-11-05 (then of the original, now of the draft): a cut is said, never silent."""
     teacher = _Teacher("Exclude 0.")
-    assert bench.ORIGINAL_LIMIT >= 21140, "the longest of bank_cases.json's originals (B86) fits whole"
+    assert bench.ORIGINAL_LIMIT >= 21140, "a draft as long as the longest bank question (B86) fits whole"
     bench.ask_user(teacher, "plan", "x" * 100, "stuck", [])
     assert "cut here" not in teacher.calls[0]["user_message"]
     bench.ask_user(teacher, "plan", "x" * (bench.ORIGINAL_LIMIT + 50), "stuck", [])

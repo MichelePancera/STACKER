@@ -95,10 +95,9 @@ CASES_PATH = os.path.join(PROJECT_ROOT, "tools", "author_bench", "cases.json")
 RESULTS_DIR = os.path.join(PROJECT_ROOT, "experiments", "author_bench")
 USER_PROMPT_PATH = os.path.join(PROJECT_ROOT, "tools", "author_bench", "simulated_user.md")
 USER_LABEL = "simulated_user"   # the simulated teacher's cost, apart from the build's agents
-# Characters of the original question the teacher reads. The longest of tools/author_bench/bank_cases.json's
-# 92 is B86, 21,140 in the fields view (measured 2026-11-05: 12,000 cut five of them, B56 B79 B86 B87 B89,
-# just where their later parts' grading is, "what to accept"). A longer one is cut, said in the prompt and
-# in the record (original_chars).
+# Characters of the draft the teacher reads (the name is from when it read the bank's original question,
+# until Michele's word that a simulated teacher must not see it, 2026-11-05): a longer draft is cut, and the
+# prompt says so. The longest bank question in the fields view is 21,140 characters.
 ORIGINAL_LIMIT = 24000
 
 
@@ -301,13 +300,18 @@ def teacher_reply(text: str) -> tuple:
     return " ".join(kept[:3]), dropped
 
 
-def ask_user(backend, plan: str, original: str, stuck: str, said: list) -> tuple:
-    """(the reply, the sentences dropped, the response): one call to the simulated teacher."""
-    shown = original.strip()
+def ask_user(backend, plan: str, draft: str, stuck: str, said: list) -> tuple:
+    """
+    (the reply, the sentences dropped, the response): one call to the simulated teacher. It sees what a
+    real teacher would: the plan, the draft built so far and where it got stuck, never the bank's finished
+    question (Michele, 2026-11-05: "L'insegnante non deve vedere la domanda. Deve simulare un vero
+    insegnante"; the first measure's 48% -> 88% was with the original in view, an upper bound).
+    """
+    shown = draft.strip() or "(no question was built yet: the build got stuck before its first draft)"
     if len(shown) > ORIGINAL_LIMIT:
         shown = shown[:ORIGINAL_LIMIT] + f"\n[... cut here: {len(shown) - ORIGINAL_LIMIT} more characters not shown]"
-    parts = [f"THE PLAN THE BUILD FOLLOWED:\n{plan.strip()}",
-             f"THE ORIGINAL QUESTION (as you finally wrote it):\n{shown}"]
+    parts = [f"THE PLAN THE BUILD FOLLOWED (yours):\n{plan.strip()}",
+             f"THE DRAFT BUILT SO FAR:\n{shown}"]
     if said:
         parts.append("WHAT YOU SAID IN EARLIER ROUNDS:\n" + "\n".join(f"- {s}" for s in said))
     parts.append(f"WHERE THE BUILD GOT STUCK:\n{stuck}")
@@ -356,11 +360,6 @@ def run_case(case: dict, model: str, bank_root: str, effort: str, dry_run: bool,
     if user_rounds <= 0 or record["succeeded"]:
         return record
     record.update(user_rounds=[], user_cost_usd=0.0)
-    original = load_original(case, bank_root)
-    if not original.strip():
-        record["user_rounds_note"] = "The case's question isn't in the bank: no original for the simulated teacher."
-        return record
-    record["original_chars"] = len(original.strip())
     if user_backend is None:
         user_backend = _user_backend(user_model, dry_run)
     plan = load_case(case, bank_root)[0]
@@ -381,7 +380,7 @@ def run_case(case: dict, model: str, bank_root: str, effort: str, dry_run: bool,
         # ends the rounds and says so on its entry; the first build's record stays whole. Caught here, not by
         # _run_case_safely, which would swap the whole record for a crash and lose the first build's failures.
         try:
-            reply, dropped, response = ask_user(user_backend, plan, original, stuck, said)
+            reply, dropped, response = ask_user(user_backend, plan, draft, stuck, said)
         except Exception as error:  # noqa: BLE001 - recorded on the round; the first build's record stays
             entry["stopped_reason"] = _round_crashed(error, case, model, run, out_dir, number, "teacher")
             break
@@ -560,9 +559,6 @@ def _write_report(results: list, cases: dict, path_md: str, label: str, user_rou
             lines += ["", f"## {r['case']} ({cases[r['case']]['covers']}), {r['model']}{run}", ""]
             lines += [f"- Round {f['round']}: {f['text'][:600]}" for f in r["failures"]]
             lines += [f"- Left for review: {o[:300]}" for o in r.get("observations") or []]
-            if r.get("original_chars", 0) > ORIGINAL_LIMIT:
-                lines.append(f"- The teacher saw the original cut at {ORIGINAL_LIMIT} of its {r['original_chars']} "
-                             f"characters.")
             for entry in r.get("user_rounds") or []:
                 outcome = "passed" if entry.get("succeeded") else entry.get("stopped_reason", "not built")
                 said = f"\"{entry['answer']}\"" if entry.get("answer") else "no answer."

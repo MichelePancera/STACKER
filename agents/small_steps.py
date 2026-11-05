@@ -38,6 +38,7 @@ import contextvars
 import threading
 import re
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from typing import Callable, Optional
 
 from agents.agent_settings import live_settings
@@ -77,7 +78,8 @@ from agents.small_steps_format import (
 from agents.stack_api_client import _DEPLOYED_SEED, StackApiClient, _xml_with_seeds
 from agents.unknown_functions import unknown_function_problems
 from agents.maxima_eval import parse_evals, run_evals, strip_evals
-from agents.seed_choice import choose_seeds, is_randomised
+from agents.seed_choice import (choose_seeds, draws_to_fix, failing_draws, fields_with_todo, is_randomised,
+                                todo_text, with_todo)
 from agents.mistake_check import RECOMPUTE_VARIANTS, disagreement_lines, disagreement_message, recompute_mistakes
 from agents.nearest_question import nearest, nearest_block
 
@@ -121,6 +123,9 @@ SHEETS = {
     "writer": ("Authoring/CASText.md",),
 }
 NUMBERS_SHEET = "CAS/Genuine_numbers_and_zero.md"
+# Sheets an agent always reads whole, the desk on or off: for the Maxima author, what STACK's Maxima changes
+# from the standard one (rand not random, no kill, plot not plot2d, safe_op, sequences...).
+ALWAYS_SHEETS = {"maxima": ("CAS/Maxima_background.md",)}
 READ_VARIANTS = 3
 # Variants the blind solver answers, each with different drawn values (B6, 2026-11-04: a key wrong on two
 # cases of three passed with the first variant only). One render, one call and one grading each.
@@ -262,6 +267,14 @@ class SmallStepsBuild:
             # The documentation comes quoted: no whole sheet besides.
             self.tails = {}
             self.references = []
+        # STACK's Maxima is not the standard one (Michele, 2026-11-05: "assicurarsi che questo modello sia a
+        # conoscenza delle differenze fra Maxima standard e Maxima STACK"): the sheet of only what STACK changes,
+        # adds or forbids reaches the Maxima author whole, with the desk or without (about 800 tokens, in its
+        # system tail, where the provider caches it).
+        for agent, paths in ALWAYS_SHEETS.items():
+            missing = [p for p in paths if p in sheets and f"===== {p} =====" not in (self.tails.get(agent) or "")]
+            if missing:
+                self.tails[agent] = ((self.tails.get(agent) or "") + "\n\n" + paste_reference(missing, sheets)).strip()
         self.test_notes, _ = answer_test_notes(plan, sheets)
         # Finished questions' steps, for examples (the golden_examples tool; empty when it is off or unbuilt).
         self.corpus = load_corpus() if "golden_examples" in settings.get("tools", ()) else []
@@ -297,6 +310,12 @@ class SmallStepsBuild:
         self.seed_problems = []
         self.seed_grading = []
         self.seed_report = []
+        # Choosing the variants is a last resort (Michele, 2026-11-05): the failing draws go to the Maxima author
+        # once (draws_told); code chooses only when they fail again or on the check's last round (seed_last),
+        # and then the question carries a todo for a person (seed_todo, its words).
+        self.draws_told = False
+        self.seed_last = False
+        self.seed_todo = ""
 
     # --- Calling an agent --------------------------------------------------------------------------
 
@@ -1438,14 +1457,28 @@ class SmallStepsBuild:
         # Each check round builds the question again and chooses again: only the last choice is told.
         self.notes = [note for note in self.notes if not note.startswith(SEEDS_NOTE)]
         self.checked["code"] = [line for line in self.checked["code"] if not line.startswith(SEEDS_CHECKED)]
+        failing = failing_draws(choice) if choice.xml is not None else {}
+        if failing and not self.seed_last and not self.draws_told:
+            # The first time some draws break the question, the Maxima author fixes the draws and nothing is
+            # deployed: leaving the bad ones out hides draws written badly (Michele, 2026-11-05: "deve essere
+            # proprio un'ultima spiaggia"). Repeats alone are no fault, and are simply not deployed below.
+            self.draws_told = True
+            self.seed_problems = draws_to_fix(choice)
+            emit("stack_api", "seeds_to_fix", "; ".join(self.seed_problems))
+            return xml
         if choice.xml is not None:
             tried = [seed for seed, why in choice.dropped.items() if not why.startswith("not tried")]
             tried = len(tried) + len(choice.kept)
             left_out = [f"seed {seed}: {why}" for seed, why in choice.dropped.items()
                         if not why.startswith(("not needed", "not tried"))]
+            if failing:
+                # The last resort: the draws still fail, so code deploys the good ones and says so in the question.
+                self.seed_todo = todo_text(choice)
+                choice = replace(choice, xml=with_todo(choice.xml, self.seed_todo))
             self.notes.append(_cut(f"{SEEDS_NOTE}: code tried {tried} draws and deployed seeds "
                                    f"{', '.join(map(str, choice.kept))}, on which every test case passes and the "
-                                   "question notes differ." + (" Left out: " + "; ".join(left_out) + "." if left_out else ""),
+                                   "question notes differ." + (" Left out: " + "; ".join(left_out) + "." if left_out else "")
+                                   + (" A last resort: the question says so in a todo for a person." if failing else ""),
                                    SEEDS_NOTE_SHOWN))
             self._checked("code", f"{SEEDS_CHECKED} on {tried} draws: the {len(choice.kept)} "
                                   "deployed pass every test case and their question notes differ")
@@ -1459,6 +1492,8 @@ class SmallStepsBuild:
             self.seed_problems = list(choice.draw_problems)
             self.seed_grading = list(choice.grading_problems)
             self.seed_report = list(choice.problems)
+            # Told about its draws: next time they fail, code's last resort comes into play.
+            self.draws_told = self.draws_told or bool(choice.draw_problems)
             emit("stack_api", "seeds_too_few", "; ".join(choice.problems))
         else:
             # The engine couldn't say (an upgrade error, no test results): the check below says it in its own words.
@@ -1670,9 +1705,14 @@ class SmallStepsBuild:
                 fields_text = self._fields(final=True)
                 return self._local_problems(fields_text, final=True)
             self.seed_problems, self.seed_grading, self.seed_report = [], [], []
-            xml, problems, observations, table = self._engine_with_decimals(self.core, build, choose=self._seeds_on())
-            mistake_cases = {str(number) for number, kind, _input in self.qtest_cases if kind == "mistake"}
             last = check_round == self.settings["check_rounds"]
+            # On the last round, failing draws are left out by code as a last resort (_choose_seeds).
+            self.seed_last, self.seed_todo = last, ""
+            xml, problems, observations, table = self._engine_with_decimals(self.core, build, choose=self._seeds_on())
+            if self.seed_todo:
+                # The todo code put in the question text goes into the fields stored with it too.
+                fields_text = fields_with_todo(fields_text, self.seed_todo)
+            mistake_cases = {str(number) for number, kind, _input in self.qtest_cases if kind == "mistake"}
             # A named mistake not ending on its own node is the grading's to fix while rounds remain;
             # on the last round it goes to the review, as any other observation.
             mine = [o for o in observations if o.testcase in mistake_cases]
@@ -2082,6 +2122,10 @@ def build_small_steps(
             emit("pipeline", "stopped", "Small steps: the core didn't come together in its rounds.")
             fields_text = fields(build.core, build.text) if build.core and build.text else ""
             return build._result(False, "author_failed", fields_text, None, [], ""), None
+        if settings.get("stop_after_core"):
+            # The bench's Maxima measure: the core was accepted, and that is all it asks.
+            emit("pipeline", "stopped", "Small steps: the core came together (stop_after_core).")
+            return build._result(True, "core_passed", fields(build.core, build.text), None, [], ""), None
         build.rest_phase()
         return build.check_phase(), None
     except _Unsupported as why:
