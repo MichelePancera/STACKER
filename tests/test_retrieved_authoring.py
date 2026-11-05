@@ -704,14 +704,14 @@ def test_with_the_docs_reader_the_desk_takes_the_retrievers_place_in_ours():
 def test_with_the_examples_reader_alone_ours_keeps_its_retriever_and_adds_pieces_of_examples(monkeypatch):
     from agents.examples_catalog import Example
     line = '[[reveal input="ans1" value="2"]]<p>[[input:ans2]]</p>[[/reveal]]'
-    catalog = {"Doc-Examples/Reveal": Example("Doc-Examples/Reveal", "Reveal", "STACK's documentation example",
+    catalog = {"Features/Reveal": Example("Features/Reveal", "Reveal", "STACK's feature example",
                                               ["block:reveal"], "How many?", f"QUESTIONTEXT:\n{line}\n")}
     monkeypatch.setattr("agents.retrieved_authoring.load_catalog", lambda: catalog)
 
     class _Library:
         def generate(self, **kwargs):
             if kwargs["agent_label"] == "docs_finder":
-                return FakeResponse(text="PAGES:\nDoc-Examples/Reveal", agent_label="docs_finder")
+                return FakeResponse(text="PAGES:\nFeatures/Reveal", agent_label="docs_finder")
             return FakeResponse(text=f"QUOTE:\n{line}" if line in kwargs["user_message"] else "NOTHING",
                                 agent_label="docs_reader")
 
@@ -721,5 +721,5 @@ def test_with_the_examples_reader_alone_ours_keeps_its_retriever_and_adds_pieces
 
     assert result.succeeded and _retriever_calls(backend), "without docs_reader the Reference picker stays"
     tail = _author_calls(backend)[0]["system_prompt_tail"]
-    assert _REAL_SHEET in tail and f"SOLVED EXAMPLES FOR THIS (pieces quoted from them):\n=== Doc-Examples/Reveal ===\n{line}" in tail
+    assert _REAL_SHEET in tail and f"SOLVED EXAMPLES FOR THIS (pieces quoted from them):\n=== Features/Reveal ===\n{line}" in tail
     assert "read_reference_file" in [tool["name"] for tool in _author_calls(backend)[0]["tools"]]

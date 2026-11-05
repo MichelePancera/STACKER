@@ -60,7 +60,7 @@ from agents.qtest_observation import observe_qtests
 from agents.question_fields_bridge import apply_fields_to_xml
 from agents.retrieved_authoring import BuildResult
 from agents.docs_reader import ReferenceDesk
-from agents.examples_catalog import buildable, load_catalog
+from agents.examples_catalog import buildable, fields_as_steps, load_catalog
 from agents.retriever import load_sheets, paste_reference
 from agents.review_checks import _as_text
 from agents.rules import with_rules
@@ -76,6 +76,10 @@ from agents.small_steps_format import (
 )
 from agents.stack_api_client import _DEPLOYED_SEED, StackApiClient, _xml_with_seeds
 from agents.unknown_functions import unknown_function_problems
+from agents.maxima_eval import parse_evals, run_evals, strip_evals
+from agents.seed_choice import choose_seeds, is_randomised
+from agents.mistake_check import RECOMPUTE_VARIANTS, disagreement_lines, disagreement_message, recompute_mistakes
+from agents.nearest_question import nearest, nearest_block
 
 AGENTS = ("maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader")
 # What the question's authors write. With the reference desk (agents/docs_reader.py, 2026-11-04) the documentation
@@ -100,6 +104,17 @@ _ASK_LINE = re.compile(r"^\s*ASK:\s*(.+?)\s*$", re.M)
 # The one line the authors are told, with the docs reader on (Michele approved it, 2026-11-04).
 ASK_OFFER = ("STACK's documentation: if you need a part of it, reply only `ASK: <what you need to know>`, one line "
              "each; the answer comes back quoted from it.")
+# The maxima_eval tool (agents/maxima_eval.py, 2026-11-05): the Maxima author may try its Maxima on the local
+# engine before it replies (Michele: a link to Maxima "to see whether things run as expected"; 23% of its
+# bench failures were errors found only when the whole question rendered). EVAL rounds are free like ASK
+# rounds: neither a format retry nor a build round.
+# DRAFT for Michele
+EVAL_OFFER = ("To check Maxima before you reply, reply only `EVAL: <Maxima statements; the last one's value is "
+              "shown>`, one line each; the local STACK engine runs it on a few variants.")
+MAX_EVAL_ROUNDS = 2
+# The Maxima steps that write the question variables themselves: their EVAL lines run on nothing before them.
+_CORE_STEPS = ("maxima core", "maxima sheet")
+_THEN = "\n\nNow reply in the format asked."   # what the ASK answers end with: said once when EVAL's follow
 # The sheets each agent reads, fixed by its job: no model picks them (docs/small_steps_pipeline.md).
 SHEETS = {
     "maxima": ("CAS/Random.md", "Authoring/Variables.md", "Authoring/Answer_Tests/Grading_recipes.md"),
@@ -125,6 +140,11 @@ EXCLUDE_DRAWS = ("To exclude draws, draw from a list of the good ones: `good: su
 # With the sheet, code writes the draws: what to keep out is a condition (agents/small_steps_sheet.py).
 SHEET_EXCLUDE = "Keep those draws out with a CONDITION in the sheet: code then draws only the ones that meet it."
 EXAMPLE_PLAN_SHOWN = 1500
+# The choose_seeds tool's lines in the review: the note on the variants deployed (cut to SEEDS_NOTE_SHOWN, as a
+# bad draw's reason can be long and 30 of them a page), and the record of who checked what.
+SEEDS_NOTE = "The variants students see"
+SEEDS_NOTE_SHOWN = 2000
+SEEDS_CHECKED = "code chose the variants students see"
 # What each step is asked to fix keeps the last few failures, not a history (2026-07-31: a
 # stateless loop oscillates unless it carries a bounded record of what was tried).
 TRIED_KEPT = 3
@@ -211,17 +231,33 @@ class SmallStepsBuild:
         self.sheets = sheets
         self.references = [path for agent in SHEETS for path in SHEETS[agent] if path in sheets]
         self.tails = {agent: paste_reference([p for p in paths if p in sheets], sheets) for agent, paths in SHEETS.items()}
-        examples = load_catalog() if "examples_reader" in settings.get("tools", ()) else {}
+        tools = settings.get("tools", ())
+        # One catalog for both tools that read it; the desk gets it only with examples_reader on.
+        catalog = load_catalog() if "examples_reader" in tools or "nearest_question" in tools else {}
         # Only the examples this block could build: no JSXGraph or Parsons question in its index.
-        examples = buildable(examples, settings["input_types"], _ALLOWED_BLOCKS)
+        catalog = buildable(catalog, settings["input_types"], _ALLOWED_BLOCKS)
+        examples = catalog if "examples_reader" in tools else {}
+        # The nearest question (the nearest_question tool, agents/nearest_question.py, 2026-11-05): found
+        # once, from the plan's goal, and given to the Maxima author with the core's first message. Its
+        # review note is written where the block goes into a message (_maxima_core), not here: the sheet's
+        # first message (_sheet_step) doesn't carry it, the example being in the steps' form, not the
+        # sheet's, and the review must not claim what wasn't done (review, 2026-11-05).
+        self.nearest = nearest(plan, catalog, exclude_title=question_title) if "nearest_question" in tools else None
+        if self.nearest is not None:
+            example, score = self.nearest
+            emit("pipeline", "nearest_question", f"the library question nearest the plan: {example.title} "
+                                                 f"({example.topic or example.id}), score {score:.2f}")
         if self._docs_on() or examples:
             # The desk gives each step its documentation, quoted, and with the examples_reader tool the
             # pieces of solved examples it needs (Michele, 2026-11-04, the same in both pipelines). The
             # backends are built here only when the caller gave none.
             from agents.backend_router import build_backend
             finder, reader = (self.backends.get(a) or build_backend(agent_name=a) for a in ("docs_finder", "docs_reader"))
+            # The examples come in the form this pipeline's Maxima author writes, variables as rows (Michele,
+            # 2026-11-05: "fields nel nostro formato"); ours reads them as the library wrote them.
             self.desk = ReferenceDesk(plan, finder, reader, suggested=self.suggested_sheets, sheets=sheets,
-                                      docs=self._docs_on(), examples=examples or None)
+                                      docs=self._docs_on(), examples=examples or None,
+                                      examples_view=fields_as_steps)
         if self._docs_on():
             # The documentation comes quoted: no whole sheet besides.
             self.tails = {}
@@ -255,6 +291,12 @@ class SmallStepsBuild:
         self.feedback = {}
         self.solution = ""
         self.qtest_cases = []
+        # With the choose_seeds tool, what the last choice found when it deployed nothing: the part other draws can
+        # fix, for the Maxima author's core; the right answer marked wrong on too many draws, for the grading;
+        # and everything, for the review (agents/seed_choice.py's SeedChoice).
+        self.seed_problems = []
+        self.seed_grading = []
+        self.seed_report = []
 
     # --- Calling an agent --------------------------------------------------------------------------
 
@@ -287,6 +329,8 @@ class SmallStepsBuild:
     def _call(self, agent: str, message: str, rung: Optional[int] = None) -> str:
         if self._docs_on() and agent in ASKING:
             message = f"{message}\n\n{ASK_OFFER}"
+        if self._eval_on(agent):
+            message = f"{message}\n\n{EVAL_OFFER}"
         try:
             response = self._backend(agent, rung).generate(
                 system_prompt=self.systems[agent], user_message=message, agent_label=agent,
@@ -309,18 +353,30 @@ class SmallStepsBuild:
         retries = self.settings.get("format_retries", 1)
         rung = self.rung.get(agent, 0)   # this call's own rung: a climb here is this ask's alone
         reply = self._call(agent, message, rung)
-        attempt = asked = 0
+        attempt = asked = evaled = 0
         while True:
             questions = [q for q in _ASK_LINE.findall(reply)][:MAX_ASKS] if self._docs_on() and agent in ASKING else []
+            evals = parse_evals(reply) if self._eval_on(agent) else []
+            answers = []
             if questions and asked < MAX_ASKS:
                 # A question to the documentation (Michele, 2026-11-04): answered, then the same message again,
                 # the answers kept in it for any retry after.
                 asked += 1
-                message = f"{message}\n\n{self._answers(questions)}"
+                answers.append(self._answers(questions))
+            if evals and evaled < MAX_EVAL_ROUNDS:
+                # Maxima to try (the maxima_eval tool), answered in the same round as any ASK in the reply.
+                evaled += 1
+                answers.append(self._eval_results(evals, step))
+            if answers:
+                # Both answered: "Now reply in the format asked." said once, at the end.
+                answers = [a.removesuffix(_THEN) for a in answers[:-1]] + answers[-1:]
+                message = f"{message}\n\n" + "\n\n".join(answers)
                 reply = self._call(agent, message, rung)
                 continue
             if questions:
                 reply = _ASK_LINE.sub("", reply)
+            if evals:
+                reply = strip_evals(reply)
             try:
                 if reply == _CUT_OFF:
                     raise ReplyError("Your reply ran out of room before it finished: think less and reply only "
@@ -342,6 +398,20 @@ class SmallStepsBuild:
                 reply = self._call(agent, f"{message}\n\nYOUR LAST REPLY DIDN'T READ: {problem}\n"
                                           f"Reply again, in the format asked. It was:\n{reply[:3000]}"
                                           + self._docs_for(agent, str(problem), message, step), rung)
+
+    def _eval_on(self, agent: str) -> bool:
+        """The pipeline turns the maxima_eval tool on (agents/code_tools.py): for the Maxima author only."""
+        return agent == "maxima" and "maxima_eval" in self.settings.get("tools", ())
+
+    def _eval_results(self, snippets: list, step: str) -> str:
+        """
+        The Maxima author's EVAL lines run on the engine after the question variables the build has now:
+        none for the steps that write them (the core, the sheet), the core and the additions for the others.
+        """
+        before = "" if step in _CORE_STEPS or self.core is None else self._variables()
+        emit("maxima", "eval", f"tries {len(snippets)} line{'s' if len(snippets) != 1 else ''} of Maxima on the engine...")
+        self._checked("code", "the engine ran the Maxima the Maxima author tried while it wrote (EVAL)")
+        return run_evals(self.client, snippets, before)
 
     def _docs_for(self, agent: str, problems: str, message: str = "", step: str = "") -> str:
         """
@@ -406,8 +476,11 @@ class SmallStepsBuild:
         wanted = [path for _who, pattern, paths in DOCS_FOR if pattern.search(problems or "") for path in paths]
         with self._docs_lock:
             if self.round not in self.fix_docs:
+                # The Maxima written so far, when there is any, helps code choose the examples: a question
+                # that computes alike is the one to learn from (Michele, 2026-11-05).
+                code = self._variables() if self.core is not None else ""
                 self.fix_docs[self.round] = self.desk.for_failure(QUESTION_JOB, problems,
-                                                                  hints=tuple(dict.fromkeys(wanted)))
+                                                                  hints=tuple(dict.fromkeys(wanted)), code=code)
             return self.fix_docs[self.round]
 
     def _answers(self, questions: list) -> str:
@@ -538,7 +611,15 @@ class SmallStepsBuild:
         """The core, new or fixed. None when the reply is KEEP (only after a solver's disagreement)."""
         parts = [self._plan_block()] + self._job_docs("maxima core")
         if self.core is None and not todo:
-            parts += [block for block in (self._core_examples(),) if block]
+            # The nearest library question (nearest_question tool) next to the solved examples: a starting point.
+            nearest_one = nearest_block(self.nearest[0]) if self.nearest is not None else ""
+            parts += [block for block in (self._core_examples(), nearest_one) if block]
+            if nearest_one:
+                example, score = self.nearest
+                note = (f"The Maxima author was given the library question nearest the plan to adapt: "
+                        f"{example.title} ({example.topic or example.id}; score {score:.2f}).")
+                if note not in self.notes:   # once, also when several core candidates are asked at once
+                    self.notes.append(note)
         if self.core is None and self.previous is not None:
             parts.append("THE DRAFT SO FAR (keep what the review didn't ask to change):\n"
                          f"QUESTIONVARIABLES:\n{self.previous.question_variables.strip()}")
@@ -755,6 +836,33 @@ class SmallStepsBuild:
             if len(chosen) == SOLVER_VARIANTS:
                 break
         return chosen
+
+    def _mistakes_on(self) -> bool:
+        """The pipeline turns the mistake_check tool on (agents/code_tools.py)."""
+        return "mistake_check" in self.settings.get("tools", ())
+
+    def _mistake_disagreement(self, xml: str) -> list:
+        """
+        The named mistakes recomputed from their descriptions on the solver's variants, by the solver's model
+        and its own system prompt: the disagreements (Disagreement), [] when they agree or it can't tell.
+        Its calls go into the build's responses under the solver's label, so they are costed with the
+        solver's. Off when the solver is switched off: it is the solver's model that recomputes.
+        """
+        if not live_settings().get("solver").enabled:
+            return []
+        variants = self._solver_variants(_on_seed_all(xml))
+        answers = {a.name: a for a in self.core.answers}
+        typed = [m for m in self.core.mistakes if m.input in answers and answers[m.input].type not in CHOICE_TYPES]
+        if not variants or not typed:
+            return []
+        found = recompute_mistakes(self.core, variants, self._backend("solver"), self.client,
+                                   system_prompt=self.systems["solver"], responses=self.responses)
+        # The review says a check was done only when it compared something: a model that failed, a reply
+        # that didn't read or an engine that refused every value is no check that passed (review, 2026-11-05).
+        if found.compared:
+            self._checked("AI", f"a second model recomputed the named mistakes from their descriptions alone, on "
+                                f"{min(len(variants), RECOMPUTE_VARIANTS)} variant(s): {found.compared} value(s) compared")
+        return list(found)
 
     def _maxima_grading(self, answer, todo: list) -> Grading:
         if answer.type in CHOICE_TYPES:
@@ -1118,7 +1226,7 @@ class SmallStepsBuild:
             if problems:
                 raise ReplyError(" ".join(problems))
             return sheet, core
-        return self._ask("maxima", message, parse)
+        return self._ask("maxima", message, parse, "maxima sheet")
 
     def _core_from_sheet(self, sheet) -> Core:
         """The sheet's core as the core step writes one, read by the same parser (its checks included)."""
@@ -1175,19 +1283,20 @@ class SmallStepsBuild:
         observed, problems, _observations, _table = self._engine_with_decimals(core, build)
         return problems or self._mistake_collisions(observed, core)
 
-    def _engine_with_decimals(self, core: Core, build: Callable[[], tuple]) -> tuple:
+    def _engine_with_decimals(self, core: Core, build: Callable[[], tuple], choose: bool = False) -> tuple:
         """
         _engine_problems on what `build` gives ((xml, local problems)), and once more when an input refused
         a decimal model answer: code lets that input take decimals and checks again, with no model call
         (bench, 2026-11-02: "entered '36.6' ... contains floating point numbers" ended builds).
-        (the observed xml, problems, observations, the answers-tried table).
+        (the observed xml, problems, observations, the answers-tried table). `choose`: the variants are
+        chosen first (the choose_seeds tool; the finished question's check only).
         """
         result = (None, [], [], "")
         for attempt in range(3):
             xml, problems = build()
             if problems or xml is None:
                 return xml, problems, [], ""
-            result = self._engine_problems(xml)
+            result = self._engine_problems(xml, choose=choose)
             refused = _float_refusals(result[1]) - core.floats_ok
             # A word STACK forbids a student (`lam`) that the question's own answers use: the input allows it
             # (GLM-5.3 Flash, 2026-11-03, B17: the model answer itself invalid, three core rounds).
@@ -1284,8 +1393,16 @@ class SmallStepsBuild:
                             "keeping out the ones the plan excludes.")
         return problems
 
-    def _engine_problems(self, xml: str) -> tuple:
-        """(the observed xml, blocking problems, observations, the answers-tried table) from STACK's engine."""
+    def _engine_problems(self, xml: str, choose: bool = False) -> tuple:
+        """
+        (the observed xml, blocking problems, observations, the answers-tried table) from STACK's engine.
+        With `choose`, a randomised question's variants are chosen first (_choose_seeds): the observation and
+        the check then run on the chosen seeds, which with_check_seeds leaves as they are (it adds 1..10 only
+        to a question with none), and the xml given back keeps them.
+        """
+        self.seed_problems, self.seed_grading, self.seed_report = [], [], []
+        if choose and is_randomised(xml):
+            xml = self._choose_seeds(xml)
         emit("stack_api", "observing", "trying the model answers, other forms and the named mistakes...")
         observation = observe_qtests(xml, self.client)
         if observation.problems:
@@ -1301,6 +1418,53 @@ class SmallStepsBuild:
         emit("stack_api", "check_passed", "PASSED: " + "; ".join(check.messages))
         return observation.xml, [], list(check.observations), observation.table
 
+    def _seeds_on(self) -> bool:
+        """The pipeline turns the choose_seeds tool on (agents/code_tools.py)."""
+        return "choose_seeds" in self.settings.get("tools", ())
+
+    def _choose_seeds(self, xml: str) -> str:
+        """
+        The question with only good variants deployed (agents/seed_choice.py, 2026-11-05): STACK shows students
+        only its deployed seeds, so instead of failing the build on any bad one of seeds 1..10, code tries 40
+        draws and deploys the good ones (the bench: 29% of the Maxima author's failures were tests failing on
+        some variant, 20% degenerate draws). Chosen, the dropped variants become one note for the review.
+        Too few good ones, the question comes back as it was, for the usual check on seeds 1..10, and the
+        choice's counts per test case wait: in self.seed_problems what other draws can fix, for the Maxima
+        author's core; in self.seed_grading the right answer marked wrong on too many draws, for the grading;
+        in self.seed_report all of it, for the review.
+        """
+        emit("stack_api", "choosing_seeds", "trying many draws, to deploy only those every test case passes on...")
+        choice = choose_seeds(xml, self.client)
+        # Each check round builds the question again and chooses again: only the last choice is told.
+        self.notes = [note for note in self.notes if not note.startswith(SEEDS_NOTE)]
+        self.checked["code"] = [line for line in self.checked["code"] if not line.startswith(SEEDS_CHECKED)]
+        if choice.xml is not None:
+            tried = [seed for seed, why in choice.dropped.items() if not why.startswith("not tried")]
+            tried = len(tried) + len(choice.kept)
+            left_out = [f"seed {seed}: {why}" for seed, why in choice.dropped.items()
+                        if not why.startswith(("not needed", "not tried"))]
+            self.notes.append(_cut(f"{SEEDS_NOTE}: code tried {tried} draws and deployed seeds "
+                                   f"{', '.join(map(str, choice.kept))}, on which every test case passes and the "
+                                   "question notes differ." + (" Left out: " + "; ".join(left_out) + "." if left_out else ""),
+                                   SEEDS_NOTE_SHOWN))
+            self._checked("code", f"{SEEDS_CHECKED} on {tried} draws: the {len(choice.kept)} "
+                                  "deployed pass every test case and their question notes differ")
+            emit("stack_api", "seeds_chosen", f"{len(choice.kept)} variants deployed of {tried} tried "
+                                              f"({choice.seconds:.1f} s)")
+            return choice.xml
+        if choice.dropped:
+            # The draws were tried and nothing is deployed. Only what other draws can fix goes to the Maxima
+            # author's core: a test case failing on every draw is the grading's or the test's (B69), and the right
+            # answer marked wrong on many draws is a bug to fix, not to hide (B5; the review of 2026-11-05).
+            self.seed_problems = list(choice.draw_problems)
+            self.seed_grading = list(choice.grading_problems)
+            self.seed_report = list(choice.problems)
+            emit("stack_api", "seeds_too_few", "; ".join(choice.problems))
+        else:
+            # The engine couldn't say (an upgrade error, no test results): the check below says it in its own words.
+            emit("stack_api", "seeds_not_chosen", "; ".join(choice.problems))
+        return xml
+
     # --- The phases ----------------------------------------------------------------------------------
 
     def core_phase(self) -> Optional[str]:
@@ -1310,7 +1474,7 @@ class SmallStepsBuild:
         last_todo = {}   # agent -> what it was asked to fix last round, to see it stuck (2026-11-03)
         if self.desk is not None:
             self._prepare_docs()
-        for _ in range(self.settings["core_rounds"]):
+        for core_round in range(1, self.settings["core_rounds"] + 1):
             self.round += 1
             emit("pipeline", "round_start", f"=== Small steps, the core: round {self.round} ===", header=True)
             if self.desk is not None and (maxima_todo or writer_todo):
@@ -1406,6 +1570,30 @@ class SmallStepsBuild:
                         continue
                     self.notes.append("A blind student answered the first variant differently; the Maxima "
                                       "author kept its model answer. Worth a look in the review.")
+            if self._mistakes_on():
+                # The named mistakes computed a second time from their descriptions (the mistake_check tool,
+                # agents/mistake_check.py, 2026-11-05): each round that gets this far, so a fixed core is
+                # checked again. Its disagreement goes back as the solver's does: KEEP, or the core fixed.
+                differ = self._mistake_disagreement(observed)
+                disagreement = disagreement_message(differ)
+                if differ and core_round == self.settings["core_rounds"]:
+                    # No round left to check a fixed core: a check is never what ends the build. The note
+                    # shows the disagreements only: "reply only KEEP" is for the model, not the person.
+                    self.notes.append("A second computation of the named mistakes, from their descriptions alone, "
+                                      "disagreed in the core's last round. Worth a look in the review:\n"
+                                      + disagreement_lines(differ))
+                elif differ:
+                    try:
+                        core = (self._sheet_core([disagreement]) if self.settings.get("sheet")
+                                else self._maxima_core([disagreement]))
+                    except _StepFailed:
+                        core = None
+                    if core is not None:
+                        self.core = core
+                        self._fail("maxima core", [disagreement])
+                        continue
+                    self.notes.append("A second computation of the named mistakes, from their descriptions alone, "
+                                      "disagreed; the Maxima author kept them. Worth a look in the review.")
             emit("pipeline", "core_done", "the core is fixed: the variables, the model answers and the question text")
             return observed
         return None
@@ -1471,6 +1659,7 @@ class SmallStepsBuild:
     def check_phase(self) -> BuildResult:
         """STACK's check on the whole question, failures back to their owners, at most `check_rounds` times."""
         previous_problems = None
+        told_draws = None   # what the choose_seeds tool last told the Maxima author about the draws
         mistake_cases = set()
         fields_text, xml, observations, table = "", None, [], ""
         for check_round in range(1, self.settings["check_rounds"] + 1):
@@ -1480,25 +1669,48 @@ class SmallStepsBuild:
                 nonlocal fields_text
                 fields_text = self._fields(final=True)
                 return self._local_problems(fields_text, final=True)
-            xml, problems, observations, table = self._engine_with_decimals(self.core, build)
+            self.seed_problems, self.seed_grading, self.seed_report = [], [], []
+            xml, problems, observations, table = self._engine_with_decimals(self.core, build, choose=self._seeds_on())
             mistake_cases = {str(number) for number, kind, _input in self.qtest_cases if kind == "mistake"}
             last = check_round == self.settings["check_rounds"]
             # A named mistake not ending on its own node is the grading's to fix while rounds remain;
             # on the last round it goes to the review, as any other observation.
             mine = [o for o in observations if o.testcase in mistake_cases]
-            if not problems and (not mine or last):
+            # Too few good variants (the choose_seeds tool) is the Maxima author's to fix while rounds remain;
+            # on the last round it goes to the review the same way, and the question keeps the check's seeds.
+            seed_problems = [] if last else self.seed_problems
+            # Told once and the same again: the choice is the same every time, so telling it twice only stops
+            # the build as stuck (no rung to climb), where the check's own verdict is what counts (the review of
+            # 2026-11-05: a question the engine passed in round 1 ended as stuck_error).
+            if seed_problems and seed_problems == told_draws:
+                seed_problems = []
+            told_draws = self.seed_problems
+            # The right answer marked wrong on too many draws (seed_choice.RIGHT_ANSWER_SHARE) is never a pass,
+            # on the last round too: deploying the draws where it happens to work would hide it (B5).
+            grading = list(self.seed_grading)
+            if not problems and not seed_problems and not grading and (not mine or last):
+                if self.seed_report:
+                    self.notes.append("Code found too few good variants to deploy, so none are: "
+                                      + " ".join(self.seed_report))
                 seeds = len(_DEPLOYED_SEED.findall(xml or "")) or 1
                 self._checked("code", f"the engine ran every test case on {seeds} variant{'s' if seeds != 1 else ''} and read the question, "
                                       "the worked solution and every feedback branch the tests reach")
                 return self._result(True, "passed", fields_text, xml, observations, table)
             if not problems:
                 problems = [f"The named mistake on {o.prt_name} doesn't end on its own node: {o.describe()}" for o in mine]
+            problems = problems + [line for line in grading if line not in problems]   # each names its PRT: to its grading
             owners = {}
             for problem in _with_advice(problems):
                 owner = _owner(problem)
                 if owner[0]:
                     step = owner[0] + " " + owner[1]
                     owners.setdefault(step, []).append(problem)
+            if seed_problems:
+                # The draws are the core's (the question variables), whatever test case the counts name: to the
+                # Maxima author with the one way of excluding draws that always works.
+                seed_problems = seed_problems + [SHEET_EXCLUDE if self.sheet is not None else EXCLUDE_DRAWS]
+                owners.setdefault("maxima core", []).extend(seed_problems)
+                problems = problems + seed_problems
             boosted = []
             if problems == previous_problems:
                 # The same failure twice running: the steps it belongs to go up a model for one more try

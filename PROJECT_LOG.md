@@ -22,6 +22,87 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-05 (night) — Code chooses the variants, a second model recomputes the mistakes, the nearest question waits to be measured, and the bench runs a simulated teacher
+
+**Why.** Michele agreed to all the ideas of the day ("procedi in maniera più automatizzata possibile, anche con la prossima costruzione"), with two conditions: what Small steps must shrink is the largest model anywhere in the pipeline, since the reason for it is the barrier to entry (an account, STACK and the app to learn, and then an API key and a continuing spend); and "prima di misurare ti fermerai e ne parleremo". Looking at the code before building changed the plan: the PRT is already written by code (`prt_block`), so most of the 29% of grading failures are "a named mistake doesn't end on its own node": on some draw the mistake equals the answer, or another mistake, under the PRT's test. And STACK shows students only a question's deployed variants; its own guidance for AI authors (upstream issue 1925) asks that every deployed seed keep each wrong answer wrong and each note distinct. So code can choose the draws, which aims at the grading (29%), degenerate draws (20%) and mistake-equals-answer (11%) failures at once, with no model.
+
+**What changed (branch small-steps; four builders in parallel, one agent wiring three of them into the build, three independent reviewers).**
+- **`choose_seeds`** (`agents/seed_choice.py`, on in Small steps): code tests up to 40 draws (15 first, the rest only if needed) and deploys the first ten where every test case passes and every question note differs; the stored question keeps exactly those, and the dropped ones go to the review with their reasons ("the mistake wa1 ends on node 0 of prt_ans1: it equals the answer under FacForm", "same question note as seed 7"). Fewer than five good draws: the Maxima author gets exact counts per test case ("fails on 37 of 40 variants, e.g. seed 4, a = 4"). On the local engine, 7 to 10 s a question. With all 40 tried: B58's seed 19 has two mistakes equal to the answer, B42's seed 22 one.
+- **`mistake_check`** (`agents/mistake_check.py`, on; one small call per variant): the solver, shown the question and only each named mistake's description, says what that student would type on two variants; the engine compares with the core's value, algebraically (within 1% only when a decimal is involved); a disagreement goes back to the Maxima author like the blind solver's (KEEP or fix). Choice boxes are left to the solver, which grades them already.
+- **`nearest_question`** (`agents/nearest_question.py`, off until measured): the library question nearest the plan's goal, on an absolute score (BM25 of the goal's words over its best possible, plus Maxima overlap when there is code), above 0.26, goes whole, in the steps' format, into the Maxima author's first core message, with a header saying to adapt what fits. Measured on 20 real plans (the varied set and the first ten simple cases): 15 get one, 13 of them relevant or partly so (the product rule, the chain rule, linear equations, eigenvalues, the angle between vectors...); the gap between the worst off-topic match (0.251) and the worst relevant one (0.269) is narrow.
+- **The bench:** `tools/failure_kinds.py` counts a run's failures by step and kind (no failure left as "other" across our runs), so a change can be measured on the failures it aims at rather than on 20 pass-or-fail results; `--user-rounds N` rebuilds a failed case with a simulated teacher's answer, who reads the plan, the original bank question and where the build got stuck, and replies in at most three sentences of design decisions (code drops any that look like code), reporting pass after each round. Tried dry only (scripted agents, $0).
+- **While integrating:** the shortlist no longer counts a Maxima name written as a plain word ("differentiate a product" ranked Lagrange interpolation first, which calls `product()`; found by the nearest-question measure), only as a call; and it searches by the goal without the plan's talk of assessing ("Test whether the student can", `goal_words`, now shared by both). On the varied set's goals: B81 now finds STACK's linear systems first, B61 (in Italian, partial fractions) definite integrals.
+
+**The reviews found and fixed:** two serious defects in the seed choice, both of the kind that makes "passed" differ from "right": (1) the "too few" message, being deterministic, repeated every round and ended builds as stuck; (2) a draw where the right answer scores 0 was dropped without limit, so a PRT marking the right answer wrong on most draws would have been deployed on the lucky few and passed. Now more than a quarter of draws with the right answer wrong, or a test failing on every draw, goes to the grading as a blocking problem, never as draws to exclude (B5, 26 of 40, and B51, 14 of 40, now do). Also: `stack_seed` questions counted as random; integer mistakes 1% apart counted as agreeing; review notes claiming checks that compared nothing or a nearest question never given; a crashed teacher round wiping the first build's record; originals cut silently at 12,000 characters (now 24,000, said when cut); costs of rounds mixed with the first build's. Each fix with its regression test.
+
+**Other options considered.**
+- *Dropping every failing draw, without limit (the first version):* hides grading defects. *Requiring the kept draws to reach every PRT node (a reviewer's idea):* wouldn't catch B5, whose kept draws all pass. *The 25% line:* a choice; a zero drawn in −3..3 (one in seven) is still dropped, listed in the review.
+- *A model reviewer reading the Maxima:* reading Maxima is the skill that fails when writing it; the engine runs it (EVAL, the seeds) and a second computation from the description checks the mistakes. *Comparing values as strings:* no, the engine compares them.
+- *The nearest question by the shortlist's own score:* relative to the best match, so its best is always 1.0 however weak; an absolute score was needed for a threshold.
+- *The simulated teacher:* a model that has read the answer helps more than a real teacher would; its numbers must be read that way.
+
+**Drafts for Michele:** `EVAL_OFFER`, `RECOMPUTE_MESSAGE` and the disagreement wording, `NEAREST_HEADER`, `RIGHT_ANSWER_TOO_OFTEN`, `tools/author_bench/simulated_user.md`; the line `RIGHT_ANSWER_SHARE = 0.25`.
+
+**For Michele to decide:** `choose_seeds` in ours (it changes what a bank stores: ten checked variants instead of any draw); the licence of a question adapted from the library (HELM non-commercial, the rest ShareAlike); where the catalog lives for people who install the app.
+
+**Tests and cost.** The affected tests: 1,973 passed; `test_packaging` fails in the worktree only (no built documentation site there). 11 agents, about 48 minutes, about 1.55 million tokens. Nothing billed: no measure before talking with Michele.
+
+## 2026-11-05 (evening) — STACK's library on the shelf: 2,479 questions found by code and quoted whole, and Maxima tried before it is written
+
+**Why.** Michele, reading the shelf's numbers (7/20 with examples, 11/20 without, within chance): the examples are expert questions, so tell the agents that choose pieces to quote bigger ones, whole fields or parts of fields; and give them as fields in our format, never XML. On the Maxima errors: should that work be split further, should it have a reviewer of its own, and do we have a Maxima API to see whether things run as expected? On finding the nearest question: the distance must be on concepts ("two questions can look very different and have similar Maxima, and in the end that is what interests us"). And: explore STACK's question library, which is divided by topic. Facts gathered first:
+- The library (`samplequestions/stacklibrary` in our STACK clone) has 2,560 questions; the big collections nearly all have test cases and fixed variants. STACK's own docs say the Doc-Examples "are not intended as exemplar questions" (62% have tests): they were most of what a small model had been shown. HELM is CC BY-NC 4.0, the rest CC BY-SA 4.0.
+- The examples already reached the agents as fields, not XML: what differed from our format was raw Maxima where our Maxima author writes rows, and every input setting listed even at its default.
+- Of the Maxima author's 733 failures (571 GLM builds): grading and tests 29%, Maxima runtime errors 23%, degenerate draws 20%, a mistake equal to the answer 11%, the solver disagreeing 5%, syntax and undefined names 3% (code already catches those).
+- We do have Maxima: the local STACK-API runs it. What was missing was a way for the author to try an expression while writing.
+
+**What changed (branch small-steps; built by three agents in parallel, each checked by an independent reviewer).**
+- **`maxima_eval`** (`agents/maxima_eval.py`), a code tool on in Small steps: the Maxima author may write `EVAL: <Maxima>` lines; code runs each on the local engine on three variants and sends back the values, the engine's error (HTML and code's own wrapper taken out), "returned unevaluated: is the function name right?", or that the engine is unavailable; at most 5 lines, 2 rounds per ask, neither a format retry nor a round. On the real engine: `factor(x^2-a^2)` on three draws, `inpart([1,2,3], 4)` "fell off the end", `to_string(x)` flagged as unevaluated.
+- **The catalog** (`agents/examples_catalog.py`, built by `tools/build_examples_catalog.py` in about 20 s, 8.7 MB, gitignored): Features, Templates, Topics, Algebra-Refresher, Calculus-Refresher, Introductory-Mathematics and HELM, 2,479 questions, none unreadable; Doc-Examples and Syntax_practice left out. Each entry: compact fields (input settings at STACK's default dropped), its topic read from the folders ("HELM › 22.1 Basic concepts of eigenvalues and eigenvectors"), licence, source path for attribution, the Maxima functions it calls, test and variant counts. `fields_as_steps` writes its variables as the Maxima author's rows (every one of the catalog's 2,814 variable blocks reads back as the same Maxima).
+- **The shortlist** (`agents/examples_search.py`): code ranks the catalog by the request's words against each question's topic, title and text, weighted by rarity (BM25), plus the Maxima functions it calls against the code written so far, weighted by rarity too. At most 15, only questions that match something. STACK's feature examples and templates (18 that Small steps can build) stay on the shelf whatever the words: a request rarely names the feature it needs, and B6's reveal block was found that way.
+- **The desk** (`agents/docs_reader.py`): the finder sees the documentation's table and that shelf, not one row per example (about 60,000 tokens for the whole library). The shortlist searches by the plan's GOAL line, plus what went wrong or what the author asked. Each example passes through the pipeline's view (Small steps: the rows). A quote from an example is widened by code to its whole unit: the whole variables block, the whole PRT node with its PRT line, the whole input or test case, the CASText block around it or its paragraph, up to 3,000 characters.
+
+**Measured, free (the real catalog, the varied set's real plans).** From the whole plan the shortlist was poor (B10's circle ranked differential equations first: the plan's words on grading and variants are rare in the library and outweighed the topic). From the GOAL line: B10 the circle questions, B42 perpendicular vectors, B77 matrix multiplication, B78 describing data, B81 linear systems, B89 HELM's sets (complement, union, intersection); B85 near (means, no sample-size question exists); B6 still poor (its "real, distinct, repeated roots" are differential equations' words); B58 and B61, whose plans are in Italian, find nothing.
+
+**Other options considered.**
+- *Copying the library into STACKER or a repo of ours now:* the questions stay in STACK's repository, versioned with STACK and with their licences; the catalog is generated locally from the clone. For people who install the app: it downloads the library at a pinned commit and builds the catalog, or we publish the built catalog in a separate repo with the licence notices. Michele's call, later.
+- *The finder reading every row:* too long for a small model.
+- *Concept labels written once per question by a small model:* better than folder names, but a billed run; proposed with an estimate.
+- *An English search line for a plan in another language, written by a small model (one tiny call a build):* proposed, not built.
+- *A model reviewer for the Maxima:* reading Maxima is the skill that fails when writing it; the engine is the better reviewer (EVAL), with an independent recomputation of the mistakes next.
+- *My first distance, by structure (boxes, PRT shape):* replaced by Michele's, concepts and Maxima. A probe with Maxima functions alone found good neighbours when the computation is distinctive and poor ones when it is generic, hence words and code together.
+
+**The reviews found and fixed:** an engine that was down reported as a slow computation, a timeout repeated on every variant, errors naming code's wrapper; a quote widened to the wrong unit when its line was part of a longer one, and the duplicate check dropping another example's unit; `%name` variables and `|x|` breaking the rows. Each fix has its regression test. The affected tests: 1,888 passed; `test_packaging` fails in the worktree only, which has no built documentation site. 9 agents, about 33 minutes, about 945,000 tokens.
+
+**Drafts for Michele:** `EVAL_OFFER` (the line that offers EVAL to the Maxima author) and two notes in `agents/maxima_eval.py` (the other variants not run after a timeout; code's wrapper named in an error).
+
+**Unmeasured.** Nothing billed: Michele asked to talk before any measure.
+
+## 2026-11-05 — The docente stays on in ours; in Small steps the examples shelf is not yet shown to help or to hurt
+
+**Why.** The measure Michele asked for before turning the docente on in ours was done on the evening of 2026-11-04 (the varied set, 10 cases × 2, never used for mending). On the 5th he said: on by default in ours. The pipeline file already had `docs_reader` and `examples_reader` in its tools: they had gone in with the evening's unfinished work, committed as found before the move ("Left on the desk"), before his decision. Only `docs/small_steps_pipeline.md` still said ours turned no tool on. Fixed.
+
+**The measures (bench results, cost estimates from the journal's prices).**
+
+| Arm | Passed | Right first time | Cost (est.) |
+|---|---|---|---|
+| Ours, docente off | 17/20 | 11 | $2.86 |
+| Ours, docente on (two indexes) | 20/20 | 13 | $1.75 |
+| Small steps on GLM-5.3 Flash, both shelves | 7/20 | 2 | — |
+| Small steps on GLM-5.3 Flash, documentation only | 11/20 | 1 | — |
+
+No GLM cost here: pricing.py's OpenRouter rates are stale.
+
+**One thing differs from what was measured.** The 20/20 was with two indexes, one per shelf. Since that evening the finder reads one index for both shelves (`one_index` in `agents/docs_reader.py`; Michele: the examples are part of the documentation). On ours it has had two trials (B6, B81), both passed, not first time, at $0.12 and $0.17. The next billed measure of ours should be on the one index.
+
+**The examples shelf in Small steps.** 7/20 against 11/20 looks like harm, but on 20 builds a side the gap is within chance (about one chance in three). What does differ:
+- the desk's calls per build almost double (finder 28 and reader 52, against 11 and 31), and its share of the cost goes from 40% to 58%;
+- 4 builds stopped on the same failure twice against 1, two of them on Maxima errors (`inpart`, `fullmap`) in B77's variables, functions the library's examples use and a small model may copy without the structure around them; the logs, written by parallel steps, don't show which quote it copied;
+- 12 core replies that didn't read against 6.
+
+**Options considered.** Turning the examples shelf off in Small steps now, on these numbers: not done, because the measure doesn't show harm and the shelf is Michele's design. Measuring it again on 10 × 2 with the one index first (the V6 run, about $1.5, died at 5 of 20 on 2026-11-04): proposed.
+
+`docs/small_steps_pipeline.md`.
+
 ## 2026-11-04 — Ready to go public: the questions, the tax notes and other people's names come out
 
 **Why.** Michele: this repo moves to IDEMS's Forgejo and becomes public. Forgejo is the main repo, with a push mirror to GitHub so the reports and the Windows CI keep working there ("facciamo la A"). First: "cerca cose personali o che comunque non dovrebbero essere pubblicate". The move itself waits for the other session at work to finish.

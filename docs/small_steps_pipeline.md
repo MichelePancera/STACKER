@@ -368,7 +368,9 @@ author's work almost a transcription.
 for this pipeline specifically: they are tools, and we decide which pipelines call
 them"; and they "make the other road, the one we've used so far with Sonnet and Opus,
 better" too). Each is in `agents/code_tools.py` with what it does and the blocks that
-call it; a pipeline turns it on in its file (`"tools": [...]`). Ours turns none on yet.
+call it; a pipeline turns it on in its file (`"tools": [...]`). Ours turns on
+`tidy_maxima`, `tidy_castext`, and the docente, `docs_reader` with `examples_reader`
+(Michele, 2026-11-05, after the varied set × 2: 20/20 with it, 17/20 without).
 
 **Built so far:**
 - `tidy_maxima` (`agents/maxima_tidy.py`), on in Small steps: mends what has one
@@ -430,6 +432,33 @@ call it; a pipeline turns it on in its file (`"tools": [...]`). Ours turns none 
   `NumSigFigs`/`NumDecPlaces` the test cases type the model answer with `dispsf`/`dispdp`;
   every fix about the drawn values carries the way to exclude draws (draw from the list
   of good ones); `name: expression | meaning` and a meaning holding `|` read.
+
+**Built 2026-11-05 (PROJECT_LOG.md, that evening and night; nothing measured yet).** Aimed at
+the Maxima author's failures on the bench (733 in 571 builds: grading 29%, runtime errors
+23%, degenerate draws 20%, a mistake equal to the answer 11%):
+- `maxima_eval` (`agents/maxima_eval.py`, on): the Maxima author may write `EVAL: <Maxima>`
+  lines; code runs them on the local engine on three variants and sends back the values or
+  the error, like ASK lines. Its offer line is a draft for Michele.
+- `choose_seeds` (`agents/seed_choice.py`, on): code tries up to 40 draws and deploys the
+  first ten where every test case passes and every question note differs; the stored
+  question keeps exactly those, and the dropped ones, with their reasons, go to the review.
+  Fewer than five good draws: exact counts per test case go to the Maxima author. The right
+  answer marked wrong on more than a quarter of the draws, or a test failing on every draw,
+  is the grading's to fix, never a reason to drop draws. Ours: Michele's call, since it
+  changes what a bank stores.
+- `mistake_check` (`agents/mistake_check.py`, on; one small call per variant): the solver,
+  shown only each named mistake's description, says what that student would type on two
+  variants; the engine compares with the core's value (algebraically; within 1% only for
+  decimals); a disagreement goes back like the solver's (KEEP or fix).
+- `nearest_question` (`agents/nearest_question.py`, off until measured): the library
+  question closest to the plan's goal, above a measured threshold (0.26), given whole in
+  the steps' format to the Maxima author's first core message, to adapt.
+- The examples shelf is STACK's library (2,479 questions; Doc-Examples left out), searched
+  by code: at most 15 by the plan's goal and the Maxima so far, plus STACK's feature
+  examples and templates always; quotes widened to whole units; variables as rows.
+- The bench: `tools/failure_kinds.py` counts failures by kind per run; `--user-rounds N`
+  rebuilds a failed case with a simulated teacher's answer (prompt draft in
+  `tools/author_bench/simulated_user.md`), reporting pass after each round.
 
 **The order** is §7. Each step's instructions shrink to a few lines (Michele: "truly
 minimal").

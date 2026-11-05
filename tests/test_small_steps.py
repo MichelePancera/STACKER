@@ -586,8 +586,10 @@ def test_a_reply_is_sent_back_as_many_times_as_the_block_says():
 
 def test_code_tools_belong_to_no_pipeline_and_a_pipeline_turns_on_those_its_block_calls(tmp_path):
     found = pipelines.load()
-    assert found["small_steps"].tools == ("tidy_maxima", "golden_examples", "tidy_castext", "docs_reader", "examples_reader"), \
-        "the docente on by default, with its examples (Michele, 2026-11-04)"
+    assert found["small_steps"].tools == ("tidy_maxima", "golden_examples", "tidy_castext", "docs_reader", "examples_reader",
+                                          "maxima_eval", "choose_seeds", "mistake_check"), \
+        ("the docente on by default, with its examples (Michele, 2026-11-04), EVAL for the Maxima author, the variants "
+         "chosen and the mistakes recomputed (2026-11-05); the nearest question off until measured")
     assert found["small_steps"].setting("format_retries") == 2 and found["small_steps"].setting("core_candidates") == 3
     assert found["standard"].tools == ("tidy_maxima", "tidy_castext", "docs_reader", "examples_reader"), \
         "ours too: the tidies since 2026-11-03, the desk since the measure of 2026-11-04 (20 of 20 against 17)"
@@ -1649,7 +1651,7 @@ def _catalog():
     from agents.examples_catalog import Example
     fields = (f"QUESTIONTEXT:\n<p>How many? [[input:ans1]]</p>\n{EXAMPLE_LINE}\n\nINPUT ans1:\nTYPE: radio\nTANS: ta1\n\n"
               "INPUT ans2:\nTYPE: algebraic\nTANS: ta2\n")
-    return {"Doc-Examples/Reveal": Example("Doc-Examples/Reveal", "Reveal", "STACK's documentation example",
+    return {"Features/Reveal": Example("Features/Reveal", "Reveal", "STACK's feature example",
                                            ["input:algebraic", "input:radio", "block:reveal"], "How many?", fields),
             # Never in Small steps' index: a JSXGraph block it can't write.
             "Features/Graph": Example("Features/Graph", "Graph", "STACK's feature example",
@@ -1658,12 +1660,12 @@ def _catalog():
 
 def test_with_the_examples_reader_alone_each_step_gets_pieces_of_examples_and_keeps_its_sheets(monkeypatch):
     monkeypatch.setattr("agents.small_steps.load_catalog", _catalog)
-    steps = Steps(docs_finder__find=["PAGES:\nDoc-Examples/Reveal"] * 5, docs_reader__quote=[f"QUOTE:\n{EXAMPLE_LINE}"] * 5)
+    steps = Steps(docs_finder__find=["PAGES:\nFeatures/Reveal"] * 5, docs_reader__quote=[f"QUOTE:\n{EXAMPLE_LINE}"] * 5)
     result, _ = _build(steps, settings={**SETTINGS, "tools": ["examples_reader"]})
 
     assert result.succeeded
     text = steps.asked("writer", "text")[0]
-    assert f"SOLVED EXAMPLES FOR THIS (pieces quoted from them):\n=== Doc-Examples/Reveal ===\n{EXAMPLE_LINE}" in text["user_message"]
+    assert f"SOLVED EXAMPLES FOR THIS (pieces quoted from them):\n=== Features/Reveal ===\n{EXAMPLE_LINE}" in text["user_message"]
     assert "CASText" in text["system_prompt_tail"], "without docs_reader the job's sheets stay"
     assert ASK_OFFER not in text["user_message"], "the ASK line is the documentation's"
     assert all("THE INDEX (examples)" in (c["system_prompt_tail"] or "") for c in steps.asked("docs_finder"))
@@ -1727,3 +1729,399 @@ def test_a_choice_is_compared_by_its_place_on_the_page_with_the_teacher_s():
     no_sample = {"questionrender": "<p>[[input:ans1]]</p>", "questioninputs": {"ans1": {"configuration": {
         "options": {"1": "0", "2": "1"}}}}}
     assert _solver_view(no_sample, radio)[1] == {}, "without the teacher's place the box is left out, as before"
+
+
+# --- The maxima_eval tool (agents/maxima_eval.py, 2026-11-05) ------------------------------------------
+
+EVAL_SETTINGS = {**SETTINGS, "tools": ["maxima_eval"]}
+
+
+class _EvalStack(FakeStack):
+    """The engine of the tests above, answering the EVAL questions too: each shows `VALUE` and is kept."""
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.evals = []
+
+    def render(self, xml):
+        if "<name><text>maxima eval</text></name>" not in xml:
+            return super().render(xml)
+        self.evals.append(re.search(r"<questionvariables><text><!\[CDATA\[(.*?)\]\]>", xml, re.S).group(1))
+        return {"questionrender": "<p>EVALVALUE[VALUE]EVALVALUE</p>"}, None
+
+
+def test_with_maxima_eval_the_maxima_author_s_eval_lines_are_run_then_its_reply_read():
+    from agents.small_steps import EVAL_OFFER
+    steps = Steps(maxima__core=["EVAL: factor(x^2-1)", CORE])
+    stack = _EvalStack()
+    result, _ = _build(steps, stack, settings=EVAL_SETTINGS)
+
+    assert result.succeeded and result.round_failures == []
+    cores = steps.asked("maxima", "core")
+    assert len(cores) == 2, "an EVAL round is neither a format retry nor a build round"
+    assert cores[0]["user_message"].endswith(EVAL_OFFER)
+    again = cores[1]["user_message"]
+    assert "EVAL RESULTS (the local STACK engine" in again and "EVAL: factor(x^2-1)\n" in again
+    assert "every variant (nothing random): VALUE" in again and "DIDN'T READ" not in again
+    assert stack.evals == ["stackeval_value: (factor(x^2-1));"], "the core step's EVAL runs on nothing before it"
+    assert all(EVAL_OFFER not in call["user_message"] for call in steps.asked("writer")), "the Maxima author's alone"
+
+
+def test_a_later_maxima_step_s_eval_runs_after_the_question_variables_so_far():
+    steps = Steps(maxima__grading=["EVAL: ta1", GRADING])
+    stack = _EvalStack()
+    result, _ = _build(steps, stack, settings=EVAL_SETTINGS)
+
+    assert result.succeeded
+    assert len(stack.evals) == 3, "the core's variables are random: three variants"
+    assert stack.evals[0].startswith("a: rand_with_prohib(-5, 5, [0]);") and stack.evals[0].endswith("stackeval_value: (ta1);")
+
+
+def test_eval_rounds_stop_at_max_eval_rounds_and_the_reply_is_then_read_without_them():
+    from agents.small_steps import MAX_EVAL_ROUNDS
+    steps = Steps(maxima__core=[*(f"EVAL: {n}+1" for n in range(MAX_EVAL_ROUNDS + 1)), CORE])
+    stack = _EvalStack()
+    result, _ = _build(steps, stack, settings=EVAL_SETTINGS)
+
+    assert result.succeeded
+    assert len(stack.evals) == MAX_EVAL_ROUNDS
+    last = steps.asked("maxima", "core")[MAX_EVAL_ROUNDS + 1]["user_message"]
+    assert "YOUR LAST REPLY DIDN'T READ: There is no QUESTIONVARIABLES section" in last, \
+        "past the cap the EVAL lines are taken out and what is left is read as the format"
+
+
+def test_without_maxima_eval_an_eval_line_is_just_a_reply_that_doesn_t_read():
+    from agents.small_steps import EVAL_OFFER
+    steps = Steps(maxima__core=["EVAL: 1+1", CORE])
+    stack = _EvalStack()
+    result, _ = _build(steps, stack)
+
+    assert result.succeeded and stack.evals == []
+    assert all(EVAL_OFFER not in call["user_message"] and "EVAL RESULTS" not in call["user_message"]
+               for call in steps.asked("maxima"))
+    assert "YOUR LAST REPLY DIDN'T READ" in steps.asked("maxima", "core")[1]["user_message"]
+
+
+def test_an_ask_and_an_eval_in_one_reply_are_answered_in_the_same_round():
+    steps = Steps(maxima__core=["ASK: how do I draw a nonzero integer?\nEVAL: rand(3)", CORE],
+                  docs_finder__find_ask=[f"PAGES:\n{REVEAL_SHEET}"], docs_reader__quote=[f"QUOTE:\n{REVEAL_LINE}"])
+    stack = _EvalStack()
+    result, _ = _build(steps, stack, settings={**SETTINGS, "tools": ["docs_reader", "maxima_eval"]})
+
+    assert result.succeeded
+    cores = steps.asked("maxima", "core")
+    assert len(cores) == 2
+    again = cores[1]["user_message"]
+    assert "THE ANSWERS TO YOUR QUESTIONS" in again and "EVAL RESULTS" in again
+    assert again.index("THE ANSWERS TO YOUR QUESTIONS") < again.index("EVAL RESULTS")
+    assert again.count("Now reply in the format asked.") == 1, "said once, at the end of both"
+    assert len(stack.evals) == 3
+
+
+# --- Choosing the variants (the choose_seeds tool, agents/seed_choice.py, 2026-11-05) -------------
+# The choice itself is pinned in tests/test_seed_choice.py; here, the wiring: when it runs, what the build
+# does with what it gives back, and that the question stored keeps exactly the chosen seeds.
+
+SEEDS = {**SETTINGS, "tools": ["choose_seeds"]}
+CHOSEN = [2, 3, 5, 7, 11]
+
+
+def _seeds_of(xml: str) -> list:
+    return [int(seed) for seed in re.findall(r"<deployedseed>\s*(\d+)\s*</deployedseed>", xml or "")]
+
+
+class _Chooser:
+    """
+    Plays choose_seeds: each call gives the next SeedChoice made from `plans`: "good"; "too few" (the draws'
+    fault); "everywhere" (a test case failing on every draw: not the draws'); "grading" (the right answer
+    marked wrong on too many draws).
+    """
+
+    def __init__(self, *plans):
+        self.plans = list(plans)
+        self.given = []
+
+    def __call__(self, xml, client):
+        from agents.seed_choice import SeedChoice, with_deployed_seeds
+        self.given.append(xml)
+        plan = self.plans.pop(0) if self.plans else "good"
+        if plan == "good":
+            return SeedChoice(xml=with_deployed_seeds(xml, CHOSEN), kept=list(CHOSEN), dropped={
+                1: "the mistake m1_1 ends on node 0 of prt_ans1: it equals the answer under AlgEquiv",
+                4: "same question note as seed 3", 12: "not needed: the first 10 good variants are kept",
+                16: "not tried: 10 good variants came before it"})
+        if plan == "everywhere":
+            problems = ["Only 0 of the 40 variants tried can be shown to students.",
+                        "Test case 2 (The mistake m1_1: forgot) fails on 40 of 40 variants: the mistake m1_1 "
+                        "didn't run prt_ans1 (a box left empty or refused) (e.g. seed 1)."]
+            return SeedChoice(xml=None, dropped={seed: "the mistake m1_1 didn't run prt_ans1" for seed in range(1, 41)},
+                              problems=problems)
+        if plan == "grading":
+            line = ("Test case 1 (The model answers) fails on 26 of 40 variants: the right answer scored 0 on "
+                    "prt_ans1: it ends on node 0, F branch (e.g. seed 1). On that many variants it isn't a bad draw.")
+            return SeedChoice(xml=None, kept=list(range(2, 16)), dropped={1: "the right answer scored 0 on prt_ans1"},
+                              problems=[line], grading_problems=[line])
+        problems = ["Only 1 of the 40 variants tried can be shown to students.",
+                    "Test case 2 (The mistake m1_1: forgot) fails on 39 of 40 variants: the mistake "
+                    "m1_1 ends on node 0 of prt_ans1: it equals the answer under AlgEquiv (e.g. seed 1)."]
+        return SeedChoice(xml=None, kept=[3], dropped={seed: "the mistake m1_1 ends on node 0 of prt_ans1"
+                                                       for seed in range(1, 41) if seed != 3},
+                          problems=problems, draw_problems=list(problems))
+
+
+def test_with_choose_seeds_the_question_stored_keeps_exactly_the_chosen_variants(monkeypatch):
+    chooser = _Chooser("good")
+    monkeypatch.setattr("agents.small_steps.choose_seeds", chooser)
+    stack = FakeStack()
+    result, _ = _build(Steps(), stack, settings=SEEDS)
+
+    assert result.succeeded
+    assert len(chooser.given) == 1 and "<qtest>" in chooser.given[0], \
+        "once, on the finished question with its test cases; never on a core"
+    assert _seeds_of(result.final_xml) == CHOSEN
+    assert _seeds_of(stack.checked[-1]) == CHOSEN, "the check after it runs on the chosen seeds, not 1..10"
+    assert "The variants students see: code tried 8 draws and deployed seeds 2, 3, 5, 7, 11" in result.deviations
+    assert "seed 1: the mistake m1_1 ends on node 0" in result.deviations and "seed 4: same question note" in result.deviations
+    assert "not needed" not in result.deviations and "not tried" not in result.deviations
+    assert "code chose the variants students see on 8 draws" in result.deviations
+
+
+def test_with_too_few_good_variants_the_counts_go_to_the_maxima_author(monkeypatch):
+    from agents.small_steps import EXCLUDE_DRAWS
+    chooser = _Chooser("too few", "good")
+    monkeypatch.setattr("agents.small_steps.choose_seeds", chooser)
+    steps = Steps()
+    result, _ = _build(steps, settings=SEEDS)
+
+    assert result.succeeded and len(chooser.given) == 2
+    fix = steps.asked("maxima", "core")[-1]["user_message"]
+    assert "fails on 39 of 40 variants" in fix and EXCLUDE_DRAWS in fix
+    assert _seeds_of(result.final_xml) == CHOSEN, "the next round's choice is the one stored"
+    assert "too few good variants" not in result.deviations
+
+
+def test_too_few_good_variants_on_the_last_round_is_a_note_and_no_seed_is_deployed(monkeypatch):
+    monkeypatch.setattr("agents.small_steps.choose_seeds", _Chooser("too few"))
+    steps = Steps()
+    result, _ = _build(steps, settings={**SEEDS, "check_rounds": 1})
+
+    assert result.succeeded and _seeds_of(result.final_xml) == []
+    assert "Code found too few good variants to deploy, so none are" in result.deviations
+    assert "fails on 39 of 40 variants" in result.deviations
+    assert "The variants students see" not in result.deviations
+
+
+def test_the_same_too_few_every_round_is_told_once_and_the_check_decides(monkeypatch):
+    # The review of 2026-11-05: the choice is the same every time, so told twice it stopped as stuck_error a
+    # build the engine passed in round 1 (small_steps has no rung to climb). Three check rounds, as by default.
+    from agents.small_steps import EXCLUDE_DRAWS
+    monkeypatch.setattr("agents.small_steps.choose_seeds", _Chooser("too few", "too few", "too few"))
+    steps = Steps()
+    result, _ = _build(steps, settings=SEEDS)
+
+    assert SEEDS["check_rounds"] == 3
+    assert result.succeeded and result.stopped_reason == "passed"
+    told = [call for call in steps.asked("maxima", "core") if "fails on 39 of 40 variants" in call["user_message"]]
+    rewrites = [call for call in steps.asked("maxima", "core") if EXCLUDE_DRAWS in call["user_message"]]
+    assert told and told == rewrites, "the counts go with the rewrite of the core"
+    assert len({call["user_message"] for call in told}) == 1, "in one round only (its candidates read the same)"
+    assert "Code found too few good variants to deploy, so none are" in result.deviations
+
+
+def test_a_test_case_failing_on_every_draw_is_not_the_cores_to_fix(monkeypatch):
+    # B69 (the review of 2026-11-05): a checkbox mistake failing on all 40 draws is the grading's or the test's;
+    # the core was rewritten and told to exclude draws although no draw was at fault.
+    from agents.small_steps import EXCLUDE_DRAWS
+    monkeypatch.setattr("agents.small_steps.choose_seeds", _Chooser("everywhere", "everywhere", "everywhere"))
+    steps = Steps()
+    result, _ = _build(steps, settings=SEEDS)
+
+    assert result.succeeded
+    assert not [call for call in steps.asked("maxima", "core")
+                if "fails on 40 of 40" in call["user_message"] or EXCLUDE_DRAWS in call["user_message"]]
+    assert "fails on 40 of 40 variants" in result.deviations, "still told, in the review"
+
+
+def test_the_right_answer_wrong_on_too_many_draws_goes_to_its_grading_and_never_passes(monkeypatch):
+    # B5 (the review of 2026-11-05): the right answer scored 0 on 26 of 40 draws, and deploying the 14 lucky
+    # ones hid it. It is a blocking problem for the grading, on the last round too, never the core's draws.
+    from agents.small_steps import EXCLUDE_DRAWS
+    monkeypatch.setattr("agents.small_steps.choose_seeds", _Chooser("grading", "grading", "grading"))
+    steps = Steps()
+    result, _ = _build(steps, settings=SEEDS)
+
+    assert not result.succeeded
+    assert _seeds_of(result.final_xml) == []
+    assert any("fails on 26 of 40 variants" in call["user_message"] for call in steps.asked("maxima", "grading"))
+    assert not [call for call in steps.asked("maxima", "core")
+                if "fails on 26 of 40" in call["user_message"] or EXCLUDE_DRAWS in call["user_message"]]
+
+
+def test_without_choose_seeds_no_variant_is_chosen_or_deployed(monkeypatch):
+    def never(*args, **kwargs):
+        raise AssertionError("choose_seeds called with the tool off")
+    monkeypatch.setattr("agents.small_steps.choose_seeds", never)
+    result, _ = _build(Steps())
+    assert result.succeeded and _seeds_of(result.final_xml) == []
+
+
+# --- The named mistakes computed twice (the mistake_check tool, agents/mistake_check.py, 2026-11-05) -----
+
+MISTAKES = {**SETTINGS, "tools": ["mistake_check"]}
+RECOMPUTE = "The question, as a student sees it"
+
+
+class _MistakeStack(FakeStack):
+    """The engine's verdict on mistake_check's probe, one per variant compared, from `verdicts` ("true" after)."""
+
+    def __init__(self, verdicts=(), **kwargs):
+        super().__init__(**kwargs)
+        self.verdicts = list(verdicts)
+        self.probes = 0
+
+    def render(self, xml):
+        if "MCHECK" not in xml:
+            return super().render(xml)
+        self.probes += 1
+        verdict = self.verdicts.pop(0) if self.verdicts else "true"
+        return {"questionrender": f"<p>MCHECK[{verdict}]MCHECKa*x+bMCHECK</p>", "questionsamplesolutiontext": ""}, None
+
+
+def _recomputes(steps) -> list:
+    return [call for call in steps.asked("solver") if call["user_message"].startswith(RECOMPUTE)]
+
+
+def test_with_mistake_check_a_disagreement_reaches_the_maxima_author_who_may_keep():
+    steps = Steps(solver__solve=["", "", "", "m1_1 | 2*a*x", "m1_1 | 2*a*x"], maxima__core=[CORE, "KEEP"])
+    stack = _MistakeStack(verdicts=["false", "false"])
+    result, _ = _build(steps, stack, settings=MISTAKES)
+
+    assert result.succeeded
+    assert len(_recomputes(steps)) == 2, "one call per variant, on two of the solver's three"
+    assert "forgot to bring the exponent down" in _recomputes(steps)[0]["user_message"]
+    assert "ta1" not in _recomputes(steps)[0]["user_message"], "it sees what a student sees"
+    asked = steps.asked("maxima", "core")[1]["user_message"]
+    assert "A second computation" in asked and "`2*a*x`" in asked and "`a*x+b`" in asked and "KEEP" in asked
+    assert "the Maxima author kept them" in result.deviations
+    assert "a second model recomputed the named mistakes" in result.deviations
+    solver_responses = [r for r in result.responses if r.agent_label == "solver"]
+    assert len(solver_responses) == 5, "its calls are counted with the solver's, for the costs"
+
+
+def test_with_mistake_check_a_fixed_core_is_checked_again_and_agreement_ends_it():
+    fixed = CORE.replace("m1_1: a*x+b;", "m1_1: 2*a*x;")
+    steps = Steps(solver__solve=["", "", "", "m1_1 | 2*a*x", "m1_1 | 2*a*x", "m1_1 | 2*a*x", "m1_1 | 2*a*x"],
+                  maxima__core=[CORE, fixed])
+    stack = _MistakeStack(verdicts=["false", "false", "true", "true"])
+    result, _ = _build(steps, stack, settings=MISTAKES)
+
+    assert result.succeeded and len(_recomputes(steps)) == 4 and len(steps.asked("maxima", "core")) == 2
+    assert "m1_1: 2*a*x" in result.final_fields
+    assert any("A second computation" in str(failure) for failure in result.round_failures)
+
+
+def test_a_mistake_disagreement_in_the_core_s_last_round_is_a_note_not_a_fix():
+    steps = Steps(solver__solve=["", "", "", "m1_1 | 2*a*x", "m1_1 | 2*a*x"])
+    result, _ = _build(steps, _MistakeStack(verdicts=["false", "false"]), settings={**MISTAKES, "core_rounds": 1})
+    assert result.succeeded and len(steps.asked("maxima", "core")) == 1
+    assert "disagreed in the core's last round" in result.deviations and "`2*a*x`" in result.deviations
+
+
+def test_without_mistake_check_nothing_is_recomputed():
+    steps = Steps()
+    stack = _MistakeStack()
+    result, _ = _build(steps, stack)
+    assert result.succeeded and not _recomputes(steps) and stack.probes == 0
+
+
+def test_with_the_solver_switched_off_the_mistakes_are_not_recomputed_either():
+    live_settings().set_enabled("solver", False)
+    steps = Steps()
+    result, _ = _build(steps, _MistakeStack(), settings=MISTAKES)
+    assert result.succeeded and not steps.asked("solver")
+
+
+# --- The nearest question (the nearest_question tool, agents/nearest_question.py, 2026-11-05) -----------
+
+def _library():
+    from agents.examples_catalog import Example
+
+    def example(key, topic, title, text, variables):
+        fields = (f"QUESTIONTEXT:\n<p>{text}</p>\n<p>[[input:ans1]] [[validation:ans1]]</p>\n\n"
+                  f"QUESTIONVARIABLES:\n{variables}\n\nINPUT ans1:\nTYPE: algebraic\nTANS: ta\n")
+        return Example(key, title, "STACK library collection", ["input:algebraic"], fields=fields, topic=topic,
+                       licence="CC BY-SA 4.0")
+    return {
+        "quadratic": example("quadratic", "Calculus › Differentiation", "Differentiate a quadratic",
+                             "Differentiate the quadratic a x^2 + b x.", "a: rand(5)+1;\nb: rand(5);\nta: 2*a*x+b;"),
+        "sets": example("sets", "HELM › 35.1 Sets", "Union and intersection",
+                        "Write the union and the intersection of the two sets A and B.", "A: {1,2,3};\nta: A;"),
+        "stats": example("stats", "HELM › 36.1 Describing data", "Mean and median",
+                         "Calculate the mean and the median of the data.", "d: [3,5,7,9];\nta: mean(d);"),
+    }
+
+
+NEAREST = {**SETTINGS, "tools": ["nearest_question"]}
+
+
+def test_with_nearest_question_the_core_s_first_message_starts_from_the_nearest_library_question(monkeypatch):
+    from agents.nearest_question import NEAREST_HEADER
+    monkeypatch.setattr("agents.small_steps.load_catalog", _library)
+    steps = Steps(writer__read=["FIX:\nvalues: Variant 2: the drawn values make the question trivial", "OK:"])
+    result, _ = _build(steps, settings=NEAREST)
+
+    assert result.succeeded
+    header = NEAREST_HEADER.split("(")[0]
+    cores = steps.asked("maxima", "core")
+    assert header in cores[0]["user_message"] and "Differentiate the quadratic a x^2 + b x." in cores[0]["user_message"]
+    assert "Union and intersection" not in cores[0]["user_message"]
+    assert len(cores) > 1 and all(header not in call["user_message"] for call in cores[1:]), "the first message only"
+    assert not steps.asked("docs_finder"), "the catalog is read for it alone: examples_reader stays off"
+    assert "the library question nearest the plan to adapt: Differentiate a quadratic" in result.deviations
+
+
+def test_with_nearest_question_and_nothing_close_the_core_message_is_as_before(monkeypatch):
+    from agents.nearest_question import NEAREST_HEADER
+    monkeypatch.setattr("agents.small_steps.load_catalog",
+                        lambda: {key: value for key, value in _library().items() if key != "quadratic"})
+    steps = Steps()
+    result, _ = _build(steps, settings=NEAREST)
+    assert result.succeeded and NEAREST_HEADER.split("(")[0] not in steps.asked("maxima", "core")[0]["user_message"]
+    assert "nearest the plan" not in result.deviations
+
+
+def test_without_nearest_question_the_catalog_isn_t_read(monkeypatch):
+    def never():
+        raise AssertionError("the catalog was read with no tool that needs it")
+    monkeypatch.setattr("agents.small_steps.load_catalog", never)
+    steps = Steps()
+    result, _ = _build(steps)
+    assert result.succeeded and "A SOLVED QUESTION CLOSE" not in steps.asked("maxima", "core")[0]["user_message"]
+
+
+# --- Review fixes to the mistake_check and nearest_question hooks (2026-11-05) -----------------------------
+
+def test_a_mistake_check_that_compared_nothing_is_not_reported_as_done():
+    """The solver's model failing (here: replies that never read) leaves no 'recomputed' line in the review."""
+    steps = Steps(solver__solve=["", "", "", "no idea", "no idea", "still no idea", "still no idea"])
+    stack = _MistakeStack()
+    result, _ = _build(steps, stack, settings=MISTAKES)
+    assert result.succeeded and len(_recomputes(steps)) == 4, "asked, and asked once more, on each variant"
+    assert stack.probes == 0 and "a second model recomputed the named mistakes" not in result.deviations
+
+
+def test_the_last_round_s_mistake_note_shows_the_disagreement_without_the_model_s_instruction():
+    steps = Steps(solver__solve=["", "", "", "m1_1 | 2*a*x", "m1_1 | 2*a*x"])
+    result, _ = _build(steps, _MistakeStack(verdicts=["false", "false"]), settings={**MISTAKES, "core_rounds": 1})
+    assert "disagreed in the core's last round" in result.deviations and "`2*a*x`" in result.deviations
+    assert "KEEP" not in result.deviations, "'reply only KEEP' is for the Maxima author, not the person"
+
+
+def test_with_the_sheet_the_nearest_question_isn_t_claimed_in_the_review(monkeypatch):
+    """The sheet's first message doesn't carry the nearest question: the review must not say it was given."""
+    from agents.nearest_question import NEAREST_HEADER
+    monkeypatch.setattr("agents.small_steps.load_catalog", _library)
+    steps = Steps()
+    result, _ = _build(steps, SheetStack(), settings={**SHEET_SETTINGS, "tools": ["nearest_question"]})
+    assert result.succeeded and NEAREST_HEADER.split("(")[0] not in steps.asked("maxima", "sheet")[0]["user_message"]
+    assert "nearest the plan" not in result.deviations

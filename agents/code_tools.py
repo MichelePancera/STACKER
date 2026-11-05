@@ -85,4 +85,58 @@ CODE_TOOLS = {
         module="agents/examples_catalog.py",
         blocks=("small_steps", "author"),
     ),
+    # Michele, 2026-11-05: a link to Maxima "to see whether things run as expected" (23% of the Small steps
+    # Maxima author's bench failures were Maxima errors found only when the whole question rendered).
+    "maxima_eval": CodeTool(
+        name="maxima_eval",
+        title="Try Maxima on the engine",
+        what=("Lets the Maxima author try its Maxima before it replies: it writes `EVAL:` lines, and code runs "
+              "each on the local STACK engine after the question variables written so far, on a few variants, "
+              "and sends back the values or the engine's errors (an index past the end of a list, a timeout, a "
+              "call to a function that doesn't exist and stays as written), then asks again. No model, and no "
+              "round spent."),
+        module="agents/maxima_eval.py",
+        blocks=("small_steps",),
+    ),
+    # 2026-11-05, the bench (571 Small steps builds on GLM-5.3 Flash): 29% of the Maxima author's failures
+    # were the grading tests failing on some variant, 20% draws the text author found degenerate. Small
+    # steps only for now: in the AI author's block it would change what is stored in a bank (the deployed
+    # seeds), which is Michele's to decide.
+    "choose_seeds": CodeTool(
+        name="choose_seeds",
+        title="Choose the variants",
+        what=("Before the finished question's tests are turned into fixes, code tries 40 draws of a randomised "
+              "question on the local STACK engine and deploys the first ten good ones: every test case passes on "
+              "them (each named mistake ends on its own node, the right answer gets full marks) and their question "
+              "notes differ. The question stored keeps exactly those. With fewer than five good draws, the Maxima "
+              "author is told, per test case, on how many of the 40 it fails and why. No model."),
+        module="agents/seed_choice.py",
+        blocks=("small_steps",),
+    ),
+    # Not code alone, like docs_reader: one small model call per variant (the blind solver's model), with
+    # code between that compares the values on the engine (Michele, 2026-11-05: an independent double
+    # computation, not a model reading the Maxima).
+    "mistake_check": CodeTool(
+        name="mistake_check",
+        title="Recompute the mistakes",
+        what=("Once the core passes its checks and the blind solver, a second model, which never saw the Maxima, "
+              "reads the question as a student sees it on two variants, and each named mistake by its description "
+              "alone, and says what that student would type: one call per variant, counted with the blind solver's. "
+              "Code compares each value with the core's on STACK's engine, algebraically; a disagreement goes to "
+              "the Maxima author, which keeps its mistake (KEEP) or fixes the core."),
+        module="agents/mistake_check.py",
+        blocks=("small_steps",),
+    ),
+    # Michele, 2026-11-05: adapting the closest library question is easier for a small model than designing
+    # one. Off in Small steps until measured (its threshold was set on 20 plans).
+    "nearest_question": CodeTool(
+        name="nearest_question",
+        title="Start from the nearest question",
+        what=("Code finds the question in STACK's library closest to the plan (by the rare words of its goal) and, "
+              "when it is close enough, gives it whole to the Maxima author with the core's first message, in the "
+              "steps' own form, to adapt, never to copy. Needs the examples catalog (tools/build_examples_catalog.py); "
+              "without it, or when nothing is close, nothing is added. No model."),
+        module="agents/nearest_question.py",
+        blocks=("small_steps",),
+    ),
 }
