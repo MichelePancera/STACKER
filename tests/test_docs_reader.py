@@ -56,6 +56,22 @@ def test_the_finder_names_real_pages_it_hasn_t_read_three_at_most():
         parse_pages(REVEAL, SHEETS)
 
 
+def test_a_heading_of_the_finder_s_own_is_no_path_and_a_ticked_path_keeps_its_words_out():
+    """The planner bench, 2026-11-06: "EXAMPLES:" was refused as a path, and every page named with it was lost."""
+    assert parse_pages(f"PAGES:\n{REVEAL}\n\nEXAMPLES:\n{CASTEXT}\n", SHEETS) == [REVEAL, CASTEXT]
+    assert parse_pages(f"PAGES:\n{REVEAL}\n\n**SOLVED EXAMPLES:**\n", SHEETS) == [REVEAL]
+    assert parse_pages(f"PAGES:\n- `{CASTEXT}`: the closest match, with `{{@x@}}` in it.\n", SHEETS) == [CASTEXT]
+
+
+def test_a_line_that_names_nothing_is_dropped_when_the_reply_names_a_real_page():
+    """The planner bench, 2026-11-06: one lookup in 13 lost its real pages to a sentence and a `..` path."""
+    assert parse_pages(f"PAGES:\n{REVEAL}\nThese cover the reveal block.\n", SHEETS) == [REVEAL]
+    climbing = REVEAL.replace("/", "/Question_blocks/../", 1)
+    assert climbing != REVEAL and parse_pages(f"PAGES:\n{climbing}\n", SHEETS) == [REVEAL]
+    with pytest.raises(DocsReplyError, match="Not in the index: `Examples`"):
+        parse_pages("PAGES:\nExamples\n", SHEETS)
+
+
 def test_a_quote_must_be_in_the_part_as_written():
     part = SHEETS[REVEAL]
     assert parse_quotes(QUOTE, part) == [QUOTE.split("\n", 1)[1]]

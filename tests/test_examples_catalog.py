@@ -60,6 +60,14 @@ def test_the_library_s_collections_are_sources_and_its_documentation_examples_ar
     assert {licence for folder, licence in folders.items() if folder != "HELM"} == {BY_SA}
 
 
+def test_a_catalog_built_before_helm_was_left_out_reads_without_it(tmp_path):
+    """Issue #52 (Michele, 2026-11-05): HELM left out; the catalog on disk was built with it, on 2026-11-05."""
+    path = tmp_path / "catalog.json"
+    path.write_text(json.dumps([{"id": "HELM/q", "title": "h", "level": "l", "licence": BY_NC},
+                                {"id": "Topics/q", "title": "t", "level": "l", "licence": BY_SA}]), encoding="utf-8")
+    assert list(load_catalog(str(path))) == ["Topics/q"]
+
+
 def _library_question(title: str, seeds: int = 0) -> str:
     """A STACK question file as the library stores it: every input setting written out, as Moodle exports."""
     xml = make_import_safe(assemble_xml(parse_author_fields(FIELDS_FORMAT_EXAMPLE), title)).replace(
@@ -90,9 +98,8 @@ def test_a_library_becomes_a_catalog_with_topic_licence_source_and_quality(tmp_p
     assert unreadable == []
     assert sorted(by_id) == [
         "Calculus-Refresher/CR_Diff_01/basic",
-        "HELM/Course_quiz_22_1-basic-concepts-of-eigenvalues-and-eigenvectors/top/Default-for-22-1/q",
         "Topics/LinearAlgebra/Matrix-Calculations/derivative",
-    ], "only STACK questions, and none from Doc-Examples"
+    ], "only STACK questions, none from Doc-Examples, and none from HELM (non-commercial, issue #52)"
 
     topics = by_id["Topics/LinearAlgebra/Matrix-Calculations/derivative"]
     assert topics.topic == "Topics › Linear algebra › Matrix calculations"
@@ -103,8 +110,8 @@ def test_a_library_becomes_a_catalog_with_topic_licence_source_and_quality(tmp_p
     assert topics.fingerprint == ["test:AlgEquiv"], "rand and rand_with_prohib are plumbing"
     assert "input:algebraic" in topics.tags and "QUESTIONVARIABLES:" in topics.fields
 
-    helm = by_id["HELM/Course_quiz_22_1-basic-concepts-of-eigenvalues-and-eigenvectors/top/Default-for-22-1/q"]
-    assert helm.topic == "HELM › 22.1 Basic concepts of eigenvalues and eigenvectors" and helm.licence == BY_NC
+    assert topic_of("HELM/Course_quiz_22_1-basic-concepts-of-eigenvalues-and-eigenvectors/top/Default-for-22-1"
+                    .split("/"), {}) == "HELM › 22.1 Basic concepts of eigenvalues and eigenvectors",         "HELM's sections are still named, for the day it may come back"
     assert by_id["Calculus-Refresher/CR_Diff_01/basic"].topic == "Calculus refresher › Derivatives of basic functions", \
         "a folder named by a code takes its category's description"
 

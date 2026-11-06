@@ -53,6 +53,7 @@ from agents.call_arity import argument_count_problems
 from agents.definitions import agent_prompt
 from agents.forbidden_names import fix_forbidden_names, forbidden_name_problems
 from agents.golden_steps import load_corpus, similar
+from agents.answers_too_early import answers_too_early_problems
 from agents.integration_constant import integration_constant_problems
 from agents.pipelines import SMALL_STEPS_TYPES
 from agents.plan_answer_tests import answer_test_notes
@@ -65,6 +66,7 @@ from agents.examples_catalog import buildable, fields_as_steps, load_catalog
 from agents.retriever import load_sheets, paste_reference
 from agents.review_checks import _as_text
 from agents.rules import with_rules
+from agents.matrix_feedback import repeated_matrix_feedback_problems
 from agents.silent_marks import silent_mark_problems
 from agents.small_steps_sheet import check_code, check_xml, combinations, parse_sheet, read_check
 from agents.small_steps_sheet import variables as sheet_variables
@@ -1163,6 +1165,7 @@ class SmallStepsBuild:
         problems += need_problems(self.needs, self._variables())
         if final:
             problems += integration_constant_problems(fields_text) + silent_mark_problems(fields_text, "", self.plan)
+            problems += repeated_matrix_feedback_problems(fields_text) + answers_too_early_problems(fields_text)
         try:
             xml = apply_fields_to_xml("", fields_text, self.question_title)
         except ValueError as error:

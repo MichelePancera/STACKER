@@ -15,7 +15,8 @@ The reference desk (agents/docs_reader.py) reads it like the documentation: the 
 examples from the index (one row each, never their fields), and a docs reader per part of an example's
 fields copies out the pieces a step needs, checked by code to be in the example.
 
-Sources (2026-11-05): STACK's whole library, about 2,500 questions, minus its documentation examples.
+Sources (2026-11-05): STACK's whole library, about 2,500 questions, minus its documentation examples;
+minus HELM since 2026-11-06 (non-commercial, issue #52), about 1,250.
 The first catalog (2026-11-04) held only the documentation's examples and the feature examples, 92
 questions; the big collections (HELM, the two refreshers, Introductory mathematics, Topics) have tests on
 nearly every question and fixed variants on 80-91%, against 62% and 41% for the documentation examples.
@@ -58,6 +59,10 @@ LIBRARY_SOURCES = (
     ("Introductory-Mathematics", "STACK library collection", BY_SA),
     ("HELM", "STACK library collection", BY_NC),
 )
+# Read by no assistant: non-commercial, and the app may one day be paid for (Michele, 2026-11-05, issue #52).
+# HELM stays listed above, so its licence is on record and an opt-in for non-commercial use stays one line away;
+# a catalog built before this (2026-11-06) still holds it, and load_catalog leaves it out.
+EXCLUDED_LICENCES = (BY_NC,)
 # The collections the desk always shows the finder, whatever the request's words (agents/docs_reader.py):
 # they illustrate STACK's features, and a request rarely names the feature it needs.
 ALWAYS_SHOWN = ("Features", "Templates")
@@ -505,6 +510,8 @@ def examples_from_library(source_dir: str) -> tuple:
     root = os.path.join(source_dir, LIBRARY_FOLDER)
     examples, unreadable = [], []
     for folder, level, licence in LIBRARY_SOURCES:
+        if licence in EXCLUDED_LICENCES:
+            continue
         category_info = {}
         for dirpath, dirs, files in os.walk(os.path.join(root, folder)):
             dirs.sort()   # the same order on every machine
@@ -548,8 +555,10 @@ def load_catalog(path: str = CATALOG_PATH) -> dict:
         return {}
     known = {f.name for f in dataclass_fields(Example)}
     with open(path, encoding="utf-8") as f:
-        # A key missing (a catalog written before 2026-11-05) takes its default; one this code doesn't know is skipped.
-        return {item["id"]: Example(**{k: v for k, v in item.items() if k in known}) for item in json.load(f)}
+        # A key missing (a catalog written before 2026-11-05) takes its default; one this code doesn't know is
+        # skipped; an entry under a licence left out (EXCLUDED_LICENCES) is not read.
+        return {item["id"]: Example(**{k: v for k, v in item.items() if k in known}) for item in json.load(f)
+                if item.get("licence") not in EXCLUDED_LICENCES}
 
 
 def buildable(examples: dict, input_types, blocks) -> dict:

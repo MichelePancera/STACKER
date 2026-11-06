@@ -22,6 +22,14 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-06 (afternoon) — The planner bench's fixes, brought over from small-planner
+
+**Why.** Running ours end to end on small models (branch `small-planner`, its log of this afternoon has the runs, the costs and the reasoning) found defects in code both branches share: the docs finder's reply parser, the full-marks check on the model answers, and Small steps' own PRT writer. Small steps reads the same desk and builds with the same checks, so the fixes come here too, from the same commit (`0d8af7d`).
+
+**What came over.** A blank box is tried as `EMPTYANSWER`, as a student leaves it, not as `""`. The model answers are always tried for full marks, a PRT that reads no input included. Two new local checks: a wrong matrix underlined by more than one AlgEquiv node (`agents/matrix_feedback.py`; Small steps' `prt_block` now writes QUIET: 1 on a matrix's mistake nodes) and an input's name in the question variables (`agents/answers_too_early.py`). The finder's reply keeps its real pages when a line names nothing. HELM is out of the examples catalog, as decided on #52. `agents/plan_library.py`, which exists only on `small-planner`, was left out.
+
+**Considered.** *Merging `small-planner` into `small-steps`:* that would bring the small Planner, which is not measured yet. Only the fixes come over.
+
 ## 2026-11-06 — A variants designer before the Maxima: which draws make a fair exercise, checked by code on 50 draws
 
 **Why.** Measure 1 (the entry below) showed the core failing on which draws make a fair exercise, not on Maxima's language. Read again case by case, about 17 of the 21 "draw" failures across the four arms were design:

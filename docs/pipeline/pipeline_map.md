@@ -142,6 +142,8 @@ For each round:
 | Arity | `call_arity.argument_count_problems` | wrong argument count (842 signatures, `STACK_SIGNATURES`) |
 | Integration constant | `integration_constant.integration_constant_problems` | Int node whose model answer has no `+c` (NOCONST excepted) |
 | Silent marks | `silent_marks.silent_mark_problems` | a route scoring < 1 with no feedback on any branch; off when the plan says `Silent marks: allowed`; on an edit, only changed PRTs (2026-10-22) |
+| Matrix feedback | `matrix_feedback.repeated_matrix_feedback_problems` | a route leaving 2+ non-QUIET AlgEquiv nodes false on the same matrix input: one block of red entries each, disagreeing; on an edit, only changed PRTs (2026-11-06) |
+| Answers too early | `answers_too_early.answers_too_early_problems` | an input's name in the question variables (outside strings/comments), where no answer exists yet; on an edit, only names the edit brings in (2026-11-06) |
 | Assembly | `apply_fields_to_xml` → `question_assembler.assemble_xml` / `question_writer` → `prt_qtest_format.expand_prt_qtest_spec` | bad PRT/QTEST spec; `answer_tests.answer_test_problem` (unknown test of 41, options missing, >255 chars); `prt_score_problems`; impossible EXPECT |
 | Unknown functions | `unknown_functions.unknown_function_problems` | one `/render` with `fboundp`; only when all above is clean; silent if the engine can't answer |
 
@@ -174,7 +176,7 @@ For each round:
 
 - **Tried:**
   - the Author's QTEST cases without EXPECT;
-  - every input at its model answer, by type (a choice input's correct option, Parsons blocks);
+  - every input at its model answer, by type (a choice input's correct option, Parsons blocks), always, even when a case of the Author's already submits them (then not kept twice); where the question variables write `""`, an algebraic, numerical or units model answer that is the empty string is typed as a blank box, `EMPTYANSWER` (2026-11-06);
   - algebraic, numerical and units model answers expanded, factored and simplified, and 0;
   - a choice input's first and last wrong option; a checkbox with a right option left out and a wrong one added; a Parsons answer with its last two blocks swapped (`_NEAR_MISSES`, 2026-10-22);
   - each question variable a PRT node compares the input with (the plan's named mistakes).
@@ -182,7 +184,7 @@ For each round:
 - **Kept:**
   - an outcome that is the same on every seed becomes a `<qtest>`;
   - one that changes with the variant is reported to the review, not kept.
-- **Blocking:** the model answers of PRTs whose inputs all have a model answer must score 1.
+- **Blocking:** the model answers of PRTs whose inputs all have a model answer must score 1, a PRT that reads no input included (2026-11-06).
 - **It also builds the "answers tried" table.** `answer_probes.unreached_routes` adds the routes no test reaches. `answer_probes.answer_probes` (one seed) is only a fallback.
 
 ### Result and commit
