@@ -24,7 +24,8 @@ import re
 from dataclasses import asdict, dataclass, field, fields as dataclass_fields
 from typing import Callable, Iterator, Optional
 
-from agents.plan_form import ASSISTANT, CODE, PlanForm, accept_category, apply_rows, from_rows, read_rows, to_rows
+from agents.plan_form import (ASSISTANT, CODE, PlanForm, accept_category, apply_rows, box_key, from_rows, key_bits,
+                              read_rows, to_rows)
 from agents.plan_reader import form_from_question
 from agents.small_steps_format import ReplyError
 
@@ -209,7 +210,7 @@ def words_message(entry: PlanEntry) -> str:
     if entry.plan.strip():
         blocks.append(f"THE PLAN ITS TEACHER AGREED:\n{entry.plan.strip()[:6000]}")
     wanted = ["GOAL", "ASKS", "COURSE", "CASES", "KEYWORDS"] + [f"PART {n} ASK" for n in range(1, parts + 1)]
-    mistakes = [f"PART {p.number} MISTAKE" for p in form.parts if p.mistakes]
+    mistakes = [box_key(p.number, "MISTAKE", b.name) for p in form.parts for b in p.boxes if b.mistakes]
     blocks.append("WRITE THESE ROWS: " + ", ".join(wanted)
                   + (f"; and again every {', '.join(mistakes)} row, with its hint" if mistakes else ""))
     return "\n\n".join(blocks)
@@ -225,18 +226,25 @@ def apply_words(entry: PlanEntry, reply: str) -> PlanEntry:
     rows = read_rows(reply, allowed=WORDS_KEYS)
     problems = []
     parts = {p.number: p for p in form.parts}
+
+    def box_of(number: int, name: str):
+        part = parts.get(number)
+        if part is None:
+            return None
+        return part.named(name) if name else (part.boxes[0] if len(part.boxes) == 1 else None)
+
     for row in rows:
-        bits = row.key.split()
-        if bits[0] == "PART" and int(bits[1]) not in parts:
-            problems.append(f"line {row.line}: the question has no part {bits[1]}")
-        if row.key.endswith("ACCEPT") and int(bits[1]) in parts:
-            ours = accept_category(parts[int(bits[1])].accept)[0]
+        number, sub, name = key_bits(row.key)
+        if number and number not in parts:
+            problems.append(f"line {row.line}: the question has no part {number}")
+        box = box_of(number, name) if number in parts and sub in ("ACCEPT", "MISTAKE") else None
+        if sub == "ACCEPT" and number in parts:
+            ours = accept_category(box.accept if box else "")[0]
             if ours not in ("property", "other") or accept_category(row.cells[0])[0] != ours:
                 problems.append(f"line {row.line}: what counts as right is code's; you may only say in words "
-                                f"what `{parts[int(bits[1])].accept}` checks, starting the same way")
-        if row.key.endswith("MISTAKE"):
-            expressions = {re.sub(r"\s+", "", m.expression) for m in parts.get(int(bits[1])).mistakes} \
-                if int(bits[1]) in parts else set()
+                                f"what `{box.accept if box else ''}` checks, starting the same way")
+        if sub == "MISTAKE":
+            expressions = {re.sub(r"\s+", "", m.expression) for m in box.mistakes} if box else set()
             if re.sub(r"\s+", "", row.cells[0]) not in expressions:
                 problems.append(f"line {row.line}: a mistake's expression is code's; keep `{row.cells[0]}` "
                                 f"as it was, only its hint is yours")
@@ -244,16 +252,63 @@ def apply_words(entry: PlanEntry, reply: str) -> PlanEntry:
             copied = copied_run(" ".join(row.cells), entry.question)
             if copied:
                 problems.append(f"line {row.line} copies the question's words (\"{copied}\"): say it in your own words")
-    # The MISTAKE rows a reply gives for a part replace its list: all of them, or none.
+    # The MISTAKE rows a reply gives for a box replace its list: all of them, or none.
     for number, part in parts.items():
-        given = sum(1 for row in rows if row.key == f"PART {number} MISTAKE")
-        if given and given != len(part.mistakes):
-            problems.append(f"part {number} has {len(part.mistakes)} mistakes: write every one again, or none")
+        for box in part.boxes:
+            key = box_key(number, "MISTAKE", box.name)
+            given = sum(1 for row in rows if row.key == key)
+            if given and given != len(box.mistakes):
+                problems.append(f"`{key}`: {len(box.mistakes)} mistakes: write every one again, or none")
     if problems:
         raise ReplyError("; ".join(problems))
     new, _changed, _kept = apply_rows(form, rows, ASSISTANT)
     from dataclasses import replace
     return replace(entry, rows=to_rows(new), words=True)
+
+
+def carry_words(code_rows: str, worded_rows: str) -> str:
+    """
+    The rows code reads today with the plan reader's words of an earlier reading kept, so a rebuild after
+    a change to the reader (the parts read by their labels, 2026-11-06) costs no new words: what the
+    question tests, its kind, course, cases and search words; and, when the boxes are the same in number,
+    what each part asks (the asks of the boxes a part now holds, joined), a property or "other" said in
+    words, and each mistake's hint by its expression. When the boxes differ, the question changed: its
+    parts' words are left out.
+    """
+    fresh, old = from_rows(code_rows, CODE), from_rows(worded_rows, CODE)
+    for key in ("GOAL", "ASKS", "COURSE", "CASES", "KEYWORDS"):
+        if old.get(key):
+            fresh.values[key] = old.get(key)
+    old_boxes = [(p, b) for p in old.parts for b in p.boxes]
+    new_boxes = [(p, b) for p in fresh.parts for b in p.boxes]
+    if len(old_boxes) != len(new_boxes):
+        return to_rows(fresh)
+    for part in fresh.parts:
+        asks = []
+        for (old_part, old_box), (new_part, new_box) in zip(old_boxes, new_boxes):
+            if new_part is not part:
+                continue
+            if old_part.ask and old_part.ask not in asks:
+                asks.append(old_part.ask)
+            if accept_category(old_box.accept)[0] == accept_category(new_box.accept)[0] in ("property", "other"):
+                new_box.accept = old_box.accept
+            # Each hint goes to the mistake in the same place with the same expression, else to the first one
+            # left with that expression: two mistakes may read alike (`0`) and still have their own hints.
+            def bare(text: str) -> str:
+                return re.sub(r"\s+", "", text)
+
+            left = list(range(len(old_box.mistakes)))   # the old mistakes not matched yet, by place
+            for index, mistake in enumerate(new_box.mistakes):
+                if index in left and bare(old_box.mistakes[index].expression) == bare(mistake.expression):
+                    match = index
+                else:
+                    match = next((i for i in left if bare(old_box.mistakes[i].expression) == bare(mistake.expression)), None)
+                if match is not None:
+                    left.remove(match)
+                    mistake.hint = old_box.mistakes[match].hint or mistake.hint
+        if asks:
+            part.ask = "; ".join(asks)
+    return to_rows(fresh)
 
 
 def write_words(entry: PlanEntry, ask: Callable[[str], str], retries: int = 2) -> PlanEntry:

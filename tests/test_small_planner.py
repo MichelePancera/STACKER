@@ -254,3 +254,31 @@ def test_the_drafter_s_maxima_goes_back_with_what_is_wrong():
     retry = [m for label, m in agents.calls if label == "plan_drafter"][3]
     assert "`x0`" in retry and "never draws" in retry
     assert planner.form.part(1).answer == "n*x^(n-1)"
+
+
+def test_a_part_with_several_boxes_is_drafted_box_by_box_and_asked_about_by_its_boxes():
+    from agents.small_planner import WAIVABLE, _parts_said, menus
+    form = from_rows("GOAL | g\nPART 1 ASK | the point\nPART 1 BOX x | numerical\nPART 1 ACCEPT x | any equivalent form\n"
+                     "PART 1 BOX y | numerical")
+    planner, _agents = _planner()
+    planner.form = form
+    assert planner._open("parts"), "box y has no ACCEPT yet"
+    assert _parts_said(form) == "1) the point (boxes x, y)"
+    assert WAIVABLE.match("PART 1 MISTAKES y") and not WAIVABLE.match("PART 1 ACCEPT y")
+    assert menus().startswith("SEVERAL BOXES IN ONE PART: name each, `PART 2 BOX x | algebraic`")
+
+
+def test_a_question_the_build_can_do_without_answered_in_words_is_not_asked_again():
+    # The bench, 2026-11-06: B81's cases asked three times, the listener writing no CASES row for the answer.
+    planner, _agents = _planner(plan_router=["plan"], plan_listener=["(nothing to change)"])
+    planner.transcript.append({"who": "teacher", "text": "A system with a parameter."})
+    planner.form = from_rows("GOAL | g\nPARAMETER c | integer 0..1\nPART 1 ASK | classify\nPART 1 BOX | radio\n"
+                             "PART 1 ACCEPT | the right option\nPART 1 MISTAKE | 1 | 0 | h\nMARKING | penalty 0\n"
+                             "SOLUTION | shown")
+    for key in ("GOAL", "PART 1 ASK"):
+        planner.form.origin[key] = PERSON
+    planner._next()
+    assert planner.asked.key == "CASES"
+    planner.reply("c already balances them: c = 0 has infinitely many solutions, c = 1 none, half the time each.")
+    assert planner.asked.key != "CASES" and "CASES" in planner.waived
+    assert planner.form.get("CASES").startswith("c already balances them") and planner.form.origin["CASES"] == PERSON

@@ -4,8 +4,11 @@ questions we should also have a corresponding plan, that both the user and the s
 can consult"; docs/small_steps_planner.md).
 
 WHAT CODE READS, from the question itself (agents/question_model.py), so it is free and never wrong:
-- one part per answer box, in the question's order, and its kind (algebraic, radio, ...; a Parsons
-  block or a JSXGraph board when the question text binds the box to one);
+- the parts, in the question's order: where the text labels them ("Part 2.", "(b)", "a)", "Passo 3."),
+  a part holds every box up to the next label (B81 on the planner bench, 2026-11-06: x, y and z of one
+  system are one part); where it doesn't, one part per box, a PRT grading the next box too joining it;
+- each box's kind (algebraic, radio, ...; a Parsons block or a JSXGraph board when the question text
+  binds the box to one);
 - what counts as right, from the answer test of the first node that grades the box, or a later node
   checking the form of the same answer (FacForm after AlgEquiv: "factored form"), on the form's menu;
 - the right answer, the teacher's answer one step resolved through the question variables;
@@ -28,7 +31,7 @@ import html
 import re
 from typing import Optional
 
-from agents.plan_form import CODE, Mistake, Parameter, Part, PlanForm
+from agents.plan_form import CODE, Box, Mistake, Parameter, Part, PlanForm, accept_category, box_key
 
 # An answer test -> what counts as right, in the form's menu (agents/plan_form.py's ACCEPT_MENU).
 # `{n}` is the test's option (the figures, the places, the tolerance).
@@ -58,6 +61,12 @@ _IDENTIFIER = re.compile(r"(?<![A-Za-z0-9_%])([A-Za-z%][A-Za-z0-9_]*)")
 _RANDOM_CALL = re.compile(r"\b(rand_with_prohib|rand_with_step|rand_selection|random_permutation|rand)\s*\(")
 _TAG = re.compile(r"<[^>]+>")
 _LANG = re.compile(r"\[\[lang\s+code=['\"]([^'\"]+)['\"]|<span\s+lang=['\"]([a-z]{2})['\"][^>]*multilang", re.I)
+# A part's label in the question text: "Part 2.", "Parte (b):", "Passo 3.", or "(a)", "a)", "1." opening a line.
+_LINE_BREAK = re.compile(r"<(?:p|br|li|div|h\d|tr|td|ol|ul)\b[^>]*>|</(?:p|li|div|h\d|tr)>", re.I)
+_PART_LABEL = re.compile(
+    r"\b(?:part|parte|punto|step|passo)\s*\(?(?:\d{1,2}|[a-h]|[ivx]{1,4})\)?\s*[.:)\-\u2013]"
+    r"|(?:^|\n)[^\S\n]*\(?(?:[a-h]|[ivx]{1,4}|\d{1,2})\)(?:\s|$)"
+    r"|(?:^|\n)[^\S\n]*(?:[a-h]|\d{1,2})\.(?:\s|$)", re.I)
 
 
 def _plain(text: str) -> str:
@@ -178,6 +187,42 @@ def _ask_words(question_text: str, input_name: str) -> str:
     return words
 
 
+def _labelled(fragment: str) -> bool:
+    """Whether a stretch of question text holds a part's label, its maths and tags left out."""
+    text = _LINE_BREAK.sub("\n", fragment)
+    text = re.sub(r"\[\[[^\]]*\]\]", " ", text)
+    text = html.unescape(_TAG.sub(" ", text))
+    text = re.sub(r"\\\(.*?\\\)|\\\[.*?\\\]|\{@.*?@\}", " ", text, flags=re.S)
+    return bool(_PART_LABEL.search(text))
+
+
+def part_groups(question_text: str, input_names: list, graded_with: dict) -> list:
+    """
+    The question's parts as lists of its boxes, in order. Where the text labels two parts or more, a box
+    with no label between it and the box before joins that box's part; otherwise each box is a part, but
+    a box the same PRT grades with the box before it (`graded_with`: box -> the boxes its PRT's first node
+    compares) joins it, as a point's two coordinates do.
+    """
+    before, start = [], 0
+    for name in input_names:
+        tag = question_text.find(f"[[input:{name}]]", start)
+        before.append(None if tag < 0 else question_text[start:tag])
+        if tag >= 0:
+            start = tag + len(f"[[input:{name}]]")
+    labels = [fragment is not None and _labelled(fragment) for fragment in before]
+    by_labels = sum(labels) >= 2
+    groups = []
+    for index, name in enumerate(input_names):
+        previous = input_names[index - 1] if index else ""
+        joins = groups and ((by_labels and not labels[index] and before[index] is not None)
+                            or previous in graded_with.get(name, ()))
+        if joins:
+            groups[-1].append(name)
+        else:
+            groups.append([name])
+    return groups
+
+
 def form_from_question(model, *, own: bool, source: str = "", licence: str = "") -> PlanForm:
     """
     The plan's form for a finished question (a QuestionModel), every field code can read, each marked
@@ -203,7 +248,7 @@ def form_from_question(model, *, own: bool, source: str = "", licence: str = "")
     # box its nodes or feedback variables name (an earlier one: follow-through).
     # A node often compares a feedback variable made from the box (`sa: ans1*2`): its names are followed
     # through the feedback variables' definitions, two steps deep.
-    prt_of, uses, named_by = {}, {}, {}
+    prt_of, uses, named_by, graded_with = {}, {}, {}, {}
     for prt in model.prts:
         defined = assignments(prt.feedback_variables)
 
@@ -222,6 +267,7 @@ def form_from_question(model, *, own: bool, source: str = "", licence: str = "")
         graded = [n for n in input_names if first is not None and n in expand(_names_in(first.sans))] or \
                  [n for n in input_names if n in named][:1]
         for name in graded:
+            graded_with.setdefault(name, set()).update(n for n in graded if n != name)
             if name not in prt_of:
                 prt_of[name] = prt
                 uses[name] = {n for n in input_names if n in named and n != name}
@@ -235,49 +281,31 @@ def form_from_question(model, *, own: bool, source: str = "", licence: str = "")
                 uses[name] = set()
 
     any_partial, any_follow = False, False
-    for number, box in enumerate(model.inputs, 1):
-        part = Part(number)
-        part.box = _box_kind(box, question_text)
+    groups = part_groups(question_text, input_names, graded_with)
+    part_of = {name: number for number, group in enumerate(groups, 1) for name in group}
+    by_name = {i.name: i for i in model.inputs}
+    for number, group in enumerate(groups, 1):
+        part = Part(number, boxes=[])
         if own:
-            part.ask = _ask_words(question_text, box.name)
-        prt = prt_of.get(box.name)
-        if part.box in _CHOICE_TYPES or part.box == "boolean":
-            part.accept = "the right option"
-        elif prt is not None and prt.nodes:
-            first = prt.nodes[0]
-            part.accept = _test_accept(first)
-            # Derivatives compared (`diff(ans1,x)` against the answer's): right up to an added constant.
-            if (first.answer_test or "AlgEquiv") == "AlgEquiv" and _compares_derivatives(prt, first):
-                part.accept = "up to an added constant"
-            right = (first.tans or "").strip()
-            # A later node checking the form of the same right answer says which form is required.
-            for node in prt.nodes[1:]:
-                if (node.answer_test or "") in FORM_TESTS and (node.tans or "").strip() == right:
-                    part.accept = TEST_ACCEPTS[node.answer_test]
-                    break
-            for node in prt.nodes[1:]:
-                tans = (node.tans or "").strip()
-                if (node.answer_test or "") in FORM_TESTS or not tans or tans == right or tans == "true":
-                    continue
-                branch = node.true_branch
-                if _is_full(branch.score):
-                    continue   # another right answer, not a mistake
-                hint = _plain(_content(branch.feedback))[:200] if own else ""
-                part.mistakes.append(Mistake(resolve(tans), _score(branch.score), hint))
-                if float(_score(branch.score)) > 0:
-                    any_partial = True
-        if part.box not in _CHOICE_TYPES and part.box != "boolean":
-            part.answer = resolve(box.tans)
-        earlier = [input_names.index(n) + 1 for n in uses.get(box.name, ()) if input_names.index(n) + 1 < number]
+            part.ask = _ask_words(question_text, group[0])
+        for name in group:
+            # A part's only box has no name in the form; boxes of a part with several keep the question's.
+            box = _read_box(by_name[name], "" if len(group) == 1 else name, prt_of.get(name), question_text, own, resolve)
+            part.boxes.append(box)
+            any_partial = any_partial or any(float(m.score) > 0 for m in box.mistakes)
+            for sub, value in (("BOX", box.kind), ("ANSWER", box.answer), ("ACCEPT", box.accept)):
+                if value:
+                    form.origin[box_key(number, sub, box.name)] = CODE
+            if box.mistakes:
+                form.origin[box_key(number, "MISTAKES", box.name)] = CODE
+        earlier = [part_of[n] for name in group for n in uses.get(name, ()) if part_of[n] < number]
         if earlier:
             part.follows = f"part {max(earlier)}"
             any_follow = True
         form.parts.append(part)
-        for sub in ("ASK", "BOX", "ANSWER", "ACCEPT", "FOLLOWS"):
+        for sub in ("ASK", "FOLLOWS"):
             if getattr(part, sub.lower()):
                 form.origin[f"PART {number} {sub}"] = CODE
-        if part.mistakes:
-            form.origin[f"PART {number} MISTAKES"] = CODE
 
     penalty = next((o.content.strip() for o in model.options if o.tag == "penalty"), "")
     marking = [f"penalty {_score(penalty)}" if penalty else ""]
@@ -296,6 +324,37 @@ def form_from_question(model, *, own: bool, source: str = "", licence: str = "")
     return form
 
 
+def _read_box(input_model, name: str, prt, question_text: str, own: bool, resolve) -> Box:
+    """One answer box as the form holds it: its kind, what counts as right, its right answer, its named mistakes."""
+    box = Box(name, _box_kind(input_model, question_text))
+    if box.kind in _CHOICE_TYPES or box.kind == "boolean":
+        box.accept = "the right option"
+    elif prt is not None and prt.nodes:
+        first = prt.nodes[0]
+        box.accept = _test_accept(first)
+        # Derivatives compared (`diff(ans1,x)` against the answer's): right up to an added constant.
+        if (first.answer_test or "AlgEquiv") == "AlgEquiv" and _compares_derivatives(prt, first):
+            box.accept = "up to an added constant"
+        right = (first.tans or "").strip()
+        # A later node checking the form of the same right answer says which form is required.
+        for node in prt.nodes[1:]:
+            if (node.answer_test or "") in FORM_TESTS and (node.tans or "").strip() == right:
+                box.accept = TEST_ACCEPTS[node.answer_test]
+                break
+        for node in prt.nodes[1:]:
+            tans = (node.tans or "").strip()
+            if (node.answer_test or "") in FORM_TESTS or not tans or tans == right or tans == "true":
+                continue
+            branch = node.true_branch
+            if _is_full(branch.score):
+                continue   # another right answer, not a mistake
+            hint = _plain(_content(branch.feedback))[:200] if own else ""
+            box.mistakes.append(Mistake(resolve(tans), _score(branch.score), hint))
+    if box.kind not in _CHOICE_TYPES and box.kind != "boolean":
+        box.answer = resolve(input_model.tans)
+    return box
+
+
 def _set(form: PlanForm, key: str, value: str) -> None:
     if value:
         form.values[key] = value
@@ -305,13 +364,12 @@ def _set(form: PlanForm, key: str, value: str) -> None:
 def code_fields(form: PlanForm) -> dict:
     """
     What code read of a form, in a shape two forms compare on (the bench's fidelity, the review's check):
-    per part its box, what counts as right (its category and number), whether it follows, how many
-    mistakes; and how many values are drawn.
+    per part its boxes' kinds, what counts as right in each (its category and number), whether it follows,
+    how many mistakes; and how many values are drawn.
     """
-    from agents.plan_form import accept_category
     return {
-        "parts": [{"box": p.box.lower(), "accept": accept_category(p.accept), "follows": bool(p.follows),
-                   "mistakes": len(p.mistakes)} for p in form.parts],
+        "parts": [{"boxes": [b.kind.lower() for b in p.boxes], "accept": [accept_category(b.accept) for b in p.boxes],
+                   "follows": bool(p.follows), "mistakes": len(p.all_mistakes())} for p in form.parts],
         "parameters": len(form.parameters),
     }
 
@@ -328,13 +386,19 @@ def compare(planned: PlanForm, built: PlanForm) -> list:
     if len(a["parts"]) != len(b["parts"]):
         found.append(f"parts: {len(a['parts'])} planned, {len(b['parts'])} built")
     for number, (p, q) in enumerate(zip(a["parts"], b["parts"]), 1):
-        if p["box"] != q["box"]:
-            found.append(f"part {number}'s answer box: {p['box'] or '?'} planned, {q['box'] or '?'} built")
-        if p["accept"][0] != q["accept"][0]:
-            found.append(f"part {number}, what counts as right: {p['accept'][0] or '?'} planned, "
-                         f"{q['accept'][0] or '?'} built")
-        elif p["accept"][1] != q["accept"][1]:
-            found.append(f"part {number}, what counts as right: {p['accept'][1]} planned, {q['accept'][1]} built")
+        if len(p["boxes"]) != len(q["boxes"]):
+            found.append(f"part {number}'s answer boxes: {len(p['boxes'])} planned, {len(q['boxes'])} built")
+        several = len(p["boxes"]) > 1
+        for index, (kind, built_kind, accept, built_accept) in enumerate(zip(p["boxes"], q["boxes"], p["accept"],
+                                                                              q["accept"]), 1):
+            where = f"part {number}'s box {index}" if several else f"part {number}"
+            if kind != built_kind:
+                found.append(f"{where}'s answer box: {kind or '?'} planned, {built_kind or '?'} built" if not several
+                             else f"{where}: {kind or '?'} planned, {built_kind or '?'} built")
+            if accept[0] != built_accept[0]:
+                found.append(f"{where}, what counts as right: {accept[0] or '?'} planned, {built_accept[0] or '?'} built")
+            elif accept[1] != built_accept[1]:
+                found.append(f"{where}, what counts as right: {accept[1]} planned, {built_accept[1]} built")
         if p["follows"] != q["follows"]:
             found.append(f"part {number}: follow-through {'planned' if p['follows'] else 'not planned'}, "
                          f"{'built' if q['follows'] else 'not built'}")
@@ -347,9 +411,10 @@ def compare(planned: PlanForm, built: PlanForm) -> list:
 
 def fidelity(planned: PlanForm, original: PlanForm) -> float:
     """
-    How much of what code reads of `original` the plan matches, from 0 to 1: per part its box, what
-    counts as right and follow-through, one point each; plus one for the number of parts and one for
-    drawing values or not. Mistakes are left out: a plan and a question may name different but good ones.
+    How much of what code reads of `original` the plan matches, from 0 to 1: per part its boxes (their
+    kinds, in order), what counts as right in each and follow-through, one point each; plus one for the
+    number of parts and one for drawing values or not. Mistakes are left out: a plan and a question may
+    name different but good ones.
     """
     a, b = code_fields(planned), code_fields(original)
     points = total = 0
@@ -359,7 +424,8 @@ def fidelity(planned: PlanForm, original: PlanForm) -> float:
         p = a["parts"][number] if number < len(a["parts"]) else None
         total += 3
         if p is not None:
-            points += (p["box"] == q["box"]) + (p["accept"][0] == q["accept"][0]) + (p["follows"] == q["follows"])
+            points += ((p["boxes"] == q["boxes"]) + ([c for c, _n in p["accept"]] == [c for c, _n in q["accept"]])
+                       + (p["follows"] == q["follows"]))
     total += 1
     points += (a["parameters"] > 0) == (b["parameters"] > 0)
     return round(points / total, 3) if total else 0.0
@@ -389,15 +455,26 @@ def read_back(xml: str) -> str:
     lines = []
     if form.parameters:
         lines.append("- values drawn: " + ", ".join(p.name for p in form.parameters))
-    for part in form.parts:
-        said = [f"{part.box} box" if part.box else "", f"counts as right: {part.accept}" if part.accept else "",
-                f"right answer `{part.answer}`" if part.answer else "",
-                f"may use the answer of {part.follows}" if part.follows else ""]
-        lines.append(f"- part {part.number}: " + "; ".join(s for s in said if s))
-        for mistake in part.mistakes:
+    def said(box: Box) -> list:
+        return [f"{box.kind} box" if box.kind else "", f"counts as right: {box.accept}" if box.accept else "",
+                f"right answer `{box.answer}`" if box.answer else ""]
+
+    def mistakes(box: Box, indent: str) -> None:
+        for mistake in box.mistakes:
             hint = re.sub(r"\s+", " ", mistake.hint or "").strip()
-            lines.append(f"  - `{mistake.expression}` scores {mistake.score}"
+            lines.append(f"{indent}- `{mistake.expression}` scores {mistake.score}"
                          + (f": {hint[:120]}" + ("..." if len(hint) > 120 else "") if hint else ""))
+
+    for part in form.parts:
+        follows = [f"may use the answer of {part.follows}"] if part.follows else []
+        if len(part.boxes) == 1:
+            lines.append(f"- part {part.number}: " + "; ".join(s for s in said(part.boxes[0]) + follows if s))
+            mistakes(part.boxes[0], "  ")
+            continue
+        lines.append(f"- part {part.number}: {len(part.boxes)} boxes" + "".join(f"; {s}" for s in follows))
+        for box in part.boxes:
+            lines.append(f"  - box {box.name}: " + "; ".join(s for s in said(box) if s))
+            mistakes(box, "    ")
     return "\n".join(lines)
 
 

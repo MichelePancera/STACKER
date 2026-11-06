@@ -43,14 +43,15 @@ def _code(form: PlanForm) -> str:
     """The plan's Maxima, for the Maxima half of the score: its draws, answers and mistakes."""
     lines = [p.draw for p in form.parameters]
     for part in form.parts:
-        lines.append(part.answer)
-        lines += [m.expression for m in part.mistakes]
+        for box in part.boxes:
+            lines.append(box.answer)
+            lines += [m.expression for m in box.mistakes]
     return ";\n".join(line for line in lines if line)
 
 
 def _shape(form: PlanForm) -> tuple:
-    return (len(form.parts), sorted(p.box.lower() for p in form.parts),
-            sorted(accept_category(p.accept)[0] for p in form.parts))
+    boxes = [b for p in form.parts for b in p.boxes]
+    return (len(form.parts), sorted(b.kind.lower() for b in boxes), sorted(accept_category(b.accept)[0] for b in boxes))
 
 
 def _overlap(a: list, b: list) -> float:

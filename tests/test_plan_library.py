@@ -9,7 +9,8 @@ import os
 import pytest
 
 from agents.examples_catalog import LIBRARY_FOLDER
-from agents.plan_library import (PlanEntry, agreed_plan, apply_words, bank_entries, copied_run, library_entries,
+from agents.plan_form import from_rows
+from agents.plan_library import (PlanEntry, agreed_plan, apply_words, bank_entries, carry_words, copied_run, library_entries,
                                  load_library, save_library, write_words)
 from agents.question_metadata import MetadataEntry, append_entry, new_metadata_file
 from agents.small_steps_format import ReplyError
@@ -126,3 +127,19 @@ def test_the_library_saves_and_reads_back(tmp_path):
     save_library([entry], path)
     assert load_library(path)[entry.id].rows == entry.rows
     assert load_library(str(tmp_path / "none.json")) == {}
+
+
+def test_words_written_before_the_parts_were_grouped_are_carried_onto_today_s_reading():
+    # Read one part per box when the words were written; today the text's labels make parts 2 and 3 one part.
+    old = ("GOAL | Solve a system\nPART 1 ASK | the value of k\nPART 1 BOX | algebraic\nPART 1 ACCEPT | any equivalent form\n"
+           "PART 2 ASK | x at k1\nPART 2 BOX | algebraic\nPART 2 ACCEPT | any equivalent form\n"
+           "PART 2 MISTAKE | -a | 0 | the sign\nPART 3 ASK | y at k1\nPART 3 BOX | algebraic\nPART 3 ACCEPT | any equivalent form")
+    today = ("PART 1 BOX | algebraic\nPART 1 ACCEPT | any equivalent form\nPART 2 BOX ans2x | algebraic\n"
+             "PART 2 ACCEPT ans2x | any equivalent form\nPART 2 MISTAKE ans2x | -a | 0\nPART 2 BOX ans2y | algebraic\n"
+             "PART 2 ACCEPT ans2y | any equivalent form")
+    form = from_rows(carry_words(today, old))
+    assert form.get("GOAL") == "Solve a system" and form.part(1).ask == "the value of k"
+    assert form.part(2).ask == "x at k1; y at k1" and form.part(2).named("ans2x").mistakes[0].hint == "the sign"
+    # The boxes differ in number: the question changed, its parts' words aren't carried.
+    form = from_rows(carry_words(today.replace("\nPART 2 BOX ans2y | algebraic\nPART 2 ACCEPT ans2y | any equivalent form", ""), old))
+    assert form.get("GOAL") == "Solve a system" and not form.part(1).ask

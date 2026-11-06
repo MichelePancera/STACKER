@@ -1,4 +1,4 @@
-<!-- DRAFT for Michele (2026-11-05): the planner bench's simulated teacher (tools/planner_bench.py). Not an
+<!-- The planner bench's simulated teacher (2026-11-05) (tools/planner_bench.py). Not an
 agent of the app: only the bench reads it. Everything above the line of dashes is a note for people; the
 model reads what is below it. -->
 ---

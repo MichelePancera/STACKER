@@ -31,7 +31,7 @@ from typing import Callable, Optional
 
 from agents.definitions import agent_prompt
 from agents.plan_form import (ASKS_MENU, ASSISTANT, BOX_KINDS, PERSON, PlanForm, accept_menu_text, apply_rows,
-                              chosen, label, problems, read_rows, render, to_plan_text, to_rows, unconfirmed)
+                              box_key, chosen, label, problems, read_rows, render, to_plan_text, to_rows, unconfirmed)
 from agents.plan_search import PlanIndex, adopt, example_block, proposal_lines
 from agents.castext_tidy import language_problems
 from agents.plan_check import DRAW_FORMS, check as plan_check
@@ -42,12 +42,12 @@ ROUTES = ("plan", "yes", "go", "stop", "app", "other")
 _PICK = re.compile(r"^pick\s*#?\s*(\d+)$")
 
 # What the drafter writes, a group at a time, in this order: each group's rows lean on the ones before.
-# DRAFT for Michele (2026-11-05): the instructions below are agent text, a line each.
+# Agent text, a line each (Michele, 2026-11-06: new lines are fine if minimal).
 GROUPS = {
     "what": ({"GOAL", "ASKS", "COURSE", "KEYWORDS", "PART ASK"},
              "GOAL (what it tests, one sentence); ASKS (one of: " + ", ".join(ASKS_MENU) + "); COURSE (the notions "
              "it needs); KEYWORDS (English words to find similar questions by); PART n ASK for each part (a few "
-             "words, never its answer): one part per answer box, one part unless the request needs more."),
+             "words, never its answer): one part unless the request needs more."),
     "values": ({"PARAMETER", "CASES"},
                "a PARAMETER row for each value drawn at random, written as " + ", ".join(DRAW_FORMS) + "; and a "
                "row for each value made from them (`PARAMETER b | a^2+1`). Draw what the question must control (the "
@@ -56,14 +56,14 @@ GROUPS = {
     "parts": ({"PART BOX", "PART ACCEPT", "PART ANSWER", "PART FOLLOWS", "PARAMETER"},
               "for each part: BOX (one of: " + ", ".join(BOX_KINDS) + "); ACCEPT (from the menu below); ANSWER (the "
               "right answer, in Maxima, in the values drawn; none for a choice); FOLLOWS (`part k` when this answer "
-              "may use an earlier one's, else (none))."),
+              "may use an earlier one's, else (none)). A part with several boxes: BOX, ACCEPT, ANSWER for each, named."),
     "mistakes": ({"PART MISTAKE", "PARAMETER"},
                  "for each part, one or two `PART n MISTAKE | the wrong answer itself, in Maxima | its score | the "
                  "hint`: mistakes students really make here."),
 }
 # The problems a teacher's yes may leave as they are: what the build can do without (the cases to balance, a
 # mistake's hint). The rest (no goal, a part with no box or no right answer) the build needs: asked until fixed.
-WAIVABLE = re.compile(r"^(CASES|PART \d+ (MISTAKES|ROUNDING|FORM))$")
+WAIVABLE = re.compile(r"^(CASES|PART \d+ (MISTAKES|ROUNDING|FORM)( \S+)?)$")
 # The groups whose Maxima is checked as they are drafted, and how many problems one retry names at most
 # (B74 on the bench had 18: a retry that long is a wall for a small model).
 CHECKED_GROUPS = ("values", "parts", "mistakes")
@@ -144,8 +144,25 @@ class SmallPlanner:
             return self._next(approving=True, agreed=True)
         if route == "yes":
             return self._yes()
+        asked = self.asked.key if self.asked else ""
         self._listen(message)
+        self._answered(asked, message)
         return self._next()
+
+    def _answered(self, asked: str, message: str) -> None:
+        """
+        A question the build can do without (the cases, how close, the form, a hint), answered in words the
+        rows didn't take: answered, not asked again; the cases keep the teacher's words. On the bench,
+        2026-11-06: B81's cases asked three times, B61's "exact, no rounding" twice, until the messages ran out.
+        """
+        if not WAIVABLE.match(asked) or asked not in {key for key, _what in problems(self.form)}:
+            return
+        if asked == "CASES" and not self.form.get("CASES"):
+            self.form.values["CASES"] = message.strip()[:400]
+            self.form.origin["CASES"] = PERSON
+        self.waived.add(asked)
+        self.notes.append(f"The teacher answered about {label(asked)} in words the plan's rows didn't take: kept, "
+                          f"not asked again.")
 
     # --- What each kind of message does ---------------------------------------------------------------
 
@@ -241,7 +258,7 @@ class SmallPlanner:
             self.asked = _Asked("GOAL", "What should the question test?")
         elif "GOAL" in open_keys and self.form.parts and len(open_keys) > 1:
             # What it tests and its parts, the plan's two non-negotiables, confirmed together first.
-            parts = "; ".join(f"{p.number}) {p.ask}" for p in self.form.parts)
+            parts = _parts_said(self.form)
             self.asked = _Asked("GOAL+STRUCTURE", f"Should the question test this: \"{self.form.get('GOAL')}\", "
                                                   f"with these parts: {parts}?")
         elif "GOAL" in open_keys:
@@ -249,7 +266,7 @@ class SmallPlanner:
         elif not self.form.parts:
             self.asked = _Asked("STRUCTURE", "What should the student be asked to answer?")
         elif open_keys:
-            parts = "; ".join(f"{p.number}) {p.ask}" for p in self.form.parts)
+            parts = _parts_said(self.form)
             self.asked = _Asked("STRUCTURE", f"Are these the parts: {parts}?")
         elif left:
             key, what = left[0]
@@ -381,16 +398,16 @@ class SmallPlanner:
         if group == "what":
             return not self.form.get("GOAL") or not self.form.parts or any(not p.ask for p in self.form.parts)
         if group == "parts":
-            return any(not p.box or not p.accept for p in self.form.parts)
+            return any(not b.kind or not b.accept for p in self.form.parts for b in p.boxes)
         if group == "mistakes":
-            return any(f"PART {p.number} MISTAKES" not in self.form.origin for p in self.form.parts)
+            # A part none of whose boxes has had mistakes written: a part with three boxes may name mistakes for
+            # one of them only, and isn't redrafted at every message for the other two.
+            return any(not any(box_key(p.number, "MISTAKES", b.name) in self.form.origin for b in p.boxes)
+                       for p in self.form.parts)
         return False
 
     def _menus(self) -> str:
-        # DRAFT for Michele: a part is one answer box (the bench, 2026-11-05, B81: "part 2 should have three boxes").
-        return ("A PART HAS ONE ANSWER BOX: a part with several boxes is several parts, one per box.\n"
-                "ANSWER BOXES: " + ", ".join(BOX_KINDS) + "\nKIND OF TASK (ASKS): " + ", ".join(ASKS_MENU)
-                + "\nWHAT COUNTS AS RIGHT (ACCEPT), one of:\n" + accept_menu_text())
+        return menus()
 
     def _ask(self, agent: str, message: str, parse: Callable):
         """One call, read by `parse`; a reply that doesn't read goes back, free, `format_retries` times; then None."""
@@ -429,6 +446,23 @@ class SmallPlanner:
         return Turn(text, ready=self.ready, abandoned=self.abandoned or ended)
 
 
+def menus() -> str:
+    """
+    The menus the listener and the drafter of the boxes are shown. Agent text: the first line says how a
+    part with several boxes is written (the bench, 2026-11-05, B81: "Part 2 gives x, y and z as three
+    separate boxes", which the form couldn't hold until 2026-11-06).
+    """
+    return ("SEVERAL BOXES IN ONE PART: name each, `PART 2 BOX x | algebraic`, `PART 2 ANSWER x | ...`.\n"
+            "ANSWER BOXES: " + ", ".join(BOX_KINDS) + "\nKIND OF TASK (ASKS): " + ", ".join(ASKS_MENU)
+            + "\nWHAT COUNTS AS RIGHT (ACCEPT), one of:\n" + accept_menu_text())
+
+
+def _parts_said(form: PlanForm) -> str:
+    """The parts as the teacher is asked about them: `1) the value of k; 2) the solution (boxes x, y, z)`."""
+    return "; ".join(f"{p.number}) {p.ask}" + (f" (boxes {', '.join(b.name for b in p.boxes)})" if len(p.boxes) > 1 else "")
+                     for p in form.parts)
+
+
 def _group_keys(group: str) -> Callable[[str], bool]:
     """Whether a problem's key belongs to a group (so a group's retry names only its own problems)."""
     def belongs(key: str) -> bool:
@@ -437,6 +471,6 @@ def _group_keys(group: str) -> Callable[[str], bool]:
         if group == "values":
             return key == "CASES" or key.startswith("PARAMETER ")
         if group == "parts":
-            return bool(re.match(r"^PART \d+ (BOX|ACCEPT|ANSWER|FOLLOWS)$", key)) or key.startswith("PARAMETER ")
-        return bool(re.match(r"^PART \d+ MISTAKES$", key)) or key.startswith("PARAMETER ")
+            return bool(re.match(r"^PART \d+ (BOX|ACCEPT|ANSWER|FOLLOWS)( \S+)?$", key)) or key.startswith("PARAMETER ")
+        return bool(re.match(r"^PART \d+ MISTAKES( \S+)?$", key)) or key.startswith("PARAMETER ")
     return belongs

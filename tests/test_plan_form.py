@@ -194,3 +194,87 @@ def test_a_row_scoring_full_marks_is_another_right_answer():
                               PERSON, mistakes="merge")
     assert not problems(form), "no hint needed for a right answer"
     assert "(also right)" in render(form) and "also right (full marks)" in to_plan_text(form)
+
+
+# --- A part with several answer boxes (the bench, 2026-11-05, B81: "Part 2 gives x, y and z as three boxes") ---
+
+SYSTEM = """GOAL | Solve a 3x3 system with a parameter
+PART 1 ASK | the value k0 where the rank drops
+PART 1 BOX | algebraic
+PART 1 ACCEPT | any equivalent form
+PART 1 ANSWER | k0
+PART 2 ASK | the solution at k = k1
+PART 2 BOX x | algebraic
+PART 2 ANSWER x | sol[1]
+PART 2 ACCEPT x | any equivalent form
+PART 2 BOX y | algebraic
+PART 2 ANSWER y | sol[2]
+PART 2 ACCEPT y | any equivalent form
+PART 2 BOX z | algebraic
+PART 2 ANSWER z | sol[3]
+PART 2 ACCEPT z | any equivalent form
+PART 2 FOLLOWS | part 1
+PART 2 MISTAKE y | -sol[2] | 0 | check the sign"""
+
+
+def test_a_part_s_named_boxes_read_as_one_part_and_round_trip():
+    form = from_rows(SYSTEM)
+    assert len(form.parts) == 2
+    two = form.part(2)
+    assert [(b.name, b.kind, b.answer) for b in two.boxes] == [("x", "algebraic", "sol[1]"), ("y", "algebraic", "sol[2]"),
+                                                               ("z", "algebraic", "sol[3]")]
+    assert [m.expression for m in two.named("y").mistakes] == ["-sol[2]"] and not two.named("x").mistakes
+    assert to_rows(from_rows(to_rows(form))) == to_rows(form)
+    assert form.part(1).box == "algebraic" and form.part(1).boxes[0].name == "", "a part's only box has no name"
+
+
+def test_the_first_named_row_names_a_part_s_only_box_and_keeps_what_it_held():
+    form = from_rows("PART 1 ASK | the point\nPART 1 BOX | numerical\nPART 1 ANSWER | a", who=PERSON)
+    form, changed, _kept = apply_rows(form, read_rows("PART 1 BOX x | numerical\nPART 1 BOX y | numerical\n"
+                                                      "PART 1 ANSWER y | b"), PERSON)
+    boxes = form.part(1).boxes
+    assert [(b.name, b.answer) for b in boxes] == [("x", "a"), ("y", "b")]
+    assert form.origin.get("PART 1 ANSWER x") == PERSON and "PART 1 ANSWER" not in form.origin
+    assert "PART 1 BOX y" in changed
+
+
+def test_a_row_without_a_box_name_on_a_part_with_several_goes_back_naming_them():
+    with pytest.raises(ReplyError, match="part 2 has the boxes x, y, z: name the box"):
+        apply_rows(from_rows(SYSTEM), read_rows("PART 2 ANSWER | sol"), ASSISTANT)
+    with pytest.raises(ReplyError, match="no field called"):
+        read_rows("PART 2 ASK x | what")
+
+
+def test_a_named_box_removed_or_emptied_goes_and_its_mistakes_with_it():
+    form, _c, _k = apply_rows(from_rows(SYSTEM), read_rows("PART 2 BOX y | (remove)"), PERSON)
+    assert [b.name for b in form.part(2).boxes] == ["x", "z"] and not form.part(2).all_mistakes()
+    form, _c, _k = apply_rows(form, read_rows("PART 2 BOX z | (none)"), PERSON)
+    assert [b.name for b in form.part(2).boxes] == ["x"]
+    form, _c, _k = apply_rows(form, read_rows("PART 2 BOX | numerical"), PERSON)
+    assert form.part(2).boxes[0].kind == "numerical", "one box left: a row without a name is about it"
+
+
+def test_the_teacher_s_mistake_rows_for_one_box_leave_the_other_boxes_mistakes():
+    form, _c, _k = apply_rows(from_rows(SYSTEM), read_rows("PART 2 MISTAKE x | -sol[1] | 0 | the sign"), PERSON,
+                              mistakes="merge")
+    two = form.part(2)
+    assert [m.expression for m in two.named("x").mistakes] == ["-sol[1]"]
+    assert [m.expression for m in two.named("y").mistakes] == ["-sol[2]"]
+
+
+def test_problems_name_the_box_and_a_box_row_naming_several_kinds_says_how():
+    form = from_rows(SYSTEM.replace("PART 2 ACCEPT y | any equivalent form\n", ""))
+    found = dict(problems(form))
+    assert found["PART 2 ACCEPT y"] == "part 2's box y doesn't say what counts as a right answer"
+    form = from_rows("GOAL | g\nPART 1 ASK | a\nPART 1 BOX | algebraic, algebraic, algebraic\nPART 1 ACCEPT | any equivalent form")
+    assert "a row for each, named: `PART 1 BOX x | algebraic`" in dict(problems(form))["PART 1 BOX"]
+
+
+def test_the_person_reads_the_boxes_and_today_s_plan_names_them():
+    form = from_rows(SYSTEM)
+    shown = render(form)
+    assert "  - Box y:\n    - Answer box: algebraic\n    - Right answer: sol[2]" in shown
+    plan = to_plan_text(form)
+    assert "(2) the solution at k = k1 (answer boxes: x, y, z) (may use the answer of part 1" in plan
+    assert "Part 2, box y: algebraic answer box; counts as right: any equivalent form; right answer sol[2]" in plan
+    assert "Part 2: box y: mistake `-sol[2]`, scores 0, hint: check the sign" in plan

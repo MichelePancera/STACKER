@@ -284,14 +284,12 @@ def read_plan(plan: str, model: str, dry_run: bool) -> tuple:
     GLM read 63 of 79), the same for every arm.
     """
     from agents.definitions import agent_prompt
-    from agents.plan_form import ASKS_MENU, ASSISTANT, BOX_KINDS, accept_menu_text, apply_rows, read_rows
+    from agents.plan_form import ASSISTANT, apply_rows, read_rows
+    from agents.small_planner import menus
     from agents.small_steps_format import ReplyError
     backend = ScriptedSmallSteps() if dry_run else _backend("plan_listener", model, False, None)
-    menus = ("A PART HAS ONE ANSWER BOX: a part with several boxes is several parts, one per box.\n"
-             "ANSWER BOXES: " + ", ".join(BOX_KINDS) + "\nKIND OF TASK (ASKS): " + ", ".join(ASKS_MENU)
-             + "\nWHAT COUNTS AS RIGHT (ACCEPT), one of:\n" + accept_menu_text())
     message = (f"THE PLAN:\n(empty)\n\nWHAT THE TEACHER WAS ASKED:\nThe whole plan of the question.\n\n"
-               f"THE TEACHER'S REPLY:\n{plan.strip()[:8000]}\n\n{menus}")
+               f"THE TEACHER'S REPLY:\n{plan.strip()[:8000]}\n\n{menus()}")
     responses, problem = [], ""
     for attempt in range(3):
         response = backend.generate(system_prompt=agent_prompt("plan_listener"), agent_label="plan_reading",
@@ -316,7 +314,8 @@ def read_plan(plan: str, model: str, dry_run: bool) -> tuple:
         return form
 
     def size(form: PlanForm) -> tuple:
-        filled = sum(1 for p in form.parts for value in (p.ask, p.box, p.answer, p.accept) if value)
+        filled = sum(1 for p in form.parts if p.ask) + sum(1 for p in form.parts for b in p.boxes
+                                                           for value in (b.kind, b.answer, b.accept) if value)
         return (len(form.parts) > 0, filled, bool(form.get("GOAL")))
 
     best = max((leniently(r.text) for r in responses), key=size)
@@ -329,8 +328,8 @@ def mistakes_kept(planned: PlanForm, original: PlanForm) -> tuple:
         return re.sub(r"\s+", "", text or "").lower()
     found = total = 0
     for number, part in enumerate(original.parts):
-        theirs = {same(m.expression) for m in planned.parts[number].mistakes} if number < len(planned.parts) else set()
-        for mistake in part.mistakes:
+        theirs = {same(m.expression) for m in planned.parts[number].all_mistakes()} if number < len(planned.parts) else set()
+        for mistake in part.all_mistakes():
             total += 1
             found += same(mistake.expression) in theirs
     return found, total

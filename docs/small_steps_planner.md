@@ -50,6 +50,21 @@ One row per line, `KEY | value`, so a small model writes a few rows and code che
     PART 1 ACCEPT | any equivalent form
     PART 1 MISTAKE | 2*x*a*e^(a*x) | 0 | the derivative of a product is not the product of the derivatives
 
+A part with several answer boxes (a point's coordinates; x, y and z of a system: B81) names each box,
+and each box has its own kind, right answer, what counts as right and mistakes (2026-11-06):
+
+    PART 2 ASK | the solution at k = k1
+    PART 2 BOX x | algebraic
+    PART 2 ANSWER x | sol[1]
+    PART 2 BOX y | algebraic
+
+A part's only box has no name, so the rows of a one-box part are as they were. The first named row names a
+part's only box; a row without a name on a part with several is sent back; `PART 2 BOX y | (remove)` (or
+`(none)`) removes a box. A finished question is read the same way (`agents/plan_reader.py`'s `part_groups`):
+where its text labels its parts ("Part 2.", "(b)", "a)", "Passo 3."), a part holds every box up to the next
+label; without labels, one part per box, unless one PRT grades a box with the one before it. On today's banks
+22 questions of 154 have such a part, in STACK's library 13 of 1,320.
+
 The fields: today's plan sections cut up, plus STACK's own review items that belong to the plan (upstream
 issue 1925, kept for this on 2026-11-03): what the student does (ASKS, from the Planner's own list), what
 the course has taught (COURSE), what counts as right (ACCEPT, **a menu**: any equivalent form, factored,
@@ -79,7 +94,9 @@ and Small steps build from it unchanged.
    of parts, boxes, kind of right answer). New proposals are shown.
 4. Code asks next about what is still wrong (`plan_form.problems()`: a box off the list, an ACCEPT off
    the menu, a task that names a form graded as any equivalent answer, decimals with an exact answer, a mistake without a hint, a choice that varies with no CASES, a value named like a Maxima
-   setting, follow-through from a later part...). A yes to such a question waives it.
+   setting, follow-through from a later part...). A yes to such a question waives it, and so does an answer
+   the rows don't take, when the build can do without it (the cases, how close, the form, a hint): the
+   cases keep the teacher's words (2026-11-06: B81's cases were asked three times, B61's "exact" twice).
 5. Then the whole plan, asking for approval; a yes makes it ready for Build it. A change after that makes
    it not ready again.
 
@@ -103,12 +120,12 @@ call per question: `--words 20` on a sample, `--words all`. Written on 2026-11-0
 
 ## The bench
 
-`tools/planner_bench.py`: a bank question is what a simulated teacher wants (`tools/planner_bench/teacher.md`,
-a DRAFT; Haiku 5.5, fixed, so it doesn't move with the Planner's model). The teacher writes a short request,
+`tools/planner_bench.py`: a bank question is what a simulated teacher wants (`tools/planner_bench/teacher.md`;
+Haiku 5.5, fixed, so it doesn't move with the Planner's model). The teacher writes a short request,
 then answers until the plan is ready, it stops, or 8 messages. Arms: `small` (every small step on
 GLM-5.3 Flash by default), `ours` (today's Planner, any model), `bank` (the agreed plan: the ceiling).
-Measured: ready or not, the teacher's messages, fidelity (agents/plan_reader.py: per part its box, what
-counts as right, follow-through; the number of parts; values drawn or not; 0 to 1) of the plan's form and,
+Measured: ready or not, the teacher's messages, fidelity (agents/plan_reader.py: per part its boxes, what
+counts as right in each, follow-through; the number of parts; values drawn or not; 0 to 1) of the plan's form and,
 with `--build`, of the question Small steps built from it; the differences in words; cost by agent; time.
 The case's own question is never proposed to it.
 
@@ -125,6 +142,7 @@ within 8 of the teacher's messages; fidelity as above.
 | 1 (before the mends) | 7/10 | 10/10 | 5/10 | 5/10 | 6/10 |
 | 2 | 9/10, 0.85 | 9/10, 0.89 | 8/10, 0.88 | 8/10, 0.77 | 5/10, 0.77 |
 | 3 (own always there; the teacher may pick it) | 10/10, 0.955 | | | | 9/10, 0.84 |
+| 6 (several boxes a part; 2026-11-06; round 5 scored again with the new reader: B 8/10, 0.74 and 7/10, 0.81) | | | | 6/10, 0.73 | 8/10, 0.81 |
 
 Read by hand (round 2, library on): simple set 6 good, 3 fair, 1 poor; varied set 3 good, 5 fair, 2 poor. Neighbours
 alone don't show a gain in structure (they shorten the talk: 4.1 teacher messages against 5.5 off on set A); the
@@ -148,8 +166,10 @@ What can go to ours, piece by piece and measured: `docs/small_steps_for_ours.md`
   `app` message is turned back to the Guide.
 - An Italian request searches the English library through the drafter's KEYWORDS; not measured.
 
-## DRAFTS for Michele
+## The agent text
 
-All agent text here is a draft, a line per rule: the five `1_job.md` files, the group instructions in
-`agents/small_planner.py`'s `GROUPS`, its fixed lines (`OFF_PLAN`, `STOPPED`, the questions in `_next`),
-and the bench's teacher (`tools/planner_bench/teacher.md`).
+A line per rule: the five `1_job.md` files, the group instructions in `agents/small_planner.py`'s `GROUPS`
+and `menus()`, its fixed lines (`OFF_PLAN`, `STOPPED`, the questions in `_next`), and the bench's teacher
+(`tools/planner_bench/teacher.md`). Michele, 2026-11-06: the new lines are fine as long as they stay
+minimal. Checked that day: the one line not minimal any more was "a part has one answer box", which became
+the line that says how several boxes are written.

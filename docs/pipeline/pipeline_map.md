@@ -93,7 +93,7 @@ For a request (an issue) with more than one question, and, since the one road (2
 ## B2 · Plan in another pipeline: Small steps' Planner (since 2026-11-05; the bench only)
 
 - **The block.** A pipeline file's `"plan": {"block": ...}` (`agents/pipelines.py`'s `PLAN_BLOCKS`): `planner`, ours and the default, or `small_planner` (Small steps' file, with `format_retries`, `proposals`, `examples`). The app's planning session doesn't read it yet: the chat plans with ours in every pipeline; `tools/planner_bench.py` runs the small one.
-- **Code** (`agents/small_planner.py`) keeps the plan as a form (`agents/plan_form.py`: rows `KEY | value`, who set each field, the checks, today's plan written from it), picks the one next question (goal and parts together, then what `problems()` still names, then the whole plan), and searches the plan library (`agents/plan_search.py`) at the start and once the goal and parts are agreed.
+- **Code** (`agents/small_planner.py`) keeps the plan as a form (`agents/plan_form.py`: rows `KEY | value`, who set each field, the checks, today's plan written from it), picks the one next question (goal and parts together, then what `problems()` still names, then the whole plan; a question the build can do without, once answered, is not asked again), holds several answer boxes in a part (`PART 2 BOX x`, 2026-11-06), and searches the plan library (`agents/plan_search.py`) at the start and once the goal and parts are agreed.
 - **Calls:** the plan router (the kind of message), the plan listener (the teacher's message as rows; the person's rows win and no assistant changes them), the plan drafter (a group of fields at a time, the two nearest plans as ideas; a changed goal or part redrafts the rest), the plan voice (one question, in the teacher's language). Each reply that doesn't read goes back, free, `format_retries` times.
 - **The plan library** (`agents/plan_library.py`, `tools/build_plan_library.py`, `reference/plans/plan_library.json`, gitignored): every question of STACK's library but HELM (CC BY-NC, issues #52-#53) and of the native banks, read into a form by code (`agents/plan_reader.py`); the words by the plan reader, once, checked for copied runs.
 - **The review** stays ours; `SmallPlanner.check_built(xml)` is its check by code (plan against built question). Design: `docs/small_steps_planner.md`.
@@ -209,7 +209,7 @@ For each round:
   - the verdict, with every failed round's engine text;
   - numbered observations;
   - the score routes per PRT (`describe_score_routes`), then the answer tests the plan names (`plan_answer_tests.named_tests`), then, said by code, those no node uses and those used that the plan doesn't name (`plan_reader.answer_tests_used`, since 2026-11-05);
-  - the draft read back as a plan (`plan_reader.read_back`, since 2026-11-05): the values drawn, per part its box, what counts as right, its right answer, follow-through, and the answers with their own feedback and scores;
+  - the draft read back as a plan (`plan_reader.read_back`, since 2026-11-05): the values drawn, per part its box (each box, when a part has several: the text's labels group them, 2026-11-06), what counts as right, its right answer, follow-through, and the answers with their own feedback and scores;
   - what the student sees first;
   - the table of answers tried;
   - the draft XML;

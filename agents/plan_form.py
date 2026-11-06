@@ -22,8 +22,17 @@ HOW A MODEL WRITES IT. One row per line, `KEY | value`:
     PART 1 ACCEPT | any equivalent form
     PART 1 MISTAKE | n*x^(n-1)*a*e^(a*x) | 0 | the derivative of a product is not the product of the derivatives
 
-A reply holds only the rows it changes; `(none)` empties a field, `PART 2 | (remove)` removes a part.
-The MISTAKE rows a reply gives for a part replace that part's list.
+A part with several answer boxes (a point's coordinates, x, y and z of a system: the bench, 2026-11-05,
+B81) names each box in its rows, and each box has its own kind, right answer, what counts as right and
+mistakes; what the part asks and whether it follows an earlier one stay the part's:
+
+    PART 2 ASK | solve the system at k = k1
+    PART 2 BOX x | algebraic
+    PART 2 ANSWER x | sol[1]
+    PART 2 BOX y | algebraic
+
+A reply holds only the rows it changes; `(none)` empties a field, `PART 2 | (remove)` removes a part,
+`PART 2 BOX y | (remove)` (or `(none)`) a box. The MISTAKE rows a reply gives for a box replace that box's list.
 
 WHAT CODE DOES WITH IT. Reads the rows (a line that doesn't read is named, for a free retry), checks the
 form (problems()), renders it for the person (render()) and writes today's plan text from it
@@ -81,6 +90,8 @@ _ACCEPT_PATTERNS = [(category, re.compile(pattern, re.I)) for category, _written
 QUESTION_FIELDS = ("GOAL", "ASKS", "COURSE", "CASES", "MARKING", "SOLUTION", "SOURCE", "LANGUAGES",
                    "REFERENCES", "EXTRA_TESTS", "KEYWORDS")
 PART_FIELDS = ("ASK", "BOX", "ANSWER", "ACCEPT", "FOLLOWS", "FEEDBACK")
+# The fields each answer box has (a part with several boxes names the box after them: `PART 2 BOX x`).
+BOX_FIELDS = ("BOX", "ANSWER", "ACCEPT")
 LABELS = {
     "GOAL": "What it tests", "ASKS": "Kind of task", "COURSE": "What the course has taught",
     "CASES": "Cases to balance", "MARKING": "Marking", "SOLUTION": "Solution and hints",
@@ -92,7 +103,8 @@ LABELS = {
 ASKS_MENU = ("recall", "calculate", "classify", "interpret", "justify", "extend", "construct an example",
              "criticise a fallacy")
 
-_PART_ROW = re.compile(r"^PART\s+(\d+)(?:\s+([A-Z]+))?$", re.I)
+# A box's name: a word (x, ans2y) or a number (`PART 1 BOX 1`, the bench, 2026-11-06, B61).
+_PART_ROW = re.compile(r"^PART\s+(\d+)(?:\s+([A-Z]+)(?:\s+([A-Za-z0-9][A-Za-z0-9_]*))?)?$", re.I)
 _PARAMETER_ROW = re.compile(r"^PARAMETER\s+([A-Za-z_%][A-Za-z0-9_]*)$", re.I)
 _NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 
@@ -105,15 +117,76 @@ class Mistake:
 
 
 @dataclass
+class Box:
+    name: str = ""           # "" for a part's only box; else its name in the part's rows: x, y, z
+    kind: str = ""           # one of BOX_KINDS
+    answer: str = ""         # the right answer, in the question's values (Maxima or words)
+    accept: str = ""         # from ACCEPT_MENU
+    mistakes: list = field(default_factory=list)   # [Mistake]
+
+
+@dataclass
 class Part:
     number: int
     ask: str = ""            # what this part asks, in a few words
-    box: str = ""            # one of BOX_KINDS
-    answer: str = ""         # the right answer, in the question's values (Maxima or words)
-    accept: str = ""         # from ACCEPT_MENU
     follows: str = ""        # "part 1" when this answer may use an earlier one (follow-through); "" if not
     feedback: str = ""       # what a right answer is told (optional)
-    mistakes: list = field(default_factory=list)   # [Mistake]
+    boxes: list = field(default_factory=lambda: [Box()])   # [Box], at least one
+
+    # Most parts have one box: its fields read and written as the part's own.
+    @property
+    def box(self) -> str:
+        return self.boxes[0].kind
+
+    @box.setter
+    def box(self, value: str) -> None:
+        self.boxes[0].kind = value
+
+    @property
+    def answer(self) -> str:
+        return self.boxes[0].answer
+
+    @answer.setter
+    def answer(self, value: str) -> None:
+        self.boxes[0].answer = value
+
+    @property
+    def accept(self) -> str:
+        return self.boxes[0].accept
+
+    @accept.setter
+    def accept(self, value: str) -> None:
+        self.boxes[0].accept = value
+
+    @property
+    def mistakes(self) -> list:
+        return self.boxes[0].mistakes
+
+    @mistakes.setter
+    def mistakes(self, value: list) -> None:
+        self.boxes[0].mistakes = value
+
+    def named(self, name: str) -> Optional[Box]:
+        return next((b for b in self.boxes if b.name == name), None)
+
+    def all_mistakes(self) -> list:
+        return [m for b in self.boxes for m in b.mistakes]
+
+    def copy(self) -> "Part":
+        return replace(self, boxes=[replace(b, mistakes=[replace(m) for m in b.mistakes]) for b in self.boxes])
+
+
+def box_key(number: int, sub: str, name: str = "") -> str:
+    """A box field's key: `PART 2 BOX`, or `PART 2 BOX x` for box x of a part with several (MISTAKES too)."""
+    return f"PART {number} {sub}" + (f" {name}" if name else "")
+
+
+def key_bits(key: str) -> tuple:
+    """(part number, field, box name) of a part's key: `PART 2 ANSWER x` -> (2, "ANSWER", "x"); (0, key, "") otherwise."""
+    bits = key.split()
+    if len(bits) < 2 or bits[0] != "PART" or not bits[1].isdigit():
+        return 0, key, ""
+    return int(bits[1]), bits[2] if len(bits) > 2 else "", bits[3] if len(bits) > 3 else ""
 
 
 @dataclass
@@ -143,8 +216,7 @@ class PlanForm:
 
     def copy(self) -> "PlanForm":
         return PlanForm(values=dict(self.values), parameters=[replace(p) for p in self.parameters],
-                        parts=[replace(p, mistakes=[replace(m) for m in p.mistakes]) for p in self.parts],
-                        origin=dict(self.origin))
+                        parts=[p.copy() for p in self.parts], origin=dict(self.origin))
 
 
 # --- Reading rows -------------------------------------------------------------------------------------
@@ -187,7 +259,8 @@ def read_rows(text: str, *, allowed: Optional[set] = None) -> list:
         key = _key(head)
         if key is None:
             problems.append(f"line {number}: no field called `{head[:60]}` (the fields: {', '.join(QUESTION_FIELDS)}, "
-                            f"PARAMETER <name>, PART <n> {'/'.join(PART_FIELDS)}/MISTAKE, PART <n> | {REMOVE})")
+                            f"PARAMETER <name>, PART <n> {'/'.join(PART_FIELDS)}/MISTAKE, PART <n> | {REMOVE}; "
+                            f"a box of several in a part: PART <n> {'/'.join(BOX_FIELDS)}/MISTAKE <box name>)")
             continue
         if allowed is not None and _family(key) not in allowed:
             problems.append(f"line {number}: `{key}` is not yours to set here (yours: {', '.join(sorted(allowed))})")
@@ -213,9 +286,11 @@ def _key(head: str) -> Optional[str]:
         return f"PARAMETER {match.group(1)}"
     match = _PART_ROW.match(head)
     if match:
-        sub = (match.group(2) or "").upper()
+        sub, name = (match.group(2) or "").upper(), match.group(3) or ""
+        if name and sub not in BOX_FIELDS + ("MISTAKE",):
+            return None
         if sub in PART_FIELDS + ("MISTAKE", ""):
-            return f"PART {int(match.group(1))}" + (f" {sub}" if sub else "")
+            return f"PART {int(match.group(1))}" + (f" {sub}" if sub else "") + (f" {name}" if name else "")
     return None
 
 
@@ -245,7 +320,8 @@ def apply_rows(form: PlanForm, rows: list, who: str, mistakes: str = "replace") 
     """
     new = form.copy()
     changed, kept, problems = [], [], []
-    mistakes_given, removals = {}, {}
+    # Per box (by identity: a box's name may change in the same reply): (part number, box), its mistakes.
+    touched, mistakes_given, removals = {}, {}, {}
 
     def owned_by_person(key: str) -> bool:
         return who != PERSON and new.origin.get(key) == PERSON
@@ -253,11 +329,13 @@ def apply_rows(form: PlanForm, rows: list, who: str, mistakes: str = "replace") 
     for row in rows:
         key, cells = row.key, _mended(row)
         value = cells[0]
+        number, sub, name = key_bits(key)
+        is_mistake = sub == "MISTAKE"
         one_value = 2 if key.startswith("PARAMETER ") else 1
-        if who == CODE and not key.endswith("MISTAKE") and len(cells) > one_value:
+        if who == CODE and not is_mistake and len(cells) > one_value:
             # What code itself stored (a library entry): a bar inside a value, |x|, joined back.
             cells = cells[:one_value - 1] + [" | ".join(cells[one_value - 1:])]
-        if not key.endswith("MISTAKE") and len(cells) > one_value:
+        if not is_mistake and len(cells) > one_value:
             # `PART 2 FOLLOWS | part 1 | 1` (the bench, 2026-11-05, B76): one value only, said with the row.
             shape = "`PARAMETER name | draw | why`" if key.startswith("PARAMETER ") else f"`{key} | value`"
             problems.append(f"line {row.line}: {shape} has one value; this row has {len(cells)}")
@@ -280,9 +358,6 @@ def apply_rows(form: PlanForm, rows: list, who: str, mistakes: str = "replace") 
             new.origin[key] = who
             changed.append(key)
         else:
-            bits = key.split()
-            number = int(bits[1])
-            sub = bits[2] if len(bits) > 2 else ""
             if number < 1 or number > len(new.parts) + 1:
                 problems.append(f"line {row.line}: there is no part {number} (parts: 1 to {len(new.parts)}; "
                                 f"a new one is part {len(new.parts) + 1})")
@@ -300,19 +375,44 @@ def apply_rows(form: PlanForm, rows: list, who: str, mistakes: str = "replace") 
                 changed.append(key)
                 continue
             part = new.part(number) or _add_part(new)
-            if sub == "MISTAKE":
-                mkey = f"PART {number} MISTAKES"
+            if sub in PART_FIELDS and sub not in BOX_FIELDS:
+                # What the part asks, whether it follows an earlier one, what a right answer is told.
+                pkey = f"PART {number} {sub}"
+                if owned_by_person(pkey):
+                    kept.append(pkey)
+                    continue
+                setattr(part, sub.lower(), "" if value == NONE else " | ".join(cells))
+                new.origin[pkey] = who
+                changed.append(pkey)
+                continue
+            if sub == "BOX" and name and value in (REMOVE, NONE):
+                # A named box emptied is a box gone: `(none)` says it as well as `(remove)`.
+                if owned_by_person(box_key(number, "BOX", name)):
+                    kept.append(key)
+                    continue
+                _remove_box(new, part, name)
+                changed.append(key)
+                continue
+            box = _box_for(new, part, name)
+            if box is None:
+                names = ", ".join(b.name for b in part.boxes)
+                problems.append(f"line {row.line}: part {number} has the boxes {names}: name the box, "
+                                f"`PART {number} {sub} {part.boxes[0].name} | ...`")
+                continue
+            if is_mistake:
+                mkey = box_key(number, "MISTAKES", box.name)
                 if owned_by_person(mkey):
                     kept.append(mkey)
                     continue
+                touched[id(box)] = (number, box)
                 if value == NONE:
-                    mistakes_given.setdefault(number, [])
+                    mistakes_given.setdefault(id(box), [])
                     continue
                 if REMOVE in cells[1:]:
                     # `| (remove)` in any cell after the expression removes it (the bench, 2026-11-05: B72
                     # wrote `expr | 0 | (remove)`); a draft that replaces the list just leaves it out.
                     if mistakes == "merge":
-                        removals.setdefault(number, []).append(value)
+                        removals.setdefault(id(box), []).append(value)
                     continue
                 if len(cells) > 3:
                     if any(cell.lower().startswith("penalty") for cell in cells[2:]):
@@ -325,24 +425,26 @@ def apply_rows(form: PlanForm, rows: list, who: str, mistakes: str = "replace") 
                     problems.append(f"line {row.line}: a mistake's score is a number from 0 to 1 (1 for another right "
                                     f"answer), not `{score}`")
                     continue
-                mistakes_given.setdefault(number, []).append(
+                mistakes_given.setdefault(id(box), []).append(
                     Mistake(value, _score_text(score), cells[2] if len(cells) > 2 else ""))
                 continue
-            pkey = f"PART {number} {sub}"
+            pkey = box_key(number, sub, box.name)
             if owned_by_person(pkey):
                 kept.append(pkey)
                 continue
-            setattr(part, sub.lower(), "" if value == NONE else " | ".join(cells))
+            setattr(box, "kind" if sub == "BOX" else sub.lower(), "" if value == NONE else " | ".join(cells))
             new.origin[pkey] = who
             changed.append(pkey)
-    for number in sorted(set(mistakes_given) | set(removals)):
+    for ident, (number, box) in touched.items():
         part = new.part(number)
-        if part is None:
+        if part is None or all(b is not box for b in part.boxes):
+            continue   # removed by a later row of the same reply
+        if ident not in mistakes_given and ident not in removals:
             continue
-        given = mistakes_given.get(number, [])
+        given = mistakes_given.get(ident, [])
         if mistakes == "merge":
-            gone = {_bare(e) for e in removals.get(number, [])}
-            merged = [m for m in part.mistakes if _bare(m.expression) not in gone]
+            gone = {_bare(e) for e in removals.get(ident, [])}
+            merged = [m for m in box.mistakes if _bare(m.expression) not in gone]
             for mistake in given:
                 at = next((i for i, m in enumerate(merged) if _bare(m.expression) == _bare(mistake.expression)), None)
                 if at is None:
@@ -350,9 +452,10 @@ def apply_rows(form: PlanForm, rows: list, who: str, mistakes: str = "replace") 
                 else:
                     merged[at] = mistake
             given = merged
-        part.mistakes = given
-        new.origin[f"PART {number} MISTAKES"] = who
-        changed.append(f"PART {number} MISTAKES")
+        box.mistakes = given
+        mkey = box_key(part.number, "MISTAKES", box.name)
+        new.origin[mkey] = who
+        changed.append(mkey)
     if problems:
         raise ReplyError("; ".join(problems))
     return new, changed, kept
@@ -360,20 +463,54 @@ def apply_rows(form: PlanForm, rows: list, who: str, mistakes: str = "replace") 
 
 def _mended(row: Row) -> list:
     """
-    A row's cells with what has one reading mended: `(remove)` on a field that isn't a part or a mistake
-    empties it, as `(none)` does (B76's `PARAMETER c | (remove)` was kept as the draw "(remove)"); a value
-    that repeats its own label (`PART 2 FOLLOWS | Uses the answer of: part 1`) loses the label.
+    A row's cells with what has one reading mended: `(remove)` on a field that isn't a part, a box or a
+    mistake empties it, as `(none)` does (B76's `PARAMETER c | (remove)` was kept as the draw "(remove)");
+    a value that repeats its own label (`PART 2 FOLLOWS | Uses the answer of: part 1`) loses the label.
     """
     cells = list(row.cells)
-    sub = row.key.split()[2] if row.key.startswith("PART ") and len(row.key.split()) > 2 else row.key
-    if cells[0] == REMOVE and not row.key.startswith("PART ") and not row.key.endswith("MISTAKE"):
+    number, sub, name = key_bits(row.key)
+    if not number:
+        sub = row.key
+    if cells[0] == REMOVE and not number:
         cells[0] = NONE
-    elif cells[0] == REMOVE and row.key.startswith("PART ") and sub not in ("ASK", "MISTAKE") and len(row.key.split()) > 2:
+    elif cells[0] == REMOVE and number and sub not in ("", "ASK", "MISTAKE") and not (sub == "BOX" and name):
         cells[0] = NONE
-    name = LABELS.get(sub, "")
-    if name and cells[0].lower().startswith(name.lower() + ":"):
-        cells[0] = cells[0][len(name) + 1:].strip() or NONE
+    label_text = LABELS.get(sub, "")
+    if label_text and cells[0].lower().startswith(label_text.lower() + ":"):
+        cells[0] = cells[0][len(label_text) + 1:].strip() or NONE
     return cells
+
+
+def _box_for(form: PlanForm, part: Part, name: str) -> Optional[Box]:
+    """
+    The box a row is about: by its name; a part's only box, unnamed, takes the first name a row gives it
+    (the part had one box, now it has several); a new name adds a box. None for a row without a name on a
+    part with several boxes: which one is meant isn't said.
+    """
+    if not name:
+        return part.boxes[0] if len(part.boxes) == 1 else None
+    box = part.named(name)
+    if box is not None:
+        return box
+    if len(part.boxes) == 1 and not part.boxes[0].name:
+        first = part.boxes[0]
+        for sub in BOX_FIELDS + ("MISTAKES",):
+            if box_key(part.number, sub) in form.origin:
+                form.origin[box_key(part.number, sub, name)] = form.origin.pop(box_key(part.number, sub))
+        first.name = name
+        return first
+    box = Box(name)
+    part.boxes.append(box)
+    return box
+
+
+def _remove_box(form: PlanForm, part: Part, name: str) -> None:
+    """Box `name` goes, its fields' origins with it; a part left with none keeps one empty box."""
+    part.boxes = [b for b in part.boxes if b.name != name]
+    for sub in BOX_FIELDS + ("MISTAKES",):
+        form.origin.pop(box_key(part.number, sub, name), None)
+    if not part.boxes:
+        part.boxes = [Box()]
 
 
 def _add_part(form: PlanForm) -> Part:
@@ -443,13 +580,21 @@ def to_rows(form: PlanForm, *, keywords: bool = True) -> str:
     for parameter in form.parameters:
         lines.append(f"PARAMETER {parameter.name} | {parameter.draw}" + (f" | {parameter.why}" if parameter.why else ""))
     for part in form.parts:
-        for sub in PART_FIELDS:
+        n = part.number
+        if part.ask:
+            lines.append(f"PART {n} ASK | {part.ask}")
+        for box in part.boxes:
+            for sub, value in (("BOX", box.kind), ("ANSWER", box.answer), ("ACCEPT", box.accept)):
+                if value:
+                    lines.append(f"{box_key(n, sub, box.name)} | {value}")
+        for sub in ("FOLLOWS", "FEEDBACK"):
             value = getattr(part, sub.lower())
             if value:
-                lines.append(f"PART {part.number} {sub} | {value}")
-        for mistake in part.mistakes:
-            lines.append(f"PART {part.number} MISTAKE | {mistake.expression} | {mistake.score}"
-                         + (f" | {mistake.hint}" if mistake.hint else ""))
+                lines.append(f"PART {n} {sub} | {value}")
+        for box in part.boxes:
+            for mistake in box.mistakes:
+                lines.append(f"{box_key(n, 'MISTAKE', box.name)} | {mistake.expression} | {mistake.score}"
+                             + (f" | {mistake.hint}" if mistake.hint else ""))
     return "\n".join(lines)
 
 
@@ -494,36 +639,46 @@ def problems(form: PlanForm, *, silent_marks_allowed: bool = False) -> list:
         n = part.number
         if not part.ask:
             found.append((f"PART {n} ASK", f"part {n} doesn't say what it asks"))
-        if not part.box:
-            found.append((f"PART {n} BOX", f"part {n} has no answer box"))
-        elif part.box.lower() not in BOX_KINDS:
-            found.append((f"PART {n} BOX", f"part {n}'s answer box `{part.box}` is none of: {', '.join(BOX_KINDS)}"))
-        if not part.accept:
-            found.append((f"PART {n} ACCEPT", f"part {n} doesn't say what counts as a right answer"))
-        elif not accept_category(part.accept)[0]:
-            found.append((f"PART {n} ACCEPT", f"part {n}'s `{part.accept}` is not on the menu of what counts as "
-                                              f"right; write it as one of them, or `other: <in words>`"))
+        several = len(part.boxes) > 1
+        for box in part.boxes:
+            # Who the line is about: "part 2", or "part 2's box x" when the part has several boxes.
+            who, whose = (f"part {n}'s box {box.name}", f"part {n}'s box {box.name}:") if several else (f"part {n}", f"part {n}'s")
+            kind, accepts = box.kind.lower(), accept_category(box.accept)[0]
+            if not box.kind:
+                found.append((box_key(n, "BOX", box.name), f"{who} doesn't say what kind of box it is" if several
+                              else f"part {n} has no answer box"))
+            elif kind not in BOX_KINDS:
+                found.append((box_key(n, "BOX", box.name), f"{whose} answer box `{box.kind}` is none of: "
+                                                            f"{', '.join(BOX_KINDS)}" + _several_boxes_hint(n, box.kind)))
+            if not box.accept:
+                found.append((box_key(n, "ACCEPT", box.name), f"{who} doesn't say what counts as a right answer"))
+            elif not accepts:
+                found.append((box_key(n, "ACCEPT", box.name), f"{whose} `{box.accept}` is not on the menu of what counts "
+                                                               f"as right; write it as one of them, or `other: <in words>`"))
+            mistakes_key = box_key(n, "MISTAKES", box.name)
+            for index, mistake in enumerate(box.mistakes, 1):
+                if box.answer and _same_text(mistake.expression, box.answer):
+                    found.append((mistakes_key, f"{whose} mistake {index} is written as the right answer itself"))
+                if not mistake.hint and not silent and not _also_right(mistake):
+                    found.append((mistakes_key, f"{whose} mistake {index} has no hint: every way to lose "
+                                                f"marks gets one, unless MARKING says `Silent marks: allowed`"))
+            # Decimal values and an exact comparison: a right answer rounded by the student is marked wrong (the
+            # bench, 2026-11-05, B73: masses of 0.4 kg, "any equivalent form"; the question itself used a tolerance).
+            if decimals and kind in ("numerical", "algebraic") and accepts in ("equivalent", "same"):
+                found.append((box_key(n, "ROUNDING", box.name), f"{whose} values are decimals but its answer must equal "
+                                                                 f"the right one exactly: say a tolerance or a rounding, "
+                                                                 f"or that exact is meant"))
+            named = _form_named(f"{part.ask} {form.get('GOAL') if len(form.parts) == 1 else ''}")
+            if named and accepts == "equivalent":
+                found.append((box_key(n, "FORM", box.name), f"{who} asks to {named}, but any equivalent answer counts "
+                                                             f"as right, the question's own expression too: should only "
+                                                             f"that form count?"))
+            if kind in ("boolean", "radio", "dropdown") and names and not form.get("CASES"):
+                found.append(("CASES", f"part {n}'s answer is a choice that changes with the values: say how each "
+                                       f"answer comes up about equally often"))
         followed = _followed_part(part.follows)
         if part.follows and (followed is None or not 1 <= followed < n):
             found.append((f"PART {n} FOLLOWS", f"part {n} can only use the answer of an earlier part, not `{part.follows}`"))
-        for index, mistake in enumerate(part.mistakes, 1):
-            if part.answer and _same_text(mistake.expression, part.answer):
-                found.append((f"PART {n} MISTAKES", f"part {n}'s mistake {index} is written as the right answer itself"))
-            if not mistake.hint and not silent and not _also_right(mistake):
-                found.append((f"PART {n} MISTAKES", f"part {n}'s mistake {index} has no hint: every way to lose "
-                                                    f"marks gets one, unless MARKING says `Silent marks: allowed`"))
-        # Decimal values and an exact comparison: a right answer rounded by the student is marked wrong (the
-        # bench, 2026-11-05, B73: masses of 0.4 kg, "any equivalent form"; the question itself used a tolerance).
-        if decimals and part.box.lower() in ("numerical", "algebraic") and accept_category(part.accept)[0] in ("equivalent", "same"):
-            found.append((f"PART {n} ROUNDING", f"part {n}'s values are decimals but its answer must equal the right one "
-                                                f"exactly: say a tolerance or a rounding, or that exact is meant"))
-        named = _form_named(f"{part.ask} {form.get('GOAL') if len(form.parts) == 1 else ''}")
-        if named and accept_category(part.accept)[0] == "equivalent":
-            found.append((f"PART {n} FORM", f"part {n} asks to {named}, but any equivalent answer counts as right, "
-                                            f"the question's own expression too: should only that form count?"))
-        if part.box.lower() in ("boolean", "radio", "dropdown") and names and not form.get("CASES"):
-            found.append(("CASES", f"part {n}'s answer is a choice that changes with the values: say how each "
-                                   f"answer comes up about equally often"))
     for parameter in form.parameters:
         if not _NAME.match(parameter.name):
             found.append((f"PARAMETER {parameter.name}", f"`{parameter.name}` is not a name a value can have"))
@@ -543,6 +698,15 @@ def problems(form: PlanForm, *, silent_marks_allowed: bool = False) -> list:
             seen.add((key, what))
             unique.append((key, what))
     return unique
+
+
+def _several_boxes_hint(number: int, kind: str) -> str:
+    """How to write several boxes, when a BOX row names more than one (`algebraic, algebraic`, `3 algebraic`)."""
+    words = re.findall(r"[a-z]+", kind.lower())
+    if sum(word in BOX_KINDS for word in words) < 2 and not re.search(r"\d\s*(?:[x×]\s*)?[a-z]", kind.lower()):
+        return ""
+    return (f"; for several boxes in one part, a row for each, named: `PART {number} BOX x | algebraic`, "
+            f"`PART {number} BOX y | algebraic`")
 
 
 # A task that names the form of its answer (English and Italian, the banks' languages): (pattern, the form).
@@ -595,7 +759,10 @@ def chosen(form: PlanForm) -> list:
     """The fields an assistant or an example filled and the person hasn't touched, in the form's order."""
     order = list(QUESTION_FIELDS) + [f"PARAMETER {p.name}" for p in form.parameters]
     for part in form.parts:
-        order += [f"PART {part.number} {sub}" for sub in PART_FIELDS] + [f"PART {part.number} MISTAKES"]
+        order.append(f"PART {part.number} ASK")
+        order += [box_key(part.number, sub, box.name) for box in part.boxes for sub in BOX_FIELDS]
+        order += [f"PART {part.number} FOLLOWS", f"PART {part.number} FEEDBACK"]
+        order += [box_key(part.number, "MISTAKES", box.name) for box in part.boxes]
     return [key for key in order if key != "KEYWORDS" and form.origin.get(key, "").startswith((ASSISTANT, EXAMPLE))
             and _has_value(form, key)]
 
@@ -605,25 +772,31 @@ def _has_value(form: PlanForm, key: str) -> bool:
         return bool(form.get(key))
     if key.startswith("PARAMETER "):
         return form.parameter(key.split(" ", 1)[1]) is not None
-    bits = key.split()
-    part = form.part(int(bits[1]))
+    number, sub, name = key_bits(key)
+    part = form.part(number)
     if part is None:
         return False
-    return bool(part.mistakes) if bits[2] == "MISTAKES" else bool(getattr(part, bits[2].lower(), ""))
+    if sub not in BOX_FIELDS + ("MISTAKES",):
+        return bool(getattr(part, sub.lower(), ""))
+    box = part.named(name) if name else (part.boxes[0] if len(part.boxes) == 1 else None)
+    if box is None:
+        return False
+    return bool(box.mistakes) if sub == "MISTAKES" else bool(box.kind if sub == "BOX" else getattr(box, sub.lower()))
 
 
 def label(key: str) -> str:
     """A field's name for the person: "Part 2, counts as right"."""
     if key.startswith("PARAMETER "):
         return f"the value {key.split(' ', 1)[1]}"
-    if key.endswith(" ROUNDING"):
-        return f"part {key.split()[1]}, how close counts as right"
-    if key.endswith(" FORM"):
-        return f"part {key.split()[1]}, the form of the answer"
-    bits = key.split()
-    if bits[0] == "PART" and len(bits) > 2:
-        what = "mistakes" if bits[2] == "MISTAKES" else LABELS.get(bits[2], bits[2]).lower()
-        return f"part {bits[1]}, {what}"
+    number, sub, name = key_bits(key)
+    if number and sub:
+        where = f"part {number}" + (f", box {name}" if name else "")
+        if sub == "ROUNDING":
+            return f"{where}, how close counts as right"
+        if sub == "FORM":
+            return f"{where}, the form of the answer"
+        what = "mistakes" if sub == "MISTAKES" else LABELS.get(sub, sub).lower()
+        return f"{where}, {what}"
     return LABELS.get(key, key).lower()
 
 
@@ -647,19 +820,32 @@ def render(form: PlanForm, *, mark: str = " *") -> str:
             star = mark if f"PARAMETER {p.name}" in picked else ""
             lines.append(f"  - {p.name}: {p.draw}" + (f" ({p.why})" if p.why else "") + star)
     show("CASES", LABELS["CASES"], form.get("CASES"))
+    def show_box(n: int, box: Box, indent: str) -> None:
+        for sub, value in (("BOX", box.kind), ("ANSWER", box.answer), ("ACCEPT", box.accept)):
+            if value:
+                lines.append(f"{indent}- {LABELS[sub]}: {value}{mark if box_key(n, sub, box.name) in picked else ''}")
+        if box.mistakes:
+            star = mark if box_key(n, "MISTAKES", box.name) in picked else ""
+            lines.append(f"{indent}- Mistakes with their own feedback:{star}")
+            for m in box.mistakes:
+                scores = "also right" if _also_right(m) else f"scores {m.score}"
+                lines.append(f"{indent}  - {m.expression} ({scores})" + (f": {m.hint}" if m.hint else ""))
+
     for part in form.parts:
-        lines.append(f"- Part {part.number}:")
-        for sub in PART_FIELDS:
-            key = f"PART {part.number} {sub}"
+        n = part.number
+        lines.append(f"- Part {n}:")
+        if part.ask:
+            lines.append(f"  - {LABELS['ASK']}: {part.ask}{mark if f'PART {n} ASK' in picked else ''}")
+        if len(part.boxes) == 1:
+            show_box(n, part.boxes[0], "  ")
+        else:
+            for box in part.boxes:
+                lines.append(f"  - Box {box.name}:")
+                show_box(n, box, "    ")
+        for sub in ("FOLLOWS", "FEEDBACK"):
             value = getattr(part, sub.lower())
             if value:
-                lines.append(f"  - {LABELS[sub]}: {value}{mark if key in picked else ''}")
-        if part.mistakes:
-            star = mark if f"PART {part.number} MISTAKES" in picked else ""
-            lines.append(f"  - Mistakes with their own feedback:{star}")
-            for m in part.mistakes:
-                scores = "also right" if _also_right(m) else f"scores {m.score}"
-                lines.append(f"    - {m.expression} ({scores})" + (f": {m.hint}" if m.hint else ""))
+                lines.append(f"  - {LABELS[sub]}: {value}{mark if f'PART {n} {sub}' in picked else ''}")
     for key in ("MARKING", "SOLUTION", "SOURCE", "LANGUAGES", "REFERENCES", "EXTRA_TESTS"):
         show(key, LABELS[key], form.get(key))
     if picked:
@@ -675,14 +861,17 @@ def to_plan_text(form: PlanForm) -> str:
     def or_none(text: str) -> str:
         return text if text.strip() else NONE
 
+    def boxes(p: Part) -> str:
+        return f" (answer boxes: {', '.join(b.name for b in p.boxes)})" if len(p.boxes) > 1 else ""
+
     parts = form.parts
     if len(parts) <= 1:
-        structure = "Single part" + (f": {parts[0].ask}" if parts and parts[0].ask else "")
+        structure = "Single part" + (f": {parts[0].ask}" if parts and parts[0].ask else "") + (boxes(parts[0]) if parts else "")
     else:
         lines = ["Numbered parts:"]
         for p in parts:
             follows = f" (may use the answer of {p.follows}: follow-through)" if p.follows else ""
-            lines.append(f"({p.number}) {p.ask}{follows}")
+            lines.append(f"({p.number}) {p.ask}{boxes(p)}{follows}")
         structure = "\n".join(lines)
     randomization = [f"- {p.name}: {p.draw}" + (f" ({p.why})" if p.why else "") for p in form.parameters]
     if form.get("CASES"):
@@ -690,16 +879,21 @@ def to_plan_text(form: PlanForm) -> str:
     tests, feedback = [], []
     for p in parts:
         head = f"Part {p.number}: " if len(parts) > 1 else ""
-        answer = f"; right answer {p.answer}" if p.answer else ""
-        tests.append(f"{head}{p.box} answer box; counts as right: {p.accept}{answer}")
+        several = len(p.boxes) > 1
+        for b in p.boxes:
+            where = (f"Part {p.number}, box {b.name}: " if len(parts) > 1 else f"Box {b.name}: ") if several else head
+            answer = f"; right answer {b.answer}" if b.answer else ""
+            tests.append(f"{where}{b.kind} answer box; counts as right: {b.accept}{answer}")
         lines = []
         if p.feedback:
             lines.append(f"right: {p.feedback}")
-        for m in p.mistakes:
-            if _also_right(m):
-                lines.append(f"also right (full marks): `{m.expression}`" + (f", told: {m.hint}" if m.hint else ""))
-                continue
-            lines.append(f"mistake `{m.expression}`, scores {m.score}" + (f", hint: {m.hint}" if m.hint else ""))
+        for b in p.boxes:
+            box = f"box {b.name}: " if several else ""
+            for m in b.mistakes:
+                if _also_right(m):
+                    lines.append(f"{box}also right (full marks): `{m.expression}`" + (f", told: {m.hint}" if m.hint else ""))
+                    continue
+                lines.append(f"{box}mistake `{m.expression}`, scores {m.score}" + (f", hint: {m.hint}" if m.hint else ""))
         if lines:
             feedback.append(f"{head}" + "; ".join(lines))
     for key in ("MARKING", "SOLUTION"):

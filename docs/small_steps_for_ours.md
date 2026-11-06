@@ -48,7 +48,7 @@ and it would bring ours toward the small one's shape.
 |---|---|---|---|---|
 | Tidy Maxima, tidy CASText, the docs desk, the examples shelf | on | done | | ours 20/20 vs 17/20, varied set ×2 |
 | `maxima_eval` | no | yes, not now | an `eval_maxima` tool for the AI author, which has tools already; medium | ours' failures by kind (late night): 0 of 9 failed rounds with the desk a Maxima function unknown or wrongly called |
-| `choose_seeds` | no | yes | on the built question and its tests, block-agnostic; small-medium | changes what the bank stores: Michele's decision, open since 2026-11-05 |
+| `choose_seeds` | no | **no (measured)** | on the built question and its tests, block-agnostic; small-medium | ours' 5 "right answer scored 0" rounds fail on every variant (a PRT that never runs, a forbidden function): no draw to drop (2026-11-06) |
 | `mistake_check` | no | with work, not now | needs each mistake's description: the plan's FEEDBACK and the author's nodes; medium | ours' failures by kind (late night): 0 of 9 a named mistake off its node |
 | `golden_examples` | no | no | step-shaped examples; ours has the examples shelf | |
 | `nearest_question` | no | waits | a whole library question to adapt: the licences (#52) | |
@@ -90,3 +90,17 @@ Michele: "Tutto come da tue raccomandazioni". The numbers and why are in the log
 4. **`choose_seeds`: Michele's decision.** The most common failure of ours' author, "the right answer scored 0"
    (5 of 9 failed rounds), is the kind it aims at.
 5. **`maxima_eval` and 6. `mistake_check`: not now.** Ours' author showed neither of their failure kinds (0 of 9).
+
+## Done, 2026-11-06
+
+Michele: "fai passare tutto quello che si può, tutto quello che ha senso passare anche all'altra pipeline".
+The numbers and why are in the log entry of 2026-11-06.
+
+1. **A part with several boxes, read as one part: on in ours too.** The draft read back for ours' review groups
+   a part's boxes by the text's labels, so a plan's "Part 2: x, y and z" is read back as part 2 with three
+   boxes, not as parts 2, 3 and 4. On ours' varied-set builds of 2026-11-04, 6 of 20 have such a part. The
+   review bench's ten cases have none, so its measure of the late night stands.
+2. **`choose_seeds`: not taken (measured, $0).** Ours' 5 failed rounds of the kind "the right answer scored
+   0" fail on every variant tried: a PRT that never runs under the model answers, or a forbidden function.
+   Dropping draws can't fix those, and `choose_seeds` refuses to hide them by design.
+3. **`maxima_eval` and `mistake_check`: still not now** (0 of 9 failures of their kinds).

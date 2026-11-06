@@ -24,7 +24,7 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, PROJECT_ROOT)
 
 from agents.backend import AgentResponse  # noqa: E402
-from agents.plan_library import (LIBRARY_PATH, bank_entries, library_entries, load_library,  # noqa: E402
+from agents.plan_library import (LIBRARY_PATH, bank_entries, carry_words, library_entries, load_library,  # noqa: E402
                                  save_library, words_message, write_words)
 
 
@@ -73,12 +73,12 @@ def main():
         own, own_unreadable = bank_entries()
         entries += own
         unreadable += own_unreadable
-    # Words already written stay (a second run only adds).
+    # Words already written stay (a second run only adds), on what code reads today (carry_words).
     before = load_library(args.out)
     for i, entry in enumerate(entries):
         old = before.get(entry.id)
         if old is not None and old.words:
-            entries[i].rows, entries[i].words = old.rows, True
+            entries[i].rows, entries[i].words = carry_words(entry.rows, old.rows), True
     print(f"{len(entries)} plans read by code ({sum(e.kind == 'library' for e in entries)} from STACK's library, "
           f"{sum(e.kind == 'bank' for e in entries)} from the banks), {len(unreadable)} questions unreadable, "
           f"{time.time() - started:.0f} s.")

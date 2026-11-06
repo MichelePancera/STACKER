@@ -126,3 +126,54 @@ def test_a_draft_reads_back_as_a_plan_for_the_review():
 def test_the_tests_a_draft_uses_each_once_in_order():
     assert answer_tests_used(QUESTION) == ["AlgEquiv", "NumSigFigs"]
     assert answer_tests_used("not xml") == []
+
+
+# --- Parts with several boxes (the bench, 2026-11-05, B81) ---
+
+def _boxes_question(text: str, prts: str = "") -> str:
+    inputs = "".join(f"<input><name>{n}</name><type>algebraic</type><tans>t{n}</tans></input>" for n in ("ans1", "ans2x", "ans2y"))
+    prts = prts or "".join(
+        f"<prt><name>prt_{n}</name><feedbackvariables><text></text></feedbackvariables><node><name>0</name>"
+        f"<answertest>AlgEquiv</answertest><sans>{n}</sans><tans>t{n}</tans><testoptions></testoptions><truescore>1"
+        f"</truescore><falsescore>0</falsescore></node></prt>" for n in ("ans1", "ans2x", "ans2y"))
+    return (f"<quiz><question type=\"stack\"><name><text>System</text></name><questiontext format=\"html\"><text>"
+            f"<![CDATA[{text}]]></text></questiontext><questionvariables><text>tans1: 2; tans2x: 3; tans2y: 4;</text>"
+            f"</questionvariables>{inputs}{prts}</question></quiz>")
+
+
+LABELLED = ("<p><b>Part 1.</b> Find k: [[input:ans1]] [[validation:ans1]]</p>"
+            "<p><b>Part 2.</b> Solve for x and y.</p><p>x = [[input:ans2x]] [[validation:ans2x]]</p>"
+            "<p>y = [[input:ans2y]] [[validation:ans2y]]</p>")
+
+
+def test_the_text_s_part_labels_group_the_boxes_into_parts():
+    form = form_from_xml(_boxes_question(LABELLED), own=True)
+    assert [[b.name for b in p.boxes] for p in form.parts] == [[""], ["ans2x", "ans2y"]]
+    assert "Part 2" in form.parts[1].ask and form.parts[1].boxes[1].answer == "4"
+    assert form.origin.get("PART 2 ANSWER ans2y") == "code"
+
+
+def test_without_labels_each_box_is_a_part_unless_one_prt_grades_it_with_the_box_before():
+    unlabelled = LABELLED.replace("<b>Part 1.</b>", "").replace("<b>Part 2.</b>", "")
+    assert len(form_from_xml(_boxes_question(unlabelled), own=True).parts) == 3
+    together = ("<prt><name>prt1</name><feedbackvariables><text></text></feedbackvariables><node><name>0</name>"
+                "<answertest>AlgEquiv</answertest><sans>ans1</sans><tans>tans1</tans><testoptions></testoptions>"
+                "<truescore>1</truescore><falsescore>0</falsescore></node></prt>"
+                "<prt><name>prt2</name><feedbackvariables><text></text></feedbackvariables><node><name>0</name>"
+                "<answertest>AlgEquiv</answertest><sans>[ans2x,ans2y]</sans><tans>[tans2x,tans2y]</tans><testoptions>"
+                "</testoptions><truescore>1</truescore><falsescore>0</falsescore></node></prt>")
+    form = form_from_xml(_boxes_question(unlabelled, together), own=True)
+    assert [len(p.boxes) for p in form.parts] == [1, 2]
+
+
+def test_a_part_with_several_boxes_is_read_back_box_by_box_and_compared_by_its_boxes():
+    xml = _boxes_question(LABELLED)
+    said = read_back(xml)
+    assert "- part 2: 2 boxes\n  - box ans2x: algebraic box; counts as right: any equivalent form; right answer `3`" in said
+    built = form_from_xml(xml, own=True)
+    split = from_rows("PART 1 BOX | algebraic\nPART 1 ACCEPT | any equivalent form\nPART 2 BOX | algebraic\n"
+                      "PART 2 ACCEPT | any equivalent form\nPART 3 BOX | algebraic\nPART 3 ACCEPT | any equivalent form")
+    assert "parts: 3 planned, 2 built" in compare(split, built)
+    assert "part 2's answer boxes: 1 planned, 2 built" in compare(split, built)
+    # Part 2 matches only in follow-through, and the parts' count is off: 5 of 8 points.
+    assert fidelity(built, built) == 1.0 and fidelity(split, built) == 0.625

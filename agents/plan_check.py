@@ -20,7 +20,7 @@ the build's own checks come later anyway.
 import re
 from typing import Optional
 
-from agents.plan_form import ASSISTANT, CHOICE_BOXES, EXAMPLE, PlanForm
+from agents.plan_form import ASSISTANT, CHOICE_BOXES, EXAMPLE, PlanForm, box_key, key_bits
 
 # Draws in the plan's vocabulary -> Maxima. The forms the drafter is told (DRAW_FORMS), and the ones it
 # wrote on the bench of 2026-11-05 that have one reading: "not r1" (another value), "multiple of 5 from 10
@@ -137,14 +137,16 @@ def _expressions(form: PlanForm) -> list:
     """[(key, label, expression)] for every drafted right answer and mistake that should be Maxima."""
     found = []
     for part in form.parts:
-        if part.box.lower() in CHOICE_BOXES:
-            continue   # a choice's answer is an option; its grading is code's
-        if part.answer and _drafted(form, f"PART {part.number} ANSWER"):
-            found.append((f"PART {part.number} ANSWER", f"part {part.number}'s right answer", part.answer))
-        if _drafted(form, f"PART {part.number} MISTAKES"):
-            for index, mistake in enumerate(part.mistakes, 1):
-                found.append((f"PART {part.number} MISTAKES", f"part {part.number}'s mistake {index}",
-                              mistake.expression))
+        for box in part.boxes:
+            if box.kind.lower() in CHOICE_BOXES:
+                continue   # a choice's answer is an option; its grading is code's
+            whose = f"part {part.number}'s" + (f" box {box.name}:" if len(part.boxes) > 1 else "")
+            answer_key, mistakes_key = box_key(part.number, "ANSWER", box.name), box_key(part.number, "MISTAKES", box.name)
+            if box.answer and _drafted(form, answer_key):
+                found.append((answer_key, f"{whose} right answer", box.answer))
+            if _drafted(form, mistakes_key):
+                for index, mistake in enumerate(box.mistakes, 1):
+                    found.append((mistakes_key, f"{whose} mistake {index}", mistake.expression))
     return found
 
 
@@ -213,11 +215,12 @@ def engine_problems(form: PlanForm, client) -> list:
             return _locate(form, client, code, checkable, result)
         values.append(result)
     found = []
-    by_part = {}
+    by_box = {}
     for position, (key, label, expression) in enumerate(checkable):
-        by_part.setdefault(key.split()[1], []).append((position, key, label))
-    for part_number, items in by_part.items():
-        answer = next((p for p, k, _l in items if k.endswith("ANSWER")), None)
+        number, _sub, name = key_bits(key)
+        by_box.setdefault((number, name), []).append((position, key, label))
+    for items in by_box.values():
+        answer = next((p for p, k, _l in items if key_bits(k)[1] == "ANSWER"), None)
         if answer is None:
             continue
         for position, key, label in items:

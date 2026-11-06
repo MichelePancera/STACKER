@@ -120,3 +120,10 @@ def test_maxima_s_settings_and_a_maxima_label_are_read_as_maxima():
     form = from_rows(PLAN.replace("PART 1 ANSWER | 2*a", "PART 1 ANSWER | ev(2*a, simp)"), ASSISTANT)
     assert name_problems(form) == []
     assert draw_code("Maxima: (m*g)/k") == "(m*g)/k"
+
+
+def test_a_named_box_s_answer_is_checked_under_its_own_key():
+    form = from_rows("GOAL | g\nPARAMETER a | integer 2..9\nPART 1 ASK | the point\nPART 1 BOX x | algebraic\n"
+                     "PART 1 ANSWER x | a\nPART 1 BOX y | algebraic\nPART 1 ANSWER y | y0", who=ASSISTANT)
+    found = dict(name_problems(form))
+    assert "PART 1 ANSWER y" in found and "`y0`" in found["PART 1 ANSWER y"] and "PART 1 ANSWER x" not in found
