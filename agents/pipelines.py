@@ -60,6 +60,9 @@ BUILD_BLOCKS = {
         # The sheet first: parameters and conditions, the draws written by code, then the model answers
         # and the mistakes as steps of their own (agents/small_steps_sheet.py, 2026-11-03).
         "sheet": ("flag", False),
+        # The variants designer first (definitions/agents/variants/, 2026-11-06): which draws make a fair exercise,
+        # as lines the Maxima author's draws must meet and code checks on many draws. Not with the sheet.
+        "variants": ("flag", False),
         # Gradings asked at once for each answer box, the one with the fewest failing tests kept (2026-11-03).
         "grading_candidates": ("int", 1),
         # The bench's Maxima measure (2026-11-05, tools/author_bench.py --core-only): the build ends once the

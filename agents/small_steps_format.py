@@ -89,9 +89,61 @@ class Core:
     floats_ok: set = field(default_factory=set)    # answer boxes code let take decimals (their model answer is one)
     allow_words: dict = field(default_factory=dict)  # answer box -> words STACK forbids that its answers use (lam)
     form_mistakes: set = field(default_factory=set)  # mistakes equal to the model answer in value on every draw
+    # With the variants designer on: its line's number -> the Maxima that checks it on one draw (CHECKS).
+    checks: dict = field(default_factory=dict)
 
     def mistakes_of(self, name: str) -> list:
         return [m for m in self.mistakes if m.input == name]
+
+
+@dataclass
+class VariantLine:
+    """One line of the variants designer's: a condition every variant meets, or an outcome that varies."""
+    number: int
+    kind: str      # "always" or "varies"
+    text: str      # the condition, or the outcome
+    why: str = ""  # an ALWAYS line's reason; a VARIES line's values and how often each
+
+
+def parse_variants(text: str) -> list:
+    """The variants designer's reply: its lines, numbered across both sections (ALWAYS first, then VARIES)."""
+    found = sections(text, {"ALWAYS", "VARIES"})
+    if "ALWAYS" not in found or "VARIES" not in found:
+        raise ReplyError("Reply with the two sections `ALWAYS:` and `VARIES:`, one line each per condition "
+                         "or outcome (`(none)` under VARIES if nothing varies).")
+    lines = []
+    for kind, label in (("always", "ALWAYS"), ("varies", "VARIES")):
+        for row in _rows(found[label]):
+            lines.append(VariantLine(len(lines) + 1, kind, row[0], " | ".join(row[1:])))
+    if not any(line.kind == "always" for line in lines):
+        raise ReplyError("ALWAYS has no line: write at least the conditions that keep every variant a fair "
+                         "exercise of the plan's method.")
+    return lines
+
+
+def variant_lines_block(lines: list) -> str:
+    """The designer's lines as the Maxima author reads them, numbered, and as the designer reads its own back."""
+    always = [f"{line.number}. {line.text}" + (f" ({line.why})" if line.why else "") for line in lines if line.kind == "always"]
+    varies = [f"{line.number}. {line.text}" + (f": {line.why}" if line.why else "") for line in lines if line.kind == "varies"]
+    return ("ALWAYS (true on every draw):\n" + "\n".join(always)
+            + "\nVARIES (the outcome's value changes):\n" + ("\n".join(varies) or "(none)"))
+
+
+def parse_checks(block: str, lines: list) -> dict:
+    """The core's CHECKS section: number -> Maxima, one for each of the designer's lines, or a ReplyError."""
+    numbers = {line.number for line in lines}
+    checks = {}
+    for row in _rows(block):
+        number = re.sub(r"\D", "", row[0])
+        if len(row) < 2 or not number or not row[1]:
+            raise ReplyError(f"A CHECKS line has the form `number | Maxima on the question variables`, not `{' | '.join(row)}`.")
+        if int(number) in numbers:   # a number the lines no longer have (they changed) is left out
+            checks[int(number)] = " | ".join(row[1:]).strip().rstrip(";")
+    missing = sorted(numbers - set(checks))
+    if missing:
+        raise ReplyError(f"CHECKS has no line for {', '.join(map(str, missing))}: one line per numbered line of THE "
+                         "VARIANTS, `number | Maxima on the question variables`.")
+    return checks
 
 
 @dataclass
@@ -384,14 +436,16 @@ def _grading_names_freed(variables: str, meanings: dict, fixes: Optional[list]) 
     return variables, meanings
 
 
-def parse_core(text: str, input_types: list, tidy: bool = False, fixes: Optional[list] = None) -> Optional[Core]:
+def parse_core(text: str, input_types: list, tidy: bool = False, fixes: Optional[list] = None,
+               variant_lines: Optional[list] = None) -> Optional[Core]:
     """
     The Maxima author's core reply; None when it says the plan needs what this pipeline can't build.
-    With `tidy` (the pipeline turns the tidy_maxima tool on), QUESTIONVARIABLES is mended first.
+    With `tidy` (the pipeline turns the tidy_maxima tool on), QUESTIONVARIABLES is mended first. With
+    `variant_lines` (the variants designer's), its CHECKS section has a line for each.
     """
     if re.search(r"^\s*UNSUPPORTED\s*:", text or "", re.M):
         return None
-    found = sections(text, {"QUESTIONVARIABLES", "ANSWERS", "MISTAKES", "DEVIATIONS"})
+    found = sections(text, {"QUESTIONVARIABLES", "ANSWERS", "MISTAKES", "DEVIATIONS", "CHECKS"})
     variables = found.get("QUESTIONVARIABLES", "")
     if not variables:
         raise ReplyError("There is no QUESTIONVARIABLES section: start the reply with `QUESTIONVARIABLES:`.")
@@ -458,8 +512,9 @@ def parse_core(text: str, input_types: list, tidy: bool = False, fixes: Optional
         if not 0 <= value < 1:
             raise ReplyError(f"The mistake `{name}`'s score is from 0 to below 1, not {score}.")
         mistakes.append(Mistake(name, of, score, row[3] if len(row) > 3 else ""))
+    checks = parse_checks(found.get("CHECKS", ""), variant_lines) if variant_lines else {}
     return Core(variables=variables.strip(), answers=answers, mistakes=mistakes,
-                deviations=found.get("DEVIATIONS", "").strip(), meanings=meanings)
+                deviations=found.get("DEVIATIONS", "").strip(), meanings=meanings, checks=checks)
 
 
 def parse_additions(text: str, existing: str, tidy: bool = False, fixes: Optional[list] = None) -> str:

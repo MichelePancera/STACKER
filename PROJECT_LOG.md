@@ -22,6 +22,67 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-06 — A variants designer before the Maxima: which draws make a fair exercise, checked by code on 50 draws
+
+**Why.** Measure 1 (the entry below) showed the core failing on which draws make a fair exercise, not on Maxima's language. Read again case by case, about 17 of the 21 "draw" failures across the four arms were design:
+- a variant solved at sight (B77, x = (0, 0, -3), MiniMax and MiMo alike; B6, x² = 0; B42, u = (0, 0, 1));
+- an outcome that never changes (B10, never collinear) or two variants alike (B78);
+- a draw that breaks the question (B10, a circle through three collinear points; B81, k equal to the critical value);
+- a draw on which the mistake to catch scores full marks (B78, the third unsorted value equal to the median).
+
+The other 4 were display (a matrix printed as one row, a value as a pair, floats as huge fractions, `1x`).
+
+Some started in the plan itself: B77's RANDOMIZATION allows x with two zeros. Some were the reader's false alarms: B42's plan draws "orthogonal" half the time, and the reader rejected two orthogonal variants out of three, which two outcomes and three variants always give.
+
+Michele then asked for two things:
+- "selezionare solo le varianti giuste non mi piace, è veramente un'ultimissima spiaggia ... Vorrei che il codice maxima fosse sufficiente per generare solo varianti accettabili";
+- an agent for the mathematical and didactic side of the Maxima: "Fai tu un prompt minimale per il nuovo agente, decidi se deve avere un loop con qualcuno ... poi io lo modificherò".
+
+**What was built** (Small steps only, behind the block's new `variants` setting, off by default until measured; not with the sheet):
+- *The variants designer* (`definitions/agents/variants/1_job.md`, all of it DRAFT for Michele; Sonnet 5.5 low by default, GLM-5.3 Flash on the bench). From the plan alone, before any Maxima, it writes numbered lines:
+  - ALWAYS: a condition every variant meets, e.g. no value that skips the method, nothing that breaks the question, each mistake unlike the answer;
+  - VARIES: an outcome that changes, and how often each value comes (equally unless the plan says otherwise, as the house rule has it).
+- *The Maxima author* gets them under THE VARIANTS. It builds the draws to meet them by construction (the case first, or a list of the good values), and writes a `CHECKS` section, `number | Maxima`, one per line. A missing line is re-asked free; a line for a number the designer no longer has is left out. The two code-sent texts, `VARIANTS_ASK` and `VARIANTS_REVIEW`, are DRAFT too.
+- *The check* (`agents/variant_checks.py`). Once the engine accepts a core (each candidate's own check too, so the kept candidate meets the lines), code wraps the question variables in one function, draws them 50 times with `makelist` in one render, and evaluates every check. On the local STACK-API that is 0.6 s for a B77-like core.
+  - An ALWAYS line false on some draw goes back to the Maxima author with up to two of those draws' values.
+  - So does a VARIES line with one value on all 50 draws, and a draw on which the variables don't compute.
+  - If nothing computes, the wrapping failed and nothing is said; the same for a timeout, or variables that read `stack_seed`.
+  - Nothing is chosen or dropped among the draws: the code is right, or it is written again.
+- *The loop.* None with the Maxima author: the code check is the contract between them. With the pipeline, at the one place the designer's judgement is questioned: what the text author's reading finds on the drawn values goes to the designer first.
+  - It either changes its lines, and the Maxima author redraws with the reader's words and the new lines,
+  - or replies `KEEP: <why>`. Code accepts that only when the last check's counts show every VARIES line taking more than one value; the reader's point is then dropped, and a note for the review says so.
+  - A KEEP the counts don't back goes to the Maxima author as before, also noted.
+- *The rest:*
+  - the agent is registered between the Student and the Maxima author (orders renumbered);
+  - the Text author hands its drawn-value findings to it;
+  - `tools/failure_kinds.py` has a kind for the new failures;
+  - the maps say all of it (`docs/pipeline/`, `docs/small_steps_pipeline.md`);
+  - the sheet's `check_xml` takes the report's name.
+
+**Tests.** Nine new ones in `tests/test_small_steps.py`:
+- the lines numbered, and the checks read;
+- the engine's report read: a failing line, a line that never varies, broken draws, nothing computed;
+- the designer asked first, and its lines reaching the Maxima author;
+- off, nothing changes;
+- a core without checks re-asked;
+- a failing line back to the Maxima author with the draws;
+- a KEEP the counts back, and one they don't;
+- a changed line reaching the Maxima author.
+
+The four lists of agents in the tests now include it.
+
+**Not measured yet.** It needs an OpenRouter top-up ($0.34 left). The measure would be measure 1's core-only run on the varied set's ten cases, GLM-5.3 Flash everywhere, `--settings variants=true` against today's code.
+
+**Other options considered.**
+- *Choose the good draws* (the `choose_seeds` tool): already there, and kept as the marked last resort. Michele doesn't want it as the way.
+- *Put the lines in the Planner's RANDOMIZATION:* the biggest model would get more work, against the aim of the smallest largest model. The Planner's ranges stay; the designer narrows them only where a line needs it.
+- *The designer writes the checks itself:* it doesn't know the variable names until the Maxima author has written them, and naming them is the sheet's split, which lost definitions between steps (2026-11-03).
+- *A loop between designer and Maxima author* (the author contesting a line): more calls for a case the code check already covers. The author's DEVIATIONS stay for a line it can't meet.
+- *Fix the reader's false alarm in the text author's prompt:* still worth Michele's look. Here the designer, holding the counts, answers it without touching that prompt.
+- *Check the share of each VARIES value against what the designer said:* its "how often" is in words, which code can't read; only "never varies" fails, and the counts reach the designer.
+
+Costs: no billed run.
+
 ## 2026-11-05 (late) — No open model up to GLM-5.3 Flash's size writes the core better: the core fails on design, not on Maxima
 
 **Why.** Michele: "il punto per il modello di maxima non è che sia piccolo, ma che sia minore o uguale di glm e più bravo in maxima, se esiste. Prima dimmi i candidati secondo questi criteri e poi fai 1" (1: the core-only measure of the Maxima author).

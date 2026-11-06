@@ -31,6 +31,10 @@ from collections import Counter
 # Order matters: the first pattern that matches names the kind. The specific ones come first: the text
 # author's reading of the drawn values says "equals" and "zero" too, and a writer's tag error names prt_ans1.
 KINDS = [
+    # The variants designer's lines (2026-11-06), checked by code on many draws: before every other kind, as a
+    # line's own text may say "equals", "zero" or "not defined".
+    ("draw: a variants designer's line fails on some draws (code's check)", r"of THE VARIANTS|THE VARIANTS has lines|"
+                                                                            r"compute the CHECKS lines"),
     ("draw: a degenerate or wrong draw, by the text author's reading", r"text author's reading, on the drawn values"),
     ("text: the wording, by the text author's reading", r"text author's reading"),
     ("solver: the blind student disagrees", r"student solved .*disagrees|solved \d+ variant|student's answer differs"),

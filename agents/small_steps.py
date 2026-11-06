@@ -72,8 +72,8 @@ from agents.small_steps_format import (
     Core, Grading, Need, ReplyError, StudentAnswerUsed, castext_problems, defined_names, feedback_slots, fields,
     free_symbols, input_tag_problems,
     need_problems, parse_additions, parse_answers, parse_core, parse_diagnosis, parse_feedback,
-    parse_grading, parse_reading, parse_solution, parse_text, prt_block, qtest_blocks, sections, with_meanings,
-    CHOICE_TYPES, _ALLOWED_BLOCKS, model_value,
+    parse_grading, parse_reading, parse_solution, parse_text, parse_variants, prt_block, qtest_blocks, randomised_names,
+    sections, variant_lines_block, with_meanings, CHOICE_TYPES, _ALLOWED_BLOCKS, model_value,
 )
 from agents.stack_api_client import _DEPLOYED_SEED, StackApiClient, _xml_with_seeds
 from agents.unknown_functions import unknown_function_problems
@@ -82,8 +82,9 @@ from agents.seed_choice import (choose_seeds, draws_to_fix, failing_draws, field
                                 todo_text, with_todo)
 from agents.mistake_check import RECOMPUTE_VARIANTS, disagreement_lines, disagreement_message, recompute_mistakes
 from agents.nearest_question import nearest, nearest_block
+from agents import variant_checks
 
-AGENTS = ("maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader")
+AGENTS = ("variants", "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader")
 # What the question's authors write. With the reference desk (agents/docs_reader.py, 2026-11-04) the documentation
 # is looked up once at the start for all of it (QUESTION_JOB), once a failed round for what went wrong, and for
 # an author's ASK line (Michele: "la ricerca all'inizio e poi una per ciclo, più le ask"; a lookup per job and
@@ -144,6 +145,17 @@ EXCLUDE_DRAWS = ("To exclude draws, draw from a list of the good ones: `good: su
                  "and draw one (cartesian_product takes sets, not lists).")
 # With the sheet, code writes the draws: what to keep out is a condition (agents/small_steps_sheet.py).
 SHEET_EXCLUDE = "Keep those draws out with a CONDITION in the sheet: code then draws only the ones that meet it."
+# The variants designer (the block's `variants` setting, 2026-11-06; definitions/agents/variants/): what the
+# Maxima author reads with its lines, and what the designer reads when the text author found something on the
+# drawn values. DRAFT for Michele: both are read by a model.
+VARIANTS_HEADER = "THE VARIANTS (the variants designer's lines; each holds on every draw):"
+VARIANTS_ASK = ("Build the draws so that every line holds by construction: draw the case first and the data from it, "
+                "or draw from a list of the good values. Then add a section `CHECKS:`, one line per numbered line, "
+                "`number | Maxima on the question variables`: for an ALWAYS line a condition true on every draw, for a "
+                f"VARIES line the outcome's value; code computes them on {variant_checks.CHECK_DRAWS} draws.")
+VARIANTS_REVIEW = ("The text author read the question on a few variants and found this on the drawn values. Reply "
+                   "with both sections again, changed where a line was missing or wrong (the Maxima author then "
+                   "redraws), or only `KEEP: <why>` if it is chance among the few variants read.")
 EXAMPLE_PLAN_SHOWN = 1500
 # The choose_seeds tool's lines in the review: the note on the variants deployed (cut to SEEDS_NOTE_SHOWN, as a
 # bad draw's reason can be long and 30 of them a page), and the record of who checked what.
@@ -281,6 +293,7 @@ class SmallStepsBuild:
         input_types = ", ".join(settings["input_types"])
         self.systems = {
             "maxima": with_rules(agent_prompt("maxima", input_types=input_types), bank_root, can_ask=False),
+            "variants": with_rules(agent_prompt("variants"), bank_root, can_ask=False),
             "writer": with_rules(agent_prompt("writer"), bank_root, can_ask=False),
             "solver": agent_prompt("solver"),
             "diagnostician": agent_prompt("diagnostician"),
@@ -316,6 +329,10 @@ class SmallStepsBuild:
         self.draws_told = False
         self.seed_last = False
         self.seed_todo = ""
+        # The variants designer's numbered lines (parse_variants), with the block's `variants` setting on, and what
+        # the engine found on many draws the last time the lines were checked (agents/variant_checks.py).
+        self.variant_lines = None
+        self.variant_check = None
 
     # --- Calling an agent --------------------------------------------------------------------------
 
@@ -629,6 +646,8 @@ class SmallStepsBuild:
     def _maxima_core(self, todo: list) -> Optional[Core]:
         """The core, new or fixed. None when the reply is KEEP (only after a solver's disagreement)."""
         parts = [self._plan_block()] + self._job_docs("maxima core")
+        if self.variant_lines:
+            parts.append(f"{VARIANTS_HEADER}\n{variant_lines_block(self.variant_lines)}\n{VARIANTS_ASK}")
         if self.core is None and not todo:
             # The nearest library question (nearest_question tool) next to the solved examples: a starting point.
             nearest_one = nearest_block(self.nearest[0]) if self.nearest is not None else ""
@@ -646,7 +665,9 @@ class SmallStepsBuild:
             parts.append("YOUR CORE SO FAR:\nQUESTIONVARIABLES:\n" + self.core.variables
                          + "\nANSWERS:\n" + "\n".join(f"{a.name} | {a.type} | {a.tans} | {a.meaning}" for a in self.core.answers)
                          + "\nMISTAKES:\n" + ("\n".join(f"{m.name} | {m.input} | {m.score} | {m.meaning}"
-                                                         for m in self.core.mistakes) or "(none)"))
+                                                         for m in self.core.mistakes) or "(none)")
+                         + ("\nCHECKS:\n" + "\n".join(f"{n} | {c}" for n, c in sorted(self.core.checks.items()))
+                            if self.core.checks else ""))
             parts.append(f"THE TEXT AUTHOR'S QUESTION TEXT (names it shows must stay):\n{self.text}")
         if todo:
             parts.append(self._to_fix("maxima core", todo))
@@ -658,7 +679,7 @@ class SmallStepsBuild:
             if self.core is not None and re.match(r"^\s*KEEP\b", text or ""):
                 return "KEEP"
             tidy = self._tidy()
-            core = parse_core(text, self.settings["input_types"], **tidy)
+            core = parse_core(text, self.settings["input_types"], **tidy, variant_lines=self.variant_lines)
             if core is None:
                 raise _Unsupported(re.sub(r"^\s*UNSUPPORTED\s*:\s*", "", text.strip())[:300])
             if re.search(r"\bs_assert\s*\(", core.variables):
@@ -1300,7 +1321,7 @@ class SmallStepsBuild:
             problems = list(check_author_scope(parsed)) + forbidden_name_problems(fields_text) + argument_count_problems(fields_text)
             return xml, problems or unknown_function_problems(fields_text, xml, self.client)
         observed, problems, _observations, _table = self._engine_with_decimals(core, build)
-        return problems or self._mistake_collisions(observed, core)
+        return problems or self._mistake_collisions(observed, core) or self._variant_problems(core)
 
     def _engine_with_decimals(self, core: Core, build: Callable[[], tuple], choose: bool = False) -> tuple:
         """
@@ -1500,6 +1521,95 @@ class SmallStepsBuild:
             emit("stack_api", "seeds_not_chosen", "; ".join(choice.problems))
         return xml
 
+    # --- The variants designer (the block's `variants` setting; agents/variant_checks.py) ----------------
+
+    def _variants_on(self) -> bool:
+        """The block's `variants` setting, with the sheet off: the sheet writes its conditions itself."""
+        return bool(self.settings.get("variants")) and not self.settings.get("sheet")
+
+    def _design_variants(self, found: Optional[list] = None) -> str:
+        """
+        The variants designer's lines (self.variant_lines): written from the plan at the start, or looked at
+        again with what the text author `found` on the drawn values. '' when it gave its lines, changed or
+        not; its reason when it replied KEEP.
+        """
+        parts = [self._plan_block()]
+        if found:
+            parts.append(f"YOUR LINES SO FAR:\n{variant_lines_block(self.variant_lines)}")
+            parts.append(f"{VARIANTS_REVIEW}\n{_join(found)}")
+            counts = variant_checks.counts_text(self.variant_check, self.variant_lines) if self.variant_check else ""
+            if counts:
+                parts.append(counts)
+        message = ("Look at your lines again." if found else "Write the lines.") + "\n\n" + "\n\n".join(parts)
+        emit("variants", "lines", "looking at its lines again, with what the text author found..." if found
+             else "deciding which draws make a fair exercise...")
+
+        def parse(text: str):
+            keep = re.match(r"^\s*KEEP\b\s*:?\s*(.*)", text or "", re.S)
+            if found and keep:
+                return keep.group(1).strip()[:300] or "(no reason given)"
+            return parse_variants(text)
+        result = self._ask("variants", message, parse, "variants")
+        if isinstance(result, str):
+            return result
+        self.variant_lines = result
+        self._checked("AI", "the variants designer wrote which draws make a fair exercise")
+        return ""
+
+    def _variant_problems(self, core: Core) -> list:
+        """
+        The designer's lines on many draws (agents/variant_checks.py), each by the core's CHECKS line: [] when
+        they hold, or when the engine can't say. A VARIES line's counts are kept for the designer.
+        """
+        if not self.variant_lines or not self._variants_on():
+            return []
+        self.variant_check = None   # a check that can't run on this core leaves no counts of an earlier one
+        numbers = sorted(line.number for line in self.variant_lines)
+        if sorted(core.checks) != numbers:
+            return [f"CHECKS has lines {', '.join(map(str, sorted(core.checks))) or 'none'}; THE VARIANTS has lines "
+                    f"{', '.join(map(str, numbers))}: one CHECKS line for each, on the question variables."]
+        if variant_checks.uses_the_seed(core.variables):
+            return []
+        code = variant_checks.check_code(core.variables, core.checks, self.variant_lines)
+        try:
+            data, error = self.client.render(check_xml(code, variant_checks.REPORT, variant_checks.MARKER))
+        except Exception:  # noqa: BLE001 - no engine, or a test double without render: the core's checks say the rest
+            return []
+        if error is not None:
+            # A timeout says nothing about the lines; anything else is a CHECKS line, in the engine's words.
+            return [] if "timeout" in error.lower() else [
+                f"The engine couldn't compute the CHECKS lines on the question variables: {_cut(error, 400)}"]
+        check = variant_checks.read_report((data or {}).get("questionrender", ""), self.variant_lines,
+                                           core.checks, core.variables)
+        if not check.ran:
+            return []
+        self.variant_check = check
+        self._checked("code", f"the engine computed the variants designer's lines on {check.draws} draws")
+        emit("maxima", "variants_checked", f"the designer's lines on {check.draws} draws: "
+                                           + (check.problems[0][:160] if check.problems else "every one holds"))
+        return check.problems
+
+    def _variants_answer(self, value_fixes: list) -> list:
+        """
+        What the text author found on the drawn values, put to the designer first (it owns which draws are
+        fair): what still goes to the Maxima author, [] when the designer kept its lines and code's counts on
+        many draws show every outcome varies. A KEEP the counts don't back goes on to the Maxima author.
+        """
+        try:
+            kept = self._design_variants(value_fixes)
+        except _StepFailed as failed:
+            self._fail("variants", [str(failed)])
+            return value_fixes
+        if not kept:
+            return value_fixes
+        if variant_checks.every_outcome_varies(self.variant_check, self.variant_lines):
+            self.notes.append(f"The text author found on the drawn values: {'; '.join(value_fixes)[:500]}. The variants "
+                              f"designer kept its lines ({kept}); code's counts show every outcome varies.")
+            return []
+        self.notes.append(f"The variants designer kept its lines against the text author ({kept}), but no count "
+                          "shows the outcomes vary: the Maxima author was asked anyway.")
+        return value_fixes
+
     # --- The phases ----------------------------------------------------------------------------------
 
     def core_phase(self) -> Optional[str]:
@@ -1509,6 +1619,12 @@ class SmallStepsBuild:
         last_todo = {}   # agent -> what it was asked to fix last round, to see it stuck (2026-11-03)
         if self.desk is not None:
             self._prepare_docs()
+        if self._variants_on() and self.variant_lines is None:
+            try:
+                self._design_variants()
+            except _StepFailed as failed:
+                self._fail("variants", [str(failed)])
+                self.notes.append("The variants designer's reply didn't read: the Maxima author drew without its lines.")
         for core_round in range(1, self.settings["core_rounds"] + 1):
             self.round += 1
             emit("pipeline", "round_start", f"=== Small steps, the core: round {self.round} ===", header=True)
@@ -1547,7 +1663,7 @@ class SmallStepsBuild:
             observed, problems, _observations, _table = self._engine_with_decimals(
                 self.core, lambda: self._local_problems(self._fields(final=False), final=False))
             if not problems and observed is not None and self.core is not self.checked_core:
-                problems = self._mistake_collisions(observed, self.core)
+                problems = self._mistake_collisions(observed, self.core) or self._variant_problems(self.core)
             problems = _with_advice(problems)
             for problem in problems:
                 if _owner(problem)[0] == "writer":
@@ -1562,6 +1678,11 @@ class SmallStepsBuild:
                 ok, fixes, needs, value_fixes = self._writer_read(observed)
             except _StepFailed as failed:
                 ok, fixes, needs, value_fixes = False, [str(failed)], [], []
+            if not ok and value_fixes and self.variant_lines:
+                # The drawn values are the designer's to judge first: it changes its lines, or keeps them when
+                # code's counts on many draws answer the reader (three variants read: two of a yes/no agree).
+                value_fixes = self._variants_answer(value_fixes)
+                ok = not value_fixes and not fixes and not needs
             if not ok and value_fixes and self.sheet is not None:
                 # With the sheet, variants that are only alike are a note for the review, not a condition:
                 # a condition can't ask draws to differ (the trial of 2026-11-03, B18: "variants 1 and 3 are

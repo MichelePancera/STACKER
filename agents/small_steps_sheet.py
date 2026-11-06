@@ -371,11 +371,15 @@ def read_check(rendered: str, sheet: Sheet) -> list:
     return problems
 
 
-def check_xml(code: str) -> str:
-    """A question that only runs `code` and shows its report: what the engine renders for the check."""
+def check_xml(code: str, report: str = "sheet_report", marker: str = "SHEETREPORT") -> str:
+    """
+    A question that only runs `code` and shows its report: what the engine renders for the check. `report`
+    is the variable `code` leaves the report in, shown between `marker[` and `]marker` (the variants'
+    check, agents/variant_checks.py, uses its own).
+    """
     cdata = code.replace("]]>", "]]]]><![CDATA[>")
     return ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<quiz><question type=\"stack\"><name><text>sheet check</text></name>"
-            "<questiontext format=\"html\"><text><![CDATA[<p>SHEETREPORT[{#sheet_report#}]SHEETREPORT</p>]]></text>"
+            f"<questiontext format=\"html\"><text><![CDATA[<p>{marker}[{{#{report}#}}]{marker}</p>]]></text>"
             "</questiontext><generalfeedback format=\"html\"><text></text></generalfeedback><defaultgrade>1</defaultgrade>"
             "<penalty>0</penalty><hidden>0</hidden><idnumber></idnumber><stackversion><text></text></stackversion>"
             f"<questionvariables><text><![CDATA[{cdata}]]></text></questionvariables>"

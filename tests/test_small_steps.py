@@ -63,6 +63,7 @@ class Steps:
         ("writer", "text"): TEXT, ("writer", "read"): "OK:", ("writer", "feedback"): FEEDBACK,
         ("writer", "solution"): SOLUTION, ("solver", "solve"): "",
         ("diagnostician", "diagnose"): "OWNER: writer\nSTEP: solution\nFIX: show each step.",
+        ("variants", "lines"): None,
         ("author", "write"): FIELDS_FORMAT_EXAMPLE, ("retriever", "pick"): "",
         ("docs_finder", "find"): "PAGES:", ("docs_finder", "find_ask"): "PAGES:", ("docs_reader", "quote"): "NOTHING",
     }
@@ -86,7 +87,7 @@ class Steps:
             return "feedback" if message.startswith("Write the feedback") else "text"
         if label == "docs_finder":
             return "find_ask" if "THE REQUEST:\nTHE QUESTION:" in message else "find"
-        return {"solver": "solve", "diagnostician": "diagnose", "author": "write", "retriever": "pick",
+        return {"solver": "solve", "diagnostician": "diagnose", "author": "write", "retriever": "pick", "variants": "lines",
                 "docs_reader": "quote"}.get(label, "?")
 
     def generate(self, **kwargs):
@@ -96,8 +97,8 @@ class Steps:
         self.calls.append((key, kwargs))
         queue = self.queued.get(key)
         text = queue.pop(0) if queue else self.DEFAULTS.get(key, "")
-        if text is None:   # the sheet: its default is below the class
-            text = SHEET
+        if text is None:   # the sheet's and the variants designer's: their defaults are below the class
+            text = VARIANTS if label == "variants" else SHEET
         return FakeResponse(text=text, agent_label=label)
 
     def asked(self, label: str, ask: str = None) -> list:
@@ -2173,3 +2174,144 @@ def test_stop_after_core_ends_the_build_once_the_core_is_accepted():
     assert result.succeeded and result.stopped_reason == "core_passed"
     assert "QUESTIONVARIABLES:" in (result.final_fields or "")
     assert not steps.asked("maxima", "grading") and not steps.asked("writer", "feedback"), "nothing after the core"
+
+
+# --- The variants designer (the block's `variants` setting, 2026-11-06; agents/variant_checks.py) --------------
+
+VARIANTS = """ALWAYS:
+a is not zero | otherwise fx is not a quadratic
+VARIES:
+the sign of a | positive or negative, half each"""
+CORE_CHECKED = CORE + "\nCHECKS:\n1 | a # 0\n2 | signum(a)"
+VARIANTS_ON = {**SETTINGS, "variants": True}
+
+
+def _report(rows) -> str:
+    """The engine's render of the variants check: each row the drawn values, then each line's value."""
+    return '<p>VCREPORT["' + "#|#".join("#;#".join(row) for row in rows) + '"]VCREPORT</p>'
+
+
+GOOD_DRAWS = [[f"[{a}]", "true", str(1 if a > 0 else -1)] for a in (3, -2) * 25]
+
+
+class VariantStack(FakeStack):
+    """The engine with the variants check: each render of it answers from `reports`, the last one again."""
+
+    def __init__(self, reports=None, **kwargs):
+        super().__init__(**kwargs)
+        self.reports = list(reports or [GOOD_DRAWS])
+        self.variant_renders = 0
+
+    def render(self, xml):
+        if "VCREPORT" in xml:
+            self.variant_renders += 1
+            rows = self.reports.pop(0) if len(self.reports) > 1 else self.reports[0]
+            return {"questionrender": _report(rows), "questionsamplesolutiontext": ""}, None
+        return super().render(xml)
+
+
+def test_the_variants_designer_s_lines_are_numbered_and_the_core_s_checks_read():
+    from agents.small_steps_format import parse_checks, parse_variants, variant_lines_block
+    lines = parse_variants(VARIANTS)
+    assert [(l.number, l.kind, l.text) for l in lines] == [(1, "always", "a is not zero"), (2, "varies", "the sign of a")]
+    assert "1. a is not zero (otherwise fx is not a quadratic)" in variant_lines_block(lines)
+    assert "2. the sign of a: positive or negative, half each" in variant_lines_block(lines)
+    with pytest.raises(ReplyError, match="ALWAYS"):
+        parse_variants("VARIES:\n(none)")
+    assert parse_checks("1 | a # 0\n2 | `signum(a)`\n3 | b > 0", lines) == {1: "a # 0", 2: "signum(a)"}, \
+        "a line the designer no longer has is left out"
+    with pytest.raises(ReplyError, match="no line for 2"):
+        parse_checks("1 | a # 0", lines)
+    core = parse_core(CORE_CHECKED, ["algebraic"], variant_lines=lines)
+    assert core.checks == {1: "a # 0", 2: "signum(a)"} and core.mistakes, "CHECKS is its own section"
+
+
+def test_the_variants_check_reads_the_engine_s_report():
+    from agents.small_steps_format import parse_variants
+    from agents.variant_checks import check_code, read_report
+    lines, variables = parse_variants(VARIANTS), "a: rand_with_prohib(-5, 5, [0]);\nfx: a*x^2;"
+    code = check_code(variables, {1: "a # 0", 2: "signum(a)"}, lines)
+    assert "vc_draw() := block([a, fx], a: rand_with_prohib(-5, 5, [0]), fx: a*x^2, [string([a])" in code
+    assert "is(a # 0)" in code and "makelist" in code and "vc_report:" in code
+    good = read_report(_report(GOOD_DRAWS), lines, {}, variables)
+    assert good.ran and good.draws == 50 and not good.problems and good.counts[2] == {"1": 25, "-1": 25}
+    bad = read_report(_report([["[0]", "false", "0"]] + [["[3]", "true", "1"]] * 49), lines, {}, variables)
+    assert bad.problems[0].startswith("Line 1 of THE VARIANTS (a is not zero) fails on 1 of 50 draws, e.g. [a] = [0]")
+    assert "never varies" not in " ".join(bad.problems), "1 and 0 are two values"
+    same = read_report(_report([["[3]", "true", "1"]] * 50), lines, {}, variables)
+    assert same.problems == ["Line 2 of THE VARIANTS (the sign of a) is 1 on all 50 draws: it never varies. "
+                             "Draw the outcome first and build the data from it."]
+    broken = read_report(_report([["vc_error"]] * 3 + GOOD_DRAWS[:47]), lines, {}, variables)
+    assert broken.problems[0].startswith("On 3 of 50 draws the question variables can't be computed")
+    assert not read_report(_report([["vc_error"]] * 50), lines, {}, variables).ran, "the wrapping failed, not the question"
+
+
+def test_with_variants_on_the_designer_writes_first_and_its_lines_reach_the_maxima_author():
+    steps = Steps(maxima__core=[CORE_CHECKED])
+    stack = VariantStack()
+    result, _ = _build(steps, stack, settings=VARIANTS_ON)
+    assert result.succeeded and len(steps.asked("variants")) == 1
+    asked = steps.asked("variants")[0]["user_message"]
+    assert asked.startswith("Write the lines.") and "THE PLAN:" in asked
+    core = steps.asked("maxima", "core")[0]["user_message"]
+    assert "THE VARIANTS" in core and "1. a is not zero" in core and "CHECKS:" in core
+    assert stack.variant_renders >= 1
+    assert "variants designer's lines on 50 draws" in result.deviations
+
+
+def test_with_variants_off_nothing_changes():
+    steps = Steps()
+    result, _ = _build(steps, VariantStack())
+    assert result.succeeded and not steps.asked("variants") and "THE VARIANTS" not in steps.asked("maxima", "core")[0]["user_message"]
+
+
+def test_a_core_without_its_checks_is_asked_again_free():
+    steps = Steps(maxima__core=[CORE, CORE_CHECKED])
+    result, _ = _build(steps, VariantStack(), settings=VARIANTS_ON)
+    assert result.succeeded and len(steps.asked("maxima", "core")) == 2
+    assert "CHECKS has no line for 1, 2" in steps.asked("maxima", "core")[1]["user_message"]
+
+
+def test_a_line_that_fails_on_some_draws_goes_back_to_the_maxima_author_with_them():
+    steps = Steps(maxima__core=[CORE_CHECKED, CORE_CHECKED])
+    stack = VariantStack(reports=[[["[0, 4]", "false", "0"]] + GOOD_DRAWS[:49], GOOD_DRAWS])
+    result, _ = _build(steps, stack, settings=VARIANTS_ON)
+    assert result.succeeded and len(steps.asked("maxima", "core")) == 2
+    fix = steps.asked("maxima", "core")[1]["user_message"]
+    assert "Line 1 of THE VARIANTS (a is not zero) fails on 1 of 50 draws, e.g. [a, b] = [0, 4]" in fix
+    assert any("of THE VARIANTS" in f.text for f in result.round_failures)
+
+
+def test_the_reader_s_values_go_to_the_designer_who_keeps_its_lines_when_the_counts_answer():
+    """Three variants read, two of a yes/no outcome always agree (B42, 2026-11-05): code's counts on 50 decide."""
+    steps = Steps(maxima__core=[CORE_CHECKED], writer__read=["FIX:\nvalues: variants 1 and 3 both have a > 0", "OK:"],
+                  variants__lines=[VARIANTS, "KEEP: two of three variants read agree by chance"])
+    result, _ = _build(steps, VariantStack(), settings=VARIANTS_ON)
+    assert result.succeeded and len(steps.asked("variants")) == 2
+    again = steps.asked("variants")[1]["user_message"]
+    assert again.startswith("Look at your lines again.") and "variants 1 and 3 both have a > 0" in again
+    assert "CODE'S COUNTS ON 50 DRAWS:" in again and "1 on 25, -1 on 25" in again
+    assert len(steps.asked("maxima", "core")) == 1, "kept: the Maxima author isn't asked to redraw"
+    assert "designer kept its lines" in result.deviations
+
+
+def test_a_keep_the_counts_don_t_back_goes_on_to_the_maxima_author():
+    steps = Steps(writer__read=["FIX:\nvalues: variant 2 has a = 1, the coefficient shows", "OK:"],
+                  variants__lines=["ALWAYS:\na is not zero | a quadratic\nVARIES:\n(none)", "KEEP: it is fine"],
+                  maxima__core=[CORE + "\nCHECKS:\n1 | a # 0"] * 2)
+    result, _ = _build(steps, VariantStack(reports=[[["[3]", "true"]] * 50]), settings=VARIANTS_ON)
+    assert result.succeeded and len(steps.asked("maxima", "core")) == 2
+    assert "variant 2 has a = 1" in steps.asked("maxima", "core")[1]["user_message"]
+    assert "no count shows the outcomes vary" in result.deviations
+
+
+def test_a_changed_line_reaches_the_maxima_author_with_what_the_reader_found():
+    changed = "ALWAYS:\na is not zero | a quadratic\na is not 1 | the coefficient would not show\nVARIES:\n(none)"
+    steps = Steps(maxima__core=[CORE_CHECKED, CORE + "\nCHECKS:\n1 | a # 0\n2 | a # 1"],
+                  writer__read=["FIX:\nvalues: variant 2 has a = 1, the coefficient shows", "OK:"],
+                  variants__lines=[VARIANTS, changed])
+    stack = VariantStack(reports=[GOOD_DRAWS, [["[3]", "true", "true"]] * 50])
+    result, _ = _build(steps, stack, settings=VARIANTS_ON)
+    assert result.succeeded
+    fix = steps.asked("maxima", "core")[1]["user_message"]
+    assert "2. a is not 1" in fix and "variant 2 has a = 1" in fix

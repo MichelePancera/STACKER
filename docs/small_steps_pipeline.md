@@ -67,6 +67,21 @@ What was built, with the choices made (Michele: "for the choices, the recommende
   variant. Then the text author reads three variants as STACK shows them (`OK` or `FIX`).
   At most 3 rounds (`core_rounds`). "Work together" is a condition code checks, not an
   agreement between two models.
+- **The variants designer** (2026-11-06; the block's `variants` setting, off until measured;
+  `definitions/agents/variants/`, `agents/variant_checks.py`). Measure 1 (2026-11-05) found the
+  core failing on which draws make a fair exercise, the same draws whatever the model, not on
+  Maxima's language; Michele asked for an agent of its own for that, and for the Maxima code
+  alone to make only acceptable variants (choosing draws a last resort). Before the core, from
+  the plan, it writes numbered lines: ALWAYS (a condition every variant meets) and VARIES (an
+  outcome that changes, how often each value). The Maxima author builds the draws to meet them
+  and writes a `CHECKS` line of Maxima for each; code runs the checks on 50 draws in one render
+  and sends a line that fails back to the Maxima author with the draws it fails on. **The
+  loop:** with the Maxima author, none (the code check is the contract between them); with the
+  pipeline, at the one place its judgement is questioned: what the text author's reading finds
+  on the drawn values goes to the designer first, which changes its lines (the Maxima author
+  then redraws) or replies KEEP, accepted only when code's counts show every outcome varies
+  (three variants read: two of a yes/no always agree, B42). Not with the sheet, which writes
+  its conditions itself.
 - **The blind solver** (recommended, on by default, can be switched off): once the core
   passes, a small model sees only the first variant as a student does and answers it;
   if its answer scores 0 against the model answer, the Maxima author keeps its answer
@@ -111,6 +126,7 @@ What was built, with the choices made (Michele: "for the choices, the recommende
 
 | Agent | Does | Checked by | Default (a start for the ladder) |
 |---|---|---|---|
+| Variants designer (with `variants` on) | which draws make a fair exercise: ALWAYS and VARIES lines | the Maxima author's CHECKS, run by code on 50 draws | Sonnet 5.5, low |
 | Maxima author | core, additions, grading per answer | the CAS on every variant; the model answer, ALSO RIGHT and each mistake landing where they should | Sonnet 5.5, low |
 | Text author | question text, its reading of three variants, feedback per answer, worked solution | the one-name rule; the input tags; render, leftover CASText and the display check on every variant | Haiku 5.5, low |
 | Blind solver | answers variant 1 as a student | its answer graded against the model answer | Haiku 5.5, low |
@@ -118,7 +134,8 @@ What was built, with the choices made (Michele: "for the choices, the recommende
 
 Files: `agents/small_steps.py` (the loops), `agents/small_steps_format.py` (the formats
 and what code writes), `agents/build_blocks.py` (which block builds),
-`agents/pipelines.py` (the pipelines), `definitions/agents/{maxima,writer,solver,diagnostician}/`.
+`agents/pipelines.py` (the pipelines), `agents/variant_checks.py` (the designer's lines on 50 draws),
+`definitions/agents/{variants,maxima,writer,solver,diagnostician}/`.
 
 ## 4. Measuring "how small"
 

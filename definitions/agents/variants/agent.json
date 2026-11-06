@@ -1,0 +1,12 @@
+{
+  "title": "Variants designer",
+  "role": "decides which draws make a fair exercise, before any Maxima: the conditions every variant meets and the outcomes that vary (Small steps, with its `variants` setting on)",
+  "order": 8,
+  "default": {"model": "claude-sonnet-5-5", "effort": "low"},
+  "xai_only": {"model": "grok-4.6", "effort": "low"},
+  "can_switch_off": false,
+  "placeholders": {},
+  "hands_to": [
+    {"to": "maxima", "what": "the conditions every variant meets and the outcomes that vary, numbered"}
+  ]
+}

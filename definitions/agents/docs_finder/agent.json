@@ -1,7 +1,7 @@
 {
   "title": "Docs finder",
   "role": "names the pages of STACK's documentation, or the solved examples, a step needs, from the index only",
-  "order": 12,
+  "order": 13,
   "default": {"model": "claude-haiku-5-5", "effort": "low"},
   "xai_only": {"model": "grok-4.20-0309-non-reasoning", "effort": "low"},
   "can_switch_off": false,

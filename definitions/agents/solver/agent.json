@@ -1,7 +1,7 @@
 {
   "title": "Blind solver",
   "role": "solves the first variant from what a student sees, to check the model answer before the rest is built (Small steps)",
-  "order": 10,
+  "order": 11,
   "default": {"model": "claude-haiku-5-5", "effort": "low"},
   "xai_only": {"model": "grok-4.20-0309-non-reasoning", "effort": "low"},
   "can_switch_off": true,

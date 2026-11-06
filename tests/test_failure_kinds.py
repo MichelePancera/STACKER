@@ -23,6 +23,9 @@ def test_each_failure_seen_in_the_runs_gets_its_kind():
             "text: the wording, by the text author's reading",
         "[core] The writer reply didn't read 3 times running: The question text has `[[input:ans2]]` 2 times":
             "text: answer boxes, tags and [[if]]",
+        # The variants designer's lines, checked by code (2026-11-06): its "zero" is not a degenerate draw's.
+        "[maxima core] Line 1 of THE VARIANTS (x has no zero entry) fails on 7 of 50 draws, e.g. [x1, x2] = [0,0].":
+            "draw: a variants designer's line fails on some draws (code's check)",
         # And these "other".
         "[maxima core] `ceil(` in QUESTIONVARIABLES: neither Maxima nor STACK has a function ceil":
             "Maxima: a function unknown, forbidden or given wrong arguments",
