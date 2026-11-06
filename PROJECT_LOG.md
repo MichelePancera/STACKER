@@ -22,6 +22,23 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-06 — Open house: STACKER is public, and its help is on the web
+
+**Why.** Michele asked to publish the help (#47) "just in the same way in which Open App Builder does it", and to make the Forgejo repository public. On 2026-11-04 the help had waited for the move to Forgejo ("per ora facciamo senza pubblicazione"). The move is done.
+
+**What changed.**
+- `IDEMSInternational/STACKER` on Forgejo is public, and its Actions are on. The GitHub mirror stays private: Michele named the Forgejo repository only.
+- The help is at https://idemsinternational.pages.idems.international/STACKER/. The first publish was sent from this computer with Michele's Forgejo token, built from master as committed.
+- `.forgejo/workflows/documentation.yml` publishes it on every push to master that touches the help, or when run by hand. Open App Builder's `documentation-deploy.yml` does the same with GitHub Pages. The build steps are the mirror's (strict, glossary checked against `hints.json`). The publishing step is the South Sudan books' (the built site, packed, sent to pages.idems.international).
+- When `.forgejo/workflows/` exists, Forgejo runs only that folder, so the Windows tests stay on the mirror.
+- The mirror's `documentation.yml` still builds the help on every pull request, as the check. Its comment and the help's README now say where the site is.
+
+**Other options.**
+- *GitHub Pages on the mirror, Open App Builder's own route:* it needs the mirror public or a paid plan, and the code no longer lives on GitHub.
+- *Michele's Forgejo token as the workflow's secret:* it carries every permission, and would sit in a public repository's CI. A token with write:repository alone is enough.
+
+**Still open.** The `PAGES_TOKEN` Actions secret, which Michele sets by hand (a token with write:repository, under the repository's Settings › Actions › Secrets). Until then, a push builds the help but does not publish it. Also open: the mirror's visibility, and the final name (the address changes with it).
+
 ## 2026-11-05 — A new name on the door, the same keys inside: the app is STACKER
 
 **Why.** Michele: "Change the name of the app to STACKER". He asked whether it was one edit to one variable. It wasn't: "STACK authoring" was written out in about 40 files.

@@ -1,0 +1,65 @@
+# Publishes the app's documentation (documentation/, issue #47) on every push to master, as
+# Open App Builder publishes theirs (their documentation-deploy.yml, to GitHub Pages):
+# https://idemsinternational.pages.idems.international/STACKER/
+#
+# Forgejo runs only this folder (.forgejo/workflows/) when it exists, so the Windows tests in
+# .github/workflows/ keep running on the GitHub mirror alone. The publishing step is the South
+# Sudan books' (their site-archive.yml): the built site, packed, sent to pages.idems.international.
+#
+# Needs one Actions secret: PAGES_TOKEN, a personal access token with write:repository on this
+# repository (the job's own token is refused by the pages server).
+name: Documentation
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "documentation/**"
+      - "webapp/web/src/shell/hints.json"
+      - "tools/build_docs.py"
+      - ".forgejo/workflows/documentation.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install
+        run: python -m pip install -r documentation/requirements.txt
+      - name: The glossary matches hints.json
+        run: python tools/build_docs.py --check
+      - name: Build
+        run: python tools/build_docs.py
+      - name: Pack the site
+        run: |
+          mkdir -p dist
+          tar -czf dist/site.tar.gz -C documentation/site .
+      - name: Publish to pages.idems.international
+        env:
+          FORGE_TOKEN: ${{ secrets.PAGES_TOKEN }}
+        run: |
+          FORGE_TOKEN=$(printf '%s' "$FORGE_TOKEN" | tr -d '[:space:]')
+          if [ -z "$FORGE_TOKEN" ]; then
+            echo "Not configured: set the Actions secret PAGES_TOKEN to a token with"
+            echo "write:repository on this repository."
+            exit 1
+          fi
+          name="${GITHUB_REPOSITORY#*/}"
+          owner=$(printf '%s' "${GITHUB_REPOSITORY%%/*}" | tr '[:upper:]' '[:lower:]')
+          url="https://${owner}.pages.idems.international/${name}/"
+          code=$(curl -sS -o "$RUNNER_TEMP/pages.out" -w '%{http_code}' -X PUT \
+            -H "Forge-Authorization: token $FORGE_TOKEN" \
+            -H "Content-Type: application/x-tar+gzip" \
+            --data-binary @dist/site.tar.gz "$url")
+          cat "$RUNNER_TEMP/pages.out"; echo
+          [ "$code" -lt 300 ] || { echo "publish failed: HTTP $code"; exit 1; }
+          echo "Published to $url"

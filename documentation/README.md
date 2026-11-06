@@ -8,7 +8,7 @@ How to use STACKER, what its words mean, and how it works (issue #47), laid out 
 
 The same pages have three readers:
 
-- **the site**: `python tools/build_docs.py` builds it into `site/` (untracked);
+- **the site**: `python tools/build_docs.py` builds it into `site/` (untracked); every push to master publishes it at <https://idemsinternational.pages.idems.international/STACKER/> (`.forgejo/workflows/documentation.yml`);
 - **the app**: **?** opens it under `/help/`, at the page you are on;
 - **the assistants**: the Guide, the Planner and the Coordinator read the same files on demand (`agents/app_docs.py`), with pictures as their alt text and links as paths.
 

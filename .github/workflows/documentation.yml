@@ -2,9 +2,10 @@
 # push to master: Zensical's strict build stops on a broken link, a page missing from the menu
 # or a glossary behind hints.json. The built site is kept as the run's artifact, to look at.
 #
-# Not published: the repository is private, and GitHub Pages from a private repository is a
-# paid plan whose site is public anyway. Where the help goes online is still to decide (issue
-# #47); until then the app serves it under /help/ (webapp/server/app.py).
+# Not published from here: Forgejo publishes it on every push to master
+# (.forgejo/workflows/documentation.yml), at
+# https://idemsinternational.pages.idems.international/STACKER/. The app also serves it under
+# /help/ (webapp/server/app.py).
 name: Documentation
 
 on:
