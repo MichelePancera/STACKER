@@ -53,3 +53,14 @@ def test_the_before_summary_can_leave_out_the_read_back_alone():
     assert "read back as a plan" in now and "Named by the plan, used by no node: Diff." in now
     assert "read back as a plan" not in before and "- part 1:" not in before and "Named by the plan" not in before
     assert "The plan names these answer tests: Diff." in before and "Draft XML:" in before
+
+
+def test_the_students_findings_are_read_as_the_three_values_run_students_returns(monkeypatch):
+    """students_on_case read two values, run_students returns three (findings, responses, silent): it crashed."""
+    from agents.students import StudentFinding
+    finding = StudentFinding(number="F1", student="student", what_happened="saw", why_wrong="says")
+    monkeypatch.setattr(bench, "case_xml", lambda case, bank_root: "<quiz/>")
+    monkeypatch.setattr(bench, "build_backend", lambda **kwargs: None)
+    monkeypatch.setattr(bench, "run_students", lambda xml, client, backends: ([finding], [], ["silent line"]))
+    result = bench.students_on_case({"id": "C0", "path": "x/y", "commit": "abc"}, "")
+    assert [f["number"] for f in result["findings"]] == ["F1"] and result["cost_usd"] == 0

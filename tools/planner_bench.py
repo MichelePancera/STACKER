@@ -28,6 +28,20 @@ follow-through, the number of parts, values drawn or not; for the small arm from
 ours from its prose plan written as the form's rows by the plan listener on --reader-model, and for every
 arm from the built question with --build), the original's mistakes found in the plan, the differences in
 words, the cost by agent, the time. With --build the plan is built by the pipeline's block (Small steps), as the author bench builds.
+
+OURS END TO END (2026-11-06, Michele: "test the main pipeline ... using Haiku as the largest model"):
+--build-pipeline standard builds the plan with ours (the author block, with the code tools its pipeline file
+turns on: the docs finder and readers, the tidy steps), on --model, as the app builds a locked plan: the
+plan's REFERENCE POINTERS and ADDITIONAL LANGUAGES split off, the pages the Planner read and pointed to in
+the reference cache, nothing of the bank's original sitting. --review then runs what the app runs after a
+build: the two students on a draft that passed, and the Planner's first review turn (on --model; only the
+read-only tools work, as in tools/review_bench.py). --others-model sets the model of every agent the bench
+doesn't otherwise set (the Retriever, the docs finder and reader, the students), their recommended ones
+when not given. No git, no bank write, no second round: the review's decision is recorded, not acted on.
+
+    python tools/planner_bench.py --planner ours --dry-run --build --build-pipeline standard --review --cases B68
+    python tools/planner_bench.py --planner ours --model claude-haiku-5-5 --others-model claude-haiku-5-5 \\
+        --build --build-pipeline standard --review --cases B68,B72,B75,B6,B58
 """
 
 import argparse
@@ -355,7 +369,119 @@ def build_plan(case: dict, plan: str, bank_root: str, model: str, dry_run: bool)
                               step_backends=steps, retriever_backend=retriever, stack_api_client=StackApiClient(),
                               reference_cache=cache, bank_root=bank_root)
     return {"succeeded": result.succeeded, "stopped_reason": result.stopped_reason, "xml": result.final_xml or "",
-            "responses": [r for r in result.responses if r is not None]}
+            "responses": [r for r in result.responses if r is not None], "result": result, "plan": plan}
+
+
+def _other_backend(agent: str, others_model: str):
+    """An agent the bench doesn't otherwise set: on --others-model, else on its recommended model and effort."""
+    from agents.agent_settings import RECOMMENDED
+    from agents.backend_router import build_backend
+    model = others_model or RECOMMENDED[agent].model
+    effort = RECOMMENDED[agent].effort if model == RECOMMENDED[agent].model else None
+    return build_backend(agent_name=agent, model=model, effort=effort)
+
+
+def build_ours(case: dict, plan: str, bank_root: str, model: str, dry_run: bool, others_model: str = "",
+               planner_responses=()) -> dict:
+    """
+    The plan built by ours, as the app builds a locked plan (agents/planning_session.py, agents/planned_authoring.py):
+    the plan without its REFERENCE POINTERS and ADDITIONAL LANGUAGES, the pointers and the pages the Planner read
+    in the reference cache (from this conversation's responses), the author on `model`, the code tools ours'
+    pipeline file turns on. The bank's original sitting gives nothing: its cache would hand the author that
+    sitting's plan and history.
+    """
+    import tools.author_bench as author_bench
+    from agents.build_blocks import _author_tools
+    from agents.pipelines import get as get_pipeline
+    from agents.planner import split_additional_languages, split_reference_pointers
+    from agents.reference_cache import ReferenceCache
+    from agents.retrieved_authoring import build_question
+    from agents.stack_api_client import StackApiClient
+    from agents.author import extract_fetched_paths
+    from agents.planning_session import PLAN_LOCKED_LABEL
+    from agents.question_metadata import MetadataEntry, append_entry, entries_since
+    tools = _author_tools(get_pipeline("standard").settings)
+    without_languages, _languages = split_additional_languages(plan)
+    clean_plan, recommended = split_reference_pointers(without_languages)
+    # The question's log as the planning session leaves it: one "plan locked" entry with the plan, the pages
+    # the Planner read and the ones it pointed to. Its session history is where the Planner reads the plan
+    # at the review (the summary doesn't carry it), and the author sees it there as a pointer.
+    fetched = []
+    for response in planner_responses:
+        for path in extract_fetched_paths(getattr(response, "tool_calls_detail", None)):
+            if path not in fetched:
+                fetched.append(path)
+    metadata = append_entry("", MetadataEntry(sequence=1, agent="planner", body=clean_plan, fetched_files=fetched,
+                                              recommended_files=list(recommended), round_label=PLAN_LOCKED_LABEL))
+    cache = ReferenceCache.from_metadata(metadata, session_history=entries_since(metadata, 1))
+    if dry_run:
+        author = retriever = author_bench._ScriptedAuthor(False)
+        desk = author_bench._desk_backends(tools, True)
+    else:
+        from agents.backend_router import build_backend
+        author = build_backend(agent_name="author", model=model)
+        retriever = _other_backend("retriever", others_model)
+        desk = ({agent: _other_backend(agent, others_model) for agent in ("docs_finder", "docs_reader")}
+                if set(tools) & set(author_bench.DESK_TOOLS) else None)
+    result = build_question(author, clean_plan, question_title=case["path"].rsplit("/", 1)[-1],
+                            retriever_backend=retriever, stack_api_client=StackApiClient(), reference_cache=cache,
+                            bank_root=bank_root, code_tools=tools, docs_backends=desk)
+    return {"succeeded": result.succeeded, "stopped_reason": result.stopped_reason, "xml": result.final_xml or "",
+            "responses": [r for r in result.responses if r is not None], "result": result, "plan": clean_plan,
+            "cache": cache}
+
+
+class ScriptedStudent:
+    """--dry-run's student: reports nothing found. Free."""
+
+    def generate(self, **kwargs):
+        if kwargs.get("tool_executor"):
+            kwargs["tool_executor"]("report_findings", {"findings": []})
+        return AgentResponse(text="Nothing to report.", model="claude-haiku-4-5", input_tokens=0, output_tokens=0,
+                             agent_label=kwargs.get("agent_label", ""))
+
+
+class ScriptedReviewer:
+    """--dry-run's Planner at the review: a reply to the person, no decision. Free."""
+
+    def generate(self, **kwargs):
+        return AgentResponse(text="The draft does what the plan asks. Shall I add it to the bank?",
+                             model="claude-haiku-4-5", input_tokens=0, output_tokens=0, agent_label="planner")
+
+
+def review_built(built: dict, bank_root: str, model: str, dry_run: bool, others_model: str = "") -> dict:
+    """
+    What the app runs after a build round (agents/planned_authoring.py): the students on a draft that passed,
+    then the Planner's first review turn on the summary the app writes (agents/retrieved_authoring.py's
+    summarize_build_result, the plan and the students' findings in it), with the build's qtest observations.
+    The Planner's tools are the review bench's: only the read-only ones work. Recorded, not acted on.
+    """
+    from agents.planner import REVIEW_RESULT_INSTRUCTIONS_TEMPLATE
+    from agents.retrieved_authoring import summarize_build_result
+    from agents.session import new_session, use_session
+    from agents.stack_api_client import StackApiClient
+    from agents.students import STUDENTS, as_records, findings_text, run_students
+    from tools.review_bench import review_once
+    result, xml = built["result"], built["xml"]
+    with use_session(new_session(write_log_file=False)) as session:
+        findings, student_responses, silent = [], [], []
+        if result.succeeded and xml:
+            backends = {name: ScriptedStudent() if dry_run else _other_backend(name, others_model) for name in STUDENTS}
+            findings, student_responses, silent = run_students(xml, StackApiClient(), backends)
+        session.findings.open(1, as_records(findings))
+        summary = summarize_build_result(result, built["plan"], students=findings_text(findings, [], silent))
+        cache = built.get("cache")
+        if dry_run:
+            planner = ScriptedReviewer()
+        else:
+            from agents.backend_router import build_backend
+            planner = build_backend(agent_name="planner", model=model)
+        reviewed = review_once(REVIEW_RESULT_INSTRUCTIONS_TEMPLATE.format(result_summary=summary), xml, bank_root,
+                               planner, tail=cache.preamble() if cache is not None else "",
+                               observations=result.observations or ())
+        verdicts = session.findings.view() if findings else []
+    return {"findings": as_records(findings), "silent": silent, "verdicts": verdicts, "review": reviewed,
+            "student_responses": student_responses}
 
 
 def _cost(responses: list) -> dict:
@@ -467,15 +593,40 @@ def run_case(case: dict, args, index=None, teacher=None) -> dict:
     costs.update(_cost(talk["teacher_responses"]))
     costs.update(_cost(talk.get("reading_responses", [])))
     if args.build and talk["ready"] and talk["plan"].strip():
-        built = build_plan(case, talk["plan"], bank.path, args.model, args.dry_run)
+        build_started = time.time()
+        if getattr(args, "build_pipeline", "small_steps") == "standard":
+            built = build_ours(case, talk["plan"], bank.path, args.model, args.dry_run,
+                               getattr(args, "others_model", ""), talk["responses"])
+        else:
+            built = build_plan(case, talk["plan"], bank.path, args.model, args.dry_run)
+        record["build_seconds"] = round(time.time() - build_started, 1)
         record["built"] = built["succeeded"]
         record["stopped_reason"] = built["stopped_reason"]
+        result = built["result"]
+        record["rounds"] = result.rounds_used
+        record["failures"] = [{"round": f.round_number, "text": f.text} for f in result.round_failures]
+        record["observations"] = [o.description or f"test case {o.testcase}" for o in (result.observations or [])]
+        record["deviations"] = result.deviations
+        if built["xml"] and getattr(args, "out_dir", ""):
+            record["xml_file"] = f"{case['id']}.xml"   # the draft, next to the report, for a look
+            with open(os.path.join(args.out_dir, record["xml_file"]), "w", encoding="utf-8") as f:
+                f.write(built["xml"])
         built_form = form_from_xml(built["xml"], own=True) if built["xml"] else None
         if built_form is not None and original_form is not None:
             record["fidelity_built"] = fidelity(built_form, original_form)
             record["differences_built"] = compare(built_form, original_form)
         for agent, cost in _cost(built["responses"]).items():
             costs[agent] = round(costs.get(agent, 0.0) + cost, 5)
+        if getattr(args, "review", False):
+            reviewed = review_built(built, bank.path, args.model, args.dry_run, getattr(args, "others_model", ""))
+            review = reviewed["review"]
+            record.update(findings=reviewed["findings"], silent_students=reviewed["silent"],
+                          finding_verdicts=reviewed["verdicts"], review_reply=review["reply"],
+                          review_decision=review["decision"], review_tools=review["tools"])
+            for agent, cost in _cost(reviewed["student_responses"]).items():
+                costs[agent] = round(costs.get(agent, 0.0) + cost, 5)
+            # The Planner's review apart from its planning, both "planner" by their label.
+            costs["planner_review"] = round(review["cost_usd"], 5)
     record["cost_by_agent"] = costs
     record["cost_usd"] = round(sum(costs.values()), 5)
     record["planning_cost_usd"] = round(sum(_cost(talk["responses"]).values()), 5)
@@ -498,11 +649,23 @@ def write_report(records: list, out_dir: str, label: str) -> str:
                      f"{r.get('teacher_messages', '')} | {r.get('fidelity', '')} | "
                      f"{'' if 'built' not in r else ('yes' if r['built'] else 'no')} | {r.get('fidelity_built', '')} | "
                      f"{r.get('planning_cost_usd', '')} | {r.get('seconds', '')} |")
+    reviewed = [r for r in records if "review_reply" in r]
+    if reviewed:
+        lines += ["", "| Case | Build rounds | Students' findings | Review's decision | Build $ and review $ | Total $ |",
+                  "|---|---|---|---|---|---|"]
+        for r in reviewed:
+            decision = (r.get("review_decision") or {}).get("decision") or "none (asks the person)"
+            after_planning = r.get("cost_usd", 0) - r.get("planning_cost_usd", 0) - sum(
+                r.get("cost_by_agent", {}).get(k, 0) for k in (TEACHER_LABEL, "plan_reading"))
+            lines.append(f"| {r['case']} | {r.get('rounds', '')} | {len(r.get('findings') or [])} | {decision} | "
+                         f"{after_planning:.4f} | {r.get('cost_usd', 0):.4f} |")
     for r in records:
         if r.get("error"):
             lines += ["", f"**{r['case']}**: {r['error']}"]
         if r.get("differences"):
             lines += ["", f"**{r['case']}**, the plan against the question: " + "; ".join(r["differences"])]
+        if r.get("differences_built"):
+            lines += ["", f"**{r['case']}**, the built question against the original: " + "; ".join(r["differences_built"])]
     path = os.path.join(out_dir, "report.md")
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
@@ -514,6 +677,30 @@ def _transcript_md(record: dict) -> str:
     for t in record.get("transcript", []):
         lines += [f"**{t['who']}**:", "", t["text"], ""]
     lines += ["## The plan", "", "```", record.get("plan", ""), "```"]
+    if "built" in record:
+        lines += ["", "## The build", "", f"{'Passed' if record['built'] else 'Did not pass'} "
+                  f"({record.get('stopped_reason', '')}, {record.get('rounds', '?')} round(s)); the draft: "
+                  f"{record.get('xml_file', 'none')}.", ""]
+        lines += [f"- Round {f['round']}: {f['text'][:800]}" for f in record.get("failures", [])]
+        lines += [f"- Left for review: {o[:300]}" for o in record.get("observations", [])]
+        if record.get("deviations"):
+            lines += ["", "The author's deviations:", "", record["deviations"]]
+    if "review_reply" in record:
+        lines += ["", "## The students", ""]
+        lines += [f"- {f.get('number', '')} ({f.get('student', '')}, variant {f.get('variant', '')}): "
+                  f"{json.dumps(f.get('answers') or {}, ensure_ascii=False)} saw: {f.get('what_happened', '')} "
+                  f"says: {f.get('why_wrong', '')}"
+                  for f in record.get("findings", [])] or ["(no findings)"]
+        lines += [f"- {line}" for line in record.get("silent_students", [])]
+        decision = record.get("review_decision") or {}
+        lines += ["", "## The Planner's review", "", f"Decision: {decision.get('decision') or 'none'}", ""]
+        if decision.get("feedback_to_author"):
+            lines += [f"Feedback to the author: {decision['feedback_to_author']}", ""]
+        lines += [record.get("review_reply") or "(no text)"]
+        if record.get("finding_verdicts"):
+            lines += ["", "Verdicts on the findings: " + json.dumps(record["finding_verdicts"], ensure_ascii=False)]
+        if record.get("review_tools"):
+            lines += ["", "Tools: " + ", ".join(t["tool"] for t in record["review_tools"])]
     return "\n".join(lines) + "\n"
 
 
@@ -530,10 +717,19 @@ def main():
                         help="the plan library without the case's own question (on), with it (with-own), none (off)")
     parser.add_argument("--reader-model", default=TEACHER_MODEL,
                         help="ours: the model that writes its prose plan as the form's rows, to measure it")
-    parser.add_argument("--build", action="store_true", help="build each ready plan with Small steps' block")
+    parser.add_argument("--build", action="store_true", help="build each ready plan (with --build-pipeline's block)")
+    parser.add_argument("--build-pipeline", choices=("small_steps", "standard"), default="small_steps",
+                        help="the pipeline that builds: Small steps' block, or ours (standard), on --model")
+    parser.add_argument("--others-model", default="",
+                        help="ours: the Retriever's, the docs finder's and reader's and the students' model "
+                             "(their recommended ones when not given)")
+    parser.add_argument("--review", action="store_true",
+                        help="after the build, the students and the Planner's first review turn (on --model)")
     parser.add_argument("--dry-run", action="store_true", help="scripted Planner and teacher: free")
     parser.add_argument("--label", default="")
     args = parser.parse_args()
+    if args.review and not args.build:
+        parser.error("--review reviews a build: give --build too")
 
     cases = load_cases(args.cases_file, args.cases, args.set)
     if not cases:
@@ -541,6 +737,7 @@ def main():
     label = args.label or f"{args.planner}-{args.model}" + (f"-{args.library}" if args.planner != "bank" else "")         + ("-dry" if args.dry_run else "")
     out_dir = os.path.join(RESULTS_DIR, f"{datetime.datetime.now():%Y%m%d_%H%M%S}_{label}")
     os.makedirs(out_dir, exist_ok=True)
+    args.out_dir = out_dir
     index = None
     if args.planner in ("small", "ours") and args.library != "off":
         from agents.plan_library import load_library

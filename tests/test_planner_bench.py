@@ -151,3 +151,76 @@ def test_mistakes_kept_counts_the_original_s_mistakes_the_plan_names():
     original = from_rows("PART 1 ASK | a\nPART 1 MISTAKE | B.A | 0 | x\nPART 1 MISTAKE | A*B | 0 | y")
     planned = from_rows("PART 1 ASK | a\nPART 1 MISTAKE | B . A | 0 | z")
     assert bench.mistakes_kept(planned, original) == (1, 2)
+
+
+def test_ours_builds_the_plan_as_the_app_builds_a_locked_plan(monkeypatch):
+    """--build-pipeline standard: the plan without its pointers and languages, the pointers in the cache, ours' tools."""
+    import agents.retrieved_authoring as retrieved_authoring
+    from agents.retrieved_authoring import BuildResult
+    seen = {}
+
+    def fake_build(author, plan, **kwargs):
+        seen.update(plan=plan, **kwargs)
+        return BuildResult(succeeded=True, final_xml="<quiz/>", stopped_reason="passed")
+
+    monkeypatch.setattr(retrieved_authoring, "build_question", fake_build)
+    plan = ("GOAL (non-negotiable): the nth term\nSTRUCTURE (non-negotiable): Single part\n"
+            "REFERENCE POINTERS (optional):\n- cheat-sheets/inputs/algebraic.md\n\n"
+            "ADDITIONAL LANGUAGES (optional): (none)")
+    built = bench.build_ours({"id": "B0", "path": "algebra/nth_term"}, plan, "", "claude-haiku-5-5", dry_run=True)
+    assert seen["plan"] == "GOAL (non-negotiable): the nth term\nSTRUCTURE (non-negotiable): Single part"
+    assert seen["reference_cache"].recommended_paths == ["cheat-sheets/inputs/algebraic.md"]
+    history = seen["reference_cache"].session_history
+    assert "plan locked" in history and "the nth term" in history, "the log as the planning session leaves it"
+    assert "Draw" not in history, "nothing of the bank's original sitting"
+    assert "docs_reader" in seen["code_tools"] and seen["question_title"] == "nth_term"
+    assert built["succeeded"] and built["plan"] == seen["plan"] and built["xml"] == "<quiz/>"
+
+
+def test_the_review_hears_the_students_and_is_given_the_build_s_observations(monkeypatch):
+    """--review: the students try a draft that passed; the summary the review reads has the plan and their findings."""
+    import agents.students as students
+    import tools.review_bench as review_bench
+    from agents.stack_api_client import QtestObservation
+    from agents.retrieved_authoring import BuildResult
+    from agents.students import StudentFinding
+    finding = StudentFinding(number="F1", student="breaker", what_happened="2*n+1 scored 0", why_wrong="it is right")
+    monkeypatch.setattr(students, "run_students", lambda xml, client, backends: ([finding], [], []))
+    seen = {}
+
+    def fake_review(message, xml, bank_root, backend, tail="", observations=()):
+        seen.update(message=message, observations=list(observations), tail=tail)
+        return {"reply": "F1 is real.", "decision": None, "tools": [], "cost_usd": 0.0, "seconds": 0.0}
+
+    monkeypatch.setattr(review_bench, "review_once", fake_review)
+    observation = QtestObservation(testcase="2", prt_name="prt1", entered="2*n", expected_score="0",
+                                   expected_penalty="0", expected_note="", observed_score="0.5",
+                                   observed_penalty="0", observed_note="")
+    result = BuildResult(succeeded=True, final_xml="<quiz/>", stopped_reason="passed", observations=[observation])
+    reviewed = bench.review_built({"result": result, "xml": "<quiz/>", "plan": "GOAL: the nth term"}, "",
+                                  "claude-haiku-5-5", dry_run=True)
+    assert "F1" in seen["message"] and "Says: it is right" in seen["message"]
+    assert seen["observations"] == [observation]
+    assert reviewed["findings"][0]["number"] == "F1" and reviewed["review"]["reply"] == "F1 is real."
+
+
+def test_the_review_reads_the_plan_in_the_session_history_as_in_the_app(monkeypatch):
+    """The review's summary doesn't carry the plan: the Planner reads it in its tail, the log of the sitting."""
+    import agents.retrieved_authoring as retrieved_authoring
+    import tools.review_bench as review_bench
+    from agents.retrieved_authoring import BuildResult
+    monkeypatch.setattr(retrieved_authoring, "build_question",
+                        lambda author, plan, **kwargs: BuildResult(succeeded=False, final_xml=None,
+                                                                    stopped_reason="max_rounds_exhausted"))
+    seen = {}
+
+    def fake_review(message, xml, bank_root, backend, tail="", observations=()):
+        seen.update(tail=tail)
+        return {"reply": "", "decision": None, "tools": [], "cost_usd": 0.0, "seconds": 0.0}
+
+    monkeypatch.setattr(review_bench, "review_once", fake_review)
+    built = bench.build_ours({"id": "B0", "path": "algebra/nth_term"}, "GOAL (non-negotiable): the nth term", "",
+                             "claude-haiku-5-5", dry_run=True)
+    reviewed = bench.review_built(built, "", "claude-haiku-5-5", dry_run=True)
+    assert "GOAL (non-negotiable): the nth term" in seen["tail"]
+    assert reviewed["findings"] == [], "the students try only a draft that passed"

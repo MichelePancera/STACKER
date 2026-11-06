@@ -117,7 +117,8 @@ def students_on_case(case: dict, bank_root: str) -> dict:
     """The students' findings on one case's draft (billed), and what they cost."""
     with use_session(new_session(write_log_file=False)):
         backends = {name: build_backend(agent_name=name) for name in STUDENTS}
-        findings, responses = run_students(case_xml(case, bank_root), StackApiClient(), backends)
+        # Three values since the silent students' lines (agents/students.py); this read two and crashed.
+        findings, responses, _silent = run_students(case_xml(case, bank_root), StackApiClient(), backends)
     return {"findings": as_records(findings), "cost_usd": round(sum(response_cost_usd(r) for r in responses), 6)}
 
 
@@ -160,9 +161,24 @@ def run_case(case: dict, model: str, bank_root: str, effort: str, without_new_fa
 def _run_case(case: dict, model: str, bank_root: str, effort: str, without_new_facts: bool, findings, session,
               without_read_back: bool = False) -> dict:
     tail, message, xml = build_review_turn(case, bank_root, without_new_facts, findings, without_read_back)
+    reviewed = review_once(message, xml, bank_root, build_backend(agent_name="planner", model=model, effort=effort),
+                           tail=tail)
+    return {"case": case["id"], "model": model, "effort": effort, **reviewed,
+            "finding_verdicts": session.findings.view() if findings else []}
+
+
+def review_once(message: str, xml: str, bank_root: str, backend, tail: str = "", observations=()) -> dict:
+    """
+    One review turn as the pipeline sends it: the Planner's system prompt, `tail` as its tail, `message` (the
+    review message with its summary), PLANNER_TOOLS, and only the read-only tools working. What the Planner
+    said, decided and read, and what it cost. `observations`: the build's qtest observations, which an APPROVE
+    must give verdicts on (none for a case of this bench, whose drafts come from the bank). Also the planner
+    bench's review of a question it has just built (tools/planner_bench.py --review). The caller opens the
+    session's findings board, when there are students' findings to judge.
+    """
     # try_answer/show_question ask the local engine about this draft, as in a real review.
     signal_executor, outcome = build_review_signal_executor(
-        observations=[], draft_xml=lambda: xml, stack_api_client=StackApiClient())
+        observations=list(observations), draft_xml=lambda: xml, stack_api_client=StackApiClient())
     read_page = _tool_executor(bank_root)
     used_tools = []
 
@@ -174,7 +190,6 @@ def _run_case(case: dict, model: str, bank_root: str, effort: str, without_new_f
             return read_page(tool_name, tool_input)
         return f"Error: {tool_name} isn't available in this test; answer without it."
 
-    backend = build_backend(agent_name="planner", model=model, effort=effort)
     response = backend.generate(
         system_prompt=build_planner_system_prompt(bank_root),
         system_prompt_tail=tail or None,
@@ -188,15 +203,13 @@ def _run_case(case: dict, model: str, bank_root: str, effort: str, without_new_f
     )
     decision = outcome.review_decision
     return {
-        "case": case["id"], "model": model, "effort": effort,
         "reply": response.text,
         "decision": None if decision is None else {
             "decision": decision.decision, "feedback_to_author": decision.feedback_to_author,
         },
         "tools": used_tools,
-        "finding_verdicts": session.findings.view() if findings else [],
         "cost_usd": round(response_cost_usd(response), 6),
-        "seconds": round(response.duration_seconds, 1),
+        "seconds": round(response.duration_seconds or 0, 1),
     }
 
 
