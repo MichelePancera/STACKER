@@ -22,6 +22,52 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-06 (afternoon) — Ours end to end on small models: everything passes, the students and the review find what the checks miss
+
+**Why.** Michele: Small steps has been adding tools to the main pipeline (ours), so test it with a few questions, five with Haiku as the largest model, then three with Sonnet for the Planner and the author ("not sure if we should use Sonnet for other models as well").
+
+**How it ran.** The planner bench (`tools/planner_bench.py`) now runs ours end to end. A simulated teacher (Haiku) wants a bank question and plans it with ours' Planner, similar questions on. Ours then builds the plan the way the app builds a locked plan: the docs finder and reader, the author, the tidy steps, STACK's engine (`--build-pipeline standard`). Then come the two students and the Planner's first review turn (`--review`). There is no git and no second round: the review's decision is recorded, not acted on. `--others-model` sets the Retriever's, the docs agents' and the students' model. Cases: B68, B72, B75 (simple) and B6, B58 (varied); Sonnet on B72, B6 and B58. Every agent other than the Planner and the author stayed on Haiku in both runs, so the two runs differ only in those two (the Planner also does the review).
+
+**Results.**
+
+| | Haiku (5) | Sonnet Planner + author (3) |
+|---|---|---|
+| Plans ready | 5 of 5 | 3 of 3 |
+| Builds passing STACK's checks | 5 of 5 (B6 and B68 in round 2, B58 in round 3) | 3 of 3, all in round 1 |
+| Actually right, read by hand | 2 of 5 (B68, B58) | 2 of 3 (B6, B72) |
+| What was wrong | B72: the time formula has the sign of v₀ reversed, wrong on every variant; B6: a blank box is compared with `""` instead of `EMPTYANSWER`, so the right repeated root scores 0; B75: matrix feedback printed three times (no `QUIET` on the mistake nodes) | B58: part (c) checked by a flag computed in the question variables from `ans3`, so the right antiderivative scores 0 |
+| Caught by the students and the review | all three, review REJECT with the right diagnosis | yes, REJECT with the right diagnosis |
+| Cost | $0.26 ($0.05 a question) | $0.85 ($0.28 a question) |
+
+The trial (B68 on Haiku) cost $0.03, so the session's total is $1.14 (journal: Haiku $0.33, Sonnet $0.81). On the same three cases, Haiku's builds were wrong on two (B6, B72) where Sonnet's were right, and Sonnet's was wrong on one (B58) where Haiku's was right. Two smaller things showed in the reviews: Sonnet's B6 shows `\cdot` between terms, and Sonnet's B72 prints 11 digits in the worked solution. Haiku's B68 review, in the trial, found that a₁ = 0 makes two named mistakes the same answer; the bank's own B68 has the same gap.
+
+**Fixed on the way** (each with its test):
+- *The docs desk quoted nothing* (`agents/docs_reader.py`, `parse_pages`). The index has two tables, documentation and examples, and the finder (Haiku, its default) answered with an `EXAMPLES:` heading of its own. That line was refused as "not in the index", the retry did the same, and the author got no documentation at all, on both of the trial's lookups. A heading line is now skipped, and a path in backticks with words after it is read as the path. After the fix, 12 of 13 lookups quoted something (Haiku 8 of 9, Sonnet 4 of 4).
+- *A PRT that reads no input was exempt from "the model answers get full marks"* (`agents/qtest_observation.py`). Sonnet's B58 part (c) compared a question variable, so its PRT named no input. Its 0 became the model answers' expected outcome, and the build passed. A PRT that reads no input can't be grading the student, so it now must give the model answers full marks too, and B58's draft would fail its round.
+- `tools/review_bench.py --students` unpacked `run_students` into two values; it returns three. Its review turn is now `review_once`, which the planner bench also calls.
+
+**Then built** (Michele, on the report: "go for your recommendations and fixes on everything"; each with its test). Every build defect the bench found now fails its round in code, before the students:
+- *A blank box is tried blank* (`agents/qtest_observation.py`). STACK types a test value of `""` as two quote marks, a string no student enters (`questiontest.php`, `compute_response`), while a box left blank reaches the PRT as `EMPTYANSWER` (`inputbase.class.php`). Where the question variables write `""`, an algebraic, numerical or units model answer is typed `if is((ta) = "") then EMPTYANSWER else ta`, a blank box where it is the empty string; STACK doesn't count `EMPTYANSWER` as an empty test. When that box then misses full marks, the author is told to use `EMPTYANSWER` and `allowempty`. On the local STACK-API: Haiku's B6 now fails its round, Sonnet's B6 (right, with `EMPTYANSWER`) passes, and so do the two finished bank questions with `""` the change touches.
+- *The model answers are always tried.* An answer a test case of the author's already submits wasn't tried again, the model answers included, so a case of the author's own expecting 0 skipped the full-marks check. Sonnet's B58, read again on its final file, showed it. They are tried every time now, and not kept twice.
+- *Matrix feedback once* (new `agents/matrix_feedback.py`). AlgEquiv on two matrices underlines the entries that differ (`ATMatrix`, `stackmaxima.mac`). A way through a PRT that leaves two or more of those nodes false on the same matrix input, none QUIET, is a problem: QUIET: 1 on the mistakes. Small steps writes its PRTs in code, and wrote exactly that, so its matrix mistake nodes now carry QUIET: 1 (`small_steps_format.prt_block`).
+- *No answer in the question variables* (new `agents/answers_too_early.py`): an input's name there, outside strings, comments and a function's own parameters, is a problem that names FEEDBACKVARIABLES.
+- *The finder's reply keeps its real pages* (`parse_pages`): a line that names nothing is dropped when the reply names something real, and a `../` path is read where it lands. Only a reply naming nothing real is sent back.
+- *HELM out of what the assistants read* (`EXCLUDED_LICENCES` in `agents/examples_catalog.py`, shared with the plan library). This was already decided on #52 (Michele, 2026-11-05: "HELM is left out"), and the catalog had been built before that. HELM stays listed with its licence, and a catalog built before today is read without it: 1,248 examples, all CC BY-SA.
+
+Swept read-only on 747 questions of five banks: the matrix check finds two finished questions with the same defect, in the Linear Algebra bank (U09.06 `prt_ans2`, three blocks; U5.08 `prt_ans5`, two), left for Michele, since no branch is made unasked. The answers check found one false alarm, U4.11's `grade3(ans3, d) := ...`, called from the feedback variables, and now finds nothing. On the bench's own builds, each check fires on its defect and nowhere else.
+
+On the models: Sonnet for the Planner and the author is the better default on this evidence (2 of 3 right and every build in round 1, against Haiku's 1 of the same 3), at about 5.5 times the cost; three questions are too few to call it settled. The other agents stay on Haiku.
+
+**Considered.**
+- *The blank-box typing on every input:* the test case the build keeps would read `if is(...)` on every question. Only where the question variables write `""` can a model answer be the empty string.
+- *The matrix check as a warning the author may ignore:* a round fails instead, as for silent marks: the fix is one line, and the students saw three blocks that disagreed.
+- *Flagging every matrix mistake node without QUIET:* a node on a route that underlines once (the right answer's node) is useful feedback; only a second block on the same way through is the defect.
+- *HELM taken out of `LIBRARY_SOURCES`:* its licence would leave the record, and an opt-in for non-commercial use, still open on #52, would need it back.
+- *A prompt line for any of these:* not needed. Code catches each one and says the fix in words, and the prompts are co-written with Michele.
+- *The live-test skill*, the real app with Claude Code as the person: closer to the app (Concierge, git, rounds), but eight sittings with Claude playing the teacher by hand would have cost far more time and tokens, and every sitting is different. The bench's teacher is the same instrument for both models.
+- *Sonnet for the students too in the Sonnet run:* left out, so that the two runs differ in one thing only. The students were cheap and useful on Haiku (about a cent a question for both together).
+- *Re-running the batches after the second fix:* not done. It changes only what a build accepts, and the review had already caught B58.
+
 ## 2026-11-06 — Several boxes, one part: the form holds what the teacher calls a part; nothing more for ours to take
 
 **Why.** Michele, on the report of the late night: "facciamo pure. La correzione per la parte con più caselle, anche se non ho ancora capito bene come funziona il modulo [...] Per adesso fai la correzione. Le righe nuove per le agenti vanno bene a patto che siano minimali. E inoltre fai passare tutto quello che si può, tutto quello che ha senso passare anche all'altra pipeline". Three things, then: the fix, the agent lines checked and kept minimal, and whatever of Small steps' Planner makes sense in ours.

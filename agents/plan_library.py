@@ -26,13 +26,12 @@ from typing import Callable, Iterator, Optional
 
 from agents.plan_form import (ASSISTANT, CODE, PlanForm, accept_category, apply_rows, box_key, from_rows, key_bits,
                               read_rows, to_rows)
+from agents.examples_catalog import EXCLUDED_LICENCES  # non-commercial, left out (issue #52)
 from agents.plan_reader import form_from_question
 from agents.small_steps_format import ReplyError
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIBRARY_PATH = os.path.join(PROJECT_ROOT, "reference", "plans", "plan_library.json")
-# Left out of the library's sources: non-commercial (issue #52).
-EXCLUDED_LICENCES = ("CC BY-NC 4.0",)
 # The rows the plan reader writes; everything else is code's. A part's ACCEPT only to say in words what
 # code read as a property or "other" (its category stays code's).
 WORDS_KEYS = {"GOAL", "ASKS", "COURSE", "CASES", "KEYWORDS", "PART ASK", "PART MISTAKE", "PART ACCEPT"}

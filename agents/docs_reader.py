@@ -37,6 +37,7 @@ Since 2026-11-05, for the examples (STACK's whole library, about 2,500 questions
 """
 
 import contextvars
+import posixpath
 import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -377,15 +378,36 @@ def widen_quote(quote: str, part: str, limit: Optional[int] = None) -> str:
 
 # --- The replies (code) --------------------------------------------------------------------------
 
+# A heading line in the finder's reply, like the index's own ("EXAMPLES:", "SOLVED EXAMPLES:"); no path is
+# written in capitals with a colon at the end.
+_REPLY_HEADING = re.compile(r"^[-*#\s]*[A-Z][A-Z' ]*:[*\s]*$")
+_TICKED = re.compile(r"`([^`]+)`")
+
 def parse_pages(text: str, corpus, read: tuple = ()) -> list:
     """The finder's pages: items the corpus has (a dict of sheets reads as ours), not read before, at most MAX_PAGES."""
     corpus = docs_corpus(corpus) if isinstance(corpus, dict) else corpus
     body = re.split(r"^\s*PAGES:\s*$", text or "", maxsplit=1, flags=re.M)
     if len(body) < 2:
         raise DocsReplyError("Start the reply with `PAGES:`, then one path per line, as the index writes them.")
-    asked = [line.strip().strip("-*` ").strip() for line in body[1].splitlines() if line.strip()]
+    # The index has two tables, the documentation's and the examples', and the finder may answer the same way
+    # (the planner bench of 2026-11-06, Haiku 5.5, on both of B68's lookups): a heading of its own
+    # ("EXAMPLES:") is no path, and refused as one it threw away every page named with it, so the author got
+    # no documentation at all. A path in backticks with words after it ("- `path`: the closest match") is
+    # that path.
+    asked = []
+    for line in body[1].splitlines():
+        line = line.strip()
+        if not line or _REPLY_HEADING.match(line):
+            continue
+        ticked = _TICKED.search(line)
+        # A path that climbs out and back (`Authoring/Question_blocks/../Potential_response_trees.md`, the
+        # same bench) names the page it lands on.
+        asked.append(posixpath.normpath((ticked.group(1) if ticked else line.strip("-*` ")).strip()))
     found, unknown = corpus.resolve(asked)
-    if unknown:
+    # A line that names nothing (a sentence of the finder's own, a page not in the index) is dropped when
+    # the reply names something real: refusing the whole reply for it lost the pages it did name (the
+    # same bench, 1 lookup in 13 came back empty). Only a reply that names nothing real is sent back.
+    if unknown and not found:
         raise DocsReplyError(f"Not in the index: {', '.join(f'`{u}`' for u in unknown)}. "
                              f"Name {corpus.noun} by their path in the index's first column.")
     return [path for path in dict.fromkeys(found) if path in corpus.known and path not in read][:MAX_PAGES]

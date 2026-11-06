@@ -492,7 +492,7 @@ m1_2 | ans1 | 0.5 | transposed with the wrong sign"""
     prt = result.final_fields.split("PRT prt_ans1:", 1)[1].split("QTEST", 1)[0]
     assert "TYPE: matrix" in result.final_fields
     assert "SANS: is_m1_2\nTANS: true\nTRUESCORE: 0.5" in prt, "a mistake's flag, and its partial score"
-    assert "TANS: m1_1\nTRUESCORE: 0\n" in prt
+    assert "TANS: m1_1\nQUIET: 1\nTRUESCORE: 0\n" in prt, "a matrix mistake underlines nothing (2026-11-06)"
     assert "INPUT ans1: m1_2\nEXPECT prt_ans1: NODE2-T" in result.final_fields
     assert "<trueanswernote>prt_ans1-3-T</trueanswernote>" in result.final_xml
 

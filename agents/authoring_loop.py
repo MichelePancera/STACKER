@@ -100,6 +100,7 @@ MODULE").
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
+from agents.answers_too_early import answers_too_early_problems
 from agents.api_check_log import log_check
 from agents.author_fields import parse_author_fields
 from agents.author_scope_check import check_author_scope
@@ -110,6 +111,7 @@ from agents.edit_apply import apply_edits, describe_apply_failures
 from agents.forbidden_names import fix_forbidden_names, forbidden_name_problems
 from agents.integration_constant import integration_constant_problems
 from agents.materials import names_line
+from agents.matrix_feedback import repeated_matrix_feedback_problems
 from agents.silent_marks import silent_mark_problems
 from agents.progress_log import emit
 from agents.qtest_observation import observe_qtests
@@ -454,6 +456,12 @@ def propose_and_validate_question(
             # A way through a PRT that loses marks with no hint, unless the
             # plan allows it (agents/silent_marks.py).
             problems += silent_mark_problems(candidate_fields, existing_fields, topic)
+            # A wrong matrix underlined by more than one node, each against its own
+            # matrix (agents/matrix_feedback.py).
+            problems += repeated_matrix_feedback_problems(candidate_fields, existing_fields)
+            # A student's answer read in the question variables, where it doesn't
+            # exist yet (agents/answers_too_early.py).
+            problems += answers_too_early_problems(candidate_fields, existing_fields)
             # The fields are mapped onto the question's existing XML
             # (agents/question_fields_bridge.py), so an edit keeps what it
             # doesn't change. Fields that parse can still fail here: a PRT

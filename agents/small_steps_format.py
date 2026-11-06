@@ -943,6 +943,10 @@ def prt_block(answer: Answer, mistakes: list, grading: Grading, feedback: dict) 
                 lines.append(f"TANS: {mistake.name}")
             else:
                 lines += ["TEST: AlgEquiv"] + _compared(answer, mistake.name)
+                if answer.type == "matrix":
+                    # AlgEquiv on a matrix underlines the entries that differ from this node's TANS: on a
+                    # mistake that is one more block, against the wrong matrix (agents/matrix_feedback.py).
+                    lines.append("QUIET: 1")
             lines += [f"TRUESCORE: {mistake.score}", f"TRUEFEEDBACK: {_one_line(feedback.get(mistake.name, ''))}"]
         if index + 1 < len(nodes):
             lines.append(f"FALSENEXT: {index + 1}")
