@@ -10,7 +10,8 @@ The Assistants page shows the [assistants](../glossary.md#assistants) that write
 
 ## What it shows
 
-- **The boxes**: one per assistant, in the order the work flows, joined by arrows. Each arrow says what passes along it.
+- **The boxes**: one per assistant, from left to right in the order the work flows, joined by arrows. Each arrow says what passes along it. An arrow over the top skips an assistant; one underneath goes back to an earlier one.
+- **The canvas** the boxes sit on: at 100% they run past the right edge. Scroll the wheel over it to zoom in or out where the pointer is, and drag it to move around.
 - **In each box**, in the desktop app:
     - the assistant's name, which opens what it is told on [Instructions](agents.md);
     - its switch, **On** or **Off**, or **Always on** for the Guide, the Planner and the Reference picker;
@@ -23,7 +24,7 @@ The Assistants page shows the [assistants](../glossary.md#assistants) that write
 Outside the desktop app the boxes have no switch and no menus, because the server's own settings file chooses the models.
 
 ```mermaid
-flowchart TD
+flowchart LR
   Guide -->|one question| Planner
   Guide -->|an issue with several questions| Coordinator
   Coordinator -->|one Planner for each question| Planner
@@ -41,6 +42,7 @@ The jobs: the **Guide** answers in the chat and hands work on; the **Coordinator
 
 ## Buttons
 
+- **Zoom out** and **Zoom in**: one step smaller or bigger, between 40% and 150%; the size shows between them. **Show all**: the whole pipeline in view at once.
 - **On** / **Off**: switches the assistant for the next conversation. With the **AI author** off, you write by hand and a build only checks your draft with [STACK](../glossary.md#stack). With a student off, the review goes ahead without its findings. With the **Coordinator** off, the Guide hands over one question at a time, and a batch's page still runs by hand.
 - The model and thinking effort menus: saved at once, for new conversations. A Claude or Grok model can't be picked until you add its provider's key, and the menu says which key it needs; the other providers' models in the list can't be picked in the app. A model that takes no effort shows "no effort setting".
 - **Back to default**: beside "Your choice · differs from the default", when you moved an assistant off its recommended model or effort. It puts both back.

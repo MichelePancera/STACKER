@@ -223,19 +223,28 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 /* While dragging, the preview's frame must not take the pointer from the handle. */
 body.is-resizing iframe { pointer-events: none; }
 
-/* The Pipeline page (pages/PipelinePage.tsx): the assistants' boxes in rows, the arrows drawn over
-   them; a box switched off is dashed and greyed, and so are its arrows. */
-.pipe-scroll { overflow-x: auto; }
-.pipe { position: relative; width: max-content; min-width: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 64px; padding-top: var(--s2); padding-bottom: 40px; }
-.pipe__row { display: flex; gap: 40px; justify-content: center; position: relative; z-index: 1; }
-.pipe__lines { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 0; }
+/* The Pipeline page (pages/PipelinePage.tsx): the assistants' boxes in columns, left to right, the
+   arrows drawn over them; a box switched off is dashed and greyed, and so are its arrows. The gap
+   between the columns holds the arrows' words. The graph sits on a canvas (.pipe-view) as tall as it
+   is: the wheel zooms and a drag moves it (.pipe-stage's transform); the tools above do the same. */
+.pipe-tools { display: flex; align-items: center; justify-content: flex-end; gap: var(--s1); flex-wrap: wrap; }
+.pipe-tools > .muted { margin-right: auto; }
+.pipe-tools__k { min-width: 3.5em; text-align: center; font-variant-numeric: tabular-nums; }
+.pipe-view { position: relative; overflow: hidden; border: 1px solid var(--border); border-radius: var(--r-card); cursor: grab; user-select: none; touch-action: none; }
+.pipe-view.is-dragging { cursor: grabbing; }
+.pipe-view select { cursor: pointer; }
+.pipe-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.pipe { position: relative; width: max-content; box-sizing: border-box; display: flex; align-items: center; gap: 112px; padding-left: var(--s4); }
+.pipe__col { flex: 0 0 216px; display: flex; flex-direction: column; gap: var(--s4); position: relative; z-index: 1; }
+.pipe__lines { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 0; }
 .pipe__lines marker path { fill: var(--border-strong); }
 .pipe__line { fill: none; stroke: var(--border-strong); stroke-width: 1.5; pointer-events: stroke; }
 .pipe__line.is-off { stroke-dasharray: 5 4; opacity: .55; }
 .pipe__words { position: absolute; z-index: 2; font-size: .75rem; line-height: 1rem; color: var(--muted); background: var(--bg); padding: 0 6px; border-radius: var(--r-pill); white-space: nowrap; pointer-events: none; }
 .pipe__words--center { transform: translate(-50%, -50%); }
-.pipe__words--right { transform: translate(-100%, -50%); }
-.pipe-node { width: 260px; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2) var(--s3); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-card); box-shadow: 0 1px 2px rgba(10, 30, 35, .06); }
+.pipe__words--above { transform: translate(-50%, -100%); }
+.pipe__words--wrap { white-space: normal; text-align: center; border-radius: 4px; padding: 0 2px; }
+.pipe-node { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2) var(--s3); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-card); box-shadow: 0 1px 2px rgba(10, 30, 35, .06); }
 .pipe-node.is-off { border-style: dashed; background: var(--sunken); box-shadow: none; }
 .pipe-node__name { font-weight: 700; color: var(--ink); text-decoration: none; }
 .pipe-node__name:hover { color: var(--accent-ink); text-decoration: underline; }

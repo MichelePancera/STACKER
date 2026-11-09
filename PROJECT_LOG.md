@@ -39,6 +39,41 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 **Still open.** The `PAGES_TOKEN` Actions secret, which Michele sets by hand (a token with write:repository, under the repository's Settings › Actions › Secrets). Until then, a push builds the help but does not publish it. Also open: the mirror's visibility, and the final name (the address changes with it).
 
+## 2026-11-05 — The pipeline lies down: left to right, on a canvas the wheel zooms and a drag moves
+
+**Why.** Michele liked the look of the Assistants page's tree, but it ran top to bottom, so only one or two assistants showed at a time. He asked for it left to right, with the boxes a little more compact, so that all of it fits. Once he saw it compact enough to fit, he found it too cramped. He asked for it a little roomier, even if it runs off the right of the screen, with the wheel to zoom and a way to move left and right ("forse con un drag and drop?").
+
+**What changed** (`webapp/web/src/pages/PipelinePage.tsx`, the `.pipe` rules in `app.css`):
+- **Columns, not rows.** Each assistant goes in the column after everything that hands work on to it. That gives six columns: Guide, Coordinator, Planner, Reference picker, AI author, and the two students one above the other.
+- **The arrows.** An arrow to the next column runs straight across, with its words just above it, wrapped to fit the gap. One that skips a column (Guide → Planner) goes over the top. One going back (to the Planner, to the Guide) goes underneath. Each runs just clear of the boxes it passes, not of the tallest column, and the lanes are placed so no two arrows cross.
+- **Roomy boxes.** Each column is 216 px wide, with 112 px between columns, so most arrows' words take two lines. At 100% the graph is about 2,200 px wide.
+- **The canvas** (`Canvas`):
+  - the graph sits in a frame as tall as the graph at 100%;
+  - the wheel zooms where the pointer is; sideways on a touchpad, it moves;
+  - a drag moves the graph, from anywhere but a link, a button or a menu;
+  - **Zoom out** and **Zoom in** go by steps from 40% to 150%, and **Show all** fits the whole graph in the frame;
+  - a link the keyboard reaches is brought into view, because the browser's own scrolling of the frame is turned into a move.
+- **The boxes are measured with offsets**, which the zoom leaves alone, and the room above and below them comes from counting the arrows.
+
+**Known trade-off:** with the pointer over the graph, the wheel zooms instead of scrolling the page. Michele asked for the wheel. If it gets in the way, Ctrl+wheel to zoom is the usual way out.
+
+**A crash on the way, and its fix.** For the compact version, the room above and below the boxes was at first measured from where the arrows actually went, to save about 80 px of empty space. That number fed back into the page:
+- the page's height comes back as a whole number, while the boxes sit on fractions of a pixel;
+- so each redraw added the leftover fraction, and the room never settled;
+- on the desktop app the page redrew itself until React gave up, with error #185 ("Maximum update depth exceeded").
+
+The browser tests missed it because there every box landed on a whole pixel. Forcing the boxes onto half pixels with a little CSS caused the same crash every time.
+
+The fix: nothing the drawing measures can move the boxes any more. The browser test repeats the half-pixel check, and it now also checks Show all, the zoom buttons, the wheel and a drag. The measured room was an extra nobody had asked for, and it is what broke.
+
+**Considered:**
+- *Keep it vertical, with smaller boxes.* Six rows still don't fit 900 px with the menus in them.
+- *Compact enough to fit the page* (columns of 132–176 px). This was built first, and it fit at 1280–1920 px, but Michele found it too cramped.
+- *A plain sideways scrollbar instead of the canvas.* It moves, but it can't zoom out to see everything.
+- *Leave the words off the arrows*, keeping them only in "Who passes what" below. That would allow narrower gaps, but the graph would no longer say what passes.
+
+The help page (`documentation/docs/pages/pipeline.md`) now says "from left to right", describes the canvas and its three buttons, and its diagram is `flowchart LR`. Its picture was taken again with `tools/docs_screenshots.py --only pipeline`.
+
 ## 2026-11-05 — A new name on the door, the same keys inside: the app is STACKER
 
 **Why.** Michele: "Change the name of the app to STACKER". He asked whether it was one edit to one variable. It wasn't: "STACK authoring" was written out in about 40 files.

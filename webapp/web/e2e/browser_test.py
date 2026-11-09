@@ -1461,6 +1461,36 @@ def main() -> int:
                 expect(page.get_by_role("link", name="Instructions for the Planner")).to_be_visible()
                 assert "inset" in top_link("Assistants").evaluate("a => getComputedStyle(a).boxShadow")
                 run.shot("pipeline")
+                # Boxes on half pixels (Windows display scaling does it): the arrows are drawn once more and
+                # the page stays. Room for the lanes measured from the drawing redrew it without end, until
+                # React gave up with error #185 in the desktop app (2026-11-05).
+                page.add_style_tag(content=".pipe__col { gap: 24.3px !important; } .pipe-node__role { line-height: 1.37 !important; }")
+                page.wait_for_timeout(500)
+                expect(boxes).to_have_count(7)
+                expect(page.locator(".pipe__line")).to_have_count(11)
+                # The canvas (2026-11-05): at 100% the graph runs past the right edge; Show all brings the last
+                # box in, the buttons zoom by steps, the wheel zooms and a drag moves it.
+                level, stage = page.locator(".pipe-tools__k"), page.locator(".pipe-stage")
+                expect(level).to_have_text("100%")
+                canvas = page.locator(".pipe-view").bounding_box()
+                assert boxes.last.bounding_box()["x"] > canvas["x"] + canvas["width"], "the graph should run past the canvas at 100%"
+                page.get_by_role("button", name="Show all").click()
+                last = boxes.last.bounding_box()
+                assert last["x"] + last["width"] <= canvas["x"] + canvas["width"] + 1, (last, canvas)
+                page.get_by_role("button", name="Zoom in").click()
+                page.get_by_role("button", name="Zoom out").click()
+                page.get_by_role("button", name="Zoom out").click()
+                expect(level).not_to_have_text("100%")
+                shown = int(level.inner_text().rstrip("%"))
+                page.mouse.move(canvas["x"] + canvas["width"] / 2, canvas["y"] + canvas["height"] / 2)
+                page.mouse.wheel(0, -300)
+                expect(level).not_to_have_text(f"{shown}%")
+                before = stage.get_attribute("style")
+                page.mouse.move(canvas["x"] + 6, canvas["y"] + 6)
+                page.mouse.down()
+                page.mouse.move(canvas["x"] + 206, canvas["y"] + 46, steps=5)
+                page.mouse.up()
+                assert stage.get_attribute("style") != before, "a drag should move the graph"
                 page.locator(".pipe-node").filter(has_text="Planner").get_by_role("link", name="Planner", exact=True).click()
                 expect(page).to_have_url(re.compile(r"/agents\?agent=planner"))
                 expect(page.get_by_role("navigation", name="Planner's instructions")).to_be_visible()

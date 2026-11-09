@@ -25,6 +25,7 @@ const ICON_PATHS: Record<string, string> = {
   upload: '<path d="M12 19V8M7.5 12.5L12 8l4.5 4.5M5 4.5h14"/>',
   clip: '<path d="M19 11.5l-7.2 7.2a4.5 4.5 0 0 1-6.4-6.4l7.6-7.6a3 3 0 0 1 4.2 4.2l-7.4 7.4a1.5 1.5 0 0 1-2.1-2.1l6.8-6.8"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
   stop: '<rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" stroke="none"/>',
   send: '<path d="M4 12h13M13 7l5 5-5 5"/><path d="M20.5 5v14"/>',
   chat: '<path d="M4.5 5.5h15v10h-8l-4.5 4v-4h-2.5z"/>',
