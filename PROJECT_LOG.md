@@ -22,6 +22,42 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-09 — STACKER 0.2.0 on the shelf: the installer has a Releases page
+
+**Why.** Michele: "I need to make the installable .exe and put it in the forgejo repo". Until now the installer went from hand to hand (the help said "get the installer from whoever gave you the app"). The repository has been public since 2026-11-06.
+
+**What was done.**
+- **Version 0.2.0**, the first under the name STACKER, four weeks after 0.1.2 (2026-10-14). It includes the two pieces that were waiting uncommitted: the Assistants page left to right (entry of 2026-11-05) and the three-minute wait for `npm start`. Michele chose to include them.
+- **Built** with `python packaging/build_app.py`: 178 MB, unsigned. The full suite ran after the build (2877 passed), so the pages it tests are the ones that ship.
+- **Published as a pre-release** on Forgejo, tag `v0.2.0`, with the .exe attached: https://git.idems.international/IDEMSInternational/STACKER/releases/tag/v0.2.0. Its notes say what Windows' "protected your PC" warning means. A signed copy is to replace the file at the same version (`docs/desktop_signing.md`).
+- **The help's install page** points to the Releases page and says what to do about the warning. It was published by hand, since `PAGES_TOKEN` is still not set.
+
+**Checked on this computer.**
+- `check_build.py` on the *installed* server folder: every check passes (the lesson of 0.1.1).
+- **An upgrade from our 0.1.2**, installed first into a scratch folder:
+  - 0.2.0 replaces it in the same folder, with one entry in Windows' list of apps and the shortcuts renamed to STACKER;
+  - the person's folder (`%APPDATA%\STACK Authoring`, 36 files) is byte for byte the same, and the keys are still in Windows' credentials.
+
+  So the rename's plan (2026-11-05: keep the `appId` so that a new installer updates the old install) holds. Not tested: an upgrade from 0.1.0 or 0.1.1, one-click installers into `Programs\stack-authoring-desktop`. They have the same `appId`, so they should behave the same.
+- A fresh install goes to `%LOCALAPPDATA%\Programs\STACKER`. An upgraded one stays where it was.
+
+**Other options.**
+- *The .exe committed into the repository:* every clone would carry 178 MB more per version, forever. A release's attachment is downloaded only by whoever wants it.
+- *Wait for the signature:* the download would look safer, but the release would wait for the colleague's two signing rounds. Michele chose the pre-release now.
+- *Leave the pending work out* and build from master as it was: the release wouldn't match the folder Michele works in, and a clean copy needs its own npm installs.
+
+**Found on the way.**
+- **A colleague's rebuild of the app on anastom shares our old name.** It is called "STACK Authoring", installs into `%LOCALAPPDATA%\Programs\STACK Authoring` and makes shortcuts called "STACK Authoring", exactly like our 0.1.2. Only its `appId` differs, so Windows lists the two apps separately. On a computer with both:
+  - the second one installed writes into the first one's folder;
+  - our upgrade to 0.2.0 removes the old "STACK Authoring" shortcuts, the other app's included.
+
+  On this computer its shortcuts were saved and put back. A fresh 0.2.0 goes to `Programs\STACKER`, so new installs no longer collide. Whether the two also share `%APPDATA%\STACK Authoring` and the keyring's name was not checked.
+- **The build needs Zensical** (`documentation/requirements.txt`) since the help went into the app (#47). It wasn't installed here, so the first build stopped at the help. Once it was installed, the second build went through.
+
+**Asked about, not built:** a version that stops working after a set number of days. It is possible as a polite expiry: the date is written in at build time, and after it the app says the test version has ended and links to the Releases page. It can't be a lock, because the code is public and the installed files can be changed. Michele went ahead with this build without it.
+
+**Still open.** The signature; the `PAGES_TOKEN` secret; the shared name above, to tell the colleague; the mirror's visibility.
+
 ## 2026-11-06 — Open house: STACKER is public, and its help is on the web
 
 **Why.** Michele asked to publish the help (#47) "just in the same way in which Open App Builder does it", and to make the Forgejo repository public. On 2026-11-04 the help had waited for the move to Forgejo ("per ora facciamo senza pubblicazione"). The move is done.
