@@ -131,6 +131,52 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 **Considered.** *Merging `small-planner` into `small-steps`:* that would bring the small Planner, which is not measured yet. Only the fixes come over.
 
+## 2026-11-06 (afternoon) — Ours end to end on small models: everything passes, the students and the review find what the checks miss
+
+**Why.** Michele: Small steps has been adding tools to the main pipeline (ours), so test it with a few questions, five with Haiku as the largest model, then three with Sonnet for the Planner and the author ("not sure if we should use Sonnet for other models as well").
+
+**How it ran.** The planner bench (`tools/planner_bench.py`) now runs ours end to end. A simulated teacher (Haiku) wants a bank question and plans it with ours' Planner, similar questions on. Ours then builds the plan the way the app builds a locked plan: the docs finder and reader, the author, the tidy steps, STACK's engine (`--build-pipeline standard`). Then come the two students and the Planner's first review turn (`--review`). There is no git and no second round: the review's decision is recorded, not acted on. `--others-model` sets the Retriever's, the docs agents' and the students' model. Cases: B68, B72, B75 (simple) and B6, B58 (varied); Sonnet on B72, B6 and B58. Every agent other than the Planner and the author stayed on Haiku in both runs, so the two runs differ only in those two (the Planner also does the review).
+
+**Results.**
+
+| | Haiku (5) | Sonnet Planner + author (3) |
+|---|---|---|
+| Plans ready | 5 of 5 | 3 of 3 |
+| Builds passing STACK's checks | 5 of 5 (B6 and B68 in round 2, B58 in round 3) | 3 of 3, all in round 1 |
+| Actually right, read by hand | 2 of 5 (B68, B58) | 2 of 3 (B6, B72) |
+| What was wrong | B72: the time formula has the sign of v₀ reversed, wrong on every variant; B6: a blank box is compared with `""` instead of `EMPTYANSWER`, so the right repeated root scores 0; B75: matrix feedback printed three times (no `QUIET` on the mistake nodes) | B58: part (c) checked by a flag computed in the question variables from `ans3`, so the right antiderivative scores 0 |
+| Caught by the students and the review | all three, review REJECT with the right diagnosis | yes, REJECT with the right diagnosis |
+| Cost | $0.26 ($0.05 a question) | $0.85 ($0.28 a question) |
+
+The trial (B68 on Haiku) cost $0.03, so the session's total is $1.14 (journal: Haiku $0.33, Sonnet $0.81). On the same three cases, Haiku's builds were wrong on two (B6, B72) where Sonnet's were right, and Sonnet's was wrong on one (B58) where Haiku's was right. Two smaller things showed in the reviews: Sonnet's B6 shows `\cdot` between terms, and Sonnet's B72 prints 11 digits in the worked solution. Haiku's B68 review, in the trial, found that a₁ = 0 makes two named mistakes the same answer; the bank's own B68 has the same gap.
+
+**Fixed on the way** (each with its test):
+- *The docs desk quoted nothing* (`agents/docs_reader.py`, `parse_pages`). The index has two tables, documentation and examples, and the finder (Haiku, its default) answered with an `EXAMPLES:` heading of its own. That line was refused as "not in the index", the retry did the same, and the author got no documentation at all, on both of the trial's lookups. A heading line is now skipped, and a path in backticks with words after it is read as the path. After the fix, 12 of 13 lookups quoted something (Haiku 8 of 9, Sonnet 4 of 4).
+- *A PRT that reads no input was exempt from "the model answers get full marks"* (`agents/qtest_observation.py`). Sonnet's B58 part (c) compared a question variable, so its PRT named no input. Its 0 became the model answers' expected outcome, and the build passed. A PRT that reads no input can't be grading the student, so it now must give the model answers full marks too, and B58's draft would fail its round.
+- `tools/review_bench.py --students` unpacked `run_students` into two values; it returns three. Its review turn is now `review_once`, which the planner bench also calls.
+
+**Then built** (Michele, on the report: "go for your recommendations and fixes on everything"; each with its test). Every build defect the bench found now fails its round in code, before the students:
+- *A blank box is tried blank* (`agents/qtest_observation.py`). STACK types a test value of `""` as two quote marks, a string no student enters (`questiontest.php`, `compute_response`), while a box left blank reaches the PRT as `EMPTYANSWER` (`inputbase.class.php`). Where the question variables write `""`, an algebraic, numerical or units model answer is typed `if is((ta) = "") then EMPTYANSWER else ta`, a blank box where it is the empty string; STACK doesn't count `EMPTYANSWER` as an empty test. When that box then misses full marks, the author is told to use `EMPTYANSWER` and `allowempty`. On the local STACK-API: Haiku's B6 now fails its round, Sonnet's B6 (right, with `EMPTYANSWER`) passes, and so do the two finished bank questions with `""` the change touches.
+- *The model answers are always tried.* An answer a test case of the author's already submits wasn't tried again, the model answers included, so a case of the author's own expecting 0 skipped the full-marks check. Sonnet's B58, read again on its final file, showed it. They are tried every time now, and not kept twice.
+- *Matrix feedback once* (new `agents/matrix_feedback.py`). AlgEquiv on two matrices underlines the entries that differ (`ATMatrix`, `stackmaxima.mac`). A way through a PRT that leaves two or more of those nodes false on the same matrix input, none QUIET, is a problem: QUIET: 1 on the mistakes. Small steps writes its PRTs in code, and wrote exactly that, so its matrix mistake nodes now carry QUIET: 1 (`small_steps_format.prt_block`).
+- *No answer in the question variables* (new `agents/answers_too_early.py`): an input's name there, outside strings, comments and a function's own parameters, is a problem that names FEEDBACKVARIABLES.
+- *The finder's reply keeps its real pages* (`parse_pages`): a line that names nothing is dropped when the reply names something real, and a `../` path is read where it lands. Only a reply naming nothing real is sent back.
+- *HELM out of what the assistants read* (`EXCLUDED_LICENCES` in `agents/examples_catalog.py`, shared with the plan library). This was already decided on #52 (Michele, 2026-11-05: "HELM is left out"), and the catalog had been built before that. HELM stays listed with its licence, and a catalog built before today is read without it: 1,248 examples, all CC BY-SA.
+
+Swept read-only on 747 questions of five banks: the matrix check finds two finished questions with the same defect, in the Linear Algebra bank (U09.06 `prt_ans2`, three blocks; U5.08 `prt_ans5`, two), left for Michele, since no branch is made unasked. The answers check found one false alarm, U4.11's `grade3(ans3, d) := ...`, called from the feedback variables, and now finds nothing. On the bench's own builds, each check fires on its defect and nowhere else.
+
+On the models: Sonnet for the Planner and the author is the better default on this evidence (2 of 3 right and every build in round 1, against Haiku's 1 of the same 3), at about 5.5 times the cost; three questions are too few to call it settled. The other agents stay on Haiku.
+
+**Considered.**
+- *The blank-box typing on every input:* the test case the build keeps would read `if is(...)` on every question. Only where the question variables write `""` can a model answer be the empty string.
+- *The matrix check as a warning the author may ignore:* a round fails instead, as for silent marks: the fix is one line, and the students saw three blocks that disagreed.
+- *Flagging every matrix mistake node without QUIET:* a node on a route that underlines once (the right answer's node) is useful feedback; only a second block on the same way through is the defect.
+- *HELM taken out of `LIBRARY_SOURCES`:* its licence would leave the record, and an opt-in for non-commercial use, still open on #52, would need it back.
+- *A prompt line for any of these:* not needed. Code catches each one and says the fix in words, and the prompts are co-written with Michele.
+- *The live-test skill*, the real app with Claude Code as the person: closer to the app (Concierge, git, rounds), but eight sittings with Claude playing the teacher by hand would have cost far more time and tokens, and every sitting is different. The bench's teacher is the same instrument for both models.
+- *Sonnet for the students too in the Sonnet run:* left out, so that the two runs differ in one thing only. The students were cheap and useful on Haiku (about a cent a question for both together).
+- *Re-running the batches after the second fix:* not done. It changes only what a build accepts, and the review had already caught B58.
+
 ## 2026-11-06 — A variants designer before the Maxima: which draws make a fair exercise, checked by code on 50 draws
 
 **Why.** Measure 1 (the entry below) showed the core failing on which draws make a fair exercise, not on Maxima's language. Read again case by case, about 17 of the 21 "draw" failures across the four arms were design:
@@ -191,6 +237,47 @@ The four lists of agents in the tests now include it.
 - *Check the share of each VARIES value against what the designer said:* its "how often" is in words, which code can't read; only "never varies" fails, and the counts reach the designer.
 
 Costs: no billed run.
+
+## 2026-11-06 — Several boxes, one part: the form holds what the teacher calls a part; nothing more for ours to take
+
+**Why.** Michele, on the report of the late night: "facciamo pure. La correzione per la parte con più caselle, anche se non ho ancora capito bene come funziona il modulo [...] Per adesso fai la correzione. Le righe nuove per le agenti vanno bene a patto che siano minimali. E inoltre fai passare tutto quello che si può, tutto quello che ha senso passare anche all'altra pipeline". Three things, then: the fix, the agent lines checked and kept minimal, and whatever of Small steps' Planner makes sense in ours.
+
+**1. A part with several answer boxes.** On the planner bench of 2026-11-05 B81's teacher asked five messages running for "Part 2 gives x, y and z as three separate boxes", and the form couldn't say it: a part had one box. A teacher's "part" is the numbered task the student reads; STACK's boxes are below it.
+- *The form* (`agents/plan_form.py`): a part holds boxes. A part's only box has no name, so every one-box plan reads and writes as before; a part with several names each in its rows (`PART 2 BOX x | algebraic`, `PART 2 ANSWER x | sol[1]`, `PART 2 MISTAKE y | ...`). The first named row names a part's only box (the part had one, now it has several); a row without a name on a part with several goes back naming them; `PART 2 BOX y | (remove)` or `(none)` removes a box. Each box has its kind, right answer, what counts as right and mistakes; what the part asks, follow-through and the feedback of a right answer stay the part's. The checks, the person's view, today's plan text (`Part 2, box x: algebraic answer box; ...`), the plan's Maxima check and the search all go box by box. A BOX row naming several kinds (`algebraic, algebraic`) is sent back saying how to write them.
+- *The reader of a finished question* (`agents/plan_reader.py`'s `part_groups`): where the text labels two parts or more ("Part 2.", "(b)", "a)", "Passo 3.", in English and Italian), a part holds every box up to the next label; without labels, one part per box as before, unless one PRT grades a box with the one before it (a point's two coordinates). B81's original reads as the teacher said it: [k0], [x, y, z], [classification, the parametric form]. On today's banks 22 questions of 154 have such a part; in STACK's library 13 of 1,320, the dozen read by hand all right (a turning point's two coordinates, the five terms of a sequence, H0 and H1).
+- *The plan library* rebuilt by code, $0: 68 entries changed, 63 now have a part with several boxes; the plan reader's words carried over (`carry_words`: the parts' asks joined, each hint to its mistake by place, then by expression, since two mistakes can read alike, `0`, and keep their own hints). It also brought last night's NumRelative fix ("within 1%") to the 5 library entries it touched.
+- *The small Planner*: the drafter's and listener's menus say how to write several boxes; the question about the parts names them ("2) the solution (boxes x, y, z)"); a part is redrafted for its mistakes only when none of its boxes has any.
+
+**Measured** (the small Planner on GLM-5.3 Flash, the teacher on Haiku 5.5, the varied set, one run a case; round 5's plans scored again with today's reader, so the two rounds compare):
+
+| | Round 5 (11-05) with-own | Round 6 (today) with-own | Round 5 neighbours | Round 6 neighbours |
+|---|---|---|---|---|
+| Ready | 7/10 | 8/10 | 8/10 | 6/10 |
+| Fidelity | 0.805 | 0.807 | 0.737 | 0.733 |
+| Teacher's messages | 6.0 | 5.4 | 5.5 | 6.6 |
+
+On the set as a whole, no change beyond noise (one run a case; one or two cases either way is noise). Case by case:
+- *The two cases whose question has a part with several boxes gain in both arms*: B6 (two roots in one part) 0.62 → 0.88 with its own question, 0.50 → 0.75 with neighbours; B81 0.36 → 0.64 and 0.55 → 0.64.
+- *A side effect*: B10's drafter put two of the question's parts in one part with two boxes; the teacher agreed, the fidelity fell (0.57 → 0.29). A plan may group what a question numbered apart: the teacher's call.
+- *What kept plans from Build it had nothing to do with boxes*: a question the teacher had answered, asked again because the listener wrote no row for the answer (B81's cases three times, B61's "exact, no rounding" twice), until the eight messages ran out; B78's table, rewritten for four messages.
+
+B81 on its own (with-own, a third run): the plan had exactly the teacher's three parts, part 2 with boxes x, y, z and part 3 with the choice and the vector, and the teacher never asked about the structure again. It didn't reach Build it for another reason: the question about balancing the cases came three times.
+
+**1b. A question answered isn't asked again.** That loop was the last thing between B81 and Build it, so it is mended too, by code: a question the build can do without (the cases, how close, the form, a hint), answered in words the rows didn't take, is not asked again; the cases keep the teacher's words, as the person's (`SmallPlanner._answered`). A box's name may also be a number: B61's listener wrote `PART 1 BOX 1`. Measured on the two cases it blocked, both arms: **B81 ready 2 of 2** (5 and 7 teacher messages; 0 of 3 since the boxes, and 1 of 2 on the 5th), its structure exact with its own question (three parts of 1, 3 and 2 boxes) and one box short with neighbours; its fidelity 0.55 and 0.45, because the teacher asked for "exact fractions", written "a fraction in lowest terms" where the question accepts any equivalent form. B61 ready 1 of 2: the other stopped on a listener that couldn't rewrite two PARAMETER rows, another matter.
+
+**2. The agent lines.** Michele: fine as long as they are minimal. Checked: the five `1_job.md` files, the group instructions, the teacher, and last night's line in `planner/3_talk.md` are a line per rule. The one line no longer minimal was "a part has one answer box: a part with several boxes is several parts", which became "SEVERAL BOXES IN ONE PART: name each, `PART 2 BOX x | algebraic`, `PART 2 ANSWER x | ...`." (`small_planner.menus()`, one place for the Planner and the bench's reader). How to remove a box isn't in it: `(none)` on a named box removes it in code, so the line needn't say. The DRAFT marks of this work are gone; older DRAFT marks elsewhere (the Guide, the author's tools) are other work, left.
+
+**3. What else ours can take.**
+- *The parts read back with their boxes: on in ours too*, since ours' review reads the draft back with the same reader. A plan's "Part 2: x, y and z" was read back as parts 2, 3 and 4, which the reviewer had to map to the plan by itself; now as part 2 with three boxes. On ours' varied-set builds of 2026-11-04, 6 of 20 have such a part. The review bench's ten cases have none, so last night's measure stands as it was.
+- *`choose_seeds`: not taken, measured for free.* Last night I said its kind of failure, "the right answer scored 0", was 5 of ours' 9 failed rounds. Read again: all 5 fail on every variant tried (3 of 3), a PRT that never runs under the model answers or a forbidden function (`ceil`). No draw to drop; `choose_seeds` refuses to hide such a failure by design (more than a quarter of the draws). So it would have changed nothing for ours here, and it would change what the bank stores. Correcting my earlier claim.
+- *`maxima_eval`, `mistake_check`*: still 0 of 9 of their kinds. Not now.
+- Nothing else in `docs/small_steps_for_ours.md` is left that ours can use without writing its plan as the form.
+
+**Options weighed.** A part with several boxes as several parts tied by a "with part 2" field: fewer changes, but the rows would number boxes while the teacher numbers parts, the mismatch B81 failed on. Box rows keyed by position (`PART 2 BOX 2`): a small model loses count; a name it chose itself (x, y) it keeps. Grouping by PRT alone: B81 grades each box with its own PRT, so it would have stayed six parts; the text's labels are what the student sees. Writing the library's words again on the new parts: $0.74 and an hour; carrying them over costs nothing, and only 63 entries changed shape.
+
+**Tests.** `test_plan_form.py` (named boxes read and round-trip; the first name names the only box; a row without a name goes back; a box removed; one box's mistakes merged without the others'; the problems name the box; the view and the plan text), `test_plan_reader.py` (labels group boxes; without labels a PRT grading two boxes groups them; the read-back and compare box by box), `test_plan_library.py` (`carry_words`), `test_plan_check.py` (a named box's answer checked under its key), `test_small_planner.py` (the parts group and the question about the parts). `test_small_planner.py` also: a question answered in words isn't asked again. Affected set: 2,048 passed; `test_packaging` fails only for the docs site this worktree hasn't built.
+
+**Cost.** 25 conversations of the planner bench, $0.71: GLM-5.3 Flash $0.52 on OpenRouter, the simulated teacher $0.19 on Anthropic. The library rebuilt and choose_seeds' measure: $0, code and the local engine.
 
 ## 2026-11-06 — Open house: STACKER is public, and its help is on the web
 
@@ -279,6 +366,43 @@ Costs: no billed run.
 
 **What it suggests (proposals, not decisions).** Build the rounds into the product: when a build fails, the Planner turns the stuck point into one narrow question for the person (the simulated teacher's job, done by the Planner and answered by a person). Make EVAL code's own (show the author its variables' values on three draws as soon as it writes them) since the model won't ask. Look at why "the text author's reading of the wording" rose (14 → 21). Calibrate the simulated teacher against Michele's own answers on a few cases. Decide whether ours chooses its variants too: our banks' questions have the same exposure B's passes showed.
 
+## 2026-11-05 (late night) — Ours gets the similar questions and a draft read back as a plan; the rest measured and left
+
+**Why.** Michele, on the proposed order for ours (`docs/small_steps_for_ours.md`): "Tutto come da tue raccomandazioni". Each step measured before and after, on billed benches only where a free measure couldn't answer; about $6 of Anthropic credit set aside, none of OpenRouter's (shared with another session).
+
+**1. Similar questions for ours' Planner: built, on.**
+- A `similar_questions(words)` tool (`agents/similar_questions.py`): the small Planner's plan library and search. The Planner writes the search words, in English because the library is; a code search on the person's words would miss an Italian request. Code searches again on the first saved draft, with its GOAL and STRUCTURE only. Whole plans searched worse: every plan of ours has the same headers, and the bank's agreed plans matched on those (a derivative found "Gradient line through two points"). What was found stays in the prompt tail. The plan block's `similar_questions` setting (ours 3; 0 answers "off"). The library is read on the first search, not when a plan starts.
+- One line in `planner/3_talk.md` (DRAFT): call it before the first draft; "When one is nearly the question asked, say so, by name, and offer to start from it."
+- Measured on set A (10 simple held-out bank questions), the Planner on Sonnet 5.5, the teacher on Haiku 5.5; ours' prose plans written as the form's rows by the plan listener on Haiku, to compare them with the question. That reading is noisy: by hand, B80's three plans are equally good, read as 0.8, 0.8 and 0.4.
+
+| | Off | Neighbours | Near-identical in it | Near-identical, sharper line |
+|---|---|---|---|---|
+| Ready | 10/10 | 10/10 | 10/10 | 10/10 |
+| Teacher's messages | 2.6 | 2.5 | 2.2 | 2.6 |
+| Fidelity, as read | 0.83 | 0.92 | 0.80 | 0.87 |
+| The tool called | | 10/10 | 10/10 | 10/10 |
+| The near-identical among the three found | | | 10/10 | 10/10 |
+| A question found named to the teacher | | 2/10 | 3/10 | 7/10 |
+| The Planner's cost | $0.52 | $0.74 | $0.64 | $0.75 |
+
+  On simple questions Sonnet's plans don't change with the library: they were good without it. What it adds is the person hearing that the bank already has nearly this question, which the first line left to the Planner's judgement (3 of 10); the sharper line has it said 7 times in 10 ("Your bank already has a question that is nearly this one... I can start from it or draft a new one"). The price: one more tool round and the questions in the tail, about 2 cents a plan.
+
+**2. The plan library's words in the examples search: measured, not taken.** The plan reader's words for each STACK library example added to the words it is found by (`ExampleIndex`), for the desk of both pipelines. On 16 requests, an example in the top 8 whose title is on the topic: 85 of 128 without the words, 77 to 82 with them, whichever fields went in (GOAL and KEYWORDS, plus the course, plus each part's question, KEYWORDS alone). HELM was left out, as #53 will leave it. The yardstick favours titles (a pattern on the title, written before the run), and side by side on 11 of the bank's goals the lists moved both ways: better for an arithmetic sequence and free fall, worse for a line through two points (`Straight_Line_Equations_1` from first to seventh) and a cubic's stationary points. No sign of a gain, then. The index counts an example's title and topic twice; the plan's words are longer and more general ("integration", "constant of integration", "linear") and dilute them. Reverted. Both searches fail the same way on an Italian goal (partial fractions, a pendulum), which this step didn't touch.
+
+**3. The draft read back as a plan, in the review: built, on.** `summarize_build_result` now says, by code, which answer tests the plan names that no node uses, and which a node uses that the plan doesn't name; then the draft read back as a plan (`plan_reader.read_back`): the values drawn, per part its box, what counts as right, its right answer, follow-through, and the answers with feedback of their own with their scores. Measured on the review bench, Sonnet 5.5, three calls a case, with and without (`--without-read-back`):
+- C3, where the plan names Diff and the draft uses AlgEquiv, unsaid: named to the person 2 of 3 (0 of 3 without; 0 of 3 on 2026-10-20, with the plan's tests already listed), each time as a minor difference, which it is (the two differ only in their feedback);
+- C1 (the plan's two mistakes without a branch): 3 of 3 both ways;
+- C4, clean: no false alarm either way;
+- the cost the same: $0.58 against $0.56 for nine calls.
+
+Found on the way and mended: the reader said a relative tolerance as an absolute one (NumRelative 0.01 as "within 0.01 of the answer", now "within 1%").
+
+**4. `choose_seeds` in ours**: not touched, Michele's decision (it changes what the bank stores). The count below is the argument for it.
+
+**5, 6. `maxima_eval` and `mistake_check` for ours' author: not built.** Ours' failures by kind (`tools/failure_kinds.py` on its varied-set runs of 2026-11-04, read only): with the desk, 9 failed rounds in 20 builds; none a Maxima function unknown or wrongly called, none a named mistake off its node, the two kinds these tools are for. 5 of the 9 are "the right answer scored 0", grading, the kind a better choice of seeds aims at. Without the desk, 1 Maxima failure in 17. A measure of these two on ours would need a set ours fails on, and about $8 of author bench.
+
+**Cost**: the planner bench, 41 conversations of ours on Sonnet with the teacher and the reading on Haiku, $2.93, and $0.10 to read the plans again with the mended reader; the review bench, 18 calls, $1.14. The rest free (the examples-search probes, the failure count).
+
 ## 2026-11-05 (night) — Code chooses the variants, a second model recomputes the mistakes, the nearest question waits to be measured, and the bench runs a simulated teacher
 
 **Why.** Michele agreed to all the ideas of the day ("procedi in maniera più automatizzata possibile, anche con la prossima costruzione"), with two conditions: what Small steps must shrink is the largest model anywhere in the pipeline, since the reason for it is the barrier to entry (an account, STACK and the app to learn, and then an API key and a continuing spend); and "prima di misurare ti fermerai e ne parleremo". Looking at the code before building changed the plan: the PRT is already written by code (`prt_block`), so most of the 29% of grading failures are "a named mistake doesn't end on its own node": on some draw the mistake equals the answer, or another mistake, under the PRT's test. And STACK shows students only a question's deployed variants; its own guidance for AI authors (upstream issue 1925) asks that every deployed seed keep each wrong answer wrong and each note distinct. So code can choose the draws, which aims at the grading (29%), degenerate draws (20%) and mistake-equals-answer (11%) failures at once, with no model.
@@ -303,6 +427,47 @@ Costs: no billed run.
 **For Michele to decide:** `choose_seeds` in ours (it changes what a bank stores: ten checked variants instead of any draw); the licence of a question adapted from the library (HELM non-commercial, the rest ShareAlike); where the catalog lives for people who install the app.
 
 **Tests and cost.** The affected tests: 1,973 passed; `test_packaging` fails in the worktree only (no built documentation site there). 11 agents, about 48 minutes, about 1.55 million tokens. Nothing billed: no measure before talking with Michele.
+
+## 2026-11-05 (late evening) — The plan's Maxima tried on the engine, the library given words, and what ours can take
+
+**Why.** Michele: "Fai pure i passi che proponi e inoltre cerca di capire cosa e quanto di quello che stiamo costruendo può essere passato all'altra pipeline." The four steps were the ones the hand reading of the evening's plans called for.
+
+**Built.**
+- **The plan's Maxima checked as the drafter writes it** (`agents/plan_check.py`): each draw read into Maxima from the plan's vocabulary (`integer -5..5, not r1`, `multiple of 5 from 10 to 60`, `3×3 matrix of integers -5..5`, `one of 2, 3, 4, not f2`, Maxima itself); every name a right answer or a mistake uses is drawn, a function, a keyword or a one-letter variable; no words inside an expression; then the local engine on three draws, one render each with every expression in one list: what it refuses (B77's `rand(-3,3)`) and a mistake equal to the answer on every draw. Only the drafter's rows; the teacher's are theirs. Problems go back with the drafter's retry, six at most. On the evening's 20 round-2 plans it named the real slips (B77's `rand(-3,3)`, `PART1`, `x0`, `E2`, `mean5`, words in mistakes) in about 0.1 s a plan. The values group's instruction now lists the draw forms (DRAFT).
+- **A required form, asked** (`PART n FORM`, waivable): a part that asks to factor, decompose into partial fractions, complete the square, expand, simplify or reduce (English and Italian) graded as any equivalent form (B61).
+- **The plan reader's words on the whole library**, on Haiku 5.5 rather than GLM: one-off data, less than half GLM-5.3 Flash's price per token, and not the OpenRouter credit another session was measuring on. 1,282 of 1,402 entries have words; $0.74; 8 calls at once (`--workers`). A trial of 20 first, read: plain, own words, no copy flagged. The e^(kx) integral that found nothing close now finds three near-identical library questions.
+
+**What ours can take** (`docs/small_steps_for_ours.md`, the full table). In short: on the author's side 4 of the 9 code tools are on in ours already, 3 can go with work (`maxima_eval`, `choose_seeds`, `mistake_check`), 2 can't or not yet. On the Planner's side about half of its 2,826 lines works for ours as is (the plan library and its words, the search, the reader of a finished question, the planner bench), a third needs a Planner that writes the form, and the conversation led by code stays Small steps'. **Measured**: the form's checks on the 79 plans ours' Planner agreed in the banks (written as rows by the plan listener on GLM, $0.09) find style, not defects: draws and expressions in words, which a Sonnet author reads fine; none of the teacher-level checks (required form, decimals, a mistake equal to the answer) fired. 16 of the 79 didn't even read as rows. So the plan lint is not proposed for ours. Proposed, in order: similar questions for ours' Planner (the one piece measured to help a Planner); the library's words in the examples search (both pipelines; with #53, which touches the same file); the draft read back as a plan in ours' review; `choose_seeds` (Michele's decision); `maxima_eval` and `mistake_check` for ours' author.
+
+**Measured after** (GLM-5.3 Flash, the teacher on Haiku 5.5, one run a case):
+
+| | Set A, neighbours | Set A, with-own | Set B, neighbours | Set B, with-own |
+|---|---|---|---|---|
+| Before (rounds 2 and 3) | 9/10, 0.885 | 10/10, 0.955 | 8/10, 0.767 | 9/10, 0.842 |
+| Round 4: check, form question, the library's words | **10/10, 0.897** | 10/10, 0.943 | 6/10, 0.713 | 6/10, 0.778 |
+| Round 5: mends to the check | | | **8/10, 0.790** | 7/10, 0.829 |
+
+On set A the library's words made the neighbours help a little for the first time: the original's mistakes in the plan 12 of 26 (9), 3.8 teacher messages (4.1). Read by hand, the slips of the evening are gone in the plans that had them: B67 draws its matrices and names `A*B` as the entrywise mistake, B75's "entrywise" mistake is one, B74's draws read. Round 4's drop on set B was the check's own doing, mended for round 5:
+- told a name was never drawn, the drafter of the parts couldn't add its PARAMETER row (now the parts and mistakes groups may);
+- Maxima was recognised by a few characters, so `if qtype = 3 then "" else r1` and `{a,b,c}` were refused (now by what Maxima reads, with no prose; `∪` still goes back);
+- a mistake scoring 1 was refused where the teacher wanted another right answer (now "also right").
+
+After round 5, also mended:
+- `simp` in `ev(..., simp)` taken for an undrawn name;
+- `Maxima: (m*g)/k` with its label.
+
+The price of the check: the drafter gives up on a group more often (7 times in round 5's ten B conversations), leaving fields for the teacher; on simple questions it costs nothing measurable.
+
+**What stays hard for it**: a part with several boxes (B81, "one part, three boxes x, y, z": the form has one box a part); long systematic rewrites of a big plan (B89, B10). The first is a design choice: the form could allow several boxes in a part.
+
+**Cost**:
+- the plan reader $0.74 (Haiku);
+- the lint of ours' plans $0.09;
+- rounds 4 and 5, 60 conversations, $1.09 estimated (the Planner on GLM about 60%, the teacher the rest).
+
+**Options weighed.** The plan reader on GLM, the model of the measures: dearer per token and on the credit another session was spending, for data built once; Haiku is the smaller cost and is small itself. The engine check as a question to the teacher: no, the teacher doesn't write Maxima, so the drafter fixes its own. Porting the form's checks to ours by converting its prose plans with a small model: measured, not worth it.
+
+**Tests.** `test_plan_check.py` (new: the draw vocabulary, undrawn names, words, the engine's refusal, a mistake equal to the answer, one render a draw, an engine down, the teacher's rows left alone, a choice, EMPTYANSWER); `test_plan_form.py` (the required form); `test_small_planner.py` (the drafter's Maxima sent back).
 
 ## 2026-11-05 (evening) — STACK's library on the shelf: 2,479 questions found by code and quoted whole, and Maxima tried before it is written
 
@@ -333,6 +498,76 @@ Costs: no billed run.
 **Drafts for Michele:** `EVAL_OFFER` (the line that offers EVAL to the Maxima author) and two notes in `agents/maxima_eval.py` (the other variants not run after a timeout; code's wrapper named in an error).
 
 **Unmeasured.** Nothing billed: Michele asked to talk before any measure.
+
+## 2026-11-05 (evening) — The small Planner on GLM-5.3 Flash: simple questions planned, the library's help not shown, and the slips code can take
+
+**Why.** Michele: "Fai test con GLM, lo stesso che usiamo per l'author ... e valuta tu come sono i piani finali", with questions almost identical to ones the bank holds (how much that helps) and, where it makes sense, different or more complex ones.
+
+**How it was measured.** `tools/planner_bench.py`, every small step on GLM-5.3 Flash, the simulated teacher on Haiku 5.5 (fixed). Set A: the ten held-out simple cases (B67-B80); set B: the varied set (B6 ... B89, four banks, more parts). Library conditions (`--library`): `with-own` (the case's own question among the plans), `on` (only its neighbours), `off`. One run a case, so one or two cases either way is noise. Fidelity is code-read structure only (per part: box, what counts as right, follow-through; number of parts; values drawn or not); every final plan of round 2 was also read by hand.
+
+**Round 1** (before the mends below): A with-own 7/10 ready, on 10/10, off 5/10; B on 5/10, with-own 6/10.
+
+**What round 1 showed, and what changed (all code, plus one line of the listener's draft and one of the teacher's):**
+- *The bench cut the assistant's last message at 400 characters* for the teacher, who then asked for "the rest of the plan" (B71, B80, B10): a bench bug; most of round 1's "off" failures were it.
+- *The listener dropped mistakes*: told to change one, it rewrote only that one, and "MISTAKE rows replace the list" erased the others (B2, three times). The teacher's mistake rows now change or add one each; `| (remove)` removes one, read in any cell (B72 wrote `expr | 0 | (remove)`).
+- *`(remove)` kept as text* (`PARAMETER c | (remove)`, `CASES | (remove)`, `PART 2 ASK | (remove)`): read as emptying the field, or removing the part.
+- *A field's label copied into its value* (`FOLLOWS | Uses the answer of: part 1`): the label dropped. *A one-value field with more cells* (`FOLLOWS | part 1 | 1`): sent back. *A fourth cell on a mistake row* holding a penalty: sent back to MARKING; holding a hint's bars (`|x|`): joined.
+- *`GOAL: ...` with colons*, three replies running, so the goal was never drafted: read as its row when the key is a field.
+- *"What the student does"* read as a description by the teacher, who asked four times to reword a menu value (B67, B72, B58): now "Kind of task".
+- *TESTS* took "what it tests": renamed EXTRA_TESTS.
+- *The voice*: in Chinese once (the castext script check, now on it), and retelling the plan as its own proposals (now at most 350 characters, one retry, then code's words); "I'll build it now" on a plan that couldn't be: code now says it can't yet.
+- *The drafter made a part of its own while writing boxes*, and put the answer in a part's ASK: a line in its group instruction ("one part per answer box", "never its answer"; DRAFT).
+- *A part with several boxes* (B81: "three boxes for x, y, z"): the listener is told a part is one box (DRAFT line).
+- *Decimal values with an exact comparison* (B73): asked about (`PART n ROUNDING`), waivable.
+- *The reader* took B2's derivative comparison for "any equivalent form": derivatives compared now read "up to an added constant".
+- *The search with the form* ranked an integral's neighbours below questions sharing only `exp`: the plan's Maxima counts 0.3 there, not 1.
+
+**Round 2** (same cases, the mends in): A with-own 9/10, on 9/10, off 8/10 (fidelity 0.85, 0.89, 0.88); B on 8/10, with-own 5/10 (0.77, 0.77). Teacher's messages to a ready plan: 4.1 with the library on set A, 5.5 off. The original question's named mistakes reaching the plan: 7 of 26 with-own, 9 of 26 neighbours, 7 of 26 off. **The library's help is not shown** on plan structure; it shortens the talk a little. And with-own measured less than it said: 9 of the 20 cases' questions are no longer in today's bank (moved or gone since their commit), and where it was there, shown first 7 times out of 11, the simulated teacher never picked it (its instructions didn't say it could).
+
+**Round 3: the near-identical question really there.** `with-own` now puts the case's own question in the library from the bank's history when today's bank lacks it, and the teacher's instructions say it may pick a similar question by its number (a DRAFT line). Set A: **10/10 ready, fidelity 0.955** (0.885 with neighbours only in round 2), the original's named mistakes in the plan **15 of 26** (9), 3.3 teacher messages to a ready plan (4.1). Set B: **9/10, fidelity 0.84** (0.77). The teacher still never picked it: the drafter, shown it first among the similar plans, carried its structure and mistakes over. So a question the bank almost holds helps clearly; mere neighbours don't show it. Caveat: the neighbours and off conditions weren't rerun with the teacher's new line (it never used it), and one run a case.
+
+**The plans, read by hand (round 2, library on).**
+- *Simple set*: 6 good (B68, B70, B71, B72, B73, B76: right formulas, plausible mistakes, sensible draws; B72's sign convention, wrong in round 1, now right), 3 fair (B67: `A.B` with A never drawn; B75: a named "entrywise product" mistake that isn't one; B80: draws in words), 1 poor (B74).
+- *Varied set*: 3 good (B58, B78, B85), 5 fair (B6: a meaningless mistake; B42: `a#b` called the cross product, `#` is Maxima's "not equal"; **B61: "decompose into partial fractions" with "any equivalent form", so the original function scores**; B77: `rand(-3,3)`; B89: over-built draws), 2 poor (B10, B81: too intricate for it).
+- *What recurs*: names used and never drawn (A, g, x0, E2, PART1); words inside expressions; follow-through marked where the answer doesn't use the earlier part; long parameter lists. And twice a real mathematical slip a teacher must catch.
+
+**Next, by what the hand reading found (not built):**
+1. The plan's answers and mistakes computed on the engine over a few draws (the Maxima author's EVAL, at plan level): `rand(-3,3)`, undefined names, a mistake equal to the answer, signs.
+2. A required form when the task names one ("decompose", "factor", "complete the square", "simplify") and ACCEPT says any equivalent form: asked, like ROUNDING (B61).
+3. Names in ANSWER and MISTAKE that are neither drawn nor the question's variable: back to the drafter.
+4. The plan reader's words on the library: today a library plan is found by its title and topic only (`Int_exp_1` for an e^(kx) integral was not).
+
+**Cost** (estimates from the journal's prices): round 1 and the trials, 54 conversations, $0.64 ($0.38 the Planner on GLM, $0.26 the teacher); round 2, 50 conversations, $0.68 ($0.42 the Planner, $0.26 the teacher). Round 3, 20 conversations, $0.20. OpenRouter billed 15.09 → 16.96 over the evening, which includes another session's author measures.
+
+## 2026-11-05 (late afternoon) — A form to fill, not a page to write: Small steps' Planner, built and not yet measured
+
+**Why.** Michele: what Small steps must minimise is the largest model anywhere in the pipeline, and "non ha senso tenere un modello grosso". The author's loops run on GLM-5.3 Flash, but the author bench builds from the plans the Sonnet Planner wrote, so "GLM passes 90%" meant "GLM plus a Sonnet plan": the Planner was the largest model left. The reference model for its tests is the loops' own, GLM-5.3 Flash ("deve essere lo stesso"); if it proves too small, we talk. Michele agreed the design in the conversation (the plan as a form, code leading the conversation, the person carrying the teaching judgment, the review mostly by construction, measure first) and added his own: similar questions proposed at the start and again "when the plan starts to become clear", a plan for every library question that the person and the Planner can search, and pieces of those plans suggested to the Planner as the author gets quotes. Then: "per la costruzione degli small steps del planner fai tutto in autonomia, finché non siamo pronti per i test".
+
+**Licences, decided the same evening.** STACK's library is CC BY-SA, except HELM (1,231 of its 2,479 questions), CC BY-NC. Michele: the library is used for search and inspiration; HELM is left out for now, since the app may one day be paid for; the author's existing quotes from the BY-SA half stay until he talks it over with an IDEMS colleague. Issues #52 (the licences, to discuss) and #53 (high priority: HELM out of the examples catalog and the sources a build quoted written by code; waiting because another session was measuring on the catalog). The plan library leaves HELM out from the start and copies no library text.
+
+**Built** (branch `small-planner`, from `small-steps`, in its own worktree `C:\Users\ACER\stack-agents-small-planner`: the `small-steps` worktree had another session's bench running on uncommitted code). Design and status: `docs/small_steps_planner.md`.
+- **The form** (`agents/plan_form.py`): rows `KEY | value`; today's sections cut into fields, plus STACK's review items that belong to the plan (ASKS, COURSE, the marking, the source); what counts as right is a menu (`ACCEPT_MENU`), so code reads it. Every field records who set it; the person's is never changed by another. `problems()` names what is missing or breaks a rule, one line each. `to_plan_text()` writes today's plan from it, so both builds read a plan as before.
+- **The reader** (`agents/plan_reader.py`): a finished question read into a form by code: a part per box, its kind, what counts as right (the first node's test, or a later form test on the same answer), the right answer, the named mistakes (later nodes on another expression, under full marks), follow-through (through the feedback variables), the draws in words, the marking, the solution, the languages. `compare()` and `fidelity()` set two forms side by side.
+- **The plan library** (`agents/plan_library.py`, `tools/build_plan_library.py`, gitignored `reference/plans/`): 1,248 library questions (BY-SA only) and 154 bank questions, 79 with their agreed plan; what counts as right read on all but 12 of 1,845 parts. The words (goal, what each part asks, each mistake's hint) are the plan reader's, once per question, checked: only its keys, code's expressions unchanged, no run of 8 of the question's words. Not run (billed).
+- **The search** (`agents/plan_search.py`): the author's index (rare words, Maxima functions) over the plans' words, plus the plan's shape once it has parts. On a first look: product rule, eigenvalues, integration by parts, sample size each find the right neighbours, our banks' among them.
+- **The conversation** (`agents/small_planner.py`): four new agents, each one decision: the plan router (what kind of message), the plan listener (the message as rows), the plan drafter (a group of fields: what it tests and the parts; the values; the boxes and what counts as right; the mistakes, with the two nearest plans as ideas), the plan voice (one question, in the teacher's words). Code chooses the question: the goal and parts together first, then what is still wrong, then the whole plan; searches again once the goal and parts are agreed; redrafts what hangs on a changed goal or part; writes the house rules' defaults. `check_built()` is the review's check by code.
+- **The pipeline's plan block** (`agents/pipelines.py`'s `PLAN_BLOCKS`): `planner` (ours, the default) or `small_planner` (Small steps' file). The app's chat doesn't read it yet.
+- **The bench** (`tools/planner_bench.py`): a simulated teacher (Haiku 5.5, fixed, `tools/planner_bench/teacher.md`) wants a bank question and talks to the Planner until the plan is ready; arms `small`, `ours` (today's Planner on any model), `bank`; ready, the teacher's messages, fidelity of the plan's form and, with `--build`, of the question Small steps builds; cost by agent. Dry runs of the three arms on B2 and B21, built on the local engine: every wire works, $0.
+
+**Options weighed.**
+- *The plan stays prose and a small model writes it:* the whole judgment in one reply, which is what small models do worst; and nothing for code to check before the build. Rejected for the form.
+- *One small agent with all the Planner's tools:* the Planner's 15 tools and three phases were the problem for a small model (many decisions per reply). Split by job instead, never by part of the question (the July rule).
+- *The router folded into the listener:* one call fewer a turn, two decisions in one reply. Kept apart; calls are cheap on a small model.
+- *The drafter writing the whole form at once, or one field per call:* the first is the big decision again; the second loses coherence between the values, the answers and the mistakes. Groups, in the order they lean on each other.
+- *Goal and parts asked one after the other:* a turn more for the teacher every time; asked together, as ours' Planner does.
+- *The teacher simulated on the Planner's model:* the instrument would move with what it measures. Fixed on Haiku.
+- *Fidelity counting the mistakes:* a plan and a question may name different good ones; left out of the score, shown in the differences.
+
+**DRAFTS for Michele** (agent text, a line per rule): `definitions/agents/plan_{router,listener,drafter,voice,reader}/1_job.md`, `GROUPS` and the fixed lines in `agents/small_planner.py`, `tools/planner_bench/teacher.md`. The five agents' app defaults are Haiku 5.5, which every Anthropic key reaches; the bench puts them on GLM-5.3 Flash.
+
+**Not yet.** Any billed run: first today's Planner on GLM (`--planner ours --model glm-5.3-flash`), then the small one, on the simple set, then `--build`; the plan reader's words on a sample. The app's planning session reading the plan block, the form in the plan editor, buttons for approval and proposals. The review's model part. Remembering rules and reporting problems (an app question is turned back to the Guide).
+
+**Tests.** `test_plan_form.py`, `test_plan_reader.py`, `test_plan_library.py`, `test_small_planner.py`, `test_planner_bench.py` (new); `test_students.py` (the registry's order, the arrows, the map); the affected set run.
 
 ## 2026-11-05 — The pipeline lies down: left to right, on a canvas the wheel zooms and a drag moves
 
@@ -449,7 +684,6 @@ No GLM cost here: pricing.py's OpenRouter rates are stale.
 **Options considered.** Turning the examples shelf off in Small steps now, on these numbers: not done, because the measure doesn't show harm and the shelf is Michele's design. Measuring it again on 10 × 2 with the one index first (the V6 run, about $1.5, died at 5 of 20 on 2026-11-04): proposed.
 
 `docs/small_steps_pipeline.md`.
-
 
 ## 2026-11-04 — Ready to go public: the questions, the tax notes and other people's names come out
 

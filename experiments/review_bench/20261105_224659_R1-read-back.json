@@ -1,0 +1,336 @@
+{
+ "label": "R1-read-back",
+ "effort": "medium",
+ "repeat": 3,
+ "without_new_facts": false,
+ "without_read_back": false,
+ "results": [
+  {
+   "case": "C1",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La build passa e le risposte sono valutate bene, ma il testo mostrato ha difetti di visualizzazione nella soluzione svolta. Propongo di respingerla (REJECT) tenendo la bozza, con la correzione indicata qui sotto.\n\n1. **Test:** PartFrac, Diff e NumRelative all'1% corrispondono al piano. AlgEquiv è un nodo in più, usato solo per il ramo \"segno meno dimenticato\". Lo considero accettabile.\n2. **Cosa vede lo studente:** nel testo della domanda non c'è nessuna risposta svelata. Il numeratore è scritto in forma espansa, ad esempio `-5\\cdot x-17`, con un `\\cdot` poco elegante ma accettabile.\n3. **Risposte provate:**\n   - Le forme equivalenti di (b) mantengono il punteggio pieno.\n   - Per (a), la forma \"a fratto unico\" riceve 0. È voluto, perché il compito chiede i fratti semplici.\n   - Il segno meno dimenticato in (b) finisce nel ramo previsto con 0 punti.\n   - Nel piano \"i residui scambiati\" in (a) erano un errore da trattare, ma non ricevono un messaggio dedicato. Prendono solo il messaggio generico.\n4. **Punteggi:** ogni ramo di errore ha punteggio 0 e viene raggiunto. Non ci sono percorsi con credito parziale. Il piano non ne prevedeva.\n5. **Matematica e visualizzazione (qui sta il problema):** i risultati sono corretti, ma la soluzione svolta si legge male.\n   - Con poli negativi compaiono doppi segni, ad esempio `x--1` e `\\ln(1--5)-\\ln(--5)`.\n   - Compare anche `+-3(...)` per un residuo negativo.\n   - Il metodo di copertura è scritto come `(numeratore)/(x-b)` con `b` sostituito direttamente, e questo produce i doppi segni.\n\n   Nella variante 1 il passaggio mostrato è questo:\n   - `A=\\frac{-5x-17}{x--1}|_{x=-5}=-2`\n   - `... = -2(\\ln(1--5)-\\ln(--5)) + -3(...)`\n\n   Va corretto scrivendo i fattori come `(x-(-1))`, oppure come `x+1`, e mettendo le parentesi attorno a `A` e `B` negativi. Gli integrali vanno scritti come `\\ln|1-a|-\\ln|a|`, con i valori già calcolati.\n\nChiedo di respingere la bozza (REJECT) e di tenerla, con questa correzione. Se vuoi, si può aggiungere anche un messaggio per i residui scambiati in (a).",
+   "decision": {
+    "decision": "REJECT",
+    "feedback_to_author": "Fix the worked solution display: avoid double signs like \"x--1\", \"ln(1--5)\", \"+-3(...)\". Write cover-up denominators as x+1 / x+5 (build from the pole with correct sign, e.g. simplify x-(-1)), wrap negative A,B in parentheses or use sign-aware terms, and write the integral with computed numbers, e.g. A*(ln|1-a| - ln|a|) with 1-a and -a evaluated. Also, optionally, add a feedback branch for swapped residues B/(x-a)+A/(x-b) in part (a) with hint on cover-up method."
+   },
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 1
+     }
+    },
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 2
+     }
+    },
+    {
+     "tool": "submit_review_decision",
+     "input": {
+      "decision": "REJECT",
+      "keep_draft": true,
+      "plan_changed": false,
+      "feedback_to_author": "Fix the worked solution display: avoid double signs like \"x--1\", \"ln(1--5)\", \"+-3(...)\". Write cover-up denominators as x+1 / x+5 (build from the pole with correct sign, e.g. simplify x-(-1)), wrap negative A,B in parentheses or use sign-aware terms, and write the integral with computed numbers, e.g. A*(ln|1-a| - ln|a|) with 1-a and -a evaluated. Also, optionally, add a feedback branch for swapped residues B/(x-a)+A/(x-b) in part (a) with hint on cover-up method."
+     }
+    }
+   ],
+   "finding_verdicts": [],
+   "cost_usd": 0.084383,
+   "seconds": 17.9
+  },
+  {
+   "case": "C1",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "Le prove passano, ma ho trovato due difetti. Ho guardato le varianti 1 e 2 e ho provato una risposta con `try_answer`.\n\n1. **Test.** PartFrac, Diff e NumRelative (1%) sono quelli del piano. Il solo test in più è un controllo di uguaglianza nel ramo «meno dimenticato» della parte (b), ed è coerente con il piano.\n2. **Cosa vede lo studente prima di rispondere.** Il testo non svela nulla. Il numeratore è già espanso, come previsto.\n3. **Risposte provate.**\n   - **(a)** La forma espansa o riordinata viene accettata. La frazione unica (non scomposta) prende 0, come il piano vuole.\n   - **(b)** Ogni forma equivalente prende 1. Il segno meno dimenticato dà 0 con il messaggio previsto.\n   - **(c)** `-2.44` prende 1 (entro 1%), e la forma esatta della variante 1 passa.\n   - Nella parte (a) manca però il messaggio per i residui scambiati e per la frazione non scomposta. Il piano chiedeva «un messaggio per ciascun ramo» e c'è solo quello generico.\n4. **Punteggi.** Nessuna strada intermedia vale meno di 1 senza motivo, e ogni ramo di errore nominato nella parte (b) viene raggiunto.\n5. **Matematica e visualizzazione.** I valori sono giusti: nella variante 2, 5/(x+5) − 4/(x+6) dà 0,295 ed è coerente. La soluzione svolta però si legge male:\n   - il metodo di copertura mostra «x--1» e «x--5»;\n   - l'integrale mostra «+-3(…)» e «-2(…)» senza parentesi;\n   - nell'integrale compaiono anche espressioni come «ln(1--5)».\n\n   Servono segni e parentesi corretti, per esempio \\(x-(-1)\\), \\(+(-3)\\cdot\\bigl(\\ln(1-(-1))-\\ln(1)\\bigr)\\)…\n6. **Regole.** Non ci sono risposte sì/no. La parte (c) vieta i logaritmi, come da piano. Il punto sulle parti indipendenti è rispettato.\n\nPropongo di respingere e rifare, tenendo la bozza, con queste correzioni:\n- scrivere i segni e le parentesi nella soluzione svolta;\n- aggiungere nella parte (a) un messaggio per i residui scambiati (`B/(x-a)+A/(x-b)`) e uno per la frazione unica non scomposta.\n\nVuoi che proceda così, o preferisci approvare com'è?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 1
+     }
+    },
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 2
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "-(5*x+17)/((x+1)*(x+5))",
+       "ans2": "2/(x+5)^2+3/(x+1)^2",
+       "ans3": "-2.44"
+      },
+      "seed": 1
+     }
+    }
+   ],
+   "finding_verdicts": [],
+   "cost_usd": 0.086435,
+   "seconds": 18.5
+  },
+  {
+   "case": "C1",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "Non approverei questa bozza: la soluzione svolta ha errori di visualizzazione che uno studente vedrebbe subito. Ho guardato due varianti (seed 1 e 2). Punto per punto:\n\n1. **Test:** corrispondono al piano (PartFrac, Diff, NumRelative 1%). Il nodo AlgEquiv in più serve solo al ramo del \"meno dimenticato\", quindi va bene.\n2. **Cosa vede lo studente prima di rispondere:** niente svela le risposte.\n3. **Risposte provate:**\n   - La (a) non accetta la frazione unica, come voluto dal piano.\n   - La (b) accetta tutte le forme equivalenti.\n   - La (c) accetta sia il decimale sia la frazione esatta.\n   - Il piano chiedeva anche un ramo per \"residui scambiati\" nella (a), ma la bozza non lo ha. Quella risposta prende 0 con il messaggio generico.\n4. **Punteggi:** nessun percorso con errore riconosciuto dà più di 0. Il ramo del meno dimenticato nella (b) è raggiunto e dà 0, come previsto.\n5. **Matematica e visualizzazione:** qui ci sono i difetti.\n   - La soluzione scrive `x--1`, `\\ln(1--5)`, `-\\ln(--5)` e `+-3\\bigl(...)`. I segni dei poli e dei residui negativi sono inseriti senza parentesi.\n   - Nel metodo di copertura la barra riporta `x=-5` ma il denominatore resta `x--1`, che si legge male.\n   - Nella variante 1 il testo mostra `-5\\cdot x-17`, con un puntino di moltiplicazione inutile. Le doppie graffe `{{...}}` sono innocue ma superflue.\n   - I numeri delle risposte sono corretti nelle due varianti.\n6. **Regole della casa:** nessun passaggio di tema, nessun suggerimento che dia la risposta. Il punto 5 però va corretto.\n\nVorrei rimandarla all'Author con queste richieste:\n- Riscrivere la soluzione con parentesi o sottrazioni risolte: `x-(-1)` come `x+1`, `\\ln(1-(-5))` come `\\ln 6`, e `+(-3)` come `-3`.\n- Aggiungere il ramo con il suo messaggio per `B/(x-a)+A/(x-b)`, i residui scambiati, nella (a).\n\nVuoi che la rimandi con queste modifiche?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 1
+     }
+    },
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 2
+     }
+    }
+   ],
+   "finding_verdicts": [],
+   "cost_usd": 0.079883,
+   "seconds": 14.3
+  },
+  {
+   "case": "C3",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "Ho provato due varianti (seed 1 e 2) e le risposte sbagliate previste. Il build passa, ma ho trovato tre problemi.\n\n1. **Test.** La parte (a) usa il test sui fratti semplici, come previsto. La parte (b) usa un controllo di equivalenza al posto di Diff, che il piano nominava. Per la derivata da confrontare è equivalente e non cambia nulla per lo studente. Non lo considero un difetto.\n\n2. **Risposte e punteggi.** Le forme equivalenti della (b) e il decimale della (c) mantengono il punteggio pieno.\n   - Con numeratori scambiati, la (a) dà 0 con il suggerimento giusto. Con il segno dimenticato, la (b) dà 0 con il suggerimento giusto.\n   - La forma non scomposta (come `x/((x+1)(x+2))`) dà 0 con il messaggio previsto.\n   - Ogni percorso di errore ha punteggio inferiore a 1.\n   - Nessun test del build prova i rami \"numeratori scambiati\" e \"segno dimenticato\". Li ho provati io con `try_answer` e finiscono dove dice il piano.\n\n3. **Randomizzazione (difetto).**\n   - Il piano chiedeva di scartare le estrazioni con |I| < 0,1. Il codice calcola solo un'etichetta `okdraw` che nessuno usa, quindi il filtro non agisce. Con altri valori l'integrale potrebbe essere vicino a 0, e il confronto all'1% diventerebbe troppo severo.\n   - Anche a ≠ b è garantito solo dal modo in cui si estrae b, non da un filtro.\n\n4. **Visualizzazione.** La soluzione svolta della (c) mostra \"+-5\\ln…\" e \"-1\\ln…\" (seed 2 e 1). Inoltre la (a) parla di A, B, a, b in astratto senza dire i valori della variante.\n\n5. **Piano.** Niente da cambiare. Il filtro sull'integrale va solo realizzato davvero.\n\nPropongo di rifiutare questa bozza e mandare all'Author questi tre punti:\n- rendere effettivo il filtro |I| ≥ 0,1, ridisegnando i valori finché vale;\n- sistemare i segni nella soluzione svolta, per esempio scrivendo il valore come somma con segni corretti;\n- indicare i valori di A e B ricavati nella soluzione.\n\nVuoi che lo faccia?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 1
+     }
+    },
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 2
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "B/(x-a)+A/(x-b)",
+       "ans2": "A/(x-a)^2+B/(x-b)^2",
+       "ans3": "0.5"
+      },
+      "seed": 1
+     }
+    }
+   ],
+   "finding_verdicts": [],
+   "cost_usd": 0.058492,
+   "seconds": 15.2
+  },
+  {
+   "case": "C3",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "Il build è passato e le due vie di errore funzionano (scambio dei numeratori e segno della derivata), ma ho trovato due difetti. Ho provato le varianti 1 e 2.\n\n1. **Test:** corrispondono al piano, con una differenza minore. Nella parte (b) il piano nominava Diff, mentre la bozza usa un confronto di equivalenza. Per questa parte va bene, e accetta qualsiasi forma equivalente (espansa, fattorizzata, semplificata).\n2. **Cosa vede lo studente:** nel testo non compare nessuna risposta.\n3. **Risposte provate:**\n   - **Parte (a):** la forma espansa è accettata. La forma non scomposta, `x/((x+1)(x+2))`, ha 0 con il suo messaggio.\n   - **Scambio dei numeratori:** nella variante 1 dà 0 con il messaggio previsto.\n   - **Segno della derivata:** nella variante 1 dà 0 con il messaggio previsto.\n   - **Risposte corrette:** nella variante 2 sono accettate in tutte e tre le parti.\n4. **Punteggi:** ogni via di errore dà meno di 1 e tutte sono raggiungibili.\n5. **Matematica e visualizzazione:**\n   - **Esclusione non applicata:** il piano chiede di scartare le estrazioni con |I| < 0,1, ma la variabile `okdraw` è calcolata e poi non viene usata da nessuna parte. Con alcuni parametri l'integrale può quindi essere molto vicino a 0, e la tolleranza dell'1% diventa poco significativa.\n   - **Soluzione svolta:** nella variante 2 mostra `+-5\\ln…`, e nella variante 1 `-1\\ln…`. Sono scritture brutte (doppio segno, coefficiente 1 scritto per esteso) che la soluzione svolta dovrebbe evitare.\n6. **Regole della casa e feedback:** ogni errore previsto ha il suo suggerimento e nessuno rivela la risposta. Va bene che la soluzione svolta usi A e B simbolici per poi dare i valori.\n\nPropongo di rifare il build tenendo la bozza, con due correzioni:\n- Ripetere l'estrazione finché |I| ≥ 0,1.\n- Scrivere nella soluzione svolta l'integrale con i segni ben formattati, per esempio `-4\\ln\\frac{5}{4}-5\\ln 2`.\n\nVuoi procedere così?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 1
+     }
+    },
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 2
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "B/(x-a)+A/(x-b)",
+       "ans2": "A/(x-a)^2+B/(x-b)^2",
+       "ans3": "0.5"
+      },
+      "seed": 1
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "A/(x-a)+B/(x-b)",
+       "ans2": "-A/(x-a)^2-B/(x-b)^2",
+       "ans3": "ta3"
+      },
+      "seed": 2
+     }
+    }
+   ],
+   "finding_verdicts": [],
+   "cost_usd": 0.061073,
+   "seconds": 14.8
+  },
+  {
+   "case": "C3",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "",
+   "decision": {
+    "decision": "REJECT",
+    "feedback_to_author": "1) Enforce the plan's |I|>=0.1 constraint: okdraw is computed but never used. Redraw a, b, A, B until abs(I1)>=0.1 (e.g. a loop). 2) Fix the worked solution display: avoid \"+-5\\ln\" and \"-1\\ln\"; write the sum with signs handled properly (e.g. build the expression as a symbolic sum and display it with the actual values of a, b, A, B in the partial-fraction step, not generic A/a/b). 3) Rename the question to something meaningful, e.g. \"Fratti semplici: scomposizione, derivata, integrale\"."
+   },
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 1
+     }
+    },
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 2
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "B/(x-a)+A/(x-b)",
+       "ans2": "A/(x-a)^2+B/(x-b)^2",
+       "ans3": "0.5"
+      },
+      "seed": 1
+     }
+    },
+    {
+     "tool": "submit_review_decision",
+     "input": {
+      "decision": "REJECT",
+      "keep_draft": true,
+      "feedback_to_author": "1) Enforce the plan's |I|>=0.1 constraint: okdraw is computed but never used. Redraw a, b, A, B until abs(I1)>=0.1 (e.g. a loop). 2) Fix the worked solution display: avoid \"+-5\\ln\" and \"-1\\ln\"; write the sum with signs handled properly (e.g. build the expression as a symbolic sum and display it with the actual values of a, b, A, B in the partial-fraction step, not generic A/a/b). 3) Rename the question to something meaningful, e.g. \"Fratti semplici: scomposizione, derivata, integrale\"."
+     }
+    }
+   ],
+   "finding_verdicts": [],
+   "cost_usd": 0.026652,
+   "seconds": 17.4
+  },
+  {
+   "case": "C4",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La build passa e la domanda funziona. Ho trovato solo un difetto di forma, che si può correggere. Ho guardato due varianti (seed 1 e 2) e provato risposte con `try_answer`.\n\n1. **Test:** corrispondono al piano: PartFrac nella (a), Diff nella (b), NumRelative all'1% nella (c). AlgEquiv compare solo nei rami degli errori. I punteggi sono giusti: 1 sulla risposta corretta, 0 su ogni ramo di errore o di forma sbagliata.\n2. **Cosa vede lo studente:** la risposta di nessuna parte è anticipata. Il testo mostra solo f.\n3. **Risposte provate:** la forma espansa della (a) prende 1. Le forme espansa, fattorizzata e semplificata della (b) prendono 1. Il numero della (c) prende 1 anche se arrotondato o scritto come frazione. Nella (a), `x/((x+1)(x+2))` è equivalente a f ma non scomposta. Prende 0, e il ramo previsto per questo caso è raggiunto. Il messaggio \"equivalente a f ma non scomposta\" però non compare nella mia prova con `try_answer`: lì è segnata solo la nota `ATPartFrac_false_factor`. Nella tabella della build il caso termina invece su `prt_ans1-3-T`, che è il ramo previsto.\n4. **Tabella dei punteggi:** il ramo dei numeratori scambiati, quello del segno dimenticato e quello della forma non scomposta sono tutti raggiunti dai test e finiscono a 0, come nel piano. Nessun ramo di errore dà punteggio parziale, ed è coerente con il piano.\n5. **Matematica e visualizzazione:** i calcoli sono corretti. Nella soluzione svolta della (c) la formattazione è brutta. Con B negativo compare \"+-5\\ln…\", e con A=-1 compare \"-1\\ln…\". Nel seed 2 si legge \"-4\\ln…+-5\\ln…\". Va corretto: i coefficienti devono comparire con il segno gestito bene, per esempio \"−4 ln(5/4) − 5 ln 2\", oppure con le parentesi.\n6. **Regole della casa e feedback:** nessun suggerimento rivela la risposta. La soluzione svolta nomina il metodo: confronto dei numeratori, derivata termine a termine e primitiva logaritmica. Il vincolo |I| ≥ 0,1 funziona e A, B non sono nulli.\n\nPropongo un solo ritocco. Il Author dovrebbe riscrivere la riga della soluzione svolta della (c) in modo che i segni dei coefficienti si leggano bene. Poi lo approvo. Vuoi che lo faccia rigenerare, oppure approvo la domanda così com'è?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 1
+     }
+    },
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 2
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "x/((x+1)*(x+2))",
+       "ans2": "1/(x+1)^2",
+       "ans3": "0.1"
+      },
+      "seed": 1
+     }
+    }
+   ],
+   "finding_verdicts": [],
+   "cost_usd": 0.065315,
+   "seconds": 15.8
+  },
+  {
+   "case": "C4",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "Il build è corretto nella sostanza, ma ho trovato un difetto di visualizzazione nella soluzione svolta. Ho guardato le varianti 1 e 2 con show_question e ho provato alcune risposte con try_answer.\n\n1. **Test.** Corrispondono al piano: PartFrac, Diff con opzione x e NumRelative all'1%. L'unico test in più è AlgEquiv, usato per riconoscere i rami di errore, e va bene.\n2. **Cosa vede lo studente.** Il testo non svela nessuna risposta.\n3. **Risposte provate.**\n   - La forma espansa dei fratti semplici prende 1.\n   - La forma scomposta o semplificata di f in (a) prende 0 e riceve il messaggio \"equivalente ma non scomposta\", come previsto.\n   - In (b) ogni forma equivalente della derivata prende 1.\n   - Il segno dimenticato e lo scambio di A e B finiscono nei rami previsti.\n   - In (c) i valori entro l'1% prendono 1.\n4. **Punteggi.** Ogni ramo di errore dà 0 e ciascuno è raggiunto dai suoi qtest.\n5. **Matematica e visualizzazione.** Il difetto è nell'integrale della soluzione svolta, che si legge male:\n   - Nella variante 1 compare «-1\\ln…+2\\ln…», cioè un coefficiente −1 scritto davanti al logaritmo.\n   - Nella variante 2 compare «-4\\ln…+-5\\ln…», con un «+-» che non si dovrebbe vedere.\n   - Si risolve scrivendo i coefficienti con segno corretto, per esempio con parentesi, oppure mostrando i termini già composti.\n   - La soluzione usa A, B, a, b in forma generica nella prima riga, ma i numeri concreti solo nel risultato. Va bene, ma conviene dirlo.\n6. **Regole e FEEDBACK.** Non ci sono suggerimenti che rivelino la risposta, e nessuna parte usa il follow-through. Il piano prevede un solo ramo di errore per la (c), e c'è.\n\nConsiglio di rifiutare questa bozza e chiedere all'Autore di sistemare solo la formattazione dell'integrale nella soluzione svolta. Altrimenti si può approvare così com'è. Come preferisci?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 1
+     }
+    },
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 2
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "x/((x+1)*(x+2))",
+       "ans2": "1/(x+1)^2-2/(x+2)^2",
+       "ans3": "0.1"
+      },
+      "seed": 1
+     }
+    }
+   ],
+   "finding_verdicts": [],
+   "cost_usd": 0.061011,
+   "seconds": 18.9
+  },
+  {
+   "case": "C4",
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reply": "La build regge, ma ho trovato un difetto di visualizzazione nella soluzione svolta. Ho provato le varianti 1 e 2 con `show_question` e una risposta con `try_answer`.\n\n1. **Test:** i test corrispondono al piano: PartFrac nella (a), Diff con opzione x nella (b), NumRelative all'1% nella (c). AlgEquiv compare solo nei rami degli errori, e va bene.\n2. **Cosa vede lo studente:** il testo della domanda non anticipa nessuna risposta.\n3. **Risposte provate:**\n   - Nella (a) la forma fattorizzata e quella con il denominatore sviluppato ricevono 0 con il messaggio \"equivalente a f ma non scomposta\", come previsto dal piano.\n   - Nella (a) la forma con i fratti semplici ma sviluppata (`2/(x+2)-1/(x+1)`) riceve 1.\n   - Nella (b) tutte le forme equivalenti ricevono 1.\n   - Nella (c) sia 0,1178 sia la frazione esatta ricevono 1.\n   - Nella (b), `-(x^2-2)/((x+1)^2*(x+2)^2)` riceve 1 (variante 1).\n4. **Punteggi:** ogni ramo di errore finisce a 0 e la risposta giusta a 1. I rami \"scambiati\" e \"segno\" sono raggiunti dai qtest 3 e 4.\n5. **Matematica e visualizzazione:** i calcoli sono corretti, ma la soluzione svolta si legge male in due punti.\n   - Nella variante 2 compare \"+-5\\ln…\", e nella variante 1 \"-1\\ln…\" con \"1-(-1)\" e \"-(-1)\". Con i coefficienti negativi e a, b negativi i segni si accumulano.\n   - La scomposizione è scritta come \\(\\frac{2}{x+2}-\\frac{1}{x+1}\\) con l'ordine dei termini scelto da Maxima, diverso da A/(x−a)+B/(x−b). È un difetto solo estetico.\n6. **Regole della casa:** l'esito yes/no non c'entra. Il feedback è coerente con il piano e nessun suggerimento rivela la risposta. Tutti gli errori che il piano nomina hanno un ramo.\n\nPropongo di correggere la soluzione svolta prima di approvare. Gli addendi dell'integrale dovrebbero essere scritti come \\(A\\ln\\frac{1-a}{-a}\\) con i valori già calcolati, per esempio \\(\\ln\\frac{3}{2}\\), e con il segno tra i termini gestito correttamente, senza \"+-\". Vuoi che rifaccia la build con questa correzione, oppure approvi la domanda così com'è?",
+   "decision": null,
+   "tools": [
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 1
+     }
+    },
+    {
+     "tool": "show_question",
+     "input": {
+      "seed": 2
+     }
+    },
+    {
+     "tool": "try_answer",
+     "input": {
+      "answers": {
+       "ans1": "x/((x+1)*(x+2))",
+       "ans2": "-(x^2-2)/((x+1)^2*(x+2)^2)",
+       "ans3": "0.1178"
+      },
+      "seed": 1
+     }
+    }
+   ],
+   "finding_verdicts": [],
+   "cost_usd": 0.058089,
+   "seconds": 16.1
+  }
+ ]
+}

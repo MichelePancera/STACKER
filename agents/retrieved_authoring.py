@@ -66,6 +66,7 @@ from agents.backend import AgentBackend
 from agents.docs_reader import ReferenceDesk
 from agents.examples_catalog import load_catalog
 from agents.plan_answer_tests import answer_test_notes, named_tests, without_entries
+from agents.plan_reader import answer_tests_used, read_back
 from agents.progress_log import emit
 from agents.reference_cache import ReferenceCache
 from agents.retriever import RetrieverResult, select_references
@@ -258,6 +259,19 @@ def summarize_build_result(build_result: BuildResult, plan: str = "", notes: str
             planned = named_tests(plan)
             if planned:
                 lines.append(f"  The plan names these answer tests: {', '.join(planned)}.")
+                # Said by code (review bench, 2026-10-20: with the line above, Sonnet still called AlgEquiv
+                # "as the plan says" where the plan named Diff, 3 times in 3).
+                used = answer_tests_used(build_result.final_xml)
+                unused = [name for name in planned if name not in used]
+                unnamed = [name for name in used if name not in planned]
+                if used and unused:
+                    lines.append(f"  Named by the plan, used by no node: {', '.join(unused)}.")
+                if used and unnamed:
+                    lines.append(f"  Used by a node, not named by the plan: {', '.join(unnamed)}.")
+        read = read_back(build_result.final_xml)
+        if read:
+            lines.append("\nThe draft read back as a plan, by code (set it beside the plan's STRUCTURE, ANSWER "
+                         f"TESTS and FEEDBACK):\n{read}")
         if build_result.probes:
             lines.append(f"\n{build_result.probes}")
         shown = _student_sees_text(build_result.final_xml)

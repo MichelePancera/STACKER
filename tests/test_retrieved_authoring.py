@@ -377,6 +377,24 @@ def test_the_summary_sets_the_plans_named_tests_next_to_the_node_tests():
 
     assert "  The plan names these answer tests: Diff." in summary
     assert "The plan names" not in summarize_build_result(result), "no plan, no line"
+    # And said by code, test against test (2026-11-05): with the line above alone, still 0 of 3.
+    assert "  Named by the plan, used by no node: Diff." in summary
+    assert "  Used by a node, not named by the plan: AlgEquiv." in summary
+    assert "Named by the plan" not in summarize_build_result(result, plan.replace("Diff", "AlgEquiv"))
+
+
+def test_the_summary_reads_the_draft_back_as_a_plan():
+    from agents.author_fields import parse_author_fields
+    from agents.question_assembler import assemble_xml
+    fields = parse_author_fields(
+        "QUESTIONTEXT:\n<p>[[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]</p>\n\n"
+        "QUESTIONVARIABLES:\nta1: 2*x;\n\nINPUT ans1:\nTYPE: algebraic\nTANS: ta1\n\n"
+        "PRT prt_ans1:\nNODE 0:\nDESCRIPTION: Right\nTANS: ta1\nTRUESCORE: 1\nFALSESCORE: 0\n"
+    )
+    summary = summarize_build_result(BuildResult(succeeded=True, final_xml=assemble_xml(fields, "q"), stopped_reason="passed"))
+    assert "The draft read back as a plan, by code" in summary
+    assert "- part 1: algebraic box; counts as right: any equivalent form; right answer `2*x`" in summary
+    assert summary.index("read back as a plan") < summary.index("Draft XML:")
 
 
 def test_the_summary_shows_what_the_student_sees_before_answering():

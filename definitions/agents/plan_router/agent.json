@@ -1,0 +1,12 @@
+{
+  "title": "Plan router",
+  "role": "says what kind of message the teacher wrote: about the plan, a yes, a pick, a stop (Small steps' Planner)",
+  "order": 15,
+  "default": {"model": "claude-haiku-5-5", "effort": "low"},
+  "xai_only": {"model": "grok-4.20-0309-non-reasoning", "effort": "low"},
+  "can_switch_off": false,
+  "placeholders": {},
+  "hands_to": [
+    {"to": "plan_listener", "what": "a message about the plan"}
+  ]
+}

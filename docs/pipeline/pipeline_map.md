@@ -67,7 +67,8 @@ For a request (an issue) with more than one question, and, since the one road (2
 - **What it is given:**
   - XML, metadata and plan file from the branch;
   - the issue and its parent, with their comments, always in the prompt tail (`issue_context.fetch_issue_context_block`), then the names of the person's materials (`materials.names_line`), both read once per conversation (`planning_session._issue_and_materials`);
-  - an opening message for a new question, an edit, or a resumed session.
+  - an opening message for a new question, an edit, or a resumed session;
+  - since 2026-11-05 (late night), the similar questions found so far, last in the tail (below).
 - **Before every turn** the code re-reads the branch and the plan file (`_resync_with_branch`, `_resync_plan`) and adds BRANCH UPDATE / PLAN UPDATE blocks.
 - **The plan** is one text file per question (`X_description.md`); there is no dataclass. Its headings:
   - GOAL, STRUCTURE (non-negotiable);
@@ -78,12 +79,24 @@ For a request (an issue) with more than one question, and, since the one road (2
   `split_additional_languages` and `split_reference_pointers` take the last two off before the build.
 - **Tools.** `PLANNER_TOOLS` is the same list in every phase, so the cache holds; each phase refuses the other phase's tools.
   - **Always:** `read_reference_file`, `read_issue`, `read_material`, `search_materials`, `remember_rule`, `edit_instructions`, `show_page`, `read_app_docs`, `report_problem`.
-  - **Planning:** `save_plan_draft`, `finalize_plan(plan, agent_settings_change)`, `abandon_session`.
+  - **Planning:** `save_plan_draft`, `finalize_plan(plan, agent_settings_change)`, `abandon_session`, `similar_questions(words)`.
+- **Similar questions** (`agents/similar_questions.py`, since 2026-11-05, late night): the plan library (section B2) searched with
+  the English words the Planner writes, before its first draft (3_talk), and again by code on its first saved draft, with
+  that draft's GOAL and STRUCTURE (what turned up new comes back with "Saved"). What was found stays in the prompt tail.
+  How many: the plan block's `similar_questions` (ours: 3; 0 answers "off"). No library built: the tool says so.
   - **Review:** `submit_review_decision`, `try_answer(answers, seed)`, `show_question(seed)` (`agents/review_checks.py`).
 - **Person.**
   - Approval is read from meaning; typing "start" forces `finalize_plan`.
   - The plan file can be edited by hand from the first saved draft. A Planner save over an edit it hasn't seen raises `PlanChangedMeanwhile`.
 - **`finalize_plan`** commits the plan labelled "plan locked" and starts the build.
+
+## B2 · Plan in another pipeline: Small steps' Planner (since 2026-11-05; the bench only)
+
+- **The block.** A pipeline file's `"plan": {"block": ...}` (`agents/pipelines.py`'s `PLAN_BLOCKS`): `planner`, ours and the default, or `small_planner` (Small steps' file, with `format_retries`, `proposals`, `examples`). The app's planning session doesn't read it yet: the chat plans with ours in every pipeline; `tools/planner_bench.py` runs the small one.
+- **Code** (`agents/small_planner.py`) keeps the plan as a form (`agents/plan_form.py`: rows `KEY | value`, who set each field, the checks, today's plan written from it), picks the one next question (goal and parts together, then what `problems()` still names, then the whole plan; a question the build can do without, once answered, is not asked again), holds several answer boxes in a part (`PART 2 BOX x`, 2026-11-06), and searches the plan library (`agents/plan_search.py`) at the start and once the goal and parts are agreed.
+- **Calls:** the plan router (the kind of message), the plan listener (the teacher's message as rows; the person's rows win and no assistant changes them), the plan drafter (a group of fields at a time, the two nearest plans as ideas; a changed goal or part redrafts the rest), the plan voice (one question, in the teacher's language). Each reply that doesn't read goes back, free, `format_retries` times.
+- **The plan library** (`agents/plan_library.py`, `tools/build_plan_library.py`, `reference/plans/plan_library.json`, gitignored): every question of STACK's library but HELM (CC BY-NC, issues #52-#53) and of the native banks, read into a form by code (`agents/plan_reader.py`); the words by the plan reader, once, checked for copied runs.
+- **The review** stays ours; `SmallPlanner.check_built(xml)` is its check by code (plan against built question). Design: `docs/small_steps_planner.md`.
 
 ## C · Build
 
@@ -198,7 +211,8 @@ For each round:
 - **`summarize_build_result`**, the message to the Planner:
   - the verdict, with every failed round's engine text;
   - numbered observations;
-  - the score routes per PRT (`describe_score_routes`), then the answer tests the plan names (`plan_answer_tests.named_tests`);
+  - the score routes per PRT (`describe_score_routes`), then the answer tests the plan names (`plan_answer_tests.named_tests`), then, said by code, those no node uses and those used that the plan doesn't name (`plan_reader.answer_tests_used`, since 2026-11-05);
+  - the draft read back as a plan (`plan_reader.read_back`, since 2026-11-05): the values drawn, per part its box (each box, when a part has several: the text's labels group them, 2026-11-06), what counts as right, its right answer, follow-through, and the answers with their own feedback and scores;
   - what the student sees first;
   - the table of answers tried;
   - the draft XML;
@@ -347,8 +361,13 @@ Since 2026-10-22 (session 3) each agent is registered once, by its folder: `defi
 | Diagnostician | Sonnet 5.5, medium | 1_job (Small steps) | no |
 | Docs finder | Haiku 5.5, low | 1_job (Small steps, draft 2026-11-04) | no |
 | Docs reader | Haiku 5.5, low | 1_job (Small steps, draft 2026-11-04) | no |
+| Plan router | Haiku 5.5, low | 1_job (Small steps' Planner, draft 2026-11-05) | no |
+| Plan listener | Haiku 5.5, low | 1_job (Small steps' Planner, draft) | no |
+| Plan drafter | Haiku 5.5, low | 1_job (Small steps' Planner, draft) | no |
+| Plan voice | Haiku 5.5, low | 1_job (Small steps' Planner, draft) | no |
+| Plan reader | Haiku 5.5, low | 1_job (the plan library, offline; draft) | no |
 
-The last seven are the Small steps pipeline's (section C2); their defaults are a starting point for the bench's ladder, not a measured floor. The docs finder and reader run only when a pipeline turns the `docs_reader` tool on (`agents/code_tools.py`, `agents/docs_reader.py`'s `ReferenceDesk`), in either pipeline and at the same three moments, a few calls a build: at the start for the whole question, once a failed round for what went wrong, and for an author's question. The finder reads the cheat-sheets' index, never a sheet; a reader reads one part of one sheet, never the index. In ours they take the Reference picker's place and `ask_docs` takes `read_reference_file`'s; in Small steps they replace the sheets fixed by each job. The `examples_reader` tool, on its own switch, makes the solved examples one more shelf of the same desk, in the same index as the cheat-sheets (one finder call names pages and examples together, up to five), read at the same three moments, from a catalog code tagged (`agents/examples_catalog.py`, built by `tools/build_examples_catalog.py` from STACK's library in `STACK_SOURCE_DIR`). Since 2026-11-05 the catalog is the library's seven exemplary or tested collections (2,479 questions, Doc-Examples left out), and the finder never sees all of it: code shortlists at most 15 per lookup (`agents/examples_search.py`: the plan's goal, plus the failure or the author's question, by rarity-weighted words and Maxima functions), and STACK's feature examples and templates are always in; a quote from an example is widened by code to its whole unit (a variables block, a PRT node, an input, a test case, a CASText block or paragraph), and Small steps reads examples with their variables as rows (`fields_as_steps`). Both pipelines' files turn both tools on (2026-11-04; ours after the measure on the varied set: 20 of 20 against 17 of 20 with the Reference picker, at about 40% less estimated cost); the Retriever stays in ours' agents for a pipeline that turns `docs_reader` off.
+The five plan agents are Small steps' Planner's (section B2; the bench measures them on GLM-5.3 Flash, the Small steps loops' model). The seven before them are the Small steps pipeline's (section C2); their defaults are a starting point for the bench's ladder, not a measured floor. The docs finder and reader run only when a pipeline turns the `docs_reader` tool on (`agents/code_tools.py`, `agents/docs_reader.py`'s `ReferenceDesk`), in either pipeline and at the same three moments, a few calls a build: at the start for the whole question, once a failed round for what went wrong, and for an author's question. The finder reads the cheat-sheets' index, never a sheet; a reader reads one part of one sheet, never the index. In ours they take the Reference picker's place and `ask_docs` takes `read_reference_file`'s; in Small steps they replace the sheets fixed by each job. The `examples_reader` tool, on its own switch, makes the solved examples one more shelf of the same desk, in the same index as the cheat-sheets (one finder call names pages and examples together, up to five), read at the same three moments, from a catalog code tagged (`agents/examples_catalog.py`, built by `tools/build_examples_catalog.py` from STACK's library in `STACK_SOURCE_DIR`). Since 2026-11-05 the catalog is the library's seven exemplary or tested collections (2,479 questions, Doc-Examples left out), and the finder never sees all of it: code shortlists at most 15 per lookup (`agents/examples_search.py`: the plan's goal, plus the failure or the author's question, by rarity-weighted words and Maxima functions), and STACK's feature examples and templates are always in; a quote from an example is widened by code to its whole unit (a variables block, a PRT node, an input, a test case, a CASText block or paragraph), and Small steps reads examples with their variables as rows (`fields_as_steps`). Both pipelines' files turn both tools on (2026-11-04; ours after the measure on the varied set: 20 of 20 against 17 of 20 with the Reference picker, at about 40% less estimated cost); the Retriever stays in ours' agents for a pipeline that turns `docs_reader` off.
 
 With only an xAI key the set is `XAI_ONLY`: Grok 4.6 (the orchestrator too), and Grok 4.20 non-reasoning for the Reference picker and the Typical student (`recommended_for_keys()`).
 

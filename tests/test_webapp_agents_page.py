@@ -23,7 +23,8 @@ def _planner(client):
 def test_the_page_lists_every_assistant_part_by_part(tmp_path, bank):
     agents = _client(tmp_path, bank).get("/api/agents").json()["agents"]
     assert [a["agent"] for a in agents] == ["concierge", "orchestrator", "planner", "retriever", "author", "breaker", "student",
-                                           "variants", "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader"]
+                                           "variants", "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader",
+                                           "plan_router", "plan_listener", "plan_drafter", "plan_voice", "plan_reader"]
     planner = next(a for a in agents if a["agent"] == "planner")
     assert planner["name"] == "Planner" and planner["placeholders"] == {"cheat_sheet_list": "the names of the STACK reference sheets"}
     # The parts are the files, in order, with the app's own text; nobody has a copy yet.

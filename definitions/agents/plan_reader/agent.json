@@ -1,0 +1,12 @@
+{
+  "title": "Plan reader",
+  "role": "writes, once, in its own words, the plan a finished question would have had, for the plan library (Small steps' Planner)",
+  "order": 19,
+  "default": {"model": "claude-haiku-5-5", "effort": "low"},
+  "xai_only": {"model": "grok-4.20-0309-non-reasoning", "effort": "low"},
+  "can_switch_off": false,
+  "placeholders": {},
+  "hands_to": [
+    {"to": "plan_drafter", "what": "plans of similar questions, as ideas"}
+  ]
+}

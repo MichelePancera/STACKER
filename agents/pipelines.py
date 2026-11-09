@@ -73,6 +73,25 @@ BUILD_BLOCKS = {
 }
 
 
+# The blocks that plan a question with the person, before it is built (2026-11-05): ours, the Planner as one
+# assistant; and Small steps' Planner, code leading the conversation over the plan's form with small calls
+# (agents/small_planner.py, docs/small_steps_planner.md). Same kinds of settings as the build blocks.
+PLAN_BLOCKS = {
+    "planner": {
+        # Similar questions the Planner can ask for, from the plan library (agents/similar_questions.py); 0: none.
+        "similar_questions": ("int", 3),
+    },
+    "small_planner": {
+        # A reply that doesn't read is sent back this many times, free.
+        "format_retries": ("int", 2),
+        # Similar questions offered to the person, at the start and once the plan is clear.
+        "proposals": ("int", 3),
+        # Similar plans each drafting call is shown, as ideas.
+        "examples": ("int", 2),
+    },
+}
+
+
 class PipelineProblem(ValueError):
     """A pipeline file that can't be used as it is; the message says which file and why."""
 
@@ -92,6 +111,10 @@ class Pipeline:
     # Who passes what to whom beyond the assistants' own `hands_to` (agent.json): the wiring
     # this pipeline adds, as (from, to, what). Ours adds none; Small steps adds Planner -> Maxima.
     extra_arrows: tuple = ()
+    # How the question is planned: a key of PLAN_BLOCKS ("planner", ours, when the file names none), and
+    # that block's settings, defaults filled in.
+    plan_block: str = "planner"
+    plan_settings: dict = field(default_factory=dict)
 
     def setting(self, name: str):
         return self.settings[name]
@@ -107,9 +130,9 @@ def my_pipelines_dir() -> str:
     return os.environ.get(MY_PIPELINES_ENV) or os.path.join(_PROJECT_ROOT, "my_pipelines")
 
 
-def _settings(block: str, given: dict, path: str) -> dict:
-    """The block's settings: each one given, checked, or its default."""
-    spec = BUILD_BLOCKS[block]
+def _settings(block: str, given: dict, path: str, blocks: Optional[dict] = None) -> dict:
+    """The block's settings (a build block's, or a plan block's with `blocks`): each one given, checked, or its default."""
+    spec = (BUILD_BLOCKS if blocks is None else blocks)[block]
     unknown = sorted(set(given) - set(spec))
     if unknown:
         known = ", ".join(sorted(spec)) or "none"
@@ -177,6 +200,14 @@ def _read(name: str, path: str, ours: bool) -> Pipeline:
     left_out = sorted(needed - set(agents))
     if left_out:
         raise PipelineProblem(f"{path}: the {block!r} block needs {', '.join(map(repr, left_out))} in agents")
+    plan = data.get("plan") or {"block": "planner"}
+    plan_block = plan.get("block") if isinstance(plan, dict) else None
+    if plan_block not in PLAN_BLOCKS:
+        raise PipelineProblem(f"{path}: plan.block is one of {', '.join(PLAN_BLOCKS)}, not {plan_block!r}")
+    plan_settings = _settings(plan_block, {k: v for k, v in plan.items() if k != "block"}, path, PLAN_BLOCKS)
+    left_out = sorted(set(block_agents(plan_block)) - set(agents))
+    if left_out:
+        raise PipelineProblem(f"{path}: the {plan_block!r} plan block needs {', '.join(map(repr, left_out))} in agents")
     extra = []
     for arrow in data.get("arrows") or []:
         ends = (arrow.get("from"), arrow.get("to")) if isinstance(arrow, dict) else (None, None)
@@ -186,7 +217,7 @@ def _read(name: str, path: str, ours: bool) -> Pipeline:
     return Pipeline(
         name=name, title=str(data["title"]), description=str(data.get("description", "")),
         agents=tuple(dict.fromkeys(agents)), block=block, settings=settings,
-        ours=ours, path=path, extra_arrows=tuple(extra),
+        ours=ours, path=path, extra_arrows=tuple(extra), plan_block=plan_block, plan_settings=plan_settings,
     )
 
 
@@ -203,7 +234,9 @@ def arrows(pipeline: Pipeline) -> list:
 def block_agents(block: str) -> tuple:
     """The assistants a block calls (the planning and review around it are the pipeline's own)."""
     return {"author": ("retriever", "author"),
-            "small_steps": ("maxima", "writer", "solver", "diagnostician")}.get(block, ())
+            "small_steps": ("maxima", "writer", "solver", "diagnostician"),
+            "planner": ("planner",),
+            "small_planner": ("plan_router", "plan_listener", "plan_drafter", "plan_voice")}.get(block, ())
 
 
 def _folder(folder: str, ours: bool) -> dict:
