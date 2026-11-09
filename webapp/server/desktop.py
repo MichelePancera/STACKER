@@ -270,6 +270,8 @@ def create_desktop_app(data_dir: str, key: str, port: int, pages_dir: str = DEFA
     os.environ["MATERIALS_DIR"] = os.path.join(data_dir, "materials")
     # The person's own rules (agents/rules.py: the "My rules" layer), there too.
     os.environ["MY_RULES_FILE"] = os.path.join(data_dir, "my_rules.md")
+    # And their Moodles' import pages (agents/moodle_sites.py, Settings › Moodle).
+    os.environ["MOODLES_FILE"] = os.path.join(data_dir, "moodles.json")
     # And their own copies of the assistants' instructions (agents/definitions.py, the Agents page).
     os.environ["MY_AGENTS_DIR"] = os.path.join(data_dir, "my_agents")
     # And the pipelines they make (agents/pipelines.py).

@@ -47,3 +47,11 @@
   .settings-nav { position: static; flex-direction: row; flex-wrap: wrap; }
   .settings-nav__group { flex-direction: row; flex-wrap: wrap; align-items: center; }
 }
+
+/* Settings › Moodle: the person's Moodles, a name and an import page each (pages/SettingsPage.tsx). */
+.set-moodles { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.set-moodle { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; padding: var(--s2); border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface); }
+.set-moodle__fields { display: flex; gap: var(--s2); flex: 1 1 32rem; min-width: 0; flex-wrap: wrap; }
+.set-moodle__name { flex: 0 1 14rem; min-width: 10rem; }
+.set-moodle__fields .grow { flex: 1 1 18rem; min-width: 0; }
+.set-moodle__acts { flex: none; }

@@ -70,6 +70,7 @@ import tempfile
 import threading
 import time
 from types import SimpleNamespace
+from typing import Optional
 from xml.etree import ElementTree
 
 from pydantic import BaseModel
@@ -1097,6 +1098,8 @@ def _isolate(folder: str, banks: list):
     os.environ["MATERIALS_DIR"] = os.path.join(folder, "materials")
     # The person's own rules (agents/rules.py), likewise.
     os.environ["MY_RULES_FILE"] = os.path.join(folder, "my_rules.md")
+    # Its Moodles too: the developer's own moodles.json never shows here (agents/moodle_sites.py).
+    os.environ["MOODLES_FILE"] = os.path.join(folder, "moodles.json")
     # And their own copies of the assistants' instructions (agents/definitions.py).
     os.environ["MY_AGENTS_DIR"] = os.path.join(folder, "my_agents")
     os.environ["MY_PIPELINES_DIR"] = os.path.join(folder, "my_pipelines")
@@ -1111,9 +1114,13 @@ NEW_QUESTION_PACE_SECONDS = 0.15
 
 
 class StandinMoodleBody(BaseModel):
-    """The stand-in's own switch for the Moodle import page: a URL sets it, "" unsets it."""
+    """
+    The stand-in's own switch for the Moodle import pages: a URL sets the one page, "" unsets it;
+    `moodles` ([{name, import_url}]) sets several instead, as Settings › Moodle saves them.
+    """
 
     import_url: str = ""
+    moodles: Optional[list[dict]] = None
 
 
 def create_standin_app(folder: str, stack_down: bool = False, stream_seconds: float = 300.0,
@@ -1185,8 +1192,13 @@ def create_standin_app(folder: str, stack_down: bool = False, stream_seconds: fl
         The stand-in's own Settings › Moodle (the stand-in isn't the desktop app, which has the
         real one): the import page set or unset, so a browser check sees both states in one run.
         """
+        from agents import moodle_sites
+        if body.moodles is not None:
+            moodle_sites.save_moodles(body.moodles)
+        elif os.path.exists(moodle_sites.moodles_path()):
+            os.remove(moodle_sites.moodles_path())   # back to the one page below
         os.environ["MOODLE_IMPORT_URL"] = body.import_url.strip()
-        return {"import_url": body.import_url.strip() or None}
+        return {"import_url": moodle_sites.first_import_url()}
 
     return app
 

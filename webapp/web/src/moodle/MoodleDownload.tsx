@@ -16,7 +16,7 @@
  */
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { api, ApiError, desktopBridge, moodleApi, type MoodleView, type Section } from "../api";
+import { api, ApiError, desktopBridge, moodleApi, type MoodleSite, type MoodleView, type Section } from "../api";
 import { verbLabel } from "../components/nextActions";
 import { Button, Dialog, Icon } from "../components/ui";
 import { hrefFor } from "../shell/pages";
@@ -36,8 +36,21 @@ export function readMoodleView(): Promise<MoodleView> {
   }
   return moodleView;
 }
-/* Settings › Moodle changed the import page: the next dialog reads it again. */
+/* Settings › Moodle changed the import pages: the next dialog reads them again. */
 export function forgetMoodleView(): void { moodleView = null; }
+
+/* The person's Moodles, the first used first (an older server sends only the one import page). */
+export function moodlesOf(view: MoodleView | null): MoodleSite[] {
+  if (!view) return [];
+  return view.moodles ?? (view.import_url ? [{ name: "", import_url: view.import_url }] : []);
+}
+
+/* An import page, in the person's browser (the desktop app opens it outside itself). */
+export function openImportPage(url: string): void {
+  const bridge = desktopBridge();
+  if (bridge.openExternal) void bridge.openExternal(url);
+  else window.open(url, "_blank", "noreferrer");
+}
 
 async function fetchFile(target: MoodleTarget): Promise<string> {
   switch (target.kind) {
@@ -104,8 +117,17 @@ function AfterDownload({ file, target, onClose }: { file: string; target: Moodle
   const [view, setView] = useState<MoodleView | null>(null);
   const [steps, setSteps] = useState<{ busy: boolean; problem: string; file: string }>({ busy: false, problem: "", file: "" });
   useEffect(() => { readMoodleView().then(setView); }, []);
-  const importLink = view?.import_url ? <ImportLink url={view.import_url} filled={target.kind !== "quiz"} /> : null;
-  const setIt = !view?.import_url && view?.can_set
+  const moodles = moodlesOf(view);
+  // One Moodle: its link, as before. Several: a link each, by name, the first filled (Michele, 2026-11-09).
+  const importLink = moodles.length === 1 ? <ImportLink url={moodles[0].import_url} filled={target.kind !== "quiz"} />
+    : moodles.length > 1 ? (
+      <div className="btn-group moodle-pages" role="group" aria-label="Your Moodles' import pages">
+        {moodles.map((m, i) => <ImportLink key={m.import_url + i} url={m.import_url} name={m.name}
+          filled={i === 0 && target.kind !== "quiz"} small={target.kind === "quiz"} />)}
+      </div>
+    ) : null;
+  const several = moodles.length > 1;
+  const setIt = !moodles.length && view?.can_set
     ? <Link className="btn btn--sm" to={hrefFor("settings", { section: "moodle" })} onClick={onClose}>{verbLabel("set_import_page")}</Link>
     : null;
   if (target.kind === "quiz") {
@@ -140,21 +162,22 @@ function AfterDownload({ file, target, onClose }: { file: string; target: Moodle
   }
   return (
     <Dialog title={`Downloaded ${file}`} onClose={onClose}
-      foot={<>{importLink ? null : setIt}<Button kind={importLink ? "quiet" : "primary"} onClick={onClose}>Close</Button>{importLink}</>}>
+      foot={<>{importLink ? null : setIt}<Button kind={importLink ? "quiet" : "primary"} onClick={onClose}>Close</Button>{several ? null : importLink}</>}>
       <p>In Moodle: <b>Question bank › Import › Moodle XML</b>, then this file.</p>
+      {several ? <div className="stack-s"><p className="muted small">Open the import page of the course it is for:</p>{importLink}</div> : null}
     </Dialog>
   );
 }
 
-/* The person's own import page, in their browser (the desktop app opens it outside itself). */
-function ImportLink({ url, filled }: { url: string; filled: boolean }) {
+/* The person's own import page, in their browser (the desktop app opens it outside itself); named when they have several. */
+function ImportLink({ url, filled, name, small }: { url: string; filled: boolean; name?: string; small?: boolean }) {
   const open = (e: React.MouseEvent) => {
     const bridge = desktopBridge();
     if (bridge.openExternal) { e.preventDefault(); bridge.openExternal(url); }
   };
   return (
-    <a className={filled ? "btn btn--primary" : "btn btn--sm"} href={url} target="_blank" rel="noreferrer" onClick={open}>
-      <span>{verbLabel("open_import_page")}</span><span className="sr-only"> (opens in your browser)</span>
+    <a className={filled ? (small ? "btn btn--primary btn--sm" : "btn btn--primary") : "btn btn--sm"} href={url} target="_blank" rel="noreferrer" onClick={open}>
+      <span>{name ? `${name} ↗` : verbLabel("open_import_page")}</span><span className="sr-only"> (opens {name ? `${name}'s import page ` : ""}in your browser)</span>
     </a>
   );
 }

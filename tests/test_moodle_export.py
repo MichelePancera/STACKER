@@ -86,7 +86,7 @@ def test_it_works_with_no_moodle_configured(tmp_path, monkeypatch):
     export = MoodleExport(file_path=str(tmp_path / "roots.xml"), import_url=None)
     text = describe_export(export)
     assert "roots.xml" in text
-    assert "MOODLE_IMPORT_URL" in text      # tells them how to get the link next time
+    assert "Settings › Moodle" in text      # tells them how to get the link next time
 
 
 def test_a_configured_url_is_handed_straight_to_the_user(tmp_path):

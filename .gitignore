@@ -4,6 +4,7 @@
 # Local, machine-specific list of question banks (agents/question_banks.py)
 # — real entries are absolute local paths, same reasoning as .env itself
 question_banks.json
+moodles.json
 
 # Python
 __pycache__/
@@ -23,6 +24,11 @@ experiments/api_check_log.csv
 experiments/pipeline_usage_log.csv
 experiments/pipeline_usage_journal.csv
 experiments/usage_log.csv
+# The journal's set-aside copies and backups (log 2026-10-14, 2026-10-22), and the
+# exchange-rate cache of the euro cap removed on 2026-11-01: local, like the logs
+experiments/pipeline_usage_journal_until_*.csv
+experiments/pipeline_usage_journal.csv.bak-*
+experiments/exchange_rate.json
 # Each browser tab's own log (agents/session.py's session_log_path, 2026-10-02)
 experiments/ui_sessions/
 # The dev web server's chat conversations (webapp/server/conversations.py, issue #6): private messages

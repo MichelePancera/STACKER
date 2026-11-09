@@ -113,6 +113,7 @@ from webapp.server.foundations import LOCAL_ACCOUNT_ID, Account, Directory, Thin
 from webapp.server.plan_routes import plan_routes
 from webapp.server.bank_admin_routes import bank_admin_routes
 from webapp.server.moodle_routes import moodle_routes
+from webapp.server.overview_routes import overview_routes
 from webapp.server.requests_routes import requests_routes
 from webapp.server.settings import AGENT_ROLES
 from webapp.server.preview import (PRELOAD_LIMIT, StackApiUpstream, WidgetPages, from_this_machine, preview_routes,
@@ -1667,6 +1668,10 @@ def create_app(
     # --- Moodle: questions downloaded for import, and the import page (webapp/server/moodle_routes.py) ---
 
     app.include_router(moodle_routes(guard, _browser))
+
+    # --- a bank's Overview: its description, activity and people (webapp/server/overview_routes.py) ---
+
+    app.include_router(overview_routes(guard))
 
     # --- the chat panel's conversations (webapp/server/conversations.py) ---
 

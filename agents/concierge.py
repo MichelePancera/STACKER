@@ -84,7 +84,7 @@ from agents.assistant_switch import SWITCH_ASSISTANT, execute_switch_assistant, 
 from agents.rules import RULE_TOOL_NAMES, execute_rule_tool, read_rules_tool, remember_rule_tool, with_rules
 from agents.issue_context import readable_text
 from agents.materials import MATERIAL_TOOL_NAMES, READ_MATERIAL_TOOL, SEARCH_MATERIALS_TOOL, execute_material_tool
-from agents.moodle_export import describe_export, export_for_moodle, moodle_import_url
+from agents.moodle_export import describe_export, export_for_moodle, import_pages_words
 from agents.progress_log import emit
 from agents.question_bank import (
     branch_exists_on_origin, create_repo_branch, fetch_bank, delete_repo_branch, delete_repo_file, list_open_issues, list_question_files,
@@ -334,7 +334,7 @@ def _quiz_tool(tool_name: str, tool_input: dict, bank: BankInfo) -> str:
             note = " This quiz is only in its open draft, so that is what was exported."
         export = quizzes.export_quiz(quiz, bank_root=root, layout=layout, ref=ref)
         xml_path, steps_path = quizzes.write_quiz_export(export)
-        link = moodle_import_url()
+        link = import_pages_words()   # every Moodle the person set: which course is theirs to pick
         return (f"Saved {xml_path} (the questions) and {steps_path} (the steps to build the quiz in Moodle by "
                 f"hand).{note} " + (f"Import the questions at {link}. " if link else "")
                 + "Pass this on: the import and the building are the user's to do; nothing is in Moodle yet.")

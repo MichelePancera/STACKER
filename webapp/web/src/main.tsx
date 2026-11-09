@@ -12,6 +12,7 @@ import "./styles/editor.css";
 import "./styles/app.css";
 import "./styles/settings.css";
 // One stylesheet per place's pages (docs/ui_restructure.md 8.2: no two slices edit one file).
+import "./styles/overview.css";
 import "./styles/questions.css";
 import "./styles/road.css";
 import "./styles/todo.css";

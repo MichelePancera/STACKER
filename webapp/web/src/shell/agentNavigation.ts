@@ -48,6 +48,7 @@ export function addressFor(target: PageTarget, bank: string | null, sitting: str
   const b = target.bank_name || bank;
   const path = target.relative_path;
   switch (target.page) {
+    case "overview": return b ? hrefFor("overview", { bank: b }) : null;
     case "questions": return b ? hrefFor("questions", { bank: b }, { q: target.search }) : null;
     case "question": return b && path ? hrefFor("question", { bank: b, path }, { v: target.version }) : null;
     case "editor": return b && path ? hrefFor("editor", { bank: b, path }, { v: target.version }) : null;

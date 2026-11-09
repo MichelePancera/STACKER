@@ -89,6 +89,16 @@ export interface Bank {
   destination?: string;
 }
 
+/* A bank's Overview (GET /api/banks/{bank}/overview; agents/bank_overview.py). */
+export interface BankActivity {
+  since: string;                          // the first day `days` covers, "YYYY-MM-DD"
+  days: Record<string, number>;           // a day with changes -> how many (a day not listed had none)
+  people: { name: string; changes: number }[];
+  recent: { date: string; author: string; subject: string }[];
+  started: string | null;                 // the bank's first commit
+}
+export interface BankOverview { description: string; web_address: string | null; activity: BankActivity }
+
 export interface QuestionItem {
   path: string;
   title: string;
@@ -460,6 +470,9 @@ const clientId = () => `${Date.now().toString(36)}-${(commandCount++).toString(3
 
 export const api = {
   banks: () => call<{ banks: Bank[] }>("GET", "/api/banks"),
+  overview: (bank: string) => call<BankOverview>("GET", `/api/banks/${encodeURIComponent(bank)}/overview`),
+  saveDescription: (bank: string, text: string, openedAs: string) =>
+    call<BankOverview>("PUT", `/api/banks/${encodeURIComponent(bank)}/description`, { text, opened_as: openedAs }),
   questions: (bank: string) => call<{ questions: QuestionItem[] }>("GET", `/api/banks/${encodeURIComponent(bank)}/questions`),
   versions: (bank: string, path: string) =>
     call<{ versions: Version[] }>("GET", `/api/banks/${encodeURIComponent(bank)}/versions?path=${encodeURIComponent(path)}`),
@@ -627,7 +640,7 @@ export interface ChatConversationItem {
 export type HistoryEvent = EventItem & { sitting: string };
 
 /* What is on screen, as the page tells the server (free: nothing goes to an agent until the next message). */
-export type ScreenPage = "home" | "bank" | "question" | "editor" | "plan" | "ai" | "new" | "requests" | "request" | "drafts"
+export type ScreenPage = "home" | "overview" | "bank" | "question" | "editor" | "plan" | "ai" | "new" | "requests" | "request" | "drafts"
   | "materials" | "rules" | "agents" | "pipeline" | "settings" | "quizzes" | "quiz" | "batch" | "other";
 export interface Screen {
   page: ScreenPage;
@@ -777,7 +790,9 @@ export const workApi = {
 export type MoodleExport = { paths: string[]; branch?: string } | { category: string; branch?: string };
 
 /* The import page's link (Settings › Moodle), and whether it can be set on this computer (desktop only). */
-export interface MoodleView { import_url: string | null; can_set: boolean }
+/* One of the person's Moodles: a name and its course's import page (agents/moodle_sites.py). */
+export interface MoodleSite { name: string; import_url: string }
+export interface MoodleView { import_url: string | null; moodles?: MoodleSite[]; can_set: boolean }
 
 export const moodleApi = {
   view: () => call<MoodleView>("GET", "/api/moodle"),
@@ -877,7 +892,7 @@ export interface SettingsView {
   banks: { name: string; path: string; layout: string; default: boolean }[];
   banks_problem: string | null;   // the list of banks exists but can't be read: nothing is saved over it
   stack: { url: string; idems_url: string; is_idems: boolean; edinburgh_url: string; is_edinburgh: boolean };
-  moodle: { import_url: string };
+  moodle: { import_url: string; moodles: MoodleSite[] };
   /* A batch's limits (agents/batch.py): questions at once, and a new batch's spending cap in euros,
      checked at the ECB's dollars-per-euro rate ("none": never read, a euro counts as a dollar). */
   batches: { max_runs: number; default_max_runs: number };
@@ -938,6 +953,7 @@ export const settingsApi = {
   setReporting: (issues: string, upstream: string, fixes: string, repo: string) =>
     call<{ issues: string; upstream: string; fixes: string; repo: string }>("PUT", "/api/settings/reporting", { issues, upstream, fixes, repo }),
   setMoodle: (importUrl: string) => call<{ import_url: string }>("PUT", "/api/settings/moodle", { import_url: importUrl }),
+  setMoodles: (moodles: MoodleSite[]) => call<{ moodles: MoodleSite[] }>("PUT", "/api/settings/moodles", { moodles }),
   setBatches: (maxRuns: number) => call<{ max_runs: number }>("PUT", "/api/settings/batches", { max_runs: maxRuns }),
   /* The Pipeline page's Use this one (2026-11-09): the pipeline new conversations use. */
   setPipeline: (name: string) => call<{ name: string }>("PUT", "/api/settings/pipeline", { name }),

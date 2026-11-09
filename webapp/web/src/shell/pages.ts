@@ -293,20 +293,6 @@ export function navFor(placeId: string, bank: string | null): string | null {
   return plain ?? null;
 }
 
-/*
- * Where the bank switcher goes, to stay in the same place (Issues in one bank -> Issues in
- * the other): the same page when it is a place's own page or an area's tab, else the place's
- * own page. null: the page is outside a bank (Pipeline, Settings), so the address stays.
- */
-export function addressInBank(pathname: string, search: string, bank: string): string | null {
-  const at = pageAt(pathname, search);
-  if (!at || !at.page.path.includes(":bank")) return null;
-  const place = placeById(at.page.place);
-  const keep = !!areaOf(at.page.id) || place?.home === at.page.id;
-  const id = keep ? at.page.id : place && needsBank(place.home) ? place.home : "questions";
-  return hrefFor(id, { bank });
-}
-
 /* The bank the address is in, from the page list's ":bank" (null outside a bank). */
 export function bankOf(pathname: string): string | null {
   return pageAt(pathname)?.params.bank ?? null;

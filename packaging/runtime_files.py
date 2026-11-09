@@ -38,6 +38,7 @@ NOT_BUNDLED = {
     "bank_tools": "the checker the hook runs is bundled as a module of the server program (packaging/entry.py)",
     "moodle_exports": "files for Moodle; the app moves them to the person's folder (desktop.py)",
     "my_rules.md": "a developer's own rules; the app keeps the person's in their folder (desktop.py)",
+    "moodles.json": "a developer's own Moodles; the app keeps the person's in their folder (desktop.py, MOODLES_FILE)",
     "my_agents": "a developer's own copies of the agents' instructions; the app keeps the person's in their folder (desktop.py)",
     "my_pipelines": "a developer's own pipelines; the app keeps the person's in their folder (desktop.py)",
     "my_reference": "a developer's own reference pages; the app keeps the person's in their folder (desktop.py)",

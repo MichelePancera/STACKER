@@ -1,5 +1,5 @@
 ---
-description: Settings, in the desktop app, holds your AI keys, banks, GitHub sign-in, Moodle import page, display and language, the STACK server, reports, the question defaults and this computer's details.
+description: Settings, in the desktop app, holds your AI keys, banks, GitHub sign-in, your Moodles' import pages, display and language, the STACK server, reports, the question defaults and this computer's details.
 page: settings
 ---
 # Settings
@@ -40,7 +40,7 @@ Signed in, it shows your GitHub name, and **Sign out on this computer** (git and
 
 ### Moodle
 
-**Your Moodle import page** (optional): the address of the Import page of your course's question bank in Moodle, then **Save**. The app never connects to [Moodle](../glossary.md#moodle). This link is offered as **Open your import page ↗** after every **Download for Moodle**, and in the **Download for Moodle** menu on [Questions](questions.md). Without it, those places offer **Set your import page**, which opens this section.
+**Your Moodles** (optional): each Moodle you import into, with a name ("Trieste", "Test site") and the address of the Import page of a course's question bank in that Moodle. **Add a Moodle** adds one, **Remove** takes one away, **Use first** puts one at the top (the one an assistant links to), and **Save** keeps the list. A Moodle with no name is named after its site. The app never connects to [Moodle](../glossary.md#moodle). These links are offered after every **Download for Moodle** (as **Open your import page ↗** with one Moodle, or each by its name with several), and in the **Download for Moodle** menu on [Questions](questions.md) and the [Overview](overview.md). Without any, those places offer **Set your import page**, which opens this section.
 
 ## Yours
 

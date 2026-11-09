@@ -7,7 +7,7 @@ The app never connects to [Moodle](../glossary.md#moodle) and holds no Moodle pa
 
 ## A file to import
 
-**Download for Moodle** makes a file Moodle's question import reads: one question, the questions you ticked, a category or the whole bank. **Open your import page ↗** opens your own Moodle's import page, once you have set its address in **Settings › Moodle**. There you choose the file and Moodle imports it.
+**Download for Moodle** makes a file Moodle's question import reads: one question, the questions you ticked, a category or the whole bank. **Open your import page ↗** opens your own Moodle's import page, once you have set its address in **Settings › Moodle**. If you import into several Moodles, or several courses, set each there: each import page is then offered by its name. There you choose the file and Moodle imports it.
 
 - A download holds the bank's own version of each question. Drafts not in the bank yet aren't in it.
 - Every question is stored with every setting written out, so Moodle's import never fills a gap with its own default.

@@ -26,11 +26,14 @@ SHOW_PAGE = "show_page"
 
 # Every page an agent can open, with what it needs. Each one has its address in
 # webapp/web/src/shell/agentNavigation.ts (tests/test_show_page_tool.py checks the two agree).
-# Each says where it sits in the app's top bar (Questions, In progress, Issues, Moodle, Assistants,
-# Settings: the UI restructure of 2026-10-30; To do split in two and the Moodle place taken away on 2026-11-09), so the assistants use the person's words for the places;
+# Each says where it sits in the app's top bar (Overview, Questions, In progress, Issues, Assistants,
+# Settings: the UI restructure of 2026-10-30; To do split in two, the Moodle place taken away and
+# Overview added on 2026-11-09), so the assistants use the person's words for the places;
 # tests/test_show_page_descriptions.py checks each names its page's place.
 # Agent-facing wording: DRAFT for Michele (applied 2026-10-30 on his yes, reviewed afterwards).
 PAGES = {
+    "overview": "a bank's Overview, opened by the bank's name in the top bar: its description (editable), its questions per "
+                "category, its activity over the year, who works on it, its latest changes",
     "questions": "a bank's Questions page: its list of questions, and Download for Moodle for all or one category "
                  "(search: words to search for)",
     "question": "one question under Questions, with its preview (relative_path; version: Moodle's number, "
@@ -103,7 +106,7 @@ def show_page_tool(bank_property: Optional[dict] = None) -> dict:
 # What the answer (and the chat's "Showing …" line) calls a place or one of its tabs, in the top
 # bar's words (the UI restructure, 2026-10-30). DRAFT for Michele, as PAGES above.
 _PLACE_WORDS = {
-    "questions": "the Questions page", "drafts": "the In progress page", "requests": "the Issues page",
+    "overview": "the Overview page", "questions": "the Questions page", "drafts": "the In progress page", "requests": "the Issues page",
     "quizzes": "the Quizzes page", "rules": "Assistants › Rules", "documentation": "Assistants › Reference pages",
     "pipeline": "the Assistants page",
 }

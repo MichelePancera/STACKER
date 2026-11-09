@@ -21,6 +21,8 @@
   },
 
   "places": [
+    { "id": "overview", "label": "Overview", "order": 0, "side": "work", "home": "overview",
+      "description": "Your bank at a glance: what it is for (its description, which you can edit), how many questions in each category, its activity over the year, who works on it and its latest changes. Choosing a bank, or its name in the top bar, opens it." },
     { "id": "questions", "label": "Questions", "order": 1, "side": "work", "home": "questions",
       "description": "Your bank: write, check and change questions; Download for Moodle gives a file to import in your course (the app never connects to Moodle itself), and its quizzes." },
     { "id": "in_progress", "label": "In progress", "order": 2, "side": "work", "home": "drafts",
@@ -65,7 +67,9 @@
     { "id": "home", "path": "/", "place": null, "level": "unlisted", "label": "Questions", "parent": null,
       "screen": "home" },
 
-    { "id": "questions", "path": "/banks/:bank", "place": "questions", "level": "basic", "label": "Questions", "parent": null,
+    { "id": "overview", "path": "/banks/:bank", "place": "overview", "level": "basic", "label": "Overview", "parent": null,
+      "screen": "overview", "agent": "overview" },
+    { "id": "questions", "path": "/banks/:bank/questions", "place": "questions", "level": "basic", "label": "Questions", "parent": null,
       "screen": "bank", "agent": "questions" },
     { "id": "question", "path": "/banks/:bank/questions/*", "place": "questions", "level": "basic", "label": "Question", "parent": "questions",
       "screen": "question", "agent": "question" },

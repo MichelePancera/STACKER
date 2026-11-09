@@ -2,9 +2,10 @@
 Moodle, the routes (the UI restructure, 2026-10-30, docs/ui_restructure.md
 §8.4): getting questions into the person's Moodle course, by download.
 
-- GET /api/moodle: the person's Moodle import page (Settings › Moodle,
-  MOODLE_IMPORT_URL), or null when none is set, and whether it can be set
-  here (only the desktop app has Settings).
+- GET /api/moodle: the person's Moodles, each a name and its import page
+  (Settings › Moodle, agents/moodle_sites.py; several since 2026-11-09), the
+  first one's page as `import_url` (null when none is set), and whether they
+  can be set here (only the desktop app has Settings).
 - POST /api/banks/{bank}/moodle-export: ticked questions, a category or the
   whole bank as ONE Moodle XML file the browser downloads (one name for the
   act everywhere: Download for Moodle). The bank's categories are kept and
@@ -24,6 +25,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from agents import question_bank
+from agents import moodle_sites
 from agents.moodle_export import (bank_export, bank_export_file_name, category_text_of, moodle_import_url,
                                   plain_file_name)
 
@@ -53,11 +55,14 @@ def moodle_routes(guard: Callable, browser_for: Callable) -> APIRouter:
     @router.get("/api/moodle")
     def moodle(request: Request, allowed=Depends(guard("account.read", "workspace"))):
         """
-        The import page the Download for Moodle dialog links to (None when
-        none is set), and `can_set`: whether this app can set it (the desktop
-        app's Settings › Moodle); elsewhere the dialog shows only the plain line.
+        The Moodles whose import pages the Download for Moodle menu and dialog
+        link to (`moodles`, the first used first; `import_url` the first one's,
+        None when none is set), and `can_set`: whether this app can set them
+        (the desktop app's Settings › Moodle); elsewhere the dialog shows only
+        the plain line.
         """
-        return {"import_url": moodle_import_url(),
+        url = moodle_import_url()   # loads .env first, so a developer's MOODLE_IMPORT_URL counts
+        return {"import_url": url, "moodles": moodle_sites.list_moodles(),
                 "can_set": getattr(request.app.state, "desktop_settings", None) is not None}
 
     @router.post("/api/banks/{bank_name}/moodle-export")

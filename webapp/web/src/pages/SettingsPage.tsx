@@ -12,7 +12,7 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { ApiError, settingsApi, type SettingsView } from "../api";
+import { ApiError, settingsApi, type MoodleSite, type SettingsView } from "../api";
 import { useBanks } from "../bankData";
 import { BackLink, Button, Dialog, EmptyState, ErrorCard, Icon, useToast } from "../components/ui";
 import { PREVIEW_LANGUAGE_KEY } from "../preview/previewMemory";
@@ -75,7 +75,7 @@ export function SettingsPage() {
 
   return (
     <div className="page">
-      <BackLink to="/" label="Questions" />
+      <BackLink to="/" label="Overview" />
       <div className="settings">
         <nav className="settings-nav" aria-label="Settings sections">
           {GROUPS.map(([group, name]) => {
@@ -348,38 +348,86 @@ function Reports({ view }: { view: SettingsView }) {
 }
 
 /*
- * Moodle's import page: the one link this app keeps for Moodle (it never connects to Moodle
- * itself, CLAUDE.md "No Moodle connection"). Said here where the link shows, so a person knows
- * what setting it changes (docs/ui_restructure.md 2.4 P19): after every Download for Moodle
- * (moodle/MoodleDownload.tsx, from GET /api/moodle) and in Questions' Download for Moodle menu.
+ * Your Moodles: each a name and its course's import page, the only thing this app keeps for
+ * Moodle (it never connects to Moodle itself, CLAUDE.md "No Moodle connection"). Several since
+ * 2026-11-09 (Michele: "we should be able to set up multiple moodles, not just one"): a school's
+ * and a university's, or two courses. The first is used first (an assistant's single link); every
+ * Download for Moodle offers them all. Said here where the links show, so a person knows what this
+ * setting changes (docs/ui_restructure.md 2.4 P19): after every Download for Moodle
+ * (moodle/MoodleDownload.tsx, from GET /api/moodle) and in the Download for Moodle menu.
  */
+type MoodleRow = MoodleSite & { key: number };
+let moodleRowKey = 0;
+const asRows = (moodles: MoodleSite[]): MoodleRow[] => moodles.map((m) => ({ ...m, key: ++moodleRowKey }));
+
 function Moodle({ view }: { view: SettingsView }) {
   const toast = useToast();
   const id = useId("moodle");
-  const [url, setUrl] = useState(view.moodle.import_url);
+  const saved = view.moodle.moodles ?? (view.moodle.import_url ? [{ name: "", import_url: view.moodle.import_url }] : []);
+  const [rows, setRows] = useState<MoodleRow[]>(() => asRows(saved.length ? saved : [{ name: "", import_url: "" }]));
   const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const { banks } = useBanks();
   const bank = useLastBank(banks);
-  // forgetMoodleView: every Download for Moodle after this reads the new import page, not the one it kept.
-  const save = () => settingsApi.setMoodle(url).then(() => { setProblem(null); forgetMoodleView(); reloadSettings(); toast("Saved.", true); }, (e) => setProblem((e as ApiError).detail));
+  const same = JSON.stringify(rows.filter((r) => r.name.trim() || r.import_url.trim()).map(({ name, import_url }) => ({ name: name.trim(), import_url: import_url.trim() })))
+    === JSON.stringify(saved.map(({ name, import_url }) => ({ name, import_url })));
+  const change = (key: number, part: Partial<MoodleSite>) => setRows(rows.map((r) => (r.key === key ? { ...r, ...part } : r)));
+  const remove = (key: number) => { const left = rows.filter((r) => r.key !== key); setRows(left.length ? left : asRows([{ name: "", import_url: "" }])); };
+  const first = (key: number) => setRows([...rows.filter((r) => r.key === key), ...rows.filter((r) => r.key !== key)]);
+  // forgetMoodleView: every Download for Moodle after this reads the new list, not the one it kept.
+  const save = () => {
+    setBusy(true);
+    settingsApi.setMoodles(rows.map(({ name, import_url }) => ({ name, import_url }))).then(
+      (r) => { setProblem(null); setRows(asRows(r.moodles.length ? r.moodles : [{ name: "", import_url: "" }])); forgetMoodleView(); reloadSettings(); toast("Saved.", true); },
+      (e) => setProblem((e as ApiError).detail),
+    ).finally(() => setBusy(false));
+  };
   return (
     <>
       <p className="muted prose">This app doesn't connect to Moodle: you download a file and import it on your Moodle's import
-        page. Keep that page's address here and it is one click away.</p>
-      <Field id={id} label="Your Moodle import page" optional error={problem ?? undefined}
-        hint="Open your course's question bank in Moodle, choose Import, and copy the address.">
-        <div className="row-s"><input className="input grow" id={id} value={url} placeholder="https://moodle.your-school.example/question/bank/importquestions/…" onChange={(e) => setUrl(e.target.value)} />
-          <Button onClick={() => void save()}>Save</Button></div>
-      </Field>
+        page. Keep each Moodle you import into here, a course's import page each, and it is one click away.</p>
+      <div className="stack-s" role="group" aria-labelledby={`${id}-list`}>
+        <h2 className="t-h3" id={`${id}-list`}>Your Moodles</h2>
+        <ol className="set-moodles">
+          {rows.map((r, i) => (
+            <li key={r.key} className="set-moodle">
+              <div className="set-moodle__fields">
+                <label className="sr-only" htmlFor={`${id}-name-${r.key}`}>Moodle {i + 1}: its name</label>
+                <input className="input set-moodle__name" id={`${id}-name-${r.key}`} value={r.name} placeholder="Its name, e.g. Trieste"
+                  onChange={(e) => change(r.key, { name: e.target.value })} />
+                <label className="sr-only" htmlFor={`${id}-url-${r.key}`}>Moodle {i + 1}: its import page</label>
+                <input className="input grow" id={`${id}-url-${r.key}`} value={r.import_url}
+                  placeholder="https://moodle.your-school.example/question/bank/importquestions/…"
+                  onChange={(e) => change(r.key, { import_url: e.target.value })} />
+              </div>
+              <div className="row-s set-moodle__acts">
+                {i === 0 && rows.length > 1 ? <span className="badge badge--accent">Used first</span> : null}
+                {i > 0 ? <Button size="sm" kind="quiet" icon="up" onClick={() => first(r.key)} title="The first one is the one an assistant links to">Use first</Button> : null}
+                {rows.length > 1 || r.name || r.import_url
+                  ? <Button size="sm" kind="quiet" icon="trash" label={`Remove ${r.name || `Moodle ${i + 1}`}`} onClick={() => remove(r.key)}>Remove</Button> : null}
+              </div>
+            </li>
+          ))}
+        </ol>
+        <p className="hint">For each: open the course's question bank in Moodle, choose Import, and copy the address. A Moodle
+          with no name is named after its site.</p>
+        {problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{problem}</span></p> : null}
+        <div className="btn-group">
+          <Button size="sm" icon="plus" onClick={() => setRows([...rows, ...asRows([{ name: "", import_url: "" }])])}
+            disabled={rows.length >= 20}>Add a Moodle</Button>
+          <Button size="sm" kind="primary" icon="check" onClick={save} loading={busy} loadingLabel="Saving…" disabled={same}>Save</Button>
+        </div>
+      </div>
       <div className="stack-s">
-        <h2 className="t-h3">Where this link is used</h2>
+        <h2 className="t-h3">Where these links are used</h2>
         <ul className="muted prose set-uses">
           <li>After every <b>Download for Moodle</b>, for a question, ticked questions, a category or a quiz: the message that
-            says the file is ready offers <b>Open your import page ↗</b>.</li>
-          <li>On {bank ? <Link to={hrefFor("questions", { bank })}>Questions</Link> : "Questions"}, in its <b>Download for
-            Moodle</b> menu.</li>
+            says the file is ready offers each Moodle's import page.</li>
+          <li>On {bank ? <Link to={hrefFor("questions", { bank })}>Questions</Link> : "Questions"} and a bank's Overview, in
+            the <b>Download for Moodle</b> menu.</li>
+          <li>When an assistant hands you a file to import, it names them too.</li>
         </ul>
-        <p className="muted small">Without it, those places say how to import the file and offer to set it here.</p>
+        <p className="muted small">Without any, those places say how to import the file and offer to set one here.</p>
       </div>
     </>
   );

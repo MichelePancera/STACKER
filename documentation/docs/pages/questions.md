@@ -4,7 +4,7 @@ page: questions
 ---
 # The bank's questions
 
-This page lists every question in your [bank](../glossary.md#bank). **Questions** in the top bar opens it, in the last bank you used.
+This page lists every question in your [bank](../glossary.md#bank). **Questions** in the top bar opens it, in the last bank you used, and so does **See the questions** on the bank's [Overview](overview.md).
 
 ![The bank's questions, grouped by category, with Waiting for you on top and a Status column showing open drafts and version counts.](../assets/screens/questions.png)
 
@@ -13,7 +13,7 @@ This page lists every question in your [bank](../glossary.md#bank). **Questions*
 - **The bank's name**, with on the right:
     - **Your materials** ([Your materials](materials.md));
     - **Quizzes** ([Quizzes](quizzes.md));
-    - **Download for Moodle**, a menu: **All questions** first, then each [category](../glossary.md#category) with its count (its subcategories included), and **Open your import page ↗** once it is set in [Settings](settings.md) › Moodle (in the desktop app, **Set your import page** until then). Choosing one downloads one file; a dialog then says how to import it. In a bank [linked to Moodle](../glossary.md#linked-to-moodle), the menu says its questions reach your course through gitsync's own tool, so a download is for another course.
+    - **Download for Moodle**, a menu: **All questions** first, then each [category](../glossary.md#category) with its count (its subcategories included), and **Open your import page ↗** once it is set in [Settings](settings.md) › Moodle (in the desktop app, **Set your import page** until then); with several Moodles, each one's import page by its name. Choosing one downloads one file; a dialog then says how to import it. In a bank [linked to Moodle](../glossary.md#linked-to-moodle), the menu says its questions reach your course through gitsync's own tool, so a download is for another course.
 - **Waiting for you**, only when something waits for you. It shows at most two lines, then **See all n in In progress →** for the rest. A line can say:
     - the question this tab's chat is writing with the AI is ready for your review, or its plan is ready to build (**Open it**);
     - a [batch](../glossary.md#batch) is paused, ready to start, or has plans to approve (**Open the batch**);

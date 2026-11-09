@@ -46,6 +46,7 @@ from xml.sax.saxutils import escape as xml_escape
 
 from dotenv import load_dotenv
 
+from agents import moodle_sites
 from agents.moodle_import_defaults import make_import_safe
 
 # Sits next to experiments/ rather than inside the question-bank clone: this
@@ -74,10 +75,27 @@ class MoodleExport:
 
 
 def moodle_import_url() -> Optional[str]:
-    """The user's own course import page (MOODLE_IMPORT_URL in .env), or None if they never set one."""
+    """
+    The user's first Moodle's import page (agents/moodle_sites.py: their list,
+    else the older MOODLE_IMPORT_URL in .env), or None if they never set one.
+    """
     project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     load_dotenv(os.path.join(project_root, ".env"))
-    return os.environ.get("MOODLE_IMPORT_URL") or None
+    return moodle_sites.first_import_url()
+
+
+def import_pages_words() -> str:
+    """
+    Every Moodle's import page, for an assistant's answer: "" with none, the
+    address alone with one, "Trieste (https://…), Test site (https://…)" with
+    several (the person picks the course; the app can't know which).
+    """
+    project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    load_dotenv(os.path.join(project_root, ".env"))
+    listed = moodle_sites.list_moodles()
+    if len(listed) == 1:
+        return listed[0]["import_url"]
+    return ", ".join(f"{m['name']} ({m['import_url']})" for m in listed)
 
 
 def _export_filename(relative_path: str) -> str:
@@ -256,7 +274,7 @@ def describe_export(export: MoodleExport) -> str:
         )
     return (
         f"Saved to {export.file_path}. Import it from your course's question bank "
-        f"(Question bank -> Import -> 'Moodle XML format', upload that file). Set "
-        f"MOODLE_IMPORT_URL in .env to your course's import page and this will link "
-        f"you straight there next time."
+        f"(Question bank -> Import -> 'Moodle XML format', upload that file). Add "
+        f"your course's import page in Settings › Moodle (or moodles.json) and this "
+        f"will link you straight there next time."
     )

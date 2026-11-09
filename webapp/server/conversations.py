@@ -63,7 +63,7 @@ EARLIER_MESSAGES_ON = True
 # A conversation's title: its first message, cut to this many characters.
 TITLE_CHARS = 60
 # The pages a Screen can name (the contract's list); anything else is refused.
-SCREEN_PAGES = ("home", "bank", "question", "editor", "plan", "ai", "new", "requests", "request", "drafts",
+SCREEN_PAGES = ("home", "overview", "bank", "question", "editor", "plan", "ai", "new", "requests", "request", "drafts",
                 "materials", "rules", "agents", "pipeline", "settings", "quizzes", "quiz", "batch", "other")
 NO_KEY = "No AI key is set up. Add one in Settings → AI keys."
 

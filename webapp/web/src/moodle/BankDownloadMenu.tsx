@@ -7,16 +7,17 @@
  *
  * The app never connects to Moodle (CLAUDE.md, "No Moodle connection, by design"): choosing an
  * entry downloads one file, and the dialog after it says how to import it (MoodleDownload.tsx).
+ * With several Moodles (Settings › Moodle, since 2026-11-09) the menu ends with each one's import page.
  * A bank Moodle's gitsync plugin manages gets its questions into the course by gitsync's own
  * tool, so the menu says a download is for another course.
  */
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { desktopBridge, type MoodleView, type QuestionItem } from "../api";
+import { type MoodleView, type QuestionItem } from "../api";
 import { verbLabel } from "../components/nextActions";
 import { Button, MenuButton, type MenuEntry } from "../components/ui";
 import { hrefFor } from "../shell/pages";
-import { readMoodleView, useMoodleDownload } from "./MoodleDownload";
+import { moodlesOf, openImportPage, readMoodleView, useMoodleDownload } from "./MoodleDownload";
 
 /*
  * The bank's categories, each with how many questions it holds, its subcategories included.
@@ -41,18 +42,17 @@ export function BankDownloadMenu({ bank, questions, gitsync }: { bank: string; q
   useEffect(() => { let live = true; readMoodleView().then((v) => { if (live) setView(v); }); return () => { live = false; }; }, []);
   const categories = useMemo(() => categoryCounts(questions), [questions]);
 
-  const openImportPage = (url: string) => {
-    const bridge = desktopBridge();
-    if (bridge.openExternal) void bridge.openExternal(url);
-    else window.open(url, "_blank", "noreferrer");
-  };
+  const moodles = moodlesOf(view);
   const items: MenuEntry[] = [
     ...(gitsync ? [{ note: "This bank is linked to Moodle: gitsync's own tool brings its questions to your course. A download is for another course." }] : []),
     { label: "Which questions" },
     { text: "All questions", hint: String(questions.length), icon: "download", onSelect: () => start({ kind: "questions", bank, category: "" }) },
     ...categories.map((c) => ({ text: c.name, hint: String(c.count), onSelect: () => start({ kind: "questions", bank, category: c.name }) })),
     { note: "To download only some, tick them in the list." },
-    ...(view?.import_url ? ["sep" as const, { text: verbLabel("open_import_page"), onSelect: () => openImportPage(view.import_url!) }]
+    // One Moodle: "Open your import page ↗". Several: each by name, under one heading (Michele, 2026-11-09).
+    ...(moodles.length === 1 ? ["sep" as const, { text: verbLabel("open_import_page"), onSelect: () => openImportPage(moodles[0].import_url) }]
+      : moodles.length > 1 ? ["sep" as const, { label: "Import pages" },
+        ...moodles.map((m) => ({ text: `${m.name} ↗`, onSelect: () => openImportPage(m.import_url) }))]
       : view?.can_set ? ["sep" as const, { text: verbLabel("set_import_page"), onSelect: () => navigate(hrefFor("settings", { section: "moodle" })) }]
       : []),
   ];

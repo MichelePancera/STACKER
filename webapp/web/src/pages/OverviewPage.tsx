@@ -1,0 +1,451 @@
+/*
+ * Overview: a bank's main page, what choosing a bank opens (Michele, 2026-11-09: "a main page for
+ * each question bank where we go to when we select a question bank ... a dashboard with editable
+ * description, and visuals and such. it has to look cool but professional").
+ *
+ * From the top:
+ *   - the head: the bank's name, its layout, since when it exists, how many people work on it, its
+ *     page on GitHub; its ways out (next/overview.json): See the questions, Download for Moodle,
+ *     Quizzes, Your materials; on an empty bank, the two roads to a first question instead;
+ *   - four figures: questions, versions, drafts open, changes this year;
+ *   - About this bank: the description, the bank's README.md (so GitHub shows the same one), read
+ *     as Markdown (components/Markdown.tsx), edited in place and saved as one commit to main
+ *     (agents/bank_overview.py; refused when someone else saved meanwhile);
+ *   - Questions by category: a bar per top category, the most questions first, each a link to
+ *     the list (filtered when it is a category of its own);
+ *   - Activity: a calendar of the last year, a square a day, darker for more changes on main;
+ *   - Latest changes and People: who changed what lately, who works on the bank most.
+ *
+ * Its data: the question list (GET /api/banks/{bank}/questions, the one Questions shows and keeps)
+ * and the overview (GET /api/banks/{bank}/overview: README, activity, people). Looking sends,
+ * bills and creates nothing; only Save writes.
+ */
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link, useParams } from "react-router";
+import { api, ApiError, type BankActivity, type BankOverview, type QuestionItem } from "../api";
+import { categoryOf, NO_CATEGORY, plural, shortDate, useBankQuestions, useBanks } from "../bankData";
+import { Markdown } from "../components/Markdown";
+import { NextSteps } from "../components/NextSteps";
+import { Button, ErrorCard, Icon, SkeletonRows, useToast } from "../components/ui";
+import { BankDownloadMenu } from "../moodle/BankDownloadMenu";
+import { useAiReady } from "../chat/aiParts";
+import { useScreen } from "../chat/useChat";
+import { useDesktopSettings } from "../settings/parts";
+import { hrefFor, lastBank } from "../shell/pages";
+import { APP_NAME } from "../shell/appName";
+
+/* The overview as last read in each bank, kept while the app runs: coming back shows it at once. */
+const kept = new Map<string, BankOverview>();
+
+function useOverview(bank: string) {
+  const [view, setView] = useState<{ bank: string; data: BankOverview } | null>(() => {
+    const k = kept.get(bank);
+    return k ? { bank, data: k } : null;
+  });
+  const [error, setError] = useState<{ bank: string; detail: string } | null>(null);
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    let live = true;
+    api.overview(bank).then(
+      (data) => { if (!live) return; kept.set(bank, data); setView({ bank, data }); setError(null); },
+      (e) => { if (live) setError({ bank, detail: e instanceof ApiError ? e.detail : String(e) }); },
+    );
+    return () => { live = false; };
+  }, [bank, round]);
+  const data = view?.bank === bank ? view.data : kept.get(bank) ?? null;
+  const replace = (next: BankOverview) => { kept.set(bank, next); setView({ bank, data: next }); };
+  return { data, error: error?.bank === bank ? error.detail : null, retry: () => setRound((r) => r + 1), replace };
+}
+
+export function OverviewPage() {
+  const bank = useParams().bank ?? "";
+  const { listing, error: listError, loading, retry: retryList } = useBankQuestions(bank);
+  const overview = useOverview(bank);
+  const { banks } = useBanks();
+  const aiReady = useAiReady() === true;
+  const gitsync = banks?.find((b) => b.name === bank)?.layout === "gitsync";
+  useEffect(() => { document.title = `${bank} · ${APP_NAME}`; }, [bank]);
+  useScreen({ page: "overview", bank_name: bank });
+
+  const desktop = useDesktopSettings();
+  const questions = useMemo(() => listing?.questions ?? [], [listing]);
+  const activity = overview.data?.activity ?? null;
+  const empty = !!listing && !questions.length;
+
+  // A link to a bank that isn't set up (a stale link): the way out is a bank that is, as on Questions.
+  if (listError?.status === 404) {
+    const otherBank = lastBank(banks?.filter((b) => b.name !== bank) ?? null);
+    return (
+      <div className="page">
+        <ErrorCard title={`There is no bank called “${bank}”.`} safe="Your questions are safe; nothing was changed."
+          actions={otherBank ? <Button to={hrefFor("overview", { bank: otherBank })}>{`Open ${otherBank}`}</Button>
+            : desktop.available ? <Button to="/settings/banks">Settings › Banks</Button> : <Button to="/">Go to your questions</Button>}
+          details={`${listError.status}: ${listError.detail}`} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="page ov">
+      <header className="ov-head">
+        <div className="ov-head__title">
+          <p className="eyebrow">Question bank · {gitsync ? "Moodle gitsync layout" : "one folder per question"}</p>
+          <h1 className="ov-head__name">{bank}</h1>
+          <p className="ov-head__meta small muted">
+            {activity?.started ? <span>Started {shortDate(activity.started)}</span> : null}
+            {activity?.people.length ? <span>{plural(activity.people.length, "person", "people")} this year</span> : null}
+            {overview.data?.web_address ? (
+              <a href={overview.data.web_address} target="_blank" rel="noreferrer">
+                On GitHub ↗<span className="sr-only"> (opens GitHub)</span>
+              </a>
+            ) : null}
+          </p>
+        </div>
+        {listing ? (
+          <NextSteps page="overview" state={empty ? (aiReady ? "empty_with_ai" : "empty") : "at_rest"} params={{ bank }}
+            on={{ download_for_moodle: questions.length ? <BankDownloadMenu bank={bank} questions={questions} gitsync={gitsync} /> : false }} />
+        ) : null}
+      </header>
+
+      {listError ? (
+        <ErrorCard title="We couldn't read this bank's questions." safe="Nothing was changed."
+          actions={<Button onClick={retryList}>Try again</Button>} details={listError.detail} />
+      ) : null}
+
+      <Figures questions={questions} activity={activity} loading={loading} bank={bank} />
+
+      <div className="ov-grid">
+        <About bank={bank} overview={overview} />
+        <Categories bank={bank} questions={questions} loading={loading} />
+      </div>
+
+      <Activity activity={activity} problem={overview.error} onRetry={overview.retry} />
+
+      <div className="ov-grid ov-grid--even">
+        <Recent activity={activity} />
+        <People activity={activity} />
+      </div>
+    </div>
+  );
+}
+
+// --- The four figures -----------------------------------------------------------------------------
+
+function Figures({ questions, activity, loading, bank }:
+  { questions: QuestionItem[]; activity: BankActivity | null; loading: boolean; bank: string }) {
+  const cats = new Set(questions.map(categoryOf)).size;
+  const versions = questions.reduce((n, q) => n + (q.version_count ?? 0), 0);
+  const drafts = questions.filter((q) => q.open_branches.length).length;
+  const changes = activity ? Object.values(activity.days).reduce((a, b) => a + b, 0) : null;
+  const last = activity?.recent[0]?.date;
+  const dash = loading ? "…" : "0";
+  return (
+    <section className="ov-figures" aria-label="This bank in figures">
+      <Figure value={questions.length || dash} label="Questions" sub={questions.length ? `in ${plural(cats, "category", "categories")}` : undefined} />
+      <Figure value={versions || dash} label="Versions" sub={questions.length && versions ? `${(versions / questions.length).toFixed(1)} a question` : undefined} />
+      <Figure value={drafts || dash} label="Drafts open" sub={drafts ? <Link to={hrefFor("drafts", { bank })}>See In progress</Link> : "none waiting"} />
+      <Figure value={changes ?? "…"} label="Changes this year" sub={last ? `latest ${shortDate(last)}` : undefined} />
+    </section>
+  );
+}
+
+function Figure({ value, label, sub }: { value: ReactNode; label: string; sub?: ReactNode }) {
+  return (
+    <div className="ov-figure card">
+      <span className="ov-figure__label small muted">{label}</span>
+      <span className="ov-figure__value">{value}</span>
+      <span className="ov-figure__sub small muted">{sub ?? " "}</span>
+    </div>
+  );
+}
+
+// --- About this bank: the description -------------------------------------------------------------
+
+const DESCRIPTION_HINT = "Markdown: # a heading, **bold**, - a list, [a link](https://…). Saved as the bank's README.md: "
+  + "everyone who opens the bank sees it, and GitHub shows it on the bank's page.";
+
+function About({ bank, overview }: { bank: string; overview: ReturnType<typeof useOverview> }) {
+  const toast = useToast();
+  const saved = overview.data?.description ?? "";
+  const [editing, setEditing] = useState<{ bank: string; text: string; openedAs: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [whole, setWhole] = useState(false);
+  const [long, setLong] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
+  const open = editing?.bank === bank ? editing : null;
+
+  useLayoutEffect(() => {
+    const el = body.current;
+    setLong(!!el && el.scrollHeight > el.clientHeight + 4);
+  }, [saved, open, whole]);
+
+  const start = () => { setEditing({ bank, text: saved, openedAs: saved }); setProblem(null); };
+  const save = () => {
+    if (!open) return;
+    setBusy(true);
+    api.saveDescription(bank, open.text, open.openedAs).then(
+      (next) => { overview.replace(next); setEditing(null); setProblem(null); toast("Saved: the bank's description, on GitHub too.", true); },
+      (e) => setProblem(e instanceof ApiError ? e.detail : String(e)),
+    ).finally(() => setBusy(false));
+  };
+
+  return (
+    <section className="card card--pad-l ov-about" aria-labelledby="ov-about">
+      <div className="card__head">
+        <h2 className="t-h2" id="ov-about">About this bank</h2>
+        {!open && overview.data && saved.trim() ? <Button size="sm" kind="quiet" icon="edit" onClick={start}>Edit</Button> : null}
+      </div>
+      {open ? (
+        <div className="ov-about__edit">
+          <label className="sr-only" htmlFor="ov-description">The bank's description</label>
+          <textarea id="ov-description" className="textarea ov-about__text" value={open.text} rows={14} autoFocus
+            placeholder={"What this bank is for, who it's for, and how its categories are laid out."}
+            aria-describedby="ov-description-hint" aria-invalid={problem ? true : undefined}
+            onChange={(e) => setEditing({ ...open, text: e.target.value })} />
+          <p className="small muted" id="ov-description-hint">{DESCRIPTION_HINT}</p>
+          {problem ? <p className="small ov-about__problem" role="alert"><Icon name="alert" />{problem}</p> : null}
+          <div className="btn-group">
+            <Button kind="primary" size="sm" icon="check" onClick={save} loading={busy} loadingLabel="Saving…"
+              disabled={open.text.trim() === open.openedAs.trim()}>Save</Button>
+            <Button size="sm" kind="quiet" onClick={() => { setEditing(null); setProblem(null); }}>Cancel</Button>
+          </div>
+        </div>
+      ) : !overview.data ? (
+        overview.error ? <p className="muted small">The description couldn't be read. Nothing was changed.</p> : <SkeletonRows n={4} />
+      ) : saved.trim() ? (
+        <>
+          {/* Folded at a height; the fade only when there is more below it (a short one shows whole, unfaded). */}
+          <div ref={body} className={whole ? "ov-about__body" : long ? "ov-about__body is-clipped is-long" : "ov-about__body is-clipped"}>
+            <Markdown source={saved} />
+          </div>
+          {long || whole ? (
+            <button type="button" className="btn btn--sm btn--quiet ov-about__more" onClick={() => setWhole(!whole)}>
+              <Icon name={whole ? "up" : "down"} /><span>{whole ? "Show less" : "Show all"}</span>
+            </button>
+          ) : null}
+        </>
+      ) : (
+        <div className="ov-about__empty">
+          <p className="prose">No description yet. Say what this bank is for, who it's for and how its categories are laid out:
+            everyone who opens the bank sees it, and GitHub shows it on the bank's page.</p>
+          <Button size="sm" icon="edit" onClick={start}>Write a description</Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// --- Questions by category ------------------------------------------------------------------------
+
+const MOST_BARS = 8;
+
+/* "algebra / linear" -> "algebra": the bars count by top category, the tooltip lists what is inside. */
+function topOf(category: string): string {
+  return category.split("/")[0].trim() || NO_CATEGORY;
+}
+
+function Categories({ bank, questions, loading }: { bank: string; questions: QuestionItem[]; loading: boolean }) {
+  const groups = useMemo(() => {
+    const by = new Map<string, { n: number; inside: Map<string, number> }>();
+    for (const q of questions) {
+      const cat = categoryOf(q);
+      const top = topOf(cat);
+      const g = by.get(top) ?? { n: 0, inside: new Map() };
+      g.n++;
+      g.inside.set(cat, (g.inside.get(cat) ?? 0) + 1);
+      by.set(top, g);
+    }
+    const sorted = [...by.entries()].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0]));
+    if (sorted.length <= MOST_BARS) return sorted.map(([name, g]) => ({ name, ...g, other: false }));
+    const shown = sorted.slice(0, MOST_BARS - 1).map(([name, g]) => ({ name, ...g, other: false }));
+    const rest = sorted.slice(MOST_BARS - 1);
+    shown.push({ name: `${rest.length} other categories`, n: rest.reduce((a, [, g]) => a + g.n, 0), inside: new Map(), other: true });
+    return shown;
+  }, [questions]);
+  const exact = useMemo(() => new Set(questions.map(categoryOf)), [questions]);
+  const most = Math.max(1, ...groups.map((g) => g.n));
+
+  return (
+    <section className="card card--pad-l ov-cats" aria-labelledby="ov-cats">
+      <div className="card__head"><h2 className="t-h2" id="ov-cats">Questions by category</h2></div>
+      {loading ? <SkeletonRows n={5} /> : !groups.length ? (
+        <p className="muted small">No questions yet: each category gets a bar here.</p>
+      ) : (
+        <ul className="ov-bars">
+          {groups.map((g) => {
+            const inside = [...g.inside.entries()].sort((a, b) => b[1] - a[1]);
+            const tip = inside.length > 1 ? inside.map(([c, n]) => `${c}: ${n}`).join("\n") : `${g.name}: ${plural(g.n, "question")}`;
+            const to = g.other ? hrefFor("questions", { bank })
+              : hrefFor("questions", { bank }, exact.has(g.name) && g.name !== NO_CATEGORY ? { cat: g.name } : { q: g.name === NO_CATEGORY ? "" : g.name });
+            return (
+              <li key={g.name}>
+                <Link className="ov-bar" to={to} title={tip}>
+                  <span className="ov-bar__name">{g.name}</span>
+                  <span className="ov-bar__track" aria-hidden="true">
+                    <span className="ov-bar__fill" style={{ width: `${Math.max(2, (g.n / most) * 100)}%` }} />
+                  </span>
+                  <span className="ov-bar__n">{g.n}<span className="sr-only"> {g.n === 1 ? "question" : "questions"}</span></span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+// --- Activity: the calendar of the year -----------------------------------------------------------
+
+const DAY_MS = 86_400_000;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function isoDay(d: Date): string {
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+}
+
+/* The calendar's weeks (Monday first), from the Monday on or before `since` to today; null = a day outside the range. */
+function weeksOf(activity: BankActivity, today: Date): { day: string; n: number }[][] {
+  const since = new Date(`${activity.since}T00:00:00Z`);
+  const start = new Date(since.getTime() - ((since.getUTCDay() + 6) % 7) * DAY_MS);
+  const end = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const weeks: { day: string; n: number }[][] = [];
+  for (let t = start.getTime(); t <= end; t += DAY_MS) {
+    const d = new Date(t);
+    if ((d.getUTCDay() + 6) % 7 === 0) weeks.push([]);
+    weeks[weeks.length - 1].push({ day: isoDay(d), n: t < since.getTime() ? -1 : activity.days[isoDay(d)] ?? 0 });
+  }
+  return weeks;
+}
+
+/* 0 for none, else 1-4 by the share of the busiest day: a few busy days don't wash the rest out (square root). */
+function levelOf(n: number, most: number): number {
+  if (n <= 0) return 0;
+  return Math.min(4, Math.max(1, Math.ceil(Math.sqrt(n / most) * 4)));
+}
+
+function Activity({ activity, problem, onRetry }: { activity: BankActivity | null; problem: string | null; onRetry: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
+  const weeks = useMemo(() => (activity ? weeksOf(activity, new Date()) : []), [activity]);
+  const counts = activity ? Object.values(activity.days) : [];
+  const total = counts.reduce((a, b) => a + b, 0);
+  const most = Math.max(1, ...counts);
+  const activeDays = counts.length;
+  const busiestMonth = useMemo(() => {
+    if (!activity) return null;
+    const by = new Map<string, number>();
+    for (const [day, n] of Object.entries(activity.days)) by.set(day.slice(0, 7), (by.get(day.slice(0, 7)) ?? 0) + n);
+    const top = [...by.entries()].sort((a, b) => b[1] - a[1])[0];
+    return top ? { month: `${MONTHS[Number(top[0].slice(5, 7)) - 1]} ${top[0].slice(0, 4)}`, n: top[1] } : null;
+  }, [activity]);
+
+  const show = (e: React.MouseEvent | React.FocusEvent, day: string, n: number) => {
+    const cell = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const outer = box.current?.getBoundingClientRect();
+    if (!outer) return;
+    const words = `${n ? plural(n, "change") : "No changes"} · ${shortDate(day)}`;
+    setTip({ x: cell.left - outer.left + cell.width / 2, y: cell.top - outer.top, text: words });
+  };
+
+  return (
+    <section className="card card--pad-l ov-activity" aria-labelledby="ov-activity">
+      <div className="card__head">
+        <h2 className="t-h2" id="ov-activity">Activity</h2>
+        {activity ? (
+          <p className="small muted ov-activity__sum">
+            <b className="ov-ink">{plural(total, "change")}</b> on {plural(activeDays, "day")} in the last year
+            {busiestMonth ? <> · busiest month {busiestMonth.month} ({busiestMonth.n})</> : null}
+          </p>
+        ) : null}
+      </div>
+      {problem && !activity ? (
+        <div className="row-s"><p className="muted small">The bank's history couldn't be read. Nothing was changed.</p>
+          <Button size="sm" icon="refresh" onClick={onRetry}>Try again</Button></div>
+      ) : !activity ? <SkeletonRows n={3} /> : (
+        <div className="ov-cal" ref={box} onMouseLeave={() => setTip(null)}>
+          {/* The squares share the card's width: one column a week (--weeks), each square as tall as it is wide. */}
+          <div className="ov-cal__scroll" style={{ "--weeks": weeks.length } as React.CSSProperties}>
+            <div className="ov-cal__months" aria-hidden="true">
+              {weeks.map((w, i) => {
+                const first = w.find((d) => d.day.endsWith("-01"));
+                const label = first && i < weeks.length - 2 ? MONTHS[Number(first.day.slice(5, 7)) - 1] : i === 0 ? MONTHS[Number(w[w.length - 1].day.slice(5, 7)) - 1] : "";
+                return <span key={i}>{label}</span>;
+              })}
+            </div>
+            <div className="ov-cal__body">
+              <div className="ov-cal__days small muted" aria-hidden="true"><span>Mon</span><span /><span>Wed</span><span /><span>Fri</span><span /><span /></div>
+              <div className="ov-cal__grid" role="img"
+                aria-label={`${plural(total, "change")} on ${plural(activeDays, "day")} in the last year, one square a day`}>
+                {weeks.map((w, i) => (
+                  <div className="ov-cal__week" key={i}>
+                    {w.map((d) => d.n < 0 ? <span key={d.day} className="ov-cal__cell is-out" /> : (
+                      <span key={d.day} className={`ov-cal__cell ov-lv${levelOf(d.n, most)}`}
+                        onMouseEnter={(e) => show(e, d.day, d.n)} />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="ov-cal__key small muted" aria-hidden="true">
+            <span>Less</span>{[0, 1, 2, 3, 4].map((l) => <span key={l} className={`ov-cal__cell ov-lv${l}`} />)}<span>More</span>
+          </div>
+          {tip ? <div className="ov-tip" style={{ left: tip.x, top: tip.y }} role="presentation">{tip.text}</div> : null}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// --- Latest changes and people --------------------------------------------------------------------
+
+function Recent({ activity }: { activity: BankActivity | null }) {
+  return (
+    <section className="card card--pad-l" aria-labelledby="ov-recent">
+      <div className="card__head"><h2 className="t-h2" id="ov-recent">Latest changes</h2></div>
+      {!activity ? <SkeletonRows n={4} /> : !activity.recent.length ? (
+        <p className="muted small">No change reached the bank in the last year.</p>
+      ) : (
+        <ol className="ov-recent">
+          {activity.recent.map((c, i) => (
+            <li key={i}>
+              <span className="ov-recent__dot" aria-hidden="true" />
+              <span className="ov-recent__what">{c.subject}</span>
+              <span className="ov-recent__who small muted">{c.author} · {shortDate(c.date)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+function initials(name: string): string {
+  const parts = name.replace(/[^\p{L}\p{N}\s.-]/gu, " ").split(/[\s._-]+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+}
+
+function People({ activity }: { activity: BankActivity | null }) {
+  const most = Math.max(1, ...(activity?.people.map((p) => p.changes) ?? [1]));
+  return (
+    <section className="card card--pad-l" aria-labelledby="ov-people">
+      <div className="card__head"><h2 className="t-h2" id="ov-people">People</h2><span className="small muted">changes this year</span></div>
+      {!activity ? <SkeletonRows n={3} /> : !activity.people.length ? (
+        <p className="muted small">Nobody changed the bank in the last year.</p>
+      ) : (
+        <ul className="ov-people">
+          {activity.people.map((p) => (
+            <li key={p.name}>
+              <span className="ov-avatar" aria-hidden="true">{initials(p.name)}</span>
+              <span className="ov-people__name">{p.name}</span>
+              <span className="ov-bar__track" aria-hidden="true"><span className="ov-bar__fill" style={{ width: `${(p.changes / most) * 100}%` }} /></span>
+              <span className="ov-bar__n">{p.changes}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

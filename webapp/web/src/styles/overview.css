@@ -1,0 +1,137 @@
+/*
+ * A bank's Overview (pages/OverviewPage.tsx). Every colour is a token (styles/tokens.css), so the
+ * dark theme needs nothing here. The charts are one series each, so one hue: the accent, in
+ * steps mixed towards the card's surface for the calendar (light = few changes, full = many).
+ */
+
+/* --- The head ------------------------------------------------------------------------------------ */
+.ov-head {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s4); flex-wrap: wrap;
+  padding: var(--s5) var(--s5) var(--s4);
+  border: 1px solid var(--border); border-radius: var(--r-card);
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--accent) 14%, transparent) 0%, transparent 55%),
+    linear-gradient(160deg, var(--accent-soft) 0%, var(--surface) 70%);
+  position: relative; overflow: hidden;
+}
+/* A quiet grid behind the name: graph paper, for a bank of mathematics. */
+.ov-head::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .35;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--accent) 18%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--accent) 18%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: linear-gradient(100deg, transparent 35%, #000 100%);
+}
+.ov-head > * { position: relative; }
+.ov-head__title { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
+.ov-head__title .eyebrow { color: var(--accent-ink); }
+.ov-head__name { font-size: var(--fs-display); line-height: var(--lh-display); font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.ov-head__meta { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); }
+.ov-head__meta > * + *::before { content: "·"; margin-right: var(--s3); color: var(--border-strong); }
+.ov-head__meta a { color: var(--accent-ink); }
+
+/* --- The four figures -------------------------------------------------------------------------- */
+.ov-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3); }
+.ov-figure { display: flex; flex-direction: column; gap: 2px; padding: var(--s3) var(--s4); position: relative; overflow: hidden; }
+.ov-figure::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); opacity: .8; }
+.ov-figure__value { font-size: 2rem; line-height: 2.5rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.ov-figure__label { font-weight: 600; }
+.ov-figure__sub a { color: var(--accent-ink); }
+
+/* --- The grid of cards ------------------------------------------------------------------------- */
+.ov-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: var(--s4); align-items: start; }
+.ov-grid--even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 960px) {
+  .ov-grid, .ov-grid--even { grid-template-columns: minmax(0, 1fr); }
+  .ov-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* --- About this bank --------------------------------------------------------------------------- */
+.ov-about__body { position: relative; }
+.ov-about__body.is-clipped { max-height: 340px; overflow: hidden; }
+.ov-about__body.is-long { mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent 100%); }
+.ov-about__more { margin-top: var(--s1); }
+.ov-about__edit { display: flex; flex-direction: column; gap: var(--s2); }
+.ov-about__text { font-family: var(--font-mono); font-size: var(--fs-code); min-height: 260px; }
+.ov-about__problem { color: var(--danger); display: flex; gap: var(--s1); align-items: flex-start; }
+.ov-about__empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s3); color: var(--muted); }
+
+.markdown { overflow-wrap: anywhere; }
+.markdown > * + * { margin-top: var(--s2); }
+.markdown h3 { font-size: var(--fs-h2); line-height: var(--lh-h2); font-weight: 650; }
+.markdown h4 { font-size: var(--fs-h3); line-height: var(--lh-h3); font-weight: 650; margin-top: var(--s4); }
+.markdown h5 { font-size: var(--fs-small); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-top: var(--s3); }
+.markdown ul, .markdown ol { padding-left: 1.4em; }
+.markdown li + li { margin-top: 2px; }
+.markdown code { font-family: var(--font-mono); font-size: .9em; background: var(--sunken); padding: 1px 4px; border-radius: 3px; }
+.markdown pre { background: var(--sunken); border: 1px solid var(--border); border-radius: var(--r-control); padding: var(--s2) var(--s3); overflow-x: auto; }
+.markdown pre code { background: none; padding: 0; font-size: var(--fs-code); }
+.markdown blockquote { border-left: 3px solid var(--accent); padding-left: var(--s3); color: var(--muted); }
+.markdown hr { border: 0; border-top: 1px solid var(--border); }
+.markdown a { color: var(--accent-ink); }
+
+/* --- Bars: questions by category, people ------------------------------------------------------- */
+.ov-bars { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.ov-bar, .ov-people li {
+  display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 3ch; align-items: center; gap: var(--s2);
+  padding: 6px var(--s1); border-radius: var(--r-control); color: inherit; text-decoration: none;
+}
+.ov-bar:hover { background: var(--sunken); }
+.ov-bar:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+.ov-bar__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-bar__track { height: 10px; border-radius: 4px; background: var(--sunken); overflow: hidden; }
+.ov-bar__fill { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width .5s var(--ease); }
+.ov-bar:hover .ov-bar__fill { background: var(--accent-hover); }
+.ov-bar__n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+.ov-people { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.ov-people li { grid-template-columns: 28px minmax(0, 10rem) minmax(0, 1fr) 4ch; }
+.ov-people__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-avatar {
+  width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent-ink); font-size: .75rem; font-weight: 700; letter-spacing: .02em;
+}
+
+/* --- Activity: the calendar -------------------------------------------------------------------- */
+.ov-activity__sum { margin: 0; }
+.ov-ink { color: var(--ink); }
+.ov-cal { position: relative; --gap: 3px; --days-w: 28px; }
+/* Squares share the width (at least 9px each; below that the calendar scrolls sideways inside its card). */
+.ov-cal__scroll { overflow-x: auto; padding-bottom: var(--s1); }
+.ov-cal__months, .ov-cal__grid {
+  display: grid; grid-template-columns: repeat(var(--weeks, 53), minmax(9px, 1fr)); gap: var(--gap);
+  min-width: calc(var(--weeks, 53) * 12px);
+}
+.ov-cal__months { margin-left: calc(var(--days-w) + var(--s1)); height: 18px; font-size: .75rem; color: var(--muted); }
+.ov-cal__months span { white-space: nowrap; overflow: visible; min-width: 0; }
+.ov-cal__body { display: grid; grid-template-columns: var(--days-w) minmax(0, 1fr); gap: var(--s1); }
+.ov-cal__days { display: grid; grid-template-rows: repeat(7, minmax(0, 1fr)); gap: var(--gap); font-size: .6875rem; align-items: center; }
+/* align-content: start: this week, still short of seven days, keeps square days instead of stretching them. */
+.ov-cal__week { display: grid; grid-template-rows: repeat(7, auto); gap: var(--gap); align-content: start; }
+.ov-cal__cell { width: 100%; aspect-ratio: 1; border-radius: 3px; display: block; }
+.ov-cal__key .ov-cal__cell { width: 12px; height: 12px; aspect-ratio: auto; display: inline-block; }
+.ov-cal__cell.is-out { background: transparent; }
+.ov-lv0 { background: var(--sunken); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 60%, transparent); }
+.ov-lv1 { background: color-mix(in srgb, var(--accent) 28%, var(--surface)); }
+.ov-lv2 { background: color-mix(in srgb, var(--accent) 50%, var(--surface)); }
+.ov-lv3 { background: color-mix(in srgb, var(--accent) 75%, var(--surface)); }
+.ov-lv4 { background: var(--accent); }
+.ov-cal__grid .ov-cal__cell:not(.is-out):hover { outline: 2px solid var(--ink); outline-offset: 0; }
+.ov-cal__key { display: flex; align-items: center; gap: var(--gap); justify-content: flex-end; margin-top: var(--s2); }
+.ov-cal__key span:first-child { margin-right: var(--s0); }
+.ov-cal__key span:last-child { margin-left: var(--s0); }
+.ov-tip {
+  position: absolute; transform: translate(-50%, calc(-100% - 6px)); pointer-events: none; z-index: 2;
+  background: var(--ink); color: var(--surface); font-size: var(--fs-small); line-height: var(--lh-small);
+  padding: 4px 8px; border-radius: var(--r-control); white-space: nowrap; box-shadow: var(--shadow);
+}
+
+/* --- Latest changes: a timeline ---------------------------------------------------------------- */
+.ov-recent { list-style: none; padding: 0; margin: 0; position: relative; }
+.ov-recent::before { content: ""; position: absolute; left: 4px; top: 8px; bottom: 8px; width: 1px; background: var(--border); }
+.ov-recent li { display: grid; grid-template-columns: 9px minmax(0, 1fr); column-gap: var(--s3); padding: 6px 0; }
+.ov-recent__dot { width: 9px; height: 9px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); margin-top: 7px; position: relative; }
+.ov-recent li:first-child .ov-recent__dot { background: var(--accent); }
+.ov-recent__what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-recent__who { grid-column: 2; }

@@ -10,6 +10,8 @@
     "new_question": { "label": "New question", "icon": "plus", "to": "new_question" },
     "write_another": { "label": "Write another", "icon": "plus", "to": "new_question" },
     "your_materials": { "label": "Your materials", "icon": "book", "to": "materials" },
+    "see_questions": { "label": "See the questions", "icon": "chev-right", "to": "questions" },
+    "quizzes": { "label": "Quizzes", "icon": "layout", "to": "quizzes" },
 
     "edit": { "label": "Edit", "icon": "edit", "to": "editor" },
     "edit_by_hand": { "label": "Edit by hand", "icon": "edit", "to": "editor" },

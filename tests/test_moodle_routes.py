@@ -52,10 +52,17 @@ def _categories(xml: str) -> list:
 
 def test_the_import_page_is_none_until_set_and_only_the_desktop_app_can_set_it(standin):
     client = standin.client
-    assert client.get("/api/moodle").json() == {"import_url": None, "can_set": False}
+    assert client.get("/api/moodle").json() == {"import_url": None, "moodles": [], "can_set": False}
     # The stand-in's own switch, standing in for the desktop app's Settings › Moodle.
     assert client.put("/api/standin/moodle", json={"import_url": "https://moodle.invalid/import.php"}).status_code == 200
-    assert client.get("/api/moodle").json() == {"import_url": "https://moodle.invalid/import.php", "can_set": False}
+    assert client.get("/api/moodle").json() == {"import_url": "https://moodle.invalid/import.php",
+                                                "moodles": [{"name": "moodle.invalid", "import_url": "https://moodle.invalid/import.php"}],
+                                                "can_set": False}
+    # Several (2026-11-09): every one, the first one's page as the single link.
+    several = [{"name": "Trieste", "import_url": "https://a.invalid/i"}, {"name": "Test", "import_url": "https://b.invalid/i"}]
+    client.put("/api/standin/moodle", json={"moodles": several})
+    assert client.get("/api/moodle").json()["moodles"] == several
+    assert client.get("/api/moodle").json()["import_url"] == "https://a.invalid/i"
     client.put("/api/standin/moodle", json={"import_url": ""})
     assert client.get("/api/moodle").json()["import_url"] is None
 

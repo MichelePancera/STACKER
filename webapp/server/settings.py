@@ -50,7 +50,7 @@ from dotenv import dotenv_values, set_key, unset_key
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from agents import agent_registry, agent_settings, batch, model_registry, pipelines, question_banks, reporting
+from agents import agent_registry, agent_settings, batch, model_registry, moodle_sites, pipelines, question_banks, reporting
 from agents.question_banks import BankInfo
 from agents.app_name import APP_NAME
 
@@ -502,6 +502,17 @@ class MoodleBody(BaseModel):
     import_url: str = ""
 
 
+class MoodleSite(BaseModel):
+    name: str = ""
+    import_url: str = ""
+
+
+class MoodlesBody(BaseModel):
+    """Settings › Moodle: the person's Moodles, the first used first (agents/moodle_sites.py)."""
+
+    moodles: list[MoodleSite] = []
+
+
 class BatchesBody(BaseModel):
     """Settings > Assistants, Batches: how many questions at once (no spending cap: Michele, 2026-11-01)."""
 
@@ -577,7 +588,7 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
                       "is_idems": stack_url.rstrip("/") == settings.idems_stack_url.rstrip("/"),
                       "edinburgh_url": EDINBURGH_STACK_API_URL,
                       "is_edinburgh": stack_url.rstrip("/") == EDINBURGH_STACK_API_URL},
-            "moodle": {"import_url": os.environ.get("MOODLE_IMPORT_URL", "")},
+            "moodle": {"import_url": moodle_sites.first_import_url() or "", "moodles": moodle_sites.list_moodles()},
             "batches": {"max_runs": batch.max_runs(), "default_max_runs": batch.DEFAULT_MAX_RUNS},
             "reporting": {"issues": reporting.issue_mode(), "upstream": reporting.upstream_mode(), "fixes": reporting.fix_mode(),
                           "repo": reporting.main_repo(), "default_repo": reporting.MAIN_REPO},
@@ -888,11 +899,29 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
 
     @router.put("/moodle")
     def set_moodle(body: MoodleBody, allowed=Depends(write)):
+        """The older single import page: the list becomes that one Moodle (or none)."""
         url = body.import_url.strip()
-        if url and not re.fullmatch(r"https?://\S+", url):   # $ alone lets a final line break through
-            raise HTTPException(422, "Paste your Moodle import page's whole address, starting with https://.")
-        settings.write_setting("MOODLE_IMPORT_URL", url or None)
-        return {"import_url": url}
+        try:
+            saved = moodle_sites.save_moodles([{"name": "", "import_url": url}] if url else [])
+        except moodle_sites.MoodleRefused:
+            raise HTTPException(422, "Paste your Moodle import page's whole address, starting with https://.") from None
+        settings.write_setting(moodle_sites.OLD_SETTING, None)
+        return {"import_url": saved[0]["import_url"] if saved else ""}
+
+    @router.put("/moodles")
+    def set_moodles(body: MoodlesBody, allowed=Depends(write)):
+        """
+        The person's Moodles, in their order (the first is used first). Refused,
+        with nothing saved, for a row with no import page, an address that isn't
+        one, or two with one name. The older MOODLE_IMPORT_URL line goes: the
+        list holds it now.
+        """
+        try:
+            saved = moodle_sites.save_moodles([m.model_dump() for m in body.moodles])
+        except moodle_sites.MoodleRefused as refused:
+            raise HTTPException(422, str(refused)) from None
+        settings.write_setting(moodle_sites.OLD_SETTING, None)
+        return {"moodles": saved}
 
     @router.put("/reporting")
     def set_reporting(body: ReportingBody, allowed=Depends(write)):

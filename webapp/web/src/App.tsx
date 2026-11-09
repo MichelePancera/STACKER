@@ -25,6 +25,7 @@ import { AgentsPage } from "./pages/AgentsPage";
 import { PipelinePage } from "./pages/PipelinePage";
 import { BatchPage } from "./pages/BatchPage";
 import { BankPage } from "./pages/BankPage";
+import { OverviewPage } from "./pages/OverviewPage";
 import { ConversationPage } from "./pages/ConversationPage";
 import { MaterialsPage } from "./pages/MaterialsPage";
 import { QuizPage, QuizzesPage } from "./pages/QuizzesPage";
@@ -74,7 +75,7 @@ function Home() {
       </div>
     );
   }
-  return <Navigate to={hrefFor("questions", { bank: lastBank(banks) })} replace />;
+  return <Navigate to={hrefFor("overview", { bank: lastBank(banks) })} replace />;
 }
 
 function NotFound() {
@@ -85,6 +86,7 @@ function NotFound() {
 /* Each page of the list (by its id) and the view that draws it. */
 const VIEWS: Record<string, ReactElement> = {
   home: <Home />,
+  overview: <OverviewPage />,
   questions: <BankPage />,
   question: <QuestionPage />,
   editor: <EditorPage />,

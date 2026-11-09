@@ -8,7 +8,10 @@
  * the chat in its window (chat/chatWindow.tsx).
  *
  * THE TOP BAR, from the page list (shell/pages.json):
- *   [mark] STACKER ALPHA  [bank v] | Questions  In progress (2)  Issues   [run pill]  Chat  [+ New question] | Pipeline  ?  (gear)
+ *   [mark] STACKER ALPHA  [bank][v] | Questions  In progress (2)  Issues   [run pill]  Chat  [+ New question] | Pipeline  ?  (gear)
+ *   - the bank's name is the way to its Overview (the place "overview" of pages.json, drawn as the
+ *     name rather than a fourth word: as a word it cut the run pill's words at 1440 px, 2026-11-09);
+ *     v beside it lists your banks;
  *   - your work: three places, always in sight, the current one marked on every page (a
  *     question, the editor, the AI page, your materials and the quizzes sit under Questions; an
  *     issue and a batch under Issues). There was a Moodle place too until 2026-11-09 (Michele:
@@ -22,7 +25,9 @@
  *   - after a thin line, how the app works: Pipeline (quiet; Instructions, Reference pages and
  *     Rules are its tabs), ? (the map of the app, Overview.tsx), the gear (Settings, desktop only).
  * Outside a bank (Pipeline, Settings) the places and + New question use the last bank you
- * opened; the bank switcher keeps you in the same place (Issues in one bank -> Issues in the other).
+ * opened. Choosing a bank in the switcher opens its Overview, from any page (Michele, 2026-11-09:
+ * "a main page for each question bank where we go to when we select a question bank"); until then
+ * it kept you in the same place (Issues in one bank -> Issues in the other).
  *
  * Below the bar, on a page that is one of an area's tabs (the Pipeline's), the area's tabs
  * (AreaTabs.tsx).
@@ -45,7 +50,7 @@ import { useRecordBackTrail } from "./backTrail";
 import { useFollowAgentNavigation, useFollowBankChanges } from "./agentNavigation";
 import { ShellAreaTabs } from "./AreaTabs";
 import {
-  addressInBank, hrefFor, lastBank, MAP_WORDS, navFor, pageAt, PLACES, placeLabel, rememberBank, useLastBank,
+  hrefFor, lastBank, MAP_WORDS, navFor, pageAt, PLACES, placeLabel, rememberBank, useLastBank,
   type PlaceEntry,
 } from "./pages";
 import { CHAT_WIDTH, ResizeHandle } from "../components/ResizeHandle";
@@ -65,9 +70,7 @@ function TopBar({ onHelp }: { onHelp: () => void }) {
   const desktop = useDesktopSettings().available;
   const switchTo = (bank: string) => {
     rememberBank(bank);
-    // The same place in the other bank; outside a bank (Pipeline, Settings) the page stays.
-    const to = addressInBank(pathname, search, bank);
-    if (to) navigate(to);
+    navigate(hrefFor("overview", { bank }));
   };
   const howLink = (placeId: string, icon: string | null, title: string) => {
     const place = PLACES.find((p) => p.id === placeId);
@@ -89,7 +92,12 @@ function TopBar({ onHelp }: { onHelp: () => void }) {
       <AlphaTag />
       <span className="topbar__sep" aria-hidden="true" />
       {banks && banks.length ? (
-        <div className="topbar__bank">
+        <div className="topbar__bank bank-switch-group">
+          {/* The bank's name: its Overview, marked while you are on it. */}
+          <Link className="bank-switch bank-switch--home" to={hrefFor("overview", { bank: current })} title={`${current}: its Overview`}
+            aria-current={here === "overview" ? "page" : undefined}>
+            <span className="bank-switch__name">{current}</span>
+          </Link>
           <MenuButton
             id="bank"
             items={[
@@ -108,9 +116,9 @@ function TopBar({ onHelp }: { onHelp: () => void }) {
               }] : []),
             ]}
             button={(open, toggle) => (
-              <button type="button" className="bank-switch" title={current} onClick={toggle}
-                aria-expanded={open} aria-haspopup="menu">
-                <span className="sr-only">Bank: </span><span className="bank-switch__name">{current}</span><Icon name="chev-down" />
+              <button type="button" className="bank-switch bank-switch--menu" title="Your banks" onClick={toggle}
+                aria-expanded={open} aria-haspopup="menu" aria-label={`Bank: ${current}. Your banks`}>
+                <Icon name="chev-down" />
               </button>
             )}
           />
@@ -120,7 +128,8 @@ function TopBar({ onHelp }: { onHelp: () => void }) {
         <>
           <span className="topbar__sep" aria-hidden="true" />
           <nav className="places" aria-label="Your work">
-            {PLACES.filter((p) => p.side === "work").map((place) => (
+            {/* The Overview is the bank's name, before this list. */}
+            {PLACES.filter((p) => p.side === "work" && p.id !== "overview").map((place) => (
               <PlaceLink key={place.id} place={place} bank={current} label={placeLabel(place, destination)}
                 current={here === place.id ? (at?.page.id === place.home ? "page" : "location") : undefined} />
             ))}

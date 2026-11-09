@@ -1,0 +1,7 @@
+{
+  "_about": "A bank's Overview (pages/OverviewPage.tsx): what choosing a bank opens. At rest its head leads to the questions, with the bank's other ways out beside it; + New question stays in the top bar. A bank with no questions yet offers both roads instead, the AI road filled only when there is an AI key, as Questions' start card does (next/questions.json).",
+
+  "at_rest": { "ends": false, "primary": "see_questions", "actions": ["download_for_moodle", "quizzes", "your_materials"] },
+  "empty_with_ai": { "ends": false, "say": "No questions yet.", "primary": "write_with_ai", "actions": ["write_myself", "your_materials"] },
+  "empty": { "ends": false, "say": "No questions yet.", "primary": "write_myself", "actions": ["write_with_ai", "your_materials"] }
+}

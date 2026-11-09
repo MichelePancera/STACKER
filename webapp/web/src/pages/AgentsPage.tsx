@@ -172,7 +172,7 @@ export function AgentsPage() {
 
   return (
     <div className="page stack-l">
-      <BackLink to="/" label="Questions" />
+      <BackLink to="/" label="Overview" />
       <div className="page-head">
         <div className="page-head__title">
           <h1 className="t-h1">{docs ? "Reference pages" : "Instructions"}</h1>

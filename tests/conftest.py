@@ -222,6 +222,8 @@ def no_real_question_banks_config(monkeypatch, tmp_path):
     """
     import agents.question_banks as question_banks
     monkeypatch.setattr(question_banks, "_config_path", lambda: str(tmp_path / "question_banks.json"))
+    # The same for the person's Moodles (agents/moodle_sites.py): never the developer's own moodles.json.
+    monkeypatch.setenv("MOODLES_FILE", str(tmp_path / "moodles.json"))
 
 
 # Every variable that holds an AI key (agents/model_registry.py's api_key_env names).

@@ -17,7 +17,7 @@ flowchart LR
     - the questions of a quiz: on [its page](../pages/quiz.md) (see [Make a quiz](make-a-quiz.md));
     - the questions of a finished batch: **Download all for Moodle** on [its page](../pages/batch.md).
 2. **Press Download for Moodle.** Your browser saves one Moodle XML file, the questions' categories kept, every setting written out.
-3. **Open your import page.** The message after the download has **Open your import page ↗** once the page is set in [Settings](../pages/settings.md) › Moodle; in the desktop app, **Set your import page** takes you there.
+3. **Open your import page.** The message after the download has **Open your import page ↗** once the page is set in [Settings](../pages/settings.md) › Moodle (with several Moodles, a link for each, by its name); in the desktop app, **Set your import page** takes you there.
 4. **Import the file in Moodle**: **Question bank › Import › Moodle XML**, then choose the file.
 
 Everywhere but the editor, a download takes the bank's version of each question: a [draft](../glossary.md#draft) stays out until you **Add to bank**.

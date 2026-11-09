@@ -863,12 +863,13 @@ SEES_TEMPLATE_NO_BANK = "{name}"
 WHERE_TEMPLATE_NO_BANK = "the {name} page"
 # The pages named by the templates; a page that shows one thing (a question, an issue, a batch, a
 # quiz, an assistant's part) keeps its own line, which says which one.
-_BAR_PAGES = ("bank", "new", "requests", "drafts", "materials", "quizzes", "rules", "agents", "pipeline", "settings")
+_BAR_PAGES = ("overview", "bank", "new", "requests", "drafts", "materials", "quizzes", "rules", "agents", "pipeline", "settings")
 _BAR_PAGES_WITHOUT_BANK = ("agents", "pipeline", "settings")
 # What two of those pages hold, after their name in the agent's note only (the "Sees:" line stays
 # short): the templates had dropped these two descriptions (Michele's design question 2,
 # 2026-10-30). Agent-facing wording: DRAFT for Michele.
 _WHERE_ABOUT = {
+    "overview": "its description, questions per category, activity and latest changes",
     "drafts": "its drafts, work not in the bank yet",
     "pipeline": "the assistants, who passes work to whom",
 }
@@ -937,6 +938,8 @@ def _screen_where(screen: dict) -> str:
                 (" (unsaved changes)" if screen.get("unsaved") else "")) if title else ""
     if not bank:
         return ""  # every other page is in a bank
+    if page == "overview":
+        return f"the Overview of bank '{bank}': its description, questions per category and activity"
     if page == "bank":
         return f"the question list of bank '{bank}'"
     if page == "question" and path:
@@ -1002,6 +1005,8 @@ def screen_seen(screen: Optional[dict]) -> str:
         return "Settings"
     if not _screen_where(screen):
         return ""  # nothing the agent would be told, so nothing to show
+    if page == "overview":
+        return f"{bank}, its Overview"
     if page == "bank":
         return f"Questions in {bank}"
     if page == "question":

@@ -9,19 +9,20 @@ Every page of the app shares the same top bar and the same chat. This page expla
 
 From left to right:
 
-- **The bank switcher**: the [bank](../glossary.md#bank) you are working in. Switching keeps you in the same place in the other bank. In the desktop app, **Add a bank** at the foot of its menu opens [Settings > Banks](settings.md#banks) ready to add one.
-- **Questions**, **In progress** and **Issues**: the three places for your work. The current one is marked. Getting questions into Moodle is on Questions (**Download for Moodle**), its setup in Settings › Moodle.
+- **The bank's name**: the [bank](../glossary.md#bank) you are working in. The name opens its [Overview](overview.md); **▾** beside it lists your banks, and choosing one opens its Overview. In the desktop app, **Add a bank** at the foot of its menu opens [Settings > Banks](settings.md#banks) ready to add one.
+- **Questions**, **In progress** and **Issues**: the three places for your work, after the bank's name. The current one is marked. Getting questions into Moodle is on Questions (**Download for Moodle**), its setup in Settings › Moodle.
 - **What an assistant is doing**, while one works, with **Stop**. While it waits for you, **Finish later** instead.
 - **Chat**: shows or hides the chat.
 - **+ New question**: starts a question, by hand or with the AI.
 - After a thin line, the app itself: **Assistants** (how the assistants work), **?** (the map of the app) and, in the desktop app, the gear (**Settings**).
 
-Outside a bank (on Assistants or Settings), the three places open the last bank you used.
+Outside a bank (on Assistants or Settings), the bank's name and the three places open the last bank you used.
 
 ## The places
 
 | Place | What it holds | Its pages |
 |---|---|---|
+| **Overview** (the bank's name) | Your bank at a glance: its description, figures, questions by category, a year of activity, its latest changes and people. | [Overview](overview.md) |
 | **Questions** | Your bank: write, check and change questions; **Download for Moodle** gives a file to import in your course; its quizzes. | [The bank's questions](questions.md), [a question](question.md), [the editor](editor.md), [a plan](plan.md), [New question](new_question.md), [Writing with the AI](conversation.md), [Your materials](materials.md), [Quizzes](quizzes.md), [a quiz](quiz.md), [the quiz editor](quiz_editor.md), [New quiz](new_quiz.md) |
 | **In progress** | What isn't finished: what waits for you, and drafts not in your bank yet. | [In progress](drafts.md) |
 | **Issues** | What people asked for: the bank's GitHub issues, to start or run as a batch. | [Issues](requests.md), [an issue](request.md), [a batch](batch.md) |

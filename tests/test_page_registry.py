@@ -85,7 +85,8 @@ def test_places_parents_tabs_and_redirects_name_real_pages():
     # into In progress and Issues, 2026-11-09; the Moodle place taken away the same day: its
     # download is on Questions, its setup in Settings › Moodle, its quizzes under Questions).
     work = sorted((p for p in data["places"] if p["side"] == "work"), key=lambda p: p["order"])
-    assert [p["label"] for p in work] == ["Questions", "In progress", "Issues"]
+    # Overview first since 2026-11-09: what choosing a bank opens.
+    assert [p["label"] for p in work] == ["Overview", "Questions", "In progress", "Issues"]
     assert all(p["place"] == "questions" for p in data["pages"] if p["id"] in ("quizzes", "quiz", "quiz_editor", "new_quiz"))
     by_id = {p["id"]: p for p in data["pages"]}
     for area in data["areas"]:
@@ -172,6 +173,15 @@ def test_every_screen_is_one_the_sees_line_words():
     union = api[api.index("export type ScreenPage"):api.index(";", api.index("export type ScreenPage"))]
     allowed = set(re.findall(r'"([a-z_]+)"', union))
     assert {p["screen"] for p in _pages()} <= allowed
+
+
+def test_every_screen_is_one_the_server_accepts():
+    """
+    The Overview's first browser run (2026-11-09): its screen, "overview", was in api.ts but not in the
+    server's list, so every chat message from it was refused (422) and the chat broke on that page.
+    """
+    from webapp.server.conversations import SCREEN_PAGES
+    assert {p["screen"] for p in _pages()} <= set(SCREEN_PAGES), {p["screen"] for p in _pages()} - set(SCREEN_PAGES)
 
 
 # --- 4. Every basic page has a way forward ----------------------------------------------------------

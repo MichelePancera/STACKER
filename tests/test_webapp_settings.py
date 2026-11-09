@@ -505,6 +505,24 @@ def test_the_moodle_import_page(client):
     assert client.put("/api/settings/moodle", json={"import_url": "moodle.example"}).status_code == 422
 
 
+def test_several_moodles_are_saved_in_order_and_a_bad_list_saves_nothing(client):
+    """Settings › Moodle keeps several (Michele, 2026-11-09); the first is used first, everywhere one link is enough."""
+    good = [{"name": "Trieste", "import_url": "https://moodle.units.it/question/bank/importquestions/index.php?courseid=4"},
+            {"name": "", "import_url": "https://test.moodle.example/import?courseid=1"}]
+    saved = client.put("/api/settings/moodles", json={"moodles": good})
+    assert saved.status_code == 200
+    assert [m["name"] for m in saved.json()["moodles"]] == ["Trieste", "test.moodle.example"]   # named after its site
+    seen = client.get("/api/settings").json()["moodle"]
+    assert seen["import_url"].endswith("courseid=4") and len(seen["moodles"]) == 2
+    assert client.get("/api/moodle").json()["moodles"] == seen["moodles"]
+    for bad in ([{"name": "A", "import_url": "moodle.example"}],                       # not an address
+                [{"name": "A", "import_url": ""}],                                    # no import page
+                [{"name": "A", "import_url": "https://a.example/i"}, {"name": "a", "import_url": "https://b.example/i"}]):
+        refused = client.put("/api/settings/moodles", json={"moodles": bad})
+        assert refused.status_code == 422 and refused.json()["detail"]
+    assert client.get("/api/settings").json()["moodle"]["moodles"] == seen["moodles"]     # nothing changed
+
+
 def test_a_batchs_limit_is_a_setting_with_its_default_and_there_is_no_spending_cap(client, monkeypatch):
     """Session 5: how many questions at once (6), in settings.env. No spending cap (Michele, 2026-11-01)."""
     monkeypatch.setenv("BATCH_MAX_RUNS", "")
@@ -675,7 +693,7 @@ def test_settings_shows_its_sections_in_three_groups_basics_first():
 def test_settings_says_where_the_moodle_link_is_used_and_a_server_without_settings_has_a_way_out():
     page = _code("pages/SettingsPage.tsx")
     moodle = page[page.index("function Moodle("):page.index("function Display(")]
-    assert "Where this link is used" in moodle and "Download for Moodle" in moodle and 'hrefFor("questions"' in moodle
+    assert "Where these links are used" in moodle and "Download for Moodle" in moodle and 'hrefFor("questions"' in moodle
     # The developer's server and the stand-in: "Settings live in the desktop app.", then a way on.
     out = page[page.index('"Settings live in the desktop app."'):page.index("else if (!view)")]
     assert '<Button kind="primary" to="/">Go to your questions</Button>' in out

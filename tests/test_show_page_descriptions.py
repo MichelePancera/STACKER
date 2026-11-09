@@ -21,6 +21,7 @@ PAGES_JSON = Path(__file__).resolve().parent.parent / "webapp" / "web" / "src" /
 
 # The place in the top bar each page an assistant can open sits under (docs/ui_restructure.md §2.4).
 PLACE_OF = {
+    "overview": "Overview",
     "questions": "Questions", "question": "Questions", "editor": "Questions", "plan": "Questions",
     "new_question": "Questions", "blank_question": "Questions", "conversation": "Questions", "materials": "Questions",
     "requests": "Issues", "request": "Issues", "batch": "Issues", "drafts": "In progress",
