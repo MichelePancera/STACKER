@@ -198,7 +198,8 @@ def _already_fetched(issue_context_block: str, reference_cache: ReferenceCache, 
 # own judgment, and send that onward without a review round-trip — the user
 # is explicitly choosing not to review it first. (Named "start", not
 # "dismiss" — Michele's own preference.)
-START_PHRASES = {"start", "let's start", "start building", "just start"}
+# What Build it sends (agents/app_service.py's build_it) and its typed synonyms: one set for both loops.
+from agents.small_planning_session import START_PHRASES, run_small_planning_session, small_planner_applies  # noqa: E402
 
 # Named so ui/app.py can show this as the first chat bubble on a brand-new
 # question, before Planner has made any real call yet (see
@@ -545,6 +546,17 @@ def _resync_with_branch(session: EditingSession, relative_path: str, known_xml: 
     return xml, metadata, change
 
 
+def _pipeline_planning_small():
+    """The pipeline in use when it plans with Small steps' Planner, else None (ours plans: also when the
+    pipeline chosen can't be read, which the build says where the person sees it, agents/build_blocks.py)."""
+    from agents import pipelines
+    try:
+        pipeline = pipelines.chosen()
+    except pipelines.PipelineProblem:
+        return None
+    return pipeline if pipeline.plan_block == "small_planner" else None
+
+
 def run_planning_session(
     session: EditingSession, relative_path: str, backend: AgentBackend, user_language: str = "",
     request: str = "",
@@ -600,11 +612,19 @@ def run_planning_session(
     on, so the Planner guessed the question from its file name and asked
     again what the person had already said (two live tests that day).
     """
+    xml, metadata, _ = read_session_files(session, relative_path)
+    baseline = session_baseline_sequence(session, relative_path)
+    # Small steps' Planner (2026-11-09), when the pipeline in use plans with it and the question is new
+    # with nothing planned yet (agents/small_planning_session.py): its own loop, the same ends.
+    small = _pipeline_planning_small()
+    if small is not None and small_planner_applies(
+            small, xml, read_branch_plan(session, relative_path),
+            latest_entry_body(entries_since(metadata, baseline), "planner", PLAN_LOCKED_LABEL)):
+        return run_small_planning_session(session, relative_path, small, request=request)
+
     print("\n=== Planner session ===")
     print(PLANNER_INTRO_TEXT + "\n")
 
-    xml, metadata, _ = read_session_files(session, relative_path)
-    baseline = session_baseline_sequence(session, relative_path)
     reference_cache = ReferenceCache.from_metadata(metadata, session_history=entries_since(metadata, baseline))
     paths_before = list(reference_cache.paths)
     existing_content = xml if xml.strip() else None

@@ -254,6 +254,16 @@ body.is-resizing iframe { pointer-events: none; }
 .pipe-node__picks .select { flex: 1 1 auto; min-width: 0; }
 .pipe-arrows { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 2px; }
 .pipe-arrows li.is-off { color: var(--muted); }
+/* The pipeline shown, under its tabs, and How it works (2026-11-09): how it plans and builds, side by side
+   when there is room, then the code between the assistants. */
+.pipe-about { display: flex; flex-direction: column; gap: var(--s1); padding-top: var(--s1); }
+.pipe-how { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--s3); align-items: start; }
+.pipe-how__h { font-size: var(--fs-body, 1rem); font-weight: 650; margin: 0; }
+.pipe-steps { margin: 0; padding-left: 1.3rem; display: flex; flex-direction: column; gap: var(--s1); }
+.pipe-settings { margin: var(--s1) 0 0; padding-left: 1.2rem; }
+.pipe-code { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--s2) var(--s3); }
+.pipe-code__row dt { font-weight: 600; }
+.pipe-code__row dd { margin: 2px 0 0; }
 
 /* The quiz editor (pages/QuizEditor.tsx): Moodle's Questions page, then its settings form. */
 .quiz-slots { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }

@@ -381,14 +381,23 @@ export type AgentInstructions = {
   placeholders: Record<string, string>;  // {bank_list} -> "the list of your banks": kept in any edit
   parts: AgentPart[];
 };
-/* The pipeline in use (agents/pipelines.py, 2026-11-02): ours by default; its assistants and arrows are the Pipeline page's. */
-export type PipelineInUse = {
+/* How a pipeline plans or builds (agents/pipelines.py's block_view, 2026-11-09): its steps in words, settings filled in. */
+export type PipelineBlock = { block: string; title: string; steps: string[]; settings: { name: string; value: string }[] };
+/* One pipeline as the Pipeline page draws it (agents/pipelines.py's view, 2026-11-09): ours by default. */
+export type PipelineView = {
   name: string;
   title: string;
   description: string;
   ours: boolean;
+  in_use: boolean;                       // new conversations use it
   agents: string[];
   arrows: { from: string; to: string; what: string }[];
+  plan: PipelineBlock;
+  build: PipelineBlock;
+  tools: { name: string; title: string; what: string }[];   // the code between the assistants it turns on
+};
+/* The pipeline in use (2026-11-02): its assistants and arrows are the Pipeline page's unless another is shown. */
+export type PipelineInUse = PipelineView & {
   problem: string;                       // why the one chosen couldn't be used (then this is ours)
 };
 /* A quiz in a bank (agents/quiz.py): on its main, in an open draft (a pull request), or both. */
@@ -487,7 +496,8 @@ export const api = {
     call<{ number: number; url: string }>("POST", "/api/reports/file", { repo, title, body }),
   closeReport: (repo: string, number: number) => call<{ closed: number }>("POST", "/api/reports/close", { repo, number }),
   /* The assistants' own instructions, part by part; keep your own copy of a part, or go back to the app's. */
-  agents: () => call<{ agents: AgentInstructions[]; pipeline: PipelineInUse }>("GET", "/api/agents"),
+  agents: () => call<{ agents: AgentInstructions[]; pipeline: PipelineInUse; pipelines: PipelineView[]; pipelines_problem: string }>(
+    "GET", "/api/agents"),
   saveAgentPart: (agent: string, path: string, text: string, openedAs: string) =>
     call<AgentInstructions>("PUT", `/api/agents/${encodeURIComponent(agent)}/part?path=${encodeURIComponent(path)}`,
       { text, opened_as: openedAs }),
@@ -929,6 +939,8 @@ export const settingsApi = {
     call<{ issues: string; upstream: string; fixes: string; repo: string }>("PUT", "/api/settings/reporting", { issues, upstream, fixes, repo }),
   setMoodle: (importUrl: string) => call<{ import_url: string }>("PUT", "/api/settings/moodle", { import_url: importUrl }),
   setBatches: (maxRuns: number) => call<{ max_runs: number }>("PUT", "/api/settings/batches", { max_runs: maxRuns }),
+  /* The Pipeline page's Use this one (2026-11-09): the pipeline new conversations use. */
+  setPipeline: (name: string) => call<{ name: string }>("PUT", "/api/settings/pipeline", { name }),
   setupDone: () => call<{ setup_done: boolean }>("POST", "/api/settings/setup/done"),
   report: () => call<{ text: string }>("GET", "/api/settings/computer/report"),
 };

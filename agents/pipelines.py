@@ -111,6 +111,9 @@ class Pipeline:
     # Who passes what to whom beyond the assistants' own `hands_to` (agent.json): the wiring
     # this pipeline adds, as (from, to, what). Ours adds none; Small steps adds Planner -> Maxima.
     extra_arrows: tuple = ()
+    # The assistants' own `hands_to` this pipeline doesn't use, as (from, to) (2026-11-09): in Small steps
+    # the Concierge hands a question to Small steps' Planner, not to ours, so its arrow to ours goes.
+    dropped_arrows: tuple = ()
     # How the question is planned: a key of PLAN_BLOCKS ("planner", ours, when the file names none), and
     # that block's settings, defaults filled in.
     plan_block: str = "planner"
@@ -214,20 +217,29 @@ def _read(name: str, path: str, ours: bool) -> Pipeline:
         if not all(end in agents for end in ends) or not str(arrow.get("what", "")).strip():
             raise PipelineProblem(f"{path}: an arrow is {{\"from\", \"to\", \"what\"}} between two of its agents, not {arrow!r}")
         extra.append((ends[0], ends[1], str(arrow["what"])))
+    dropped = []
+    for arrow in data.get("arrows_without") or []:
+        ends = (arrow.get("from"), arrow.get("to")) if isinstance(arrow, dict) else (None, None)
+        if not all(end in agents for end in ends):
+            raise PipelineProblem(f"{path}: an arrow left out is {{\"from\", \"to\"}} between two of its agents, not {arrow!r}")
+        dropped.append(ends)
     return Pipeline(
         name=name, title=str(data["title"]), description=str(data.get("description", "")),
         agents=tuple(dict.fromkeys(agents)), block=block, settings=settings,
-        ours=ours, path=path, extra_arrows=tuple(extra), plan_block=plan_block, plan_settings=plan_settings,
+        ours=ours, path=path, extra_arrows=tuple(extra), dropped_arrows=tuple(dropped),
+        plan_block=plan_block, plan_settings=plan_settings,
     )
 
 
 def arrows(pipeline: Pipeline) -> list:
     """
     Who passes what to whom in this pipeline, (from, to, what): each of its assistants' own
-    `hands_to` to another of its assistants, then the arrows the pipeline adds.
+    `hands_to` to another of its assistants (but those its file leaves out, `arrows_without`),
+    then the arrows the pipeline adds.
     """
+    dropped = set(pipeline.dropped_arrows)
     found = [(agent.name, to, what) for agent in agent_registry.AGENTS if agent.name in pipeline.agents
-             for to, what in agent.hands_to if to in pipeline.agents]
+             for to, what in agent.hands_to if to in pipeline.agents and (agent.name, to) not in dropped]
     return found + [arrow for arrow in pipeline.extra_arrows if arrow[:2] not in {a[:2] for a in found}]
 
 
@@ -260,6 +272,11 @@ def load(ours_dir: str = PIPELINES_DIR, mine_dir: Optional[str] = None) -> dict:
     return pipelines
 
 
+def load_ours() -> dict:
+    """Ours alone, name -> Pipeline: what the app can always show, whatever is in the person's own folder."""
+    return _folder(PIPELINES_DIR, ours=True)
+
+
 def get(name: str) -> Pipeline:
     pipelines = load()
     if name not in pipelines:
@@ -285,3 +302,104 @@ def build_for(pipeline: Pipeline, new_question: bool) -> str:
     if pipeline.block == "small_steps" and not new_question:
         return pipeline.setting("otherwise")
     return pipeline.block
+
+
+# --- What the Pipeline page says about each block (2026-11-09) ------------------------------------------
+# Michele: "I want to be able to visualize and use small steps in our app ... and visualize the pipeline".
+# The boxes and arrows are the assistants; most of a block's work is the code between them, which no box
+# shows. So each block says its steps here, in plain words, in order, with its settings filled in
+# ({core_rounds}); a flag's step shows only while the flag is on. The page lists them beside the graph,
+# with the code tools the pipeline turns on (agents/code_tools.py). Read from the code each block runs:
+# agents/retrieved_authoring.py, agents/small_steps.py, agents/planning_session.py, agents/small_planner.py.
+# A test checks every block has its words.
+BLOCK_WORDS = {
+    "planner": {
+        "title": "The Planner",
+        "steps": [
+            (None, "The Planner talks with you, in your words, until you approve a plan; then it locks it."),
+            ("similar_questions", "It can look up {similar_questions} similar questions, in your banks and STACK's library, as ideas."),
+        ],
+    },
+    "small_planner": {
+        "title": "Small steps' Planner",
+        "steps": [
+            (None, "Code leads the talk over the plan's form, one question at a time: what the question tests, then its "
+                   "parts, then what is still missing, then the whole plan for your yes."),
+            (None, "The plan drafter proposes every field nobody decided, a group at a time; code checks its Maxima on the engine."),
+            (None, "The plan router says what kind of message you wrote; the plan listener writes your words as the rows "
+                   "they change. Your rows win over any proposal."),
+            (None, "The plan voice writes the one question to you, in your language; code adds the plan and the similar questions under it."),
+            ("proposals", "Similar questions from the plan library ({proposals}) come up at the start and again once the plan is clear."),
+        ],
+    },
+    "author": {
+        "title": "The AI author",
+        "steps": [
+            (None, "The documentation the question needs is found first: the docs finder and readers quote it, or, with "
+                   "them off, the Reference picker chooses whole sheets."),
+            (None, "The AI author writes the whole question: variables, text, answer boxes, grading, feedback and tests."),
+            (None, "Code checks the reply and STACK's engine checks the question; a failure goes back to the AI author "
+                   "for another round."),
+        ],
+    },
+    "small_steps": {
+        "title": "Small steps",
+        "steps": [
+            ("variants", "The variants designer first says which draws make a fair exercise; code checks the Maxima "
+                         "author's draws against it on 50 variants."),
+            (None, "The core: the Maxima author writes the variables, the right answers and the named mistakes; the text "
+                   "author writes the question text, showing only those variables. Code and STACK's engine check the two "
+                   "together on every variant, round again until they agree (at most {core_rounds} rounds)."),
+            (None, "The blind solver answers a variant from what a student sees; if it disagrees, the Maxima author keeps "
+                   "or fixes its answer."),
+            (None, "The rest: the Maxima author writes how each answer is graded, the text author the feedback and the "
+                   "worked solution. Code writes the answer boxes, the PRTs in one shape and the test cases."),
+            (None, "The check, at most {check_rounds} rounds: the build's checks and STACK's. A failure goes to the step "
+                   "that owns it; when code can't tell whose it is, the diagnostician says."),
+            (None, "It makes these answer boxes: {input_types}. A question with any other, and a change to a question "
+                   "already in the bank, go to {otherwise}."),
+        ],
+    },
+}
+
+
+def _words_value(name: str, value) -> str:
+    """A setting's value in the page's words: a block by its title, a list joined, a flag as on/off."""
+    if name == "otherwise":   # "The AI author" -> "the AI author", said inside a sentence
+        title = BLOCK_WORDS.get(value, {}).get("title", value)
+        return "the " + title[4:] if title.startswith("The ") else title
+    if isinstance(value, bool):
+        return "on" if value else "off"
+    if isinstance(value, list):
+        return ", ".join(str(v) for v in value) or "none"
+    return str(value)
+
+
+def block_view(block: str, settings: dict) -> dict:
+    """What the page shows of one block: its title, its steps with the settings filled in, and the settings."""
+    words = BLOCK_WORDS[block]
+    filled = {name: _words_value(name, value) for name, value in settings.items() if name != "tools"}
+    steps = []
+    for flag, text in words["steps"]:
+        # A step tied to a setting shows while it is on (a flag true, a count above 0).
+        if flag is not None and not settings.get(flag):
+            continue
+        steps.append(text.format(**filled))
+    return {"block": block, "title": words["title"], "steps": steps,
+            "settings": [{"name": name, "value": value} for name, value in filled.items()]}
+
+
+def view(pipeline: Pipeline, in_use: str = "") -> dict:
+    """
+    One pipeline as the Pipeline page draws it: its assistants in its own order and the arrows among
+    them, how it plans and how it builds (block_view), and the code tools it turns on.
+    """
+    from agents.code_tools import CODE_TOOLS
+    return {
+        "name": pipeline.name, "title": pipeline.title, "description": pipeline.description,
+        "ours": pipeline.ours, "in_use": pipeline.name == in_use, "agents": list(pipeline.agents),
+        "arrows": [{"from": start, "to": end, "what": what} for start, end, what in arrows(pipeline)],
+        "plan": block_view(pipeline.plan_block, pipeline.plan_settings),
+        "build": block_view(pipeline.block, pipeline.settings),
+        "tools": [{"name": tool, "title": CODE_TOOLS[tool].title, "what": CODE_TOOLS[tool].what} for tool in pipeline.tools],
+    }

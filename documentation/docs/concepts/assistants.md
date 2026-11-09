@@ -40,6 +40,15 @@ flowchart LR
 
 Nothing goes into your bank unless you press **Add to bank**, or ask for it in the chat; either way, STACK checks it and runs its own tests first.
 
+## Two pipelines
+
+A pipeline is a way of planning and building a question: which assistants run, and the code between them. There are two, and the [Assistants](../pages/pipeline.md) page shows each:
+
+- **Ours**, the default: everything above.
+- **Small steps**: the same road, cut into small steps each checked by code, so that each step can run on a small model. Small steps' Planner (four small assistants: the plan drafter, router, listener and voice) plans with you one question at a time; the Maxima author, the text author, the blind solver and the diagnostician build; the Variants designer can say first which draws make a fair exercise. The review stays the Planner's. A change to a question already in your bank goes to ours.
+
+In the desktop app, **Use this one** on the Assistants page chooses the pipeline your next questions use.
+
 ## Changing what they do
 
 - On the [Assistants](../pages/pipeline.md) page, each assistant's box sets its model and effort, and switches it off where that is possible. With the AI author off, you write by hand and a build only checks your draft with STACK. With a student off, the review goes ahead without its findings.

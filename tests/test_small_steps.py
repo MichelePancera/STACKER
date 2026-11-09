@@ -2315,3 +2315,31 @@ def test_a_changed_line_reaches_the_maxima_author_with_what_the_reader_found():
     assert result.succeeded
     fix = steps.asked("maxima", "core")[1]["user_message"]
     assert "2. a is not 1" in fix and "variant 2 has a = 1" in fix
+
+
+def test_every_block_says_its_steps_in_words_with_its_settings_filled_in():
+    """The Pipeline page's words for each block (agents/pipelines.py's BLOCK_WORDS, 2026-11-09)."""
+    for block, spec in {**pipelines.BUILD_BLOCKS, **pipelines.PLAN_BLOCKS}.items():
+        defaults = {name: default for name, (_kind, default) in spec.items()}
+        shown = pipelines.block_view(block, defaults)
+        assert shown["title"] and shown["steps"], block
+        assert not any("{" in step for step in shown["steps"]), block
+    # A step tied to a flag shows only while the flag is on.
+    defaults = {name: default for name, (_kind, default) in pipelines.BUILD_BLOCKS["small_steps"].items()}
+    off = pipelines.block_view("small_steps", {**defaults, "variants": False})["steps"]
+    on = pipelines.block_view("small_steps", {**defaults, "variants": True})["steps"]
+    assert len(on) == len(off) + 1 and "variants designer" in on[0]
+    assert "go to the AI author." in off[-1]
+
+
+def test_a_pipeline_file_can_leave_out_an_assistant_s_own_arrow(tmp_path):
+    path = tmp_path / "pipeline.json"
+    path.write_text('{"title": "x", "agents": ["concierge", "planner", "retriever", "author"], "build": {"block": "author"}, '
+                    '"arrows_without": [{"from": "concierge", "to": "planner"}]}', encoding="utf-8")
+    pipeline = pipelines._read("x", str(path), ours=False)
+    assert ("concierge", "planner") not in {arrow[:2] for arrow in pipelines.arrows(pipeline)}
+    assert ("planner", "retriever") in {arrow[:2] for arrow in pipelines.arrows(pipeline)}
+    path.write_text('{"title": "x", "agents": ["planner", "retriever", "author"], "build": {"block": "author"}, '
+                    '"arrows_without": [{"from": "nobody", "to": "planner"}]}', encoding="utf-8")
+    with pytest.raises(pipelines.PipelineProblem, match="arrow left out"):
+        pipelines._read("x", str(path), ours=False)

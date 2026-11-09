@@ -1,15 +1,16 @@
 ---
-description: The Assistants page shows the seven assistants as boxes, who passes what to whom, and where you switch each one on or off and choose its model and thinking effort.
+description: The Assistants page shows each pipeline, ours and Small steps, as boxes and arrows, how it plans and builds, which one is in use, and where you switch each assistant on or off and choose its model and thinking effort.
 page: pipeline
 ---
 # Assistants
 
-The Assistants page shows the [assistants](../glossary.md#assistants) that write questions with you, and how each one passes the work on. Open it with **Assistants** in the top bar. Its tabs are **Assistants**, **Instructions**, **Reference pages** and **Rules**.
+The Assistants page shows the [assistants](../glossary.md#assistants) that write questions with you, how each one passes the work on, and the code between them. There are two pipelines, two ways of planning and building a question: **Ours** and **Small steps** (see [The assistants](../concepts/assistants.md#two-pipelines)). Open it with **Assistants** in the top bar. Its tabs are **Assistants**, **Instructions**, **Reference pages** and **Rules**.
 
 ![The seven assistants as boxes joined by arrows, each box with its on/off switch, its model and its thinking effort.](../assets/screens/pipeline.png)
 
 ## What it shows
 
+- **A tab for each pipeline**: **Ours**, **Small steps**, and any you made yourself. The one new questions use is marked **In use**. Opening a tab only shows that pipeline; it changes nothing. Under the tabs, what the pipeline does in a sentence, and whether it is in use.
 - **The boxes**: one per assistant, from left to right in the order the work flows, joined by arrows. Each arrow says what passes along it. An arrow over the top skips an assistant; one underneath goes back to an earlier one.
 - **The canvas** the boxes sit on: at 100% they run past the right edge. Scroll the wheel over it to zoom in or out where the pointer is, and drag it to move around.
 - **In each box**, in the desktop app:
@@ -18,7 +19,10 @@ The Assistants page shows the [assistants](../glossary.md#assistants) that write
     - one line on its job or, while it is off, what happens without it;
     - its model and its thinking effort, as two menus;
     - **Instructions**, with how many of its parts are your own copy ("· 2 yours").
-- **Who passes what**: the same arrows as a list, for example "**Guide** → **Planner**: one question". An arrow that can't run while an assistant is off says so. You can't change the arrows.
+- **How it works**, under the boxes: what no box shows.
+    - **Planning** and **Building**: how the pipeline plans a question with you and how it builds it, step by step, each with **Its settings** folded underneath (how many rounds, which answer boxes, ...).
+    - **Code between the assistants**: the code tools the pipeline turns on. They use no model: they mend or check what an assistant wrote, for example **Tidy the Maxima**.
+- **Who passes what**: the same arrows as a list, for example "**Guide** → **Planner**: one question". An arrow that can't run while an assistant is off says so. You can't change the arrows here; a pipeline's own file adds or leaves out arrows.
 - **For all assistants**, folded, in the desktop app: prompt caching, **Back to recommended** and the batch limit.
 
 Outside the desktop app the boxes have no switch and no menus, because the server's own settings file chooses the models.
@@ -42,6 +46,8 @@ The jobs: the **Guide** answers in the chat and hands work on; the **Coordinator
 
 ## Buttons
 
+- A pipeline's tab: shows its boxes, arrows and how it works.
+- **Use this one**, in the desktop app, under a pipeline that isn't in use: from then on, the questions you start are planned and built with it. Outside the desktop app, the server's settings file chooses (`PIPELINE`).
 - **Zoom out** and **Zoom in**: one step smaller or bigger, between 40% and 150%; the size shows between them. **Show all**: the whole pipeline in view at once.
 - **On** / **Off**: switches the assistant for the next conversation. With the **AI author** off, you write by hand and a build only checks your draft with [STACK](../glossary.md#stack). With a student off, the review goes ahead without its findings. With the **Coordinator** off, the Guide hands over one question at a time, and a batch's page still runs by hand.
 - The model and thinking effort menus: saved at once, for new conversations. A Claude or Grok model can't be picked until you add its provider's key, and the menu says which key it needs; the other providers' models in the list can't be picked in the app. A model that takes no effort shows "no effort setting".
@@ -54,6 +60,15 @@ The jobs: the **Guide** answers in the chat and hands work on; the **Coordinator
 
 !!! note "You decide"
     Which assistants run, on which model and how hard they think. The recommended setup is a starting point: change it here, or ask the Guide in the chat to switch an assistant on or off.
+
+## Small steps
+
+Small steps cuts the AI author's work into small steps, each checked by code, so that each step can run on a small, cheap model and, one day, on one you run yourself. It is new: it is still being measured, and ours stays the default.
+
+- **Planning**: Small steps' Planner leads the talk over the plan's form and asks you one thing at a time: what the question tests, then its parts, then what is still missing, then the whole plan for your yes. Four small assistants share the work: the plan drafter proposes, the plan router reads what kind of message you wrote, the plan listener writes your words into the plan, and the plan voice writes the question to you. **Build it** takes the plan as it stands.
+- **Building**: the Maxima author writes the variables, the right answers and the mistakes; the text author writes what the student reads; the blind solver answers a variant as a student would; the diagnostician says whose a failure is. Code writes the answer boxes, the PRTs and the test cases.
+- **What stays ours**: the review after the build is the Planner's, as in ours. A change to a question already in your bank, and a question with an answer box Small steps can't make yet, are planned and built by ours.
+- A plan you change by hand while Small steps' Planner talks with you is kept as you wrote it, and **Build it** builds it: the Planner can't read a plan edited by hand yet.
 
 ## Next
 

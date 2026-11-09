@@ -49,14 +49,41 @@ def test_the_pipeline_page_shows_the_pipeline_in_use(tmp_path, bank, monkeypatch
     assert {("planner", "docs_finder"), ("docs_reader", "author")} <= {(a["from"], a["to"]) for a in reply["arrows"]}
     assert not any("maxima" in (arrow["from"], arrow["to"]) for arrow in reply["arrows"])
 
+    # Every pipeline comes too (2026-11-09: the page shows any of them, and says which one is in use).
+    every = _client(tmp_path, bank).get("/api/agents").json()
+    assert [(p["name"], p["in_use"]) for p in every["pipelines"]] == [("standard", True), ("small_steps", False)]
+    assert every["pipelines_problem"] == ""
+
     monkeypatch.setenv("PIPELINE", "small_steps")
-    reply = _client(tmp_path, bank).get("/api/agents").json()["pipeline"]
-    assert reply["title"] == "Small steps" and "maxima" in reply["agents"]
-    assert {"from": "planner", "to": "maxima", "what": "the approved plan, and each new round"} in reply["arrows"]
+    every = _client(tmp_path, bank).get("/api/agents").json()
+    reply = every["pipeline"]
+    assert reply["title"] == "Small steps" and "maxima" in reply["agents"] and reply["in_use"]
+    assert {"from": "planner", "to": "maxima", "what": "each new round, after the review"} in reply["arrows"]
+    # Small steps' Planner takes the Concierge's question, not ours' (the file's arrows_without).
+    pairs = {(a["from"], a["to"]) for a in reply["arrows"]}
+    assert ("concierge", "plan_drafter") in pairs and ("concierge", "planner") not in pairs
+    # How it plans and builds, in words, and the code between the assistants.
+    assert reply["plan"]["title"] == "Small steps' Planner" and reply["build"]["title"] == "Small steps"
+    assert any("at most 3 rounds" in step for step in reply["build"]["steps"])
+    assert "Tidy the Maxima" in [tool["title"] for tool in reply["tools"]]
+    assert [p["in_use"] for p in every["pipelines"]] == [False, True], "ours stays first"
 
     monkeypatch.setenv("PIPELINE", "nonesuch")
     reply = _client(tmp_path, bank).get("/api/agents").json()["pipeline"]
     assert reply["name"] == "standard" and "no pipeline called 'nonesuch'" in reply["problem"]
+
+
+def test_a_broken_pipeline_of_the_person_s_own_leaves_ours_on_the_page(tmp_path, bank, monkeypatch):
+    """One bad file in their folder used to break the page (pipelines.get read it too): ours stay, with why."""
+    mine = tmp_path / "mine" / "broken"
+    mine.mkdir(parents=True)
+    (mine / "pipeline.json").write_text("{ not json", encoding="utf-8")
+    monkeypatch.setenv("MY_PIPELINES_DIR", str(tmp_path / "mine"))
+    monkeypatch.setenv("PIPELINE", "broken")
+    reply = _client(tmp_path, bank).get("/api/agents").json()
+    assert reply["pipeline"]["name"] == "standard" and "can't be read as JSON" in reply["pipeline"]["problem"]
+    assert [p["name"] for p in reply["pipelines"]] == ["standard", "small_steps"]
+    assert "can't be read as JSON" in reply["pipelines_problem"]
 
 
 def test_my_copy_of_a_part_is_kept_and_the_assistant_reads_it(tmp_path, bank):

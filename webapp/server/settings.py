@@ -26,6 +26,7 @@ THE ROUTES (all under /api/settings, all through guard()):
   PUT  /stack, POST /stack/test
   GET/PUT /assistants, POST /assistants/reset
   PUT  /batches               {max_runs}: how many of a batch's questions run at once (agents/batch.py), in settings.env
+  PUT  /pipeline              {name}: the pipeline new conversations use (agents/pipelines.py), PIPELINE in settings.env
   PUT  /moodle, POST /setup/done, GET /computer/report
 
 Slow work (GitHub's sign-in, copying or creating a bank) runs as a job the
@@ -49,7 +50,7 @@ from dotenv import dotenv_values, set_key, unset_key
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from agents import agent_registry, agent_settings, batch, model_registry, question_banks, reporting
+from agents import agent_registry, agent_settings, batch, model_registry, pipelines, question_banks, reporting
 from agents.question_banks import BankInfo
 from agents.app_name import APP_NAME
 
@@ -507,6 +508,12 @@ class BatchesBody(BaseModel):
     max_runs: int
 
 
+class PipelineBody(BaseModel):
+    """The Pipeline page's Use this one (2026-11-09): the pipeline new conversations use (agents/pipelines.py)."""
+
+    name: str
+
+
 class ReportingBody(BaseModel):
     """Settings > Reports (agents/reporting.py): what the assistants do with a problem every user would hit."""
 
@@ -862,6 +869,20 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
         settings.write_setting(batch.MAX_RUNS_ENV,
                                None if body.max_runs == batch.DEFAULT_MAX_RUNS else str(body.max_runs))
         return {"max_runs": batch.max_runs()}
+
+    @router.put("/pipeline")
+    def set_pipeline(body: PipelineBody, allowed=Depends(write)):
+        """
+        The pipeline new conversations use (the Pipeline page's Use this one, 2026-11-09). One that can't
+        be read is refused with the reason, and nothing is written. Ours is the line's absence, so a
+        settings.env from before pipelines reads the same.
+        """
+        try:
+            chosen = pipelines.get(body.name)
+        except pipelines.PipelineProblem as problem:
+            raise HTTPException(422, str(problem)) from None
+        settings.write_setting(pipelines.CHOSEN_ENV, None if chosen.name == pipelines.DEFAULT else chosen.name)
+        return {"name": pipelines.chosen_name()}
 
     # --- Moodle, the first run, this computer ---
 

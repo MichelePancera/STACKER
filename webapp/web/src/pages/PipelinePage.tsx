@@ -12,6 +12,11 @@
  * how the code passes work along, and are not edited here yet (the editable pipeline, issue #27).
  * Since 2026-11-02 there are several pipelines (agents/pipelines.py): the page shows the one in
  * use, its assistants in its own order and only the arrows among them (the server works them out).
+ * Since 2026-11-09 (Michele: "I want to be able to visualize and use small steps in our app ... and
+ * visualize the pipeline") a tab for each pipeline shows any of them (?view=<name>, so a link opens
+ * it), the one in use marked, with Use this one in the desktop app (PIPELINE in settings.env), and
+ * under the graph How it works: how it plans and how it builds, step by step in words, and the code
+ * tools between the assistants, none of which a box can show (agents/pipelines.py's view).
  * Layout, left to right (Michele, 2026-11-05: top to bottom showed one or two boxes at a time): an
  * arrow to an agent later in the pipeline's order goes right, to the next column, or over the top
  * when it skips a column; one to an earlier agent goes back underneath. Each box is put in the
@@ -19,10 +24,10 @@
  * on a canvas the wheel zooms and a drag moves (Canvas, below).
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { Link } from "react-router";
-import { api, ApiError, type AgentInstructions, type PipelineInUse } from "../api";
+import { Link, useSearchParams } from "react-router";
+import { api, ApiError, settingsApi, type AgentInstructions, type PipelineBlock, type PipelineInUse, type PipelineView } from "../api";
 import { DefaultChip } from "../components/DefaultChip";
-import { BackLink, Button, ErrorCard, Icon, SkeletonRows } from "../components/ui";
+import { BackLink, Badge, Button, ErrorCard, Icon, SkeletonRows } from "../components/ui";
 import { useChat, useScreen } from "../chat/useChat";
 import { hrefFor } from "../shell/pages";
 import { EffortPick, ForAllAssistants, ModelPick, OnOff, offRecommended, useAssistants, type Assistants } from "../settings/assistants";
@@ -58,7 +63,7 @@ type Drawn = { d: string; off: boolean; title: string };
 type Words = { x: number; y: number; text: string; align: "center" | "above"; width?: number };
 
 /* The pipeline's own assistants, in its order, each with the arrows the pipeline has from it. */
-function inPipeline(agents: AgentInstructions[], pipeline: PipelineInUse): AgentInstructions[] {
+function inPipeline(agents: AgentInstructions[], pipeline: PipelineView): AgentInstructions[] {
   return pipeline.agents.flatMap((name) => {
     const agent = agents.find((a) => a.agent === name);
     if (!agent) return [];
@@ -66,16 +71,19 @@ function inPipeline(agents: AgentInstructions[], pipeline: PipelineInUse): Agent
   });
 }
 
+type Loaded = { agents: AgentInstructions[]; inUse: PipelineInUse; all: PipelineView[]; problem: string };
+
 export function PipelinePage() {
-  const [agents, setAgents] = useState<AgentInstructions[] | null>(null);
-  const [pipeline, setPipeline] = useState<PipelineInUse | null>(null);
+  const [params, setParams] = useSearchParams();
+  const [data, setData] = useState<Loaded | null>(null);
   const [failure, setFailure] = useState<ApiError | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [chooseProblem, setChooseProblem] = useState("");
   const assistants = useAssistants();
   const load = useCallback(() => {
     api.agents().then((r) => {
       setFailure(null);
-      setPipeline(r.pipeline);
-      setAgents(inPipeline(r.agents, r.pipeline));
+      setData({ agents: r.agents, inUse: r.pipeline, all: r.pipelines ?? [], problem: r.pipelines_problem ?? "" });
     }, (e: ApiError) => setFailure(e));
   }, []);
   useEffect(load, [load]);
@@ -85,6 +93,25 @@ export function PipelinePage() {
   useEffect(() => { if (changedFromChat) load(); }, [changedFromChat, load]);
   useScreen({ page: "pipeline" });
   useEffect(() => { document.title = `Assistants · ${APP_NAME}`; }, []);
+
+  // The pipeline shown: the one ?view= names (a link to it), else the one in use.
+  const inUse = data?.inUse ?? null;
+  const shown: PipelineView | null = data ? (data.all.find((p) => p.name === params.get("view")) ?? data.inUse) : null;
+  const agents = data && shown ? inPipeline(data.agents, shown) : null;
+  const show = (name: string) => {
+    setChooseProblem("");
+    setParams(name === inUse?.name ? {} : { view: name }, { replace: true });
+  };
+  // Use this one: new questions plan and build with it (the desktop app keeps it in settings.env).
+  const use = (name: string) => {
+    setChoosing(true);
+    setChooseProblem("");
+    settingsApi.setPipeline(name).then(() => {
+      setChoosing(false);
+      setParams({}, { replace: true });
+      load();
+    }, (e: ApiError) => { setChoosing(false); setChooseProblem(e.detail); });
+  };
 
   const on = (agent: string) => assistants.row(agent)?.enabled ?? true;
   const name = (agent: string) => agents?.find((a) => a.agent === agent)?.name ?? agent;
@@ -100,16 +127,12 @@ export function PipelinePage() {
           <h1 className="t-h1">Assistants</h1>
           {/* The boxes have their switch, model and effort only in the desktop app (the walk round of 2026-10-30:
               on the web the intro promised controls no box showed). */}
-          <p className="muted prose">The assistants, and how each one passes the work on.
+          <p className="muted prose">The assistants, how each one passes the work on, and the code between them.
             {assistants.available ? <> Switch one on or off, or change its model or thinking effort, right in its box: this is
               the one place to change them, and new conversations use them.</> : null}
             {" "}A name opens what that assistant is told.
             {assistants.available === false ? <> Their models and thinking efforts are set by this server's .env file.</> : null}</p>
-          {/* Ours says nothing more: the page reads as it always has. */}
-          {pipeline && pipeline.name !== "standard" ? (
-            <p className="muted prose">The pipeline in use: <b>{pipeline.title}</b>. {pipeline.description}</p>
-          ) : null}
-          {pipeline?.problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{pipeline.problem} These are ours.</span></p> : null}
+          {inUse?.problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{inUse.problem} These are ours.</span></p> : null}
         </div>
       </div>
 
@@ -118,13 +141,49 @@ export function PipelinePage() {
       {!agents && !failure ? <SkeletonRows n={5} /> : null}
       {assistants.problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{assistants.problem}</span></p> : null}
 
-      {agents && plan ? (
+      {data && shown && inUse ? (
+        <section className="stack-s" aria-label="Pipelines">
+          {/* A tab per pipeline (ours first): any of them can be looked at; the one in use is marked. */}
+          {data.all.length > 1 ? (
+            <div className="tabs" role="tablist" aria-label="Pipelines">
+              {data.all.map((p) => (
+                <button key={p.name} type="button" role="tab" className="tab" aria-selected={p.name === shown.name}
+                  onClick={() => show(p.name)}>
+                  {p.title}{p.in_use ? <Badge tone="success">In use</Badge> : null}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <div className="pipe-about" role={data.all.length > 1 ? "tabpanel" : undefined} aria-label={shown.title}>
+            <p className="prose">{shown.description}</p>
+            {shown.in_use ? (
+              <p className="muted small">In use: questions you start from now on are planned and built with it.</p>
+            ) : (
+              <div className="row-s">
+                {assistants.available ? (
+                  <Button size="sm" kind="primary" loading={choosing} loadingLabel="Saving…" onClick={() => use(shown.name)}>
+                    Use this one</Button>
+                ) : null}
+                <span className="muted small">{assistants.available
+                  ? <>Not in use: new questions use {inUse.title}.</>
+                  : <>Not in use: this server uses {inUse.title}, which PIPELINE in its .env file chooses.</>}</span>
+              </div>
+            )}
+            {chooseProblem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{chooseProblem}</span></p> : null}
+            {data.problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{data.problem}</span></p> : null}
+          </div>
+        </section>
+      ) : null}
+
+      {agents && plan && shown ? (
         <>
-          <Canvas>
+          {/* A canvas per pipeline: switching tabs starts the new graph at its own place and zoom. */}
+          <Canvas key={shown.name}>
             <Graph cols={plan.cols} arrows={plan.arrows} offAgents={agents.filter((a) => !on(a.agent)).map((a) => a.agent).join(",")}
               assistants={assistants}
               top={skips ? skips * LANE + 20 : 12} bottom={backs ? backs * LANE + 24 : 24} right={plan.aside ? 28 : 0} />
           </Canvas>
+          <HowItWorks pipeline={shown} />
           <section className="stack-s" aria-labelledby="arrows-h">
             <h2 className="t-h3" id="arrows-h">Who passes what</h2>
             <ul className="pipe-arrows">
@@ -135,13 +194,64 @@ export function PipelinePage() {
                 </li>
               ))}
             </ul>
-            <p className="muted small">The arrows can't be changed yet: they show how the app passes the work along today.
-              Changing them here is still to come (the editable pipeline).</p>
+            <p className="muted small">The arrows can't be changed here yet: they show how the app passes the work along today.
+              A pipeline's own file (definitions/pipelines/) adds or leaves out arrows; changing them here is still to come
+              (the editable pipeline).</p>
           </section>
           <ForAllAssistants assistants={assistants} />
         </>
       ) : null}
     </div>
+  );
+}
+
+/*
+ * How it works (2026-11-09): what no box shows. How the pipeline plans and how it builds, each a
+ * block of code with its steps in words (agents/pipelines.py's BLOCK_WORDS, settings filled in) and
+ * its settings, then the code tools it turns on: code that mends or checks what an assistant wrote.
+ */
+function HowItWorks({ pipeline }: { pipeline: PipelineView }) {
+  return (
+    <section className="stack" aria-labelledby="how-h">
+      <h2 className="t-h3" id="how-h">How it works</h2>
+      <div className="pipe-how">
+        <BlockCard heading="Planning" block={pipeline.plan} />
+        <BlockCard heading="Building" block={pipeline.build} />
+      </div>
+      {pipeline.tools.length ? (
+        <div className="stack-s">
+          <h3 className="pipe-how__h">Code between the assistants</h3>
+          <p className="muted small">No model: code that mends or checks what an assistant wrote, turned on by this pipeline.</p>
+          <dl className="pipe-code">
+            {pipeline.tools.map((tool) => (
+              <div key={tool.name} className="pipe-code__row">
+                <dt>{tool.title}</dt>
+                <dd className="muted small">{tool.what}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function BlockCard({ heading, block }: { heading: string; block: PipelineBlock }) {
+  return (
+    <article className="card stack-s" aria-label={`${heading}: ${block.title}`}>
+      <h3 className="pipe-how__h">{heading} · {block.title}</h3>
+      <ol className="pipe-steps">
+        {block.steps.map((step, i) => <li key={i}>{step}</li>)}
+      </ol>
+      {block.settings.length ? (
+        <details className="small">
+          <summary>Its settings</summary>
+          <ul className="pipe-settings">
+            {block.settings.map((s) => <li key={s.name}><code>{s.name}</code>: {s.value}</li>)}
+          </ul>
+        </details>
+      ) : null}
+    </article>
   );
 }
 
@@ -295,7 +405,8 @@ function Graph({ cols, arrows, offAgents, assistants, top, bottom, right }: {
 /*
  * The graph on a canvas of its own (Michele, 2026-11-05): drawn roomy, it is wider than the page, so
  * the wheel zooms in and out where the pointer is and a drag moves it; Zoom out, Zoom in and Show all
- * do the same from the keyboard. The canvas is as tall as the graph at 100%. A graph smaller than the
+ * do the same from the keyboard. The canvas is as tall as the graph at its opening zoom (100%, or less
+ * for a very wide graph: see the opening ref below). A graph smaller than the
  * canvas sits in its middle; a bigger one can be moved until its edge is EDGE inside the canvas.
  */
 const STEPS = [0.4, 0.5, 0.6, 0.75, 0.9, 1, 1.25, 1.5];
@@ -344,12 +455,20 @@ function Canvas({ children }: { children: ReactNode }) {
     if (v && s) place(0, 0, Math.min(1, v.clientWidth / s.offsetWidth, v.clientHeight / s.offsetHeight));
   };
 
-  // The canvas as tall as the graph at 100%, and the graph kept within reach when either changes size.
+  // The canvas as tall as the graph at its opening zoom, and the graph kept within reach when either changes
+  // size. The opening zoom is 100%, but for a graph more than twice as wide as the canvas (Small steps'
+  // 19 boxes, 2026-11-09: at 100% it opened on empty canvas), the step that fits its width, never below 60%.
+  const opening = useRef<number | null>(null);
   useEffect(() => {
     const v = view.current, s = stage.current;
     if (!v || !s) return;
     const watch = new ResizeObserver(() => {
-      setHeight(s.offsetHeight);
+      if (opening.current === null && v.clientWidth > 0 && s.offsetWidth > 0) {
+        const fits = v.clientWidth / s.offsetWidth;
+        opening.current = fits >= 0.5 ? 1 : Math.max(0.6, [...STEPS].reverse().find((k) => k <= fits) ?? 0.6);
+        place(0, 0, opening.current);
+      }
+      setHeight(s.offsetHeight * (opening.current ?? 1));
       place(now.current.x, now.current.y, now.current.k);
     });
     watch.observe(v);

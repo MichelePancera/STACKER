@@ -514,6 +514,22 @@ def test_a_batchs_limit_is_a_setting_with_its_default_and_there_is_no_spending_c
     assert client.put("/api/settings/batches", json={"max_runs": 0}).status_code == 422
 
 
+def test_the_pipeline_chosen_on_the_pipeline_page_is_kept_in_settings_env(client, tmp_path, monkeypatch):
+    """The Pipeline page's Use this one (2026-11-09): PIPELINE in settings.env and at once in this process,
+    ours as the line's absence; a pipeline that can't be read refused, with nothing written."""
+    from agents import pipelines
+    settings_env = tmp_path / "data" / "settings.env"
+    assert client.put("/api/settings/pipeline", json={"name": "small_steps"}).json() == {"name": "small_steps"}
+    assert "PIPELINE=small_steps" in settings_env.read_text(encoding="utf-8")
+    assert pipelines.chosen().name == "small_steps"
+    refused = client.put("/api/settings/pipeline", json={"name": "nonesuch"})
+    assert refused.status_code == 422 and "no pipeline called 'nonesuch'" in refused.json()["detail"]
+    assert pipelines.chosen().name == "small_steps", "nothing written"
+    assert client.put("/api/settings/pipeline", json={"name": "standard"}).json() == {"name": "standard"}
+    assert "PIPELINE" not in settings_env.read_text(encoding="utf-8")
+    monkeypatch.delenv("PIPELINE", raising=False)
+
+
 def test_choosing_models_per_assistant_reaches_every_new_sitting(client, tmp_path):
     view = client.get("/api/settings/assistants").json()
     assert [a["agent"] for a in view["agents"]] == ["concierge", "orchestrator", "planner", "retriever", "author", "breaker", "student",

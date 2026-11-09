@@ -1,7 +1,7 @@
 {
   "title": "Small steps",
   "description": "The AI author's work cut into small steps, each checked by code, to find how small a model each needs: a Maxima author and a text author build the question's core together until STACK and the text author agree, then the grading, the feedback and the worked solution; code writes the inputs, the PRTs from one simple shape and the test cases. Edits to a question already in the bank, and answers it can't build yet, go to the AI author.",
-  "agents": ["concierge", "orchestrator", "planner", "plan_router", "plan_listener", "plan_drafter", "plan_voice", "plan_reader", "variants", "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader", "retriever", "author", "breaker", "student"],
+  "agents": ["concierge", "orchestrator", "plan_reader", "plan_drafter", "plan_voice", "plan_router", "plan_listener", "variants", "docs_finder", "docs_reader", "maxima", "writer", "solver", "diagnostician", "retriever", "author", "breaker", "student", "planner"],
   "plan": {
     "block": "small_planner",
     "format_retries": 2,
@@ -10,10 +10,16 @@
   },
   "arrows": [
     {"from": "concierge", "to": "plan_drafter", "what": "the teacher's request, for Small steps' Planner"},
+    {"from": "orchestrator", "to": "plan_drafter", "what": "one Small steps' Planner for each question"},
+    {"from": "plan_drafter", "to": "variants", "what": "the approved plan, with the variants setting on"},
+    {"from": "plan_drafter", "to": "docs_finder", "what": "the approved plan, with the docs reader on"},
+    {"from": "plan_drafter", "to": "retriever", "what": "the approved plan, when Small steps can't build it"},
     {"from": "maxima", "to": "plan_reader", "what": "finished questions, read once into the plan library"},
-    {"from": "planner", "to": "maxima", "what": "the approved plan, and each new round"},
-    {"from": "planner", "to": "variants", "what": "the approved plan, with the variants setting on"},
-    {"from": "planner", "to": "docs_finder", "what": "the plan and the sheets it suggests, with the docs reader on"}
+    {"from": "planner", "to": "maxima", "what": "each new round, after the review"}
+  ],
+  "arrows_without": [
+    {"from": "concierge", "to": "planner"},
+    {"from": "orchestrator", "to": "planner"}
   ],
   "tools": ["tidy_maxima", "golden_examples", "tidy_castext", "docs_reader", "examples_reader", "maxima_eval", "choose_seeds", "mistake_check"],
   "build": {

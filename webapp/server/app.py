@@ -911,16 +911,32 @@ def create_app(
         try:
             pipeline = pipelines.chosen()
         except pipelines.PipelineProblem as error:
-            problem, pipeline = str(error), pipelines.get(pipelines.DEFAULT)
-        return {"name": pipeline.name, "title": pipeline.title, "description": pipeline.description,
-                "ours": pipeline.ours, "agents": list(pipeline.agents), "problem": problem,
-                "arrows": [{"from": start, "to": end, "what": what} for start, end, what in pipelines.arrows(pipeline)]}
+            # Ours alone: a broken file of the person's own would break pipelines.get() too.
+            problem, pipeline = str(error), pipelines.load_ours()[pipelines.DEFAULT]
+        return {**pipelines.view(pipeline, pipeline.name), "problem": problem}
+
+    def every_pipeline(in_use: str) -> tuple:
+        """
+        Every pipeline the page can show, ours first (2026-11-09: Michele wants to see Small steps
+        and ours, and choose one), and why the person's own couldn't be read ("" when they could):
+        a broken file of theirs leaves ours on the page.
+        """
+        try:
+            found, problem = pipelines.load(), ""
+        except pipelines.PipelineProblem as error:
+            found, problem = pipelines.load_ours(), str(error)
+        # Ours (the default) first, then the app's others, then the person's own: folder order put Small steps first.
+        ordered = sorted(found.values(), key=lambda p: (p.name != pipelines.DEFAULT, not p.ours))
+        return [pipelines.view(p, in_use) for p in ordered], problem
 
     @app.get("/api/agents")
     def agents_instructions(request: Request, allowed: Allowed = Depends(guard("account.read", "workspace"))):
         """Every assistant with its instructions, part by part, as this person's assistants read them,
-        and the pipeline in use (the Pipeline page shows its assistants only)."""
-        return {"agents": [agent_view(agent) for agent in AGENT_ROLES], "pipeline": pipeline_view()}
+        the pipeline in use (the Pipeline page shows its assistants only), and every pipeline there is."""
+        in_use = pipeline_view()
+        found, problem = every_pipeline(in_use["name"])
+        return {"agents": [agent_view(agent) for agent in AGENT_ROLES], "pipeline": in_use,
+                "pipelines": found, "pipelines_problem": problem}
 
     @app.put("/api/agents/{agent}/part")
     def save_agent_part(agent: str, path: str, body: RulesBody, request: Request,

@@ -19,6 +19,8 @@ A pipeline file says:
 | `agents` | the assistants it uses, each a folder of `definitions/agents/` |
 | `tools` | the code tools it turns on (optional; none when left out): code that mends or checks what an agent wrote, with no model. They belong to no pipeline (Michele, 2026-11-02); a pipeline can turn on only those its block calls. The list: `agents/code_tools.py` |
 | `build` | how a question is built from a locked plan: `block` names a block of code with a stated contract, the rest are that block's settings |
+| `plan` | how a question is planned with the person (optional; ours' Planner when left out): `block` is `planner` or `small_planner` (Small steps' Planner, in the app's chat since 2026-11-09, for new questions), the rest its settings |
+| `arrows`, `arrows_without` | the arrows of the Assistants page this pipeline adds (`from`, `to`, `what`), and the assistants' own arrows it doesn't use (`from`, `to`) |
 
 The blocks (code: `agents/pipelines.py`, `BUILD_BLOCKS`):
 

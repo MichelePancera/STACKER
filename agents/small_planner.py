@@ -137,17 +137,26 @@ class SmallPlanner:
         if isinstance(route, int):
             return self._pick(route)
         if route == "go":
-            # Told to just go ahead: what it tests and the parts are taken as they stand.
-            for key in unconfirmed(self.form):
-                self.form.origin[key] = PERSON
-            self.notes.append("The teacher said to go ahead: the proposed goal and parts taken as agreed.")
-            return self._next(approving=True, agreed=True)
+            return self.go()
         if route == "yes":
             return self._yes()
         asked = self.asked.key if self.asked else ""
         self._listen(message)
         self._answered(asked, message)
         return self._next()
+
+    def go(self, said: str = "") -> Turn:
+        """
+        Told to just go ahead, in words (the router's "go") or by the app's Build it (`said`, what the
+        transcript shows; no router call for a button): what it tests and the parts are taken as they
+        stand, and the plan is ready unless the build still needs something, which is asked next.
+        """
+        if said:
+            self.transcript.append({"who": "teacher", "text": said})
+        for key in unconfirmed(self.form):
+            self.form.origin[key] = PERSON
+        self.notes.append("The teacher said to go ahead: the proposed goal and parts taken as agreed.")
+        return self._next(approving=True, agreed=True)
 
     def _answered(self, asked: str, message: str) -> None:
         """
