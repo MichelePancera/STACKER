@@ -22,6 +22,11 @@ const SERVER_EXE = "stack-authoring-server.exe";
 // How long the server gets to print its ready line (the mockup's "didn't start": a minute).
 const READY_TIMEOUT_MS = 60_000;
 
+// The same when developing (`npm start`), where the server runs from the
+// project's own Python files and can be much slower: a colleague's, in a
+// folder OneDrive syncs, took 62 s (log, 2026-11-03).
+const DEV_READY_TIMEOUT_MS = 180_000;
+
 // How long it gets to stop once its input is closed: the server's own 3 s for
 // open connections (desktop.py's SHUTDOWN_GRACE_SECONDS), plus room to spare.
 const STOP_GRACE_MS = 8_000;
@@ -37,22 +42,32 @@ const KEPT_LINES = 40;
  *   settings for that case only: STACK_DESKTOP_PYTHON (which Python),
  *   STACK_DESKTOP_SERVER_EXE (try the packaged server instead) and
  *   STACK_DESKTOP_PAGES (other built pages).
+ * Each comes with how long it may take to be ready (readyTimeoutMs).
  */
 function serverCommand({ isPackaged, resourcesPath, projectRoot, dataDir, env }) {
   const common = ["--data-dir", dataDir, "--watch-stdin"];
   if (isPackaged) {
     const folder = path.join(resourcesPath, "server");
-    return { command: path.join(folder, SERVER_EXE), args: common, cwd: folder };
+    return { command: path.join(folder, SERVER_EXE), args: common, cwd: folder, readyTimeoutMs: READY_TIMEOUT_MS };
   }
   if (env.STACK_DESKTOP_SERVER_EXE) {
-    return { command: env.STACK_DESKTOP_SERVER_EXE, args: common, cwd: path.dirname(env.STACK_DESKTOP_SERVER_EXE) };
+    return { command: env.STACK_DESKTOP_SERVER_EXE, args: common, cwd: path.dirname(env.STACK_DESKTOP_SERVER_EXE),
+      readyTimeoutMs: DEV_READY_TIMEOUT_MS };
   }
   const pages = env.STACK_DESKTOP_PAGES || path.join(projectRoot, "webapp", "web", "dist");
   return {
     command: env.STACK_DESKTOP_PYTHON || "python",
     args: ["-m", "webapp.server.desktop", ...common, "--pages", pages],
     cwd: projectRoot,
+    readyTimeoutMs: DEV_READY_TIMEOUT_MS,
   };
+}
+
+/* A wait said in words, for the shell's log: "a minute", "3 minutes", "5 s". */
+function waitInWords(ms) {
+  if (ms < 60_000) return `${Math.round(ms / 1000)} s`;
+  const minutes = Math.round(ms / 60_000);
+  return minutes === 1 ? "a minute" : `${minutes} minutes`;
 }
 
 /* Calls `onLine` with each line of `stream`, without its line ending. */
@@ -76,7 +91,7 @@ function eachLine(stream, onLine) {
  * stop a server that is still starting, and `ready`, which gives {port, open}
  * once the ready line comes, or fails with a StartProblem.
  */
-function startServer(spec, { timeoutMs = READY_TIMEOUT_MS } = {}) {
+function startServer(spec, { timeoutMs = spec.readyTimeoutMs || READY_TIMEOUT_MS } = {}) {
   const env = { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUNBUFFERED: "1" };
   // VS Code's terminals set this; the server doesn't need it, and nothing it starts should see it.
   delete env.ELECTRON_RUN_AS_NODE;
@@ -100,7 +115,7 @@ function startServer(spec, { timeoutMs = READY_TIMEOUT_MS } = {}) {
       reject(new StartProblem(reason, message, lastLines.slice()));
     };
     const timer = setTimeout(() => {
-      fail("timeout", "The server didn't answer within a minute.");
+      fail("timeout", `The server didn't answer within ${waitInWords(timeoutMs)}.`);
       stopServer(child);
     }, timeoutMs);
 
@@ -204,4 +219,7 @@ function shellLog(dataDir) {
   };
 }
 
-module.exports = { serverCommand, startServer, stopServer, shellLog, StartProblem, SERVER_EXE, READY_TIMEOUT_MS, STOP_GRACE_MS };
+module.exports = {
+  serverCommand, startServer, stopServer, shellLog, waitInWords, StartProblem,
+  SERVER_EXE, READY_TIMEOUT_MS, DEV_READY_TIMEOUT_MS, STOP_GRACE_MS,
+};
