@@ -6,7 +6,9 @@ description: How to install the STACKER desktop app on Windows, where it keeps y
 STACKER is a desktop app for Windows (64-bit). It installs for you only, so it needs no administrator rights.
 
 !!! note "Where to download it"
-    There is no public download page: get the installer from whoever gave you the app.
+    On the [Releases page](https://git.idems.international/IDEMSInternational/STACKER/releases) of STACKER's repository, the newest version is at the top: download its `STACKER-Setup-<version>.exe`.
+
+    For now the installer isn't signed, so Windows may say "Windows protected your PC". Choose **More info**, then **Run anyway**.
 
 ## Before you start
 
@@ -29,7 +31,7 @@ Your settings, your list of banks, the assistants' choices, your conversations a
 
 ## New versions
 
-The app doesn't update itself. To get a new version, download its installer and run it. [Settings › This computer](../pages/settings.md#this-computer) shows which version you have.
+The app doesn't update itself. To get a new version, download its installer from the [Releases page](https://git.idems.international/IDEMSInternational/STACKER/releases) and run it over the one you have. [Settings › This computer](../pages/settings.md#this-computer) shows which version you have.
 
 ## If it doesn't start
 

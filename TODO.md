@@ -69,7 +69,6 @@ Left from "any answer test" (issue #24, built 2026-10-19; log of that day):
 Left from the split and the Agents page (issue #13, done 2026-10-15; log of that day, steps 1–9):
 - [ ] A person's copies of parts or pages that no longer match a file after a re-split are silently unused: list them on the Agents page.
 - [ ] An added cheat-sheet has no `covers` tags, so `agents/reference_rules.py` never suggests it (the live test: not picked). Let the Add a page form take a summary and tags.
-- [ ] Desktop app: rebuild before sending (0.1.2 has the old single-file loader, fix PRs then stay in the issue).
 - [ ] Only the person's own proposal for a bank's rules shows; a teammate's open one isn't listed.
 
 ## Priorities from Michele and two IDEMS colleagues (2026-10-06)

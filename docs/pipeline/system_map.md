@@ -34,7 +34,7 @@ All of them reach the same pipeline through `agents/pipeline_runner.run_and_repo
 
 ## Desktop app (`desktop/`, `packaging/`)
 
-- **Electron shell** (Electron 44, `desktop/package.json` 0.1.2):
+- **Electron shell** (Electron 44, `desktop/package.json` 0.2.0):
   - `src/main.js` and `server.js` start the server with `--data-dir` and `--watch-stdin`, wait up to 60 s for a READY line with the port, then open a window on `127.0.0.1:<port>`;
   - closing stdin stops the server, which is killed if it doesn't stop in time;
   - only one copy can run at a time.
