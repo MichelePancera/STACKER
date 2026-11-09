@@ -851,7 +851,7 @@ def _file_name(relative_path: str) -> str:
 
 # The bar's words (the UI restructure, 2026-10-30, docs/ui_restructure.md §8.4): since then the
 # page sends its place in the top bar and its own name with the screen (webapp/web/src/shell/
-# pages.json: "To do", "In progress"), and a page that is a place, or one of a place's tabs, is
+# pages.json: "Issues", "Issue"), and a page that is a place, or one of a place's tabs, is
 # named through these two templates, for the person and for the agent. A later rename in
 # pages.json then reaches both with no new text here. A page that is its place's own front page
 # ("Questions" on Questions) is named by the place alone: "Questions › Questions" says it twice.

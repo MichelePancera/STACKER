@@ -6,7 +6,7 @@
   "running": { "ends": false },
   "paused": { "ends": false },
   "done": { "ends": true, "say": "Every question is in your bank{closed}.", "primary": "download_all_for_moodle", "actions": ["make_quiz", "back_to_issue"] },
-  "ended": { "ends": true, "lead": "Ended.", "tone": "neutral", "say": "The batch has ended: {added} in your bank. The others' drafts wait in To do › In progress.", "primary": "download_all_for_moodle", "actions": ["make_quiz", "back_to_issue"] },
+  "ended": { "ends": true, "lead": "Ended.", "tone": "neutral", "say": "The batch has ended: {added} in your bank. The others' drafts wait in In progress.", "primary": "download_all_for_moodle", "actions": ["make_quiz", "back_to_issue"] },
   "ended_none": { "ends": true, "lead": "Ended.", "tone": "neutral", "say": "The batch has ended with no question in your bank. Each row says why its question stopped.", "actions": ["back_to_issue"] },
   "abandoned": { "ends": true, "lead": "Abandoned.", "tone": "neutral", "say": "A question already in your bank stays there.", "actions": ["back_to_issue"] }
 }

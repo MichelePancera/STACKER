@@ -1,16 +1,16 @@
 ---
-description: "To do › Issues, the bank's GitHub issues: the work you and colleagues ask for, its sub-issues, who is on each, and the one button that starts it."
+description: "Issues, the bank's GitHub issues: the work you and colleagues ask for, its sub-issues, who is on each, and the one button that starts it."
 page: requests
 ---
 # Issues
 
-**Issues** lists the bank's [issues](../glossary.md#issues) on GitHub: what you or a colleague asked for ("We need 5 questions on eigenvalues"), who is working on each, and how far it has got. Open it with **To do** in the top bar, then the **Issues** tab.
+**Issues** lists the bank's [issues](../glossary.md#issues) on GitHub: what you or a colleague asked for ("We need 5 questions on eigenvalues"), who is working on each, and how far it has got. Open it with **Issues** in the top bar.
 
 ![Issues: the open issues with their sub-issues indented under them, who is working on each with Assign, and each row's start button.](../assets/screens/requests.png)
 
 ## What it shows
 
-- **The head**: "Issues", the bank, and **New issue**.
+- **The head**: "Issues", the bank, when the list was read from GitHub ("read 3 min ago") with a ⟳ button that reads it again now, and **New issue**. The list read last time shows at once, even after the app was closed, and is read again in the background; if GitHub can't be reached, the head says so and the older list stays.
 - **Open** · **Closed**: which issues the list shows. Closed ones are marked **Done** or **Not planned**.
 - **The list**, yours first (assigned to you, or with a draft you are on). Sub-issues sit indented under their parent. For each issue:
   - its title, which opens [the issue's page](request.md);

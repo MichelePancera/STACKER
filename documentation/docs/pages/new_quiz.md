@@ -4,7 +4,7 @@ page: new_quiz
 ---
 # New quiz
 
-**New quiz** makes a [quiz](../glossary.md#quiz) from the bank's questions. Open it with **New quiz** on the [Moodle](moodle.md) page, or with **Make a quiz from these** on [Questions](questions.md) (with questions ticked) or at the end of a [batch](batch.md). You can also ask for a quiz in the chat.
+**New quiz** makes a [quiz](../glossary.md#quiz) from the bank's questions. Open it with **New quiz** on [Quizzes](quizzes.md), or with **Make a quiz from these** on [Questions](questions.md) (with questions ticked) or at the end of a [batch](batch.md). You can also ask for a quiz in the chat.
 
 ![New quiz started from ticked questions: the head says it starts with them, then the Name box and the questions already in their slots.](../assets/screens/new_quiz.png)
 

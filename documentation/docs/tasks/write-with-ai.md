@@ -34,7 +34,7 @@ flowchart LR
 
 ## Stepping in
 
-At any point you can reply in the chat, edit the plan, or use **Edit by hand** on the draft. **Stop** in the top bar stops the assistant, and **Finish later** leaves a conversation that waits for you. The draft keeps what was saved. Later, find it in **To do › In progress** and click **Carry on with the AI** on its page.
+At any point you can reply in the chat, edit the plan, or use **Edit by hand** on the draft. **Stop** in the top bar stops the assistant, and **Finish later** leaves a conversation that waits for you. The draft keeps what was saved. Later, find it in **In progress** and click **Carry on with the AI** on its page.
 
 ## See also
 

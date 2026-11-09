@@ -4,7 +4,7 @@ page: quiz
 ---
 # A quiz
 
-A [quiz](../glossary.md#quiz) is a list of the bank's questions saved together, with its Moodle settings. Its page shows the quiz as Moodle will hold it. Open it from its name on the [Moodle](moodle.md) page, from **Open the quiz** on [In progress](drafts.md), or after saving it in the quiz editor.
+A [quiz](../glossary.md#quiz) is a list of the bank's questions saved together, with its Moodle settings. Its page shows the quiz as Moodle will hold it. Open it from its name on [Quizzes](quizzes.md), from **Open the quiz** on [In progress](drafts.md), or after saving it in the quiz editor.
 
 ![A quiz draft: Add to bank filled under its name, then Questions, in order with each slot's page and mark, and its settings.](../assets/screens/quiz.png)
 

@@ -34,7 +34,7 @@ Every question is stored in full, with every setting written out, so Moodle's im
 
 ## Working with colleagues
 
-- Everyone who works on a bank sees its drafts under **To do › In progress**, with who is working on each one.
+- Everyone who works on a bank sees its drafts under **In progress**, with who is working on each one.
 - **Issues** hold the work people ask for ("five questions on eigenvalues"), and who is assigned to it. See [Work with colleagues](../tasks/work-with-colleagues.md).
 - Each person uses their own GitHub sign-in and their own AI key. Sharing a bank never shares either.
 

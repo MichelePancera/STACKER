@@ -1,6 +1,6 @@
 /*
- * To do › Issues (issue #5; docs/ui_restructure.md 2.4 P10, 4.2, 8.8): the bank's GitHub
- * issues, in plain words. The shell draws To do's two tabs above it (In progress, Issues).
+ * Issues (issue #5; docs/ui_restructure.md 2.4 P10, 4.2, 8.8): the bank's GitHub
+ * issues, in plain words. A place of its own in the top bar (it and In progress were To do's two tabs until 2026-11-09).
  * Each issue shows who is working on it, how far its sub-issues are, and the drafts made for
  * it. Yours come first (assigned to you, or with a draft you're on). New issue writes one
  * (kept for writing a first issue by hand: Michele, 2026-10-12).
@@ -35,7 +35,8 @@ export function RequestsPage() {
   const bank = useParams().bank ?? "";
   const [params, setParams] = useSearchParams();
   const state = params.get("state") === "closed" ? "closed" : "open";
-  const { data, error, reload } = useRequests(bank, state);
+  const issues = useRequests(bank, state);
+  const { data, error, reload } = issues;
   const batches = useBankBatches(bank);
   const asBatch = useRunAsBatch(bank);
   const toast = useToast();
@@ -122,7 +123,7 @@ export function RequestsPage() {
   return (
     <div className="page">
       <div className="stack">
-        <TodoHead page="requests" bank={bank}>
+        <TodoHead page="requests" bank={bank} list={issues}>
           {headState ? <NextSteps page="requests" state={headState} on={{ new_issue: newIssue }} /> : null}
         </TodoHead>
         <div className="row-s small" role="group" aria-label="Which issues">

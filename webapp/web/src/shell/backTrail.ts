@@ -2,8 +2,8 @@
  * Where the back link goes: the page you actually came from (issue #23).
  *
  * Every history entry remembers the last DIFFERENT page shown before it was opened, so
- * moving between Settings sections, between an area's tabs (To do's In progress and Issues;
- * the Pipeline's Pipeline, Instructions, Reference pages and Rules), or changing a page's
+ * moving between Settings sections, between an area's tabs (
+ * the Pipeline's: Pipeline, Instructions, Reference pages and Rules), or changing a page's
  * ?filters, never counts as a page of its own: back from Instructions, reached through the
  * Pipeline tab, goes to the page before the Pipeline, not to the Pipeline tab.
  * Kept by history entry (React Router's `location.key`), so the browser's own Back and

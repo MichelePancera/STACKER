@@ -1,10 +1,5 @@
-/* Moodle (slice S5 of docs/ui_restructure.md): the Moodle page, a quiz, the quiz editor.
+/* Moodle (slice S5 of docs/ui_restructure.md): the quizzes (once the Moodle page), a quiz, the quiz editor.
    Tokens only, so both themes hold. */
-
-/* The Moodle page: "Which questions" (a category menu, All questions first) beside Download for Moodle. */
-.moodle-pick { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
-.moodle-pick__label { font-weight: 650; font-size: var(--fs-small); }
-.moodle-pick .select { max-width: 22rem; }
 
 /* A quiz's files and its draft on GitHub: folded, for whoever wants them. */
 .moodle-details > summary { cursor: pointer; color: var(--muted); font-size: var(--fs-small); width: max-content; }

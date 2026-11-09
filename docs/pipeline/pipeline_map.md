@@ -33,7 +33,7 @@ Rules code, the reports and the quizzes (`agents/quiz.py`, since 2026-10-22).
   - for each question named, `reserve_branch_for_issue`: a stub for a new question, a reserved branch for an edit;
   - **a new question's path is reserved** (`question_bank.reserved_new_question_path`, since 2026-10-22): under a per-bank lock (a thread lock plus a lock file in the clone's `.git`), held until the stub is pushed and its PR open, the path is checked against main and every draft in progress (a `question-edit/` branch with an open PR, or younger than 30 minutes); a taken name gets `_2`, `_3`, … and the chat says so (`path_renamed`). `run_one_question_pipeline`'s NEW start does the same, and so does a question made by hand in the blank form (`app_service.commit_hand_edit`, around its branch and first commit). The lock file holds the holder's process id and a token: a file whose process is gone is broken at once (else after 10 minutes), only our own token is removed, and every git/gh call made under the lock times out after 120 s. A path already on main is still refused;
   - opens the PR at once with `push_and_open_pr` ("New question: …" / "Edit: …"). Its body ends "Closes #N." when there is a single branch, otherwise "Part of #N.".
-- **Handoff.** A `ParsedConciergeDecision`: mode, bank_name, relative_path, resume_branch, user_language.
+- **Handoff.** A `ParsedConciergeDecision`: mode, bank_name, relative_path, resume_branch, user_language, request (start_new_question's words of the person, added to the Planner's opening message as `USER_REQUEST_NOTE` since 2026-11-09).
   - A branch that isn't on origin is refused, and the real branch is named.
   - The issue text is not in the handoff; the Planner fetches it.
 - **"Nothing unless asked"** is held in three places: the prompt, the web app's New question (which files no issue), and Issues (`bank_requests.py`, button-driven).
@@ -116,6 +116,7 @@ For each round:
 6. **One free retry per round** for a format or local failure. A second failure uses up the round.
 7. **`qtest_observation.observe_qtests`:** one `/test` on the check seeds.
    - Model answers below full marks → the round fails, and the problems become the retry feedback.
+   - Otherwise, when the engine answered, **`answer_probes.unseen_mark_problems`**: a route that gives marks (score > 0, or a variable score) that no test case reaches, the build's own cases included, fails the round the same way; the Author is asked for a case reaching it, worked out from the question, not from the PRT (2026-11-09).
 8. **`stack_api_client.check_question`**, logged by `api_check_log.log_check`.
    - **Connection error:** `api_unreachable`.
    - **Pass:** `AuthoringResult`.
@@ -345,7 +346,7 @@ With only an xAI key the set is `XAI_ONLY`: Grok 4.6 (the orchestrator too), and
   - `event_stream.py` (per-session events, `wait_for_news`), `progress_log.py`, `live_thinking.py`;
   - **`ui/`** (Streamlit, the developers' tool);
   - **`webapp/server/`** (FastAPI, 101 routes, 76 outside desktop mode; see `system_map.md`; `guard` / `foundations.may`; `run_host`, `conversations`, `plan_routes`, `editor`, `preview`, `requests_routes`, `settings`, `desktop`, `standin`);
-  - **`webapp/web/`** (React + Vite; since 2026-10-30 every page comes from one page list, `shell/pages.json`, and each basic page draws its states and next steps from `next/<page>.json`. Pages: Questions (`BankPage`), Question, Editor, Plan, New question, Writing with the AI (`ConversationPage`), Your materials; To do's In progress (`DraftsPage`), Issues (`RequestsPage`, `RequestPage`) and Batch; Moodle (`QuizzesPage`: the Moodle page and a quiz) and the quiz editor; Pipeline, Instructions (`AgentsPage`), Reference pages (`DocumentationPanel`), Rules; Settings, Setup, Design. See `system_map.md`);
+  - **`webapp/web/`** (React + Vite; since 2026-10-30 every page comes from one page list, `shell/pages.json`, and each basic page draws its states and next steps from `next/<page>.json`. Pages: Questions (`BankPage`), Question, Editor, Plan, New question, Writing with the AI (`ConversationPage`), Your materials; In progress (`DraftsPage`), Issues (`RequestsPage`, `RequestPage`) and Batch; Moodle (`QuizzesPage`: the Moodle page and a quiz) and the quiz editor; Pipeline, Instructions (`AgentsPage`), Reference pages (`DocumentationPanel`), Rules; Settings, Setup, Design. See `system_map.md`);
   - **`desktop/`** (Electron 0.2.0: starts `python -m webapp.server.desktop`, data in `%APPDATA%\STACK Authoring`).
 - **Logs** (`experiments/`, or `%APPDATA%\STACK Authoring\logs` in the desktop app):
   - `pipeline_usage_log.csv`, `pipeline_usage_journal.csv`, `usage_log.csv`, `api_check_log.csv`. Each journal row carries its sitting and, since 2026-10-22, its question run's `run_id` and `question` (`agents/run_context.py`, entered by `_run_one_question_session`, which keeps the id of a run already named: a batch's question); a journal with older columns is set aside as `pipeline_usage_journal_until_<date>.csv`; a call cut short by Stop has its row, "<agent> (stopped)" (session 5);

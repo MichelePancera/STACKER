@@ -9,8 +9,8 @@ Every page of the app shares the same top bar and the same chat. This page expla
 
 From left to right:
 
-- **The bank switcher**: the [bank](../glossary.md#bank) you are working in. Switching keeps you in the same place in the other bank.
-- **Questions**, **To do** and **Moodle**: the three places for your work. The current one is marked.
+- **The bank switcher**: the [bank](../glossary.md#bank) you are working in. Switching keeps you in the same place in the other bank. In the desktop app, **Add a bank** at the foot of its menu opens [Settings > Banks](settings.md#banks) ready to add one.
+- **Questions**, **In progress** and **Issues**: the three places for your work. The current one is marked. Getting questions into Moodle is on Questions (**Download for Moodle**), its setup in Settings › Moodle.
 - **What an assistant is doing**, while one works, with **Stop**. While it waits for you, **Finish later** instead.
 - **Chat**: shows or hides the chat.
 - **+ New question**: starts a question, by hand or with the AI.
@@ -22,9 +22,9 @@ Outside a bank (on Assistants or Settings), the three places open the last bank 
 
 | Place | What it holds | Its pages |
 |---|---|---|
-| **Questions** | Your bank: write, check and change questions; tick some to download them or make a quiz. | [The bank's questions](questions.md), [a question](question.md), [the editor](editor.md), [a plan](plan.md), [New question](new_question.md), [Writing with the AI](conversation.md), [Your materials](materials.md) |
-| **To do** | What isn't finished: drafts not in your bank yet, and what people asked for. | [In progress](drafts.md), [Issues](requests.md), [an issue](request.md), [a batch](batch.md) |
-| **Moodle** | Getting questions into your course: files to import, and quizzes. | [Moodle](moodle.md), [a quiz](quiz.md), [the quiz editor](quiz_editor.md), [New quiz](new_quiz.md) |
+| **Questions** | Your bank: write, check and change questions; **Download for Moodle** gives a file to import in your course; its quizzes. | [The bank's questions](questions.md), [a question](question.md), [the editor](editor.md), [a plan](plan.md), [New question](new_question.md), [Writing with the AI](conversation.md), [Your materials](materials.md), [Quizzes](quizzes.md), [a quiz](quiz.md), [the quiz editor](quiz_editor.md), [New quiz](new_quiz.md) |
+| **In progress** | What isn't finished: what waits for you, and drafts not in your bank yet. | [In progress](drafts.md) |
+| **Issues** | What people asked for: the bank's GitHub issues, to start or run as a batch. | [Issues](requests.md), [an issue](request.md), [a batch](batch.md) |
 | **Assistants** | How the assistants work: who passes what to whom, what each is told, their reference pages and your rules. | [Assistants](pipeline.md), [Instructions](agents.md), [Reference pages](documentation.md), [Rules](rules.md) |
 | **Settings** | Keys, banks, GitHub, Moodle, display and the expert settings (desktop app). | [Settings](settings.md), [Setup](setup.md) |
 

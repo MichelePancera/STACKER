@@ -120,10 +120,12 @@ def _probe_lines(reply: dict, cases: list) -> tuple:
     return lines, reached
 
 
-def unreached_routes(xml: str, reached_notes: set) -> list:
+def unreached_routes(xml: str, reached_notes: set, only_scoring: bool = False) -> list:
     """
     Each PRT route whose final note no test case expects and no probe reached,
     one line each, in the score table's words. [] when the XML doesn't read.
+    `only_scoring` keeps just the routes that give marks (a score above 0, or
+    one that depends on a variable): see unseen_mark_problems below.
     """
     from agents.prt_qtest_format import score_routes
     from agents.question_views import spec_from_prt_model
@@ -143,10 +145,40 @@ def unreached_routes(xml: str, reached_notes: set) -> list:
             note = _answer_note(spec.name, node, branch)
             if note in expected or note in reached_notes:
                 continue
+            if only_scoring and route.score is not None and route.score <= 1e-9:
+                continue
             path = " → ".join(f"node {n.name} {'true' if b == 'T' else 'false'}" for n, b in route.steps)
             what = f" ({node.description})" if node.description else ""
             lines.append(f"  {spec.name}: {path}{what}")
     return lines
+
+
+# The build's message when a route that gives marks has no test case.
+UNSEEN_MARKS_MESSAGE = (
+    "These routes give marks, but no test case reaches them, so nobody has seen them give the right "
+    "marks:\n{routes}\nAdd a test case for each: answers that reach it, with the expected score. Work out "
+    "those answers and the score from the question itself (what a student doing it would get), not from "
+    "the PRT's own formula."
+)
+
+
+def unseen_mark_problems(xml: str) -> list:
+    """
+    A blocking check, run on a draft after the build has tried its own
+    answers and kept them as test cases (agents/qtest_observation.py).
+
+    WHY (live tests of 2026-11-09): both follow-through bugs of that day hid
+    on a route that gives marks. In the first, the route "right for the
+    student's own points" was reached by no test case and gave full marks to
+    a negative area; the review listed it as unreached and the build passed
+    anyway. A wrong answer that gets marks is caught only by a case that
+    reaches the route and says what it should give.
+
+    One problem naming every such route, or [] when there is none (or the
+    XML doesn't read: the other checks report that).
+    """
+    unseen = unreached_routes(xml, set(), only_scoring=True)
+    return [UNSEEN_MARKS_MESSAGE.format(routes="\n".join(unseen))] if unseen else []
 
 
 def answer_probes(stack_api_client, xml: Optional[str]) -> str:

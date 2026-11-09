@@ -60,7 +60,7 @@ export function addressFor(target: PageTarget, bank: string | null, sitting: str
     case "batch": return b && target.number ? hrefFor("batch", { bank: b, number: target.number }) : null;
     case "drafts": return b ? hrefFor("drafts", { bank: b }) : null;
     case "materials": return b ? hrefFor("materials", { bank: b }) : null;
-    case "quizzes": return b ? hrefFor("moodle", { bank: b }) : null;
+    case "quizzes": return b ? hrefFor("quizzes", { bank: b }) : null;
     case "quiz": return b && target.quiz_stem ? hrefFor("quiz", { bank: b, quiz: target.quiz_stem }) : null;
     case "quiz_editor":
       if (!b) return null;

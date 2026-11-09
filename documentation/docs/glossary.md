@@ -217,10 +217,6 @@ A change that is saved but not in the bank yet. Colleagues and downloads keep ge
 
 Makes the draft the bank's current version. STACK checks it first.
 
-### To do
-
-What isn't finished: **In progress** (drafts not in the bank yet) and **Issues** (work someone asked for).
-
 ### Batch
 
 An issue with several questions, run together: one Planner for each question, with the Coordinator keeping them in step. See [Run a batch](tasks/run-a-batch.md).

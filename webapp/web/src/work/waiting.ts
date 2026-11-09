@@ -1,6 +1,6 @@
 /*
  * What waits for you in a bank (docs/ui_restructure.md section 2.2): the lines of the
- * Waiting box on Questions and of To do's "Waiting for you", and the To do number in the
+ * Waiting box on Questions and of To do's "Waiting for you", and the In progress number in the
  * top bar. In this order:
  *   1. this tab's AI question has a plan or a review ready      -> Open it
  *   2. a batch has plans to approve, is paused, or waits to start -> Open the batch
@@ -37,7 +37,7 @@ export interface WorkLine {
   href: string;
   /* From this computer (shown at once), not from GitHub. */
   local: boolean;
-  /* This tab's own conversation (the run pill shows it; the To do number leaves it out). */
+  /* This tab's own conversation (the run pill shows it; the In progress number leaves it out). */
   thisTab?: boolean;
   /* Its page on GitHub, for the small "On GitHub" link, and its number for the link's tooltip. */
   url?: string;
@@ -78,7 +78,7 @@ export function quizName(title: string): string {
 /* Where a quiz draft opens: its quiz's page when the server named it, else the Moodle page with every quiz. */
 export function quizDraftHref(bank: string, draft: { quiz?: string }): string {
   const stem = quizOf(draft);
-  return stem ? hrefFor("quiz", { bank, quiz: stem }) : hrefFor("moodle", { bank });
+  return stem ? hrefFor("quiz", { bank, quiz: stem }) : hrefFor("quizzes", { bank });
 }
 
 /* The question a draft holding no question yet is for, from its title ("New question: algebra/x.xml"); "" if none. */
@@ -182,7 +182,7 @@ function subscribeCount(told: () => void) {
   return () => { countListeners.delete(told); };
 }
 
-/* The To do number for `bank`: what waits for you as last read, less this tab's own conversation. null: never read here. */
+/* The In progress number for `bank`: what waits for you as last read, less this tab's own conversation. null: never read here. */
 export function useWaitingCount(bank: string | null): number | null {
   useSyncExternalStore(subscribeCount, () => countVersion);
   const lines = bank ? lastLines.get(bank) : undefined;

@@ -712,10 +712,10 @@ def test_a_committed_edits_record_holds_the_question_as_the_branch_stores_it(mon
 
 def test_a_place_or_its_tab_is_named_by_the_bars_words_for_the_person_and_the_agent():
     from agents.app_service import screen_note, screen_seen
-    drafts = {"page": "drafts", "bank_name": "Algebra", "place": "To do", "label": "In progress"}
-    assert screen_seen(drafts) == "To do › In progress, Algebra"
+    drafts = {"page": "drafts", "bank_name": "Algebra", "place": "In progress", "label": "In progress"}
+    assert screen_seen(drafts) == "In progress, Algebra"
     # The agent also hears what In progress and the Pipeline hold (design question 2, 2026-10-30); the person's line stays short.
-    assert ("the user is on the To do › In progress page of bank 'Algebra': its drafts, work not in the bank yet;"
+    assert ("the user is on the In progress page of bank 'Algebra': its drafts, work not in the bank yet;"
             in screen_note(drafts))
     pipeline = {"page": "pipeline", "place": "Assistants", "label": "Assistants"}
     assert screen_seen(pipeline) == "Assistants"
@@ -738,7 +738,7 @@ def test_a_page_that_shows_one_thing_keeps_its_own_line_with_the_bars_words():
     question = {"page": "question", "bank_name": "B", "relative_path": "a/q.xml", "title": "Q", "place": "Questions",
                 "label": "Question"}
     assert screen_seen(question) == "Q" and "question 'a/q.xml' in bank 'B'" in screen_note(question)
-    issue = {"page": "request", "bank_name": "B", "request_number": 12, "place": "To do", "label": "Issue"}
+    issue = {"page": "request", "bank_name": "B", "request_number": 12, "place": "Issues", "label": "Issue"}
     assert screen_seen(issue) == "Issue #12"
     part = {"page": "agents", "title": "Planner: Talk", "place": "Assistants", "label": "Instructions"}
     assert screen_seen(part) == "Assistants › Instructions: Planner: Talk"
@@ -750,7 +750,7 @@ def test_without_the_bars_words_the_lines_are_as_before():
     from agents.app_service import screen_note, screen_seen
     assert screen_seen({"page": "drafts", "bank_name": "B"}) == "Drafts in B"
     assert "In progress in bank 'B'" in screen_note({"page": "drafts", "bank_name": "B"})
-    assert screen_seen({"page": "drafts", "place": "To do", "label": "In progress"}) == "", \
+    assert screen_seen({"page": "drafts", "place": "In progress", "label": "In progress"}) == "", \
         "a bank's page that names no bank: no vague line"
     assert screen_note({"page": "ai", "bank_name": "B", "place": "Questions", "label": "Writing with the AI"}) == ""
 
@@ -759,6 +759,6 @@ def test_the_screen_route_keeps_the_bars_words_for_the_sees_line(tmp_path):
     from tests.test_webapp_conversations import _client, _conversation, _screen
     client = _client(tmp_path, lambda: None)
     conversation = _conversation(client)
-    answer = _screen(client, conversation, {"page": "requests", "bank_name": "Bank", "place": "To do", "label": "Issues"})
-    assert answer.status_code == 200 and answer.json() == {"sees": "To do › Issues, Bank"}
-    assert client.get(f"/api/conversations/{conversation}").json()["sees"] == "To do › Issues, Bank"
+    answer = _screen(client, conversation, {"page": "requests", "bank_name": "Bank", "place": "Issues", "label": "Issues"})
+    assert answer.status_code == 200 and answer.json() == {"sees": "Issues, Bank"}
+    assert client.get(f"/api/conversations/{conversation}").json()["sees"] == "Issues, Bank"

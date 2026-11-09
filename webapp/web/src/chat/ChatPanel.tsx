@@ -25,7 +25,7 @@ import { markTerms } from "../shell/WordHints";
 import { api, ApiError, type Finding, type FindingVerdict, type ImageText, type Observation, type SittingState } from "../api";
 import { Button, Dialog, Icon } from "../components/ui";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
-import { editHref, planHref, useBankQuestions } from "../bankData";
+import { draftHref, editHref, planHref, useBankQuestions } from "../bankData";
 import { verbLabel } from "../components/nextActions";
 import { NextSteps } from "../components/NextSteps";
 import { MoodleDownload } from "../moodle/MoodleDownload";
@@ -675,6 +675,14 @@ function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand }:
   // only way on was another round).
   const { bank_name: bank, relative_path: path } = state.conversation.question;
   const editByHand = onEditByHand ?? (bank && path ? () => navigate(editHref(bank, path)) : undefined);
+  // See the draft: its page, with the preview (Michele, 2026-11-09: in the chat's own window there was
+  // no way to the question being reviewed). Left out on that page itself; from the chat's own window it
+  // moves the app's window there and brings that window forward (this code runs in the app's window).
+  const location = useLocation();
+  const away = !!useChatWindow();
+  const draftPage = bank && path ? draftHref(bank, path) : null;
+  const onDraftPage = !!draftPage && !away && location.pathname + location.search === draftPage;
+  const seeDraft = draftPage && !onDraftPage ? () => { navigate(draftPage); if (away) window.focus(); } : undefined;
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"discard" | null>(null);
@@ -717,6 +725,10 @@ function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand }:
 
   return (
     <div className="stack-s">
+      {seeDraft ? (
+        <p className="review-see small row-s"><span className="muted">The draft under review:</span>
+          <Button kind="quiet" size="sm" icon="eye" onClick={seeDraft}>{verbLabel("see_draft")}</Button></p>
+      ) : null}
       {obs.length ? <h2 className="eyebrow">Answers to confirm ({left} left)</h2> : null}
       {obs.map((o) => <MarkCard key={`${o.testcase}|${o.prt_name}`} o={o} onMark={(v) => mark(o, v)} />)}
       {findings.length ? <h2 className="eyebrow">What the students found ({unjudged} without a verdict)</h2> : null}
@@ -838,18 +850,30 @@ function fixText(o: Observation): string {
  */
 function MarkCard({ o, onMark }: { o: Observation; onMark: (v: "intended" | "bug" | "") => void }) {
   const gets = marksShort(o.observed_score);
+  const answer = o.description ? <>A student gives <b>{asPhrase(o.description)}</b></>
+    : <>A student answers {o.entered ? <AnswerAsMaths entered={o.entered} /> : <span className="muted">nothing</span>}</>;
+  // Answered: one line, so the chat above keeps its room (Michele, 2026-11-09: the judged cards
+  // filled the chat's window); the rest under Details.
+  if (o.verdict === "intended" || o.verdict === "bug") {
+    const yes = o.verdict === "intended";
+    return (
+      <div className={["mark-card mark-card--folded", yes ? "is-yes" : "is-no"].join(" ")}>
+        <p className="row-s small"><span className={yes ? "ok" : "bad"}><Icon name={yes ? "check" : "alert"} /></span>
+          <span>{answer}: {yes ? <>yes, it gets {gets}.</> : <>no, this goes back to the AI author when you ask for changes.</>}</span>
+          <Button kind="quiet" size="sm" onClick={() => onMark("")}>Undo</Button></p>
+        <details className="small mark-card__details">
+          <summary>Details</summary>
+          <p className="muted">STACK gives it {gets}; the plan expected {marksShort(o.expected_score)}. Question test {o.testcase},
+            marked by {o.prt_name}. As the test types it: <code>{o.entered || "(nothing)"}</code>.</p>
+        </details>
+      </div>
+    );
+  }
   return (
-    <div className={["mark-card", o.verdict === "intended" && "is-yes", o.verdict === "bug" && "is-no"].filter(Boolean).join(" ")}>
-      {o.description ? <p>A student gives <b>{asPhrase(o.description)}</b>.</p>
-        : <p>A student answers {o.entered ? <AnswerAsMaths entered={o.entered} /> : <span className="muted">nothing</span>}.</p>}
+    <div className="mark-card">
+      <p>{answer}.</p>
       <p className="small">STACK gives it <b>{gets}</b>; the plan expected {marksShort(o.expected_score)}.</p>
-      {o.verdict === "intended" ? (
-        <p className="row-s small"><span className="ok"><Icon name="check" /></span>Yes: this answer gets {gets}.
-          <Button kind="quiet" size="sm" onClick={() => onMark("")}>Undo</Button></p>
-      ) : o.verdict === "bug" ? (
-        <p className="row-s small"><span className="bad"><Icon name="alert" /></span>No: this goes back to the AI author when you ask for changes.
-          <Button kind="quiet" size="sm" onClick={() => onMark("")}>Undo</Button></p>
-      ) : o.invalid ? (
+      {o.invalid ? (
         <>
           <p className="small">STACK refuses this answer as invalid, so this can only be fixed.</p>
           <div className="btn-group"><Button size="sm" onClick={() => onMark("bug")}>Fix it</Button></div>
@@ -877,6 +901,24 @@ function MarkCard({ o, onMark }: { o: Observation; onMark: (v: "intended" | "bug
 function FindingCard({ f, onJudge }: { f: Finding; onJudge: (v: FindingVerdict) => void }) {
   const answers = Object.entries(f.answers ?? {});
   const said = (v: FindingVerdict) => (v === "defect" ? "a real problem" : "not a problem");
+  // Judged by the person: one line, the finding itself under Details (as MarkCard's answered card).
+  if (f.person_verdict) {
+    const fine = f.person_verdict === "not_a_defect";
+    return (
+      <div className={["mark-card mark-card--folded", fine ? "is-yes" : "is-no"].join(" ")}>
+        <p className="row-s small"><span className={fine ? "ok" : "bad"}><Icon name={fine ? "check" : "alert"} /></span>
+          <span><b>{f.number}</b> <span className="muted">({f.student_title})</span>: you said {said(f.person_verdict)}.</span>
+          <Button kind="quiet" size="sm" onClick={() => onJudge("")}>Undo</Button></p>
+        <details className="small mark-card__details">
+          <summary>Details</summary>
+          {answers.length ? <p>Answered {answers.map(([k, v]) => <span key={k}><code>{v}</code> <span className="muted">({k})</span> </span>)}</p> : null}
+          <p>{f.why_wrong}</p>
+          {f.engine ? <pre className="mono small">{f.engine}</pre> : null}
+          {f.planner_verdict ? <p>Planner: <b>{said(f.planner_verdict)}</b>{f.planner_reason ? ` — ${f.planner_reason}` : ""}</p> : null}
+        </details>
+      </div>
+    );
+  }
   return (
     <div className={["mark-card", f.verdict === "not_a_defect" && "is-yes", f.verdict === "defect" && "is-no"].filter(Boolean).join(" ")}>
       <p><b>{f.number}</b> <span className="muted small">({f.student_title}, variant {f.variant})</span></p>

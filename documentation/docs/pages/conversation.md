@@ -38,8 +38,10 @@ To make the question's tests, the build tries answers along the routes of the ma
 
 The review sits at the foot of the chat:
 
+- **See the draft**: opens the draft's page, with its preview. From the chat's own window, it moves the app's window there.
 - **Answers to confirm**: each test that got a different mark from the plan's. For example, "A student gives the expanded form. STACK gives it full marks; the plan expected no marks." followed by **Should this answer get full marks?** **Yes** or **No**. A No goes back to the AI author when you ask for changes. **Details** names the test and its tree.
 - **What the students found**: each finding, with the student, the variant, the answers it gave, what STACK did, and the Planner's verdict. Yours overrules it: **It's a real problem** or **It isn't**.
+- Once you have answered a card, it folds to one line with **Undo**; the rest is under **Details**. The buttons below stay in sight while the cards scroll.
 - **Add to bank**. While it can't add, it says why: "Confirm 2 answers first", "A marking mistake can't go into the bank. Ask for changes, or say it's right after all", "A student found a real problem. Ask for changes, or say it isn't one". Before adding, STACK runs the question's own tests on every variant the check tries. If one fails, they are listed, with **Add anyway**.
 - **Ask for changes** (the chat's box, "What should change?", then **Send to the Planner**), **Keep as a draft**, **Discard this draft**, and **Edit by hand**.
 
@@ -53,7 +55,7 @@ You can step in at any point. Reply in the chat, edit the plan, or edit the draf
 When it ends, a Next bar says how:
 
 - "Done. “…” is in your bank.": **Download for Moodle**, **Open it in your bank**, **Write another**, and **Back to issue #12** or **Open the batch** when it came from one.
-- "The draft is kept. It waits in To do › In progress.", "Stopped." or "Something went wrong.": **Carry on with the AI**, **See the draft**, **Write another**.
+- "The draft is kept. It waits in In progress.", "Stopped." or "Something went wrong.": **Carry on with the AI**, **See the draft**, **Write another**.
 - "Discarded. The draft was discarded. Your bank wasn't changed.": **Write another**.
 
 ## See also

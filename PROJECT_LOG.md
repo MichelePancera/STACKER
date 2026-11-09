@@ -22,6 +22,71 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-09 — The Moodle tab goes: its download moves to Questions, its setup stays in Settings
+
+**Why.** Michele: "the moodle tab should be taken away. the functionality to push pull should be in 'questions' and the setup in settings." A place in the top bar for one button (Download for Moodle by category) and a list of quizzes cost a click and a name; getting questions out is something you do *to* your questions.
+
+**What changed.**
+- The top bar has three places of your work: Questions, In progress, Issues (`shell/pages.json`; the Moodle place and its "Book" destination name are gone).
+- Questions' head has **Quizzes** and **Download for Moodle**, a menu: All questions, then each category with its count, then Open your import page ↗ / Set your import page; on a gitsync bank it says a download is for another course (`moodle/BankDownloadMenu.tsx`; `useMoodleDownload` split out of `MoodleDownload.tsx` so a menu can start it).
+- The Moodle page became **Quizzes** (page id `moodle` → `quizzes`, under Questions; `next/quizzes.json`, New quiz filled; new verb `new_quiz`). Quiz, quiz editor and New quiz sit under Questions too.
+- Settings › Moodle already held the import page; its "where this link is used" now points to Questions.
+- The assistants' page words, the help (`pages/moodle.md` → `pages/quizzes.md`, its old screenshot removed), the page-registry, show-page and settings tests, and the browser test follow.
+
+**"Pull."** There is nothing to pull: the app never connects to Moodle (CLAUDE.md), and a gitsync bank syncs both ways with gitsync's own tool. If "pull" meant something else, it is a new feature to design.
+
+**Other options.** Keep the Moodle page as a Questions sub-page with its card (one more page for one menu); put the category picker as a select + button in the head (the old card's shape, too wide for a page head). Renaming the page id rather than relabelling: an id `moodle` labelled "Quizzes" would mislead whoever reads the code next.
+
+## 2026-11-09 — Two live tests of one question, and two fixes: the Planner hears the request, and marks need a test
+
+**Why.** Michele asked for a quick live test of a medium question (the area between a parabola and a line, two parts with follow-through), then the same with a different mix of models. Both runs were billed: run 1 had the Planner on Sonnet 5.5 and every other agent on Haiku 5.5, with the Author switched to Sonnet mid-run at his word ($0.48). Run 2 had the Planner and Author on Sonnet, the rest on Haiku ($0.50). Both merged in two rounds: `calculus/area_between_parabola_line` and `calculus/area_parabola_line_sonnet` in the Test bank. He then asked for fixes 2 and 3 below.
+
+**What the runs showed.**
+- **The Planner never got the request (2 of 2 runs).** It opened with "from the name, I'm guessing…" and asked again about the two parts the person had already described. The cause was in the code, not the prompt: `start_new_question` puts the person's words on `ParsedConciergeDecision.request`, and nothing read them.
+- **Both first drafts had a follow-through bug on a route that gives marks.** In run 1, "right for the student's own points" integrated line − parabola without `abs`, so with wrong points −20/3 got 1 and 20/3 got 0.5. No test case reached that route. The review listed it as unreached and the build passed. The Planner found it by trying answers by hand. In run 2, the route used the formula (s₂−s₁)³/6, true only where the curves really meet, so a student integrating honestly got 0. A test case reached that route, but its expected value came from the same formula. The Planner called the draft sound, and the person found the bug.
+- **The Sonnet Author passed STACK first time in every round.** The Haiku Author needed a second round in run 1, and fixed a double minus by building the factors as strings.
+- **The Breaker and Student on Haiku 5.5 (medium) added nothing:** 10 findings over both runs, none a defect. The Breaker stopped early "with time limited", as the Sonnet/Haiku pair did at low effort before 2026-10-23.
+- **Run 1 merged a question whose own test 9 fails** on most variants. The test was "negated roots score 0", but when p = −q the negated set is the right one. Adopting one variant's outcome made it wrong on the others. The add guard refused it, and the Planner retried with `add_anyway` without saying why it had been refused. The question is still in the bank, failing.
+
+**Fixed.**
+- **The request reaches the Planner.** `run_planning_session(request=…)`, from `planned_authoring`, adds `USER_REQUEST_NOTE` to the opening message, next to the language line. *Wording: DRAFT for Michele*: "What the user asked for, in their own words: … Start from this; ask only about what it leaves open." `NEW_QUESTION_CONTEXT_TEMPLATE`'s "Nothing else is decided" is unchanged, though it now reads oddly next to the note.
+- **A route that gives marks needs a test case** (`answer_probes.unseen_mark_problems`, run in `authoring_loop` after `observe_qtests`, only when the engine answered). A route scoring above 0, or with a variable score, that no case reaches (the build's own cases included) fails the round. The Author is asked for a case reaching it, "worked out from the question itself, not from the PRT's own formula". On today's questions it names exactly run 1's two follow-through routes, and both final questions pass it.
+- *Other options considered:* only a line in the Planner's review instructions (that is what failed in run 2, and a rule the code can check goes in the code); checking every unreached route (routes that give 0 are already covered by the silent-marks check, and asking for them all would cost rounds); working out the follow-through value in code (no general way to know what a consistent student gets). What the code can't check, whether the expected value is right, still rests on the Author's wording and the review.
+
+**Tests:** `test_planning_session.py` (the request is in the first message), `test_session_loop.py` (the decision's request reaches the planning session, with the language), `test_answer_probes.py` (a scoring route with no case blocks; with a case, or a route giving 0, it doesn't). The 68 affected files: 1,709 passed. The one other failure, `test_show_page_tool.py`'s missing "moodle" page, belongs to the top-bar change in progress in the same tree.
+
+**For Michele:** the request note's wording (DRAFT); the Breaker and Student back on Sonnet (the measured answer to "model or effort": model); run 1's failing test 9; two prompt lines to write together: the Planner telling the person what a refused approval said, and the Breaker trying a wrong earlier part with the later part worked from it.
+
+## 2026-11-09 — To do comes apart: In progress and Issues get their own places in the top bar
+
+**Why.** Michele: "get rid of to do tab, just have in progress and issues at the top." To do held only two tabs, so every visit took a click on To do and then often a second click on a tab. The strip of tabs under the bar also cost a row on both pages.
+
+**What was done.**
+- `shell/pages.json`: the place `todo` became two places, `in_progress` (home: In progress) and `issues` (home: Issues; an issue and a batch sit under it). The To do area and its tab strip are gone. The bar now reads Questions · In progress · Issues · Moodle.
+- The "what waits for you" number moved from To do to In progress. In progress is where those cards are listed, and the Waiting box's "See all n in In progress →" link goes there. The two tab counts (drafts, issues) went with the tabs. The bar shows no count on Issues, so it stays quiet.
+- Words: "To do › In progress" is now "In progress" everywhere it shows (next/*.json, the Finish-later dialog, the assistants' `show_page` descriptions and their "Showing …" line), and the same for Issues. The help pages, the glossary (its To do entry removed), the mkdocs menu, the system map and the tests were updated to match.
+- This reverses the 2026-10-23 choice "one In progress: To do's first tab, not a second button in the top bar".
+
+**Other options considered.**
+- *Keep To do, but open it straight on whichever tab was used last.* That saves the second click but keeps the extra row and the extra word.
+- *Keep the name "To do" for one place that shows both lists on one page.* That page would be long, and the two lists have different next steps.
+
+**Open.** The help site's screenshots (`documentation/docs/assets/screens/`) still show the tab strip. They will be up to date once they are taken again.
+
+## 2026-11-09 — Lists that remember: To do and Questions show at once, read again behind the scenes
+
+**Why.** Michele: "each time we load something like To do, In progress, Issues, it reloads. 1) load in the background when possible, 2) keep in memory and have a refresh button to reload the latest, 3) keep memory even from a session to another." The lists were kept only in the window's memory: every app start showed "Reading the issues from GitHub…" and empty rows until GitHub answered.
+
+**What was done.**
+- `webapp/web/src/remembered.ts`: the last answer for each list (a bank's questions, its open and closed issues, its drafts) is kept in the browser's storage, with when it was read. A page shows it at once, also right after the app is opened again.
+- The page still asks again every time it opens, in the background, and swaps in the answer. This keeps the rule of 2026-10-28 (a batch makes issues and drafts on the server, out of the page's sight), now without the wait.
+- In progress and Issues get the same line Questions had: "read 3 min ago" and a ⟳ button that reads the list again now (`components/Freshness.tsx`). While a read is out it says "reading…". If it fails, the older list stays and the line says it couldn't read the latest. With nothing remembered, the error card is as before.
+- A bank that no longer exists (404) is forgotten, so its old list never shows in place of "There is no bank called…".
+
+**Other options considered.**
+- *Stop asking on every open, refresh only on the button.* Fewer GitHub calls, but the lists would go stale silently (the 2026-10-28 problem). A background read costs one call and nobody waits for it.
+- *Remember on the server instead of in the browser.* Would survive a new browser too, but the server already keeps the bank; the slow part is GitHub, and the browser's storage is enough for one person's lists. Can move later if needed.
+
 ## 2026-11-09 — STACKER 0.2.0 on the shelf: the installer has a Releases page
 
 **Why.** Michele: "I need to make the installable .exe and put it in the forgejo repo". Until now the installer went from hand to hand (the help said "get the installer from whoever gave you the app"). The repository has been public since 2026-11-06.

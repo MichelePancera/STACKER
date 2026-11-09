@@ -10,7 +10,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { ApiError, bankAdminApi, type BankChangeAction, type BankChangeCheck, type BankChangeDone } from "../api";
-import { fallbackTitle, forgetBankListing, plural, questionHref, useBankQuestions } from "../bankData";
+import { applyToRememberedList, fallbackTitle, forgetBankListing, plural, questionHref, useBankQuestions } from "../bankData";
 import { verbLabel } from "../components/nextActions";
 import { Button, Dialog, ErrorCard, Icon, MenuButton, useToast, type MenuEntry } from "../components/ui";
 import { hrefFor } from "../shell/pages";
@@ -61,6 +61,7 @@ function useApply(bank: string, action: BankChangeAction, paths: string[], categ
     bankAdminApi.apply(bank, action, paths, category).then((d) => {
       forgetBankWork(bank);
       if (!d.merged) { setWaiting(d); setBusy(false); return; }
+      applyToRememberedList(bank, action, paths, d.moved, category);
       const what = paths.length === 1 ? "The question was" : `${plural(paths.length, "question")} were`;
       toast(action === "move" ? `${what} moved to ${category || "the top of the bank"}.` : `${what} deleted from the bank.`, true);
       done(d);

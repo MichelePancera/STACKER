@@ -1,5 +1,5 @@
 ---
-description: The bank's questions page, what Questions in the top bar opens. It covers Waiting for you, the list by category, search, ticking questions to download, quiz, move or delete them, and the empty bank's start card.
+description: The bank's questions page, what Questions in the top bar opens. It covers Download for Moodle, Waiting for you, the list by category, search, ticking questions to download, quiz, move or delete them, and the empty bank's start card.
 page: questions
 ---
 # The bank's questions
@@ -10,8 +10,11 @@ This page lists every question in your [bank](../glossary.md#bank). **Questions*
 
 ## What it shows
 
-- **The bank's name**, with a **Your materials** link on the right ([Your materials](materials.md)).
-- **Waiting for you**, only when something waits for you. It shows at most two lines, then **All in To do (n) →** for the rest. A line can say:
+- **The bank's name**, with on the right:
+    - **Your materials** ([Your materials](materials.md));
+    - **Quizzes** ([Quizzes](quizzes.md));
+    - **Download for Moodle**, a menu: **All questions** first, then each [category](../glossary.md#category) with its count (its subcategories included), and **Open your import page ↗** once it is set in [Settings](settings.md) › Moodle (in the desktop app, **Set your import page** until then). Choosing one downloads one file; a dialog then says how to import it. In a bank [linked to Moodle](../glossary.md#linked-to-moodle), the menu says its questions reach your course through gitsync's own tool, so a download is for another course.
+- **Waiting for you**, only when something waits for you. It shows at most two lines, then **See all n in In progress →** for the rest. A line can say:
     - the question this tab's chat is writing with the AI is ready for your review, or its plan is ready to build (**Open it**);
     - a [batch](../glossary.md#batch) is paused, ready to start, or has plans to approve (**Open the batch**);
     - one of your [drafts](../glossary.md#draft) is not in your bank yet (**See it**);
@@ -20,7 +23,7 @@ This page lists every question in your [bank](../glossary.md#bank). **Questions*
     - a quiz draft is waiting (**Finish it**).
 
     Several lines of the same kind become one, with **See them**.
-- **Search and Category.** The search box finds questions by title, ID number or tag. The **Category** menu shows one [category](../glossary.md#category). Beside them: when the list was last read from the bank ("read 3 min ago"), and **Read the bank again**.
+- **Search and Category.** The search box finds questions by title, ID number or tag. The **Category** menu shows one [category](../glossary.md#category). Beside them: when the list was last read from the bank ("read 3 min ago"), and **Read the bank again**. The list read last time shows at once, even after the app was closed, while the bank is read again in the background.
 - **The list**, grouped by category. A folded category shows how many questions it holds and its first two titles. A bank with only one category opens it. The columns are:
     - **Question**: the title (it opens [the question](question.md)) and its tags;
     - **ID number**;
@@ -51,7 +54,7 @@ Moving and deleting change the bank on GitHub for everyone, so they can take a f
 
 - Open a question to see it, try it as a student, or change it: [A question](question.md).
 - **+ New question** in the top bar starts a new one: [New question](new_question.md).
-- What isn't finished is under **To do**: [In progress](drafts.md) and [Issues](requests.md).
+- What isn't finished is in [In progress](drafts.md), and what people asked for in [Issues](requests.md).
 
 ## See also
 

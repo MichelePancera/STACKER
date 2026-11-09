@@ -38,6 +38,7 @@
     "open_import_page": { "label": "Open your import page ↗", "kind": "external" },
     "set_import_page": { "label": "Set your import page", "to": "settings", "params": { "section": "moodle" } },
     "make_quiz": { "label": "Make a quiz from these", "to": "new_quiz" },
+    "new_quiz": { "label": "New quiz", "icon": "plus", "to": "new_quiz" },
     "open_quiz": { "label": "Open the quiz", "to": "quiz" },
     "finish_it": { "label": "Finish it" },
     "move_to": { "label": "Move to…" },

@@ -28,7 +28,7 @@ The keys you have saved, each "Kept by Windows on this computer", with **Check**
 
 Each [bank](../glossary.md#bank): its name (**default** for the one that opens first), its folder, and its layout ("one folder per question", or "Moodle Gitsync layout" for a bank [linked to Moodle](../glossary.md#linked-to-moodle)). Its buttons: **Open folder**, **Make default**, and **Remove from the app**, which leaves its folder and the bank on GitHub untouched.
 
-**Add a bank** offers three ways:
+**Add a bank** (here, or at the foot of the bank switcher's menu in the top bar) offers three ways:
 
 - **Use a bank already on this computer**: type or **Choose…** the folder, then **Look inside**. It says how many questions it found, whether you can save to it, and its layout; **Add this bank** adds it without moving or changing anything.
 - **Copy a bank from GitHub**: pick one of the repositories your account can open, its name in the app and the folder to copy it into, then **Copy it**.
@@ -40,7 +40,7 @@ Signed in, it shows your GitHub name, and **Sign out on this computer** (git and
 
 ### Moodle
 
-**Your Moodle import page** (optional): the address of the Import page of your course's question bank in Moodle, then **Save**. The app never connects to [Moodle](../glossary.md#moodle). This link is offered as **Open your import page ↗** after every **Download for Moodle**, and on the [Moodle](moodle.md) page. Without it, those places offer **Set your import page**, which opens this section.
+**Your Moodle import page** (optional): the address of the Import page of your course's question bank in Moodle, then **Save**. The app never connects to [Moodle](../glossary.md#moodle). This link is offered as **Open your import page ↗** after every **Download for Moodle**, and in the **Download for Moodle** menu on [Questions](questions.md). Without it, those places offer **Set your import page**, which opens this section.
 
 ## Yours
 

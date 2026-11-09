@@ -22,12 +22,11 @@
 
   "places": [
     { "id": "questions", "label": "Questions", "order": 1, "side": "work", "home": "questions",
-      "description": "Your bank: write, check and change questions; tick some to download them or make a quiz." },
-    { "id": "todo", "label": "To do", "order": 2, "side": "work", "home": "drafts",
-      "description": "What isn't finished: drafts not in your bank yet (In progress) and what people asked for (Issues)." },
-    { "id": "moodle", "label": "Moodle", "order": 3, "side": "work", "home": "moodle",
-      "destinations": { "book": "Book" },
-      "description": "Getting it into your course: Download for Moodle gives you a file to import, for questions and quizzes, with the link to your Moodle's import page. The app never connects to Moodle itself." },
+      "description": "Your bank: write, check and change questions; Download for Moodle gives a file to import in your course (the app never connects to Moodle itself), and its quizzes." },
+    { "id": "in_progress", "label": "In progress", "order": 2, "side": "work", "home": "drafts",
+      "description": "What isn't finished: what waits for you, and drafts not in your bank yet." },
+    { "id": "issues", "label": "Issues", "order": 3, "side": "work", "home": "requests",
+      "description": "What people asked for: the bank's GitHub issues, to start working on or run as a batch." },
     { "id": "pipeline", "label": "Assistants", "order": 4, "side": "how", "home": "pipeline",
       "description": "How the assistants work: who passes what to whom, what each one is told, and the rules they follow." },
     { "id": "settings", "label": "Settings", "order": 5, "side": "how", "home": "settings",
@@ -42,7 +41,6 @@
   },
 
   "areas": [
-    { "id": "todo", "label": "To do", "place": "todo", "tabs": ["drafts", "requests"] },
     { "id": "pipeline", "label": "Assistants", "place": "pipeline", "tabs": ["pipeline", "agents", "documentation", "rules"] }
   ],
 
@@ -84,22 +82,22 @@
     { "id": "materials", "path": "/banks/:bank/materials", "place": "questions", "level": "basic", "label": "Your materials", "parent": "questions",
       "screen": "materials", "agent": "materials" },
 
-    { "id": "drafts", "path": "/banks/:bank/drafts", "place": "todo", "level": "basic", "label": "In progress", "parent": null,
+    { "id": "drafts", "path": "/banks/:bank/drafts", "place": "in_progress", "level": "basic", "label": "In progress", "parent": null,
       "screen": "drafts", "agent": "drafts" },
-    { "id": "requests", "path": "/banks/:bank/requests", "place": "todo", "level": "basic", "label": "Issues", "parent": null,
+    { "id": "requests", "path": "/banks/:bank/requests", "place": "issues", "level": "basic", "label": "Issues", "parent": null,
       "screen": "requests", "agent": "requests" },
-    { "id": "request", "path": "/banks/:bank/requests/:number", "place": "todo", "level": "basic", "label": "Issue #{number}", "parent": "requests",
+    { "id": "request", "path": "/banks/:bank/requests/:number", "place": "issues", "level": "basic", "label": "Issue #{number}", "parent": "requests",
       "screen": "request", "agent": "request" },
-    { "id": "batch", "path": "/banks/:bank/requests/:number/batch", "place": "todo", "level": "basic", "label": "Batch for issue #{number}", "parent": "request",
+    { "id": "batch", "path": "/banks/:bank/requests/:number/batch", "place": "issues", "level": "basic", "label": "Batch for issue #{number}", "parent": "request",
       "screen": "batch", "agent": "batch" },
 
-    { "id": "moodle", "path": "/banks/:bank/quizzes", "place": "moodle", "level": "basic", "label": "Moodle", "parent": null,
+    { "id": "quizzes", "path": "/banks/:bank/quizzes", "place": "questions", "level": "basic", "label": "Quizzes", "parent": "questions",
       "screen": "quizzes", "agent": "quizzes" },
-    { "id": "quiz", "path": "/banks/:bank/quizzes/:quiz", "place": "moodle", "level": "basic", "label": "Quiz", "parent": "moodle",
+    { "id": "quiz", "path": "/banks/:bank/quizzes/:quiz", "place": "questions", "level": "basic", "label": "Quiz", "parent": "quizzes",
       "screen": "quiz", "agent": "quiz" },
-    { "id": "quiz_editor", "path": "/banks/:bank/quizzes/:quiz/edit", "place": "moodle", "level": "basic", "label": "Quiz editor", "parent": "quiz",
+    { "id": "quiz_editor", "path": "/banks/:bank/quizzes/:quiz/edit", "place": "questions", "level": "basic", "label": "Quiz editor", "parent": "quiz",
       "screen": "quiz", "agent": "quiz_editor" },
-    { "id": "new_quiz", "path": "/banks/:bank/new-quiz", "place": "moodle", "level": "basic", "label": "New quiz", "parent": "moodle",
+    { "id": "new_quiz", "path": "/banks/:bank/new-quiz", "place": "questions", "level": "basic", "label": "New quiz", "parent": "quizzes",
       "screen": "quizzes", "next": "quiz_editor" },
 
     { "id": "pipeline", "path": "/pipeline", "place": "pipeline", "level": "expert", "label": "Assistants", "parent": null,

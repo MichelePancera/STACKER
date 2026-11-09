@@ -91,11 +91,12 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 /* The bank's name doesn't give way to the run pill: the pill's words do (polish A1, 2026-10-30; at
    1440 px a run's long line had cut the name to "Stand-…"). */
 .topbar__bank { flex: none; }
-/* Your work's three places (shell/AppShell.tsx): tab-like links, the one you are in underlined in
-   the accent colour on every page; To do's number a small pill. */
-.places { display: flex; align-items: stretch; align-self: stretch; gap: var(--s0); flex: none; }
+/* Your work's four places (shell/AppShell.tsx): tab-like links, the one you are in underlined in
+   the accent colour on every page; In progress's number a small pill. Tighter since the fourth
+   (2026-11-09: To do split into In progress and Issues), so the run pill's words still fit at 1440 px. */
+.places { display: flex; align-items: stretch; align-self: stretch; gap: 0; flex: none; }
 .place {
-  display: inline-flex; align-items: center; gap: 6px; padding: 0 var(--s1); color: var(--muted); font-weight: 600;
+  display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; color: var(--muted); font-weight: 600;
   text-decoration: none; white-space: nowrap; border-bottom: 2px solid transparent; border-top: 2px solid transparent;
 }
 .place:hover { color: var(--ink); }
@@ -494,6 +495,10 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 .mark-card { border: 1px solid var(--warning); border-radius: var(--r-card); background: var(--surface); padding: var(--s3); display: flex; flex-direction: column; gap: var(--s2); }
 .mark-card.is-yes { border-color: var(--success); }
 .mark-card.is-no { border-color: var(--danger); }
+.mark-card--folded { padding: var(--s1) var(--s2); gap: 2px; }
+.mark-card--folded > p { margin: 0; }
+.assistant__pinned .decision-bar { position: sticky; bottom: calc(-1 * var(--s2)); z-index: 1; background: var(--surface); padding-bottom: var(--s2); }
+.review-see { margin: 0; }
 .mark-compare { display: grid; grid-template-columns: max-content 1fr; gap: 2px var(--s3); font-size: var(--fs-small); }
 .mark-compare dt { color: var(--muted); }
 .mark-compare dd { margin: 0; font-weight: 650; }
@@ -541,8 +546,11 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
    visible bottom, and Keep as a draft / Discard were cut, with no cue the box scrolled. It may take more of
    the panel now (the transcript gives way first, down to its least; the foot never does), and when it still
    scrolls, a shadow at its edge says so. */
+/* Michele, 2026-11-09: at 72% a review with its findings left the chat a strip in its own window. Now 55%:
+   judged cards fold to one line (mark-card--folded), and the acts stick to the box's bottom edge, so they
+   stay in sight however far the cards scroll (the reason for 72% was acts cut at the box's edge). */
 .assistant__pinned {
-  max-height: 72%;
+  max-height: 55%;
   background:
     linear-gradient(var(--surface) 30%, transparent) center top / 100% 24px no-repeat local,
     linear-gradient(transparent, var(--surface) 70%) center bottom / 100% 24px no-repeat local,

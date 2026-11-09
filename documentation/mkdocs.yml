@@ -49,16 +49,16 @@ nav:
           - pages/blank_question.md
           - pages/conversation.md
           - pages/materials.md
-      - To do:
-          - pages/drafts.md
-          - pages/requests.md
-          - pages/request.md
-          - pages/batch.md
-      - Moodle:
-          - pages/moodle.md
+          - pages/quizzes.md
           - pages/quiz.md
           - pages/quiz_editor.md
           - pages/new_quiz.md
+      - In progress:
+          - pages/drafts.md
+      - Issues:
+          - pages/requests.md
+          - pages/request.md
+          - pages/batch.md
       - Assistants:
           - pages/pipeline.md
           - pages/agents.md

@@ -127,7 +127,7 @@ export function QuizEditorPage() {
   const tickedKey = ticked.join("\n");
   const quizHref = (quiz: string) => hrefFor("quiz", { bank, quiz });
   // Where Cancel and the back link go when no page came before this one inside the app.
-  const home = stem ? quizHref(stem) : hrefFor("moodle", { bank });
+  const home = stem ? quizHref(stem) : hrefFor("quizzes", { bank });
 
   const [form, setForm] = useState<QuizForm | null>(null);
   const [base, setBase] = useState<QuizEdit | null>(null);
@@ -214,7 +214,7 @@ export function QuizEditorPage() {
 
   return (
     <div className="page page--narrow stack-l">
-      <BackLink to={home} label={stem ? (base?.name || pageById("quiz").label) : pageById("moodle").label} />
+      <BackLink to={home} label={stem ? (base?.name || pageById("quiz").label) : pageById("quizzes").label} />
       {loadFailure ? <ErrorCard title={stem ? "We couldn't open this quiz to edit." : "We couldn't open the quiz form."}
         safe="Nothing was changed." actions={<Button size="sm" onClick={() => load()}>Try again</Button>} details={loadFailure.detail} /> : null}
       {!base && !loadFailure ? <SkeletonRows n={6} /> : null}

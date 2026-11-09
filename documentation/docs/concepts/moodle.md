@@ -32,4 +32,4 @@ A bank can instead be kept in step with a Moodle question bank by Moodle's gitsy
 ## See also
 
 - [Get questions into Moodle](../tasks/get-into-moodle.md)
-- [The Moodle page](../pages/moodle.md)
+- [Download for Moodle, on Questions](../pages/questions.md)

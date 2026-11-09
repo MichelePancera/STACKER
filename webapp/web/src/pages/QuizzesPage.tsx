@@ -1,25 +1,27 @@
 /*
- * Moodle, the third place in the top bar, and a quiz (docs/ui_restructure.md 2.4 P13a-b, 4.2, 8.9):
+ * Quizzes, under Questions, and a quiz (docs/ui_restructure.md 2.4 P13a-b, 4.2, 8.9):
  *
- *   /banks/<bank>/quizzes          the Moodle page: Download for Moodle (all questions, or one
- *                                  category), the way to the person's import page, then the quizzes
+ *   /banks/<bank>/quizzes          the bank's quizzes, with New quiz
  *   /banks/<bank>/quizzes/<quiz>   one quiz: its questions in order and its settings; Add to bank
  *                                  while it is a draft, Download for Moodle once it is in the bank
  *
- * The app never connects to Moodle (CLAUDE.md, "No Moodle connection, by design"): it hands over
- * a file and links to the person's own import page (Settings › Moodle). Moodle can't import a
- * quiz, only its questions, so a quiz's download dialog gives two numbered steps: import the
- * questions, then build the quiz in Moodle by the steps (moodle/MoodleDownload.tsx).
+ * Until 2026-11-09 this was the Moodle page, a place of its own in the top bar, with a Download
+ * for Moodle card above the quizzes. Michele took the tab away: the download is on Questions
+ * now (moodle/BankDownloadMenu.tsx), the import page's setup in Settings › Moodle.
  *
- * What each state says and offers is in next/moodle.json and next/quiz.json; the buttons are
+ * The app never connects to Moodle (CLAUDE.md, "No Moodle connection, by design"). Moodle can't
+ * import a quiz, only its questions, so a quiz's download dialog gives two numbered steps:
+ * import the questions, then build the quiz in Moodle by the steps (moodle/MoodleDownload.tsx).
+ *
+ * What each state says and offers is in next/quizzes.json and next/quiz.json; the buttons are
  * the shared pieces (MoodleDownload, AddToBank) drawn by NextSteps, so one act has one name.
  * A quiz is made or changed in the quiz editor (pages/QuizEditor.tsx) or by asking in the chat;
  * either makes a draft, like a question's. Looking sends, bills and creates nothing.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { api, ApiError, moodleApi, type MoodleView, type QuestionItem, type QuizListing, type QuizView } from "../api";
-import { plural, useBankQuestions, useBanks } from "../bankData";
+import { api, ApiError, type QuizListing, type QuizView } from "../api";
+import { plural } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
 import { BackLink, Badge, Button, ErrorCard, Icon, SkeletonRows } from "../components/ui";
 import { useScreen } from "../chat/useChat";
@@ -30,45 +32,7 @@ import { AddToBank } from "../work/AddToBank";
 import { OnGitHub } from "../work/parts";
 import { APP_NAME } from "../shell/appName";
 
-// --- The Moodle page ---------------------------------------------------------------------------
-
-/*
- * The bank's categories for the download menu, each with how many questions it holds, its
- * subcategories included (the server's download includes them too). A category that holds only
- * subcategories is listed as well ("calculus" above "calculus / derivatives").
- */
-function categoryCounts(questions: QuestionItem[]): { name: string; count: number }[] {
-  const counts = new Map<string, number>();
-  for (const q of questions) {
-    const parts = (q.category || "").split("/").map((part) => part.trim()).filter(Boolean);
-    for (let depth = 1; depth <= parts.length; depth += 1) {
-      const name = parts.slice(0, depth).join(" / ");
-      counts.set(name, (counts.get(name) ?? 0) + 1);
-    }
-  }
-  return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name));
-}
-
-/*
- * Download for Moodle with its category menu, "All questions" first. NextSteps hands it the
- * look of its place (filled or not, small in a page head), which goes on to the button.
- */
-function CategoryDownload({ bank, questions, kind, size }: {
-  bank: string; questions: QuestionItem[]; kind?: "primary" | "secondary" | "quiet"; size?: "sm";
-}) {
-  const [category, setCategory] = useState("");
-  const categories = useMemo(() => categoryCounts(questions), [questions]);
-  return (
-    <span className="moodle-pick">
-      <label className="moodle-pick__label" htmlFor="moodle-category">Which questions</label>
-      <select id="moodle-category" className="select input--sm" value={category} onChange={(e) => setCategory(e.target.value)}>
-        <option value="">All questions ({questions.length})</option>
-        {categories.map((c) => <option key={c.name} value={c.name}>{c.name} ({c.count})</option>)}
-      </select>
-      <MoodleDownload target={{ kind: "questions", bank, category }} kind={kind} size={size} />
-    </span>
-  );
-}
+// --- Quizzes -----------------------------------------------------------------------------------
 
 /* A quiz's place, in words: in the bank, a draft, or in the bank with changes in a draft. */
 function QuizStatus({ listing }: { listing: Pick<QuizListing, "on_main" | "draft"> }) {
@@ -78,22 +42,11 @@ function QuizStatus({ listing }: { listing: Pick<QuizListing, "on_main" | "draft
 
 export function QuizzesPage() {
   const bank = useParams().bank ?? "";
-  const placeName = pageById("moodle").label;
-  const { listing, error: listFailure, retry } = useBankQuestions(bank);
-  const { banks } = useBanks();
-  const [view, setView] = useState<MoodleView | null>(null);
+  const pageName = pageById("quizzes").label;
   const [items, setItems] = useState<QuizListing[] | null>(null);
   const [failure, setFailure] = useState<ApiError | null>(null);
-  useEffect(() => { document.title = `${placeName} · ${bank} · ${APP_NAME}`; }, [bank, placeName]);
+  useEffect(() => { document.title = `${pageName} · ${bank} · ${APP_NAME}`; }, [bank, pageName]);
   useScreen({ page: "quizzes", bank_name: bank });
-
-  // The import page (Settings › Moodle), read each time the page opens: a change there shows here.
-  useEffect(() => {
-    let live = true;
-    // An older server without the route: no import page known, nothing to set here.
-    moodleApi.view().then((v) => { if (live) setView(v); }, () => { if (live) setView({ import_url: null, can_set: false }); });
-    return () => { live = false; };
-  }, []);
 
   const load = useCallback(() => {
     setFailure(null);
@@ -101,68 +54,33 @@ export function QuizzesPage() {
   }, [bank]);
   useEffect(load, [load]);
 
-  const thisBank = banks?.find((b) => b.name === bank) ?? null;
-  const questions = listing?.questions ?? null;
-  // Everything the download card needs, before it is drawn (no state flips under the person's eyes).
-  const ready = questions !== null && view !== null && banks !== null;
-  const state = !questions?.length ? "empty" : thisBank?.layout === "gitsync" ? "gitsync" : "download";
-
   return (
     <div className="page page--narrow stack-l">
+      <BackLink to={hrefFor("questions", { bank })} label={pageById("questions").label} />
       <div className="page-head">
-        <div className="page-head__title"><h1 className="t-h1">{placeName}</h1></div>
+        <div className="page-head__title"><h1 className="t-h1">{pageName}</h1></div>
       </div>
-
-      <section className="card card--pad-l stack" aria-labelledby="moodle-questions">
-        <h2 className="t-h3" id="moodle-questions">Questions</h2>
-        {listFailure ? <ErrorCard title="We couldn't read the bank's questions." safe="Nothing was changed."
-          actions={<Button size="sm" onClick={retry}>Try again</Button>} details={listFailure.detail} /> : null}
-        {!ready && !listFailure ? <SkeletonRows n={1} /> : null}
-        {ready && questions && view ? (
-          <>
-            <NextSteps page="moodle" state={state} params={{ bank }} on={{
-              download_for_moodle: questions.length ? <CategoryDownload bank={bank} questions={questions} /> : false,
-              open_import_page: view.import_url ?? false,
-              set_import_page: view.can_set && !view.import_url ? undefined : false,
-            }} />
-            {questions.length ? (
-              <p className="hint">To download only some, tick them on{" "}
-                <Link to={hrefFor("questions", { bank })}>{pageById("questions").label}</Link>.
-                {view.import_url || view.can_set ? null : " In Moodle, import the file in your course: Question bank › Import › Moodle XML."}
-              </p>
-            ) : null}
-          </>
-        ) : null}
-      </section>
-
-      <section className="stack" aria-labelledby="moodle-quizzes">
-        <div className="row-s">
-          <h2 className="t-h3 grow" id="moodle-quizzes">Quizzes</h2>
-          <Link className="btn btn--sm" to={hrefFor("new_quiz", { bank })}><Icon name="plus" /><span>{pageById("new_quiz").label}</span></Link>
-        </div>
-        <p className="hint">Moodle can't import a quiz, only its questions: a quiz's Download for Moodle gives you
-          its questions, then the steps to build it in Moodle. Make one here, from questions you tick on
-          {" "}{pageById("questions").label}, or by asking in the chat.</p>
-        {failure ? <ErrorCard title="We couldn't list the quizzes." safe="Nothing was changed."
-          actions={<Button size="sm" onClick={load}>Try again</Button>} details={failure.detail} /> : null}
-        {items === null && !failure ? <SkeletonRows n={2} /> : null}
-        {items && !items.length ? <p className="card card--pad-l muted">No quizzes in this bank yet.</p> : null}
-        {items && items.length ? (
-          <div className="card mat-list">
-            {items.map((q) => (
-              <div key={q.stem} className="mat-row">
-                <div className="mat-row__main">
-                  <Link className="mat-row__name" to={hrefFor("quiz", { bank, quiz: q.stem })}>
-                    <Icon name="layout" /><span>{q.name}</span></Link>
-                  {q.draft ? <span className="muted small">{q.on_main ? "Its changes aren't in your bank yet" : "Not in your bank yet"}</span> : null}
-                </div>
-                <QuizStatus listing={q} />
-                <span />
+      {failure ? <ErrorCard title="We couldn't list the quizzes." safe="Nothing was changed."
+        actions={<Button size="sm" onClick={load}>Try again</Button>} details={failure.detail} /> : null}
+      {items === null && !failure ? <SkeletonRows n={2} /> : null}
+      {items ? (
+        <NextSteps page="quizzes" state={items.length ? "list" : "empty"} params={{ bank }} />
+      ) : null}
+      {items && items.length ? (
+        <div className="card mat-list">
+          {items.map((q) => (
+            <div key={q.stem} className="mat-row">
+              <div className="mat-row__main">
+                <Link className="mat-row__name" to={hrefFor("quiz", { bank, quiz: q.stem })}>
+                  <Icon name="layout" /><span>{q.name}</span></Link>
+                {q.draft ? <span className="muted small">{q.on_main ? "Its changes aren't in your bank yet" : "Not in your bank yet"}</span> : null}
               </div>
-            ))}
-          </div>
-        ) : null}
-      </section>
+              <QuizStatus listing={q} />
+              <span />
+            </div>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -202,7 +120,7 @@ export function QuizPage() {
 
   return (
     <div className="page page--narrow stack-l">
-      <BackLink to={hrefFor("moodle", { bank })} label={pageById("moodle").label} />
+      <BackLink to={hrefFor("quizzes", { bank })} label={pageById("quizzes").label} />
       {failure ? <ErrorCard title="We couldn't open this quiz." safe="Nothing was changed."
         actions={<Button size="sm" onClick={load}>Try again</Button>} details={failure.detail} /> : null}
       {!shown && !failure ? <SkeletonRows n={5} /> : null}

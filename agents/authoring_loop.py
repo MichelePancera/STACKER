@@ -100,6 +100,7 @@ MODULE").
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
+from agents.answer_probes import unseen_mark_problems
 from agents.api_check_log import log_check
 from agents.author_fields import parse_author_fields
 from agents.author_scope_check import check_author_scope
@@ -529,9 +530,16 @@ def propose_and_validate_question(
         emit("stack_api", "observing", "trying the model answers, other forms and the named mistakes...")
         observation = observe_qtests(candidate_xml, stack_api_client)
         candidate_xml = observation.xml
+        # A route that gives marks with no test case reaching it: nobody has
+        # seen it give the right marks (agents/answer_probes.py, live 2026-11-09).
+        # Checked with the build's own cases already added, so it asks only for
+        # what the build could not reach itself (and only when the engine answered).
+        if observation.observed and not observation.problems:
+            observation.problems = unseen_mark_problems(candidate_xml)
         if observation.problems:
-            # The model answers miss full marks on some variant: the engine
-            # said so, and the round fails as a failed check does.
+            # The model answers miss full marks on some variant, or a route
+            # that gives marks has no test case: the round fails as a failed
+            # check does.
             emit("stack_api", "check_failed", "FAILED: " + "; ".join(observation.problems))
             log_check(topic, round_number, False, observation.problems)
             history.append((response, None))

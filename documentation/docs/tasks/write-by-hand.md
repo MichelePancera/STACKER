@@ -14,7 +14,7 @@ You write the question yourself, in a form laid out like Moodle's, with the stud
 4. **Add question tests.** In **Question tests**, click **Add a question test**: an answer, and where each tree should end. STACK tries them at every check.
 5. **Try it.** Answer in the preview as a student would, with **Check**, **New variant** and **Fill in correct answers**.
 6. **Check with STACK.** It runs the question on several [variants](../glossary.md#variant) with every question test, and says what it found.
-7. **Save or add.** **Save draft** keeps it as a [draft](../glossary.md#draft) to finish later. Find it in **To do › In progress**. **Add to bank** puts it in your bank: STACK checks it first and runs its own tests on every variant the check tries.
+7. **Save or add.** **Save draft** keeps it as a [draft](../glossary.md#draft) to finish later. Find it in **In progress**. **Add to bank** puts it in your bank: STACK checks it first and runs its own tests on every variant the check tries.
 8. **Into Moodle.** The Next bar offers **Download for Moodle** ([Get questions into Moodle](get-into-moodle.md)).
 
 !!! note "You decide"

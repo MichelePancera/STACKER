@@ -1352,6 +1352,7 @@ def _plan_build_and_review(
     # === Planner ===
     plan_text, planning_responses, additional_languages, agent_settings_change = run_planning_session(
         session, relative_path, planner_backend, user_language=decision.user_language,
+        request=decision.request,
     )
     all_responses.extend(planning_responses)
     if plan_text is None:

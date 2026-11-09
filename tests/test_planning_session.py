@@ -127,6 +127,23 @@ def test_the_users_language_is_stated_on_the_planners_first_message_only(bank, m
     assert line not in backend.calls[1]["user_message"]
 
 
+def test_the_users_request_reaches_the_planners_first_message(bank, monkeypatch):
+    """Regression (live tests of 2026-11-09): the Concierge collected the person's words in
+    start_new_question but nothing passed them on, so the Planner guessed from the file name
+    and asked again for the two-part structure the person had already given."""
+    from agents.planning_session import USER_REQUEST_NOTE
+
+    session, relative_path = _new_question_session(bank)
+    monkeypatch.setattr("builtins.input", lambda prompt="": "stop")
+    backend = _ToolCallingBackend([([], "Hi!"), ([("abandon_session", {})], "Stopping.")])
+    words = "Two parts: first the intersections, then the enclosed area."
+
+    run_planning_session(session, relative_path, backend, request=words)
+
+    assert words in backend.calls[0]["user_message"]
+    assert USER_REQUEST_NOTE.split("{request}")[0].strip() in backend.calls[0]["user_message"]
+
+
 def test_no_language_line_when_the_handoff_named_none(bank, monkeypatch):
     """Older callers and the interface's direct jump to the Planner carry no language."""
     from agents.planning_session import USER_LANGUAGE_NOTE

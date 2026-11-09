@@ -8,21 +8,24 @@
  * the chat in its window (chat/chatWindow.tsx).
  *
  * THE TOP BAR, from the page list (shell/pages.json):
- *   [mark] STACKER ALPHA  [bank v] | Questions  To do (2)  Moodle   [run pill]  Chat  [+ New question] | Pipeline  ?  (gear)
+ *   [mark] STACKER ALPHA  [bank v] | Questions  In progress (2)  Issues   [run pill]  Chat  [+ New question] | Pipeline  ?  (gear)
  *   - your work: three places, always in sight, the current one marked on every page (a
- *     question, the editor, the AI page and your materials sit under Questions; an issue and a
- *     batch under To do; a quiz under Moodle). The third is the bank's destination: "Moodle"
- *     for every bank today. To do's number: what waits for you, as last read (work/waiting.ts);
+ *     question, the editor, the AI page, your materials and the quizzes sit under Questions; an
+ *     issue and a batch under Issues). There was a Moodle place too until 2026-11-09 (Michele:
+ *     its Download for Moodle went to Questions, its setup is Settings › Moodle, its quizzes
+ *     sit under Questions). In progress's number: what waits for you, as last read (work/waiting.ts).
+ *     In progress and Issues were the two tabs of one "To do" place until 2026-11-09 (Michele: one
+ *     click less, and no tab strip under the bar);
  *   - beside them: the run pill (what this tab's conversation is doing, its Stop; "Finish
  *     later" while it waits for you), Chat (show or hide the dock), + New question, the bar's
  *     only filled button;
  *   - after a thin line, how the app works: Pipeline (quiet; Instructions, Reference pages and
  *     Rules are its tabs), ? (the map of the app, Overview.tsx), the gear (Settings, desktop only).
  * Outside a bank (Pipeline, Settings) the places and + New question use the last bank you
- * opened; the bank switcher keeps you in the same place (To do in one bank -> To do in the other).
+ * opened; the bank switcher keeps you in the same place (Issues in one bank -> Issues in the other).
  *
- * Below the bar, on a page that is one of an area's tabs (To do, the Pipeline), the area's
- * tabs (AreaTabs.tsx).
+ * Below the bar, on a page that is one of an area's tabs (the Pipeline's), the area's tabs
+ * (AreaTabs.tsx).
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
@@ -97,6 +100,12 @@ function TopBar({ onHelp }: { onHelp: () => void }) {
                 checked: b.name === current,
                 onSelect: () => switchTo(b.name),
               })),
+              // The way to another bank: Settings > Banks with its adder already open (desktop only,
+              // where Settings is; a developer's server takes its banks from .env).
+              ...(desktop ? ["sep" as const, {
+                text: "Add a bank", icon: "plus", hint: "from this computer, from GitHub, or a new one",
+                onSelect: () => navigate(`${hrefFor("settings", { section: "banks" })}?add=1`),
+              }] : []),
             ]}
             button={(open, toggle) => (
               <button type="button" className="bank-switch" title={current} onClick={toggle}
@@ -136,12 +145,12 @@ function TopBar({ onHelp }: { onHelp: () => void }) {
   );
 }
 
-/* One of the three places of your work: a tab-like link, underlined when you are in it. */
+/* One of the places of your work: a tab-like link, underlined when you are in it. */
 function PlaceLink({ place, bank, label, current }:
   { place: PlaceEntry; bank: string; label: string; current: "page" | "location" | undefined }) {
   const to = navFor(place.id, bank);
-  // To do's number: what waits for you, as last read (no read of its own).
-  const waiting = useWaitingCount(place.id === "todo" ? bank : null);
+  // In progress's number: what waits for you, as last read (no read of its own).
+  const waiting = useWaitingCount(place.id === "in_progress" ? bank : null);
   if (!to) return null;
   return (
     <Link className="place" to={to} aria-current={current} title={place.description}>
@@ -205,7 +214,7 @@ function workPageOf(id: string, state: SittingState): { href: string; what: stri
 /* What ending the conversation keeps, in words that fit who you are talking to (2.1). */
 function finishLaterWords(talkingTo: string): { title: string; text: string } {
   if (talkingTo === "planner") {
-    return { title: "End this conversation?", text: "The draft stays in To do, and you can carry on with the AI from there." };
+    return { title: "End this conversation?", text: "The draft stays in In progress, and you can carry on with the AI from there." };
   }
   if (talkingTo === "orchestrator") return { title: "End this chat?", text: "The batch waits on its page." };
   return { title: "End this chat?", text: "It stays in Past conversations." };

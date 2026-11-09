@@ -2,7 +2,7 @@
 The assistants' words for the app's places (the UI restructure, 2026-10-30,
 docs/ui_restructure.md §8.4 and its "Turned down" note): each show_page
 description (agents/show_page_tool.py) names the place its page sits under in
-the top bar, so an assistant says "To do › In progress" where the person
+the top bar, so an assistant says "Assistants › Rules" where the person
 reads it. The descriptions stay written text (the packaged server ships no
 web sources to read them from); this test is what ties them to the bar.
 
@@ -23,8 +23,8 @@ PAGES_JSON = Path(__file__).resolve().parent.parent / "webapp" / "web" / "src" /
 PLACE_OF = {
     "questions": "Questions", "question": "Questions", "editor": "Questions", "plan": "Questions",
     "new_question": "Questions", "blank_question": "Questions", "conversation": "Questions", "materials": "Questions",
-    "requests": "To do", "request": "To do", "batch": "To do", "drafts": "To do",
-    "quizzes": "Moodle", "quiz": "Moodle", "quiz_editor": "Moodle",
+    "requests": "Issues", "request": "Issues", "batch": "Issues", "drafts": "In progress",
+    "quizzes": "Questions", "quiz": "Questions", "quiz_editor": "Questions",
     "rules": "Assistants", "agents": "Assistants", "pipeline": "Assistants", "documentation": "Assistants",
     "settings": "Settings",
 }
@@ -42,19 +42,20 @@ def test_each_description_names_its_pages_place(page):
 
 
 def test_the_places_and_tabs_have_the_bars_names():
-    assert PAGES["drafts"].startswith("a bank's To do › In progress")
-    assert PAGES["requests"].startswith("a bank's To do › Issues")
+    assert PAGES["drafts"].startswith("a bank's In progress page")
+    assert PAGES["requests"].startswith("a bank's Issues page")
     assert PAGES["agents"].startswith("Assistants › Instructions")
     assert PAGES["documentation"].startswith("Assistants › Reference pages")
-    assert PAGES["quizzes"].startswith("a bank's Moodle page: download questions for Moodle")
+    assert PAGES["quizzes"].startswith("a bank's quizzes, under Questions")
+    assert "Download for Moodle" in PAGES["questions"], "the Moodle tab's download is on Questions since 2026-11-09"
     assert PAGES["pipeline"].endswith("the one place to change them")
     assert "costs" not in PAGES["batch"], "a batch's page shows no costs since 2026-10-23"
 
 
 def test_what_the_assistant_hears_names_the_place_too():
-    assert _described("drafts", {"bank_name": "B"}) == "To do › In progress of the bank 'B'"
-    assert _described("requests", {"bank_name": "B"}) == "To do › Issues of the bank 'B'"
-    assert _described("quizzes", {"bank_name": "B"}) == "the Moodle page of the bank 'B'"
+    assert _described("drafts", {"bank_name": "B"}) == "the In progress page of the bank 'B'"
+    assert _described("requests", {"bank_name": "B"}) == "the Issues page of the bank 'B'"
+    assert _described("quizzes", {"bank_name": "B"}) == "the Quizzes page of the bank 'B'"
     assert _described("agents", {"agent": "planner", "part": "planner/3_talk.md"}) == \
         "Assistants › Instructions, planner (planner/3_talk.md)"
     assert _described("agents", {}) == "Assistants › Instructions"

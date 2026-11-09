@@ -85,7 +85,7 @@ export function useChat(): ChatState {
  * title, version and unsaved changes it holds). Free: nothing is sent to an agent.
  *
  * It adds, from the page list (shell/pages.json), the page's place in the top bar and its
- * own name ("To do", "In progress"), so the chat and the assistants use the bar's words and
+ * own name ("In progress", "Issues"), so the chat and the assistants use the bar's words and
  * a rename there reaches them with no new text. In a development build it stops when the
  * page says it is something the list doesn't (its `page` against the list's `screen`).
  */

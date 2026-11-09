@@ -81,9 +81,12 @@ def test_places_parents_tabs_and_redirects_name_real_pages():
     for place in data["places"]:
         assert place["home"] in ids, place
         assert place["side"] in ("work", "how"), place
-    # The top bar's three places of your work, in this order (docs/ui_restructure.md 2.1).
+    # The top bar's places of your work, in this order (docs/ui_restructure.md 2.1; To do split
+    # into In progress and Issues, 2026-11-09; the Moodle place taken away the same day: its
+    # download is on Questions, its setup in Settings › Moodle, its quizzes under Questions).
     work = sorted((p for p in data["places"] if p["side"] == "work"), key=lambda p: p["order"])
-    assert [p["label"] for p in work] == ["Questions", "To do", "Moodle"]
+    assert [p["label"] for p in work] == ["Questions", "In progress", "Issues"]
+    assert all(p["place"] == "questions" for p in data["pages"] if p["id"] in ("quizzes", "quiz", "quiz_editor", "new_quiz"))
     by_id = {p["id"]: p for p in data["pages"]}
     for area in data["areas"]:
         assert area["place"] in places, area
@@ -122,7 +125,7 @@ def test_the_back_link_names_the_page_it_goes_to():
     assert labels["new_quiz"] == "New quiz"
     assert labels["batch"] == "Batch for issue #{number}"
     assert labels["pipeline"] == "Assistants"
-    assert labels["moodle"] == "Moodle"
+    assert labels["quizzes"] == "Quizzes"
     source = (WEB / "shell" / "backTrail.ts").read_text(encoding="utf-8")
     assert 'export { labelFor } from "./pages"' in source and "RegExp" not in source
 

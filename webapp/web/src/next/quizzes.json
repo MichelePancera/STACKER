@@ -1,0 +1,15 @@
+{
+  "_about": "Quizzes, under Questions (pages/QuizzesPage.tsx QuizzesPage; docs/ui_restructure.md 2.4 P13a, 8.9). Until 2026-11-09 this was the Moodle page, with a Download for Moodle card: that is on Questions now (moodle/BankDownloadMenu.tsx), the import page in Settings › Moodle. Moodle can't import a quiz, only its questions, so a quiz's own Download for Moodle gives its questions and the steps to build it.",
+
+  "list": {
+    "ends": false,
+    "say": "Moodle can't import a quiz, only its questions: a quiz's Download for Moodle gives you its questions, then the steps to build it in Moodle. Make one here, from questions you tick on Questions, or by asking in the chat.",
+    "primary": "new_quiz"
+  },
+
+  "empty": {
+    "ends": false,
+    "say": "No quizzes in this bank yet. Make one here, from questions you tick on Questions, or by asking in the chat.",
+    "primary": "new_quiz"
+  }
+}

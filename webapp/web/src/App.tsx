@@ -97,7 +97,7 @@ const VIEWS: Record<string, ReactElement> = {
   requests: <RequestsPage />,
   request: <RequestPage />,
   batch: <BatchPage />,
-  moodle: <QuizzesPage />,
+  quizzes: <QuizzesPage />,
   quiz: <QuizPage />,
   quiz_editor: <QuizEditorPage />,
   new_quiz: <QuizEditorPage />,

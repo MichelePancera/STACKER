@@ -262,6 +262,10 @@ ROUNDS_ALONE_LINE = ("It went round {n} times on its own, so this round waits fo
 ROUNDS_ALONE_NOTE = ("[From the app] Your retry wasn't sent: {n} rounds ran in a row without the person. "
                      "Decide with them now.")
 USER_LANGUAGE_NOTE ="\n\nThe user writes in {language}: reply in {language}."
+# What the person asked the Concierge for, in their words (start_new_question's `request`).
+# DRAFT wording for Michele (2026-11-09).
+USER_REQUEST_NOTE = ("\n\nWhat the user asked for, in their own words:\n{request}\n"
+                     "Start from this; ask only about what it leaves open.")
 ABANDONED_ACKNOWLEDGEMENT = "Abandoned — nothing further happens on this question."
 REVIEW_DECISION_ACKNOWLEDGEMENTS = {
     "APPROVE": "Approved — merging it now.",
@@ -539,6 +543,7 @@ def _resync_with_branch(session: EditingSession, relative_path: str, known_xml: 
 
 def run_planning_session(
     session: EditingSession, relative_path: str, backend: AgentBackend, user_language: str = "",
+    request: str = "",
 ) -> tuple:
     """
     Run an interactive Planner chat in the terminal until Planner itself
@@ -584,6 +589,12 @@ def run_planning_session(
     `user_language` (from the Concierge's handoff; "" when unknown) adds
     USER_LANGUAGE_NOTE to the opening message only — the replies after it
     follow the user's own words.
+
+    `request` (start_new_question's own words of the person, "" for any
+    other handoff) adds USER_REQUEST_NOTE to the opening message, the same
+    way. Until 2026-11-09 the Concierge collected it and nothing passed it
+    on, so the Planner guessed the question from its file name and asked
+    again what the person had already said (two live tests that day).
     """
     print("\n=== Planner session ===")
     print(PLANNER_INTRO_TEXT + "\n")
@@ -792,6 +803,8 @@ def run_planning_session(
         opening_message += RESUMED_PLAN_NOTE.format(plan=session_plan or locked_plan)
     elif session_plan:
         opening_message += RESUMED_DRAFT_NOTE.format(plan=session_plan)
+    if request.strip():
+        opening_message += USER_REQUEST_NOTE.format(request=request.strip())
     if user_language.strip():
         opening_message += USER_LANGUAGE_NOTE.format(language=user_language.strip())
 

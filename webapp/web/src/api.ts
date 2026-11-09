@@ -618,7 +618,7 @@ export interface Screen {
   unsaved?: boolean;         // the editor: changes not saved yet
   request_number?: number;
   /* Added by useScreen from the page list (shell/pages.json), never by a page: the top bar's
-     place ("Questions", "To do", "Moodle", "Pipeline", "Settings") and the page's own name
+     place ("Questions", "In progress", "Issues", "Moodle", "Pipeline", "Settings") and the page's own name
      ("In progress", "Issues", "Instructions"), so the "Sees:" line and the assistants use the
      bar's words. Absent on a page outside the map; the server then words it as before. */
   place?: string;

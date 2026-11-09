@@ -1,12 +1,12 @@
 /*
- * To do › In progress (issue #5; docs/ui_restructure.md 2.4 P9, 4.2, 8.8): unfinished work,
- * by anyone. The shell draws To do's two tabs above it (In progress, Issues).
+ * In progress (issue #5; docs/ui_restructure.md 2.4 P9, 4.2, 8.8): unfinished work,
+ * by anyone. A place of its own in the top bar (it and Issues were To do's two tabs until 2026-11-09).
  *
  *   /banks/<bank>/drafts
  *
  * In this order:
  *   1. Waiting for you (work/waiting.ts): what needs you, one work card each, the first one's
- *      step filled; the same lines as the Waiting box on Questions, and the To do number;
+ *      step filled; the same lines as the Waiting box on Questions, and the In progress number in the top bar;
  *   2. the question this tab's chat is writing with the AI, while that work is open (unless
  *      it is already a Waiting line);
  *   3. the bank's batches still going, each a link to its page (Michele, 2026-10-28: there
@@ -50,7 +50,8 @@ type Added = { kind: "questions"; paths: string[]; titles: string[] } | { kind: 
 
 export function DraftsPage() {
   const bank = useParams().bank ?? "";
-  const { data, error, reload } = useDrafts(bank);
+  const draftList = useDrafts(bank);
+  const { data, error, reload } = draftList;
   // Each issue by its title in the For column (team run 4: two rows' "Issue #6" read as the same link twice).
   const openIssues = useRequests(bank).data?.requests ?? [];
   const issueTitle = (n: number) => openIssues.find((r) => r.number === n)?.title ?? "";
@@ -166,7 +167,7 @@ export function DraftsPage() {
   return (
     <div className="page">
       <div className="stack">
-        <TodoHead page="drafts" bank={bank}>
+        <TodoHead page="drafts" bank={bank} list={draftList}>
           {headState ? <NextSteps page="drafts" state={headState} params={{ bank }}
             vars={{ count: plural(drafts.length, "draft") }} /> : null}
         </TodoHead>

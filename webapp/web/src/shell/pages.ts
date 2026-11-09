@@ -58,12 +58,12 @@ export interface PlaceEntry {
   id: string;
   label: string;
   order: number;
-  /* "work": your work (Questions, To do, Moodle); "how": how the app works (Pipeline, Settings). */
+  /* "work": your work (Questions, In progress, Issues); "how": how the app works (Pipeline, Settings). */
   side: "work" | "how";
   /* The page the place opens. */
   home: string;
   description: string;
-  /* The bank's destination names this place: "Moodle" by default, "Book" for a PreTeXt bank (later). */
+  /* A place named after the bank's destination ("Book" for a PreTeXt bank, later); none uses it since the Moodle place went (2026-11-09). */
   destinations?: Record<string, string>;
 }
 
@@ -145,12 +145,12 @@ export function placeById(id: string | null | undefined): PlaceEntry | null {
   return PLACES.find((p) => p.id === id) ?? null;
 }
 
-/* A place's name in the bar: the third place is named after the bank's destination ("Moodle" by default). */
+/* A place's name in the bar: its own, or the bank's destination's where the place has one. */
 export function placeLabel(place: PlaceEntry, destination?: string | null): string {
   return (destination && place.destinations?.[destination]) || place.label;
 }
 
-/* The area whose tabs include this page (To do, Pipeline), or null. */
+/* The area whose tabs include this page (the Pipeline), or null. */
 export function areaOf(pageId: string): AreaEntry | null {
   return AREAS.find((a) => a.tabs.includes(pageId)) ?? null;
 }
@@ -294,7 +294,7 @@ export function navFor(placeId: string, bank: string | null): string | null {
 }
 
 /*
- * Where the bank switcher goes, to stay in the same place (To do in one bank -> To do in
+ * Where the bank switcher goes, to stay in the same place (Issues in one bank -> Issues in
  * the other): the same page when it is a place's own page or an area's tab, else the place's
  * own page. null: the page is outside a bank (Pipeline, Settings), so the address stays.
  */

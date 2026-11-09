@@ -273,7 +273,7 @@ body.is-resizing iframe { pointer-events: none; }
 
 /* ---------- The UI restructure's shared parts (docs/ui_restructure.md section 6.1) ---------- */
 
-/* An area's tabs (shell/AreaTabs.tsx): a strip under the top bar, on To do's and the Pipeline's pages. */
+/* An area's tabs (shell/AreaTabs.tsx): a strip under the top bar, on the Pipeline's pages. */
 .area-tabs { padding: 0 var(--gutter); background: var(--surface); border-bottom: 1px solid var(--border); }
 .area-tabs .tabs { max-width: calc(1440px - 2 * var(--gutter)); margin: 0 auto; box-shadow: none; }
 

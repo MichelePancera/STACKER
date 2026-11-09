@@ -30,7 +30,7 @@ The same as in [the editor](editor.md): **Check with STACK**, **Save draft**, **
 - **Add to bank**: adds the question straight away. STACK checks it first and runs its own [question tests](../glossary.md#question-tests) on every variant the check tries. The page then moves to the question's editor, with a Next bar.
 
 !!! note "You decide"
-    The question goes into your bank only when you press **Add to bank**. Until then you can leave it as a draft with **Save draft** and finish it later from **To do › In progress**.
+    The question goes into your bank only when you press **Add to bank**. Until then you can leave it as a draft with **Save draft** and finish it later from **In progress**.
 
 ## Next
 

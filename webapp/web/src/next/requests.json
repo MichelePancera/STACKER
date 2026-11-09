@@ -1,5 +1,5 @@
 {
-  "_about": "To do › Issues (pages/RequestsPage.tsx; docs/ui_restructure.md 4.2, 8.8). New issue is the page's filled button; each row offers its own start, in words: Start working on this, Run as a batch (two or more open sub-issues), Open the batch (one is going), or Open the issue (yours, with a draft). Yours come first.",
+  "_about": "Issues, a place in the top bar (pages/RequestsPage.tsx; docs/ui_restructure.md 4.2, 8.8). New issue is the page's filled button; each row offers its own start, in words: Start working on this, Run as a batch (two or more open sub-issues), Open the batch (one is going), or Open the issue (yours, with a draft). Yours come first.",
 
   "empty": { "ends": false, "say": "No open issues. An issue is a note of what needs doing, for you or a colleague, kept with the bank on GitHub.", "primary": "new_issue" },
   "list": { "ends": false, "primary": "new_issue" },

@@ -5,7 +5,7 @@ description: How to make a quiz from your bank's questions, add it to the bank, 
 
 A [quiz](../glossary.md#quiz) is a list of the bank's questions saved together, with its Moodle settings. Moodle can't import a quiz, so the app gives you its questions as one file and the steps to build the quiz in Moodle.
 
-1. **Start it.** Tick questions on [Questions](../pages/questions.md) and press **Make a quiz from these**; or press **New quiz** on the [Moodle](../pages/moodle.md) page; or ask for one in the chat.
+1. **Start it.** Tick questions on [Questions](../pages/questions.md) and press **Make a quiz from these**; or press **New quiz** on [Quizzes](../pages/quizzes.md) (under Questions); or ask for one in the chat.
 2. **Fill in the form** on [New quiz](../pages/new_quiz.md): a **Name**, the questions (**Questions from the bank**, or **Random questions** from a category), marks, page breaks, section headings, then the settings, in Moodle's words.
 3. **Press Make the quiz.** The app checks it and saves it as a [draft](../glossary.md#draft). The quiz's page opens.
 4. **Press Add to bank** on [the quiz's page](../pages/quiz.md). The quiz is now in your bank, where colleagues see it too.

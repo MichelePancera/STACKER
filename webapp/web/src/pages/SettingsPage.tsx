@@ -11,7 +11,7 @@
  * that order, to match the assistants' show_page. The menu's own order is MENU_ORDER.
  */
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError, settingsApi, type SettingsView } from "../api";
 import { useBanks } from "../bankData";
 import { BackLink, Button, Dialog, EmptyState, ErrorCard, Icon, useToast } from "../components/ui";
@@ -179,7 +179,14 @@ function Defaults() {
 
 function Banks({ view }: { view: SettingsView }) {
   const toast = useToast();
-  const [adding, setAdding] = useState(false);
+  // ?add=1 (the top bar's bank menu, "Add a bank") opens with the adder already showing.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [adding, setAdding] = useState(searchParams.get("add") === "1");
+  useEffect(() => {
+    if (searchParams.get("add") !== "1") return;
+    setAdding(true);
+    setSearchParams((p) => { p.delete("add"); return p; }, { replace: true }); // a reload doesn't reopen it
+  }, [searchParams, setSearchParams]);
   const [removing, setRemoving] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const act = (p: Promise<unknown>, done: string) => p.then(() => { reloadSettings(); toast(done, true); }, (e) => setProblem((e as ApiError).detail));
@@ -344,7 +351,7 @@ function Reports({ view }: { view: SettingsView }) {
  * Moodle's import page: the one link this app keeps for Moodle (it never connects to Moodle
  * itself, CLAUDE.md "No Moodle connection"). Said here where the link shows, so a person knows
  * what setting it changes (docs/ui_restructure.md 2.4 P19): after every Download for Moodle
- * (moodle/MoodleDownload.tsx, from GET /api/moodle) and at the top of the Moodle page.
+ * (moodle/MoodleDownload.tsx, from GET /api/moodle) and in Questions' Download for Moodle menu.
  */
 function Moodle({ view }: { view: SettingsView }) {
   const toast = useToast();
@@ -369,8 +376,8 @@ function Moodle({ view }: { view: SettingsView }) {
         <ul className="muted prose set-uses">
           <li>After every <b>Download for Moodle</b>, for a question, ticked questions, a category or a quiz: the message that
             says the file is ready offers <b>Open your import page ↗</b>.</li>
-          <li>On the {bank ? <Link to={hrefFor("moodle", { bank })}>Moodle</Link> : "Moodle"} page, with its Download for
-            Moodle.</li>
+          <li>On {bank ? <Link to={hrefFor("questions", { bank })}>Questions</Link> : "Questions"}, in its <b>Download for
+            Moodle</b> menu.</li>
         </ul>
         <p className="muted small">Without it, those places say how to import the file and offer to set it here.</p>
       </div>

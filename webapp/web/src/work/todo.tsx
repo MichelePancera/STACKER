@@ -1,8 +1,9 @@
 /*
- * What To do's pages share (docs/ui_restructure.md 8.8): In progress, Issues, an issue and a
- * batch. The shell draws To do's two tabs (shell/AreaTabs.tsx); these are the pieces under
+ * What the In progress and Issues pages share (docs/ui_restructure.md 8.8): In progress, Issues, an issue and a
+ * batch. These are the pieces under
  * them:
- *   - TodoHead: the page's name, the bank it is in, and the page's own next steps;
+ *   - TodoHead: the page's name, the bank it is in, when its list was read (and the button
+ *     that reads it again), and the page's own next steps;
  *   - useBankBatches: the bank's batches, read from this computer's batch files (no GitHub
  *     call), so a row or an issue can say "Open the batch" without asking for one that isn't
  *     there (a 404 the browser would log as an error);
@@ -18,16 +19,23 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { ApiError, batchApi, type BatchBrief, type DraftItem } from "../api";
 import { hrefFor, pageById } from "../shell/pages";
-import { forgetBankWork } from "./workData";
+import { Freshness } from "../components/Freshness";
+import { forgetBankWork, type Loaded } from "./workData";
 
-/* A To do page's head: its name (the tab above says it too, but the page reads on its own), the bank, its next steps. */
-export function TodoHead({ page, bank, children }: { page: "drafts" | "requests"; bank: string; children?: ReactNode }) {
+/* An In progress or Issues page's head: its name (the top bar says it too, but the page reads on its own), the bank, its next steps. */
+export function TodoHead({ page, bank, list, children }:
+  { page: "drafts" | "requests"; bank: string; list?: Loaded<unknown>; children?: ReactNode }) {
   return (
     <div className="page-head todo-head">
       <div className="page-head__title">
         <h1 className="t-h1">{pageById(page).label}</h1>
         {/* Issues are the bank's GitHub issues, said where the page is named (Michele, 2026-11-01: the blind team never read the footnote). */}
-        <p className="muted small">In {bank}{page === "requests" ? " · from GitHub" : ""}</p>
+        <p className="muted small row-s">
+          <span>In {bank}{page === "requests" ? " · from GitHub" : ""}</span>
+          {/* The list shows at once (remembered) and is read again in the background; the button asks now (Michele, 2026-11-09). */}
+          {list?.data ? <Freshness at={list.readAt} refreshing={list.refreshing} failed={list.refreshFailed?.detail}
+            onRefresh={() => forgetBankWork(bank)} label="Read it again from GitHub" title="When this list was read from GitHub" /> : null}
+        </p>
       </div>
       {children}
     </div>

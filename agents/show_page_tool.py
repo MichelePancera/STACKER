@@ -26,12 +26,13 @@ SHOW_PAGE = "show_page"
 
 # Every page an agent can open, with what it needs. Each one has its address in
 # webapp/web/src/shell/agentNavigation.ts (tests/test_show_page_tool.py checks the two agree).
-# Each says where it sits in the app's top bar (Questions, To do, Moodle, Pipeline, Settings: the
-# UI restructure of 2026-10-30), so the assistants use the person's words for the places;
+# Each says where it sits in the app's top bar (Questions, In progress, Issues, Moodle, Assistants,
+# Settings: the UI restructure of 2026-10-30; To do split in two and the Moodle place taken away on 2026-11-09), so the assistants use the person's words for the places;
 # tests/test_show_page_descriptions.py checks each names its page's place.
 # Agent-facing wording: DRAFT for Michele (applied 2026-10-30 on his yes, reviewed afterwards).
 PAGES = {
-    "questions": "a bank's Questions page: its list of questions (search: words to search for)",
+    "questions": "a bank's Questions page: its list of questions, and Download for Moodle for all or one category "
+                 "(search: words to search for)",
     "question": "one question under Questions, with its preview (relative_path; version: Moodle's number, "
                 "else the current one)",
     "editor": "one question under Questions, in the hand editor (relative_path; version)",
@@ -40,15 +41,15 @@ PAGES = {
     "blank_question": "a blank question form under Questions, to write by hand",
     "conversation": "Questions › Writing with the AI: the page of the question being written with the AI author "
                     "in this chat",
-    "requests": "a bank's To do › Issues (closed: true for the closed ones)",
-    "request": "one issue, under To do (number)",
-    "batch": "an issue run as a batch, under To do: its questions, their stages, its plans to approve "
+    "requests": "a bank's Issues page (closed: true for the closed ones)",
+    "request": "one issue, under Issues (number)",
+    "batch": "an issue run as a batch, under Issues: its questions, their stages, its plans to approve "
              "(number: the issue's)",
-    "drafts": "a bank's To do › In progress: drafts not in the bank yet",
+    "drafts": "a bank's In progress page: what waits for the person, and drafts not in the bank yet",
     "materials": "a bank's materials, under Questions: the person's notes and files",
-    "quizzes": "a bank's Moodle page: download questions for Moodle, and its quizzes",
-    "quiz": "one quiz, under Moodle: its questions, settings and downloads for Moodle (quiz: its name or file name)",
-    "quiz_editor": "the quiz editor, under Moodle (quiz: its name or file name; leave out for a new quiz)",
+    "quizzes": "a bank's quizzes, under Questions",
+    "quiz": "one quiz, under Questions › Quizzes: its questions, settings and downloads for Moodle (quiz: its name or file name)",
+    "quiz_editor": "the quiz editor, under Questions › Quizzes (quiz: its name or file name; leave out for a new quiz)",
     "rules": "Assistants › Rules: the rules the assistants follow (layer: mine or bank)",
     "agents": "Assistants › Instructions: what each assistant is told (agent; part: e.g. planner/3_talk.md)",
     "pipeline": "the Assistants page: the assistants as boxes and arrows, each one on or off, its model and effort: "
@@ -102,8 +103,8 @@ def show_page_tool(bank_property: Optional[dict] = None) -> dict:
 # What the answer (and the chat's "Showing …" line) calls a place or one of its tabs, in the top
 # bar's words (the UI restructure, 2026-10-30). DRAFT for Michele, as PAGES above.
 _PLACE_WORDS = {
-    "questions": "the Questions page", "drafts": "To do › In progress", "requests": "To do › Issues",
-    "quizzes": "the Moodle page", "rules": "Assistants › Rules", "documentation": "Assistants › Reference pages",
+    "questions": "the Questions page", "drafts": "the In progress page", "requests": "the Issues page",
+    "quizzes": "the Quizzes page", "rules": "Assistants › Rules", "documentation": "Assistants › Reference pages",
     "pipeline": "the Assistants page",
 }
 

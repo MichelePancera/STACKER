@@ -3,12 +3,12 @@ agents/answer_probes.py: other answers graded by the engine, and the routes
 nothing reaches, for the review (2026-10-20, evening). The engine is faked:
 these check what is asked of it and how its reply is read.
 """
-from agents.answer_probes import _probes, _xml_with_probes, answer_probes, unreached_routes
+from agents.answer_probes import _probes, _xml_with_probes, answer_probes, unreached_routes, unseen_mark_problems
 from agents.author_fields import parse_author_fields
 from agents.question_assembler import assemble_xml
 
 
-def _question(with_mistake_test: bool = False) -> str:
+def _question(with_mistake_test: bool = False, swapped_score: str = "0") -> str:
     qtests = "QTEST 1:\nINPUT ans1: ta1\nEXPECT prt_ans1: NODE0-T\n"
     if with_mistake_test:
         qtests += "\nQTEST 2:\nINPUT ans1: swap\nEXPECT prt_ans1: NODE1-T\n"
@@ -18,7 +18,8 @@ def _question(with_mistake_test: bool = False) -> str:
         "INPUT ans1:\nTYPE: algebraic\nTANS: ta1\n\n"
         "PRT prt_ans1:\nNODE 0:\nDESCRIPTION: Right\nTEST: PartFrac\nSANS: ans1\nTANS: ta1\nTESTOPTIONS: x\n"
         "TRUESCORE: 1\nFALSENEXT: 1\nFALSESCORE: 0\n"
-        "NODE 1:\nDESCRIPTION: Swapped\nSANS: ans1\nTANS: swap\nTRUESCORE: 0\nFALSESCORE: 0\n\n" + qtests
+        "NODE 1:\nDESCRIPTION: Swapped\nSANS: ans1\nTANS: swap\nTRUESCORE: " + swapped_score
+        + "\nFALSESCORE: 0\n\n" + qtests
     )
     return assemble_xml(fields, "q")
 
@@ -52,6 +53,24 @@ def test_a_mistake_route_no_test_reaches_is_listed_and_one_a_test_reaches_is_not
     ]
     # an answer a probe tried counts as reaching its route
     assert unreached_routes(_question(with_mistake_test=True), {"prt_ans1-2-F"}) == []
+
+
+def test_a_route_that_gives_marks_with_no_test_case_blocks_the_build():
+    """Regression (live tests of 2026-11-09): a follow-through route that gave full marks to a
+    negative area was reached by no test case, was listed as unreached, and the build passed."""
+    problems = unseen_mark_problems(_question(swapped_score="0.5"))
+    assert len(problems) == 1
+    assert "prt_ans1: node 0 false → node 1 true (Swapped)" in problems[0]
+    # the route that gives 0 isn't asked for: only routes that give marks are
+    assert "node 1 false" not in problems[0]
+
+
+def test_a_route_that_gives_marks_is_fine_once_a_test_case_reaches_it():
+    assert unseen_mark_problems(_question(with_mistake_test=True, swapped_score="0.5")) == []
+
+
+def test_routes_that_give_no_marks_never_block():
+    assert unseen_mark_problems(_question()) == []
 
 
 class _FakeClient:

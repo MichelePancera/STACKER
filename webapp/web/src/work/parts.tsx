@@ -5,11 +5,12 @@
  *
  * The bank's head (since the UI restructure, docs/ui_restructure.md 2.4 P3): the bank's
  * name, and on Questions the way to Your materials. Its old tabs and its Rules and Quizzes
- * links went: the places are in the top bar now (Questions, To do, Moodle), To do's two
- * tabs (In progress, Issues) and the Pipeline's are drawn by the shell (shell/AreaTabs.tsx),
+ * links went: the places are in the top bar now (Questions, In progress, Issues), the Pipeline's
+ * tabs are drawn by the shell (shell/AreaTabs.tsx),
  * and Rules is a Pipeline tab. Issues is still always there, even empty: it is where a first
  * issue is written (Michele, 2026-10-12: every action by hand or through the agents).
  */
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Icon, MenuButton, type MenuEntry } from "../components/ui";
 import { hrefFor, pageById } from "../shell/pages";
@@ -17,13 +18,16 @@ import { personName, sinceWords } from "./workData";
 
 export type BankTab = "questions" | "drafts" | "requests";
 
-export function BankHead({ bank, tab }: { bank: string; tab: BankTab }) {
+/* `extra`: the page's own buttons beside Your materials and Quizzes (Questions' Download for Moodle). */
+export function BankHead({ bank, tab, extra }: { bank: string; tab: BankTab; extra?: ReactNode }) {
   return (
     <div className="page-head">
       <div className="page-head__title"><h1 className="t-h1">{bank}</h1></div>
       {tab === "questions" ? (
         <div className="btn-group">
           <Link className="btn btn--sm btn--quiet" to={hrefFor("materials", { bank })}><Icon name="book" /><span>{pageById("materials").label}</span></Link>
+          <Link className="btn btn--sm btn--quiet" to={hrefFor("quizzes", { bank })}><Icon name="layout" /><span>{pageById("quizzes").label}</span></Link>
+          {extra}
         </div>
       ) : null}
     </div>

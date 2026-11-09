@@ -12,6 +12,7 @@
  * After the download, its dialog gives the import line and the import page; for a quiz, the
  * two numbered steps (import its questions, then build the quiz in Moodle by the steps).
  * "Set your import page" shows only where it can be set (the desktop app).
+ * The Questions page starts it from its own menu, by category (useMoodleDownload, moodle/BankDownloadMenu.tsx).
  */
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
@@ -28,7 +29,7 @@ export type MoodleTarget =
 
 /* The import page, read once per page load (it changes only in Settings, which reloads the app's settings). */
 let moodleView: Promise<MoodleView> | null = null;
-function readMoodleView(): Promise<MoodleView> {
+export function readMoodleView(): Promise<MoodleView> {
   if (!moodleView) {
     // An older server without the route: no import page known, nothing to set here.
     moodleView = moodleApi.view().catch(() => ({ import_url: null, can_set: false }));
@@ -51,6 +52,32 @@ async function fetchFile(target: MoodleTarget): Promise<string> {
   }
 }
 
+/*
+ * The download itself, for a page that starts it from somewhere else than this button (the
+ * Questions page's Download for Moodle menu, pages/BankPage.tsx): start(target) makes the file,
+ * and `shown` is what to draw meanwhile and after (the problem, then the import dialog).
+ */
+export function useMoodleDownload(onDone?: (fileName: string) => void) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [done, setDone] = useState<{ file: string; target: MoodleTarget } | null>(null);
+  const start = (target: MoodleTarget) => {
+    setBusy(true);
+    setProblem("");
+    fetchFile(target).then(
+      (file) => { setDone({ file, target }); onDone?.(file); },
+      (e) => setProblem(`${e instanceof ApiError ? e.detail : String(e)} Nothing was downloaded.`),
+    ).finally(() => setBusy(false));
+  };
+  const shown = (
+    <>
+      {problem ? <span className="field-error small" role="alert"><Icon name="alert" /><span>{problem}</span></span> : null}
+      {done ? <AfterDownload file={done.file} target={done.target} onClose={() => setDone(null)} /> : null}
+    </>
+  );
+  return { start, busy, shown };
+}
+
 export function MoodleDownload({ target, label, kind = "secondary", size, disabled, onDone }: {
   target: MoodleTarget;
   /* Another name where the page needs one ("Download all for Moodle" on a finished batch). */
@@ -61,24 +88,13 @@ export function MoodleDownload({ target, label, kind = "secondary", size, disabl
   disabled?: string;
   onDone?: (fileName: string) => void;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState("");
-  const [done, setDone] = useState<string | null>(null);
+  const { start, busy, shown } = useMoodleDownload(onDone);
   const name = label ?? verbLabel("download_for_moodle");
-  const download = () => {
-    setBusy(true);
-    setProblem("");
-    fetchFile(target).then(
-      (file) => { setDone(file); onDone?.(file); },
-      (e) => setProblem(`${e instanceof ApiError ? e.detail : String(e)} Nothing was downloaded.`),
-    ).finally(() => setBusy(false));
-  };
   return (
     <span className="moodle-download">
-      <Button kind={kind} size={size} icon="download" onClick={download} disabled={!!disabled} reason={disabled}
+      <Button kind={kind} size={size} icon="download" onClick={() => start(target)} disabled={!!disabled} reason={disabled}
         loading={busy} loadingLabel="Making the file…">{name}</Button>
-      {problem ? <span className="field-error small" role="alert"><Icon name="alert" /><span>{problem}</span></span> : null}
-      {done ? <AfterDownload file={done} target={target} onClose={() => setDone(null)} /> : null}
+      {shown}
     </span>
   );
 }

@@ -1,16 +1,16 @@
 /*
  * Waiting for you (docs/ui_restructure.md section 2.2): the box on top of a bank's Questions
- * page that says what waits for you, at most two lines, then a link to the rest in To do.
+ * page that says what waits for you, at most two lines, then a link to the rest in In progress.
  * Nothing shows when nothing waits. Several lines of one kind are one line ("3 batches are
  * paused", See them), so the box never repeats itself and the questions start near the top
  * (Michele, 2026-10-31: three "The batch for issue #… is paused" lines clogged the first page).
- * To do's In progress still lists each one.
+ * In progress still lists each one.
  *
  * The lines and their order are worked out in work/waiting.ts (useWaiting): a review ready,
  * a batch to look at, your drafts, an issue assigned to you, your quiz drafts. Lines from this
  * computer show at once; the draft and issue lines are GitHub reads and join when they return,
  * so the box never holds the list up (it is drawn beside it, not before it). Calling useWaiting
- * here is also what gives the top bar its To do number: the bar makes no read of its own.
+ * here is also what gives the top bar its In progress number: the bar makes no read of its own.
  *
  * `filled`: the first line's button is the page's one filled button. The page says no when
  * something else on it is (the ticked questions' bar, the empty bank's start card).
@@ -21,7 +21,7 @@ import { hrefFor, placeById } from "../shell/pages";
 import { useWaiting, type WorkLine, type WorkLineKind } from "./waiting";
 import { WorkCard } from "./WorkCard";
 
-/* How many lines the box shows before "All in To do". */
+/* How many lines the box shows before "All in In progress". */
 const MOST = 2;
 
 /* What a kind's lines say together, n of them; batches by what they wait for when they all wait for the same. */
@@ -55,7 +55,7 @@ export function WaitingForYou({ bank, filled }: { bank: string; filled: boolean 
   const { lines, loading } = useWaiting(bank);
   const title = nextState("waiting", "some")?.say ?? "";
   const shown = grouped(bank, lines).slice(0, MOST);
-  const todo = placeById("todo")?.label ?? "";
+  const inProgress = placeById("in_progress")?.label ?? "";
   return (
     <>
       {/* For screen readers: the GitHub reads are still out (the box may grow when they return). */}
@@ -67,7 +67,7 @@ export function WaitingForYou({ bank, filled }: { bank: string; filled: boolean 
             {shown.map((line, i) => <WorkCard key={line.id} line={line} bank={bank} filled={filled && i === 0} />)}
           </div>
           {lines.length > shown.length ? (
-            <Link className="waiting__more small" to={hrefFor("drafts", { bank })}>All in {todo} ({lines.length}) →</Link>
+            <Link className="waiting__more small" to={hrefFor("drafts", { bank })}>See all {lines.length} in {inProgress} →</Link>
           ) : null}
         </section>
       ) : null}

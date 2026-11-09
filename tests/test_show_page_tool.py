@@ -189,7 +189,7 @@ def test_the_quiz_addresses_are_the_app_s_routes():
     # The addresses live in the page list (shell/pages.json), which App.tsx builds its routes from
     # (UI restructure, 2026-10-30); agentNavigation.ts asks the list for them by page id.
     pages = {p["id"]: p for p in json.loads((WEB / "shell" / "pages.json").read_text(encoding="utf-8"))["pages"]}
-    for page_id, tail, agent in (("moodle", "/quizzes", "quizzes"), ("quiz", "/quizzes/:quiz", "quiz"),
+    for page_id, tail, agent in (("quizzes", "/quizzes", "quizzes"), ("quiz", "/quizzes/:quiz", "quiz"),
                                  ("quiz_editor", "/quizzes/:quiz/edit", "quiz_editor"), ("new_quiz", "/new-quiz", None)):
         assert pages[page_id]["path"] == f"/banks/:bank{tail}"
         assert pages[page_id].get("agent") == agent
@@ -198,4 +198,4 @@ def test_the_quiz_addresses_are_the_app_s_routes():
     routes = (WEB / "App.tsx").read_text(encoding="utf-8")
     # The routes are the data router's children since the walk round of 2026-10-30 (shell/leaveGuard.ts needs one).
     assert "...ROUTES," in routes and "createBrowserRouter(" in routes
-    assert all(f"  {page_id}: <" in routes for page_id in ("moodle", "quiz", "quiz_editor", "new_quiz"))
+    assert all(f"  {page_id}: <" in routes for page_id in ("quizzes", "quiz", "quiz_editor", "new_quiz"))

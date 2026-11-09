@@ -1,17 +1,17 @@
 ---
-description: "To do › In progress, the bank's unfinished work for the whole team: what waits for you, the batches still running, and every draft not in the bank yet, with who is working on it and its next step."
+description: "In progress, the bank's unfinished work for the whole team: what waits for you, the batches still running, and every draft not in the bank yet, with who is working on it and its next step."
 page: drafts
 ---
 # In progress
 
-**In progress** lists everything that isn't in your bank yet, yours and your colleagues'. Open it with **To do** in the top bar; it is the first of To do's two tabs, beside **Issues**.
+**In progress** lists everything that isn't in your bank yet, yours and your colleagues'. Open it with **In progress** in the top bar, beside **Issues**.
 
 ![In progress: Waiting for you on top, then the drafts table with who is working on each draft and its own steps, such as See it and Add to bank.](../assets/screens/drafts.png)
 
 ## What it shows
 
-- **The head**: the bank's name. When nothing waits for you, a line says so, with **New question**.
-- **Waiting for you**: one card for each thing that needs you. That can be the question this tab's chat is writing with the AI, when its plan or review is ready, a batch with plans to approve, a paused batch or one ready to start, a [draft](../glossary.md#draft) of yours, an issue assigned to you with no draft yet, or a [quiz](../glossary.md#quiz) draft of yours. Each card has its one step: **Open it**, **Open the batch**, **See it**, **Carry on with the AI**, **Start working on this** or **Finish it**. The first card's button is the page's filled button. The number beside **To do** in the top bar counts these, except the question this tab's chat is on, which the top bar shows already.
+- **The head**: the bank's name, and when the drafts were read from GitHub ("read 3 min ago") with a ⟳ button that reads them again now. The list read last time shows at once, even after the app was closed, and is read again in the background; if GitHub can't be reached, the head says so and the older list stays. When nothing waits for you, a line says so, with **New question**.
+- **Waiting for you**: one card for each thing that needs you. That can be the question this tab's chat is writing with the AI, when its plan or review is ready, a batch with plans to approve, a paused batch or one ready to start, a [draft](../glossary.md#draft) of yours, an issue assigned to you with no draft yet, or a [quiz](../glossary.md#quiz) draft of yours. Each card has its one step: **Open it**, **Open the batch**, **See it**, **Carry on with the AI**, **Start working on this** or **Finish it**. The first card's button is the page's filled button. The number beside **In progress** in the top bar counts these, except the question this tab's chat is on, which the top bar shows already.
 - **With the AI author, in this chat**: the question this browser tab's chat is writing with the AI, while that work is open, with **Open it**.
 - **Batches**: each [batch](../glossary.md#batch) still being agreed or running, with its issue, how many questions it has and where it stands.
 - **Drafts**, yours first. For each draft:

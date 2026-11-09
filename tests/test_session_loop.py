@@ -1596,7 +1596,7 @@ def test_leaving_mid_session_keeps_the_pr_open_and_the_billed_calls(monkeypatch)
     monkeypatch.setattr(pa, "_handle_abandon", lambda *a, **k: pytest.fail("leaving must not abandon"))
     monkeypatch.setattr(pa, "close_pr", lambda *a, **k: pytest.fail("leaving must not close the PR"))
 
-    def leaving_planner(session, relative_path, backend, user_language=""):
+    def leaving_planner(session, relative_path, backend, **_handoff):  # user_language, request
         raise QuestionSwitchRequested(request, [FakeResponse(agent_label="planner")])
 
     monkeypatch.setattr(pa, "run_planning_session", leaving_planner)
@@ -1624,18 +1624,21 @@ def test_the_handoffs_language_reaches_the_planner(monkeypatch):
     monkeypatch.setattr(pa, "read_session_files", lambda session, path: ("<quiz/>", "", ""))
     heard = []
 
-    def planner(session, relative_path, backend, user_language=""):
-        heard.append(user_language)
+    def planner(session, relative_path, backend, user_language="", request=""):
+        heard.append((user_language, request))
         raise QuestionSwitchRequested(_planner_request("algebra/b.xml"), [])
 
     monkeypatch.setattr(pa, "run_planning_session", planner)
 
+    # The person's own words travel the same way (live tests of 2026-11-09: they were dropped,
+    # so the Planner guessed the question from its file name).
     decision = ParsedConciergeDecision(
         mode="EDIT", bank_name="My Test Bank", relative_path="algebra/a.xml", user_language="Italian",
+        request="due parti: le intersezioni, poi l'area",
     )
     _run_one_question_session(decision, object(), object(), object(), object())
 
-    assert heard == ["Italian"]
+    assert heard == [("Italian", "due parti: le intersezioni, poi l'area")]
 
 
 def test_every_concierge_stretch_shares_one_record_of_posted_attachments(monkeypatch):

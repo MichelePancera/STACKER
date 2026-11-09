@@ -3,7 +3,9 @@
  * The place "/" opens: the last bank you used.
  *
  * From the top:
- *   - the bank's head (work/parts.tsx BankHead: its name and Your materials);
+ *   - the bank's head (work/parts.tsx BankHead: its name, Your materials, Quizzes and Download for Moodle,
+ *     a menu of all questions or one category, with the way to the import page: moodle/BankDownloadMenu.tsx;
+ *     the Moodle tab's download, moved here on 2026-11-09);
  *   - Waiting for you (work/WaitingForYou.tsx), only when something waits: at most two lines, one per kind,
  *     drawn beside the list, never before it (its GitHub reads join when they return);
  *   - an empty bank: a start card with both roads instead of the list (next/questions.json);
@@ -27,8 +29,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { api, type QuestionItem } from "../api";
 import { categoryOf, draftHref, fallbackTitle, plural, questionHref, shortDate, useBankQuestions, useBanks } from "../bankData";
+import { Freshness } from "../components/Freshness";
 import { NextSteps } from "../components/NextSteps";
-import { Button, EmptyState, ErrorCard, Icon, IconButton, SkeletonRows, Tags } from "../components/ui";
+import { Button, EmptyState, ErrorCard, Icon, SkeletonRows, Tags } from "../components/ui";
+import { BankDownloadMenu } from "../moodle/BankDownloadMenu";
 import { MoodleDownload } from "../moodle/MoodleDownload";
 import { BankHead } from "../work/parts";
 import { DeleteDialog, MoveDialog } from "../work/bankDialogs";
@@ -72,7 +76,7 @@ function useAiCanStart(): boolean {
 
 export function BankPage() {
   const bank = useParams().bank ?? "";
-  const { listing, error, loading, reread, retry } = useBankQuestions(bank);
+  const { listing, error, loading, refreshing, refreshFailed, reread, retry } = useBankQuestions(bank);
   const [params, setParams] = useSearchParams();
   const search = params.get("q") ?? "";
   const cat = params.get("cat") ?? "";
@@ -193,7 +197,9 @@ export function BankPage() {
 
   return (
     <div className="page">
-      <BankHead bank={bank} tab="questions" />
+      <BankHead bank={bank} tab="questions" extra={all.length ? (
+        <BankDownloadMenu bank={bank} questions={all} gitsync={banks?.find((b) => b.name === bank)?.layout === "gitsync"} />
+      ) : null} />
       <div className="stack">
         {/* One filled button on the page: the ticked questions' bar or the start card's, else the first waiting line's. */}
         <WaitingForYou bank={bank} filled={!ticked.length && !empty} />
@@ -206,10 +212,8 @@ export function BankPage() {
               <option value="">Category: All</option>
               {cats.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            <span className="toolbar__fresh muted small" title="When the list was read from your bank">
-              <ReadAgo at={listing.readAt} />
-              <IconButton icon="refresh" label="Read the bank again" onClick={reread} />
-            </span>
+            <Freshness at={listing.readAt} refreshing={refreshing} failed={refreshFailed?.detail} onRefresh={reread}
+              label="Read the bank again" title="When the list was read from your bank" />
           </div>
         ) : null}
         {ticked.length ? (
@@ -234,17 +238,6 @@ export function BankPage() {
       </div>
     </div>
   );
-}
-
-/* "read just now" / "read 3 min ago", kept current while the page is open. */
-function ReadAgo({ at }: { at: number }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  const minutes = Math.floor((now - at) / 60_000);
-  return <span>{minutes < 1 ? "read just now" : `read ${minutes} min ago`}</span>;
 }
 
 /* A category's tick: ticked when all its questions are, a dash when only some are (set on the element: HTML has no attribute for it). */

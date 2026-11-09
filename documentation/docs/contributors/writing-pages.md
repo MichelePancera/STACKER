@@ -10,7 +10,7 @@ Two kinds of reader use these pages: people, on this site and from **?** in the 
 | Folder | What goes there |
 |---|---|
 | `start/` | Installing the app and the first steps. |
-| `pages/` | One file per page of the app, named by the page's id in `webapp/web/src/shell/pages.json` (`editor.md`, `moodle.md`, ...). |
+| `pages/` | One file per page of the app, named by the page's id in `webapp/web/src/shell/pages.json` (`editor.md`, `quizzes.md`, ...). |
 | `tasks/` | How to do one thing, step by step, across pages. |
 | `concepts/` | How one part of the app works. |
 | `glossary.md` | The words. The first list is made from `webapp/web/src/shell/hints.json`: change a word there, not here. |

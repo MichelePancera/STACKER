@@ -13,10 +13,10 @@ Desktop width only, run once at the end of a batch (plan section 0, "How to run
 the build"). Needs Playwright (Python), a local Chrome and `npm install` done in
 webapp/web. Exit code 1 if any check failed.
 
-What it checks: the top bar (docs/ui_restructure.md 2.1: the three places of your
-work, the current one marked on every page; the last bank opened, which "/" opens; the
+What it checks: the top bar (docs/ui_restructure.md 2.1: the places of your
+work (three since the Moodle place went, 2026-11-09), the current one marked on every page; the last bank opened, which "/" opens; the
 bank switcher keeping the place; Agents gone, Pipeline after the line; the area tabs of
-To do and the Pipeline, one page for the back link; the run pill's Finish later asking
+the Pipeline, one page for the back link; the run pill's Finish later asking
 once); the map of the app, once, never over Setup; the list (categories, idnumbers, tags,
 versions, search, category filter, folding); a question (versions menu and an
 older version, the road on a bank Moodle uses and its one-time note); the
@@ -46,7 +46,7 @@ the worked example's check); the Pipeline page (a box per assistant, its arrows,
 instructions); the restructure's pages (docs/ui_restructure.md 8.5-8.10: Waiting for you, the empty
 bank's start card, ticked questions into one Moodle file or a quiz, a plan-only draft, a question's
 draft added with its Next bar, the calm blank form, the Planner asking with the cursor in the chat,
-Change with the AI, Run as a batch from the row, the Moodle page's downloads and a quiz's two steps,
+Change with the AI, Run as a batch from the row, Questions' Download for Moodle menu and a quiz's two steps,
 Settings' groups, Setup's first question following the AI choice with the desktop answers faked); the
 polish of 2026-10-30 (the run pill's few words on one line beside the bank's whole name; the editor's chat
 as a narrow rail; an ended conversation left behind on a new question's page, a live one saying what it is
@@ -274,11 +274,11 @@ def main() -> int:
                 assert page.locator(".run-pill__text").get_attribute("title"), "the full sentence is on hover"
 
             def places():
-                """The top bar's three places of your work."""
+                """The top bar's four places of your work."""
                 return page.get_by_role("navigation", name="Your work")
 
             def area_tabs(name):
-                """An area's tabs under the top bar: "To do" or "Assistants"."""
+                """An area's tabs under the top bar: "Assistants"."""
                 return page.get_by_role("navigation", name=name, exact=True)
 
             def top_link(name):
@@ -296,7 +296,7 @@ def main() -> int:
                 page.goto(base + "/")
                 expect(dialog).to_contain_text("Download for Moodle")
                 # The map: the places, in the bar's order, from the page list.
-                expect(dialog.locator(".overview dt")).to_have_text(["Questions", "To do", "Moodle", "Assistants", "Settings"])
+                expect(dialog.locator(".overview dt")).to_have_text(["Questions", "In progress", "Issues", "Assistants", "Settings"])
                 run.shot("overview")
                 dialog.get_by_role("button", name="Got it").click()
                 expect(dialog).to_have_count(0)
@@ -371,11 +371,11 @@ def main() -> int:
                 def switch_to(name):
                     page.get_by_role("button", name=re.compile("^Bank:")).click()
                     page.get_by_role("menuitemradio", name=re.compile(name)).click()
-                # It keeps you in the same place: To do in one bank -> To do in the other.
+                # It keeps you in the same place: In progress in one bank -> In progress in the other.
                 page.goto(base + "/banks/Stand-in%20bank/drafts")
                 switch_to("Stand-in gitsync bank")
                 expect(page).to_have_url(re.compile(r"/banks/Stand-in%20gitsync%20bank/drafts$"))
-                expect(area_tabs("To do").get_by_role("link", name=re.compile("^In progress"))).to_have_attribute("aria-current", "page")
+                expect(places().get_by_role("link", name=re.compile("^In progress"))).to_have_attribute("aria-current", "page")
                 # From deeper in Questions (Your materials), to the other bank's Questions.
                 page.goto(base + "/banks/Stand-in%20bank/materials")
                 switch_to("Stand-in gitsync bank")
@@ -410,7 +410,7 @@ def main() -> int:
                 kinds = [c.get_attribute("class") for c in cards.all()]
                 assert len(kinds) == len(set(kinds)), kinds
                 expect(page.locator("main .btn--primary:visible")).to_have_count(1)
-                expect(places().locator(".place__count")).to_be_visible()   # the To do number
+                expect(places().locator(".place__count")).to_be_visible()   # the In progress number
                 run.shot("waiting-for-you")
                 page.goto(base + "/banks/Stand-in%20empty%20bank")
                 expect(page.get_by_role("heading", level=1)).to_have_text("Stand-in empty bank")
@@ -533,18 +533,20 @@ def main() -> int:
             run.check("a plan-only draft: only the plan, Carry on with the AI, no preview asked for", plan_only_draft)
 
             def three_places():
-                # Questions · To do · Moodle on every page, the one you are in marked; Pipeline after the line.
+                # Questions · In progress · Issues on every page, the one you are in marked; Pipeline
+                # after the line (To do's two tabs became places of their own, 2026-11-09; the Moodle
+                # place went the same day, its quizzes now under Questions).
                 bank = "/banks/Stand-in%20bank"
                 for address, marked in ((bank, "Questions"),
                                         (bank + "/questions/algebra/sum_of_two_integers/sum_of_two_integers.xml", "Questions"),
                                         (bank + "/materials", "Questions"), (bank + "/new", "Questions"),
-                                        (bank + "/drafts", "To do"), (bank + "/requests", "To do"), (bank + "/requests/1", "To do"),
-                                        (bank + "/quizzes", "Moodle"), (bank + "/new-quiz", "Moodle"),
+                                        (bank + "/drafts", "In progress"), (bank + "/requests", "Issues"), (bank + "/requests/1", "Issues"),
+                                        (bank + "/quizzes", "Questions"), (bank + "/new-quiz", "Questions"),
                                         ("/pipeline", "Assistants"), ("/agents", "Assistants"), (bank + "/rules", "Assistants"),
                                         ("/settings/keys", None)):
                     page.goto(base + address)
                     expect(places().get_by_role("link")).to_have_count(3)
-                    for name in ("Questions", "To do", "Moodle"):
+                    for name in ("Questions", "In progress", "Issues"):
                         link = places().get_by_role("link", name=re.compile("^" + name))
                         if name == marked:
                             expect(link).to_have_attribute("aria-current", re.compile("page|location"))
@@ -904,7 +906,7 @@ def main() -> int:
                 # Every way out asks first, not only Done editing (the walk round, 2026-10-30): a top-bar
                 # place, and the browser's Back; Keep editing stays with the edit.
                 leave = page.get_by_role("dialog", name="You have 1 unsaved change")
-                places().get_by_role("link", name="Moodle").click()
+                places().get_by_role("link", name="Issues").click()
                 expect(leave).to_be_visible()
                 leave.get_by_role("button", name="Keep editing").click()
                 expect(page).to_have_url(re.compile(r"/edit/algebra/expand_a_square/"))
@@ -1083,6 +1085,10 @@ def main() -> int:
                 assert "prt_" not in said and "ans1=" not in said and "test 4" not in said, said
                 expect(page.get_by_text("Answers to confirm (0 left)")).to_be_visible()
                 expect(page.locator("main").get_by_text("A mark needs fixing")).to_be_visible()
+                # Answered, the card folds to one line so the chat keeps its room; the review offers the
+                # draft's page with its preview (Michele, 2026-11-09: the review filled the chat's window).
+                expect(card).to_have_class(re.compile(r"\bmark-card--folded\b"))
+                expect(panel.locator(".assistant__pinned").get_by_role("button", name="See the draft")).to_be_visible()
                 card.get_by_role("button", name="Undo").click()
                 ask.fill("")
                 expect(page.get_by_text("Answers to confirm (1 left)")).to_be_visible()
@@ -1200,7 +1206,7 @@ def main() -> int:
                 # While the Planner waits for you, the pill's quiet Finish later asks once, in the Planner's words.
                 page.locator(".run-pill").get_by_role("button", name="Finish later").click()
                 ask = page.get_by_role("dialog", name="End this conversation?")
-                expect(ask).to_contain_text("The draft stays in To do")
+                expect(ask).to_contain_text("The draft stays in In progress")
                 ask.get_by_role("button", name="End it").click()
                 expect(page.locator(".run-pill")).to_have_count(0, timeout=15_000)
                 page.go_back()
@@ -1714,14 +1720,27 @@ def main() -> int:
             # --- Requests and drafts (issue #5): the stand-in GitHub's issues, read and acted on by hand ---
             def requests_list():
                 page.goto(base + "/banks/Stand-in%20bank")
-                # Issues is To do's second tab (docs/ui_restructure.md 2.1).
-                places().get_by_role("link", name=re.compile("^To do")).click()
-                area_tabs("To do").get_by_role("link", name=re.compile("^Issues")).click()
+                # Issues is a place in the top bar (To do's second tab until 2026-11-09).
+                places().get_by_role("link", name=re.compile("^Issues")).click()
                 expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/requests$"))
                 parent = page.locator("tr", has=page.get_by_role("link", name="We need 5 questions on eigenvalues"))
                 expect(parent).to_contain_text("0 of 2 sub-issues done", timeout=15_000)
                 # Where the issues live, said in the heading and on each row (Michele, 2026-11-01).
                 expect(page.locator(".todo-head")).to_contain_text("from GitHub")
+                # Remembered between sessions (Michele, 2026-11-09): opened again with GitHub not answering, the
+                # list read before still shows, the head says the new read failed, and its ⟳ reads it again.
+                again = page.locator(".todo-head").get_by_role("button", name="Read it again from GitHub")
+                expect(again).to_be_visible(timeout=15_000)
+                page.route("**/api/banks/Stand-in%20bank/requests*", lambda r: r.fulfill(status=503, json={"detail": "GitHub isn't answering."}))
+                try:
+                    page.reload()
+                    expect(parent).to_contain_text("0 of 2 sub-issues done")   # from memory, no read answered
+                    expect(page.locator(".todo-head")).to_contain_text("couldn't read the latest: GitHub isn't answering.", timeout=15_000)
+                finally:
+                    page.unroute("**/api/banks/Stand-in%20bank/requests*")
+                run.errors[:] = [e for e in run.errors if "503" not in e]
+                again.click()
+                expect(page.locator(".todo-head")).to_contain_text("read just now", timeout=15_000)
                 expect(parent.get_by_role("link", name=re.compile(r"^#\d+ on GitHub"))).to_have_attribute("target", "_blank")
                 taken = page.locator("tr.subrow", has=page.get_by_role("link", name="Eigenvalues of a 2x2 matrix"))
                 expect(taken).to_contain_text("anna-standin is working on it")
@@ -2072,7 +2091,7 @@ def main() -> int:
                     expect(page).to_have_url(re.compile(url), timeout=20_000)
 
                 ask('{"page": "drafts"}', r"/banks/Stand-in%20bank/drafts$")
-                expect(dock.get_by_text("Showing To do › In progress")).to_be_visible()
+                expect(dock.get_by_text("Showing the In progress page")).to_be_visible()
                 ask('{"page": "settings", "section": "banks"}', r"/settings/banks$")
                 ask('{"page": "question", "bank_name": "Stand-in bank", '
                     '"relative_path": "algebra/sum_of_two_integers/sum_of_two_integers.xml"}',
@@ -2126,25 +2145,27 @@ def main() -> int:
             run.check("chat and preview: their widths can be changed, and are remembered", widths_adjustable)
 
             def in_progress_link():
-                # One In progress (2026-10-23): To do's first tab, no second button in the top bar (nor Agents).
+                # In progress and Issues are places in the top bar (2026-11-09): no To do, no tab strip
+                # under the bar on them (nor Agents).
                 page.goto(base + "/banks/Stand-in%20bank")
                 top = page.locator(".topbar")
-                expect(top.get_by_role("link", name="In progress")).to_have_count(0)
+                expect(top.get_by_role("link", name=re.compile("^To do"))).to_have_count(0)
                 expect(top.get_by_role("link", name="Agents")).to_have_count(0)
-                places().get_by_role("link", name=re.compile("^To do")).click()
+                places().get_by_role("link", name=re.compile("^In progress")).click()
                 expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/drafts$"))
-                expect(area_tabs("To do").get_by_role("link", name=re.compile("^In progress"))).to_have_attribute("aria-current", "page")
+                expect(places().get_by_role("link", name=re.compile("^In progress"))).to_have_attribute("aria-current", "page")
+                expect(page.locator(".area-tabs")).to_have_count(0)
                 expect(page.locator("tbody").get_by_role("link", name="See it").first).to_be_visible(timeout=15_000)
                 run.shot("in-progress")
-            run.check("In progress: To do's tab, not a second button in the top bar", in_progress_link)
+            run.check("In progress: a place in the top bar, no To do and no tabs under the bar", in_progress_link)
 
             def lists_follow_github_and_lead_back_to_a_batch():
                 # Michele, 2026-10-28: a batch made its issues and drafts on the server, out of the page's
                 # sight; In progress and Issues showed what they first read until the app was closed, and
                 # nothing led back to the batch's page. Here the issues are made past the page (its API
-                # straight), and the tabs are moved between inside the app, never reloaded.
+                # straight), and the places are moved between inside the app, never reloaded.
                 api = base + "/api/banks/Stand-in%20bank/requests"
-                nav = area_tabs("To do")
+                nav = places()
                 page.goto(base + "/banks/Stand-in%20bank/requests")
                 expect(page.locator("main")).not_to_contain_text("Two questions, as a batch", timeout=15_000)
                 parent = page.request.post(api, data={"title": "Two questions, as a batch"}).json()["number"]
@@ -2534,21 +2555,23 @@ def main() -> int:
             run.check("a quiz from ticked questions: the editor starts with them, the picker adds several, a random pick counts subcategories",
                       quiz_from_ticked_questions)
 
-            def moodle_page():
+            def moodle_on_questions():
+                # The Moodle tab went on 2026-11-09: its Download for Moodle is a menu at the top of Questions
+                # (all questions or one category, then the import page), its setup Settings › Moodle.
                 page.request.put(base + "/api/standin/moodle", data={"import_url": ""})
-                page.goto(base + "/banks/Stand-in%20bank/quizzes")
+                page.goto(base + "/banks/Stand-in%20bank")
                 main = page.locator("main#main")
-                expect(main.get_by_text("This app doesn't connect to Moodle")).to_be_visible(timeout=20_000)
-                menu = main.get_by_label("Which questions")
-                expect(menu.locator("option").first).to_have_text(re.compile(r"^All questions \(\d+\)$"))
-                expect(main.locator(".btn--primary:visible")).to_have_count(1)
-                expect(main.get_by_role("link", name=re.compile("Open your import page"))).to_have_count(0)
-                expect(main.get_by_role("link", name="Set your import page")).to_have_count(0)   # not the desktop app
-                run.shot("moodle-page")
-                menu.select_option("calculus")   # the option's value is the category's name
-                n = int(re.search(r"\((\d+)\)", menu.locator("option[value='calculus']").inner_text()).group(1))
+                head = main.locator(".page-head")
+                expect(head.get_by_role("link", name="Quizzes")).to_be_visible(timeout=20_000)
+                head.get_by_role("button", name="Download for Moodle").click()
+                expect(page.get_by_role("menuitem").first).to_contain_text("All questions")
+                expect(page.get_by_role("menuitem", name=re.compile("Open your import page"))).to_have_count(0)
+                expect(page.get_by_role("menuitem", name="Set your import page")).to_have_count(0)   # not the desktop app
+                run.shot("questions-download-menu")
+                calculus = page.get_by_role("menuitem").filter(has=page.locator(".grow", has_text=re.compile(r"^calculus$")))
+                n = int(re.sub(r"\D", "", calculus.locator(".muted").inner_text()))
                 with page.expect_download() as got:
-                    main.get_by_role("button", name="Download for Moodle").click()
+                    calculus.click()
                 assert got.value.suggested_filename.endswith("_calculus.xml"), got.value.suggested_filename
                 assert Path(got.value.path()).read_text(encoding="utf-8").count('<question type="stack"') == n
                 dialog = page.get_by_role("dialog")
@@ -2556,14 +2579,21 @@ def main() -> int:
                 dialog.get_by_role("button", name="Close").last.click()   # .last: the x is also named Close
                 page.request.put(base + "/api/standin/moodle",
                                  data={"import_url": "https://moodle.example/question/bank/importquestions/import.php?courseid=2"})
-                page.reload()   # MoodleDownload keeps the import page per page load
-                expect(main.get_by_role("link", name=re.compile("Open your import page"))).to_be_visible(timeout=20_000)
+                page.reload()   # the import page is read once per page load
+                head.get_by_role("button", name="Download for Moodle").click(timeout=20_000)
+                expect(page.get_by_role("menuitem", name=re.compile("Open your import page"))).to_be_visible()
+                page.keyboard.press("Escape")
                 page.request.put(base + "/api/standin/moodle", data={"import_url": ""})
-                # A bank Moodle syncs through gitsync: said so, and its download not filled (it would duplicate).
-                page.goto(base + "/banks/Stand-in%20gitsync%20bank/quizzes")
-                expect(main.get_by_text("This bank is linked to Moodle")).to_be_visible(timeout=20_000)
-                expect(main.locator(".btn--primary:visible")).to_have_count(0)
-            run.check("Moodle page: a category downloads in one file, and the import link shows", moodle_page)
+                # A bank Moodle syncs through gitsync: the menu says a download is for another course.
+                page.goto(base + "/banks/Stand-in%20gitsync%20bank")
+                head.get_by_role("button", name="Download for Moodle").click(timeout=20_000)
+                expect(page.get_by_role("menu")).to_contain_text("This bank is linked to Moodle")
+                page.keyboard.press("Escape")
+                # Quizzes, under Questions: its list, and New quiz.
+                page.goto(base + "/banks/Stand-in%20bank/quizzes")
+                expect(main.get_by_role("heading", name="Quizzes", level=1)).to_be_visible(timeout=20_000)
+                expect(main.get_by_role("link", name="New quiz")).to_be_visible()
+            run.check("Questions: Download for Moodle by category, the import link, and Quizzes under Questions", moodle_on_questions)
 
             def settings_outside_the_desktop_app():
                 page.goto(base + "/settings/moodle")

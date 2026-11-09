@@ -4,9 +4,14 @@
  * downloads each bank once and then reads it locally (agents/app_service.py's
  * BankBrowser); "Read the bank again" forgets both, and the bank's issues and drafts
  * (work/workData.ts) with them.
+ *
+ * The last list read is remembered in this browser (remembered.ts), so after the app is
+ * opened again the list shows at once while the bank is read in the background (Michele,
+ * 2026-11-09). A bank that no longer exists (404) is forgotten.
  */
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, type Bank, type QuestionItem } from "./api";
+import { forgetRemembered, recall, remember } from "./remembered";
 import { hrefFor } from "./shell/pages";
 import { forgetBankWork } from "./work/workData";
 
@@ -16,15 +21,41 @@ interface Listing {
 }
 
 const listings = new Map<string, Promise<Listing>>();
+const storedAs = (bank: string) => `questions:${bank}`;
 
 function listing(bank: string): Promise<Listing> {
   let found = listings.get(bank);
   if (!found) {
-    found = api.questions(bank).then((r) => ({ questions: r.questions, readAt: Date.now() }));
-    found.catch(() => listings.delete(bank));
+    found = api.questions(bank).then((r) => {
+      const read = { questions: r.questions, readAt: Date.now() };
+      remember(storedAs(bank), read);
+      return read;
+    });
+    found.catch((e) => {
+      listings.delete(bank);
+      if (e instanceof ApiError && e.status === 404) forgetRemembered(storedAs(bank));
+    });
     listings.set(bank, found);
   }
   return found;
+}
+
+/*
+ * A move or a delete this app just made, written into the remembered list at once: the list
+ * stays on screen while the bank is read again (forgetBankListing), and without this its rows
+ * kept the old addresses meanwhile, so a click opened a question that was no longer there
+ * (the browser test's move-and-delete, 2026-11-09). `moved`: old path -> new path, as the
+ * server gives it; `category`: where they went.
+ */
+export function applyToRememberedList(bank: string, action: "move" | "delete", paths: string[],
+  moved: Record<string, string>, category: string): void {
+  const kept = recall<Listing>(storedAs(bank));
+  if (!kept) return;
+  const gone = new Set(paths);
+  const questions = action === "delete"
+    ? kept.data.questions.filter((q) => !gone.has(q.path))
+    : kept.data.questions.map((q) => (moved[q.path] ? { ...q, path: moved[q.path], category } : q));
+  remember(storedAs(bank), { ...kept.data, questions });
 }
 
 /* The lists on screen, told when their bank's is forgotten. */
@@ -38,9 +69,16 @@ export function forgetBankListing(bank: string): void {
 }
 
 export interface BankQuestions {
+  /* The list on screen: the latest read, else the one remembered from before. */
   listing: Listing | null;
+  /* The read failed and there is no list to show. */
   error: ApiError | null;
+  /* Nothing to show yet: the first read is out. */
   loading: boolean;
+  /* A read is out while a list is on screen (it stays until the answer comes). */
+  refreshing: boolean;
+  /* The read failed but an older list is on screen. */
+  refreshFailed: ApiError | null;
   /* Read the bank again (the refresh button): the server forgets it too. */
   reread: () => void;
   /* Try a failed read again. */
@@ -48,13 +86,14 @@ export interface BankQuestions {
 }
 
 export function useBankQuestions(bank: string): BankQuestions {
-  const [state, setState] = useState<{ listing: Listing | null; error: ApiError | null; for: string | null }>({ listing: null, error: null, for: null });
+  const [state, setState] = useState<{ for: string | null; error: ApiError | null; asking: boolean }>({ for: null, error: null, asking: true });
   const [round, setRound] = useState(0);
   useEffect(() => {
     let live = true;
+    setState((s) => (s.for === bank && s.asking && !s.error ? s : { for: bank, error: null, asking: true }));
     listing(bank).then(
-      (l) => { if (live) setState({ listing: l, error: null, for: bank }); },
-      (e) => { if (live) setState({ listing: null, error: e instanceof ApiError ? e : new ApiError(0, String(e)), for: bank }); },
+      () => { if (live) setState({ for: bank, error: null, asking: false }); },
+      (e) => { if (live) setState({ for: bank, error: e instanceof ApiError ? e : new ApiError(0, String(e)), asking: false }); },
     );
     return () => { live = false; };
   }, [bank, round]);
@@ -66,19 +105,24 @@ export function useBankQuestions(bank: string): BankQuestions {
   const reread = useCallback(() => {
     listings.delete(bank);
     forgetBankWork(bank); // the In progress and Issues tabs too (Michele, 2026-10-28)
-    setState({ listing: null, error: null, for: null });
+    setState({ for: bank, error: null, asking: true }); // the list on screen stays until the new one comes
     api.refresh(bank).catch(() => undefined).finally(() => setRound((r) => r + 1));
   }, [bank]);
   const retry = useCallback(() => {
     listings.delete(bank);
-    setState({ listing: null, error: null, for: null });
+    setState({ for: bank, error: null, asking: true });
     setRound((r) => r + 1);
   }, [bank]);
-  const current = state.for === bank;
+  const mine = state.for === bank;
+  const shown = recall<Listing>(storedAs(bank))?.data ?? null;
+  const error = mine ? state.error : null;
+  const asking = !mine || state.asking;
   return {
-    listing: current ? state.listing : null,
-    error: current ? state.error : null,
-    loading: !current,
+    listing: shown,
+    error: shown ? null : error,
+    loading: !shown && !error,
+    refreshing: !!shown && asking,
+    refreshFailed: shown ? error : null,
     reread,
     retry,
   };
