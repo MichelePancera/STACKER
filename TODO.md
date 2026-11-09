@@ -169,6 +169,11 @@ Where the 13 min went, and why these levers: plan §5 "How long the agents take"
 
 ## Pipeline code
 
+- [ ] **Small steps: the first measurement (billed, Michele's go).** `python tools/author_bench.py --pipeline small_steps --dry-run` first (free, needs the local STACK-API and the bench's bank), then `--label first` against ours' last run, then the ladder (`--models`, `--step-models`). Then the threshold for a step's floor. (log 2026-11-02, later still)
+- [ ] **Small steps: a bench per step** with golden inputs from the merged questions, so a step's failure is its own (`docs/small_steps_pipeline.md` §4).
+- [ ] **Small steps, next: the Planner, the review and the Guide**, thought over the same way once the build is measured (Michele, 2026-11-02).
+- [ ] **Pipelines on a screen:** choose the one in use (today `PIPELINE` in settings.env), and later make one; the arrows move from agent.json into the pipeline files when the page edits them (issue #27).
+- [ ] **Small steps: a note sent during a build** reaches the AI author only; send it to the Maxima and text authors too (`agents/agent_notes.py`).
 - [ ] A stream that stalls (no chunk for 20+ minutes) only fails when the connection finally drops. A read timeout would end it sooner, but must not cut a long reasoning call: measure first. (log 2026-10-09)
 - [ ] **Michele: replay `reasoning_content` in the OpenAI-compatible tool loop?** For continuity, not savings; DeepSeek requires it with tools, and xAI calls leaving it out a top cause of cache misses. (log 2026-09-03, Grok caching)
 - [ ] **Michele: companion `.md` files land inside `top/` on a gitsync bank.** Leave them, or use a sibling folder? (log 2026-09-15)
@@ -218,7 +223,6 @@ sitting can show: `docs/live_test_checklist.md`.
 
 - Real git↔Moodle sync. CLAUDE.md's no-Moodle-calls constraint stands until Michele picks a trade-off. gitsync (PR #2) is the versioned route, untested on a real gitsync bank. (log 2026-08-24, 2026-09-15)
 - A deterministic multilingual path (one translate call + assembler + one validation). Which fields are in scope and what syntax each needs is undesigned. (log 2026-08-10)
-- A declarative orchestrator for the inner build loop: only once there's a second pipeline shape. (log 2026-07-31)
 - Fetching STACK docs live instead of the 2026-07-03 mirror; an on-demand Matz (1982) buggy-rules file; chunking the 835 KB Maxima library file; where an Enricher would fit.
 - Models looked at and not pursued: grok-4.1-fast as Retriever, grok-4.3, grok-build-0.1, grok-4.20-multi-agent. (log 2026-09-03)
 - Minor: a mangled em-dash in raw STACK-API text (Windows codec). The Linear Algebra bank's longest path is 148 characters against the 156-character worktree budget, so it fits, but tightly.

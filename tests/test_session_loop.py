@@ -563,6 +563,57 @@ def test_an_approved_intended_verdict_rewrites_the_expectation_before_merge(monk
     assert "0.1000000" in adopted[0]
 
 
+def test_a_new_question_in_the_small_steps_pipeline_is_built_by_its_block_every_round(monkeypatch):
+    """
+    Another pipeline (agents/build_blocks.py, 2026-11-02): the block is chosen once, at the first
+    build round, from the pipeline in use and the draft (none yet: a new question), and kept for
+    the round the review sends back. Ours, build_question, isn't called at all.
+    """
+    import agents.planned_authoring as pa
+    monkeypatch.setenv("PIPELINE", "small_steps")
+    build_results = [
+        BuildResult(succeeded=True, final_xml="<quiz>v1</quiz>", final_fields="FIELDS v1", stopped_reason="passed"),
+        BuildResult(succeeded=True, final_xml="<quiz>v2</quiz>", final_fields="FIELDS v2", stopped_reason="passed"),
+    ]
+    review_decisions = [
+        ParsedPlannerDecision(decision="REJECT", plan_changed=False, keep_draft=True, revised_plan="",
+                              feedback_to_author="Use b+1."),
+        ParsedPlannerDecision(decision="APPROVE", plan_changed=False, keep_draft=True, revised_plan="",
+                              feedback_to_author=""),
+    ]
+    ours = _qtest_session_harness(monkeypatch, [], review_decisions, [])
+    blocks = []
+
+    def fake_block(block, *args, **kwargs):
+        blocks.append((block, kwargs["settings"]["core_rounds"], kwargs["instruction"]))
+        return build_results.pop(0)
+
+    monkeypatch.setattr(pa, "build_with_block", fake_block)
+    # The harness's branch has no draft yet (no fields), as a new question's has at its first build.
+    decision = ParsedConciergeDecision(mode="EDIT", bank_name="Test bank", relative_path="algebra/roots.xml")
+    result = _run_one_question_session(decision, object(), object(), object(), object())
+
+    assert result.succeeded is True
+    assert blocks == [("small_steps", 3, None), ("small_steps", 3, "Use b+1.")]
+    assert ours == [], "ours isn't called"
+
+
+def test_a_change_to_a_bank_question_goes_to_the_ai_author_in_the_small_steps_pipeline(monkeypatch):
+    """Small steps builds new questions only: a draft already there (an edit) is the AI author's, as in ours."""
+    import agents.planned_authoring as pa
+    monkeypatch.setenv("PIPELINE", "small_steps")
+    build_results = [BuildResult(succeeded=True, final_xml="<quiz>v1</quiz>", final_fields="F", stopped_reason="passed")]
+    review_decisions = [ParsedPlannerDecision(decision="APPROVE", plan_changed=False, keep_draft=True,
+                                              revised_plan="", feedback_to_author="")]
+    ours = _qtest_session_harness(monkeypatch, build_results, review_decisions, [])
+    monkeypatch.setattr(pa, "read_current_draft", lambda session, relative_path: ("<quiz/>", "", "QUESTIONTEXT:\nx", None))
+    monkeypatch.setattr(pa, "build_with_block", lambda *a, **k: pytest.fail("Small steps must not build an edit"))
+    decision = ParsedConciergeDecision(mode="EDIT", bank_name="Test bank", relative_path="algebra/roots.xml")
+    result = _run_one_question_session(decision, object(), object(), object(), object())
+
+    assert result.succeeded is True and len(ours) == 1
+
+
 def test_a_rejected_bug_verdict_reaches_the_next_build_as_feedback(monkeypatch):
     """
     The other verdict's effect: a REJECT with a 'bug' verdict must hand the

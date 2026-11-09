@@ -13,12 +13,14 @@ try answers, see what it does, judge, keep what is approved.
 WHAT RUNS, between the build's local checks and the STACK-API check
 (agents/authoring_loop.py):
 - The answers tried. The Author's own QTEST cases that leave EXPECT out, and
-  the build's: every input at its model answer; each algebraic, numerical
+  the build's: every input at its model answer (one that is the empty
+  string typed as a blank box, as a student leaves it); each algebraic, numerical
   or units input's model answer expanded, factored and simplified, and 0;
   a choice input's wrong options and a Parsons answer with two blocks
   swapped (_NEAR_MISSES); each question variable a PRT node compares that input with (a mistake the
   plan names, written as a variable). An answer an existing test case
-  already submits is not tried again.
+  already submits is not tried again, except the model answers, which must
+  get full marks whatever the author's own case expects.
 - One /test on every variant the check uses (stack_api_client's
   with_check_seeds), each answer with a placeholder expectation, so the
   engine reports what each PRT does with it.
@@ -63,7 +65,12 @@ _FORMS = (
 _NEAR_MISSES = {
     "radio": (("its first wrong option", "first(mcq_incorrect({tans}))"),
               ("its last wrong option", "last(mcq_incorrect({tans}))")),
-    "checkbox": (("a right option left out", "rest(mcq_correct({tans}))"),
+    # With one right option, leaving it out is a blank answer, which STACK
+    # refuses as a test ("Empty question tests are not permitted!",
+    # 2026-11-02): a wrong option in its place instead.
+    "checkbox": (("a right option left out (a wrong one instead, when only one is right)",
+                  "if length(mcq_correct({tans})) > 1 then rest(mcq_correct({tans})) "
+                  "else [first(mcq_incorrect({tans}))]"),
                  ("a wrong option added", "append(mcq_correct({tans}), [first(mcq_incorrect({tans}))])")),
     # No block([...]) with local variables: a CT:{#...#} recipe can't assign.
     "parsons": (("its last two blocks swapped",
@@ -86,6 +93,7 @@ class Attempt:
     inputs: list
     kind: str  # "model", "author" (a QTEST with no EXPECT) or "probe"
     description: str = ""
+    keep: bool = True  # False: tried, but a test case already submits it, so it isn't kept twice
 
 
 @dataclass
@@ -115,6 +123,24 @@ def _model_recipe(item) -> str:
     return tans
 
 
+# A model answer that can be the empty string is typed as a blank box (the planner bench, 2026-11-06, B6
+# on Haiku): STACK types a test value of "" as two quote marks, a string no student enters, while a box
+# left blank reaches the PRT as EMPTYANSWER (with allowempty; without it the PRT doesn't run). The PRT
+# compared with "", the model answers got full marks, and a student giving the right answer got 0.
+# EMPTYANSWER typed in a test is a blank box (stack/input/inputbase.class.php), and not an empty test.
+_TYPED_BLANK = 'if is(({tans}) = "") then EMPTYANSWER else {tans}'
+_BLANK_HINT = (' A box the model answer leaves blank reaches the PRT as EMPTYANSWER, never as "": write that '
+               "model answer as EMPTYANSWER, compare the box with EMPTYANSWER, and give the input allowempty.")
+
+
+def _model_answer_typed(item, question_variables: str) -> str:
+    """The model answer as the build types it: a blank box where it is the empty string (only possible when `""` is written)."""
+    recipe = _model_recipe(item)
+    if '""' in (question_variables or "") and item.type.strip().lower() in _PROBED_TYPES:
+        return _TYPED_BLANK.format(tans=recipe)
+    return recipe
+
+
 def _reads(text: str, name: str) -> bool:
     return bool(re.search(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", text or ""))
 
@@ -123,7 +149,8 @@ def attempts(xml: str) -> list:
     """The answers worth trying on this draft, model answers first."""
     model = parse_question_xml(xml)
     graded = [item for item in model.inputs if item.tans.strip() and item.type.strip().lower() != "notes"]
-    model_answers = [(item.name, _model_recipe(item)) for item in graded if _model_recipe(item)]
+    variables = model.question_variables.content if model.question_variables else ""
+    model_answers = [(item.name, _model_answer_typed(item, variables)) for item in graded if _model_recipe(item)]
     if not model_answers or not model.prts:
         return []
     found = [Attempt("the model answers", model_answers, "model", "The model answers")]
@@ -153,13 +180,17 @@ def attempts(xml: str) -> list:
         for mistake in mistakes:
             found.append(Attempt(f"{item.name} = {mistake}", [(item.name, mistake)] + others,
                                  "probe", f"{item.name} = {mistake} {BY_THE_BUILD}"))
-    # An answer an existing test case (with its expectation) already submits isn't tried again.
+    # An answer an existing test case (with its expectation) already submits isn't tried again. The model
+    # answers always are, for the full marks they must get: a case of the author's own expecting 0 had let
+    # a part that never gave them full marks through (the planner bench, 2026-11-06, B58 on Sonnet).
     submitted = {tuple(sorted((n, _unwrap_ct_recipe(v).replace(" ", "")) for n, v in case.inputs))
                  for case in model.qtests if case.expected}
     unique, seen = [], set()
     for attempt in found:
         key = tuple(sorted((n, v.replace(" ", "")) for n, v in attempt.inputs))
-        if attempt.kind == "author" or (key not in submitted and key not in seen):
+        if attempt.kind == "model" and key in submitted:
+            attempt.keep = False
+        if attempt.kind in ("author", "model") or (key not in submitted and key not in seen):
             unique.append(attempt)
             seen.add(key)
     return unique
@@ -222,14 +253,20 @@ def _qtest_xml(number: int, attempt: Attempt, prts: dict, display_names: frozens
 
 
 def _prts_answered_by_model(model) -> list:
-    """The PRTs whose every input has a model answer the build can type: those must give full marks."""
+    """
+    The PRTs whose every input has a model answer the build can type: those must give full marks. A PRT that
+    reads no input at all is one of them: it can't be grading the student's answer (the planner bench,
+    2026-11-06, B58 on Sonnet: part (c)'s only node compared `cflag`, a question variable computed from `ans3`,
+    where no answer exists yet; it scored 0 on every variant, was left out here, and its 0 became the model
+    answers' expected outcome, so the build passed).
+    """
     answered = {item.name for item in model.inputs if item.tans.strip() and item.type.strip().lower() != "notes"}
     names = [item.name for item in model.inputs]
     required = []
     for prt in model.prts:
         texts = [prt.feedback_variables] + [node.sans for node in prt.nodes] + [node.tans for node in prt.nodes]
         read = {name for name in names if any(_reads(text, name) for text in texts)}
-        if read and read <= answered:
+        if read <= answered:
             required.append(prt.name)
     return required
 
@@ -316,6 +353,10 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
                 errors = _runtime_errors(seeds)
                 problem += f". The engine reported: {errors}" if errors and not any(prts for _, prts in per_seed) else ""
                 problem += ". Fix the model answer or the grading."
+                typed_blank = {name for name, recipe in attempt.inputs if "then EMPTYANSWER else" in recipe}
+                if any(name in typed_blank and value in ("", "EMPTYANSWER")
+                       for seed_entered in entered for name, value, _, _ in seed_entered):
+                    problem += _BLANK_HINT
                 if any(code in "".join(raw) for code in ("ATNumSigFigs_WrongDigits", "ATNumDecPlaces_Wrong_DPs")):
                     # 2026-10-22 bench: significantfigures(x,3) is 2.1 for 2.10, which has 2 figures.
                     problem += (" A model answer that must keep its trailing zeros: give the input a variable "
@@ -328,8 +369,17 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
                 lines.append(f"  {attempt.label}: {shown}: full marks on all {len(per_seed)} variants, ending on "
                              "different nodes, so not kept as one test case")
                 continue
+            if not attempt.keep:
+                lines.append(f"  {attempt.label}: {shown}: full marks on all {len(per_seed)} variants "
+                             "(already a test case)")
+                continue
         if invalid and attempt.kind == "probe":
             lines.append(f"  {attempt.label}: {shown}: the input refuses it ({'; '.join(invalid)}), not kept")
+            continue
+        if any(all(not value for _, value, _, _ in seed_entered) for seed_entered in entered):
+            # Every answer blank on some variant: STACK refuses that test case and
+            # the whole check fails (2026-11-02, a checkbox with one right option).
+            lines.append(f"  {attempt.label}: {shown}: every answer blank, not kept (STACK refuses an empty test)")
             continue
         if not stable:
             varying = "; ".join(sorted({_describe(o) for o in outcomes}))

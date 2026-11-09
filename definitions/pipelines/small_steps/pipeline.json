@@ -1,0 +1,24 @@
+{
+  "title": "Small steps",
+  "description": "The AI author's work cut into small steps, each checked by code, to find how small a model each needs: a Maxima author and a text author build the question's core together until STACK and the text author agree, then the grading, the feedback and the worked solution; code writes the inputs, the PRTs from one simple shape and the test cases. Edits to a question already in the bank, and answers it can't build yet, go to the AI author.",
+  "agents": ["concierge", "orchestrator", "planner", "variants", "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader", "retriever", "author", "breaker", "student"],
+  "arrows": [
+    {"from": "planner", "to": "maxima", "what": "the approved plan, and each new round"},
+    {"from": "planner", "to": "variants", "what": "the approved plan, with the variants setting on"},
+    {"from": "planner", "to": "docs_finder", "what": "the plan and the sheets it suggests, with the docs reader on"}
+  ],
+  "tools": ["tidy_maxima", "golden_examples", "tidy_castext", "docs_reader", "examples_reader", "maxima_eval", "choose_seeds", "mistake_check"],
+  "build": {
+    "block": "small_steps",
+    "core_rounds": 3,
+    "check_rounds": 3,
+    "input_types": ["algebraic", "numerical", "matrix", "radio", "dropdown", "checkbox"],
+    "otherwise": "author",
+    "format_retries": 2,
+    "core_candidates": 3,
+    "sheet": false,
+    "variants": false,
+    "grading_candidates": 2,
+    "escalate": []
+  }
+}

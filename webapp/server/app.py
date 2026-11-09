@@ -77,6 +77,7 @@ from agents import (agent_registry, agent_settings, attachments, definitions, ed
                     own_tests, question_banks, reference_files, reporting, rules)
 from agents import batch as batches
 from agents import work
+from agents import pipelines
 from agents import orchestrator
 from agents import quiz as quizzes
 from agents.app_service import (
@@ -901,10 +902,25 @@ def create_app(
             raise HTTPException(404, f"There's no assistant called {agent!r}.")
         return agent
 
+    def pipeline_view() -> dict:
+        """
+        The pipeline in use (agents/pipelines.py, 2026-11-02): which assistants the Pipeline page
+        shows, and who passes what to whom among them. Ours when the one chosen can't be read.
+        """
+        problem = ""
+        try:
+            pipeline = pipelines.chosen()
+        except pipelines.PipelineProblem as error:
+            problem, pipeline = str(error), pipelines.get(pipelines.DEFAULT)
+        return {"name": pipeline.name, "title": pipeline.title, "description": pipeline.description,
+                "ours": pipeline.ours, "agents": list(pipeline.agents), "problem": problem,
+                "arrows": [{"from": start, "to": end, "what": what} for start, end, what in pipelines.arrows(pipeline)]}
+
     @app.get("/api/agents")
     def agents_instructions(request: Request, allowed: Allowed = Depends(guard("account.read", "workspace"))):
-        """Every assistant with its instructions, part by part, as this person's assistants read them."""
-        return {"agents": [agent_view(agent) for agent in AGENT_ROLES]}
+        """Every assistant with its instructions, part by part, as this person's assistants read them,
+        and the pipeline in use (the Pipeline page shows its assistants only)."""
+        return {"agents": [agent_view(agent) for agent in AGENT_ROLES], "pipeline": pipeline_view()}
 
     @app.put("/api/agents/{agent}/part")
     def save_agent_part(agent: str, path: str, body: RulesBody, request: Request,

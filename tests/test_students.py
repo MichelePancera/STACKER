@@ -92,7 +92,8 @@ def _all_text(question: BlindQuestion, client) -> str:
 def test_every_agent_folder_is_registered_and_the_order_is_the_pipelines():
     folders = sorted(n for n in os.listdir(definitions.AGENTS_DIR) if os.path.isdir(os.path.join(definitions.AGENTS_DIR, n)))
     assert sorted(agent_registry.names()) == folders
-    assert agent_registry.names() == ("concierge", "orchestrator", "planner", "retriever", "author", "breaker", "student")
+    assert agent_registry.names() == ("concierge", "orchestrator", "planner", "retriever", "author", "breaker", "student",
+                                      "variants", "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader")
 
 
 def test_every_list_of_agents_comes_from_the_registry():
@@ -115,7 +116,7 @@ def test_the_students_defaults_and_switches():
         assert agent_settings.RECOMMENDED[name].model == "claude-sonnet-5-5"
         assert agent_settings.RECOMMENDED[name].effort == "medium"
         assert agent_settings.XAI_ONLY[name].model == "grok-4.6"
-    assert agent_settings.TOGGLABLE_AGENTS == ("orchestrator", "author", "breaker", "student")
+    assert agent_settings.TOGGLABLE_AGENTS == ("orchestrator", "author", "breaker", "student", "solver")
     current_session().settings.set_enabled("breaker", False)
     assert students.students_on() == ["student"]
     with pytest.raises(ValueError):
@@ -130,17 +131,24 @@ def test_an_agent_file_missing_a_field_is_named(tmp_path):
 
 
 def test_the_pipeline_arrows_join_every_agent_from_the_concierge():
-    """The Pipeline page's arrows (hands_to, 2026-10-23): every agent is reached from the
-    Concierge, where every conversation starts, and every one passes its work on."""
-    arrows = {agent.name: [to for to, _ in agent.hands_to] for agent in agent_registry.AGENTS}
-    reached, todo = set(), ["concierge"]
-    while todo:
-        name = todo.pop()
-        if name not in reached:
-            reached.add(name)
-            todo.extend(arrows[name])
-    assert reached == set(agent_registry.names())
-    assert all(arrows.values())
+    """The Pipeline page's arrows (hands_to, 2026-10-23): in each pipeline (agents/pipelines.py,
+    2026-11-02), every agent it uses is reached from the Concierge, where every conversation starts,
+    and every one passes its work on; every registered agent is in one of ours."""
+    from agents import pipelines
+    ours = [p for p in pipelines.load().values() if p.ours]
+    for pipeline in ours:
+        arrows = {}
+        for start, end, _what in pipelines.arrows(pipeline):
+            arrows.setdefault(start, []).append(end)
+        reached, todo = set(), ["concierge"]
+        while todo:
+            name = todo.pop()
+            if name not in reached:
+                reached.add(name)
+                todo.extend(arrows.get(name, []))
+        assert reached == set(pipeline.agents), pipeline.name
+        assert set(arrows) == set(pipeline.agents), pipeline.name
+    assert set().union(*(p.agents for p in ours)) == set(agent_registry.names())
     assert all(what for agent in agent_registry.AGENTS for _, what in agent.hands_to)
 
 
@@ -166,10 +174,10 @@ def test_every_registered_agent_is_on_the_pipeline_map():
 
 def test_settings_switch_any_switchable_agent_and_still_read_the_old_author_flag():
     from webapp.server.settings import enabled_choices
-    assert enabled_choices({}) == {"orchestrator": True, "author": True, "breaker": True, "student": True}
+    assert enabled_choices({}) == {"orchestrator": True, "author": True, "breaker": True, "student": True, "solver": True}
     assert enabled_choices({"author_enabled": False})["author"] is False
     chosen = enabled_choices({"enabled": {"breaker": False, "planner": False}})
-    assert chosen == {"orchestrator": True, "author": True, "breaker": False, "student": True}
+    assert chosen == {"orchestrator": True, "author": True, "breaker": False, "student": True, "solver": True}
 
 
 # --- The blind tools -------------------------------------------------------------------------

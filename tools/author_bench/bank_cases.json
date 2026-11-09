@@ -1,0 +1,1578 @@
+{
+ "about": "Every question's first finalized plan in the native banks, with its set (tools/bench_cases.py). Run with tools/author_bench.py --cases-file tools/author_bench/bank_cases.json --set simple.",
+ "cases": [
+  {
+   "id": "B1",
+   "bank": "Test bank",
+   "commit": "19aee9d",
+   "path": "Tests/lines_intersection_for_santiago",
+   "final": "2a49d92",
+   "set": "other",
+   "inputs": [
+    "dropdown",
+    "dropdown",
+    "numerical",
+    "numerical"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; dropdown, dropdown, numerical, numerical"
+  },
+  {
+   "id": "B2",
+   "bank": "Test bank",
+   "commit": "57334fc",
+   "path": "calculus/indefinite_integral_constant_of_integration",
+   "final": "5d219c2",
+   "set": "simple",
+   "inputs": [
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic"
+  },
+  {
+   "id": "B3",
+   "bank": "Test bank",
+   "commit": "b41a821",
+   "path": "calculus/chain_rule_composite_differentiation",
+   "final": "4e445ae",
+   "set": "simple",
+   "inputs": [
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic"
+  },
+  {
+   "id": "B4",
+   "bank": "Test bank",
+   "commit": "20b73ea",
+   "path": "calculus/cubic_critical_points_classification",
+   "final": "741e732",
+   "set": "other",
+   "inputs": [
+    "algebraic",
+    "algebraic",
+    "algebraic",
+    "dropdown",
+    "dropdown",
+    "boolean"
+   ],
+   "tests": [
+    "AlgEquiv",
+    "CasEqual",
+    "String"
+   ],
+   "covers": "AlgEquiv, CasEqual, String; algebraic, algebraic, algebraic, dropdown, dropdown, boolean"
+  },
+  {
+   "id": "B5",
+   "bank": "Test bank",
+   "commit": "01bc61a",
+   "path": "linear-algebra/intersecting_lines",
+   "final": "96721db",
+   "set": "choice",
+   "inputs": [
+    "radio",
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; radio, algebraic"
+  },
+  {
+   "id": "B6",
+   "bank": "Test bank",
+   "commit": "f1f3493",
+   "path": "algebra/finding_roots_of_a_polynomial",
+   "final": "8e96e7f",
+   "set": "other",
+   "inputs": [
+    "radio",
+    "algebraic",
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; radio, algebraic, algebraic"
+  },
+  {
+   "id": "B7",
+   "bank": "Test bank",
+   "commit": "d5dc460",
+   "path": "algebra/solving_linear_equation_degree_one",
+   "final": "9fae221",
+   "set": "simple",
+   "inputs": [
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic"
+  },
+  {
+   "id": "B8",
+   "bank": "Test bank",
+   "commit": "003ece5",
+   "path": "algebra/roots_of_quadratic_polynomial",
+   "final": "fe2b06d",
+   "set": "other",
+   "inputs": [
+    "radio",
+    "algebraic",
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; radio, algebraic, algebraic"
+  },
+  {
+   "id": "B9",
+   "bank": "Test bank",
+   "commit": "6e4b76f",
+   "path": "complex-numbers/cartesian_to_polar_form",
+   "final": "0c57523",
+   "set": "simple",
+   "inputs": [
+    "algebraic",
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic, algebraic"
+  },
+  {
+   "id": "B10",
+   "bank": "Test bank",
+   "commit": "13842cf",
+   "path": "geometry/equation_of_circle_from_3_points",
+   "final": "ba6725c",
+   "set": "other",
+   "inputs": [
+    "radio",
+    "algebraic",
+    "algebraic",
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; radio, algebraic, algebraic, algebraic"
+  },
+  {
+   "id": "B11",
+   "bank": "Test bank",
+   "commit": "7787eef",
+   "path": "number-theory/infinitude_of_primes_parsons_proof",
+   "final": "a74f3ba",
+   "set": "other",
+   "inputs": [
+    "parsons",
+    "radio"
+   ],
+   "tests": [
+    "AlgEquiv",
+    "Levenshtein"
+   ],
+   "covers": "AlgEquiv, Levenshtein; parsons, radio"
+  },
+  {
+   "id": "B12",
+   "bank": "Test bank",
+   "commit": "41543d5",
+   "path": "calculus/classify_critical_point_cubic",
+   "final": "4c586e9",
+   "set": "choice",
+   "inputs": [
+    "algebraic",
+    "dropdown"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic, dropdown"
+  },
+  {
+   "id": "B13",
+   "bank": "Test bank",
+   "commit": "7b2e562",
+   "path": "algebra/quadratic_roots_by_discriminant",
+   "final": "26a2a61",
+   "set": "choice",
+   "inputs": [
+    "dropdown",
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; dropdown, algebraic"
+  },
+  {
+   "id": "B14",
+   "bank": "Test bank",
+   "commit": "61270f5",
+   "path": "algebra/absolute_value_equation",
+   "final": "a5a38b2",
+   "set": "simple",
+   "inputs": [
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv",
+    "Sets"
+   ],
+   "covers": "AlgEquiv, Sets; algebraic"
+  },
+  {
+   "id": "B15",
+   "bank": "Test bank",
+   "commit": "f52466e",
+   "path": "algebra/simplify_rational_expression",
+   "final": "48c7325",
+   "set": "simple",
+   "inputs": [
+    "algebraic",
+    "numerical"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic, numerical"
+  },
+  {
+   "id": "B16",
+   "bank": "Test bank",
+   "commit": "47d7371",
+   "path": "calculus/product_rule_differentiation",
+   "final": "8c440a7",
+   "set": "simple",
+   "inputs": [
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic"
+  },
+  {
+   "id": "B17",
+   "bank": "Test bank",
+   "commit": "5500d32",
+   "path": "linear-algebra/eigenvalues_2x2_characteristic_polynomial",
+   "final": "d83ad2b",
+   "set": "simple",
+   "inputs": [
+    "algebraic",
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic, algebraic"
+  },
+  {
+   "id": "B18",
+   "bank": "Test bank",
+   "commit": "9904ad3",
+   "path": "linear-algebra/dot_product_and_angle",
+   "final": "2c6e762",
+   "set": "simple",
+   "inputs": [
+    "algebraic",
+    "numerical"
+   ],
+   "tests": [
+    "AlgEquiv",
+    "NumAbsolute"
+   ],
+   "covers": "AlgEquiv, NumAbsolute; algebraic, numerical"
+  },
+  {
+   "id": "B19",
+   "bank": "Test bank",
+   "commit": "2f7cf52",
+   "path": "calculus-1/definite_integral_polynomial",
+   "final": "94ea587",
+   "set": "simple",
+   "inputs": [
+    "numerical"
+   ],
+   "tests": [
+    "NumAbsolute"
+   ],
+   "covers": "NumAbsolute; numerical"
+  },
+  {
+   "id": "B20",
+   "bank": "Test bank",
+   "commit": "bff5e55",
+   "path": "electronics/rlc_find_inductance_for_target_value",
+   "final": "628c3c3",
+   "set": "choice",
+   "inputs": [
+    "numerical",
+    "radio"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; numerical, radio"
+  },
+  {
+   "id": "B21",
+   "bank": "Test bank",
+   "commit": "baa1c71",
+   "path": "trigonometry/pythagorean_identity_simplification",
+   "final": "89affc6",
+   "set": "simple",
+   "inputs": [
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic"
+  },
+  {
+   "id": "B22",
+   "bank": "Test bank",
+   "commit": "19543d1",
+   "path": "calculus-1/tangent_line_quadratic",
+   "final": "22bddf4",
+   "set": "simple",
+   "inputs": [
+    "algebraic",
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic, algebraic"
+  },
+  {
+   "id": "B23",
+   "bank": "Test bank",
+   "commit": "533a409",
+   "path": "linear-algebra/determinant_2x2",
+   "final": "f843113",
+   "set": "simple",
+   "inputs": [
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic"
+  },
+  {
+   "id": "B24",
+   "bank": "Test bank",
+   "commit": "322dccb",
+   "path": "trigonometry/unit_circle_notable_angles",
+   "final": "1dbbc59",
+   "set": "simple",
+   "inputs": [
+    "algebraic",
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic, algebraic"
+  },
+  {
+   "id": "B25",
+   "bank": "Test bank",
+   "commit": "dc2fa74",
+   "path": "complex-numbers/complex_modulus",
+   "final": "157c66f",
+   "set": "simple",
+   "inputs": [
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic"
+  },
+  {
+   "id": "B26",
+   "bank": "Test bank",
+   "commit": "22cc468",
+   "path": "algebra/exponential_equation_logarithms",
+   "final": "a79ceea",
+   "set": "simple",
+   "inputs": [
+    "algebraic",
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic, algebraic"
+  },
+  {
+   "id": "B27",
+   "bank": "Test bank",
+   "commit": "96dbb2a",
+   "path": "algebra/nth_term_arithmetic_sequence",
+   "final": "89149a3",
+   "set": "simple",
+   "inputs": [
+    "numerical"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; numerical"
+  },
+  {
+   "id": "B28",
+   "bank": "Test bank",
+   "commit": "75be21d",
+   "path": "algebra/geometric_sequence_nth_term_and_sum",
+   "final": "eace0e0",
+   "set": "simple",
+   "inputs": [
+    "algebraic",
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic, algebraic"
+  },
+  {
+   "id": "B29",
+   "bank": "Test bank",
+   "commit": "0167d13",
+   "path": "geometry/plot_point_on_plane",
+   "final": "a4c74e2",
+   "set": "other",
+   "inputs": [
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic"
+  },
+  {
+   "id": "B30",
+   "bank": "Test bank",
+   "commit": "d99eca5",
+   "path": "calculus-1/integration_by_parts_x_exp",
+   "final": "efde3b2",
+   "set": "simple",
+   "inputs": [
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic"
+  },
+  {
+   "id": "B31",
+   "bank": "Test bank",
+   "commit": "f034b62",
+   "path": "probability/bayes_theorem_diagnostic_test",
+   "final": "483ce79",
+   "set": "simple",
+   "inputs": [
+    "numerical",
+    "numerical"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; numerical, numerical"
+  },
+  {
+   "id": "B32",
+   "bank": "Test bank",
+   "commit": "3238d4b",
+   "path": "algebra/partial_fraction_decomposition_distinct_linear_factors",
+   "final": "b1a1643",
+   "set": "simple",
+   "inputs": [
+    "algebraic",
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic, algebraic"
+  },
+  {
+   "id": "B33",
+   "bank": "Test bank",
+   "commit": "c26b023",
+   "path": "statistics/sample_mean_and_standard_deviation",
+   "final": "3830916",
+   "set": "simple",
+   "inputs": [
+    "algebraic",
+    "numerical"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic, numerical"
+  },
+  {
+   "id": "B34",
+   "bank": "Test bank",
+   "commit": "7c27bc0",
+   "path": "algebra/completing_the_square_vertex_form",
+   "final": "f7ddbc1",
+   "set": "simple",
+   "inputs": [
+    "algebraic",
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic, algebraic"
+  },
+  {
+   "id": "B35",
+   "bank": "Test bank",
+   "commit": "1eedaba",
+   "path": "algebra/expand_binomial_product",
+   "final": "43b77f3",
+   "set": "simple",
+   "inputs": [
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic"
+  },
+  {
+   "id": "B36",
+   "bank": "Test bank",
+   "commit": "780700e",
+   "path": "algebra/solve_linear_equation",
+   "final": "d187957",
+   "set": "simple",
+   "inputs": [
+    "algebraic",
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic, algebraic"
+  },
+  {
+   "id": "B37",
+   "bank": "Test bank",
+   "commit": "321dd8e",
+   "path": "algebra/quadratic_roots_intersections_vertex_graph",
+   "final": "71e73ff",
+   "set": "other",
+   "inputs": [
+    "algebraic",
+    "algebraic",
+    "algebraic",
+    "radio"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic, algebraic, algebraic, radio"
+  },
+  {
+   "id": "B38",
+   "bank": "Test bank",
+   "commit": "07c5b9d",
+   "path": "algebra/quadratic_graph_roots_vertex_mcq",
+   "final": "9a9c089",
+   "set": "other",
+   "inputs": [
+    "algebraic",
+    "algebraic",
+    "matrix",
+    "radio"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic, algebraic, matrix, radio"
+  },
+  {
+   "id": "B39",
+   "bank": "Test bank",
+   "commit": "e780c6c",
+   "path": "linear-algebra/relative_position_two_lines_3d",
+   "final": "8f3f942",
+   "set": "choice",
+   "inputs": [
+    "radio",
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; radio, algebraic"
+  },
+  {
+   "id": "B40",
+   "bank": "Test bank",
+   "commit": "91047ae",
+   "path": "calculus-1/definite_integral_elementary",
+   "final": "0e3517d",
+   "set": "simple",
+   "inputs": [
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic"
+  },
+  {
+   "id": "B41",
+   "bank": "Test bank",
+   "commit": "41f586a",
+   "path": "algebra/factorise_difference_of_two_squares",
+   "final": "e48f79c",
+   "set": "simple",
+   "inputs": [
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic"
+  },
+  {
+   "id": "B42",
+   "bank": "Test bank",
+   "commit": "bb53f51",
+   "path": "linear-algebra/dot_product_orthogonality",
+   "final": "c1a4d6e",
+   "set": "other",
+   "inputs": [
+    "algebraic",
+    "radio",
+    "matrix"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic, radio, matrix"
+  },
+  {
+   "id": "B43",
+   "bank": "Test bank",
+   "commit": "c1ebe10",
+   "path": "Tests/geometry/jsxgraph_distance_two_points",
+   "final": "d72fdc6",
+   "set": "other",
+   "inputs": [
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv",
+    "NumRelative"
+   ],
+   "covers": "AlgEquiv, NumRelative; algebraic"
+  },
+  {
+   "id": "B44",
+   "bank": "Test bank",
+   "commit": "0264d5a",
+   "path": "linear-algebra/inverse_2x2_with_det",
+   "final": "c43a133",
+   "set": "simple",
+   "inputs": [
+    "algebraic",
+    "matrix"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic, matrix"
+  },
+  {
+   "id": "B45",
+   "bank": "Test bank",
+   "commit": "918323a",
+   "path": "algebra/parabola_drag_vertex",
+   "final": "081ea81",
+   "set": "other",
+   "inputs": [
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic"
+  },
+  {
+   "id": "B46",
+   "bank": "Test bank",
+   "commit": "45c2cd5",
+   "path": "calculus/functions_continuous_at_zero",
+   "final": "c9f5fed",
+   "set": "choice",
+   "inputs": [
+    "checkbox"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; checkbox"
+  },
+  {
+   "id": "B47",
+   "bank": "Test bank",
+   "commit": "5a23a50",
+   "path": "number-theory/induction_odd_sum_n_squared",
+   "final": "1f9db2e",
+   "set": "other",
+   "inputs": [
+    "parsons"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; parsons"
+  },
+  {
+   "id": "B48",
+   "bank": "Test bank",
+   "commit": "20c1531",
+   "path": "linear-algebra/diagonalisability_2x2",
+   "final": "fb62bf4",
+   "set": "choice",
+   "inputs": [
+    "radio",
+    "matrix"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; radio, matrix"
+  },
+  {
+   "id": "B49",
+   "bank": "Test bank",
+   "commit": "5d3990f",
+   "path": "geometry/rotate_triangle_90_clockwise",
+   "final": "511c892",
+   "set": "other",
+   "inputs": [
+    "numerical",
+    "numerical",
+    "numerical",
+    "numerical",
+    "numerical",
+    "numerical"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; numerical, numerical, numerical, numerical, numerical, numerical"
+  },
+  {
+   "id": "B50",
+   "bank": "Test bank",
+   "commit": "7b8a6ea",
+   "path": "linear-algebra/system_param_ex2",
+   "final": "abbb39e",
+   "set": "other",
+   "inputs": [
+    "radio",
+    "algebraic",
+    "radio",
+    "algebraic",
+    "algebraic",
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; radio, algebraic, radio, algebraic, algebraic, algebraic"
+  },
+  {
+   "id": "B51",
+   "bank": "Test bank",
+   "commit": "2b12d34",
+   "path": "affine-geometry/lines_complanar_or_skew",
+   "final": "c023d55",
+   "set": "choice",
+   "inputs": [
+    "radio",
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; radio, algebraic"
+  },
+  {
+   "id": "B52",
+   "bank": "Test bank",
+   "commit": "e73aa20",
+   "path": "geometry/rotation_180_about_point",
+   "final": "7561ed4",
+   "set": "simple",
+   "inputs": [
+    "matrix"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; matrix"
+  },
+  {
+   "id": "B53",
+   "bank": "Test bank",
+   "commit": "2a644f6",
+   "path": "physics/simple_pendulum_period",
+   "final": "864bb50",
+   "set": "simple",
+   "inputs": [
+    "numerical"
+   ],
+   "tests": [
+    "NumSigFigs"
+   ],
+   "covers": "NumSigFigs; numerical"
+  },
+  {
+   "id": "B54",
+   "bank": "Test bank",
+   "commit": "a37d2e0",
+   "path": "calculus/cubic_stat_pt_classify",
+   "final": "a5c3b8f",
+   "set": "choice",
+   "inputs": [
+    "dropdown",
+    "numerical"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; dropdown, numerical"
+  },
+  {
+   "id": "B55",
+   "bank": "Test bank",
+   "commit": "959004d",
+   "path": "Tests/geometry/new_test_about_intersecting_line_using_jsx_graph",
+   "final": "268fa91",
+   "set": "other",
+   "inputs": [
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic"
+  },
+  {
+   "id": "B56",
+   "bank": "Test bank",
+   "commit": "7ce8981",
+   "path": "linear-algebra/please_create_linear_algebra_create_three_random",
+   "final": "f1e5773",
+   "set": "other",
+   "inputs": [
+    "radio",
+    "algebraic",
+    "algebraic",
+    "algebraic",
+    "notes"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; radio, algebraic, algebraic, algebraic, notes"
+  },
+  {
+   "id": "B57",
+   "bank": "Test bank",
+   "commit": "6f90e3f",
+   "path": "physics/lancio_verticale_palla",
+   "final": "da7e499",
+   "set": "other",
+   "inputs": [
+    "units",
+    "algebraic",
+    "numerical"
+   ],
+   "tests": [
+    "AlgEquiv",
+    "NumAbsolute",
+    "NumDecPlaces",
+    "Sets",
+    "Units",
+    "UnitsRelative"
+   ],
+   "covers": "AlgEquiv, NumAbsolute, NumDecPlaces, Sets, Units, UnitsRelative; units, algebraic, numerical"
+  },
+  {
+   "id": "B58",
+   "bank": "Test bank",
+   "commit": "536d629",
+   "path": "algebra/studio_parabola",
+   "final": "ab09ac1",
+   "set": "other",
+   "inputs": [
+    "algebraic",
+    "algebraic",
+    "algebraic"
+   ],
+   "tests": [
+    "CompSquare",
+    "FacForm",
+    "Int"
+   ],
+   "covers": "CompSquare, FacForm, Int; algebraic, algebraic, algebraic"
+  },
+  {
+   "id": "B59",
+   "bank": "Test bank",
+   "commit": "81fa171",
+   "path": "algebra/studio_parabola_opus",
+   "final": "ef8768d",
+   "set": "other",
+   "inputs": [
+    "algebraic",
+    "algebraic",
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv",
+    "CompSquare",
+    "FacForm",
+    "Int"
+   ],
+   "covers": "AlgEquiv, CompSquare, FacForm, Int; algebraic, algebraic, algebraic"
+  },
+  {
+   "id": "B60",
+   "bank": "Test bank",
+   "commit": "68b0514",
+   "path": "physics/vertical_ball_throw",
+   "final": "7d0171c",
+   "set": "other",
+   "inputs": [
+    "units",
+    "algebraic",
+    "numerical"
+   ],
+   "tests": [
+    "AlgEquiv",
+    "NumDecPlaces",
+    "Units"
+   ],
+   "covers": "AlgEquiv, NumDecPlaces, Units; units, algebraic, numerical"
+  },
+  {
+   "id": "B61",
+   "bank": "Test bank",
+   "commit": "829f6e8",
+   "path": "calculus/fratti_semplici_grok",
+   "final": "9b5094b",
+   "set": "other",
+   "inputs": [
+    "algebraic",
+    "algebraic",
+    "numerical"
+   ],
+   "tests": [
+    "AlgEquiv",
+    "Diff",
+    "NumRelative",
+    "PartFrac"
+   ],
+   "covers": "AlgEquiv, Diff, NumRelative, PartFrac; algebraic, algebraic, numerical"
+  },
+  {
+   "id": "B62",
+   "bank": "Test bank",
+   "commit": "962a8c0",
+   "path": "algebra/induzione_dispari_sonnet",
+   "final": "2271242",
+   "set": "other",
+   "inputs": [
+    "algebraic",
+    "parsons"
+   ],
+   "tests": [
+    "AlgEquiv",
+    "FacForm"
+   ],
+   "covers": "AlgEquiv, FacForm; algebraic, parsons"
+  },
+  {
+   "id": "B63",
+   "bank": "Test bank",
+   "commit": "ca8b46a",
+   "path": "calculus/fratti_semplici_opus",
+   "final": "ebefc39",
+   "set": "other",
+   "inputs": [
+    "algebraic",
+    "algebraic",
+    "numerical"
+   ],
+   "tests": [
+    "AlgEquiv",
+    "Diff",
+    "NumRelative",
+    "PartFrac"
+   ],
+   "covers": "AlgEquiv, Diff, NumRelative, PartFrac; algebraic, algebraic, numerical"
+  },
+  {
+   "id": "B64",
+   "bank": "Test bank",
+   "commit": "c770dac",
+   "path": "calculus/fratti_semplici_sonnet",
+   "final": "4302752",
+   "set": "other",
+   "inputs": [
+    "algebraic",
+    "algebraic",
+    "numerical"
+   ],
+   "tests": [
+    "AlgEquiv",
+    "Diff",
+    "NumRelative",
+    "PartFrac"
+   ],
+   "covers": "AlgEquiv, Diff, NumRelative, PartFrac; algebraic, algebraic, numerical"
+  },
+  {
+   "id": "B65",
+   "bank": "Test bank",
+   "commit": "b7182ba",
+   "path": "algebra/induzione_dispari_grok",
+   "final": "3a6cc10",
+   "set": "other",
+   "inputs": [
+    "algebraic",
+    "parsons"
+   ],
+   "tests": [
+    "AlgEquiv",
+    "FacForm"
+   ],
+   "covers": "AlgEquiv, FacForm; algebraic, parsons"
+  },
+  {
+   "id": "B66",
+   "bank": "Test bank",
+   "commit": "eb8bf4e",
+   "path": "algebra/induzione_dispari_opus",
+   "final": "55acbef",
+   "set": "other",
+   "inputs": [
+    "algebraic",
+    "parsons"
+   ],
+   "tests": [
+    "AlgEquiv",
+    "FacForm"
+   ],
+   "covers": "AlgEquiv, FacForm; algebraic, parsons"
+  },
+  {
+   "id": "B67",
+   "bank": "Test bank",
+   "commit": "43057b1",
+   "path": "linear-algebra/matrix_multiplication",
+   "final": "eb553c3",
+   "set": "simple",
+   "inputs": [
+    "matrix"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; matrix"
+  },
+  {
+   "id": "B68",
+   "bank": "Test bank",
+   "commit": "157cb55",
+   "path": "algebra/arithmetic_sequence_nth_term",
+   "final": "06328f8",
+   "set": "simple",
+   "inputs": [
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic"
+  },
+  {
+   "id": "B69",
+   "bank": "Test bank",
+   "commit": "5d960c0",
+   "path": "algebra/geometric_sequences_multiple_choice",
+   "final": "2d49a01",
+   "set": "choice",
+   "inputs": [
+    "checkbox"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; checkbox"
+  },
+  {
+   "id": "B70",
+   "bank": "Test bank",
+   "commit": "9f5b8a3",
+   "path": "algebra/arithmetic_sequence_sum_first_n_terms",
+   "final": "353e13d",
+   "set": "simple",
+   "inputs": [
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic"
+  },
+  {
+   "id": "B71",
+   "bank": "Test bank",
+   "commit": "02f1502",
+   "path": "test/free_fall_ball_dropped_from_height_intro",
+   "final": "19bd05b",
+   "set": "simple",
+   "inputs": [
+    "numerical",
+    "numerical"
+   ],
+   "tests": [
+    "AlgEquiv",
+    "NumRelative"
+   ],
+   "covers": "AlgEquiv, NumRelative; numerical, numerical"
+  },
+  {
+   "id": "B72",
+   "bank": "Test bank",
+   "commit": "1fefb10",
+   "path": "test/free_fall_random_height_initial_velocity_high",
+   "final": "631b232",
+   "set": "simple",
+   "inputs": [
+    "numerical",
+    "numerical"
+   ],
+   "tests": [
+    "AlgEquiv",
+    "NumRelative"
+   ],
+   "covers": "AlgEquiv, NumRelative; numerical, numerical"
+  },
+  {
+   "id": "B73",
+   "bank": "Test bank",
+   "commit": "ccef80d",
+   "path": "test/free_fall_air_drag_university",
+   "final": "b140bc1",
+   "set": "simple",
+   "inputs": [
+    "algebraic",
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv",
+    "NumRelative"
+   ],
+   "covers": "AlgEquiv, NumRelative; algebraic, algebraic"
+  },
+  {
+   "id": "B74",
+   "bank": "Test bank",
+   "commit": "365c475",
+   "path": "linear-algebra/matrix_sum_basic",
+   "final": "353ec3e",
+   "set": "simple",
+   "inputs": [
+    "matrix",
+    "matrix"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; matrix, matrix"
+  },
+  {
+   "id": "B75",
+   "bank": "Test bank",
+   "commit": "f8e70be",
+   "path": "linear-algebra/matrix_mult_2x2",
+   "final": "a00a0e5",
+   "set": "simple",
+   "inputs": [
+    "matrix",
+    "matrix"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; matrix, matrix"
+  },
+  {
+   "id": "B76",
+   "bank": "Test bank",
+   "commit": "329fa3a",
+   "path": "linear-algebra/matrix_sum_mult_mixed",
+   "final": "7da3740",
+   "set": "simple",
+   "inputs": [
+    "matrix",
+    "matrix"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; matrix, matrix"
+  },
+  {
+   "id": "B77",
+   "bank": "Test bank",
+   "commit": "a198ab5",
+   "path": "linear-algebra/matrix_mult_4x4",
+   "final": "ef0f27f",
+   "set": "other",
+   "inputs": [
+    "matrix",
+    "matrix",
+    "matrix"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; matrix, matrix, matrix"
+  },
+  {
+   "id": "B78",
+   "bank": "Test bank",
+   "commit": "243d4eb",
+   "path": "stats/missing_value_stats_basic",
+   "final": "d972598",
+   "set": "other",
+   "inputs": [
+    "numerical",
+    "numerical",
+    "numerical"
+   ],
+   "tests": [
+    "NumAbsolute"
+   ],
+   "covers": "NumAbsolute; numerical, numerical, numerical"
+  },
+  {
+   "id": "B79",
+   "bank": "Test bank",
+   "commit": "4e9f310",
+   "path": "stats/missing_value_stats_advanced",
+   "final": "fa94075",
+   "set": "other",
+   "inputs": [
+    "numerical",
+    "numerical",
+    "numerical",
+    "numerical",
+    "numerical",
+    "numerical",
+    "dropdown",
+    "dropdown",
+    "dropdown"
+   ],
+   "tests": [
+    "AlgEquiv",
+    "NumAbsolute"
+   ],
+   "covers": "AlgEquiv, NumAbsolute; numerical, numerical, numerical, numerical, numerical, numerical, dropdown, dropdown, dropdown"
+  },
+  {
+   "id": "B80",
+   "bank": "Test bank",
+   "commit": "708b182",
+   "path": "number-theory/linear_congruence_ax_b_mod_n",
+   "final": "c0533e8",
+   "set": "simple",
+   "inputs": [
+    "numerical"
+   ],
+   "tests": [
+    "AlgEquiv",
+    "EqualComAss"
+   ],
+   "covers": "AlgEquiv, EqualComAss; numerical"
+  },
+  {
+   "id": "B81",
+   "bank": "Linear Algebra STACK TEST",
+   "commit": "fd10c58",
+   "path": "linear-algebra/parametric_system_rouche_capelli",
+   "final": "9706343",
+   "set": "other",
+   "inputs": [
+    "algebraic",
+    "algebraic",
+    "algebraic",
+    "algebraic",
+    "radio",
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic, algebraic, algebraic, algebraic, radio, algebraic"
+  },
+  {
+   "id": "B82",
+   "bank": "SRM STACK question bank",
+   "commit": "94cdf9a",
+   "path": "hypothesis-tests/pizzas_ht",
+   "final": "b383910",
+   "set": "other",
+   "inputs": [
+    "numerical",
+    "algebraic",
+    "algebraic",
+    "numerical",
+    "radio",
+    "radio",
+    "radio"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; numerical, algebraic, algebraic, numerical, radio, radio, radio"
+  },
+  {
+   "id": "B83",
+   "bank": "SRM STACK question bank",
+   "commit": "2052e78",
+   "path": "confidence-intervals/one_mean_ci_bears",
+   "final": "0955133",
+   "set": "other",
+   "inputs": [
+    "numerical",
+    "numerical",
+    "numerical",
+    "numerical",
+    "radio",
+    "radio"
+   ],
+   "tests": [
+    "AlgEquiv",
+    "CasEqual"
+   ],
+   "covers": "AlgEquiv, CasEqual; numerical, numerical, numerical, numerical, radio, radio"
+  },
+  {
+   "id": "B84",
+   "bank": "SRM STACK question bank",
+   "commit": "8cbc761",
+   "path": "regression/corolla_price",
+   "final": "b087497",
+   "set": "other",
+   "inputs": [
+    "numerical",
+    "numerical",
+    "dropdown",
+    "numerical",
+    "numerical",
+    "numerical"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; numerical, numerical, dropdown, numerical, numerical, numerical"
+  },
+  {
+   "id": "B85",
+   "bank": "SRM STACK question bank",
+   "commit": "6712bc5",
+   "path": "sample-size/sample_size_mean1",
+   "final": "ccd475f",
+   "set": "other",
+   "inputs": [
+    "numerical",
+    "numerical",
+    "numerical",
+    "radio"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; numerical, numerical, numerical, radio"
+  },
+  {
+   "id": "B86",
+   "bank": "SRM STACK question bank",
+   "commit": "b121534",
+   "path": "two-proportions/ethiopian_farmers",
+   "final": "078cbbd",
+   "set": "other",
+   "inputs": [
+    "radio",
+    "algebraic",
+    "algebraic",
+    "radio",
+    "algebraic",
+    "radio",
+    "algebraic",
+    "algebraic",
+    "radio",
+    "algebraic",
+    "algebraic",
+    "radio"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; radio, algebraic, algebraic, radio, algebraic, radio, algebraic, algebraic, radio, algebraic, algebraic, radio"
+  },
+  {
+   "id": "B87",
+   "bank": "Ghana Additional Maths",
+   "commit": "ae2a571",
+   "path": "section01_sets_binomial/a1_2_read_venn",
+   "final": "1e37988",
+   "set": "other",
+   "inputs": [
+    "algebraic",
+    "algebraic",
+    "algebraic",
+    "algebraic",
+    "algebraic",
+    "algebraic",
+    "algebraic",
+    "algebraic",
+    "dropdown",
+    "algebraic",
+    "algebraic",
+    "dropdown",
+    "dropdown"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic, algebraic, algebraic, algebraic, algebraic, algebraic, algebraic, algebraic, dropdown, algebraic, algebraic, dropdown, dropdown"
+  },
+  {
+   "id": "B88",
+   "bank": "Ghana Additional Maths",
+   "commit": "5a69db1",
+   "path": "section01_sets_binomial/a3_7_identities",
+   "final": "cc29988",
+   "set": "other",
+   "inputs": [
+    "radio",
+    "radio",
+    "radio",
+    "radio",
+    "radio"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; radio, radio, radio, radio, radio"
+  },
+  {
+   "id": "B89",
+   "bank": "Ghana Additional Maths",
+   "commit": "42cf171",
+   "path": "section01_sets_binomial/a8_demorgan",
+   "final": "0a442c3",
+   "set": "other",
+   "inputs": [
+    "radio",
+    "radio",
+    "radio",
+    "radio",
+    "radio"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; radio, radio, radio, radio, radio"
+  },
+  {
+   "id": "B90",
+   "bank": "Ghana Additional Maths",
+   "commit": "007a11f",
+   "path": "section01_sets_binomial/a9_proof",
+   "final": "dfc803b",
+   "set": "other",
+   "inputs": [
+    "parsons",
+    "parsons"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; parsons, parsons"
+  },
+  {
+   "id": "B91",
+   "bank": "Ghana Additional Maths",
+   "commit": "fd26b63",
+   "path": "section01_sets_binomial/a10_shade",
+   "final": "5964a36",
+   "set": "other",
+   "inputs": [
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic"
+  },
+  {
+   "id": "B92",
+   "bank": "Ghana Additional Maths",
+   "commit": "a780415",
+   "path": "section01_sets_binomial/a11_list_sets",
+   "final": "e4db084",
+   "set": "other",
+   "inputs": [
+    "algebraic",
+    "algebraic",
+    "algebraic",
+    "algebraic",
+    "algebraic",
+    "algebraic",
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic, algebraic, algebraic, algebraic, algebraic, algebraic, algebraic"
+  }
+ ]
+}

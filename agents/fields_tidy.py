@@ -1,0 +1,137 @@
+"""
+The code tools on a whole fields text, the format the AI author writes
+(agents/author_fields.py), so the pipeline it builds in (ours) mends and
+checks what Small steps does, with no model (2026-11-03; Michele: "the
+improvements we make, put them in the other pipeline too, when it makes
+sense"; docs/small_steps_pipeline.md §7, step 8).
+
+WHAT IT DOES, block by block, leaving every other line as written:
+- QUESTIONVARIABLES and each PRT's FEEDBACKVARIABLES: tidy_maxima
+  (agents/maxima_tidy.py). Its mends go in; what it reports comes back as
+  problems for the free local retry.
+- QUESTIONTEXT, GENERALFEEDBACK and each node's TRUEFEEDBACK/FALSEFEEDBACK:
+  tidy_castext's mends (agents/castext_tidy.py): `<` in maths, `@q@`,
+  Markdown bold, and a value that can be negative in parentheses after a
+  times sign or a bracket. A feedback in another script than the question text is a
+  problem.
+- With tidy_maxima, the numcheck block first in QUESTIONVARIABLES when the
+  question calls real_number_p, equal_p ... and defines none
+  (agents/numcheck_block.py).
+
+WHAT IT DOESN'T: the mends tied to Small steps' row format (NEED, ADD,
+`name | expression | what`); the answer boxes' missing tags, since in ours a
+PRT is named freely (`prt1`), so `[[feedback:prt_ans1]]` would name nothing
+(bank sweep, 2026-11-03: 48 questions would have had one added); and the
+sign shown by a variable code defines,
+which would add a variable the author didn't write; ours' display check
+still reads every render for signs.
+"""
+
+import re
+
+from agents.castext_tidy import (language_problems, math_comparisons, names_that_can_be_negative,
+                                 parenthesised_negatives, plain_markup)
+from agents.maxima_tidy import tidy
+from agents.numcheck_block import with_numcheck
+
+_TOP = re.compile(r"^(QUESTIONTEXT|QUESTIONVARIABLES|GENERALFEEDBACK|QUESTIONNOTE|PENALTY|DEVIATIONS):\s*$"
+                  r"|^(INPUT|PRT|QTEST) \w+:\s*$")
+_NODE_LINE = re.compile(r"^(NODE \d+|DESCRIPTION|TEST|ANSWERTEST|SANS|TANS|TESTOPTIONS|QUIET|TRUESCORE|FALSESCORE|"
+                        r"TRUENEXT|FALSENEXT|TRUEPENALTY|FALSEPENALTY|TRUEFEEDBACK|FALSEFEEDBACK|TRUEANSWERNOTE|"
+                        r"FALSEANSWERNOTE|SCOREMODE|VALUE|AUTOSIMPLIFY|FEEDBACKSTYLE)\s*:")
+_FEEDBACK_LINE = re.compile(r"^((?:TRUE|FALSE)FEEDBACK:[ \t]*)(.*)$")
+
+
+def tidy_fields(fields_text: str, tools) -> tuple:
+    """(fields text, fixes, problems): the tools in `tools` ("tidy_maxima", "tidy_castext") on each block."""
+    tools = set(tools or ())
+    if not tools & {"tidy_maxima", "tidy_castext"} or not fields_text:
+        return fields_text, [], []
+    blocks = _blocks(fields_text)
+    question_text = next((body for header, body in blocks if header.startswith("QUESTIONTEXT")), "")
+    variables = next((body for header, body in blocks if header.startswith("QUESTIONVARIABLES")), "")
+    signed = names_that_can_be_negative(variables)
+    fixes, problems, out = [], [], []
+    for header, body in blocks:
+        if header.startswith("QUESTIONVARIABLES") and "tidy_maxima" in tools:
+            body = _maxima(body, "QUESTIONVARIABLES", fixes, problems)
+        elif header.startswith(("QUESTIONTEXT", "GENERALFEEDBACK")) and "tidy_castext" in tools:
+            body, more = _castext(body, signed)
+            fixes += [f"{header.rstrip(':')}: {fix}" for fix in more]
+            if header.startswith("GENERALFEEDBACK"):
+                problems += language_problems(body, question_text, "The worked solution")
+        elif header.startswith("PRT "):
+            body = _prt(header.split()[1].rstrip(":"), body, tools, question_text, signed, fixes, problems)
+        out.append((header, body))
+    if "tidy_maxima" in tools:
+        out = _numcheck_added(out, fixes)
+    text = "\n".join((f"{header}\n{body}" if header else body).rstrip("\n") for header, body in out)
+    return text + ("\n" if fields_text.endswith("\n") else ""), fixes, problems
+
+
+def _numcheck_added(blocks: list, fixes: list) -> list:
+    """The blocks with the numcheck block first in QUESTIONVARIABLES when the question calls its functions and defines none."""
+    prts = "\n".join(body for header, body in blocks if header.startswith("PRT "))
+    out = []
+    for header, body in blocks:
+        if header.startswith("QUESTIONVARIABLES"):
+            added = with_numcheck(body.strip("\n"), prts)
+            if added != body.strip("\n"):
+                fixes.append("QUESTIONVARIABLES: the numcheck block added, which the functions it calls "
+                             "(real_number_p, equal_p, ...) need")
+                body = added
+        out.append((header, body))
+    return out
+
+
+def _blocks(text: str) -> list:
+    """[(header line or "", body)] in order; joining them gives the text back."""
+    blocks, header, lines = [], "", []
+    for line in text.split("\n"):
+        if _TOP.match(line.strip()):
+            blocks.append((header, "\n".join(lines)))
+            header, lines = line, []
+        else:
+            lines.append(line)
+    blocks.append((header, "\n".join(lines)))
+    return [(h, b) for h, b in blocks if h or b.strip()]
+
+
+def _maxima(code: str, where: str, fixes: list, problems: list) -> str:
+    tidied = tidy(code, where)
+    fixes += tidied.fixes
+    problems += tidied.problems
+    return tidied.code if tidied.fixes else code
+
+
+def _castext(text: str, signed: set) -> tuple:
+    text, fixes = math_comparisons(text)
+    text, more = plain_markup(text)
+    fixes += more
+    text, more = parenthesised_negatives(text, signed)
+    return text, fixes + more
+
+
+def _prt(name: str, body: str, tools: set, question_text: str, signed: set, fixes: list, problems: list) -> str:
+    """A PRT block: its FEEDBACKVARIABLES through tidy_maxima, each node's feedback through tidy_castext."""
+    lines, out, i = body.split("\n"), [], 0
+    while i < len(lines):
+        line = lines[i]
+        if line.strip().startswith("FEEDBACKVARIABLES:") and "tidy_maxima" in tools:
+            first = line.split(":", 1)[1].strip()
+            code = [first] if first else []
+            i += 1
+            while i < len(lines) and not _NODE_LINE.match(lines[i].strip()):
+                code.append(lines[i])
+                i += 1
+            out += ["FEEDBACKVARIABLES:", _maxima("\n".join(code), f"PRT {name} FEEDBACKVARIABLES", fixes, problems)]
+            continue
+        feedback = _FEEDBACK_LINE.match(line.strip())
+        if feedback and "tidy_castext" in tools:
+            html, more = _castext(feedback.group(2), signed)
+            fixes += [f"PRT {name}: {fix}" for fix in more]
+            problems += language_problems(html, question_text, f"PRT {name}'s feedback")
+            line = feedback.group(1) + html
+        out.append(line)
+        i += 1
+    return "\n".join(out)

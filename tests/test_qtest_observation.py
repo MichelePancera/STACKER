@@ -136,6 +136,61 @@ def test_a_prt_reading_a_notes_box_need_not_give_full_marks():
     assert _prts_answered_by_model(model) == ["prt_ans1"]
 
 
+def test_a_prt_that_reads_no_input_must_still_give_the_model_answers_full_marks():
+    """The planner bench, 2026-11-06 (B58): a node comparing a question variable built from ans3 scored 0, and passed."""
+    from agents.qtest_observation import _prts_answered_by_model
+    from agents.question_model import parse_question_xml
+    fields = FIELDS_FORMAT_EXAMPLE.replace(
+        "QTEST 1:", "PRT prt_flag:\nNODE 0:\nSANS: cflag\nTANS: true\nTRUESCORE: 1\nFALSESCORE: 0\n\nQTEST 1:").replace(
+        "b: rand(10)+1;", "b: rand(10)+1;\ncflag: is(ans1 = ta1);").replace(
+        "[[feedback:prt_ans1]]", "[[feedback:prt_ans1]] [[feedback:prt_flag]]")
+    model = parse_question_xml(apply_fields_to_xml("", fields, "Q"))
+    assert set(_prts_answered_by_model(model)) == {"prt_ans1", "prt_flag"}
+
+
+# === Found by the planner bench, 2026-11-06 ===================================
+
+_MAYBE_BLANK = FIELDS_FORMAT_EXAMPLE.replace("b: rand(10)+1;", 'b: rand(10)+1;\nhint: "";')
+
+
+def test_a_model_answer_that_can_be_the_empty_string_is_typed_as_a_blank_box():
+    """B6 on Haiku: "" was typed as two quote marks, so a PRT comparing with "" passed and a real blank scored 0."""
+    assert attempts(XML)[0].inputs == [("ans1", "ta1")], 'no "" in the question variables: typed as it is'
+    typed = attempts(apply_fields_to_xml("", _MAYBE_BLANK, "Q"))[0].inputs
+    assert typed == [("ans1", 'if is((ta1) = "") then EMPTYANSWER else ta1')]
+
+
+class _BlankModelEngine(_Engine):
+    """The model answer is the empty string: typed as a blank box, it reaches the PRT as EMPTYANSWER and scores 0."""
+
+    def test(self, xml):
+        reply, error = super().test(xml)
+        for seed in reply["results"].values():
+            for case in seed["outcomes"].values():
+                if "EMPTYANSWER" in case["inputs"]["ans1"]["inputentered"]:
+                    case["inputs"]["ans1"]["inputentered"] = "EMPTYANSWER"
+                    case["outcomes"]["prt_ans1"] = {"score": 0.0, "penalty": 0, "answernote": "prt_ans1-1-F"}
+        return reply, error
+
+
+def test_a_blank_box_that_misses_full_marks_is_told_about_emptyanswer():
+    observation = observe_qtests(apply_fields_to_xml("", _MAYBE_BLANK, "Q"), _BlankModelEngine())
+    assert observation.problems and 'reaches the PRT as EMPTYANSWER, never as ""' in observation.problems[0]
+    assert "EMPTYANSWER" not in " ".join(observe_qtests(XML, _Engine(model_misses=True)).problems)
+
+
+def test_the_model_answers_are_tried_even_when_a_case_of_the_author_s_submits_them():
+    """B58 on Sonnet, read again on its final file: the author's own case had made the full-marks check skip them."""
+    xml = apply_fields_to_xml("", FIELDS_FORMAT_EXAMPLE.replace("INPUT ans1: b+2*a*x", "INPUT ans1: ta1\nEXPECT prt_ans1: F"),
+                              "Q")
+    first = attempts(xml)[0]
+    assert first.label == "the model answers" and not first.keep
+    assert observe_qtests(xml, _Engine(model_misses=True)).problems[0].startswith("The model answers don't get full marks")
+    observation = observe_qtests(xml, _Engine())
+    assert observation.problems == [] and "(already a test case)" in observation.table
+    assert "the model answers" not in observation.kept, "not kept twice"
+
+
 class _SilentEngine(_Engine):
     """A runtime error in the question: STACK reports the case with no input and no PRT at all."""
 
@@ -186,8 +241,33 @@ def test_a_choice_input_gets_two_wrong_options_tried():
 
 def test_a_checkbox_gets_a_right_option_left_out_and_a_wrong_one_added():
     tried = {a.label: a.inputs[0][1] for a in attempts(_as_type("checkbox"))}
-    assert tried["ans1: a right option left out"] == "rest(mcq_correct(ta1))"
+    # With one right option, leaving it out would be a blank answer: a wrong option instead (2026-11-02).
+    assert tried["ans1: a right option left out (a wrong one instead, when only one is right)"] == (
+        "if length(mcq_correct(ta1)) > 1 then rest(mcq_correct(ta1)) else [first(mcq_incorrect(ta1))]")
     assert tried["ans1: a wrong option added"] == "append(mcq_correct(ta1), [first(mcq_incorrect(ta1))])"
+
+
+class _BlankEngine(_Engine):
+    """Enters the `0` probe as a blank answer, as a checkbox's empty list of options arrives."""
+
+    def test(self, xml):
+        reply, error = super().test(xml)
+        for seed in reply["results"].values():
+            for case in seed["outcomes"].values():
+                if case["inputs"]["ans1"]["inputentered"] == "0":
+                    case["inputs"]["ans1"]["inputentered"] = ""
+                    case["outcomes"] = {}
+        return reply, error
+
+
+def test_an_answer_entered_blank_everywhere_is_not_kept_as_a_test_case():
+    """2026-11-02, local STACK: a kept blank case failed every variant ("Empty question tests are not permitted!")."""
+    observation = observe_qtests(XML, _BlankEngine())
+
+    assert observation.observed and observation.problems == []
+    assert "ans1: 0" not in observation.kept
+    assert "ans1: 0: ans1 = (blank): every answer blank, not kept" in observation.table
+    assert "<value>CT:{#0#}</value>" not in observation.xml
 
 
 def test_a_parsons_answer_gets_its_last_two_blocks_swapped_without_local_variables():

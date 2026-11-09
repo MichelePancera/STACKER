@@ -670,3 +670,36 @@ def test_a_round_lost_to_local_problems_does_not_call_the_retriever():
 
     assert result.succeeded is True
     assert refreshed == []
+
+
+def test_ours_code_tools_mend_a_new_questions_fields_and_leave_an_edit_alone():
+    """2026-11-03 (agents/fields_tidy.py): a note in the Maxima becomes a comment, before the STACK API."""
+    noted = FIELDS_FORMAT_EXAMPLE.replace("QUESTIONVARIABLES:\n", "QUESTIONVARIABLES:\nThe values are drawn below.\n", 1)
+    assert noted != FIELDS_FORMAT_EXAMPLE
+
+    class FakeBackend:
+        def generate(self, **kwargs):
+            return FakeResponse(text=noted, agent_label="author")
+
+    stack_api_client = _RecordingStackApiClient()
+    result = propose_and_validate_question(
+        FakeBackend(), "topic", "", "write it", "Sample Question", stack_api_client=stack_api_client,
+        code_tools=("tidy_maxima", "tidy_castext"),
+    )
+    assert result.succeeded and stack_api_client.calls == 1
+    assert "/* The values are drawn below. */" in result.final_fields
+
+    from agents.fields_tidy import tidy_fields
+    import agents.authoring_loop as loop
+    seen = []
+    original = loop.tidy_fields
+    loop.tidy_fields = lambda fields, tools: (seen.append(tuple(tools)), original(fields, tools))[1]
+    try:
+        propose_and_validate_question(
+            FakeBackend(), "topic", FIELDS_FORMAT_EXAMPLE, "change it", "Sample Question",
+            stack_api_client=_RecordingStackApiClient(), code_tools=("tidy_maxima",),
+        )
+    finally:
+        loop.tidy_fields = original
+    assert seen and all(tools == () for tools in seen), "an edit keeps what nobody asked to change"
+    assert tidy_fields is original

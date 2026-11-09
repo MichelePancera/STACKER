@@ -54,6 +54,8 @@ moodle_exports/
 materials_private/
 my_rules.md
 my_agents/
+# A person's own pipelines (agents/pipelines.py), like their own copies of the agents' parts
+my_pipelines/
 my_reference/
 my_rules_by_bank/
 rules_order.json
@@ -83,5 +85,9 @@ packaging/build/
 # The desktop shell's Electron (desktop/, `npm install` there)
 desktop/node_modules/
 
+# Golden step examples, built locally from the banks (tools/build_golden_steps.py): bank content, not code.
+reference/examples/golden_steps.json
+# The examples catalog, built locally from STACK's library (tools/build_examples_catalog.py): its content, not code.
+reference/examples/examples_catalog.json
 # The built help site (python tools/build_docs.py); its source is documentation/docs/.
 documentation/site/

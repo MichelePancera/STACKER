@@ -1,0 +1,40 @@
+# The pipelines
+
+Which assistants run, and how the work passes between them (Michele,
+2026-11-02: from now on there are several pipelines, some ours, shipped
+with the app as defaults, and some a person makes).
+
+- `<name>/pipeline.json`: one pipeline. Ours are here; a person's own are in
+  their `my_pipelines/<name>/pipeline.json` (the project's `my_pipelines/`,
+  untracked, or `MY_PIPELINES_DIR`; in the desktop app, their data folder),
+  read the same way. A person's pipeline can't take the name of one of ours.
+- The one in use is `PIPELINE` in `.env` or `settings.env` (`standard` when
+  unset); `tools/author_bench.py --pipeline` picks one for a bench run.
+
+A pipeline file says:
+
+| Key | What |
+|---|---|
+| `title`, `description` | what the app calls it, and what it does, in plain words |
+| `agents` | the assistants it uses, each a folder of `definitions/agents/` |
+| `tools` | the code tools it turns on (optional; none when left out): code that mends or checks what an agent wrote, with no model. They belong to no pipeline (Michele, 2026-11-02); a pipeline can turn on only those its block calls. The list: `agents/code_tools.py` |
+| `build` | how a question is built from a locked plan: `block` names a block of code with a stated contract, the rest are that block's settings |
+
+The blocks (code: `agents/pipelines.py`, `BUILD_BLOCKS`):
+
+- `author`: the AI author writes the whole question (`agents/retrieved_authoring.py`),
+  from the lines the docs finder and readers quote with the `docs_reader` tool
+  on, or from the sheets the Reference picker chooses with it off. No settings.
+- `small_steps`: the Maxima author, the text author, the blind solver and the
+  diagnostician, with code between them (`agents/small_steps.py`, design in
+  `docs/small_steps_pipeline.md`). Settings: `core_rounds` and `check_rounds`
+  (how many times each loop may go round), `input_types` (the answer boxes it
+  builds), `otherwise` (the block that builds what it can't: an edit to a
+  question already in the bank, another kind of answer box), `format_retries`
+  (how many times a reply that doesn't read is sent back, free; 1 when unset),
+  `core_candidates` (how many cores the Maxima author is asked for at once, the first
+  the engine accepts on its own kept; 1 when unset).
+  Calls the code tool `tidy_maxima`.
+
+A pipeline only wires blocks and assistants that exist: a person's own code
+never runs from a pipeline file (plan §5.2).

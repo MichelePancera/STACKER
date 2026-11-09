@@ -205,7 +205,10 @@ def _without_value_braces(maths: str) -> str:
 def _as_text(rendered: str) -> str:
     """HTML to plain text, the LaTeX left as written but for the braces around inserted values."""
     text = re.sub(r"<\s*(br|/p|/li|/div|/h\d|/tr)\b[^>]*>", "\n", rendered or "", flags=re.I)
-    text = re.sub(r"<[^>]+>", "", text)
+    # Real tags only, as a browser reads them: `<` then a letter or `/`. `x<0` in the maths is text, and the
+    # old `<[^>]+>` ate it up to the next `>`, so a reader saw `\begin{cases} 1 & x` cut off (GLM-5.3 Flash
+    # loops, 2026-11-03, B46: a core and a text round each time, for a question that was fine).
+    text = re.sub(r"<!--.*?-->|</?[A-Za-z][^<>]*>", "", text, flags=re.S)
     text = html.unescape(text)
     text = _MATHS_SPAN.sub(lambda span: _without_value_braces(span.group(0)), text)
     return "\n".join(line.strip() for line in text.splitlines() if line.strip())

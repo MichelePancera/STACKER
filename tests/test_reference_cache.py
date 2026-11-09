@@ -280,3 +280,11 @@ def test_the_planner_still_reads_the_plan_in_its_history():
 
     assert _PLAN in cache.preamble()
 
+
+
+def test_with_the_reference_desk_no_page_goes_to_the_author_whole():
+    """2026-11-04: with the docs_reader tool on, the documentation comes quoted; the facts and history stay."""
+    cache = ReferenceCache(key_facts=["a settled fact"], recommended_paths=["stack-docs/Authoring/Inclusions.md"])
+    assert "Inclusions" in cache.preamble()
+    quiet = cache.preamble(documents=False)
+    assert "a settled fact" in quiet and "Inclusions" not in quiet

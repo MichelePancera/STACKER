@@ -1099,6 +1099,7 @@ def _isolate(folder: str, banks: list):
     os.environ["MY_RULES_FILE"] = os.path.join(folder, "my_rules.md")
     # And their own copies of the assistants' instructions (agents/definitions.py).
     os.environ["MY_AGENTS_DIR"] = os.path.join(folder, "my_agents")
+    os.environ["MY_PIPELINES_DIR"] = os.path.join(folder, "my_pipelines")
     os.environ["MY_REFERENCE_DIR"] = os.path.join(folder, "my_reference")
     os.environ["ISSUE_IMAGES_DIR"] = os.path.join(folder, "issue_images")
     return new_sitting_session

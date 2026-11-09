@@ -1,0 +1,13 @@
+{
+  "title": "Blind solver",
+  "role": "solves the first variant from what a student sees, to check the model answer before the rest is built (Small steps)",
+  "order": 11,
+  "default": {"model": "claude-haiku-5-5", "effort": "low"},
+  "xai_only": {"model": "grok-4.20-0309-non-reasoning", "effort": "low"},
+  "can_switch_off": true,
+  "off_means": "nobody checks the model answer before the grading is built; the students still try the draft",
+  "placeholders": {},
+  "hands_to": [
+    {"to": "maxima", "what": "its answer, when it disagrees with the model answer"}
+  ]
+}

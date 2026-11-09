@@ -22,7 +22,8 @@ def _planner(client):
 
 def test_the_page_lists_every_assistant_part_by_part(tmp_path, bank):
     agents = _client(tmp_path, bank).get("/api/agents").json()["agents"]
-    assert [a["agent"] for a in agents] == ["concierge", "orchestrator", "planner", "retriever", "author", "breaker", "student"]
+    assert [a["agent"] for a in agents] == ["concierge", "orchestrator", "planner", "retriever", "author", "breaker", "student",
+                                           "variants", "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader"]
     planner = next(a for a in agents if a["agent"] == "planner")
     assert planner["name"] == "Planner" and planner["placeholders"] == {"cheat_sheet_list": "the names of the STACK reference sheets"}
     # The parts are the files, in order, with the app's own text; nobody has a copy yet.
@@ -34,6 +35,27 @@ def test_the_page_lists_every_assistant_part_by_part(tmp_path, bank):
     # The Pipeline page's boxes and arrows (agent.json, 2026-10-23).
     assert author["can_switch_off"] and author["off_means"] and not planner["can_switch_off"]
     assert {"to": "breaker", "what": "a draft that passes STACK"} in author["hands_to"]
+
+
+def test_the_pipeline_page_shows_the_pipeline_in_use(tmp_path, bank, monkeypatch):
+    """Several pipelines (agents/pipelines.py, 2026-11-02): ours by default, with exactly its own boxes and arrows."""
+    reply = _client(tmp_path, bank).get("/api/agents").json()["pipeline"]
+    assert reply["name"] == "standard" and reply["problem"] == ""
+    assert reply["agents"] == ["concierge", "orchestrator", "planner", "retriever", "docs_finder", "docs_reader", "author",
+                               "breaker", "student"]
+    assert {"from": "planner", "to": "retriever", "what": "the approved plan, and each new round"} in reply["arrows"]
+    # The reference desk, ours' default since the measure of 2026-11-04 (the Retriever stays for docs_reader off).
+    assert {("planner", "docs_finder"), ("docs_reader", "author")} <= {(a["from"], a["to"]) for a in reply["arrows"]}
+    assert not any("maxima" in (arrow["from"], arrow["to"]) for arrow in reply["arrows"])
+
+    monkeypatch.setenv("PIPELINE", "small_steps")
+    reply = _client(tmp_path, bank).get("/api/agents").json()["pipeline"]
+    assert reply["title"] == "Small steps" and "maxima" in reply["agents"]
+    assert {"from": "planner", "to": "maxima", "what": "the approved plan, and each new round"} in reply["arrows"]
+
+    monkeypatch.setenv("PIPELINE", "nonesuch")
+    reply = _client(tmp_path, bank).get("/api/agents").json()["pipeline"]
+    assert reply["name"] == "standard" and "no pipeline called 'nonesuch'" in reply["problem"]
 
 
 def test_my_copy_of_a_part_is_kept_and_the_assistant_reads_it(tmp_path, bank):

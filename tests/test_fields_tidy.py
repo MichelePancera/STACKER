@@ -1,0 +1,74 @@
+"""
+agents/fields_tidy.py: the code tools on the fields text the AI author writes, so ours mends and checks
+what Small steps does (2026-11-03). The bank sweep of that day (155 questions) is the guard against
+false alarms: on finished questions it reports nothing and mends only `<` in maths and comments.
+"""
+
+from agents.fields_tidy import tidy_fields
+
+FIELDS = """QUESTIONTEXT:
+<p>Find \\(x\\) with \\(x ≠ {@a@}\\) and \\(-\\pi < \\theta\\), in **radians**, up to \\(@b@\\).</p>
+<p>[[input:ans1]] [[validation:ans1]]</p>
+
+QUESTIONVARIABLES:
+a: rand(5)+1;
+b: if a == 2 then 3 else 4;
+The value b depends on a.
+
+GENERALFEEDBACK:
+<p>So the answer is {@a@}.</p>
+
+INPUT ans1:
+TYPE: algebraic
+TANS: a
+
+PRT prt1:
+FEEDBACKVARIABLES:
+ok: is(ans1 ≠ a);
+NODE 0:
+TEST: AlgEquiv
+SANS: ans1
+TANS: a
+TRUESCORE: 1
+FALSEFEEDBACK: <p>Check **the sign**.</p>
+"""
+
+
+def test_the_tools_mend_each_block_of_the_fields_and_leave_the_rest():
+    text, fixes, problems = tidy_fields(FIELDS, ["tidy_maxima", "tidy_castext"])
+
+    assert problems == []
+    assert "b: if a = 2 then 3 else 4;" in text and "/* The value b depends on a. */" in text
+    assert "ok: is(ans1 # a);" in text
+    assert "in <b>radians</b>, up to \\({@b@}\\)" in text and "-\\pi \\lt" in text and "< \\theta" not in text
+    assert "FALSEFEEDBACK: <p>Check <b>the sign</b>.</p>" in text
+    assert "[[input:ans1]] [[validation:ans1]]</p>" in text, "no tag is added: a PRT is named freely in ours"
+    assert "INPUT ans1:\nTYPE: algebraic\nTANS: a" in text and "NODE 0:\nTEST: AlgEquiv" in text
+    assert any(fix.startswith("QUESTIONVARIABLES: `==` became `=`") for fix in fixes)
+
+
+def test_what_has_no_one_reading_comes_back_as_a_problem():
+    prose = FIELDS.replace("b: if a == 2 then 3 else 4;", "b: 2*a the double;")
+    chinese = prose.replace("<p>So the answer is {@a@}.</p>", "<p>所以 {@a@}</p>")
+    _, _, problems = tidy_fields(chinese, ["tidy_maxima", "tidy_castext"])
+
+    assert any("`b: 2*a the double` reads as prose" in p for p in problems)
+    assert any(p.startswith("The worked solution is written in Chinese, Japanese or Korean script") for p in problems)
+
+
+def test_with_no_tool_on_nothing_changes():
+    assert tidy_fields(FIELDS, []) == (FIELDS, [], [])
+    text, _, _ = tidy_fields(FIELDS, ["tidy_castext"])
+    assert "a == 2" in text, "tidy_maxima off: the Maxima as written"
+
+
+def test_ours_gets_the_numcheck_block_its_grading_calls_and_a_question_defining_its_own_keeps_it():
+    """Loop 15, 2026-11-03: `real_number_p` called as the sheet says, the block left out (agents/numcheck_block.py)."""
+    calls = FIELDS.replace("ok: is(ans1 ≠ a);", "ok: real_number_p(ans1) and equal_p(ans1, a);")
+    text, fixes, problems = tidy_fields(calls, ["tidy_maxima"])
+    variables = text.split("QUESTIONVARIABLES:\n", 1)[1]
+    assert variables.startswith("/* @forbidwords") and variables.index("equal_p(nc_x, nc_y) :=") < variables.index("a: rand(5)+1;")
+    assert any("the numcheck block added" in fix for fix in fixes)
+    own = calls.replace("a: rand(5)+1;", "real_number_p(t) := numberp(t);\nequal_p(s, t) := is(s = t);\na: rand(5)+1;")
+    assert "nc_" not in tidy_fields(own, ["tidy_maxima"])[0]
+    assert "nc_" not in tidy_fields(calls, ["tidy_castext"])[0], "the block comes with tidy_maxima only"

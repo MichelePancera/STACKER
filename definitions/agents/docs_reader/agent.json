@@ -1,0 +1,13 @@
+{
+  "title": "Docs reader",
+  "role": "reads one part of STACK's documentation or of a solved example and copies out the lines a step needs, checked by code to be there",
+  "order": 14,
+  "default": {"model": "claude-haiku-5-5", "effort": "low"},
+  "xai_only": {"model": "grok-4.20-0309-non-reasoning", "effort": "low"},
+  "can_switch_off": false,
+  "placeholders": {},
+  "hands_to": [
+    {"to": "maxima", "what": "the lines of STACK's documentation the step needs"},
+    {"to": "writer", "what": "the lines of STACK's documentation the step needs"}
+  ]
+}

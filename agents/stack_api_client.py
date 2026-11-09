@@ -362,11 +362,25 @@ MAX_CHECKS_PER_CALL = 20
 TEST_CALLS_AT_ONCE = 4
 TEST_TIMEOUT_SECONDS = 60
 
+# ONE SEED PER CALL FOR A MATRIX INPUT (held-out measure 3, 2026-11-03, B74).
+# A matrix input takes its grid from the first seed /test runs and keeps it
+# for every other seed of the same call: with `n: rand([2,3])`, every 2x2
+# variant after a 3x3 one read as "Invalid ... question mark characters",
+# the model answer too, while each seed alone passed (checked on the local
+# STACK-API). A student in Moodle gets one variant at a time, so the
+# question was fine and our check was wrong. Choice inputs don't show it.
+_MATRIX_INPUT = re.compile(r"<input>(?:(?!</input>).)*?<type>\s*matrix\s*</type>", re.S)
+
 
 def _seed_groups(xml: str) -> list:
-    """The deployed seeds in groups of at most MAX_CHECKS_PER_CALL checks; one group (all seeds) when it fits in one call."""
+    """
+    The deployed seeds in groups of at most MAX_CHECKS_PER_CALL checks; one group (all seeds) when it fits in
+    one call. With a matrix input, one seed per group (see ONE SEED PER CALL above).
+    """
     seeds = _DEPLOYED_SEED.findall(xml)
     cases = max(len(_QTEST_BLOCK.findall(xml)), 1)
+    if len(seeds) > 1 and _MATRIX_INPUT.search(xml):
+        return [[seed] for seed in seeds]
     if len(seeds) <= 1 or len(seeds) * cases <= MAX_CHECKS_PER_CALL:
         return [seeds]
     per_call = max(MAX_CHECKS_PER_CALL // cases, 1)
@@ -401,6 +415,28 @@ def qtest_descriptions(xml: str) -> dict:
         words = _CDATA.sub(lambda m: m.group(1), text.group(1)) if text else ""
         words = re.sub(r"<[^>]+>", " ", words)
         found[number.group(1).strip()] = " ".join(words.split())
+    return found
+
+
+def branch_feedback(test_data: Optional[dict], xml: str) -> dict:
+    """
+    {seed: [(label, html)]}: what each PRT showed after each test case, as /test rendered it, so the display
+    check reads every feedback branch the tests reach, not only the question and the solution (STACK's own
+    review list, maths/moodle-qtype_stack issue 1925: "every reachable feedback branch"; 2026-11-03 night).
+    A test of a named mistake is labelled by the mistake (`the feedback m1_1 of prt_ans1`).
+    """
+    named = qtest_descriptions(xml)
+    found = {}
+    for seed, result in _as_dict((test_data or {}).get("results", {})).items():
+        for case, outcome in _as_dict(_as_dict(result).get("outcomes", {})).items():
+            for prt, prt_outcome in _as_dict(_as_dict(outcome).get("outcomes", {})).items():
+                html = str(_as_dict(prt_outcome).get("feedback") or "")
+                if not html.strip():
+                    continue
+                mistake = re.match(r"The mistake (\w+)", named.get(str(case), ""))
+                label = (f"the feedback {mistake.group(1)} of {prt}" if mistake
+                         else f"the feedback of {prt} after test case {case}")
+                found.setdefault(str(seed), []).append((label, html))
     return found
 
 
@@ -895,7 +931,8 @@ class StackApiClient:
         # are local and four at a time; the one above is reused.
         if not any_blocking:
             problems = display_problems(xml, self, _DEPLOYED_SEED.findall(xml) or ["1"],
-                                        render_data if rendered_seed else None, rendered_seed)
+                                        render_data if rendered_seed else None, rendered_seed,
+                                        feedback=branch_feedback(test_data, xml))
             if problems:
                 any_blocking = True
                 messages.extend(problems)

@@ -100,9 +100,32 @@ READ_REFERENCE_FILE_TOOL = {
 }
 
 
-def _execute_tool(tool_name: str, tool_input: dict, bank_root: Optional[str] = None) -> str:
+# With the docs_reader tool on (agents/docs_reader.py, 2026-11-04): the Author asks the reference desk in
+# place of opening files, as Small steps' authors write an ASK line. The same desk, the same answers.
+ASK_DOCS_TOOL = {
+    "name": "ask_docs",
+    "description": (
+        "Ask about STACK in plain words (\"how do I show a part only after the student picks an "
+        "option?\"); the answer is lines quoted from STACK's documentation."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {"question": {"type": "string", "description": "What you need to know, in one sentence."}},
+        "required": ["question"],
+    },
+}
+# What the Author is told with the docs reader on (Michele approved it, 2026-11-04), in the task, since its
+# instructions' Reference part still describes read_reference_file.
+ASK_DOCS_OFFER = ("STACK's documentation in this build: what this question needs comes quoted with these "
+                  "instructions; for anything else call `ask_docs` with your question, and the answer comes back "
+                  "quoted. `read_reference_file` isn't part of this build.")
+
+
+def _execute_tool(tool_name: str, tool_input: dict, bank_root: Optional[str] = None, ask_docs=None) -> str:
     """Called by the backend whenever the Author agent uses a tool."""
-    if tool_name == "read_reference_file":
+    if tool_name == "ask_docs" and ask_docs is not None:
+        return ask_docs(str(tool_input.get("question", "")))
+    if tool_name == "read_reference_file" and ask_docs is None:
         return read_on_demand_file(tool_input["path"])
     if tool_name == "read_issue":
         return execute_read_issue_tool(tool_input, bank_root=bank_root)
@@ -129,6 +152,17 @@ def _tool_executor(bank_root: Optional[str] = None):
     _execute_tool left bank_root at its default of None.
     """
     return functools.partial(_execute_tool, bank_root=bank_root)
+
+
+def author_tools(bank_root: Optional[str] = None, ask_docs=None) -> tuple:
+    """
+    (tools, executor) for one Author call: AUTHOR_TOOLS as always, or with `ask_docs` (the reference
+    desk's answer, agents/docs_reader.py) the ask_docs tool in read_reference_file's place.
+    """
+    if ask_docs is None:
+        return AUTHOR_TOOLS, _tool_executor(bank_root)
+    tools = [ASK_DOCS_TOOL] + [tool for tool in AUTHOR_TOOLS if tool is not READ_REFERENCE_FILE_TOOL]
+    return tools, functools.partial(_execute_tool, bank_root=bank_root, ask_docs=ask_docs)
 
 
 def extract_fetched_paths(tool_calls_detail: Optional[list]) -> list:

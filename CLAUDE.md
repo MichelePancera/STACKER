@@ -23,6 +23,9 @@ in the log; each rule names the entry.
   Read it before mapping the code again; update it when the pipeline changes.
 - `docs/live_test_checklist.md`: what each live test should run, check and
   record.
+- `definitions/pipelines/`: the pipelines, ours (`standard`, the default, and
+  `small_steps`); a person's own in `my_pipelines/`. The one in use is
+  `PIPELINE` (`agents/pipelines.py`). Changing ours is changing `standard`.
 - `documentation/`: the app's documentation for the people using it (issue
   #47), laid out as Open App Builder's: `mkdocs.yml` (the menu), `docs/` (a
   page per app page as `docs/pages/<id>.md`, tasks, concepts, a glossary made

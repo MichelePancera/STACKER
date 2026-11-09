@@ -1,0 +1,18 @@
+{
+  "title": "Text author",
+  "role": "writes what the student reads: the question text, the feedback and the worked solution, showing only the Maxima author's variables (Small steps)",
+  "order": 10,
+  "default": {"model": "claude-haiku-5-5", "effort": "low"},
+  "xai_only": {"model": "grok-4.20-0309-non-reasoning", "effort": "low"},
+  "can_switch_off": false,
+  "placeholders": {},
+  "hands_to": [
+    {"to": "maxima", "what": "the variables the text needs"},
+    {"to": "variants", "what": "what it found on the drawn values, with the variants designer on"},
+    {"to": "diagnostician", "what": "the assembled draft, when STACK refuses it and the code can't tell whose the problem is"},
+    {"to": "breaker", "what": "a draft that passes STACK"},
+    {"to": "student", "what": "a draft that passes STACK"},
+    {"to": "planner", "what": "the build, for the review"},
+    {"to": "docs_finder", "what": "a question about STACK's documentation (ASK), with the docs reader on"}
+  ]
+}

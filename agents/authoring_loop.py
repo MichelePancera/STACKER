@@ -101,15 +101,18 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional
 
 from agents.answer_probes import unseen_mark_problems
+from agents.answers_too_early import answers_too_early_problems
 from agents.api_check_log import log_check
 from agents.author_fields import parse_author_fields
 from agents.author_scope_check import check_author_scope
 from agents.backend import AgentBackend
 from agents.call_arity import argument_count_problems
+from agents.fields_tidy import tidy_fields
 from agents.edit_apply import apply_edits, describe_apply_failures
 from agents.forbidden_names import fix_forbidden_names, forbidden_name_problems
 from agents.integration_constant import integration_constant_problems
 from agents.materials import names_line
+from agents.matrix_feedback import repeated_matrix_feedback_problems
 from agents.silent_marks import silent_mark_problems
 from agents.progress_log import emit
 from agents.qtest_observation import observe_qtests
@@ -263,6 +266,8 @@ def propose_and_validate_question(
     retry_feedback: Optional[str] = None,
     reference_text: str = "",
     refresh_references: Optional[Callable[[str, str], str]] = None,
+    code_tools: tuple = (),
+    ask_docs: Optional[Callable[[str], str]] = None,
 ) -> AuthoringResult:
     """
     Propose a change implementing `instruction` against `existing_fields`
@@ -305,6 +310,10 @@ def propose_and_validate_question(
     as `refresh_references(fields_that_just_failed, why_it_failed)` and
     returns the replacement reference text; omit it to keep round 1's
     sheets for every round.
+
+    `ask_docs` — the reference desk's answer, with the docs_reader tool on
+    (agents/docs_reader.py): the Author asks it in read_reference_file's place,
+    and no file already read is pasted whole.
     """
     if stack_api_client is None:
         stack_api_client = StackApiClient()
@@ -380,10 +389,12 @@ def propose_and_validate_question(
                 # already read (reference_cache.preamble's pasted_sheets).
                 already_fetched=_join_reference_sections(
                     reference_text, reference_cache.preamble(
-                        plan_shown_elsewhere=topic, pasted_sheets=pasted_sheet_paths(reference_text)),
+                        plan_shown_elsewhere=topic, pasted_sheets=pasted_sheet_paths(reference_text),
+                        documents=ask_docs is None),
                     materials_line,
                 ),
                 bank_root=bank_root,
+                ask_docs=ask_docs,
             )
             reference_cache.record(response)
             try:
@@ -446,6 +457,12 @@ def propose_and_validate_question(
             # A way through a PRT that loses marks with no hint, unless the
             # plan allows it (agents/silent_marks.py).
             problems += silent_mark_problems(candidate_fields, existing_fields, topic)
+            # A wrong matrix underlined by more than one node, each against its own
+            # matrix (agents/matrix_feedback.py).
+            problems += repeated_matrix_feedback_problems(candidate_fields, existing_fields)
+            # A student's answer read in the question variables, where it doesn't
+            # exist yet (agents/answers_too_early.py).
+            problems += answers_too_early_problems(candidate_fields, existing_fields)
             # The fields are mapped onto the question's existing XML
             # (agents/question_fields_bridge.py), so an edit keeps what it
             # doesn't change. Fields that parse can still fail here: a PRT
@@ -478,8 +495,21 @@ def propose_and_validate_question(
                 emit("pipeline", "name_fixed", fix)
                 if fix not in name_fixes:
                     name_fixes.append(fix)
+            # The code tools the pipeline turns on (agents/code_tools.py, agents/fields_tidy.py): what has
+            # one reading mended in the fields, what hasn't asked again here, free (2026-11-03). On a new
+            # question only: on an edit they would change what nobody asked to change (the bank sweep of
+            # that day: parentheses in 10 finished questions).
+            tools_now = code_tools if not (existing_fields or "").strip() else ()
+            candidate_fields, tidied, tidy_problems = tidy_fields(candidate_fields, tools_now)
+            for fix in tidied:
+                note = f"Code tidied the fields: {fix}"
+                emit("pipeline", "tidied", note)
+                if note not in name_fixes:
+                    name_fixes.append(note)
+            fixes = fixes + tidied
             emit("pipeline", "assembling", "checking the fields and assembling them into XML...")
             xml, problems = _check_locally(candidate_fields)
+            problems = tidy_problems + problems
             if problems:
                 problem_text = "\n".join(f"- {p}" for p in problems)
                 emit("author", "invalid_fields", f"not a usable question yet:\n{problem_text}")

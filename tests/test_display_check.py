@@ -54,10 +54,82 @@ def test_every_variant_is_rendered_and_the_first_bad_one_is_named():
 
     assert sorted(client.rendered) == ["2", "3"]  # seed 1's render is reused
     assert problems[0] == "Variant 2, question text: a sign written twice: `x - -2`."
-    assert problems[-1].startswith("Compute such an expression in Maxima")
+    assert problems[-1].startswith("Write the calculation inside the braces")
 
 
 def test_nothing_to_say_when_every_variant_reads_well():
     client = _FakeClient()
     xml = "<question type=\"stack\"><deployedseed>1</deployedseed></question>"
     assert display_problems(xml, client, ["1"]) == []
+
+
+def test_what_a_student_would_read_as_typed_is_found():
+    """GLM-5.3 Flash, 2026-11-03: questions that passed every check showed these (B19, B9, B18, B7)."""
+    assert text_problems(r"<p>\(\int_{-2}^{\,@q_disp@} f\)</p>") == [r"a value that never printed: `\int_-2^ @q_disp@ f`"]
+    assert text_problems("<p>so theta = %pi - theta0</p>") == ["Maxima as typed: `so theta = %pi - theta0`"]
+    assert text_problems("<p>Per scrivere \\(\\pi\\), digita %pi .</p>") == [], "an instruction on typing (bank, U07.01)"
+    assert text_problems("<p>in **radians**</p>") == ["Markdown as typed: `in **radians**`"]
+    assert text_problems(r"<p>\(\frac{-12}{-3}\), e-mail@host, 50% off, \(x^{2}\)</p>") == []
+
+
+def test_a_solution_in_another_script_than_the_question_is_found_with_its_own_advice():
+    class Client:
+        def render(self, xml):
+            return {"questionrender": "<p>Find the angle.</p>", "questionsamplesolutiontext": "<p>\u4f60\u7684</p>"}, None
+
+    xml = "<question type=\"stack\"><deployedseed>1</deployedseed></question>"
+    assert display_problems(xml, Client(), ["1"]) == [
+        "Variant 1, worked solution: written in another script than the question.",
+        "Write it in the question's language."]
+
+
+def test_latex_that_lost_its_backslash_in_the_maths_is_found():
+    """GLM-5.3 Flash, 2026-11-03 (B24): sconcat(deg, "^{\\\\circ}") shown with {@...@} printed `30^{circ}`."""
+    assert text_problems(r"<p>\(\alpha = {30^{circ}}\)</p>")[0].startswith("LaTeX that lost its backslash: `circ`")
+    assert text_problems(r"<p>\(30^{\circ}\), the circle, \(x^{2}\)</p>") == []
+
+
+def test_every_feedback_branch_the_tests_reach_is_read_too_and_goes_to_its_slot():
+    """STACK's own review list (upstream issue 1925): "every reachable feedback branch"; 2026-11-03 night."""
+    from agents.small_steps import _owner
+    from agents.stack_api_client import branch_feedback
+    xml = ("<question><qtest><testcase>2</testcase><description>The mistake m1_1: forgot it</description></qtest>"
+           "<deployedseed>1</deployedseed><deployedseed>2</deployedseed></question>")
+    test_data = {"results": {"2": {"outcomes": {"2": {"outcomes": {
+        "prt_ans1": {"feedback": r"<p>You wrote \(x\) - \(-2\).</p>"}, "prt_ans2": {"feedback": ""}}}}}}}
+    feedback = branch_feedback(test_data, xml)
+    assert feedback == {"2": [("the feedback m1_1 of prt_ans1", r"<p>You wrote \(x\) - \(-2\).</p>")]}
+
+    class Fine(_FakeClient):
+        def render(self, xml):
+            return {"questionrender": "<p>Fine.</p>", "questionsamplesolutiontext": ""}, None
+    problems = display_problems(xml, Fine(), ["1", "2"], feedback=feedback)
+    assert problems[0].startswith("Variant 2, the feedback m1_1 of prt_ans1: a sign written twice: `You wrote x - -2")
+    assert _owner(problems[0]) == ("writer", "feedback ans1")
+
+
+class _BoxesClient(_FakeClient):
+    """Renders seed 2 with its second box left out, as an `[[if]]` false on that variant does."""
+
+    def render(self, xml):
+        seed = xml.split("<deployedseed>")[1].split("</deployedseed>")[0]
+        second = "" if seed == "2" else '<div style="display:none;" id="stack-reveal-1">[[input:ans2]]</div>'
+        return {"questionrender": f"<p>Roots?</p>[[input:ans1]]{second}", "questionsamplesolutiontext": ""}, None
+
+
+def test_an_answer_box_missing_from_a_variant_is_found_and_goes_to_the_text_author():
+    """B6, 2026-11-04: its second part inside an `[[if]]` false on every variant passed every check."""
+    from agents.small_steps import _owner, _with_advice
+    xml = ("<question><input><name>ans1</name></input><input>\n<name>ans2</name></input>"
+           "<deployedseed>1</deployedseed><deployedseed>2</deployedseed></question>")
+    problems = display_problems(xml, _BoxesClient(), ["1", "2"])
+
+    assert problems[0] == "Variant 2, question text: an answer box not on the page: ans2, so the student can't answer it."
+    assert problems[1].startswith("Put every answer box where it shows on every variant")
+    assert _owner(_with_advice(problems)[0]) == ("writer", "text")
+
+
+def test_a_box_a_reveal_hides_is_on_the_page():
+    xml = ("<question><input><name>ans1</name></input><input><name>ans2</name></input>"
+           "<deployedseed>1</deployedseed><deployedseed>3</deployedseed></question>")
+    assert display_problems(xml, _BoxesClient(), ["1", "3"]) == []

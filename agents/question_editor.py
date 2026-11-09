@@ -72,7 +72,7 @@ import json
 import re
 from dataclasses import dataclass, field
 
-from agents.author import AUTHOR_TOOLS, build_author_system_prompt, _tool_executor
+from agents.author import build_author_system_prompt, author_tools
 from agents.backend import AgentBackend, AgentResponse, _strip_markdown_code_fence
 from agents.edit_apply import Edit
 
@@ -103,6 +103,7 @@ def propose_question_change(
     retry_feedback: str = None,
     already_fetched: str = "",
     bank_root: str = None,
+    ask_docs=None,
 ) -> AgentResponse:
     """
     Ask Author to propose a change implementing `instruction` — a
@@ -118,6 +119,9 @@ def propose_question_change(
     `bank_root` — see agents/author.py's _tool_executor() docstring; the
     bank this editing session's branch actually lives in, so an on-demand
     read_issue tool call resolves against the right bank's issue numbering.
+
+    `ask_docs` — the reference desk's answer (agents/docs_reader.py), with the
+    docs_reader tool on: the Author gets ask_docs in read_reference_file's place.
     """
     system_prompt = build_author_system_prompt(bank_root)
     existing_content_section = (
@@ -135,12 +139,13 @@ def propose_question_change(
         instruction=instruction,
         retry_feedback_section=retry_feedback_section,
     )
+    tools, executor = author_tools(bank_root, ask_docs)
     return backend.generate(
         system_prompt=system_prompt,
         system_prompt_tail=already_fetched or None,
         user_message=user_message,
-        tools=AUTHOR_TOOLS,
-        tool_executor=_tool_executor(bank_root),
+        tools=tools,
+        tool_executor=executor,
         agent_label="author",
     )
 

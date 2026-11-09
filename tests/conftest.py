@@ -116,6 +116,9 @@ def no_real_personal_rules(monkeypatch, tmp_path):
     monkeypatch.setenv("MY_RULES_FILE", str(tmp_path / "my_rules.md"))
     # The same for the person's own copies of the agents' instructions (agents/definitions.py).
     monkeypatch.setenv("MY_AGENTS_DIR", str(tmp_path / "my_agents"))
+    # And of the pipelines (agents/pipelines.py); the one in use is ours unless a test picks one.
+    monkeypatch.setenv("MY_PIPELINES_DIR", str(tmp_path / "my_pipelines"))
+    monkeypatch.delenv("PIPELINE", raising=False)
     # And of the reference pages (agents/reference_files.py).
     monkeypatch.setenv("MY_REFERENCE_DIR", str(tmp_path / "my_reference"))
 

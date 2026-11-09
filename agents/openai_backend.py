@@ -90,6 +90,24 @@ if hasattr(sys.stdout, "reconfigure"):
 # to the one place a model's facts are declared.
 
 
+class ProviderStoppedMidReply(Exception):
+    """
+    The provider sent an error in the middle of a streamed reply, after the call itself had
+    succeeded: a model behind OpenRouter that stopped half-way ("Upstream error from Relace: The
+    model stopped before completing the response", live 2026-11-04, one build of twenty lost). It
+    is the provider's trouble, not the request's, so the call is retried like a dropped connection.
+    """
+
+
+def _sent_mid_reply(error: Exception) -> bool:
+    """
+    True for the error the openai package raises when a stream carries an error event: its plain
+    APIError, never one of the subclasses it raises for an HTTP status (a bad request stays fatal).
+    """
+    import openai  # only reached once a real stream was read
+    return type(error) is openai.APIError
+
+
 def _chunks_until_stopped(stream):
     """
     The streamed reply's chunks, one at a time as they arrive, checking the
@@ -120,8 +138,10 @@ def _chunks_until_stopped(stream):
         for chunk in stream:
             check_stop()
             yield chunk
-    except Exception:
+    except Exception as error:
         check_stop()  # closed by the watcher: a Stop, not a failure to retry
+        if _sent_mid_reply(error):
+            raise ProviderStoppedMidReply(str(error)) from error
         raise
     finally:
         finished.set()
@@ -609,6 +629,12 @@ class OpenAICompatibleBackend(AgentBackend):
                     # AnthropicBackend does for thinking.
                     emit(agent_label, "thinking", full_reasoning, console=False)
 
+                # The same trouble as an error event, said the other way: OpenRouter ends the stream
+                # with finish_reason "error" when the host behind it fails (MiMo V2.6 Flash, live
+                # 2026-11-05, one build lost). Its usage is already counted above.
+                if finish_reason == "error":
+                    raise ProviderStoppedMidReply("The provider ended the reply with finish_reason 'error'.")
+
                 # Tool calls in ascending index order — the order the model asked.
                 ordered_tool_calls = [streamed_tool_calls[i] for i in sorted(streamed_tool_calls)]
                 return {
@@ -624,9 +650,10 @@ class OpenAICompatibleBackend(AgentBackend):
             import openai
             return retry_with_backoff(
                 attempt,
-                # httpx.TransportError: a stream dropped mid-reply (see agents/backend.py).
+                # httpx.TransportError: a stream dropped mid-reply (see agents/backend.py);
+                # ProviderStoppedMidReply: one the provider ended with an error.
                 (openai.RateLimitError, openai.APIConnectionError, openai.InternalServerError,
-                 httpx.TransportError),
+                 httpx.TransportError, ProviderStoppedMidReply),
                 agent_label,
             )
 

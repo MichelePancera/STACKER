@@ -15,9 +15,11 @@ from agents.planner import build_planner_system_prompt
 
 
 def test_every_agent_has_its_instructions():
-    assert agent_names() == ["author", "breaker", "concierge", "orchestrator", "planner", "retriever", "student"]
+    assert agent_names() == ["author", "breaker", "concierge", "diagnostician", "docs_finder", "docs_reader", "maxima",
+                             "orchestrator", "planner", "retriever", "solver", "student", "variants", "writer"]
     for agent in agent_names():
-        assert agent_prompt(agent).strip(), agent
+        values = {"input_types": "algebraic"} if agent == "maxima" else {}
+        assert agent_prompt(agent, **values).strip(), agent
         assert all(part.text.strip() for part in agent_parts(agent)), agent
 
 
@@ -26,6 +28,7 @@ def test_the_built_prompts_have_every_placeholder_filled():
         "concierge": (build_concierge_system_prompt(), ["{bank_list}"]),
         "planner": (build_planner_system_prompt(), ["{cheat_sheet_list}"]),
         "author": (build_author_system_prompt(), ["{input_option_keys}"]),
+        "maxima": (agent_prompt("maxima", input_types="algebraic, numerical, matrix"), ["{input_types}"]),
     }
     for agent, (prompt, placeholders) in built.items():
         for placeholder in placeholders:

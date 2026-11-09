@@ -60,8 +60,11 @@ from typing import Optional
 from agents.agent_settings import live_settings
 from agents.answer_probes import answer_probes, unreached_routes
 from agents.api_check_log import log_check
+from agents.author import ASK_DOCS_OFFER
 from agents.authoring_loop import MAX_ROUNDS, RoundFailure, propose_and_validate_question
 from agents.backend import AgentBackend
+from agents.docs_reader import ReferenceDesk
+from agents.examples_catalog import load_catalog
 from agents.plan_answer_tests import answer_test_notes, named_tests, without_entries
 from agents.progress_log import emit
 from agents.reference_cache import ReferenceCache
@@ -74,6 +77,10 @@ from agents.stack_api_client import StackApiClient
 # FEEDBACK_TO_AUTHOR on every REJECT round) but shouldn't be a crash.
 _WRITE_INSTRUCTION = "Write this question, complete, from the plan above."
 _REVISE_INSTRUCTION = "Revise the current draft so it matches the plan above."
+# The Author's job as the reference desk hears it (the docs_reader tool, agents/docs_reader.py): the whole
+# question at once, where Small steps' jobs are one step each.
+AUTHOR_JOB = ("Write the whole STACK question: the question text, the question variables, the inputs, the "
+              "potential response trees with their feedback, the worked solution and the test cases.")
 
 
 @dataclass
@@ -411,6 +418,8 @@ def build_question(
     bank_root: Optional[str] = None,
     max_rounds: int = MAX_ROUNDS,
     previous_selection: Optional[PlanningSelection] = None,
+    code_tools: tuple = (),
+    docs_backends: Optional[dict] = None,
 ) -> BuildResult:
     """
     Run the whole build phase described in this module's docstring and
@@ -509,7 +518,23 @@ def build_question(
              selected=result.selected)
         return result
 
-    if (
+    # With the docs_reader tool on, the reference desk takes the Retriever's place (agents/docs_reader.py,
+    # 2026-11-04: the same three moments as in Small steps, Michele: "perché non uguale nelle due
+    # pipelines?"): quoted lines for the question before round 1 and for each failure after it, and the
+    # Author's ask_docs for anything else; no whole sheet or page. `docs_backends` are for tests and the bench.
+    # With the examples_reader tool, the same desk adds pieces of solved examples, with or without it
+    # (agents/examples_catalog.py; the catalog built by tools/build_examples_catalog.py).
+    desk = None
+    docs_on = "docs_reader" in code_tools
+    examples = load_catalog() if "examples_reader" in code_tools else {}
+    if docs_on or examples:
+        from agents.backend_router import build_backend
+        finder, reader = ((docs_backends or {}).get(a) or build_backend(agent_name=a) for a in ("docs_finder", "docs_reader"))
+        desk = ReferenceDesk(plan, finder, reader, suggested=planner_suggested, docs=docs_on, examples=examples or None)
+    if docs_on:
+        initial = RetrieverResult(selected=[], reference_text=desk.for_job(AUTHOR_JOB), signalled=True)
+        instruction = f"{instruction}\n\n{ASK_DOCS_OFFER}"
+    elif (
         previous_selection is not None
         and previous_selection.plan == plan
         and previous_selection.suggested == planner_suggested
@@ -532,16 +557,31 @@ def build_question(
         instruction = f"{instruction}\n\n{test_notes}"
 
     def refresh_references(failed_fields: str, why_it_failed: str) -> str:
-        """Re-choose the sheets for a retry, from what actually went wrong."""
-        return without_entries(run_retriever(fields=failed_fields, feedback=why_it_failed).reference_text, noted_tests)
+        """
+        Re-choose the sheets for a retry, from what actually went wrong (with the desk: quote for it,
+        from every shelf; the examples' shelf alone, besides the Retriever's sheets).
+        """
+        if docs_on:
+            return desk.for_failure(AUTHOR_JOB, why_it_failed)
+        chosen = without_entries(run_retriever(fields=failed_fields, feedback=why_it_failed).reference_text, noted_tests)
+        return "\n\n".join(part for part in (chosen, desk.for_failure(AUTHOR_JOB, why_it_failed) if desk else "") if part)
 
     result = propose_and_validate_question(
         author_backend, plan, existing_fields, instruction, question_title, stack_api_client,
         max_rounds=max_rounds, existing_xml=existing_xml, bank_root=bank_root,
         reference_cache=reference_cache,
-        reference_text=without_entries(initial.reference_text, noted_tests), refresh_references=refresh_references,
+        reference_text=(initial.reference_text if docs_on
+                        else "\n\n".join(part for part in (without_entries(initial.reference_text, noted_tests),
+                                                             desk.for_job(AUTHOR_JOB) if desk else "") if part)),
+        refresh_references=refresh_references,
+        code_tools=tuple(code_tools),
+        ask_docs=desk.answer if docs_on else None,
     )
     responses.extend(response for response, _check in result.history)
+    if desk is not None:
+        # The desk's calls and the sheets it read count with the build's own.
+        responses.extend(desk.responses)
+        selected_references.extend(page for page in desk.pages if page not in selected_references)
 
     # "exhausted_rounds" is renamed on the way out: at this layer the
     # interesting fact is that the AUTHOR didn't get there, not which of the
@@ -576,6 +616,8 @@ def build_question(
         deviations=result.deviations,
         round_failures=result.round_failures,
         observations=result.observations,
-        planning_selection=PlanningSelection(plan=plan, suggested=list(planner_suggested), result=initial),
+        # Nothing to reuse from a desk: it answers each round's own failure.
+        planning_selection=(PlanningSelection(plan=plan, suggested=list(planner_suggested), result=initial)
+                            if desk is None else None),
         probes=probes,
     )

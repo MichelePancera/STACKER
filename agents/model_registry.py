@@ -386,6 +386,18 @@ _SPECS = (
         max_output_tokens=64000,
         **_OPENROUTER,
     ),
+    # GLM-5.3 Flash (added 2026-11-03, Michele: the candidate for a small
+    # IDEMS server). MIT (Hugging Face, zai-org/GLM-5.3-Flash, checked that
+    # day); 320B total, 18B active, so about 160 GB at 4 bits: 2-4
+    # data-centre GPUs. Close to GLM-5.3 on code and agent work (OpenRouter's
+    # indexes, 2026-10-28: coding 71.5 vs 74.8, agentic 50.9 vs 53.1).
+    ModelSpec(
+        id="glm-5.3-flash",
+        display_name="GLM-5.3 Flash (open, via OpenRouter)",
+        wire_model_id="z-ai/glm-5.3-flash",
+        max_output_tokens=64000,
+        **_OPENROUTER,
+    ),
     ModelSpec(
         id="deepseek-v4.1-flash",
         display_name="DeepSeek V4.1 Flash (open, via OpenRouter)",
@@ -401,6 +413,41 @@ _SPECS = (
         # Apache-2.0. A 131K context window, so a smaller output budget than
         # the others: 64000 plus a long prompt would not fit.
         max_output_tokens=32000,
+        **_OPENROUTER,
+    ),
+    # --- Candidates for the Maxima author (added 2026-11-05) --------------
+    # Michele: "il punto per il modello di maxima non è che sia piccolo, ma che
+    # sia minore o uguale di glm e più bravo in maxima, se esiste". So: open
+    # weights, at most GLM-5.3 Flash's 321B in all (Hugging Face's own count,
+    # read that day), and close to it on Artificial Analysis's indexes as
+    # OpenRouter lists them (GLM-5.3 Flash: coding 71.5, intelligence 27.8).
+    # No public index measures Maxima, hence the measure
+    # (tools/author_bench.py --step-models maxima=...,
+    # --settings stop_after_core=true; Qwen3.8 27B above is the fourth).
+    ModelSpec(
+        id="deepseek-v4-flash-0731",
+        # MIT, 304B in all (13B active); coding 69.1, agentic 41.
+        display_name="DeepSeek V4 Flash 0731 (open, via OpenRouter)",
+        wire_model_id="deepseek/deepseek-v4-flash-0731",
+        max_output_tokens=64000,
+        **_OPENROUTER,
+    ),
+    ModelSpec(
+        id="minimax-m3.1-flash",
+        # MiniMax's own licence, 220B in all; intelligence 29.1 (above GLM
+        # Flash), not on the coding index yet.
+        display_name="MiniMax M3.1 Flash (open weights, via OpenRouter)",
+        wire_model_id="minimax/minimax-m3.1-flash",
+        max_output_tokens=64000,
+        **_OPENROUTER,
+    ),
+    ModelSpec(
+        id="mimo-v2.6-flash",
+        # MIT, 311B in all (15B active); intelligence 26.7, not on the coding
+        # index yet. OpenRouter lists no reasoning_effort for it.
+        display_name="MiMo V2.6 Flash (open, via OpenRouter)",
+        wire_model_id="xiaomi/mimo-v2.6-flash",
+        max_output_tokens=64000,
         **_OPENROUTER,
     ),
 )
