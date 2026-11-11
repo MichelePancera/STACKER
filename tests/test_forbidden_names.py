@@ -173,6 +173,8 @@ _SHEETS_NAMING_IT_ON_PURPOSE = {
     ("CAS/STACK-Maxima_sandbox.md", "display2d:"),
     ("CAS/Subscripts.md", "tex"),
     ("README.md", "title:"),
+    # STACK's own text, copied unchanged (#49): "Maxima's own `random()` is forbidden".
+    ("AI_authors/stack_essentials.md", "random"),
 }
 
 

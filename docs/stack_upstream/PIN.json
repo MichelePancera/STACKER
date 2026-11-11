@@ -1,0 +1,20 @@
+{
+  "repo": "maths/moodle-qtype_stack",
+  "ref": "1a767ee2770ce2834e6d6c8d465c2e7712b06743",
+  "commit": "1a767ee2770ce2834e6d6c8d465c2e7712b06743",
+  "fetched": "2026-11-11",
+  "files": {
+    "agents/stack_essentials.md": {
+      "copy": "reference/stack-docs/cheat-sheets/AI_authors/stack_essentials.md",
+      "sha256": "0fcb98ab6881cfc5cdb8e3fe52fb74e7e1201133d289a8d5e02ec64ca8aaa20e"
+    },
+    "agents/stack_question_review.md": {
+      "copy": "reference/stack-docs/cheat-sheets/AI_authors/stack_question_review.md",
+      "sha256": "9c9663042466084f8d5ad541a3f7aeee17bd1cde08d010993fe9a4c4a6630380"
+    },
+    "agents/stack_api.md": {
+      "copy": "docs/stack_upstream/stack_api.md",
+      "sha256": "bae1869a28c1ed4b95d3ce307dfb707e94c098f7c3fdf9792708d6c2c78959c6"
+    }
+  }
+}

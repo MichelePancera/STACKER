@@ -1,0 +1,63 @@
+# Once a week: has STACK changed its rules for AI authors since our pinned copy?
+#
+# Why (issue #49; Michele, 2026-11-11): the pipeline reads STACK's own files
+# (maths/moodle-qtype_stack, agents/), copied at a pinned version by
+# tools/fetch_stack_ai_rules.py, "at least once per release". This job looks at
+# STACK's newest release holding the files (or dev, while none does) and, when
+# they differ from the pin, opens one issue here on the mirror, where the
+# app's reports already arrive. Taking the new version stays a person's step:
+# the issue says which command to run.
+#
+# Michele allowed this job to open issues (2026-11-11), for this one purpose.
+# A network failure fails the run and opens nothing: only the script's
+# "changed" exit (3) does.
+name: STACK's rules for AI authors
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"   # Mondays, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Compare the pin with STACK's newest
+        id: compare
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set +e
+          python tools/fetch_stack_ai_rules.py --check > report.txt
+          code=$?
+          cat report.txt
+          if [ "$code" -ne 0 ] && [ "$code" -ne 3 ]; then exit "$code"; fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+      - name: Open an issue when they changed
+        if: steps.compare.outputs.code == 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          title="STACK's rules for AI authors changed: $(head -1 report.txt | sed -E 's/.*the newest is ([^ ]+).*/\1/')"
+          if gh issue list --state open --search "in:title \"$title\"" --json title --jq '.[].title' | grep -Fxq "$title"; then
+            echo "Already open: $title"; exit 0
+          fi
+          {
+            echo "The weekly check (\`.github/workflows/stack-ai-rules.yml\`) found STACK's files for AI authors changed since our pinned copy (issue #49)."
+            echo
+            cat report.txt
+            echo
+            echo "**To take it:** run the command above on Forgejo's master, read the diff, look for any new rule the code can check, commit with a log entry. Then close this issue."
+          } > body.md
+          gh issue create --title "$title" --body-file body.md

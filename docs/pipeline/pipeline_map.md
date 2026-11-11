@@ -407,9 +407,10 @@ With only an xAI key the set is `XAI_ONLY`: Grok 4.6 (the orchestrator too), and
   - `affected_tests.py`, `full_suite_guard.py`;
   - `author_bench.py` (10 fixed plans; "right first time" 6/10 on 2026-10-22, about $1.30 a run), `review_bench.py`;
   - `agent_prompts.py`, `rotate_project_log.py`, `compare_stack_servers.py`, `stack_docs_reminder.py`, `answer_test_brief.py`, `stack_forbidden_names.py`;
-  - CI: `.github/workflows/tests.yml` (Windows, Python 3.14, every PR and push to master).
+  - `fetch_stack_ai_rules.py` (STACK's rules for AI authors at a pinned version, `--check` for a newer one), `sweep_prt_checks.py` (a PRT check over every bank, report only);
+  - CI: `.github/workflows/tests.yml` (Windows, Python 3.14, every PR and push to master); `stack-ai-rules.yml` (Mondays: STACK's rules for AI authors changed since the pin? an issue on the mirror if so).
 - **`reference/`:**
-  - 64 cheat-sheets (plus README and MANIFEST);
+  - 64 cheat-sheets (plus README and MANIFEST), and STACK's own two files for AI authors on the same shelf (`AI_authors/`, copied unchanged at the pin in `docs/stack_upstream/PIN.json`, 2026-11-11, #49);
   - 170 on-demand pages mirroring STACK's `doc/en`;
   - 15 linear-algebra `.fields` examples and 6 on-demand `.xml`;
   - the Planner's reference source.

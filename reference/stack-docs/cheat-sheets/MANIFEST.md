@@ -117,6 +117,14 @@ Merges: the Equivalence-reasoning trio → one sheet; the Free-text trio → one
 | `Specialist_tools/Venn_diagrams.md` | Venn/Euler/set diagrams with randomised numbers and a randomly chosen shaded region: inline SVG (static stimulus) or `[[jsxgraph]]` boolean ops (clickable); `plot()` can't shade; the two CASText comment traps. Validated against the STACK-API 2026-08-26. | `concept:venn-diagram/set-diagram/euler-diagram/shaded-region/inline-svg`, `block:jsxgraph`, `block:quid` |
 | `Specialist_tools/Unsorted_multi_input.md` | Grading order-free inputs as a set; partial-credit formula; `list_cancel` for duplicates. | `maxima:list_cancel/setdifference` |
 
+## AI_authors (STACK's own, copied as they are)
+STACK's rules for AI authors, from STACK's repo (`agents/`), copied unchanged at the version pinned in `docs/stack_upstream/PIN.json` by `tools/fetch_stack_ai_rules.py` (issue #49). Not our summaries: STACK's text. Its XML parts say what a question must contain; our build writes the XML from the Author's fields.
+
+| Sheet | Summary | Covers |
+|---|---|---|
+| `AI_authors/stack_essentials.md` | STACK's own requirements for AI authors: what every question must have (inputs, answer tests, question variables, randomisation, deployed variants), how to test it, and the version stamp. | `concept:requirements/question-tests/deployed-variants/stackversion` |
+| `AI_authors/stack_question_review.md` | STACK's own checklist for reviewing a question: the maths, the feedback, what the student sees, who checked what. | `concept:question-review` |
+
 ## STACK_question_admin
 | Sheet | Summary | Covers |
 |---|---|---|
