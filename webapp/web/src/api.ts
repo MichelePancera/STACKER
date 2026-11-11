@@ -996,7 +996,12 @@ export const settingsApi = {
   setPipeline: (name: string) => call<{ name: string }>("PUT", "/api/settings/pipeline", { name }),
   setupDone: () => call<{ setup_done: boolean }>("POST", "/api/settings/setup/done"),
   report: () => call<{ text: string }>("GET", "/api/settings/computer/report"),
+  /* Is a newer version on the Releases page? (#57; webapp/server/update_check.py) */
+  update: () => call<UpdateView>("GET", "/api/settings/update"),
 };
+
+/* The answer of /api/settings/update: `known` false when the page couldn't be asked (offline). */
+export interface UpdateView { version: string; newest: string | null; url: string | null; known: boolean }
 
 /* Wait for a background job (copying or creating a bank) to finish. */
 export async function finishedJob(id: string, everyMs = 700): Promise<Job> {

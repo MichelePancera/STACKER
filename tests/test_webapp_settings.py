@@ -626,6 +626,12 @@ def test_the_version_the_app_reports_is_the_installers():
         assert settings_module.APP_VERSION == json.load(f)["version"]
 
 
+def test_the_settings_route_answers_from_the_check(client):
+    """#57: a newer version is told, never installed (webapp/server/update_check.py, tests/test_update_check.py).
+    conftest sets STACKER_RELEASES_URL to "": the route answers without asking anyone."""
+    answer = client.get("/api/settings/update").json()
+    assert answer["newest"] is None and answer["known"] is False and answer["version"]
+
 def test_the_bug_report_never_holds_a_key(client, tmp_path):
     client.post("/api/settings/keys", json={"provider": "anthropic", "key": "good-key"})
     logs = tmp_path / "data" / "logs"

@@ -53,6 +53,7 @@ from pydantic import BaseModel
 from agents import agent_registry, agent_settings, batch, model_registry, moodle_sites, pipelines, question_banks, reporting
 from agents.question_banks import BankInfo
 from agents.app_name import APP_NAME
+from webapp.server.update_check import UpdateCheck
 
 APP_VERSION = "0.2.1"   # the same as desktop/package.json (a test checks)
 SETTINGS_FILE = "settings.env"
@@ -349,8 +350,10 @@ class DesktopSettings:
     """The person's settings files, in `data_dir`, and the services the routes use."""
 
     def __init__(self, data_dir: str, key_store: KeyStore, gh: Gh, key_checker: Callable = check_key,
-                 idems_stack_url: str = ""):
+                 idems_stack_url: str = "", update_check: Optional[UpdateCheck] = None):
         self.data_dir = data_dir
+        # Is a newer version out? Asked once, then at most once a day (#57).
+        self.update_check = update_check or UpdateCheck(APP_VERSION)
         self.key_store = key_store
         self.gh = gh
         self.key_checker = key_checker
@@ -944,6 +947,11 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
     def setup_done(allowed=Depends(write)):
         settings.mark_setup_done()
         return {"setup_done": True}
+
+    @router.get("/update")
+    def update(allowed=Depends(read)):
+        """Whether a newer version is on the Releases page: {"version", "newest", "url", "known"} (#57)."""
+        return settings.update_check.status()
 
     @router.get("/computer/report")
     def report(allowed=Depends(read)):

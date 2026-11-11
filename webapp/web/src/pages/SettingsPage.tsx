@@ -26,6 +26,7 @@ import { enterSends, rememberEnterSends } from "../chat/enterKey";
 import { hrefFor, useLastBank } from "../shell/pages";
 import { forgetMoodleView } from "../moodle/MoodleDownload";
 import { APP_NAME } from "../shell/appName";
+import { VersionLine } from "../shell/NewVersion";
 
 /* Each section: its id (its address, and show_page's), its name, and its group in the menu. */
 const SECTIONS = [
@@ -500,6 +501,7 @@ function Computer({ view }: { view: SettingsView }) {
         <Button icon="copy" onClick={() => void copyReport()}>Copy details for a bug report</Button>
       </div>
       {report ? <pre className="report card" aria-label="Details for a bug report">{report}</pre> : null}
+      <VersionLine />
       <p className="muted small">New versions are downloaded and installed by hand for now.</p>
     </>
   );

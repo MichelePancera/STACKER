@@ -80,6 +80,8 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
   color: var(--warning); font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; cursor: help;
 }
 .topbar__sep { width: 1px; height: 24px; background: var(--border); flex: none; }
+/* A newer version is out (shell/NewVersion.tsx, #57): a quiet line by the gear, never a banner. */
+.new-version { display: inline-flex; align-items: center; gap: var(--s1); flex: none; font-size: var(--fs-small); color: var(--muted); white-space: nowrap; }
 .bank-switch {
   display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 10px; border-radius: var(--r-control);
   border: 1px solid transparent; background: transparent; cursor: pointer; font-weight: 600; white-space: nowrap; min-width: 0;

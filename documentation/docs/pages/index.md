@@ -14,7 +14,7 @@ From left to right:
 - **What an assistant is doing**, while one works, with **Stop**. While it waits for you, **Finish later** instead.
 - **Chat**: shows or hides the chat.
 - **+ New question**: starts a question, by hand or with the AI.
-- After a thin line, the app itself: **?** (the map of the app) and the gear (**Settings**, where **Assistants**, how the assistants work, is under For experts).
+- After a thin line, the app itself: **?** (the map of the app) and the gear (**Settings**, where **Assistants**, how the assistants work, is under For experts). In the desktop app, when a newer version is out, a small line before them says so ("0.2.2 is out"), with **Get it**, which opens its page in your browser, and **×**, which hides it until the next version.
 
 Outside a bank (on Assistants or Settings), the bank's name and the three places open the last bank you used.
 

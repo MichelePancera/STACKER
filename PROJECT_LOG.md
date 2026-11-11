@@ -22,6 +22,23 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-11 — News at the door: the app says when a newer version is out (#57)
+
+**Why.** Issue #57: 0.2.1 went on the Releases page today, and a colleague on 0.2.0 only learns of it if someone tells them. Michele, 2026-11-11: "we only do a very easy" version, because adopting anastom in a few months will bring updates by default.
+
+**What changed.**
+- `webapp/server/update_check.py`: the desktop app's server asks Forgejo's public Releases page (`/api/v1/repos/IDEMSInternational/STACKER/releases`, no token) once, then at most once a day. After a failure (offline, page down) it tries again an hour later and says nothing meanwhile. It names the newest release above `APP_VERSION`: pre-releases count, since every release so far is one; drafts never do. Versions compare as numbers (0.2.1 < 0.10.0), with or without the `v`. `STACKER_RELEASES_URL` points it elsewhere, or "" never asks. `GET /api/settings/update` answers `{version, newest, url, known}`.
+- The top bar: "0.2.2 is out", **Get it ↗** (the release's page, in the browser) and **×** (`shell/NewVersion.tsx`), before ? and the gear, in the desktop app only. Once closed, that version isn't announced again in this browser; the next one is.
+- Settings › This computer: "This is the newest version." or "You have 0.2.1; 0.2.2 is out. Get it ↗". Nothing shows when the page couldn't be asked.
+- Nothing about the person is sent: one GET of a public page, no identifier.
+- `tests/conftest.py` sets `STACKER_RELEASES_URL` to "", so no test reaches the network through the top bar or Settings.
+
+**Not done, on purpose:** installing the update (electron-updater). It needs a signed installer and an "ask first, never while an assistant works" rule, and anastom will bring it.
+
+**Other options.** *The page asks Forgejo itself*: no, the desktop app's pages don't reach outside (`desktop/src/rules.js`). *A banner*: no, a quiet line by the gear is enough and doesn't push the run pill's words.
+
+**Tests.** `tests/test_update_check.py` (5): versions compare as numbers, with or without `v`; the newest above this one, drafts never; asked once, then at most once a day; offline says nothing and tries again an hour later; an empty address never asks. `tests/test_webapp_settings.py`: the route answers without asking anyone. `tsc -b` clean. Help pages: `pages/settings.md` (This computer) and `pages/index.md` (the top bar).
+
 ## 2026-11-11 — From the source: STACK's own rules for AI authors, copied at a pin and watched weekly (#49)
 
 **Why.** Michele, 2026-11-11: "we want to somehow directly fetch from the stack GitHub file and use whatever is there to inform what we do ... at least once per release." STACK's files for AI authors (maths/moodle-qtype_stack, `agents/`) were merged into STACK's `dev` on 2026-11-09, and upstream #1925 was closed on 11-10. No release holds them yet: v4.14.0, the newest tag, doesn't. All three changed after the 11-03 read that #49's comparison was based on (five commits on 11-09).

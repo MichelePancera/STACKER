@@ -224,6 +224,9 @@ def no_real_question_banks_config(monkeypatch, tmp_path):
     monkeypatch.setattr(question_banks, "_config_path", lambda: str(tmp_path / "question_banks.json"))
     # The same for the person's Moodles (agents/moodle_sites.py): never the developer's own moodles.json.
     monkeypatch.setenv("MOODLES_FILE", str(tmp_path / "moodles.json"))
+    # The newer-version check (webapp/server/update_check.py, #57): "" never asks the Releases page, so no test
+    # reaches the network through the top bar or Settings; its own tests pass a fake page.
+    monkeypatch.setenv("STACKER_RELEASES_URL", "")
 
 
 # Every variable that holds an AI key (agents/model_registry.py's api_key_env names).

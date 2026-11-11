@@ -22,7 +22,8 @@
  *   - beside them: the run pill (what this tab's conversation is doing, its Stop; "Finish
  *     later" while it waits for you), Chat (show or hide the dock), + New question, the bar's
  *     only filled button;
- *   - after a thin line, how the app works: ? (the map of the app, Overview.tsx) and the gear
+ *   - after a thin line, how the app works: "0.2.2 is out · Get it" while a newer version is
+ *     out (NewVersion.tsx, desktop only, #57), ? (the map of the app, Overview.tsx) and the gear
  *     (Settings, on every server). The Assistants page (Instructions, Reference pages and Rules
  *     are its tabs) was a word here until 2026-11-11, when Michele moved it into Settings' menu,
  *     For experts; the gear is lit on its pages too.
@@ -53,6 +54,7 @@ import { StudentPreview } from "../preview/StudentPreview";
 const noop = () => undefined;
 import { OverviewDialog, useOverview } from "./Overview";
 import { WordHints } from "./WordHints";
+import { NewVersion } from "./NewVersion";
 import { useRecordBackTrail } from "./backTrail";
 import { useFollowAgentNavigation, useFollowBankChanges } from "./agentNavigation";
 import { ShellAreaTabs } from "./AreaTabs";
@@ -139,6 +141,8 @@ function TopBar({ onHelp }: { onHelp: () => void }) {
       <ChatToggle />
       {current ? <Button size="sm" kind="primary" icon="plus" to={hrefFor("new_question", { bank: current })}>New question</Button> : null}
       <span className="topbar__sep" aria-hidden="true" />
+      {/* A newer version is out (#57): told, never installed; desktop only. */}
+      <NewVersion enabled={desktop === true} />
       <IconButton icon="help" label={MAP_WORDS.title} onClick={onHelp} />
       {/* On every server, not only the desktop app: Assistants is in its menu (2026-11-11). A developer's
           server shows the menu and says its settings come from .env. */}
