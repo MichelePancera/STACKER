@@ -55,6 +55,15 @@ def test_the_plan_can_allow_form_only_marks():
     assert form_only_mark_problems(_fields(_ALGMAP_2_5), plan=plan) == []
 
 
+def test_a_small_steps_box_that_counts_any_answer_with_a_property_allows_it():
+    # Small steps' plan (agents/plan_form.py's ACCEPT_MENU): any answer with the property is right, so there is
+    # no single model answer for a comparing test (2026-11-11). Both ways the plan text can carry it.
+    for plan in ("PART 1 ACCEPT | has the property: a fraction in lowest terms",
+                 "- Counts as right: has the property: a fraction in lowest terms"):
+        assert form_only_mark_problems(_fields(_ALGMAP_2_5), plan=plan) == []
+    assert form_only_mark_problems(_fields(_ALGMAP_2_5), plan="- Counts as right: a fraction in lowest terms") != []
+
+
 def test_an_edit_checks_only_the_prts_it_changes():
     old = _fields(_ALGMAP_2_5)
     assert form_only_mark_problems(old, existing_fields=old) == []

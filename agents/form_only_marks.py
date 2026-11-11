@@ -26,7 +26,8 @@ is left alone, and a gate's true branch doesn't count as checking the answer.
 
 A DEFAULT, NOT A RULE. A question may want form alone ("write ANY fraction
 in lowest terms"). The Planner then writes `Form only: allowed` in the plan,
-and this check is off for that question. On an edit, only the PRTs the edit
+and this check is off for that question; in Small steps, an answer box that
+counts as right whatever "has the property: ..." does the same. On an edit, only the PRTs the edit
 changes are checked.
 
 KNOWN LIMIT. A form check written with a comparing test, AlgEquiv(lowesttermsp(ans1), true)
@@ -40,7 +41,10 @@ from agents.answer_tests import form_only_test
 from agents.prt_qtest_format import parse_prt_spec, score_routes
 from agents.text_sections import iter_top_level_blocks
 
-FORM_ONLY_ALLOWED = re.compile(r"form only:\s*allowed", re.IGNORECASE)
+# The opt-out: our Planner writes `Form only: allowed` in the plan; Small steps' plan says it with an answer
+# box whose "Counts as right" is "has the property: <in words>" (agents/plan_form.py's ACCEPT_MENU), where
+# any answer with the property is right and there is no single model answer to compare with (2026-11-11).
+FORM_ONLY_ALLOWED = re.compile(r"form only:\s*allowed|has the property:", re.IGNORECASE)
 
 
 def _prt_blocks(fields: str) -> dict:
