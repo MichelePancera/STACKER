@@ -68,6 +68,7 @@ from agents.review_checks import _as_text
 from agents.rules import with_rules
 from agents.matrix_feedback import repeated_matrix_feedback_problems
 from agents.silent_marks import silent_mark_problems
+from agents.form_only_marks import form_only_mark_problems
 from agents.small_steps_sheet import check_code, check_xml, combinations, parse_sheet, read_check
 from agents.small_steps_sheet import variables as sheet_variables
 from agents.small_steps_format import (
@@ -1165,6 +1166,7 @@ class SmallStepsBuild:
         problems += need_problems(self.needs, self._variables())
         if final:
             problems += integration_constant_problems(fields_text) + silent_mark_problems(fields_text, "", self.plan)
+            problems += form_only_mark_problems(fields_text, "", self.plan)
             problems += repeated_matrix_feedback_problems(fields_text) + answers_too_early_problems(fields_text)
         try:
             xml = apply_fields_to_xml("", fields_text, self.question_title)

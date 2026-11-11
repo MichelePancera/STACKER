@@ -22,6 +22,25 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-11 — Right, not just tidy: no full marks for the form alone (#29)
+
+**Why.** Issue #29: some answer tests look only at the form of the student's answer, never at whether it is right. If such a test's true branch already gives full marks, a wrong answer in the right form scores 1. The Erasmus-CTM project found this in a published STACK question (AlgMap-2.5: LowestTerms before AlgEquiv, so 123/127 got 1). Nothing checked for it. Michele, 2026-11-11, accepting the recommendations: allowed only with an opt-out in the plan; what the sweep finds is fixed on the next edit, with no PRs on the banks.
+
+**What changed.**
+- `agents/answer_tests.py`: each test now says whether it is form-only (`form_only`, `FORM_ONLY_TESTS`, `form_only_test()`). Checked against STACK's own docs: LowestTerms and Expanded ignore the teacher's answer, SigFigsStrict "looks only at surface features", SameType compares types, AddConst finds a constant, Validator runs a function on the answer alone, and NumSigFigs with options `[n,0]` checks the figures only.
+- `agents/form_only_marks.py`, a new build check like `silent_marks.py`: every way through a PRT that ends with full marks must pass the true branch of a node that looks at the answer with a comparing test. A false branch doesn't count ("not the common mistake" proves nothing). On an edit, only the PRTs the edit changed are checked. The plan can switch it off with `Form only: allowed`. It runs in both builds (`authoring_loop.py`, `small_steps.py`) and refuses the draft with a message that says how to fix it.
+- **Gates.** The first sweep flagged one question, a false alarm: the Test bank's `cubic_critical_points_classification` gives full marks when a part doesn't apply to the variant (`applicable1: is(ncrit=1)`). The check now leaves alone a route that never looks at the answer. A node "looks at the answer" when its SANS or TANS names an input, directly or through a feedback variable built from one. A gate's true branch doesn't count as checking the answer, so gate → LowestTerms → 1 is still caught.
+- `tools/sweep_prt_checks.py`: runs this check (or silent marks) over every configured bank, report only.
+- **DRAFT for Michele** (agent-facing, applied now, to review): the Planner's `1_job.md`, ANSWER TESTS: "Full marks need a right answer, not only the right form; if the question wants the form alone (any fraction in lowest terms), write `Form only: allowed` there." In the Author's Form cheat-sheet: "put the equivalence node first: a form test whose true branch already gives full marks lets a wrong answer in the right form score 1, and the build refuses it."
+
+**The sweep.** 157 questions in 5 banks (Test bank 71, Linear Algebra 24, SRM 21, Ghana 5, Bottacin 36; the crash-test bank is empty). After the gate fix: no findings. Nothing to fix on the next edit.
+
+**Other options.** *Treat SRegExp as form-only*, as the issue suggested: no. Its pattern is the teacher's own check of the answer, so it would refuse every regex-graded question. *A prompt rule instead of a check*: no. The routes come from the tree, so code can check this exactly. *Count any comparing test on the route, gates included*: no, that would miss gate → form test → 1.
+
+**Known limit.** A form check written with a comparing test, `AlgEquiv(lowesttermsp(ans1), true)` as STACK's docs suggest, counts as a comparison. The check can't tell a predicate from a value, so it leaves such a question alone rather than blocking it.
+
+**Tests.** `tests/test_form_only_marks.py` (10): AlgMap-2.5 refused and its correction passing; false branches; the plan's opt-out; edits; a score that depends on a variable; the list of form-only tests; the gate from the bank; a gate before a form test; a chain of feedback variables.
+
 ## 2026-11-11 — Through the gear: Assistants leaves the top bar for Settings, For experts
 
 **Why.** Michele, 2026-11-11: the Assistants button moves from the top bar into Settings' menu. The change was made in an earlier session today and left uncommitted; it was committed at the start of the same day's unattended run (issues #29, #49, #57, #28), once its tests passed.

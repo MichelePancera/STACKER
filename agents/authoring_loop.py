@@ -114,6 +114,7 @@ from agents.integration_constant import integration_constant_problems
 from agents.materials import names_line
 from agents.matrix_feedback import repeated_matrix_feedback_problems
 from agents.silent_marks import silent_mark_problems
+from agents.form_only_marks import form_only_mark_problems
 from agents.progress_log import emit
 from agents.qtest_observation import observe_qtests
 from agents.question_fields_bridge import apply_fields_to_xml
@@ -457,6 +458,9 @@ def propose_and_validate_question(
             # A way through a PRT that loses marks with no hint, unless the
             # plan allows it (agents/silent_marks.py).
             problems += silent_mark_problems(candidate_fields, existing_fields, topic)
+            # A way to full marks that only checks the answer's form, so a wrong
+            # answer in the right form scores 1 (agents/form_only_marks.py, #29).
+            problems += form_only_mark_problems(candidate_fields, existing_fields, topic)
             # A wrong matrix underlined by more than one node, each against its own
             # matrix (agents/matrix_feedback.py).
             problems += repeated_matrix_feedback_problems(candidate_fields, existing_fields)

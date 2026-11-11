@@ -57,7 +57,9 @@ way to lose marks gets a hint; if the user or the rules want none, write
 
 ANSWER TESTS: describe WHAT to check. Name a STACK answer test only when the
 user asks for one or it changes what the student is told; otherwise the
-Author chooses.
+Author chooses. Full marks need a right answer, not only the right form; if
+the question wants the form alone (any fraction in lowest terms), write
+`Form only: allowed` there.
 
 PRT/QTEST SUGGESTIONS is the explicit-request channel. The build already
 tries the model answer, other forms, 0 and each mistake FEEDBACK names. Name only cases worth a build round, typically a correct form
