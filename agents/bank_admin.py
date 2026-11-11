@@ -19,7 +19,9 @@ question is moving its files. In a native bank the question's own folder
 to it) moves whole; an older flat file (<category>/<name>.xml) moves with
 whichever companion files it has. A new category is made by moving into it;
 an emptied one is gone, as git keeps no empty folders. No XML is rewritten
-(the bank stays import-safe as it is).
+(the bank stays import-safe as it is). A question's review mark
+(reviews/<its path>.json, agents/question_review.py, #28) moves with it, and
+goes when it goes, in the same commit.
 
 REFUSED, each with its reason:
 - a question with an open draft: the draft would add it back, or conflict;
@@ -48,6 +50,7 @@ from typing import Optional
 
 from agents import question_bank, quiz
 from agents.new_question import save_path_for
+from agents.question_review import REVIEWS_FOLDER, mark_path
 from agents.app_name import APP_NAME
 
 MOVE, DELETE = "move", "delete"
@@ -215,6 +218,9 @@ def check_change(bank_root: str, layout: str, action: str, paths: list, category
     root_folder = question_bank._layout_for(layout).root_folder
     after = set(on_main)
     landing: dict = {}
+    # The questions' review marks (agents/question_review.py, #28): a mark moves with its question and goes
+    # with it, so a moved question stays reviewed and a deleted one leaves nothing behind.
+    marks = set(_files_on_main(root, REVIEWS_FOLDER))
     for path in questions:
         if path not in on_main:
             change.refusals.append(f"'{_name(path)}' isn't in the bank (it may be a draft not added yet).")
@@ -227,6 +233,8 @@ def check_change(bank_root: str, layout: str, action: str, paths: list, category
         after.discard(path)
         if action == DELETE:
             change.deletes.extend(files)
+            if mark_path(path) in marks:
+                change.deletes.append(mark_path(path))
             continue
         try:
             new = _new_path(path, change.category, layout)
@@ -251,6 +259,8 @@ def check_change(bank_root: str, layout: str, action: str, paths: list, category
                 change.moves.append((f, f"{root_folder}/{new_dir}/{rest}" if new_dir else f"{root_folder}/{rest}"))
         else:
             change.moves.append((unit, new_unit))
+        if mark_path(path) in marks:
+            change.moves.append((mark_path(path), mark_path(new)))
     change.refusals.extend(_quiz_refusals(root, layout, questions, after, quiz_drafts))
     if action == DELETE:
         change.notes.append(GITSYNC_DELETE_NOTE if question_bank._layout_for(layout).managed_externally

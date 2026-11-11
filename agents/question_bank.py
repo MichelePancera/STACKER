@@ -479,6 +479,14 @@ def _migrate_flat_question_to_folder(
         _run(["git", "mv", os.path.relpath(old_full, root), os.path.relpath(new_full, root)], cwd=root)
         moved_any = True
 
+    # Its review mark follows it (reviews/<path>.json at the bank's root, #28): the question is the same,
+    # and whether it is still the reviewed version is for its fingerprint to say, not its path.
+    old_mark = os.path.join(root, *mark_path(relative_path).split("/"))
+    if moved_any and os.path.isfile(_long_path(old_mark)):
+        new_mark_full = os.path.join(root, *mark_path(new_relative_path).split("/"))
+        os.makedirs(os.path.dirname(_long_path(new_mark_full)), exist_ok=True)
+        _run(["git", "mv", mark_path(relative_path), mark_path(new_relative_path)], cwd=root)
+
     if moved_any:
         _run(["git", "commit", "-m", f"Migrate '{relative_path}' to folder-per-question layout"], cwd=root)
     return new_relative_path

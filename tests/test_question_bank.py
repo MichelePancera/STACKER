@@ -200,6 +200,24 @@ def test_migrating_a_flat_question_moves_every_sidecar_file(bank):
             _git(["show", f"{branch}:questions/{old_path}"], cwd=bank)
 
 
+def test_migrating_a_flat_question_takes_its_review_mark_along(bank):
+    """2026-11-11 (#28): the review mark follows the question to its own folder, in the same commit."""
+    write_question(bank, "Tests/marked.xml", QUESTION)
+    mark = os.path.join(bank, "reviews", "Tests", "marked.xml.json")
+    os.makedirs(os.path.dirname(mark), exist_ok=True)
+    with open(mark, "w", encoding="utf-8") as f:
+        f.write('{"fingerprint": "x", "by": ["person"], "when": null}\n')
+    _git(["add", "."], cwd=bank)
+    _git(["commit", "-m", "mark"], cwd=bank)
+    _git(["push", "origin", "main"], cwd=bank)
+    session, _ = start_editing_session("Tests/marked.xml", bank_root=bank)
+    _migrate_flat_question_to_folder(session, "Tests/marked.xml")
+    branch = session.branch_name
+    assert '"person"' in _git(["show", f"{branch}:reviews/Tests/marked/marked.xml.json"], cwd=bank)
+    with pytest.raises(RuntimeError):
+        _git(["show", f"{branch}:reviews/Tests/marked.xml.json"], cwd=bank)
+
+
 def test_migrating_a_bare_flat_question_moves_just_the_xml(bank):
     """
     A question predating even the metadata feature has no .md/.plan.md/

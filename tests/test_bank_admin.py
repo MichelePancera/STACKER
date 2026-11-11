@@ -195,6 +195,33 @@ def test_deleting_removes_the_whole_question_folder(bank, standin_github):
     assert not any(f.startswith("questions/algebra/expand/") for f in _on_main(bank))
 
 
+def _marked(bank, path):
+    """A review mark on main for `path` (agents/question_review.py, #28), as Add to bank leaves one."""
+    from agents.question_review import mark_path, mark_text, new_mark
+    full = os.path.join(bank, *mark_path(path).split("/"))
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    with open(full, "w", encoding="utf-8") as f:
+        f.write(mark_text(new_mark(XML.format("Expand"), ["person"])))
+    _git(["add", "."], cwd=bank)
+    _git(["commit", "-m", f"mark {path}"], cwd=bank)
+    _git(["push", "origin", "main"], cwd=bank)
+
+
+def test_a_moved_question_keeps_its_review_mark(bank, standin_github):
+    # 2026-11-11: a moved question read "Never reviewed", its mark left behind under the old path.
+    _native(bank)
+    _marked(bank, EXPAND)
+    bank_admin.apply_change(bank, "native", "move", [EXPAND, SOLVE], "Algebra / Linear")
+    assert _on_main(bank, "reviews") == {"reviews/Algebra/Linear/expand/expand.xml.json"}   # SOLVE had none
+
+
+def test_a_deleted_question_takes_its_review_mark_with_it(bank, standin_github):
+    _native(bank)
+    _marked(bank, EXPAND)
+    bank_admin.apply_change(bank, "native", "delete", [EXPAND])
+    assert _on_main(bank, "reviews") == set()
+
+
 def test_a_merge_github_refuses_leaves_the_pull_request_open(bank, standin_github, monkeypatch):
     _native(bank)
 
