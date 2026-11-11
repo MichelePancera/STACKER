@@ -102,12 +102,13 @@ from agents.planner import (
 from agents.planning_session import PLAN_LOCKED_LABEL, emit_plan_saved, run_planning_session, run_review_conversation
 from agents.progress_log import emit
 from agents.question_bank import (
-    EditingSession, _layout_for, _nest_new_question_path, close_pr, commit_progress, create_issue,
+    EditingSession, _layout_for, _nest_new_question_path, close_pr, commit_progress, commit_review_mark, create_issue,
     create_new_question_stub, delete_branch, derive_question_title, discarded_on_failure, edit_issue,
     list_unfinished_sessions, merge_pr, push_and_open_pr, question_file_exists, questions_changed_on_branch, read_branch_plan,
     read_session_files,
     reserve_editing_session_for_edit, reserved_new_question_path, resume_editing_session, start_editing_session,
 )
+from agents.interface_decision import only_buttons_approve
 from agents.qtest_confirm import apply_confirmed_expectations
 from agents.run_context import current_run, set_run_question, use_run
 from agents.question_banks import resolve_bank, resolve_bank_path
@@ -1696,6 +1697,14 @@ def _plan_build_and_review(
                     # The PR states the finished question, not the last round's change.
                     push_and_open_pr(session, relative_path, title=pr_title,
                                      body=description_text)
+                # The review approved this exact question: its mark goes in with the PR (agents/
+                # question_review.py, issue #28). In the web app only the person's Add to bank button
+                # approves (agents/interface_decision.py), so both reviewed it. Never stops the merge.
+                try:
+                    commit_review_mark(session, relative_path,
+                                       ["planner", "person"] if only_buttons_approve() else ["planner"])
+                except (RuntimeError, ValueError, OSError) as exc:
+                    emit("pipeline", "review_mark_skipped", f"The review mark wasn't written: {exc}", console=False)
                 left = merge_pr(session)
                 emit("pipeline", "pr_merged", "PR merged into main.")
                 if left:

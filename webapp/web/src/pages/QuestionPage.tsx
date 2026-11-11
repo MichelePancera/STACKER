@@ -29,6 +29,7 @@
  * Under the title, the issues the question belongs to and who else is working on its draft
  * (work/QuestionWork.tsx, issue #5).
  */
+import { ReviewBadge } from "../components/ReviewBadge";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, ApiError, type Prepared, type Version } from "../api";
@@ -206,6 +207,8 @@ export function QuestionPage() {
                 <h1 className="t-h1">{title}</h1>
                 <div className="row-s">
                   {count ? <Badge tone="success">{`In your bank · v${count}`}</Badge> : null}
+                  {/* Whether the bank's current version was reviewed (#28). */}
+                  {item ? <ReviewBadge review={item.review} /> : null}
                   <span className="muted small">{item ? item.idnumber || "no idnumber" : ""}</span>
                   {item ? <Tags tags={item.tags} inline /> : null}
                 </div>

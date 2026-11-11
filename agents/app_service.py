@@ -67,8 +67,10 @@ from agents.moodle_import_defaults import make_import_safe
 from agents.navigation_request import NAVIGATION_MARKER, NavigationRequest, format_navigation_request
 from agents.progress_log import emit, emit_run_event
 from agents.preview_service import question_title
+from agents.question_review import read_mark, status as review_status
 from agents.question_bank import (
     _layout_for,
+    commit_review_mark,
     EditingSession,
     fetch_bank,
     list_question_files,
@@ -79,6 +81,7 @@ from agents.question_bank import (
     reserved_new_question_path,
     questions_changed_on_branch,
     read_all_question_files,
+    read_all_review_marks,
     read_version_xml,
     read_session_files,
     worktree_of_branch,
@@ -549,6 +552,7 @@ class BankBrowser:
         self._details: dict = {}
         self._histories: dict = {}
         self._open_sessions: dict = {}
+        self._reviews: dict = {}  # bank name -> {question path: its review status} (#28)
 
     def bank_names(self) -> list:
         """The configured banks' names. RuntimeError when none is configured."""
@@ -576,7 +580,8 @@ class BankBrowser:
                 changed = False  # offline for now: the copy there is still answers
             self._fetched[bank_name] = time.monotonic()
             if changed and last is not None:
-                for listing in (self._questions, self._identities, self._details, self._histories, self._open_sessions):
+                for listing in (self._questions, self._identities, self._details, self._histories, self._open_sessions,
+                                self._reviews):
                     listing.pop(bank_name, None)
 
     def questions(self, bank_name: str) -> list:
@@ -612,19 +617,37 @@ class BankBrowser:
             self._read_bank(bank_name)
         return self._details[bank_name]
 
+    def reviews(self, bank_name: str) -> dict:
+        """
+        {question path: {"state": "reviewed" | "changed" | "never", "by", "when"}}: whether each
+        question's exact version on main was approved (agents/question_review.py, issue #28).
+        Worked out in the same one pass as identities() and details(), with the marks read in two
+        more git calls; a failed read leaves every question "never".
+        """
+        self._ensure_fetched(bank_name)
+        if bank_name not in self._reviews:
+            self._read_bank(bank_name)
+        return self._reviews[bank_name]
+
     def _read_bank(self, bank_name: str) -> None:
-        """Every question's XML read once (two git calls in all), kept as identities and details. A failed read keeps both empty."""
+        """Every question's XML read once (two git calls in all), kept as identities, details and reviews. A failed read keeps them empty."""
         self._ensure_fetched(bank_name)
         bank = resolve_bank(bank_name)
-        identities, details = {}, {}
+        identities, details, reviews = {}, {}, {}
+        try:
+            marks = read_all_review_marks(bank_root=bank.path)
+        except (RuntimeError, ValueError, UnicodeDecodeError, OSError):
+            marks = {}  # no marks to read (or a folder that isn't there): every question "never", the list still shows
         try:
             for path, xml in read_all_question_files(bank_root=bank.path, layout=bank.layout).items():
                 identities[path] = question_identity(xml)
                 details[path] = {"title": question_title(xml), "category": question_category(path, bank.layout)}
+                reviews[path] = review_status(xml, read_mark(marks.get(path)))
         except (RuntimeError, ValueError, UnicodeDecodeError):
             pass
         self._identities[bank_name] = identities
         self._details[bank_name] = details
+        self._reviews[bank_name] = reviews
 
     def histories(self, bank_name: str) -> dict:
         """
@@ -759,7 +782,7 @@ class BankBrowser:
     def forget(self) -> None:
         """Forget everything listed so far: the next read downloads each bank again (the refresh button)."""
         for listing in (self._fetched, self._questions, self._identities, self._details, self._histories,
-                        self._open_sessions):
+                        self._open_sessions, self._reviews):
             listing.clear()
 
     def forget_open_sessions(self, bank_name: str) -> None:
@@ -1348,6 +1371,12 @@ def add_to_bank(
                 session = open_session_for_save(target, relative_path, bank_root=bank.path, layout=bank.layout)
         except (RuntimeError, ValueError, OSError) as exc:
             raise SaveError(f"Couldn't open the draft: {exc}") from exc
+    # Add to bank is the person's approval of this exact question: its review mark goes in with the
+    # PR (agents/question_review.py, issue #28). A mark that can't be written never stops the merge.
+    try:
+        commit_review_mark(session, relative_path, ["person"])
+    except (RuntimeError, ValueError, OSError) as exc:
+        agents.log("pipeline", "review_mark_skipped", f"The review mark wasn't written: {exc}")
     try:
         with show_wait("Adding it to your bank…"):
             left = merge_pr(session)

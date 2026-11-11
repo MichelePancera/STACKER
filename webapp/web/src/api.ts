@@ -131,7 +131,12 @@ export interface QuestionItem {
   open_branches: string[];
   version_count?: number;
   changed?: string;
+  /* Whether the bank's current version was reviewed (issue #28; agents/question_review.py). */
+  review?: QuestionReview;
 }
+
+/* "reviewed": the version in the bank is the one approved; "changed": approved once, changed since. */
+export interface QuestionReview { state: "reviewed" | "changed" | "never"; by: ("planner" | "person")[]; when: string | null }
 
 export interface Version {
   index: number; // its place in the list, newest first (what /preview takes)

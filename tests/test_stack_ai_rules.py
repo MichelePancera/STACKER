@@ -55,3 +55,9 @@ def test_the_weekly_job_runs_the_check_and_opens_an_issue_only_on_a_change():
     assert "python tools/fetch_stack_ai_rules.py --check" in job
     assert f"== {fetch.CHANGED_EXIT}" in job   # only the "changed" exit opens an issue, not a network failure
     assert "issues: write" in job
+
+
+def test_release_tags_compare_by_version_not_by_name():
+    # The independent review of 2026-11-11: GitHub's own order would put v4.9 before v4.15.
+    assert fetch._version("v4.15.0") > fetch._version("v4.9.3") > fetch._version("v4.9")
+    assert fetch._version("nightly") == () and fetch._version("v4.x") == ()

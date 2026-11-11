@@ -292,7 +292,9 @@ def main() -> int:
 
             def open_assistants():
                 # The Assistants page is in Settings' menu, For experts, since it left the top bar (2026-11-11).
-                top_link("Settings").click()
+                # Already in Settings, a person uses the menu in front of them, not the gear (which opens AI keys).
+                if "/settings/" not in page.url:
+                    top_link("Settings").click()
                 page.get_by_role("navigation", name="Settings sections").get_by_role("link", name="Assistants", exact=True).click()
                 expect(page).to_have_url(re.compile(r"/pipeline$"))
 
@@ -387,7 +389,9 @@ def main() -> int:
                 row = page.locator(".qrow", has=q("Sum of two integers"))
                 expect(row).to_contain_text("TS.DEMO.ALG.01")
                 # The repeated "In your bank" column became Status (the #28 slot): the version count, a draft open.
-                expect(row.locator(".qrow__status")).to_have_text("v3")
+                expect(row.locator(".qrow__status")).to_contain_text("v3")
+                # Its review (#28): the stand-in bank keeps none, so every question is Never reviewed.
+                expect(row.locator(".qrow__status")).to_contain_text("Never reviewed")
                 expect(page.locator(".qhead")).not_to_contain_text("In your bank")
                 expect(row.locator(".qtag")).to_have_text(["algebra", "warm-up"])
                 expect(page.locator(".qrow", has=q("Solve a linear equation"))).to_contain_text("no ID number")
@@ -1584,10 +1588,14 @@ def main() -> int:
                 open_assistants()
                 expect(page.get_by_role("heading", name="Assistants", exact=True)).to_be_visible()
                 boxes = page.locator(".pipe-node")
-                expect(boxes).to_have_count(7)
-                expect(page.locator(".pipe__line")).to_have_count(11)
+                # Ours: the Guide, the Coordinator, the Planner, the Reference picker, the docs finder and reader,
+                # the AI author and the two students (definitions/pipelines/standard/pipeline.json; 7 until the
+                # docs desk joined on 2026-11-09). One line per arrow of "Who passes what".
+                expect(boxes).to_have_count(9)
+                arrows = page.locator(".pipe-arrows li").count()
+                expect(page.locator(".pipe__line")).to_have_count(arrows)
                 expect(page.get_by_text("a draft that passes STACK", exact=True).first).to_be_visible()
-                expect(page.get_by_text("The arrows can't be changed yet", exact=False)).to_be_visible()
+                expect(page.get_by_text("The arrows can't be changed here yet", exact=False)).to_be_visible()
                 expect(page.get_by_role("link", name="All instructions")).to_have_count(0)   # the area's tabs do it
                 # Outside the desktop app the boxes have no switch, model or effort, and the intro doesn't promise
                 # them; each box's Instructions names its assistant; the place is underlined as the others are
@@ -1595,21 +1603,23 @@ def main() -> int:
                 expect(page.get_by_text("Switch one on or off")).to_have_count(0)
                 expect(page.get_by_text("set by this server's .env file")).to_be_visible()
                 expect(page.get_by_role("link", name="Instructions for the Planner")).to_be_visible()
-                expect(top_link("Settings")).to_have_class(re.compile(r"is-on"))
+                expect(top_link("Settings")).to_have_class(re.compile(r"\bis-on\b"))
                 run.shot("pipeline")
                 # Boxes on half pixels (Windows display scaling does it): the arrows are drawn once more and
                 # the page stays. Room for the lanes measured from the drawing redrew it without end, until
                 # React gave up with error #185 in the desktop app (2026-11-05).
                 page.add_style_tag(content=".pipe__col { gap: 24.3px !important; } .pipe-node__role { line-height: 1.37 !important; }")
                 page.wait_for_timeout(500)
-                expect(boxes).to_have_count(7)
-                expect(page.locator(".pipe__line")).to_have_count(11)
+                expect(boxes).to_have_count(9)
+                expect(page.locator(".pipe__line")).to_have_count(arrows)
                 # The canvas (2026-11-05): at 100% the graph runs past the right edge; Show all brings the last
                 # box in, the buttons zoom by steps, the wheel zooms and a drag moves it.
                 level, stage = page.locator(".pipe-tools__k"), page.locator(".pipe-stage")
-                expect(level).to_have_text("100%")
+                # It opens at 100%, or, for a graph more than twice as wide as the canvas (ours since the docs desk
+                # joined, with the chat open), at the step that fits, never below 60% (PipelinePage.tsx, 2026-11-09).
+                expect(level).to_have_text(re.compile(r"^(100|[6-9]\d)%$"))
                 canvas = page.locator(".pipe-view").bounding_box()
-                assert boxes.last.bounding_box()["x"] > canvas["x"] + canvas["width"], "the graph should run past the canvas at 100%"
+                assert boxes.last.bounding_box()["x"] > canvas["x"] + canvas["width"], "the graph should run past the canvas"
                 page.get_by_role("button", name="Show all").click()
                 last = boxes.last.bounding_box()
                 assert last["x"] + last["width"] <= canvas["x"] + canvas["width"] + 1, (last, canvas)
@@ -1667,7 +1677,7 @@ def main() -> int:
             run.check("back link: to the page you came from, named after it (issue #23)", back_link_road)
 
             def back_skips_sibling_tabs():
-                # A question, then the Pipeline's tabs one after the other: back goes to the question.
+                # A question, then Settings and the Assistants' tabs one after the other: back skips the tabs.
                 page.goto(base + "/banks/Stand-in%20bank/questions")
                 pick("Sum of two integers")
                 expect(page.get_by_role("heading", level=1)).to_have_text("Sum of two integers")
@@ -1677,7 +1687,11 @@ def main() -> int:
                 tabs.get_by_role("link", name="Reference pages").click()
                 expect(page).to_have_url(re.compile(r"/agents\?agent=documentation$"))
                 expect(tabs.get_by_role("link", name="Reference pages")).to_have_attribute("aria-current", "page")
-                # Named after the question itself, not "Question" (docs/ui_restructure.md 4.1; the walk round, 2026-10-30).
+                # Back skips the sibling tabs to Settings, whose menu opened them (2026-11-11), and Settings' own
+                # back skips its sections to the question, named after it, not "Question" (docs/ui_restructure.md
+                # 4.1; the walk round, 2026-10-30).
+                page.get_by_role("link", name="Back to Settings").click()
+                expect(page).to_have_url(re.compile(r"/settings/"))
                 back = page.get_by_role("link", name="Back to Sum of two integers")
                 expect(back).to_have_text("Sum of two integers")
                 back.click()

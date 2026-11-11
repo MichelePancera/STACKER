@@ -10,7 +10,7 @@ This is one question's page: you try it as a student, see its versions, and deci
 
 ## What it shows
 
-- **The head**: the title, **In your bank · v3** (how many [versions](../glossary.md#version) the bank holds), its ID number, tags and [category](../glossary.md#category).
+- **The head**: the title, **In your bank · v3** (how many [versions](../glossary.md#version) the bank holds), whether that version is **Reviewed**, **Changed since review** or **Never reviewed** (as in the [Questions list](questions.md)), its ID number, tags and [category](../glossary.md#category).
 - **The version menu**, when there is more than one version: "Version 3 of 3 · current". It lists every version with its date, and a draft that isn't in the bank yet above them. An older version says "You're looking at version 1, not the current one." with **Go to current**.
 - **The … menu** (More for this question): **Its plan**, **Details** (its file, ID number, category, tags and the version shown) and, for a question in the bank, **Move to…** and **Delete…**.
 - **Who else is on it**: the issues the question is for, as links, and anyone else working on its draft, with **Ask on GitHub**. Nobody is locked out: you can still edit.

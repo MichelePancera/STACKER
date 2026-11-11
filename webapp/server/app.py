@@ -1453,7 +1453,8 @@ def create_app(
         """
         Each question with what the list shows: idnumber, tags, title,
         category (to group by), how many versions it has on main and when
-        it last changed (None when unknown), and its open session branches.
+        it last changed (None when unknown), its open session branches, and
+        whether this exact version was reviewed (agents/question_review.py, #28).
         """
         browser = _browser(request, allowed.workspace)
         try:
@@ -1462,6 +1463,7 @@ def create_app(
             details = browser.details(bank_name)
             histories = browser.histories(bank_name)
             open_branches = browser.open_session_branches(bank_name)
+            reviews = browser.reviews(bank_name)
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(502, f"Couldn't read the bank: {exc}") from exc
         listed = []
@@ -1472,7 +1474,9 @@ def create_app(
             listed.append({"path": path, "idnumber": idnumber, "tags": list(tags or []),
                            "title": detail.get("title", ""), "category": detail.get("category", ""),
                            "version_count": version_count, "changed": changed,
-                           "open_branches": open_branches.get(path, [])})
+                           "open_branches": open_branches.get(path, []),
+                           # Whether this exact version was approved (agents/question_review.py, #28).
+                           "review": reviews.get(path, {"state": "never", "by": [], "when": None})})
         return {"questions": listed}
 
     @app.get("/api/banks/{bank_name}/versions")

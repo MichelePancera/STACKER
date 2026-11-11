@@ -13,6 +13,7 @@ or from a draft's Carry on with the AI (/drafts/continue, a fixed first
 line): the UI restructure, 2026-10-30, docs/ui_restructure.md §8.4.
 """
 
+import sys
 from typing import Callable, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -399,6 +400,7 @@ def requests_routes(guard: Callable, browser_for: Callable, new_question_path: C
                                      "Nothing was changed.")
         from agents.preview_service import question_title
         failing = []  # each question's own tests that fail, in words (agents/own_tests.py)
+        adding = {}   # {path: the XML going in}: each gets its review mark (issue #28)
         for path in paths if "questions" in holds else []:
             try:
                 xml = question_bank.read_question_file_on_branch(path, body.branch, bank_root=bank.path,
@@ -407,6 +409,7 @@ def requests_routes(guard: Callable, browser_for: Callable, new_question_path: C
                 raise HTTPException(422, f"{exc} Nothing was changed.") from exc
             if not xml.strip():
                 continue  # a question of the draft not written yet (a new one beside the one changed)
+            adding[path] = xml
             # Named as the person knows it, not by its file's path (the integration's browser test, 2026-10-30).
             name = question_title(xml)
             if not new_question.has_question_text(xml):
@@ -430,6 +433,12 @@ def requests_routes(guard: Callable, browser_for: Callable, new_question_path: C
             if problems:
                 raise HTTPException(422, {"message": "This quiz can't go in your bank as it is. Nothing was changed.",
                                           "problems": problems})
+        # Add to bank is the person's approval of these exact questions: their review marks go in with
+        # the PR (agents/question_review.py, #28). A mark that can't be written never stops the merge.
+        try:
+            question_bank.commit_review_marks_on_branch(body.branch, adding, ["person"], bank_root=bank.path)
+        except (RuntimeError, ValueError, OSError) as exc:
+            print(f"Review marks not written for {body.branch}: {exc}", file=sys.stderr)  # the server log
         try:
             question_bank.merge_branch_to_main(body.branch, bank_root=bank.path)
             question_bank.fetch_bank(bank_root=bank.path)

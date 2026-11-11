@@ -64,6 +64,9 @@ class FakeBrowser:
     def open_session_branches(self, bank_name):
         return {RELATIVE_PATH: ["edit/sample"]}
 
+    def reviews(self, bank_name):
+        return {RELATIVE_PATH: {"state": "reviewed", "by": ["planner", "person"], "when": "2026-11-11T10:00:00Z"}}
+
     def versions(self, bank_name, relative_path):
         return [QuestionVersion(commit="b2", date="2026-10-02T10:00:00", subject="Second", ref_label="main"),
                 QuestionVersion(commit="a1", date="2026-10-01T10:00:00", subject="First", ref_label="main")]
@@ -431,7 +434,9 @@ def test_banks_questions_and_versions_are_listed(tmp_path):
     assert client.get("/api/banks/Elsewhere/questions").status_code == 404
     assert client.get("/api/banks/Bank/questions").json()["questions"] == [
         {"path": RELATIVE_PATH, "idnumber": "TS.1", "tags": ["algebra"], "title": "Sample", "category": "algebra",
-         "version_count": 2, "changed": "2026-10-02T10:00:00+02:00", "open_branches": ["edit/sample"]}]
+         "version_count": 2, "changed": "2026-10-02T10:00:00+02:00", "open_branches": ["edit/sample"],
+         # Whether this exact version was reviewed (#28): the browser's answer, as it is.
+         "review": {"state": "reviewed", "by": ["planner", "person"], "when": "2026-11-11T10:00:00Z"}}]
     versions = client.get("/api/banks/Bank/versions", params={"path": RELATIVE_PATH}).json()["versions"]
     assert [(v["number"], v["latest"], v["subject"]) for v in versions] == [(2, True, "Second"), (1, False, "First")]
     assert client.post("/api/banks/Bank/refresh").json() == {"refreshed": True}

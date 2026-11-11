@@ -94,9 +94,17 @@ def read_pin() -> dict:
         return json.load(handle)
 
 
+def _version(tag: str) -> tuple:
+    """'v4.15.0' -> (4, 15, 0); () for a tag that isn't a release number."""
+    parts = tag.lstrip("v").split(".")
+    return tuple(int(part) for part in parts) if all(part.isdigit() for part in parts) and len(parts) >= 2 else ()
+
+
 def newest_target() -> tuple:
     """(ref, commit) to compare with: the newest release tag holding the files, else dev."""
-    for tag in _get(f"https://api.github.com/repos/{REPO}/tags?per_page=10"):
+    # Newest first by version number, not by the order GitHub lists them in (v4.9 must not come before v4.15).
+    tags = [t for t in _get(f"https://api.github.com/repos/{REPO}/tags?per_page=100") if _version(t["name"])]
+    for tag in sorted(tags, key=lambda t: _version(t["name"]), reverse=True)[:10]:
         try:
             _get(f"https://api.github.com/repos/{REPO}/contents/agents/stack_essentials.md?ref={tag['name']}")
         except urllib.error.HTTPError as error:

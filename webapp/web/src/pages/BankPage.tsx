@@ -16,7 +16,8 @@
  *     first, in the background (preview/readyQueue.ts), so a question opened from it shows
  *     at once. Every row shows its
  *     idnumber and its tags (Michele, 2026-10-05); the last column is the row's status: a
- *     draft open on it (a link to the draft), its version count, and later its review (#28).
+ *     draft open on it (a link to the draft), its version count, and its review (#28: Reviewed,
+ *     Changed since review, Never reviewed; components/ReviewBadge.tsx).
  *     The columns are only those the bank has something to show in (one view, decision 45).
  *
  * The search and the category live in the address (?q=, ?cat=), so a filtered list can be
@@ -26,6 +27,7 @@
  * Download for Moodle (one file), Make a quiz from these (the quiz editor, with them in it),
  * Move to… and Delete… (work/bankDialogs.tsx, 2026-10-23).
  */
+import { ReviewBadge } from "../components/ReviewBadge";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { type QuestionItem } from "../api";
@@ -295,8 +297,9 @@ function QuestionList({ bank, questions, isOpen, canFold, onFold, picked, onPick
                   <Tags tags={q.tags} />
                 </div>
                 <span role="cell" className="col-meta col-id">{q.idnumber || <span className="muted">no ID number</span>}</span>
-                {/* The row's status (the #28 slot: its review, later): a draft open on it, and how many versions the bank holds. */}
+                {/* The row's status: its review (#28, components/ReviewBadge.tsx), a draft open on it, and how many versions the bank holds. */}
                 <span role="cell" className="col-status qrow__status">
+                  <ReviewBadge review={q.review} />
                   {q.open_branches.length ? (
                     <Link className="badge badge--draft qrow__draft" to={draftHref(bank, q.path)}
                       title="See the draft: saved, not in your bank yet">Draft open</Link>

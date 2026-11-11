@@ -27,7 +27,7 @@ This page lists every question in your [bank](../glossary.md#bank). **Questions*
 - **The list**, grouped by category. A folded category shows how many questions it holds and its first two titles. A bank with only one category opens it. The columns are:
     - **Question**: the title (it opens [the question](question.md)) and its tags;
     - **ID number**;
-    - **Status**: **Draft open** when a draft of it isn't in the bank yet (it opens the draft), and **v3** for three [versions](../glossary.md#version) in the bank;
+    - **Status**: **Reviewed** when the version in the bank is the one approved with **Add to bank** (who and when on hover), **Changed since review** when it was changed after that (on GitHub, in Moodle, or by an assistant outside a review), **Never reviewed** when no review is kept for it (every question from before 11 November 2026); **Draft open** when a draft of it isn't in the bank yet (it opens the draft); and **v3** for three [versions](../glossary.md#version) in the bank. The review is only shown: nothing is refused for it;
     - **Changed**: the date, when the bank knows it.
 - **Tick boxes** on each question and each category. A category's box shows a dash when only some of its questions are ticked.
 

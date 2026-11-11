@@ -92,6 +92,7 @@ from agents.question_metadata import (
     MetadataEntry, append_entry, new_metadata_file, next_sequence, parse_closes_on_merge, parse_issue_ref,
 )
 from agents.question_plan import is_placeholder_plan, new_plan_file
+from agents.question_review import REVIEWS_FOLDER, mark_path, mark_text, new_mark
 from agents.app_name import APP_NAME
 
 
@@ -815,6 +816,88 @@ def read_all_question_files(bank_root: Optional[str] = None, layout: str = "nati
         relative = path[len(prefix):] if path.startswith(prefix) else None
         if relative in wanted:
             sha_by_path[relative] = info.split()[2]
+    return _read_blobs(sha_by_path, root)
+
+
+def read_all_review_marks(bank_root: Optional[str] = None) -> dict:
+    """
+    {question path: its review mark's text} for every mark on the local copy
+    of the remote main (agents/question_review.py: reviews/<path>.json at
+    the bank's root, issue #28), in two git calls, like
+    read_all_question_files(). {} when the bank has none yet.
+    """
+    root = _resolve_bank_root(bank_root)
+    folder = REVIEWS_FOLDER + "/"
+    listing = _run(["git", "ls-tree", "-r", "origin/main", "--", REVIEWS_FOLDER], cwd=root)
+    sha_by_path = {}
+    for line in listing.splitlines():
+        info, _, path = line.partition("\t")
+        if path.startswith(folder) and path.endswith(".json"):
+            sha_by_path[path[len(folder):-len(".json")]] = info.split()[2]
+    return _read_blobs(sha_by_path, root)
+
+
+def commit_review_mark(session: "EditingSession", relative_path: str, by: list) -> bool:
+    """
+    Record that this exact question was approved (issue #28): its mark,
+    written at reviews/<relative_path>.json and committed and pushed on the
+    session's branch, so it goes into main with the question's PR. Called
+    just before merge_pr() by the two roads that approve (Add to bank after
+    a review, and from the editor). False, and nothing written, when the
+    branch's XML can't be read as a question. Runs in the session's own
+    worktree, like commit_progress().
+    """
+    xml, _, _ = read_session_files(session, relative_path)
+    mark = new_mark(xml, by)
+    if mark is None:
+        return False
+    root = session.worktree_path
+    _run(["git", "checkout", session.branch_name], cwd=root)
+    mark_relative = mark_path(_validate_relative_path(relative_path, layout=session.layout))
+    full_path = os.path.join(root, *mark_relative.split("/"))
+    os.makedirs(os.path.dirname(_long_path(full_path)), exist_ok=True)
+    with open(_long_path(full_path), "w", encoding="utf-8") as f:
+        f.write(mark_text(mark))
+    _run(["git", "add", mark_relative], cwd=root)
+    _run(["git", "commit", "-m", f"Reviewed: {relative_path} ({' and '.join(mark['by'])})"], cwd=root)
+    _push_branch(session.branch_name, root)
+    return True
+
+
+def commit_review_marks_on_branch(branch_name: str, xml_by_path: dict, by: list,
+                                  bank_root: Optional[str] = None) -> int:
+    """
+    The same as commit_review_mark(), for a draft added with no session open
+    (In progress's Add to bank, which may hold several questions): one
+    commit on `branch_name`, made in a scratch clone and pushed, with a mark
+    for each question in `xml_by_path` ({path: the XML being added}). Returns
+    how many marks were written (0: nothing committed).
+    """
+    marks = {path: mark for path, mark in ((p, new_mark(x, by)) for p, x in xml_by_path.items()) if mark}
+    if not marks:
+        return 0
+    root = _resolve_bank_root(bank_root)
+    scratch_path = _scratch_clone(root)
+    try:
+        _run(["git", "fetch", "origin", branch_name], cwd=scratch_path)
+        _run(["git", "checkout", "-B", branch_name, f"origin/{branch_name}"], cwd=scratch_path)
+        for path, mark in marks.items():
+            mark_relative = mark_path(path)
+            full_path = os.path.join(scratch_path, *mark_relative.split("/"))
+            os.makedirs(os.path.dirname(_long_path(full_path)), exist_ok=True)
+            with open(_long_path(full_path), "w", encoding="utf-8") as f:
+                f.write(mark_text(mark))
+            _run(["git", "add", mark_relative], cwd=scratch_path)
+        who = " and ".join(next(iter(marks.values()))["by"])
+        _run(["git", "commit", "-m", f"Reviewed: {', '.join(sorted(marks))} ({who})"], cwd=scratch_path)
+        _run(["git", "push", "origin", branch_name], cwd=scratch_path)
+    finally:
+        _cleanup_scratch_clone(scratch_path)
+    return len(marks)
+
+
+def _read_blobs(sha_by_path: dict, root: str) -> dict:
+    """{key: text} for each git blob sha in `sha_by_path`, in one `git cat-file --batch` call."""
     if not sha_by_path:
         return {}
     # `cat-file --batch` answers each sha on stdin with "<sha> blob <size>\n",
