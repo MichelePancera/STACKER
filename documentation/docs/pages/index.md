@@ -14,7 +14,7 @@ From left to right:
 - **What an assistant is doing**, while one works, with **Stop**. While it waits for you, **Finish later** instead.
 - **Chat**: shows or hides the chat.
 - **+ New question**: starts a question, by hand or with the AI.
-- After a thin line, the app itself: **Assistants** (how the assistants work), **?** (the map of the app) and, in the desktop app, the gear (**Settings**).
+- After a thin line, the app itself: **?** (the map of the app) and the gear (**Settings**, where **Assistants**, how the assistants work, is under For experts).
 
 Outside a bank (on Assistants or Settings), the bank's name and the three places open the last bank you used.
 

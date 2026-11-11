@@ -112,7 +112,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
   font-variant-numeric: tabular-nums; background: var(--warning-soft); color: var(--ink); border: 1px solid var(--warning);
   border-radius: var(--r-pill); padding: 0 6px; font-size: .75rem; line-height: 1.4;
 }
-/* How the app works (the gear; Pipeline's mark is with Chat's in app.css): marked while you are in it. */
+/* How the app works (the gear): marked while you are in Settings or on the Assistants pages its menu opens. */
 .icon-btn.is-on { background: var(--accent-soft); color: var(--accent-ink); }
 .icon-btn {
   display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: var(--r-control); flex: none;

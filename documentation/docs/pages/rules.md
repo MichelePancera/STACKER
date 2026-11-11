@@ -4,7 +4,7 @@ page: rules
 ---
 # Rules
 
-Rules holds the one-line instructions the assistants follow on top of their own [instructions](../glossary.md#instructions): yours, and the ones shared by everyone on a [bank](../glossary.md#bank). Open it with **Assistants** in the top bar and then the **Rules** tab; it opens in the last bank you used.
+Rules holds the one-line instructions the assistants follow on top of their own [instructions](../glossary.md#instructions): yours, and the ones shared by everyone on a [bank](../glossary.md#bank). Open it from **Settings** (the gear): **Assistants**, under For experts, then the **Rules** tab; it opens in the last bank you used.
 
 ![The Which wins list of layers at the top, then the My rules tab with its text box and Save.](../assets/screens/rules.png)
 

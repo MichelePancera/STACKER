@@ -290,6 +290,12 @@ def main() -> int:
             def top_link(name):
                 return page.locator(".topbar").get_by_role("link", name=name, exact=True)
 
+            def open_assistants():
+                # The Assistants page is in Settings' menu, For experts, since it left the top bar (2026-11-11).
+                top_link("Settings").click()
+                page.get_by_role("navigation", name="Settings sections").get_by_role("link", name="Assistants", exact=True).click()
+                expect(page).to_have_url(re.compile(r"/pipeline$"))
+
             # --- What this app does: the map, by itself the first time on a bank page (never over
             # Setup), then from Help ---
             def overview():
@@ -602,13 +608,15 @@ def main() -> int:
                             expect(link).to_have_attribute("aria-current", re.compile("page|location"))
                         else:
                             expect(link).not_to_have_attribute("aria-current", re.compile(".+"))
-                    pipeline = top_link("Assistants")
-                    if marked == "Assistants":
-                        expect(pipeline).to_have_attribute("aria-current", re.compile("page|location"))
+                    # The gear is lit in Settings and on the Assistants pages, which its menu opens (2026-11-11).
+                    gear = top_link("Settings")
+                    if marked == "Assistants" or address.startswith("/settings"):
+                        expect(gear).to_have_attribute("aria-current", "location")
                     else:
-                        expect(pipeline).not_to_have_attribute("aria-current", re.compile(".+"))
-                # Agents left the bar: it is the Pipeline's Instructions tab.
+                        expect(gear).not_to_have_attribute("aria-current", re.compile(".+"))
+                # Agents left the bar: it is the Pipeline's Instructions tab; Assistants left it for Settings.
                 expect(page.locator(".topbar").get_by_role("link", name="Agents")).to_have_count(0)
+                expect(top_link("Assistants")).to_have_count(0)
                 page.goto(base + bank + "/drafts")
                 run.shot("top-bar-to-do")
             run.check("top bar: three places, the current one marked, on every page", three_places)
@@ -1461,7 +1469,7 @@ def main() -> int:
             def rules_road():
                 page.goto(base + "/banks/Stand-in%20bank/questions")
                 # Rules is a Pipeline tab now, in the last bank opened.
-                top_link("Assistants").click()
+                open_assistants()
                 area_tabs("Assistants").get_by_role("link", name="Rules").click()
                 expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/rules$"))
                 expect(page.get_by_role("heading", name="Rules", exact=True)).to_be_visible()
@@ -1515,7 +1523,7 @@ def main() -> int:
             def agents_road():
                 page.goto(base + "/banks/Stand-in%20bank/questions")
                 # Agents left the top bar: it is the Pipeline's Instructions tab.
-                top_link("Assistants").click()
+                open_assistants()
                 area_tabs("Assistants").get_by_role("link", name="Instructions").click()
                 expect(page).to_have_url(re.compile(r"/agents$"))
                 expect(page.get_by_role("heading", name="Instructions", exact=True)).to_be_visible()
@@ -1569,11 +1577,11 @@ def main() -> int:
                 expect(page.get_by_role("textbox", name="Worked example")).to_have_value(re.compile("QUESTIONVARIABLES:"))
             run.check("instructions: parts per assistant, its role line, your copy saved and kept, back to default, the example checked", agents_road)
 
-            # --- The pipeline (2026-10-23): from the top bar, every assistant a box with its arrows;
+            # --- The pipeline (2026-10-23): from Settings' menu (the top bar until 2026-11-11), every assistant a box with its arrows;
             # a name opens its instructions. (The stand-in isn't the desktop app: no switches here.) ---
             def pipeline_road():
                 page.goto(base + "/banks/Stand-in%20bank/questions")
-                top_link("Assistants").click()
+                open_assistants()
                 expect(page.get_by_role("heading", name="Assistants", exact=True)).to_be_visible()
                 boxes = page.locator(".pipe-node")
                 expect(boxes).to_have_count(7)
@@ -1587,7 +1595,7 @@ def main() -> int:
                 expect(page.get_by_text("Switch one on or off")).to_have_count(0)
                 expect(page.get_by_text("set by this server's .env file")).to_be_visible()
                 expect(page.get_by_role("link", name="Instructions for the Planner")).to_be_visible()
-                assert "inset" in top_link("Assistants").evaluate("a => getComputedStyle(a).boxShadow")
+                expect(top_link("Settings")).to_have_class(re.compile(r"is-on"))
                 run.shot("pipeline")
                 # Boxes on half pixels (Windows display scaling does it): the arrows are drawn once more and
                 # the page stays. Room for the lanes measured from the drawing redrew it without end, until
@@ -1622,7 +1630,7 @@ def main() -> int:
                 page.locator(".pipe-node").filter(has_text="Planner").get_by_role("link", name="Planner", exact=True).click()
                 expect(page).to_have_url(re.compile(r"/agents\?agent=planner"))
                 expect(page.get_by_role("navigation", name="Planner's instructions")).to_be_visible()
-            run.check("pipeline: from the top bar, a box per assistant with its arrows, a name to its instructions", pipeline_road)
+            run.check("pipeline: from Settings, a box per assistant with its arrows, a name to its instructions", pipeline_road)
 
             # --- The back link goes to the page you came from (issue #23), named after it. ---
             def back_link_road():
@@ -1634,7 +1642,7 @@ def main() -> int:
                 page.get_by_role("navigation", name="Settings sections").get_by_role("link", name="Banks").click()
                 expect(page).to_have_url(re.compile(r"/settings/banks$"))
                 # Instructions, reached through the Pipeline: the Pipeline's tabs are one page for the back link.
-                top_link("Assistants").click()
+                open_assistants()
                 area_tabs("Assistants").get_by_role("link", name="Instructions").click()
                 expect(page).to_have_url(re.compile(r"/agents$"))
                 back = page.get_by_role("link", name="Back to Settings")
@@ -1663,7 +1671,7 @@ def main() -> int:
                 page.goto(base + "/banks/Stand-in%20bank/questions")
                 pick("Sum of two integers")
                 expect(page.get_by_role("heading", level=1)).to_have_text("Sum of two integers")
-                top_link("Assistants").click()
+                open_assistants()
                 tabs = area_tabs("Assistants")
                 tabs.get_by_role("link", name="Instructions").click()
                 tabs.get_by_role("link", name="Reference pages").click()
@@ -2742,8 +2750,9 @@ def main() -> int:
                 expect(nav.get_by_role("group", name="Basics").get_by_role("link")).to_have_text(["AI keys", "Banks", "GitHub", "Moodle"])
                 expect(nav.get_by_role("group", name="Yours").get_by_role("link")).to_have_text(["Display", "Language"])
                 expect(nav.get_by_role("group", name="For experts").get_by_role("link")).to_have_text(   # the design's order (question 12)
-                    ["STACK", "Reports", "Question defaults", "This computer"])
-                expect(nav.get_by_role("link", name="Assistants")).to_have_count(0)
+                    ["Assistants", "STACK", "Reports", "Question defaults", "This computer"])
+                # Assistants left the top bar for this menu (2026-11-11): it links to the page itself.
+                expect(nav.get_by_role("link", name="Assistants")).to_have_attribute("href", "/pipeline")
                 expect(page.get_by_text("Every setting saves when you change it.")).to_have_count(0)
                 run.shot("settings-web")
                 page.get_by_role("link", name="Go to your questions").click()

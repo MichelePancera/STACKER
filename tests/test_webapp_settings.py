@@ -681,12 +681,12 @@ def test_settings_shows_its_sections_in_three_groups_basics_first():
     order = page[page.index("const GROUPS"):page.index(";", page.index("const GROUPS"))]
     assert re.findall(r'"(basics|yours|experts)"', order) == ["basics", "yours", "experts"]
     # The menu's own order holds every section once; For experts reads as the design lists it
-    # (design question 12, 2026-10-30), Assistants left out of the menu (it opens the Pipeline).
+    # (design question 12, 2026-10-30), led by Assistants since it left the top bar (2026-11-11).
     menu = page[page.index("const MENU_ORDER"):page.index(";", page.index("const MENU_ORDER"))]
     menu_order = re.findall(r'"([a-z]+)"', menu.split("=", 1)[1])
     assert sorted(menu_order) == sorted(section for section, _ in sections)
-    experts = [s for s in menu_order if s in groups["experts"] and s != "assistants"]
-    assert experts == ["stack", "reports", "defaults", "computer"]
+    experts = [s for s in menu_order if s in groups["experts"]]
+    assert experts == ["assistants", "stack", "reports", "defaults", "computer"]
     assert [s for s in menu_order if s in groups["basics"]] == ["keys", "banks", "github", "moodle"]
 
 

@@ -4,7 +4,7 @@ page: documentation
 ---
 # Reference pages
 
-Reference pages lists the material the assistants read, and lets you keep your own copy of any page, switch one off, or add one. Open it with **Assistants** in the top bar and then the **Reference pages** tab.
+Reference pages lists the material the assistants read, and lets you keep your own copy of any page, switch one off, or add one. Open it from **Settings** (the gear): **Assistants**, under For experts, then the **Reference pages** tab.
 
 ![The list of reference pages by folder on the left, with its search box, and the open page's text on the right with Switch off and Save.](../assets/screens/documentation.png)
 

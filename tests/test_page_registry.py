@@ -328,18 +328,26 @@ def _visible_text(source: str) -> list:
     return [t for t in texts if not any(allowed in t for allowed in ALLOWED)]
 
 
-def test_a_redirected_settings_section_is_out_of_the_menu_and_its_settings_have_a_home():
+def test_a_redirected_settings_section_links_to_its_page_and_its_settings_have_a_home():
     """
     Build 1's open problem (2026-10-30): /settings/assistants opens the Pipeline, but the Settings
-    menu still listed Assistants, and prompt caching, Back to recommended and the batch limits, which
-    only that section showed, could no longer be reached. The menu leaves out every redirected
-    section, and those settings are on the Pipeline page, folded under "For all assistants".
+    menu still listed Assistants as a section of its own, and prompt caching, Back to recommended
+    and the batch limits, which only that section showed, could no longer be reached. Those settings
+    are on the Pipeline page, folded under "For all assistants". Since 2026-11-11 (Michele: the
+    Assistants button moved from the top bar into Settings) the menu lists a redirected section
+    again, as a link to the page it opens (ELSEWHERE), not to its own address.
     """
     redirected = {r["from"].split("/")[2] for r in _map()["redirects"] if r["from"].startswith("/settings/")}
     settings = (WEB / "pages" / "SettingsPage.tsx").read_text(encoding="utf-8")
-    hidden = settings[settings.index("const NOT_IN_MENU"):settings.index(";", settings.index("const NOT_IN_MENU"))]
-    assert redirected and redirected <= set(re.findall(r'"([a-z]+)"', hidden))
-    assert "MENU_ORDER.filter((id) => !NOT_IN_MENU.has(id))" in settings   # the menu's own order (design question 12)
+    elsewhere = settings[settings.index("const ELSEWHERE"):settings.index(";", settings.index("const ELSEWHERE"))]
+    assert redirected and redirected <= set(re.findall(r"([a-z]+): hrefFor\(", elsewhere))
+    assert 'hrefFor("pipeline")' in elsewhere
+    assert 'to={ELSEWHERE[id] ?? hrefFor("settings", { section: id })}' in settings
+    assert "NOT_IN_MENU" not in settings   # every section is in the menu, in its own order (design question 12)
+    # The top bar has no Assistants word any more: the gear is the way in, on every server, lit on its pages.
+    shell = (WEB / "shell" / "AppShell.tsx").read_text(encoding="utf-8")
+    assert 'howLink("pipeline"' not in shell and "{desktop ? (\n        <Link className" not in shell
+    assert 'here === "settings" || here === "pipeline"' in shell
     pipeline = (WEB / "pages" / "PipelinePage.tsx").read_text(encoding="utf-8")
     assert "<ForAllAssistants" in pipeline
     shared = (WEB / "settings" / "assistants.tsx").read_text(encoding="utf-8")

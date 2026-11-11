@@ -8,7 +8,7 @@
  * the chat in its window (chat/chatWindow.tsx).
  *
  * THE TOP BAR, from the page list (shell/pages.json):
- *   [mark] STACKER ALPHA  [bank][v] | Questions  In progress (2)  Issues   [run pill]  Chat  [+ New question] | Pipeline  ?  (gear)
+ *   [mark] STACKER ALPHA  [bank][v] | Questions  In progress (2)  Issues   [run pill]  Chat  [+ New question] | ?  (gear)
  *   - the bank's name is the way to its Overview (the place "overview" of pages.json, drawn as the
  *     name rather than a fourth word: as a word it cut the run pill's words at 1440 px, 2026-11-09);
  *     v beside it lists your banks;
@@ -22,8 +22,10 @@
  *   - beside them: the run pill (what this tab's conversation is doing, its Stop; "Finish
  *     later" while it waits for you), Chat (show or hide the dock), + New question, the bar's
  *     only filled button;
- *   - after a thin line, how the app works: Pipeline (quiet; Instructions, Reference pages and
- *     Rules are its tabs), ? (the map of the app, Overview.tsx), the gear (Settings, desktop only).
+ *   - after a thin line, how the app works: ? (the map of the app, Overview.tsx) and the gear
+ *     (Settings, on every server). The Assistants page (Instructions, Reference pages and Rules
+ *     are its tabs) was a word here until 2026-11-11, when Michele moved it into Settings' menu,
+ *     For experts; the gear is lit on its pages too.
  * Outside a bank (Pipeline, Settings) the places and + New question use the last bank you
  * opened. Choosing a bank in the switcher opens its Overview, from any page (Michele, 2026-11-09:
  * "a main page for each question bank where we go to when we select a question bank"); until then
@@ -77,18 +79,8 @@ function TopBar({ onHelp }: { onHelp: () => void }) {
     rememberBank(bank);
     navigate(hrefFor("overview", { bank }));
   };
-  const howLink = (placeId: string, icon: string | null, title: string) => {
-    const place = PLACES.find((p) => p.id === placeId);
-    const to = place ? navFor(place.id, current || null) : null;
-    if (!place || !to) return null;
-    const on = here === place.id;
-    return (
-      <Link className={on ? "btn btn--sm btn--quiet place-how is-on" : "btn btn--sm btn--quiet place-how"} to={to}
-        aria-current={on ? (at?.page.id === place.home ? "page" : "location") : undefined} title={title}>
-        {icon ? <Icon name={icon} /> : null}<span>{placeLabel(place)}</span>
-      </Link>
-    );
-  };
+  // The gear is lit in Settings and on the Assistants pages, which are opened from Settings' menu.
+  const inSettings = here === "settings" || here === "pipeline";
   return (
     <header className="topbar">
       <Link className="brand" to="/">
@@ -147,14 +139,11 @@ function TopBar({ onHelp }: { onHelp: () => void }) {
       <ChatToggle />
       {current ? <Button size="sm" kind="primary" icon="plus" to={hrefFor("new_question", { bank: current })}>New question</Button> : null}
       <span className="topbar__sep" aria-hidden="true" />
-      {/* No icon: "Assistants" says what it is (the graph icon helped "Pipeline"), and the word is longer:
-          with both, the run pill's words were cut at 1440 px (2026-10-31). */}
-      {howLink("pipeline", null, "How the assistants work: who passes what to whom, what each is told, and the rules they follow")}
       <IconButton icon="help" label={MAP_WORDS.title} onClick={onHelp} />
-      {desktop ? (
-        <Link className={here === "settings" ? "icon-btn is-on" : "icon-btn"} to={hrefFor("settings", { section: "keys" })}
-          aria-label="Settings" title="Settings" aria-current={here === "settings" ? "location" : undefined}><Icon name="settings" /></Link>
-      ) : null}
+      {/* On every server, not only the desktop app: Assistants is in its menu (2026-11-11). A developer's
+          server shows the menu and says its settings come from .env. */}
+      <Link className={inSettings ? "icon-btn is-on" : "icon-btn"} to={hrefFor("settings", { section: "keys" })}
+        aria-label="Settings" title="Settings, and the Assistants" aria-current={inSettings ? "location" : undefined}><Icon name="settings" /></Link>
     </header>
   );
 }

@@ -1,20 +1,20 @@
 ---
-description: Settings, in the desktop app, holds your AI keys, banks, GitHub sign-in, your Moodles' import pages, display and language, the STACK server, reports, the question defaults and this computer's details.
+description: Settings, in the desktop app, holds your AI keys, banks, GitHub sign-in, your Moodles' import pages, display and language, the STACK server, reports, the question defaults and this computer's details, and opens the Assistants page.
 page: settings
 ---
 # Settings
 
-Settings holds what the desktop app keeps for you: your AI keys, your banks, your GitHub sign-in and the rest. Open it with the gear at the top right; it is only in the desktop app.
+Settings holds what the desktop app keeps for you: your AI keys, your banks, your GitHub sign-in and the rest, and the way to the [Assistants page](pipeline.md). Open it with the gear at the top right.
 
 ![The Settings menu in three groups, Basics, Yours and For experts, with the AI keys section open.](../assets/screens/settings.png)
 
 ## What it shows
 
-- **The menu**, in three groups: **Basics** (AI keys, Banks, GitHub, Moodle), **Yours** (Display, Language) and **For experts** (STACK, Reports, Question defaults, This computer).
+- **The menu**, in three groups: **Basics** (AI keys, Banks, GitHub, Moodle), **Yours** (Display, Language) and **For experts** (Assistants, STACK, Reports, Question defaults, This computer).
 - **The section you chose**, beside it. Every setting saves when you change it, except the few with their own **Save** or **Use it**.
-- The assistants' models and switches aren't here: they are on the [Assistants page](pipeline.md).
+- **Assistants** opens the [Assistants page](pipeline.md), where each assistant's model and switch are; the gear stays lit there.
 
-Outside the desktop app the page says "Settings live in the desktop app." and offers **Go to your questions**. If your settings can't be read, **Try again**.
+Outside the desktop app the page says "Settings live in the desktop app." and offers **Go to your questions**; **Assistants** in the menu still opens the Assistants page. If your settings can't be read, **Try again**.
 
 ## Basics
 
@@ -53,6 +53,10 @@ Signed in, it shows your GitHub name, and **Sign out on this computer** (git and
 The app is in English. **Preview multilingual questions in** chooses the language the student preview shows, when a question has it: English, Italiano, Español, Français, Deutsch or Português.
 
 ## For experts
+
+### Assistants
+
+Opens the [Assistants page](pipeline.md): every assistant as a box, its model and its switch, and the tabs **Instructions**, **Reference pages** and **Rules**.
 
 ### STACK
 

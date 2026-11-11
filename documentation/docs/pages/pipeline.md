@@ -4,7 +4,7 @@ page: pipeline
 ---
 # Assistants
 
-The Assistants page shows the [assistants](../glossary.md#assistants) that write questions with you, how each one passes the work on, and the code between them. There are two pipelines, two ways of planning and building a question: **Ours** and **Small steps** (see [The assistants](../concepts/assistants.md#two-pipelines)). Open it with **Assistants** in the top bar. Its tabs are **Assistants**, **Instructions**, **Reference pages** and **Rules**.
+The Assistants page shows the [assistants](../glossary.md#assistants) that write questions with you, how each one passes the work on, and the code between them. There are two pipelines, two ways of planning and building a question: **Ours** and **Small steps** (see [The assistants](../concepts/assistants.md#two-pipelines)). Open it from **Settings** (the gear): **Assistants**, under For experts. Its tabs are **Assistants**, **Instructions**, **Reference pages** and **Rules**.
 
 ![The seven assistants as boxes joined by arrows, each box with its on/off switch, its model and its thinking effort.](../assets/screens/pipeline.png)
 

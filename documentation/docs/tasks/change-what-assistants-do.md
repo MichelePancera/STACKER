@@ -7,7 +7,7 @@ You can change how the [assistants](../glossary.md#assistants) work at any time:
 
 ## Switch an assistant off, or change its model
 
-1. Open **Assistants** in the top bar.
+1. Open **Settings** (the gear at the top right), then **Assistants** under For experts.
 2. In the assistant's box, use **On** / **Off**, or choose another model or thinking effort.
 3. It is saved at once and applies from the next conversation. **Back to default** in the box puts the recommended model and effort back.
 

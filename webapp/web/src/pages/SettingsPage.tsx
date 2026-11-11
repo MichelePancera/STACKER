@@ -38,18 +38,19 @@ type Section = (typeof SECTIONS)[number][0];
 type Group = (typeof SECTIONS)[number][2];
 
 /* The menu's order, every section once (tests/test_webapp_settings.py holds it to SECTIONS). For experts reads
-   STACK, Reports, Question defaults, This computer, as the design lists them (docs/ui_restructure.md 2.4 P19;
-   Michele's design question 12, 2026-10-30: it showed SECTIONS' old order). */
+   Assistants, then STACK, Reports, Question defaults, This computer, as the design lists them (docs/ui_restructure.md
+   2.4 P19; Michele's design question 12, 2026-10-30: it showed SECTIONS' old order). Assistants leads it since it
+   left the top bar for this menu (Michele, 2026-11-11). */
 const MENU_ORDER: readonly Section[] = ["keys", "banks", "github", "moodle", "display", "language",
-  "stack", "reports", "defaults", "computer", "assistants"];
+  "assistants", "stack", "reports", "defaults", "computer"];
 
 /* The menu's groups, in their order: a newcomer sees the four basics first. */
 const GROUPS: readonly (readonly [Group, string])[] = [["basics", "Basics"], ["yours", "Yours"], ["experts", "For experts"]];
 
-/* Sections whose address now opens another page, so the menu leaves them out: Assistants opens the
-   Pipeline (docs/ui_restructure.md 9 Q3, its address redirected in shell/pages.json), where every
-   assistant's box and "For all assistants" are. The id stays, for the assistants' show_page. */
-const NOT_IN_MENU: ReadonlySet<Section> = new Set(["assistants"]);
+/* Sections whose address opens another page: the menu links to that page itself. Assistants opens the
+   Assistants page (docs/ui_restructure.md 9 Q3, its address redirected in shell/pages.json), where every
+   assistant's box and "For all assistants" are, with its tabs. The id stays, for the assistants' show_page. */
+const ELSEWHERE: Partial<Record<Section, string>> = { assistants: hrefFor("pipeline") };
 
 export function SettingsPage() {
   const params = useParams();
@@ -80,13 +81,12 @@ export function SettingsPage() {
       <div className="settings">
         <nav className="settings-nav" aria-label="Settings sections">
           {GROUPS.map(([group, name]) => {
-            const inMenu = MENU_ORDER.filter((id) => !NOT_IN_MENU.has(id))
-              .map((id) => SECTIONS.find(([s]) => s === id)!).filter(([, , g]) => g === group);
+            const inMenu = MENU_ORDER.map((id) => SECTIONS.find(([s]) => s === id)!).filter(([, , g]) => g === group);
             return (
               <div key={group} className="settings-nav__group" role="group" aria-label={name}>
                 <span className="settings-nav__heading" aria-hidden="true">{name}</span>
                 {inMenu.map(([id, label]) => (
-                  <Link key={id} to={hrefFor("settings", { section: id })} aria-current={id === section ? "page" : undefined}>{label}</Link>
+                  <Link key={id} to={ELSEWHERE[id] ?? hrefFor("settings", { section: id })} aria-current={id === section ? "page" : undefined}>{label}</Link>
                 ))}
               </div>
             );

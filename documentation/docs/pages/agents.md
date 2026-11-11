@@ -4,7 +4,7 @@ page: agents
 ---
 # Instructions
 
-Instructions shows what each [assistant](../glossary.md#assistants) is told before it works, its [instructions](../glossary.md#instructions), part by part, and lets you keep your own copy of any part. Open it with **Assistants** in the top bar and then the **Instructions** tab, or with an assistant's name on the [Assistants page](pipeline.md).
+Instructions shows what each [assistant](../glossary.md#assistants) is told before it works, its [instructions](../glossary.md#instructions), part by part, and lets you keep your own copy of any part. Open it from **Settings** (the gear): **Assistants**, under For experts, then the **Instructions** tab, or with an assistant's name on the [Assistants page](pipeline.md).
 
 ![The table of assistants above one assistant's instructions: its parts listed on the left, the open part's text on the right with Save.](../assets/screens/agents.png)
 

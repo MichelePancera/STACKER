@@ -30,9 +30,9 @@
     { "id": "issues", "label": "Issues", "order": 3, "side": "work", "home": "requests",
       "description": "What people asked for: the bank's GitHub issues, to start working on or run as a batch." },
     { "id": "pipeline", "label": "Assistants", "order": 4, "side": "how", "home": "pipeline",
-      "description": "How the assistants work: who passes what to whom, what each one is told, and the rules they follow." },
+      "description": "How the assistants work: who passes what to whom, what each one is told, and the rules they follow (in Settings, For experts)." },
     { "id": "settings", "label": "Settings", "order": 5, "side": "how", "home": "settings",
-      "description": "Your AI keys, banks, GitHub and Moodle's import page (the gear, in the desktop app)." }
+      "description": "Your AI keys, banks, GitHub, Moodle's import page and the Assistants (the gear)." }
   ],
 
   "map": {

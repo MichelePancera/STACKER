@@ -22,6 +22,16 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-11 — Through the gear: Assistants leaves the top bar for Settings, For experts
+
+**Why.** Michele, 2026-11-11: the Assistants button moves from the top bar into Settings' menu. The change was made in an earlier session today and left uncommitted; it was committed at the start of the same day's unattended run (issues #29, #49, #57, #28), once its tests passed.
+
+**What changed.** The top bar ends with ? and the gear; the word Assistants is gone from it. Settings' menu lists **Assistants** first under For experts (`MENU_ORDER`), as a link to the Assistants page itself (`ELSEWHERE` in `SettingsPage.tsx`, replacing `NOT_IN_MENU`, which hid the section), and `/settings/assistants` still redirects there. The gear now shows on every server, not only the desktop app, so the Assistants page stays reachable on the web; it is lit on the Assistants pages too. The Settings help page, `pages.json`'s two descriptions and the system map say the same.
+
+**Checked.** `tsc -b` clean; the affected tests, 2223 passed (`test_page_registry.py`'s redirected-section test and `test_webapp_settings.py`'s menu-order test rewritten for the new menu).
+
+**Other options.** *Keep Assistants in the bar and also list it in Settings*: two ways to the same page, and the bar's width was already short (the run pill's words were cut at 1440 px on 2026-10-31). *Keep the gear desktop-only*: the web would then have no way to the Assistants page.
+
 ## 2026-11-11 — STACKER 0.2.1 on the shelf: the fast preview, for colleagues
 
 **Why.** Michele: "rebuild the installer so my colleagues see the newer version in the download installer page", after the preview work of today and yesterday (the entries below).
