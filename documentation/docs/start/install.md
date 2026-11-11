@@ -27,7 +27,7 @@ Only one copy of the app runs at a time: opening it again brings its window to t
 
 ## Where your data is
 
-Your settings, your list of banks, the assistants' choices, your conversations and the logs are in `%APPDATA%\STACK Authoring`. Your AI keys are not there: Windows keeps them. [Settings › This computer](../pages/settings.md#this-computer) shows the folder and opens it. Uninstalling the app leaves the folder where it is.
+Your settings, your list of banks, the assistants' choices, your conversations, the question previews already drawn (in `previews`, so they show at once next time) and the logs are in `%APPDATA%\STACK Authoring`; deleting `previews` only makes each preview slower once. Your AI keys are not there: Windows keeps them. [Settings › This computer](../pages/settings.md#this-computer) shows the folder and opens it. Uninstalling the app leaves the folder where it is.
 
 ## New versions
 

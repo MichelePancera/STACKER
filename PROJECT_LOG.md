@@ -22,6 +22,20 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-11 — Drawn once, kept: the previews outlive a restart
+
+**Why.** Michele: closing and reopening the app emptied what the page and the server remembered, so every preview was drawn by STACK again. "i want to be able to save the preview, except i wonder if that would transfer to webapp in the long term"; then "i want this feature in the installer".
+
+**What changed.** The server keeps each render STACK draws on disk (`webapp/server/preview.py`'s `PreviewStore`), with its plots: `renders/<hash of the key>.json` and `plots/<hash of the bytes>.<ext>`. The key is the one the memory already used: STACK's address, the question's preview id (the hash of its XML), the variant and the language. So a kept render is never out of date: a changed question or another STACK server has another key. `_kept_render` looks in memory, then on disk, then asks STACK and keeps the answer in both; a render whose plot is gone from disk is drawn again. The plot route also looks on disk. At most 3000 renders and 300 MB of plots, the least recently used deleted first. A file that can't be read or written is ignored: the store is only a head start. The desktop app keeps it in the person's data folder (`previews`); `create_app` without `preview_store_dir` keeps nothing on disk (the dev server, the stand-in, the tests).
+
+**Why on the server, and the web app.** The same code runs on a hosted server, where the folder (later a storage service) is shared: a version one person has seen shows at once for the next. That is safe: a render is only handed out for a preview id the asking page prepared, which needs the question's XML.
+
+**Other options considered.**
+- *The page's own storage (IndexedDB)*: one browser only, lost when its data is cleared, of no use to a colleague, and its plots would point at a server that has forgotten them.
+- *Keep the page's memory on disk too* (versions, prepared): after a restart the queue asks again anyway (versions read locally, ~0.1 s a question); the render was the costly part (0.5 s on this computer's STACK, 2-4 s on IDEMS's).
+
+**Tests.** `tests/test_webapp_preview.py`: a render with its plot comes back after a restart without asking STACK, and its plot is served; not for another STACK server, nor when its plot is gone; the disk keeps only the renders used last; without a folder nothing is written. `tests/test_webapp_desktop.py`: the desktop app keeps them in the person's data folder. The pruning test caught a bug before it shipped: pruning every write never pruned. The install page says what the folder is. **Checked in the desktop app** (run from the repo, A then B then A and B again, twice on the same data folder): the first start, nothing saved yet, 8.34 s for A (STACK's first render of the day, or the cold reads after a start; 1.4 s in the morning's runs), 1.67 s for B; after a restart, A **0.60 s** and B **0.48 s** at 10-14 s after the start, going back 0.3-0.4 s.
+
 ## 2026-11-11 — Out of sight, out of time: the preview frame typeset at one step a second
 
 **Why.** Michele, trying the entries below in the desktop app: "opened a question then a second one then the first. still wait". Every number in those entries was measured in Chrome driven by Playwright, and there going back took 0.3-0.5 s.

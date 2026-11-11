@@ -189,6 +189,91 @@ def test_a_plot_is_fetched_once_and_served_from_memory(tmp_path):
     assert no_plot.json()["questionassets"] == [], "PHP's empty object ([]) is passed on as it is"
 
 
+# --- renders kept on disk (PreviewStore) ------------------------------------------------------
+
+
+def _stored_client(tmp_path, folder, stack_api):
+    """A server keeping renders in `folder`, as the desktop app keeps them in the person's data folder."""
+    count = iter(range(1000))
+    host = InProcessRunHost(pipeline=lambda: input("You: "),
+                            new_session=lambda: new_session(log_path=str(tmp_path / f"s{next(count)}.jsonl")))
+    return TestClient(create_app(host=host, new_browser=FakeBrowser, stack_api=stack_api, preview_store_dir=str(folder)),
+                      client=ON_THIS_MACHINE)
+
+
+def test_a_render_kept_on_disk_shows_after_a_restart_with_its_plot(tmp_path):
+    """
+    Michele, 2026-11-11: "i want to be able to save the preview". A render,
+    plots and all, is kept on disk, and a new server (the app opened again)
+    answers it without asking STACK; the plot is served from disk too.
+    """
+    folder = tmp_path / "previews"
+    first_stack = StandinStackApi()
+    before = _stored_client(tmp_path, folder, first_stack)
+    preview_id = _prepare(before, PLOT_XML)["preview_id"]
+    shown = before.post("/api/preview/render", json={"preview_id": preview_id, "seed": 2}).json()
+    (_, url), = shown["questionassets"].items()
+    assert len(list((folder / "renders").iterdir())) == 1 and len(list((folder / "plots").iterdir())) == 1
+
+    second_stack = StandinStackApi()
+    after = _stored_client(tmp_path, folder, second_stack)
+    assert _prepare(after, PLOT_XML)["preview_id"] == preview_id
+    again = after.post("/api/preview/render", json={"preview_id": preview_id, "seed": 2})
+    assert again.status_code == 200 and again.json() == shown
+    assert second_stack.calls == [] and second_stack.plot_fetches == [], "STACK not asked after the restart"
+    served = after.get(url)
+    assert served.status_code == 200 and served.content.startswith(b"<svg")
+
+    # Another variant was never rendered: STACK is asked, as always.
+    assert after.post("/api/preview/render", json={"preview_id": preview_id, "seed": 3}).status_code == 200
+    assert len(second_stack.calls) == 1
+
+
+def test_a_render_on_disk_isnt_used_for_another_stack_server_or_without_its_plot(tmp_path):
+    folder = tmp_path / "previews"
+    _stored_client(tmp_path, folder, StandinStackApi())
+    client = _stored_client(tmp_path, folder, StandinStackApi())
+    preview_id = _prepare(client, PLOT_XML)["preview_id"]
+    client.post("/api/preview/render", json={"preview_id": preview_id, "seed": 2})
+
+    other = StandinStackApi()
+    other.base_url = "https://stack.elsewhere.example"
+    elsewhere = _stored_client(tmp_path, folder, other)
+    _prepare(elsewhere, PLOT_XML)
+    elsewhere.post("/api/preview/render", json={"preview_id": preview_id, "seed": 2})
+    assert len(other.calls) == 1, "another STACK server renders afresh"
+
+    for plot in (folder / "plots").iterdir():
+        plot.unlink()
+    plotless = StandinStackApi()
+    restarted = _stored_client(tmp_path, folder, plotless)
+    _prepare(restarted, PLOT_XML)
+    reply = restarted.post("/api/preview/render", json={"preview_id": preview_id, "seed": 2})
+    assert reply.status_code == 200 and len(plotless.calls) == 1, "its plot gone: rendered and fetched again"
+    (_, url), = reply.json()["questionassets"].items()
+    assert restarted.get(url).status_code == 200
+
+
+def test_the_disk_keeps_only_the_renders_used_last(tmp_path, monkeypatch):
+    monkeypatch.setattr(preview, "KEPT_ON_DISK_RENDERS", 2)
+    monkeypatch.setattr(preview, "_PRUNE_EVERY", 1)
+    folder = tmp_path / "previews"
+    client = _stored_client(tmp_path, folder, StandinStackApi())
+    for n in range(4):
+        preview_id = _prepare(client, QUESTION_XML.replace("Sample", f"Sample {n}"))["preview_id"]
+        client.post("/api/preview/render", json={"preview_id": preview_id})
+        time.sleep(0.05)   # distinct times on disk
+    assert len(list((folder / "renders").iterdir())) == 2
+
+
+def test_without_a_folder_nothing_is_kept_on_disk(tmp_path):
+    client = _client(tmp_path)
+    assert client.app.state.preview_store is None
+    preview_id = _prepare(client, PLOT_XML)["preview_id"]
+    assert client.post("/api/preview/render", json={"preview_id": preview_id, "seed": 2}).status_code == 200
+    assert not any(tmp_path.rglob("renders"))
+
+
 WIDGET_PAGE = (
     '<html><head><link href="/cors.php?name=jsxgraph.min.css" rel="stylesheet"></link>'
     '<script>const FRAME_ID = "stack-iframe-1";</script>'

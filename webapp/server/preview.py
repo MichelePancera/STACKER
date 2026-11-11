@@ -61,6 +61,8 @@ the separate preview origin and preview token (8.2), rate limits (8.3).
 
 import copy
 import hashlib
+import json
+import os
 import re
 import threading
 from collections import OrderedDict
@@ -221,16 +223,150 @@ class PreviewMemory:
         self.readying = threading.Lock()                # one /ready request at a time (make_ready)
 
 
+# --- Renders kept on disk -----------------------------------------------------------
+
+# How much the disk keeps, the least recently used deleted first: renders by count, plots by size.
+KEPT_ON_DISK_RENDERS = 3000
+KEPT_ON_DISK_PLOT_BYTES = 300 * 1024 * 1024
+_PRUNE_EVERY = 100   # writes between two prunings
+
+
+class PreviewStore:
+    """
+    Renders and their plots kept on disk, so a question shown before shows
+    at once after a restart too (Michele, 2026-11-11: "i want to be able to
+    save the preview"). In the desktop app, the person's data folder's
+    previews\\ (desktop.py); the other servers keep nothing on disk.
+
+        renders/<sha256 of the key>.json   {"reply": ..., "plots": [our names]}
+        plots/<sha256 of the bytes>.<ext>  as /api/preview/plots/ serves it
+
+    The key is _kept_render's: STACK's address, the preview id (the hash of
+    the question's XML), the variant and the language. So a kept render is
+    never out of date: a changed question, or another STACK server, has
+    another key. The plots are named by their content, as in memory.
+
+    WHY ON THE SERVER, not in the page's storage: it outlives a cleared
+    browser, and on a hosted server one person's render serves the next
+    person who opens the same version. That is safe: a render is only
+    handed out for a preview id the asking page prepared, which needs the
+    question's XML (the render route, _kept_question).
+
+    Only a head start: a file that can't be read or written is ignored,
+    and the render is asked of STACK as without it.
+    """
+
+    def __init__(self, folder: str):
+        self.folder = folder
+        self.lock = threading.Lock()
+        self.writes = 0
+
+    def _render_path(self, key) -> str:
+        name = hashlib.sha256(json.dumps(list(key), ensure_ascii=False).encode("utf-8")).hexdigest()
+        return os.path.join(self.folder, "renders", f"{name}.json")
+
+    def _plot_path(self, name: str) -> Optional[str]:
+        return os.path.join(self.folder, "plots", name) if _OUR_PLOT_NAME.match(name) else None
+
+    def load_plot(self, name: str) -> Optional[tuple]:
+        """(bytes, content type) of a plot kept on disk, or None."""
+        path = self._plot_path(name)
+        if not path:
+            return None
+        try:
+            with open(path, "rb") as f:
+                content = f.read()
+            os.utime(path)   # used now: the last to be deleted
+        except OSError:
+            return None
+        return content, _PLOT_TYPES.get(name.rsplit(".", 1)[-1], "application/octet-stream")
+
+    def load_render(self, key, memory: PreviewMemory) -> Optional[dict]:
+        """A render kept on disk, its plots put back in memory; None when it, or one of its plots, isn't there."""
+        path = self._render_path(key)
+        try:
+            with open(path, encoding="utf-8") as f:
+                kept = json.load(f)
+            reply, names = kept["reply"], [str(n) for n in kept["plots"]]
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+        plots = {}
+        for name in names:
+            with memory.lock:
+                found = memory.plots.get(name)
+            found = found or self.load_plot(name)
+            if found is None:
+                return None   # a plot gone: rendered afresh, which fetches it again
+            plots[name] = found
+        with memory.lock:
+            for name, found in plots.items():
+                memory.plots.put(name, found)
+        try:
+            os.utime(path)
+        except OSError:
+            pass
+        return reply
+
+    def save_render(self, key, reply: dict, plots: dict) -> None:
+        """Keep a render and its plots ({our name: (bytes, type)}); the plots first, so a kept render always finds them."""
+        try:
+            for name, (content, _) in plots.items():
+                path = self._plot_path(name)
+                if path and not os.path.exists(path):
+                    _write_atomically(path, content)
+            _write_atomically(self._render_path(key),
+                              json.dumps({"reply": reply, "plots": list(plots)}, ensure_ascii=False).encode("utf-8"))
+        except OSError:
+            return
+        with self.lock:
+            self.writes += 1
+            due = (self.writes - 1) % _PRUNE_EVERY == 0   # the first write after a start, then every _PRUNE_EVERY
+        if due:
+            self.prune()
+
+    def prune(self) -> None:
+        """Delete the least recently used beyond KEPT_ON_DISK_RENDERS renders and KEPT_ON_DISK_PLOT_BYTES of plots."""
+        for sub, too_many in (("renders", lambda files: len(files) > KEPT_ON_DISK_RENDERS),
+                              ("plots", lambda files: sum(size for _, size, _ in files) > KEPT_ON_DISK_PLOT_BYTES)):
+            folder = os.path.join(self.folder, sub)
+            try:
+                files = []
+                for entry in os.scandir(folder):
+                    if entry.is_file():
+                        stat = entry.stat()
+                        files.append((stat.st_mtime, stat.st_size, entry.path))
+            except OSError:
+                continue
+            files.sort()   # oldest first
+            while files and too_many(files):
+                _, _, path = files.pop(0)
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+
+
+def _write_atomically(path: str, content: bytes) -> None:
+    """Write a file whole or not at all: a server stopped halfway leaves no half file to read."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    temporary = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
+    with open(temporary, "wb") as f:
+        f.write(content)
+    os.replace(temporary, path)
+
+
 # --- Kept renders, and questions made ready before they are opened ------------------
 
 # The most questions one /ready request makes ready (the page sends a few at a time).
 READY_AT_ONCE = 10
 
 
-def _kept_render(stack_api, memory: PreviewMemory, preview_id: str, xml: str, seed: int, language: Optional[str]) -> dict:
+def _kept_render(stack_api, memory: PreviewMemory, preview_id: str, xml: str, seed: int, language: Optional[str],
+                 store: Optional[PreviewStore] = None) -> dict:
     """
     STACK's render with no answers, from memory when it was rendered before
-    (see the render route), else asked now and kept. When another thread is
+    (see the render route), else from `store` on disk (one kept before a
+    restart), else asked now and kept in both. When another thread is
     rendering the same one (a /ready request, or a second tab), this waits for
     it rather than asking STACK twice.
     """
@@ -246,7 +382,14 @@ def _kept_render(stack_api, memory: PreviewMemory, preview_id: str, xml: str, se
                 break
         underway.wait(timeout=60)   # then look again: kept now, or this thread renders it
     try:
-        reply = _with_our_plot_urls(stack_api, memory, _ask_stack(stack_api, "render", _stack_body(xml, seed, language, {})))
+        reply = store.load_render(key, memory) if store else None
+        if reply is None:
+            reply = _with_our_plot_urls(stack_api, memory, _ask_stack(stack_api, "render", _stack_body(xml, seed, language, {})))
+            if store:
+                with memory.lock:
+                    plots = {name: memory.plots.get(name) for name in _our_plot_names(reply)}
+                if all(plots.values()):
+                    store.save_render(key, reply, plots)
         with memory.lock:
             memory.renders.put(key, (copy.deepcopy(reply), _our_plot_names(reply)))
         return reply
@@ -289,7 +432,7 @@ def open_for_preview(app, workspace_id: str, xml: str, preferred_language: Optio
     seed = prepared["seeds"][0]
     language = shown_language(prepared["languages"], preferred_language)
     try:
-        reply = _kept_render(app.state.stack_api, memory, prepared["preview_id"], xml, seed, language)
+        reply = _kept_render(app.state.stack_api, memory, prepared["preview_id"], xml, seed, language, _store(app))
     except HTTPException as failure:
         return {"prepared": prepared, "render": {"seed": seed, "language": language,
                                                  "status": failure.status_code, "detail": failure.detail}}
@@ -436,7 +579,7 @@ def preview_routes(guard: Callable, require: Callable, question_record: Callable
         if body.answers:
             reply = _with_our_plot_urls(stack_api, memory, _ask_stack(stack_api, "render", stack_body))
         else:
-            reply = _kept_render(stack_api, memory, body.preview_id, xml, seed, body.language)
+            reply = _kept_render(stack_api, memory, body.preview_id, xml, seed, body.language, _store(request.app))
         return with_widget_urls(request.app.state.preview_widgets, reply)
 
     @router.post("/validate")
@@ -465,6 +608,12 @@ def preview_routes(guard: Callable, require: Callable, question_record: Callable
         memory = _memory(request, allowed.workspace.id)
         with memory.lock:
             kept = memory.plots.get(name) if _OUR_PLOT_NAME.match(name) else None
+        store = _store(request.app)
+        if kept is None and store:   # forgotten in memory, or kept from before a restart
+            kept = store.load_plot(name)
+            if kept is not None:
+                with memory.lock:
+                    memory.plots.put(name, kept)
         if kept is None:
             raise HTTPException(404, "There is no such plot (it may have expired: show the question again).")
         content, content_type = kept
@@ -613,6 +762,11 @@ def from_this_machine(request: Request) -> None:
     host = request.client.host if request.client else ""
     if host not in _LOOPBACK_HOSTS:
         raise HTTPException(403, "The preview only answers a browser on this machine for now.")
+
+
+def _store(app) -> Optional[PreviewStore]:
+    """The renders kept on disk, when this server keeps them (create_app's preview_store_dir)."""
+    return getattr(app.state, "preview_store", None)
 
 
 def _memory(request: Request, workspace_id: str) -> PreviewMemory:

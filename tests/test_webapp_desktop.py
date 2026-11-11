@@ -473,3 +473,10 @@ def test_a_real_launch_as_the_desktop_shell_will_do_it(tmp_path, pages):
             process.wait()
     server_log = (data / "logs" / "server.log").read_text(encoding="utf-8")
     assert key not in server_log
+
+
+def test_the_desktop_app_keeps_its_previews_in_the_persons_data_folder(tmp_path, pages):
+    """Renders kept on disk (webapp/server/preview.py's PreviewStore) go with the person's other files, never in a bank."""
+    data = tmp_path / "data"
+    client = _desktop_client(data, pages)
+    assert client.app.state.preview_store.folder == str(data / "previews")

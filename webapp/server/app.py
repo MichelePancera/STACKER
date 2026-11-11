@@ -116,7 +116,7 @@ from webapp.server.moodle_routes import moodle_routes
 from webapp.server.overview_routes import overview_routes
 from webapp.server.requests_routes import requests_routes
 from webapp.server.settings import AGENT_ROLES
-from webapp.server.preview import (READY_AT_ONCE, StackApiUpstream, WidgetPages, from_this_machine, make_ready,
+from webapp.server.preview import (READY_AT_ONCE, PreviewStore, StackApiUpstream, WidgetPages, from_this_machine, make_ready,
                                    open_for_preview, preview_routes, stack_is_local, stackjs_routes)
 from webapp.server.run_host import ENDED_STATES, CommandRefused, InProcessRunHost, RunHost, conversation_state
 from webapp.server.batch_routes import RunHostPlanners, batch_routes, notice_batches_after_a_restart
@@ -521,6 +521,7 @@ def create_app(
     conversations_dir: Optional[str] = None,
     has_ai_key: Optional[Callable] = None,
     orchestrator_pipeline: Optional[Callable] = None,
+    preview_store_dir: Optional[str] = None,
 ) -> FastAPI:
     """
     The API. `host`: where sittings run (InProcessRunHost with the real
@@ -558,6 +559,9 @@ def create_app(
     runs, from a batch's page (agents/orchestrator.py's by default; the
     stand-in passes a scripted one). The batches' Planners run on this
     server's host (webapp/server/batch_routes.py's RunHostPlanners).
+    `preview_store_dir`: where the preview keeps STACK's renders on disk, so
+    they outlive a restart (webapp/server/preview.py's PreviewStore): the
+    person's data folder in the desktop app; None, nothing on disk.
     """
     app = FastAPI(title="STACK question authoring", docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.state.host = host or InProcessRunHost()
@@ -569,6 +573,7 @@ def create_app(
     app.state.preview_memories = {}
     app.state.preview_lock = threading.Lock()
     app.state.preview_widgets = WidgetPages()
+    app.state.preview_store = PreviewStore(preview_store_dir) if preview_store_dir else None
     app.state.new_question_pipeline = new_question_pipeline or new_question.new_question_pipeline
     app.state.transcribe = transcribe or attachments.transcribe_image
     app.state.bank_root = bank_root or (lambda name: resolve_bank(name).path)

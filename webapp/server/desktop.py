@@ -296,6 +296,8 @@ def create_desktop_app(data_dir: str, key: str, port: int, pages_dir: str = DEFA
     create_app_options.setdefault("directory", _desktop_directory(data_dir))
     # The chat panel's conversations: the person's own, with their other files, never in a bank (issue #6).
     create_app_options.setdefault("conversations_dir", os.path.join(data_dir, "conversations"))
+    # The question previews STACK rendered, kept so a question seen before shows at once after a restart.
+    create_app_options.setdefault("preview_store_dir", os.path.join(data_dir, "previews"))
     app = create_app(**create_app_options)
 
     @app.middleware("http")
