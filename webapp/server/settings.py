@@ -54,7 +54,7 @@ from agents import agent_registry, agent_settings, batch, model_registry, moodle
 from agents.question_banks import BankInfo
 from agents.app_name import APP_NAME
 
-APP_VERSION = "0.2.0"   # the same as desktop/package.json (a test checks)
+APP_VERSION = "0.2.1"   # the same as desktop/package.json (a test checks)
 SETTINGS_FILE = "settings.env"
 ASSISTANTS_FILE = "assistants.json"
 APP_FILE = "app.json"
