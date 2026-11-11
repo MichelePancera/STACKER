@@ -22,6 +22,16 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-11 — STACKER 0.2.1 on the shelf: the fast preview, for colleagues
+
+**Why.** Michele: "rebuild the installer so my colleagues see the newer version in the download installer page", after the preview work of today and yesterday (the entries below).
+
+**What was done.** Version 0.2.1 (`desktop/package.json`, `APP_VERSION`, the maps), built from master at 4e23386 with `python packaging/build_app.py`: 178 MB, unsigned. Published as a pre-release beside 0.2.0, tag `v0.2.1`, the .exe attached with its SHA-256 (735d7643…3fbf): https://git.idems.international/IDEMSInternational/STACKER/releases/tag/v0.2.1. Its notes follow 0.2.0's (the unsigned warning, the install over an older version, what's new). Everything uncommitted went in first, at Michele's word ("commit and push all"): the other session's models and Edinburgh wording in their own commit (83b1da4), then the preview work.
+
+**Checked.** The full suite before the push: 3418 passed, 3 failed, all three `test_desktop_shell.py` tests that start Electron from `desktop/`, which collided with the app Michele had open from that same folder: they pass in a copy of the repo at the last commit, and nothing in today's work touches the shell. Installed here over 0.2.0 (`/S /currentuser`): Windows lists STACKER 0.2.1, and `check_build.py` on the installed server passes every check.
+
+**Other options.** *Wait for the signature*, as for 0.2.0: no, the speed matters now and the signed copy can replace the file later. *Leave the other session's work out*: Michele asked for all of it.
+
 ## 2026-11-11 — Drawn once, kept: the previews outlive a restart
 
 **Why.** Michele: closing and reopening the app emptied what the page and the server remembered, so every preview was drawn by STACK again. "i want to be able to save the preview, except i wonder if that would transfer to webapp in the long term"; then "i want this feature in the installer".
