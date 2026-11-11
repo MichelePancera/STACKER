@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 
 from agents import editor_store
 from agents.app_service import BankBrowser, question_category, question_histories
+from agents.question_bank import QuestionVersion
 from agents.session import new_session
 from tests.conftest import write_gitsync_question, write_question
 from tests.test_session_draft import QUESTION_XML
@@ -318,20 +319,48 @@ def test_a_render_seen_before_is_answered_from_memory(tmp_path):
     assert client.get(url).status_code == 200
 
 
-# --- preloading (a category opened in the list) -------------------------------------------------
+# --- questions got ready before they are opened (/ready; the page's preview/readyQueue.ts) ----------
 
 
-class PreloadBrowser(FakeBrowser):
-    """FakeBrowser with questions by path, read the way the page opens them; a path not in `xmls` fails."""
+class ReadyBrowser(FakeBrowser):
+    """
+    FakeBrowser with questions by path: two versions on main each, and above them, for a path in
+    `drafted`, an open draft's commit; read the way the page opens them (opened_first: the bank's
+    newest). A path not in `xmls` has no version in the bank.
+    """
 
-    def __init__(self, xmls):
+    def __init__(self, xmls, drafted=()):
         super().__init__()
         self.xmls = xmls
+        self.drafted = set(drafted)
 
-    def latest_xml(self, bank_name, relative_path):
+    def versions(self, bank_name, relative_path):
         if relative_path not in self.xmls:
+            return []
+        on_main = [QuestionVersion(commit=f"new-{relative_path}", date="2026-11-10T10:00:00+01:00", subject="Fix", ref_label="main"),
+                   QuestionVersion(commit=f"old-{relative_path}", date="2026-11-01T10:00:00+01:00", subject="Add", ref_label="main")]
+        draft = [QuestionVersion(commit=f"draft-{relative_path}", date="2026-11-11T09:00:00+01:00", subject="Edit",
+                                 ref_label="question-edit/x")] if relative_path in self.drafted else []
+        return draft + on_main
+
+    def opened_first(self, bank_name, relative_path):
+        versions = self.versions(bank_name, relative_path)
+        in_bank = [v for v in versions if v.ref_label == "main"]
+        if not in_bank:
             raise ValueError(f"{relative_path} has no version in the bank yet.")
-        return self.xmls[relative_path]
+        return versions, in_bank[0], self.xmls[relative_path]
+
+
+class DownStackApi(StandinStackApi):
+    """The stand-in STACK-API switched off, counting the calls it refused."""
+
+    def __init__(self):
+        super().__init__(down=True)
+        self.refused = 0
+
+    def post(self, route, body):
+        self.refused += 1
+        return super().post(route, body)
 
 
 class SlowStackApi(StandinStackApi):
@@ -357,12 +386,18 @@ class SlowStackApi(StandinStackApi):
                 self.running -= 1
 
 
-def _preload_client(tmp_path, xmls, stack_api, client=ON_THIS_MACHINE):
+def _ready_client(tmp_path, xmls, stack_api, client=ON_THIS_MACHINE, drafted=()):
     count = iter(range(1000))
     host = InProcessRunHost(pipeline=lambda: input("You: "),
                             new_session=lambda: new_session(log_path=str(tmp_path / f"s{next(count)}.jsonl")))
-    app = create_app(host=host, new_browser=lambda: PreloadBrowser(xmls), stack_api=stack_api)
+    app = create_app(host=host, new_browser=lambda: ReadyBrowser(xmls, drafted), stack_api=stack_api)
     return TestClient(app, client=client)
+
+
+def _ready(client, paths, language=None):
+    response = client.post("/api/banks/Bank/ready", json={"paths": paths, "language": language})
+    assert response.status_code == 200, response.text
+    return response.json()
 
 
 def _renders(stack_api):
@@ -376,73 +411,102 @@ def _wait(condition, seconds=10):
         time.sleep(0.02)
 
 
-def test_a_preloaded_question_opens_from_memory(tmp_path):
+def test_a_question_got_ready_is_what_opening_it_shows(tmp_path):
     """
-    Michele, 2026-10-08: opening a category renders its questions in the
-    background, so opening one doesn't wait for STACK. The preload renders
-    exactly what the page will ask for: the same id, the first variant, the
-    language the page shows first (the one chosen in Settings, else English).
+    Michele, 2026-11-11: questions got ready before they are opened, so opening
+    one waits on no request. /ready gives what the question's page would read
+    and open: its versions as /versions lists them, the commit it opens first
+    (the bank's newest, never a draft), the same preview id, and its first
+    variant rendered in the language the page shows first (the one chosen in
+    Settings, else English). Opening it then answers from memory.
     """
-    stack_api = SlowStackApi(seconds=0.05)
-    client = _preload_client(tmp_path, {"limits/limit.xml": BILINGUAL_XML, "algebra/sample.xml": QUESTION_XML}, stack_api)
+    stack_api = SlowStackApi(seconds=0)
+    client = _ready_client(tmp_path, {"limits/limit.xml": BILINGUAL_XML, "algebra/sample.xml": QUESTION_XML}, stack_api,
+                           drafted={"algebra/sample.xml"})
 
-    queued = client.post("/api/banks/Bank/preload", json={"paths": ["limits/limit.xml", "algebra/sample.xml", "limits/limit.xml"],
-                                                          "language": "it"})
-    assert queued.status_code == 200 and queued.json() == {"queued": 2}, "each question once"
-    _wait(lambda: len(_renders(stack_api)) == 2)
-    limit = next(b for b in _renders(stack_api) if "Limit" in b["questionDefinition"])
-    assert limit["seed"] == 4 and "[[lang code='en']]<p>Trova" in limit["questionDefinition"], "first variant, in Italian"
+    made = _ready(client, ["limits/limit.xml", "algebra/sample.xml", "limits/limit.xml"], "it")
+    assert set(made["questions"]) == {"limits/limit.xml", "algebra/sample.xml"} and len(_renders(stack_api)) == 2, "each once"
+    limit = made["questions"]["limits/limit.xml"]
+    assert limit["versions"] == client.get("/api/banks/Bank/versions", params={"path": "limits/limit.xml"}).json()["versions"]
+    assert limit["commit"] == "new-limits/limit.xml" == next(v["commit"] for v in limit["versions"] if v["latest"])
+    sample = made["questions"]["algebra/sample.xml"]
+    assert sample["versions"][0]["draft"] and sample["commit"] == "new-algebra/sample.xml", "the bank's version, not the draft"
+    assert limit["prepared"] == _prepare(client, BILINGUAL_XML)
+    assert limit["render"]["seed"] == limit["prepared"]["seeds"][0] == 4 and limit["render"]["language"] == "it"
+    assert "Trova" in limit["render"]["reply"]["questionrender"]
 
-    # The page opens the question: prepare (same XML, same id) and render its first variant in Italian.
-    prepared = _prepare(client, BILINGUAL_XML)
-    reply = client.post("/api/preview/render", json={"preview_id": prepared["preview_id"], "seed": 4, "language": "it"})
-    assert reply.status_code == 200 and "Trova" in reply.json()["questionrender"]
-    sample = _prepare(client, QUESTION_XML)
-    assert client.post("/api/preview/render", json={"preview_id": sample["preview_id"], "seed": sample["seeds"][0]}).status_code == 200
-    assert len(_renders(stack_api)) == 2, "both answered from memory"
-
+    # The page opens it: answered from memory, STACK not asked again.
+    reply = client.post("/api/preview/render", json={"preview_id": limit["prepared"]["preview_id"], "seed": 4, "language": "it"})
+    assert reply.status_code == 200 and len(_renders(stack_api)) == 2
     # A preferred language the question isn't in: English, as the page shows it.
-    client = _preload_client(tmp_path, {"limits/limit.xml": BILINGUAL_XML}, stack_api)
-    client.post("/api/banks/Bank/preload", json={"paths": ["limits/limit.xml"], "language": "de"})
-    _wait(lambda: len(_renders(stack_api)) == 3)
-    assert "[[lang code='en']]<p>Find" in _renders(stack_api)[-1]["questionDefinition"], "in English"
+    assert _ready(client, ["limits/limit.xml"], "de")["questions"]["limits/limit.xml"]["render"]["language"] == "en"
 
 
-def test_preloading_asks_stack_one_at_a_time_newest_first_and_never_twice(tmp_path):
+def test_getting_ready_asks_stack_one_question_at_a_time_and_each_once(tmp_path):
+    """Two tabs asking at once, and a question opened meanwhile: STACK sees one extra request at a time (IDEMS's server too)."""
     xmls = {f"q{n}.xml": QUESTION_XML.replace("Sample", f"Sample {n}") for n in range(4)}
-    xmls["broken.xml"] = "<quiz><question type='stack'>"   # doesn't parse: skipped, the rest go on
     stack_api = SlowStackApi(seconds=0.3)
-    client = _preload_client(tmp_path, xmls, stack_api)
+    client = _ready_client(tmp_path, xmls, stack_api)
 
-    client.post("/api/banks/Bank/preload", json={"paths": ["q0.xml", "q1.xml", "missing.xml", "broken.xml"]})
+    answers = {}
+    first = threading.Thread(target=lambda: answers.__setitem__("first", _ready(client, ["q0.xml", "q1.xml", "q3.xml"])))
+    second = threading.Thread(target=lambda: answers.__setitem__("second", _ready(client, ["q2.xml", "q3.xml"])))
+    first.start()
     _wait(lambda: stack_api.running == 1)
-    client.post("/api/banks/Bank/preload", json={"paths": ["q2.xml", "q3.xml", "q1.xml"]})   # another category opened
-
-    # The page opens q3 while it is being preloaded: it waits for that render, not a second one.
+    second.start()
+    # The page opens q3 once it is ready: answered from memory, not rendered a second time.
     q3 = _prepare(client, xmls["q3.xml"])
     _wait(lambda: any("Sample 3" in b["questionDefinition"] for b in _renders(stack_api)))
     assert client.post("/api/preview/render", json={"preview_id": q3["preview_id"], "seed": q3["seeds"][0]}).status_code == 200
+    first.join(10)
+    second.join(10)
 
-    _wait(lambda: len(_renders(stack_api)) == 4 and stack_api.running == 0)
-    time.sleep(0.4)
-    order = [next(n for n in range(4) if f"Sample {n}<" in b["questionDefinition"] or f"Sample {n}]" in b["questionDefinition"])
-             for b in _renders(stack_api)]
-    assert order == [0, 2, 3, 1], "the newest request's questions first; each question once"
-    assert stack_api.most_at_once == 1, "IDEMS's server sees one extra request at a time"
+    assert set(answers["first"]["questions"]) == {"q0.xml", "q1.xml", "q3.xml"}
+    assert set(answers["second"]["questions"]) == {"q2.xml", "q3.xml"}
+    assert len(_renders(stack_api)) == 4, "each question rendered once"
+    assert stack_api.most_at_once == 1
 
 
-def test_preloading_is_for_this_machine_and_a_known_bank(tmp_path):
+def test_getting_ready_leaves_out_what_cant_be_shown_and_stops_when_stack_is_down(tmp_path):
     stack_api = SlowStackApi(seconds=0)
-    away = _preload_client(tmp_path, {"q.xml": QUESTION_XML}, stack_api, client=("203.0.113.9", 50000))
-    assert away.post("/api/banks/Bank/preload", json={"paths": ["q.xml"]}).status_code == 403
-    client = _preload_client(tmp_path, {"q.xml": QUESTION_XML}, stack_api)
-    assert client.post("/api/banks/Nope/preload", json={"paths": ["q.xml"]}).status_code == 404
-    time.sleep(0.2)
+    xmls = {"q.xml": QUESTION_XML, "broken.xml": "<quiz><question type='stack'>"}   # doesn't parse
+    made = _ready(_ready_client(tmp_path, xmls, stack_api), ["missing.xml", "broken.xml", "q.xml"])
+    assert set(made["questions"]) == {"q.xml"} and made["stack_failed"] is False, "left out; the rest go on"
+
+    # STACK not answering: asked once, then nothing more in this request; the page pauses (readyQueue.ts).
+    down = DownStackApi()
+    xmls = {f"q{n}.xml": QUESTION_XML.replace("Sample", f"Sample {n}") for n in range(3)}
+    made = _ready(_ready_client(tmp_path, xmls, down), ["q0.xml", "q1.xml", "q2.xml"])
+    assert made["questions"] == {} and made["stack_failed"] is True
+    assert down.refused == 1
+
+
+def test_getting_ready_is_for_this_machine_and_a_known_bank_and_says_where_stack_runs(tmp_path):
+    stack_api = SlowStackApi(seconds=0)   # at http://idems.example: a shared server, not this machine
+    away = _ready_client(tmp_path, {"q.xml": QUESTION_XML}, stack_api, client=("203.0.113.9", 50000))
+    assert away.post("/api/banks/Bank/ready", json={"paths": ["q.xml"]}).status_code == 403
+    client = _ready_client(tmp_path, {"q.xml": QUESTION_XML}, stack_api)
+    assert client.post("/api/banks/Nope/ready", json={"paths": ["q.xml"]}).status_code == 404
     assert _renders(stack_api) == []
+
+    # No paths: only where STACK runs, which decides whether the page goes on to the whole bank.
+    assert _ready(client, []) == {"stack_local": False, "questions": {}, "stack_failed": False}
+    stack_api.base_url = "http://localhost:3080"
+    assert _ready(client, [])["stack_local"] is True
+    assert _renders(stack_api) == []
+    for address, local in [("http://127.0.0.1:3080", True), ("http://[::1]:3080", True), ("http://localhost", True),
+                           ("https://stackapi-1-43834256136.europe-west1.run.app", False),
+                           ("https://stack-api.maths.ed.ac.uk", False), ("", False)]:
+        stack_api.base_url = address
+        assert preview.stack_is_local(stack_api) is local, address
 
 
 def test_the_latest_xml_is_what_the_page_opens_by_default(bank, tmp_path, monkeypatch):
-    """BankBrowser.latest_xml reads the same bytes preview_version records for the version a page opens first, so the ids match."""
+    """
+    BankBrowser.latest_xml, and opened_first (a question got ready ahead, /ready),
+    read the same bytes preview_version records for the version a page opens
+    first, so the ids match; opened_first names that version among them.
+    """
     import agents.question_banks as question_banks
     from agents.app_service import AgentRun
 
@@ -459,6 +523,10 @@ def test_the_latest_xml_is_what_the_page_opens_by_default(bank, tmp_path, monkey
     recorded = run.records()[-1]
     assert browser.latest_xml("Bank", "algebra/sum/sum.xml") == recorded["xml"]
     assert "Sum v2" in recorded["xml"]
+    versions, first, xml = browser.opened_first("Bank", "algebra/sum/sum.xml")
+    assert xml == recorded["xml"] and first is versions[0] and len(versions) == 2
+    with pytest.raises(ValueError):
+        browser.opened_first("Bank", "algebra/none/none.xml")
 
 
 def test_stack_down_is_503_and_a_stack_error_is_502(tmp_path):
@@ -547,6 +615,61 @@ def test_the_browsers_language_is_not_forwarded(tmp_path):
     reply = client.post("/api/preview/render", json={"preview_id": preview_id, "seed": 4},
                         headers={"Accept-Language": "it-IT,it;q=0.9"}).json()
     assert "Find" in reply["questionrender"] and "Trova" not in reply["questionrender"]
+
+
+# --- a bank question opened in one request (2026-11-10) ----------------------------------------
+
+
+def _open(client, sitting_id, **extra):
+    """What a question's page sends: the version put on the sitting, prepared and rendered (api.openVersion)."""
+    return client.post(f"/api/sittings/{sitting_id}/preview",
+                       json={"bank_name": "Bank", "relative_path": "algebra/sample/sample.xml", "prepare": True, **extra})
+
+
+def test_opening_a_version_prepares_it_and_renders_its_first_variant_in_one_request(tmp_path):
+    """
+    2026-11-10 (Michele: a question's preview took 70 s): opening a question was four requests in a row
+    (versions, the sitting, prepare, render), each waiting for one of the browser's six connections while
+    slower reads held them. The last three are one request now, answering what the three would have.
+    """
+    stack_api = StandinStackApi()
+    client = _client(tmp_path, stack_api)
+    sitting_id = client.post("/api/sittings").json()["id"]
+    opened = _open(client, sitting_id)
+    assert opened.status_code == 200, opened.text
+    body = opened.json()
+    by_reference = client.post("/api/preview/prepare", json={"reference": {"sitting_id": sitting_id, "seq": body["seq"]}})
+    assert body["prepared"] == by_reference.json(), "the same as /prepare answers for that record"
+
+    first = body["render"]
+    prepared = body["prepared"]
+    assert first["seed"] == prepared["seeds"][0]
+    assert first["language"] == preview.shown_language(prepared["languages"], None), "what the page shows first"
+    asked = client.post("/api/preview/render", json={"preview_id": prepared["preview_id"], "seed": first["seed"],
+                                                     "language": first["language"]})
+    assert asked.json() == first["reply"]
+    assert [route for route, _ in stack_api.calls].count("render") == 1, "a page asking for it anyway: from memory"
+
+    plain = client.post(f"/api/sittings/{sitting_id}/preview",
+                        json={"bank_name": "Bank", "relative_path": "algebra/sample/sample.xml"}).json()
+    assert set(plain) == {"seq"}, "without prepare: the record alone, as the editor asks"
+
+
+def test_opening_a_version_with_stack_down_says_so_in_its_answer(tmp_path):
+    """The page shows STACK's trouble from the answer, without asking STACK a second time (a 30 s timeout, twice)."""
+    client = _client(tmp_path, StandinStackApi(down=True))
+    sitting_id = client.post("/api/sittings").json()["id"]
+    body = _open(client, sitting_id).json()
+    assert (body["render"]["status"], body["render"]["detail"]) == (503, "STACK isn't answering.")
+    assert body["prepared"]["preview_id"], "still prepared: the page's Try again renders it"
+
+
+def test_opening_and_preparing_answers_only_this_machine(tmp_path):
+    elsewhere = _client(tmp_path, client=("203.0.113.9", 4000))
+    sitting_id = elsewhere.post("/api/sittings").json()["id"]
+    assert _open(elsewhere, sitting_id).status_code == 403, "the preview's own rule, as /prepare's"
+    assert elsewhere.post(f"/api/sittings/{sitting_id}/preview",
+                          json={"bank_name": "Bank", "relative_path": "algebra/sample/sample.xml"}).status_code == 200
 
 
 def test_the_preview_answers_only_this_machine(tmp_path):

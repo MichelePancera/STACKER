@@ -10,7 +10,7 @@
  * 2026-11-09). A bank that no longer exists (404) is forgotten.
  */
 import { useCallback, useEffect, useState } from "react";
-import { api, ApiError, type Bank, type QuestionItem } from "./api";
+import { api, ApiError, type Bank, type QuestionItem, type Version } from "./api";
 import { forgetRemembered, recall, remember } from "./remembered";
 import { hrefFor } from "./shell/pages";
 import { forgetBankWork } from "./work/workData";
@@ -62,10 +62,32 @@ export function applyToRememberedList(bank: string, action: "move" | "delete", p
 const listeners = new Set<(bank: string) => void>();
 
 /* Forget a bank's list (a save, Add to bank, or an assistant's move changed it): a page showing
-   it reads it again now, keeping the old one on screen meanwhile; the next page that shows it too. */
+   it reads it again now, keeping the old one on screen meanwhile; the next page that shows it too.
+   Its questions' remembered versions go with it: one of them may have just changed. */
 export function forgetBankListing(bank: string): void {
   listings.delete(bank);
+  forgetVersionsOf(bank);
   listeners.forEach((told) => told(bank));
+}
+
+/*
+ * Each question's versions as last read in this run, by bank and path: the question's page shows
+ * them while it reads them again, so a question opened before shows at once (2026-11-10). Only a
+ * stand-in: the page always reads them again and moves to what it reads. Forgotten with the bank's
+ * list (every change this app makes to a bank forgets that) and by "Read the bank again"; a change
+ * made elsewhere (a colleague's push) shows when the read answers, within a second or two.
+ */
+const versionsRead = new Map<string, Version[]>();
+const versionsKey = (bank: string, path: string) => `${bank}|${path}`;
+export function rememberVersions(bank: string, path: string, list: Version[]): void {
+  if (versionsRead.size > 2000) versionsRead.clear();   // a whole bank got ready ahead fits (preview/readyQueue.ts); never a store
+  versionsRead.set(versionsKey(bank, path), list);
+}
+export function recallVersions(bank: string, path: string): Version[] | null {
+  return versionsRead.get(versionsKey(bank, path)) ?? null;
+}
+function forgetVersionsOf(bank: string): void {
+  for (const key of [...versionsRead.keys()]) if (key.startsWith(`${bank}|`)) versionsRead.delete(key);
 }
 
 export interface BankQuestions {
@@ -104,6 +126,7 @@ export function useBankQuestions(bank: string): BankQuestions {
   }, [bank]);
   const reread = useCallback(() => {
     listings.delete(bank);
+    forgetVersionsOf(bank);
     forgetBankWork(bank); // the In progress and Issues tabs too (Michele, 2026-10-28)
     setState({ for: bank, error: null, asking: true }); // the list on screen stays until the new one comes
     api.refresh(bank).catch(() => undefined).finally(() => setRound((r) => r + 1));

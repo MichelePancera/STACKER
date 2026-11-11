@@ -32,14 +32,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, ApiError, type Prepared, type Version } from "../api";
-import { categoryOf, draftHref, editHref, fallbackTitle, planHref, versionWords, questionHref, shortDate, useBankQuestions, useBanks } from "../bankData";
+import { categoryOf, draftHref, editHref, fallbackTitle, planHref, versionWords, questionHref, recallVersions, rememberVersions,
+  shortDate, useBankQuestions, useBanks } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
 import { verbLabel } from "../components/nextActions";
 import { BackLink, Badge, Button, ErrorCard, Icon, MenuButton, Road, Tags, type RoadEnd } from "../components/ui";
 import { MoodleDownload } from "../moodle/MoodleDownload";
 import { useSitting } from "../sitting";
-import { handedOverPreview, handOverPreview, previewKey, questionPreviewKey } from "../preview/previewMemory";
+import { handOverPreview, keepFirstRender, openedBefore, preferredPreviewLanguage, previewKey,
+  questionPreviewKey, rememberOpened, versionIdOf } from "../preview/previewMemory";
 import { StudentPreview } from "../preview/StudentPreview";
+import { putFirst } from "../preview/readyQueue";
 import { PreviewPlace } from "../preview/previewPlace";
 import { hrefFor, pageById, type RoadMade, nameThisAddress } from "../shell/pages";
 import { AddToBank } from "../work/AddToBank";
@@ -66,20 +69,26 @@ export function QuestionPage() {
   const { banks } = useBanks();
   const drafts = useDrafts(bank);
   const item = listing?.questions.find((q) => q.path === path) ?? null;
+  // Its category is the current one: its questions are got ready first (preview/readyQueue.ts).
+  const category = item ? categoryOf(item) : null;
+  useEffect(() => { if (category !== null) putFirst(bank, category); }, [bank, category]);
 
-  // The question's versions, newest first.
+  // The question's versions, newest first. Read each time the page opens; until the answer comes,
+  // the list read last time in this run is shown (bankData.ts's recallVersions), so a question
+  // opened before shows at once (2026-11-10), then moves to a version made meanwhile, if any.
   const [versions, setVersions] = useState<{ list: Version[] | null; error: ApiError | null; for: string }>({ list: null, error: null, for: "" });
   const [versionsRound, setVersionsRound] = useState(0);
   useEffect(() => {
     let live = true;
     api.versions(bank, path).then(
-      (r) => live && setVersions({ list: r.versions, error: null, for: bank + path }),
+      (r) => { rememberVersions(bank, path, r.versions); if (live) setVersions({ list: r.versions, error: null, for: bank + path }); },
       (e) => live && setVersions({ list: null, error: e, for: bank + path }),
     );
     return () => { live = false; };
   }, [bank, path, versionsRound]);
-  const list = versions.for === bank + path ? versions.list : null;
-  const versionsError = versions.for === bank + path ? versions.error : null;
+  const readNow = versions.for === bank + path;
+  const list = readNow ? versions.list : recallVersions(bank, path);
+  const versionsError = readNow ? versions.error : null;
 
   // The bank's own versions; a draft above them is listed but never counted.
   const count = list?.filter((v) => !v.draft).length ?? 0;
@@ -334,27 +343,44 @@ function RoadNoteOnce() {
  * needs the one before: the sitting (made when the tab opened), the version on
  * it (a record number), then the prepared preview (an id, its variants and
  * languages). Nothing at all while `version` is null.
+ *
+ * One request does all three and brings the first variant's render too (2026-11-10:
+ * they were three requests in a row, each waiting for a free connection while slower
+ * reads held them, and a question took up to 70 s to show). The render waits in
+ * previewMemory.ts for StudentPreview, which then shows it without asking again.
+ *
+ * A version opened before in this run is shown at once, from previewMemory.ts (2026-11-10: going
+ * back to a question waited on these requests again, 1-2.7 s), and still opened on the server
+ * meanwhile: that puts it on the sitting, so the chat hears what is on screen.
  */
 function usePreparedVersion(bank: string, path: string, version: Version | null) {
   const sitting = useSitting();
   const [state, setState] = useState<{ prepared: Prepared | null; error: ApiError | null; key: string }>({ prepared: null, error: null, key: "" });
-  const [round, setRound] = useState(0);
   // The server forgot the prepared question (410): prepare it again, once per version. A
   // second 410 for the same version is shown as an error, never a loop of re-prepares.
   const expiredFor = useRef("");
   const [expiredTwice, setExpiredTwice] = useState("");
-  const key = version ? `${bank}|${path}|${version.commit}|${round}` : "";
+  const versionId = version ? versionIdOf(bank, path, version.commit) : "";
+  // How many times this version was prepared again (Try again, a 410). Counted for the version it
+  // was for: the page stays mounted from one question to the next, and another question starts at 0.
+  const [retried, setRetried] = useState({ versionId: "", times: 0 });
+  const round = retried.versionId === versionId ? retried.times : 0;
+  const prepareAgain = () => setRetried((r) => ({ versionId, times: (r.versionId === versionId ? r.times : 0) + 1 }));
+  const key = version ? `${versionId}|${round}` : "";
+  // Not after a retry or a 410: those must prepare it afresh, and draw it again.
+  const before = round === 0 && versionId ? openedBefore(versionId) : null;
   useEffect(() => {
     if (!version || !sitting.id) return;
     let live = true;
-    api.previewVersion(sitting.id, bank, path, version.index)
-      .then((r) => api.prepare(sitting.id!, r.seq))
+    api.openVersion(sitting.id, bank, path, version.index, preferredPreviewLanguage())
       .then(
-        // The same question as already prepared (back from the editor): the same object, so the
-        // preview on screen isn't drawn again. Not after a retry: that one must draw again.
-        (prepared) => {
-          const before = round === 0 ? handedOverPreview(previewKey(bank, path, version.number)) : null;
-          if (live) setState({ prepared: before?.preview_id === prepared.preview_id ? before : prepared, error: null, key });
+        ({ prepared, render }) => {
+          keepFirstRender(prepared.preview_id, render);
+          // The same question as shown already (opened before, or back from the editor): the same
+          // object, so the preview on screen isn't drawn again.
+          const shown = before?.preview_id === prepared.preview_id ? before : prepared;
+          rememberOpened(versionId, shown);
+          if (live) setState({ prepared: shown, error: null, key });
         },
         (error) => live && setState({ prepared: null, error: error instanceof ApiError ? error : new ApiError(0, String(error)), key }),
       );
@@ -363,17 +389,16 @@ function usePreparedVersion(bank: string, path: string, version: Version | null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, sitting.id]);
   const current = state.key === key;
-  const versionId = version ? `${bank}|${path}|${version.commit}` : "";
   return {
-    prepared: current ? state.prepared : null,
+    prepared: current ? state.prepared : before,
     error: sitting.error ?? (expiredTwice === versionId && versionId
       ? new ApiError(410, "The preview keeps expiring on the server. Try again in a moment.")
       : current ? state.error : null),
-    retry: () => { expiredFor.current = ""; setExpiredTwice(""); setRound((r) => r + 1); },
+    retry: () => { expiredFor.current = ""; setExpiredTwice(""); prepareAgain(); },
     expired: () => {
       if (expiredFor.current === versionId) { setExpiredTwice(versionId); return; }
       expiredFor.current = versionId;
-      setRound((r) => r + 1);
+      prepareAgain();
     },
   };
 }

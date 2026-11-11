@@ -26,8 +26,10 @@ creates, assigns or closes anything unless the person pressed the button
 that says so (standing rule, 2026-09-29).
 """
 
+import copy
 import json
 import re
+import threading
 from typing import Optional
 
 from agents import question_bank
@@ -144,18 +146,71 @@ def list_drafts(bank, questions_by_branch: dict) -> list:
     would add to the bank; and `quiz` (draft_quiz): the file name (stem) of
     the quiz a quiz draft changes, "" on any other draft, so "Finish it" and
     "Open the quiz" go straight to the quiz's page. All read from the local
-    copy, no GitHub, with one git diff per draft.
+    copy, no GitHub (_draft_details).
+
+    SPEED (2026-11-10, Michele: a question's preview took 70 s, In progress
+    and Issues "load each time"): those details cost 5-8 git calls a draft,
+    about 19 s for a bank with 30 open drafts, on every read, and several
+    pages read the list at once (Questions, In progress, Issues, each
+    question's page twice), each slowing the others down and holding one of
+    the browser's few connections meanwhile. Now each draft's details are
+    kept under its commit and main's, and one reading at a time works them
+    out per bank, so after the first read the list costs the GitHub call.
     """
-    drafts = []
-    for pr in open_prs(bank):
-        draft = draft_from_pr(pr, questions_by_branch.get(pr.get("headRefName", ""), []))
-        draft["titles"] = {path: _title_on_branch(bank, draft["branch"], path) for path in draft["questions"]}
-        changed = _changed_on_branch(bank, draft["branch"])
-        draft["holds"] = draft_holds(bank, draft["branch"], draft["questions"], changed=changed)
-        draft["quiz"] = draft_quiz(bank, draft["branch"], changed=changed)
-        draft["stage"] = draft_stage(bank, draft["branch"], draft["questions"], changed=changed)
-        drafts.append(draft)
+    prs = open_prs(bank)
+    with _reading_lock(bank.path):
+        commits = question_bank.remote_branch_commits(bank.path) if prs else {}
+        drafts = []
+        for pr in prs:
+            draft = draft_from_pr(pr, questions_by_branch.get(pr.get("headRefName", ""), []))
+            draft.update(_draft_details(bank, draft["branch"], draft["questions"], commits))
+            drafts.append(draft)
     return sorted(drafts, key=lambda d: d["since"], reverse=True)
+
+
+# A draft's details (_draft_details), kept by what they are read from: the bank's copy, its layout, the
+# branch, the questions it changes, and the commits of the branch and of main. Any change to the draft
+# or to main is a new commit, so a kept answer is never out of date. Shared by every page and person
+# on this server; past the limit, all are forgotten at once (they are cheap to read again one by one).
+_KEPT_DETAILS = 2000
+_details_kept: dict = {}
+_details_lock = threading.Lock()   # guards _details_kept and _reading_locks
+_reading_locks: dict = {}          # bank path -> the lock one reading of its drafts holds
+
+
+def _reading_lock(bank_path: str) -> threading.Lock:
+    """The lock for reading one bank's drafts: a second reading waits, then finds the details kept."""
+    with _details_lock:
+        return _reading_locks.setdefault(bank_path, threading.Lock())
+
+
+def _draft_details(bank, branch: str, questions: list, commits: dict) -> dict:
+    """
+    What the drafts list says about one draft beyond its pull request:
+    `titles`, `holds`, `quiz` and `stage` (see list_drafts), read from the
+    local copy. Kept under the draft's commit and main's (see _details_kept);
+    a branch this copy hasn't downloaded yet is read every time, never kept.
+    """
+    main, head = commits.get("main"), commits.get(branch)
+    key = (bank.path, bank.layout, branch, tuple(questions), main, head) if main and head else None
+    if key is not None:
+        with _details_lock:
+            kept = _details_kept.get(key)
+        if kept is not None:
+            return copy.deepcopy(kept)
+    changed = _changed_on_branch(bank, branch)
+    details = {
+        "titles": {path: _title_on_branch(bank, branch, path) for path in questions},
+        "holds": draft_holds(bank, branch, questions, changed=changed),
+        "quiz": draft_quiz(bank, branch, changed=changed),
+        "stage": draft_stage(bank, branch, questions, changed=changed),
+    }
+    if key is not None and changed is not None:   # a diff that couldn't be read is never kept
+        with _details_lock:
+            if len(_details_kept) >= _KEPT_DETAILS:
+                _details_kept.clear()
+            _details_kept[key] = copy.deepcopy(details)
+    return details
 
 
 # Where a draft stands, from its questions' history on the branch (team run 4, 2026-11-01: "'…'s assistant

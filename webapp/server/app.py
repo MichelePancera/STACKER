@@ -116,8 +116,8 @@ from webapp.server.moodle_routes import moodle_routes
 from webapp.server.overview_routes import overview_routes
 from webapp.server.requests_routes import requests_routes
 from webapp.server.settings import AGENT_ROLES
-from webapp.server.preview import (PRELOAD_LIMIT, StackApiUpstream, WidgetPages, from_this_machine, preview_routes,
-                                   queue_preloads, stackjs_routes)
+from webapp.server.preview import (READY_AT_ONCE, StackApiUpstream, WidgetPages, from_this_machine, make_ready,
+                                   open_for_preview, preview_routes, stack_is_local, stackjs_routes)
 from webapp.server.run_host import ENDED_STATES, CommandRefused, InProcessRunHost, RunHost, conversation_state
 from webapp.server.batch_routes import RunHostPlanners, batch_routes, notice_batches_after_a_restart
 
@@ -409,10 +409,13 @@ class PreviewBody(BaseModel):
     bank_name: str
     relative_path: str
     index: int = 0
+    # Also prepare it and render its first variant, in this same call (webapp/server/preview.py's open_for_preview).
+    prepare: bool = False
+    language: Optional[str] = None   # the preview language chosen in Settings, if any
 
 
-class PreloadBody(BaseModel):
-    paths: list[str]
+class ReadyBody(BaseModel):
+    paths: list[str] = []            # none: only whether STACK runs on this machine
     language: Optional[str] = None   # the preview language chosen in Settings, if any
 
 
@@ -1249,8 +1252,20 @@ def create_app(
     @app.post("/api/sittings/{sitting_id}/preview")
     def preview(sitting_id: str, body: PreviewBody, request: Request,
                 allowed: Allowed = Depends(guard("sitting.edit", "sitting"))):
-        """One version of a bank question on the sitting's transcript, for the preview: no issue, branch, PR or worktree."""
+        """
+        One version of a bank question on the sitting's transcript, for the
+        preview: no issue, branch, PR or worktree. Answers {seq}, the record.
+
+        With `prepare` (2026-11-10), also what /api/preview/prepare and the
+        first /api/preview/render would answer, {prepared, render}: a
+        question's page then opens its preview in one request instead of
+        three in a row (preview.py's open_for_preview says why). Checked as
+        those routes are: the preview's own permission, this machine only.
+        """
         require(request, allowed.account, "bank.read", _bank_thing(request, allowed.account, body.bank_name))
+        if body.prepare:
+            from_this_machine(request)
+            require(request, allowed.account, "preview.use", Thing("workspace", allowed.workspace.id, allowed.workspace.id))
         sitting = request.app.state.host.sitting(sitting_id)
         browser = _browser(request, allowed.workspace)
         try:
@@ -1261,7 +1276,11 @@ def create_app(
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(422, f"Couldn't open that version: {exc}") from exc
         sitting.previewed = (body.bank_name, body.relative_path, version_note_label(versions, body.index))
-        return {"seq": _last_record_seq(sitting.run, "question_preview")}
+        seq = _last_record_seq(sitting.run, "question_preview")
+        if not body.prepare:
+            return {"seq": seq}
+        xml = _question_record(request, sitting_id, seq)["xml"]
+        return {"seq": seq, **open_for_preview(request.app, allowed.workspace.id, xml, body.language)}
 
     @app.post("/api/sittings/{sitting_id}/edits/build")
     def build_edit(sitting_id: str, body: EditBody, request: Request,
@@ -1465,16 +1484,7 @@ def create_app(
             found = _browser(request, allowed.workspace).versions(bank_name, path)
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(502, f"Couldn't read the question's versions: {exc}") from exc
-        in_bank = [v for v in found if v.ref_label == "main"]
-        drafts = [v for v in found if v.ref_label != "main"]
-        listed = []
-        for i, v in enumerate(found):
-            draft = v.ref_label != "main"
-            number = (len(in_bank) + len(drafts) - drafts.index(v)) if draft else len(in_bank) - in_bank.index(v)
-            listed.append({"index": i, "number": number, "latest": bool(in_bank) and v is in_bank[0],
-                           "draft": draft, "label": version_label(v), "date": v.date, "ref_label": v.ref_label,
-                           "subject": v.subject, "commit": v.commit})
-        return {"versions": listed}
+        return {"versions": listed_versions(found)}
 
     @app.post("/api/banks/{bank_name}/refresh")
     def refresh(bank_name: str, request: Request, allowed: Allowed = Depends(guard("bank.read", "bank"))):
@@ -1482,19 +1492,32 @@ def create_app(
         _browser(request, allowed.workspace).forget()
         return {"refreshed": True}
 
-    @app.post("/api/banks/{bank_name}/preload", dependencies=[Depends(from_this_machine)])
-    def preload(bank_name: str, body: PreloadBody, request: Request,
-                allowed: Allowed = Depends(guard("bank.read", "bank"))):
+    @app.post("/api/banks/{bank_name}/ready", dependencies=[Depends(from_this_machine)])
+    def ready(bank_name: str, body: ReadyBody, request: Request,
+              allowed: Allowed = Depends(guard("bank.read", "bank"))):
         """
-        Render these questions for the preview before they are opened (a
-        category opened in the list), in the background, one at a time
-        (webapp/server/preview.py's queue_preloads). Answers at once.
+        Questions got ready to show before they are opened (at most
+        READY_AT_ONCE paths): for each, its versions as /versions lists
+        them, the commit a page opens first (the bank's newest), and what
+        that version's opening answers (prepared, and its first variant's
+        render). {stack_local, stack_failed, questions: {path: ...}}; with
+        no paths, only stack_local: STACK runs on this machine, so the page
+        goes on to the whole bank. The page's background queue asks a few
+        at a time (preview/readyQueue.ts); preview.py's make_ready says why.
+        Checked as the opening is: the preview's own permission, this machine.
         """
+        require(request, allowed.account, "preview.use", Thing("workspace", allowed.workspace.id, allowed.workspace.id))
         browser = _browser(request, allowed.workspace)
-        paths = list(dict.fromkeys(body.paths))[:PRELOAD_LIMIT]
-        jobs = [((bank_name, path), (lambda path=path: browser.latest_xml(bank_name, path)), body.language) for path in paths]
-        queue_preloads(request.app, allowed.workspace.id, jobs)
-        return {"queued": len(jobs)}
+
+        def reader(path: str):
+            def read():
+                versions, first, xml = browser.opened_first(bank_name, path)
+                return listed_versions(versions), first.commit, xml
+            return read
+
+        paths = list(dict.fromkeys(body.paths))[:READY_AT_ONCE]
+        made = make_ready(request.app, allowed.workspace.id, ((path, reader(path)) for path in paths), body.language)
+        return {"stack_local": stack_is_local(request.app.state.stack_api), **made}
 
     # --- quizzes (agents/quiz.py, session 4): shown, not edited (the editing screen is deferred) ---
 
@@ -1863,6 +1886,27 @@ class _ChoiceNeeded(HTTPException):
     def __init__(self, options: list):
         super().__init__(409, {"message": "Choose where to save (and whether to replace a different version there).",
                                "options": options})
+
+
+def listed_versions(found: list) -> list:
+    """
+    A question's versions as the page lists them (/versions, and /ready for a
+    question got ready ahead): newest first, the bank's own (on main) numbered
+    as Moodle numbers them (v1 the oldest), and above them the commits of its
+    one open draft, numbered on from the bank's. `latest` marks the bank's
+    current version, never a draft; `index` is the place in this list, which
+    the sitting's /preview takes.
+    """
+    in_bank = [v for v in found if v.ref_label == "main"]
+    drafts = [v for v in found if v.ref_label != "main"]
+    listed = []
+    for i, v in enumerate(found):
+        draft = v.ref_label != "main"
+        number = (len(in_bank) + len(drafts) - drafts.index(v)) if draft else len(in_bank) - in_bank.index(v)
+        listed.append({"index": i, "number": number, "latest": bool(in_bank) and v is in_bank[0],
+                       "draft": draft, "label": version_label(v), "date": v.date, "ref_label": v.ref_label,
+                       "subject": v.subject, "commit": v.commit})
+    return listed
 
 
 def _last_record_seq(run, event_name: str) -> Optional[int]:

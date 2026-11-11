@@ -14,8 +14,13 @@ the plots, fetched once and served from here by content hash.
 
 THE ROUTES (all POST bodies JSON):
 - POST /api/preview/prepare {xml} or {reference: {sitting_id, seq}}: the
-  question checked and kept (in memory, per workspace, the last 200).
+  question checked and kept (in memory, per workspace, the last 500).
   Answers {preview_id, seeds, languages, title}.
+  (A bank question's page does this and its first render in the same call
+  that puts the version on its sitting: app.py's /api/sittings/{id}/preview
+  with prepare=true, through open_for_preview below. And app.py's
+  /api/banks/{bank}/ready gets questions ready before they are opened,
+  a few at a time, through make_ready below.)
 - POST /api/preview/render {preview_id, seed?, language?, answers?}
 - POST /api/preview/validate {preview_id, seed, language?, answers, inputName}
 - POST /api/preview/grade {preview_id, seed, language?, answers}
@@ -58,8 +63,9 @@ import copy
 import hashlib
 import re
 import threading
-from collections import OrderedDict, deque
+from collections import OrderedDict
 from typing import Any, Callable, Optional
+from urllib.parse import urlparse
 from xml.etree import ElementTree
 
 import requests
@@ -104,8 +110,9 @@ class StackApiUpstream:
     object with the same two methods instead.
     """
 
-    # Where a STACK-API hands over a plot file: STACK 4.13 (ours, Edinburgh's)
-    # at plot.php/<name>, answering 405 at plots/<name>; an older one (IDEMS's
+    # Where a STACK-API hands over a plot file: STACK 4.13 and 4.14 (ours and
+    # Edinburgh's, checked 2026-11-10) at plot.php/<name>, answering 405 at
+    # plots/<name>; an older one (IDEMS's
     # server, 2026-11-02) at plots/<name> only. Each server's is remembered.
     PLOT_ROUTES = ("plot.php", "plots")
 
@@ -166,9 +173,11 @@ class StackApiUpstream:
 
 # --- What is kept, per workspace ---------------------------------------------------
 
-KEPT_QUESTIONS = 200   # per workspace: the oldest is forgotten first (its id then answers 410)
-KEPT_PLOTS = 500       # per workspace, the same way
-KEPT_RENDERS = 200     # per workspace, the same way: STACK's render of a question, variant and language
+# Per workspace, the least recently used forgotten first. 500 questions and renders since 2026-11-11, when a
+# whole bank started being got ready in the background (make_ready): a bank of 400 fits with room to work.
+KEPT_QUESTIONS = 500   # a forgotten one's id answers 410, and the page prepares it again
+KEPT_PLOTS = 500
+KEPT_RENDERS = 500     # STACK's render of a question, variant and language
 
 _PLOT_TYPES = {"svg": "image/svg+xml", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
                "gif": "image/gif", "webp": "image/webp"}
@@ -209,21 +218,20 @@ class PreviewMemory:
         self.plot_names = _Kept(KEPT_PLOTS)             # STACK's file name -> our name, so a plot is fetched once
         self.renders = _Kept(KEPT_RENDERS)              # (STACK's address, id, seed, language) -> (reply, our plot names)
         self.rendering: dict = {}                       # the same key -> an Event set when that render is done
-        self.preloads: deque = deque()                  # (job id, get_xml, language) waiting for the preloader
-        self.preloader: Optional[threading.Thread] = None
+        self.readying = threading.Lock()                # one /ready request at a time (make_ready)
 
 
-# --- Kept renders and preloading ----------------------------------------------------
+# --- Kept renders, and questions made ready before they are opened ------------------
 
-# The most questions one preload request queues (one category, opened in the list).
-PRELOAD_LIMIT = 50
+# The most questions one /ready request makes ready (the page sends a few at a time).
+READY_AT_ONCE = 10
 
 
 def _kept_render(stack_api, memory: PreviewMemory, preview_id: str, xml: str, seed: int, language: Optional[str]) -> dict:
     """
     STACK's render with no answers, from memory when it was rendered before
     (see the render route), else asked now and kept. When another thread is
-    rendering the same one (the preloader, or a second tab), this waits for
+    rendering the same one (a /ready request, or a second tab), this waits for
     it rather than asking STACK twice.
     """
     key = (getattr(stack_api, "base_url", ""), preview_id, seed, language)
@@ -248,6 +256,47 @@ def _kept_render(stack_api, memory: PreviewMemory, preview_id: str, xml: str, se
         done.set()
 
 
+def prepared_answer(memory: PreviewMemory, xml: str) -> dict:
+    """Check the question and keep it: what /prepare answers, its id, seeds, languages and title. 422 when it can't be previewed."""
+    _check_previewable(xml)
+    preview_id = hashlib.sha256(xml.encode("utf-8")).hexdigest()
+    with memory.lock:
+        memory.questions.put(preview_id, xml)
+    return {"preview_id": preview_id, "seeds": deployed_seeds(ensure_deployed_seed(xml)),
+            "languages": question_languages(xml), "title": question_title(xml)}
+
+
+def open_for_preview(app, workspace_id: str, xml: str, preferred_language: Optional[str]) -> dict:
+    """
+    /prepare and the first /render in one call: {prepared, render}, where
+    `render` is {seed, language, reply} for the variant and language a page
+    shows first (the first variant; the preferred language, else English,
+    else the first: StudentPreview's own choice when it remembers none), or
+    {seed, language, status, detail} when STACK failed, so the page shows
+    that without asking STACK a second time.
+
+    WHY (2026-11-10, Michele: a question's preview took 70 s): opening a
+    question was four requests in a row (versions, put it on the sitting,
+    prepare, render), and the browser sends at most six at once to this
+    server. With slower reads holding those six, each of the four waited
+    for one to finish. The last three are one call now. The render is kept
+    as /render keeps it, so a page that wants another variant or language
+    asks /render as before, and one that asks for this one is answered from
+    memory.
+    """
+    memory = _memory_of(app, workspace_id)
+    prepared = prepared_answer(memory, xml)
+    seed = prepared["seeds"][0]
+    language = shown_language(prepared["languages"], preferred_language)
+    try:
+        reply = _kept_render(app.state.stack_api, memory, prepared["preview_id"], xml, seed, language)
+    except HTTPException as failure:
+        return {"prepared": prepared, "render": {"seed": seed, "language": language,
+                                                 "status": failure.status_code, "detail": failure.detail}}
+    return {"prepared": prepared,
+            "render": {"seed": seed, "language": language, "reply": with_widget_urls(app.state.preview_widgets, reply)}}
+
+
 def shown_language(languages: list, preferred: Optional[str]) -> Optional[str]:
     """The language the page shows a question in first (StudentPreview's languageShown): the preferred one, else English, else its first."""
     if preferred and preferred in languages:
@@ -257,43 +306,55 @@ def shown_language(languages: list, preferred: Optional[str]) -> Optional[str]:
     return languages[0] if languages else None
 
 
-def queue_preloads(app, workspace_id: str, jobs: list) -> None:
+def stack_is_local(stack_api) -> bool:
+    """Whether the STACK-API runs on this machine: the page then gets the whole bank ready, not only the current category."""
+    host = urlparse(str(getattr(stack_api, "base_url", "") or "")).hostname or ""
+    return host in ("localhost", "127.0.0.1", "::1")
+
+
+def make_ready(app, workspace_id: str, questions, preferred_language: Optional[str]) -> dict:
     """
-    Render questions before they are opened (Michele, 2026-10-08: when a
-    category is opened in the list), so opening one answers from memory.
-    `jobs` are (job id, get_xml, preferred language); get_xml reads the
-    question as the page will open it. They go to the front of the queue,
-    newest category first; ONE thread works through it, one STACK call at a
-    time, so IDEMS's server sees at most one extra request at once. A job
-    that fails is skipped: opening the question shows the reason.
+    Questions made ready before they are opened: for each of `questions`
+    (an iterable of (path, read), where read() gives (what the page lists
+    as its versions, the commit a page opens first, that version's XML)),
+    what open_for_preview answers, so the page shows the question with no
+    request to wait for: {"questions": {path: {versions, commit, prepared,
+    render}}}. A question that can't be read or previewed, or that STACK
+    answers with an error, is left out: opening it says why.
+
+    One request at a time per workspace (a second waits), and in it one
+    STACK call at a time, so STACK sees one extra request at once (IDEMS's
+    server too). When STACK isn't answering (503), nothing more is asked of
+    it: "stack_failed" is true and the page waits a while before its next.
+
+    WHY (Michele, 2026-11-11, "For the idle: yes. with priority to current
+    category (even if not on that page)"): the server preloaded a category
+    opened in the list since 2026-10-08, but the page still asked for the
+    question's versions and opened it before showing it, ~0.8 s of the ~1.1
+    s a first open took. The page (preview/readyQueue.ts) now asks for
+    these a few at a time while it waits on nothing else, the current
+    category first, and keeps them; this replaced the server's own queue
+    (queue_preloads), which would have asked STACK beside it.
     """
     memory = _memory_of(app, workspace_id)
-    with memory.lock:
-        new_ids = {job[0] for job in jobs}
-        waiting = [job for job in memory.preloads if job[0] not in new_ids]
-        memory.preloads = deque(list(jobs) + waiting)
-        if memory.preloader is None or not memory.preloader.is_alive():
-            memory.preloader = threading.Thread(target=_preload_until_done, args=(app, memory), daemon=True)
-            memory.preloader.start()
-
-
-def _preload_until_done(app, memory: PreviewMemory) -> None:
-    while True:
-        with memory.lock:
-            if not memory.preloads:
-                memory.preloader = None
-                return
-            _, get_xml, preferred = memory.preloads.popleft()
-        try:
-            xml = get_xml()
-            _check_previewable(xml)
-            preview_id = hashlib.sha256(xml.encode("utf-8")).hexdigest()
-            with memory.lock:
-                memory.questions.put(preview_id, xml)
-            seed = deployed_seeds(ensure_deployed_seed(xml))[0]
-            _kept_render(app.state.stack_api, memory, preview_id, xml, seed, shown_language(question_languages(xml), preferred))
-        except Exception:   # noqa: BLE001 - a preload is only a head start; opening the question shows any problem
-            continue
+    made: dict = {}
+    with memory.readying:
+        for path, read in questions:
+            try:
+                versions, commit, xml = read()
+            except (RuntimeError, ValueError):
+                continue
+            try:
+                opened = open_for_preview(app, workspace_id, xml, preferred_language)
+            except HTTPException:   # 422: can't be previewed
+                continue
+            render = opened["render"]
+            if "reply" not in render:
+                if render.get("status") == 503:
+                    return {"questions": made, "stack_failed": True}
+                continue   # STACK's error on this question: opening it shows it
+            made[path] = {"versions": versions, "commit": commit, **opened}
+    return {"questions": made, "stack_failed": False}
 
 
 # --- Request bodies -----------------------------------------------------------------
@@ -350,13 +411,7 @@ def preview_routes(guard: Callable, require: Callable, question_record: Callable
             xml = _referenced_xml(request, allowed, body.reference, require, question_record)
         else:
             xml = body.xml
-        _check_previewable(xml)
-        preview_id = hashlib.sha256(xml.encode("utf-8")).hexdigest()
-        memory = _memory(request, allowed.workspace.id)
-        with memory.lock:
-            memory.questions.put(preview_id, xml)
-        return {"preview_id": preview_id, "seeds": deployed_seeds(ensure_deployed_seed(xml)),
-                "languages": question_languages(xml), "title": question_title(xml)}
+        return prepared_answer(_memory(request, allowed.workspace.id), xml)
 
     @router.post("/render")
     def render(body: RenderBody, request: Request, allowed=Depends(guard("preview.use", "workspace"))):
@@ -370,7 +425,7 @@ def preview_routes(guard: Callable, require: Callable, question_record: Callable
         preview is the same XML, so the same id), a variant seen before.
         The key holds STACK's address, so choosing another STACK server in
         Settings renders afresh; a reply whose plots were forgotten is
-        rendered afresh too. One being preloaded (queue_preloads) is waited
+        rendered afresh too. One being made ready (make_ready) is waited
         for, not asked twice.
         """
         memory = _memory(request, allowed.workspace.id)

@@ -137,6 +137,47 @@ def test_assigning_someone_github_doesnt_know_fails_in_words(standin):
     assert answer.status_code == 502 and "nothing changed" in answer.json()["detail"]
 
 
+def test_the_drafts_list_reads_each_draft_once_and_still_sees_a_new_push(standin, monkeypatch, tmp_path):
+    """
+    2026-11-10 (Michele: a question's preview took 70 s; In progress and Issues "load each time"): every
+    read of the drafts list ran 5-8 git calls a draft, 19 s on a bank with 30 open drafts, and several pages
+    read it at once. Each draft's details are now kept under its commit and main's: a second read runs no
+    git call per draft, and a push to the draft is a new commit, so it is read again.
+    """
+    client = standin.client
+    number = _requests(client)["Diagonalise a symmetric 3x3 matrix"]["number"]
+    started = client.post(f"{BANK}/requests/{number}/start",
+                          json={"mode": "NEW", "category": "algebra", "name": "Diagonalise a symmetric matrix", "closes": True})
+    branch, path = started.json()["branch"], started.json()["path"]
+
+    git_calls = []
+    inner = question_bank._run
+    monkeypatch.setattr(question_bank, "_run", lambda args, cwd: git_calls.append(args[:2]) or inner(args, cwd))
+    per_draft = lambda: [c for c in git_calls if c[0] == "git" and c[1] in ("diff", "ls-tree", "cat-file", "show")]  # noqa: E731
+
+    first = client.get(f"{BANK}/drafts").json()["drafts"]
+    assert [d["branch"] for d in first] == [branch]
+    assert per_draft(), "the first read works the draft out from the copy"
+    git_calls.clear()
+    assert client.get(f"{BANK}/drafts").json()["drafts"] == first
+    assert per_draft() == [], "read again: the draft's details are kept, only GitHub's list is asked"
+
+    # A colleague names the question on the draft and pushes; Read the bank again downloads it.
+    clone = tmp_path / "colleague"
+    _git(["clone", "--quiet", "--branch", branch, standin.origin, str(clone)], tmp_path)
+    question = clone / "questions" / path
+    question.parent.mkdir(parents=True, exist_ok=True)
+    question.write_text("<?xml version='1.0' encoding='UTF-8'?>\n<quiz><question type='stack'><name><text>"
+                        "Eigenvalues by hand</text></name></question></quiz>\n", encoding="utf-8")
+    _git(["add", "-A"], clone)
+    _git(["-c", "user.name=Colleague", "-c", "user.email=c@example.org", "commit", "--quiet", "--no-verify",
+          "-m", "Name it"], clone)
+    _git(["push", "--quiet", "origin", branch], clone)
+    assert client.post(f"{BANK}/refresh").status_code == 200
+    after = client.get(f"{BANK}/drafts").json()["drafts"]
+    assert after[0]["titles"] == {path: "Eigenvalues by hand"}, "a new commit is a new key: read again, never the old"
+
+
 def test_start_working_on_a_new_question_makes_a_draft_tied_to_the_request_and_assigns_you(standin):
     client = standin.client
     number = _requests(client)["Diagonalise a symmetric 3x3 matrix"]["number"]

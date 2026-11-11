@@ -24,7 +24,7 @@ import { verbLabel } from "../components/nextActions";
 import { Badge, Button, ErrorCard } from "../components/ui";
 import { useOwnWindow } from "../shell/Keep";
 import { PreviewBarActions } from "./previewPlace";
-import { isVersionOf, lastShown, preferredPreviewLanguage } from "./previewMemory";
+import { isVersionOf, keepRender, keptRender, lastShown, preferredPreviewLanguage, takeFirstFailure } from "./previewMemory";
 
 let nextPreparation = 0;
 
@@ -100,9 +100,17 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
   const key = previewId && seedShown !== null ? `${previewId}|${preparation}|${seedShown}|${languageShown}|${round}` : "";
   useEffect(() => {
     if (!previewId || seedShown === null) return;
+    // Rendered before in this run (or it came with the question, api.openVersion): shown with no
+    // request of its own (previewMemory.ts says why it is never out of date). A render that failed
+    // is never kept, so Try again always asks.
+    const kept = keptRender(previewId, seedShown, languageShown);
+    if (kept) { setRender({ reply: kept, error: null, key }); return; }
+    const failed = takeFirstFailure(previewId, seedShown, languageShown);
+    if (failed) { setRender({ reply: null, error: new ApiError(failed.status, failed.detail), key }); return; }
     let live = true;
-    api.render(previewId, seedShown, languageShown).then(
-      (reply) => live && setRender({ reply, error: null, key }),
+    const [id, seedAsked, languageAsked] = [previewId, seedShown, languageShown];
+    api.render(id, seedAsked, languageAsked).then(
+      (reply) => { keepRender(id, seedAsked, languageAsked, reply); if (live) setRender({ reply, error: null, key }); },
       (e: ApiError) => {
         if (!live) return;
         if (e.status === 410) onExpired();
@@ -231,19 +239,22 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
         </div>
       </div>
       {body ? <div className="preview-frame__body">{body}</div> : null}
-      {loading ? (
-        <div className="preview-loading stack-s" aria-busy="true" role="status">
-          <p className="muted small">Preparing the question…</p>
-          <span className="skel" style={{ width: "80%" }} /><span className="skel" style={{ width: "60%" }} /><span className="skel" style={{ width: "70%" }} />
-        </div>
-      ) : null}
-      {/* The frame is kept so a new variant swaps in place, without a flash. While it loads it is
-          laid out but unseen, not display:none: MathJax measures the page to size the maths, and in
-          a frame with no layout everything comes out tiny. */}
+      {/* The frame is kept so a new variant swaps in place, without a flash. While it loads, the
+          skeleton covers it, and the frame stays laid out and VISIBLE under it: a frame hidden
+          (visibility:hidden, display:none, transparent) gets its timers slowed by Chromium to one a
+          second, and MathJax typesets in a chain of timers, so a question took 10-15 s in the desktop
+          app (2026-11-11, measured; Playwright's Chrome turns that slowing off, which hid it). Not
+          display:none either: MathJax measures the page to size the maths. */}
       <div className={loading ? "preview-frame__body preview-frame__body--frame is-waiting" : "preview-frame__body preview-frame__body--frame"}
-        hidden={!!body} aria-hidden={loading || undefined}>
+        hidden={!!body}>
         <iframe ref={frame} className="preview-iframe" title="The question, as a student sees it"
-          src="/preview/frame.html" sandbox="allow-scripts" style={{ height }} />
+          src="/preview/frame.html" sandbox="allow-scripts" style={{ height }} aria-hidden={loading || undefined} />
+        {loading ? (
+          <div className="preview-loading preview-loading--over stack-s" aria-busy="true" role="status">
+            <p className="muted small">Preparing the question…</p>
+            <span className="skel" style={{ width: "80%" }} /><span className="skel" style={{ width: "60%" }} /><span className="skel" style={{ width: "70%" }} />
+          </div>
+        ) : null}
       </div>
     </section>
   );

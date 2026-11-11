@@ -21,7 +21,9 @@ once); the map of the app, once, never over Setup; the list (categories, idnumbe
 versions, search, category filter, folding); a question (versions menu and an
 older version, the road on a bank Moodle uses and its one-time note); the
 student preview (render with maths, live validation, Check and its mark, fill
-in correct answers, start again, variants, languages, plots, STACK down; Hide remembered
+in correct answers, start again, variants, languages, plots, STACK down; a question opened
+before shown at once from the page's memory, not drawn again, and one never opened once its
+category has been got ready in the background; Hide remembered
 on every page, the preview in a window of its own: Check in it, kept on a page without a
 preview, back on close, and in the editor following the unsaved edits); the
 hand editor (Moodle's sections in order, the question page's preview moved in still loaded,
@@ -225,7 +227,11 @@ def main() -> int:
     base = args.url or f"http://127.0.0.1:{VITE_PORT}"
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(channel="chrome")
+            # Chrome as people have it: Playwright turns off Chromium's slowing of timers in hidden frames and
+            # background windows, which hid a preview frame typesetting at one step a second in the desktop app
+            # (2026-11-11: 10-15 s a question). Left on, the preview checks that time a question catch it.
+            browser = p.chromium.launch(channel="chrome", ignore_default_args=[
+                "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding"])
             context = browser.new_context(viewport={"width": 1440, "height": 900}, color_scheme="light")
             page = context.new_page()
             expect.set_options(timeout=15_000)
@@ -357,12 +363,14 @@ def main() -> int:
                 expect(page.get_by_role("heading", level=1)).to_have_text("Stand-in bank")
                 expect(page.locator(".qgroup__head")).to_have_count(3)
                 expect(page.get_by_role("rowgroup", name="algebra, 3 questions")).to_be_visible()
-                # Categories start closed; opening one shows its rows and preloads their previews.
+                # Categories start closed; opening one shows its rows and makes it the current category, whose
+                # questions are got ready for the preview first (preview/readyQueue.ts; the stand-in's STACK isn't
+                # on this machine, so only that category).
                 expect(page.locator(".qrow")).to_have_count(0)
                 # A closed category shows its count and its first two titles (docs/ui_restructure.md 8.5).
                 algebra = page.get_by_role("rowgroup", name="algebra, 3 questions")
                 expect(algebra.locator(".qgroup__peek")).to_have_text("Expand a square, Solve a linear equation, …")
-                with page.expect_request("**/api/banks/*/preload") as asked:
+                with page.expect_request(lambda r: r.url.endswith("/ready") and bool((r.post_data_json or {}).get("paths"))) as asked:
                     page.get_by_role("button", name=re.compile("^algebra")).click()
                 sent = asked.value.post_data_json
                 assert sorted(sent["paths"]) == ["algebra/expand_a_square/expand_a_square.xml", "algebra/solve_a_linear_equation/solve_a_linear_equation.xml",
@@ -724,6 +732,66 @@ def main() -> int:
             run.check("question: another question's preview never shows while this one's versions load",
                       preview_never_shows_another_question)
 
+            def question_seen_before_at_once():
+                # Michele, 2026-11-10: "when I go from a question to another the preview reloads". One opened
+                # before in this run shows from the page's memory (preview/previewMemory.ts): here its versions
+                # and its opening are held back 4 s, and it must be on screen well before, with no render
+                # asked, and not drawn again when they answer.
+                places().get_by_role("link", name="Questions").click()
+                pick("Solve a linear equation")
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_contain_text("Solve")
+                renders = []
+                listen = lambda r: "/api/preview/render" in r.url and renders.append(r.url)  # noqa: E731
+                page.on("request", listen)
+                page.evaluate("""() => {
+                    const real = window.fetch; window.__realFetch = real;
+                    window.fetch = (input, init) => /\\/versions\\?|\\/api\\/sittings\\/[^/]+\\/preview$/.test(String(input))
+                        ? new Promise((done) => setTimeout(done, 4000)).then(() => real(input, init)) : real(input, init);
+                }""")
+                try:
+                    places().get_by_role("link", name="Questions").click()
+                    with page.expect_request(re.compile(r"/api/sittings/[^/]+/preview$"), timeout=15_000) as opening:
+                        pick("Sum of two integers")
+                        shown = frame(page).locator(".frame-content[data-shown] > .que")
+                        expect(shown).to_contain_text("Add the two whole numbers", timeout=2500)
+                        page.locator("main iframe.preview-iframe").element_handle().content_frame().evaluate(
+                            "() => { document.querySelector('.frame-content[data-shown]').dataset.drawnOnce = '1'; }")
+                    opening.value.response()   # the opening, sent 4 s late, has answered
+                    page.wait_for_timeout(300)
+                    drawn = page.locator("main iframe.preview-iframe").element_handle().content_frame().evaluate(
+                        "() => document.querySelector('.frame-content[data-shown]').dataset.drawnOnce || null")
+                    assert drawn == "1", "the question was drawn again when its opening answered"
+                    assert not renders, f"a render was asked for a question shown before: {renders}"
+                finally:
+                    page.remove_listener("request", listen)
+                    page.evaluate("() => { if (window.__realFetch) window.fetch = window.__realFetch; }")
+            run.check("question: one opened before shows at once, and isn't drawn again", question_seen_before_at_once)
+
+            def question_never_opened_at_once():
+                # Michele, 2026-11-11 ("For the idle: yes. with priority to current category"): the current
+                # category's questions are got ready in the background, so one never opened shows at once too.
+                # A fresh page on the algebra category; once "Expand a square" is ready, its versions and its
+                # opening are held back 6 s, and it must be on screen well before (the frame loads afresh too).
+                with page.expect_response(lambda r: r.url.endswith("/ready") and "expand_a_square" in (r.request.post_data or ""),
+                                          timeout=20_000) as got:
+                    page.goto(base + "/banks/Stand-in%20bank/questions?cat=algebra")
+                assert "algebra/expand_a_square/expand_a_square.xml" in got.value.json()["questions"]
+                page.evaluate("""() => {
+                    const real = window.fetch; window.__realFetch = real;
+                    window.fetch = (input, init) => /\\/versions\\?|\\/api\\/sittings\\/[^/]+\\/preview$/.test(String(input))
+                        ? new Promise((done) => setTimeout(done, 6000)).then(() => real(input, init)) : real(input, init);
+                }""")
+                try:
+                    q("Expand a square").click()
+                    expect(page.get_by_role("heading", level=1)).to_have_text("Expand a square")
+                    expect(frame(page).locator(".frame-content[data-shown] > .que")).to_contain_text("Expand", timeout=4000)
+                finally:
+                    page.evaluate("() => { if (window.__realFetch) window.fetch = window.__realFetch; }")
+                # The checks after this one start on "Sum of two integers", as the one before left it.
+                page.goto(base + "/banks/Stand-in%20bank/questions/algebra/sum_of_two_integers/sum_of_two_integers.xml")
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_be_visible(timeout=15_000)
+            run.check("question: one never opened shows at once once its category is got ready", question_never_opened_at_once)
+
             def preview_hidden_and_own_window():
                 # Michele, 2026-10-14: Hide on every page, remembered; the preview in a window of its
                 # own (shell/Keep.tsx), the page showing a line instead; on a page without a preview
@@ -781,12 +849,24 @@ def main() -> int:
             run.check("preview: languages, plots", languages_and_plots)
 
             def stack_down():
+                # The first render comes inside the question's opening (2026-11-10, api.openVersion), as
+                # {status, detail} when STACK failed it; any other comes from /render.
+                def opening_with_stack_down(route):
+                    answer = route.fetch()
+                    body = answer.json()
+                    if "render" in body:
+                        body["render"] = {"seed": body["render"]["seed"], "language": body["render"]["language"],
+                                          "status": 503, "detail": "STACK isn't answering."}
+                    route.fulfill(response=answer, json=body)
                 page.route("**/api/preview/render", lambda r: r.fulfill(status=503, json={"detail": "STACK isn't answering."}))
+                opening = re.compile(r"/api/sittings/[^/]+/preview$")
+                page.route(opening, opening_with_stack_down)
                 page.goto(base + "/banks/Stand-in%20bank/questions")
                 pick("Expand a square")
                 expect(page.get_by_text("STACK, the question engine, isn't answering right now")).to_be_visible()
                 run.shot("stack-down")
                 page.unroute("**/api/preview/render")
+                page.unroute(opening)
                 run.errors.clear()  # the 503 itself is logged by the browser; that's the point of the check
                 page.get_by_role("button", name="Try again").click()  # as every error card says it (the walk round, 2026-10-30)
                 expect(frame(page).locator(".frame-content[data-shown] > .que")).to_be_visible()

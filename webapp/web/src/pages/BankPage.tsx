@@ -11,9 +11,10 @@
  *   - an empty bank: a start card with both roads instead of the list (next/questions.json);
  *   - the list: rows grouped by category, each group closed until opened (Michele, 2026-10-08),
  *     a closed one showing its count and its first two titles, so the first view isn't a few
- *     grey rows. A bank with one category opens it, without rendering its previews ahead.
- *     Opening a category by hand renders its questions' previews in the background (the
- *     server's preload), so a question opened from it shows at once. Every row shows its
+ *     grey rows. A bank with one category opens it, without making it the current one.
+ *     Opening a category by hand makes it the current category: its questions are got ready
+ *     first, in the background (preview/readyQueue.ts), so a question opened from it shows
+ *     at once. Every row shows its
  *     idnumber and its tags (Michele, 2026-10-05); the last column is the row's status: a
  *     draft open on it (a link to the draft), its version count, and later its review (#28).
  *     The columns are only those the bank has something to show in (one view, decision 45).
@@ -27,7 +28,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
-import { api, type QuestionItem } from "../api";
+import { type QuestionItem } from "../api";
 import { categoryOf, draftHref, fallbackTitle, plural, questionHref, shortDate, useBankQuestions, useBanks } from "../bankData";
 import { Freshness } from "../components/Freshness";
 import { NextSteps } from "../components/NextSteps";
@@ -37,7 +38,7 @@ import { MoodleDownload } from "../moodle/MoodleDownload";
 import { BankHead } from "../work/parts";
 import { DeleteDialog, MoveDialog } from "../work/bankDialogs";
 import { WaitingForYou } from "../work/WaitingForYou";
-import { preferredPreviewLanguage } from "../preview/previewMemory";
+import { putFirst } from "../preview/readyQueue";
 import { useChat, useScreen } from "../chat/useChat";
 import { useCompose } from "../chat/chatWindow";
 import { useAiReady } from "../chat/aiParts";
@@ -63,11 +64,6 @@ function keepTicked(bank: string, paths: Set<string>): void {
   window.history.replaceState({ ...state, ticked: { bank, paths: [...paths] } }, "");
 }
 
-/* A category was opened: its questions' previews are rendered in the background (failures don't matter here). */
-function preload(bank: string, questions: QuestionItem[], cat: string): void {
-  const paths = questions.filter((q) => categoryOf(q) === cat).map((q) => q.path);
-  if (paths.length) api.preload(bank, paths, preferredPreviewLanguage()).catch(() => undefined);
-}
 
 /* Writing with the AI can start: the chat's own rule (chat/aiParts.tsx); not known yet counts as no. */
 function useAiCanStart(): boolean {
@@ -128,10 +124,10 @@ export function BankPage() {
     (!needle || [q.title, q.idnumber, ...q.tags].some((t) => (t || "").toLowerCase().includes(needle))));
   const empty = !!listing && !all.length;
 
-  // Choosing a category in the menu opens it too.
+  // Choosing a category in the menu opens it too, and makes it the current one.
   useEffect(() => {
-    if (catShown && all.length) preload(bank, all, catShown);
-  }, [bank, catShown, all]);
+    if (catShown) putFirst(bank, catShown);
+  }, [bank, catShown]);
 
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -190,7 +186,7 @@ export function BankPage() {
       picked={picked} onPick={pick}
       onFold={(c) => {
         const opening = !isOpenByHand(c);
-        if (opening) preload(bank, all, c);
+        if (opening) putFirst(bank, c);
         setOpened({ ...opened, [c]: opening });
       }} />;
   }

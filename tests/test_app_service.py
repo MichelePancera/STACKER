@@ -374,12 +374,16 @@ def bank(monkeypatch, tmp_path):
 
     monkeypatch.setattr(app_service, "list_question_files", listing("questions", ["top/q.xml", "top/r.xml"]))
     monkeypatch.setattr(app_service, "read_all_question_files", listing("read_all", {"top/q.xml": _XML, "top/r.xml": "<broken"}))
-    monkeypatch.setattr(app_service, "list_unfinished_sessions", listing("sessions", [type("S", (), {"branch_name": "edit/q"})()]))
+    # The open drafts: GitHub's list of open pull requests ("sessions"), each branch's commit as the copy saw it
+    # last ("commits", changeable by a test), and the questions each branch changes ("changed").
+    commits = {"main": "m1", "edit/q": "b1"}
+    monkeypatch.setattr(app_service, "open_pull_request_branches", listing("sessions", ["edit/q"]))
+    monkeypatch.setattr(app_service, "remote_branch_commits", lambda bank_root: calls.append(("commits",)) or dict(commits))
     monkeypatch.setattr(app_service, "questions_changed_on_branch", listing("changed", ["top/q.xml"]))
     monkeypatch.setattr(app_service, "list_question_versions", listing("versions", versions))
     monkeypatch.setattr(app_service, "read_version_xml",
                         lambda version, path, bank_root, layout: _XML if version.commit == "c2" else (_ for _ in ()).throw(ValueError("not in c1")))
-    return {"info": info, "calls": calls, "versions": versions}
+    return {"info": info, "calls": calls, "versions": versions, "commits": commits}
 
 
 def test_a_bank_is_downloaded_once_and_then_read_locally(bank):
@@ -396,7 +400,8 @@ def test_a_bank_is_downloaded_once_and_then_read_locally(bank):
     assert fetches == [("fetch", bank["info"].path)], "one download for everything"
     assert waits == ["Downloading 'Bank'…"], "the front end shows the one wait"
     for call in bank["calls"]:
-        if call[0] in ("questions", "sessions", "changed", "versions"):
+        # (The open pull requests' list asks GitHub itself, one call, and reads no file: no layout to pass.)
+        if call[0] in ("questions", "changed", "versions"):
             assert call[2].get("fetch") is False, f"{call[0]} must read the local copy"
             assert call[2].get("layout") == "gitsync", "the bank's own layout, from resolve_bank"
     assert sum(1 for call in bank["calls"] if call[0] == "questions") == 1, "the question list is kept"
@@ -462,6 +467,65 @@ def test_refresh_downloads_again_and_a_new_branch_relists_open_sessions(bank):
     browser.forget()
     browser.questions("Bank")
     assert sum(1 for call in bank["calls"] if call[0] == "fetch") == 2
+
+
+def test_relisting_the_open_drafts_redoes_only_the_drafts_that_moved(bank, monkeypatch):
+    """
+    2026-11-10 (Michele: a question's preview took 70 s): on a bank with 30 open drafts each listing ran
+    89 git calls, 13 s, and every download that changed anything listed them all again. Each branch's
+    answer is now kept under its own commit and main's, so only a draft (or main) that moved is redone.
+    """
+    monkeypatch.setattr(app_service, "open_pull_request_branches",
+                        lambda bank_root: bank["calls"].append(("sessions",)) or ["edit/q", "edit/r"])
+    bank["commits"]["edit/r"] = "r1"
+    browser = BankBrowser()
+    compared = lambda: [call[1][0] for call in bank["calls"] if call[0] == "changed"]  # noqa: E731
+
+    assert browser.open_session_branches("Bank") == {"top/q.xml": ["edit/q", "edit/r"]}
+    assert sorted(compared()) == ["edit/q", "edit/r"]
+
+    browser.forget_open_sessions("Bank")
+    assert browser.open_session_branches("Bank") == {"top/q.xml": ["edit/q", "edit/r"]}
+    assert len(compared()) == 2, "nothing moved: listed again from what was kept, no git call per draft"
+
+    bank["commits"]["edit/r"] = "r2"   # a colleague pushed to one draft
+    browser.forget_open_sessions("Bank")
+    browser.open_session_branches("Bank")
+    assert compared()[2:] == ["edit/r"], "only the draft that moved is compared again"
+
+    bank["commits"]["main"] = "m2"     # main moved: every draft's comparison with it may differ
+    browser.forget_open_sessions("Bank")
+    browser.open_session_branches("Bank")
+    assert sorted(compared()[3:]) == ["edit/q", "edit/r"]
+
+
+def test_a_draft_branch_not_downloaded_yet_is_compared_every_time_and_never_kept(bank, monkeypatch):
+    monkeypatch.setattr(app_service, "open_pull_request_branches", lambda bank_root: ["edit/new"])
+    browser = BankBrowser()
+    for _ in range(2):
+        browser.forget_open_sessions("Bank")
+        browser.open_session_branches("Bank")
+    assert [call[1][0] for call in bank["calls"] if call[0] == "changed"] == ["edit/new", "edit/new"]
+
+
+def test_pages_asking_for_the_open_drafts_at_once_share_one_listing(bank, monkeypatch):
+    """2026-11-10: the Questions list, the drafts list and a question's page each ran the 13 s listing beside the others."""
+    def slow_compare(branch, **kwargs):
+        bank["calls"].append(("changed", (branch,), kwargs))
+        time.sleep(0.3)
+        return ["top/q.xml"]
+
+    monkeypatch.setattr(app_service, "questions_changed_on_branch", slow_compare)
+    browser = BankBrowser()
+    browser.questions("Bank")   # downloaded: the three below only list
+    answers = []
+    readers = [threading.Thread(target=lambda: answers.append(browser.open_session_branches("Bank"))) for _ in range(3)]
+    for reader in readers:
+        reader.start()
+    for reader in readers:
+        reader.join(5)
+    assert answers == [{"top/q.xml": ["edit/q"]}] * 3
+    assert sum(1 for call in bank["calls"] if call[0] == "sessions") == 1, "one listing; the other pages waited and read it"
 
 
 def test_identities_are_read_once_and_a_question_that_wont_parse_has_none(bank):

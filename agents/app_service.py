@@ -73,8 +73,9 @@ from agents.question_bank import (
     fetch_bank,
     list_question_files,
     list_question_versions,
-    list_unfinished_sessions,
     merge_pr,
+    open_pull_request_branches,
+    remote_branch_commits,
     reserved_new_question_path,
     questions_changed_on_branch,
     read_all_question_files,
@@ -532,11 +533,17 @@ class BankBrowser:
     """
 
     FRESH_FOR = 60  # seconds a downloaded copy is read before the next read downloads again
+    KEPT_COMPARISONS = 5000  # branch-against-main answers kept (see _questions_on_branch); past it, all forgotten
 
     def __init__(self, show_wait: Callable = _no_wait_note):
         self._show_wait = show_wait
         self._fetched: dict = {}  # bank name -> when it was last downloaded (time.monotonic())
         self._download = threading.Lock()  # one download at a time: two git fetches in one clone clash
+        # One listing of the open drafts at a time (open_session_branches): a second page asking
+        # meanwhile waits for it and reads it kept, instead of running the same git calls beside it.
+        self._listing = threading.Lock()
+        # (bank path, layout, branch, main's commit, the branch's commit) -> the questions the branch changes.
+        self._changed_by_commits: dict = {}
         self._questions: dict = {}
         self._identities: dict = {}
         self._details: dict = {}
@@ -642,20 +649,50 @@ class BankBrowser:
         return resolve_bank(bank_name).layout
 
     def open_session_branches(self, bank_name: str) -> dict:
-        """{question path: [branch names with an open session on it]} for one bank: the same lookup the router uses."""
+        """
+        {question path: [branch names with an open session on it]} for one
+        bank: the same lookup the router uses.
+
+        SPEED (2026-11-10, Michele: a question's preview took 70 s): on a bank
+        with 30 open drafts this listing ran 89 git calls, 13 s, and again
+        after every download that changed anything, while several pages asked
+        for it at once and each ran its own. Now one listing runs at a time
+        (a page asking meanwhile waits and reads it kept), and each branch's
+        answer is kept under its own commit and main's (_questions_on_branch),
+        so a relisting redoes only the drafts that moved: one GitHub call for
+        the open pull requests, one local git call for the commits.
+        """
         self._ensure_fetched(bank_name)
-        if bank_name not in self._open_sessions:
-            bank = resolve_bank(bank_name)
-            by_question: dict = {}
-            # The open-PR list still asks the host (one call per bank); the
-            # per-branch diffs below are local.
-            for session in list_unfinished_sessions(bank_root=bank.path, layout=bank.layout, fetch=False):
-                for path in questions_changed_on_branch(
-                    session.branch_name, bank_root=bank.path, layout=bank.layout, fetch=False,
-                ):
-                    by_question.setdefault(path, []).append(session.branch_name)
-            self._open_sessions[bank_name] = by_question
-        return self._open_sessions[bank_name]
+        with self._listing:
+            if bank_name not in self._open_sessions:
+                bank = resolve_bank(bank_name)
+                by_question: dict = {}
+                # The open-PR list still asks the host (one call per bank); the rest is local.
+                branches = open_pull_request_branches(bank_root=bank.path)
+                commits = remote_branch_commits(bank_root=bank.path) if branches else {}
+                for branch in branches:
+                    for path in self._questions_on_branch(bank, branch, commits):
+                        by_question.setdefault(path, []).append(branch)
+                self._open_sessions[bank_name] = by_question
+            return self._open_sessions[bank_name]
+
+    def _questions_on_branch(self, bank, branch: str, commits: dict) -> list:
+        """
+        The questions `branch` changes against main (questions_changed_on_branch),
+        kept under the two commits it compares: the answer can't change unless
+        one of them does. A branch this copy hasn't downloaded yet (no commit)
+        is asked every time, as before, and never kept.
+        """
+        main, head = commits.get("main"), commits.get(branch)
+        if not main or not head:
+            return questions_changed_on_branch(branch, bank_root=bank.path, layout=bank.layout, fetch=False)
+        key = (bank.path, bank.layout, branch, main, head)
+        if key not in self._changed_by_commits:
+            if len(self._changed_by_commits) >= self.KEPT_COMPARISONS:
+                self._changed_by_commits.clear()
+            self._changed_by_commits[key] = questions_changed_on_branch(
+                branch, bank_root=bank.path, layout=bank.layout, fetch=False)
+        return list(self._changed_by_commits[key])
 
     def versions(self, bank_name: str, relative_path: str) -> list:
         """
@@ -703,12 +740,21 @@ class BankBrowser:
         a preview prepared from either has the same id. ValueError when the
         question has no version on main.
         """
+        return self.opened_first(bank_name, relative_path)[2]
+
+    def opened_first(self, bank_name: str, relative_path: str) -> tuple:
+        """
+        (the question's versions as versions() gives them, the one a page
+        opens first, its XML), for a question got ready before it is opened
+        (the web app's /ready). The version is the bank's newest, as in
+        latest_xml(). ValueError when the question has no version on main.
+        """
         versions = self.versions(bank_name, relative_path)
         in_bank = [v for v in versions if v.ref_label == "main"]
         if not in_bank:
             raise ValueError(f"{relative_path} has no version in the bank yet.")
         bank = resolve_bank(bank_name)
-        return read_version_xml(in_bank[0], relative_path, bank_root=bank.path, layout=bank.layout)
+        return versions, in_bank[0], read_version_xml(in_bank[0], relative_path, bank_root=bank.path, layout=bank.layout)
 
     def forget(self) -> None:
         """Forget everything listed so far: the next read downloads each bank again (the refresh button)."""

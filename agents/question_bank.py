@@ -1678,6 +1678,38 @@ def _remote_heads(root: str) -> str:
     return _run(["git", "for-each-ref", "--format=%(refname) %(objectname)", "refs/remotes/origin"], cwd=root)
 
 
+def remote_branch_commits(bank_root: Optional[str] = None) -> dict:
+    """
+    {branch name: its latest commit} for every branch of the bank's remote,
+    as this copy last downloaded it (one local git call, no network).
+
+    WHY (2026-11-10): what a draft holds, and which questions it touches,
+    depend only on its branch's commit and main's. Kept under those two
+    commits, they are worked out once and never go stale: any change to the
+    draft is a new commit, so a new key (BankBrowser, bank_requests.list_drafts).
+    """
+    root = _resolve_bank_root(bank_root)
+    prefix = "refs/remotes/origin/"
+    commits = {}
+    for line in _remote_heads(root).splitlines():
+        ref, _, commit = line.strip().partition(" ")
+        if ref.startswith(prefix) and commit:
+            commits[ref[len(prefix):]] = commit
+    return commits
+
+
+def open_pull_request_branches(bank_root: Optional[str] = None) -> list:
+    """
+    The branch of every open pull request on the bank's GitHub repo: the
+    same one gh call list_unfinished_sessions() makes, without its read of
+    every file on every branch (30 open drafts: 30 git calls, ~4 s, for a
+    list the bank browser never used; measured 2026-11-10).
+    """
+    root = _resolve_bank_root(bank_root)
+    raw = _run(["gh", "pr", "list", "--state", "open", "--limit", _PR_LIST_LIMIT, "--json", "headRefName,title,url"], cwd=root)
+    return [pr["headRefName"] for pr in (json.loads(raw) if raw else [])]
+
+
 @dataclass
 class QuestionVersion:
     """

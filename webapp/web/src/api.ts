@@ -18,21 +18,36 @@ export class ApiError extends Error {
   }
 }
 
-export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  let response: Response;
+/*
+ * How many requests the pages are waiting on now. The background queue that gets questions
+ * ready before they are opened (preview/readyQueue.ts, 2026-11-11) sends its next few only
+ * when this is 0, so it never takes one of the six connections the browser opens to the
+ * server while a click waits for one; its own requests (`background`) aren't counted.
+ */
+let waitingOn = 0;
+export function pagesAreWaiting(): boolean { return waitingOn > 0; }
+
+export async function call<T>(method: string, path: string, body?: unknown, options?: { background?: boolean }): Promise<T> {
+  const counted = !options?.background;
+  if (counted) waitingOn += 1;
   try {
-    response = await fetch(path, {
-      method,
-      headers: body === undefined ? {} : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  } catch {
-    // The server itself isn't answering (stopped, or not started yet).
-    throw new ApiError(0, "The app's server isn't answering. Is it running?");
+    let response: Response;
+    try {
+      response = await fetch(path, {
+        method,
+        headers: body === undefined ? {} : { "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch {
+      // The server itself isn't answering (stopped, or not started yet).
+      throw new ApiError(0, "The app's server isn't answering. Is it running?");
+    }
+    if (!response.ok) throw await failure(response);
+    if (response.status === 204) return undefined as T;
+    return (await response.json()) as T;
+  } finally {
+    if (counted) waitingOn -= 1;
   }
-  if (!response.ok) throw await failure(response);
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
 }
 
 /* What a failed call says: the server's own words, and its structured detail when it has one. */
@@ -59,15 +74,22 @@ async function failure(response: Response): Promise<ApiError> {
 /* A file the server hands over as a download (Download for Moodle), saved by the browser under its name. No body: a GET. */
 async function download(path: string, body?: unknown): Promise<string> {
   let response: Response;
+  let blob: Blob;
+  waitingOn += 1;   // counted as call() counts (pagesAreWaiting)
   try {
-    response = await fetch(path, body === undefined ? { method: "GET" }
-      : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  } catch {
-    throw new ApiError(0, "The app's server isn't answering. Is it running?");
+    try {
+      response = await fetch(path, body === undefined ? { method: "GET" }
+        : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    } catch {
+      throw new ApiError(0, "The app's server isn't answering. Is it running?");
+    }
+    if (!response.ok) throw await failure(response);
+    blob = await response.blob();
+  } finally {
+    waitingOn -= 1;
   }
-  if (!response.ok) throw await failure(response);
   const name = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "question.xml";
-  const url = URL.createObjectURL(await response.blob());
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
@@ -132,6 +154,15 @@ export interface Prepared {
 
 /* The STACK-API's reply to a render, passed through by our server (plots already rewritten). */
 export type StackReply = Record<string, unknown>;
+
+/* The first render, sent with a question opened for the preview (openVersion): its variant and language, and
+   STACK's reply, or the error a /render would have answered (`status`, `detail`). */
+export type FirstRender = { seed: number; language: string | null } &
+  ({ reply: StackReply } | { status: number; detail: string });
+
+/* A question got ready before it is opened (api.ready): its versions as /versions lists them, the commit a
+   page opens first (the bank's newest), and what opening that version answers. */
+export interface ReadyQuestion { versions: Version[]; commit: string; prepared: Prepared; render: FirstRender }
 
 /* One section of the hand editor: "QUESTIONTEXT", "INPUT ans1", "PRT prt1", "QTEST 2"... and its text. */
 export interface Section {
@@ -477,9 +508,10 @@ export const api = {
   versions: (bank: string, path: string) =>
     call<{ versions: Version[] }>("GET", `/api/banks/${encodeURIComponent(bank)}/versions?path=${encodeURIComponent(path)}`),
   refresh: (bank: string) => call<{ refreshed: boolean }>("POST", `/api/banks/${encodeURIComponent(bank)}/refresh`),
-  /* Render these questions' previews in the background, before they are opened (a category opened in the list). */
-  preload: (bank: string, paths: string[], language: string | null) =>
-    call<{ queued: number }>("POST", `/api/banks/${encodeURIComponent(bank)}/preload`, { paths, language }),
+  /* Questions got ready before they are opened, a few at a time (preview/readyQueue.ts); no paths: only stack_local. */
+  ready: (bank: string, paths: string[], language: string | null) =>
+    call<{ stack_local: boolean; stack_failed?: boolean; questions: Record<string, ReadyQuestion> }>(
+      "POST", `/api/banks/${encodeURIComponent(bank)}/ready`, { paths, language }, { background: true }),
 
   createSitting: () => call<{ id: string }>("POST", "/api/sittings"),
   sitting: (id: string) => call<SittingState>("GET", `/api/sittings/${id}`),
@@ -563,6 +595,11 @@ export const api = {
   /* Put one version of a bank question on the sitting, for a preview: no issue, branch or PR. */
   previewVersion: (sitting: string, bank: string, path: string, index: number) =>
     call<{ seq: number }>("POST", `/api/sittings/${sitting}/preview`, { bank_name: bank, relative_path: path, index }),
+  /* The same, prepared and with its first variant rendered, in one request (2026-11-10: opening a question was
+     four requests in a row, each waiting for a free connection behind slower reads). */
+  openVersion: (sitting: string, bank: string, path: string, index: number, language: string | null) =>
+    call<{ seq: number; prepared: Prepared; render: FirstRender }>("POST", `/api/sittings/${sitting}/preview`,
+      { bank_name: bank, relative_path: path, index, prepare: true, language }),
 
   /* The STACK preview: prepared once, then referred to by its id (tech plan 8.1). */
   prepare: (sitting: string, seq: number) => call<Prepared>("POST", "/api/preview/prepare", { reference: { sitting_id: sitting, seq } }),

@@ -43,7 +43,12 @@ import { ChatAwayLine, CHAT_ID, useChatWindow, useCompose } from "../chat/chatWi
 import { AlphaTag, BrandMark, Button, Dialog, Icon, IconButton, MenuButton, type MenuEntry } from "../components/ui";
 import { useDesktopSettings } from "../settings/parts";
 import { useWaitingCount } from "../work/waiting";
-import { Keep, KeepProvider } from "./Keep";
+import { Keep, KeepProvider, KeepWarm } from "./Keep";
+import { GetReady } from "../preview/readyQueue";
+import { PREVIEW_ID } from "../preview/previewPlace";
+import { StudentPreview } from "../preview/StudentPreview";
+
+const noop = () => undefined;
 import { OverviewDialog, useOverview } from "./Overview";
 import { WordHints } from "./WordHints";
 import { useRecordBackTrail } from "./backTrail";
@@ -183,10 +188,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   useRecordBackTrail(); // where every page's back link goes (issue #23)
   useFollowAgentNavigation(); // the screen follows an agent's show_page (issue #6)
   useFollowBankChanges(); // and the bank list an assistant's move or delete (issue #31)
+  // The bank's questions got ready for the preview while nothing else is asked (preview/readyQueue.ts).
+  const readyFor = bank ?? lastBank(banks);
   return (
     <div className="app">
       <a className="skip-link" href="#main">Skip to the page</a>
+      {!bare && readyFor && banks?.some((b) => b.name === readyFor) ? <GetReady bank={readyFor} /> : null}
       <KeepProvider>
+        {/* The student preview's frame, loading MathJax off screen from the start: the first question opened takes it over warm. */}
+        {bare ? null : <KeepWarm id={PREVIEW_ID}><StudentPreview prepared={null} error={null} onRetry={noop} onExpired={noop} versionKey="" /></KeepWarm>}
         {bare ? null : <TopBar onHelp={overview.open} />}
         <div className="workspace">
           <main id="main" tabIndex={-1}>

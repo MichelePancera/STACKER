@@ -15,7 +15,8 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError, settingsApi, type MoodleSite, type SettingsView } from "../api";
 import { useBanks } from "../bankData";
 import { BackLink, Button, Dialog, EmptyState, ErrorCard, Icon, useToast } from "../components/ui";
-import { PREVIEW_LANGUAGE_KEY } from "../preview/previewMemory";
+import { forgetKeptRenders, PREVIEW_LANGUAGE_KEY } from "../preview/previewMemory";
+import { stackServerChanged } from "../preview/readyQueue";
 import {
   BankAdder, BanksProblem, Field, GitHubSignIn, KeyForm, Mono, OpenFolder, PROVIDER_SETUP, reloadSettings, useDesktopSettings, useId,
 } from "../settings/parts";
@@ -235,7 +236,9 @@ function Stack({ view }: { view: SettingsView }) {
   const address = (c: Choice) => (c === "own" ? url : c === "edinburgh" ? view.stack.edinburgh_url : null);
   const save = (c: Choice) => {
     setProblem(null);
-    settingsApi.setStack(address(c)).then(() => { reloadSettings(); toast("Saved. Checks use it from now on.", true); setCheck(null); },
+    // Another STACK server may render a question differently: the previews kept in this page go, and
+    // whether it runs on this machine (how much is got ready ahead: preview/readyQueue.ts) is asked again.
+    settingsApi.setStack(address(c)).then(() => { forgetKeptRenders(); stackServerChanged(); reloadSettings(); toast("Saved. Checks use it from now on.", true); setCheck(null); },
       (e) => setProblem((e as ApiError).detail));
   };
   const pick = (c: Choice) => { setChoice(c); if (c !== "own") save(c); };
@@ -246,7 +249,7 @@ function Stack({ view }: { view: SettingsView }) {
         <label className="check"><input type="radio" name="stack" checked={choice === "idems"} onChange={() => pick("idems")} />
           <span><b>IDEMS's STACK server</b> <span className="muted small">recommended: nothing to install</span><br /><Mono>{view.stack.idems_url}</Mono></span></label>
         <label className="check"><input type="radio" name="stack" checked={choice === "edinburgh"} onChange={() => pick("edinburgh")} />
-          <span><b>Edinburgh's STACK server</b> <span className="muted small">the University of Edinburgh's</span><br /><Mono>{view.stack.edinburgh_url}</Mono></span></label>
+          <span><b>Edinburgh's STACK server</b> <span className="muted small">the University of Edinburgh's demo server, small on purpose: for trying things out, not to rely on</span><br /><Mono>{view.stack.edinburgh_url}</Mono></span></label>
         <label className="check"><input type="radio" name="stack" checked={choice === "own"} onChange={() => pick("own")} />
           <span><b>My own STACK server</b> <span className="muted small">for example STACK-API in Docker on this computer</span></span></label>
         {choice === "own" ? (

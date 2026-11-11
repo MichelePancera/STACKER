@@ -267,5 +267,19 @@
     }
   });
 
+  // MathJax fetches its output code, font tables, AMS symbols and matrix support the first time it
+  // typesets, one after another: the first question shown after a start waited ~0.8 s for that
+  // AFTER it had arrived (2026-11-10, measured). A hidden formula needing all of them, typeset now,
+  // has them fetched while the page is still asking for the question. The question's own typeset
+  // queues behind it (MathJax.Hub.Queue), so it never races this.
+  if (window.MathJax && MathJax.Hub) {
+    var warm = document.createElement("div");
+    warm.setAttribute("aria-hidden", "true");
+    warm.style.position = "absolute"; warm.style.visibility = "hidden"; warm.style.left = "-9999px"; warm.style.top = "0";
+    warm.textContent = "\\(\\displaystyle \\frac{a}{b}+\\sqrt{x^{2}}+\\sum_{i=1}^{n}\\int_{0}^{1}\\left(\\begin{array}{cc}1&0\\\\0&1\\end{array}\\right)\\mathbb{R}^{n}\\vec{v}\\)";
+    document.body.appendChild(warm);
+    MathJax.Hub.Queue(["Typeset", MathJax.Hub, warm], function () { if (warm.parentNode) warm.parentNode.removeChild(warm); });
+  }
+
   tell({ type: "ready" });
 })();

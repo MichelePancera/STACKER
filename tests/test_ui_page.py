@@ -117,7 +117,7 @@ def fake_bank(monkeypatch, tmp_path):
     monkeypatch.setattr(app_service, "fetch_bank", lambda bank_root=None: None)
     monkeypatch.setattr(app_service, "list_question_files", lambda **kwargs: ["algebra/q.xml", "algebra/r.xml"])
     monkeypatch.setattr(app_service, "read_all_question_files", lambda **kwargs: {"algebra/q.xml": QUESTION_XML})
-    monkeypatch.setattr(app_service, "list_unfinished_sessions", lambda **kwargs: [])
+    monkeypatch.setattr(app_service, "open_pull_request_branches", lambda **kwargs: [])
     monkeypatch.setattr(app_service, "questions_changed_on_branch", lambda *args, **kwargs: [])
     monkeypatch.setattr(app_service, "list_question_versions", lambda *args, **kwargs: [
         QuestionVersion(commit="c2", date="2026-10-01T10:00:00", subject="second", ref_label="main"),

@@ -22,6 +22,169 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-11 — Out of sight, out of time: the preview frame typeset at one step a second
+
+**Why.** Michele, trying the entries below in the desktop app: "opened a question then a second one then the first. still wait". Every number in those entries was measured in Chrome driven by Playwright, and there going back took 0.3-0.5 s.
+
+**What was found** (the desktop app itself, run from the repo as `npm start` runs it, on a copy of its data, driven through its debugging port; A, then B, then A again, straight after the start). The skeleton showed 14.8, 11.8 and 13.8 s. The requests weren't it: going back to A, its versions and opening had both answered by 0.57 s, and its render came from memory. The question reached the preview's frame within a second, and the frame then took 11-14 s to say it was shown. Inside the frame, MathJax asked for delays of 10, 50 and 600 ms and each fired about 1.0 s later: one formula a second. Chromium slows the timers of a frame it considers hidden to one wake a second, and the frame was hidden on purpose while it typeset (`.is-waiting`: `visibility: hidden`, so the skeleton shows instead of a blank box). `opacity: 0` instead changed nothing. Playwright starts Chrome with that slowing switched off (`--disable-background-timer-throttling` and two more), which is why no measurement here ever showed it. It is most likely what made a preview take ~70 s on 2026-11-10 too, behind the waits the entries below removed.
+
+**What changed.** While the frame typesets it stays laid out and visible, and the skeleton covers it (`StudentPreview.tsx`: the skeleton moved into the frame's box as `.preview-loading--over`, absolute, opaque). A frame on screen and covered isn't slowed. The `is-waiting` class stays, as the mark that the frame is covered.
+
+**Measured after**, the same way: A **1.37 s**, B **1.28 s** (both first opens, 30 s after the start, before the queue had got them ready), A again **0.29 s**, B again **0.33 s**; MathJax's timers fired 0.05-0.07 s apart.
+
+**Other options considered.**
+- *Switch the slowing off in the desktop app* (`app.commandLine.appendSwitch("disable-background-timer-throttling")`): one line, but only for Electron; the web app in a person's Chrome would have stayed slow, and it hides any other frame or page left hidden.
+- *Keep the frame hidden but transparent* (`opacity: 0`): tried, measured the same as hidden.
+- *Typeset in the page instead of the frame*: the frame is the sandbox for teachers' HTML (tech plan 8.2); not for this.
+
+**Tests.** The browser test now starts Chrome without Playwright's three anti-slowing switches (`ignore_default_args`), as people have it, so its timed preview checks (a question opened before on screen within 2.5 s; one never opened within 4 s) fail if the frame is hidden while it typesets again. Shown on the real bank in Chrome run that way (A, B, A, B, A): the build of 2026-11-10 took 34-37 s for "Lines complanar or skew" and 14-15 s for "Absolute value equation", every visit, returns included (each formula a second); this one 0.30-0.52 s. The whole browser test, so run: 88 of 89, the one failure the Pipeline count (entries below).
+
+**Not done.** The kept part waiting off screen (`.kept-parking`, hidden) is still slowed, so the warm-up formula of the entry below runs slowly there; it finishes fast once a question page shows the frame.
+
+## 2026-11-11 — Ready before you are: questions got ready while the app waits, and the preview warm from the start
+
+**Why.** Michele, after the entry below: "going from a question to another is the same experience as before", and to the question of preloading while STACK is idle: "yes. with priority to current cathegory (even if not on that page)". The page's memory (below) helped only a question already opened in that run. A question never opened still took ~1.1 s even when the server had rendered it ahead (the category preload of 2026-10-08): 0.3 s for its versions, 0.5 s to open it, then MathJax. And the first question after a start took 2-3.4 s: the preview's frame was only made then, and MathJax loaded in it.
+
+**What changed.**
+- *Questions got ready ahead, in the page* (`webapp/web/src/preview/readyQueue.ts`, mounted by the shell on every page). While the pages wait on nothing (`api.ts` counts the requests they wait on; its own aren't counted), it asks `POST /api/banks/{bank}/ready` for three questions at a time and keeps what comes back where the question's page looks first: the versions (`bankData.ts`), the prepared preview by commit and the first variant's render (`previewMemory.ts`). Opening one then waits on no request; the page still opens it on the server in the background, so the chat hears what is on screen.
+- *Which first*: the current category, the one of the question on screen, else the one last opened in the list, whichever page is showing; then the rest of the bank in the list's order, only when STACK runs on this machine (`localhost`). A shared STACK server (IDEMS's, Edinburgh's) is asked only for the current category, as the 2026-10-08 preload asked it. At most 400 questions, below the 500 the page now keeps.
+- *The route* (`app.py`'s `/ready`, `preview.py`'s `make_ready`): for each path its versions as `/versions` lists them (`listed_versions`, now shared by both), the commit a page opens first (`BankBrowser.opened_first`, the bank's newest, never a draft) and what opening that version answers. One request at a time per workspace and one STACK call at a time in it. A question that can't be previewed, or that STACK answers with an error, is left out; when STACK isn't answering it stops, and the page waits two minutes. It replaces the server's own queue (`/preload`, `queue_preloads`), which would have asked STACK beside it.
+- *The preview warm from the start*: the shell draws a blank preview off screen (`Keep.tsx`'s new `KeepWarm`); the first question page takes over the same frame, MathJax already loaded and warmed (yesterday's hidden formula).
+- The server keeps 500 prepared questions and renders per workspace (was 200), so a whole bank fits.
+
+**Measured** (the real bank `test-stack-questions`, 71 questions, the local STACK; a throwaway server; Chrome at 1440 px; how long the skeleton showed after the click):
+- the first question after a start: **0.68 s** (2.0-3.4 s before);
+- a question never opened, in the current category: **0.37-0.39 s** (~1.1 s);
+- one never opened in another category, once the rest of the bank was ready: **0.51 s** (~1.5 s); with its versions and opening held back 6 s it still showed in 0.93 s, so from memory: what is left is MathJax typesetting it.
+- The queue gives way: right after a start, while the drafts list read cold (~24 s), it made 3 requests in 45 s; then about one question a second. The whole bank took about 85 s.
+
+**Other options considered.**
+- *Keep the server's preload and add the page's beside it*: two streams asking STACK at once, the same questions twice.
+- *One request per category, everything at once*: one long request holding a connection for seconds, and versions for 50 questions in one go; three at a time lets a click through between them.
+- *A bulk version list from one `git log` over the bank*: faster, but a second way of listing versions (moves, drafts) beside `/versions`; the same function for both was chosen, so the two can't differ.
+- *The whole bank on any STACK server*: refused for shared servers (Edinburgh's is under-resourced on purpose); only the current category there.
+- *A separate hidden frame at start, only to fill the browser's cache*: a new frame still loads MathJax again; taking over the same frame skips it.
+
+**Tests.** `tests/test_webapp_preview.py`: what `/ready` gives is what opening shows (the same versions as `/versions`, the bank's version not the draft, the same preview id, the first variant in the page's language, then answered from memory); two tabs asking at once reach STACK one call at a time, each question once; what can't be previewed is left out and STACK down stops after one call; this machine and a known bank only, and where STACK runs; `opened_first` on a real bank reads what `preview_version` records. The old preload's three tests went with it. The browser test: opening a category sends `/ready` with its questions; "a question never opened shows at once once its category is got ready" (its versions and opening held back 6 s, on screen within 4). The whole browser test, twice: 87 of 89 each time. The new and old preview checks passed both times. In the first run, "Hide remembered…" failed because the new check left the page on another question (fixed: it goes back to "Sum of two integers"). In the second, "a ticked question moved…, then deleted" logged one 502 from `/question-requests` for the moved question's new path, the same error that began the cascade of 2026-11-10 (entry below), before this change; not reproduced by 300 concurrent page reads with Read the bank again on a stand-in, cause still open. The Pipeline count failed both times (committed code, entry below). 430 Python tests of the files touched passed.
+
+**Not done.** The kept answers are in memory: after the app restarts, the bank is got ready again (about a minute and a half on this bank, behind whatever the pages ask). Keeping renders on disk would make that instant. A question with plots or interactive parts still asks the server for its render on opening (~10 ms; the page doesn't keep those, below).
+
+## 2026-11-10 — Seen it before, show it now: the page remembers the questions it has shown
+
+**Why.** Michele, after the entry below: "when i go from a question to another the preview reloads. I think we should memorize no?" The server kept the render, but the page kept nothing: going back to a question asked for its versions again, then opened it again, and showed the skeleton until both answered.
+
+**What was measured** (the same throwaway server and bank as below; Chrome at 1440 px; question A, then B, then A and B again; how long the skeleton showed):
+- *Before*: a question seen before took **1.0-2.7 s**: the versions 0.2-0.3 s (1.8 s when the minute's download fell due), then the opening 0.4-0.5 s (it reads the versions again, writes the record on the sitting and reads it back, then answers the render from memory), then ~0.3-0.5 s of MathJax typesetting in the frame. And one more `/render` request: the head start of the entry below covered only coming back from the editor.
+- *The first question after a start*: the frame's own timeline showed MathJax fetching its output code, font tables, AMS symbols and matrix support one after another, the first time it typesets, **after** the question had arrived (~0.8 s of the 1.6 s).
+
+**What changed.**
+- *Renders kept in the page* (`preview/previewMemory.ts`), by preview id (the XML's hash), variant and language: the 30 used last, so a variant picked again comes back at once too. Not those naming plots or widget pages: the server keeps those for a while only (500 of each, the least recently used dropped first, the preloader using them up too), so a kept render could point at a plot gone. Those ask `/render`, which the server answers from memory (~10 ms) after fetching a dropped plot again. Forgotten when Settings switches the STACK server (the server keys its own by STACK's address).
+- *Each version's prepared preview kept by its commit*: shown at once when the question is opened again, while the page still opens it on the server, because that puts it on the sitting and the chat hears what is on screen. When the answer is the same question, the very same object is kept, so nothing is drawn again.
+- *The question's version list remembered as a stand-in* (`bankData.ts`): shown at once, then replaced by the list read again. It is forgotten with the bank's list, which every change this app makes to a bank already forgets (a save, Add to bank, a move or delete, Read the bank again).
+- *The frame typesets a hidden formula when it loads* (`public/preview/frame.js`), needing all those MathJax parts, so they are fetched while the page is still asking for the question.
+- *Two retry counts made per version*: the page and the preview stay mounted from one question to the next, so a count for "prepared again after Try again or a 410" switched the memory off for every later question.
+
+**Measured after**: going back to a question seen before, **0.37-0.54 s** of skeleton (from 1.0-2.7 s), with no request waited on and no `/render`; what is left is MathJax typesetting the question. The warm-up, old and new frame in turn three times each (the frame's time from the question arriving to it shown): 1.03, 1.06, 1.38 s before; 0.82, 0.97 s after, and one 1.80 s run in which everything was slow, the requests too. So about 0.2-0.4 s off the first question after a start: modest, because the warm-up can only begin once MathJax itself has loaded, about when the question arrives.
+
+**Other options considered.**
+- *Keep the typeset question in the frame* (its HTML after MathJax), to skip even the 0.3-0.5 s: no. MathJax 2 tracks each formula through a property of its script element that copied HTML loses, so a later typeset of part of the question (a widget, the validation) would typeset its maths twice.
+- *Keep every render, plots too, and trust the server's 500*: simpler, but a broken plot after a long session is a bug, and those questions cost only one ~10 ms request.
+- *Keep renders across restarts in the browser's storage*: plots and widget pages would be gone after a restart; the server keeping them on disk is the better place (below).
+- *Forget a question's versions only where it is saved*: the app writes questions in many places (the editor, Add to bank, the bank's dialogs, the AI's builds); the bank's list is already forgotten at each, so the versions go with it.
+
+**Tests.** The browser test (`webapp/web/e2e/browser_test.py`) gains "a question opened before shows at once, and isn't drawn again": its versions and opening are held back 4 s, it must be on screen within 2.5 s, with no `/render` asked and the same drawing kept when they answer. Its "STACK down, then back" now fails the render inside the opening too: since the entry below, the first render comes from there, and the check would have passed `/render`'s 503 by without ever seeing it. Run twice. The first run failed 11 checks: from moving a question onwards, every read of the bank answered 502 (its questions, drafts, issues) and adding a draft 500, while other processes loaded the machine; the cause was not found, and the same steps on a fresh stand-in (move, then add the quiz draft) answered 200. The second run, same code, with a stand-in that printed every 5xx answer: 87 of 88 passed and the server answered no 5xx; the third, run as the first while the desktop installer was building beside it: 87 of 88 again. The one failure, in all three, is the Pipeline page's count of boxes: the check wants 7, the page shows 9 since the docs finder and reader joined ours; that comes from committed code, not from this change, and is left for its own fix.
+
+**Not done.** Michele also asked whether to preload while STACK is idle; see the reply of this day. The first question after a start still pays for the frame and MathJax loading (~0.3 s) and the requests (~0.8 s).
+
+## 2026-11-10 — The preview waited in line: the drafts list is kept, and a question opens in one request
+
+**Why.** Michele: "I just clicked on Lines coplanar or skew and the preview took around 70s which is not acceptable. check why that happens"; then "also 'in progress' and 'issues' still load each time i click on them". His app pointed at the local STACK, which has kept compiled questions since 2026-11-02.
+
+**What was measured** (the real bank `test-stack-questions`: 71 questions, 30 open drafts; a throwaway copy of the desktop server on a copy of his settings; Chrome at 1440 px through Playwright):
+- **STACK was not it.** It renders this question in 0.47 s, both times (2.2 s on STACK's plain image, without our compile cache), and our server's whole preview chain took 0.6 s.
+- **The drafts list cost 19-23 s on every read**: one GitHub call, then 5-8 git calls per draft (the titles, the diff, what it holds, its stage), about 200 on Windows. Nothing kept it. Questions ("Waiting for you"), In progress, Issues, and every question's page (twice: `/drafts`, and `/question-requests`, which lists the drafts again) read it, and several at once slowed each other (one waited over 38 s). Behind it, the list of which questions each draft touches cost 13 s (89 git calls), redone after every download that changed anything.
+- **The browser makes the preview wait behind them.** Chrome sends at most six requests at once to one server, and a page doesn't cancel its reads when left. Opening a question was four requests in a row (versions, put the version on the sitting, prepare, render), each waiting for one of the six. Fresh app, straight to the question: 0.8 s. After ~25 s of browsing (three questions, In progress, Issues, back): **32.2 s**, with 12 requests waiting in the browser while the server handled 6, and the preview's four steps reaching the server at 4.8, 16, 23 and 32 s. His 70 s, after a night with the app open, fits the same picture; it was not reproduced exactly.
+
+**What changed.**
+- *A draft's details are kept under its commit and main's* (`agents/bank_requests.py`, `_draft_details`): a push to the draft or to main is a new commit, so a new key, and a kept answer is never out of date. Kept for the whole server, at most 2000. One reading per bank at a time: a second waits and finds them kept. A branch not downloaded yet is read every time and never kept.
+- *The same for which questions each draft touches* (`agents/app_service.py`, `BankBrowser._questions_on_branch`), with one listing at a time. The open pull requests' branches come from `question_bank.open_pull_request_branches` (the same `gh pr list`, without `list_unfinished_sessions`' read of every file on every branch: 30 git calls the browser never used) and the commits from `question_bank.remote_branch_commits` (one local git call).
+- *A question opens in one request after its versions*: `POST /api/sittings/{id}/preview` with `prepare` also answers what `/api/preview/prepare` and the first `/api/preview/render` would (`preview.py`'s `open_for_preview`), with the preview's own permission and this-machine rule. The render waits in `previewMemory.ts` for `StudentPreview`, which shows it without asking; a remembered other variant or language asks `/render` as before (answered from memory when it is this one). When STACK fails, the answer carries the error, so the page shows it without asking STACK again (a 30 s timeout would have been paid twice).
+
+**Measured after**, the same way: the same browse, then the click: **32.2 s → 2.5 s**. The drafts list: 23.6 s the first time after the server starts, then **1.2 s**, and 4.0 s after the minute's download; `/question-requests` 26 s, then 4.5 s, then 7.1 s (it also reads each named issue from GitHub).
+
+**Other options considered.**
+- *Cancel a page's reads when it is left* (AbortController): frees the browser's six, but the server would go on with the git calls; kept for later, the reads are short now.
+- *HTTP/2*, which has no limit of six: browsers speak it only over TLS, not to a plain `127.0.0.1`.
+- *Keep the drafts list whole for a minute*: simpler, but a draft pushed meanwhile would show its old state; keyed by commits, nothing is ever older than the copy.
+- *Version picker, sitting, prepare and render all in one*: the page picks the version from the list (`?v=`, draft or latest), so the versions stay their own request.
+
+**Tests.** `tests/test_app_service.py`: a relisting redoes only the drafts that moved (and all of them when main moves); a branch not downloaded is never kept; three pages asking at once share one listing. `tests/test_bank_requests.py`: a second drafts read runs no git call per draft, and a colleague's push is read again after Read the bank again. `tests/test_webapp_preview.py`: opening answers what `/prepare` would and a render `/render` then answers from memory; STACK down is said in the answer; this machine only. The three bank tests fail with the keeping or the lock switched off. Full suite: 3411 passed, one desktop-shell timing failed under the parallel load (16.8 s against 15) and passes alone.
+
+**Not done.** The first drafts read after the server starts is still cold (~24 s on this bank): it could start in the background when a bank is first opened, or the kept details could be saved to disk (they are keyed by commits, so a saved one is never wrong). In progress and Issues still read GitHub on every visit, now in 1-4 s with the remembered list shown meanwhile.
+
+## 2026-11-10 — Small enough for the laptop: Gemma 4 E2B and 12B join the dropdown (registered, not run yet)
+
+**Why.** A colleague runs Gemma 4 through LM Studio ("Specifically Gemma 4 E2B, not even 12B") and suggested it as a local model. Michele: "I want to test both." Nothing this small has been in the registry, and Small steps exists to find how small a model can be (`docs/small_steps_pipeline.md` §4).
+
+**What was added** (`agents/model_registry.py`, `agents/pricing.py`), from Google's model card and LM Studio's catalogue, read today:
+- `gemma-4-e2b` and `gemma-4-12b`, sent as `google/gemma-4-e2b` and `google/gemma-4-12b` (LM Studio's names, so a call loads the model if it isn't loaded). Apache-2.0, trained for tool calls, context 128K and 256K, both read images; LM Studio asks 4 GB and 7 GB of memory. Gemma 4 also has E4B, 26B A4B and 31B; not added, nobody asked.
+- **One address for every local model:** `LOCAL_MODEL_BASE_URL` (and `LOCAL_MODEL_API_KEY`, optional), shared through `_LOCAL`, because one local server holds several models and tells them apart by name. `GEMMA_4_E2B_MODEL_NAME` / `GEMMA_4_12B_MODEL_NAME` replace the name on the wire for a server that names them differently.
+- **No effort slider, price $0**, as for the self-hosted Qwen.
+- **Output budget 16,384, a start and not a measured ceiling:** it has to fit, with the prompt, in the context the model is loaded with, which on a laptop is far below the model's maximum.
+
+**Other options considered.**
+- *A default address of `http://localhost:1234/v1`* (LM Studio's), so nothing needs setting: no. A value that belongs to one machine lives in `.env` (CLAUDE.md, Infrastructure), and the Qwen entry's rule (a run with no address stops and names the variable) is already tested; someone on Ollama would otherwise call a port where nothing listens.
+- *Reusing `QWEN_BASE_URL`*: no, it names one model, and a person can have Qwen on a GPU server and Gemma on their laptop at once.
+- *One variable per Gemma model for the address*: no, both sit in the same local server.
+- *Ollama instead of LM Studio*: LM Studio is what the colleague runs, so his results and ours compare; the entries work with either.
+
+**This computer:** 32 GB of memory, an RTX 5060 Laptop with 8 GB. E2B fits on the card; 12B is at its edge, so part of it may run on the processor and be slow.
+
+**Not verified:** no call has been made. LM Studio is not installed here yet: its headless installer (`llmster` 0.0.27, script read: downloads from lmstudio.ai, checks a SHA-512, unpacks into `~/.lmstudio`) was stopped by Claude Code's safety check and waits for Michele. Until a first call, unverified: that the agents' tool calls come back well-formed from Gemma through LM Studio (a Hugging Face thread reports some GGUFs with a broken tool-call template), whether thinking is on by default, the port (1234), and whether 16,384 fits the loaded context.
+
+**Tests:** `tests/test_model_registry.py` (provider, no effort, no cache dial, the shared local connection facts, $0), `tests/test_openai_backend.py` (LM Studio's name on the wire and none of ours, the env var's override, a missing address stops and names `LOCAL_MODEL_BASE_URL`). Those two files and `test_api_keys.py`: 133 passed; the two other files that list every model (`test_agent_settings.py`, `test_moodle_export.py`): 129 passed.
+
+**Next:** install, download both, one trial call each with a tool, then one Small steps case before any batch (`tools/author_bench.py --pipeline small_steps --models gemma-4-e2b,gemma-4-12b`).
+
+## 2026-11-10 — One generation back: Qwen3.5 27B joins the dropdown
+
+**Why.** Michele asked whether we had tried Qwen 3.5 4B or 27B; we hadn't (nothing under about 20B has ever been in the registry, and of the Qwens only Qwen3.8 27B ran, one failed trial build on 2026-11-05). Then: "i want to add qwen 3.5 27B", and how it would compare with the models already measured.
+
+**What was added** (`agents/model_registry.py`, `agents/pricing.py`), from OpenRouter's `/models` and `/endpoints` and Hugging Face, read today:
+- `qwen3.5-27b`, sent as `qwen/qwen3.5-27b`, through OpenRouter. Apache-2.0, dense, 27.8B parameters (one GPU holds it), on OpenRouter since 2026-02-25. Seven hosts, all with tool calls but Phala; context 262K; the stingiest host allows 65,536 output tokens, so the usual 64,000 fits.
+- **No effort slider.** OpenRouter lists `reasoning` but not `reasoning_effort` for it (Qwen3.8 27B and GLM-5.3 Flash list both). The registry's rule is to show a model's real states, as for the self-hosted Qwen3: no slider, nothing sent. Considered: the shared OpenRouter three levels, as MiMo V2.6 Flash got on 2026-11-05 with the same listing; rejected because a slider OpenRouter may drop is the "control that does nothing" the registry exists to prevent. MiMo was left as it was. Whether the hosts reason by default is unverified until a first call.
+- **Reads images** (OpenRouter lists image and video input; Qwen calls it a native vision-language model), so it could also be the image reader.
+- **Price:** listed $0.26 in / $2.60 out per million; the hosts range $0.195-0.30 and $1.56-2.60. The table holds the dearest of each, $0.30/$2.60, the rule since GLM-5.3 Flash (an estimate never runs low); most hosts list no cached rate, so cached input is priced as uncached.
+
+**How it should compare.** No public index scores it today: Artificial Analysis's v5.0.1 shows "N/A", marks it deprecated and suggests Qwen3.6 27B. Qwen's own model cards, the only common ruler (vendor-reported, each with its own setup):
+- *Against Qwen3.8 27B*, below it everywhere the cards overlap: LiveCodeBench v6 80.7, then 83.9 (3.6), then 90.3 (3.8); GPQA Diamond 85.5, 87.8, 89.2. Qwen3.8 27B failed its one Maxima trial on design (two of three variants with the same outcome), not on Maxima, so the older model is unlikely to do better there.
+- *Against gpt-oss-120b* (found too weak as an agent, 2026-11-03), well above it on the agentic rows of Qwen3.5's own card: SWE-bench Verified 72.4 vs 62.0, Terminal Bench 2 41.6 vs 18.7; GPQA 85.5 vs 80.1; LiveCodeBench a little lower (80.7 vs 82.7).
+- *Against GLM-5.3 Flash* (7/10 on the core-only measure, the best) and Haiku 5.5: no shared benchmark to compare by. GLM-5.3 Flash is about twelve times larger in all (320B), so 3.5 27B's case is hosting, not scores.
+- *Price through OpenRouter*: dearer than Qwen3.8 27B today ($0.26/$2.60 against Qwen3.8's listed $0.15/$1.875) and than Haiku 5.5 ($0.10/$0.50). Through an API it saves nothing; its case is one GPU on our own server, which Qwen3.8 27B (same size class) matches.
+
+**Not verified:** no call has been made to it. The table's Qwen3.8 27B price, (0.0249, 4.35) from 2026-09-30, is stale against today's listing; left for the next price check.
+
+**Tests:** `tests/test_model_registry.py` gains its provider, its empty effort levels, and its connection facts (OpenRouter's, with no slider and images on). The affected set: 2,546 passed; two desktop-shell tests timed out under the parallel load and pass alone.
+
+## 2026-11-10 — Small on purpose: Edinburgh's STACK server says what it's for, and our notes catch up with its 4.14
+
+**Why.** Michele quoted "Edinburgh demo API server intentionally under-resourced to discourage you from relying on it. Feel free to experiment using it, though." and asked to explore it, then to fix what that turned up. The sentence's source wasn't found word for word (not in STACK's API code or docs, the 22/10/26 STACK-API seminar repo, or the web); its nearest relatives are that seminar's script (Edinburgh's address listed, local Docker used) and our books' own `publication.ptx` comment, "for testing and demonstration of STACK q's only".
+
+**What the server is today** (about 25 calls, no API cost, public example questions only):
+- **STACK 4.14.0** (`aboutapi` 2026101500), not the 4.13 we recorded on 2026-10-14. Same verdicts as our local 4.13 on three examples (`tools/compare_stack_servers.py --other`); the replies differ only by 4.14's matrix display (a `casValueType` field, an accessibility span around the brackets). On 4.14, too, plots come from `plot.php/` (405 at `plots/`), and a route test with `-1` passes.
+- **It queues:** a render takes 0.44 s alone and about 0.8 s with 4 to 6 at once (question tests 0.79 → 1.06 s); local Docker stays at 0.1–0.6 s. No failure; not pushed further, on purpose.
+- It accepts calls from any web page (CORS `*`), as IDEMS's server does.
+
+**What changed:**
+- Settings › STACK: Edinburgh's line now reads "the University of Edinburgh's demo server, small on purpose: for trying things out, not to rely on" (`SettingsPage.tsx`); the Settings and STACK help pages say the same.
+- The lines that said Edinburgh runs our build or 4.13: `stack-api/docker-compose.yml`'s header, the Testing cheat-sheet's "Our servers", `preview.py`'s plot-route comment, `settings.py`'s comment. Dated records (this log, the tech plan's decision table, a dated test comment) stay as they were.
+
+**Checked:** `affected_tests.py --run`, 2,190 passed, 2 skipped; `test_documentation.py` 110 passed; `tsc -b` clean. The help site's Settings screenshot shows the Keys section, so it needs no new picture.
+
+**Other options:** taking Edinburgh out of Settings — no: it is still the quickest way to try a question on the newest STACK, which is what the server is for. A warning when it is picked — more than a demo server's honest one-line description needs. Moving our local Docker to 4.14 now, so "the same build" would be true again — not here: it wants the bank-wide 4.13-against-4.14 comparison the last upgrade had (2026-10-14), run locally rather than on a server that is small on purpose.
+
+**Left for Michele:** (1) the 4.14 upgrade of local Docker (goemaxima `2026101500-latest` exists since 2026-10-20); it matters most for the linear-algebra banks, since 4.14 moves STACK's matrix library into the core. (2) The Ghana books (`GHAIDEMS`) and SRM-Textbook send their students' browsers to Edinburgh's server, which is the reliance the quote warns against. IDEMS's server would take those calls technically, but it is older (pre-4.13) and its first call today took 7.5 s; the repos are colleagues', so the choice is his and IDEMS's.
+
 ## 2026-11-09 — From the bench to the stage: Small steps merged, chosen on the Pipeline page, and planning in the chat
 
 **Why.** Michele: "i want to be able to visualize and use small steps in our app. merge all, unless you think there is a strong reason not to. i want to be able to visualize the pipeline as well."

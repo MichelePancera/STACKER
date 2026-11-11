@@ -29,7 +29,7 @@
  * The part's code still runs in the app's window: anything in it that listens to `document`
  * must use its element's ownerDocument instead (components/ui.tsx's MenuButton and Dialog).
  */
-import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 
 interface Keeper {
@@ -40,6 +40,8 @@ interface Keeper {
   hide(id: string, slot: HTMLElement): void;
   /* What the part's own window is called (the question it shows). */
   title(id: string, title: string): void;
+  /* Draw the part off screen before any page shows it, if none has drawn it yet (KeepWarm). */
+  warm(id: string, part: ReactNode): void;
 }
 
 /* The parts in windows of their own, and the way in and out. */
@@ -117,6 +119,12 @@ export function KeepProvider({ children }: { children: ReactNode }) {
         titles.set(id, title);
         const win = opened.get(id);
         if (win && !win.closed) win.document.title = title;
+      },
+      warm: (id, part) => {
+        const box = boxFor(id);
+        setParts((all) => (all[id] ? all : { ...all, [id]: { part, box } }));
+        // A box no page has shown yet isn't in the document, and a frame there wouldn't load.
+        if (!box.isConnected && parking.current) move(box, parking.current);
       },
     };
     // `from`: only if the part is still in that window. A closed window's own watchers pass it,
@@ -217,6 +225,21 @@ export function useKeptWindows(): KeptWindows | null {
 /* Inside a kept part: the window of its own it is in now, or null while it is on a page. */
 export function useOwnWindow(): Window | null {
   return useContext(OwnWindowContext);
+}
+
+/*
+ * A part drawn before any page shows it, waiting off screen; the first page that shows it takes it
+ * over, the same part still loaded (the same component in the same place: React keeps it). Draws
+ * nothing on the page. The student preview's frame loads and warms MathJax this way while the app
+ * starts (2026-11-11: the first question after a start waited 2-3 s for it). In an effect, not a
+ * layout effect: the parking exists by then.
+ */
+export function KeepWarm({ id, children }: { id: string; children: ReactNode }) {
+  const keeper = useContext(KeeperContext);
+  // Once: a page drawing the part later hands it its own props.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { keeper?.warm(id, children); }, [keeper, id]);
+  return null;
 }
 
 /* Where a kept part shows on this page. Outside a KeepProvider it simply draws the part here. */
