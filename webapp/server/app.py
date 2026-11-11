@@ -83,9 +83,11 @@ from agents import quiz as quizzes
 from agents.app_service import (
     BankBrowser,
     MergeFailed,
+    ReviewChanged,
     SaveError,
     add_to_bank,
     commit_hand_edit,
+    mark_reviewed,
     save_blocked,
     save_needs_a_choice,
     save_targets,
@@ -252,6 +254,12 @@ def guard(action: str, kind: str) -> Callable:
 
 
 # --- Request bodies ----------------------------------------------------------------
+
+
+class ReviewBody(BaseModel):
+    """Mark as reviewed (#28): the question, and the version count the page showed."""
+    path: str
+    seen_versions: Optional[int] = None
 
 
 class NavigationBody(BaseModel):
@@ -1494,6 +1502,25 @@ def create_app(
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(502, f"Couldn't read the question's versions: {exc}") from exc
         return {"versions": listed_versions(found)}
+
+    @app.post("/api/banks/{bank_name}/review")
+    def review(bank_name: str, body: ReviewBody, request: Request, allowed: Allowed = Depends(guard("bank.write", "bank"))):
+        """
+        Mark as reviewed (issue #28): the person approves the bank's current version of a question already
+        in the bank. One commit to main, as the person (agents/app_service.py's mark_reviewed). 409 when the
+        question changed since the page showed it; 422 when it can't be read; 502 when GitHub refuses.
+        """
+        try:
+            done = mark_reviewed(bank_name, body.path, body.seen_versions)
+        except ReviewChanged as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(502, "GitHub didn't take the mark, so nothing was changed. Check your connection "
+                                     f"and that you can work on this bank, then try again. ({exc})") from exc
+        _browser(request, allowed.workspace).forget()  # the list reads the new mark
+        return {"review": done}
 
     @app.post("/api/banks/{bank_name}/refresh")
     def refresh(bank_name: str, request: Request, allowed: Allowed = Depends(guard("bank.read", "bank"))):

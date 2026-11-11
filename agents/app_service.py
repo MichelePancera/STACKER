@@ -67,7 +67,7 @@ from agents.moodle_import_defaults import make_import_safe
 from agents.navigation_request import NAVIGATION_MARKER, NavigationRequest, format_navigation_request
 from agents.progress_log import emit, emit_run_event
 from agents.preview_service import question_title
-from agents.question_review import read_mark, status as review_status
+from agents.question_review import mark_path, mark_text, new_mark, read_mark, status as review_status
 from agents.question_bank import (
     _layout_for,
     commit_review_mark,
@@ -82,9 +82,11 @@ from agents.question_bank import (
     questions_changed_on_branch,
     read_all_question_files,
     read_all_review_marks,
+    read_question_file,
     read_version_xml,
     read_session_files,
     worktree_of_branch,
+    write_repo_files_bytes,
 )
 from agents.question_banks import list_known_banks, resolve_bank
 from agents.question_model import question_identity
@@ -1137,6 +1139,37 @@ def earlier_messages_note(messages: list) -> str:
 
 
 # --- Saving a hand edit -------------------------------------------------------
+
+
+class ReviewChanged(Exception):
+    """The question changed since the person opened it: Mark as reviewed would mark a version they didn't see."""
+
+
+def mark_reviewed(bank_name: str, relative_path: str, seen_versions: Optional[int]) -> dict:
+    """
+    Mark as reviewed (issue #28, the follow-up of 2026-11-11): a person approves the bank's current
+    version of a question that is already in the bank, with no draft and no Add to bank. Its mark
+    (agents/question_review.py) is ONE commit to main, as the person, like the bank's description.
+    `seen_versions` is the version count the page showed: when main has another one now, the person
+    would mark a version they didn't look at, so ReviewChanged and nothing is written. ValueError when
+    the question can't be read; RuntimeError when git fails (no access, no connection). Returns the
+    question's review status as it is now.
+    """
+    bank = resolve_bank(bank_name)
+    fetch_bank(bank_root=bank.path)
+    count = question_histories(bank.path, bank.layout).get(relative_path, (None, None))[0]
+    if count is None:
+        raise ValueError("This question isn't in the bank, so it can't be marked. Nothing was changed.")
+    if seen_versions is not None and count != seen_versions:
+        raise ReviewChanged("This question changed since you opened it: look at its new version, then mark "
+                            "it. Nothing was changed.")
+    xml = read_question_file(relative_path, bank_root=bank.path, layout=bank.layout)
+    mark = new_mark(xml, ["person"])
+    if mark is None:
+        raise ValueError("This question can't be read as a STACK question, so it can't be marked. Nothing was changed.")
+    write_repo_files_bytes({mark_path(relative_path): mark_text(mark).encode("utf-8")},
+                           f"Reviewed by hand: {relative_path}", bank_root=bank.path)
+    return review_status(xml, mark)
 
 
 class SaveError(Exception):

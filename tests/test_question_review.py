@@ -101,3 +101,36 @@ def test_a_bank_with_no_marks_reads_as_none(bank):
     write_question(bank, "a/one.xml", _Q)
     fetch_bank(bank_root=bank)
     assert read_all_review_marks(bank_root=bank) == {}
+
+
+# --- Mark as reviewed, for a question already in the bank (the follow-up of 2026-11-11) ---------------------
+
+
+def _bank_named(monkeypatch, bank):
+    from agents import app_service
+    from agents.question_banks import BankInfo
+    monkeypatch.setattr(app_service, "resolve_bank", lambda name: BankInfo(name=name, path=bank))
+
+
+def test_mark_as_reviewed_puts_the_mark_on_main(bank, monkeypatch):
+    from agents.app_service import mark_reviewed
+    _bank_named(monkeypatch, bank)
+    write_question(bank, "a/one.xml", _Q)
+    done = mark_reviewed("B", "a/one.xml", seen_versions=1)
+    assert done["state"] == "reviewed" and done["by"] == ["person"]
+    fetch_bank(bank_root=bank)
+    assert read_mark(read_all_review_marks(bank_root=bank)["a/one.xml"])["fingerprint"] == fingerprint(_Q)
+
+
+def test_mark_as_reviewed_refuses_a_version_the_person_did_not_see(bank, monkeypatch):
+    import pytest
+    from agents.app_service import ReviewChanged, mark_reviewed
+    _bank_named(monkeypatch, bank)
+    write_question(bank, "a/one.xml", _Q)
+    write_question(bank, "a/one.xml", _Q.replace("x^2=4", "x^2=9"))   # a second version came meanwhile
+    with pytest.raises(ReviewChanged):
+        mark_reviewed("B", "a/one.xml", seen_versions=1)
+    with pytest.raises(ValueError):
+        mark_reviewed("B", "a/missing.xml", seen_versions=1)
+    fetch_bank(bank_root=bank)
+    assert read_all_review_marks(bank_root=bank) == {}                  # nothing written

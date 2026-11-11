@@ -1,5 +1,5 @@
 ---
-description: One question's page. It shows the student preview, the versions, its open draft and where the draft stands, and the buttons Edit, Change with the AI, Add to bank, Carry on with the AI and Download for Moodle, plus the … menu.
+description: One question's page. It shows the student preview, the versions, its open draft and where the draft stands, and the buttons Edit, Change with the AI, Add to bank, Carry on with the AI, Download for Moodle and Mark as reviewed, plus the … menu.
 page: question
 ---
 # A question
@@ -25,7 +25,7 @@ What the head offers depends on what you are looking at:
 
 | You are looking at | It says | Buttons |
 |---|---|---|
-| The bank's version | | **Edit** (filled), **Change with the AI**, **Download for Moodle** |
+| The bank's version | | **Edit** (filled), **Change with the AI**, **Download for Moodle**, **Mark as reviewed** (while it isn't) |
 | An older version | | **Edit**, which opens that version in [the editor](editor.md) |
 | The bank's version, with a draft open | "A draft of this question is open." | **See the draft**, **Download for Moodle** |
 | The draft | "Draft · not in your bank yet" | **Add to bank** (filled), **Carry on with the AI**, **Edit** |
@@ -36,6 +36,7 @@ What the head offers depends on what you are looking at:
 - **Change with the AI** opens [New question](new_question.md), set up to change this question.
 - **Carry on with the AI** starts the Planner on the draft and opens [Writing with the AI](conversation.md). It needs an AI key. If it can't start, it says why beside the button.
 - **Download for Moodle** gives this question as a file to import into Moodle.
+- **Mark as reviewed** records that you looked at the bank's version shown and approve it: one change to the bank, made as you, so your team sees it. It shows only while that version isn't reviewed. If the bank has a newer version than the one on your screen, nothing is marked and the page says so: look at the new one first. A question added with **Add to bank** is marked by that already.
 - **Add to bank** makes the draft the bank's current version. First STACK checks it and runs the question's own [question tests](../glossary.md#question-tests) on every variant the check tries. If a test fails, nothing changes: the tests are listed, with **Add anyway**. It asks a second time only when the draft closes an issue or someone else is working on it.
 
 !!! note "You decide"

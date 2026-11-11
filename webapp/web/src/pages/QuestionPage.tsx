@@ -37,7 +37,7 @@ import { categoryOf, draftHref, editHref, fallbackTitle, planHref, versionWords,
   shortDate, useBankQuestions, useBanks } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
 import { verbLabel } from "../components/nextActions";
-import { BackLink, Badge, Button, ErrorCard, Icon, MenuButton, Road, Tags, type RoadEnd } from "../components/ui";
+import { BackLink, Badge, Button, ErrorCard, Icon, MenuButton, Road, Tags, type RoadEnd, useToast } from "../components/ui";
 import { MoodleDownload } from "../moodle/MoodleDownload";
 import { useSitting } from "../sitting";
 import { handOverPreview, keepFirstRender, openedBefore, preferredPreviewLanguage, previewKey,
@@ -66,7 +66,8 @@ export function QuestionPage() {
   const path = params["*"] ?? "";
   const [search] = useSearchParams();
   const navigate = useNavigate();
-  const { listing } = useBankQuestions(bank);
+  const { listing, reread } = useBankQuestions(bank);
+  const toast = useToast();
   const { banks } = useBanks();
   const drafts = useDrafts(bank);
   const item = listing?.questions.find((q) => q.path === path) ?? null;
@@ -167,13 +168,22 @@ export function QuestionPage() {
     edit: item ? editHref(bank, path) : false as const,
     its_plan: planHref(bank, path, branch),
   });
+  // Mark as reviewed (#28): the person approves the bank's version they are looking at; the server refuses
+  // when the bank holds a newer one than the page showed (its version count).
+  const markReviewed = () => {
+    api.markReviewed(bank, path, item?.version_count ?? null).then(
+      () => { reread(); toast("Marked as reviewed: this version, in your bank.", true); },
+      (e) => toast(e instanceof ApiError ? e.detail : String(e), false),
+    );
+  };
   const steps = added ? (
     <NextSteps page="question" state="added" vars={{ name: title }} params={{ bank, path }} on={{ download_for_moodle: download }} />
   ) : view === "bank" && shown ? (
     item?.open_branches.length
       ? <NextSteps page="question" state="draft_open" params={{ bank, path }} on={{ download_for_moodle: download }} />
       : <NextSteps page="question" state="bank" params={{ bank, path }}
-          on={{ edit, change_with_ai: hrefFor("new_question", { bank }, { change: path }), download_for_moodle: download }} />
+          on={{ edit, change_with_ai: hrefFor("new_question", { bank }, { change: path }), download_for_moodle: download,
+                mark_reviewed: item && item.review?.state !== "reviewed" ? markReviewed : false }} />
   ) : view === "old" ? (
     <NextSteps page="question" state="old_version" params={{ bank, path }} on={{ edit }} />
   ) : view === "draft" && draftBranch ? (

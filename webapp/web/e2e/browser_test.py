@@ -401,6 +401,7 @@ def main() -> int:
                     run.axe("list")
             run.check("list: grouped by category, idnumber and tags on every row; a closed category shows its count and first titles", list_page)
 
+
             def search_and_filter():
                 page.get_by_label("Search questions").fill("warm-up")
                 expect(page.locator(".qrow")).to_have_count(1)
@@ -419,6 +420,19 @@ def main() -> int:
                 expect(page.locator(".qrow")).to_have_count(3)
                 page.get_by_role("button", name=re.compile("^algebra")).click()
             run.check("list: search, category, folding", search_and_filter)
+
+            # --- Mark as reviewed (#28's follow-up, 2026-11-11): the bank's version approved by hand; the button goes. ---
+            def mark_reviewed_road():
+                page.goto(base + "/banks/Stand-in%20bank/questions")
+                pick("Expand a square")
+                expect(page.get_by_role("heading", level=1)).to_have_text("Expand a square")
+                head = page.locator(".qtitle-row")
+                expect(head.get_by_text("Never reviewed", exact=True)).to_be_visible()
+                page.get_by_role("button", name="Mark as reviewed").click()
+                expect(head.get_by_text("Reviewed", exact=True)).to_be_visible(timeout=15_000)
+                expect(page.get_by_role("button", name="Mark as reviewed")).to_have_count(0)
+                run.shot("question-reviewed")
+            run.check("question: Mark as reviewed marks the bank's version, and the button goes (#28)", mark_reviewed_road)
 
             def bank_switch():
                 def switch_to(name):

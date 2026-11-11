@@ -1,7 +1,7 @@
 {
-  "_about": "A question's page (pages/QuestionPage.tsx; docs/ui_restructure.md 4.2). The bank's version, an older one, the bank's version while a draft of it is open, and the draft itself in its three shapes (written, only a plan, nothing yet). After its draft goes in the bank, a Next bar. Its plan, versions, Move and Delete are in the page's '...' menu (work/bankDialogs.tsx QuestionMenu), not here.",
+  "_about": "A question's page (pages/QuestionPage.tsx; docs/ui_restructure.md 4.2). The bank's version, an older one, the bank's version while a draft of it is open, and the draft itself in its three shapes (written, only a plan, nothing yet). After its draft goes in the bank, a Next bar. Mark as reviewed shows on the bank's version only while it isn't (#28). Its plan, versions, Move and Delete are in the page's '...' menu (work/bankDialogs.tsx QuestionMenu), not here.",
 
-  "bank": { "ends": false, "primary": "edit", "actions": ["change_with_ai", "download_for_moodle"] },
+  "bank": { "ends": false, "primary": "edit", "actions": ["change_with_ai", "download_for_moodle", "mark_reviewed"] },
   "old_version": { "ends": false, "primary": "edit" },
   "draft_open": { "ends": false, "say": "A draft of this question is open.", "primary": "see_draft", "actions": ["download_for_moodle"] },
 

@@ -513,6 +513,9 @@ export const api = {
   versions: (bank: string, path: string) =>
     call<{ versions: Version[] }>("GET", `/api/banks/${encodeURIComponent(bank)}/versions?path=${encodeURIComponent(path)}`),
   refresh: (bank: string) => call<{ refreshed: boolean }>("POST", `/api/banks/${encodeURIComponent(bank)}/refresh`),
+  /* Mark as reviewed (#28): the bank's current version, as the page showed it (its version count). */
+  markReviewed: (bank: string, path: string, seenVersions: number | null) =>
+    call<{ review: QuestionReview }>("POST", `/api/banks/${encodeURIComponent(bank)}/review`, { path, seen_versions: seenVersions }),
   /* Questions got ready before they are opened, a few at a time (preview/readyQueue.ts); no paths: only stack_local. */
   ready: (bank: string, paths: string[], language: string | null) =>
     call<{ stack_local: boolean; stack_failed?: boolean; questions: Record<string, ReadyQuestion> }>(

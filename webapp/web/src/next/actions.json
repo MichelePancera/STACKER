@@ -26,6 +26,7 @@
     "done_editing": { "label": "Done editing" },
 
     "add_to_bank": { "label": "Add to bank", "icon": "check" },
+    "mark_reviewed": { "label": "Mark as reviewed", "icon": "check" },
     "keep_as_draft": { "label": "Keep as a draft" },
     "ask_for_changes": { "label": "Ask for changes" },
     "carry_on_with_ai": { "label": "Carry on with the AI", "icon": "chat" },

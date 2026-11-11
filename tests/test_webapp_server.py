@@ -633,3 +633,26 @@ def test_a_page_from_elsewhere_is_refused_this_machine_passes(tmp_path):
 def test_the_web_apps_server_says_it_isnt_the_desktop_app(tmp_path):
     """The pages ask for Settings only when /api/me says desktop (2026-10-08: a 404 for every page otherwise)."""
     assert _client(tmp_path).get("/api/me").json()["desktop"] is False
+
+
+def test_mark_as_reviewed_answers_in_words_and_reads_the_list_again(tmp_path, monkeypatch):
+    """#28's follow-up (2026-11-11): Mark as reviewed for a question already in the bank."""
+    from agents.app_service import ReviewChanged
+    client = _client(tmp_path)
+    marked = []
+
+    def mark(bank_name, path, seen):
+        marked.append((bank_name, path, seen))
+        return {"state": "reviewed", "by": ["person"], "when": "2026-11-11T10:00:00Z"}
+
+    monkeypatch.setattr(server, "mark_reviewed", mark)
+    answer = client.post("/api/banks/Bank/review", json={"path": RELATIVE_PATH, "seen_versions": 2})
+    assert answer.status_code == 200 and answer.json()["review"]["state"] == "reviewed"
+    assert marked == [("Bank", RELATIVE_PATH, 2)]
+
+    def changed(*args):
+        raise ReviewChanged("This question changed since you opened it.")
+
+    monkeypatch.setattr(server, "mark_reviewed", changed)
+    refused = client.post("/api/banks/Bank/review", json={"path": RELATIVE_PATH, "seen_versions": 1})
+    assert refused.status_code == 409 and "changed since you opened it" in refused.json()["detail"]
