@@ -1,7 +1,8 @@
-# STACK 4.13 (2026062900), the same build as Edinburgh's server; the Maxima
-# image matches the API's own Maxima version. Moved from 2026042200 (4.12) on
-# 2026-10-14 after every bank question's qtests gave identical results on
-# both (PROJECT_LOG.md, that day; issue #9).
+# STACK 4.13 (2026062900); the Maxima image matches the API's own Maxima
+# version. Moved from 2026042200 (4.12) on 2026-10-14 after every bank
+# question's qtests gave identical results on both (PROJECT_LOG.md, that day;
+# issue #9). Edinburgh's server was this build then; by 2026-11-10 it runs
+# 4.14 (2026101500).
 services:
   maxima:
     image: mathinstitut/goemaxima:2026062900-latest

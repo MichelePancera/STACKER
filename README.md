@@ -78,7 +78,8 @@ Each collaborator uses **their own** AI-provider API keys (step 5, `.env`, gitig
 > | **Anthropic** | Claude (Haiku, Sonnet, Opus) — the default for the Retriever | `ANTHROPIC_API_KEY` |
 > | **DeepSeek** | DeepSeek V4 Pro | `DEEPSEEK_API_KEY` (optional) |
 > | **Your own server** (open weights) | Qwen3 30B-A3B, Apache-2.0, see [Running the open Qwen model](#running-the-open-qwen-model) | `QWEN_BASE_URL` (no key needed) |
-> | **OpenRouter** (hosted) | Open weights: Qwen3.8 27B, GLM-5.3, DeepSeek V4.1 Flash, gpt-oss-120b. Also Kimi K3.1 Pro. See [Open models through OpenRouter](#open-models-through-openrouter) | `OPENROUTER_API_KEY` (optional) |
+> | **Your own computer** (open weights) | Gemma 4 E2B and Gemma 4 12B, Apache-2.0, see [Small models on your own computer](#small-models-on-your-own-computer) | `LOCAL_MODEL_BASE_URL` (no key needed) |
+> | **OpenRouter** (hosted) | Open weights: Qwen3.8 27B, Qwen3.5 27B, GLM-5.3, DeepSeek V4.1 Flash, gpt-oss-120b. Also Kimi K3.1 Pro. See [Open models through OpenRouter](#open-models-through-openrouter) | `OPENROUTER_API_KEY` (optional) |
 >
 > More providers are planned. Any OpenAI-compatible API is the easiest to add (`agents/openai_backend.py`). With the default settings you need an xAI key **and** an Anthropic key. You only need the key for each provider you actually use.
 
@@ -253,6 +254,7 @@ Then fill in the values:
 | `ANTHROPIC_API_KEY` | Your own key from [console.anthropic.com](https://console.anthropic.com/). Needed with the default settings (the Retriever runs on Claude Haiku), and for any agent you switch to a Claude model. |
 | `DEEPSEEK_API_KEY` | **Optional.** Only needed if you switch an agent to a DeepSeek model. Key from [platform.deepseek.com](https://platform.deepseek.com). |
 | `QWEN_BASE_URL`, `QWEN_API_KEY`, `QWEN_MODEL_NAME` | **Optional.** Only for the open, self-hosted Qwen model. See [Running the open Qwen model](#running-the-open-qwen-model). |
+| `LOCAL_MODEL_BASE_URL`, `LOCAL_MODEL_API_KEY`, `GEMMA_4_E2B_MODEL_NAME`, `GEMMA_4_12B_MODEL_NAME` | **Optional.** Only for the small models that run on your own computer. See [Small models on your own computer](#small-models-on-your-own-computer). |
 | `OPENROUTER_API_KEY` | **Optional.** Only for the open models reached through OpenRouter. Key from [openrouter.ai/keys](https://openrouter.ai/keys). See [Open models through OpenRouter](#open-models-through-openrouter). |
 | `STACK_API_URL` | Leave **blank** unless you changed the port in step 4 — blank means the default `http://localhost:3080`. |
 | `QUESTION_BANK_ROOT` | The **local filesystem path** to your bank clone from step 3 — not a URL. An absolute path is safest (e.g. `/home/you/my-stack-questions` or `C:\Users\you\my-stack-questions`); a relative one is resolved from wherever you launch Python, so it only works if you always run from this repo's root. Only needed if you're working with a single bank — see `question_banks.json` below if you have more than one. |
@@ -279,9 +281,26 @@ Why those flags: the agents work entirely through tool calls, so tool calling mu
 
 A caveat: this is a much smaller model than the defaults. It is fine for trying the pipeline without any API key, but it hasn't been live-tested here, and expect the Author to struggle on harder questions.
 
+### Small models on your own computer
+
+**Optional.** Two models in the dropdown are small enough for a laptop: `gemma-4-e2b` (Gemma 4 E2B; LM Studio asks 4 GB of memory for it) and `gemma-4-12b` (Gemma 4 12B; 7 GB). Both are Google's, Apache-2.0, and trained for tool calls. They run in a local server on your own computer, so nothing leaves it and the cost log shows $0.
+
+With **[LM Studio](https://lmstudio.ai)** (the desktop app, or its headless server, which brings the `lms` command):
+
+```
+lms get google/gemma-4-e2b
+lms get google/gemma-4-12b
+lms load google/gemma-4-e2b --context-length 32768 --gpu max
+lms server start
+```
+
+then set `LOCAL_MODEL_BASE_URL=http://localhost:1234/v1` in `.env`. Both models share that one address; the server tells them apart by name. Load a model with a long context, as above: the agents' prompts are long, and a server's default context is short. With another server (Ollama, llama.cpp), set its address the same way and put its own names for the two models in `GEMMA_4_E2B_MODEL_NAME` and `GEMMA_4_12B_MODEL_NAME`.
+
+A caveat: these are far smaller than every other model in the list. They are there to measure how small a model the Small steps pipeline can run on (`docs/small_steps_pipeline.md`, section 4), not as a recommendation.
+
 ### Open models through OpenRouter
 
-**Optional.** Four more open-weight models are in the dropdown, all reached with one key from [OpenRouter](https://openrouter.ai/keys) (`OPENROUTER_API_KEY` in `.env`): Qwen3.8 27B (Apache-2.0), GLM-5.3 (public weights under Z.ai's own licence), DeepSeek V4.1 Flash (MIT) and gpt-oss-120b (Apache-2.0). They run in a hosting company's cloud, so unlike the self-hosted Qwen your prompts do leave your network. Costs in the log are estimates from OpenRouter's listed prices, because OpenRouter picks among several hosts that charge differently; its dashboard has the real figure. The same key also reaches Kimi K3.1 Pro (Moonshot AI; $2/$10 per million tokens on 2026-10-27), which is not open yet: its weights are only promised. None of them has been live-tested on this pipeline yet.
+**Optional.** Five more open-weight models are in the dropdown, all reached with one key from [OpenRouter](https://openrouter.ai/keys) (`OPENROUTER_API_KEY` in `.env`): Qwen3.8 27B (Apache-2.0), Qwen3.5 27B (Apache-2.0, the generation before; no effort setting), GLM-5.3 (public weights under Z.ai's own licence), DeepSeek V4.1 Flash (MIT) and gpt-oss-120b (Apache-2.0). They run in a hosting company's cloud, so unlike the self-hosted Qwen your prompts do leave your network. Costs in the log are estimates from OpenRouter's listed prices, because OpenRouter picks among several hosts that charge differently; its dashboard has the real figure. The same key also reaches Kimi K3.1 Pro (Moonshot AI; $2/$10 per million tokens on 2026-10-27), which is not open yet: its weights are only promised. None of them has been live-tested on this pipeline yet.
 
 You can pick any model in the dropdown even without its key. The UI then shows a warning under it naming the missing `.env` line, `/model` prints the same warning, and an agent on that model stops with that message when it runs.
 

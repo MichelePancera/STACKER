@@ -99,6 +99,25 @@ class ProviderStoppedMidReply(Exception):
     """
 
 
+class ContextFull(Exception):
+    """
+    A local server said, mid-reply, that the prompt and the reply no longer fit in the context
+    the model was loaded with (LM Studio: "Context size has been exceeded.", live 2026-11-10,
+    Gemma 4 E2B loaded with 32K). The same request can never fit, so it is NOT retried: before
+    this, it was taken for a provider's passing trouble and tried six times, two minutes of waits.
+    """
+
+
+# What LM Studio's llama.cpp engine says when the context is full (seen live; other servers'
+# wording is added here when one is seen, not guessed).
+_CONTEXT_FULL_WORDS = ("context size has been exceeded",)
+
+
+def _context_full(error: Exception) -> bool:
+    """True when a mid-reply error is the server's "the context is full"."""
+    return any(words in str(error).lower() for words in _CONTEXT_FULL_WORDS)
+
+
 def _sent_mid_reply(error: Exception) -> bool:
     """
     True for the error the openai package raises when a stream carries an error event: its plain
@@ -141,6 +160,13 @@ def _chunks_until_stopped(stream):
     except Exception as error:
         check_stop()  # closed by the watcher: a Stop, not a failure to retry
         if _sent_mid_reply(error):
+            if _context_full(error):
+                raise ContextFull(
+                    "The prompt and the reply no longer fit in the context the model was loaded "
+                    "with on your server. Load the model with a longer context (LM Studio: "
+                    "`lms load <model> --context-length <tokens>`), or ask for fewer candidates "
+                    f"at once, then run again. The server said: {error}"
+                ) from error
             raise ProviderStoppedMidReply(str(error)) from error
         raise
     finally:
@@ -395,7 +421,8 @@ class OpenAICompatibleBackend(AgentBackend):
                 f"{spec.display_name} runs on your own server, and no address "
                 f"for it is set. Put your server's OpenAI-compatible URL in "
                 f"{spec.base_url_env} in .env (e.g. http://localhost:8000/v1 "
-                f"for vLLM, http://localhost:11434/v1 for Ollama) — see README.md."
+                f"for vLLM, http://localhost:11434/v1 for Ollama, "
+                f"http://localhost:1234/v1 for LM Studio) — see README.md."
             )
         cache_key = (api_key, base_url)
         if cache_key not in self._clients:

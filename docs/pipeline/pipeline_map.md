@@ -376,7 +376,7 @@ With only an xAI key the set is `XAI_ONLY`: Grok 4.6 (the orchestrator too), and
 - **Models:**
   - `backend_router.build_backend`, one RoutingBackend per agent. It picks `AnthropicBackend` (`backend.py`) or `OpenAICompatibleBackend` (`openai_backend.py`: xAI, DeepSeek, OpenRouter) per call, and journals each call and its cost. Tool rounds per call: 3 by default; the Planner 12, the orchestrator 12, the Concierge 100, a student 50. On the last round a call without `stop_when` has its tools declined (`DECLINED_AT_LIMIT`) and answers once with tools off; a call with `stop_when` runs them, so a decision there is recorded, and if nothing was decided it answers once with tools off (`LAST_ROUND_NOTE`).
   - `_resolve_for_turn` re-reads model, effort and on/off every turn.
-  - `model_registry.py`: Claude Opus 5.5 / 4.8, Sonnet 5.5 / 5, Haiku 5.5 / 4.5; Grok 4.6, Grok 4.20 non-reasoning; DeepSeek V4 Pro; OpenRouter Qwen3.8 27B, GLM-5.3, DeepSeek V4.1 Flash, gpt-oss-120b, Kimi K3.1 Pro; self-hosted Qwen3 30B.
+  - `model_registry.py`: Claude Opus 5.5 / 4.8, Sonnet 5.5 / 5, Haiku 5.5 / 4.5; Grok 4.6, Grok 4.20 non-reasoning; DeepSeek V4 Pro; OpenRouter Qwen3.8 27B, Qwen3.5 27B, GLM-5.3, DeepSeek V4.1 Flash, gpt-oss-120b, Kimi K3.1 Pro; self-hosted Qwen3 30B; on the person's own computer Gemma 4 12B and E2B.
   - `pricing.py`; `replay_backend.py` (cassettes in `experiments/cassettes/`).
   - Grok calls carry `x-grok-conv-id`.
 - **Banks:**

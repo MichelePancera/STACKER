@@ -14,7 +14,7 @@ description: What the app does with STACK (checking, the student preview, the ST
 
 ## Which STACK server
 
-**Settings › STACK** chooses the server that checks your questions: IDEMS's (recommended, nothing to install), Edinburgh's, or your own. Only the question and the test answers go to the server, never student data.
+**Settings › STACK** chooses the server that checks your questions: IDEMS's (recommended, nothing to install), Edinburgh's (a demo server, for trying things out), or your own. Only the question and the test answers go to the server, never student data.
 
 When the server isn't answering, writing and editing by hand still work. Checking, the student preview and builds wait until it is back.
 

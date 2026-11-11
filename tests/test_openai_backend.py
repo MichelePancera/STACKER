@@ -800,6 +800,39 @@ def test_qwen_served_model_name_overrides_only_the_name_on_the_wire(monkeypatch)
     assert response.model == "qwen3-30b-a3b"
 
 
+# === a Gemma 4 on the person's own computer (2026-11-10) ===
+
+def test_local_gemma_calls_send_lm_studios_name_and_no_effort(monkeypatch):
+    """LM Studio knows it as "google/gemma-4-e2b" (and loads it on that name); the cost log keeps our id."""
+    backend = OpenAICompatibleBackend(model="gemma-4-e2b", effort="xhigh")
+    monkeypatch.delenv("GEMMA_4_E2B_MODEL_NAME", raising=False)  # after construction: see above
+    captured = _capture_create_kwargs(monkeypatch, backend, _one_plain_reply())
+    response = backend.generate(system_prompt="SYS", user_message="q", agent_label="author")
+    assert captured["model"] == "google/gemma-4-e2b"
+    assert response.model == "gemma-4-e2b"
+    assert "reasoning_effort" not in captured
+
+
+def test_local_gemma_name_can_be_another_servers(monkeypatch):
+    """Ollama names its models its own way: the env var replaces only the name on the wire."""
+    backend = OpenAICompatibleBackend(model="gemma-4-12b", effort="high")
+    monkeypatch.setenv("GEMMA_4_12B_MODEL_NAME", "gemma4:12b")
+    captured = _capture_create_kwargs(monkeypatch, backend, _one_plain_reply())
+    response = backend.generate(system_prompt="SYS", user_message="q", agent_label="author")
+    assert captured["model"] == "gemma4:12b"
+    assert response.model == "gemma-4-12b"
+
+
+def test_local_gemma_without_an_address_stops_instead_of_calling_openai(monkeypatch):
+    """No address set means no local server is known: stop, naming the .env line."""
+    _patch_openai_constructor(monkeypatch)
+    backend = OpenAICompatibleBackend(agent_name="author")  # before delenv: the constructor loads .env
+    monkeypatch.delenv("LOCAL_MODEL_BASE_URL", raising=False)
+    with pytest.raises(ValueError, match="LOCAL_MODEL_BASE_URL"):
+        backend._get_client("gemma-4-e2b")
+    assert _RecordingOpenAI.built == []
+
+
 def test_reasoning_in_the_newer_reasoning_field_is_read_too(monkeypatch):
     """Newer vLLM/Ollama stream thinking as delta.reasoning, not delta.reasoning_content."""
     monkeypatch.setattr("agents.live_thinking._MIN_SECONDS_BETWEEN_WRITES", 0)
@@ -1002,6 +1035,43 @@ def test_a_reply_the_provider_ends_with_an_error_is_retried_not_fatal(monkeypatc
     assert response.text == "hello" and queue == [], "one retry, the partial text discarded"
     refused = openai.BadRequestError("bad", response=httpx.Response(400, request=request), body=None)
     assert not _sent_mid_reply(refused), "an error with an HTTP status keeps failing loudly"
+
+
+def test_a_full_context_on_a_local_server_stops_at_once_and_says_what_to_do(monkeypatch):
+    """
+    Live 2026-11-10: Gemma 4 E2B in LM Studio, loaded with 32K, answered "Context size has been
+    exceeded." mid-reply. It was retried six times as a provider's passing trouble; the same
+    prompt can never fit, so it stops at the first, naming the remedy.
+    """
+    import httpx
+    import openai
+    import agents.backend as backend_module
+    from agents.openai_backend import ContextFull
+
+    request = httpx.Request("POST", "http://localhost:1234/v1/chat/completions")
+    calls = []
+
+    def full_stream():
+        raise openai.APIError(
+            'Engine protocol predict stream returned an error: {"code":500,"message":"Context size has been exceeded.","type":"server_error"}',
+            request=request, body={"code": 500})
+        yield  # pragma: no cover - makes this a generator, as a real stream is
+
+    class FakeCompletions:
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            return full_stream()
+
+    class FakeClient:
+        chat = SimpleNamespace(completions=FakeCompletions())
+
+    monkeypatch.setattr(backend_module, "sleep_unless_stopped", lambda seconds: None)
+    backend = OpenAICompatibleBackend(model="gemma-4-e2b", effort="high")
+    monkeypatch.setattr(backend, "_get_client", lambda model: FakeClient())
+
+    with pytest.raises(ContextFull, match="longer context"):
+        backend.generate(system_prompt="SYS", user_message="hi", agent_label="maxima")
+    assert len(calls) == 1, "not retried: the same prompt would overflow again"
 
 
 def test_a_reply_that_finishes_with_error_is_retried_not_fatal(monkeypatch):

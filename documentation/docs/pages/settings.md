@@ -56,7 +56,7 @@ The app is in English. **Preview multilingual questions in** chooses the languag
 
 ### STACK
 
-**Check questions with**: **IDEMS's STACK server** (recommended, nothing to install), **Edinburgh's STACK server**, or **My own STACK server**, with its **Address** and **Use it**. **Check it answers** says how fast it answered. Only the question and test answers go to the STACK server, never student data. While it doesn't answer, checking, the student preview and builds wait; writing and editing by hand still work.
+**Check questions with**: **IDEMS's STACK server** (recommended, nothing to install), **Edinburgh's STACK server** (the University of Edinburgh's demo server, small on purpose: for trying things out, not to rely on), or **My own STACK server**, with its **Address** and **Use it**. **Check it answers** says how fast it answered. Only the question and test answers go to the STACK server, never student data. While it doesn't answer, checking, the student preview and builds wait; writing and editing by hand still work.
 
 ### Reports
 

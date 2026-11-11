@@ -145,8 +145,9 @@ and what code writes), `agents/build_blocks.py` (which block builds),
 - **The ladder:** `--models a,b,c` puts every step agent on each model in turn;
   `--step-models writer=qwen3.8-27b` moves one agent and keeps the others recommended,
   to find that step's floor. The models in the list today: Sonnet 5.5, Haiku 5.5, and
-  through OpenRouter Qwen3.8 27B, gpt-oss-120b, DeepSeek V4.1 Flash, GLM-5.3, GLM-5.3 Flash; the
-  self-hosted Qwen3 30B-A3B. Smaller ones are added to `agents/model_registry.py`.
+  through OpenRouter Qwen3.8 27B, Qwen3.5 27B, gpt-oss-120b, DeepSeek V4.1 Flash, GLM-5.3, GLM-5.3 Flash; the
+  self-hosted Qwen3 30B-A3B; on this computer (LM Studio) Gemma 4 12B and Gemma 4 E2B,
+  not measured yet. Smaller ones are added to `agents/model_registry.py`.
 - **A step's floor:** the smallest model passing, say, 9 of 10 cases (the threshold to
   set once the first numbers are in).
 - **The bank cases** (2026-11-02, §7 step 0): `tools/bench_cases.py` writes

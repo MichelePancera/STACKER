@@ -70,7 +70,10 @@ def test_every_selectable_model_can_actually_be_priced():
     ("deepseek-v4-pro", model_registry.OPENAI_COMPATIBLE),
     ("grok-4.6", model_registry.OPENAI_COMPATIBLE),
     ("qwen3-30b-a3b", model_registry.OPENAI_COMPATIBLE),
+    ("gemma-4-12b", model_registry.OPENAI_COMPATIBLE),
+    ("gemma-4-e2b", model_registry.OPENAI_COMPATIBLE),
     ("qwen3.8-27b", model_registry.OPENAI_COMPATIBLE),
+    ("qwen3.5-27b", model_registry.OPENAI_COMPATIBLE),
     ("glm-5.3", model_registry.OPENAI_COMPATIBLE),
     ("glm-5.3-flash", model_registry.OPENAI_COMPATIBLE),
     ("deepseek-v4.1-flash", model_registry.OPENAI_COMPATIBLE),
@@ -92,6 +95,9 @@ def test_provider_mapping(model, expected_provider):
     ("grok-4.6", ("low", "medium", "high", "xhigh")),  # xAI's real four, no 5->N translation
     ("claude-haiku-4-5", ()),  # takes no effort parameter at all
     ("qwen3-30b-a3b", ()),     # open Qwen3: thinking on/off only, no graded effort
+    ("qwen3.5-27b", ()),       # OpenRouter lists no reasoning_effort for it
+    ("gemma-4-12b", ()),       # a local Gemma: thinking on/off only
+    ("gemma-4-e2b", ()),
 ])
 def test_effort_levels_are_per_model(model, levels):
     assert model_registry.effort_levels(model) == levels
@@ -117,6 +123,8 @@ def test_every_default_effort_is_a_level_its_model_accepts():
     ("deepseek-v4-pro", False),
     ("grok-4.6", False),  # xAI caches automatically too — no TTL dial
     ("qwen3-30b-a3b", False),  # self-hosted: nothing to tune
+    ("gemma-4-12b", False),    # on the person's own computer: the same
+    ("gemma-4-e2b", False),
 ])
 def test_supports_cache_ttl_is_per_model(model, supports):
     assert model_registry.supports_cache_ttl(model) is supports
@@ -199,6 +207,30 @@ def test_only_self_hosted_models_skip_the_key_and_the_default_endpoint():
         assert spec.default_base_url, model
 
 
+@pytest.mark.parametrize("model, lm_studio_name, name_env", [
+    ("gemma-4-12b", "google/gemma-4-12b", "GEMMA_4_12B_MODEL_NAME"),
+    ("gemma-4-e2b", "google/gemma-4-e2b", "GEMMA_4_E2B_MODEL_NAME"),
+])
+def test_local_gemma_models_share_one_local_server_and_cost_nothing(model, lm_studio_name, name_env):
+    """
+    Gemma 4 E2B and 12B (2026-11-10) run on the person's own computer: one
+    address for both (one local server holds several models), no key, no
+    default address (a machine's own value lives in .env), LM Studio's name
+    on the wire unless the person's server calls the model something else.
+    """
+    assert model in AVAILABLE_MODELS
+    spec = model_registry.spec(model)
+    assert spec.base_url_env == "LOCAL_MODEL_BASE_URL"
+    assert spec.default_base_url is None
+    assert spec.api_key_env == "LOCAL_MODEL_API_KEY"
+    assert spec.api_key_optional is True
+    assert spec.wire_model_id == lm_studio_name
+    assert spec.served_model_name_env == name_env
+    assert spec.reads_images is True
+    # Nobody bills a model on your own computer.
+    assert estimate_cost_usd(model, input_tokens=1_000_000, output_tokens=1_000_000) == 0
+
+
 def test_output_budgets_are_per_model():
     """
     Grok gets the Anthropic backend's 64000 so a Grok-vs-Claude A/B isn't
@@ -266,6 +298,26 @@ def test_openrouter_models_are_offered_with_shared_connection_facts(model, wire_
     # OpenRouter knows each model by "maker/name"; our id stays short.
     assert spec.wire_model_id == wire_id
     assert spec.effort_levels == model_registry.OPENROUTER_EFFORT_LEVELS
+
+
+def test_qwen35_27b_shares_openrouter_connection_but_has_no_effort_slider():
+    """
+    Qwen3.5 27B (2026-11-10) reaches OpenRouter like the models above, but
+    OpenRouter lists no reasoning_effort for it: no slider, so the backend
+    sends none (a control that does nothing is what this registry prevents).
+    """
+    assert "qwen3.5-27b" in AVAILABLE_MODELS
+    spec = model_registry.spec("qwen3.5-27b")
+    assert spec.api_key_env == "OPENROUTER_API_KEY"
+    assert spec.base_url_env == "OPENROUTER_BASE_URL"
+    assert spec.default_base_url == "https://openrouter.ai/api/v1"
+    assert spec.api_key_optional is False
+    assert spec.wire_model_id == "qwen/qwen3.5-27b"
+    assert spec.effort_levels == ()
+    assert spec.default_effort is None
+    assert spec.reads_images is True  # a native vision-language model
+    # Its stingiest host allows 65,536 output tokens.
+    assert spec.max_output_tokens <= 65536
 
 
 def test_gpt_oss_gets_a_budget_its_131k_window_can_hold():

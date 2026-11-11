@@ -59,7 +59,8 @@ SETTINGS_FILE = "settings.env"
 ASSISTANTS_FILE = "assistants.json"
 APP_FILE = "app.json"
 # The University of Edinburgh's STACK-API (the server SRM-Textbook's
-# publication.ptx uses). A choice in Settings, never the default.
+# publication.ptx uses): a demo server, kept small on purpose so that
+# nobody relies on it. A choice in Settings, never the default.
 EDINBURGH_STACK_API_URL = "https://stack-api.maths.ed.ac.uk"
 
 PROVIDERS = {

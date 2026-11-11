@@ -85,6 +85,23 @@ _OPENROUTER = dict(
     api_key_url="https://openrouter.ai/keys",
 )
 
+# Small models run on the person's OWN COMPUTER by a local server (LM Studio,
+# Ollama, llama.cpp): every such entry below shares these connection facts.
+# One address for all of them, because one local server holds several models
+# and tells them apart by name. No default address, as for the self-hosted
+# Qwen: a value that belongs to one machine lives in .env (CLAUDE.md,
+# "Infrastructure"), and a run with it unset stops with a message naming it.
+_LOCAL = dict(
+    provider=OPENAI_COMPATIBLE,
+    effort_levels=(),           # thinking on or off, no graded effort: no slider
+    default_effort=None,
+    supports_cache_ttl=False,   # nothing to tune on a server you run yourself
+    api_key_env="LOCAL_MODEL_API_KEY",
+    api_key_optional=True,      # a local server usually runs without one
+    base_url_env="LOCAL_MODEL_BASE_URL",
+    default_base_url=None,
+)
+
 
 @dataclass(frozen=True)
 class ModelSpec:
@@ -347,6 +364,36 @@ _SPECS = (
         # reject this; README.md says to give it a long one.
         max_output_tokens=32768,
     ),
+    # --- Gemma 4 on this computer (added 2026-11-10) -----------------------
+    # A colleague runs Gemma 4 E2B through LM Studio and suggested it as a
+    # local model; Michele: "I want to test both" (E2B and 12B). The first
+    # models here small enough for a laptop: LM Studio's catalogue (read that
+    # day) asks 4 GB of memory for E2B and 7 GB for 12B. Google's model card:
+    # Apache-2.0, trained for tool calls, context 128K (E2B) and 256K (12B),
+    # "E" for effective parameters. Both read images (the same catalogue).
+    # The name on the wire is LM Studio's own, so a call loads the model if it
+    # isn't loaded yet; another server's name goes in the env var (Ollama's
+    # differ). The output budget is a start, not a measured ceiling: it has to
+    # fit, with the prompt, in the context the model was LOADED with, which is
+    # the person's choice and far below the model's maximum on a laptop.
+    ModelSpec(
+        id="gemma-4-12b",
+        display_name="Gemma 4 12B (open, on your computer)",
+        wire_model_id="google/gemma-4-12b",
+        served_model_name_env="GEMMA_4_12B_MODEL_NAME",
+        max_output_tokens=16384,
+        reads_images=True,
+        **_LOCAL,
+    ),
+    ModelSpec(
+        id="gemma-4-e2b",
+        display_name="Gemma 4 E2B (open, on your computer)",
+        wire_model_id="google/gemma-4-e2b",
+        served_model_name_env="GEMMA_4_E2B_MODEL_NAME",
+        max_output_tokens=16384,
+        reads_images=True,
+        **_LOCAL,
+    ),
     # --- Open-weight models through OpenRouter (added 2026-09-30) ----------
     # Michele: "I want the API connection to be possible and the names in the
     # list ... I want open models to be there." Reached with ONE key
@@ -376,6 +423,23 @@ _SPECS = (
         # Apache-2.0. Can also be self-hosted later, like qwen3-30b-a3b.
         max_output_tokens=64000,
         **_OPENROUTER,
+    ),
+    # Qwen3.5 27B (added 2026-11-10, Michele: "i want to add qwen 3.5 27B").
+    # The generation before Qwen3.8 (on OpenRouter since 2026-02-25), a
+    # dense 27.8B model, Apache-2.0 (Hugging Face, Qwen/Qwen3.5-27B, checked
+    # that day): one GPU holds it, so a candidate for self-hosting. It reads
+    # images (OpenRouter lists image and video input). OpenRouter lists
+    # reasoning on/off but no reasoning_effort for it, so no effort slider and
+    # none sent, the same "real states" rule as qwen3-30b-a3b above; the
+    # hosts' default (reasoning on or off) is unverified until a first call.
+    # Its seven hosts all allow at least 65,536 output tokens and 262K context.
+    ModelSpec(
+        id="qwen3.5-27b",
+        display_name="Qwen3.5 27B (open, via OpenRouter)",
+        wire_model_id="qwen/qwen3.5-27b",
+        max_output_tokens=64000,
+        reads_images=True,
+        **{**_OPENROUTER, "effort_levels": (), "default_effort": None},
     ),
     ModelSpec(
         id="glm-5.3",

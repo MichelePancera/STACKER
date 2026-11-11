@@ -64,11 +64,17 @@ PRICE_PER_MILLION_TOKENS = {
     # the cost log honestly reads $0. The real cost — the GPU's time and
     # electricity — is the host's, and isn't something this table can know.
     "qwen3-30b-a3b": (0.00, 0.00),
+    # On the person's own computer (LM Studio, Ollama): $0 for the same reason.
+    "gemma-4-12b": (0.00, 0.00),
+    "gemma-4-e2b": (0.00, 0.00),
     # Through OpenRouter: its listed price on 2026-09-30. An ESTIMATE, not a
     # bill — OpenRouter routes each request to one of several hosts, which
     # charge differently (Qwen3.8-27B's input ranges from $0.02 to $0.45
     # across hosts). OpenRouter's own dashboard has the real figure.
     "qwen3.8-27b": (0.0249, 4.35),
+    # Listed 2026-11-10 at $0.26/$2.60; its seven hosts range $0.195-0.30
+    # input, $1.56-2.60 output. The dearest of each, like GLM-5.3 Flash below.
+    "qwen3.5-27b": (0.30, 2.60),
     "glm-5.3": (1.40, 4.40),
     # Listed 2026-11-03, no headline price: hosts range $0.0313-0.225 input,
     # $0.18-0.75 output. The dearest host, so an estimate never runs low.
@@ -121,8 +127,11 @@ CACHE_STYLE_BY_MODEL = {
     # No TTL to choose on a self-hosted server either; with every rate at
     # zero the style only matters for keeping the tables complete.
     "qwen3-30b-a3b": DEEPSEEK_CACHE_STYLE,
+    "gemma-4-12b": DEEPSEEK_CACHE_STYLE,
+    "gemma-4-e2b": DEEPSEEK_CACHE_STYLE,
     # OpenRouter bills cached input at a flat per-model rate too.
     "qwen3.8-27b": DEEPSEEK_CACHE_STYLE,
+    "qwen3.5-27b": DEEPSEEK_CACHE_STYLE,
     "glm-5.3": DEEPSEEK_CACHE_STYLE,
     "glm-5.3-flash": DEEPSEEK_CACHE_STYLE,
     "deepseek-v4.1-flash": DEEPSEEK_CACHE_STYLE,
@@ -157,7 +166,10 @@ DEEPSEEK_CACHE_HIT_PRICE_PER_MILLION = {
     "grok-4.6": 0.50,
     "grok-4.20-0309-non-reasoning": 0.20,
     "qwen3-30b-a3b": 0.00,
+    "gemma-4-12b": 0.00,
+    "gemma-4-e2b": 0.00,
     "qwen3.8-27b": 0.0199,
+    "qwen3.5-27b": 0.30,  # most hosts list no cached rate: priced as uncached
     "glm-5.3": 0.26,
     "glm-5.3-flash": 0.225,  # OpenRouter lists no cached rate: priced as uncached
     "deepseek-v4.1-flash": 0.0029,
