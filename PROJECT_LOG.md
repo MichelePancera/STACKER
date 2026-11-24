@@ -22,6 +22,55 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-24 (evening) — Ben's test discipline in our build: seeds kept, typos refused, follow-through proven
+
+**Why.** The morning's nine runs (entry below) showed Ben Davies's kit giving every question deployed seeds, invalid-input tests and tests along the whole route, on every model, Haiku included, and ours none of them, while the pedagogy was even. Michele: bring in his ideas, not his text; run fully automatically, in parallel where possible; prompt lines minimal and written by Claude; paid measurements on Sonnet and Haiku only, $10 in all; push without waiting. The plan, phase by phase, is in the shared doc "Piano: Ben Davies e STACKER".
+
+**What was built** (all code, at no model cost, each with its tests):
+- **The variants a passing build was checked on are deployed in the question** (`agents/seed_choice.py`, `deploy_checked_seeds`, called in `agents/authoring_loop.py`; closes #60, Santiago's). Seeds 1–10 are kept as they are: the right answer failing on any of them has already failed the build. Only a seed whose question note repeats an earlier one is left out, as STACK's guidance asks. Other options: `choose_seeds` from Small steps (it drops failing draws, Michele's last resort of 2026-11-05, marked with a `[[todo]]`); deploying all ten blindly (repeated variants).
+- **A letter in every cell of a matrix input** is tried (`agents/qtest_observation.py`): `ev(ta1 + w*(ta1-ta1+1), simp)`, checked live on the local STACK-API. If it is refused, it is kept as a test expecting NULL. If it is marked while the model answer is numbers only, the round fails with STACK's validator recipe (the matrix sheet gains it). The stale note "invalid input cannot be qtested" (`agents/prt_qtest_format.py`) is corrected. Another option: adding the validator by code. Rejected, because the code can't know a matrix is meant to be numeric; the model answer as STACK enters it tells.
+- **Outcomes computed from the tree, not observed.** A named mistake must end on its own node, or its feedback is never shown: the round fails saying where it ended. A follow-through part (a node giving B full marks for a value computed from one other input A) gets a test with a wrong A and the B computed from it, which must score 1. Michele: follow-through is the teacher's option; this default holds, and the test exists only where the tree is built for it. A first version looked only at a PRT's first node, and missed B76, whose follow-through is on node 2; fixed the same evening.
+- **Near misses tried by the build:** the model answer plus 1, and a matrix with one entry off (`ematrix`, checked live). They are not only 0.
+- **Two display checks** (`agents/display_check.py`): a coefficient 0 or ±1 printed before a letter inside the maths, and `\\{@` in the source.
+- **STACK's rules for AI authors** now come from release v4.15.0, which adds "leave notes for a human in todo blocks".
+- **Prompt lines** (minimal):
+  - the breaker types a letter where a number goes, and checks every wrong option;
+  - the Planner says what the student types for a mistake;
+  - the Author's worked example names its method;
+  - the Author leaves a decision to the teacher in a `[[todo]]` block;
+  - the Author writes right answers only, because the build tries the wrong ones. That last line came after the measure: the morning's "near misses" line had the Author predict their outcomes, wrongly (B68 and B72 on Haiku, B74 on Sonnet), leaving failing tests in the file.
+- **Not built:** full-route answer notes. Tests are stored in the question and also run in the Moodle it goes to, and STACK 4.11 and 4.12 fail them (issue #9). Each bank's STACK version must be known first.
+- **Also closed:** #61 and #62 (chat focus after sending, and blank space and jumps in the pop-out). The causes were measured in Chrome, and the browser test checks both.
+
+**The seed bug reached Small steps too.** `choose_seeds` tested its candidate draws in batches, so before today's one-seed-per-call fix each batch saw one variant. The measures of 2026-11-05 that used it (M1, `choose_seeds` on) deserve a second look.
+
+**Measured: the same 10 cases before (`ae44782`) and after.** The cases are B67, B74, B75, B76, B68, B70, B71, B72, B73 and B80; every agent ran on the model named; one run each. "Ben's check" is his `api-check`: one seed per call, on the question's own deployed seeds, else his 5 defaults.
+
+| | Sonnet before | Sonnet after | Haiku before | Haiku after |
+|---|---|---|---|---|
+| Built | 10 | 10 | 9 | 9 |
+| Deployed seeds | 0 | 96 | 0 | 82 |
+| Test cases | 66 | 95 | 63 | 105 |
+| Invalid-input tests | 1 | 11 | 0 | 8 |
+| Matrix questions with a validator | 0 of 4 | 4 of 4 | 0 of 4 | 4 of 4 |
+| Review APPROVE / REJECT | 1 / 1 | 3 / 1 | 0 / 0 | 0 / 1 |
+| Ben's check fails | 0 | 1 (B74) | 1 (B76) | 3 (B68, B72, and B80, which wasn't built) |
+| Cost | $2.96 | $3.03 | $0.35 | $0.38 |
+
+How to read it:
+- **The test discipline is up on both models,** at the same cost and time (about 2.1 minutes a case).
+- **Ben's check failing more "after" is mostly the Author's own predictions,** not wrong questions: tests it wrote with expected outcomes that the engine doesn't give. Under observe-then-confirm they reach the review as observations, which the bench doesn't apply. Hence the Author line above.
+- **B80 on Haiku wasn't built in 3 rounds:** twice on an old check (a route giving marks with no test), and once on the new display check, which caught a real defect: `1x ≡ 8` printed on variant 1.
+- **The rerun on Haiku with the Author fix** (`d376593`): all 10 built, and all 10 pass Ben's check on every deployed seed (none failed, against 3 in the run before the fix). 93 deployed seeds, 87 tests, 8 invalid-input tests, $0.47. One run: a good sign, not a proof.
+
+**Found, not changed (decisions for Michele):**
+- **#212 (filed in stack-anastom) applies to STACKER by design.** The Planner may send a build back alone, at most twice in a row (`MAX_ROUNDS_ALONE = 2`, 2026-11-01), and the chat says only "Sent back to the Author". Showing its reason there would be a small change.
+- **Full-route notes** wait for each bank's STACK version.
+- **The licence** (STACKER has none; Ben's kit is GPL v3).
+- **Whether to tell Ben** the results and the frictions found in his kit (his `api-check` refuses the `[[todo]]` blocks his rules ask for, and has no `--verbose`).
+
+**Cost of the evening:** $1.98 for the "before" runs and $3.41 for the "after" runs, plus $0.47 for the rerun, within Michele's $10 for the plan's measurements.
+
 ## 2026-11-24 — Ben Davies's kit and ours, side by side: nine runs on the same four questions
 
 **Why.** Michele's priorities for the week (2026-11-23): Ben Davies's STACK Authoring Toolkit as an instance inside STACKER, and both systems shareable as skills and tools. Before building anything, both ran on the same input, on the same models, to see what each does better: to improve ours, and to know how to include his. One run per setting (n=1), in a setup chosen by us, not by Ben.
