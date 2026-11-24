@@ -28,4 +28,4 @@
   often: plan the cases explicitly.
 - Most topics have a well-known systematic mistake (sign slips,
   over-distribution, index laws, fraction errors): say in FEEDBACK whether
-  this one has one worth its own branch.
+  this one has one worth its own branch, and what the student types for it.

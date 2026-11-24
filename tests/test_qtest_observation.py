@@ -277,3 +277,155 @@ def test_a_parsons_answer_gets_its_last_two_blocks_swapped_without_local_variabl
     swap = tried["ans1: its last two blocks swapped"]
     assert swap.startswith("parsons_answer(ev(apply(op(first(ta1)), append(")
     assert "block(" not in swap and swap.endswith(", second(ta1))")
+
+
+# --- A letter in every cell of a matrix (2026-11-24, from Ben Davies's kit) ---------------------------------
+
+def _matrix_question(options: str = "", variables: str = "ta1: matrix([a,2],[3,4]);") -> str:
+    return f"""<quiz><question type="stack"><name><text>Matrix</text></name>
+<questiontext format="html"><text><![CDATA[<p>[[input:ans1]] [[validation:ans1]]</p>]]></text></questiontext>
+<questionvariables><text><![CDATA[a: rand(5)+1; {variables}]]></text></questionvariables>
+<input><name>ans1</name><type>matrix</type><tans>ta1</tans><options>{options}</options></input>
+<prt><name>prt_ans1</name><node><name>0</name><answertest>AlgEquiv</answertest><sans>ans1</sans><tans>ta1</tans>
+<truescore>1</truescore><trueanswernote>prt_ans1-1-T</trueanswernote><falsescore>0</falsescore>
+<falseanswernote>prt_ans1-1-F</falseanswernote></node></prt>
+</question></quiz>"""
+
+
+class _MatrixEngine:
+    """The model answer is matrix([1,2],[3,4]) (or `symbolic`), at full marks. A letter in a cell is marked 0, or
+    refused when the question has a validator (as the local STACK-API does, checked 2026-11-24)."""
+
+    def __init__(self, symbolic=False):
+        self.symbolic = symbolic
+
+    def test(self, xml):
+        refuses = "validator:" in xml
+        outcomes = {}
+        for case in re.findall(r"<qtest>.*?</qtest>", xml, re.S):
+            number = re.search(r"<testcase>(\d+)</testcase>", case).group(1)
+            value = re.search(r"<value>(.*?)</value>", case, re.S).group(1)
+            value = re.sub(r"^CT:\{#(.*)#\}$", r"\1", value)  # what the student would have typed
+            if "w*(" in value or "zz*(" in value:
+                entered = "matrix([w+1,w+2],[w+3,w+4])"
+                status, prt = ("Invalid", {"score": None}) if refuses else ("Score", {"score": 0, "answernote": "prt_ans1-1-F"})
+            else:
+                entered = "matrix([x,2],[3,4])" if self.symbolic else "matrix([1,2],[3,4])"
+                status, prt = "Score", {"score": 1.0 if value == "ta1" else 0.0,
+                                        "answernote": "prt_ans1-1-T" if value == "ta1" else "prt_ans1-1-F"}
+            outcomes[number] = {"inputs": {"ans1": {"inputentered": entered, "inputstatus": status, "errors": ""}},
+                                "outcomes": {"prt_ans1": {"penalty": 0, **prt}}}
+        return {"results": {"1": {"outcomes": outcomes}}, "isupgradeerror": False}, None
+
+
+def test_a_matrix_input_gets_a_letter_typed_in_every_cell_with_a_letter_the_question_does_not_use():
+    probes = [a for a in attempts(_matrix_question()) if a.kind == "invalid_probe"]
+    assert [a.inputs[0] for a in probes] == [("ans1", "ev(ta1 + w*(ta1-ta1+1), simp)")]
+    taken = attempts(_matrix_question(variables="w: 2; ta1: matrix([a,w],[3,4]);"))
+    assert [a.inputs[0][1] for a in taken if a.kind == "invalid_probe"] == ["ev(ta1 + zz*(ta1-ta1+1), simp)"]
+
+
+def test_a_numeric_matrix_that_marks_a_letter_fails_the_round_with_the_validator_to_add():
+    observation = observe_qtests(_matrix_question(), _MatrixEngine())
+    assert len(observation.problems) == 1
+    assert "ans1 accepts a letter in its cells and marks it" in observation.problems[0]
+    assert "validator:validate_numeric" in observation.problems[0] and "listofvars(ex)" in observation.problems[0]
+
+
+def test_a_numeric_matrix_with_a_validator_keeps_the_refused_letter_as_a_test_expecting_no_mark():
+    observation = observe_qtests(_matrix_question(options="validator:validate_numeric"), _MatrixEngine())
+    assert observation.problems == []
+    assert "ans1: a letter in every cell" in observation.kept
+    case = [c for c in re.findall(r"<qtest>.*?</qtest>", observation.xml, re.S) if "a letter in every cell" in c][0]
+    assert "<expectedanswernote>NULL</expectedanswernote>" in case
+
+
+def test_a_matrix_whose_model_answer_has_letters_may_accept_them():
+    observation = observe_qtests(_matrix_question(), _MatrixEngine(symbolic=True))
+    assert observation.problems == []
+    assert "accepted (the model answer has letters too), not kept" in observation.table
+
+
+# --- Outcomes computed from the tree, not observed (2026-11-24, from Ben Davies's kit) -----------------------
+
+_TWO_PARTS = """<quiz><question type="stack"><name><text>Two parts</text></name>
+<questiontext format="html"><text><![CDATA[<p>[[input:ans1]] [[validation:ans1]] [[input:ans2]] [[validation:ans2]]</p>]]></text></questiontext>
+<questionvariables><text><![CDATA[a: rand(5)+1;
+ta1: 2*a;
+m1: a;
+ta2: ta1+1;]]></text></questionvariables>
+<input><name>ans1</name><type>algebraic</type><tans>ta1</tans></input>
+<input><name>ans2</name><type>algebraic</type><tans>ta2</tans></input>
+<prt><name>prt1</name>
+<node><name>0</name><answertest>AlgEquiv</answertest><sans>ans1</sans><tans>ta1</tans><truescore>1</truescore>
+<truenextnode>-1</truenextnode><trueanswernote>prt1-1-T</trueanswernote><falsenextnode>1</falsenextnode><falsescore>0</falsescore><falseanswernote>prt1-1-F</falseanswernote></node>
+<node><name>1</name><answertest>AlgEquiv</answertest><sans>ans1</sans><tans>m1</tans><truescore>0</truescore>
+<truenextnode>-1</truenextnode><trueanswernote>prt1-2-T</trueanswernote><falsenextnode>-1</falsenextnode><falsescore>0</falsescore><falseanswernote>prt1-2-F</falseanswernote></node>
+</prt>
+<prt><name>prt2</name><feedbackvariables><text>ft: ans1+1;</text></feedbackvariables>
+<node><name>0</name><answertest>AlgEquiv</answertest><sans>ans2</sans><tans>ft</tans><truescore>1</truescore>
+<truenextnode>-1</truenextnode><trueanswernote>prt2-1-T</trueanswernote><falsenextnode>-1</falsenextnode><falsescore>0</falsescore><falseanswernote>prt2-1-F</falseanswernote></node>
+</prt>
+</question></quiz>"""
+
+
+class _TwoPartsEngine:
+    """Grades by the values typed: the model answers get full marks; m1 ends on node 2 (`mistake_note`); the
+    follow-through answer for ans2 scores `ft_score` on prt2."""
+
+    def __init__(self, mistake_note="prt1-2-T", ft_score=1.0):
+        self.mistake_note, self.ft_score = mistake_note, ft_score
+
+    def test(self, xml):
+        results = {}
+        for seed in ("1", "2"):
+            outcomes = {}
+            for case in re.findall(r"<qtest>.*?</qtest>", xml, re.S):
+                number = re.search(r"<testcase>(\d+)</testcase>", case).group(1)
+                values = {n: re.sub(r"^CT:\{#(.*)#\}$", r"\1", v) for n, v in
+                          re.findall(r"<name>(ans\d)</name>\s*<value>(.*?)</value>", case, re.S)}
+                one = values.get("ans1", "")
+                prt1 = (1.0, "prt1-1-T") if one == "ta1" else (0.0, self.mistake_note if one == "m1" else "prt1-2-F")
+                two = values.get("ans2", "")
+                prt2 = (1.0, "prt2-1-T") if two == "ta2" else (
+                    (self.ft_score, "prt2-1-T" if self.ft_score == 1.0 else "prt2-1-F") if "ans1 = " in two else (0.0, "prt2-1-F"))
+                outcomes[number] = {
+                    "inputs": {n: {"inputentered": v, "inputstatus": "Score", "errors": ""} for n, v in values.items()},
+                    "outcomes": {"prt1": {"score": prt1[0], "penalty": 0, "answernote": prt1[1]},
+                                 "prt2": {"score": prt2[0], "penalty": 0, "answernote": prt2[1]}}}
+            results[seed] = {"outcomes": outcomes}
+        return {"results": results, "isupgradeerror": False}, None
+
+
+def test_a_follow_through_part_gets_a_test_built_from_a_wrong_earlier_answer():
+    found = {a.label: a for a in attempts(_TWO_PARTS)}
+    ft = found["ans2 consistent with a wrong ans1 (ans1 = m1)"]
+    assert ft.inputs[:2] == [("ans2", "ev(ans1+1, ans1 = m1, simp)"), ("ans1", "m1")]
+    assert ft.full_marks_prt == "prt2"
+    assert found["ans1 = m1"].own_node == ("prt1", "prt1-2-T")
+
+
+def test_follow_through_and_a_mistake_on_its_own_node_are_kept_as_test_cases():
+    observation = observe_qtests(_TWO_PARTS, _TwoPartsEngine())
+    assert observation.problems == []
+    assert "ans2 consistent with a wrong ans1 (ans1 = m1)" in observation.kept and "ans1 = m1" in observation.kept
+
+
+def test_a_follow_through_without_full_marks_fails_the_round():
+    """B76 on 2026-11-24 (the app's defaults and Haiku): part (b) right for the student's M scored 0."""
+    observation = observe_qtests(_TWO_PARTS, _TwoPartsEngine(ft_score=0.0))
+    assert [p for p in observation.problems if p.startswith("Follow-through: ans2 consistent with a wrong ans1")]
+
+
+def test_a_named_mistake_caught_by_another_node_fails_the_round():
+    observation = observe_qtests(_TWO_PARTS, _TwoPartsEngine(mistake_note="prt1-1-F"))
+    assert [p for p in observation.problems if "not on its own node (prt1-2-T)" in p]
+
+
+def test_near_misses_are_tried_not_only_a_trivially_wrong_zero():
+    """2026-11-24, from Ben Davies's kit: wrong answers as offsets from the teacher's, which no draw makes right."""
+    labels = [a.label for a in attempts(XML)]
+    assert "ans1: its model answer plus 1" in labels
+    matrix = {a.label: a for a in attempts(_matrix_question())}
+    assert matrix["ans1: its model answer with one entry off"].inputs[0] == (
+        "ans1", "ev(ta1 + ematrix(length(ta1), length(transpose(ta1)), 1, 1, 1), simp)")

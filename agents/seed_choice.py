@@ -139,6 +139,34 @@ def with_deployed_seeds(xml: str, seeds: list) -> str:
     return base.replace("</question>", lines + "\n</question>", 1)
 
 
+def deploy_checked_seeds(xml: str, client) -> str:
+    """
+    The question with the variants its check just tested deployed, for a build that passed (issue #60,
+    2026-11-24). STACK shows students only deployed variants; with none, each student gets a draw nobody
+    tested. The check (agents/stack_api_client.py, with_check_seeds) has just run every test case on seeds
+    1..CHECK_SEEDS, and the right answer failing on any of them already failed the build, so those seeds
+    are deployed as they are: none is dropped for failing (that is choose_seeds, Small steps' last resort,
+    marked with a [[todo]] block). Only a seed whose question note repeats an earlier one is left out, as
+    STACK's own guidance asks (each deployed variant's note differs). Unchanged when the question already
+    has deployed seeds or draws nothing, and when STACK can't show the variants (as before this existed).
+    """
+    if "<deployedseed>" in (xml or "") or not is_randomised(xml):
+        return xml
+    seeds = [str(seed) for seed in range(1, CHECK_SEEDS + 1)]
+    try:
+        notes = _notes(explicit_specificfeedback(xml), seeds, client)
+    except Exception:  # noqa: BLE001 - deploying seeds never fails a build that passed: it stays as it was
+        return xml
+    kept, seen = [], set()
+    for seed in seeds:
+        told_apart = notes.get(seed, (None,))[0]
+        if told_apart is None or told_apart in seen:
+            continue
+        seen.add(told_apart)
+        kept.append(seed)
+    return with_deployed_seeds(xml, kept) if kept else xml
+
+
 def choose_seeds(xml: str, client, candidates: int = CANDIDATE_SEEDS, keep: int = CHECK_SEEDS,
                  minimum: int = MIN_GOOD) -> SeedChoice:
     """

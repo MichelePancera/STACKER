@@ -117,6 +117,7 @@ from agents.silent_marks import silent_mark_problems
 from agents.form_only_marks import form_only_mark_problems
 from agents.progress_log import emit
 from agents.qtest_observation import observe_qtests
+from agents.seed_choice import deploy_checked_seeds
 from agents.question_fields_bridge import apply_fields_to_xml
 from agents.question_editor import parse_proposed_change, propose_question_change
 from agents.reference_cache import ReferenceCache
@@ -603,6 +604,8 @@ def propose_and_validate_question(
 
         if check_result.passed:
             emit("stack_api", "check_passed", f"PASSED: {'; '.join(check_result.messages)}")
+            # The variants just tested become the ones students get (issue #60, agents/seed_choice.py).
+            candidate_xml = deploy_checked_seeds(candidate_xml, stack_api_client)
             return AuthoringResult(
                 succeeded=True, rounds_used=round_number, final_xml=candidate_xml,
                 final_fields=candidate_fields, stopped_reason="passed", history=history,

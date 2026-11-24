@@ -53,6 +53,12 @@ _MARKDOWN = re.compile(r"\*\*\S")
 # `30^{circ}` (B24, 2026-11-03, on the engine). Only next to a brace, a power or an index, inside \( \).
 _LOST_BACKSLASH = re.compile(r"(?<![\\\w])(circ|cdot|frac|sqrt|times|infty|lambda|theta|alpha|beta|pm|neq)(?=\s*[{}^_])")
 _MATHS = re.compile(r"\\\((.*?)\\\)|\\\[(.*?)\\\]", re.S)
+# A coefficient 0, 1 or -1 printed before a letter, inside the maths: "1 v_1", "-1x", "(-1) e_2", "0x"
+# (2026-11-24, from Ben Davies's render sweep). Not after a letter, digit, `_`, `.` or `^` (x_1 v, 10x, e^-1 x).
+_UNIT_COEFFICIENT = re.compile(r"(?<![\w.^\-−])(?:\(\s*[-−]\s*1\s*\)|[-−]?\s*[01])\s*·?\s*(?=[A-Za-z])")
+# A LaTeX line break straight before an injected value: `\\{@v@}` (Ben Davies's kit: it shows a column
+# vector as {-5}\{3}). Read in the source, where the CASText is still as written.
+_BREAK_BEFORE_VALUE = re.compile(r"\\\\\{@")
 _SCRIPTS = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\u0400-\u04ff\u0600-\u06ff]")
 
 # What each kind of problem asks the author to do.
@@ -66,6 +72,10 @@ _ADVICE = {
     "another script than the question": "Write it in the question's language.",
     "an answer box not on the page": "Put every answer box where it shows on every variant: the question text is "
                                      "made from the drawn values, before the student answers.",
+    "a coefficient 0 or ±1 printed": "Let the engine write the term: {@a*x@} prints x for a = 1 and -x for a = -1, "
+                                     "and a 0 term drops out; draw coefficients that make sense, or show the term "
+                                     "only when it is there.",
+    "a line break straight before a value": "Put a space between `\\\\` and `{@`.",
 }
 _INPUT_NAMES = re.compile(r"<input>\s*<name>\s*([^<\s]+)\s*</name>")
 # A calculation shown inside the braces, so the engine writes its signs (Michele, 2026-11-03; checked on the
@@ -119,6 +129,12 @@ def text_problems(rendered: str) -> list:
         if lost:
             problems.append(f"LaTeX that lost its backslash: `{lost.group(1)}` in `{maths.group(0)[:60]}`")
             break
+    for maths in _MATHS.finditer(_TAGS.sub(" ", rendered or "")):
+        inner = _readable(maths.group(1) or maths.group(2) or "")
+        unit = _UNIT_COEFFICIENT.search(inner)
+        if unit:
+            problems.append(f"a coefficient 0 or ±1 printed: `{_context(inner, unit.start(), unit.end())}`")
+            break
     stray = _unbalanced(rendered)
     if stray:
         problems.append(f"a maths delimiter `{stray}` left open or closed twice")
@@ -151,6 +167,9 @@ def display_problems(xml: str, client, seeds: list, first_render: dict = None, f
                     renders[seed] = data
     found = {}  # (field, problem kind) -> line
     boxes = _INPUT_NAMES.findall(xml or "")
+    if _BREAK_BEFORE_VALUE.search(xml or ""):
+        found[("source", "a line break straight before a value")] = (
+            "The source: a line break straight before a value, `\\\\{@`, which shows a column vector wrongly.")
     for seed in seeds:
         data = renders.get(seed)
         if not data:

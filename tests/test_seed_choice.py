@@ -323,3 +323,32 @@ def test_the_todo_text_holds_nothing_castext_would_read():
     text = todo_text(choice)
     assert "Code deployed only seeds 2, 3: on 1 of 4 draws tried a test failed" in text
     assert not any(ch in text for ch in "[]{}@#<>")
+
+
+# --- deploy_checked_seeds: a passed build of ours keeps the variants its check tested (issue #60) ----------
+
+def test_a_passed_build_deploys_the_ten_checked_variants_without_repeated_notes():
+    """2026-11-24, issue #60: built questions had no <deployedseed>, so students got untested draws."""
+    from agents.seed_choice import deploy_checked_seeds
+    stack = FakeStack(note=lambda seed: "\(a = 2\)" if seed in (3, 7) else f"\(a = {{{seed}}}\)")
+    deployed = deploy_checked_seeds(QUESTION, stack)
+    assert _DEPLOYED_SEED.findall(deployed) == ["1", "2", "3", "4", "5", "6", "8", "9", "10"], \
+        "seed 7 repeats seed 3's note; none is dropped for anything else"
+    assert sorted(stack.renders) == list(range(1, 11)) and stack.tests == [], "notes read, nothing re-tested"
+    assert _DEPLOYED_SEED.sub("", deployed).replace("\n</question>", "</question>").strip() == \
+        QUESTION.replace("\n</question>", "</question>").strip(), "only the seeds changed"
+
+
+def test_deployed_seeds_a_fixed_question_or_an_unreachable_engine_leave_the_question_as_it_was():
+    from agents.seed_choice import deploy_checked_seeds
+    stack = FakeStack()
+    already = QUESTION.replace("</question>", "<deployedseed>42</deployedseed></question>")
+    assert deploy_checked_seeds(already, stack) == already, "a teacher's (or Moodle's) seeds stay"
+    fixed = QUESTION.replace("rand_with_prohib(-5,5,[0])", "3")
+    assert deploy_checked_seeds(fixed, stack) == fixed, "nothing drawn, nothing to deploy"
+    assert stack.renders == []
+
+    class Unreachable(FakeStack):
+        def render(self, xml):
+            return None, "Could not reach the STACK API at http://localhost:3080"
+    assert deploy_checked_seeds(QUESTION, Unreachable()) == QUESTION

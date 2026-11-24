@@ -133,3 +133,25 @@ def test_a_box_a_reveal_hides_is_on_the_page():
     xml = ("<question><input><name>ans1</name></input><input><name>ans2</name></input>"
            "<deployedseed>1</deployedseed><deployedseed>3</deployedseed></question>")
     assert display_problems(xml, _BoxesClient(), ["1", "3"]) == []
+
+
+# --- 2026-11-24, from Ben Davies's render sweep ----------------------------------------------------------------
+
+def test_a_coefficient_zero_or_one_printed_before_a_letter_is_flagged_in_the_maths_only():
+    from agents.display_check import text_problems
+    for shown in (r"\(1 v_1 + 2 v_2\)", r"\(x^2 -1x + 3\)", r"\((-1) e_2\)", r"\(2y + 0x\)", r"\(1\cdot x\)"):
+        assert any(p.startswith("a coefficient 0 or ±1 printed") for p in text_problems(shown)), shown
+    for fine in (r"\(x_1 v + 10x\)", r"\(e^{-1}x\)", r"\(\frac{1}{2}x\)", r"\(0 < x < 1\)",
+                 r"\(\begin{pmatrix}1 & 0\\0 & 1\end{pmatrix}\)", "<p>Take 1 apple.</p>"):
+        assert not any(p.startswith("a coefficient") for p in text_problems(fine)), fine
+
+
+def test_a_line_break_straight_before_a_value_is_flagged_from_the_source():
+    from agents.display_check import display_problems
+
+    class NoRender:
+        def render(self, xml):
+            return None, "not needed"
+    xml = r"<questiontext><text>\(\begin{pmatrix}{@a@}\\{@b@}\end{pmatrix}\)</text></questiontext>"
+    assert any("a line break straight before a value" in line for line in display_problems(xml, NoRender(), ["1"]))
+    assert display_problems(xml.replace(r"\\{@b", r"\\ {@b"), NoRender(), ["1"]) == []

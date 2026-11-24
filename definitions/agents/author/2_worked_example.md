@@ -9,7 +9,7 @@ fx: a*x^2+b*x;
 ta1: 2*a*x+b;
 
 GENERALFEEDBACK:
-<p>The derivative of \({@fx@}\) is \({@ta1@}\), using the power rule.</p>
+<p>By the power rule, the derivative of \({@fx@}\) is \({@ta1@}\).</p>
 
 QUESTIONNOTE:
 \(a={@a@}, b={@b@}\)

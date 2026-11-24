@@ -126,9 +126,11 @@ somewhere else, so the asserted note can never be the outcome). Inline
 rare expectation that should deliberately differ from what the tree declares
 — e.g. `EXPECT prt_ans1: NODE0-F PENALTY=0.2`.
 
-An invalid input has no outcome to assert: a value the box rejects makes no
-PRT run (no score, empty answer note), so it cannot be qtested at all — submit
-only values the input accepts.
+An invalid input has no score or answer note: a value the box rejects makes
+no PRT run. It can still be a test case, expecting NULL (`EXPECT <prt>: NULL`;
+checked live on the local STACK-API 2026-11-24: a letter in a numeric matrix
+with a validator is "Invalid", and the test passes). The build adds one such
+case to each matrix input itself (agents/qtest_observation.py).
 
 WHY NO ESCAPE HATCH BACK TO RAW XML (yet): every real PRT this project has
 built so far — including every multi-node diagnostic branch seen in live

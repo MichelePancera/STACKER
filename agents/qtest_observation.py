@@ -54,6 +54,9 @@ _FORMS = (
     ("its model answer factored", "ev(factor({tans}), simp)"),
     ("its model answer simplified", "ev(fullratsimp({tans}), simp)"),
     ("0", "0"),
+    # A near miss, not only a trivially wrong 0 (2026-11-24, from Ben Davies's kit: wrong answers built
+    # as offsets from the teacher's answer, which no draw can make equal to it).
+    ("its model answer plus 1", "ev({tans}+1, simp)"),
 )
 # Wrong answers a choice or Parsons input can be given (2026-10-22): the
 # build tried only a choice input's right option and the blocks in the model
@@ -80,6 +83,20 @@ _NEAR_MISSES = {
                  "second({tans}))"),),
 }
 _NEAR_MISSES["dropdown"] = _NEAR_MISSES["radio"]
+# A matrix with one entry off (2026-11-24; checked live: matrix([1,2],[3,4]) becomes matrix([2,2],[3,4])).
+_NEAR_MISSES["matrix"] = (("its model answer with one entry off",
+                           "ev({tans} + ematrix(length({tans}), length(transpose({tans})), 1, 1, 1), simp)"),)
+# A LETTER IN EVERY CELL OF A MATRIX (2026-11-24, from Ben Davies's kit; PROJECT_LOG of that day). A matrix
+# input accepts symbolic entries, so a student's typo (a letter in a cell) is marked, and costs the try,
+# unless a validator refuses it (STACK's AI-author rules: "a matrix of numbers needs a validator"). The
+# answer tried is the model answer with a letter added to every cell; checked live on the local STACK-API:
+# without a validator it scores 0, with one it is "Invalid", and a test expecting NULL passes.
+_LETTER_IN_EVERY_CELL = "ev({tans} + {letter}*({tans}-{tans}+1), simp)"
+_PROBE_LETTERS = ("w", "zz")
+_MATRIX_VALIDATOR_HINT = (
+    "A matrix of numbers needs a validator: add to the question variables "
+    '`validate_numeric(ex) := if listofvars(ex) = [] then "" else "Enter numbers only.";` '
+    "and put `validator:validate_numeric` in {name}'s OPTIONS.")
 _QTEST = re.compile(r"\s*<qtest>.*?</qtest>", re.S)
 _TESTCASE = re.compile(r"<testcase>\s*(\S+?)\s*</testcase>")
 _ASSIGNED = re.compile(r"(?m)^\s*([A-Za-z_%][A-Za-z0-9_%]*)\s*:(?![:=])")
@@ -91,9 +108,14 @@ class Attempt:
     """One set of answers to try: `inputs` [(input, recipe)], named for the table and the test case."""
     label: str
     inputs: list
-    kind: str  # "model", "author" (a QTEST with no EXPECT) or "probe"
+    kind: str  # "model", "author" (a QTEST with no EXPECT), "probe", "invalid_probe" or "followthrough"
     description: str = ""
     keep: bool = True  # False: tried, but a test case already submits it, so it isn't kept twice
+    # Where the design says it must end, computed from the tree, not observed (2026-11-24, from Ben
+    # Davies's kit: his plan fixes each test's outcome before the build): a named mistake on its own
+    # node, (prt, that node's true answer note); a follow-through answer at full marks, the PRT's name.
+    own_node: tuple = ()
+    full_marks_prt: str = ""
 
 
 @dataclass
@@ -145,6 +167,46 @@ def _reads(text: str, name: str) -> bool:
     return bool(re.search(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", text or ""))
 
 
+def _definition(name: str, feedback_variables: str) -> str:
+    """The right-hand side `name` is given in a PRT's feedback variables (its first assignment), or ""."""
+    match = re.search(rf"(?:^|;)\s*{re.escape(name)}\s*:(?![:=])\s*([^;]+);", feedback_variables or "")
+    return match.group(1).strip() if match else ""
+
+
+def _followthrough_attempts(model, graded: list, model_answers: list, mistakes_by_input: dict) -> list:
+    """
+    A FOLLOW-THROUGH TEST, COMPUTED FROM THE TREE (2026-11-24; Ben Davies's plan makes it "the mandatory
+    follow-through test"). A PRT whose first node compares an input B with a value computed from another
+    input A (directly, or through one feedback variable) marks B against the student's own A. The build
+    then types a wrong A (a named mistake of A, else its model answer plus 1) and the B computed from it,
+    and that PRT must give full marks: the house default (AUTHORING_RULES 1.2, follow-through is the
+    teacher's option; this test exists only when the tree is built for it). On 2026-11-24 B76's
+    follow-through failed on every seed with the app's defaults and on Haiku, and nothing caught it.
+    """
+    names = {item.name: item for item in graded}
+    found = []
+    for prt in model.prts:
+        if not prt.nodes:
+            continue
+        first = prt.nodes[0]
+        b = first.sans.strip()
+        if b not in names:
+            continue
+        compared = first.tans.strip()
+        computed = _definition(compared, prt.feedback_variables) or compared
+        sources = [a for a in names if a != b and _reads(computed, a)]
+        if len(sources) != 1 or _reads(computed, b):
+            continue
+        a = sources[0]
+        wrong = (mistakes_by_input.get(a) or [f"({names[a].tans.strip()})+1"])[0]
+        typed_b = f"ev({computed}, {a} = {wrong}, simp)"
+        others = [(name, recipe) for name, recipe in model_answers if name not in (a, b)]
+        found.append(Attempt(f"{b} consistent with a wrong {a} ({a} = {wrong})", [(b, typed_b), (a, wrong)] + others,
+                             "followthrough", f"{b} consistent with a wrong {a} {BY_THE_BUILD}",
+                             full_marks_prt=prt.name))
+    return found
+
+
 def attempts(xml: str) -> list:
     """The answers worth trying on this draft, model answers first."""
     model = parse_question_xml(xml)
@@ -159,6 +221,7 @@ def attempts(xml: str) -> list:
             label = f"your QTEST {case.testcase}" + (f" ({case.description})" if case.description else "")
             found.append(Attempt(label, [(n, _unwrap_ct_recipe(v)) for n, v in case.inputs], "author", case.description))
     question_variables = set(_ASSIGNED.findall(model.question_variables.content if model.question_variables else ""))
+    mistakes_by_input = {}
     for item in graded:
         prts = [prt for prt in model.prts
                 if _reads(prt.feedback_variables, item.name) or any(_reads(n.sans, item.name) for n in prt.nodes)]
@@ -169,17 +232,30 @@ def attempts(xml: str) -> list:
         for label, recipe in forms:
             found.append(Attempt(f"{item.name}: {label}", [(item.name, recipe.format(tans=item.tans.strip()))] + others,
                                  "probe", f"{item.name}: {label} {BY_THE_BUILD}"))
-        # Each question variable a node compares this input with: a mistake the plan names.
-        mistakes = []
+        if item.type.strip().lower() == "matrix":
+            letter = next((name for name in _PROBE_LETTERS
+                           if not _reads(variables, name) and not _reads(item.tans, name)), _PROBE_LETTERS[-1])
+            recipe = _LETTER_IN_EVERY_CELL.format(tans=item.tans.strip(), letter=letter)
+            found.append(Attempt(f"{item.name}: a letter in every cell", [(item.name, recipe)] + others,
+                                 "invalid_probe", f"{item.name}: a letter in every cell {BY_THE_BUILD}"))
+        # Each question variable a node compares this input with: a mistake the plan names. It must end on
+        # that node's true branch when the branch ends the tree, or its feedback is never shown.
+        mistakes, own = [], {}
         for prt in prts:
             for node in prt.nodes:
                 tans = node.tans.strip()
                 if (node.sans.strip() == item.name and tans != item.tans.strip()
                         and tans in question_variables and tans not in mistakes):
                     mistakes.append(tans)
+                    branch = node.true_branch
+                    if branch.answer_note.strip() and branch.next_node.strip() in ("", "-1") \
+                            and branch.score_mode.strip() in ("", "="):
+                        own[tans] = (prt.name, branch.answer_note.strip())
+        mistakes_by_input[item.name] = mistakes
         for mistake in mistakes:
             found.append(Attempt(f"{item.name} = {mistake}", [(item.name, mistake)] + others,
-                                 "probe", f"{item.name} = {mistake} {BY_THE_BUILD}"))
+                                 "probe", f"{item.name} = {mistake} {BY_THE_BUILD}", own_node=own.get(mistake, ())))
+    found.extend(_followthrough_attempts(model, graded, model_answers, mistakes_by_input))
     # An answer an existing test case (with its expectation) already submits isn't tried again. The model
     # answers always are, for the full marks they must get: a case of the author's own expecting 0 had let
     # a part that never gave them full marks through (the planner bench, 2026-11-06, B58 on Sonnet).
@@ -313,6 +389,7 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
     from agents.stack_api_client import _as_dict
     seeds = _as_dict(reply.get("results", {}))
     lines, new_cases, kept, seen_entered, problems = [], [], [], set(), []
+    numeric = set()  # the inputs whose model answer is numbers only (set when the model answers are read)
     must_score = _prts_answered_by_model(model)
     parsons_inputs = {item.name for item in model.inputs if item.type.strip().lower() == "parsons"}
     for number, attempt in enumerate(tried, start=_FIRST_CASE):
@@ -325,11 +402,17 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
         if not per_seed:
             continue
         entered = tuple(e for e, _ in per_seed)
-        if attempt.kind == "probe" and entered in seen_entered:
+        probe = attempt.kind in ("probe", "invalid_probe")
+        if probe and entered in seen_entered:
             continue  # the same answer as one already tried (an expanded form that was already expanded)
         seen_entered.add(entered)
+        if attempt.kind == "model":
+            # Which model answers are numbers only (no letter but in a function name, as matrix(...) or
+            # sqrt(...)), for the letter-in-every-cell probe: only those must refuse a letter.
+            numeric = {name for name, value, _, _ in per_seed[0][0]
+                       if not re.search(r"[A-Za-z_%]", re.sub(r"[A-Za-z_]+\(", "(", value))}
         # The values as typed on the first variant: the one input a probe varies, all of them otherwise.
-        varied = {attempt.inputs[0][0]} if attempt.kind == "probe" else {n for n, _ in attempt.inputs}
+        varied = {attempt.inputs[0][0]} if probe else {n for n, _ in attempt.inputs}
         shown = ", ".join(f"{name} = {_shown(name, value, parsons_inputs, attempt.kind != 'probe')}"
                           for name, value, _, _ in per_seed[0][0]
                           if name in varied)
@@ -372,6 +455,49 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
             if not attempt.keep:
                 lines.append(f"  {attempt.label}: {shown}: full marks on all {len(per_seed)} variants "
                              "(already a test case)")
+                continue
+        if attempt.kind == "invalid_probe":
+            name = attempt.inputs[0][0]
+            if invalid and stable:
+                # Refused, as it should be: kept as a test case, its PRT expecting no mark (NULL) and the
+                # other parts at their model answers' outcome, so it stays refused.
+                lines.append(f"  {attempt.label}: {shown}: the input refuses it ({'; '.join(invalid)}), "
+                             "kept as a test case expecting no mark")
+                new_cases.append((attempt, outcomes[0]))
+                kept.append(attempt.label)
+            elif invalid:
+                lines.append(f"  {attempt.label}: {shown}: the input refuses it, the other parts change with "
+                             "the variant, not kept")
+            elif name in numeric:
+                problems.append(f"{name} accepts a letter in its cells and marks it ({_describe(outcomes[0])}), "
+                                "so a student's typo costs the try. " + _MATRIX_VALIDATOR_HINT.format(name=name))
+                lines.append(f"  {attempt.label}: {shown}: accepted and marked ({_describe(outcomes[0])}): "
+                             "should be refused")
+            else:
+                lines.append(f"  {attempt.label}: {shown}: accepted (the model answer has letters too), not kept")
+            continue
+        if attempt.kind == "followthrough":
+            prt = attempt.full_marks_prt
+            if not invalid and stable and outcomes[0].get(prt) and outcomes[0][prt][0] == 1.0:
+                lines.append(f"  {attempt.label}: {shown}: {_describe(outcomes[0])} on all {len(per_seed)} variants")
+                new_cases.append((attempt, outcomes[0]))
+                kept.append(attempt.label)
+            else:
+                got = "the input refuses it" if invalid else "; ".join(sorted({_describe(o) for o in outcomes}))
+                problems.append(f"Follow-through: {attempt.label} does not get full marks on {prt} ({got}). "
+                                f"{prt} compares {attempt.inputs[0][0]} with a value computed from "
+                                f"{attempt.inputs[1][0]}, so an answer consistent with the student's own "
+                                f"{attempt.inputs[1][0]} must score 1 there.")
+                lines.append(f"  {attempt.label}: {shown}: NOT full marks on {prt} ({got})")
+            continue
+        if attempt.own_node and stable and not invalid:
+            prt, note = attempt.own_node
+            ended = (outcomes[0].get(prt) or (None, None, ""))[2]
+            if outcomes[0].get(prt) is not None and ended != note:
+                problems.append(f"{attempt.label}, a mistake the tree names, ends on {ended or 'no node'} of {prt} "
+                                f"on every variant, not on its own node ({note}), so its feedback is never shown: "
+                                "an earlier node catches it (reorder the nodes) or the mistake equals another answer.")
+                lines.append(f"  {attempt.label}: {shown}: {_describe(outcomes[0])}: NOT its own node ({note})")
                 continue
         if invalid and attempt.kind == "probe":
             lines.append(f"  {attempt.label}: {shown}: the input refuses it ({'; '.join(invalid)}), not kept")

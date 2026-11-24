@@ -14,6 +14,7 @@ Three ways to take a matrix: **matrix** (fixed grid), **variable size matrix** (
 - **Student may not partially fill it.** Empty boxes are filled with `?` and the attempt becomes invalid — STACK cannot cope with blank boxes here.
 - **`EMPTYANSWER` cannot be the teacher's answer** (size is read off the model answer). For a genuinely empty correct answer, use a matrix of `null`s: `ta: transpose(matrix([null,null,null]));`
 - Bracket shape comes from question-level options, **except matrix inputs cannot display curly `{` brackets.**
+- **A matrix of numbers needs a validator**: the input accepts letters in its cells, so a typo is marked and costs the try. Question variables: `validate_numeric(ex) := if listofvars(ex) = [] then "" else "Enter numbers only.";`; input `OPTIONS: validator:validate_numeric`. Checked on the local STACK-API, 2026-11-24: a letter in a cell is then "Invalid" (STACK's AI-author rules, `AI_authors/stack_essentials.md`, say the same).
 
 ## Matrix of variable size (textarea)
 - Student separates elements by **spaces and newlines**.
