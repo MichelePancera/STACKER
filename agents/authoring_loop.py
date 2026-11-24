@@ -584,7 +584,7 @@ def propose_and_validate_question(
         # Checked with the build's own cases already added, so it asks only for
         # what the build could not reach itself (and only when the engine answered).
         if observation.observed and not observation.problems:
-            observation.problems = unseen_mark_problems(candidate_xml)
+            observation.problems = unseen_mark_problems(candidate_xml, observation.seen)
         if observation.problems:
             # The model answers miss full marks on some variant, or a route
             # that gives marks has no test case: the round fails as a failed

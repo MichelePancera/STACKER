@@ -162,7 +162,7 @@ UNSEEN_MARKS_MESSAGE = (
 )
 
 
-def unseen_mark_problems(xml: str) -> list:
+def unseen_mark_problems(xml: str, seen: frozenset = frozenset()) -> list:
     """
     A blocking check, run on a draft after the build has tried its own
     answers and kept them as test cases (agents/qtest_observation.py).
@@ -175,9 +175,12 @@ def unseen_mark_problems(xml: str) -> list:
     reaches the route and says what it should give.
 
     One problem naming every such route, or [] when there is none (or the
-    XML doesn't read: the other checks report that).
+    XML doesn't read: the other checks report that). `seen`: answer notes the
+    build saw reached on some variants only, in its table for the review
+    (qtest_observation's Observation.seen): a route that depends on the draw
+    can have no fixed test case (B80 on Haiku, 2026-11-24 night).
     """
-    unseen = unreached_routes(xml, set(), only_scoring=True)
+    unseen = unreached_routes(xml, set(seen), only_scoring=True)
     return [UNSEEN_MARKS_MESSAGE.format(routes="\n".join(unseen))] if unseen else []
 
 

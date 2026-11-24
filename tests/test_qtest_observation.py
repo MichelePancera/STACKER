@@ -564,3 +564,11 @@ def test_a_named_mistake_giving_the_right_answer_on_some_variants_is_for_the_rev
     observation = observe_qtests(_TWO_PARTS, _MistakeVariesWithTheVariant("prt1-1-T", 1.0))
     assert not [p for p in observation.problems if "ans1 = m1" in p]
     assert "on variant 2 it gets full marks, the mistake giving the right answer there" in observation.table
+
+
+def test_a_named_mistake_reported_for_the_review_counts_its_route_as_seen():
+    """So the unseen-marks check (agents/answer_probes.py) doesn't ask for a fixed case no draw can give (B80)."""
+    for there, score in (("prt1-1-T", 1.0), ("prt1-2-F", 0.0)):
+        observation = observe_qtests(_TWO_PARTS, _MistakeVariesWithTheVariant(there, score))
+        assert observation.seen == {"prt1-2-T"}
+    assert observe_qtests(_TWO_PARTS, _TwoPartsEngine()).seen == set()

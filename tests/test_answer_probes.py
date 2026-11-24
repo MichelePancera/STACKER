@@ -115,3 +115,10 @@ def test_a_client_that_raises_never_fails_the_build():
     class _NoTest:
         pass
     assert answer_probes(_NoTest(), _question()) == ""
+
+
+def test_a_route_the_build_saw_reached_on_some_variants_only_is_not_asked_for():
+    """The night of 2026-11-24 (B80 on Haiku): "forgot to divide by d" is the right answer when d = 1, so its
+    route is reached on some variants only, shown in the build's table for the review, and no fixed test case
+    can reach it on every variant. Asking for one failed every round."""
+    assert unseen_mark_problems(_question(swapped_score="0.5"), {"prt_ans1-2-T"}) == []

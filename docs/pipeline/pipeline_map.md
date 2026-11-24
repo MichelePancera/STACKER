@@ -134,7 +134,7 @@ For each round:
 6. **One free retry per round** for a format or local failure. A second failure uses up the round.
 7. **`qtest_observation.observe_qtests`:** one `/test` on the check seeds, after `bank_settings.stamp_stack_version` stamps the draft with the bank's STACK version (2026-11-24; the stamp decides whether the cases expect a whole route).
    - Model answers below full marks → the round fails, and the problems become the retry feedback.
-   - Otherwise, when the engine answered, **`answer_probes.unseen_mark_problems`**: a route that gives marks (score > 0, or a variable score) that no test case reaches, the build's own cases included, fails the round the same way; the Author is asked for a case reaching it, worked out from the question, not from the PRT (2026-11-09).
+   - Otherwise, when the engine answered, **`answer_probes.unseen_mark_problems`**: a route that gives marks (score > 0, or a variable score) that no test case reaches, the build's own cases included, fails the round the same way; the Author is asked for a case reaching it, worked out from the question, not from the PRT (2026-11-09); a route a named mistake reached on some variants only, in the table for the review, counts as seen (`Observation.seen`, 2026-11-24 night: no fixed case can reach a route that depends on the draw).
 8. **`stack_api_client.check_question`**, logged by `api_check_log.log_check`.
    - **Connection error:** `api_unreachable`.
    - **Pass:** `seed_choice.deploy_checked_seeds` deploys the checked seeds with distinct notes (issue #60, 2026-11-24), then `AuthoringResult`.

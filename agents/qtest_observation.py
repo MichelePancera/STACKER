@@ -150,6 +150,10 @@ class Observation:
     observed: bool = False
     kept: list = field(default_factory=list)  # labels of the answers kept as test cases
     problems: list = field(default_factory=list)
+    # The answer notes of routes a named mistake reached on some variants only, reported to the review as a
+    # line of the table (its own node there, the right answer or another case elsewhere): seen working, so the
+    # unseen-marks check doesn't ask for a fixed test case, which no draw-dependent route can have (B80).
+    seen: set = field(default_factory=set)
 
 
 def _model_recipe(item) -> str:
@@ -455,7 +459,7 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
         return Observation(xml=without_unchecked)
     from agents.stack_api_client import _as_dict
     seeds = _as_dict(reply.get("results", {}))
-    lines, new_cases, kept, seen_entered, problems = [], [], [], set(), []
+    lines, new_cases, kept, seen_entered, problems, seen_routes = [], [], [], set(), [], set()
     numeric = set()  # the inputs whose model answer is numbers only (set when the model answers are read)
     must_score = _prts_answered_by_model(model)
     parsons_inputs = {item.name for item in model.inputs if item.type.strip().lower() == "parsons"}
@@ -594,6 +598,7 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
                 lines.append(f"  {attempt.label}: {shown}: its own node on {own} of {len(ends)} variants; on the "
                              f"others it ends elsewhere ({'; '.join(sorted({e or 'no node' for _, e in elsewhere}))}): "
                              "fine if those variants are another case of the question, else restrict the draw")
+                seen_routes.add(note)
                 continue
             if wrong and own:
                 where = "; ".join(sorted({ended or "no node" for _, ended in wrong}))
@@ -610,6 +615,7 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
                              f"variant{'s' if len(right) > 1 else ''} {', '.join(str(s) for s in right)} it gets full "
                              "marks, the mistake giving the right answer there: fine if those variants are meant, "
                              "else restrict the draw")
+                seen_routes.add(note)
                 continue
         if attempt.own_node and stable and not invalid:
             prt, note = attempt.own_node
@@ -648,4 +654,4 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
         table = (f"Answers tried, graded by STACK's engine on {len(seeds)} variant{'s' if len(seeds) != 1 else ''} "
                  "(each kept as a test case when its outcome is the same on every variant). A correct answer written another way should keep its marks unless the plan "
                  "asks for that form; each mistake the plan names should end where the plan says:\n" + "\n".join(lines))
-    return Observation(xml=observed_xml, table=table, observed=True, kept=kept, problems=problems)
+    return Observation(xml=observed_xml, table=table, observed=True, kept=kept, problems=problems, seen=seen_routes)
