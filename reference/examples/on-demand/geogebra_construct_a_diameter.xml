@@ -1,0 +1,364 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<quiz>
+  <question type="stack">
+    <name>
+      <text>GeoGebra - construct a diameter</text>
+    </name>
+    <questiontext format="html">
+      <text><![CDATA[[[geogebra set="xO,yO,rd" watch="P1,P2,how"]]
+// No applet from geogebra.org: start from an empty GeoGebra.
+delete params["material_id"];
+params["showToolBar"]=true;
+params["customToolBar"]="0 | 1 | 15 | 8 | 5";
+params["appletOnLoad"]=function(){
+  var api = applet.getAppletObject();
+  // No axes, no grid, no right-click menu.
+  api.setAxesVisible(false, false);
+  api.setGridVisible(false);
+  api.enableRightClick(false);
+  api.evalCommand("ZoomIn(-6, -4.5, 6, 4.5)");
+  api.evalCommand("SetAxesRatio(1, 1)");  // same scale on x and y, or the circle looks like an ellipse
+  // The circle, given by centre and radius as numbers: there is no centre object to click on.
+  api.evalCommand("k = Circle((xO, yO), rd)");
+  api.setFixed("k", true, true);
+  api.setColor("k", 0, 0, 200);
+  // After Check the page reloads: start from the saved values and redraw the student's diameter.
+  var s1 = document.getElementById(watchvarP1).value, s2 = document.getElementById(watchvarP2).value;
+  // how: 1 = ends constructed, 0 = an end placed by hand, -1 = nothing drawn yet.
+  // STACK copies a value only when it changes, so it must not start at 0, or "by hand" would never be sent.
+  var saved = parseFloat(document.getElementById(watchvarhow).value);
+  api.evalCommand("how = " + (saved === 1 || saved === 0 ? saved : -1));
+  api.setVisible("how", false);
+  if (s1 && s2) {
+    var a = JSON.parse(s1), b = JSON.parse(s2);
+    api.evalCommand("P1 = (" + a[0] + ", " + a[1] + ")");
+    api.evalCommand("P2 = (" + b[0] + ", " + b[1] + ")");
+    api.setVisible("P1", false);
+    api.setVisible("P2", false);
+    api.evalCommand("s = Segment(P1, P2)");
+  }
+  // Each new segment the student draws becomes the answer: copy its ends into P1 and P2, which STACK watches.
+  api.registerAddListener(function(name){
+    if (api.getObjectType(name) !== "segment" || name === "s") { return; }
+    api.evalCommand("P1 = Point(" + name + ", 0)");
+    api.evalCommand("P2 = Point(" + name + ", 1)");
+    api.setVisible("P1", false);
+    api.setVisible("P2", false);
+    // How were the ends made? "Segment[E, F]" names them; an end made by Intersect was constructed.
+    var ends = api.getCommandString(name, false).replace(/^Segment\[|\]$/g, "").split(/,\s*/);
+    var built = ends.every(function(e){ return api.getCommandString(e, false).indexOf("Intersect") === 0; });
+    api.evalCommand("how = " + (built ? 1 : 0));
+    api.setVisible("how", false);
+  });
+};
+[[/geogebra]]
+<p>Construct a diameter of the circle. The last segment you draw is your answer.</p>
+<span hidden="">[[input:P1]][[validation:P1]] [[input:P2]][[validation:P2]] [[input:how]][[validation:how]]</span>]]></text>
+    </questiontext>
+    <generalfeedback format="html">
+      <text><![CDATA[<p>A diameter is a chord through the centre, and the perpendicular bisector of any chord passes through the centre. So: draw any chord, construct its perpendicular bisector, intersect the bisector with the circle, and draw the segment between the two intersection points. This circle's centre is \(({@xO@}, {@yO@})\) and its radius is \({@rd@}\).</p>]]></text>
+    </generalfeedback>
+    <defaultgrade>1</defaultgrade>
+    <penalty>0</penalty>
+    <hidden>0</hidden>
+    <idnumber/>
+    <stackversion>
+      <text>2024092500</text>
+    </stackversion>
+    <questionvariables>
+      <text>/* The circle: centre (xO, yO) never on the grid (odd tenths), radius rd */
+xO:rand_with_step(-13,13,4)/10;
+yO:rand_with_step(-7,9,4)/10;
+rd:rand_with_step(5,7,1)/2;
+/* A model answer: the horizontal diameter */
+tP1:[xO+rd,yO];
+tP2:[xO-rd,yO];</text>
+    </questionvariables>
+    <specificfeedback format="html">
+      <text><![CDATA[<p>[[feedback:prt1]]</p>]]></text>
+    </specificfeedback>
+    <questionnote format="html">
+      <text><![CDATA[<p>Centre ({@xO@}, {@yO@}), radius {@rd@}</p>]]></text>
+    </questionnote>
+    <questiondescription format="markdown">
+      <text>This is an example of a GeoGebra integrated question. This is the question outlined in the `GeoGebra` page of mathematical topics in the documentation. This can be found on your server at `[YOUR SERVER ADDRESS]/question/type/stack/doc/doc.php/Topics/GeoGebra.md` .</text>
+    </questiondescription>
+    <questionsimplify>1</questionsimplify>
+    <assumepositive>0</assumepositive>
+    <assumereal>0</assumereal>
+    <scientificnotation>*10</scientificnotation>
+    <multiplicationsign>dot</multiplicationsign>
+    <sqrtsign>1</sqrtsign>
+    <complexno>i</complexno>
+    <inversetrig>cos-1</inversetrig>
+    <logicsymbol>lang</logicsymbol>
+    <matrixparens>[</matrixparens>
+    <isbroken>0</isbroken>
+    <prescribedmetadata/>
+    <metadata>
+     {"author":[{"firstName":"","lastName":"","institution":"Unknown - Legacy question","year":"2025"}],"language":["en"],"isPartOf":"STACK Library","license":"cc-sa-4.0","additional":{"UoE":{"Notes":"This is automatically generated metadata."}},"freeform":{}}
+    </metadata>
+    <variantsselectionseed/>
+    <input>
+      <name>P1</name>
+      <type>algebraic</type>
+      <tans>tP1</tans>
+      <boxsize>15</boxsize>
+      <strictsyntax>1</strictsyntax>
+      <insertstars>0</insertstars>
+      <syntaxhint/>
+      <syntaxattribute>0</syntaxattribute>
+      <forbidwords/>
+      <allowwords/>
+      <forbidfloat>0</forbidfloat>
+      <requirelowestterms>0</requirelowestterms>
+      <checkanswertype>0</checkanswertype>
+      <mustverify>0</mustverify>
+      <showvalidation>0</showvalidation>
+      <options>hideanswer</options>
+    </input>
+    <input>
+      <name>P2</name>
+      <type>algebraic</type>
+      <tans>tP2</tans>
+      <boxsize>15</boxsize>
+      <strictsyntax>1</strictsyntax>
+      <insertstars>0</insertstars>
+      <syntaxhint/>
+      <syntaxattribute>0</syntaxattribute>
+      <forbidwords/>
+      <allowwords/>
+      <forbidfloat>0</forbidfloat>
+      <requirelowestterms>0</requirelowestterms>
+      <checkanswertype>0</checkanswertype>
+      <mustverify>0</mustverify>
+      <showvalidation>0</showvalidation>
+      <options>hideanswer</options>
+    </input>
+    <input>
+      <name>how</name>
+      <type>algebraic</type>
+      <tans>1</tans>
+      <boxsize>15</boxsize>
+      <strictsyntax>1</strictsyntax>
+      <insertstars>0</insertstars>
+      <syntaxhint/>
+      <syntaxattribute>0</syntaxattribute>
+      <forbidwords/>
+      <allowwords/>
+      <forbidfloat>0</forbidfloat>
+      <requirelowestterms>0</requirelowestterms>
+      <checkanswertype>0</checkanswertype>
+      <mustverify>0</mustverify>
+      <showvalidation>0</showvalidation>
+      <options>hideanswer</options>
+    </input>
+    <prt>
+      <name>prt1</name>
+      <value>1.0000000</value>
+      <autosimplify>1</autosimplify>
+      <feedbackstyle>1</feedbackstyle>
+      <feedbackvariables>
+        <text><![CDATA[/* how far each end is from the circle */
+e1:abs(sqrt((P1[1]-xO)^2+(P1[2]-yO)^2)-rd);
+e2:abs(sqrt((P2[1]-xO)^2+(P2[2]-yO)^2)-rd);
+offc:max(e1,e2);
+/* distance of the centre from the line of the segment */
+d:P2-P1;
+nd:sqrt(d[1]^2+d[2]^2);
+dist:abs(d[1]*(yO-P1[2])-d[2]*(xO-P1[1]))/nd;]]></text>
+      </feedbackvariables>
+      <node>
+        <name>0</name>
+        <description/>
+        <answertest>NumAbsolute</answertest>
+        <sans>offc</sans>
+        <tans>0</tans>
+        <testoptions>0.01</testoptions>
+        <quiet>0</quiet>
+        <truescoremode>=</truescoremode>
+        <truescore>0</truescore>
+        <truepenalty/>
+        <truenextnode>1</truenextnode>
+        <trueanswernote>prt1-1-T</trueanswernote>
+        <truefeedback format="html">
+          <text><![CDATA[]]></text>
+        </truefeedback>
+        <falsescoremode>=</falsescoremode>
+        <falsescore>0</falsescore>
+        <falsepenalty/>
+        <falsenextnode>-1</falsenextnode>
+        <falseanswernote>prt1-1-F</falseanswernote>
+        <falsefeedback format="html">
+          <text><![CDATA[<p>Both ends of your segment must lie on the circle.</p>]]></text>
+        </falsefeedback>
+      </node>
+      <node>
+        <name>1</name>
+        <description/>
+        <answertest>NumAbsolute</answertest>
+        <sans>dist</sans>
+        <tans>0</tans>
+        <testoptions>0.02</testoptions>
+        <quiet>0</quiet>
+        <truescoremode>=</truescoremode>
+        <truescore>0</truescore>
+        <truepenalty/>
+        <truenextnode>2</truenextnode>
+        <trueanswernote>prt1-2-T</trueanswernote>
+        <truefeedback format="html">
+          <text><![CDATA[]]></text>
+        </truefeedback>
+        <falsescoremode>=</falsescoremode>
+        <falsescore>0</falsescore>
+        <falsepenalty/>
+        <falsenextnode>-1</falsenextnode>
+        <falseanswernote>prt1-2-F</falseanswernote>
+        <falsefeedback format="html">
+          <text><![CDATA[<p>Your segment is a chord, but not a diameter: it misses the centre by about {@float(round(dist*100)/100)@}.</p>]]></text>
+        </falsefeedback>
+      </node>
+      <node>
+        <name>2</name>
+        <description/>
+        <answertest>AlgEquiv</answertest>
+        <sans>how</sans>
+        <tans>1</tans>
+        <testoptions></testoptions>
+        <quiet>0</quiet>
+        <truescoremode>=</truescoremode>
+        <truescore>1</truescore>
+        <truepenalty/>
+        <truenextnode>-1</truenextnode>
+        <trueanswernote>prt1-3-T</trueanswernote>
+        <truefeedback format="html">
+          <text><![CDATA[<p>Correct: a diameter, and you constructed its ends.</p>]]></text>
+        </truefeedback>
+        <falsescoremode>=</falsescoremode>
+        <falsescore>0.5</falsescore>
+        <falsepenalty/>
+        <falsenextnode>-1</falsenextnode>
+        <falseanswernote>prt1-3-F</falseanswernote>
+        <falsefeedback format="html">
+          <text><![CDATA[<p>Your segment is a diameter, but at least one of its ends was placed by hand, not constructed. Find a way to construct them.</p>]]></text>
+        </falsefeedback>
+      </node>
+    </prt>
+    <deployedseed>53068240</deployedseed>
+    <deployedseed>311030128</deployedseed>
+    <deployedseed>392095987</deployedseed>
+    <deployedseed>109646599</deployedseed>
+    <deployedseed>1904997185</deployedseed>
+    <deployedseed>254878782</deployedseed>
+    <qtest>
+      <testcase>1</testcase>
+      <description>Horizontal diameter, constructed (the model answer)</description>
+      <testinput>
+        <name>P1</name>
+        <value>tP1</value>
+      </testinput>
+      <testinput>
+        <name>P2</name>
+        <value>tP2</value>
+      </testinput>
+      <testinput>
+        <name>how</name>
+        <value>1</value>
+      </testinput>
+      <expected>
+        <name>prt1</name>
+        <expectedscore>1.0000000</expectedscore>
+        <expectedpenalty>0.0000000</expectedpenalty>
+        <expectedanswernote>prt1-3-T</expectedanswernote>
+      </expected>
+    </qtest>
+    <qtest>
+      <testcase>2</testcase>
+      <description>A tilted diameter, as floats</description>
+      <testinput>
+        <name>P1</name>
+        <value>float([xO,yO]+rd*[3/5,4/5])</value>
+      </testinput>
+      <testinput>
+        <name>P2</name>
+        <value>float([xO,yO]-rd*[3/5,4/5])</value>
+      </testinput>
+      <testinput>
+        <name>how</name>
+        <value>1</value>
+      </testinput>
+      <expected>
+        <name>prt1</name>
+        <expectedscore>1.0000000</expectedscore>
+        <expectedpenalty>0.0000000</expectedpenalty>
+        <expectedanswernote>prt1-3-T</expectedanswernote>
+      </expected>
+    </qtest>
+    <qtest>
+      <testcase>3</testcase>
+      <description>A chord that is not a diameter</description>
+      <testinput>
+        <name>P1</name>
+        <value>[xO+rd,yO]</value>
+      </testinput>
+      <testinput>
+        <name>P2</name>
+        <value>[xO,yO+rd]</value>
+      </testinput>
+      <testinput>
+        <name>how</name>
+        <value>1</value>
+      </testinput>
+      <expected>
+        <name>prt1</name>
+        <expectedscore>0.0000000</expectedscore>
+        <expectedpenalty>0.0000000</expectedpenalty>
+        <expectedanswernote>prt1-2-F</expectedanswernote>
+      </expected>
+    </qtest>
+    <qtest>
+      <testcase>4</testcase>
+      <description>A diameter with ends placed by hand</description>
+      <testinput>
+        <name>P1</name>
+        <value>tP1</value>
+      </testinput>
+      <testinput>
+        <name>P2</name>
+        <value>tP2</value>
+      </testinput>
+      <testinput>
+        <name>how</name>
+        <value>0</value>
+      </testinput>
+      <expected>
+        <name>prt1</name>
+        <expectedscore>0.5000000</expectedscore>
+        <expectedpenalty>0.0000000</expectedpenalty>
+        <expectedanswernote>prt1-3-F</expectedanswernote>
+      </expected>
+    </qtest>
+    <qtest>
+      <testcase>5</testcase>
+      <description>Through the centre, ends not on the circle</description>
+      <testinput>
+        <name>P1</name>
+        <value>[xO+1,yO]</value>
+      </testinput>
+      <testinput>
+        <name>P2</name>
+        <value>[xO-1,yO]</value>
+      </testinput>
+      <testinput>
+        <name>how</name>
+        <value>1</value>
+      </testinput>
+      <expected>
+        <name>prt1</name>
+        <expectedscore>0.0000000</expectedscore>
+        <expectedpenalty>0.0000000</expectedpenalty>
+        <expectedanswernote>prt1-1-F</expectedanswernote>
+      </expected>
+    </qtest>
+  </question>
+</quiz>

@@ -725,6 +725,13 @@ header, never in a URL), and has a strict CSP (`geogebra.org` only if GeoGebra q
 whether they load code from there). Cheaper alternative: an opaque-origin `sandbox="allow-scripts"` iframe inside
 the app (Michele's decision).
 
+**GeoGebra, measured 2026-11-22** (GeoGebra 5.0.721.0; PROJECT_LOG of that day): a `[[geogebra]]` block loads its
+program, styles, images and applet file from `https://www.geogebra.org` only. Allowing it in the widget's CSP is not
+enough: its loader then fails with "Sandbox access violation", since it reaches into a blank frame of its own, which
+needs `allow-same-origin`. A frame's sandbox includes its parent's (the browsers' rule, not tried here), and the
+preview's own frame is opaque-origin, so GeoGebra in the preview needs this section's separate origin; the cheaper
+alternative can't host it.
+
 ### 8.3 Limits (calls in flight, not only per minute)
 
 Overload upstream means *slow*, not *error*: goemaxima starts its clock only after a process is free, STACK's curl

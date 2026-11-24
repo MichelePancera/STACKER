@@ -148,6 +148,8 @@ ON_DEMAND_HINTS: dict[str, str] = {
     # Specialist_tools/Venn_diagrams.md.
     "examples/venn_diagram_randomised_inline_svg.xml": "Venn diagram with randomised region counts and a randomly chosen shaded set expression, drawn as inline SVG in the question text (no JavaScript) — validated against the STACK-API",
     "examples/venn_diagram_randomised_jsxgraph.xml": "the same Venn question drawn in a [[jsxgraph]] block with curveintersection/curvedifference shading — the starting point for a clickable diagram — validated against the STACK-API",
+    # 2026-11-22: the one worked GeoGebra construction; its cheat-sheet is Specialist_tools/GeoGebra/GeoGebra.md.
+    "examples/geogebra_construct_a_diameter.xml": "a [[geogebra]] construction marked in the PRT: no applet file, the student's tools chosen, the last segment's ends watched, how they were made sent too, redrawn after a reload — tried with real clicks in a browser",
 }
 
 

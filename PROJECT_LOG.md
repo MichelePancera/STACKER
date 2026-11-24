@@ -22,6 +22,67 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-22 — GeoGebra, measured: what the agents now know, and why the preview still can't show it
+
+**Why.** While preparing his second STACK lesson (GeoGebra), Michele asked what GeoGebra adds over JSXGraph. A day of tests in a browser, with real clicks, against the local STACK-API (2026062900) followed. The tests used `ui/interactive_preview.py`, not Moodle. Then he asked that "STACKER and the agents know what we found today" and that GeoGebra work in STACKER.
+
+**What was found (all tried, none from memory).**
+- **Students can construct.** STACK hides GeoGebra's toolbar by default, but `params["customToolBar"]` brings back the tools the teacher picks. In the test, a circle with its centre hidden was given, and the student used Segment, Perpendicular bisector and Intersect to draw a diameter.
+- **The PRT can mark the construction.** Code in `appletOnLoad` hears each new object (`registerAddListener`) and copies two of its points into watched points. Maxima then checks them in the PRT: a mark, feedback for each mistake, and qtests that cover it.
+- **GeoGebra also says how each point was made.** `getCommandString(name, false)` returns `Intersect[...]` for a constructed point and `Point[k]` for one placed by hand. So a flag can tell constructed from placed by eye. JSXGraph has nothing like it.
+- **Traps that only a browser showed.**
+  - A watched value is sent only when it changes, so a flag that starts at the value it ends on never arrives.
+  - `Point(line, 0)` is at infinity and reaches STACK as `[null,null]`.
+  - Without `SetAxesRatio(1,1)`, a circle is drawn as an ellipse.
+  - A watched point loses z in 3D.
+  - An Uppercase *number* in `set` fails, because Uppercase means a point. This was first misread as "Maxima rejects `R`" and then checked: `R` is fine in Maxima.
+  - No applet file is needed: `delete params["material_id"]` opens an empty GeoGebra.
+
+**What changed.**
+- **The GeoGebra cheat-sheet** (`reference/stack-docs/cheat-sheets/Specialist_tools/GeoGebra/GeoGebra.md`) gained a "Constructions" section, labelled with where it was measured. Its MANIFEST row was updated.
+- **A worked example** was added: `reference/examples/on-demand/geogebra_construct_a_diameter.xml`, hinted in `agents/reference_loader.py`.
+  - It is built on the frame of STACK's `Doc-Examples/Specialist-Tools-Docs/GeoGebra.xml` (its options and deployed seeds); the variables, text, block, inputs, PRT and qtests are new.
+  - Its 5 qtests pass on every deployed seed.
+  - Five student paths were tried on the final file with real clicks: constructed, a chord, by eye, by eye at exactly opposite points, and a reload.
+  - The PRT's 0.02 tolerance is about one pixel of the drawing, so an end placed by hand lands either side of it, while a construction is exact.
+- **The Planner's approved reference** (`reference/planner/planner_reference_source.md`) is untouched. A line is proposed to Michele instead, because that file holds only what he approved.
+
+**GeoGebra in the preview: tried, and it needs the separate origin.**
+- A throwaway server showed the blocker: the stand-in's banks, with the real STACK-API swapped in.
+- First, allowing `https://www.geogebra.org` in a GeoGebra widget's CSP was enough to load GeoGebra's program (version 5.0.721.0, the one the page loaded). That is the only host it uses: program, styles, images and the applet file all come from there.
+- But the applet then fails with "Sandbox access violation". Its loader reaches into a blank frame of its own, which needs `allow-same-origin`.
+- A frame's sandbox flags include its parent's (the browsers' rule; not tried here), and the student preview's own frame is opaque-origin. So no widget inside it can have `allow-same-origin`.
+- The change was reverted. `webapp/server/preview.py`'s docstring, `docs/webapp/tech_plan.md` §8.2 and the question page's help now give the real reason.
+
+**Options for the preview.**
+- *Give the preview frame and the GeoGebra frame `allow-same-origin` on the app's own origin*: no. A question's code, written by anyone who shares a bank, would then run as the person previewing it, inside the app. That is the reason the preview is sandboxed at all (tech plan §8.2).
+- *The separate preview origin of tech plan §8.2* (the preview served from an origin of its own, where the frames can have `allow-same-origin` without reaching the app): the way. It is a bigger piece of work, for Michele to decide.
+- *Open GeoGebra questions only in a separate window*: also needs an origin of its own, so it is the same work.
+
+**Later the same evening: four lesson questions built from applet files** (for Michele's lesson, kept in his course folder and the Test bank, not in this repo). Each applet was built by commands in a plain GeoGebra Classic page and saved as a .ggb file with `getBase64()`; the questions carry it as `params["ggbBase64"]` until Michele publishes it. Four more facts, each from a failed test, went into the sheet:
+- saved with the Algebra view open, the file showed the student the hidden centre;
+- redefining a file object inside the listener left the toolbar stuck after the first answer;
+- objects that are in the file are restored by STACK after Check with no code;
+- GeoGebra's help tip after choosing a tool swallows clicks at the bottom left.
+
+**Later still: the list template, two prompts, and an unlock.** Michele asked for constructions that need helper objects, for a template and for prompts students can give an AI.
+- **"The last object drawn" failed real-click tests.** A helper circle drawn after the right one lost the mark, and a deleted circle kept it.
+- **The sheet now teaches the list pattern instead.** Every object of one kind is sent as a list, re-read every 0.4 s (which catches additions, deletions, Undo and drags), and the PRT finds the closest with `lmin`.
+- **More traps went in too, each from a failed test:**
+  - `sort` doesn't order nested lists by their first number;
+  - redrawn `(x, y)` with a lowercase name is a vector;
+  - `1.0 = 1` is false;
+  - there is no `[[elif]]`;
+  - `api.setCustomToolBar` unlocks a tool while the question runs.
+- **The prompts were tested on two fresh agents.** Their questions worked with real clicks; their remarks fixed the prompts.
+
+The prompts and questions live in Michele's course folder, not here.
+
+**Other options for the knowledge.**
+- *A second sheet just for constructions*: no. Both sheets would load on every `[[geogebra]]`, so one denser sheet costs less.
+- *Rules in the agents' prompts*: not written alone (prompts are co-authored with Michele). The sheet reaches the Author through the Retriever, whose prompt holds the MANIFEST and every sheet (checked: the new row and section are in it, and pasted for the Author). In Small steps it comes through the docs reader, from the same MANIFEST. `agents/reference_rules.py`'s `[[geogebra]]` rule still points at STACK's own page, not the sheet. Two prompt lines that call GeoGebra something "no sheet covers" (Planner `1_job.md`, Author `1_job.md`) are now stale: a draft for Michele.
+- *Claiming the pipeline can now author GeoGebra questions*: not claimed. The Author's STACK check runs qtests with typed values but never runs the applet's code, and no billed live test has tried it.
+
 ## 2026-11-11 — Three loose ends from the day's run: marks that follow, a mark by hand, and Small steps' opt-out
 
 **Why.** Michele, after the day's run: "left for later, your 3 points. Work on them". He meant the first three of the four (not the rest of #49).

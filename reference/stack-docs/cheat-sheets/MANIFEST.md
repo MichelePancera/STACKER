@@ -109,7 +109,7 @@ Merges: the Equivalence-reasoning trio → one sheet; the Free-text trio → one
 | `Specialist_tools/Drag_and_drop/Question_block.md` | The `[[parsons]]` block reference — params, encode/decode, layouts, JSON-key trap. | `block:parsons`, `maxima:parsons_encode/parsons_decode/parsons_answer` |
 | `Specialist_tools/Equivalence_reasoning/Equivalence_reasoning.md` | Line-by-line reasoning input, tests, symbols, options; noun-form teacher answers. | `input-type:equiv`, `answertest:Equiv/EquivFirst`, `maxima:stackeq/stacklet` |
 | `Specialist_tools/Free_text_input/Free_text_input.md` | Free-text + `[[ascii]]` block filters and `[[extractor]]` routing to auto-graded inputs. | `input-type:freetext`, `block:ascii/extractor/filter` |
-| `Specialist_tools/GeoGebra/GeoGebra.md` | `[[geogebra]]` set/watch/remember; naming conventions; float/string gotchas. | `block:geogebra`, `input-type:geogebra` |
+| `Specialist_tools/GeoGebra/GeoGebra.md` | `[[geogebra]]` set/watch/remember; naming conventions; float/string gotchas; student constructions marked in the PRT (tools, `appletOnLoad`, watched values, reload; measured 2026-11-22). | `block:geogebra`, `input-type:geogebra` |
 | `Specialist_tools/JSXGraph/JSXGraph.md` | `[[jsxgraph]]` block — STACK differences (divid, jc.snippet, `{#..#}`), input linking. | `block:jsxgraph`, `maxima:bind_point`, `option:forbidfloat` |
 | `Specialist_tools/JSXGraph/Binding.md` | Storing graph state, convenience binders, custom_bind, reacting to PRT feedback. | `maxima:bind_point/custom_bind/stackjson_parse/stack_js/define_group` |
 | `Specialist_tools/STACK-JS/STACK-JS.md` | `stack_mp_lite` Maxima→JS translation; `stack_js` DOM/validation listeners. | `maxima:stack_mp_lite/stack_js`, `block:validator` |

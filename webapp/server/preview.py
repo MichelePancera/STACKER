@@ -54,9 +54,17 @@ it was sent, and only in memory.
 LOOPBACK ONLY, FOR NOW: until the separate preview origin and its token
 exist (tech plan 8.2), these routes answer only a browser on this machine.
 
-NOT YET: /download (a file a question offers for download), GeoGebra
-(it loads its code from geogebra.org, which the widget's policy refuses),
+NOT YET: /download (a file a question offers for download), GeoGebra,
 the separate preview origin and preview token (8.2), rate limits (8.3).
+GeoGebra needs two things (measured 2026-11-22 with GeoGebra 5.0.721.0,
+PROJECT_LOG of that day): https://www.geogebra.org in the widget's policy
+(its program, styles, images and the applet's file all come from there,
+nothing else), AND a frame with allow-same-origin: its loader reaches into a
+blank frame of its own, which a sandbox without it forbids ("Sandbox access
+violation"). A frame's sandbox includes its parent's (the browsers' rule,
+not tried here), and the student preview's own frame is sandboxed, so this
+waits for the separate preview origin (8.2); giving the app's own origin to
+a question's code is not the way.
 """
 
 import copy
