@@ -247,7 +247,7 @@ ANSWERTEST: AlgEquiv
 BOXSIZE: 15
 FORBIDFLOAT: 1
 SHOWVALIDATION: 0
-HIDEANSWER: yes
+OPTIONS: hideanswer
 
 INPUT ans2:
 TYPE: radio
@@ -278,7 +278,7 @@ TRUESCORE: 1
 TRUEPENALTY: 0
 TRUEFEEDBACK: <p>[[lang code='it']]Corretto — la dimostrazione è ben ordinata.[[/lang]][[lang code='en']]Correct — the proof is well ordered.[[/lang]]</p>
 FALSESCORE: 0
-FALSEFEEDBACK: {@proof_assessment_display(saa, proof_steps)@}
+FALSEFEEDBACK: [[lang code='it']]{@proof_assessment_display(saa, proof_steps)@}[[/lang]][[lang code='en']]{@proof_assessment_display(saa, proof_steps)@}[[/lang]]
 
 PRT prt_ans2:
 NODE 0:
@@ -286,7 +286,7 @@ TANS: first(mcq_correct(ta2))
 TRUESCORE: 1
 TRUEPENALTY: 0
 FALSESCORE: 0
-FALSEFEEDBACK: [[if test="is(ans2=rowreduce)"]]<p>Row reduction by elementary row operations remains valid regardless of how \(m\) compares to \(n\) — that is not the step that fails.</p>[[elif test="is(ans2=rankbound)"]]<p>The bound "rank \(\le m\)" always holds — that is not the step that fails.</p>[[elif test="is(ans2=pivotdet)"]]<p>Determining the pivot variables from the chosen parameters always works once you have free variables — that is not the step that fails.</p>[[else]]<p>Incorrect.</p>[[/if]]
+FALSEFEEDBACK: [[lang code='it']][[if test="is(ans2=rowreduce)"]]<p>La riduzione per righe con operazioni elementari resta valida comunque si confrontino \(m\) e \(n\): non è questo il passaggio che non funziona.</p>[[elif test="is(ans2=rankbound)"]]<p>La limitazione "rango \(\le m\)" vale sempre: non è questo il passaggio che non funziona.</p>[[elif test="is(ans2=pivotdet)"]]<p>Determinare le variabili pivot dai parametri scelti funziona sempre, una volta che ci sono variabili libere: non è questo il passaggio che non funziona.</p>[[else]]<p>Non corretto.</p>[[/if]][[/lang]][[lang code='en']][[if test="is(ans2=rowreduce)"]]<p>Row reduction by elementary row operations remains valid regardless of how \(m\) compares to \(n\) — that is not the step that fails.</p>[[elif test="is(ans2=rankbound)"]]<p>The bound "rank \(\le m\)" always holds — that is not the step that fails.</p>[[elif test="is(ans2=pivotdet)"]]<p>Determining the pivot variables from the chosen parameters always works once you have free variables — that is not the step that fails.</p>[[else]]<p>Incorrect.</p>[[/if]][[/lang]]
 
 QTEST 1:
 DESCRIPTION: Perfect ordering, correct MCQ option

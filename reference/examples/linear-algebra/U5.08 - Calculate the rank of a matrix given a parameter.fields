@@ -272,22 +272,26 @@ halfok:if belowzero and leadones and piv3const and Tinvk then 1 else 0;
 NODE 0:
 SANS: fullok
 TANS: 1
+TRUESCORE: 1
 FALSENEXT: 1
 NODE 1:
 SANS: halfok
 TANS: 1
 TRUESCORE: 0.5
 TRUEFEEDBACK: <p>[[lang code='it']]Hai ridotto completamente l'ultimo pivot a \(1\). È una forma ridotta valida quando \(\lambda\neq{@crit@}\), ma qui manteniamo il pivot non normalizzato per rendere visibile il calo di rango in \(\lambda={@crit@}\). Metà punteggio.[[/lang]][[lang code='en']]You fully reduced the last pivot to \(1\). That is a valid reduced echelon form when \(\lambda\neq{@crit@}\), but here we keep the pivot un-normalised so that the rank drop at \(\lambda={@crit@}\) is visible. Half marks.[[/lang]]</p>
+FALSESCORE: 0
 FALSEFEEDBACK: <p>[[lang code='it']]Non è una forma a scala semplificata corretta di \(A_\lambda\). Deve essere a scala (zeri sotto i pivot), con pivot \(1,\,1,\,{@lambda-a@}\), ed equivalente per righe ad \(A_\lambda\).[[/lang]][[lang code='en']]Not a correct simplified echelon form of \(A_\lambda\). It must be in echelon form (zeros below the pivots), with pivots \(1,\,1,\,{@lambda-a@}\), and row-equivalent to \(A_\lambda\).[[/lang]]</p>
 
 PRT prt_ans_c:
 NODE 0:
 TANS: crit
+TRUESCORE: 1
 FALSENEXT: 1
 NODE 1:
 TANS: -crit
 TRUESCORE: 0
 TRUEFEEDBACK: <p>[[lang code='it']]Attenzione al segno: il determinante (e l'ultimo pivot) è \({@lambda-a@}\), che si annulla per \(\lambda={@crit@}\).[[/lang]][[lang code='en']]Watch the sign: the determinant (and the last pivot) is \({@lambda-a@}\), which vanishes at \(\lambda={@crit@}\).[[/lang]]</p>
+FALSESCORE: 0
 
 PRT prt_ans2:
 FEEDBACKVARIABLES:
@@ -304,12 +308,14 @@ ft_rcrit:if emptyp(rcc) then 2 else first(rcc);
 ft_rg:if emptyp(rgc) then 3 else first(rgc);
 NODE 0:
 TANS: ft_rcrit
+TRUESCORE: 1
 TRUEFEEDBACK: <p>[[lang code='it']]{@if is(ft_rcrit#2) then "Valutato rispetto alla forma della Parte 1 e al valore che hai indicato nella Parte 2a (credito di trascinamento)." else ""@}[[/lang]][[lang code='en']]{@if is(ft_rcrit#2) then "Marked against your Part 1 form and the value you gave in Part 2a (follow-through credit)." else ""@}[[/lang]]</p>
 FALSENEXT: 1
 NODE 1:
 TANS: ft_rg
 TRUESCORE: 0
 TRUEFEEDBACK: <p>[[lang code='it']]Questo è il rango per un valore generico di \(\lambda\). Nel valore critico l'ultimo pivot si annulla, quindi il rango cala.[[/lang]][[lang code='en']]That is the rank for a generic value of \(\lambda\). At the critical value the last pivot vanishes, so the rank drops.[[/lang]]</p>
+FALSESCORE: 0
 
 PRT prt_ans3:
 FEEDBACKVARIABLES:
@@ -324,12 +330,14 @@ ft_rcrit:if emptyp(rcc) then 2 else first(rcc);
 ft_rg:if emptyp(rgc) then 3 else first(rgc);
 NODE 0:
 TANS: ft_rg
+TRUESCORE: 1
 TRUEFEEDBACK: <p>[[lang code='it']]{@if is(ft_rg#3) then "Valutato rispetto alla forma a scala che hai dato nella Parte 1 (credito di trascinamento)." else ""@}[[/lang]][[lang code='en']]{@if is(ft_rg#3) then "Marked against the echelon form you gave in Part 1 (follow-through credit)." else ""@}[[/lang]]</p>
 FALSENEXT: 1
 NODE 1:
 TANS: ft_rcrit
 TRUESCORE: 0
 TRUEFEEDBACK: <p>[[lang code='it']]Questo è il rango nel valore critico, dove l'ultimo pivot si annulla. Per tutti gli altri \(\lambda\) il pivot è non nullo, quindi il rango è \(3\).[[/lang]][[lang code='en']]That is the rank at the critical value, where the last pivot vanishes. For all other \(\lambda\) the pivot is nonzero, so the rank is \(3\).[[/lang]]</p>
+FALSESCORE: 0
 
 PRT prt_ans4:
 NODE 0:
@@ -338,11 +346,13 @@ TANS: ta4
 PRT prt_ans5:
 NODE 0:
 TANS: ta5
+TRUESCORE: 1
 FALSENEXT: 1
 NODE 1:
 TANS: adj_A
 TRUESCORE: 0
 TRUEFEEDBACK: <p>[[lang code='it']]Questa è la matrice aggiunta (dei cofattori). L'inversa è \(\frac{1}{\det(A_\lambda)}\operatorname{adj}(A_\lambda)\): dividi ancora per \(\det(A_\lambda)={@det_A@}\).[[/lang]][[lang code='en']]That is the adjugate (cofactor) matrix. The inverse is \(\frac{1}{\det(A_\lambda)}\operatorname{adj}(A_\lambda)\): you still need to divide by \(\det(A_\lambda)={@det_A@}\).[[/lang]]</p>
+FALSESCORE: 0
 
 QTEST 1:
 DESCRIPTION: All parts correct

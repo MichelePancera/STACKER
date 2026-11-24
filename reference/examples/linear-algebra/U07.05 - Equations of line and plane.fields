@@ -68,12 +68,11 @@ spt: [coeff(ans1_s[1,1],tau,0), coeff(ans1_s[2,1],tau,0), coeff(ans1_s[3,1],tau,
 dir_ok: is(sdir # [0,0,0]) and is(ratsimp(cross3(k1l,sdir)) = [0,0,0]);
 pt_ok: is(ratsimp(cross3(spt - Pv, k1l)) = [0,0,0]);
 lsc: (if dir_ok then 1 else 0)/2 + (if pt_ok then 1 else 0)/2;
-lpen: if is(lsc=1) then 0 else 0.1;
 NODE 0:
 SANS: true
 TANS: true
 TRUESCORE: lsc
-TRUEPENALTY: lpen
+TRUEPENALTY: 0.1
 TRUEFEEDBACK: [[if test="is(lsc=1)"]][[else]]<p>[[if test="dir_ok"]][[lang code='it']]La direzione è corretta.[[/lang]][[lang code='en']]The direction is correct.[[/lang]][[else]][[lang code='it']]La direzione della tua retta non è proporzionale a quella di \(L\).[[/lang]][[lang code='en']]The direction of your line is not proportional to that of \(L\).[[/lang]][[/if]] [[if test="pt_ok"]][[lang code='it']]Il tuo punto base giace su \(L\).[[/lang]][[lang code='en']]Your base point lies on \(L\).[[/lang]][[else]][[lang code='it']]Il tuo punto base non giace su \(L\).[[/lang]][[lang code='en']]Your base point does not lie on \(L\).[[/lang]][[/if]]</p>[[/if]]
 
 PRT prt_ans1:
@@ -89,12 +88,11 @@ insub: if n2 then is(rank(addcol(sv,tv,k1,k2))=2) else false;
 containsQ: if n2 then is(subst([x=bv[1,1],y=bv[2,1],z=bv[3,1]], plane_eqn)) else false;
 allok: n2 and lin and indep and insub and containsQ;
 psc: if allok then 1 else 0;
-ppen: if allok then 0 else 0.1;
 NODE 0:
 SANS: true
 TANS: true
 TRUESCORE: psc
-TRUEPENALTY: ppen
+TRUEPENALTY: 0.1
 TRUEFEEDBACK: [[if test="allok"]][[else]]<p>[[if test="not n2"]][[lang code='it']]La tua equazione parametrica deve usare esattamente due parametri.[[/lang]][[lang code='en']]Your parametric equation should use exactly two parameters.[[/lang]] [[elif test="not lin"]][[lang code='it']]La tua espressione deve essere lineare (affine) nei due parametri.[[/lang]][[lang code='en']]Your expression must be linear (affine) in the two parameters.[[/lang]] [[elif test="not indep"]][[lang code='it']]I due vettori direzione non sono linearmente indipendenti, quindi generano una retta o un punto, non un piano.[[/lang]][[lang code='en']]The two direction vectors are not linearly independent, so they span a line or a point, not a plane.[[/lang]] [[elif test="not insub"]][[lang code='it']]I tuoi vettori direzione non generano la stessa giacitura di \(\pi\).[[/lang]][[lang code='en']]Your direction vectors do not span the same plane direction as \(\pi\).[[/lang]] [[else]][[lang code='it']]Il tuo piano non passa per \(P\) (equivalentemente, non contiene \(L\)).[[/lang]][[lang code='en']]Your plane does not pass through \(P\) (equivalently, does not contain \(L\)).[[/lang]] [[/if]]</p>[[/if]]
 
 PRT prt_ans2:
@@ -108,12 +106,14 @@ pfollow: if n2 then plane_ok(ans2, snorm, sbase) else false;
 NODE 0:
 SANS: ptrue
 TANS: true
+TRUESCORE: 1
 FALSENEXT: 1
 NODE 1:
 SANS: pfollow
 TANS: true
 TRUESCORE: 0.5
 TRUEFEEDBACK: [[lang code='it']]<p>Il tuo piano parametrico nella parte 2 non era corretto, ma questa equazione cartesiana è coerente con il piano che hai fornito — credito parziale.</p>[[/lang]][[lang code='en']]<p>Your parametric plane in part 2 was not correct, but this Cartesian equation is consistent with the plane you gave — partial credit.</p>[[/lang]]
+FALSESCORE: 0
 FALSEFEEDBACK: [[lang code='it']]<p>Non è un'equazione cartesiana corretta di \(\pi\). Il piano deve avere normale \(v_1\times v_2\) e passare per \(P\).</p>[[/lang]][[lang code='en']]<p>Not a correct Cartesian equation of \(\pi\). The plane must have normal \(v_1\times v_2\) and pass through \(P\).</p>[[/lang]]
 
 QTEST 1:
@@ -121,20 +121,20 @@ DESCRIPTION: All parts correct
 INPUT ans1_s: line
 INPUT ans1: ta1
 INPUT ans2: ta2
-EXPECT prt_ans1_s: NODE0-T
-EXPECT prt_ans1: NODE0-T
+EXPECT prt_ans1_s: NODE0-T SCORE=1
+EXPECT prt_ans1: NODE0-T SCORE=1
 EXPECT prt_ans2: NODE0-T
 
 QTEST 2:
 DESCRIPTION: Line with scaled direction (reparametrised) - full marks
 INPUT ans1_s: ev(P + tau*2*k1, simp)
-EXPECT prt_ans1_s: NODE0-T
+EXPECT prt_ans1_s: NODE0-T SCORE=1
 
 QTEST 3:
 DESCRIPTION: Plane with a different valid basis and a scaled Cartesian equation - full marks
 INPUT ans1: ev(P + t*k1 + s*(k1+k2), simp)
 INPUT ans2: ev(2*lhs(ta2), simp) = 0
-EXPECT prt_ans1: NODE0-T
+EXPECT prt_ans1: NODE0-T SCORE=1
 EXPECT prt_ans2: NODE0-T
 
 QTEST 4:

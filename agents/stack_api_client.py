@@ -60,6 +60,10 @@ from agents.syntax_hint_check import hint_problems, hinted_inputs, latex_hint_pr
 # `/test` both reporting success anyway, since neither actually reads the
 # rendered text — see PROJECT_LOG.md, "rendered-output content scan").
 _LEFTOVER_CASTEXT_PATTERN = re.compile(r"\{@|\{#")
+# Text STACK itself writes into a rendered page that looks like leftover CASText but isn't: the Parsons
+# block's script carries `{#stackjson_stringify(steps)#}` in its own error message (STACK 4.13; found
+# 2026-11-24 night, when every Parsons question failed the scan: the worked examples U09.07 and U3.08).
+_STACK_OWN_TEXT = ("{#stackjson_stringify(steps)#}",)
 
 
 def _as_dict(value) -> dict:
@@ -87,6 +91,8 @@ def _find_leftover_castext(rendered_fields: dict) -> list:
     """
     issues = []
     for field_name, text in rendered_fields.items():
+        for own in _STACK_OWN_TEXT:
+            text = (text or "").replace(own, "")
         if text and _LEFTOVER_CASTEXT_PATTERN.search(text):
             snippet = text[:200].replace("\n", " ")
             issues.append(f"Leftover unevaluated CASText found in '{field_name}': {snippet}...")

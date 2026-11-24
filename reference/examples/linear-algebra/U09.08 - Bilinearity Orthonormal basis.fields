@@ -58,7 +58,7 @@ OPTIONS: validator:validate_numeric
 
 PRT prt_ans1:
 FEEDBACKVARIABLES:
-gram: ev(transpose(ans1) . ans1, simp);
+gram: ev(radcan(transpose(ans1) . ans1), simp);
 spanV: is(rank(addcol(Vm, ans1)) = 3);
 orthonormal: is(gram = ident(3)) and spanV;
 offsum: sum(sum(if i=j then 0 else gram[i,j]^2, j, 1, 3), i, 1, 3);

@@ -74,12 +74,14 @@ par_ok: par and n_ok;
 NODE 0:
 SANS: same_plane
 TANS: true
+TRUESCORE: 1
 FALSENEXT: 1
 NODE 1:
 SANS: par_ok
 TANS: true
 TRUESCORE: 0.5
 TRUEFEEDBACK: [[lang code='it']]<p>Il tuo piano ha la direzione normale corretta (è parallelo al piano richiesto), ma non passa per \(P\). Controlla il termine noto.</p>[[/lang]][[lang code='en']]<p>Your plane has the correct normal direction (it is parallel to the required plane), but it does not pass through \(P\). Check the constant term.</p>[[/lang]]
+FALSESCORE: 0
 FALSEFEEDBACK: [[lang code='it']]<p>Non è un'equazione cartesiana corretta del piano richiesto. Il piano deve essere parallelo a \(p\) (stessa direzione normale) e passare per \(P\).</p>[[/lang]][[lang code='en']]<p>Not a correct Cartesian equation of the required plane. The plane must be parallel to \(p\) (same normal direction) and pass through \(P\).</p>[[/lang]]
 
 PRT prt_cc:

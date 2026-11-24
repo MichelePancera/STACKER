@@ -736,12 +736,16 @@ def default_expectation(branch: str, question_penalty: str) -> tuple:
     return _DEFAULT_FALSE_SCORE, question_penalty
 
 
-def _expectation_from_node(node: PrtNodeSpec, branch: str, question_penalty: str, score: Optional[str] = None) -> tuple:
+def _expectation_from_node(node: PrtNodeSpec, branch: str, question_penalty: str, score: Optional[str] = None,
+                           penalty: Optional[str] = None) -> tuple:
     """
     (score, penalty) of a qtest outcome ending on `node`'s `branch`, read off
     the node: its declared score (or 1/0 if it declares none), and the
     penalty that score incurs. `score` is an explicit SCORE= that wins over
-    the node's; the penalty follows whichever score is in effect.
+    the node's; the penalty follows whichever score is in effect, unless
+    `penalty`, an explicit PENALTY=, says it: then the node's penalty is not
+    read at all, so a variable one (`lpen`) is no error (2026-11-24 night,
+    found bringing the worked examples up to date).
     """
     declared_score = node.truescore if branch == "T" else node.falsescore
     if score is not None:
@@ -750,6 +754,8 @@ def _expectation_from_node(node: PrtNodeSpec, branch: str, question_penalty: str
         score = _format_decimal(declared_score)
     else:
         score = _DEFAULT_TRUE_SCORE if branch == "T" else _DEFAULT_FALSE_SCORE
+    if penalty is not None:
+        return score, _format_decimal(penalty)
 
     declared_penalty = node.truepenalty if branch == "T" else node.falsepenalty
     if float(score) == 1.0:
@@ -886,10 +892,7 @@ def _derive_expectation(expect: QtestExpectSpec, prt: PrtSpec, question_penalty:
             f"routes on to node {next_node}, so the tree does not end there and this note can "
             f"never be the outcome. Assert the node the tree actually ends on for this answer."
         )
-    score, penalty = _expectation_from_node(node, expect.branch, question_penalty, expect.score)
-    if expect.penalty is not None:
-        penalty = _format_decimal(expect.penalty)
-    return score, penalty
+    return _expectation_from_node(node, expect.branch, question_penalty, expect.score, expect.penalty)
 
 
 def _expected_block(

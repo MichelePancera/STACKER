@@ -98,11 +98,13 @@ FEEDBACKVARIABLES:
 ta_minors_ft: minors(ans1);   /* follow-through: the leading principal minors of the student's OWN part-(a) matrix */
 NODE 0:
 TANS: ta_minors
+TRUESCORE: 1
 FALSENEXT: 1
 NODE 1:
 TANS: ta_minors_ft
 TRUESCORE: 0.5
 TRUEFEEDBACK: [[lang code='it']]<p>I minori sono coerenti con la matrice che hai fornito nella parte (a), ma quella matrice non era corretta — metà punteggio.</p>[[/lang]][[lang code='en']]<p>These minors are consistent with the matrix you gave in part (a), but that matrix was not correct — half credit.</p>[[/lang]]
+FALSESCORE: 0
 FALSEFEEDBACK: [[lang code='it']]<p>Non sono i tre minori principali di guida corretti.</p>[[/lang]][[lang code='en']]<p>Not the correct three leading principal minors.</p>[[/lang]]
 
 PRT prt_ortho:
@@ -115,12 +117,14 @@ check_ft: [bform_ft(ansv1,ansv1), bform_ft(ansv2,ansv2), bform_ft(ansv1,ansv2), 
 NODE 0:
 SANS: check_true
 TANS: target_on
+TRUESCORE: 1
 FALSENEXT: 1
 NODE 1:
 SANS: check_ft
 TANS: target_on
 TRUESCORE: 0.5
 TRUEFEEDBACK: [[lang code='it']]<p>\(\{w_1,w_2\}\) è coerente, come base ortonormale di \(U\), con la matrice che hai fornito nella parte (a), ma quella matrice non era corretta — metà punteggio.</p>[[/lang]][[lang code='en']]<p>\(\{w_1,w_2\}\) is consistent, as an orthonormal basis of \(U\), with the matrix you gave in part (a), but that matrix was not correct — half credit.</p>[[/lang]]
+FALSESCORE: 0
 FALSEFEEDBACK: [[lang code='it']]<p>\(\{w_1,w_2\}\) non è una base \(g\)-ortonormale di \(U\): controlla che entrambi i vettori appartengano a \(U\), abbiano norma \(1\) e siano ortogonali fra loro.</p>[[/lang]][[lang code='en']]<p>\(\{w_1,w_2\}\) is not a \(g\)-orthonormal basis of \(U\): check that both vectors lie in \(U\), have norm \(1\), and are orthogonal to each other.</p>[[/lang]]
 
 PRT prt_ans2:
@@ -128,6 +132,7 @@ FEEDBACKVARIABLES:
 proj_ft: bform(e3,ansv1)*ansv1 + bform(e3,ansv2)*ansv2;   /* follow-through: the projection formula applied to the student's OWN part-(c) basis */
 NODE 0:
 TANS: ta2
+TRUESCORE: 1
 FALSENEXT: 1
 NODE 1:
 TANS: e3o
@@ -138,6 +143,7 @@ NODE 2:
 TANS: proj_ft
 TRUESCORE: 0.5
 TRUEFEEDBACK: [[lang code='it']]<p>La tua proiezione è coerente con la base che hai fornito nella parte (c), ma quella base non era \(g\)-ortonormale — metà punteggio.</p>[[/lang]][[lang code='en']]<p>Your projection is consistent with the basis you gave in part (c), but that basis was not \(g\)-orthonormal — half credit.</p>[[/lang]]
+FALSESCORE: 0
 FALSEFEEDBACK: [[lang code='it']]<p>Non è la proiezione ortogonale corretta di \(e_3\) su \(U\).</p>[[/lang]][[lang code='en']]<p>Not the correct orthogonal projection of \(e_3\) onto \(U\).</p>[[/lang]]
 
 QTEST 1:

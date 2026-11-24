@@ -144,12 +144,11 @@ spt: [coeff(ans1[1,1],t,0), coeff(ans1[2,1],t,0), coeff(ans1[3,1],t,0)];
 dir_ok: is(sdir # [0,0,0]) and is(ratsimp(cross3(vl,sdir)) = [0,0,0]);
 pt_ok: is(ratsimp(cross3(spt - Pl, vl)) = [0,0,0]);
 lsc: (if dir_ok then 1 else 0)/2 + (if pt_ok then 1 else 0)/2;
-lpen: if is(lsc=1) then 0 else 0.1;
 NODE 0:
 SANS: true
 TANS: true
 TRUESCORE: lsc
-TRUEPENALTY: lpen
+TRUEPENALTY: 0.1
 TRUEFEEDBACK: [[if test="is(lsc=1)"]][[else]]<p>[[if test="dir_ok"]][[lang code='it']]La direzione della tua retta è corretta.[[/lang]][[lang code='en']]The direction of your line is correct.[[/lang]][[else]][[lang code='it']]Il vettore direzione della tua retta non è proporzionale a \(v\).[[/lang]][[lang code='en']]The direction vector of your line is not proportional to \(v\).[[/lang]][[/if]] [[if test="pt_ok"]][[lang code='it']]Il tuo punto base giace su \(r\).[[/lang]][[lang code='en']]Your base point lies on \(r\).[[/lang]][[else]][[lang code='it']]Il tuo punto base non giace su \(r\).[[/lang]][[lang code='en']]Your base point does not lie on \(r\).[[/lang]][[/if]]</p>[[/if]]
 
 PRT prt_ans2:
@@ -159,12 +158,11 @@ spt: [coeff(ans2[1,1],t,0), coeff(ans2[2,1],t,0), coeff(ans2[3,1],t,0)];
 dir_ok: is(sdir # [0,0,0]) and is(ratsimp(cross3(vpl,sdir)) = [0,0,0]);
 pt_ok: is(ratsimp(cross3(spt - Ppl, vpl)) = [0,0,0]);
 lsc: (if dir_ok then 1 else 0)/2 + (if pt_ok then 1 else 0)/2;
-lpen: if is(lsc=1) then 0 else 0.1;
 NODE 0:
 SANS: true
 TANS: true
 TRUESCORE: lsc
-TRUEPENALTY: lpen
+TRUEPENALTY: 0.1
 TRUEFEEDBACK: [[if test="is(lsc=1)"]][[else]]<p>[[if test="dir_ok"]][[lang code='it']]La direzione della tua retta è corretta.[[/lang]][[lang code='en']]The direction of your line is correct.[[/lang]][[else]][[lang code='it']]Il vettore direzione della tua retta non è proporzionale a \(v'\).[[/lang]][[lang code='en']]The direction vector of your line is not proportional to \(v'\).[[/lang]][[/if]] [[if test="pt_ok"]][[lang code='it']]Il tuo punto base giace su \(r'\).[[/lang]][[lang code='en']]Your base point lies on \(r'\).[[/lang]][[else]][[lang code='it']]Il tuo punto base non giace su \(r'\).[[/lang]][[lang code='en']]Your base point does not lie on \(r'\).[[/lang]][[/if]]</p>[[/if]]
 
 PRT prt_ans3:
@@ -217,8 +215,8 @@ INPUT ans5: ta5
 INPUT ans6: ta6
 INPUT ans7: eq_pi
 INPUT ans8: eq_pip
-EXPECT prt_ans1: NODE0-T
-EXPECT prt_ans2: NODE0-T
+EXPECT prt_ans1: NODE0-T SCORE=1
+EXPECT prt_ans2: NODE0-T SCORE=1
 EXPECT prt_ans3: NODE0-T
 EXPECT prt_ans4: NODE0-T
 EXPECT prt_ans5: NODE0-T
@@ -249,8 +247,8 @@ QTEST 5:
 DESCRIPTION: Part (a): same line r via a different base point (P+v) and scaled direction (2v) - now full marks
 INPUT ans1: ev((P + v) + t*2*v, simp)
 INPUT ans2: ev((Pp - vp) + t*3*vp, simp)
-EXPECT prt_ans1: NODE0-T
-EXPECT prt_ans2: NODE0-T
+EXPECT prt_ans1: NODE0-T SCORE=1
+EXPECT prt_ans2: NODE0-T SCORE=1
 
 QTEST 6:
 DESCRIPTION: Part (a): correct direction but base point off the line r (offset by the normal) - half credit

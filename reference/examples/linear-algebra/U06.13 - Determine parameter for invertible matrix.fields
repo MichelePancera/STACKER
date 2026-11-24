@@ -120,11 +120,13 @@ FEEDBACKVARIABLES:
 s_sols: setify(map(rhs, solve(ans1, lambda)));
 NODE 0:
 TANS: ta2
+TRUESCORE: 1
 FALSENEXT: 1
 NODE 1:
 TANS: s_sols
 TRUESCORE: 0.5
 TRUEFEEDBACK: <p>[[lang code='it']]Hai trovato correttamente le radici del tuo determinante, ma il determinante della parte (a) non era corretto.[[/lang]][[lang code='en']]You correctly found the roots of your own determinant, but the determinant in part (a) was not correct.[[/lang]]</p>
+FALSESCORE: 0
 
 PRT prt_choices:
 FEEDBACKVARIABLES:
@@ -133,12 +135,14 @@ s_choices: [["Q", is(scls>=1), "Q"], ["R", is(scls>=2), "R"], ["C", is(scls=3), 
 NODE 0:
 SANS: ans_choices
 TANS: mcq_correct(ta_choices)
+TRUESCORE: 1
 FALSENEXT: 1
 NODE 1:
 SANS: ans_choices
 TANS: mcq_correct(s_choices)
 TRUESCORE: 0.5
 TRUEFEEDBACK: <p>[[lang code='it']]Il tuo insieme di valori di non invertibilità era errato, ma hai classificato correttamente i campi per l'insieme che hai fornito.[[/lang]][[lang code='en']]Your set of non-invertibility values was incorrect, but you classified the fields correctly for the set you gave.[[/lang]]</p>
+FALSESCORE: 0
 
 PRT prt_ans4:
 NODE 0:

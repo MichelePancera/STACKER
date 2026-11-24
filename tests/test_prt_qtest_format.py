@@ -501,6 +501,15 @@ def test_an_explicit_override_still_beats_the_derived_expectation():
     assert "<expectedpenalty>0.3000000</expectedpenalty>" in qtest_xml
 
 
+def test_an_explicit_penalty_beats_a_variable_one_on_the_node():
+    """2026-11-24 night (the worked examples' `lpen`): the node's penalty was read, and refused as not a
+    number, before the EXPECT's own PENALTY= could say it."""
+    prt = "PRT prt_ans1:\nNODE 0:\nTANS: ta1\nTRUESCORE: 1\nFALSESCORE: 0\nFALSEPENALTY: lpen"
+    _, qtest_xml = expand_prt_qtest_spec(prt, "QTEST 1:\nINPUT ans1: ta1+1\nEXPECT prt_ans1: NODE0-F PENALTY=0.1")
+    assert "<expectedscore>0.0000000</expectedscore>" in qtest_xml
+    assert "<expectedpenalty>0.1000000</expectedpenalty>" in qtest_xml
+
+
 def test_an_expect_on_a_branch_that_routes_onward_is_rejected():
     """Node 0's F branch continues to node 1, so the tree never ends at NODE0-F — that note can never be the outcome."""
     with pytest.raises(ValueError, match="routes on to node 1"):

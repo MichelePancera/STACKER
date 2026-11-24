@@ -901,3 +901,13 @@ def test_placeholder_text_a_student_would_read_fails_before_any_call():
     client = StackApiClient()
     result = client.check_question('<quiz>' + question("<p>FIXME</p>") + '</quiz>')
     assert not result.passed and "FIXME" in result.messages[0]
+
+
+def test_stack_s_own_parsons_script_is_not_leftover_castext():
+    """2026-11-24 night: STACK 4.13's Parsons script holds `{#stackjson_stringify(steps)#}` in its own error
+    message, and the scan of the drawn frames failed every Parsons question on it. A real leftover still fails."""
+    from agents.stack_api_client import _find_leftover_castext
+    script = ('<script>if (id === false) {stack_js.display_error("The contents of a Parson\'s block must be a '
+              'either a JSON of the form {#stackjson_stringify(steps)#}, where steps ...");}</script>')
+    assert _find_leftover_castext({"block 1 drawn in its own frame": script}) == []
+    assert _find_leftover_castext({"block 1 drawn in its own frame": script + "<p>{@a@}</p>"})

@@ -551,10 +551,13 @@ NODE 0:
 SANS: r_indep
 TANS: 2
 TRUENEXT: 1
+FALSESCORE: 0
 FALSEFEEDBACK: [[lang code='it']]<p>I tuoi due vettori non sono linearmente indipendenti, quindi non formano una base di \(U+W\).</p>[[/lang]][[lang code='en']]<p>Your two vectors are not linearly independent, so they cannot form a basis of \(U+W\).</p>[[/lang]]
 NODE 1:
 SANS: r_span
 TANS: 2
+TRUESCORE: 1
+FALSESCORE: 0
 FALSEFEEDBACK: [[lang code='it']]<p>I tuoi vettori sono indipendenti ma non generano \(U+W\).</p>[[/lang]][[lang code='en']]<p>Your vectors are independent but do not span \(U+W\).</p>[[/lang]]
 
 PRT prt_3b:
@@ -570,12 +573,14 @@ student_direct_ans: if is(rank(sm) = 2) then 0 else 1;
 NODE 0:
 SANS: ans_3c
 TANS: first(mcq_correct(ans_sum_direct_b))
+TRUESCORE: 1
 FALSENEXT: 1
 NODE 1:
 SANS: ans_3c
 TANS: student_direct_ans
 TRUESCORE: 0.5
 TRUEFEEDBACK: [[lang code='it']]<p>La tua conclusione è coerente con i vettori che hai fornito, che però non sono una base corretta di \(U+W\). Metà punteggio.</p>[[/lang]][[lang code='en']]<p>Your conclusion is consistent with the sum vectors you gave, but those were not a correct basis of \(U+W\). Half credit.</p>[[/lang]]
+FALSESCORE: 0
 
 QTEST 1:
 DESCRIPTION: All parts correct

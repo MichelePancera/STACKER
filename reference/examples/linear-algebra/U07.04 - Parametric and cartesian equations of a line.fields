@@ -12,7 +12,7 @@ QUESTIONTEXT:
 
 QUESTIONVARIABLES:
 cross3(p,q) := [p[2]*q[3]-p[3]*q[2], p[3]*q[1]-p[1]*q[3], p[1]*q[2]-p[2]*q[1]];
-M: matrix([1,0,0],[rand(7)-3,1,0],[rand(7)-3,rand([-1,1]),1]) . matrix([1,rand(7)-3,rand([-1,1])],[0,1,rand([-1,1])],[0,0,1]);
+M: matrix([1,0,0],[rand_with_prohib(-3,3,[0]),1,0],[rand(7)-3,rand([-1,1]),1]) . matrix([1,rand(7)-3,rand([-1,1])],[0,1,rand([-1,1])],[0,0,1]);
 k1: col(M,1);
 P: rand(matrix([4],[4],[4])) - matrix([1],[1],[1]);
 Q: P - k1;
@@ -90,12 +90,11 @@ spt: [coeff(ans1[1,1],tau,0), coeff(ans1[2,1],tau,0), coeff(ans1[3,1],tau,0)];
 dir_ok: is(sdir # [0,0,0]) and is(ratsimp(cross3(uu,sdir)) = [0,0,0]);
 pt_ok: is(ratsimp(cross3(spt - Pv, uu)) = [0,0,0]);
 psc: (if dir_ok then 1 else 0)/2 + (if pt_ok then 1 else 0)/2;
-ppen: if is(psc=1) then 0 else 0.1;
 NODE 0:
 SANS: true
 TANS: true
 TRUESCORE: psc
-TRUEPENALTY: ppen
+TRUEPENALTY: 0.1
 TRUEFEEDBACK: [[if test="is(psc=1)"]][[else]]<p>[[if test="dir_ok"]][[lang code='it']]La direzione della tua retta è corretta.[[/lang]][[lang code='en']]The direction of your line is correct.[[/lang]][[else]][[lang code='it']]Il vettore direzione della tua retta non è proporzionale a \(P-Q_a\).[[/lang]][[lang code='en']]The direction vector of your line is not proportional to \(P-Q_a\).[[/lang]][[/if]] [[if test="pt_ok"]][[lang code='it']]Il tuo punto base giace sulla retta.[[/lang]][[lang code='en']]Your base point lies on the line.[[/lang]][[else]][[lang code='it']]Il tuo punto base non giace su \(R_a\).[[/lang]][[lang code='en']]Your base point does not lie on \(R_a\).[[/lang]][[/if]]</p>[[/if]]
 
 PRT prt_ans2:
@@ -121,12 +120,14 @@ own_par: errcatch(is(ratsimp(subst(a=ans3, sdir) . [nx,ny,nz]) = 0));
 own_ok: if emptyp(own_par) then false else first(own_par);
 NODE 0:
 TANS: ta3
+TRUESCORE: 1
 FALSENEXT: 1
 NODE 1:
 SANS: own_ok
 TANS: true
 TRUESCORE: 0.5
 TRUEFEEDBACK: [[lang code='it']]<p>Il tuo valore di \(a\) rende parallela a \(S\) la retta che hai scritto nella parte (i), ma quella direzione non era corretta — credito parziale.</p>[[/lang]][[lang code='en']]<p>Your value of \(a\) does make the line you wrote in part (i) parallel to \(S\), but that direction was not correct — partial credit.</p>[[/lang]]
+FALSESCORE: 0
 
 PRT prt_cc:
 NODE 0:
@@ -140,7 +141,7 @@ INPUT ans1: ta1
 INPUT ans2: ta2
 INPUT ans3: ta3
 INPUT ans_cc: cc_ans
-EXPECT prt_ans1: NODE0-T
+EXPECT prt_ans1: NODE0-T SCORE=1
 EXPECT prt_ans2: NODE0-T
 EXPECT prt_ans3: NODE0-T
 EXPECT prt_cc: NODE0-T
@@ -153,7 +154,7 @@ EXPECT prt_cc: NODE0-F
 QTEST 3:
 DESCRIPTION: Same line, different base point (Q_a) - accepted at full marks
 INPUT ans1: ev(Q_a + tau*u, simp)
-EXPECT prt_ans1: NODE0-T
+EXPECT prt_ans1: NODE0-T SCORE=1
 
 QTEST 4:
 DESCRIPTION: Correct direction but base point off the line - half credit

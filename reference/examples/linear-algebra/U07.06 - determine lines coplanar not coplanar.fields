@@ -134,11 +134,13 @@ s_cop: is(determinant(matrix(svr,svs,sQ-sP)) = 0);
 s_cop_val: if s_cop then cop_yes else cop_no;
 NODE 0:
 TANS: ta5
+TRUESCORE: 1
 FALSENEXT: 1
 NODE 1:
 TANS: s_cop_val
 TRUESCORE: 0.5
 TRUEFEEDBACK: [[lang code='it']]<p>La tua conclusione sulla complanarità è coerente con i vettori che hai fornito, ma quei vettori non erano corretti — credito parziale.</p>[[/lang]][[lang code='en']]<p>Your coplanarity conclusion is consistent with the vectors you gave, but those vectors were not correct — partial credit.</p>[[/lang]]
+FALSESCORE: 0
 
 PRT prt_ans6:
 FEEDBACKVARIABLES:
@@ -148,11 +150,13 @@ s_par: is(cross3(svr,svs) = [0,0,0]);
 s_par_val: if s_par then par_yes else par_no;
 NODE 0:
 TANS: ta6
+TRUESCORE: 1
 FALSENEXT: 1
 NODE 1:
 TANS: s_par_val
 TRUESCORE: 0.5
 TRUEFEEDBACK: [[lang code='it']]<p>La tua conclusione parallele/non parallele è coerente con i vettori direzione che hai fornito, ma quelli non erano corretti — credito parziale.</p>[[/lang]][[lang code='en']]<p>Your parallel/not-parallel conclusion is consistent with the direction vectors you gave, but those were not correct — partial credit.</p>[[/lang]]
+FALSESCORE: 0
 
 PRT prt_ans7:
 FEEDBACKVARIABLES:
@@ -165,11 +169,13 @@ s_cop: is(determinant(matrix(svr,svs,sQ-sP)) = 0);
 s_int_val: if (s_cop and not s_par) then int_yes else int_no;
 NODE 0:
 TANS: ta7
+TRUESCORE: 1
 FALSENEXT: 1
 NODE 1:
 TANS: s_int_val
 TRUESCORE: 0.5
 TRUEFEEDBACK: [[lang code='it']]<p>La tua conclusione sull'intersezione è coerente con i dati che hai fornito, ma quei dati non erano corretti — credito parziale.</p>[[/lang]][[lang code='en']]<p>Your intersection conclusion is consistent with the data you gave, but that data was not correct — partial credit.</p>[[/lang]]
+FALSESCORE: 0
 
 QTEST 1:
 DESCRIPTION: All parts correct

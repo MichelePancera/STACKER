@@ -72,7 +72,7 @@ ANSWERTEST: AlgEquiv
 BOXSIZE: 15
 FORBIDFLOAT: 1
 SHOWVALIDATION: 0
-HIDEANSWER: yes
+OPTIONS: hideanswer
 
 INPUT ans_b1:
 TYPE: matrix
@@ -129,7 +129,7 @@ sa: parsons_decode(ans1);
 NODE 0:
 SANS: pd
 TANS: 0
-FALSEFEEDBACK: {@proof_assessment_display(saa, proof_steps)@}
+FALSEFEEDBACK: [[lang code='it']]{@proof_assessment_display(saa, proof_steps)@}[[/lang]][[lang code='en']]{@proof_assessment_display(saa, proof_steps)@}[[/lang]]
 
 PRT prt_b:
 FEEDBACKVARIABLES:
@@ -141,12 +141,14 @@ is_orth: is(offsum = 0) and is(diagprod # 0);
 NODE 0:
 SANS: sp_mat
 TANS: ident(4)
+TRUESCORE: 1
 FALSENEXT: 1
 NODE 1:
 SANS: is_orth
 TANS: true
 TRUESCORE: 0.5
 TRUEFEEDBACK: [[lang code='it']]<p>La tua base è ortogonale ma non normalizzata (ogni matrice dovrebbe avere norma \(1\)).</p>[[/lang]][[lang code='en']]<p>Your basis is orthogonal but not normalised (each matrix should have norm \(1\)).</p>[[/lang]]
+FALSESCORE: 0
 FALSEFEEDBACK: [[lang code='it']]<p>Queste quattro matrici non sono una base ortonormale: la loro matrice di Gram non è l'identità.</p>[[/lang]][[lang code='en']]<p>These four matrices are not an orthonormal basis: their Gram matrix is not the identity.</p>[[/lang]]
 
 PRT prt_ans2:

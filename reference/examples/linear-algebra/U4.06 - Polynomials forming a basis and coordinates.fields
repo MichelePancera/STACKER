@@ -235,7 +235,6 @@ basis_opts: random_permutation([
 ta_basis_val: first(mcq_correct(basis_opts));
 
 GENERALFEEDBACK:
-/* GF */
 <h2>
 [[lang code='it']]Svolgimento[[/lang]]
 [[lang code='en']]Worked solution[[/lang]]
@@ -529,34 +528,31 @@ TANS: ta_basis_val
 PRT prtA:
 FEEDBACKVARIABLES:
 scA: (if is(ratsimp(ans2 - ta2) = 0) then 0.3 else 0) + (if is(ratsimp(ans3 - ta2) = 0) then 0.3 else 0) + (if is(ratsimp(ans4 - ta2) = 0) then 0.4 else 0);
-ppenA: if is(scA = 1) then 0 else 0.1;
 NODE 0:
 SANS: true
 TANS: true
 TRUESCORE: scA
-TRUEPENALTY: ppenA
+TRUEPENALTY: 0.1
 TRUEFEEDBACK: [[if test="is(scA=1)"]][[else]]<p>[[lang code='it']]Ricorda che l'indipendenza lineare significa che l'unica soluzione di \(aP_1+bP_2+cP_3=0\) è \(a=b=c=0\).[[/lang]][[lang code='en']]Recall that linear independence means the only solution of \(aP_1+bP_2+cP_3=0\) is \(a=b=c=0\).[[/lang]]</p>[[/if]]
 
 PRT prtB:
 FEEDBACKVARIABLES:
 scB: (if is(ratsimp(ans6 - 3) = 0) then 0.5 else 0) + (if is(ratsimp(ans7 - 3) = 0) then 0.5 else 0);
-ppenB: if is(scB = 1) then 0 else 0.1;
 NODE 0:
 SANS: true
 TANS: true
 TRUESCORE: scB
-TRUEPENALTY: ppenB
+TRUEPENALTY: 0.1
 TRUEFEEDBACK: [[if test="is(scB=1)"]][[else]]<p>[[lang code='it']]\(\dim \mathcal{B} = \dim \mathbb{R}[t]_2 = 3\).[[/lang]][[lang code='en']]\(\dim \mathcal{B} = \dim \mathbb{R}[t]_2 = 3\).[[/lang]]</p>[[/if]]
 
 PRT prtC:
 FEEDBACKVARIABLES:
 scC: ((if is(ratsimp(ans8 - val_a) = 0) then 1 else 0) + (if is(ratsimp(ans9 - val_b) = 0) then 1 else 0) + (if is(ratsimp(ans10 - val_c) = 0) then 1 else 0))/3;
-ppenC: if is(scC = 1) then 0 else 0.1;
 NODE 0:
 SANS: true
 TANS: true
 TRUESCORE: scC
-TRUEPENALTY: ppenC
+TRUEPENALTY: 0.1
 TRUEFEEDBACK: [[if test="is(scC=1)"]][[else]]<p>[[lang code='it']]Risolvi \(aP_1+bP_2+cP_3=Q\) per \(a,b,c\); le coordinate corrette sono \((a,b,c)=({@val_a@},{@val_b@},{@val_c@})\).[[/lang]][[lang code='en']]Solve \(aP_1+bP_2+cP_3=Q\) for \(a,b,c\); the correct coordinates are \((a,b,c)=({@val_a@},{@val_b@},{@val_c@})\).[[/lang]]</p>[[/if]]
 
 QTEST 1:
@@ -577,9 +573,9 @@ EXPECT prt1: NODE0-T
 EXPECT prt_sys: NODE0-T
 EXPECT prt5: NODE0-T
 EXPECT prtBasis: NODE0-T
-EXPECT prtA: NODE0-T
-EXPECT prtB: NODE0-T
-EXPECT prtC: NODE0-T
+EXPECT prtA: NODE0-T SCORE=1
+EXPECT prtB: NODE0-T SCORE=1
+EXPECT prtC: NODE0-T SCORE=1
 
 QTEST 2:
 DESCRIPTION: Independence part - one of a,b,c wrong (partial credit)
