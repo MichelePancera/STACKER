@@ -22,6 +22,60 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-24 — Ben Davies's kit and ours, side by side: nine runs on the same four questions
+
+**Why.** Michele's priorities for the week (2026-11-23): Ben Davies's STACK Authoring Toolkit as an instance inside STACKER, and both systems shareable as skills and tools. Before building anything, both ran on the same input, on the same models, to see what each does better: to improve ours, and to know how to include his. One run per setting (n=1), in a setup chosen by us, not by Ben.
+
+**How.**
+- **The input:** four questions of our held-out set (B67, B74, B75, B76: matrix product; sum and difference; AB and BA; M = kA − B then MC, with follow-through). For Ben's kit, written as a short textbook section, which is what his kit takes.
+- **Ben's kit:** `main` at 5c5a422, one clean clone per run outside this repo, run headless with `claude -p "/develop-section ..."` on a Claude subscription, every role on the run's model, the plan counted as approved, no Moodle (it stopped before `test-question.sh` and publishing, as its own `run-role.sh` does). His shell tools ran on Windows in Git Bash against our STACK-API (`tools/stackapi/.env`: STACK_VERSION=2026062900; `MSYS_NO_PATHCONV` unset).
+- **Two traps in that setup, found on the way.** Claude Code 2.1.214 runs `opus` as Opus 4.8 and refuses Opus 5.5 (2.1.280 or later needed; updated to 2.1.331). And the advisor in the person's own settings reaches a headless run: `--disallowedTools advisor` doesn't stop it, only `--settings '{"advisorModel":"off"}'` does. The first two runs of his kit had a Fable 5 advisor; the three clean ones had none.
+- **Ours:** `tools/planner_bench.py --planner ours --build --build-pipeline standard --review`, every agent on the run's model, a simulated teacher answering the Planner, one build round and one review (a second round is not run).
+- **The same checks on every output:** Ben's `api-check` (one seed per call; his questions on their own 8–10 deployed seeds with their `[[todo]]` blocks stripped, ours on his 5 default seeds), `render-sweep`, our `stackcheck`, a count of the tests and nodes, one pair read by hand, and our two blind students on his questions.
+
+**Measured** (tokens without the simulated teacher; Ben's dollars are the API price of what a subscription paid for).
+
+| Model | | Time | Tokens | $ | Tests pass on every seed |
+|---|---|---|---|---|---|
+| Opus 5.5 | ours | 12 min | 1.0 M | 3.18 | 4 of 4 |
+| | Ben | 32 min | 13.9 M | 9.58 | 4 of 4, 10 seeds |
+| Sonnet 5.5 | ours | 9 min | 1.0 M | 1.17 | 4 of 4 |
+| | Ben | 25 min | 11.9 M | 3.57 | 4 of 4, 10 seeds |
+| Haiku 5.5 | ours | 12 min | 1.1 M | 0.13 | 3 of 4 (B76 fails) |
+| | Ben | 34 min | 19.9 M | 1.71 | 4 of 4, 8 seeds (review asked for a revision, not checked again) |
+| App defaults | ours | 10 min | 1.1 M | 1.05 | 3 of 4 (B76 fails) |
+| Opus 4.8 + Fable advisor | Ben | 37 min | 9.6 M | 17.89 | 4 of 4, 8 seeds |
+| Sonnet + Fable advisor | Ben | 39 min | 18.1 M | 18.29 | 4 of 4, 10 seeds |
+
+| For 4 questions | Diagnostic nodes | Qtests | Full-route tests | Invalid-input tests | Deployed seeds |
+|---|---|---|---|---|---|
+| Ben (Opus 5.5 / Sonnet / Haiku) | 13 / 13 / 13 | 25 / 26 / 33 | 17 / 18 / 19 | 3 / 4 / 6 | 10 / 10 / 8 each |
+| Ours (Opus 5.5 / Sonnet / Haiku / defaults) | 13 / 14 / 11 / 13 | 27 / 19 / 20 / 19 | 0 | 0 / 1 / 0 / 0 | none |
+
+**What it says.**
+- **Ben's test discipline holds on every model, Haiku included,** so it comes from his kit (instructions, tools, the plan as a full spec), not from the model: every question gets deployed seeds, tests that assert the whole route through the tree, and invalid-input tests; ours none.
+- **The pedagogy is even:** 11–14 diagnostic nodes in every run, on both sides.
+- **His kit uses 10–20× our tokens and 2.5–4× our time;** a weaker model uses more (Haiku 19.9 M). In dollars, ~3× ours on Opus and Sonnet, ~13× on Haiku.
+- **Our students find things in his questions:** 3 on Opus (BA not diagnosed; a true MC after a wrong M scored 1 with every cell marked red), 0 on Sonnet, 7 on Haiku (BA and the transpose not diagnosed, feedback giving away entries, a worked solution with its multiplication signs lost, a short matrix row with no feedback). So his kit gains from our tools, and ours from his discipline.
+- **Our follow-through question (B76) is our weak spot:** its qtest failed on every seed with the defaults and with Haiku, and passed with Sonnet and Opus. Ben's plan makes the follow-through test mandatory.
+- **The advisor:** no clear effect (fewer tokens with it on Opus, more on Sonnet; n=1).
+
+**Found on the way, fixed the same day: our multi-seed check saw one variant.** A /test request with several deployed seeds generates only the first seed's variant and runs every seed's tests on it. Checked on the local STACK-API: a qtest that passes alone on seeds 22, 25, 26 and 35 of 1–40 passes on none when the 40 go in one request. Ben's `api_check.py` already sends one seed per call for this reason. Since 2026-10-12 our check tests 10 seeds of a randomised question without deployed seeds, so for every input but a matrix (fixed alone on 2026-11-03) it was seeing one or two variants. Now `agents/stack_api_client.py` sends one seed per call, always, four calls at a time, with a regression test. Other options: keeping groups for speed (the verdict would stay wrong); only splitting when the API is older than a fixed version (no version is known to fix it).
+
+**Decided by Michele the same day,** for the plan in the shared doc (Piano: Ben Davies e STACKER):
+- **STACKER only,** not stack-anastom, for now.
+- **Two ways to use STACKER:** the app on any API, and STACKER as skills plus MCP tools in the person's own CLI, with the conductor still our code.
+- **Moodle becomes optional:** a local Moodle in Docker for tests, or the person's own Moodle.
+- **Display checks per seed, invalid-input tests and the fixed-values check:** yes.
+- **The adversarial student on another model family:** yes, after measuring two or three.
+- **A tier per role instead of a model:** no.
+- **The enricher becomes a step of the Planner's review,** not a new agent.
+- **Tests for named mistakes and follow-through computed by code from the plan,** while the rest stays observe-then-confirm ("fai come ti sembra corretto e meglio").
+- **Follow-through is the teacher's option,** with our default: a later answer consistent with the student's earlier ones scores full marks.
+- **Claude writes the prompt lines,** as long as they are minimal.
+
+**Other options considered.** Running Ben's kit interactively, with Michele approving the plan: closer to real use, but 30–40 minutes at the keyboard per run, for a cost that barely changes. Installing Moodle in Docker for his final gate: 12 GB, and not needed to compare cost or the STACK-API checks.
+
 ## 2026-11-22 — GeoGebra, measured: what the agents now know, and why the preview still can't show it
 
 **Why.** While preparing his second STACK lesson (GeoGebra), Michele asked what GeoGebra adds over JSXGraph. A day of tests in a browser, with real clicks, against the local STACK-API (2026062900) followed. The tests used `ui/interactive_preview.py`, not Moodle. Then he asked that "STACKER and the agents know what we found today" and that GeoGebra work in STACKER.

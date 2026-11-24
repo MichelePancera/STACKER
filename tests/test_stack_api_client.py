@@ -559,9 +559,11 @@ def test_failure_that_passes_alone_counts_as_passed_silently(monkeypatch):
 
     assert result.passed is True
     assert result.messages == ["All checks passed."]
-    # The re-run held only test case 1, on only the seed it failed on.
-    rerun = sent[1]
-    assert rerun.count("<qtest>") == 1 and "<testcase>1</testcase>" in rerun
+    # The re-run held only test case 1, on only the seed it failed on (the full run is one call per seed).
+    reruns = [body for body in sent if body.count("<qtest>") == 1]
+    assert len(reruns) == 1
+    rerun = reruns[0]
+    assert "<testcase>1</testcase>" in rerun
     assert "<deployedseed>22</deployedseed>" in rerun
     assert "<deployedseed>11</deployedseed>" not in rerun
 
@@ -626,6 +628,8 @@ def test_a_stack_api_that_is_not_running_is_told_apart_and_looked_at_once_in_a_w
 import re  # noqa: E402
 import threading  # noqa: E402
 
+import pytest  # noqa: E402
+
 from agents import stack_api_client  # noqa: E402
 
 
@@ -654,15 +658,15 @@ def _recording_test_server(monkeypatch, reply_for=None):
     return calls
 
 
-def test_a_small_question_is_tested_in_one_call(monkeypatch):
+def test_a_question_with_one_seed_is_tested_in_one_call(monkeypatch):
     calls = _recording_test_server(monkeypatch)
-    data, error = StackApiClient(base_url="http://fake").test(_question(["1", "2"], 5))
+    data, error = StackApiClient(base_url="http://fake").test(_question(["1"], 5))
     assert error is None
     assert len(calls) == 1
-    assert set(data["results"]) == {"1", "2"}
+    assert set(data["results"]) == {"1"}
 
 
-def test_a_long_question_is_tested_in_groups_of_seeds_and_the_replies_merged(monkeypatch):
+def test_a_long_question_is_tested_one_seed_per_call_and_the_replies_merged(monkeypatch):
     """U4.10's shape: 240 checks took 55 s locally, past this client's 30 s and IDEMS's 60 s cut-off."""
     seeds = [str(s) for s in range(101, 125)]          # 24 seeds x 10 cases = 240 checks
     calls = _recording_test_server(monkeypatch)
@@ -670,28 +674,29 @@ def test_a_long_question_is_tested_in_groups_of_seeds_and_the_replies_merged(mon
     data, error = StackApiClient(base_url="http://fake").test(_question(seeds, 10))
 
     assert error is None
-    assert len(calls) == 12                             # 2 seeds (20 checks) per call
+    assert len(calls) == 24                             # one seed per call
     assert sorted(s for call in calls for s in call["seeds"]) == seeds   # every seed once
     assert all(len(call["cases"]) == 10 for call in calls)               # every case on each seed
-    assert all(len(call["seeds"]) * 10 <= stack_api_client.MAX_CHECKS_PER_CALL for call in calls)
     assert all(call["timeout"] >= stack_api_client.TEST_TIMEOUT_SECONDS for call in calls)
     assert sorted(data["results"]) == seeds
     assert data["isupgradeerror"] is False
 
 
-def test_a_question_with_a_matrix_input_is_tested_one_seed_per_call(monkeypatch):
-    """B74, 2026-11-03: the grid of the first seed in a call stayed for the others; 2x2 variants read as invalid."""
+@pytest.mark.parametrize("input_type", ["matrix", "algebraic", "numerical"])
+def test_several_seeds_are_never_sent_in_one_call(monkeypatch, input_type):
+    """
+    Regression, 2026-11-24: a /test request with several seeds tests only the first seed's variant (for
+    every input type; on 2026-11-03 it had been seen, and fixed, for matrix inputs only).
+    """
     calls = _recording_test_server(monkeypatch)
-    matrix = _question(["1", "2", "3"], 2).replace(
-        "<question>", "<question><input><name>ans1</name><type>matrix</type></input>")
+    question = _question(["1", "2", "3"], 2).replace(
+        "<question>", f"<question><input><name>ans1</name><type>{input_type}</type></input>")
 
-    data, error = StackApiClient(base_url="http://fake").test(matrix)
+    data, error = StackApiClient(base_url="http://fake").test(question)
 
     assert error is None
     assert sorted(call["seeds"] for call in calls) == [["1"], ["2"], ["3"]]
     assert sorted(data["results"]) == ["1", "2", "3"]
-    algebraic = matrix.replace("<type>matrix</type>", "<type>algebraic</type>")
-    assert stack_api_client._seed_groups(algebraic) == [["1", "2", "3"]], "other inputs: one call, as before"
 
 
 def test_one_group_failing_fails_the_whole_test_run(monkeypatch):
@@ -748,7 +753,9 @@ def test_a_randomised_question_with_no_seeds_is_tested_on_ten_and_any_failing_va
     result = StackApiClient(base_url="http://fake").check_question(_RANDOMISED_NO_SEEDS)
 
     assert rendered == [["1"]], "the render is of one variant"
-    assert tested[0] == [str(s) for s in range(1, stack_api_client.CHECK_SEEDS + 1)]
+    # Every check seed is tested in a call of its own (one seed per call: 2026-11-24).
+    first_run = sorted(tested[:stack_api_client.CHECK_SEEDS], key=lambda seeds: int(seeds[0]))
+    assert first_run == [[str(s)] for s in range(1, stack_api_client.CHECK_SEEDS + 1)]
     assert result.passed is False
     detailed = [m for m in result.messages if "test case(s) failed —" in m]
     brief = [m for m in result.messages if "failed too" in m]

@@ -348,43 +348,28 @@ def _xml_with_seeds(xml: str, seeds: list) -> str:
     return _DEPLOYED_SEED.sub(keep_seed, xml)
 
 
-# SPLITTING LONG QUESTION TESTS (2026-10-08, desktop step 1 and step 3).
-# /test runs every test case on every deployed seed in one request. On a
-# randomised question that is hundreds of checks: U4.10 has 240, which took
-# 55 s on the local STACK-API, past this client's 30 s, and IDEMS's STACK
-# server cuts every request off at 60 s while being 2-5 times slower. So a
-# question with more than MAX_CHECKS_PER_CALL checks is tested in groups of
-# seeds, TEST_CALLS_AT_ONCE groups at a time, and the replies are merged into
-# one. Each seed's results come from a run of every test case on that seed,
-# exactly as in the single call, so nothing about the verdict changes.
-# Michele, 2026-10-08: "ok, send more requests", without telling the person.
-MAX_CHECKS_PER_CALL = 20
+# ONE SEED PER CALL, ALWAYS (2026-11-24, found comparing with Ben Davies's kit;
+# PROJECT_LOG of that day). A /test request with several deployed seeds
+# generates only the FIRST seed's variant and runs every seed's tests on it.
+# Checked on the local STACK-API (2026062900): a qtest answering 3 to "type a",
+# a = rand(9)+1, passes alone on seeds 22, 25, 26 and 35 of 1-40, and on none
+# when the 40 seeds go in one request. Ben's tools/stackapi/api_check.py says
+# the same of STACK 4.14.0 and earlier. So every check "over several variants"
+# saw one variant. The 2026-11-03 fix (B74: a matrix grid kept from the first
+# seed) was the same cause, seen only on matrices.
+# The calls still go TEST_CALLS_AT_ONCE at a time, and the replies are merged
+# into one (2026-10-08: U4.10's 240 checks in one request took 55 s, past
+# IDEMS's 60 s cut-off on a slower server; Michele: "ok, send more requests").
 TEST_CALLS_AT_ONCE = 4
 TEST_TIMEOUT_SECONDS = 60
 
-# ONE SEED PER CALL FOR A MATRIX INPUT (held-out measure 3, 2026-11-03, B74).
-# A matrix input takes its grid from the first seed /test runs and keeps it
-# for every other seed of the same call: with `n: rand([2,3])`, every 2x2
-# variant after a 3x3 one read as "Invalid ... question mark characters",
-# the model answer too, while each seed alone passed (checked on the local
-# STACK-API). A student in Moodle gets one variant at a time, so the
-# question was fine and our check was wrong. Choice inputs don't show it.
-_MATRIX_INPUT = re.compile(r"<input>(?:(?!</input>).)*?<type>\s*matrix\s*</type>", re.S)
-
 
 def _seed_groups(xml: str) -> list:
-    """
-    The deployed seeds in groups of at most MAX_CHECKS_PER_CALL checks; one group (all seeds) when it fits in
-    one call. With a matrix input, one seed per group (see ONE SEED PER CALL above).
-    """
+    """The deployed seeds, one per group (see ONE SEED PER CALL above); one group when there is at most one seed."""
     seeds = _DEPLOYED_SEED.findall(xml)
-    cases = max(len(_QTEST_BLOCK.findall(xml)), 1)
-    if len(seeds) > 1 and _MATRIX_INPUT.search(xml):
-        return [[seed] for seed in seeds]
-    if len(seeds) <= 1 or len(seeds) * cases <= MAX_CHECKS_PER_CALL:
+    if len(seeds) <= 1:
         return [seeds]
-    per_call = max(MAX_CHECKS_PER_CALL // cases, 1)
-    return [seeds[i:i + per_call] for i in range(0, len(seeds), per_call)]
+    return [[seed] for seed in seeds]
 
 
 def _merge_test_replies(replies: list) -> dict:
