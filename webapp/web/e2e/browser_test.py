@@ -1175,6 +1175,13 @@ def main() -> int:
                     bar_during_a_run()
                     run.shot("ai-building-top-bar")
                 expect(page.get_by_text("Answers to confirm (1 left)")).to_be_visible(timeout=60_000)
+                # Issue #62: what is positioned inside the chat (the build steps' words for screen readers) is held
+                # by the chat's own scroll boxes, not by the page: far down the transcript, they made the page as
+                # long, and in the chat's own window that was a page of blank space below the chat.
+                held = page.locator("main .chat-host .assistant").evaluate(
+                    "a => [...a.querySelectorAll('.steps .sr-only')].filter((e) => e.getClientRects().length)"
+                    ".map((e) => !!(e.offsetParent && e.offsetParent.closest('.assistant__body, .assistant__pinned')))")
+                assert held and all(held), f"the build steps' screen-reader words held outside the chat's scroll boxes: {held}"
                 expect(page.locator(".thinking > summary", has_text=re.compile(r"Thought for \d"))).not_to_have_count(0)
                 expect(page.get_by_text("Confirm 1 answer first")).to_be_visible()
                 # The page's line beside an answer to confirm: never just "looking at the draft" (the Planner may
@@ -2066,6 +2073,8 @@ def main() -> int:
                 run.shot("chat-thinking")
                 expect(dock.locator(".msg", has_text="You said: Which questions need work?")).to_be_visible(timeout=15_000)
                 expect(thinking).to_have_count(0)
+                # Issue #61: the cursor is still in the box after the message went (it fell out while the box was disabled).
+                expect(box).to_be_focused()
                 # The bar's words since the UI restructure (the page sends its place and label).
                 expect(dock.locator(".chat-sees")).to_contain_text("Questions, Stand-in bank")
                 run.shot("chat-bank")
@@ -2085,6 +2094,7 @@ def main() -> int:
                 dock.get_by_label("Message to the Guide").fill("Is this one fine?")
                 dock.get_by_role("button", name="Send", exact=True).click()
                 expect(dock.locator(".msg", has_text="You said: Is this one fine? (The interface told me 1 thing(s) first.)")).to_be_visible(timeout=15_000)
+                expect(dock.get_by_label("Message to the Guide")).to_be_focused()   # sent with the button too (issue #61)
                 run.shot("chat-question")
             run.check("chat: the panel survives a page change, Sees: follows the page, the note goes with the message", chat_follows_the_pages)
 
@@ -2113,6 +2123,14 @@ def main() -> int:
             def chat_in_own_window():
                 # Issue #18: the same chat moves into a window of its own and back, not a copy.
                 dock = page.locator(".chat-dock")
+                # A transcript longer than the window, so where it is scrolled to counts (issue #62).
+                dock.get_by_label("Message to the Guide").fill("A long one. " + "Many words here. " * 120)
+                dock.get_by_label("Message to the Guide").press("Enter")
+                expect(dock.locator(".msg", has_text="You said: A long one.")).to_be_visible(timeout=15_000)
+                log = dock.locator(".assistant__body")
+                # How far the transcript is from its newest line, and how much of it is out of sight.
+                below = "b => [b.scrollHeight - b.clientHeight - b.scrollTop, b.scrollHeight - b.clientHeight]"
+                assert log.evaluate(below)[0] < 2, "the chat didn't follow its newest line"
                 dock.get_by_label("Message to the Guide").fill("typed before the move")
                 page.locator("[data-kept='chat']").evaluate("n => { n.__mark = 'kept'; }")
                 with page.expect_popup() as opened:
@@ -2122,6 +2140,11 @@ def main() -> int:
                 expect(box).to_have_value("typed before the move")
                 assert win.locator("[data-kept='chat']").evaluate("n => n.__mark ?? null") == "kept", "the chat was drawn again in its window"
                 expect(win).to_have_title("Chat · Stand-in bank")
+                # Issue #62: the window holds the chat and no blank page below it, and the transcript is still at its
+                # newest line (the move started it again at the top, and the next line jumped it down from there).
+                assert win.evaluate("document.documentElement.scrollHeight <= innerHeight + 1"), "the chat's window scrolls past the chat"
+                win.wait_for_function("""() => { const b = document.querySelector('.assistant__body');
+                    return b.scrollHeight > b.clientHeight + 100 && b.scrollHeight - b.clientHeight - b.scrollTop < 2; }""", polling=100, timeout=3_000)
                 # The page takes the whole width; a line floats in the corner; Chat is still on.
                 expect(page.get_by_text("The chat is in its own window.")).to_be_visible()
                 main_box = page.locator("main").bounding_box()
@@ -2134,6 +2157,7 @@ def main() -> int:
                 box.fill("Sent from the window")
                 box.press("Enter")
                 expect(win.locator(".msg", has_text="You said: Sent from the window")).to_be_visible(timeout=15_000)
+                expect(box).to_be_focused()   # the cursor stays in the box in the window too (issue #61)
                 win.get_by_role("button", name="Conversations").click()
                 expect(win.get_by_role("menuitem", name="Past conversations")).to_be_visible()
                 box.click()  # elsewhere in the window (the head's New chat moved the menu over the log's corner)
@@ -2145,9 +2169,13 @@ def main() -> int:
                 expect(win.locator(".chat-sees")).to_contain_text("Sum of two integers")
                 # Back into the app: the window closes, the same chat is in the dock with the text typed.
                 box.fill("typed in the window")
+                # Scrolled up to read, the transcript comes back to the same place, not to the top (issue #62).
+                win.locator(".assistant__body").evaluate("b => { b.scrollTop = 120; }")
+                win.wait_for_timeout(300)   # its scroll event
                 win.get_by_role("button", name="Back into the app").click()
                 expect(page.locator(".chat-dock .assistant")).to_be_visible()
                 assert win.is_closed(), "Back into the app left the window open"
+                page.wait_for_function("() => Math.abs(document.querySelector('.chat-dock .assistant__body').scrollTop - 120) <= 2", polling=100, timeout=3_000)
                 expect(page.locator(".chat-dock").get_by_label("Message to the Guide")).to_have_value("typed in the window")
                 assert page.locator("[data-kept='chat']").evaluate("n => n.__mark ?? null") == "kept", "the chat was drawn again on its way back"
                 # Closing the window also brings it back. Reopened at once on purpose: the first

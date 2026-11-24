@@ -445,6 +445,11 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
    foot stays inside the panel at 900 px (S2's note, 2026-10-30: Send was pushed below the panel's edge). */
 .assistant__pinned { padding: var(--s2) var(--s3); max-height: 58%; overflow-y: auto; flex: 0 1 auto; min-height: 96px; border-top: 1px solid var(--border); }
 .assistant__body { min-height: 96px; }
+/* The scroll boxes hold what is positioned inside them (the build steps' screen-reader words, .sr-only):
+   otherwise those sat at their place far down the transcript, outside it, and made the page that long. In
+   the chat's own window that was a page of blank space below the chat, which the window scrolled into
+   (issue #62); beside the app's pages, as long a page under them. */
+.assistant__body, .assistant__pinned { position: relative; }
 /* In a panel of fixed height the transcript takes only the room left over, so it scrolls before the pinned
    card (the review's Yes / No) has to (2026-10-30). The wide panel is as tall as its content. */
 .assistant:not(.assistant--wide) .assistant__body { flex-basis: 0; }

@@ -36,6 +36,7 @@ import { readDrafts } from "../work/workData";
 import { CarryOnButton, useAiReady } from "./aiParts";
 import { AttachButton, AttachmentList, MaterialPicker, pasteAndDrop, useAttachments, type Attachments } from "./attachments";
 import { isLive, type ConversationData } from "./conversation";
+import { useOwnWindow } from "../shell/Keep";
 import { useChatWindow } from "./chatWindow";
 import { useChat } from "./useChat";
 import { enterSends, isSendKey } from "./enterKey";
@@ -121,10 +122,25 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
   // Follow the newest line, unless the person has scrolled up to read.
   const body = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
+  // Where the person last left the transcript: a move to another window puts it back to the top.
+  const scrolledTo = useRef(0);
   useLayoutEffect(() => {
     const el = body.current;
     if (el && atBottom.current) el.scrollTop = el.scrollHeight;
   }, [rows.length, live?.text, dock?.overlay, state?.state]);
+  // Into its own window and back (shell/Keep.tsx), the transcript leaves one document for another,
+  // and the browser starts it again at the top, with no scroll event: the panel still believed it was
+  // at the bottom, so the next line jumped it there from the top (issue #62, Santiago, 2026-11). Put
+  // it back where it was: at the newest line if it was there, else where the person was reading.
+  // A turn later: going into the window, this runs before the move.
+  const ownWindow = useOwnWindow();
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      const el = body.current;
+      if (el) el.scrollTop = atBottom.current ? el.scrollHeight : scrolledTo.current;
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [ownWindow]);
 
   const liveInBuild = !!live && (live.agent === "author" || live.agent === "retriever");
   // A Concierge or Planner turn under way: its box shows from the start, with the time it has
@@ -167,7 +183,7 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
           ) : null}</span> : null}
       </div>
       <div className="assistant__body" ref={body} tabIndex={0} aria-label="Conversation"
-        onScroll={(e) => { const el = e.currentTarget; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; }}>
+        onScroll={(e) => { const el = e.currentTarget; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; scrolledTo.current = el.scrollTop; }}>
         {dock?.overlay ? dock.overlay : (
           <div className="assistant__log" role="log" aria-label="Messages">
             {dock && nothingYet ? dock.empty : null}
@@ -957,6 +973,30 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
   const tabs = useChat().sitting;
   const away = !!useChatWindow();
   const pillStops = !!sitting && tabs?.id === sitting.id && !away;
+  // The cursor stays in the box once a message has gone (issue #61, Santiago, 2026-11: "I often find
+  // myself typing nowhere"). While it is sent the box is disabled, and then drawn again as the
+  // conversation moves on (no box while the first reply starts, a note box during a build), and each
+  // time the cursor fell out of it; nothing gave it back. Given back whenever the box can take it and
+  // the cursor is nowhere (or still on the Send just pressed, which stays focusable while it sends),
+  // until the person clicks anywhere else or moves to another field or button.
+  // In the box's own document: in the chat's own window, that window's.
+  const cursorWanted = useRef(false);
+  const ownWindow = useOwnWindow();
+  useEffect(() => {
+    const box = composerRef.current;
+    if (!cursorWanted.current || !box || box.disabled) return;
+    const at = box.ownerDocument.activeElement;
+    if (at === box) return;
+    const onSend = !!at && at.matches(".composer__send") && at.closest(".composer") === box.closest(".composer");
+    if (at && at !== box.ownerDocument.body && !onSend) { cursorWanted.current = false; return; }
+    box.focus();
+  });
+  useEffect(() => {
+    const doc = ownWindow?.document ?? document;
+    const elsewhere = (e: PointerEvent) => { if (e.target !== composerRef.current) cursorWanted.current = false; };
+    doc.addEventListener("pointerdown", elsewhere, true);
+    return () => doc.removeEventListener("pointerdown", elsewhere, true);
+  }, [ownWindow, composerRef]);
   const live = isLive(state);
   if (!state && !dock) return <p className="muted small" role="status">Connecting…</p>;
   // No AI key: where to add one, and no message box (a live sitting still shows its own foot).
@@ -993,7 +1033,7 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
     // While a build runs the box sends notes: the agents can't take a reply then.
     if (building && sitting) {
       return <>{working}<NoteComposer inputId={inputId} text={text} setText={setText} composerRef={composerRef}
-        send={(note) => run(() => sitting.send(note), () => setText(""))} busy={busy} problem={problem} setProblem={setProblem} /></>;
+        send={(note) => { cursorWanted.current = true; run(() => sitting.send(note), () => setText("")); }} busy={busy} problem={problem} setProblem={setProblem} /></>;
     }
     // While the Planner plans or reviews, a card beside may already ask the person for an answer
     // (confirm it there): the wait is for the Planner's reply, not theirs (polish B2).
@@ -1043,6 +1083,7 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
     if (sendWhy) return;
     if (attachments.reading) { setProblem("An image is still being read. Send when it says Read."); return; }
     if (!text.trim() && !attachments.images.length && !attachments.materials.length) { setProblem("Type a message first. Nothing was sent."); return; }
+    cursorWanted.current = true;
     run(() => reply(text, attachments.images, attachments.materials), () => { setText(""); attachments.clear(); });
   };
   const dropZone = pasteAndDrop(attachments);
@@ -1079,7 +1120,7 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
       <div className="composer__row">
         <span className="composer__tools"><AttachButton attachments={attachments} disabled={busy} /><MaterialPicker bank={bank} attachments={attachments} /><span className="small muted">{enterSends() ? "Enter sends, Shift+Enter new line" : "Ctrl+Enter sends"}</span></span>
         {/* Never the filled button in a review: that is Add to bank (one obvious step, walk S1 #2). */}
-        <Button kind="secondary" size="sm" icon="send" loading={busy} loadingLabel="Sending…" onClick={submit}
+        <Button kind="secondary" size="sm" icon="send" className="composer__send" loading={busy} loadingLabel="Sending…" onClick={submit}
           disabled={!!sendWhy} reason={sendWhy}>
           {review ? `Send to the ${name}` : "Send"}</Button>
       </div>
@@ -1115,7 +1156,7 @@ function NoteComposer({ inputId, text, setText, composerRef, send, busy, problem
           <button type="button" aria-pressed={to === "author"} onClick={() => setTo("author")}>AI author</button>
           <button type="button" aria-pressed={to === "planner"} onClick={() => setTo("planner")}>Planner</button>
         </div>
-        <Button kind="secondary" size="sm" icon="send" loading={busy} loadingLabel="Sending…" onClick={submit}>Send note</Button>
+        <Button kind="secondary" size="sm" icon="send" className="composer__send" loading={busy} loadingLabel="Sending…" onClick={submit}>Send note</Button>
       </div>
     </div>
   );
