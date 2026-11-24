@@ -442,3 +442,33 @@ def test_a_follow_through_on_a_later_node_is_found_too():
     assert later != _TWO_PARTS
     labels = [a.label for a in attempts(later) if a.kind == "followthrough"]
     assert labels == ["ans2 consistent with a wrong ans1 (ans1 = m1)"]
+
+
+class _RouteEngine(_TwoPartsEngine):
+    """As _TwoPartsEngine, with the routes STACK 4.13+ reports: m1 goes node 1 false, node 2 true, and the
+    engine's own answer-test note sits in the route too."""
+
+    def test(self, xml):
+        reply, error = super().test(xml)
+        for seed in reply["results"].values():
+            for case in seed["outcomes"].values():
+                prt1 = case["outcomes"]["prt1"]
+                if prt1["answernote"] == "prt1-2-T":
+                    prt1["answernotes"] = ["ATAlgEquiv_false.", "prt1-1-F", "prt1-2-T"]
+        return reply, error
+
+
+def test_observed_tests_expect_the_whole_route_through_the_tree(monkeypatch):
+    """2026-11-24 (Michele: "fai test su percorso completo"): the route, the tree's node notes only."""
+    monkeypatch.delenv("FULL_ROUTE_TESTS", raising=False)
+    observation = observe_qtests(_TWO_PARTS, _RouteEngine())
+    case = [c for c in re.findall(r"<qtest>.*?</qtest>", observation.xml, re.S) if "ans1 = m1" in c][0]
+    assert "<expectedanswernote>prt1-1-F | prt1-2-T</expectedanswernote>" in case
+    assert "ATAlgEquiv" not in observation.xml
+
+
+def test_a_bank_on_an_older_stack_turns_the_routes_off(monkeypatch):
+    monkeypatch.setenv("FULL_ROUTE_TESTS", "off")
+    observation = observe_qtests(_TWO_PARTS, _RouteEngine())
+    case = [c for c in re.findall(r"<qtest>.*?</qtest>", observation.xml, re.S) if "ans1 = m1" in c][0]
+    assert "<expectedanswernote>prt1-2-T</expectedanswernote>" in case

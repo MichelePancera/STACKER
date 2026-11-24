@@ -308,30 +308,55 @@ def _outcome(case_outcome: dict) -> tuple:
     for prt, result in _as_dict(case_outcome.get("outcomes", {})).items():
         score = _as_float((result or {}).get("score"))
         notes = _observed_notes(result or {})
+        # (score, penalty, the last note, the whole route): the route is written when FULL_ROUTE_TESTS is on.
         prts[prt] = None if score is None else (round(score, 3), round(_as_float((result or {}).get("penalty")) or 0.0, 3),
-                                                notes[-1] if notes else "")
+                                                notes[-1] if notes else "", tuple(notes))
     return entered, prts
 
 
-def _expected_xml(prt: str, outcome) -> str:
-    """One <expected> block: the observed outcome, or NULL when the PRT didn't run (the input refused the value)."""
+# THE WHOLE ROUTE IN EACH OBSERVED TEST (2026-11-24, from Ben Davies's kit; Michele: "fai test su percorso
+# completo"). STACK 4.13 and later compare an expected route ("prt1-1-F | prt1-2-T") note by note, so a
+# test also sees an answer reach the right end by the wrong road. Only the tree's own node notes are
+# written (the engine's route also holds answer-test notes, e.g. "ATMatrix_wrongentries."). STACK 4.11 and
+# 4.12 fail a route (issue #9): a bank whose Moodle is older sets FULL_ROUTE_TESTS=off, and the last note
+# alone is written, as before.
+def _full_routes() -> bool:
+    import os
+    return os.environ.get("FULL_ROUTE_TESTS", "on").strip().lower() not in ("off", "0", "false", "no")
+
+
+def _node_notes(model) -> set:
+    """Every answer note the question's PRT nodes give, true and false."""
+    return {branch.answer_note.strip() for prt in model.prts for node in prt.nodes
+            for branch in (node.true_branch, node.false_branch) if branch.answer_note.strip()}
+
+
+def _expected_xml(prt: str, outcome, node_notes: frozenset = frozenset()) -> str:
+    """
+    One <expected> block: the observed outcome, or NULL when the PRT didn't run (the input refused the
+    value). With FULL_ROUTE_TESTS on, the note is the route through the tree's own nodes.
+    """
     if outcome is None:
         score, penalty, note = "", "", "NULL"
     else:
         score, penalty, note = f"{outcome[0]:.7f}", f"{outcome[1]:.7f}", outcome[2]
+        route = [n for n in (outcome[3] if len(outcome) > 3 else ()) if n in node_notes]
+        if _full_routes() and route and route[-1] == note:
+            note = " | ".join(route)
     return (f"  <expected>\n    <name>{prt}</name>\n    <expectedscore>{score}</expectedscore>\n"
             f"    <expectedpenalty>{penalty}</expectedpenalty>\n    <expectedanswernote>{escape(note)}</expectedanswernote>\n"
             f"  </expected>")
 
 
-def _qtest_xml(number: int, attempt: Attempt, prts: dict, display_names: frozenset) -> str:
+def _qtest_xml(number: int, attempt: Attempt, prts: dict, display_names: frozenset,
+               node_notes: frozenset = frozenset()) -> str:
     lines = ["<qtest>", f"  <testcase>{number}</testcase>"]
     if attempt.description:
         lines.append(f"  <description>{escape(attempt.description)}</description>")
     for name, value in attempt.inputs:
         lines.append(f"  <testinput>\n    <name>{name}</name>\n    <value>{escape(_qtest_input_value(value, display_names))}</value>\n  </testinput>")
     for prt, outcome in sorted(prts.items()):
-        lines.append(_expected_xml(prt, outcome))
+        lines.append(_expected_xml(prt, outcome, node_notes))
     lines.append("</qtest>")
     return "\n".join(lines)
 
@@ -525,7 +550,8 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
         kept.append(attempt.label)
     numbers = [int(n) for n in _TESTCASE.findall(without_unchecked) if n.isdigit()]
     start = max(numbers, default=0) + 1
-    blocks = [_qtest_xml(start + i, attempt, prts, display_names) for i, (attempt, prts) in enumerate(new_cases)]
+    node_notes = frozenset(_node_notes(model))
+    blocks = [_qtest_xml(start + i, attempt, prts, display_names, node_notes) for i, (attempt, prts) in enumerate(new_cases)]
     observed_xml = without_unchecked.replace("</question>", "\n".join(blocks) + "\n</question>", 1) if blocks else without_unchecked
     table = ""
     if lines:

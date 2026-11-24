@@ -39,7 +39,7 @@ The orchestration layer (which agent runs after which, how state flows between a
   - the Author's worked example names its method;
   - the Author leaves a decision to the teacher in a `[[todo]]` block;
   - the Author writes right answers only, because the build tries the wrong ones. That last line came after the measure: the morning's "near misses" line had the Author predict their outcomes, wrongly (B68 and B72 on Haiku, B74 on Sonnet), leaving failing tests in the file.
-- **Not built:** full-route answer notes. Tests are stored in the question and also run in the Moodle it goes to, and STACK 4.11 and 4.12 fail them (issue #9). Each bank's STACK version must be known first.
+- **Full-route answer notes**, built later the same night, when Michele asked for them. Each test the build writes expects the whole route through the tree's own nodes ("prt_ans1-1-F | prt_ans1-2-T"), so it also sees an answer reaching the right end by the wrong road. Checked live on three of the night's questions: every route passes on every seed. Tests are stored in the question and also run in the Moodle it goes to, and STACK 4.11 and 4.12 fail a route (issue #9). So `FULL_ROUTE_TESTS=off` (in `.env`) writes the last note alone, as before, for a bank whose Moodle is older. It is on by default. Trieste's STACK version is still to be checked.
 - **Also closed:** #61 and #62 (chat focus after sending, and blank space and jumps in the pop-out). The causes were measured in Chrome, and the browser test checks both.
 
 **The seed bug reached Small steps too.** `choose_seeds` tested its candidate draws in batches, so before today's one-seed-per-call fix each batch saw one variant. The measures of 2026-11-05 that used it (M1, `choose_seeds` on) deserve a second look.
