@@ -1,6 +1,15 @@
 # STACKER as skills and tools: a design note
 
-Draft for Michele to comment on, 2026-11-24. Nothing here is built yet.
+Draft for Michele to comment on, 2026-11-24.
+
+**Built so far** (the night of 2026-11-24, while Michele slept, at his "fai tu da solo il più possibile"):
+steps 1 and 2 of section 8, the code tools only, in `agents/mcp_server.py` (tests in
+`tests/test_mcp_server.py`): `list_banks`, `local_checks` (the build's own `local_checks`, now a public
+function of `agents/authoring_loop.py`), `check_question`, `observe_qtests`, `display_check`,
+`unreached_routes`, `preview`. No model, no key, nothing written to a bank. `tidy` is left for later (it
+works on Small steps' parts, not on whole fields). To try it in Claude Code, from this folder:
+`claude mcp add stacker -- python -m agents.mcp_server`. Everything from step 3 on waits for Michele's
+comments.
 Every claim about our code names a file and line, read on master at `ae44782`.
 "Not checked" means I could not verify it.
 
@@ -146,8 +155,8 @@ His checks also become MCP tools. Each tool runs his script as a separate progra
 
 Each step has its test; all run with no API key, as `tests/` must.
 
-1. **An MCP server with one tool, `check_question`.** Test: start it, list its tools, call it with a fake STACK client, get a pass and a fail back.
-2. **The other code tools:** `local_checks` (after making `_check_locally`, `authoring_loop.py:435`, a public function used by both), `observe_qtests`, `display_check`, `tidy`, `preview`. Test: one per tool, with fake clients; the existing build tests unchanged.
+1. **Done (2026-11-24 night).** **An MCP server with one tool, `check_question`.** Test: start it, list its tools, call it with a fake STACK client, get a pass and a fail back.
+2. **Done, but `tidy` (2026-11-24 night).** **The other code tools:** `local_checks` (after making `_check_locally`, `authoring_loop.py:435`, a public function used by both), `observe_qtests`, `display_check`, `tidy`, `preview`. Test: one per tool, with fake clients; the existing build tests unchanged.
 3. **Useful already:** a teacher in Claude Code can check any question by hand. Test: a short scripted session, by hand, once.
 4. **The conductor, Author step only**, starting from a plan file. `next_step`, `submit`, the state file, retries and stops. Test: scripted submits (unreadable, then failing, then passing) reach "retry", then "next"; the same error twice reaches "stop"; a stale ticket is refused.
 5. **The skill pack generator.** Test: the pack in the repo equals what the script makes; every agent in `standard` has its subagent file.

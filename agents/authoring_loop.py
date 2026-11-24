@@ -255,6 +255,63 @@ class AuthoringResult:
     answers_tried: str = ""
 
 
+def local_checks(candidate_fields: str, existing_fields: str, topic: str, existing_xml: str, question_title: str,
+                 stack_api_client) -> tuple:
+    """
+    Everything checkable without the STACK API, reported together, as
+    (xml, problems): what the build runs on each of the Author's replies, and
+    the MCP server's `local_checks` tool (agents/mcp_server.py), so both run
+    the same checks. `existing_fields`/`existing_xml` are the question before
+    the change ("" for a new one); `topic`, the plan or instruction (the
+    checks that a plan may allow read it). These used to run one at a time, each spending a
+    whole round on one mistake (live 2026-10-09: an empty TRUENEXT one
+    round, missing node DESCRIPTIONs the next).
+    """
+    try:
+        parsed_fields = parse_author_fields(candidate_fields)
+    except ValueError as e:
+        return None, [f"Fields could not be parsed: {e}"]
+    # No stray XML, every input graded, every node described
+    # (agents/author_scope_check.py).
+    problems = list(check_author_scope(parsed_fields))
+    # Names STACK forbids that no exact fix could replace, each with
+    # what to use instead (agents/forbidden_names.py).
+    problems += forbidden_name_problems(candidate_fields)
+    # A STACK function called with the wrong number of arguments
+    # (rand_with_prohib with two; agents/call_arity.py).
+    problems += argument_count_problems(candidate_fields)
+    # An input graded by Int whose model answer has no +c
+    # (agents/integration_constant.py).
+    problems += integration_constant_problems(candidate_fields)
+    # A way through a PRT that loses marks with no hint, unless the
+    # plan allows it (agents/silent_marks.py).
+    problems += silent_mark_problems(candidate_fields, existing_fields, topic)
+    # A way to full marks that only checks the answer's form, so a wrong
+    # answer in the right form scores 1 (agents/form_only_marks.py, #29).
+    problems += form_only_mark_problems(candidate_fields, existing_fields, topic)
+    # A wrong matrix underlined by more than one node, each against its own
+    # matrix (agents/matrix_feedback.py).
+    problems += repeated_matrix_feedback_problems(candidate_fields, existing_fields)
+    # A student's answer read in the question variables, where it doesn't
+    # exist yet (agents/answers_too_early.py).
+    problems += answers_too_early_problems(candidate_fields, existing_fields)
+    # The fields are mapped onto the question's existing XML
+    # (agents/question_fields_bridge.py), so an edit keeps what it
+    # doesn't change. Fields that parse can still fail here: a PRT
+    # node whose TRUENEXT isn't a plain digit (live 2026-10-02).
+    try:
+        xml = apply_fields_to_xml(existing_xml, candidate_fields, question_title)
+    except ValueError as e:
+        xml = None
+        problems.append(f"Fields could not be assembled: {e}")
+    # A function neither Maxima nor STACK has (setequal, subtract):
+    # one /render asks the engine, and says nothing if it can't
+    # (agents/unknown_functions.py). Only for a draft otherwise sound.
+    if xml is not None and not problems:
+        problems += unknown_function_problems(candidate_fields, xml, stack_api_client)
+    return xml, problems
+
+
 def propose_and_validate_question(
     backend: AgentBackend,
     topic: str,
@@ -435,55 +492,8 @@ def propose_and_validate_question(
             return response, change, change.full_fields, None
 
         def _check_locally(candidate_fields):
-            """
-            Everything checkable without the STACK API, reported together, as
-            (xml, problems). These used to run one at a time, each spending a
-            whole round on one mistake (live 2026-10-09: an empty TRUENEXT one
-            round, missing node DESCRIPTIONs the next).
-            """
-            try:
-                parsed_fields = parse_author_fields(candidate_fields)
-            except ValueError as e:
-                return None, [f"Fields could not be parsed: {e}"]
-            # No stray XML, every input graded, every node described
-            # (agents/author_scope_check.py).
-            problems = list(check_author_scope(parsed_fields))
-            # Names STACK forbids that no exact fix could replace, each with
-            # what to use instead (agents/forbidden_names.py).
-            problems += forbidden_name_problems(candidate_fields)
-            # A STACK function called with the wrong number of arguments
-            # (rand_with_prohib with two; agents/call_arity.py).
-            problems += argument_count_problems(candidate_fields)
-            # An input graded by Int whose model answer has no +c
-            # (agents/integration_constant.py).
-            problems += integration_constant_problems(candidate_fields)
-            # A way through a PRT that loses marks with no hint, unless the
-            # plan allows it (agents/silent_marks.py).
-            problems += silent_mark_problems(candidate_fields, existing_fields, topic)
-            # A way to full marks that only checks the answer's form, so a wrong
-            # answer in the right form scores 1 (agents/form_only_marks.py, #29).
-            problems += form_only_mark_problems(candidate_fields, existing_fields, topic)
-            # A wrong matrix underlined by more than one node, each against its own
-            # matrix (agents/matrix_feedback.py).
-            problems += repeated_matrix_feedback_problems(candidate_fields, existing_fields)
-            # A student's answer read in the question variables, where it doesn't
-            # exist yet (agents/answers_too_early.py).
-            problems += answers_too_early_problems(candidate_fields, existing_fields)
-            # The fields are mapped onto the question's existing XML
-            # (agents/question_fields_bridge.py), so an edit keeps what it
-            # doesn't change. Fields that parse can still fail here: a PRT
-            # node whose TRUENEXT isn't a plain digit (live 2026-10-02).
-            try:
-                xml = apply_fields_to_xml(existing_xml, candidate_fields, question_title)
-            except ValueError as e:
-                xml = None
-                problems.append(f"Fields could not be assembled: {e}")
-            # A function neither Maxima nor STACK has (setequal, subtract):
-            # one /render asks the engine, and says nothing if it can't
-            # (agents/unknown_functions.py). Only for a draft otherwise sound.
-            if xml is not None and not problems:
-                problems += unknown_function_problems(candidate_fields, xml, stack_api_client)
-            return xml, problems
+            """Everything checkable without the STACK API (local_checks below), on this build's question."""
+            return local_checks(candidate_fields, existing_fields, topic, existing_xml, question_title, stack_api_client)
 
         def _attempt():
             """

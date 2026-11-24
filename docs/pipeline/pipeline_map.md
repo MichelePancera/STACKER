@@ -130,7 +130,7 @@ For each round:
    - **notes from the person** (`agent_notes.py`, since 2026-10-22): a note typed during the build is read at the Author's next step, after its tool results, or at the end of its next call's message (the next attempt, or the next round). A note once read is repeated in every later Author call until the review, since each attempt is a fresh call with no history. Nothing is cancelled.
 3. **`parse_proposed_change`**, then `edit_apply.apply_edits` for a diff (a miss shows the nearest text). An empty diff against a failure is refused.
 4. **`forbidden_names.fix_forbidden_names`:** exact fixes in place (`key`→`key_1`, `random(`→`rand(`, `stack_include_contrib`→`stack_include("contribl://…")`), echoed in the deviations and to the Author.
-5. **`_check_locally`** (table below), including assembly by `apply_fields_to_xml`.
+5. **`_check_locally`**, i.e. the public `local_checks` (table below; also the MCP tool of that name, 2026-11-24), including assembly by `apply_fields_to_xml`.
 6. **One free retry per round** for a format or local failure. A second failure uses up the round.
 7. **`qtest_observation.observe_qtests`:** one `/test` on the check seeds, after `bank_settings.stamp_stack_version` stamps the draft with the bank's STACK version (2026-11-24; the stamp decides whether the cases expect a whole route).
    - Model answers below full marks → the round fails, and the problems become the retry feedback.
