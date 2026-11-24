@@ -167,6 +167,13 @@ def _reads(text: str, name: str) -> bool:
     return bool(re.search(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", text or ""))
 
 
+def _as_number(text) -> float:
+    try:
+        return float(str(text).strip())
+    except ValueError:
+        return float("nan")
+
+
 def _definition(name: str, feedback_variables: str) -> str:
     """The right-hand side `name` is given in a PRT's feedback variables (its first assignment), or ""."""
     match = re.search(rf"(?:^|;)\s*{re.escape(name)}\s*:(?![:=])\s*([^;]+);", feedback_variables or "")
@@ -186,16 +193,17 @@ def _followthrough_attempts(model, graded: list, model_answers: list, mistakes_b
     names = {item.name: item for item in graded}
     found = []
     for prt in model.prts:
-        if not prt.nodes:
-            continue
-        first = prt.nodes[0]
-        b = first.sans.strip()
-        if b not in names:
-            continue
-        compared = first.tans.strip()
-        computed = _definition(compared, prt.feedback_variables) or compared
-        sources = [a for a in names if a != b and _reads(computed, a)]
-        if len(sources) != 1 or _reads(computed, b):
+        # The node that gives B full marks for a value computed from A: often not the first (B76 on
+        # 2026-11-24 compared with the true answer first, and with `ft` on its second node).
+        for node in prt.nodes:
+            b = node.sans.strip()
+            compared = node.tans.strip()
+            computed = _definition(compared, prt.feedback_variables) or compared
+            sources = [a for a in names if a != b and _reads(computed, a)]
+            if (b in names and len(sources) == 1 and not _reads(computed, b)
+                    and _as_number(node.true_branch.score) == 1.0):
+                break
+        else:
             continue
         a = sources[0]
         wrong = (mistakes_by_input.get(a) or [f"({names[a].tans.strip()})+1"])[0]

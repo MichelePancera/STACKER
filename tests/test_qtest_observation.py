@@ -429,3 +429,16 @@ def test_near_misses_are_tried_not_only_a_trivially_wrong_zero():
     matrix = {a.label: a for a in attempts(_matrix_question())}
     assert matrix["ans1: its model answer with one entry off"].inputs[0] == (
         "ans1", "ev(ta1 + ematrix(length(ta1), length(transpose(ta1)), 1, 1, 1), simp)")
+
+
+def test_a_follow_through_on_a_later_node_is_found_too():
+    """B76 on 2026-11-24: prt_ans2 compared with the true answer first, and with `ft` on its second node."""
+    later = _TWO_PARTS.replace(
+        "<prt><name>prt2</name><feedbackvariables><text>ft: ans1+1;</text></feedbackvariables>\n<node><name>0</name>",
+        "<prt><name>prt2</name><feedbackvariables><text>ft: ans1+1;</text></feedbackvariables>\n"
+        "<node><name>0</name><answertest>AlgEquiv</answertest><sans>ans2</sans><tans>ta2</tans><truescore>1</truescore>"
+        "<truenextnode>-1</truenextnode><trueanswernote>prt2-0-T</trueanswernote><falsenextnode>1</falsenextnode>"
+        "<falsescore>0</falsescore><falseanswernote>prt2-0-F</falseanswernote></node>\n<node><name>1</name>")
+    assert later != _TWO_PARTS
+    labels = [a.label for a in attempts(later) if a.kind == "followthrough"]
+    assert labels == ["ans2 consistent with a wrong ans1 (ans1 = m1)"]
