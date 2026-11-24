@@ -14,7 +14,7 @@
 - Qtests, by default: the correct answer, at full marks; one or two other
   answers the question must accept, written unusually (rearranged,
   factored, the other side of `=`, another point or a scaled vector for a
-  line), at full marks; one or two near misses (`ta1+1`, one entry off;
-  never a blank box), at zero. Never one case per end node.
+  line), at full marks. The build tries the wrong answers itself; never a
+  blank box. Never one case per end node.
 - A decision left to the teacher: a `[[todo]]` block in the question
   description.
