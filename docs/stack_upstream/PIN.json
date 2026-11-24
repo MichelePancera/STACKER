@@ -1,16 +1,16 @@
 {
   "repo": "maths/moodle-qtype_stack",
-  "ref": "1a767ee2770ce2834e6d6c8d465c2e7712b06743",
-  "commit": "1a767ee2770ce2834e6d6c8d465c2e7712b06743",
-  "fetched": "2026-11-11",
+  "ref": "v4.15.0",
+  "commit": "0172e3c36d1cd865cc897f855149437b2a0e5357",
+  "fetched": "2026-11-24",
   "files": {
     "agents/stack_essentials.md": {
       "copy": "reference/stack-docs/cheat-sheets/AI_authors/stack_essentials.md",
-      "sha256": "0fcb98ab6881cfc5cdb8e3fe52fb74e7e1201133d289a8d5e02ec64ca8aaa20e"
+      "sha256": "c1ab03629bdff180eef0c6fde93ac1963c512eb26297f6d7cb55e58ed9482564"
     },
     "agents/stack_question_review.md": {
       "copy": "reference/stack-docs/cheat-sheets/AI_authors/stack_question_review.md",
-      "sha256": "9c9663042466084f8d5ad541a3f7aeee17bd1cde08d010993fe9a4c4a6630380"
+      "sha256": "501deb9293520ed587b2b1d0044e2d78a7d48dc1a259a75001eff48d7f471a0e"
     },
     "agents/stack_api.md": {
       "copy": "docs/stack_upstream/stack_api.md",
