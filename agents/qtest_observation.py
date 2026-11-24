@@ -227,7 +227,10 @@ def _followthrough_attempts(model, graded: list, model_answers: list, mistakes_b
             continue
         a = sources[0]
         wrong = (mistakes_by_input.get(a) or [f"({names[a].tans.strip()})+1"])[0]
-        typed_b = f"ev({computed}, {a} = {wrong}, simp)"
+        # The wrong A written into the formula as text, not `ev(formula, A = wrong)`: when STACK evaluates a
+        # test's inputs, A already has a value, so ev substituted nothing and B was typed at its model answer
+        # (B72 on Haiku, the night of 2026-11-24: a right follow-through failed every round).
+        typed_b = f"ev({re.sub(rf'(?<![A-Za-z0-9_]){re.escape(a)}(?![A-Za-z0-9_])', f'({wrong})', computed)}, simp)"
         others = [(name, recipe) for name, recipe in model_answers if name not in (a, b)]
         found.append(Attempt(f"{b} consistent with a wrong {a} ({a} = {wrong})", [(b, typed_b), (a, wrong)] + others,
                              "followthrough", f"{b} consistent with a wrong {a} {BY_THE_BUILD}",
@@ -571,23 +574,35 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
                 continue
         if attempt.own_node and not stable and not invalid:
             # A NAMED MISTAKE MUST BE TOLD APART ON EVERY VARIANT (2026-11-24, from Ben Davies's kit, STACK's
-            # own rule). Ending on another wrong node on some variant, it gets that node's feedback there: the
-            # round fails. Getting full marks on some variant, the mistake gives the right answer there
-            # (det = ad+bc when b or c is 0; B80 on Haiku, the evening of 2026-11-24: "forgot to divide by d" when d = 1,
-            # a variety the plan wanted): a line for the review, which judges whether those variants are
-            # meant. Both were left out silently before.
+            # own rule). Ending on some variant on the TRUE branch of another node that compares this box with
+            # another answer, it equals that answer there (B68 on Haiku: a+n*d is d*n when a = 0) and gets its
+            # feedback: the round fails. Any other variety is for the review: full marks, the mistake giving the
+            # right answer there (det = ad+bc when b or c is 0; B80: "forgot to divide by d" when d = 1, a
+            # variety the plan wanted); a false branch, nothing matched, as in a question whose variants are
+            # different cases (B6, the night's measure: two roots, a double root or none, so "the second root
+            # in box 3" means something on one case only). Left out silently before.
             prt, note = attempt.own_node
+            name = attempt.inputs[0][0]
+            matches = {node.true_branch.answer_note.strip() for p in model.prts for node in p.nodes
+                       if node.sans.strip() == name and node.true_branch.answer_note.strip()}
             ends = [(seed, o.get(prt)) for seed, o in zip(seeds, outcomes)]
             right = [seed for seed, o in ends if o and o[2] != note and o[0] == 1.0]
-            wrong = [(seed, o[2] if o else "") for seed, o in ends if not o or (o[2] != note and o[0] != 1.0)]
-            own = len(ends) - len(right) - len(wrong)
+            elsewhere = [(seed, o[2] if o else "") for seed, o in ends if not o or (o[2] != note and o[0] != 1.0)]
+            own = len(ends) - len(right) - len(elsewhere)
+            wrong = [(seed, ended) for seed, ended in elsewhere if ended in matches]
+            if elsewhere and not wrong and own:
+                lines.append(f"  {attempt.label}: {shown}: its own node on {own} of {len(ends)} variants; on the "
+                             f"others it ends elsewhere ({'; '.join(sorted({e or 'no node' for _, e in elsewhere}))}): "
+                             "fine if those variants are another case of the question, else restrict the draw")
+                continue
             if wrong and own:
                 where = "; ".join(sorted({ended or "no node" for _, ended in wrong}))
                 problems.append(f"{attempt.label}, a mistake the tree names, ends on its own node ({note}) on "
                                 f"{own} of {len(ends)} variants only; on variant{'s' if len(wrong) > 1 else ''} "
-                                f"{', '.join(str(s) for s, _ in wrong)} it ends on {where}, so the student gets "
-                                "another answer's feedback there. Restrict the draw in the question variables so "
-                                "the mistake differs from the other answers the tree names on every variant.")
+                                f"{', '.join(str(s) for s, _ in wrong)} it equals another answer the tree names "
+                                f"and ends on {where}, so the student gets that answer's feedback there. "
+                                "Restrict the draw in the question variables so the mistake differs from the other "
+                                "answers the tree names on every variant.")
                 lines.append(f"  {attempt.label}: {shown}: its own node on some variants only")
                 continue
             if right and own:

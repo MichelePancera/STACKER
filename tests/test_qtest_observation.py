@@ -389,7 +389,7 @@ class _TwoPartsEngine:
                 prt1 = (1.0, "prt1-1-T") if one == "ta1" else (0.0, self.mistake_note if one == "m1" else "prt1-2-F")
                 two = values.get("ans2", "")
                 prt2 = (1.0, "prt2-1-T") if two == "ta2" else (
-                    (self.ft_score, "prt2-1-T" if self.ft_score == 1.0 else "prt2-1-F") if "ans1 = " in two else (0.0, "prt2-1-F"))
+                    (self.ft_score, "prt2-1-T" if self.ft_score == 1.0 else "prt2-1-F") if "(m1)" in two else (0.0, "prt2-1-F"))
                 outcomes[number] = {
                     "inputs": {n: {"inputentered": v, "inputstatus": "Score", "errors": ""} for n, v in values.items()},
                     "outcomes": {"prt1": {"score": prt1[0], "penalty": 0, "answernote": prt1[1]},
@@ -401,7 +401,9 @@ class _TwoPartsEngine:
 def test_a_follow_through_part_gets_a_test_built_from_a_wrong_earlier_answer():
     found = {a.label: a for a in attempts(_TWO_PARTS)}
     ft = found["ans2 consistent with a wrong ans1 (ans1 = m1)"]
-    assert ft.inputs[:2] == [("ans2", "ev(ans1+1, ans1 = m1, simp)"), ("ans1", "m1")]
+    # The wrong ans1 written into the formula: ev(..., ans1 = m1) substituted nothing once STACK had given
+    # ans1 a value (B72 on Haiku, the night of 2026-11-24).
+    assert ft.inputs[:2] == [("ans2", "ev((m1)+1, simp)"), ("ans1", "m1")]
     assert ft.full_marks_prt == "prt2"
     assert found["ans1 = m1"].own_node == ("prt1", "prt1-2-T")
 
@@ -524,7 +526,7 @@ def test_the_answer_times_a_new_letter_refused_by_the_input_is_fine():
 
 
 class _MistakeVariesWithTheVariant(_TwoPartsEngine):
-    """m1 ends on its own node on variant 1, and on variant 2 on `there` (another node) with `score`."""
+    """m1 ends on its own node on variant 1, and on variant 2 on `there` (another node's branch) with `score`."""
 
     def __init__(self, there, score, **kwargs):
         super().__init__(**kwargs)
@@ -538,13 +540,23 @@ class _MistakeVariesWithTheVariant(_TwoPartsEngine):
         return reply, error
 
 
-def test_a_named_mistake_on_another_wrong_node_on_some_variants_fails_the_round():
-    """2026-11-24 (STACK's rule, from Ben Davies's kit; B68 on Haiku that evening): there the student gets
-    another answer's feedback. Left out silently before; now the Author is told to restrict the draw."""
-    observation = observe_qtests(_TWO_PARTS, _MistakeVariesWithTheVariant("prt1-2-F", 0.0))
+def test_a_named_mistake_equal_to_another_named_answer_on_some_variant_fails_the_round():
+    """2026-11-24 (STACK's rule, from Ben Davies's kit; B68 on Haiku that evening: a+n*d is d*n when a = 0):
+    ending on the true branch of another node comparing the same box, it equals that node's answer there and
+    gets its feedback; the Author is told to restrict the draw."""
+    observation = observe_qtests(_TWO_PARTS, _MistakeVariesWithTheVariant("prt1-1-T", 0.0))
     problem = [p for p in observation.problems if p.startswith("ans1 = m1, a mistake the tree names")]
-    assert problem and "1 of 2 variants only" in problem[0] and "on variant 2 it ends on prt1-2-F" in problem[0]
+    assert problem and "1 of 2 variants only" in problem[0]
+    assert "on variant 2 it equals another answer the tree names and ends on prt1-1-T" in problem[0]
     assert "ans1 = m1" not in observation.kept
+
+
+def test_a_named_mistake_elsewhere_on_a_variant_of_another_case_is_for_the_review():
+    """The night's measure (B6 on Haiku): two roots, a double root or none by variant, so "the second root in
+    box 3" lands on its node on one case only. Failing it would have the Author undo the cases."""
+    observation = observe_qtests(_TWO_PARTS, _MistakeVariesWithTheVariant("prt1-2-F", 0.0))
+    assert not [p for p in observation.problems if "ans1 = m1" in p]
+    assert "its own node on 1 of 2 variants; on the others it ends elsewhere (prt1-2-F)" in observation.table
 
 
 def test_a_named_mistake_giving_the_right_answer_on_some_variants_is_for_the_review():
