@@ -881,3 +881,23 @@ def test_leftover_castext_inside_a_jsxgraph_frame_is_refused(monkeypatch):
     assert result.messages[0].startswith(
         "Leftover unevaluated CASText found in 'block 1 drawn in its own frame (e.g. [[jsxgraph]])'"
     )
+
+
+def test_placeholder_text_a_student_would_read_fails_before_any_call():
+    """2026-11-24, from Ben Davies's kit: "TODO" or "lorem ipsum" in what students see. A [[todo]] block in the
+    question description (teacher-only), an HTML comment and the Spanish word "todo" are fine."""
+    from agents.stack_api_client import _find_placeholder_text
+    def question(text, description="", feedback=""):
+        return (f'<question type="stack"><questiontext format="html"><text><![CDATA[{text}]]></text></questiontext>'
+                f'<questiondescription format="html"><text><![CDATA[{description}]]></text></questiondescription>'
+                f'<prt><node><falsefeedback format="html"><text><![CDATA[{feedback}]]></text></falsefeedback></node></prt>'
+                f'</question>')
+    assert _find_placeholder_text(question("<p>TODO: write the stem</p>"))[0].startswith("Placeholder text in questiontext")
+    assert _find_placeholder_text(question("<p>Lorem ipsum dolor</p>"))
+    assert _find_placeholder_text(question("<p>ok</p>", feedback="<p>TBC</p>"))[0].startswith("Placeholder text in falsefeedback")
+    assert _find_placeholder_text(question("<p>[[todo]]check[[/todo]]</p>"))
+    assert _find_placeholder_text(question("<p>Calcula todo</p><!-- TODO later -->",
+                                           description="[[todo]]Is 0.1 the right penalty?[[/todo]]")) == []
+    client = StackApiClient()
+    result = client.check_question('<quiz>' + question("<p>FIXME</p>") + '</quiz>')
+    assert not result.passed and "FIXME" in result.messages[0]

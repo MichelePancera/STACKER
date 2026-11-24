@@ -7,6 +7,7 @@ import re
 
 from agents.author_fields import FIELDS_FORMAT_EXAMPLE
 from agents.authoring_loop import propose_and_validate_question
+from agents.bank_settings import stamp_stack_version
 from agents.qtest_observation import attempts, observe_qtests
 from agents.question_fields_bridge import apply_fields_to_xml
 from agents.stack_api_client import StackApiCheckResult
@@ -458,17 +459,96 @@ class _RouteEngine(_TwoPartsEngine):
         return reply, error
 
 
-def test_observed_tests_expect_the_whole_route_through_the_tree(monkeypatch):
-    """2026-11-24 (Michele: "fai test su percorso completo"): the route, the tree's node notes only."""
-    monkeypatch.delenv("FULL_ROUTE_TESTS", raising=False)
-    observation = observe_qtests(_TWO_PARTS, _RouteEngine())
-    case = [c for c in re.findall(r"<qtest>.*?</qtest>", observation.xml, re.S) if "ans1 = m1" in c][0]
+def _route_case(xml):
+    observation = observe_qtests(xml, _RouteEngine())
+    return [c for c in re.findall(r"<qtest>.*?</qtest>", observation.xml, re.S) if "ans1 = m1" in c][0], observation
+
+
+def test_observed_tests_expect_the_whole_route_on_a_moodle_that_checks_it():
+    """2026-11-24 (Michele: "fai test su percorso completo"): the route, the tree's node notes only, for a
+    question stamped for STACK 4.13 or later (its bank's STACK version)."""
+    case, observation = _route_case(stamp_stack_version(_TWO_PARTS, "2026080600"))
     assert "<expectedanswernote>prt1-1-F | prt1-2-T</expectedanswernote>" in case
     assert "ATAlgEquiv" not in observation.xml
 
 
-def test_a_bank_on_an_older_stack_turns_the_routes_off(monkeypatch):
-    monkeypatch.setenv("FULL_ROUTE_TESTS", "off")
-    observation = observe_qtests(_TWO_PARTS, _RouteEngine())
-    case = [c for c in re.findall(r"<qtest>.*?</qtest>", observation.xml, re.S) if "ans1 = m1" in c][0]
-    assert "<expectedanswernote>prt1-2-T</expectedanswernote>" in case
+def test_the_last_note_alone_for_an_older_or_unknown_stack():
+    """2026-11-24: Michele's Moodle runs STACK 4.11.1, which fails a route; unstamped, the version is unknown."""
+    for xml in (stamp_stack_version(_TWO_PARTS, "2026010500"), _TWO_PARTS):
+        case, _ = _route_case(xml)
+        assert "<expectedanswernote>prt1-2-T</expectedanswernote>" in case
+
+
+# --- Two more probes from Ben Davies's kit (2026-11-24) --------------------------------------------------------
+
+class _StrayLetterEngine(_TwoPartsEngine):
+    """As _TwoPartsEngine, but prt1 grades by a property: ans1 times a letter still gets full marks there,
+    unless the input refuses the letter (`refuses`, as checkvars:1 does)."""
+
+    def __init__(self, refuses=False, **kwargs):
+        super().__init__(**kwargs)
+        self.refuses = refuses
+
+    def test(self, xml):
+        reply, error = super().test(xml)
+        for case_xml in re.findall(r"<qtest>.*?</qtest>", xml, re.S):
+            if "(ta1)*w" not in case_xml:
+                continue
+            number = re.search(r"<testcase>(\d+)</testcase>", case_xml).group(1)
+            for seed in reply["results"].values():
+                case = seed["outcomes"][number]
+                if self.refuses:
+                    case["inputs"]["ans1"]["inputstatus"] = "Invalid"
+                    case["outcomes"]["prt1"] = {"score": None}
+                else:
+                    case["outcomes"]["prt1"] = {"score": 1.0, "penalty": 0, "answernote": "prt1-1-T"}
+        return reply, error
+
+
+def test_an_algebraic_answer_times_a_new_letter_is_tried_on_the_prt_grading_it_alone():
+    probes = [a for a in attempts(_TWO_PARTS) if a.kind == "stray_letter"]
+    assert [(a.inputs[0], a.reads) for a in probes] == [
+        (("ans1", "ev((ta1)*w, simp)"), ("prt1",)),   # prt2 reads ans1 too, but grades ans2 by it
+        (("ans2", "ev((ta2)*w, simp)"), ())]
+
+
+def test_full_marks_for_the_answer_times_a_new_letter_fails_the_round_with_checkvars():
+    observation = observe_qtests(_TWO_PARTS, _StrayLetterEngine())
+    problem = [p for p in observation.problems if p.startswith("ans1: its model answer times w gets full marks on prt1")]
+    assert problem and "checkvars:1" in problem[0]
+
+
+def test_the_answer_times_a_new_letter_refused_by_the_input_is_fine():
+    observation = observe_qtests(_TWO_PARTS, _StrayLetterEngine(refuses=True))
+    assert not [p for p in observation.problems if "times w" in p]
+
+
+class _MistakeVariesWithTheVariant(_TwoPartsEngine):
+    """m1 ends on its own node on variant 1, and on variant 2 on `there` (another node) with `score`."""
+
+    def __init__(self, there, score, **kwargs):
+        super().__init__(**kwargs)
+        self.there, self.score = there, score
+
+    def test(self, xml):
+        reply, error = super().test(xml)
+        for case in reply["results"]["2"]["outcomes"].values():
+            if case["outcomes"]["prt1"]["answernote"] == "prt1-2-T":
+                case["outcomes"]["prt1"] = {"score": self.score, "penalty": 0, "answernote": self.there}
+        return reply, error
+
+
+def test_a_named_mistake_on_another_wrong_node_on_some_variants_fails_the_round():
+    """2026-11-24 (STACK's rule, from Ben Davies's kit; B68 on Haiku that evening): there the student gets
+    another answer's feedback. Left out silently before; now the Author is told to restrict the draw."""
+    observation = observe_qtests(_TWO_PARTS, _MistakeVariesWithTheVariant("prt1-2-F", 0.0))
+    problem = [p for p in observation.problems if p.startswith("ans1 = m1, a mistake the tree names")]
+    assert problem and "1 of 2 variants only" in problem[0] and "on variant 2 it ends on prt1-2-F" in problem[0]
+    assert "ans1 = m1" not in observation.kept
+
+
+def test_a_named_mistake_giving_the_right_answer_on_some_variants_is_for_the_review():
+    """B80 on Haiku, the evening of 2026-11-24: "forgot to divide by d" is right when d = 1, a variety the plan wanted."""
+    observation = observe_qtests(_TWO_PARTS, _MistakeVariesWithTheVariant("prt1-1-T", 1.0))
+    assert not [p for p in observation.problems if "ans1 = m1" in p]
+    assert "on variant 2 it gets full marks, the mistake giving the right answer there" in observation.table

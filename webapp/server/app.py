@@ -50,6 +50,9 @@ THE ROUTES (all JSON unless said):
   /drafts/merge): the bank's issues and drafts (webapp/server/requests_routes.py).
 - /api/moodle, /api/banks/{bank}/moodle-export: the import page, and
   questions downloaded for Moodle in one file (webapp/server/moodle_routes.py).
+  Every download for Moodle carries the bank's settings (agents/bank_settings.py).
+- /api/banks/{bank}/overview, /description, /settings: a bank's Overview, its
+  description and its settings (webapp/server/overview_routes.py).
 
 NOT HERE YET (later in phase 0, or phase 1): settings, the models
 catalogue, the crash's technical details (waiting for the scrubber, tech
@@ -73,7 +76,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.sse import format_sse_event
 from pydantic import BaseModel
 
-from agents import (agent_registry, agent_settings, attachments, definitions, editor_store, materials, new_question,
+from agents import (agent_registry, agent_settings, attachments, bank_settings, definitions, editor_store, materials, new_question,
                     own_tests, question_banks, reference_files, reporting, rules)
 from agents import batch as batches
 from agents import work
@@ -1444,6 +1447,7 @@ def create_app(
             filename, content = import_safe_file(editor["relative_path"], edited_xml(editor))
         except ValueError as exc:
             raise HTTPException(422, f"Can't export this edit: {exc}") from exc
+        content = bank_settings.apply(content, _bank_settings_of(request, editor["record"].get("bank_name")))
         return Response(content, media_type="application/xml",
                         headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
@@ -1700,7 +1704,8 @@ def create_app(
         except RuntimeError as exc:
             raise HTTPException(502, f"Couldn't read the bank: {exc}") from exc
         if part == "xml":
-            return Response(export.xml, media_type="application/xml",
+            xml = bank_settings.apply(export.xml, bank_settings.settings_for(root))
+            return Response(xml, media_type="application/xml",
                             headers={"Content-Disposition": f'attachment; filename="{export.xml_filename}"'})
         return Response(export.checklist, media_type="text/plain; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="{export.checklist_filename}"'})
@@ -1851,6 +1856,16 @@ def _editor_for(record: dict, seq: int) -> dict:
         return new_editor(record, draft_number=seq)
     except ValueError as exc:
         raise HTTPException(422, f"This question can't be edited here: {exc}") from exc
+
+
+def _bank_settings_of(request: Request, bank_name: Optional[str]) -> dict:
+    """The settings of the bank named `bank_name` (agents/bank_settings.py); the defaults, which change nothing, for none."""
+    if not bank_name:
+        return dict(bank_settings.DEFAULTS)
+    try:
+        return bank_settings.settings_for(request.app.state.bank_root(bank_name))
+    except (RuntimeError, ValueError, KeyError):
+        return dict(bank_settings.DEFAULTS)   # a bank no longer set up: the file as the editor has it
 
 
 def _edited(request: Request, sitting_id: str, body: EditBody) -> dict:

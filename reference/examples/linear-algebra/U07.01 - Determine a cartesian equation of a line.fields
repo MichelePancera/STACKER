@@ -76,6 +76,9 @@ To type \( \pi \), write <code>%pi</code>.
 <p>[[input:ans_cc]] [[validation:ans_cc]] [[feedback:prt_cc]]</p>
 
 QUESTIONVARIABLES:
+/* Matrix inputs of numbers: refuse letters and i (cheat-sheet Matrix_input.md). */
+validate_numeric(ex) := if listofvars(ex) = [] and freeof(%i, ev(ex, simp)) then "" else "Enter real numbers only: no letters and no i.";
+
 /* ========================================================= */
 /* Generate two non-horizontal, non-vertical lines             */
 /* ========================================================= */
@@ -395,6 +398,7 @@ TANS: k1
 ANSWERTEST: AlgEquiv
 BOXSIZE: 4
 FORBIDFLOAT: 1
+OPTIONS: validator:validate_numeric
 
 INPUT ans_cc:
 TYPE: dropdown

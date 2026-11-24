@@ -132,12 +132,12 @@ For each round:
 4. **`forbidden_names.fix_forbidden_names`:** exact fixes in place (`key`→`key_1`, `random(`→`rand(`, `stack_include_contrib`→`stack_include("contribl://…")`), echoed in the deviations and to the Author.
 5. **`_check_locally`** (table below), including assembly by `apply_fields_to_xml`.
 6. **One free retry per round** for a format or local failure. A second failure uses up the round.
-7. **`qtest_observation.observe_qtests`:** one `/test` on the check seeds.
+7. **`qtest_observation.observe_qtests`:** one `/test` on the check seeds, after `bank_settings.stamp_stack_version` stamps the draft with the bank's STACK version (2026-11-24; the stamp decides whether the cases expect a whole route).
    - Model answers below full marks → the round fails, and the problems become the retry feedback.
    - Otherwise, when the engine answered, **`answer_probes.unseen_mark_problems`**: a route that gives marks (score > 0, or a variable score) that no test case reaches, the build's own cases included, fails the round the same way; the Author is asked for a case reaching it, worked out from the question, not from the PRT (2026-11-09).
 8. **`stack_api_client.check_question`**, logged by `api_check_log.log_check`.
    - **Connection error:** `api_unreachable`.
-   - **Pass:** `AuthoringResult`.
+   - **Pass:** `seed_choice.deploy_checked_seeds` deploys the checked seeds with distinct notes (issue #60, 2026-11-24), then `AuthoringResult`.
    - **The same messages on two consecutive failures:** `stuck_error`.
    - **Otherwise:** the STACK messages become the next round's feedback.
 9. **All rounds used:** `exhausted_rounds`, renamed `author_failed`.
@@ -163,7 +163,7 @@ For each round:
 | Unknown functions | `unknown_functions.unknown_function_problems` | one `/render` with `fboundp`; only when all above is clean; silent if the engine can't answer |
 
 **More checks:**
-- **Inside `check_question`:** `_find_missing_cdata` before sending, and `_find_leftover_castext` after `/render` (the [[jsxgraph]] frames' pages included, since 2026-10-22). Both block.
+- **Inside `check_question`:** `_find_missing_cdata` and `_find_placeholder_text` (TODO, TBC, FIXME, lorem ipsum in what students see; 2026-11-24) before sending, and `_find_leftover_castext` after `/render` (the [[jsxgraph]] frames' pages included, since 2026-10-22). Both block.
 - **After `/test`:** `syntax_hint_check` blocks a syntax hint that is itself a full-marks answer (a `{#...#}` hint submitted as its value) and any `{@...@}` hint (LaTeX source in the box).
 - **Last, `display_check.display_problems`** (2026-10-22): one `/render` per checked variant (4 at a time, seed 1's reused), blocking on a sign written twice (`x - -3`), a bare negative factor (`3·-2`) or an unbalanced `\(`/`\[`. Question text and worked solution only.
 - **Silent fixes in `assemble_xml`:** `ensure_cdata_wrapped`, and `forbidfloat 0` on float-graded inputs.
@@ -194,12 +194,14 @@ For each round:
   - every input at its model answer, by type (a choice input's correct option, Parsons blocks), always, even when a case of the Author's already submits them (then not kept twice); where the question variables write `""`, an algebraic, numerical or units model answer that is the empty string is typed as a blank box, `EMPTYANSWER` (2026-11-06);
   - algebraic, numerical and units model answers expanded, factored and simplified, and 0;
   - a choice input's first and last wrong option; a checkbox with a right option left out and a wrong one added; a Parsons answer with its last two blocks swapped (`_NEAR_MISSES`, 2026-10-22);
-  - each question variable a PRT node compares the input with (the plan's named mistakes).
+  - each question variable a PRT node compares the input with (the plan's named mistakes), expected on its own node;
+  - from Ben Davies's kit (2026-11-24): the model answer plus 1, a matrix with one entry off, a letter in every cell of a numeric matrix (must be refused, kept expecting `NULL`), an algebraic answer times a letter the question never uses (no full marks on the PRT grading that input alone), follow-through computed from the tree (full marks on its PRT).
 - **One `/test`,** test-case numbers from 9301.
 - **Kept:**
   - an outcome that is the same on every seed becomes a `<qtest>`;
-  - one that changes with the variant is reported to the review, not kept.
-- **Blocking:** the model answers of PRTs whose inputs all have a model answer must score 1, a PRT that reads no input included (2026-11-06).
+  - one that changes with the variant is reported to the review, not kept;
+  - the expected note is the whole route of node notes when the stamp is STACK 4.13 or later (`bank_settings.checks_full_routes`), else the last note.
+- **Blocking:** the model answers of PRTs whose inputs all have a model answer must score 1, a PRT that reads no input included (2026-11-06); a numeric matrix marking a letter; full marks for an answer times a new letter; a follow-through answer below full marks; a named mistake caught by another node, on every variant or some (2026-11-24; one giving the right answer on some variant is a table line for the review).
 - **It also builds the "answers tried" table.** `answer_probes.unreached_routes` adds the routes no test reaches. `answer_probes.answer_probes` (one seed) is only a fallback.
 
 ### Result and commit
@@ -208,7 +210,7 @@ For each round:
   - succeeded, final_xml, final_fields;
   - stopped_reason (`passed` / `author_failed` / `stuck_error` / `api_unreachable` / `author_disabled` / `disabled_check_failed`);
   - rounds_used, selected_references, deviations, round_failures, observations, probes.
-- **Nothing is written during the build.** Afterwards `session_draft.commit_build_result` → `question_bank.commit_progress` makes one commit: the XML through `make_import_safe`, plus an "author" metadata entry. On a pass, `push_and_open_pr` updates the PR body.
+- **Nothing is written during the build.** Afterwards `session_draft.commit_build_result` → `question_bank.commit_progress` makes one commit: the XML through `make_import_safe` and the bank's settings (`bank_settings.apply`: the `<stackversion>` stamp, the feedback moved to the end when the bank wants it; 2026-11-24), plus an "author" metadata entry. On a pass, `push_and_open_pr` updates the PR body.
 - **`summarize_build_result`**, the message to the Planner:
   - the verdict, with every failed round's engine text;
   - numbered observations;

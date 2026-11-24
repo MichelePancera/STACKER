@@ -10,3 +10,6 @@ NEED:
 - Never "simplify": name the operation (expand, factorise, collect like
   terms, write as one fraction).
 - Nothing in the text gives an answer away.
+- Any one of many answers right: "Give an example of...".
+- No answer box after a bound (<=, >=, at least): ask for the least or
+  greatest value, or write an equality.

@@ -117,6 +117,7 @@ from agents.silent_marks import silent_mark_problems
 from agents.form_only_marks import form_only_mark_problems
 from agents.progress_log import emit
 from agents.qtest_observation import observe_qtests
+from agents.bank_settings import settings_for, stamp_stack_version
 from agents.seed_choice import deploy_checked_seeds
 from agents.question_fields_bridge import apply_fields_to_xml
 from agents.question_editor import parse_proposed_change, propose_question_change
@@ -563,6 +564,9 @@ def propose_and_validate_question(
         # the model answers' case expects full marks, so the check below still
         # blocks a model answer that misses them.
         emit("stack_api", "observing", "trying the model answers, other forms and the named mistakes...")
+        # Stamped with the STACK version of the bank's Moodle first (agents/bank_settings.py): the stamp
+        # decides whether the test cases written next can expect a whole route of answer notes.
+        candidate_xml = stamp_stack_version(candidate_xml, settings_for(bank_root)["stack_version"])
         observation = observe_qtests(candidate_xml, stack_api_client)
         candidate_xml = observation.xml
         # A route that gives marks with no test case reaching it: nobody has

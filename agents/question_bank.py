@@ -2519,6 +2519,19 @@ def session_baseline_sequence(session: EditingSession, relative_path: str, bank_
     return next_sequence(baseline_metadata)
 
 
+def stored_form(content: str, bank_root: Optional[str]) -> str:
+    """
+    A question as the bank stores it: import-safe (make_import_safe), and as the
+    bank's own settings want it (agents/bank_settings.py, 2026-11-24): stamped with
+    the STACK version of its Moodle, its parts' feedback at the end when the bank
+    puts it there. What commit_progress writes, and what a record of "the question
+    as the branch now holds it" must carry, or the next save sees a different
+    version (the browser test, 2026-11-24: Save draft refused the second time).
+    """
+    from agents import bank_settings  # imported here: bank_settings imports this module
+    return bank_settings.apply(make_import_safe(content), bank_settings.settings_for(bank_root))
+
+
 def commit_progress(session: EditingSession, relative_path: str, content: str, message: str,
                     metadata_content: Optional[str] = None, plan_content: Optional[str] = None,
                     bank_root: Optional[str] = None) -> None:
@@ -2612,8 +2625,9 @@ def commit_progress(session: EditingSession, relative_path: str, content: str, m
     # out explicitly here, at the one place the pipeline lands a question in the bank -
     # Michele imports straight from the bank folders, so the export path alone is not
     # enough. Idempotent: an already-explicit question is stored unchanged.
+    # And as the bank's own settings want it (stored_form).
     with open(_long_path(xml_full_path), "w", encoding="utf-8") as f:
-        f.write(make_import_safe(content))
+        f.write(stored_form(content, session.bank_root))
     to_add.append(os.path.relpath(xml_full_path, root))
 
     if metadata_content is not None:

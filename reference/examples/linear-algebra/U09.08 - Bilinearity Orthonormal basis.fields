@@ -6,6 +6,9 @@ QUESTIONTEXT:
 <p>[[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]</p>
 
 QUESTIONVARIABLES:
+/* Matrix inputs of numbers: refuse letters and i (cheat-sheet Matrix_input.md). */
+validate_numeric(ex) := if listofvars(ex) = [] and freeof(%i, ev(ex, simp)) then "" else "Enter real numbers only: no letters and no i.";
+
 stack_include("contribl://rand_matrix.mac");
 vecs: matrix_to_cols(rand_invertible(4));
 [v1,v2,v3,v4]: vecs;
@@ -51,7 +54,7 @@ REQUIRELOWESTTERMS: 0
 CHECKANSWERTYPE: 0
 MUSTVERIFY: 1
 SHOWVALIDATION: 1
-OPTIONS: 
+OPTIONS: validator:validate_numeric
 
 PRT prt_ans1:
 FEEDBACKVARIABLES:

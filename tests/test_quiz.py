@@ -556,7 +556,7 @@ def test_the_agent_hears_which_quiz_is_on_screen():
 # --- The web app ---------------------------------------------------------------------------------
 
 
-def test_the_web_app_lists_shows_and_exports_a_quiz(tmp_path, bank, standin_github):
+def test_the_web_app_lists_shows_and_exports_a_quiz(tmp_path, bank, standin_github, monkeypatch):
     from tests.test_webapp_server import FakeBrowser
     from webapp.server.app import create_app
     from webapp.server.run_host import InProcessRunHost
@@ -579,6 +579,19 @@ def test_the_web_app_lists_shows_and_exports_a_quiz(tmp_path, bank, standin_gith
     xml = client.get("/api/banks/Bank/quizzes/week-3-linear-maps-/export", params={"part": "xml"})
     assert xml.status_code == 200 and 'filename="week-3-linear-maps_questions.xml"' in xml.headers["content-disposition"]
     assert make_import_safe(xml.text) == xml.text
+    assert "<stackversion>" not in xml.text
+    # The bank's settings (agents/bank_settings.py) ride on every download for Moodle: these small
+    # questions have nowhere the stamp goes (tests/test_bank_settings.py), so what is checked is that
+    # the file handed over is this bank's settings applied to the export (read, not saved: a commit
+    # to main here would leave the clone behind for the rest of the test).
+    from agents import bank_settings
+    wanted = {"stack_version": "2026010500", "feedback_placement": "end"}
+    monkeypatch.setattr(bank_settings, "settings_for", lambda root: wanted if root == bank else bank_settings.DEFAULTS)
+    applied = []
+    real_apply = bank_settings.apply
+    monkeypatch.setattr(bank_settings, "apply", lambda xml, settings: applied.append(settings) or real_apply(xml, settings))
+    client.get("/api/banks/Bank/quizzes/week-3-linear-maps-/export", params={"part": "xml"})
+    assert applied == [wanted]
     steps = client.get("/api/banks/Bank/quizzes/week-3-linear-maps-/export", params={"part": "steps"})
     assert "Attempts allowed: 2" in steps.text
 

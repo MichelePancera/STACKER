@@ -27,9 +27,12 @@ def test_the_prompt_stays_short():
     the Author reads the same text, and the cap now measures all of it.
     Raised to 13,150 on 2026-10-23 (Michele) for the line on the person's
     materials, and to 13,250 on 2026-11-01 for the line on integer answers
-    (the live test's +4 marked wrong; DRAFT for Michele, log of that night).
+    (the live test's +4 marked wrong; DRAFT for Michele, log of that night),
+    and to 13,550 on 2026-11-24 for three lines from the comparison with
+    Ben Davies's kit (a single number in a numerical box, "Give an example
+    of...", no box after a bound; DRAFT for Michele, log of that day).
     """
-    assert len(build_author_system_prompt()) < 13250
+    assert len(build_author_system_prompt()) < 13550
 
 
 def test_the_documentation_menu_is_a_lookup_not_inlined():
@@ -247,7 +250,9 @@ def test_the_items_the_audit_restored_stay():
     assert "never a blank box" in prompt
     # Moodle rejects an input without its validation tag; nothing in code checks it.
     assert "Moodle rejects an input without its validation tag" in prompt
-    assert "PRT feedback never goes in `<specificfeedback>`" in prompt
+    # The tag stays next to its input (2026-11-24: the reason was wrong, both places follow the same review
+    # option; a bank wanting feedback at the end gets it moved on saving, agents/bank_settings.py).
+    assert "not in `<specificfeedback>`" in " ".join(prompt.split())
     # Which test or flag: from the recipes sheet, not derived.
     assert "the Grading_recipes sheet; don't derive" in prompt
     # A randomised question needs a real question note.

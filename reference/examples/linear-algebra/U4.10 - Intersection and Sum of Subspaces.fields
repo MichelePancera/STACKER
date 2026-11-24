@@ -122,6 +122,9 @@ W = \left\{ \begin{pmatrix} x \\ y \\ z \end{pmatrix} \in \mathbb{R}^3 \mid {@eq
 </table>
 
 QUESTIONVARIABLES:
+/* Matrix inputs of numbers: refuse letters and i (cheat-sheet Matrix_input.md). */
+validate_numeric(ex) := if listofvars(ex) = [] and freeof(%i, ev(ex, simp)) then "" else "Enter real numbers only: no letters and no i.";
+
 /* Define random non-zero values for the coefficients alpha, beta, gamma, delta, epsilon, and zeta. */
 /* Additional restrictions prevent degenerate cases where the subspaces U and W coincide. */
 
@@ -475,30 +478,35 @@ TYPE: matrix
 TANS: unit_vector_u
 ANSWERTEST: AlgEquiv
 BOXSIZE: 4
+OPTIONS: validator:validate_numeric
 
 INPUT ans_W:
 TYPE: matrix
 TANS: unit_vector_w
 ANSWERTEST: AlgEquiv
 BOXSIZE: 4
+OPTIONS: validator:validate_numeric
 
 INPUT ans_2:
 TYPE: matrix
 TANS: intersection_check
 ANSWERTEST: AlgEquiv
 BOXSIZE: 4
+OPTIONS: validator:validate_numeric
 
 INPUT ans_31:
 TYPE: matrix
 TANS: u_col
 ANSWERTEST: AlgEquiv
 BOXSIZE: 4
+OPTIONS: validator:validate_numeric
 
 INPUT ans_32:
 TYPE: matrix
 TANS: v_col
 ANSWERTEST: AlgEquiv
 BOXSIZE: 4
+OPTIONS: validator:validate_numeric
 
 INPUT ans_3b:
 TYPE: dropdown

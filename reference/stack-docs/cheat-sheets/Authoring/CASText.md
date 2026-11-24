@@ -25,7 +25,7 @@ HTML with embedded LaTeX and CAS commands, evaluated before display. Used by que
 
 ## Question text tags
 - **`[[input:ans1]]`** places the input; **`[[validation:ans1]]`** its validation position (required, even if hidden). **Deleting these tags deletes the input/PRT — and its work.**
-- **`[[feedback:prt1]]`** places PRT feedback. Feedback in the question text always shows regardless of quiz settings; prefer the **Specific feedback** block for quiz-controlled visibility.
+- **`[[feedback:prt1]]`** places PRT feedback. In the question text or in **Specific feedback**, it follows the same quiz review option ("Specific feedback"), so students see it at the same times either way (STACK's `renderer.php`). The choice is layout: in the question text each part's feedback sits next to its box; in Specific feedback it all comes at the end.
 - **Never put feedback tags inside LaTeX equations.** Tags must differ by more than case (some databases aren't case-sensitive) — avoid `ans_m` vs `ans_M`.
 
 ## Feedback fields (what may depend on what)

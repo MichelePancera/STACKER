@@ -32,7 +32,12 @@ WHAT RUNS, between the build's local checks and the STACK-API check
   case expecting that outcome; the model answers' too, when they end on the
   same node everywhere. An answer whose outcome changes with the variant is
   not kept: the review hears of it, since it often means a draw where the
-  mistake equals the right answer.
+  mistake equals the right answer. A named mistake that reaches another
+  wrong node on some variant fails the round (2026-11-24).
+- Probes added from Ben Davies's kit (2026-11-24, PROJECT_LOG): near
+  misses, a letter in every cell of a numeric matrix, an algebraic answer
+  times a letter the question never uses (no full marks), follow-through
+  computed from the tree, a named mistake on its own node.
 - What each answer got, as a table for the review (BuildResult.probes).
 
 If the engine can't answer, the draft goes on as it was, minus the Author's
@@ -44,6 +49,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 from xml.sax.saxutils import escape
 
+from agents.bank_settings import checks_full_routes
 from agents.prt_qtest_format import _qtest_input_value, display_variables
 from agents.question_model import _unwrap_ct_recipe, parse_question_xml
 
@@ -95,8 +101,20 @@ _LETTER_IN_EVERY_CELL = "ev({tans} + {letter}*({tans}-{tans}+1), simp)"
 _PROBE_LETTERS = ("w", "zz")
 _MATRIX_VALIDATOR_HINT = (
     "A matrix of numbers needs a validator: add to the question variables "
-    '`validate_numeric(ex) := if listofvars(ex) = [] then "" else "Enter numbers only.";` '
+    # freeof(%i, ...): `i` is the constant %i, which listofvars misses (checked live 2026-11-24: the plain
+    # recipe accepted i, 2*i, 1+i in a cell).
+    '`validate_numeric(ex) := if listofvars(ex) = [] and freeof(%i, ev(ex, simp)) then "" '
+    'else "Enter real numbers only: no letters and no i.";` '
     "and put `validator:validate_numeric` in {name}'s OPTIONS.")
+# A STRAY LETTER IN A FORMULA (2026-11-24, from Ben Davies's kit: "a stray variable in a formula"). An
+# algebraic input graded by a property (a multiple of a vector, membership of a plane) can give full
+# marks to the model answer times a letter the question never uses: a whole family of answers, not one.
+# The fix is at the input, never a new PRT node.
+_TIMES_A_LETTER = "ev(({tans})*{letter}, simp)"
+_STRAY_LETTER_HINT = (
+    "Refuse letters the answer doesn't use at the input: `checkvars:1` in {name}'s OPTIONS (a letter the "
+    "model answer lacks makes the answer invalid), or a validator when the allowed letters differ; a "
+    "single number goes in a `numerical` input.")
 _QTEST = re.compile(r"\s*<qtest>.*?</qtest>", re.S)
 _TESTCASE = re.compile(r"<testcase>\s*(\S+?)\s*</testcase>")
 _ASSIGNED = re.compile(r"(?m)^\s*([A-Za-z_%][A-Za-z0-9_%]*)\s*:(?![:=])")
@@ -108,7 +126,7 @@ class Attempt:
     """One set of answers to try: `inputs` [(input, recipe)], named for the table and the test case."""
     label: str
     inputs: list
-    kind: str  # "model", "author" (a QTEST with no EXPECT), "probe", "invalid_probe" or "followthrough"
+    kind: str  # "model", "author" (a QTEST with no EXPECT), "probe", "invalid_probe", "stray_letter" or "followthrough"
     description: str = ""
     keep: bool = True  # False: tried, but a test case already submits it, so it isn't kept twice
     # Where the design says it must end, computed from the tree, not observed (2026-11-24, from Ben
@@ -116,6 +134,8 @@ class Attempt:
     # node, (prt, that node's true answer note); a follow-through answer at full marks, the PRT's name.
     own_node: tuple = ()
     full_marks_prt: str = ""
+    # The PRTs that read the input a stray-letter probe changes: none may give it full marks.
+    reads: tuple = ()
 
 
 @dataclass
@@ -215,6 +235,12 @@ def _followthrough_attempts(model, graded: list, model_answers: list, mistakes_b
     return found
 
 
+def _graded_inputs(prt, graded: list) -> set:
+    """The inputs a PRT reads, in its feedback variables or its nodes: a PRT that reads only one grades that one alone."""
+    return {item.name for item in graded
+            if _reads(prt.feedback_variables, item.name) or any(_reads(n.sans, item.name) for n in prt.nodes)}
+
+
 def attempts(xml: str) -> list:
     """The answers worth trying on this draft, model answers first."""
     model = parse_question_xml(xml)
@@ -240,6 +266,13 @@ def attempts(xml: str) -> list:
         for label, recipe in forms:
             found.append(Attempt(f"{item.name}: {label}", [(item.name, recipe.format(tans=item.tans.strip()))] + others,
                                  "probe", f"{item.name}: {label} {BY_THE_BUILD}"))
+        if item.type.strip().lower() == "algebraic":
+            letter = next((name for name in _PROBE_LETTERS
+                           if not _reads(variables, name) and not _reads(item.tans, name)), _PROBE_LETTERS[-1])
+            found.append(Attempt(f"{item.name}: its model answer times {letter}",
+                                 [(item.name, _TIMES_A_LETTER.format(tans=item.tans.strip(), letter=letter))] + others,
+                                 "stray_letter", f"{item.name}: its model answer times {letter} {BY_THE_BUILD}",
+                                 reads=tuple(prt.name for prt in prts if _graded_inputs(prt, graded) == {item.name})))
         if item.type.strip().lower() == "matrix":
             letter = next((name for name in _PROBE_LETTERS
                            if not _reads(variables, name) and not _reads(item.tans, name)), _PROBE_LETTERS[-1])
@@ -308,7 +341,7 @@ def _outcome(case_outcome: dict) -> tuple:
     for prt, result in _as_dict(case_outcome.get("outcomes", {})).items():
         score = _as_float((result or {}).get("score"))
         notes = _observed_notes(result or {})
-        # (score, penalty, the last note, the whole route): the route is written when FULL_ROUTE_TESTS is on.
+        # (score, penalty, the last note, the whole route): the route is written for a Moodle that checks it.
         prts[prt] = None if score is None else (round(score, 3), round(_as_float((result or {}).get("penalty")) or 0.0, 3),
                                                 notes[-1] if notes else "", tuple(notes))
     return entered, prts
@@ -318,11 +351,9 @@ def _outcome(case_outcome: dict) -> tuple:
 # completo"). STACK 4.13 and later compare an expected route ("prt1-1-F | prt1-2-T") note by note, so a
 # test also sees an answer reach the right end by the wrong road. Only the tree's own node notes are
 # written (the engine's route also holds answer-test notes, e.g. "ATMatrix_wrongentries."). STACK 4.11 and
-# 4.12 fail a route (issue #9): a bank whose Moodle is older sets FULL_ROUTE_TESTS=off, and the last note
-# alone is written, as before.
-def _full_routes() -> bool:
-    import os
-    return os.environ.get("FULL_ROUTE_TESTS", "on").strip().lower() not in ("off", "0", "false", "no")
+# 4.12 fail a route (issue #9), and Michele's Moodle runs 4.11.1: so the route is written only for a
+# question stamped for 4.13 or later (its bank's STACK version, agents/bank_settings.py), and the last note
+# alone otherwise, which every version checks (2026-11-24 night; earlier that evening, an on-by-default FULL_ROUTE_TESTS).
 
 
 def _node_notes(model) -> set:
@@ -331,17 +362,17 @@ def _node_notes(model) -> set:
             for branch in (node.true_branch, node.false_branch) if branch.answer_note.strip()}
 
 
-def _expected_xml(prt: str, outcome, node_notes: frozenset = frozenset()) -> str:
+def _expected_xml(prt: str, outcome, node_notes: frozenset = frozenset(), full_routes: bool = False) -> str:
     """
     One <expected> block: the observed outcome, or NULL when the PRT didn't run (the input refused the
-    value). With FULL_ROUTE_TESTS on, the note is the route through the tree's own nodes.
+    value). With `full_routes`, the note is the route through the tree's own nodes.
     """
     if outcome is None:
         score, penalty, note = "", "", "NULL"
     else:
         score, penalty, note = f"{outcome[0]:.7f}", f"{outcome[1]:.7f}", outcome[2]
         route = [n for n in (outcome[3] if len(outcome) > 3 else ()) if n in node_notes]
-        if _full_routes() and route and route[-1] == note:
+        if full_routes and route and route[-1] == note:
             note = " | ".join(route)
     return (f"  <expected>\n    <name>{prt}</name>\n    <expectedscore>{score}</expectedscore>\n"
             f"    <expectedpenalty>{penalty}</expectedpenalty>\n    <expectedanswernote>{escape(note)}</expectedanswernote>\n"
@@ -349,14 +380,14 @@ def _expected_xml(prt: str, outcome, node_notes: frozenset = frozenset()) -> str
 
 
 def _qtest_xml(number: int, attempt: Attempt, prts: dict, display_names: frozenset,
-               node_notes: frozenset = frozenset()) -> str:
+               node_notes: frozenset = frozenset(), full_routes: bool = False) -> str:
     lines = ["<qtest>", f"  <testcase>{number}</testcase>"]
     if attempt.description:
         lines.append(f"  <description>{escape(attempt.description)}</description>")
     for name, value in attempt.inputs:
         lines.append(f"  <testinput>\n    <name>{name}</name>\n    <value>{escape(_qtest_input_value(value, display_names))}</value>\n  </testinput>")
     for prt, outcome in sorted(prts.items()):
-        lines.append(_expected_xml(prt, outcome, node_notes))
+        lines.append(_expected_xml(prt, outcome, node_notes, full_routes))
     lines.append("</qtest>")
     return "\n".join(lines)
 
@@ -435,7 +466,7 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
         if not per_seed:
             continue
         entered = tuple(e for e, _ in per_seed)
-        probe = attempt.kind in ("probe", "invalid_probe")
+        probe = attempt.kind in ("probe", "invalid_probe", "stray_letter")
         if probe and entered in seen_entered:
             continue  # the same answer as one already tried (an expanded form that was already expanded)
         seen_entered.add(entered)
@@ -511,10 +542,16 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
             continue
         if attempt.kind == "followthrough":
             prt = attempt.full_marks_prt
-            if not invalid and stable and outcomes[0].get(prt) and outcomes[0][prt][0] == 1.0:
-                lines.append(f"  {attempt.label}: {shown}: {_describe(outcomes[0])} on all {len(per_seed)} variants")
-                new_cases.append((attempt, outcomes[0]))
-                kept.append(attempt.label)
+            # Full marks on its own PRT on every variant is what counts; the earlier part may end on different
+            # nodes (a mistake that gives the right answer on some variant), and then it is not kept as a case.
+            if not invalid and all(o.get(prt) and o[prt][0] == 1.0 for o in outcomes):
+                if stable:
+                    lines.append(f"  {attempt.label}: {shown}: {_describe(outcomes[0])} on all {len(per_seed)} variants")
+                    new_cases.append((attempt, outcomes[0]))
+                    kept.append(attempt.label)
+                else:
+                    lines.append(f"  {attempt.label}: {shown}: full marks on {prt} on all {len(per_seed)} variants, "
+                                 "the other parts changing with the variant, so not kept as one test case")
             else:
                 got = "the input refuses it" if invalid else "; ".join(sorted({_describe(o) for o in outcomes}))
                 problems.append(f"Follow-through: {attempt.label} does not get full marks on {prt} ({got}). "
@@ -523,6 +560,42 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
                                 f"{attempt.inputs[1][0]} must score 1 there.")
                 lines.append(f"  {attempt.label}: {shown}: NOT full marks on {prt} ({got})")
             continue
+        if attempt.kind == "stray_letter" and not invalid:
+            name = attempt.inputs[0][0]
+            scored = sorted({prt for o in outcomes for prt in attempt.reads if o.get(prt) and o[prt][0] == 1.0})
+            if scored:
+                problems.append(f"{attempt.label} gets full marks on {', '.join(scored)}: a letter the question "
+                                "never uses, so a whole family of answers counts as right. "
+                                + _STRAY_LETTER_HINT.format(name=name))
+                lines.append(f"  {attempt.label}: {shown}: full marks on {', '.join(scored)}: should be refused")
+                continue
+        if attempt.own_node and not stable and not invalid:
+            # A NAMED MISTAKE MUST BE TOLD APART ON EVERY VARIANT (2026-11-24, from Ben Davies's kit, STACK's
+            # own rule). Ending on another wrong node on some variant, it gets that node's feedback there: the
+            # round fails. Getting full marks on some variant, the mistake gives the right answer there
+            # (det = ad+bc when b or c is 0; B80 on Haiku, the evening of 2026-11-24: "forgot to divide by d" when d = 1,
+            # a variety the plan wanted): a line for the review, which judges whether those variants are
+            # meant. Both were left out silently before.
+            prt, note = attempt.own_node
+            ends = [(seed, o.get(prt)) for seed, o in zip(seeds, outcomes)]
+            right = [seed for seed, o in ends if o and o[2] != note and o[0] == 1.0]
+            wrong = [(seed, o[2] if o else "") for seed, o in ends if not o or (o[2] != note and o[0] != 1.0)]
+            own = len(ends) - len(right) - len(wrong)
+            if wrong and own:
+                where = "; ".join(sorted({ended or "no node" for _, ended in wrong}))
+                problems.append(f"{attempt.label}, a mistake the tree names, ends on its own node ({note}) on "
+                                f"{own} of {len(ends)} variants only; on variant{'s' if len(wrong) > 1 else ''} "
+                                f"{', '.join(str(s) for s, _ in wrong)} it ends on {where}, so the student gets "
+                                "another answer's feedback there. Restrict the draw in the question variables so "
+                                "the mistake differs from the other answers the tree names on every variant.")
+                lines.append(f"  {attempt.label}: {shown}: its own node on some variants only")
+                continue
+            if right and own:
+                lines.append(f"  {attempt.label}: {shown}: its own node on {own} of {len(ends)} variants; on "
+                             f"variant{'s' if len(right) > 1 else ''} {', '.join(str(s) for s in right)} it gets full "
+                             "marks, the mistake giving the right answer there: fine if those variants are meant, "
+                             "else restrict the draw")
+                continue
         if attempt.own_node and stable and not invalid:
             prt, note = attempt.own_node
             ended = (outcomes[0].get(prt) or (None, None, ""))[2]
@@ -532,7 +605,7 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
                                 "an earlier node catches it (reorder the nodes) or the mistake equals another answer.")
                 lines.append(f"  {attempt.label}: {shown}: {_describe(outcomes[0])}: NOT its own node ({note})")
                 continue
-        if invalid and attempt.kind == "probe":
+        if invalid and attempt.kind in ("probe", "stray_letter"):
             lines.append(f"  {attempt.label}: {shown}: the input refuses it ({'; '.join(invalid)}), not kept")
             continue
         if any(all(not value for _, value, _, _ in seed_entered) for seed_entered in entered):
@@ -551,7 +624,9 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
     numbers = [int(n) for n in _TESTCASE.findall(without_unchecked) if n.isdigit()]
     start = max(numbers, default=0) + 1
     node_notes = frozenset(_node_notes(model))
-    blocks = [_qtest_xml(start + i, attempt, prts, display_names, node_notes) for i, (attempt, prts) in enumerate(new_cases)]
+    full_routes = checks_full_routes(xml)
+    blocks = [_qtest_xml(start + i, attempt, prts, display_names, node_notes, full_routes)
+              for i, (attempt, prts) in enumerate(new_cases)]
     observed_xml = without_unchecked.replace("</question>", "\n".join(blocks) + "\n</question>", 1) if blocks else without_unchecked
     table = ""
     if lines:

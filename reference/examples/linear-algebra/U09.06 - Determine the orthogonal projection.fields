@@ -11,6 +11,9 @@ QUESTIONTEXT:
 <p>\( P_U(e_3) = \) [[input:ans2]] [[validation:ans2]] [[feedback:prt_ans2]]</p>
 
 QUESTIONVARIABLES:
+/* Matrix inputs of numbers: refuse letters and i (cheat-sheet Matrix_input.md). */
+validate_numeric(ex) := if listofvars(ex) = [] and freeof(%i, ev(ex, simp)) then "" else "Enter real numbers only: no letters and no i.";
+
 a: rand([-1,1]);  c: rand([-1,1]);  f: rand([-1,1]);
 zo: rand([0,1]);  b: rand([-1,1])*zo;  d: rand([-1,1])*(1-zo);
 e: rand([-1,1,2]);
@@ -57,6 +60,7 @@ TYPE: matrix
 TANS: ta1
 ANSWERTEST: AlgEquiv
 BOXSIZE: 5
+OPTIONS: validator:validate_numeric
 
 INPUT ans_minors:
 TYPE: algebraic
@@ -69,18 +73,21 @@ TYPE: matrix
 TANS: tw1
 ANSWERTEST: AlgEquiv
 BOXSIZE: 5
+OPTIONS: validator:validate_numeric
 
 INPUT ansv2:
 TYPE: matrix
 TANS: tw2
 ANSWERTEST: AlgEquiv
 BOXSIZE: 5
+OPTIONS: validator:validate_numeric
 
 INPUT ans2:
 TYPE: matrix
 TANS: ta2
 ANSWERTEST: AlgEquiv
 BOXSIZE: 5
+OPTIONS: validator:validate_numeric
 
 PRT prt_ans1:
 NODE 0:

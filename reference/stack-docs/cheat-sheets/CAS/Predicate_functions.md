@@ -10,7 +10,7 @@ source: on-demand/CAS/Predicate_functions.md
 Predicates return `true`/`false` and (Maxima convention) end in `p`. They're central to STACK — establishing a property IS the assessment. Use one in a PRT via `AlgEquiv(predicate(ex), true)`.
 
 ## Silent-failure gotcha
-- **Most STACK predicates require `simp:false`** — and `ATAlgEquiv` always simplifies its arguments. So test a predicate with **`EqualComAss(pred(ex), true)`** (or `CasEqual`), NOT AlgEquiv, or simplification will change `ex` before the predicate sees it.
+- **Most STACK predicates require `simp:false`** — and `ATAlgEquiv` always simplifies its arguments. So test a predicate with **`EqualComAss(pred(ex), true)`** (or `CasEqual`), NOT AlgEquiv, or simplification will change `ex` before the predicate sees it. Same for `ex` itself: pass the input (`ans1`), not a feedback variable the PRT already simplified ([Form](../Authoring/Answer_Tests/Form.md)).
 - **`numberp` returns FALSE for symbolic numbers** (`sqrt(2)`, `pi`, `i`) and fails under `simp:false` — use `real_numberp` / `simp_numberp` instead.
 
 ## Useful predicates

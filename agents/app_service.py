@@ -63,7 +63,6 @@ from agents.human_edit import (
 )
 from agents.interface_decision import DECISION_MARKER, InterfaceDecision, format_interface_decision
 from agents.live_thinking import clear_live_thinking
-from agents.moodle_import_defaults import make_import_safe
 from agents.navigation_request import NAVIGATION_MARKER, NavigationRequest, format_navigation_request
 from agents.progress_log import emit, emit_run_event
 from agents.preview_service import question_title
@@ -79,6 +78,7 @@ from agents.question_bank import (
     open_pull_request_branches,
     remote_branch_commits,
     reserved_new_question_path,
+    stored_form,
     questions_changed_on_branch,
     read_all_question_files,
     read_all_review_marks,
@@ -1360,7 +1360,7 @@ def commit_hand_edit(
     # the web app's first save-then-add on the stand-in).
     agents.log(
         "user", "human_edit", f"Human edit committed on the branch: {relative_path}",
-        relative_path=relative_path, xml=make_import_safe(xml), bank_name=record.get("bank_name"),
+        relative_path=relative_path, xml=stored_form(xml, session.bank_root), bank_name=record.get("bank_name"),
         **branch_identity(session),
     )
     return session
@@ -1422,6 +1422,6 @@ def add_to_bank(
                           "version. Your draft is still saved.", committed=edit is not None, technical=str(exc)) from exc
     agents.log(
         "user", "added_to_bank", f"Added to the bank: {relative_path}",
-        relative_path=relative_path, xml=make_import_safe(xml), bank_name=record.get("bank_name"),
+        relative_path=relative_path, xml=stored_form(xml, session.bank_root), bank_name=record.get("bank_name"),
     )
     return session

@@ -12,6 +12,16 @@ refusals in plain words.
     PUT /api/banks/{bank}/description   {text, opened_as}
         The description saved: one commit to main, as the person. 409 when
         it changed since the page opened it, 502 when GitHub refused.
+    GET /api/banks/{bank}/settings
+        The bank's settings (its bank_settings.json on main, agents/
+        bank_settings.py): {settings, releases, suggested}. `releases` the
+        STACK releases the page offers, newest first; `suggested` the newest
+        STACK version found in the bank's own questions, with how many carry
+        it, or null. Reads the clone only, no network call.
+    PUT /api/banks/{bank}/settings      {settings, opened_as}
+        The settings saved: one commit to main, as the person; {settings}
+        as now on main. 409 when they changed since the page opened them,
+        422 for a value that isn't one, 502 when GitHub refused.
 
 Saving is a button the person pressed (standing rule, 2026-09-29).
 """
@@ -21,12 +31,17 @@ from typing import Callable
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from agents import bank_overview
+from agents import bank_overview, bank_settings
 
 
 class DescriptionBody(BaseModel):
     text: str
     opened_as: str = ""   # the README the page showed, to refuse a save over someone else's
+
+
+class SettingsBody(BaseModel):
+    settings: dict
+    opened_as: dict = {}   # the settings the page showed, to refuse a save over someone else's
 
 
 def overview_routes(guard: Callable) -> APIRouter:
@@ -60,5 +75,29 @@ def overview_routes(guard: Callable) -> APIRouter:
             raise HTTPException(502, "GitHub didn't accept the change, so the description is as it was. "
                                      "Check your connection and that you may write to this bank, then try again.") from error
         return view(root)
+
+    @router.get("/api/banks/{bank_name}/settings")
+    def settings(bank_name: str, request: Request, allowed=Depends(guard("bank.read", "bank"))):
+        root = root_of(request, bank_name)
+        return {"settings": bank_settings.read_settings(root),
+                "releases": [{"release": name, "stack_version": number}
+                             for name, number in reversed(bank_settings.STACK_RELEASES)],
+                "suggested": bank_settings.suggested_stack_version(root)}
+
+    @router.put("/api/banks/{bank_name}/settings")
+    def save_settings(bank_name: str, body: SettingsBody, request: Request,
+                      allowed=Depends(guard("bank.write", "bank"))):
+        root = root_of(request, bank_name)
+        try:
+            saved = bank_settings.save_settings(body.settings, root, body.opened_as)
+        except bank_settings.SettingsChanged:
+            raise HTTPException(409, "Someone changed this bank's settings since you opened them, so yours weren't saved. "
+                                     "Reload the page to see theirs, then choose again.") from None
+        except ValueError as error:
+            raise HTTPException(422, f"{error} Nothing was saved.") from None
+        except RuntimeError as error:
+            raise HTTPException(502, "GitHub didn't accept the change, so the settings are as they were. "
+                                     "Check your connection and that you may write to this bank, then try again.") from error
+        return {"settings": saved}
 
     return router

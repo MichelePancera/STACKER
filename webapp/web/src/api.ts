@@ -121,6 +121,20 @@ export interface BankActivity {
 }
 export interface BankOverview { description: string; web_address: string | null; activity: BankActivity }
 
+/* A bank's settings (GET/PUT /api/banks/{bank}/settings; agents/bank_settings.py): its bank_settings.json on main. */
+export type FeedbackPlacement = "inline" | "end";
+export interface BankSettings {
+  stack_version: string;                  // STACK's 10-digit version number of the bank's Moodle, "" when not set
+  feedback_placement: FeedbackPlacement;  // each part's feedback next to its answer box, or all after the question
+}
+export interface StackRelease { release: string; stack_version: string }
+export interface BankSettingsView {
+  settings: BankSettings;
+  releases: StackRelease[];               // newest first
+  /* The newest STACK version found in the bank's own questions (exported from the person's Moodle), or null. */
+  suggested: { stack_version: string; release: string; questions: number } | null;
+}
+
 export interface QuestionItem {
   path: string;
   title: string;
@@ -509,6 +523,9 @@ export const api = {
   overview: (bank: string) => call<BankOverview>("GET", `/api/banks/${encodeURIComponent(bank)}/overview`),
   saveDescription: (bank: string, text: string, openedAs: string) =>
     call<BankOverview>("PUT", `/api/banks/${encodeURIComponent(bank)}/description`, { text, opened_as: openedAs }),
+  bankSettings: (bank: string) => call<BankSettingsView>("GET", `/api/banks/${encodeURIComponent(bank)}/settings`),
+  saveBankSettings: (bank: string, settings: BankSettings, openedAs: BankSettings) =>
+    call<{ settings: BankSettings }>("PUT", `/api/banks/${encodeURIComponent(bank)}/settings`, { settings, opened_as: openedAs }),
   questions: (bank: string) => call<{ questions: QuestionItem[] }>("GET", `/api/banks/${encodeURIComponent(bank)}/questions`),
   versions: (bank: string, path: string) =>
     call<{ versions: Version[] }>("GET", `/api/banks/${encodeURIComponent(bank)}/versions?path=${encodeURIComponent(path)}`),

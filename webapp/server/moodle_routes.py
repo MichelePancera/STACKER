@@ -10,7 +10,8 @@ Moodle, the routes (the UI restructure, 2026-10-30, docs/ui_restructure.md
   whole bank as ONE Moodle XML file the browser downloads (one name for the
   act everywhere: Download for Moodle). The bank's categories are kept and
   every question is made import-safe (agents/moodle_export.py's
-  bank_export). Nothing is sent to Moodle: this codebase makes no call to
+  bank_export), then given the bank's settings (agents/bank_settings.py: its
+  STACK version stamped, its feedback where the bank puts it). Nothing is sent to Moodle: this codebase makes no call to
   Moodle (CLAUDE.md, "No Moodle connection, by design").
 
 A real sync with Moodle (the qbank_gitsync plugin route, issue #25) lands
@@ -24,7 +25,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from agents import question_bank
+from agents import bank_settings, question_bank
 from agents import moodle_sites
 from agents.moodle_export import (bank_export, bank_export_file_name, category_text_of, moodle_import_url,
                                   plain_file_name)
@@ -109,6 +110,7 @@ def moodle_routes(guard: Callable, browser_for: Callable) -> APIRouter:
             questions = _read_questions(root, layout, ref, wanted)
             gitsync_categories = _gitsync_categories(root, layout, ref, wanted) if layout == "gitsync" else None
             content = bank_export(bank_name, questions, layout, gitsync_categories)
+            content = bank_settings.apply(content, bank_settings.settings_for(root))
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         except RuntimeError as exc:

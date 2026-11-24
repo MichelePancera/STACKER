@@ -16,6 +16,9 @@ QUESTIONTEXT:
 <p>\( \langle A, B \rangle = \) [[input:ans4]] [[validation:ans4]] [[feedback:prt_ans4]]</p>
 
 QUESTIONVARIABLES:
+/* Matrix inputs of numbers: refuse letters and i (cheat-sheet Matrix_input.md). */
+validate_numeric(ex) := if listofvars(ex) = [] and freeof(%i, ev(ex, simp)) then "" else "Enter real numbers only: no letters and no i.";
+
 stack_include("contribl://prooflib.mac");
 tr2(M) := sum(M[i,i], i, 1, length(M));
 sp(A,B) := tr2(A . transpose(B));
@@ -76,24 +79,28 @@ TYPE: matrix
 TANS: ta_b1
 ANSWERTEST: AlgEquiv
 BOXSIZE: 8
+OPTIONS: validator:validate_numeric
 
 INPUT ans_b2:
 TYPE: matrix
 TANS: ta_b2
 ANSWERTEST: AlgEquiv
 BOXSIZE: 8
+OPTIONS: validator:validate_numeric
 
 INPUT ans_b3:
 TYPE: matrix
 TANS: ta_b3
 ANSWERTEST: AlgEquiv
 BOXSIZE: 8
+OPTIONS: validator:validate_numeric
 
 INPUT ans_b4:
 TYPE: matrix
 TANS: ta_b4
 ANSWERTEST: AlgEquiv
 BOXSIZE: 8
+OPTIONS: validator:validate_numeric
 
 INPUT ans2:
 TYPE: algebraic

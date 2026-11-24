@@ -2,7 +2,8 @@
 A bank's Overview (agents/bank_overview.py, webapp/server/overview_routes.py;
 2026-11-09): the description is the bank's README.md, saved as one commit to
 main and refused over someone else's; the activity counts the changes on main
-by day and by person. On the real throwaway git bank.
+by day and by person; the settings (agents/bank_settings.py) are read and
+saved the same way. On the real throwaway git bank.
 """
 
 import datetime
@@ -11,7 +12,7 @@ import subprocess
 
 from fastapi.testclient import TestClient
 
-from agents import bank_overview, question_bank
+from agents import bank_overview, bank_settings, question_bank
 from tests.conftest import _git
 from tests.test_webapp_materials import _client
 
@@ -90,3 +91,22 @@ def test_the_routes_read_and_save_and_say_why_a_save_was_refused(tmp_path, bank)
     assert saved.status_code == 200 and saved.json()["description"] == "Ours."
     stale = client.put("/api/banks/Bank/description", json={"text": "Late.", "opened_as": ""})
     assert stale.status_code == 409 and "changed this bank's description" in stale.json()["detail"]
+
+
+def test_the_settings_routes_read_and_save_and_say_why_a_save_was_refused(tmp_path, bank):
+    """The bank's settings (agents/bank_settings.py) beside its description, refused the same way."""
+    client: TestClient = _client(tmp_path, bank)
+    seen = client.get("/api/banks/Bank/settings").json()
+    assert seen["settings"] == {"stack_version": "", "feedback_placement": "inline"}
+    assert {"release": "4.11.1", "stack_version": "2026010500"} in seen["releases"]
+    assert seen["releases"][0]["release"] == bank_settings.STACK_RELEASES[-1][0], "newest first"
+    assert seen["suggested"] is None   # the fixture's questions carry no STACK version
+    wanted = {"stack_version": "2026010500", "feedback_placement": "end"}
+    saved = client.put("/api/banks/Bank/settings", json={"settings": wanted, "opened_as": seen["settings"]})
+    assert saved.status_code == 200 and saved.json() == {"settings": wanted}
+    assert client.get("/api/banks/Bank/settings").json()["settings"] == wanted
+    stale = client.put("/api/banks/Bank/settings", json={"settings": {"stack_version": ""}, "opened_as": seen["settings"]})
+    assert stale.status_code == 409 and "changed this bank's settings" in stale.json()["detail"]
+    bad = client.put("/api/banks/Bank/settings", json={"settings": {"stack_version": "4.11.1"}, "opened_as": wanted})
+    assert bad.status_code == 422 and "10-digit" in bad.json()["detail"]
+    assert client.get("/api/banks/Bank/settings").json()["settings"] == wanted

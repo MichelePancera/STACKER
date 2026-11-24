@@ -1,5 +1,5 @@
 ---
-description: "A bank's Overview, what choosing a bank opens: its description (which you can edit), its figures, questions by category, a year of activity, its latest changes and the people who work on it."
+description: "A bank's Overview, what choosing a bank opens: its description (which you can edit), its figures, questions by category, its settings (the STACK version of your Moodle, where feedback shows), a year of activity, its latest changes and the people who work on it."
 page: overview
 ---
 # A bank's Overview
@@ -12,6 +12,9 @@ The **Overview** is a [bank](../glossary.md#bank)'s main page. The bank's name a
 - **Four figures**: how many questions (and in how many [categories](../glossary.md#category)), how many [versions](../glossary.md#version) in all, how many questions have a [draft](../glossary.md#draft) open (with **See In progress**), and how many changes reached the bank this year.
 - **About this bank**: the bank's description. It is the bank's README file, the same one GitHub shows on the bank's page, so everyone who opens the bank sees the same description. A long one is folded: **Show all** unfolds it.
 - **Questions by category**: a bar for each top category, the most questions first. Pointing at a bar lists its subcategories. A bar opens [the bank's questions](questions.md) with that category shown.
+- **Settings**: the bank's own settings, the same for everyone who uses the bank (they are kept in the bank, on GitHub):
+    - **STACK version on your Moodle**: the version of STACK on the Moodle the bank's questions go to, or **Not set**. Every question saved in the bank, and every file from **Download for Moodle**, carries it. It matters because Moodle runs a question's [question tests](../glossary.md#question-tests) only when the question carries its STACK version. It also decides how detailed those tests can be: from STACK 4.13 a test checks every [answer note](../glossary.md#answer-note) on the way through the marking, before that only the last one. When the bank holds questions exported from your Moodle, a line under the list says which version they carry and how many do, with a button to use it. To find the version yourself, ask your Moodle's administrator, or see [STACK's testing page](https://docs.stack-assessment.org/en/STACK_question_admin/Testing/).
+    - **Feedback for each part**: **Next to its answer box** (each part's feedback right under the part the student answered) or **All together after the question** (every part's feedback in one place, below the whole question).
 - **Activity**: the last year as a calendar, one square a day. The darker the square, the more changes reached the bank that day. Pointing at a square says how many, and on which day. Above it: how many changes, on how many days, and the busiest month.
 - **Latest changes**: the last changes to the bank, newest first, with who made them and when.
 - **People**: who changed the bank most this year, with how many changes each.
@@ -24,7 +27,9 @@ The **Overview** is a [bank](../glossary.md#bank)'s main page. The bank's name a
 - In a bank with no questions yet, **Write it with the AI** and **Write it myself** start the first one instead (the AI one is the filled button once you have an AI key).
 - **Edit**, on About this bank (or **Write a description** when there is none yet): the description becomes a text box. You write it in Markdown: `# a heading`, `**bold**`, `- a list`, `[a link](https://…)`. **Save** puts it in the bank, on GitHub, in your name. **Cancel** leaves it as it was.
 
-If someone else saved the description after you opened it, yours isn't saved: copy your text, reload the page to see theirs, then add yours again. Saving needs permission to change the bank on GitHub.
+- **Save**, under Settings: puts the settings in the bank, on GitHub, in your name. It works once you change something. **Use STACK …** picks the version found in the bank's questions; **Undo changes** goes back to the saved settings.
+
+If someone else saved the description after you opened it, yours isn't saved: copy your text, reload the page to see theirs, then add yours again. The same holds for the settings: **See their settings** shows what they saved, and you choose again. Saving needs permission to change the bank on GitHub.
 
 ## Next
 

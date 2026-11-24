@@ -135,6 +135,31 @@ def _find_missing_cdata(xml: str) -> list:
     return issues
 
 
+# PLACEHOLDER TEXT A STUDENT WOULD READ (2026-11-24, from Ben Davies's kit, which refuses it). A draft's
+# "TODO" or "lorem ipsum" in the question text or the feedback reaches students. A decision left to the
+# teacher goes in a [[todo]] block in the question description, which students never see, so that field is
+# not read. Upper-case words only: "todo" is a Spanish and Portuguese word.
+_STUDENT_FIELDS = re.compile(
+    r"<(questiontext|generalfeedback|specificfeedback|truefeedback|falsefeedback|"
+    r"prtcorrect|prtpartiallycorrect|prtincorrect)\b[^>]*>\s*<text>(.*?)</text>", re.DOTALL)
+_PLACEHOLDER_WORD = re.compile(r"\b(?:TODO|TBC|TBD|FIXME)\b")
+_PLACEHOLDER_ANY_CASE = re.compile(r"lorem ipsum|\[\[todo\b", re.IGNORECASE)
+_HTML_COMMENT = re.compile(r"<!--.*?-->|&lt;!--.*?--&gt;", re.DOTALL)
+
+
+def _find_placeholder_text(xml: str) -> list:
+    """Placeholder words in the fields a student sees; HTML comments, which students don't see, left out."""
+    issues = []
+    for field_name, text in _STUDENT_FIELDS.findall(xml):
+        visible = _HTML_COMMENT.sub("", text)
+        found = _PLACEHOLDER_WORD.search(visible) or _PLACEHOLDER_ANY_CASE.search(visible)
+        if found:
+            issues.append(f"Placeholder text in {field_name}, which students see: \"{found.group(0)}\". Write the "
+                          "real text; a decision left to the teacher goes in a [[todo]] block in the question "
+                          "description.")
+    return issues
+
+
 def ensure_deployed_seed(xml: str) -> str:
     """
     The STACK API refuses to render/test a randomized question that has no
@@ -637,7 +662,7 @@ class StackApiClient:
         # this is a pure text check (see _find_missing_cdata's docstring),
         # and the API's own leniency here would otherwise hide a real
         # Moodle-import-breaking problem.
-        cdata_issues = _find_missing_cdata(xml)
+        cdata_issues = _find_missing_cdata(xml) + _find_placeholder_text(xml)
         if cdata_issues:
             return StackApiCheckResult(passed=False, messages=cdata_issues)
 

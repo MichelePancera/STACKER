@@ -5,6 +5,7 @@
   ambiguity (a single plain non-negative integer). Leave it on wherever the
   parsed form could surprise: fractions, negatives, surds, implicit
   multiplication.
+- A single number is a `numerical` input, not `algebraic`.
 - A decimal answer needs `FORBIDFLOAT: 0`.
 - A question-variable name is forbidden as student input; add it to
   `ALLOWWORDS` if the student must type it.

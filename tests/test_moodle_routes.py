@@ -151,3 +151,23 @@ def test_a_drafts_questions_download_as_the_draft_has_them(standin):
     assert "Multiply out" in on_draft.text and compact_problems(on_draft.text) == []
     assert "Multiply out" not in client.post(f"{BANK}/moodle-export", json={"paths": [EXPAND]}).text, \
         "without the branch: the bank's version"
+
+
+def test_a_download_carries_the_bank_s_settings(standin):
+    """
+    The bank's STACK version stamped and its feedback where the bank puts it
+    (agents/bank_settings.py; the move itself is tested in test_bank_settings.py:
+    the stand-in's questions keep their feedback at the end already).
+    """
+    client = standin.client
+    plain = client.post(f"{BANK}/moodle-export", json={"paths": [SUM]}).text
+    assert "<stackversion>" not in plain, "no settings, nothing stamped"
+    opened = client.get(f"{BANK}/settings").json()["settings"]
+    wanted = {"stack_version": "2026010500", "feedback_placement": "end"}
+    assert client.put(f"{BANK}/settings", json={"settings": wanted, "opened_as": opened}).status_code == 200
+    xml = client.post(f"{BANK}/moodle-export", json={"paths": [SUM, EXPAND]}).text
+    assert len(re.findall(r"<stackversion>\s*<text>2026010500</text>\s*</stackversion>", xml)) == 2
+    for question in re.findall(r'<question type="stack">.*?</question>', xml, re.S):
+        text, specific = question.split("</questiontext>")[0], question.split("<specificfeedback")[1]
+        assert "[[feedback:" not in text and specific.count("[[feedback:prt1]]") == 1
+    assert compact_problems(xml) == []

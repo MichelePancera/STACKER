@@ -13,16 +13,21 @@
  *     (agents/bank_overview.py; refused when someone else saved meanwhile);
  *   - Questions by category: a bar per top category, the most questions first, each a link to
  *     the list (filtered when it is a category of its own);
+ *   - Settings: the bank's own settings, shared by everyone who uses it (agents/bank_settings.py,
+ *     its bank_settings.json on main): the STACK version of the Moodle its questions go to, and
+ *     where each part's feedback shows. Saved as one commit to main, like the description;
  *   - Activity: a calendar of the last year, a square a day, darker for more changes on main;
  *   - Latest changes and People: who changed what lately, who works on the bank most.
  *
- * Its data: the question list (GET /api/banks/{bank}/questions, the one Questions shows and keeps)
- * and the overview (GET /api/banks/{bank}/overview: README, activity, people). Looking sends,
+ * Its data: the question list (GET /api/banks/{bank}/questions, the one Questions shows and keeps),
+ * the overview (GET /api/banks/{bank}/overview: README, activity, people) and the settings
+ * (GET /api/banks/{bank}/settings). Looking sends,
  * bills and creates nothing; only Save writes.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
-import { api, ApiError, type BankActivity, type BankOverview, type QuestionItem } from "../api";
+import { api, ApiError, type BankActivity, type BankOverview, type BankSettings, type BankSettingsView,
+  type FeedbackPlacement, type QuestionItem } from "../api";
 import { categoryOf, NO_CATEGORY, plural, shortDate, useBankQuestions, useBanks } from "../bankData";
 import { Markdown } from "../components/Markdown";
 import { NextSteps } from "../components/NextSteps";
@@ -116,7 +121,10 @@ export function OverviewPage() {
 
       <div className="ov-grid">
         <About bank={bank} overview={overview} />
-        <Categories bank={bank} questions={questions} loading={loading} />
+        <div className="ov-column">
+          <Categories bank={bank} questions={questions} loading={loading} />
+          <Settings bank={bank} />
+        </div>
       </div>
 
       <Activity activity={activity} problem={overview.error} onRetry={overview.retry} />
@@ -291,6 +299,125 @@ function Categories({ bank, questions, loading }: { bank: string; questions: Que
             );
           })}
         </ul>
+      )}
+    </section>
+  );
+}
+
+// --- Settings: the bank's own, for everyone who uses it ---------------------------------------------
+
+const SETTINGS_HINT = "Saved in the bank on GitHub, as you: everyone who uses this bank gets them.";
+const VERSION_HINT = "Moodle runs a question's tests only when the question carries its STACK version, so every "
+  + "question saved here and every download for Moodle carries this one. It also decides how detailed the tests "
+  + "can be: from STACK 4.13 a test checks every step an answer takes through the marking; before that, only the last one.";
+const PLACEMENTS: { value: FeedbackPlacement; label: string; hint: string }[] = [
+  { value: "inline", label: "Next to its answer box", hint: "The student sees it right under the part they answered." },
+  { value: "end", label: "All together after the question", hint: "Every part's feedback in one place, below the whole question." },
+];
+
+const sameSettings = (a: BankSettings, b: BankSettings) =>
+  a.stack_version === b.stack_version && a.feedback_placement === b.feedback_placement;
+
+function Settings({ bank }: { bank: string }) {
+  const toast = useToast();
+  const [view, setView] = useState<{ bank: string; data: BankSettingsView } | null>(null);
+  const [loadProblem, setLoadProblem] = useState<{ bank: string; detail: string } | null>(null);
+  const [round, setRound] = useState(0);
+  const [choice, setChoice] = useState<{ bank: string; settings: BankSettings } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<{ detail: string; conflict: boolean } | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    api.bankSettings(bank).then(
+      (data) => { if (!live) return; setView({ bank, data }); setLoadProblem(null); setChoice(null); setProblem(null); },
+      (e) => { if (live) setLoadProblem({ bank, detail: e instanceof ApiError ? e.detail : String(e) }); },
+    );
+    return () => { live = false; };
+  }, [bank, round]);
+
+  const data = view?.bank === bank ? view.data : null;
+  const failed = loadProblem?.bank === bank ? loadProblem.detail : null;
+  const saved = data?.settings ?? null;
+  const shown = choice?.bank === bank ? choice.settings : saved;
+  const changed = !!saved && !!shown && !sameSettings(saved, shown);
+  const pick = (next: Partial<BankSettings>) => { if (shown) { setChoice({ bank, settings: { ...shown, ...next } }); setProblem(null); } };
+
+  const save = () => {
+    if (!data || !shown) return;
+    setBusy(true);
+    api.saveBankSettings(bank, shown, data.settings).then(
+      (next) => {
+        setView({ bank, data: { ...data, settings: next.settings } });
+        setChoice(null); setProblem(null);
+        toast("Saved: this bank's settings, on GitHub too.", true);
+      },
+      (e) => setProblem({ detail: e instanceof ApiError ? e.detail : String(e), conflict: e instanceof ApiError && e.status === 409 }),
+    ).finally(() => setBusy(false));
+  };
+
+  // A number the list doesn't name (set by hand, or a release newer than this app) is still offered, as it is.
+  const releases = data?.releases ?? [];
+  const versionShown = shown?.stack_version ?? "";
+  const unlisted = !!versionShown && !releases.some((r) => r.stack_version === versionShown);
+  const suggested = data?.suggested ?? null;
+  const suggestedName = suggested ? (suggested.release ? `STACK ${suggested.release}` : `STACK version ${suggested.stack_version}`) : "";
+
+  return (
+    <section className="card card--pad-l ov-settings" aria-labelledby="ov-settings">
+      <div className="card__head"><h2 className="t-h2" id="ov-settings">Settings</h2><span className="small muted">for everyone in this bank</span></div>
+      {!data || !shown ? (
+        failed ? (
+          <div className="row-s"><p className="muted small">The bank's settings couldn't be read. Nothing was changed.</p>
+            <Button size="sm" icon="refresh" onClick={() => setRound((r) => r + 1)}>Try again</Button></div>
+        ) : <SkeletonRows n={3} />
+      ) : (
+        <div className="ov-settings__form">
+          <div className="field">
+            <label className="label" htmlFor="ov-stack-version">STACK version on your Moodle</label>
+            <select id="ov-stack-version" className="select" value={versionShown} aria-describedby="ov-stack-version-hint"
+              onChange={(e) => pick({ stack_version: e.target.value })}>
+              <option value="">Not set</option>
+              {unlisted ? <option value={versionShown}>{`STACK version ${versionShown}`}</option> : null}
+              {releases.map((r) => <option key={r.stack_version} value={r.stack_version}>{`STACK ${r.release}`}</option>)}
+            </select>
+            {suggested && suggested.stack_version !== versionShown ? (
+              <div className="ov-settings__suggest">
+                <p className="small">{`Questions exported from your Moodle carry ${suggestedName} (${plural(suggested.questions, "question")}).`}</p>
+                <Button size="sm" kind="quiet" icon="check" onClick={() => pick({ stack_version: suggested.stack_version })}>
+                  {`Use ${suggestedName}`}</Button>
+              </div>
+            ) : null}
+            <p className="hint" id="ov-stack-version-hint">{VERSION_HINT}</p>
+          </div>
+
+          <fieldset className="ov-settings__choices">
+            <legend className="label">Feedback for each part</legend>
+            {PLACEMENTS.map((o) => (
+              <label key={o.value} className="check">
+                <input type="radio" name="ov-feedback" checked={shown.feedback_placement === o.value}
+                  onChange={() => pick({ feedback_placement: o.value })} />
+                <span>{o.label}<br /><span className="small muted">{o.hint}</span></span>
+              </label>
+            ))}
+          </fieldset>
+
+          {problem ? (
+            <div className="ov-settings__problem" role="alert">
+              <p className="small ov-about__problem"><Icon name="alert" /><span>{problem.detail}</span></p>
+              {problem.conflict ? (
+                <Button size="sm" icon="refresh" onClick={() => { setProblem(null); setRound((r) => r + 1); }}>See their settings</Button>
+              ) : null}
+            </div>
+          ) : null}
+          <p className="small muted">{SETTINGS_HINT}</p>
+          <div className="btn-group">
+            {/* Filled only once there is a change: at rest the page's one filled button is See the questions. */}
+            <Button kind={changed || busy ? "primary" : "secondary"} size="sm" icon="check" onClick={save} loading={busy}
+              loadingLabel="Saving…" disabled={!changed} reason={changed || busy ? undefined : "Nothing changed yet"}>Save</Button>
+            {changed && !busy ? <Button size="sm" kind="quiet" onClick={() => { setChoice(null); setProblem(null); }}>Undo changes</Button> : null}
+          </div>
+        </div>
       )}
     </section>
   );
