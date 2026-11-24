@@ -206,14 +206,29 @@
     }
   });
 
+  // The holder a widget goes in. STACK numbers holders afresh on every call, so a feedback's
+  // graph comes with the id of the question's own (both "stack-iframe-holder-1"): the first
+  // match is the question's, which already holds its widget, and taking it put the feedback's
+  // graph in the question and left the feedback empty (Lines making a square, 2026-11-18).
+  // The holder just put on the page is the one still empty, so the last empty match wins; with
+  // none empty (the same reply drawn again, e.g. Start again) the first match, as before.
+  function holderFor(root, id) {
+    var all = root.querySelectorAll("#" + CSS.escape(id));
+    for (var i = all.length - 1; i >= 0; i--) {
+      if (!all[i].querySelector("iframe")) return all[i];
+    }
+    return all.length ? all[0] : null;
+  }
+
   // One widget: [id, page address, holder div id, title, scrolling, evil] as the server passes them on.
   function createFrame(root, spec) {
-    var holder = root.querySelector("#" + CSS.escape(String(spec[2])));
+    var holder = holderFor(root, String(spec[2]));
     if (!holder) return;
-    // STACK numbers widgets afresh on every call, so one in a feedback can carry the id of the
-    // question's own: it is left out rather than cut the question's widget off its messages.
+    // The same numbering gives a feedback's widget the id of the question's own. It is still
+    // shown, but the id keeps answering the question's widget, so a bound question graph
+    // keeps talking to its answer boxes; a feedback graph only shows, so it needs no answers.
     var taken = IFRAMES[String(spec[0])];
-    if (taken && document.contains(taken) && !holder.contains(taken)) return;
+    var keepTaken = taken && document.contains(taken) && !holder.contains(taken);
     var frm = document.createElement("iframe");
     frm.id = String(spec[0]);
     frm.style.width = "100%";
@@ -225,7 +240,7 @@
     frm.setAttribute("sandbox", "allow-scripts allow-downloads"); // never allow-same-origin
     frm.src = String(spec[1]);
     holder.replaceChildren(frm);
-    IFRAMES[frm.id] = frm;
+    if (!keepTaken) IFRAMES[frm.id] = frm;
   }
 
   window.StackJs = {

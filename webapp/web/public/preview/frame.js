@@ -171,8 +171,11 @@
       if (name === "remember" || !sample) return;
       Object.keys(sample).forEach(function (field) {
         if (/_val$/.test(field)) return;
-        // An empty field name means the input itself (seen on numerical inputs, 2026-09-29).
-        var els = root.querySelectorAll('[name="' + CSS.escape(current.prefix + (field === "" ? name : field)) + '"]');
+        // A field name is relative to its input: empty for the input itself (seen on numerical
+        // inputs, 2026-09-29), _sub_0_0 for a matrix's cells (the box is ans1_sub_0_0: without
+        // the input's name in front no cell was found and matrices stayed empty, 2026-11-18).
+        var key = field === "" ? name : (field.indexOf(name) === 0 ? field : name + field);
+        var els = root.querySelectorAll('[name="' + CSS.escape(current.prefix + key) + '"]');
         Array.prototype.forEach.call(els, function (el) {
           if (el.type === "checkbox" || el.type === "radio") el.checked = String(el.value) === String(sample[field]);
           else el.value = sample[field];

@@ -15,8 +15,13 @@
 html, body { margin: 0; background: var(--surface); color: var(--ink); font-family: var(--font-ui); font-size: 16px; line-height: 1.5; }
 #stage { position: relative; padding: var(--s4); }
 .frame-content { display: flex; flex-direction: column; gap: var(--s3); }
-.que { display: flex; flex-direction: column; gap: var(--s2); max-width: 72ch; overflow-wrap: anywhere; }
+/* A plain block, not a flex column: a question written as loose text (Moodle's auto format,
+   no <p>) has its words and formulas as separate children, and a flex column stacked each
+   one on its own line (Visual eigenvalues, 2026-11-18). Blocks keep the old spacing. */
+.que { max-width: 72ch; overflow-wrap: anywhere; }
+.que > * + * { margin-top: var(--s2); }
 .que p { margin: 0; }
+.que > p + p, .que > * + p, .que > p + * { margin-top: var(--s2); }
 .que img, .que svg { max-width: 100%; height: auto; }
 /* An interactive part (JSXGraph, Parsons) keeps the size STACK gives it, within the frame's width. */
 .que [id^="stack-iframe-holder"] { max-width: 100%; }

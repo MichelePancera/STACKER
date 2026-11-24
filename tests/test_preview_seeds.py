@@ -198,6 +198,8 @@ def test_prepared_preview_xml_applies_the_seed_like_the_old_page_did():
 def test_fill_in_correct_responses_treats_an_empty_field_name_as_the_input_itself():
     """Found 2026-09-29 on U15.B01: STACK-API gave a numerical input's teacher
     answer as samplesolution {"": "80"}; the button then looked for an
-    element named "q1_stackapi_input_" and filled nothing."""
+    element named "q1_stackapi_input_" and filled nothing. A matrix cell's
+    field is relative too (2026-11-18, tests/test_preview_fill_matrix.py)."""
     for page in (build_live_preview_host_html(), build_interactive_preview_html(RANDOMIZED, seed=1)):
-        assert "qprefix + inputPrefix + (field === '' ? name : field)" in page
+        assert "const key = field === '' ? name : (field.indexOf(name) === 0 ? field : name + field);" in page
+        assert "qprefix + inputPrefix + key" in page

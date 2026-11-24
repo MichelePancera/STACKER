@@ -72,7 +72,9 @@ _FILL_CORRECT_RESPONSES_JS = """  // "Fill in correct responses" — Moodle's ow
   // An EMPTY field name means the input itself (found 2026-09-29 on
   // U15.B01's numerical inputs: samplesolution {"": "80"}) — without this
   // the button looked for an element named "q1_stackapi_input_" and
-  // silently filled nothing.
+  // silently filled nothing. A matrix cell's field is relative too
+  // (_sub_0_0, the box being ans1_sub_0_0): with no input name in front,
+  // no cell was found and matrices stayed empty (2026-11-18).
   function fillCorrectResponses(qprefix) {
     const inputs = (window.stackLastRenderInputs || {})[qprefix];
     if (!inputs) { return; }
@@ -80,7 +82,8 @@ _FILL_CORRECT_RESPONSES_JS = """  // "Fill in correct responses" — Moodle's ow
       if (name === 'remember' || !input.samplesolution) { continue; }
       for (const [field, value] of Object.entries(input.samplesolution)) {
         if (field.indexOf('_val') !== -1) { continue; }
-        const elements = document.getElementsByName(qprefix + inputPrefix + (field === '' ? name : field));
+        const key = field === '' ? name : (field.indexOf(name) === 0 ? field : name + field);
+        const elements = document.getElementsByName(qprefix + inputPrefix + key);
         for (const element of Array.from(elements)) {
           if (element.type === 'checkbox' || element.type === 'radio') {
             element.checked = (String(element.value) === String(value));
