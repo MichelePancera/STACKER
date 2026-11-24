@@ -421,6 +421,19 @@ def test_reading_all_questions_at_once_matches_reading_them_one_by_one(bank):
         assert xml == read_question_file(path, bank_root=bank)
 
 
+def test_a_question_whose_path_has_an_accented_letter_is_listed_and_read(bank):
+    """
+    Regression (2026-11-18): git quotes a non-ASCII path in its listings
+    ("questions/Proporzionalit\\303\\240/..."), so the `.xml` filter dropped
+    it. Importing the Trieste Moodle bank lost 26 of 392 questions that way.
+    """
+    path = "Session 1 - Proporzionalità/Rette è funzioni/Rette è funzioni.xml"
+    write_question(bank, path, QUESTION)
+    assert list_question_files(bank_root=bank) == [path]
+    fetch_bank(bank_root=bank)
+    assert read_all_question_files(bank_root=bank) == {path: QUESTION}
+
+
 def test_reading_all_questions_of_a_gitsync_bank_skips_its_category_marker(bank):
     write_gitsync_question(bank, "Modelling/q.xml", QUESTION)
     write_gitsync_question(bank, "Modelling/gitsync_category.xml", "<quiz><question type='category'/></quiz>")

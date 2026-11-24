@@ -659,7 +659,15 @@ def _run(args: list, cwd: str) -> str:
     (_LOCKED_CALL_TIMEOUT_SECONDS), so a hung `gh` can't hold the lock, and
     every other run reserving a name in the bank, forever. Outside it, no
     timeout, as before (a long clone or push is not a hang).
+
+    EVERY GIT CALL GETS core.quotepath=off (2026-11-18): without it git
+    prints a path with an accented letter quoted and escaped
+    ("questions/Proporzionalit\\303\\240/..."), so a listing filtered on
+    `.endswith(".xml")` silently dropped it. Found importing the Trieste
+    Moodle bank: 26 of its 392 questions were missing from the app.
     """
+    if args[:1] == ["git"] and "core.quotepath=off" not in args:
+        args = ["git", "-c", "core.quotepath=off", *args[1:]]
     timeout = _LOCKED_CALL_TIMEOUT_SECONDS if _holding_reservation_lock.get() else None
     timed = {"timeout": timeout} if timeout else {}  # outside the lock, the call exactly as before
     for attempt in range(1, _GIT_RETRY_MAX_ATTEMPTS + 1):
