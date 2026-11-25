@@ -16,6 +16,9 @@ faccia sapere", the licence left for later. The decisions are in section 7.
   through the main conversation; the main model reads a few lines saying what to start.
 - Found on the way, in the app: with the docs reader on, the desk's quotes for a failure never reached the
   Author (`sheets_not_in` dropped them); fixed (`new_reference`), with its test.
+- The students as subagents (step 6): `stacker:breaker` and `stacker:student`, blind, with only the
+  student tools; their reports read by the app's own code.
+- Checked end to end without a model, through the real server and STACK-API, Claude typing each reply.
 - Not tried with a model yet (it uses the person's subscription): Claude asks first.
 
 **Built so far** (the night of 2026-11-24, while Michele slept, at his "fai tu da solo il più possibile"):
@@ -203,7 +206,7 @@ Each step has its test; all run with no API key, as `tests/` must.
 3. **Done (2026-11-25), scripted.** **Useful already:** a teacher in Claude Code can check any question by hand. Test: a short scripted session, by hand, once.
 4. **Done (2026-11-25), not tried with a model yet.** **The conductor, Author step only**, starting from a plan file. `next_step`, `submit`, the state file, retries and stops. Test: scripted submits (unreadable, then failing, then passing) reach "retry", then "next"; the same error twice reaches "stop"; a stale ticket is refused.
 5. **Done (2026-11-25), as a Claude Code plugin.** **The skill pack generator.** Test: the pack in the repo equals what the script makes; every agent in `standard` has its subagent file.
-6. **The students as subagents**, with only the student tools. Test: their tool list holds no file tool; a finding is replayed by code.
+6. **Done (2026-11-25).** **The students as subagents**, with only the student tools. Test: their tool list holds no file tool; a finding is replayed by code.
 7. **The Planner and review steps, and the bank tools** (`save_draft`, `open_pr`, `merge`), with `merge` refused before every finding has a verdict. Test: an APPROVE with an unjudged finding is refused; a saved draft is import-safe.
 8. **A live comparison** on the four held-out questions of today's log (B67, B74, B75, B76): mode 1 against mode 2, same model. Billed: only with Michele's go-ahead.
 9. **The combo:** `.mcp.json` for Ben's project, the split and join adapter, his four checks as tools. Test: a section file of his splits into our files and joins back byte for byte.
