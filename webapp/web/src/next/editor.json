@@ -5,6 +5,8 @@
   "no_text": { "ends": false, "say": "A question needs its text before it goes in your bank: write it in Question text.", "primary": "add_to_bank" },
   "doesnt_build": { "ends": false, "say": "Doesn't build yet: {reason}", "primary": "add_to_bank" },
   "answer_undefined": { "ends": false, "say": "{name} isn't defined yet: define it in Question variables, or write the model answer itself in the answer box and in node 1.", "primary": "add_to_bank", "actions": ["download_for_moodle"] },
+  "_with_ai": "A draft an AI conversation is on (work/draftAtWork.ts, issue #63): Send to the Planner is the one filled button (Michele, 2026-11-25: with Save draft, Add to bank and the review's buttons in the chat, the way back to the Planner wasn't clear). It saves the edit, tells the Planner, and opens its conversation. No Add to bank here: that is the review's.",
+  "with_ai": { "ends": false, "say": "This draft is being written with the AI. When you're done, send your changes to the Planner.", "primary": "send_to_planner" },
   "editing": { "ends": false, "primary": "add_to_bank", "actions": ["download_for_moodle"] },
   "draft": { "ends": false, "primary": "add_to_bank", "actions": ["download_for_moodle"] },
   "older": { "ends": false, "say": "Not the current version: Add to bank puts it back as it is.", "primary": "add_to_bank", "actions": ["open_in_bank"] },

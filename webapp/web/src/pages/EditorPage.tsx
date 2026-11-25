@@ -56,7 +56,7 @@ import { useSitting } from "../sitting";
 import { useScreen } from "../chat/useChat";
 import { AddToBank, offersAnyway } from "../work/AddToBank";
 import { draftConfirm, findDraft } from "../work/todo";
-import { addWaits, saveWaits, useDraftAtWork } from "../work/draftAtWork";
+import { addWaits, saveWaits, sendWaits, SENT_TO_PLANNER, useDraftAtWork } from "../work/draftAtWork";
 import { personName, useDrafts } from "../work/workData";
 import { APP_NAME } from "../shell/appName";
 
@@ -219,6 +219,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const [failure, setFailure] = useState<{ what: string; error: ApiError } | null>(null);
   const [choosing, setChoosing] = useState<{ action: "save" | "add"; options: SaveOption[] } | null>(null);
   const [dialog, setDialog] = useState<"saved-note" | null>(null);
+  // Send to the Planner on its way (a hook, so above the page's early returns).
+  const [sending, setSending] = useState(false);
   // Any way out with unsaved changes asks first; the boxes are read at the moment of the move
   // (boxesNow), so a save or "Throw them away" just before it lets it through.
   const guard = useLeaveGuard(() => boxesNow.current.some(isChanged));
@@ -417,6 +419,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const linked = layout === "gitsync";
   const state = justAdded && !dirty ? (linked ? "added_linked" : "added")
     : blank && !dirty ? "blank"
+      // An AI conversation on this draft: the way on is back to its Planner, not Add to bank (issue #63).
+      : atWork.sitting ? "with_ai"
       : buildFails ? "doesnt_build"
         : !written ? "no_text"
           : undefinedNames.length ? "answer_undefined"
@@ -424,6 +428,27 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
               : older && !dirty ? "older"
                 : "editing";
   const ended = state === "added" || state === "added_linked";
+  /*
+   * Send to the Planner (Michele, 2026-11-25: after editing the AI's draft, the way back to the
+   * Planner wasn't clear among Save draft, Add to bank and the review's buttons). Saves the edit
+   * when there is one, says so to the Planner in the chat (it gets exactly what changed), and
+   * opens its conversation, where its answer comes.
+   */
+  const sendReason = busy === "save" ? "Saving the draft…" : sendWaits(atWork)
+    ?? (buildFails ? "Fix what doesn't build first" : !written ? "Write the question text first" : undefined);
+  const sendToPlanner = async () => {
+    const to = atWork.sitting;
+    if (!to) return;
+    const tell = () => {
+      setSending(true);
+      api.command(to, { type: "reply", text: SENT_TO_PLANNER })
+        .then(() => { guard.letGo(); navigate(hrefFor("conversation", { bank, sitting: to })); })
+        .catch((e: ApiError) => setFailure({ what: "send your changes to the Planner", error: e }))
+        .finally(() => setSending(false));
+    };
+    if (dirty) await save(undefined, tell);
+    else tell();
+  };
   // Why Add to bank is off, said beside it (the server refuses these too).
   const addReason = busy === "save" ? "Saving the draft…"
     : busy === "add" ? "Adding…"
@@ -451,6 +476,10 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             warning={undefinedNames.length ? <p>{`${undefinedNames[0]} isn't defined in Question variables, so students' answers would be compared with the bare name ${undefinedNames[0]}.`}</p> : undefined}
             onDone={(result) => { if (result.kind === "edit") afterAdded(result.seq, sentForAdd.current); }}
             onRefused={addRefused} />
+        ),
+        send_to_planner: (
+          <Button kind="primary" icon="chat" loading={sending} loadingLabel="Sending…" disabled={!!sendReason}
+            reason={sendReason} onClick={sendToPlanner}>{verbLabel("send_to_planner")}</Button>
         ),
         download_for_moodle: <MoodleDownload target={{ kind: "edit", sitting: sitting.id!, seq: record.seq, sections: ready }} />,
         back_to_origin: backStep,

@@ -47,7 +47,7 @@ The review sits at the foot of the chat:
 
 ## Changing the draft yourself
 
-Once the review is ready, **Edit by hand** (beside the line at the top, and at the foot of the review) opens the draft in [the editor](editor.md). **Save draft** puts your change on the draft, not in your bank. Then click **Done editing** to come back here, and tell the Planner in the chat, for example "I changed the feedback in node 2." Along with your message, the Planner gets exactly what you changed and works from your version. While the Planner is still looking at the draft, wait for it to finish before you edit.
+Once the review is ready, **Edit by hand** (beside the line at the top, and at the foot of the review) opens the draft in [the editor](editor.md). When you're done, click **Send to the Planner**, the editor's filled button: it saves your change on the draft (not in your bank), tells the Planner, and brings you back here, where its answer comes. The Planner gets exactly what you changed and works from your version. To say more, write it in the chat. While the Planner is still looking at the draft, wait for it to finish before you edit.
 
 !!! note "You decide"
     You agree the plan before anything is built. In the review, you confirm each answer's mark and can overrule the Planner on each finding. Then you choose: **Add to bank**, **Ask for changes**, **Keep as a draft** or **Discard this draft**.

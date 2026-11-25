@@ -47,3 +47,15 @@ export function addWaits(atWork: DraftAtWork): string | undefined {
   return atWork.working ? saveWaits(atWork)
     : atWork.sitting ? "The Planner is still on this draft: add it from its review" : undefined;
 }
+
+/*
+ * What Send to the Planner says for you, after saving your edit: the Planner gets what changed as a
+ * BRANCH UPDATE ahead of these words (agents/planning_session.py), so they only need to hand it
+ * the turn. DRAFT words, for Michele (Claude, 2026-11-25).
+ */
+export const SENT_TO_PLANNER = "I changed the draft by hand. Look at my changes and tell me what you think.";
+
+/** Why Send to the Planner waits; undefined when it can send. */
+export function sendWaits(atWork: DraftAtWork): string | undefined {
+  return atWork.working ? "The AI is working on this draft. Send once it's your turn to reply" : undefined;
+}

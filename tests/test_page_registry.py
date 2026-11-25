@@ -269,6 +269,19 @@ def test_the_review_offers_edit_by_hand_on_the_page_but_not_while_the_planner_wo
         assert "edit_by_hand" not in states[working].get("actions", []), working
 
 
+def test_the_editor_on_an_ai_draft_sends_to_the_planner_and_never_adds():
+    """
+    The editor on a draft an AI conversation is on: one filled button, Send to the Planner (Michele,
+    2026-11-25: among Save draft, Add to bank and the review's buttons the way back wasn't clear),
+    and no Add to bank, which is the review's and which the server refuses there (issue #63).
+    """
+    with_ai = _next_files()["editor"]["with_ai"]
+    assert with_ai["primary"] == "send_to_planner"
+    assert "add_to_bank" not in with_ai.get("actions", [])
+    source = (WEB / "pages" / "EditorPage.tsx").read_text(encoding="utf-8")
+    assert '? "with_ai"' in source and "send_to_planner:" in source, "the page draws the state and its button"
+
+
 def test_a_page_s_own_next_file_name_is_a_real_page_or_its_next():
     """A next/<name>.json belongs to a page: its id, or a page's `next` (the blank form shares the editor's)."""
     names = {p["id"] for p in _pages()} | {p["next"] for p in _pages() if isinstance(p.get("next"), str)}
