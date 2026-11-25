@@ -230,7 +230,8 @@ def _followthrough_attempts(model, graded: list, model_answers: list, mistakes_b
         else:
             continue
         a = sources[0]
-        wrong = (mistakes_by_input.get(a) or [f"({names[a].tans.strip()})+1"])[0]
+        # Computed, not typed as "171+1": a box for an explicit integer refuses that (B85, the night's measure).
+        wrong = (mistakes_by_input.get(a) or [f"ev(({names[a].tans.strip()})+1, simp)"])[0]
         # The wrong A written into the formula as text, not `ev(formula, A = wrong)`: when STACK evaluates a
         # test's inputs, A already has a value, so ev substituted nothing and B was typed at its model answer
         # (B72 on Haiku, the night of 2026-11-24: a right follow-through failed every round).
@@ -559,8 +560,12 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
                 else:
                     lines.append(f"  {attempt.label}: {shown}: full marks on {prt} on all {len(per_seed)} variants, "
                                  "the other parts changing with the variant, so not kept as one test case")
+            elif invalid:
+                # An input refused the build's own answer: a limit of the probe, not a fault of the question.
+                lines.append(f"  {attempt.label}: {shown}: an input refuses the build's answer ({'; '.join(invalid)}), "
+                             "so follow-through wasn't tried")
             else:
-                got = "the input refuses it" if invalid else "; ".join(sorted({_describe(o) for o in outcomes}))
+                got = "; ".join(sorted({_describe(o) for o in outcomes}))
                 problems.append(f"Follow-through: {attempt.label} does not get full marks on {prt} ({got}). "
                                 f"{prt} compares {attempt.inputs[0][0]} with a value computed from "
                                 f"{attempt.inputs[1][0]}, so an answer consistent with the student's own "

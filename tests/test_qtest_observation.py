@@ -572,3 +572,29 @@ def test_a_named_mistake_reported_for_the_review_counts_its_route_as_seen():
         observation = observe_qtests(_TWO_PARTS, _MistakeVariesWithTheVariant(there, score))
         assert observation.seen == {"prt1-2-T"}
     assert observe_qtests(_TWO_PARTS, _TwoPartsEngine()).seen == set()
+
+
+def test_with_no_named_mistake_the_wrong_earlier_answer_is_computed_not_typed_as_a_sum():
+    """B85, the night of 2026-11-24: "171+1" typed in a box for an explicit integer was refused."""
+    import re as _re
+    no_mistake = _re.sub(r"<node><name>1</name>.*?</node>\n", "", _TWO_PARTS, count=1, flags=_re.S)
+    no_mistake = no_mistake.replace("<falsenextnode>1</falsenextnode>", "<falsenextnode>-1</falsenextnode>", 1)
+    ft = [a for a in attempts(no_mistake) if a.kind == "followthrough"]
+    assert [a.inputs[:2] for a in ft] == [[("ans2", "ev((ev((ta1)+1, simp))+1, simp)"), ("ans1", "ev((ta1)+1, simp)")]]
+
+
+class _RefusesTheWrongEarlierAnswer(_TwoPartsEngine):
+    def test(self, xml):
+        reply, error = super().test(xml)
+        for seed in reply["results"].values():
+            for case in seed["outcomes"].values():
+                if "(m1)" in case["inputs"].get("ans2", {}).get("inputentered", ""):
+                    case["inputs"]["ans1"]["inputstatus"] = "Invalid"
+                    case["outcomes"]["prt2"] = {"score": None}
+        return reply, error
+
+
+def test_an_input_refusing_the_build_s_own_follow_through_answer_is_no_fault_of_the_question():
+    observation = observe_qtests(_TWO_PARTS, _RefusesTheWrongEarlierAnswer())
+    assert not [p for p in observation.problems if p.startswith("Follow-through")]
+    assert "an input refuses the build's answer" in observation.table
