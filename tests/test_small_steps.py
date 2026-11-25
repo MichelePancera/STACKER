@@ -445,6 +445,18 @@ def test_a_person_s_own_pipeline_is_read_and_checked(tmp_path, monkeypatch):
             pipelines.load(mine_dir=str(other))
 
 
+
+def test_another_pipeline_s_broken_file_never_stops_this_one(tmp_path, monkeypatch):
+    """2026-11-25: a pipeline file naming assistants not there yet failed every build of a bench run on ours."""
+    mine = tmp_path / "mine"
+    monkeypatch.setenv("MY_PIPELINES_DIR", str(mine))
+    _write_pipeline(mine, "broken", {"title": "x", "agents": ["nobody"], "build": {"block": "author"}})
+    assert pipelines.get("standard").name == "standard"
+    with pytest.raises(pipelines.PipelineProblem, match="no assistant called 'nobody'"):
+        pipelines.get("broken")
+    with pytest.raises(pipelines.PipelineProblem, match="There's no pipeline called 'nonesuch'"):
+        pipelines.get("nonesuch")
+
 # --- Replies as small models write them, and other kinds of question ----------------------------
 
 def test_replies_with_the_markup_small_models_add_still_read():

@@ -159,8 +159,9 @@ def test_reset_restores_models_too_not_just_effort():
 
 
 def test_recommended_agents_default_to_enabled():
-    for setting in RECOMMENDED.values():
-        assert setting.enabled is True
+    # But Ben's enricher (2026-11-25): his /develop-section doesn't run it, so it starts off.
+    for name, setting in RECOMMENDED.items():
+        assert setting.enabled is (name != "ben_enricher"), name
 
 
 def test_only_the_author_and_the_students_are_togglable():
@@ -171,9 +172,10 @@ def test_only_the_author_and_the_students_are_togglable():
     judgement call, not an implementation detail that should drift silently.
     The Reviewer left this set on 2026-07-31 along with the agent itself; the
     two students joined it on 2026-10-22 (session 3), each with its switch;
-    Small steps' blind solver on 2026-11-02 (agents/small_steps.py).
+    Small steps' blind solver on 2026-11-02 (agents/small_steps.py); Ben's enricher on 2026-11-25
+    (agents/ben_pipeline.py), a separate step in his own kit.
     """
-    assert set(TOGGLABLE_AGENTS) == {"orchestrator", "author", "breaker", "student", "solver"}
+    assert set(TOGGLABLE_AGENTS) == {"orchestrator", "author", "breaker", "student", "solver", "ben_enricher"}
 
 
 def test_set_enabled_changes_what_get_returns():

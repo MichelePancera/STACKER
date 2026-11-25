@@ -94,7 +94,8 @@ def test_every_agent_folder_is_registered_and_the_order_is_the_pipelines():
     assert sorted(agent_registry.names()) == folders
     assert agent_registry.names() == ("concierge", "orchestrator", "planner", "retriever", "author", "breaker", "student",
                                       "variants", "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader",
-                                      "plan_router", "plan_listener", "plan_drafter", "plan_voice", "plan_reader")
+                                      "plan_router", "plan_listener", "plan_drafter", "plan_voice", "plan_reader",
+                                      "ben_planner", "ben_author", "ben_reviewer", "ben_enricher")
 
 
 def test_every_list_of_agents_comes_from_the_registry():
@@ -117,7 +118,7 @@ def test_the_students_defaults_and_switches():
         assert agent_settings.RECOMMENDED[name].model == "claude-sonnet-5-5"
         assert agent_settings.RECOMMENDED[name].effort == "medium"
         assert agent_settings.XAI_ONLY[name].model == "grok-4.6"
-    assert agent_settings.TOGGLABLE_AGENTS == ("orchestrator", "author", "breaker", "student", "solver")
+    assert agent_settings.TOGGLABLE_AGENTS == ("orchestrator", "author", "breaker", "student", "solver", "ben_enricher")
     current_session().settings.set_enabled("breaker", False)
     assert students.students_on() == ["student"]
     with pytest.raises(ValueError):
@@ -175,10 +176,12 @@ def test_every_registered_agent_is_on_the_pipeline_map():
 
 def test_settings_switch_any_switchable_agent_and_still_read_the_old_author_flag():
     from webapp.server.settings import enabled_choices
-    assert enabled_choices({}) == {"orchestrator": True, "author": True, "breaker": True, "student": True, "solver": True}
+    assert enabled_choices({}) == {"orchestrator": True, "author": True, "breaker": True, "student": True, "solver": True,
+                                   "ben_enricher": False}
     assert enabled_choices({"author_enabled": False})["author"] is False
     chosen = enabled_choices({"enabled": {"breaker": False, "planner": False}})
-    assert chosen == {"orchestrator": True, "author": True, "breaker": False, "student": True, "solver": True}
+    assert chosen == {"orchestrator": True, "author": True, "breaker": False, "student": True, "solver": True,
+                      "ben_enricher": False}
 
 
 # --- The blind tools -------------------------------------------------------------------------

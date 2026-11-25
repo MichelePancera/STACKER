@@ -557,6 +557,16 @@ def _pipeline_planning_small():
     return pipeline if pipeline.plan_block == "small_planner" else None
 
 
+def _pipeline_planning_with(plan_block: str):
+    """The pipeline in use when it plans with `plan_block`, else None (also when it can't be read)."""
+    from agents import pipelines
+    try:
+        pipeline = pipelines.chosen()
+    except pipelines.PipelineProblem:
+        return None
+    return pipeline if pipeline.plan_block == plan_block else None
+
+
 def run_planning_session(
     session: EditingSession, relative_path: str, backend: AgentBackend, user_language: str = "",
     request: str = "",
@@ -616,6 +626,13 @@ def run_planning_session(
     baseline = session_baseline_sequence(session, relative_path)
     # Small steps' Planner (2026-11-09), when the pipeline in use plans with it and the question is new
     # with nothing planned yet (agents/small_planning_session.py): its own loop, the same ends.
+    # Ben Davies's planner (agents/ben_pipeline.py), when the pipeline in use plans with it and nothing is
+    # planned yet.
+    from agents.ben_pipeline import ben_planner_applies, run_ben_planning_session
+    ben = _pipeline_planning_with("ben_planner")
+    if ben_planner_applies(ben, xml, read_branch_plan(session, relative_path),
+                           latest_entry_body(entries_since(metadata, baseline), "planner", PLAN_LOCKED_LABEL)):
+        return run_ben_planning_session(session, relative_path, ben, request=request)
     small = _pipeline_planning_small()
     if small is not None and small_planner_applies(
             small, xml, read_branch_plan(session, relative_path),

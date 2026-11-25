@@ -24,7 +24,8 @@ def test_the_page_lists_every_assistant_part_by_part(tmp_path, bank):
     agents = _client(tmp_path, bank).get("/api/agents").json()["agents"]
     assert [a["agent"] for a in agents] == ["concierge", "orchestrator", "planner", "retriever", "author", "breaker", "student",
                                            "variants", "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader",
-                                           "plan_router", "plan_listener", "plan_drafter", "plan_voice", "plan_reader"]
+                                           "plan_router", "plan_listener", "plan_drafter", "plan_voice", "plan_reader",
+                                           "ben_planner", "ben_author", "ben_reviewer", "ben_enricher"]
     planner = next(a for a in agents if a["agent"] == "planner")
     assert planner["name"] == "Planner" and planner["placeholders"] == {"cheat_sheet_list": "the names of the STACK reference sheets"}
     # The parts are the files, in order, with the app's own text; nobody has a copy yet.
@@ -51,7 +52,7 @@ def test_the_pipeline_page_shows_the_pipeline_in_use(tmp_path, bank, monkeypatch
 
     # Every pipeline comes too (2026-11-09: the page shows any of them, and says which one is in use).
     every = _client(tmp_path, bank).get("/api/agents").json()
-    assert [(p["name"], p["in_use"]) for p in every["pipelines"]] == [("standard", True), ("small_steps", False)]
+    assert [(p["name"], p["in_use"]) for p in every["pipelines"]] == [("standard", True), ("ben_demo", False), ("small_steps", False)]
     assert every["pipelines_problem"] == ""
 
     monkeypatch.setenv("PIPELINE", "small_steps")
@@ -66,7 +67,7 @@ def test_the_pipeline_page_shows_the_pipeline_in_use(tmp_path, bank, monkeypatch
     assert reply["plan"]["title"] == "Small steps' Planner" and reply["build"]["title"] == "Small steps"
     assert any("at most 3 rounds" in step for step in reply["build"]["steps"])
     assert "Tidy the Maxima" in [tool["title"] for tool in reply["tools"]]
-    assert [p["in_use"] for p in every["pipelines"]] == [False, True], "ours stays first"
+    assert [p["in_use"] for p in every["pipelines"]] == [False, False, True], "ours stays first"
 
     monkeypatch.setenv("PIPELINE", "nonesuch")
     reply = _client(tmp_path, bank).get("/api/agents").json()["pipeline"]
@@ -82,7 +83,7 @@ def test_a_broken_pipeline_of_the_person_s_own_leaves_ours_on_the_page(tmp_path,
     monkeypatch.setenv("PIPELINE", "broken")
     reply = _client(tmp_path, bank).get("/api/agents").json()
     assert reply["pipeline"]["name"] == "standard" and "can't be read as JSON" in reply["pipeline"]["problem"]
-    assert [p["name"] for p in reply["pipelines"]] == ["standard", "small_steps"]
+    assert [p["name"] for p in reply["pipelines"]] == ["standard", "ben_demo", "small_steps"]
     assert "can't be read as JSON" in reply["pipelines_problem"]
 
 

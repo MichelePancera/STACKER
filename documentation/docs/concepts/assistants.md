@@ -42,10 +42,11 @@ Nothing goes into your bank unless you press **Add to bank**, or ask for it in t
 
 ## Two pipelines
 
-A pipeline is a way of planning and building a question: which assistants run, and the code between them. There are two, and the [Assistants](../pages/pipeline.md) page shows each:
+A pipeline is a way of planning and building a question: which assistants run, and the code between them. There are three, and the [Assistants](../pages/pipeline.md) page shows each:
 
 - **Ours**, the default: everything above.
 - **Small steps**: the same road, cut into small steps each checked by code, so that each step can run on a small model. Small steps' Planner (four small assistants: the plan drafter, router, listener and voice) plans with you one question at a time; the Maxima author, the text author, the blind solver and the diagnostician build; the Variants designer can say first which draws make a fair exercise. The review stays the Planner's. A change to a question already in your bank goes to ours.
+- **Ben system (demonstration)**: Ben Davies's toolkit inside STACKER. His planner, author, reviewer and enricher, with his own instructions and checks; STACKER's review, students and bank around them. No Moodle.
 
 In the desktop app, **Use this one** on the Assistants page chooses the pipeline your next questions use.
 

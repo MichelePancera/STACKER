@@ -19,6 +19,9 @@ blocks, each with its contract (a locked plan in, a BuildResult out):
 - "author": the Reference picker and the AI author (agents/retrieved_authoring.py).
 - "small_steps": the Maxima author, the text author, the blind solver and the
   diagnostician, with code between them (agents/small_steps.py).
+- "ben": Ben Davies's author, his checks, his reviewer and (switched on) his
+  enricher, as his /develop-section runs them (agents/ben_pipeline.py; the
+  "Ben system (demonstration)" pipeline, docs/ben_demo_pipeline.md).
 
 Read fresh on every call (a few small files), so an edited file counts at
 the next build without a restart, as the agents' parts do.
@@ -70,6 +73,11 @@ BUILD_BLOCKS = {
         # accepted, so models are compared on the Maxima author's step alone, at a fraction of a build's cost.
         "stop_after_core": ("flag", False),
     },
+    # Ben Davies's kit (agents/ben_pipeline.py): his author's validation rounds, and his reviewer's REVISE rounds.
+    "ben": {
+        "author_rounds": ("int", 3),
+        "review_rounds": ("int", 2),
+    },
 }
 
 
@@ -81,6 +89,8 @@ PLAN_BLOCKS = {
         # Similar questions the Planner can ask for, from the plan library (agents/similar_questions.py); 0: none.
         "similar_questions": ("int", 3),
     },
+    # Ben Davies's planner, in the chat (agents/ben_pipeline.py).
+    "ben_planner": {},
     "small_planner": {
         # A reply that doesn't read is sent back this many times, free.
         "format_retries": ("int", 2),
@@ -248,7 +258,9 @@ def block_agents(block: str) -> tuple:
     return {"author": ("retriever", "author"),
             "small_steps": ("maxima", "writer", "solver", "diagnostician"),
             "planner": ("planner",),
-            "small_planner": ("plan_router", "plan_listener", "plan_drafter", "plan_voice")}.get(block, ())
+            "small_planner": ("plan_router", "plan_listener", "plan_drafter", "plan_voice"),
+            "ben": ("ben_author", "ben_reviewer", "ben_enricher"),
+            "ben_planner": ("ben_planner",)}.get(block, ())
 
 
 def _folder(folder: str, ours: bool) -> dict:
@@ -278,10 +290,19 @@ def load_ours() -> dict:
 
 
 def get(name: str) -> Pipeline:
-    pipelines = load()
-    if name not in pipelines:
-        raise PipelineProblem(f"There's no pipeline called {name!r} (there are: {', '.join(pipelines)}).")
-    return pipelines[name]
+    """
+    The pipeline called `name`, read from its own file alone: ours first, then the person's own. Another
+    pipeline's broken file is the Pipeline page's to show (load), never a reason this one can't build
+    (2026-11-25: a pipeline file whose assistants didn't exist yet failed every build of the bench's run
+    on ours).
+    """
+    for folder, ours in ((PIPELINES_DIR, True), (my_pipelines_dir(), False)):
+        path = os.path.join(folder, name, PIPELINE_FILE)
+        if name and os.path.isfile(path):
+            return _read(name, path, ours)
+    there = sorted({entry for folder in (PIPELINES_DIR, my_pipelines_dir()) if os.path.isdir(folder)
+                    for entry in os.listdir(folder) if os.path.isfile(os.path.join(folder, entry, PIPELINE_FILE))})
+    raise PipelineProblem(f"There's no pipeline called {name!r} (there are: {', '.join(there)}).")
 
 
 def chosen_name() -> str:
@@ -330,6 +351,27 @@ BLOCK_WORDS = {
                    "they change. Your rows win over any proposal."),
             (None, "The plan voice writes the one question to you, in your language; code adds the plan and the similar questions under it."),
             ("proposals", "Similar questions from the plan library ({proposals}) come up at the start and again once the plan is clear."),
+        ],
+    },
+    "ben_planner": {
+        "title": "Ben's planner",
+        "steps": [
+            (None, "Your words are the source material; Ben's planner, with his instructions as they are, writes the "
+                   "plan in his kit's format."),
+            (None, "You see the plan and answer it or approve it; Build it, or a yes, locks it."),
+        ],
+    },
+    "ben": {
+        "title": "Ben's system",
+        "steps": [
+            (None, "Ben's author writes the question's XML from the plan, reading his style guide, checklist and "
+                   "showcase, and runs his checks (api-check, render-sweep, audit-draft) until they pass."),
+            (None, "Code runs the same checks again, as his coordinator does; a failure goes back to his author, "
+                   "at most {author_rounds} rounds."),
+            (None, "Ben's reviewer goes through his checklist, fixes small things itself, and sends the rest back "
+                   "(REVISE, at most {review_rounds} reviews) or approves it."),
+            (None, "With Ben's enricher on, it improves the approved question's feedback; a file it breaks is not kept."),
+            (None, "No Moodle here: the approved question goes to your review and your bank, and Moodle's import file."),
         ],
     },
     "author": {

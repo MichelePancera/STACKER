@@ -1,0 +1,56 @@
+{
+  "title": "Ben system (demonstration)",
+  "description": "Ben Davies's STACK Authoring Toolkit, run inside STACKER: his planner plans with you, his author writes the question and runs his checks until they pass, his reviewer checks it against his checklist and fixes it or sends it back, and his enricher (when on) improves its feedback. His instructions and checks are read from his kit as they are (python tools/fetch_ben_kit.py); STACKER adds the chat, the review, the students and the bank. No Moodle here.",
+  "agents": [
+    "concierge",
+    "orchestrator",
+    "ben_planner",
+    "ben_author",
+    "ben_reviewer",
+    "ben_enricher",
+    "breaker",
+    "student",
+    "planner"
+  ],
+  "plan": {
+    "block": "ben_planner"
+  },
+  "arrows": [
+    {
+      "from": "concierge",
+      "to": "ben_planner",
+      "what": "the teacher's request, for Ben's planner"
+    },
+    {
+      "from": "orchestrator",
+      "to": "ben_planner",
+      "what": "one Ben's planner for each question"
+    },
+    {
+      "from": "ben_author",
+      "to": "breaker",
+      "what": "a draft Ben's reviewer approved"
+    },
+    {
+      "from": "ben_author",
+      "to": "student",
+      "what": "a draft Ben's reviewer approved"
+    }
+  ],
+  "arrows_without": [
+    {
+      "from": "concierge",
+      "to": "planner"
+    },
+    {
+      "from": "orchestrator",
+      "to": "planner"
+    }
+  ],
+  "build": {
+    "block": "ben",
+    "author_rounds": 3,
+    "review_rounds": 2
+  },
+  "tools": []
+}

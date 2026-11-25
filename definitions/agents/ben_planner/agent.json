@@ -1,0 +1,19 @@
+{
+  "title": "Ben's planner",
+  "role": "plans the question from your words, as his kit plans a section",
+  "order": 20,
+  "default": {
+    "model": "claude-sonnet-5-5",
+    "effort": "high"
+  },
+  "xai_only": {
+    "model": "grok-4.6",
+    "effort": "high"
+  },
+  "hands_to": [
+    {
+      "to": "ben_author",
+      "what": "the approved plan, in his kit's plan file"
+    }
+  ]
+}

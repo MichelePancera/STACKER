@@ -1,16 +1,16 @@
 ---
-description: The Assistants page shows each pipeline, ours and Small steps, as boxes and arrows, how it plans and builds, which one is in use, and where you switch each assistant on or off and choose its model and thinking effort.
+description: The Assistants page shows each pipeline, ours, Small steps and the Ben system demonstration, as boxes and arrows, how it plans and builds, which one is in use, and where you switch each assistant on or off and choose its model and thinking effort.
 page: pipeline
 ---
 # Assistants
 
-The Assistants page shows the [assistants](../glossary.md#assistants) that write questions with you, how each one passes the work on, and the code between them. There are two pipelines, two ways of planning and building a question: **Ours** and **Small steps** (see [The assistants](../concepts/assistants.md#two-pipelines)). Open it from **Settings** (the gear): **Assistants**, under For experts. Its tabs are **Assistants**, **Instructions**, **Reference pages** and **Rules**.
+The Assistants page shows the [assistants](../glossary.md#assistants) that write questions with you, how each one passes the work on, and the code between them. There are three pipelines, three ways of planning and building a question: **Ours**, **Small steps** and **Ben system (demonstration)** (see [The assistants](../concepts/assistants.md#two-pipelines)). Open it from **Settings** (the gear): **Assistants**, under For experts. Its tabs are **Assistants**, **Instructions**, **Reference pages** and **Rules**.
 
 ![The seven assistants as boxes joined by arrows, each box with its on/off switch, its model and its thinking effort.](../assets/screens/pipeline.png)
 
 ## What it shows
 
-- **A tab for each pipeline**: **Ours**, **Small steps**, and any you made yourself. The one new questions use is marked **In use**. Opening a tab only shows that pipeline; it changes nothing. Under the tabs, what the pipeline does in a sentence, and whether it is in use.
+- **A tab for each pipeline**: **Ours**, **Small steps**, **Ben system (demonstration)**, and any you made yourself. The one new questions use is marked **In use**. Opening a tab only shows that pipeline; it changes nothing. Under the tabs, what the pipeline does in a sentence, and whether it is in use.
 - **The boxes**: one per assistant, from left to right in the order the work flows, joined by arrows. Each arrow says what passes along it. An arrow over the top skips an assistant; one underneath goes back to an earlier one.
 - **The canvas** the boxes sit on: at 100% they run past the right edge. Scroll the wheel over it to zoom in or out where the pointer is, and drag it to move around.
 - **In each box**, in the desktop app:
@@ -69,6 +69,15 @@ Small steps cuts the AI author's work into small steps, each checked by code, so
 - **Building**: the Maxima author writes the variables, the right answers and the mistakes; the text author writes what the student reads; the blind solver answers a variant as a student would; the diagnostician says whose a failure is. Code writes the answer boxes, the PRTs and the test cases.
 - **What stays ours**: the review after the build is the Planner's, as in ours. A change to a question already in your bank, and a question with an answer box Small steps can't make yet, are planned and built by ours.
 - A plan you change by hand while Small steps' Planner talks with you is kept as you wrote it, and **Build it** builds it: the Planner can't read a plan edited by hand yet.
+
+## Ben system (demonstration)
+
+Ben Davies's STACK Authoring Toolkit, run inside STACKER, to show that another team's system can be one of ours. His four roles keep his own instructions, read from his kit; STACKER adds the chat, the review, the students and your bank. It is a demonstration: it may be removed.
+
+- **Before it runs**: someone fetches his kit once on this computer, with `python tools/fetch_ben_kit.py`. Without it, the pipeline says so and builds nothing.
+- **Planning**: your words are its source material. Ben's planner writes a plan in his format; you answer it, or approve it with a yes or **Build it**.
+- **Building**: Ben's author writes the question and runs his checks until they pass; STACKER runs them again, and a failure goes back to it. Ben's reviewer goes through his checklist, fixes small things itself and sends the rest back. Ben's enricher, off unless you switch it on, then improves the feedback.
+- **What is different**: no Moodle. His kit publishes to Moodle at the end; here the question goes to your review and your bank, and to Moodle's import file.
 
 ## Next
 

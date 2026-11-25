@@ -57,6 +57,11 @@ def build(
     """
     if block not in BUILD_BLOCKS:
         raise ValueError(f"There's no build block called {block!r}.")
+    if block == "ben":
+        # Ben Davies's kit (agents/ben_pipeline.py): his roles on their own backends, from Settings.
+        from agents.ben_pipeline import build_ben
+        return build_ben(plan, question_title=question_title, settings=settings, existing_xml=existing_xml,
+                         backends=step_backends, bank_root=author_options.get("bank_root"))
     if block == "small_steps" and live_settings().get("author").enabled:
         from agents.small_steps import build_small_steps
         defaults = {name: default for name, (_kind, default) in BUILD_BLOCKS["small_steps"].items()}

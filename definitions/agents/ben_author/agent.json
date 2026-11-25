@@ -1,0 +1,19 @@
+{
+  "title": "Ben's author",
+  "role": "writes the question's XML and runs his checks until they pass",
+  "order": 21,
+  "default": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium"
+  },
+  "xai_only": {
+    "model": "grok-4.6",
+    "effort": "medium"
+  },
+  "hands_to": [
+    {
+      "to": "ben_reviewer",
+      "what": "a draft his checks pass"
+    }
+  ]
+}

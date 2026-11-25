@@ -103,3 +103,6 @@ reference/plans/
 experiments/planner_bench/
 # The conductor's runs (agents/conductor.py): their state and the questions they wrote
 experiments/conductor/
+
+# Ben Davies's kit for the "Ben system (demonstration)" pipeline (tools/fetch_ben_kit.py): his text, never ours to track
+external/

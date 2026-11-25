@@ -1,0 +1,27 @@
+{
+  "title": "Ben's reviewer",
+  "role": "checks the draft against his checklist; fixes small things or sends it back",
+  "order": 22,
+  "default": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium"
+  },
+  "xai_only": {
+    "model": "grok-4.6",
+    "effort": "medium"
+  },
+  "hands_to": [
+    {
+      "to": "ben_author",
+      "what": "the changes it asks for (REVISE)"
+    },
+    {
+      "to": "ben_enricher",
+      "what": "the approved file, with the enricher on"
+    },
+    {
+      "to": "planner",
+      "what": "the approved draft, for your review"
+    }
+  ]
+}

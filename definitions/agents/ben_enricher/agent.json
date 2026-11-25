@@ -1,0 +1,22 @@
+{
+  "title": "Ben's enricher",
+  "role": "improves the feedback of an approved question and hunts for grading defects",
+  "order": 23,
+  "default": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium"
+  },
+  "xai_only": {
+    "model": "grok-4.6",
+    "effort": "medium"
+  },
+  "hands_to": [
+    {
+      "to": "planner",
+      "what": "the enriched draft, for your review"
+    }
+  ],
+  "can_switch_off": true,
+  "on_by_default": false,
+  "off_means": "the reviewer's approved file goes to your review as it is, as in his /develop-section"
+}
