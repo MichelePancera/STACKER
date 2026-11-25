@@ -131,6 +131,12 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
   // How many times the frame has loaded: once, and again each time it moves to another window.
   const [frameLoads, setFrameLoads] = useState(0);
   const [height, setHeight] = useState(160);
+  // In its own window, another question starts at its top (Michele, 2026-11-25: it opened as far
+  // down as the last one had been scrolled). On a page, the page's own move does it (shell/scrollReset.ts).
+  const shownQuestion = questionKey || version;
+  useEffect(() => {
+    if (own && own !== window && shownQuestion) own.scrollTo(0, 0);
+  }, [own, shownQuestion]);
   // In its own window, sent through that window's relay (public/preview/window.js): the frame
   // takes messages only from the window holding it.
   const post = useCallback((message: unknown) => {

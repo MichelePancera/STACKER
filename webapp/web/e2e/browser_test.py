@@ -807,6 +807,29 @@ def main() -> int:
                     page.evaluate("() => { if (window.__realFetch) window.fetch = window.__realFetch; }")
             run.check("question: one opened before shows at once, and isn't drawn again", question_seen_before_at_once)
 
+            def question_opens_at_its_top():
+                # Michele, 2026-11-25: a question opened after scrolling down the list, or down another question,
+                # opened as far down, below the start of its preview; the same question opened again too
+                # (shell/scrollReset.ts). The body is padded so every page here can scroll.
+                page.evaluate("() => { document.body.style.paddingBottom = '2400px'; }")
+                try:
+                    # Another question, then the same one again, each after reading down the last page.
+                    for name in ["Solve a linear equation", "Sum of two integers", "Sum of two integers"]:
+                        places().get_by_role("link", name="Questions").click()
+                        expect(page).to_have_url(re.compile(r"/questions$"))
+                        page.wait_for_function("() => window.scrollY === 0", polling=100, timeout=3_000)
+                        page.evaluate("() => window.scrollTo(0, 700)")
+                        pick(name)
+                        expect(page.locator("main h1")).to_contain_text(name)
+                        page.wait_for_timeout(300)   # the question's versions and preview arrive after its title
+                        down = page.evaluate("() => window.scrollY")
+                        assert down == 0, f"{name} opened {down} px down"
+                        page.evaluate("() => window.scrollTo(0, 900)")   # read down the question before the next one
+                finally:
+                    page.evaluate("() => { document.body.style.paddingBottom = ''; }")
+            run.check("question: a question opened starts at its top, after scrolling the list or another question",
+                      question_opens_at_its_top)
+
             def question_never_opened_at_once():
                 # Michele, 2026-11-11 ("For the idle: yes. with priority to current category"): the current
                 # category's questions are got ready in the background, so one never opened shows at once too.
@@ -1245,6 +1268,18 @@ def main() -> int:
                 assert acts == [True, "in", "in", "in"], f"Yes above the acts, and the acts inside the box: {acts}"
                 # The test's own words first, the STACK code under Details (the walk round, 2026-10-30).
                 expect(card).to_contain_text("A student gives the expanded form (right value, not factorised)")
+                # Michele, 2026-11-25: the answers to confirm filled the chat. Hide folds them under one line that
+                # still counts them, and the conversation gets the panel back.
+                before = panel.evaluate("a => a.querySelector('.assistant__body').getBoundingClientRect().height")
+                pinned = panel.locator(".assistant__pinned")
+                pinned.get_by_role("button", name="Hide the answers to confirm and the students' findings").click()
+                expect(card).to_have_count(0)
+                after = panel.evaluate("a => a.querySelector('.assistant__body').getBoundingClientRect().height")
+                assert after > before + 60, f"folding the review gave the conversation {after - before:.0f} px"
+                expect(pinned.locator(".review-fold")).to_have_text(re.compile(r"^Answers to confirm \(1 left\)\s*Show$"))
+                expect(page.get_by_text("Confirm 1 answer first")).to_be_visible()   # Add to bank still says what waits
+                pinned.get_by_role("button", name="Show", exact=True).click()
+                expect(card).to_contain_text("Should this answer get full marks?")
                 # No: the reply box in the teacher's words, no test number or tree name; nothing left to
                 # confirm, and the page says to ask for changes (it said "add it to your bank").
                 card.get_by_role("button", name=re.compile("^No")).click()

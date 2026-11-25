@@ -631,13 +631,33 @@ function StepView({ step, live, stopping }: { step: Step; live: { agent: string;
       <div>
         <span>{step.text}</span>
         <span className="sr-only">{step.state === "current" ? " (under way)" : step.state === "failed" ? " (failed)" : step.state === "done" ? " (done)" : ""}</span>
-        {step.quote ? <div className="step__quote">{step.quote}</div> : null}
+        {step.quote ? <StepQuote text={step.quote} /> : null}
         {step.thought ? <ThoughtFold thought={step.thought} /> : null}
         {step.detail ? <details className="thinking"><summary>Show</summary><div className="thinking__text">{step.detail}</div></details> : null}
         {step.state === "current" && stopping ? <p className="small muted">Stopping after this step</p> : null}
         {live && !stopping ? <div style={{ marginTop: 6 }}><LiveThinking who={live.agent === "retriever" ? "retriever" : "author"} text={live.text} /></div> : null}
       </div>
     </li>
+  );
+}
+
+/*
+ * STACK's words on a step that failed: a few lines, the rest behind Show all (Michele, 2026-11-25:
+ * the question tests that failed, on every deployed variant, filled the chat round after round).
+ */
+const QUOTE_SHORT = 240;
+function StepQuote({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > QUOTE_SHORT;
+  return (
+    <div className={long && !open ? "step__quote step__quote--short" : "step__quote"}>
+      <span>{text}</span>
+      {long ? (
+        <div className="step__quote-more">
+          <Button kind="quiet" size="sm" expanded={open} onClick={() => setOpen(!open)}>{open ? "Show less" : "Show all"}</Button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -718,6 +738,9 @@ function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand }:
         : defects ? "A student found a real problem. Ask for changes, or say it isn't one"
           : unjudged ? `Wait for the Planner's verdict on ${unjudged} finding${unjudged === 1 ? "" : "s"}, or give yours`
             : !waiting ? "Wait until the Planner has answered" : undefined;
+  const [folded, setFolded] = useReviewFolded(review.id);
+  const hideButton = <Button kind="quiet" size="sm" expanded onClick={() => setFolded(true)}
+    label="Hide the answers to confirm and the students' findings">Hide</Button>;
   const judge = async (f: Finding, verdict: FindingVerdict) => {
     setProblem(null);
     const refused = await conversation.send({ type: "mark", review: review.id, finding: f.number, verdict });
@@ -745,10 +768,25 @@ function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand }:
         <p className="review-see small row-s"><span className="muted">The draft under review:</span>
           <Button kind="quiet" size="sm" icon="eye" onClick={seeDraft}>{verbLabel("see_draft")}</Button></p>
       ) : null}
-      {obs.length ? <h2 className="eyebrow">Answers to confirm ({left} left)</h2> : null}
-      {obs.map((o) => <MarkCard key={`${o.testcase}|${o.prt_name}`} o={o} onMark={(v) => mark(o, v)} />)}
-      {findings.length ? <h2 className="eyebrow">What the students found ({unjudged} without a verdict)</h2> : null}
-      {findings.map((f) => <FindingCard key={f.number} f={f} onJudge={(v) => judge(f, v)} />)}
+      {/* The cards fold away under one line, so the conversation keeps the panel (Michele, 2026-11-25: the
+          answers to confirm filled the chat). Folded, the line still says how many wait, and Add to bank's
+          reason says what is left. */}
+      {folded && (obs.length || findings.length) ? (
+        <div className="review-fold row-s">
+          <span className="eyebrow">{[obs.length ? `Answers to confirm (${left} left)` : "",
+            findings.length ? `What the students found (${unjudged} without a verdict)` : ""].filter(Boolean).join(" · ")}</span>
+          <Button kind="quiet" size="sm" expanded={false} onClick={() => setFolded(false)}>Show</Button>
+        </div>
+      ) : null}
+      {!folded && obs.length ? (
+        <div className="review-fold row-s"><h2 className="eyebrow">Answers to confirm ({left} left)</h2>{hideButton}</div>
+      ) : null}
+      {folded ? null : obs.map((o) => <MarkCard key={`${o.testcase}|${o.prt_name}`} o={o} onMark={(v) => mark(o, v)} />)}
+      {!folded && findings.length ? (
+        <div className="review-fold row-s"><h2 className="eyebrow">What the students found ({unjudged} without a verdict)</h2>
+          {obs.length ? null : hideButton}</div>
+      ) : null}
+      {folded ? null : findings.map((f) => <FindingCard key={f.number} f={f} onJudge={(v) => judge(f, v)} />)}
       <div className="decision-bar">
         {/* The review is the decision: Add to bank asks again only when it has something to say (it closes an issue). */}
         <div className="btn-group">
@@ -778,6 +816,27 @@ function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand }:
       ) : null}
     </div>
   );
+}
+
+/*
+ * Whether a review's cards are folded away: per review, and the same for every panel drawing it
+ * (the chat beside a page, the AI author's page, the chat's own window), so moving the chat
+ * keeps it. Only for this tab's run: a review opened again later starts unfolded.
+ */
+const foldedReviews = new Set<string | number>();
+const foldListeners = new Set<() => void>();
+function useReviewFolded(review: string | number): [boolean, (folded: boolean) => void] {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const listener = () => redraw((n) => n + 1);
+    foldListeners.add(listener);
+    return () => { foldListeners.delete(listener); };
+  }, []);
+  const set = (folded: boolean) => {
+    if (folded) foldedReviews.add(review); else foldedReviews.delete(review);
+    foldListeners.forEach((l) => l());
+  };
+  return [foldedReviews.has(review), set];
 }
 
 /*
@@ -989,7 +1048,7 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
     if (at === box) return;
     const onSend = !!at && at.matches(".composer__send") && at.closest(".composer") === box.closest(".composer");
     if (at && at !== box.ownerDocument.body && !onSend) { cursorWanted.current = false; return; }
-    box.focus();
+    box.focus({ preventScroll: true }); // never moves the page (an agent may just have opened another one)
   });
   useEffect(() => {
     const doc = ownWindow?.document ?? document;

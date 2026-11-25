@@ -30,9 +30,9 @@ On this page a question is written with the AI: the Planner agrees a [plan](../g
 
 ## The build
 
-The AI author writes the question in STACK from the plan, and STACK checks every attempt. While it works, the chat's box sends a note instead of a message. Choose **AI author** (it reads the note at its next step, without stopping) or **Planner** (it reads it with the review), then **Send note**.
+The AI author writes the question in STACK from the plan, and STACK checks every attempt. When STACK finds a problem, the build card shows the first lines of what it said; **Show all** shows the rest. While it works, the chat's box sends a note instead of a message. Choose **AI author** (it reads the note at its next step, without stopping) or **Planner** (it reads it with the review), then **Send note**.
 
-To make the question's tests, the build tries answers along the routes of the marking: the model answer in several forms and the mistakes the marking tests for. Those that get the same mark on every variant it tries become [question tests](../glossary.md#question-tests), and the Planner is told which routes no test reaches. After a build that passes, the Tricky student and the Typical student try the draft blind, as students would, for about a minute each. The Tricky student looks for answers it marks wrongly. The Typical student makes the usual mistakes and judges the feedback.
+To make the question's tests, the build tries answers along the routes of the marking: the model answer in several forms and the mistakes the marking tests for. Those that get the same mark on every variant it tries become [question tests](../glossary.md#question-tests), and the Planner is told which routes no test reaches. When a build passes, the variants it was checked on (up to ten, each with its own [question note](../glossary.md#question-note)) become the question's [deployed variants](../glossary.md#deployed-variants), so students only get variants that were tested. A question that already has deployed variants, one exported from Moodle say, keeps its own, and every check runs its question tests on each of them. After a build that passes, the Tricky student and the Typical student try the draft blind, as students would, for about a minute each. The Tricky student looks for answers it marks wrongly. The Typical student makes the usual mistakes and judges the feedback.
 
 ## The review
 
@@ -42,6 +42,7 @@ The review sits at the foot of the chat:
 - **Answers to confirm**: each test that got a different mark from the plan's. For example, "A student gives the expanded form. STACK gives it full marks; the plan expected no marks." followed by **Should this answer get full marks?** **Yes** or **No**. A No goes back to the AI author when you ask for changes. **Details** names the test and its tree.
 - **What the students found**: each finding, with the student, the variant, the answers it gave, what STACK did, and the Planner's verdict. Yours overrules it: **It's a real problem** or **It isn't**.
 - Once you have answered a card, it folds to one line with **Undo**; the rest is under **Details**. The buttons below stay in sight while the cards scroll.
+- **Hide** folds every card away under one line that says how many are left, so the chat keeps its room. **Show** brings them back.
 - **Add to bank**. While it can't add, it says why: "Confirm 2 answers first", "A marking mistake can't go into the bank. Ask for changes, or say it's right after all", "A student found a real problem. Ask for changes, or say it isn't one". Before adding, STACK runs the question's own tests on every variant the check tries. If one fails, they are listed, with **Add anyway**.
 - **Ask for changes** (the chat's box, "What should change?", then **Send to the Planner**), **Keep as a draft**, **Discard this draft**, and **Edit by hand**.
 

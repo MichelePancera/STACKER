@@ -56,6 +56,7 @@ import { OverviewDialog, useOverview } from "./Overview";
 import { WordHints } from "./WordHints";
 import { NewVersion } from "./NewVersion";
 import { useRecordBackTrail } from "./backTrail";
+import { useScrollToTopOnNewPage } from "./scrollReset";
 import { useFollowAgentNavigation, useFollowBankChanges } from "./agentNavigation";
 import { ShellAreaTabs } from "./AreaTabs";
 import {
@@ -179,6 +180,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // The last bank you opened (pages.ts); one that isn't set up is never remembered.
   useEffect(() => { if (bank && banks?.some((b) => b.name === bank)) rememberBank(bank); }, [bank, banks]);
   useRecordBackTrail(); // where every page's back link goes (issue #23)
+  useScrollToTopOnNewPage(); // a page opened starts at its top, not as far down as the last one was
   useFollowAgentNavigation(); // the screen follows an agent's show_page (issue #6)
   useFollowBankChanges(); // and the bank list an assistant's move or delete (issue #31)
   // The bank's questions got ready for the preview while nothing else is asked (preview/readyQueue.ts).

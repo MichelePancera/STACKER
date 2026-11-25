@@ -503,6 +503,10 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 .step--pending { color: var(--muted); }
 .step__aside { font-size: var(--fs-small); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .step__quote { margin-top: 4px; padding: 6px 10px; border-left: 3px solid var(--danger); background: var(--danger-soft); font-family: var(--font-mono); font-size: .8rem; overflow-wrap: anywhere; border-radius: 0 4px 4px 0; }
+/* STACK's long words on a failed step: three lines until Show all (2026-11-25: they filled the chat). */
+.step__quote--short > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.step__quote-more { font-family: var(--font-ui); margin-top: 2px; }
+.step__quote-more .btn { padding-inline: 4px; }
 /* The person's notes on a build card (agents/agent_notes.py): their words, in the accent, not a failure's red. */
 .build-notes { list-style: none; padding: 0; margin: var(--s2) 0 0; display: flex; flex-direction: column; gap: var(--s1); border-top: 1px solid var(--border); padding-top: var(--s2); }
 .build-note__text { margin-top: 4px; padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--accent-soft); overflow-wrap: anywhere; border-radius: 0 4px 4px 0; white-space: pre-wrap; }
@@ -529,6 +533,10 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 .assistant__pinned .decision-bar .btn-group { align-items: flex-start; }
 .assistant__pinned .decision-bar .add-to-bank > .row-s { flex-direction: column; align-items: flex-start; gap: 2px; }
 .assistant:has(.assistant__pinned .decision-bar) .assistant__body { min-height: 48px; }
+/* The review's cards fold away under one line (Hide), so the chat gets its room back (Michele, 2026-11-25:
+   the answers to confirm filled the chat). */
+.review-fold { justify-content: space-between; margin: 0; }
+.review-fold > .eyebrow { margin: 0; }
 .receipt { border: 1px solid var(--success); background: var(--success-soft); border-radius: var(--r-card); padding: var(--s3); display: flex; flex-direction: column; gap: var(--s2); }
 .edit-card { border: 1px solid var(--unsaved); background: var(--unsaved-soft); border-radius: var(--r-card); padding: var(--s3); display: flex; flex-direction: column; gap: var(--s2); }
 .composer { display: flex; flex-direction: column; gap: var(--s1); }
