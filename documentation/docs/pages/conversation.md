@@ -25,8 +25,8 @@ On this page a question is written with the AI: the Planner agrees a [plan](../g
 | "The AI author is writing it. You can leave; it carries on." | Nothing, or send a note (below). |
 | "The next build waits for you: say Continue in the chat beside this page." | **Continue** in the chat. |
 | "The Planner is looking at the draft…" | Wait, or try the draft. |
-| "Review ready: confirm 2 answers, then add it." | Confirm each answer (below), then **Add to bank**. |
-| "A mark needs fixing: ask for changes in the chat beside this page, or undo your No." | **Ask for changes**, or **Undo**. |
+| "Review ready: confirm 2 answers, then add it." | Confirm each answer (below), then **Add to bank**. Or **Edit by hand** (see [Changing the draft yourself](#changing-the-draft-yourself)). |
+| "A mark needs fixing: ask for changes in the chat beside this page, or undo your No." | **Ask for changes**, **Undo**, or **Edit by hand**. |
 
 ## The build
 
@@ -44,6 +44,10 @@ The review sits at the foot of the chat:
 - Once you have answered a card, it folds to one line with **Undo**; the rest is under **Details**. The buttons below stay in sight while the cards scroll.
 - **Add to bank**. While it can't add, it says why: "Confirm 2 answers first", "A marking mistake can't go into the bank. Ask for changes, or say it's right after all", "A student found a real problem. Ask for changes, or say it isn't one". Before adding, STACK runs the question's own tests on every variant the check tries. If one fails, they are listed, with **Add anyway**.
 - **Ask for changes** (the chat's box, "What should change?", then **Send to the Planner**), **Keep as a draft**, **Discard this draft**, and **Edit by hand**.
+
+## Changing the draft yourself
+
+Once the review is ready, **Edit by hand** (beside the line at the top, and at the foot of the review) opens the draft in [the editor](editor.md). **Save draft** puts your change on the draft, not in your bank. Then click **Done editing** to come back here, and tell the Planner in the chat, for example "I changed the feedback in node 2." Along with your message, the Planner gets exactly what you changed and works from your version. While the Planner is still looking at the draft, wait for it to finish before you edit.
 
 !!! note "You decide"
     You agree the plan before anything is built. In the review, you confirm each answer's mark and can overrule the Planner on each finding. Then you choose: **Add to bank**, **Ask for changes**, **Keep as a draft** or **Discard this draft**.

@@ -255,6 +255,20 @@ def test_every_literal_next_steps_in_the_code_exists():
                     assert state.group(1) in files[page.group(1)], f"{path.name}: next/{page.group(1)}.json has no '{state.group(1)}'"
 
 
+def test_the_review_offers_edit_by_hand_on_the_page_but_not_while_the_planner_works():
+    """
+    Once the Planner's review waits for you, the page itself offers Edit by hand (Michele,
+    2026-11-25: after the first build the only way to change the draft yourself was the chat
+    card's last link). Not while the Planner or the AI author is still working: a save then
+    could cross its turn.
+    """
+    states = _next_files()["conversation"]
+    for waiting in ("planning_your_turn", "review", "review_clear", "review_fix"):
+        assert "edit_by_hand" in states[waiting].get("actions", []), waiting
+    for working in ("building", "review_reading", "review_reading_answers", "finishing"):
+        assert "edit_by_hand" not in states[working].get("actions", []), working
+
+
 def test_a_page_s_own_next_file_name_is_a_real_page_or_its_next():
     """A next/<name>.json belongs to a page: its id, or a page's `next` (the blank form shares the editor's)."""
     names = {p["id"] for p in _pages()} | {p["next"] for p in _pages() if isinstance(p.get("next"), str)}
