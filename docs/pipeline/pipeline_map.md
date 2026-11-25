@@ -124,7 +124,7 @@ Steps 3–8 are three public functions since 2026-11-25, shared with the conduct
 
 For each round:
 
-1. **Round > 1 after a STACK failure:** the Retriever runs in fix mode. Only new sheets (`sheets_not_in`) are added, in the retry message. Round 1's sheets stay in the cached system tail, byte for byte.
+1. **Round > 1 after a STACK failure:** the Retriever runs in fix mode, or with the docs reader on the desk's `for_failure`. What is new (`new_reference`: sheets not given already, and the desk's quoted lines, which `sheets_not_in` alone dropped until 2026-11-25) is added in the retry message. Round 1's sheets stay in the cached system tail, byte for byte.
 2. **Author** (`question_editor.propose_question_change`):
    - system prompt = `author.build_author_system_prompt` (parts + rules); tail = sheets + `ReferenceCache.preamble`;
    - reply = full fields or a JSON diff `[{old_string,new_string}]`, plus `DEVIATIONS:`;

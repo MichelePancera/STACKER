@@ -123,6 +123,7 @@ from agents.question_fields_bridge import apply_fields_to_xml
 from agents.question_editor import parse_proposed_change, propose_question_change
 from agents.reference_cache import ReferenceCache
 from agents.retriever import pasted_sheet_paths, sheets_not_in
+from agents.docs_reader import QUOTED, QUOTED_EXAMPLES
 from agents.unknown_functions import unknown_function_problems
 from agents.stack_api_client import StackApiClient
 
@@ -147,6 +148,24 @@ def _with_sheets(retry_feedback, extra_reference: str):
     if not retry_feedback or not extra_reference.strip():
         return retry_feedback
     return f"{retry_feedback}\n\nReference sheets chosen for this failure:\n\n{extra_reference}"
+
+
+def new_reference(fresh: str, already: str) -> str:
+    """
+    What a retry's reference adds to what the Author already has: the pasted
+    sheets not given already (sheets_not_in), and the reference desk's quoted
+    lines (agents/docs_reader.py), under their own headings, unless given word
+    for word already. The quotes have no sheet header, and sheets_not_in alone
+    dropped them all: with the docs reader on, the desk was asked about every
+    failure and the Author never saw its answer (found 2026-11-25, while the
+    conductor was given the same moments).
+    """
+    starts = [fresh.find(heading) for heading in (QUOTED, QUOTED_EXAMPLES) if heading in (fresh or "")]
+    cut = min(starts) if starts else len(fresh or "")
+    sheets, quotes = (fresh or "")[:cut], (fresh or "")[cut:].strip()
+    if quotes and quotes in (already or ""):
+        quotes = ""
+    return "\n\n".join(part for part in (sheets_not_in(sheets, already), quotes) if part)
 
 
 def _join_reference_sections(reference_text: str, cache_preamble: str, materials_line: str = "") -> str:
@@ -529,7 +548,7 @@ def propose_and_validate_question(
         # round's message, next to the failure it is for (2026-10-21: on
         # 2026-10-20 every retry rewrote 10-13k tokens of cache).
         if round_number > 1 and refresh_references is not None and retry_feedback and not failed_before_stack:
-            new_sheets = sheets_not_in(refresh_references(reference_fields, retry_feedback),
+            new_sheets = new_reference(refresh_references(reference_fields, retry_feedback),
                                        f"{reference_text}\n\n{extra_reference}")
             extra_reference = "\n\n".join(part for part in (extra_reference, new_sheets) if part)
         failed_before_stack = False

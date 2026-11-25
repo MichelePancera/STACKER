@@ -436,6 +436,46 @@ def test_refresh_references_is_called_only_on_a_retry_and_sees_why_it_failed():
     assert "replacement sheet" not in backend.calls[1]["system_prompt_tail"]
 
 
+def test_the_desk_s_quotes_for_a_failure_reach_the_retry():
+    """
+    With the docs reader on, the retry's reference is the desk's quoted lines
+    (agents/docs_reader.py), which have no sheet header: they were dropped with
+    the sheets already given, so the Author never saw them (2026-11-25).
+    """
+    from agents.docs_reader import QUOTED
+    stack_api_client = _FailFirstThenPassStackApiClient()
+    quotes = f"{QUOTED}\n=== cheat-sheets/Matrix_input.md ===\nUse a validator."
+
+    class FakeBackend:
+        def __init__(self):
+            self.calls = []
+
+        def generate(self, **kwargs):
+            self.calls.append(kwargs)
+            return FakeResponse(text=FIELDS_FORMAT_EXAMPLE, agent_label="author")
+
+    backend = FakeBackend()
+    propose_and_validate_question(
+        backend, "topic", "", "write it", "Sample Question", stack_api_client=stack_api_client,
+        reference_text=f"{QUOTED}\n=== cheat-sheets/CASText.md ===\nTags.", refresh_references=lambda f, w: quotes,
+    )
+    assert "Use a validator." in backend.calls[1]["user_message"]
+
+
+def test_new_reference_keeps_new_sheets_and_quotes_and_drops_what_was_given():
+    from agents.authoring_loop import new_reference
+    from agents.docs_reader import QUOTED, QUOTED_EXAMPLES
+    from agents.retriever import paste_reference
+    sheets = {"A.md": "a", "B.md": "b"}
+    given = paste_reference(["A.md"], sheets)
+    quotes = f"{QUOTED}\n=== x.md ===\nline\n\n{QUOTED_EXAMPLES}\n=== ex ===\nNODE 0:"
+    fresh = paste_reference(["A.md", "B.md"], sheets) + "\n\n" + quotes
+    added = new_reference(fresh, given)
+    assert "===== B.md =====" in added and "===== A.md =====" not in added and quotes in added
+    assert new_reference(fresh, given + "\n\n" + added) == ""
+    assert new_reference(quotes, "") == quotes
+
+
 def test_an_incoming_retry_feedback_reaches_the_very_first_round():
     """
     A caller running this loop one phase at a time (agents/retrieved_authoring.py
