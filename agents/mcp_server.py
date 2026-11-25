@@ -54,6 +54,10 @@ from typing import Callable, Optional
 SERVER_NAME = "stacker"
 SERVER_VERSION = "0.1"
 
+# A student's own tools, as in the app (agents/student_view.py), on a run's passing question: what a student
+# sees, never the XML.
+from agents.student_view import STUDENT_TOOLS as _STUDENT_TOOLS  # noqa: E402
+
 _QUESTION = {
     "path": {"type": "string", "description": "A question's Moodle XML file."},
     "xml": {"type": "string", "description": "The question's Moodle XML itself, instead of a path."},
@@ -106,6 +110,7 @@ TOOLS = [
          "run": {"type": "string", "description": "The run to continue."},
          "full": {"type": "boolean", "description": "The step's text and ticket, for whoever does the step."},
          "part": {"type": "integer", "description": "A docs reader's part, when the step is the readers'."},
+         "student": {"type": "string", "description": "Which student, when the step is the students'."},
          "plan": {"type": "string", "description": "To start a run: the agreed plan, as text."},
          "plan_path": {"type": "string", "description": "To start a run: a file holding the plan."},
          "title": {"type": "string", "description": "The question's name."},
@@ -119,7 +124,14 @@ TOOLS = [
          "run": {"type": "string"},
          "ticket": {"type": "string", "description": "The ticket next_step gave for this step."},
          "part": {"type": "integer", "description": "A docs reader's part, for that reader's reply."},
+         "student": {"type": "string", "description": "Which student, for that student's findings."},
          "result": {"type": "string", "description": "The step's whole reply (the Author's: the fields or a diff)."}}}},
+    *[{"name": tool["name"],
+       "description": tool["description"] + " (A student of a STACKER run: give the run and your name.)",
+       "inputSchema": {**tool["input_schema"], "properties": {
+           "run": {"type": "string"}, "student": {"type": "string"}, **tool["input_schema"]["properties"]},
+           "required": ["run", "student", *tool["input_schema"].get("required", [])]}}
+      for tool in _STUDENT_TOOLS],
     {"name": "read_reference_file",
      "description": ("Read one STACK reference file (a cheat-sheet, a documentation page or an example question) "
                      "by its exact path. The path 'menu' lists every document."),
@@ -262,7 +274,7 @@ def _next_step(args: dict, client) -> str:
     try:
         full = bool(args.get("full"))
         if args.get("run"):
-            return conductor.next_step(args["run"], args.get("part"), full=full).text
+            return conductor.next_step(args["run"], args.get("part"), full=full, student=args.get("student", "")).text
         plan = args.get("plan") or (_read(args["plan_path"]) if args.get("plan_path") else "")
         existing = _read(args["existing_path"]) if args.get("existing_path") else ""
         state = conductor.start(plan, args.get("title", ""), existing, args.get("bank", ""), args.get("save_as", ""))
@@ -275,10 +287,22 @@ def _submit(args: dict, client) -> str:
     from agents import conductor
     try:
         answer = conductor.submit(args.get("run", ""), args.get("ticket", ""), args.get("result", ""),
-                                  client_factory=lambda: client, part=args.get("part"))
+                                  client_factory=lambda: client, part=args.get("part"),
+                                  student=args.get("student", ""))
     except conductor.ConductorError as exc:
         raise ToolError(str(exc)) from exc
     return f"{answer.verdict.upper()}: {answer.text}"
+
+
+def _student_tool(name: str):
+    def run_it(args: dict, client) -> str:
+        from agents import conductor
+        given = {key: value for key, value in args.items() if key not in ("run", "student")}
+        try:
+            return conductor.student_tool(args.get("run", ""), args.get("student", ""), name, given, lambda: client)
+        except conductor.ConductorError as exc:
+            raise ToolError(str(exc)) from exc
+    return run_it
 
 
 def _read_reference_file(args: dict, client) -> str:
@@ -297,6 +321,7 @@ HANDLERS: dict = {
     "next_step": _next_step,
     "submit": _submit,
     "read_reference_file": _read_reference_file,
+    **{tool["name"]: _student_tool(tool["name"]) for tool in _STUDENT_TOOLS},
 }
 assert set(HANDLERS) == {tool["name"] for tool in TOOLS}
 

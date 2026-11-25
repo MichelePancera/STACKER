@@ -43,8 +43,9 @@ class _Script:
 
 @pytest.fixture(autouse=True)
 def no_desk(monkeypatch):
-    """The Author's rounds alone: a pipeline whose code tools are the mends, with no desk shelf."""
+    """The Author's rounds alone: a pipeline whose code tools are the mends, with no desk shelf, and no students."""
     monkeypatch.setattr(conductor, "_code_tools", lambda: ("tidy_maxima", "tidy_castext"))
+    monkeypatch.setattr("agents.students.students_on", lambda: [])
 
 
 @pytest.fixture
@@ -296,3 +297,72 @@ def test_the_brief_says_what_to_start_and_readers_hand_back_their_own_part(desk)
             said = conductor.submit(run, ticket, "NOTHING", part=number)
     assert said.verdict == "next" and "0 passage(s)" in said.text
     assert conductor._load(run)["step"] == conductor.AUTHOR
+
+
+# --- The students ------------------------------------------------------------------------------------
+
+@pytest.fixture
+def students(monkeypatch, engine):
+    """A run whose question passed, with both students on; the students' engine answers as STACK does."""
+    from tests.test_students import FakeStack
+    monkeypatch.setattr("agents.students.students_on", lambda: ["breaker", "student"])
+    engine(("pass", None))
+    run = conductor.start(PLAN)["run"]
+    said = _submit(run, FIELDS_FORMAT_EXAMPLE)
+    assert said.verdict == "next" and "now the students try it: breaker, student" in said.text
+    stack = FakeStack()
+    return run, (lambda: stack)
+
+
+def _tool(run, student, name, tool_input, factory):
+    return conductor.student_tool(run, student, name, tool_input, factory)
+
+
+def test_after_a_pass_the_students_try_it_blind_each_with_its_own_step(students):
+    run, factory = students
+    brief = conductor.next_step(run, full=False)
+    assert '"run ' + run + ', student NAME"' in brief.text and "breaker, student" in brief.text
+    with pytest.raises(conductor.ConductorError, match="Say which student"):
+        conductor.next_step(run)
+    step = conductor.next_step(run, student="breaker")
+    assert "=== YOUR INSTRUCTIONS ===" in step.text and "show_question first" in step.text
+    assert "QUESTIONVARIABLES" not in step.text and "<question" not in step.text  # blind: nothing of the XML
+    shown = _tool(run, "breaker", "show_question", {}, factory)
+    assert shown.startswith("Variant 1") and "SECRET_MODEL_ANSWER" not in shown
+    marked = _tool(run, "breaker", "submit_answers", {"tries": [{"answers": {"ans1": "3*x", "ans2": "2"}}]}, factory)
+    assert "Mark: 0.5 of 1" in marked
+
+
+def test_a_report_without_the_typed_answers_is_refused_once_then_the_findings_close_the_run(students):
+    run, factory = students
+    ticket = conductor.next_step(run, student="breaker").ticket
+    _tool(run, "breaker", "show_question", {}, factory)
+    _tool(run, "breaker", "submit_answers", {"tries": [{"answers": {"ans1": "3*x", "ans2": "2"}}]}, factory)
+    finding = {"about": "marking", "what_happened": "0.5", "why_wrong": "3*x is marked half"}
+    said = conductor.submit(run, ticket, json.dumps({"findings": [finding]}), factory, student="breaker")
+    assert said.verdict == "retry" and "gives no answers" in said.text
+    finding["answers"] = {"ans1": "3*x", "ans2": "2"}
+    said = conductor.submit(run, ticket, json.dumps({"findings": [finding]}), factory, student="breaker")
+    assert said.verdict == "received" and "still trying: student" in said.text
+    with pytest.raises(conductor.ConductorError, match="isn't a student still trying"):
+        conductor.submit(run, ticket, "[]", factory, student="breaker")
+    said = conductor.submit(run, ticket, "[]", factory, student="student")
+    assert said.verdict == "next" and "F1" in said.text and "STACK, re-run on those answers" in said.text
+    assert conductor.next_step(run).verdict == "done"
+
+
+def test_a_student_s_minute_is_up_as_in_the_app(students, monkeypatch):
+    run, factory = students
+    clock = [100.0]
+    monkeypatch.setattr("agents.students._clock", lambda: clock[0])
+    _tool(run, "student", "show_question", {}, factory)
+    clock[0] += 61
+    from agents.students import TIME_UP
+    assert _tool(run, "student", "show_question", {}, factory) == TIME_UP
+
+
+def test_the_student_tools_are_only_for_the_students_step(engine):
+    engine()
+    run = conductor.start(PLAN)["run"]
+    with pytest.raises(conductor.ConductorError, match="aren't trying"):
+        conductor.student_tool(run, "breaker", "show_question", {})

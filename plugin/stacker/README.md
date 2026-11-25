@@ -15,7 +15,8 @@ checking every step. Made by `tools/build_plugin.py` in STACKER; don't edit thes
 ## Use
 
 - Ask for a STACK question: the `build-question` skill agrees the plan with you, then runs the build
-  with its subagents (`stacker:docs-finder`, `stacker:docs-reader`, `stacker:author`).
+  with its subagents (`stacker:docs-finder`, `stacker:docs-reader`, `stacker:author`), and the blind
+  students try what passed (`stacker:breaker`, `stacker:student`).
 - Ask to check a question file: the `check-question` skill.
 
-Not in this version yet: the Planner and the review as steps, the blind students, saving to a bank.
+Not in this version yet: the Planner and the review as steps, saving to a bank.

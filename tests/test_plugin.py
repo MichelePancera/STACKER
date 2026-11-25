@@ -25,7 +25,7 @@ def test_every_step_has_its_subagent_and_every_subagent_tool_is_the_server_s():
     names = {f"stacker:{name}" for name, *_rest in build_plugin.SUBAGENTS}
     assert set(conductor.SUBAGENTS.values()) == names
     served = {tool["name"] for tool in mcp_server.TOOLS}
-    for _name, _agent, _what, tools, _parts in build_plugin.SUBAGENTS:
+    for _name, _agent, _what, tools, _also in build_plugin.SUBAGENTS:
         assert set(tools) <= served
     text = build_plugin.files()[os.path.join("plugin", "stacker", "agents", "author.md")]
     assert "tools: mcp__plugin_stacker_stacker__next_step, " in text and "model: sonnet" in text
@@ -56,3 +56,12 @@ def test_the_launcher_finds_stacker_in_place_or_by_stacker_home(tmp_path):
     assert run.returncode == 1 and "set STACKER_HOME" in run.stderr
     run = _initialize(str(copy / "server.py"), tmp_path, {"STACKER_HOME": ROOT})
     assert json.loads(run.stdout)["result"]["serverInfo"]["name"] == "stacker"
+
+
+def test_the_students_have_only_a_student_s_tools():
+    files = build_plugin.files()
+    for name in ("breaker", "student"):
+        text = files[os.path.join("plugin", "stacker", "agents", f"{name}.md")]
+        tools = text.split("tools: ")[1].split("\n")[0].split(", ")
+        assert {tool.rsplit("__", 1)[1] for tool in tools} == {
+            "next_step", "submit", "show_question", "check_answer", "submit_answers"}

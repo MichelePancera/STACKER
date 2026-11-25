@@ -43,24 +43,32 @@ TOOL = f"mcp__plugin_{PLUGIN}_{SERVER}__{{}}"
 ALIASES = {"claude-haiku": "haiku", "claude-sonnet": "sonnet", "claude-opus": "opus", "claude-fable": "fable"}
 
 # Each subagent: the file's name (Claude Code calls it stacker:<name>), the agent.json it takes its model
-# from, what it is, its tools, and whether it reads one part of several.
+# from, what it is, its tools, and what its message names besides the run ("part", "student" or "").
+_STUDENT_TOOLS = ["next_step", "submit", "show_question", "check_answer", "submit_answers"]
 SUBAGENTS = [
     ("docs-finder", "docs_finder", "docs finder: names the pages of STACK's documentation a build needs, from "
-     "the index only", ["next_step", "submit"], False),
+     "the index only", ["next_step", "submit"], ""),
     ("docs-reader", "docs_reader", "docs reader: reads one part of STACK's documentation and copies out the "
-     "lines a build needs", ["next_step", "submit"], True),
+     "lines a build needs", ["next_step", "submit"], "part"),
     ("author", "author", "Author: writes a STACK question's fields",
-     ["next_step", "submit", "read_reference_file"], False),
+     ["next_step", "submit", "read_reference_file"], ""),
+    # Blind: only a student's tools, never a file or the question's XML (agents/student_view.py).
+    ("breaker", "breaker", "tricky student: tries a passing question as a student would, looking for answers "
+     "it marks wrongly", _STUDENT_TOOLS, "student"),
+    ("student", "student", "typical student: makes the usual mistakes on a passing question, and judges the "
+     "feedback", _STUDENT_TOOLS, "student"),
 ]
 AUTHOR = {"name": "IDEMS International"}
 
-_SUBAGENT_BODY = """You do one step of a STACKER build. Your message gives the run{part_said}.
+_SUBAGENT_BODY = """You do one step of a STACKER build. Your message gives the run{also_said}.
 
-1. Call `next_step` with that run{part_arg} and `full: true`. It gives your instructions, your message and a ticket.
+1. Call `next_step` with that run{also_arg} and `full: true`. It gives your instructions, your message and a ticket.
 2. Follow those instructions as your own, and write your reply to the message.
-3. Call `submit` with the run, the ticket{part_arg} and your whole reply as `result`.
+3. Call `submit` with the run, the ticket{also_arg} and your whole reply as `result`.
 4. Return the first line of what `submit` answers, nothing else.
 """
+_ALSO = {"": ("", ""), "part": (" and your part", ", your part as `part`"),
+         "student": (" and your name", ", your name as `student`")}
 
 _BUILD_SKILL = """---
 name: build-question
@@ -73,7 +81,7 @@ description: Build a STACK question for Moodle with STACKER, from a plan agreed 
 2. Call `next_step` with `plan_path`, a `title`, and `bank` if they named one (`list_banks` gives the names). Add `save_as` for where the question goes.
 3. `next_step` says which subagent to start and with what message. Start it, or all the readers at once, with exactly that message.
 4. When they are done, call `next_step` with the run again. Repeat until it says PASSED or stopped.
-5. Tell the person what happened: the file, every line it asks them to review, and `preview` to try the question.
+5. Tell the person what happened: the file, the students' findings and every line it asks them to review, and `preview` to try the question.
 
 - Never do a step's work while its subagent can, never change a subagent's reply, and never call `submit` for one.
 - Without subagents: call `next_step` with `full: true` and do the step yourself, from its text alone.
@@ -114,10 +122,11 @@ checking every step. Made by `tools/build_plugin.py` in STACKER; don't edit thes
 ## Use
 
 - Ask for a STACK question: the `build-question` skill agrees the plan with you, then runs the build
-  with its subagents (`stacker:docs-finder`, `stacker:docs-reader`, `stacker:author`).
+  with its subagents (`stacker:docs-finder`, `stacker:docs-reader`, `stacker:author`), and the blind
+  students try what passed (`stacker:breaker`, `stacker:student`).
 - Ask to check a question file: the `check-question` skill.
 
-Not in this version yet: the Planner and the review as steps, the blind students, saving to a bank.
+Not in this version yet: the Planner and the review as steps, saving to a bank.
 """
 
 _SERVER = '''"""
@@ -154,15 +163,16 @@ def _model(agent: str) -> tuple:
     return alias, default.get("effort", "")
 
 
-def _subagent(name: str, agent: str, what: str, tools: list, parts: bool) -> str:
+def _subagent(name: str, agent: str, what: str, tools: list, also: str) -> str:
     model, effort = _model(agent)
+    named = {"": "", "part": ", part <n>", "student": f", student {name}"}[also]
     head = ["---", f"name: {name}", f"description: STACKER's {what}. Started by the build-question skill "
-            f"with \"run <id>{', part <n>' if parts else ''}\".", "tools: " + ", ".join(TOOL.format(t) for t in tools),
+            f"with \"run <id>{named}\".", "tools: " + ", ".join(TOOL.format(t) for t in tools),
             f"model: {model}"]
     if effort:
         head.append(f"effort: {effort}")
-    body = _SUBAGENT_BODY.format(part_said=" and your part" if parts else "",
-                                 part_arg=", your part as `part`" if parts else "")
+    said, arg = _ALSO[also]
+    body = _SUBAGENT_BODY.format(also_said=said, also_arg=arg)
     return "\n".join(head + ["---", "", body])
 
 
@@ -187,8 +197,8 @@ def files() -> dict:
         os.path.join(PLUGIN_DIR, "skills", "build-question", "SKILL.md"): _BUILD_SKILL,
         os.path.join(PLUGIN_DIR, "skills", "check-question", "SKILL.md"): _CHECK_SKILL,
     }
-    for name, agent, what, tools, parts in SUBAGENTS:
-        out[os.path.join(PLUGIN_DIR, "agents", f"{name}.md")] = _subagent(name, agent, what, tools, parts)
+    for name, agent, what, tools, also in SUBAGENTS:
+        out[os.path.join(PLUGIN_DIR, "agents", f"{name}.md")] = _subagent(name, agent, what, tools, also)
     return out
 
 

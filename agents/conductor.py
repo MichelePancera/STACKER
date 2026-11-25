@@ -20,11 +20,14 @@ the app would make:
 2. the Author writes the fields, with those quotes beside its instructions;
 3. our checks on the reply, then the engine; on a failed round, the desk again
    for what went wrong (its quotes ride in the retry message, as in the app),
-   and the Author again.
-It ends with the question written import-safe to a file. Nothing is written to
-a bank, no branch or PR is made, and no model is called by our code. Still to
-come: the Planner and the review as steps, the students as subagents, the
-bank tools (save, PR, merge).
+   and the Author again;
+4. the question passed: it is written import-safe to a file, and the students
+   switched on in Settings (agents/students.py) try it at once, blind, through
+   the same tools as in the app (agents/student_view.py's BlindQuestion);
+   their findings come back with STACK's own reply to their answers, re-run.
+Nothing is written to a bank, no branch or PR is made, and no model is called
+by our code. Still to come: the Planner and the review as steps, the bank
+tools (save, PR, merge).
 
 THE SAME CODE, IN THE SAME ORDER, AS THE APP. The Author's reply, fields and
 engine go through agents/authoring_loop.py's read_reply, check_fields and
@@ -70,9 +73,11 @@ CONDUCTOR_DIR_ENV = "CONDUCTOR_DIR"
 DEFAULT_CONDUCTOR_DIR = os.path.join(_PROJECT_ROOT, "experiments", "conductor")
 
 # A run's steps; "done" and "stopped" end a run.
-FINDER, READER, AUTHOR, DONE, STOPPED = "docs_finder", "docs_reader", "author", "done", "stopped"
+FINDER, READER, AUTHOR, STUDENTS, DONE, STOPPED = ("docs_finder", "docs_reader", "author", "students", "done",
+                                                    "stopped")
 # The plugin's subagents (plugin/stacker/agents/, made by tools/build_plugin.py), as Claude Code names them.
-SUBAGENTS = {FINDER: "stacker:docs-finder", READER: "stacker:docs-reader", AUTHOR: "stacker:author"}
+SUBAGENTS = {FINDER: "stacker:docs-finder", READER: "stacker:docs-reader", AUTHOR: "stacker:author",
+             "breaker": "stacker:breaker", "student": "stacker:student"}
 
 # The words telling the person's model how to run each step and hand it back.
 # DRAFT (2026-11-25, Claude, unattended): Michele to read and shorten.
@@ -90,6 +95,13 @@ _READERS = ("One reader per part: a reader sees one part, never the others. Hand
 _BRIEF_ONE = ("Start the subagent `{agent}` with the message \"run {run}\". It fetches its step (next_step with "
               "full=true) and hands it back (submit) itself; then call next_step again. Without subagents: call "
               "next_step with full=true and do the step yourself.")
+_STUDENT_HAND_BACK = ("Try the question with `show_question`, `check_answer` and `submit_answers` (this run and your "
+                      "name as `student` in each). End with `submit`: this run, this ticket, your name as `student`, "
+                      "and as `result` your findings as JSON, the `findings` list that report_findings takes.")
+_BRIEF_STUDENTS = ("Start one subagent per student, all at once, each with the message \"run {run}, student NAME\" "
+                   "for NAME in: {names}, as `stacker:NAME`. Each tries the question blind and hands back its own "
+                   "findings; when all have, call next_step again. Without subagents: call next_step with "
+                   "full=true and the student's name, and be that student yourself, from its text alone.")
 _BRIEF_PARTS = ("Start one subagent `{agent}` per part, all at once, each with the message \"run {run}, part N\" "
                 "for N in: {parts}. Each fetches its part (next_step with full=true and its part) and hands it "
                 "back (submit with its part) itself; when all have, call next_step again. Without subagents: "
@@ -256,12 +268,13 @@ def start(plan: str, title: str = "", existing_xml: str = "", bank: str = "", sa
     return state
 
 
-def next_step(run: str, part: Optional[int] = None, full: bool = True) -> Answer:
+def next_step(run: str, part: Optional[int] = None, full: bool = True, student: str = "") -> Answer:
     """
     The open step of a run, or how the run ended. `full`: the step's own
     instructions and message, with its ticket, for whoever does it (a
     subagent, or the person's model itself); else a few lines saying what to
-    start. `part`: one reader's part only.
+    start. `part`: one reader's part only. `student`: which student, on the
+    students' step.
     """
     state = _load(run)
     if state["step"] == DONE:
@@ -273,12 +286,16 @@ def next_step(run: str, part: Optional[int] = None, full: bool = True) -> Answer
     head = f"Run {run}: {_step_name(state)}. Ticket: {state['ticket']}"
     if state["step"] == READER:
         text = _reader_step(state, _parts_asked(state, part))
+    elif state["step"] == STUDENTS:
+        text = _student_step(state, _student_asked(state, student))
     else:
         text = {FINDER: _finder_step, AUTHOR: _author_step}[state["step"]](state)
     return Answer("step", f"{head}\n{text}", run, state["ticket"])
 
 
 def _brief(state: dict) -> str:
+    if state["step"] == STUDENTS:
+        return _BRIEF_STUDENTS.format(run=state["run"], names=", ".join(_students_waiting(state)))
     agent = SUBAGENTS[state["step"]]
     if state["step"] == READER:
         waiting = [str(n) for n in state["lookup"]["pending"] if str(n) not in state["lookup"]["answers"]]
@@ -297,7 +314,7 @@ def _parts_asked(state: dict, part: Optional[int]) -> list:
 
 
 def submit(run: str, ticket: str, result: str, client_factory: Optional[Callable] = None,
-           part: Optional[int] = None) -> Answer:
+           part: Optional[int] = None, student: str = "") -> Answer:
     """
     The open step's result, checked with the app's own code. The ticket must
     be the open step's: anything else is refused and changes nothing.
@@ -312,6 +329,12 @@ def submit(run: str, ticket: str, result: str, client_factory: Optional[Callable
                              "Call next_step for the open step and its ticket.")
     if state["step"] == FINDER:
         answer = _submit_finder(state, result or "")
+    elif state["step"] == STUDENTS:
+        answer = _submit_student(state, result or "", student, client_factory)
+        if answer.verdict in ("retry", "received"):
+            _save(state)
+            answer.run, answer.ticket = run, state["ticket"]
+            return answer
     elif state["step"] == READER:
         answer = _submit_reader(state, result or "", part)
         if answer is None:  # a part handed back, others still out: the same ticket stays open
@@ -332,6 +355,8 @@ def submit(run: str, ticket: str, result: str, client_factory: Optional[Callable
 
 
 def _step_name(state: dict) -> str:
+    if state["step"] == STUDENTS:
+        return "the students, trying the question that passed"
     if state["step"] in (FINDER, READER):
         about = "the whole question" if state["lookup"]["kind"] == "job" else f"round {state['round'] - 1}'s failure"
         who = "the docs finder" if state["step"] == FINDER else "the docs readers"
@@ -557,11 +582,22 @@ def _passed(state, xml, client, fields, change, observation, result) -> Answer:
     state["deviations"] = "\n".join(part for part in [change.deviations.strip(), *state["name_fixes"]] if part)
     state["answers_tried"] = observation.table or ""
     state["observations"] = [str(o) for o in result.observations]
+    from agents.students import students_on
+    names = students_on()
+    if names:
+        state["step"] = STUDENTS
+        state["trial"] = {"students": names, "reports": {}, "refused": [], "started": {}, "tries": {},
+                          "submissions": {}, "late": []}
+        return Answer("next", f"PASSED in round {state['round']} of {MAX_ROUNDS}, written to {path}; "
+                              f"now the students try it: {', '.join(names)}.")
     return Answer("next", _done_text(state))
 
 
 def _done_text(state: dict) -> str:
     lines = [f"PASSED in round {state['round']} of {MAX_ROUNDS}. The question, import-safe: {state['result_path']}"]
+    if state.get("findings_text"):
+        lines.append(state["findings_text"] + "\n(The Planner's review isn't a step here yet: go through each "
+                     "finding with the person, and change the question only when they ask.)")
     if state.get("deviations"):
         lines.append(f"Where the build or the Author departed from the plan (review each):\n{state['deviations']}")
     if state.get("observations"):
@@ -569,10 +605,119 @@ def _done_text(state: dict) -> str:
                      "\n".join(f"- {o}" for o in state["observations"]))
     if state.get("answers_tried"):
         lines.append(state["answers_tried"])
-    lines.append("Next, not built in this mode yet: the students' try, the review with the teacher, and the "
-                 "save to the bank. Meanwhile: `preview` to try it, and the person imports the file.")
+    lines.append("Next, not built in this mode yet: the review with the teacher, and the save to the bank. "
+                 "Meanwhile: `preview` to try it, and the person imports the file.")
     return "\n\n".join(lines)
 
 
 def _stopped_text(state: dict) -> str:
     return state.get("stop_text") or f"This run stopped ({state['stopped_reason']})."
+
+
+# --- The students, blind, as the app runs them (agents/students.py) ------------------------------------------
+
+# One BlindQuestion per student of a run, kept while the server runs: it learns the inputs from the first
+# look and numbers the feedback boxes, as in the app. Its count of submissions is also in the state.
+_BLIND: dict = {}
+
+
+def _students_waiting(state: dict) -> list:
+    trial = state["trial"]
+    return [name for name in trial["students"] if name not in trial["reports"]]
+
+
+def _student_asked(state: dict, student: str) -> str:
+    waiting = _students_waiting(state)
+    if student not in waiting:
+        raise ConductorError(f"Say which student: one of {', '.join(waiting)}." if not student else
+                             f"'{student}' isn't a student still trying; still trying: {', '.join(waiting)}.")
+    return student
+
+
+def _blind(state: dict, student: str, client):
+    from agents.student_view import BlindQuestion
+    key = (state["run"], student)
+    if key not in _BLIND:
+        with open(state["result_path"], encoding="utf-8") as f:
+            _BLIND[key] = BlindQuestion(f.read(), client)
+        _BLIND[key].submissions = state["trial"]["submissions"].get(student, 0)
+    return _BLIND[key]
+
+
+def _student_step(state: dict, student: str) -> str:
+    from agents.definitions import agent_prompt
+    from agents.student_view import BlindQuestion
+    from agents.students import START_LOOK_FIRST
+    # Its variants are its deployed seeds: counted from the file, with no engine and nothing kept.
+    with open(state["result_path"], encoding="utf-8") as f:
+        question = BlindQuestion(f.read(), None)
+    return (f"{_RUN_AS.format(agent=SUBAGENTS[student], role=student)}\n{_STUDENT_HAND_BACK}\n\n"
+            f"=== YOUR INSTRUCTIONS ===\n{agent_prompt(student)}\n\n"
+            f"=== THE MESSAGE ===\n{START_LOOK_FIRST.format(variants=question.variants)}")
+
+
+def _client():
+    from agents.stack_api_client import StackApiClient
+    return StackApiClient()
+
+
+def student_tool(run: str, student: str, name: str, tool_input: dict, client_factory: Optional[Callable] = None) -> str:
+    """One call of a student's tool (show_question, check_answer, submit_answers) on the run's passing question."""
+    from agents.student_view import STUDENT_TOOL_NAMES, student_tool_executor
+    from agents.students import TIME_LIMIT, TIME_UP, _clock
+    state = _load(run)
+    if state["step"] != STUDENTS:
+        raise ConductorError("The students aren't trying this run's question now.")
+    student = _student_asked(state, student)
+    if name not in STUDENT_TOOL_NAMES:
+        raise ConductorError(f"There is no student tool '{name}'.")
+    trial = state["trial"]
+    started = trial["started"].setdefault(student, _clock())
+    if _clock() - started > TIME_LIMIT:
+        if student not in trial["late"]:
+            trial["late"].append(student)
+            _save(state)
+        return TIME_UP
+    question = _blind(state, student, (client_factory or _client)())
+    result = student_tool_executor(question)(name, tool_input)
+    trial["tries"].setdefault(student, []).append([name, tool_input])
+    trial["submissions"][student] = question.submissions
+    _save(state)
+    return result
+
+
+def _submit_student(state: dict, result: str, student: str, client_factory) -> Answer:
+    """One student's report: refused once when its answers can't be re-run (as the app does), then kept."""
+    from agents.students import (_as_list, _decoded, _findings_from, _report_refusal, _typed, findings_text)
+    student = _student_asked(state, student)
+    trial = state["trial"]
+    raw = _decoded(result)
+    findings = raw.get("findings", []) if isinstance(raw, dict) else raw
+    if findings is None:
+        findings = []
+    if not isinstance(findings, list) and _as_list(findings) == [] and (result or "").strip() not in ("", "[]"):
+        return Answer("retry", "The result isn't the findings as JSON: a list of findings (or an object with "
+                               "`findings`), an empty list when nothing is wrong.")
+    tries = [(name, tool_input, "") for name, tool_input in trial["tries"].get(student, [])]
+    client = (client_factory or _client)()
+    question = _blind(state, student, client)
+    if student not in trial["refused"]:
+        refusal = _report_refusal(findings, question, _typed(tries))
+        if refusal:
+            trial["refused"].append(student)
+            return Answer("retry", refusal)
+    trial["reports"][student] = [vars(f) for f in _findings_from(student, findings, question, _typed(tries))]
+    waiting = _students_waiting(state)
+    if waiting:
+        return Answer("received", f"{student}'s findings recorded; still trying: {', '.join(waiting)}.")
+    # Every student has reported: numbered F1, F2, ... across them, in their order, for the review.
+    from agents.students import StudentFinding
+    numbered = [StudentFinding(**entry) for name in trial["students"] for entry in trial["reports"][name]]
+    for index, finding in enumerate(numbered, start=1):
+        finding.number = f"F{index}"
+    state["findings"] = [vars(f) for f in numbered]
+    state["findings_text"] = findings_text(numbered) or "The students found nothing wrong."
+    for name in trial["students"]:
+        _BLIND.pop((state["run"], name), None)
+    state["step"] = DONE
+    return Answer("next", _done_text(state))
