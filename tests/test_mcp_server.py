@@ -48,7 +48,8 @@ def test_the_server_answers_initialize_and_lists_its_tools_over_stdin():
     assert replies[0]["result"]["serverInfo"]["name"] == "stacker"
     assert replies[0]["result"]["protocolVersion"] == "2025-06-18"
     assert [t["name"] for t in replies[1]["result"]["tools"]] == [
-        "list_banks", "local_checks", "check_question", "observe_qtests", "display_check", "unreached_routes", "preview"]
+        "list_banks", "local_checks", "check_question", "observe_qtests", "display_check", "unreached_routes",
+        "next_step", "submit", "read_reference_file", "preview"]
     assert replies[2]["error"]["code"] == -32601
 
 

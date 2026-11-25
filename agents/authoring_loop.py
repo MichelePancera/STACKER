@@ -312,6 +312,125 @@ def local_checks(candidate_fields: str, existing_fields: str, topic: str, existi
     return xml, problems
 
 
+# --- One round's checks, shared by the app's build (below) and the conductor (agents/conductor.py) -----------
+# The two front doors run the same code in the same order (docs/skills_and_tools_design.md, section 7:
+# "two front doors to keep in step"); only the round's bookkeeping is each one's own. `say` is the
+# progress log's emit in the app; the conductor, inside an MCP server, passes a silent one.
+
+def read_reply(reply_text: str, reference_fields: str, round_entry_feedback: Optional[str],
+               say: Optional[Callable] = None) -> tuple:
+    """
+    The Author's reply read as fields: (change, candidate_fields, problem).
+    A complete fields block is taken as it is; a diff is applied to
+    `reference_fields`. `problem` is None on success, otherwise a FORMAT
+    failure in words for the Author: a reply that produced no candidate, so
+    nothing could reach a check. `round_entry_feedback` is what the round set
+    out to fix (None on a fresh start). Shared by the app's build and the
+    conductor (agents/conductor.py).
+    """
+    say = say or emit
+    try:
+        change = parse_proposed_change(reply_text)
+    except ValueError as e:
+        say("author", "invalid_response", f"could not be parsed: {e}")
+        return None, None, f"Your response could not be parsed: {e}"
+    if change.format == "diff":
+        if not change.edits and round_entry_feedback:
+            # Defect 2 of the 08-01 sittings, three times live: an
+            # empty diff against a round that exists BECAUSE a check
+            # failed. Changing nothing cannot fix a confirmed
+            # failure, so this is caught here, before a validation
+            # round is spent re-checking unchanged fields.
+            say("author", "empty_diff", "proposed an empty diff against a confirmed failure — nothing to check.")
+            return change, None, (
+                "You proposed an empty diff ([]), but this round exists because a "
+                "previous attempt FAILED a real check — changing nothing cannot fix "
+                "that. Propose the actual change; if you believe the failure is not "
+                "fixable from the fields, say so under DEVIATIONS while still "
+                "proposing your best attempt."
+            )
+        say("pipeline", "applying_edits", f"applying {len(change.edits)} proposed edit(s)...")
+        apply_result = apply_edits(reference_fields, change.edits)
+        if not apply_result.succeeded:
+            # `reference_fields` passed so a not-found old_string
+            # comes back with the closest text that IS there — the
+            # live case lost a round to a near-miss the Author then
+            # had to re-guess from memory (defect 3).
+            failure_text = describe_apply_failures(apply_result.failures, document=reference_fields)
+            say("pipeline", "apply_failed", f"diff did not apply cleanly:\n{failure_text}")
+            return change, None, f"Some of your proposed edits could not be applied:\n{failure_text}"
+        return change, apply_result.resulting_text, None
+    say("author", "full_rewrite", "responded with a complete fields block, not a diff.")
+    return change, change.full_fields, None
+
+
+@dataclass
+class FieldsChecked:
+    """What the build makes of the Author's fields before the STACK engine (check_fields)."""
+    fields: str              # after the build's own mends: the next round starts from these
+    xml: Optional[str]       # the assembled question, when the fields assemble
+    problems: list           # [] when the fields are a usable question
+    name_fixes: list         # forbidden names replaced (agents/forbidden_names.py), in words
+    tidied: list             # what the code tools mended (agents/fields_tidy.py), in words
+
+
+def check_fields(candidate_fields: str, existing_fields: str, topic: str, existing_xml: str, question_title: str,
+                 stack_api_client, code_tools: tuple = (), say: Optional[Callable] = None) -> FieldsChecked:
+    """
+    The build's mends, then every check before the STACK engine (local_checks):
+    a forbidden name with an exact replacement is replaced in the fields; the
+    code tools the pipeline turns on mend what has one reading, on a new
+    question only (on an edit they would change what nobody asked to change:
+    the bank sweep of 2026-11-03, parentheses in 10 finished questions).
+    """
+    say = say or emit  # read now, not when the module loads, so a test that replaces emit is heard
+    candidate_fields, name_fixes = fix_forbidden_names(candidate_fields)
+    for fix in name_fixes:
+        say("pipeline", "name_fixed", fix)
+    tools_now = code_tools if not (existing_fields or "").strip() else ()
+    candidate_fields, tidied, tidy_problems = tidy_fields(candidate_fields, tools_now)
+    for fix in tidied:
+        say("pipeline", "tidied", f"Code tidied the fields: {fix}")
+    say("pipeline", "assembling", "checking the fields and assembling them into XML...")
+    xml, problems = local_checks(candidate_fields, existing_fields, topic, existing_xml, question_title, stack_api_client)
+    return FieldsChecked(fields=candidate_fields, xml=xml, problems=tidy_problems + problems,
+                         name_fixes=name_fixes, tidied=tidied)
+
+
+@dataclass
+class EngineChecked:
+    """What the STACK engine makes of an assembled question (check_with_engine)."""
+    xml: str                 # stamped, with the steady outcomes kept as test cases
+    observation: object      # agents/qtest_observation.py's Observation; its `problems` fail the round
+    check_result: object     # StackApiCheckResult, or None when the observation already failed the round
+
+
+def check_with_engine(candidate_xml: str, stack_api_client, bank_root: Optional[str],
+                      say: Optional[Callable] = None) -> EngineChecked:
+    """
+    The engine's part of a round: the question stamped with the STACK version
+    of the bank's Moodle (the stamp decides whether the test cases written next
+    can expect a whole route of answer notes, agents/bank_settings.py); the
+    answers worth trying, tried on every variant and kept as test cases
+    (agents/qtest_observation.py), the model answers' case expecting full
+    marks; a route giving marks that no test case reaches (agents/answer_probes.py,
+    live 2026-11-09), asked only for what the build could not reach itself and
+    only when the engine answered; then STACK's own render and tests.
+    """
+    say = say or emit
+    say("stack_api", "observing", "trying the model answers, other forms and the named mistakes...")
+    candidate_xml = stamp_stack_version(candidate_xml, settings_for(bank_root)["stack_version"])
+    observation = observe_qtests(candidate_xml, stack_api_client)
+    candidate_xml = observation.xml
+    if observation.observed and not observation.problems:
+        observation.problems = unseen_mark_problems(candidate_xml, observation.seen)
+    if observation.problems:
+        return EngineChecked(xml=candidate_xml, observation=observation, check_result=None)
+    say("stack_api", "checking", "checking the result (render + test)...")
+    return EngineChecked(xml=candidate_xml, observation=observation,
+                         check_result=stack_api_client.check_question(candidate_xml))
+
+
 def propose_and_validate_question(
     backend: AgentBackend,
     topic: str,
@@ -457,43 +576,8 @@ def propose_and_validate_question(
                 ask_docs=ask_docs,
             )
             reference_cache.record(response)
-            try:
-                change = parse_proposed_change(response.text)
-            except ValueError as e:
-                emit("author", "invalid_response", f"could not be parsed: {e}")
-                return response, None, None, f"Your response could not be parsed: {e}"
-            if change.format == "diff":
-                if not change.edits and round_entry_feedback:
-                    # Defect 2 of the 08-01 sittings, three times live: an
-                    # empty diff against a round that exists BECAUSE a check
-                    # failed. Changing nothing cannot fix a confirmed
-                    # failure, so this is caught here, before a validation
-                    # round is spent re-checking unchanged fields.
-                    emit("author", "empty_diff", "proposed an empty diff against a confirmed failure — nothing to check.")
-                    return response, change, None, (
-                        "You proposed an empty diff ([]), but this round exists because a "
-                        "previous attempt FAILED a real check — changing nothing cannot fix "
-                        "that. Propose the actual change; if you believe the failure is not "
-                        "fixable from the fields, say so under DEVIATIONS while still "
-                        "proposing your best attempt."
-                    )
-                emit("pipeline", "applying_edits", f"applying {len(change.edits)} proposed edit(s)...")
-                apply_result = apply_edits(reference_fields, change.edits)
-                if not apply_result.succeeded:
-                    # `reference_fields` passed so a not-found old_string
-                    # comes back with the closest text that IS there — the
-                    # live case lost a round to a near-miss the Author then
-                    # had to re-guess from memory (defect 3).
-                    failure_text = describe_apply_failures(apply_result.failures, document=reference_fields)
-                    emit("pipeline", "apply_failed", f"diff did not apply cleanly:\n{failure_text}")
-                    return response, change, None, f"Some of your proposed edits could not be applied:\n{failure_text}"
-                return response, change, apply_result.resulting_text, None
-            emit("author", "full_rewrite", "responded with a complete fields block, not a diff.")
-            return response, change, change.full_fields, None
-
-        def _check_locally(candidate_fields):
-            """Everything checkable without the STACK API (local_checks below), on this build's question."""
-            return local_checks(candidate_fields, existing_fields, topic, existing_xml, question_title, stack_api_client)
+            change, candidate_fields, problem = read_reply(response.text, reference_fields, round_entry_feedback)
+            return response, change, candidate_fields, problem
 
         def _attempt():
             """
@@ -504,28 +588,15 @@ def propose_and_validate_question(
             response, change, candidate_fields, problem = _propose_and_apply()
             if problem is not None:
                 return response, change, candidate_fields, None, problem
-            # A forbidden name with an exact replacement is fixed here, in the
-            # fields themselves, so the next round starts from the fixed text.
-            candidate_fields, fixes = fix_forbidden_names(candidate_fields)
-            for fix in fixes:
-                emit("pipeline", "name_fixed", fix)
-                if fix not in name_fixes:
-                    name_fixes.append(fix)
-            # The code tools the pipeline turns on (agents/code_tools.py, agents/fields_tidy.py): what has
-            # one reading mended in the fields, what hasn't asked again here, free (2026-11-03). On a new
-            # question only: on an edit they would change what nobody asked to change (the bank sweep of
-            # that day: parentheses in 10 finished questions).
-            tools_now = code_tools if not (existing_fields or "").strip() else ()
-            candidate_fields, tidied, tidy_problems = tidy_fields(candidate_fields, tools_now)
-            for fix in tidied:
-                note = f"Code tidied the fields: {fix}"
-                emit("pipeline", "tidied", note)
+            # The build's mends and every check before the engine (check_fields above): the next round
+            # starts from the mended fields, and the Author is told what was changed, so it keeps it.
+            checked = check_fields(candidate_fields, existing_fields, topic, existing_xml, question_title,
+                                   stack_api_client, code_tools)
+            candidate_fields, xml, problems = checked.fields, checked.xml, checked.problems
+            for note in checked.name_fixes + [f"Code tidied the fields: {fix}" for fix in checked.tidied]:
                 if note not in name_fixes:
                     name_fixes.append(note)
-            fixes = fixes + tidied
-            emit("pipeline", "assembling", "checking the fields and assembling them into XML...")
-            xml, problems = _check_locally(candidate_fields)
-            problems = tidy_problems + problems
+            fixes = checked.name_fixes + checked.tidied
             if problems:
                 problem_text = "\n".join(f"- {p}" for p in problems)
                 emit("author", "invalid_fields", f"not a usable question yet:\n{problem_text}")
@@ -569,22 +640,10 @@ def propose_and_validate_question(
             failed_before_stack = True
             continue
 
-        # The answers worth trying, tried on every variant, and kept as test
-        # cases with the outcome the engine gives (agents/qtest_observation.py);
-        # the model answers' case expects full marks, so the check below still
-        # blocks a model answer that misses them.
-        emit("stack_api", "observing", "trying the model answers, other forms and the named mistakes...")
-        # Stamped with the STACK version of the bank's Moodle first (agents/bank_settings.py): the stamp
-        # decides whether the test cases written next can expect a whole route of answer notes.
-        candidate_xml = stamp_stack_version(candidate_xml, settings_for(bank_root)["stack_version"])
-        observation = observe_qtests(candidate_xml, stack_api_client)
-        candidate_xml = observation.xml
-        # A route that gives marks with no test case reaching it: nobody has
-        # seen it give the right marks (agents/answer_probes.py, live 2026-11-09).
-        # Checked with the build's own cases already added, so it asks only for
-        # what the build could not reach itself (and only when the engine answered).
-        if observation.observed and not observation.problems:
-            observation.problems = unseen_mark_problems(candidate_xml, observation.seen)
+        # The engine's part (check_with_engine above): the stamp, the answers tried on every variant and
+        # kept as test cases, the routes no test reaches, then STACK's render and tests.
+        engine = check_with_engine(candidate_xml, stack_api_client, bank_root)
+        candidate_xml, observation = engine.xml, engine.observation
         if observation.problems:
             # The model answers miss full marks on some variant, or a route
             # that gives marks has no test case: the round fails as a failed
@@ -599,8 +658,7 @@ def propose_and_validate_question(
                 retry_feedback += "\n\nThe build also changed your fields; keep these changes:\n" + "\n".join(name_fixes)
             previous_failure_messages = observation.problems
             continue
-        emit("stack_api", "checking", "checking the result (render + test)...")
-        check_result = stack_api_client.check_question(candidate_xml)
+        check_result = engine.check_result
         log_check(topic, round_number, check_result.passed, check_result.messages)
         history.append((response, check_result))
         last_observations = check_result.observations

@@ -95,6 +95,30 @@ Reply in one of the two forms your instructions' Reply part gives.
 """
 
 
+def author_message(topic: str, existing_fields: str, instruction: str, retry_feedback: str = None) -> str:
+    """
+    The message one Author round gets: the plan, the fields so far, the task
+    and what the last attempt failed. The app's build sends it (below), and the
+    conductor hands the same text to the Author in the person's CLI
+    (agents/conductor.py), so the two say the same thing.
+    """
+    existing_content_section = (
+        f"Existing fields:\n{existing_fields}"
+        if existing_fields.strip()
+        else "Existing fields: none (a new question)."
+    )
+    retry_feedback_section = (
+        f"\nYour previous attempt failed this check (found by running it, not a guess):\n{retry_feedback}\n"
+        if retry_feedback else ""
+    )
+    return UNIFIED_CHANGE_INSTRUCTIONS_TEMPLATE.format(
+        topic=topic,
+        existing_content_section=existing_content_section,
+        instruction=instruction,
+        retry_feedback_section=retry_feedback_section,
+    )
+
+
 def propose_question_change(
     backend: AgentBackend,
     topic: str,
@@ -124,21 +148,7 @@ def propose_question_change(
     docs_reader tool on: the Author gets ask_docs in read_reference_file's place.
     """
     system_prompt = build_author_system_prompt(bank_root)
-    existing_content_section = (
-        f"Existing fields:\n{existing_fields}"
-        if existing_fields.strip()
-        else "Existing fields: none (a new question)."
-    )
-    retry_feedback_section = (
-        f"\nYour previous attempt failed this check (found by running it, not a guess):\n{retry_feedback}\n"
-        if retry_feedback else ""
-    )
-    user_message = UNIFIED_CHANGE_INSTRUCTIONS_TEMPLATE.format(
-        topic=topic,
-        existing_content_section=existing_content_section,
-        instruction=instruction,
-        retry_feedback_section=retry_feedback_section,
-    )
+    user_message = author_message(topic, existing_fields, instruction, retry_feedback)
     tools, executor = author_tools(bank_root, ask_docs)
     return backend.generate(
         system_prompt=system_prompt,

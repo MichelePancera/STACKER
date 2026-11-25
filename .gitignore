@@ -101,3 +101,5 @@ documentation/site/
 reference/plans/
 # The planner bench's runs (tools/planner_bench.py): models' plans of bank questions
 experiments/planner_bench/
+# The conductor's runs (agents/conductor.py): their state and the questions they wrote
+experiments/conductor/

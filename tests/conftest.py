@@ -83,6 +83,8 @@ def no_real_private_materials(monkeypatch, tmp_path):
     monkeypatch.setenv("MATERIALS_DIR", str(tmp_path / "private-materials"))
     # The same for the kept transcriptions of images in GitHub issues (agents/issue_images.py).
     monkeypatch.setenv("ISSUE_IMAGES_DIR", str(tmp_path / "issue-images"))
+    # And for the conductor's runs (agents/conductor.py): their state and the questions they write.
+    monkeypatch.setenv("CONDUCTOR_DIR", str(tmp_path / "conductor"))
 
 
 @pytest.fixture(autouse=True)

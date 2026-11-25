@@ -22,9 +22,15 @@ have it checked exactly as the app's build checks it:
 - `preview`: the interactive preview (real inputs, live validation, Submit) as
   an HTML file to open in a browser.
 
+THE CONDUCTOR, AUTHOR STEP ONLY (build step 4, 2026-11-25): `next_step` and
+`submit` (agents/conductor.py) run the app's build from an agreed plan, the
+person's model (or its subagent) writing as the Author, our code checking
+each reply exactly as the app's build round does; `read_reference_file`, the
+Author's own tool, so its instructions hold here too.
+
 Not here yet (the design note's later steps, waiting for Michele's comments):
-the conductor (`next_step`/`submit`), the skill pack, the students as
-subagents, the bank tools (save, PR, merge).
+the Planner and review steps, the skill pack, the students as subagents, the
+bank tools (save, PR, merge).
 
 THE PROTOCOL: JSON-RPC 2.0, one message per line on stdin/stdout, written by
 hand as tools/blind_browser_mcp.py does, so no new package. Other option: the
@@ -89,6 +95,31 @@ TOOLS = [
     {"name": "unreached_routes",
      "description": "The routes through each answer tree (PRT) that no test case of the question reaches.",
      "inputSchema": {"type": "object", "properties": dict(_QUESTION)}},
+    {"name": "next_step",
+     "description": ("STACKER's build, run by its own code while you (or a subagent) write: says the open step "
+                     "of a run, its instructions, its message and a ticket. Start a run with an agreed plan "
+                     "(`plan` or `plan_path`); continue one with `run`. Today: the Author step only, ending with "
+                     "the question written as an import-safe file."),
+     "inputSchema": {"type": "object", "properties": {
+         "run": {"type": "string", "description": "The run to continue."},
+         "plan": {"type": "string", "description": "To start a run: the agreed plan, as text."},
+         "plan_path": {"type": "string", "description": "To start a run: a file holding the plan."},
+         "title": {"type": "string", "description": "The question's name."},
+         "existing_path": {"type": "string", "description": "The question's XML when revising one."},
+         "bank": {"type": "string", "description": "A configured bank's name, for its rules and STACK version; nothing is written to it."},
+         "save_as": {"type": "string", "description": "Where to write the question when it passes."}}}},
+    {"name": "submit",
+     "description": ("Hand back the open step's result with its ticket. Checked as the app's build checks a "
+                     "round; the answer is next (passed), retry (the precise error; call next_step) or stop (why)."),
+     "inputSchema": {"type": "object", "required": ["run", "ticket", "result"], "properties": {
+         "run": {"type": "string"},
+         "ticket": {"type": "string", "description": "The ticket next_step gave for this step."},
+         "result": {"type": "string", "description": "The step's whole reply (the Author's: the fields or a diff)."}}}},
+    {"name": "read_reference_file",
+     "description": ("Read one STACK reference file (a cheat-sheet, a documentation page or an example question) "
+                     "by its exact path. The path 'menu' lists every document."),
+     "inputSchema": {"type": "object", "required": ["path"], "properties": {
+         "path": {"type": "string", "description": "e.g. 'stack-docs/Authoring/Inclusions.md', or 'menu'."}}}},
     {"name": "preview",
      "description": ("The interactive preview of a question as an HTML file: real answer boxes, live validation, "
                      "a Submit button graded by STACK. Returns the file's path, to open in a browser."),
@@ -221,6 +252,34 @@ def _preview(args: dict, client) -> str:
     return f"The preview: {_write(path, html)} (open it in a browser; STACK grades each Submit)."
 
 
+def _next_step(args: dict, client) -> str:
+    from agents import conductor
+    try:
+        if args.get("run"):
+            return conductor.next_step(args["run"]).text
+        plan = args.get("plan") or (_read(args["plan_path"]) if args.get("plan_path") else "")
+        existing = _read(args["existing_path"]) if args.get("existing_path") else ""
+        state = conductor.start(plan, args.get("title", ""), existing, args.get("bank", ""), args.get("save_as", ""))
+        return conductor.next_step(state["run"]).text
+    except (conductor.ConductorError, ValueError) as exc:
+        raise ToolError(str(exc)) from exc
+
+
+def _submit(args: dict, client) -> str:
+    from agents import conductor
+    try:
+        answer = conductor.submit(args.get("run", ""), args.get("ticket", ""), args.get("result", ""),
+                                  client_factory=lambda: client)
+    except conductor.ConductorError as exc:
+        raise ToolError(str(exc)) from exc
+    return f"{answer.verdict.upper()}: {answer.text}"
+
+
+def _read_reference_file(args: dict, client) -> str:
+    from agents.reference_loader import read_on_demand_file
+    return read_on_demand_file(args.get("path", ""))
+
+
 HANDLERS: dict = {
     "list_banks": _list_banks,
     "local_checks": _local_checks,
@@ -229,6 +288,9 @@ HANDLERS: dict = {
     "display_check": _display_check,
     "unreached_routes": _unreached_routes,
     "preview": _preview,
+    "next_step": _next_step,
+    "submit": _submit,
+    "read_reference_file": _read_reference_file,
 }
 assert set(HANDLERS) == {tool["name"] for tool in TOOLS}
 
@@ -276,6 +338,9 @@ def main() -> int:
     except ImportError:
         pass
     stdout = sys.stdout.buffer
+    # Stdout is the protocol's: anything else printed (the progress log's console lines, a library's
+    # warning) goes to stderr, where the CLI shows it as the server's log, or one stray line breaks the session.
+    sys.stdout = sys.stderr
     for raw in sys.stdin.buffer:
         if not raw.strip():
             continue

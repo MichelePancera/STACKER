@@ -120,6 +120,8 @@ A retry the Planner sends in the review's opening turn, before the person says a
 
 ### Inner loop: `authoring_loop.propose_and_validate_question`, `MAX_ROUNDS = 3`
 
+Steps 3–8 are three public functions since 2026-11-25, shared with the conductor (`agents/conductor.py`, the build run from the person's own CLI): `read_reply` (step 3), `check_fields` (steps 4–5, with the code tools' tidy) and `check_with_engine` (steps 7–8's stamp, observation, unseen marks and `check_question`). The round's bookkeeping (free retry, stuck error, rounds) is each door's own, to the same limits.
+
 For each round:
 
 1. **Round > 1 after a STACK failure:** the Retriever runs in fix mode. Only new sheets (`sheets_not_in`) are added, in the retry message. Round 1's sheets stay in the cached system tail, byte for byte.
@@ -148,7 +150,7 @@ For each round:
 | Check | Module | Catches |
 |---|---|---|
 | Reply parse | `question_editor.parse_proposed_change` | neither a diff nor fields; bad JSON |
-| Empty diff | `authoring_loop._propose_and_apply` | `[]` against a known failure |
+| Empty diff | `authoring_loop.read_reply` | `[]` against a known failure |
 | Diff apply | `edit_apply.apply_edits` | `old_string` not found or not unique |
 | Fields | `author_fields.parse_author_fields` | unknown headers, no QUESTIONTEXT/QUESTIONVARIABLES, no INPUT, duplicates, missing TYPE/TANS/ANSWERTEST |
 | Scope | `author_scope_check.check_author_scope` | stray XML, input without PRT, no QTEST, `[[feedback:X]]` to a missing PRT, node without DESCRIPTION, feedback in `display:none`, `[[elseif]]`/`[[endif]]` |
