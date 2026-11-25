@@ -1086,6 +1086,8 @@ def test_is_transient_git_error_matches_known_lock_wording(stderr):
     "fatal: pathspec 'no-such-file.xml' did not match any files",
     "fatal: 'nonexistent-branch' is not a commit and a branch cannot be created from it",
     "error: failed to push some refs (non-fast-forward)",
+    # 2026-11-25: a clone whose checkout hit Windows' path limit; retried, it hid itself behind "already exists"
+    "error: unable to create file questions/a/b.xml: Filename too long\nfatal: unable to checkout working tree",
     "",
 ])
 def test_is_transient_git_error_does_not_match_a_real_failure(stderr):
@@ -1812,3 +1814,15 @@ def test_a_clash_on_the_same_question_keeps_theirs_says_so_and_carrying_on_works
     commit_progress(resumed, "algebra/roots/roots.xml", "<quiz>theirs, then mine</quiz>", "Author: round 3")
     _git(["fetch", "-q", "origin"], cwd=bank)
     assert _git(["show", f"origin/{session.branch_name}:questions/algebra/roots/roots.xml"], cwd=bank) == "<quiz>theirs, then mine</quiz>"
+
+
+def test_a_scratch_clone_allows_long_paths(monkeypatch, tmp_path):
+    from agents import question_bank
+    """A bank exported from Moodle keeps long category names: its admin clone must take them (2026-11-25)."""
+    calls = []
+    monkeypatch.setattr(question_bank, "_run", lambda args, cwd: calls.append(args) or "https://x/bank.git")
+    monkeypatch.setattr(question_bank.tempfile, "mkdtemp", lambda prefix: str(tmp_path / "scratch"))
+    question_bank._scratch_clone(str(tmp_path))
+    clone = next(args for args in calls if "clone" in args)
+    assert clone[:3] == ["git", "-c", "core.longpaths=true"]
+    assert ["git", "config", "core.longpaths", "true"] in calls

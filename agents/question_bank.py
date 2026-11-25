@@ -577,7 +577,10 @@ _TRANSIENT_GIT_ERROR_MARKERS = (
     # local lock contention
     "index.lock",
     "cannot lock ref",
-    "unable to create",
+    # a lock file, quoted: "Unable to create '.../index.lock'". Not "unable to create file <path>: Filename
+    # too long", which no retry fixes (2026-11-25: a bank's settings save retried that clone into the
+    # half-filled folder, and the real error was lost behind "already exists").
+    "unable to create '",
     "another git process seems to be running",
     # Windows: one process rewriting .git/config (a new branch/worktree) while
     # another reads it (live 2026-10-09, six parallel runs on one clone). Git
@@ -2998,7 +3001,11 @@ def _scratch_clone(bank_root: str) -> str:
     """
     remote_url = _run(["git", "remote", "get-url", "origin"], cwd=bank_root)
     scratch_path = tempfile.mkdtemp(prefix="concierge-admin-")
-    _run(["git", "clone", remote_url, scratch_path], cwd=bank_root)
+    # core.longpaths, as the registered clone has it (see _ensure_worktree...): a bank exported from Moodle
+    # keeps its long category names, and a clone under the temp folder passed Windows' 260 characters
+    # (2026-11-25, the Trieste bank's settings: "Filename too long").
+    _run(["git", "-c", "core.longpaths=true", "clone", remote_url, scratch_path], cwd=bank_root)
+    _run(["git", "config", "core.longpaths", "true"], cwd=scratch_path)
     _run(["git", "config", "user.email", "concierge@stack-agents.local"], cwd=scratch_path)
     _run(["git", "config", "user.name", "Concierge"], cwd=scratch_path)
     return scratch_path

@@ -71,6 +71,8 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 **Cost.** The run, $0.72 at API prices, on Michele's subscription; everything else $0 (code and the local engine).
 
+**Later the same evening: each bank's STACK version, and a clone too deep for Windows.** At Michele's word ("tutto il resto fallo tu con le tue raccomandazioni"), the two Trieste banks (Linear Algebra STACK TEST, Algebra Lineare Moodle) now say STACK 4.11.1 (`2026010500`), the version of his Moodle and of the questions exported from it; the others stay unset, since a version is never guessed. Saving the second failed, and the cause was ours: the settings save clones the bank under the temp folder, where its Moodle category names passed Windows' 260 characters ("Filename too long"); our retry took "unable to create file" for a lock and cloned again into the half-filled folder, so the error shown was "already exists". Now the admin clone takes long paths, as the registered clone already did, and only a quoted lock file counts as a retry; each with its test. The worked examples' node penalties of 0.1 stay: they are Michele's Trieste questions as they are, read by no agent, and new questions already default to 0.
+
 
 ## 2026-11-25 (afternoon) — STACKER as a Claude Code plugin, with the reference desk as steps
 
