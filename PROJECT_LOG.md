@@ -22,6 +22,40 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-25 (night) — Measure 2: what Ben's ideas change on a harder set, and four of our own checks put right
+
+**Why.** Michele asked whether the day's work makes our questions better, not only their tests, and then: measure, fix what the measure shows, go on alone ("Vado a dormire. Fai tu da solo il più possibile"; "se ci sono problemi da correggere, fallo poi vai comunque avanti"). Haiku only, within the $10 of the plan.
+
+**How.** `tools/planner_bench.py --planner ours --build --build-pipeline standard --review`, every agent on Haiku 5.5. The varied set (B6, B10, B42, B58, B61, B77, B78, B81, B85, B89: more parts, four banks), with the code from before Ben's ideas (`ae44782`) once and today's code three times, and the held-out set (B67–B80) once. Measured the same way for every run (a script, not in the repo): built or not, Ben's `api-check` on each question's own deployed seeds, the review's decision, the students' findings, the cost, and the problems today's build checks find in each built question.
+
+| Varied set, Haiku | before | after r1 | after r2 | after, corrected |
+|---|---|---|---|---|
+| Plans ready | 9 | 7 (one crash) | 9 | 10 |
+| Built | 5 | 3 | 5 | 4 |
+| Built questions with a defect today's checks find | 2 of 5 | 1 of 3 | 0 of 5 | 0 of 4 |
+| Deployed seeds | 0 | 30 | 48 | 39 |
+| Ben's check passes | 5 of 5 (his 5 default seeds) | 3 of 3 | 4 of 5 | 4 of 4 |
+| Cost | $0.77 | $0.60 | $0.80 | $0.77 |
+
+Held-out set, today's code: 8 of 10 built, all 8 pass Ben's check on 9–10 deployed seeds each, no defect found; plus 7 invalid-input tests.
+
+**How to read it.**
+- **What gets built is better.** Before, 2 of the 5 built questions had real faults students would meet: B42 gave full marks to its answer times any letter and its matrix box marked a letter typed in a cell; B77's three matrix boxes all marked letters. After, 1 in 12 (B78, a mistake on the wrong node). Every built question now carries its checked variants.
+- **How many get built is not better**, within the noise of one run (5 before; 3, 5, 4 after). Part of the reason was our own: the measure found four of the new checks failing questions that were right (below), all fixed tonight, two of them only after the corrected run had started. A clean count needs another run.
+- The rest of the failures are Haiku's own: model answers missing full marks, a variant where nothing runs, and the unseen-marks check of 2026-11-09 (a route giving marks with no test case), which Haiku rarely satisfies in three rounds.
+
+**Four of our checks put right** (each with its regression test, each checked live on the night's questions):
+- **Follow-through typed the second box at its model answer**: `ev(f(ans1), ans1 = wrong)` substitutes nothing once STACK has given ans1 a value, so a right follow-through failed (B72). The wrong answer is now written into the formula as text (`fa2c273`).
+- **Its fallback wrong answer was typed as "171+1"**, which a box for an explicit integer refuses, and the check blamed the question (B85). Now computed; an input refusing the build's own answer is a line for the review (`6d52d73`).
+- **A named mistake leaving its node on some variant failed even when the variants are different cases** (B6: two roots, a double root or none). It fails now only when it lands on another node's true branch for the same box, i.e. it equals another named answer there (B68); otherwise it is a line for the review (`fa2c273`).
+- **The unseen-marks check asked for a fixed test case for a route the draw decides** (B80's "forgot to divide by d", right when d = 1). Such a route, reported to the review, now counts as seen (`4a59195`).
+
+**Also tonight** (separate commits): the first piece of STACKER as tools in the person's own CLI, an MCP server with seven of the build's checks (`028f706`; `docs/skills_and_tools_design.md`, steps 1–2); the 15 worked examples brought to today's format, with two real faults fixed and a test keeping them assembling; STACK's own Parsons script was failing our leftover-CASText scan on every Parsons question, and an explicit `PENALTY=` lost to a variable one on the node (`9d5aefe`).
+
+**Cost.** $3.43 tonight (the four runs, the corrected run and a one-case trial), $9.29 of the plan's $10 in all. No Sonnet run: what is left would not pay for one.
+
+**Next, for Michele to decide:** another Haiku run of the varied set on the corrected code (~$0.8) and one on Sonnet (~$3), for a clean count of what gets built; this needs a new budget. Whether the unseen-marks check should stay blocking on small models, since it is the most frequent failure left.
+
 ## 2026-11-24 (night) — The bank says which Moodle it goes to; the second comparison with Ben's kit, applied
 
 **Why.** A second, complete pass comparing Ben Davies's prompts and documentation with ours (the shared doc's tab "Confronto prompt e documentazione") found one gap that matters more than the rest: we never write a question's `<stackversion>`, and STACK's own guidance says that without it Moodle's bulk tester and the API's `/test` skip the question's tests. Looking for the right number showed the other half: the questions exported from Michele's Moodle carry 2026010500, **STACK 4.11.1**, and the evening's full-route tests (on by default) would fail there (4.11 and 4.12 fail a route, issue #9). None had reached a bank yet (checked: no route note in any configured bank). Michele: "stackversion, se è importante mettiamola"; where the feedback goes is the teacher's choice, with our default; new examples, user docs and the adversarial model another time.
