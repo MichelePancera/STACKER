@@ -40,6 +40,15 @@ test("web addresses go to the browser, anything else nowhere", () => {
   assert.equal(rules.mainFrameDecision("https://user:pw@example.org/", PORT, START), "block");
 });
 
+test("the starting page is itself whatever case its drive letter is written in", () => {
+  // Started from a "c:\..." folder, the shell's copy says c:, Chromium's address C: (2026-11-25).
+  const lower = "file:///c:/app/desktop/src/start.html";
+  assert.ok(rules.isStartPage(`${START}?state=failed`, lower));
+  assert.ok(rules.isStartPage(`${lower}?state=failed`, START));
+  assert.equal(rules.isStartPage("file:///D:/app/desktop/src/start.html", lower), false, "another drive");
+  assert.equal(rules.isStartPage("file:///C:/app/desktop/src/other.html", lower), false, "another file");
+});
+
 test("new windows: the preview's own only, web addresses to the browser", () => {
   assert.equal(rules.newWindowDecision("https://github.com/login/device", PORT), "browser");
   assert.equal(rules.newWindowDecision("file:///C:/", PORT), "block");

@@ -41,11 +41,20 @@ function isWebAddress(url) {
     && u.username === "" && u.password === "";
 }
 
+/*
+ * A file URL's path with its drive letter in capitals ("/c:/x" -> "/C:/x"). Chromium writes the page's
+ * address that way, while the shell's own copy keeps the letter it was started with: launched from a
+ * "c:\..." folder, every button of the starting page was refused (2026-11-25, found by the shell's test).
+ */
+function filePath(u) {
+  return u.pathname.replace(/^\/([a-z]):/, (_all, letter) => `/${letter.toUpperCase()}:`);
+}
+
 /* The shell's own starting page (a file in desktop/src), whatever its ?state=. */
 function isStartPage(url, startPageUrl) {
   const u = parse(url);
   const start = parse(startPageUrl);
-  return !!u && !!start && u.protocol === "file:" && u.pathname === start.pathname;
+  return !!u && !!start && u.protocol === "file:" && start.protocol === "file:" && filePath(u) === filePath(start);
 }
 
 /*

@@ -190,7 +190,7 @@ class Shell:
             pass
         if self.process.poll() is None:
             subprocess.run(["taskkill", "/pid", str(self.process.pid), "/T", "/F"], capture_output=True)
-            self.process.wait(timeout=10)
+            self.process.wait(timeout=30)
 
 
 def test_the_window_opens_the_app_and_the_shell_keeps_it_safe(tmp_path, pages):
@@ -221,7 +221,7 @@ def test_the_window_opens_the_app_and_the_shell_keeps_it_safe(tmp_path, pages):
             window.open('https://example.org/popup');
         }""")
         page.evaluate("location.href = 'https://example.org/navigate'")
-        shell.wait_for(lambda: len([r for r in shell.recorded() if r["kind"] == "browser"]) >= 3, "the browser handovers", 10)
+        shell.wait_for(lambda: len([r for r in shell.recorded() if r["kind"] == "browser"]) >= 3, "the browser handovers", 30)
         time.sleep(1)
         assert len(shell.windows()) == 1
         assert page.url.startswith(f"http://127.0.0.1:{port}/")
@@ -237,7 +237,7 @@ def test_the_window_opens_the_app_and_the_shell_keeps_it_safe(tmp_path, pages):
         shell.wait_for(lambda: page.evaluate(frame_at).endswith("/preview/frame.html"), "the frame")
         page.evaluate("document.getElementById('f').src = 'https://example.org/in-a-frame'")
         # Waits for the shell's own word, not a pause a slow connection would outlast (review).
-        shell.wait_for(lambda: "blocked: a frame inside the page tried to leave the app" in shell.shell_log(), "the block", 10)
+        shell.wait_for(lambda: "blocked: a frame inside the page tried to leave the app" in shell.shell_log(), "the block", 30)
         assert page.evaluate(frame_at) != "another site"
         assert not any(r["value"].endswith("/in-a-frame") for r in shell.recorded())
 
@@ -252,7 +252,7 @@ def test_the_window_opens_the_app_and_the_shell_keeps_it_safe(tmp_path, pages):
         page.evaluate("""() => { const a = document.createElement('a');
             a.href = URL.createObjectURL(new Blob(['<quiz/>'], {type: 'text/xml'})); a.download = 'question.xml';
             document.body.appendChild(a); a.click(); }""")
-        shell.wait_for(lambda: {"kind": "download", "value": "question.xml"} in shell.recorded(), "the download", 10)
+        shell.wait_for(lambda: {"kind": "download", "value": "question.xml"} in shell.recorded(), "the download", 30)
         assert {"kind": "browser", "value": "https://github.com/x"} in shell.recorded()
         assert {"kind": "folder", "value": str(tmp_path)} in shell.recorded()
 
@@ -272,13 +272,13 @@ def test_the_window_opens_the_app_and_the_shell_keeps_it_safe(tmp_path, pages):
         page.click("h1")   # a person's click: a page may only ask to stay after one
         page.evaluate("window.addEventListener('beforeunload', (e) => e.preventDefault())")
 
-        # Closing the window stops the server, within the server's own grace time.
+        # Closing the window stops the server, within the server's own grace time: the shell's own word,
+        # "stopped" (it says "killed" past STOP_GRACE_MS, desktop/src/server.js). A stopwatch here failed
+        # only when the full suite loaded the machine, 22 s of a busy Electron quitting (2026-11-25).
         server_processes = shell.servers()
-        closed_at = time.monotonic()
         shell.close_window()
-        gone, alive = psutil.wait_procs(server_processes, timeout=15)
+        gone, alive = psutil.wait_procs(server_processes, timeout=30)
         assert not alive, "the server outlived the app"
-        assert time.monotonic() - closed_at < 15
         assert "quitting (server: stopped)" in shell.shell_log()
         assert {"kind": "asked-to-leave", "value": "Leave"} in shell.recorded()
     finally:
@@ -303,7 +303,7 @@ def test_the_starting_page_says_what_went_wrong(tmp_path, pages):
                                                       "open it in Notepad and save it as UTF-8.")
         assert shell.page.evaluate("[typeof window.stackDesktop, typeof require]") == ["undefined", "undefined"]
         shell.page.click("#show-settings")
-        shell.wait_for(lambda: {"kind": "show", "value": str(data / "settings.env")} in shell.recorded(), "Show the file", 10)
+        shell.wait_for(lambda: {"kind": "show", "value": str(data / "settings.env")} in shell.recorded(), "Show the file", 30)
 
         (data / "settings.env").write_text("", encoding="utf-8")
         shell.page.click("#retry")
@@ -343,10 +343,10 @@ def test_a_server_that_cant_start(tmp_path, pages, python):
         shell.wait_for_start_page("failed")
         assert shell.page.text_content("#problem-title") == "STACKER didn't start."
         shell.page.click("#logs")
-        shell.wait_for(lambda: {"kind": "folder", "value": str(data / "logs")} in shell.recorded(), "the log folder", 10)
+        shell.wait_for(lambda: {"kind": "folder", "value": str(data / "logs")} in shell.recorded(), "the log folder", 30)
         assert "couldn't be started" in shell.shell_log()
         shell.page.click("#retry")
-        shell.wait_for(lambda: shell.shell_log().count("starting the server") == 2, "a second try", 10)
+        shell.wait_for(lambda: shell.shell_log().count("starting the server") == 2, "a second try", 30)
         shell.wait_for_start_page("failed")
         shell.close_window()
     finally:
