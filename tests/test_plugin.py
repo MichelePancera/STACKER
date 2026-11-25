@@ -65,3 +65,35 @@ def test_the_students_have_only_a_student_s_tools():
         tools = text.split("tools: ")[1].split("\n")[0].split(", ")
         assert {tool.rsplit("__", 1)[1] for tool in tools} == {
             "next_step", "submit", "show_question", "check_answer", "submit_answers"}
+
+
+def test_every_skill_folder_is_a_skill_named_as_its_folder():
+    found = build_plugin.skills()
+    folders = {path.split(os.sep)[1] for path in found}
+    assert {"build-question", "check-question"} <= folders
+    for folder in folders:
+        text = found[os.path.join("skills", folder, "SKILL.md")]
+        head = text.split("---")[1]
+        assert f"\nname: {folder}\n" in head and "\ndescription: " in head, folder
+
+
+def test_a_new_skill_folder_reaches_the_plugin(tmp_path, monkeypatch):
+    skills = tmp_path / "definitions" / "skills" / "my-skill"
+    skills.mkdir(parents=True)
+    (skills / "SKILL.md").write_text("---\nname: my-skill\ndescription: x\n---\nDo it.\n", encoding="utf-8")
+    (skills / "notes.md").write_text("More.\n", encoding="utf-8")
+    monkeypatch.setattr(build_plugin, "ROOT", str(tmp_path))
+    assert build_plugin.skills() == {os.path.join("skills", "my-skill", "SKILL.md"): "---\nname: my-skill\ndescription: x\n---\nDo it.\n",
+                                     os.path.join("skills", "my-skill", "notes.md"): "More.\n"}
+
+
+def test_a_skill_removed_from_definitions_is_a_difference(tmp_path, monkeypatch):
+    for sub in ("definitions/skills/kept", "plugin/stacker/skills/kept", "plugin/stacker/skills/gone"):
+        (tmp_path / sub).mkdir(parents=True)
+    (tmp_path / "definitions/skills/kept/SKILL.md").write_text("k\n", encoding="utf-8")
+    (tmp_path / "plugin/stacker/skills/kept/SKILL.md").write_text("k\n", encoding="utf-8")
+    (tmp_path / "plugin/stacker/skills/gone/SKILL.md").write_text("g\n", encoding="utf-8")
+    monkeypatch.setattr(build_plugin, "ROOT", str(tmp_path))
+    monkeypatch.setattr(build_plugin, "SUBAGENTS", [])
+    monkeypatch.setattr(build_plugin, "_model", lambda agent: ("sonnet", ""))
+    assert build_plugin._left_over() == [os.path.join("plugin", "stacker", "skills", "gone", "SKILL.md")]

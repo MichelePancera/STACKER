@@ -5,6 +5,11 @@ of the rules (issue #13).
 
 - `agents/<agent>/`: each agent's instructions (concierge, planner, author,
   retriever), split into parts, exactly as the agent receives them.
+- `skills/<skill>/`: the skills of STACKER's Claude Code plugin, one folder
+  each (`SKILL.md`, its `name:` the folder's, and anything it reads beside
+  it). Adding a folder adds a skill; `python tools/build_plugin.py` copies
+  them into `plugin/stacker/`, and `tests/test_plugin.py` fails until it has.
+  A change for everyone is a pull request here.
 
 **How the parts work.** A part is one file named `<n>_<name>.md`. The
 number sets the order; the rest is the part's name, which the agent sees as

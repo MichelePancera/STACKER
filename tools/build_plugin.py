@@ -16,11 +16,12 @@ WHAT IT HOLDS
   from that agent's own agent.json, so a person's change there reaches the plugin the next time this runs.
   Each fetches its own step with next_step and hands it back with submit: the step's text (17k characters
   for the Author) never passes through the main conversation.
-- The skills: build-question (the conductor's loop) and check-question (the build's checks, by hand).
+- The skills, copied from definitions/skills/ as they are: build-question (the conductor's loop) and
+  check-question (the build's checks, by hand); a new folder there is a new skill.
 
 The words of the skills and the subagents are Claude's, DRAFT for Michele (2026-11-25). The plugin is
-generated, never edited by hand: change this file and run it, and the test (tests/test_plugin.py) keeps
-the two the same.
+generated, never edited by hand: change definitions/ or this file and run it, and the test
+(tests/test_plugin.py) keeps the two the same.
 """
 
 import json
@@ -70,45 +71,32 @@ _SUBAGENT_BODY = """You do one step of a STACKER build. Your message gives the r
 _ALSO = {"": ("", ""), "part": (" and your part", ", your part as `part`"),
          "student": (" and your name", ", your name as `student`")}
 
-_BUILD_SKILL = """---
-name: build-question
-description: Build a STACK question for Moodle with STACKER, from a plan agreed with the person. Use when the person asks for a STACK question to be written; STACKER's own code runs the build and checks every step.
----
+# The skills are files, one folder each (definitions/skills/<name>/, SKILL.md and anything beside it),
+# copied into the plugin as they are: adding a skill is adding a folder (Michele, 2026-11-25: skills
+# others can add to and change).
+SKILLS_DIR = os.path.join("definitions", "skills")
 
-# Build a STACK question with STACKER
 
-1. Agree the plan with the person, in their words: what the question asks, what counts as right, the mistakes to name, how the values vary. Save it to a file.
-2. Call `next_step` with `plan_path`, a `title`, and `bank` if they named one (`list_banks` gives the names). Add `save_as` for where the question goes.
-3. `next_step` says which subagent to start and with what message. Start it, or all the readers at once, with exactly that message.
-4. When they are done, call `next_step` with the run again. Repeat until it says PASSED or stopped.
-5. Tell the person what happened: the file, the students' findings and every line it asks them to review, and `preview` to try the question.
+def skills() -> dict:
+    """{path inside the plugin: text} for every file of every skill folder."""
+    out = {}
+    for name in sorted(os.listdir(os.path.join(ROOT, SKILLS_DIR))):
+        folder = os.path.join(ROOT, SKILLS_DIR, name)
+        if not os.path.isdir(folder):
+            continue
+        for here, _dirs, names in os.walk(folder):
+            for file in sorted(names):
+                with open(os.path.join(here, file), encoding="utf-8", newline="") as f:
+                    text = f.read().replace("\r\n", "\n")
+                out[os.path.join("skills", os.path.relpath(os.path.join(here, file), os.path.join(ROOT, SKILLS_DIR)))] = text
+    return out
 
-- Never do a step's work while its subagent can, never change a subagent's reply, and never call `submit` for one.
-- Without subagents: call `next_step` with `full: true` and do the step yourself, from its text alone.
-- Nothing goes into a bank from this skill.
-"""
-
-_CHECK_SKILL = """---
-name: check-question
-description: Check a STACK question (a Moodle XML file) the way STACKER's build checks one. Use when the person wants a question they wrote or edited checked, or asks what is wrong with one.
----
-
-# Check a STACK question with STACKER
-
-- `check_question`: STACK renders it, its test cases pass on each variant, nothing a student sees is placeholder text.
-- `observe_qtests`: the answers the build tries (model answers, other forms, near misses, the named mistakes, follow-through) on every variant; `save_as` writes the question with the steady outcomes kept as test cases.
-- `display_check`: each variant as a student reads it.
-- `unreached_routes`: the routes no test case reaches.
-- `preview`: the question to try in a browser.
-- `local_checks`: the same checks on STACKER's fields format, before STACK.
-
-Report what each says in plain words, and change the question only when the person asks.
-"""
 
 _README = """# STACKER for Claude Code
 
 STACK questions for Moodle, built from your own Claude Code (your subscription), with STACKER's code
 checking every step. Made by `tools/build_plugin.py` in STACKER; don't edit these files by hand.
+To change a skill or add one: `definitions/skills/` in STACKER, then a pull request.
 
 ## Install
 
@@ -194,17 +182,30 @@ def files() -> dict:
         }}}, indent=2) + "\n",
         os.path.join(PLUGIN_DIR, "server.py"): _SERVER,
         os.path.join(PLUGIN_DIR, "README.md"): _README,
-        os.path.join(PLUGIN_DIR, "skills", "build-question", "SKILL.md"): _BUILD_SKILL,
-        os.path.join(PLUGIN_DIR, "skills", "check-question", "SKILL.md"): _CHECK_SKILL,
     }
+    for path, text in skills().items():
+        out[os.path.join(PLUGIN_DIR, path)] = text
     for name, agent, what, tools, also in SUBAGENTS:
         out[os.path.join(PLUGIN_DIR, "agents", f"{name}.md")] = _subagent(name, agent, what, tools, also)
     return out
 
 
+def _left_over() -> list:
+    """Files in the plugin's generated folders that files() no longer makes (a skill or subagent removed)."""
+    made = set(files())
+    found = []
+    for sub in ("skills", "agents"):
+        for here, _dirs, names in os.walk(os.path.join(ROOT, PLUGIN_DIR, sub)):
+            for file in names:
+                path = os.path.relpath(os.path.join(here, file), ROOT)
+                if path not in made:
+                    found.append(path)
+    return sorted(found)
+
+
 def differences() -> list:
-    """The files that aren't what files() says, by path."""
-    wrong = []
+    """The files that aren't what files() says, by path, and those it no longer makes."""
+    wrong = _left_over()
     for path, text in files().items():
         try:
             with open(os.path.join(ROOT, path), encoding="utf-8", newline="") as f:
@@ -227,6 +228,9 @@ def main(argv) -> int:
         with open(full, "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
         print(f"wrote {path}")
+    for path in _left_over():
+        os.remove(os.path.join(ROOT, path))
+        print(f"removed {path}")
     return 0
 
 

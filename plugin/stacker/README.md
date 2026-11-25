@@ -2,6 +2,7 @@
 
 STACK questions for Moodle, built from your own Claude Code (your subscription), with STACKER's code
 checking every step. Made by `tools/build_plugin.py` in STACKER; don't edit these files by hand.
+To change a skill or add one: `definitions/skills/` in STACKER, then a pull request.
 
 ## Install
 

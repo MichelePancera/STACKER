@@ -472,7 +472,10 @@ step. With steps 1, 2 and 4 above done, in Claude Code:
 ```
 
 Then ask for a STACK question, or to check a question file. `plugin/stacker/README.md` says what it does
-and doesn't do yet.
+and doesn't do yet. To try it for one session without installing it: `claude --plugin-dir plugin/stacker`.
+
+The skills are files in `definitions/skills/`, one folder each: to change one or add one, edit or add the
+folder, run `python tools/build_plugin.py`, and open a pull request.
 
 ### Getting a question into Moodle
 
