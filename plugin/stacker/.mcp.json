@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "stacker": {
+      "command": "python",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/server.py"
+      ],
+      "env": {
+        "STACKER_HOME": "${STACKER_HOME:-}"
+      }
+    }
+  }
+}

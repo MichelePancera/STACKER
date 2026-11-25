@@ -22,11 +22,12 @@ have it checked exactly as the app's build checks it:
 - `preview`: the interactive preview (real inputs, live validation, Submit) as
   an HTML file to open in a browser.
 
-THE CONDUCTOR, AUTHOR STEP ONLY (build step 4, 2026-11-25): `next_step` and
-`submit` (agents/conductor.py) run the app's build from an agreed plan, the
-person's model (or its subagent) writing as the Author, our code checking
-each reply exactly as the app's build round does; `read_reference_file`, the
-Author's own tool, so its instructions hold here too.
+THE CONDUCTOR (build step 4, 2026-11-25): `next_step` and `submit`
+(agents/conductor.py) run the app's build from an agreed plan: the reference
+desk's finder and readers, then the Author, each a subagent of the plugin
+(plugin/stacker/, tools/build_plugin.py) that fetches its own step and hands
+it back; our code checks each reply as the app does. `read_reference_file`
+is the Author's own tool, so its instructions hold here too.
 
 Not here yet (the design note's later steps, waiting for Michele's comments):
 the Planner and review steps, the skill pack, the students as subagents, the
@@ -96,12 +97,15 @@ TOOLS = [
      "description": "The routes through each answer tree (PRT) that no test case of the question reaches.",
      "inputSchema": {"type": "object", "properties": dict(_QUESTION)}},
     {"name": "next_step",
-     "description": ("STACKER's build, run by its own code while you (or a subagent) write: says the open step "
-                     "of a run, its instructions, its message and a ticket. Start a run with an agreed plan "
-                     "(`plan` or `plan_path`); continue one with `run`. Today: the Author step only, ending with "
-                     "the question written as an import-safe file."),
+     "description": ("STACKER's build, run by its own code while you and its subagents write. Start a run with "
+                     "an agreed plan (`plan` or `plan_path`); continue one with `run`. Says the open step and "
+                     "which subagent to start; with `full`, the step's own instructions, message and ticket, for "
+                     "whoever does it. Today: the reference desk, then the Author, to a question written as an "
+                     "import-safe file."),
      "inputSchema": {"type": "object", "properties": {
          "run": {"type": "string", "description": "The run to continue."},
+         "full": {"type": "boolean", "description": "The step's text and ticket, for whoever does the step."},
+         "part": {"type": "integer", "description": "A docs reader's part, when the step is the readers'."},
          "plan": {"type": "string", "description": "To start a run: the agreed plan, as text."},
          "plan_path": {"type": "string", "description": "To start a run: a file holding the plan."},
          "title": {"type": "string", "description": "The question's name."},
@@ -114,6 +118,7 @@ TOOLS = [
      "inputSchema": {"type": "object", "required": ["run", "ticket", "result"], "properties": {
          "run": {"type": "string"},
          "ticket": {"type": "string", "description": "The ticket next_step gave for this step."},
+         "part": {"type": "integer", "description": "A docs reader's part, for that reader's reply."},
          "result": {"type": "string", "description": "The step's whole reply (the Author's: the fields or a diff)."}}}},
     {"name": "read_reference_file",
      "description": ("Read one STACK reference file (a cheat-sheet, a documentation page or an example question) "
@@ -255,12 +260,13 @@ def _preview(args: dict, client) -> str:
 def _next_step(args: dict, client) -> str:
     from agents import conductor
     try:
+        full = bool(args.get("full"))
         if args.get("run"):
-            return conductor.next_step(args["run"]).text
+            return conductor.next_step(args["run"], args.get("part"), full=full).text
         plan = args.get("plan") or (_read(args["plan_path"]) if args.get("plan_path") else "")
         existing = _read(args["existing_path"]) if args.get("existing_path") else ""
         state = conductor.start(plan, args.get("title", ""), existing, args.get("bank", ""), args.get("save_as", ""))
-        return conductor.next_step(state["run"]).text
+        return conductor.next_step(state["run"], full=full).text
     except (conductor.ConductorError, ValueError) as exc:
         raise ToolError(str(exc)) from exc
 
@@ -269,7 +275,7 @@ def _submit(args: dict, client) -> str:
     from agents import conductor
     try:
         answer = conductor.submit(args.get("run", ""), args.get("ticket", ""), args.get("result", ""),
-                                  client_factory=lambda: client)
+                                  client_factory=lambda: client, part=args.get("part"))
     except conductor.ConductorError as exc:
         raise ToolError(str(exc)) from exc
     return f"{answer.verdict.upper()}: {answer.text}"

@@ -1,11 +1,13 @@
 """
-The conductor, Author step only (agents/conductor.py; design note step 4, 2026-11-25): scripted submits
-reach retry, then next; the round limits are the app's; a ticket not the open step's is refused and
-changes nothing; a closed terminal loses nothing. The engine is a script of outcomes: the checks
-themselves are the app's own functions, covered by its build's tests (one test below checks they are
-the very same functions). No STACK-API, no key, no bank write.
+The conductor (agents/conductor.py; design note step 4, 2026-11-25): scripted submits reach retry, then
+next; the round limits are the app's; a ticket not the open step's is refused and changes nothing; a
+closed terminal loses nothing; the reference desk's finder and readers are steps, read by the desk's own
+code, on our real cheat-sheets. The engine is a script of outcomes: the checks themselves are the app's
+own functions, covered by its build's tests (one test below checks they are the very same functions).
+No STACK-API, no key, no bank write.
 """
 
+import json
 import os
 
 import pytest
@@ -39,6 +41,19 @@ class _Script:
         return authoring_loop.EngineChecked(xml=xml, observation=observation, check_result=result)
 
 
+@pytest.fixture(autouse=True)
+def no_desk(monkeypatch):
+    """The Author's rounds alone: a pipeline whose code tools are the mends, with no desk shelf."""
+    monkeypatch.setattr(conductor, "_code_tools", lambda: ("tidy_maxima", "tidy_castext"))
+
+
+@pytest.fixture
+def desk(monkeypatch):
+    """Ours with the docs reader on, the examples shelf off (the catalog is the bench's, not the repo's)."""
+    monkeypatch.setattr(conductor, "_code_tools", lambda: ("tidy_maxima", "tidy_castext", "docs_reader"))
+    conductor._DESKS.clear()
+
+
 @pytest.fixture
 def engine(monkeypatch):
     def install(*outcomes):
@@ -67,6 +82,7 @@ def test_the_step_carries_the_author_s_instructions_the_message_and_a_ticket():
     step = conductor.next_step(run)
     assert step.verdict == "step" and step.ticket and step.ticket in step.text
     assert "round 1 of 3" in step.text and "=== THE AUTHOR'S INSTRUCTIONS ===" in step.text
+    assert "stacker:author" in step.text and "read_reference_file" in step.text
     assert f"Topic: {PLAN}" in step.text and "Existing fields: none (a new question)." in step.text
     # Asked again (a closed terminal, Esc), the open step comes back with the same ticket.
     assert conductor.next_step(run).ticket == step.ticket
@@ -168,12 +184,115 @@ def test_the_mcp_tools_start_and_continue_a_run(engine, tmp_path):
     content, failed = call("next_step", {"plan_path": str(plan), "title": "Matrix product",
                                          "save_as": str(tmp_path / "q.xml")})
     text = content[0]["text"]
-    assert not failed and "Ticket: " in text
+    assert not failed and "stacker:author" in text and "Ticket: " not in text  # the brief, for the main model
     run = text.split()[1].rstrip(":")
-    ticket = text.split("Ticket: ")[1].split()[0]
+    content, _ = call("next_step", {"run": run, "full": True})
+    ticket = content[0]["text"].split("Ticket: ")[1].split()[0]
     content, failed = call("submit", {"run": run, "ticket": "wrong", "result": FIELDS_FORMAT_EXAMPLE})
     assert failed and "isn't the open step's" in content[0]["text"]
     content, failed = call("submit", {"run": run, "ticket": ticket, "result": FIELDS_FORMAT_EXAMPLE})
     assert not failed and content[0]["text"].startswith("NEXT: PASSED")
     content, failed = call("read_reference_file", {"path": "menu"})
     assert not failed and content[0]["text"].strip()
+
+
+def _lookup(run):
+    return conductor._load(run)["lookup"]
+
+
+def test_the_desk_runs_first_and_its_quotes_sit_beside_the_author_s_instructions(desk):
+    from agents.docs_reader import QUOTED
+    run = conductor.start(PLAN)["run"]
+    step = conductor.next_step(run)
+    assert "the docs finder, for the whole question" in step.text and "stacker:docs-finder" in step.text
+    assert "THE INDEX" in step.text and "Matrix" in step.text  # the cheat-sheets' index, with the plan
+
+    said = _submit(run, "not the format")
+    assert said.verdict == "retry" and "PAGES:" in said.text
+    assert "YOUR LAST REPLY DIDN'T READ" in conductor.next_step(run).text
+
+    said = _submit(run, "PAGES:\nAuthoring/Answer_Tests/Calculus.md")
+    assert said.verdict == "next" and "Calculus.md" in said.text
+    step = conductor.next_step(run)
+    assert "the docs readers" in step.text and "=== PART 1: THE MESSAGE ===" in step.text
+    part = _lookup(run)["parts"][0][2]
+    line = next(l for l in part.splitlines() if len(l.strip()) > 30)
+
+    assert _submit(run, "not json").verdict == "retry"
+    said = _submit(run, '{"1": "QUOTE:\\n' + line.replace('"', '\\"') + '"}')
+    assert said.verdict == "next" and "1 passage(s) kept" in said.text
+    step = conductor.next_step(run)
+    assert "the Author, round 1 of 3" in step.text
+    instructions, message = step.text.split("=== THE MESSAGE ===")
+    assert QUOTED in instructions and line.strip() in instructions and line.strip() not in message
+
+
+def test_a_reader_whose_reply_doesn_t_read_is_asked_once_more_then_left_out(desk):
+    run = conductor.start(PLAN)["run"]
+    _submit(run, "PAGES:\nAI_authors/stack_essentials.md")
+    parts = len(_lookup(run)["parts"])
+    assert parts > 1
+    replies = {str(n): "NOTHING" for n in range(1, parts + 1)}
+    replies["2"] = "a sentence of the reader's own"
+    said = _submit(run, json.dumps(replies))
+    assert said.verdict == "retry" and "part 2" in said.text
+    step = conductor.next_step(run)
+    assert "=== PART 2: THE MESSAGE ===" in step.text and "=== PART 1: THE MESSAGE ===" not in step.text
+    said = _submit(run, json.dumps({"2": "still not a quote"}))
+    assert said.verdict == "next" and "0 passage(s)" in said.text
+    assert conductor._load(run)["step"] == conductor.AUTHOR
+
+
+def test_a_failed_round_asks_the_desk_about_the_failure_and_its_quotes_ride_in_the_retry(desk, engine):
+    engine(("fail", "Seed 7: Matrix input: entries must be numbers"), ("pass", None))
+    run = conductor.start(PLAN)["run"]
+    _submit(run, "PAGES:\nAuthoring/Answer_Tests/Calculus.md")
+    _submit(run, '{"1": "NOTHING"}')
+    said = _submit(run, FIELDS_FORMAT_EXAMPLE)
+    assert said.verdict == "retry" and "docs finder, for round 1's failure" in said.text
+    assert "WHAT WENT WRONG" in conductor.next_step(run).text and "Seed 7" in conductor.next_step(run).text
+    _submit(run, "PAGES:\nAuthoring/Answer_Tests/Calculus.md")
+    part = _lookup(run)["parts"][0][2]
+    line = next(l for l in part.splitlines() if len(l.strip()) > 30)
+    _submit(run, json.dumps({"1": f"QUOTE:\n{line}"}))
+    step = conductor.next_step(run)
+    instructions, message = step.text.split("=== THE MESSAGE ===")
+    assert "round 2 of 3" in step.text and line.strip() in message and line.strip() not in instructions
+    assert _submit(run, FIELDS_FORMAT_EXAMPLE).verdict == "next"
+
+
+def test_a_format_mistake_doesn_t_send_the_author_back_to_the_desk(desk, engine):
+    engine()
+    run = conductor.start(PLAN)["run"]
+    _submit(run, "PAGES:\nAuthoring/Answer_Tests/Calculus.md")
+    _submit(run, '{"1": "NOTHING"}')
+    _submit(run, "hello")
+    _submit(run, "hello again")  # the round is spent on a reply that never reached STACK
+    assert conductor._load(run)["step"] == conductor.AUTHOR and "round 2 of 3" in conductor.next_step(run).text
+
+
+def test_the_brief_says_what_to_start_and_readers_hand_back_their_own_part(desk):
+    run = conductor.start(PLAN)["run"]
+    brief = conductor.next_step(run, full=False)
+    assert "stacker:docs-finder" in brief.text and f'"run {run}"' in brief.text and not brief.ticket
+    assert "THE INDEX" not in brief.text  # the step's text is for the subagent, not the main conversation
+    _submit(run, "PAGES:\nAI_authors/stack_essentials.md")
+    parts = len(_lookup(run)["parts"])
+    brief = conductor.next_step(run, full=False)
+    assert "stacker:docs-reader" in brief.text and ", ".join(str(n) for n in range(1, parts + 1)) in brief.text
+
+    one = conductor.next_step(run, part=2)
+    assert "=== PART 2: THE MESSAGE ===" in one.text and "=== PART 1: THE MESSAGE ===" not in one.text
+    with pytest.raises(conductor.ConductorError, match="isn't one waiting"):
+        conductor.next_step(run, part=parts + 1)
+    ticket = one.ticket
+    said = conductor.submit(run, ticket, "NOTHING", part=2)
+    assert said.verdict == "next" and "still out: 1" in said.text and said.ticket == ticket
+    with pytest.raises(conductor.ConductorError, match="already"):
+        conductor.submit(run, ticket, "NOTHING", part=2)
+    assert "2" not in conductor.next_step(run, full=False).text.split("for N in:")[1].split(",")
+    for number in range(1, parts + 1):
+        if number != 2:
+            said = conductor.submit(run, ticket, "NOTHING", part=number)
+    assert said.verdict == "next" and "0 passage(s)" in said.text
+    assert conductor._load(run)["step"] == conductor.AUTHOR

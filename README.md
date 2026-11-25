@@ -460,6 +460,20 @@ The terminal pipeline and the dev UI work the same way: activate the environment
 
 Other entry points, once the above works: `scripts/run_experiment.py` exercises the Author agent in isolation, cold (the `scripts/` folder holds one-off, billed experiments like this one); `run_live_test.py` is the same full pipeline driven by an external process instead of a person typing at the terminal (see that file's own docstring, and `.claude/commands/live-test.md`, for how Claude Code uses it). Both `run_planned_experiment.py` and `run_live_test.py` accept `--record <cassette>` to save a whole sitting's model responses for later free replay (see `agents/replay_backend.py`).
 
+### From your own Claude Code (your subscription)
+
+STACKER is also a Claude Code plugin (`plugin/stacker/`, made by `tools/build_plugin.py`): skills that
+build or check a STACK question, with subagents doing the writing and STACKER's own code checking each
+step. With steps 1, 2 and 4 above done, in Claude Code:
+
+```
+/plugin marketplace add <the folder you cloned STACKER into>
+/plugin install stacker@stacker
+```
+
+Then ask for a STACK question, or to check a question file. `plugin/stacker/README.md` says what it does
+and doesn't do yet.
+
 ### Getting a question into Moodle
 
 Ask the Concierge ("push the parallel-lines question to Moodle"), or press **⬇ Save locally** in the chat UI's "Edit by hand" panel. Either one writes the question to `moodle_exports/` as a Moodle-importable file and tells you where to upload it — linking straight to your import page if you set `MOODLE_IMPORT_URL`.

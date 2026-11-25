@@ -1,0 +1,14 @@
+{
+  "name": "stacker",
+  "owner": {
+    "name": "IDEMS International"
+  },
+  "description": "STACKER, as a Claude Code plugin.",
+  "plugins": [
+    {
+      "name": "stacker",
+      "source": "./plugin/stacker",
+      "description": "STACK questions for Moodle, built by STACKER from an agreed plan: STACK's documentation looked up, the question written, and every step checked by STACKER's own code and the STACK engine."
+    }
+  ]
+}

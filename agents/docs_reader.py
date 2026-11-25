@@ -460,24 +460,66 @@ def _ask(backend, agent: str, message: str, parse, responses: list, tail: Option
     return None
 
 
-def _find(finder, request: str, corpus: Corpus, suggested: list, read: list, responses: list) -> list:
+# The words of each call, shared by the app's desk (below) and the conductor (agents/conductor.py), which
+# hands the same finder and reader steps to the person's own CLI.
+
+FINDER_VALUES = {"max_pages": str(MAX_PAGES)}
+
+
+def finder_message(request: str, corpus: Corpus, suggested: list, read: list) -> tuple:
+    """(message, tail) of one finder call. The index is the same for every request: after the instructions,
+    where the provider caches it (the trial of 2026-11-04 read 4,834 tokens of it a call where it came
+    after the request)."""
     parts = [f"THE REQUEST:\n{request}"]
     if suggested:
         parts.append("SUGGESTED BY THE PLANNER OR BY CODE (a hint, not an order):\n" + "\n".join(dict.fromkeys(suggested)))
     if read:
         parts.append("ALREADY READ, WITH NOTHING FOR THE REQUEST (never name them again):\n" + "\n".join(read))
+    return (f"Which {corpus.noun} does this need?\n\n" + "\n\n".join(parts),
+            f"THE INDEX ({corpus.noun}):\n{corpus.index}")
+
+
+def reader_message(request: str, label: str, part: str) -> str:
+    """The message of one reader call: the request and that one part, never the index."""
+    return f"THE REQUEST:\n{request}\n\nTHE PART ({label}):\n{part}"
+
+
+def _find(finder, request: str, corpus: Corpus, suggested: list, read: list, responses: list) -> list:
+    message, tail = finder_message(request, corpus, suggested, read)
     emit("docs_finder", "finding", f"choosing the {corpus.noun} the step needs...")
-    # The index is the same for every request: after the instructions, where the provider caches it (the
-    # trial of 2026-11-04 read 4,834 tokens of it a call where it came after the request).
-    pages = _ask(finder, "docs_finder", f"Which {corpus.noun} does this need?\n\n" + "\n\n".join(parts),
-                 lambda text: parse_pages(text, corpus, tuple(read)), responses,
-                 tail=f"THE INDEX ({corpus.noun}):\n{corpus.index}", values={"max_pages": str(MAX_PAGES)})
+    pages = _ask(finder, "docs_finder", message, lambda text: parse_pages(text, corpus, tuple(read)), responses,
+                 tail=tail, values=FINDER_VALUES)
     return pages or []
 
 
 def _read_part(reader, request: str, label: str, part: str, responses: list) -> list:
-    message = f"THE REQUEST:\n{request}\n\nTHE PART ({label}):\n{part}"
-    return _ask(reader, "docs_reader", message, lambda text: parse_quotes(text, part), responses) or []
+    return _ask(reader, "docs_reader", reader_message(request, label, part),
+                lambda text: parse_quotes(text, part), responses) or []
+
+
+def assemble(found: list, corpus: Corpus) -> list:
+    """
+    The passages kept from the readers' quotes, [(label, quote)], each quote already widened. A passage
+    whose every line was quoted already goes (the trial of 2026-11-04: CASText's line on the input tags
+    came twice, from two readers). A cheat-sheet's passage is checked against all the lines kept before
+    it. An example's whole unit is checked only against each earlier passage of the same example, one at a
+    time (review of 2026-11-05): a unit is made of lines every example has (`PRT prt1:`, `NODE 0:`,
+    `SANS: ans1`, `TEST: CasEqual`), and checked against all the others together, a node from one example
+    went because two nodes of another held its lines between them. Two quotes widened to the same unit
+    still come once. `found`: [(page, label, quote)] in the parts' order.
+    """
+    seen, kept_units, blocks = set(), [], []   # kept_units: (example, its lines) of each unit kept
+    for page, label, quote in found:
+        lines = {_flat(line) for line in quote.splitlines() if _flat(line)}
+        if page in corpus.units:
+            if any(page == earlier and lines <= held for earlier, held in kept_units):
+                continue
+            kept_units.append((page, lines))
+        elif lines <= seen:
+            continue
+        seen |= lines
+        blocks.append((label, quote))
+    return blocks
 
 
 def consult(request: str, finder, reader, suggested: Optional[list] = None, sheets: Optional[dict] = None,
@@ -506,26 +548,9 @@ def consult(request: str, finder, reader, suggested: Optional[list] = None, shee
             found = [(page, label, corpus.widen(page, quote, text) if corpus.widen else quote)
                      for (page, label, text), future in zip(jobs, futures) for quote in future.result()]
         if found:
-            # A passage whose every line was quoted already goes (the trial of 2026-11-04: CASText's line on
-            # the input tags came twice, from two readers). A cheat-sheet's passage is checked against all
-            # the lines kept before it. An example's whole unit is checked only against each earlier
-            # passage of the same example, one at a time (review of 2026-11-05): a unit is made of lines
-            # every example has (`PRT prt1:`, `NODE 0:`, `SANS: ans1`, `TEST: CasEqual`), and checked
-            # against all the others together, a node from one example went because two nodes of another
-            # held its lines between them. Two quotes widened to the same unit still come once.
-            seen, kept_units, blocks = set(), [], []   # kept_units: (example, its lines) of each unit kept
-            for page, label, quote in found:
-                lines = {_flat(line) for line in quote.splitlines() if _flat(line)}
-                if page in corpus.units:
-                    if any(page == earlier and lines <= held for earlier, held in kept_units):
-                        continue
-                    kept_units.append((page, lines))
-                elif lines <= seen:
-                    continue
-                seen |= lines
-                blocks.append(f"=== {label} ===\n{quote}")
-                result.blocks.append((label, quote))
-            result.text, result.quotes = "\n\n".join(blocks), len(blocks)
+            result.blocks = assemble(found, corpus)
+            result.text = "\n\n".join(f"=== {label} ===\n{quote}" for label, quote in result.blocks)
+            result.quotes = len(result.blocks)
             break
         read += pages
     emit("docs_reader", "done", f"{result.quotes} passage(s) quoted from {len(result.pages)} page(s)")
@@ -605,16 +630,29 @@ class ReferenceDesk:
             return ""
         found = consult(request, self.finder, self.reader, suggested=[*self.suggested, *hints], corpus=corpus,
                         rounds=rounds)
-        docs = [f"=== {label} ===\n{quote}" for label, quote in found.blocks if self.docs and label in self.docs.known]
-        examples = [f"=== {label} ===\n{quote}" for label, quote in found.blocks
-                    if not (self.docs and label in self.docs.known)]
-        text = "\n\n".join(f"{heading}\n" + "\n\n".join(blocks)
-                            for heading, blocks in ((QUOTED, docs), (QUOTED_EXAMPLES, examples)) if blocks)
+        text = self.shelved(found.blocks)
         with self._lock:
             self.responses += found.responses
             self.pages += [page for page in found.pages if page not in self.pages]
             self._asked[key] = text
         return text
+
+    def shelved(self, blocks: list) -> str:
+        """The kept passages [(label, quote)] under each shelf's heading; "" when there are none."""
+        docs = [f"=== {label} ===\n{quote}" for label, quote in blocks if self.docs and label in self.docs.known]
+        examples = [f"=== {label} ===\n{quote}" for label, quote in blocks
+                    if not (self.docs and label in self.docs.known)]
+        return "\n\n".join(f"{heading}\n" + "\n\n".join(shelf)
+                             for heading, shelf in ((QUOTED, docs), (QUOTED_EXAMPLES, examples)) if shelf)
+
+    def job_request(self, job: str) -> tuple:
+        """(request, search) of the lookup for `job`, as for_job asks it."""
+        return f"THE PLAN:\n{self.plan}\n\nTHE STEP: {job}", self._about()
+
+    def failure_request(self, job: str, failure: str) -> tuple:
+        """(request, search) of the lookup for what went wrong in `job`, as for_failure asks it."""
+        return (f"THE PLAN:\n{self.plan}\n\nTHE STEP: {job}\n\nWHAT WENT WRONG:\n{failure}",
+                f"{self._about()}\n{failure}")
 
     # `code` in each: the Maxima written so far, which the examples' shortlist also ranks by ("" for none).
     # The shortlist searches by what the question is about (plan_goal), plus what went wrong or what the
@@ -624,12 +662,13 @@ class ReferenceDesk:
 
     def for_job(self, job: str, code: str = "") -> str:
         """The quoted lines for `job` (the whole question, or what one author writes), headed; "" when none."""
-        return self._read(f"THE PLAN:\n{self.plan}\n\nTHE STEP: {job}", code=code, search=self._about())
+        request, search = self.job_request(job)
+        return self._read(request, code=code, search=search)
 
     def for_failure(self, job: str, failure: str, hints: tuple = (), code: str = "") -> str:
         """The quoted lines for what went wrong in `job`, headed; "" when there are none."""
-        return self._read(f"THE PLAN:\n{self.plan}\n\nTHE STEP: {job}\n\nWHAT WENT WRONG:\n{failure}", tuple(hints),
-                          code=code, search=f"{self._about()}\n{failure}")
+        request, search = self.failure_request(job, failure)
+        return self._read(request, tuple(hints), code=code, search=search)
 
     def answer(self, question: str, code: str = "") -> str:
         """An author's question answered in quoted lines, or a plain word that the desk has nothing."""

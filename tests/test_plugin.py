@@ -1,0 +1,58 @@
+"""
+STACKER's Claude Code plugin (plugin/stacker/, made by tools/build_plugin.py, 2026-11-25): the files in the
+repo are what the generator makes; every step the conductor hands out has its subagent, whose tools the
+server has; the launcher finds STACKER in place, or by STACKER_HOME once copied. No model, no key.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+from agents import conductor, mcp_server
+from tools import build_plugin
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PLUGIN = os.path.join(ROOT, "plugin", "stacker")
+
+
+def test_the_plugin_in_the_repo_is_what_the_generator_makes():
+    assert build_plugin.differences() == [], "run python tools/build_plugin.py"
+
+
+def test_every_step_has_its_subagent_and_every_subagent_tool_is_the_server_s():
+    names = {f"stacker:{name}" for name, *_rest in build_plugin.SUBAGENTS}
+    assert set(conductor.SUBAGENTS.values()) == names
+    served = {tool["name"] for tool in mcp_server.TOOLS}
+    for _name, _agent, _what, tools, _parts in build_plugin.SUBAGENTS:
+        assert set(tools) <= served
+    text = build_plugin.files()[os.path.join("plugin", "stacker", "agents", "author.md")]
+    assert "tools: mcp__plugin_stacker_stacker__next_step, " in text and "model: sonnet" in text
+
+
+def test_the_marketplace_offers_the_plugin_by_its_own_name():
+    files = build_plugin.files()
+    market = json.loads(files[os.path.join(".claude-plugin", "marketplace.json")])
+    plugin = json.loads(files[os.path.join("plugin", "stacker", ".claude-plugin", "plugin.json")])
+    assert market["plugins"][0]["name"] == plugin["name"] == "stacker"
+    assert os.path.isdir(os.path.join(ROOT, market["plugins"][0]["source"]))
+
+
+def _initialize(server, cwd, env):
+    message = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}) + "\n"
+    return subprocess.run([sys.executable, server], cwd=cwd, input=message, capture_output=True, text=True,
+                          env={**os.environ, **env}, timeout=120)
+
+
+def test_the_launcher_finds_stacker_in_place_or_by_stacker_home(tmp_path):
+    run = _initialize(os.path.join(PLUGIN, "server.py"), tmp_path, {"CLAUDE_PROJECT_DIR": str(tmp_path)})
+    assert json.loads(run.stdout)["result"]["serverInfo"]["name"] == "stacker"
+
+    # Installed from a git address, the plugin folder is copied alone (Claude Code's plugin docs).
+    copy = tmp_path / "cache" / "stacker"
+    shutil.copytree(PLUGIN, copy)
+    run = _initialize(str(copy / "server.py"), tmp_path, {"STACKER_HOME": ""})
+    assert run.returncode == 1 and "set STACKER_HOME" in run.stderr
+    run = _initialize(str(copy / "server.py"), tmp_path, {"STACKER_HOME": ROOT})
+    assert json.loads(run.stdout)["result"]["serverInfo"]["name"] == "stacker"

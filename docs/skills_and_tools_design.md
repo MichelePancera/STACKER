@@ -1,6 +1,22 @@
 # STACKER as skills and tools: a design note
 
-Draft for Michele to comment on, 2026-11-24.
+Draft for Michele to comment on, 2026-11-24. Michele, 2026-11-25: the aim is STACKER usable with a Claude
+subscription, through skills, from a CLI or another way; "prendi pure tu le decisioni, basta che tu me le
+faccia sapere", the licence left for later. The decisions are in section 7.
+
+**Built on 2026-11-25 (afternoon):** the plugin (step 5) and the reference desk as steps.
+- `plugin/stacker/` and `.claude-plugin/marketplace.json`, made by `tools/build_plugin.py` (test
+  `tests/test_plugin.py`; `claude plugin validate` passes): the MCP server started by a launcher that
+  finds STACKER in place or by `STACKER_HOME`; the skills `build-question` and `check-question`; the
+  subagents `stacker:docs-finder`, `stacker:docs-reader`, `stacker:author`, each with its model and effort
+  from its own `agent.json`. Install: `/plugin marketplace add <clone>`, `/plugin install stacker@stacker`.
+- The conductor runs ours as the app does: the desk's finder, its readers (one subagent per part, at
+  once), the Author; after a round STACK failed, the desk again for the failure. Each subagent fetches its
+  own step (`next_step` with `full`) and hands it back (`submit`), so the step's text never passes
+  through the main conversation; the main model reads a few lines saying what to start.
+- Found on the way, in the app: with the docs reader on, the desk's quotes for a failure never reached the
+  Author (`sheets_not_in` dropped them); fixed (`new_reference`), with its test.
+- Not tried with a model yet (it uses the person's subscription): Claude asks first.
 
 **Built so far** (the night of 2026-11-24, while Michele slept, at his "fai tu da solo il più possibile"):
 steps 1 and 2 of section 8, the code tools only, in `agents/mcp_server.py` (tests in
@@ -152,6 +168,23 @@ His checks also become MCP tools. Each tool runs his script as a separate progra
 
 ## 7. Risks and open questions for Michele
 
+**Decided (Claude, at Michele's word, 2026-11-25; each open to his change):**
+1. *Who approves:* `merge` and `finalize_plan` will be set to "ask" in the CLI's permissions, so the
+   person's own click is the approval.
+2. *App-only lines in the Planner's prompt:* filled from a placeholder per mode; in the CLI only those
+   with a meaning there.
+3. *Claude Code first*, the other CLIs after.
+4. *The adversarial student* is the same model family in the CLI, with a note in the review.
+5. *Cost:* tokens measured, aiming near ours.
+6. *A live comparison* on the subscription once the pack is whole; Claude asks before running it.
+7. *The app onto the conductor* once the conductor is whole; until then they share the checks.
+8. *Licence:* left for later (Michele).
+9. *The reference desk is in the CLI too* (Michele: it should be): its first two moments are steps; its
+   third, the Author's own question (`ask_docs`), stays `read_reference_file` there, since a subagent
+   can't wait for another step.
+- Not in the note before: each subagent fetches and hands back its own step (the main conversation
+  would carry the Author's 17k characters twice), and the plugin is generated from `definitions/`.
+
 - **Who approves?** In the app only a button approves. In mode 2 the model reports the teacher's "yes", and our code cannot check it. One way: set `merge` (and perhaps `finalize_plan`) to "ask" in the CLI's permissions, so the person's own click is the approval. Is that enough?
 - **Prompt as a tool result.** Our prompts were tuned as system prompts. Under Claude Code's own system prompt they may be followed less well. We should measure before we promise the same quality.
 - **App-only lines in the Planner's prompt.** It names tools that exist only in the app: `show_page` and `read_app_docs` (`3_talk.md:17`, `:19`), `remember_rule`, `edit_instructions` and `report_problem` (`5_remembering_and_reporting.md:5`, `:10`, `:16`). Do we give mode 2 those tools, fill those lines from a placeholder per mode, or leave them?
@@ -169,7 +202,7 @@ Each step has its test; all run with no API key, as `tests/` must.
 2. **Done, but `tidy` (2026-11-24 night).** **The other code tools:** `local_checks` (after making `_check_locally`, `authoring_loop.py:435`, a public function used by both), `observe_qtests`, `display_check`, `tidy`, `preview`. Test: one per tool, with fake clients; the existing build tests unchanged.
 3. **Done (2026-11-25), scripted.** **Useful already:** a teacher in Claude Code can check any question by hand. Test: a short scripted session, by hand, once.
 4. **Done (2026-11-25), not tried with a model yet.** **The conductor, Author step only**, starting from a plan file. `next_step`, `submit`, the state file, retries and stops. Test: scripted submits (unreadable, then failing, then passing) reach "retry", then "next"; the same error twice reaches "stop"; a stale ticket is refused.
-5. **The skill pack generator.** Test: the pack in the repo equals what the script makes; every agent in `standard` has its subagent file.
+5. **Done (2026-11-25), as a Claude Code plugin.** **The skill pack generator.** Test: the pack in the repo equals what the script makes; every agent in `standard` has its subagent file.
 6. **The students as subagents**, with only the student tools. Test: their tool list holds no file tool; a finding is replayed by code.
 7. **The Planner and review steps, and the bank tools** (`save_draft`, `open_pr`, `merge`), with `merge` refused before every finding has a verdict. Test: an APPROVE with an unjudged finding is refused; a saved draft is import-safe.
 8. **A live comparison** on the four held-out questions of today's log (B67, B74, B75, B76): mode 1 against mode 2, same model. Billed: only with Michele's go-ahead.
