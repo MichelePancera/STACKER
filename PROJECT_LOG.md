@@ -22,6 +22,25 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-25 (evening) — The plugin's first real run on a subscription, skills as folders, and the students' lost words
+
+**Why.** Michele, on making STACKER usable on a subscription through skills: "Sì, fai pure. Continua", the go-ahead for a first real run; and he asked how others could add and change the skills.
+
+**Skills as folders.** The two skills were Python strings inside `tools/build_plugin.py`: to change one meant editing code, to add one meant changing the generator. Now each is a folder, `definitions/skills/<name>/` (`SKILL.md` and anything beside it), copied into `plugin/stacker/` as it is. A new folder is a new skill; a change for everyone is a pull request on Forgejo; a skill removed there is removed from the plugin, and `tests/test_plugin.py` fails until the generator has run. *Other options considered:* a separate repo for the skills, which would have to be kept in step with the server they call; or editing `plugin/stacker/skills/` by hand, which would leave the generated and hand-made parts of one folder mixed.
+
+**The run.** `claude -p` in an empty folder of the session scratchpad, with the plugin loaded for that session only (`--plugin-dir plugin/stacker`, so Michele's settings are unchanged), the main model Sonnet, no API key in the environment, the local STACK-API. The plan: B74's, two 3x3 matrices, A+B and A−B, the two mistakes named.
+- **The skill and every subagent started from the MCP tools alone,** the question the design note left open: the finder (Haiku) named 5 pages, five readers (Haiku) ran at once and kept 19 passages, the Author (Sonnet) wrote the fields, the two students (Sonnet) tried the question blind.
+- **The Author's round:** the build's own check refused its first reply before STACK (3 red blocks a wrong A−B would show at once; `QUIET` asked), the Author's edit passed in round 1 of 3, and the question was written import-safe.
+- **The students found a real point:** unevaluated sums (`-2-9`, `3+2`, ...) get full marks although the question says "Calculate". The main model reported it and recommended asking for computed entries, without changing anything.
+- **Measured:** 109 s, 9 turns of the main conversation; at API prices $0.72 (Sonnet $0.71, Haiku $0.01), paid by the subscription.
+
+**Two defects found, fixed in code, each with its test.**
+- *The students' words were lost.* Their step said "the `findings` list that report_findings takes", but in the CLI no student sees that tool's schema: in the app the schema holds it to the form. One wrote `problem` where the review reads `why_wrong`, the other plain sentences; the code took the first with its words empty and dropped the second without a word. Now the step spells out the fields from the schema itself, so the two can't drift, and a report in another shape is refused with the reason every time, as the tool would be.
+- *The end of the run named `judge_findings`,* a tool only the app has; the main model looked for it, didn't find it, and said so. `findings_text` now takes how a verdict is given, and the CLI leaves the tool out until the review is a step.
+
+**Cost.** The run, $0.72 at API prices, on Michele's subscription; everything else $0 (code and the local engine).
+
+
 ## 2026-11-25 (afternoon) — STACKER as a Claude Code plugin, with the reference desk as steps
 
 **Why.** Michele: the aim of this part is STACKER usable with a Claude subscription, through skills, from a CLI or another way; "prendi pure tu le decisioni, basta che tu me le faccia sapere"; the licence waits. On the design note's point 9 he found it strange that the CLI's Author would have no Retriever or reference desk: it should have what the app's has.

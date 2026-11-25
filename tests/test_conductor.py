@@ -366,3 +366,24 @@ def test_the_student_tools_are_only_for_the_students_step(engine):
     run = conductor.start(PLAN)["run"]
     with pytest.raises(conductor.ConductorError, match="aren't trying"):
         conductor.student_tool(run, "breaker", "show_question", {})
+
+
+
+def test_a_student_is_told_how_a_finding_is_written_and_a_report_in_another_shape_is_refused(students):
+    # Live run of 2026-11-25: one student wrote `problem` for why_wrong, the other plain sentences; both lost.
+    run, factory = students
+    step = conductor.next_step(run, student="student")
+    assert "`why_wrong` (string" in step.text and "`about` (marking|feedback|display" in step.text
+    _tool(run, "student", "show_question", {}, factory)
+    _tool(run, "student", "submit_answers", {"tries": [{"answers": {"ans1": "3*x", "ans2": "2"}}]}, factory)
+    said = conductor.submit(run, step.ticket, json.dumps(["Sums get full marks"]), factory, student="student")
+    assert said.verdict == "retry" and "finding 1 is not an object" in said.text
+    wrong = {"answers": {"ans1": "3*x", "ans2": "2"}, "problem": "half marks"}
+    said = conductor.submit(run, step.ticket, json.dumps({"findings": [wrong]}), factory, student="student")
+    assert said.verdict == "retry" and "has no about, what_happened, why_wrong" in said.text
+    right = {"about": "marking", "answers": {"ans1": "3*x", "ans2": "2"}, "what_happened": "0.5",
+             "why_wrong": "half marks"}
+    said = conductor.submit(run, step.ticket, json.dumps({"findings": [right]}), factory, student="student")
+    assert said.verdict == "received"
+    said = conductor.submit(run, step.ticket, "[]", factory, student="breaker")
+    assert "Says: half marks" in said.text and "judge_findings" not in said.text

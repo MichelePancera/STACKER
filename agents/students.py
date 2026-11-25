@@ -375,12 +375,14 @@ def run_students(xml: str, client, backends: dict) -> tuple:
     return findings, responses, silent
 
 
-def findings_text(findings: list, replays: Optional[list] = None, silent: Optional[list] = None) -> str:
-    """The review summary's section on the students, "" when there is nothing to say."""
+def findings_text(findings: list, replays: Optional[list] = None, silent: Optional[list] = None,
+                  verdicts_with: str = " with judge_findings") -> str:
+    """The review summary's section on the students, "" when there is nothing to say. `verdicts_with`: how a
+    verdict is given, "" where judge_findings isn't a tool (the CLI, agents/conductor.py)."""
     lines = []
     if findings:
-        lines.append("What the students found (they saw only what a student sees). Give each a verdict "
-                     "with judge_findings:")
+        lines.append("What the students found (they saw only what a student sees). Give each a verdict"
+                     f"{verdicts_with}:")
         lines.extend(finding.describe() for finding in findings)
     if silent:
         if lines:

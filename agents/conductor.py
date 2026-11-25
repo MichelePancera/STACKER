@@ -96,8 +96,41 @@ _BRIEF_ONE = ("Start the subagent `{agent}` with the message \"run {run}\". It f
               "full=true) and hands it back (submit) itself; then call next_step again. Without subagents: call "
               "next_step with full=true and do the step yourself.")
 _STUDENT_HAND_BACK = ("Try the question with `show_question`, `check_answer` and `submit_answers` (this run and your "
-                      "name as `student` in each). End with `submit`: this run, this ticket, your name as `student`, "
-                      "and as `result` your findings as JSON, the `findings` list that report_findings takes.")
+                      "name as `student` in each). End with `submit` where your instructions say report_findings: "
+                      "this run, this ticket, your name as `student`, and as `result` your findings as a JSON "
+                      "list ([] when nothing is wrong), {format}")
+
+
+def _report_format() -> str:
+    """How a finding is written, from report_findings' own schema (agents/students.py): in the app the tool
+    holds the student to it; here a subagent only reads it (live run of 2026-11-25: without it one student
+    wrote `problem` for why_wrong, the other plain sentences, and both were lost)."""
+    from agents.students import REPORT_FINDINGS_TOOL
+    item = REPORT_FINDINGS_TOOL["input_schema"]["properties"]["findings"]["items"]
+    fields = []
+    for name, spec in item["properties"].items():
+        kind = "|".join(spec["enum"]) if "enum" in spec else spec["type"]
+        fields.append(f"`{name}` ({kind}{': ' + spec['description'] if spec.get('description') else ''})")
+    return ("each finding an object with " + "; ".join(fields) + ". Required: " +
+            ", ".join(f"`{name}`" for name in item["required"]) + ".")
+
+
+def _report_shape_problems(findings: list) -> list:
+    """The findings not written as report_findings takes them, as "finding N: why"."""
+    from agents.students import ABOUT, REPORT_FINDINGS_TOOL, _decoded
+    required = REPORT_FINDINGS_TOOL["input_schema"]["properties"]["findings"]["items"]["required"]
+    problems = []
+    for number, entry in enumerate(findings, start=1):
+        entry = _decoded(entry)
+        if not isinstance(entry, dict):
+            problems.append(f"finding {number} is not an object")
+            continue
+        missing = [name for name in required if not str(entry.get(name) or "").strip()]
+        if missing:
+            problems.append(f"finding {number} has no {', '.join(missing)}")
+        elif str(entry["about"]).strip().lower() not in ABOUT:
+            problems.append(f"finding {number}'s about is not one of {', '.join(ABOUT)}")
+    return problems
 _BRIEF_STUDENTS = ("Start one subagent per student, all at once, each with the message \"run {run}, student NAME\" "
                    "for NAME in: {names}, as `stacker:NAME`. Each tries the question blind and hands back its own "
                    "findings; when all have, call next_step again. Without subagents: call next_step with "
@@ -651,7 +684,8 @@ def _student_step(state: dict, student: str) -> str:
     # Its variants are its deployed seeds: counted from the file, with no engine and nothing kept.
     with open(state["result_path"], encoding="utf-8") as f:
         question = BlindQuestion(f.read(), None)
-    return (f"{_RUN_AS.format(agent=SUBAGENTS[student], role=student)}\n{_STUDENT_HAND_BACK}\n\n"
+    return (f"{_RUN_AS.format(agent=SUBAGENTS[student], role=student)}\n"
+            f"{_STUDENT_HAND_BACK.format(format=_report_format())}\n\n"
             f"=== YOUR INSTRUCTIONS ===\n{agent_prompt(student)}\n\n"
             f"=== THE MESSAGE ===\n{START_LOOK_FIRST.format(variants=question.variants)}")
 
@@ -698,6 +732,10 @@ def _submit_student(state: dict, result: str, student: str, client_factory) -> A
     if not isinstance(findings, list) and _as_list(findings) == [] and (result or "").strip() not in ("", "[]"):
         return Answer("retry", "The result isn't the findings as JSON: a list of findings (or an object with "
                                "`findings`), an empty list when nothing is wrong.")
+    shape = _report_shape_problems(findings)
+    if shape:
+        # Every time, as the app's tool schema would: nothing is recorded in a form the review can't read.
+        return Answer("retry", "Not recorded: " + "; ".join(shape) + ". Write " + _report_format() + " Then submit again.")
     tries = [(name, tool_input, "") for name, tool_input in trial["tries"].get(student, [])]
     client = (client_factory or _client)()
     question = _blind(state, student, client)
@@ -716,7 +754,8 @@ def _submit_student(state: dict, result: str, student: str, client_factory) -> A
     for index, finding in enumerate(numbered, start=1):
         finding.number = f"F{index}"
     state["findings"] = [vars(f) for f in numbered]
-    state["findings_text"] = findings_text(numbered) or "The students found nothing wrong."
+    # No judge_findings here: the review isn't a step of the CLI yet (_done_text says what to do instead).
+    state["findings_text"] = findings_text(numbered, verdicts_with="") or "The students found nothing wrong."
     for name in trial["students"]:
         _BLIND.pop((state["run"], name), None)
     state["step"] = DONE
