@@ -22,6 +22,35 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-25 (late night) — The chat keeps its room, and a question opens at its top
+
+**Why.** Michele, after Santiago's #60-62 were closed: besides #62's blank space, the chat was "completely filled" by the question tests that didn't work out, which "should be either minimizable or separate"; and a question's preview, opened after another (or the same one again), started below the question, so he had to scroll up to its start.
+
+**The chat.** Two things filled it, both now held in.
+- *The review's cards* (answers to confirm, the students' findings), pinned under the transcript, could take 55% of the panel, and the transcript gave way down to 48 px. Now **Hide** folds them under one line that still counts them ("Answers to confirm (3 left) · What the students found (1 without a verdict)", **Show**), per review and the same in every panel that draws it; and while they are open the transcript keeps a quarter of the panel. Add to bank's reason still says what waits, so nothing is lost by folding. *Other options considered:* moving the cards out of the chat onto the AI author's page (the "separate" road): the chat's own window would then have no way to answer them, and the 2026-11-09 fix put See the draft there for the same reason; folding by default: the person would not see that answers wait.
+- *STACK's words on a failed step* were printed whole, and since `8f5cb3c` checks every deployed variant they are many lines a round. Now three lines and **Show all**.
+
+**The preview at its top.** The router keeps the window's scroll when the address changes, and nothing reset it: a page opened from a list scrolled down opened as far down (`shell/scrollReset.ts`). A new page (another path, by a link or an agent's move) now starts at its top; Back and Forward leave it to the browser, which returns to where you were; a change of the query alone keeps its place. In the preview's own window, another question starts at its top too. The chat box's cursor (#61) is now given back without scrolling the page (`preventScroll`), so an agent's move to another page can't pull it down to the box.
+
+**Tests.** The browser test: the transcript keeps at least a quarter of the panel beside the review, Hide and Show, the line that counts; three questions opened from a scrolled list, each after reading down the last, the same one twice, each at its top. Not reached: the stand-in's build never fails STACK's check, so **Show all** on a long quote has no browser check.
+
+**Cost.** $0: code only, no model called.
+
+## 2026-11-25 (night) — Edit by hand at the review, and the editor waits for the AI on its draft (#63)
+
+**Why.** Michele: after the AI author's first draft, back with the Planner, he wanted to edit the draft himself and tell the Planner, and saw no Edit button there. Then "you can already do your suggestions" for the problem found on the way.
+
+**The button** (`098cc36`). The review's states (`review`, `review_clear`, `review_fix` in `next/conversation.json`) now offer **Edit by hand** in the page's head, as `planning_your_turn` already did. Nothing else was missing: a save while the Planner waits for you is allowed, and its review loop re-reads the branch before each message, so the Planner gets a BRANCH UPDATE (what changed, as a diff) ahead of the person's words. The chat's review card had the link already, last and quiet after "Discard this draft", which is why it went unseen. Not offered while the Planner is still reviewing (`review_reading*`). *Other option:* a "Save and tell the Planner" button in the editor, as the old dev UI had; not needed, since the next chat message carries the change anyway, and it would be a second road to the same place.
+
+**The problem found on the way (#63).** `save_blocked` (save only while the pipeline waits) checks the sitting the save comes through. The web editor always saves through its own idle sitting, so the check never fired: a hand save could land while the AI author built or the Planner took its turn on that branch, and the editor's Add to bank could merge a draft behind a waiting Planner, whose closing commit would then land on a merged draft.
+- **The server** asks the conversation on the draft instead (`run_host.hand_edit_refused`, from the live sittings the host already lists, the same lookup that stops a second Planner): one working, the save and the add are refused ("The AI is working on this draft right now…"); one waiting for you, the save goes through and the add is refused ("…add it to your bank from its review"), as the drafts list's Add to bank already refused.
+- **The editor** says so before the click: `GET /drafts/at-work` every 3 s while it is open on a draft (memory only, no git or GitHub call; `work/draftAtWork.ts`), Save draft or Add to bank off with the reason beside it, and **Open its conversation**.
+- *Accepted:* the check and the commit aren't one step; a turn starting in that same second is caught by the Planner's next re-read, the race `save_blocked` already accepts. *Other options considered:* ending the Planner's conversation as part of the editor's Add (a quiet side effect, worse than saying so); a lock on the branch shared by the pipeline and the editor (the right shape when the run host leaves this process, more than this needs today).
+
+**Tests.** `tests/test_page_registry.py`: the review states offer Edit by hand, the working ones don't. `tests/test_webapp_editor.py`: the rule alone, and the whole road on the stand-in with a conversation on the draft, working then waiting then gone.
+
+**Cost.** $0: code only, no model called.
+
 ## 2026-11-25 (evening) — The plugin's first real run on a subscription, skills as folders, and the students' lost words
 
 **Why.** Michele, on making STACKER usable on a subscription through skills: "Sì, fai pure. Continua", the go-ahead for a first real run; and he asked how others could add and change the skills.

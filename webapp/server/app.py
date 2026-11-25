@@ -123,7 +123,8 @@ from webapp.server.requests_routes import requests_routes
 from webapp.server.settings import AGENT_ROLES
 from webapp.server.preview import (READY_AT_ONCE, PreviewStore, StackApiUpstream, WidgetPages, from_this_machine, make_ready,
                                    open_for_preview, preview_routes, stack_is_local, stackjs_routes)
-from webapp.server.run_host import ENDED_STATES, CommandRefused, InProcessRunHost, RunHost, conversation_state
+from webapp.server.run_host import (ENDED_STATES, CommandRefused, InProcessRunHost, RunHost, conversation_state,
+                                    hand_edit_refused)
 from webapp.server.batch_routes import RunHostPlanners, batch_routes, notice_batches_after_a_restart
 
 # The plain dev server's conversations (create_app's conversations_dir): under
@@ -1358,6 +1359,10 @@ def create_app(
         except SaveError as exc:
             raise HTTPException(422, str(exc)) from exc
         target = _save_target(options, editor["base_xml"], body.choice, new_file=bool(record.get("new_question")))
+        # The conversation on this draft, not the editor's own idle sitting (issue #63).
+        refused = hand_edit_refused(request.app.state.host.list(allowed.workspace.id), target.branch_name, but=sitting_id)
+        if refused:
+            raise HTTPException(409, refused)
         try:
             session = commit_hand_edit(sitting.run, record, target, from_record, path, xml,
                                        editor["base_fields_text"], new_fields_text, log=False)
@@ -1411,6 +1416,11 @@ def create_app(
         except SaveError as exc:
             raise HTTPException(422, str(exc)) from exc
         target = _save_target(options, editor["base_xml"], body.choice, new_file=bool(record.get("new_question")))
+        # No Add to bank behind the back of a conversation on this draft (issue #63).
+        refused = hand_edit_refused(request.app.state.host.list(allowed.workspace.id), target.branch_name,
+                                    but=sitting_id, adding=True)
+        if refused:
+            raise HTTPException(409, refused)
         # An older version opened and added as it is, into the bank itself: it becomes the current
         # version again (the walk round of 2026-10-30: the editor said "no change from the bank's
         # version" and couldn't put it back). The person said yes to replacing the current one in

@@ -56,6 +56,7 @@ import { useSitting } from "../sitting";
 import { useScreen } from "../chat/useChat";
 import { AddToBank, offersAnyway } from "../work/AddToBank";
 import { draftConfirm, findDraft } from "../work/todo";
+import { addWaits, saveWaits, useDraftAtWork } from "../work/draftAtWork";
 import { personName, useDrafts } from "../work/workData";
 import { APP_NAME } from "../shell/appName";
 
@@ -134,6 +135,10 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const intoDraft = onDraft || (blank && !!search.get("draft"));
   const draftItem = intoDraft ? findDraft(drafts.data?.drafts ?? [], path, opened?.draft ? opened.ref_label : null) : null;
   const confirm = draftItem ? draftConfirm(draftItem, drafts.data?.me ?? "") : { closes: [], others: [] };
+  // The conversation on this draft, if any (issue #63): while it works, Save draft waits; while it
+  // is on the draft at all, Add to bank waits (add from its review). The server refuses the same way.
+  const atWork = useDraftAtWork(bank, draftItem?.branch, sitting.id);
+  const saveWait = saveWaits(atWork);
   const arrived = (location.state as Arrived | null)?.added;
   const [justAdded, setJustAdded] = useState(typeof arrived === "number");
   const [addedNumber, setAddedNumber] = useState(arrived ?? 0);
@@ -422,6 +427,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   // Why Add to bank is off, said beside it (the server refuses these too).
   const addReason = busy === "save" ? "Saving the draft…"
     : busy === "add" ? "Adding…"
+      : addWaits(atWork) ? addWaits(atWork)
       : buildFails ? "Fix what doesn't build first"
         : !written ? "Write the question text first"
           : checkFailed ? "Fix what STACK's check found first"
@@ -519,7 +525,9 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             {previewPlace === "hidden" ? <Button size="sm" icon="eye" onClick={() => setPreviewHidden(false)}>Show preview</Button> : null}
             {previewPlace === "window" ? <Button size="sm" icon="eye" onClick={() => keptWindows?.bringBack(PREVIEW_ID)}>Bring the preview back</Button> : null}
             <Button size="sm" loading={checkNow?.running} loadingLabel="Checking…" onClick={runCheck} disabled={buildFails}>Check with STACK</Button>
-            <Button size="sm" loading={busy === "save"} loadingLabel="Saving…" disabled={!dirty} onClick={() => save()}>Save draft</Button>
+            <Button size="sm" loading={busy === "save"} loadingLabel="Saving…" disabled={!dirty || !!saveWait}
+              reason={dirty ? saveWait : undefined} onClick={() => save()}>Save draft</Button>
+            {atWork.sitting ? <Button kind="quiet" size="sm" to={hrefFor("conversation", { bank, sitting: atWork.sitting })}>Open its conversation</Button> : null}
           </div>
           {ended ? null : steps}
         </div>

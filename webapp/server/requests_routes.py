@@ -22,6 +22,7 @@ from pydantic import BaseModel
 from agents import bank_requests, new_question, own_tests, question_bank, work
 from agents.question_banks import resolve_bank
 from webapp.server.conversations import check_room_for_new_sitting, joined_by, joining_conversation
+from webapp.server.run_host import WAITING_FOR_USER, assistants_on
 
 # The first message a Planner hears on Carry on with the AI, when no issue says what's wanted
 # (agent-facing words: DRAFT for Michele, the UI restructure of 2026-10-30).
@@ -165,6 +166,21 @@ def requests_routes(guard: Callable, browser_for: Callable, new_question_path: C
         """Every open draft: its questions, who is on it, since when, and the requests it is for."""
         bank = resolve_bank(bank_name)
         return read(lambda: {"drafts": drafts_of(request, allowed.workspace, bank), "me": me(bank)})
+
+    @router.get("/api/banks/{bank_name}/drafts/at-work")
+    def draft_at_work(bank_name: str, branch: str, request: Request, but: str = "",
+                      allowed=Depends(guard("bank.read", "bank"))):
+        """
+        The conversation on the draft `branch`, for the editor (issue #63): its sitting (the
+        newest; None when there is none) and whether one is working now (a build round, a Planner
+        turn, stopping) rather than waiting for you. While one works the editor can't save; while
+        one is on it at all, it can't add (run_host.hand_edit_refused, which the save and add
+        routes refuse with). `but`: the editor's own sitting. Read from the sittings in memory, no
+        git or GitHub call, so the editor asks every few seconds.
+        """
+        on = assistants_on(request.app.state.host.list(allowed.workspace.id), branch, but)
+        return {"sitting": on[0]["id"] if on else None,
+                "working": any(s["state"] != WAITING_FOR_USER for s in on)}
 
     @router.get("/api/banks/{bank_name}/people")
     def people(bank_name: str, request: Request, allowed=Depends(guard("bank.read", "bank"))):

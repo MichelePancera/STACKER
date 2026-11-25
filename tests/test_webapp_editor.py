@@ -281,6 +281,75 @@ def _expand_path(client):
     return listed["Expand a square"]["path"]
 
 
+# --- a conversation on the draft, while it is edited by hand (issue #63) ------------------------
+
+
+def _sitting_state(sitting_id, state, branch):
+    """A sitting as RunHost.list gives it, only the parts the check reads."""
+    return {"id": sitting_id, "state": state, "conversation": {"question": {"branch_name": branch}}}
+
+
+def test_a_hand_edit_waits_for_a_conversation_working_on_its_draft():
+    from webapp.server.run_host import DRAFT_BUSY, DRAFT_HELD, hand_edit_refused
+    working = [_sitting_state("planner", "working", "draft/q")]
+    waiting = [_sitting_state("planner", "waiting_for_user", "draft/q")]
+    assert hand_edit_refused(working, "draft/q") == DRAFT_BUSY
+    assert hand_edit_refused(working, "draft/q", adding=True) == DRAFT_BUSY
+    assert hand_edit_refused([_sitting_state("planner", "stopping", "draft/q")], "draft/q") == DRAFT_BUSY
+    assert hand_edit_refused(waiting, "draft/q") == "", "waiting for you: the save is safe, the Planner hears of it"
+    assert hand_edit_refused(waiting, "draft/q", adding=True) == DRAFT_HELD, "add from its review"
+    # Not counted: an ended or never-started sitting, the editor's own, another draft, a save to a new branch.
+    others = [_sitting_state("a", "finished", "draft/q"), _sitting_state("b", "created", "draft/q"),
+              _sitting_state("editor", "working", "draft/q"), _sitting_state("c", "working", "draft/other")]
+    assert hand_edit_refused(others, "draft/q", but="editor", adding=True) == ""
+    assert hand_edit_refused(working, None, adding=True) == ""
+
+
+def test_on_the_standin_the_editor_waits_for_the_conversation_on_its_draft(standin, monkeypatch):
+    """Regression (issue #63): the editor's idle sitting never saw the conversation on the draft, so a
+    save landed while the AI built or the Planner took its turn, and Add to bank went in behind its back."""
+    from webapp.server.run_host import DRAFT_BUSY, DRAFT_HELD
+    client = standin.client
+    path = _expand_path(client)
+    sitting_id, seq = _open(client, path)
+    saved = client.post(f"/api/sittings/{sitting_id}/edits/save",
+                        json={"seq": seq, "sections": _text_edit(client, sitting_id, seq, "Expand", "Multiply out")}).json()
+    branch, draft_seq = saved["branch_name"], saved["seq"]
+    before = _git(["rev-parse", branch], standin.origin)
+
+    host = client.app.state.host
+    real_list, on_draft = host.list, []
+    monkeypatch.setattr(host, "list", lambda workspace_id: on_draft + real_list(workspace_id))
+    at_work = lambda: client.get("/api/banks/Stand-in bank/drafts/at-work",
+                                 params={"branch": branch, "but": sitting_id}).json()
+    assert at_work() == {"sitting": None, "working": False}
+
+    # The AI works on the draft: no save, no add, and the branch is untouched.
+    on_draft.append(_sitting_state("planner", "working", branch))
+    assert at_work() == {"sitting": "planner", "working": True}
+    again = _text_edit(client, sitting_id, draft_seq, "Multiply out", "Work out")
+    busy = client.post(f"/api/sittings/{sitting_id}/edits/save", json={"seq": draft_seq, "sections": again})
+    assert busy.status_code == 409 and busy.json()["detail"] == DRAFT_BUSY
+    assert _git(["rev-parse", branch], standin.origin) == before
+
+    # It waits for you: the save goes on the draft; Add to bank still waits for its review.
+    on_draft[0]["state"] = "waiting_for_user"
+    assert at_work() == {"sitting": "planner", "working": False}
+    resaved = client.post(f"/api/sittings/{sitting_id}/edits/save", json={"seq": draft_seq, "sections": again})
+    assert resaved.status_code == 200, resaved.text
+    new_seq = resaved.json()["seq"]
+    sections = client.get(f"/api/sittings/{sitting_id}/records/{new_seq}/fields").json()["sections"]
+    held = client.post(f"/api/sittings/{sitting_id}/edits/add", json={"seq": new_seq, "sections": sections})
+    assert held.status_code == 409 and held.json()["detail"] == DRAFT_HELD
+    assert "Work out" not in _git(["show", f"main:questions/{path}"], standin.origin)
+
+    # The conversation over: Add to bank goes through.
+    on_draft.clear()
+    added = client.post(f"/api/sittings/{sitting_id}/edits/add", json={"seq": new_seq, "sections": sections})
+    assert added.status_code == 200, added.text
+    assert "Work out" in _git(["show", f"main:questions/{path}"], standin.origin)
+
+
 def test_add_with_no_edit_never_merges_a_draft_stack_did_not_check(standin, monkeypatch):
     """Regression (the review of 2026-10-07): opened on the bank's version with no edit, "replace" put the
     draft's own, never-checked text into the bank, while STACK had only checked the bank's version."""

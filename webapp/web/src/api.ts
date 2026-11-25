@@ -819,6 +819,10 @@ export const workApi = {
     call<{ requests: RequestItem[]; me: string }>("GET", `${bankPath(bank)}/requests?state=${state}`),
   request: (bank: string, n: number) => call<RequestFull>("GET", `${bankPath(bank)}/requests/${n}`),
   drafts: (bank: string) => call<{ drafts: DraftItem[]; me: string }>("GET", `${bankPath(bank)}/drafts`),
+  /* The conversation on a draft's branch (issue #63): its sitting, and whether it is working now
+     rather than waiting for you. `but`: the editor's own sitting. */
+  draftAtWork: (bank: string, branch: string, but: string) => call<{ sitting: string | null; working: boolean }>(
+    "GET", `${bankPath(bank)}/drafts/at-work?branch=${encodeURIComponent(branch)}&but=${encodeURIComponent(but)}`),
   people: (bank: string) => call<{ people: string[]; me: string }>("GET", `${bankPath(bank)}/people`),
   questionRequests: (bank: string, path: string) =>
     call<{ requests: { number: number; title: string; state: string; url: string }[]; drafts: DraftItem[]; me: string }>(

@@ -74,6 +74,34 @@ STOPPED = "stopped"
 CRASHED = "crashed"
 ENDED_STATES = (FINISHED_STATE, STOPPED, CRASHED)
 
+# --- Who is on a draft, when it is edited by hand (issue #63) ----------------------
+# The editor saves through its own idle sitting, so its save_blocked (agents/app_service.py) never
+# sees the conversation working on the draft. These look at that conversation instead: while it
+# works (a build round, a Planner turn, stopping), a hand save could cross its commits; while it
+# waits for you, a save is safe and the Planner hears of it with your next message (BRANCH UPDATE,
+# agents/planning_session.py). The editor's Add to bank waits until no conversation is on the
+# draft at all: added behind a Planner's back, its closing commit would land on a merged draft.
+DRAFT_BUSY = ("The AI is working on this draft right now. You can save once it's your turn to reply. "
+              "Nothing was saved.")
+DRAFT_HELD = ("The Planner is still on this draft. Add it to your bank from its review, or end that "
+              "conversation first. Nothing was changed.")
+
+
+def assistants_on(states: list, branch: Optional[str], but: str = "") -> list:
+    """The sittings among `states` (RunHost.list's) started, not ended, other than `but`, whose question is on `branch`."""
+    if not branch:
+        return []
+    return [s for s in states if s["id"] != but and s["state"] not in ENDED_STATES + (CREATED,)
+            and (s["conversation"].get("question") or {}).get("branch_name") == branch]
+
+
+def hand_edit_refused(states: list, branch: Optional[str], but: str = "", adding: bool = False) -> str:
+    """Why a hand edit onto `branch` can't be saved (or, `adding`, added to the bank) now: "" when it can."""
+    on = assistants_on(states, branch, but)
+    if any(s["state"] != WAITING_FOR_USER for s in on):
+        return DRAFT_BUSY
+    return DRAFT_HELD if adding and on else ""
+
 # --- Commands, and the prompts each one answers ------------------------------------
 REPLY, CONTINUE, NAVIGATE, STOP = "reply", "continue", "navigate", "stop"
 BUILD, MARK, DECIDE = "build", "mark", "decide"
