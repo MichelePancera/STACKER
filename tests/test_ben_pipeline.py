@@ -97,6 +97,12 @@ def test_a_role_reads_the_kit_writes_only_under_project_and_runs_only_his_checks
     # His onboarding's files, and how his roles run here.
     assert (kit / "project" / "AGENTS.md").is_file() and (kit / "extensions" / "harness.md").is_file()
     assert "STACK_VERSION=2026062900" in (kit / "tools" / "stackapi" / ".env").read_text(encoding="utf-8")
+    # Onboarding done, as his /start leaves it (live trial 2026-11-25: the blank template told his planner to
+    # stop), and STACK's own rule files where his roles look for them, since there is no curl here.
+    project = (kit / "project" / "AGENTS.md").read_text(encoding="utf-8")
+    assert "<One or two sentences" not in project and "<url>" not in project and "`2026062900`" in project
+    assert ben_kit.run_tool("read_file", {"path": "agents/stack_essentials.md"}).startswith("# STACK essentials")
+    assert (kit / "agents" / "stack_question_review.md").is_file()
 
 
 def test_without_the_kit_it_says_how_to_fetch_it(tmp_path, monkeypatch):
