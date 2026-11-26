@@ -21,6 +21,7 @@ checked, so an old question is brought up to the rule part by part.
 
 import re
 
+from agents.author_fields import _TOP_LEVEL_KEYWORDS
 from agents.prt_qtest_format import parse_prt_spec, score_routes
 from agents.text_sections import iter_top_level_blocks
 
@@ -33,8 +34,15 @@ def _says_something(feedback: str) -> bool:
 
 
 def _prt_blocks(fields: str) -> dict:
+    """
+    The PRT blocks of the fields, each ending where the next top-level block starts. Splitting at PRT
+    headers alone (until 2026-11-26) gave the last PRT everything after it, the test cases included, so it
+    never read and was skipped without a word: in the Author's usual order (PRTs, then QTESTs) the last
+    PRT was never checked (found writing tests/test_pipeline_steps.py, issue #66).
+    """
     try:
-        return {label: body for label, body in iter_top_level_blocks(fields or "", {"PRT"})}
+        return {label: body for label, body in iter_top_level_blocks(fields or "", _TOP_LEVEL_KEYWORDS)
+                if label.split()[0] == "PRT"}
     except ValueError:
         return {}
 

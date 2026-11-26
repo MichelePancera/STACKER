@@ -115,3 +115,9 @@ def test_a_feedback_variable_built_from_the_answer_is_the_answer():
     assert form_only_mark_problems(_fields(prt)) == []
 
 
+
+
+def test_a_prt_followed_by_test_cases_is_still_checked():
+    """Regression (2026-11-26, issue #66): the last PRT took in the QTESTs after it, didn't read, and was skipped."""
+    with_tests = _fields(_ALGMAP_2_5) + "\nQTEST 1:\nDESCRIPTION: A wrong fraction in lowest terms\nINPUT ans1: 123/127\n"
+    assert form_only_mark_problems(with_tests) == form_only_mark_problems(_fields(_ALGMAP_2_5)) != []

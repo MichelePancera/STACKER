@@ -50,3 +50,9 @@ def test_an_edit_checks_only_the_prts_it_changes():
     assert silent_mark_problems(old, existing_fields=old) == []
     changed = _fields(_PRT_SILENT.replace("TANS: ta1", "TANS: ta1+0"))
     assert len(silent_mark_problems(changed, existing_fields=old)) == 1
+
+
+def test_a_prt_followed_by_test_cases_is_still_checked():
+    """Regression (2026-11-26, issue #66): the last PRT took in the QTESTs after it, didn't read, and was skipped."""
+    with_tests = _fields(_PRT_SILENT) + "\nQTEST 1:\nDESCRIPTION: A right answer\nINPUT ans1: 2*x\n"
+    assert silent_mark_problems(with_tests) == silent_mark_problems(_fields(_PRT_SILENT)) != []
