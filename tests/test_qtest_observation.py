@@ -673,6 +673,19 @@ def test_an_answer_of_lines_is_sent_as_written_not_as_text():
     assert "CT:{#ta1#}" in engine.xmls[0], "an algebraic input still gets its recipe evaluated first"
 
 
+def test_a_model_answer_held_as_a_noun_form_is_sent_as_written():
+    # STACK's Proof_gaps_induction_series (issue #74): `ta3: 'sum(...)+...` as text is `'sum(...)`, and the input
+    # refuses the apostrophe; STACK's own test case writes `ta3`. A quote inside a string is not a noun quote.
+    noun = XML.replace("ta1: 2*a*x+b;", "ta1: 'diff(fx,x)+0*b;", 1)
+    engine = _Engine()
+    observe_qtests(noun, engine)
+    assert "<value>ta1</value>" in engine.xmls[0] and "CT:{#ta1#}" not in engine.xmls[0]
+    in_a_string = XML.replace("ta1: 2*a*x+b;", 'ta1: 2*a*x+b+0*slength("Euler\'s");', 1)
+    engine = _Engine()
+    observe_qtests(in_a_string, engine)
+    assert "CT:{#ta1#}" in engine.xmls[0], "an apostrophe inside a string leaves the recipe evaluated first"
+
+
 def test_a_follow_through_through_two_feedback_variables_is_typed_with_both_written_out():
     # STACK's test_2_rectangle (issue #74): `v1: first(listofvars(ans1)); ftm: ...solve(ans1, v1)`: typed with
     # v1 unbound, the consistent answer was {} and a right follow-through failed.

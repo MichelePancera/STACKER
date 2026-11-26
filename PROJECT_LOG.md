@@ -34,10 +34,23 @@ The orchestration layer (which agent runs after which, how state flows between a
 - **Text in `<code>`/`<pre>`**, how to type an answer, was flagged as Maxima in the text (`agents/display_check.py`).
 - **Equiv and textarea answers** were sent as `CT:{#ta#}`, text the input refuses; now as written, as STACK's own test cases have them.
 - **A follow-through through two feedback variables** (`ftm: ...solve(ans1, v1)`, `v1: ...`) was typed with v1 unbound, as {}. The definitions it reads are now written out.
+- **A model answer held as a noun form** (`ta3: 'sum(ak,k,1,n)+...`, found in the second block) was sent as the text `'sum(...)`, and the input refuses the apostrophe. It is now sent as written, as STACK's own test case has it; a quote inside a string or comment doesn't count. Only one other question of the 1,248 is touched, and its result is unchanged.
 
 *Other options considered:* fixing the questions to suit the check (wrong: STACK's own tests passed on them); keeping the first list and marking artefacts by hand (wrong: the same artefacts fail builds). The run was stopped and restarted with the final code, so the counts come from one version of the check.
 
-**The fixes so far** (in the open bank, each its own folder's change): 17 questions with real defects, each re-checked clean or with a cosmetic warning only, each with a log entry:
+**The counts, first run against the final check** (1,248 questions, before the fixes below):
+
+| | first run | final check |
+|---|---|---|
+| fails STACK's checks | 4 | 3 |
+| grading problems | 127 | 8 |
+| our house rules only | (inside the 127) | 78 |
+| passes, with warnings | 187 | 203 |
+| clean | 930 | 956 |
+
+Of the final 8 grading problems, 3 were real and are fixed (block 2 below), 1 was the noun-form artefact above, and 4 are left as described below. So, after both blocks, no question of STACK's library in the open bank is known to mark its own right answer wrong, except where the cause is the engine or a demo.
+
+**Block 1** (open bank 8d7db8b): 15 questions with real defects, each re-checked clean or with a cosmetic warning only, each with a log entry:
 - AlgMap-4-13: the model answer was `/x+1` for `/(x+1)`.
 - Domain_2: the model answer was `answer1`, a name never defined.
 - test_2_rectangle: the "shorter side" shown was the longer one.
@@ -49,10 +62,16 @@ The orchestration layer (which agent runs after which, how state flows between a
 - The two binomial expansions: `taylor` of a product gave `nonegative_lp`, which the input refuses.
 - The sin² equation: no solution, or two in place of four, on 15 of 100 draws.
 
+**Block 2** (open bank 83906cc): three integrals whose model answer got 0.
+- CR-Int-10-basic-2-l: `-int(p,v)+c`, the opposite of the integral. rdm is negative and cos(rdm·x) is written cos(k·x), so the minus was wrong, in the worked solution too.
+- CR-Int-16-trigonometric-5, CR-Int-17-misc-01: no +c, which the Int test wants.
+
 **Left as they are, on purpose:**
 - STACK's feature demos: TrueORfalse gives 0.5 for anything, Free-text_input is graded by hand, the box-sizes demo.
 - Free-text_final_answer: the local engine doesn't evaluate its `[[ascii]]` block.
 - Two linear algebra questions whose own tests fail inside STACK's `vectorspaces.mac` contrib, an engine/library matter to look at apart.
+- Linear-system: saved with STACK 2026080700, it uses `aug()` for an augmented matrix in a matrix input, and our local engine is STACK 4.13 (2026062900), whose matrix input refuses it (its own render fails). An engine version matter: it needs the engine updated, not the question changed. 12 questions are newer than the engine; this is the only one that fails.
+- The 78 house-rule findings: questions right by STACK's standard, failing only our own rules (checkvars, a validator on number matrices). Whether to apply our rules to STACK's library is Michele's call.
 
 **Learned for the pipeline:**
 - The STACK-API starts a PRT from node 0 whatever the links say. A tree whose author meant another root fails silently, and a build check could catch it.

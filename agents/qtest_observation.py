@@ -378,10 +378,34 @@ def attempts(xml: str) -> list:
 # as CT:{#ta#} a reasoning-by-equivalence model answer reached the input as the text "x = 2 or x = 5", which it
 # refuses, so the PRT never ran; written `ta`, as STACK's own test cases have it, it passes.
 _AS_WRITTEN_TYPES = ("equiv", "textarea")
+_CHOICE_TYPES = ("radio", "dropdown", "checkbox", "parsons")
+
+# A model answer held as a noun form, `ta3: 'sum(ak,k,1,n)+...` (STACK's Proof_gaps_induction_series, the same
+# pass): as text it is `'sum(...)`, and the input refuses the apostrophe, which no student types. Sent as written,
+# as STACK's own test case has it, the engine keeps the value. Strings and comments are left out of the search,
+# so "Euler's" is not a noun quote.
+_NOUN_QUOTE = re.compile(r"'\s*[A-Za-z]")
+_STRING_OR_COMMENT = re.compile(r'"(?:[^"\\]|\\.)*"|/\*.*?\*/', re.S)
+
+
+def _holds_noun_form(tans: str, question_variables: str) -> bool:
+    """The model answer, or a question variable it names, written with a noun quote ('sum, 'diff, 'int)."""
+    code = _STRING_OR_COMMENT.sub(" ", question_variables or "")
+    if _NOUN_QUOTE.search(_STRING_OR_COMMENT.sub(" ", tans)):
+        return True
+    for name in set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", tans)):
+        definition = re.search(rf"(?:^|;)\s*{re.escape(name)}\s*:(?![:=])([^;]*)", code)
+        if definition and _NOUN_QUOTE.search(definition.group(1)):
+            return True
+    return False
 
 
 def _as_written(model) -> frozenset:
-    return frozenset(item.name for item in model.inputs if item.type.strip().lower() in _AS_WRITTEN_TYPES)
+    variables = model.question_variables.content if model.question_variables else ""
+    return frozenset(
+        item.name for item in model.inputs
+        if item.type.strip().lower() in _AS_WRITTEN_TYPES
+        or (item.type.strip().lower() not in _CHOICE_TYPES and _holds_noun_form(item.tans, variables)))
 
 
 def _typed(name: str, value: str, display_names: frozenset, as_written: frozenset) -> str:
