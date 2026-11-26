@@ -247,6 +247,8 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
   // A Guide sitting that handed its question to a Planner (the one road, issue #46) ends there: the
   // Planner's sitting goes on in the same chat, opening with its own line, so no "over" line here.
   let handedOn = false;
+  // The newest similar questions shown (similar_shown), so a choice names its question.
+  let similar: SimilarCandidate[] = [];
 
   const flushThought = () => {
     if (!pendingThought) return;
@@ -328,10 +330,22 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
       pendingThought = { who, thought, key };
       continue;
     }
+    // Similar questions found in the banks: the cards are on the question's page; here, one line.
+    if (e.event === "similar_shown" && e.agent === "planner") {
+      similar = candidatesOf(e);
+      if (similar.length) {
+        flushThought();
+        const n = similar.length;
+        rows.push({ kind: "status", key, text: `The Planner found ${n === 1 ? "a similar question" : `${n} similar questions`} in the banks: look at ${n === 1 ? "it" : "them"} on this question's page, then choose.` });
+      }
+      continue;
+    }
     if (e.event === "message") {
       if (e.agent === "user") {
         flushThought();
-        rows.push({ kind: "you", key, text: e.text ?? "" });
+        // A card's choice reads as a sentence, never as the [[...]] the server reads.
+        const choice = similarChoiceIn(e.text ?? "", similar);
+        rows.push({ kind: "you", key, text: choice ? similarChoiceSentence(choice) : e.text ?? "" });
         continue;
       }
       if (!talks(e.agent)) {
@@ -475,6 +489,93 @@ export function originOf(events: EventItem[]): Origin {
 export function nameFromPath(path: string): string {
   const stem = (path.split("/").pop() ?? path).replace(/\.xml$/i, "").replace(/[_-]+/g, " ").trim();
   return stem ? stem.charAt(0).toUpperCase() + stem.slice(1) : "";
+}
+
+// --- Similar questions found in the banks (Michele, 2026-11-26) -------------------------------
+
+/*
+ * One question the Planner found that is close to what was asked (its similar_shown record):
+ * `id` the plan library's id (opaque: spaces and slashes allowed), `where` where it comes from
+ * as the person is told, `why` and `differs` in a few words ("" when not said), `plan` its plan
+ * as text (GOAL:, STRUCTURE:, ...), `xml` its question for the preview ("" when not on this machine).
+ */
+export interface SimilarCandidate { id: string; title: string; where: string; why: string; differs: string; plan: string; xml: string }
+export type SimilarChoiceKind = "start_from" | "build_as_is" | "none";
+/*
+ * The newest set of similar questions and what became of it. `seq`: its record. `choice`: the
+ * person's first choice after it (the candidate, when it named one this set has). `saved`: a plan
+ * was saved after the person answered in words (the Planner went on without the cards). `settled`: either
+ * of those, so the cards fold away.
+ */
+export interface SimilarSet {
+  seq: number; candidates: SimilarCandidate[];
+  choice: { kind: SimilarChoiceKind; candidate?: SimilarCandidate } | null;
+  saved: boolean; settled: boolean;
+}
+
+/* The message a card's button sends: the server reads it exactly (agents/: the Planner's side of the contract). */
+export function similarChoiceMessage(kind: SimilarChoiceKind, id = ""): string {
+  return kind === "none" ? "[[none_of_these]]" : `[[${kind}:${id}]]`;
+}
+
+function candidatesOf(e: EventItem): SimilarCandidate[] {
+  const list = e.details?.candidates;
+  if (!Array.isArray(list)) return [];
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
+  return list.filter((c) => c && typeof c === "object" && text((c as Record<string, unknown>).id))
+    .map((c) => {
+      const r = c as Record<string, unknown>;
+      return { id: text(r.id), title: text(r.title) || text(r.id), where: text(r.where), why: text(r.why),
+        differs: text(r.differs), plan: text(r.plan), xml: text(r.xml) };
+    });
+}
+
+/*
+ * A person's message that is a card's choice, read against the cards they chose from: which
+ * choice, and the candidate. The ids are compared whole (never a pattern: they are opaque); a
+ * choice naming an id these cards don't have is still a choice, without its candidate.
+ */
+function similarChoiceIn(text: string, candidates: SimilarCandidate[]): SimilarSet["choice"] {
+  const said = text.trim();
+  if (said === similarChoiceMessage("none")) return { kind: "none" };
+  for (const kind of ["start_from", "build_as_is"] as const) {
+    const candidate = candidates.find((c) => said === similarChoiceMessage(kind, c.id));
+    if (candidate) return { kind, candidate };
+    if (said.startsWith(`[[${kind}:`) && said.endsWith("]]")) return { kind };
+  }
+  return null;
+}
+
+/* The choice in plain words, for the chat: never the [[...]] the server reads. */
+function similarChoiceSentence(choice: NonNullable<SimilarSet["choice"]>): string {
+  const title = choice.candidate?.title;
+  if (choice.kind === "none") return "You chose none of the similar questions.";
+  if (choice.kind === "start_from") return title ? `You chose to start from “${title}”.` : "You chose to start from a similar question.";
+  return title ? `You chose to build “${title}” as it is.` : "You chose to build a similar question as it is.";
+}
+
+/* The newest set of similar questions in the sitting, and whether the person chose (null: none shown). */
+export function similarOf(events: EventItem[]): SimilarSet | null {
+  let set: SimilarSet | null = null;
+  let answered = false; // the person wrote something else after the cards
+  for (const e of events) {
+    if (e.event === "similar_shown" && e.agent === "planner") {
+      const candidates = candidatesOf(e);
+      set = candidates.length ? { seq: e.seq, candidates, choice: null, saved: false, settled: false } : null;
+      answered = false;
+      continue;
+    }
+    if (!set) continue;
+    if (!set.choice && e.event === "message" && e.agent === "user") {
+      set.choice = similarChoiceIn(e.text ?? "", set.candidates);
+      if (!set.choice) answered = true;
+    }
+    // A plan saved in the Planner's own turn that showed the cards (its draft) leaves them waiting;
+    // one saved after the person answered in words means the Planner went on without them.
+    if (e.event === "plan_saved" && answered) set.saved = true;
+    set.settled = !!set.choice || set.saved;
+  }
+  return set;
 }
 
 /* "Today, 14:32", "12 Oct, 09:05": when a sitting began, as the line between two sittings says it. */

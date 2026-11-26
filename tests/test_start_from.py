@@ -286,3 +286,94 @@ def test_the_planner_s_summary_lists_what_passed_with_imperfections():
     assert f"{WARNINGS_HEADING}\n- Variant 3, question text: a coefficient 0 or ±1 printed: `1x`." in text
     assert WARNINGS_HEADING not in summarize_build_result(BuildResult(succeeded=True, final_xml="<quiz/>",
                                                                       final_fields="F", stopped_reason="passed"))
+
+
+# --- The cards: the person chooses (2026-11-26) --------------------------------------------------------------
+
+def test_the_cards_buttons_are_read_as_choices():
+    from agents.similar_questions import parse_choice
+    assert parse_choice("[[start_from:bank:Test bank/a/b]]") == ("start_from", "bank:Test bank/a/b")
+    assert parse_choice("[[build_as_is:library:X]]") == ("build_as_is", "library:X")
+    assert parse_choice("[[none_of_these]]") == ("none_of_these", "")
+    assert parse_choice("start from the first one") is None
+
+
+def test_show_similar_puts_the_plans_it_names_on_cards_with_why_and_what_differs():
+    def reader(message):
+        return "WHOLE\nWHY: a power of x\nDIFFERS: nothing" if "THE PART (library:Calculus/power)" in message else "NOTHING"
+    similar, _docs = _reading_similar(reader)
+    similar.search("derivative of a power")
+    shown = []
+    execute, _outcome = build_planning_signal_executor(similar=similar, show_similar=lambda ids: shown.append(
+        similar.candidates(ids, question_xml=lambda e: "<quiz/>")) or "“Diff of one power”")
+    said = execute("show_similar", {"ids": ["library:Calculus/power"]})
+    (card,) = shown[0]
+    assert card["title"] == "Diff of one power" and card["why"] == "a power of x" and card["differs"] == "nothing"
+    assert card["xml"] == "<quiz/>" and card["plan"].startswith("GOAL") and card["where"].startswith("the open bank")
+    assert said.startswith("Shown to the user as cards: “Diff of one power”.")
+
+
+def test_a_draft_written_out_from_a_plan_proposed_whole_is_known_to_come_from_it():
+    """The open bank test (O4 on Sonnet): "adapted from the library question Int_exp_1", saved by hand: code keeps
+    where it came from, so the author starts from that question."""
+    def reader(message):
+        return "WHOLE\nWHY: fits\nDIFFERS: nothing" if "THE PART (library:Calculus/power)" in message else "NOTHING"
+    similar, _docs = _reading_similar(reader)
+    similar.search("derivative of a power")
+    from agents.similar_questions import plan_text_of
+    taken = plan_text_of(LIBRARY["library:Calculus/power"]) + "\nFEEDBACK: one more hint."
+    assert similar.close_to(taken).id == "library:Calculus/power"
+    assert similar.close_to("GOAL: integrate a rational function by partial fractions") is None
+
+
+def _new_draft(bank):
+    """A brand-new question's draft on a real branch of the test bank (tests/test_planning_session.py's way)."""
+    from agents.question_bank import commit_progress, start_editing_session
+    from agents.question_metadata import MetadataEntry, append_entry, new_metadata_file
+    from agents.question_plan import new_plan_file
+    relative_path = "calculus/power/power.xml"
+    session, _ = start_editing_session(relative_path=None, bank_root=bank)
+    session.pr_url = "https://github.com/example/repo/pull/1"
+    metadata = append_entry(new_metadata_file(relative_path),
+                            MetadataEntry(sequence=1, agent="concierge", body="Question reserved."))
+    commit_progress(session, relative_path, "", "Start new question (empty stub)", metadata_content=metadata,
+                    plan_content=new_plan_file(relative_path))
+    return session, relative_path
+
+
+def _planning_with_cards(monkeypatch):
+    import agents.planning_session as ps
+    monkeypatch.setattr(ps, "SimilarQuestions", lambda k=3, readers=None: SimilarQuestions(k=3, index=PlanIndex(LIBRARY)))
+    monkeypatch.setattr("agents.plan_origin.origin_question", lambda origin, title: "<quiz/>")
+    return ps
+
+
+def test_build_it_as_it_is_on_a_card_locks_the_found_plan_with_no_planner_turn(bank, monkeypatch):
+    from tests.test_planning_session import _ToolCallingBackend
+    ps = _planning_with_cards(monkeypatch)
+    session, relative_path = _new_draft(bank)
+    backend = _ToolCallingBackend([([("similar_questions", {"words": "derivative of a power"}),
+                                     ("show_similar", {"ids": ["library:Calculus/power"]})], "Two cards: which?")])
+    monkeypatch.setattr("builtins.input", lambda prompt="": "[[build_as_is:library:Calculus/power]]")
+    plan, _responses, _languages, _settings = ps.run_planning_session(session, relative_path, backend)
+    from agents.similar_questions import plan_text_of
+    found = plan_text_of(LIBRARY["library:Calculus/power"])
+    # The plan locked is the found one (the build then makes its question as it is: plan_origin.unchanged).
+    assert unchanged(Origin("i", "library", "t", "s", "p", "w", found), plan)
+    assert len(backend.calls) == 1, "the button locks it: no Planner turn after the choice"
+
+
+def test_start_from_on_a_card_tells_the_planner_and_puts_every_change_in_the_plan(bank, monkeypatch):
+    from tests.test_planning_session import _ToolCallingBackend
+    ps = _planning_with_cards(monkeypatch)
+    session, relative_path = _new_draft(bank)
+    backend = _ToolCallingBackend([
+        ([("similar_questions", {"words": "derivative of a power"}),
+          ("show_similar", {"ids": ["library:Calculus/power"]})], "One card: start from it?"),
+        ([("abandon_session", {})], "Stopping."),
+    ])
+    monkeypatch.setattr("builtins.input", lambda prompt="": "[[start_from:library:Calculus/power]]")
+    ps.run_planning_session(session, relative_path, backend)
+    told = backend.calls[1]["user_message"]
+    assert "The user chose to start from “Diff of one power”" in told
+    assert "put every change, the question's too, in the plan with save_plan_draft" in told

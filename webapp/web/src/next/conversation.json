@@ -6,6 +6,8 @@
   "planner_thinking": { "ends": false, "say": "The Planner is thinking about your answer…" },
   "planning_your_turn": { "ends": false, "say": "The Planner asked you something. Answer in the chat beside this page.",
     "actions": ["edit_by_hand"] },
+  "_similar_choice": "The Planner found similar questions in the banks (its similar_shown record) and waits for the person: the cards on the page carry the choice (Start from this, Build it as it is, None of these: chat/SimilarQuestions.tsx), so the head says only what to do. Michele, 2026-11-26.",
+  "similar_choice": { "ends": false, "say": "The Planner found similar questions. Look at them, then choose." },
   "plan_ready": { "ends": false, "say": "The plan is ready. Reply in the chat to change it.", "primary": "build_it" },
   "building": { "ends": false, "say": "The AI author is writing it. You can leave; it carries on." },
   "build_pause": { "ends": false, "say": "The next build waits for you: say Continue in the chat beside this page." },

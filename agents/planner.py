@@ -53,8 +53,8 @@ from agents.rules import REMEMBER_RULE, execute_rule_tool, remember_rule_tool, w
 from agents.session import current_session
 from agents.own_tests import REFUSAL as OWN_TESTS_REFUSAL
 from agents.review_checks import REVIEW_CHECK_TOOL_NAMES, REVIEW_CHECK_TOOLS, run_review_check
-from agents.similar_questions import (SIMILAR_QUESTIONS, SIMILAR_QUESTIONS_TOOL, START_FROM, START_FROM_TOOL,
-                                      not_built_text)
+from agents.similar_questions import (SHOW_SIMILAR, SHOW_SIMILAR_TOOL, SIMILAR_QUESTIONS, SIMILAR_QUESTIONS_TOOL,
+                                      START_FROM, START_FROM_TOOL, not_built_text)
 
 
 # The Planner's system prompt is in definitions/agents/planner/, in parts (moved out
@@ -788,7 +788,7 @@ PLANNER_TOOLS = (
      edit_instructions_tool(), show_page_tool(), READ_APP_DOCS_TOOL, REPORT_PROBLEM_TOOL]
     # Similar questions from the plan library (agents/similar_questions.py, 2026-11-05): run by the planning
     # conversation, which holds what was found; a review refuses it.
-    + [SIMILAR_QUESTIONS_TOOL, START_FROM_TOOL]
+    + [SIMILAR_QUESTIONS_TOOL, START_FROM_TOOL, SHOW_SIMILAR_TOOL]
     + PLANNING_SIGNAL_TOOLS + REVIEW_SIGNAL_TOOLS
     # try_answer and show_question (agents/review_checks.py, 2026-10-20 evening): offered in
     # every phase like the rest, so the list never varies; only a review runs them.
@@ -809,7 +809,7 @@ def _planner_executor(bank_root: Optional[str], signal_executor: Optional[Callab
 
     def executor(tool_name: str, tool_input: dict) -> str:
         if tool_name in _SIGNAL_TOOL_NAMES or tool_name in REVIEW_CHECK_TOOL_NAMES or tool_name in (SIMILAR_QUESTIONS,
-                                                                                                    START_FROM):
+                                                                                                    START_FROM, SHOW_SIMILAR):
             if signal_executor is None:
                 return f"Error: {tool_name} isn't part of this task — just answer with the text asked for."
             return signal_executor(tool_name, tool_input)
@@ -836,6 +836,7 @@ def build_planning_signal_executor(
     similar=None,
     start_from: Optional[Callable] = None,
     saved_plan: Optional[Callable[[], str]] = None,
+    show_similar: Optional[Callable[[list], None]] = None,
 ) -> tuple:
     """
     The planning conversation's signal tools: (executor, outcome). Same
@@ -862,12 +863,23 @@ def build_planning_signal_executor(
     `start_from(entry, plan)` (2026-11-26) is start_from's effect: the plan saved as the first draft, the
     entry kept on the branch as where it came from, its question shown (agents/planning_session.py).
     `saved_plan()` is the draft saved last, for finalize_plan's as_saved.
+    `show_similar(ids)` (2026-11-26) puts those plans before the person as cards to choose from.
     """
     outcome = PlannerTurnOutcome()
 
     def _execute(tool_name: str, tool_input: dict) -> str:
         if tool_name == SIMILAR_QUESTIONS:
             return similar.search(str(tool_input.get("words", "") or "")) if similar is not None else not_built_text()
+        if tool_name == SHOW_SIMILAR:
+            if similar is None or show_similar is None:
+                return "Error: there is nothing to show here; plan without them."
+            try:
+                shown = show_similar(list(tool_input.get("ids") or []))
+            except (ValueError, RuntimeError, OSError) as error:
+                return f"Error: {error}"
+            # Agent-facing wording: DRAFT for Michele, 2026-11-26.
+            return (f"Shown to the user as cards: {shown}. Each has its plan and its question; they choose to start "
+                    f"from one, build one as it is, or none. Ask them which, briefly, and wait.")
         if tool_name == START_FROM:
             if similar is None or start_from is None:
                 return "Error: there is nothing to start from here; plan without it."
@@ -988,7 +1000,7 @@ def build_review_signal_executor(
     }
 
     def _execute(tool_name: str, tool_input: dict) -> str:
-        if tool_name in (SIMILAR_QUESTIONS, START_FROM):
+        if tool_name in (SIMILAR_QUESTIONS, START_FROM, SHOW_SIMILAR):
             return f"Error: {tool_name} is for planning a question; this is the review of a build result."
         if tool_name == "save_plan_draft":
             # Same fixed tool list in every phase (see PLANNER_TOOLS). In a

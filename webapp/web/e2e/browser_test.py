@@ -1383,6 +1383,120 @@ def main() -> int:
                     p2.close()
             run.check("the Planner asks: the page says where to answer, and the cursor is in the chat", the_planner_asks)
 
+            # --- Similar questions found in the banks, as cards (Michele, 2026-11-26). The Planner's side
+            # (the similar_shown record, the [[start_from:<id>]] it reads) is the pipeline's; the stand-in's
+            # scripted sitting never finds any, so this sitting is faked in the browser: its state, its
+            # events and its commands are routed here. It proves what the page draws and what it sends,
+            # not the Planner. ---
+            def similar_questions_as_cards():
+                import json
+                sys.path.insert(0, str(REPO))
+                from webapp.server.standin import _NATIVE_QUESTIONS
+                xml = _NATIVE_QUESTIONS[0][2]  # Expand a square: what the stand-in STACK can render
+                sid = "similar0000"
+                found_id = "open bank/Topics/Algebra/expand a square.xml"   # opaque: spaces and slashes
+                plan = ("GOAL: The student expands (x+a)^2.\nSTRUCTURE: One algebraic input.\n"
+                        "RANDOMIZATION: a from 1 to 6.\nADDITIONAL LANGUAGES: (none)")
+                candidates = [
+                    {"id": found_id, "title": "Expand a square", "where": "the open bank (Topics/Algebra/expand a square.xml, CC BY-SA 4.0)",
+                     "why": "It asks students to expand a square.", "differs": "nothing", "plan": plan, "xml": xml},
+                    {"id": "Test bank/algebra/roots", "title": "Roots of a quadratic", "where": "your bank, Test bank/algebra/roots",
+                     "why": "", "differs": "It solves instead of expanding.", "plan": "GOAL: Solve.\nSTRUCTURE: One input.\nFEEDBACK: A hint.", "xml": ""},
+                ]
+                at = "2026-11-26T10:00:00"
+                events = [
+                    {"seq": 1, "kind": "message", "agent": "user", "event": "message", "show": "bubble", "text": "Students expand a square.", "timestamp": at},
+                    {"seq": 2, "kind": "message", "agent": "planner", "event": "message", "show": "bubble",
+                     "text": "I found two questions close to this one. Look at them on the page.", "timestamp": at},
+                    {"seq": 3, "kind": "status", "agent": "planner", "event": "similar_shown", "show": "status", "text": "",
+                     "timestamp": at, "details": {"candidates": candidates}},
+                    {"seq": 4, "kind": "waiting", "waiting": True, "prompt_kind": "chat"},
+                ]
+                state = {"id": sid, "state": "waiting_for_user", "prompt_kind": "chat", "created_at": at, "talking_to": "planner",
+                         "build_running": False, "activity": "", "working_since": None, "crash": "", "last_seq": 4,
+                         "first_reply_pending": False, "server_time": at,
+                         "conversation": {"phase": "planning", "round": 0, "question": {"bank_name": "Stand-in bank", "relative_path": "", "branch_name": None},
+                                          "review": None, "outcome": None, "added": False, "ready_to_build": False, "batch": None}}
+                sent = []
+
+                def stream(route):
+                    # Ends at once: the browser opens it again half a second later, and so sees what was added since.
+                    body = "retry: 500\n\n" + "".join(f"event: {e['kind']}\nid: {e['seq']}\ndata: {json.dumps(e)}\n\n" for e in events)
+                    route.fulfill(status=200, headers={"Content-Type": "text/event-stream", "Cache-Control": "no-cache"}, body=body)
+
+                def commands(route):
+                    body = route.request.post_data_json
+                    sent.append(body.get("text"))
+                    if len(sent) < 3:   # the first two are refused, so the third can still be chosen
+                        route.fulfill(status=409, json={"detail": "Not sent: the assistant isn't waiting for an answer any more."})
+                        return
+                    events.extend([{"seq": 5, "kind": "message", "agent": "user", "event": "message", "show": "bubble", "text": body["text"], "timestamp": at},
+                                   {"seq": 6, "kind": "waiting", "waiting": False, "prompt_kind": None}])
+                    state.update(state="working", prompt_kind=None, last_seq=6)
+                    route.fulfill(json={"accepted": True, "state": state})
+
+                page.route(f"**/api/sittings/{sid}", lambda r: r.fulfill(json=state))
+                page.route(f"**/api/sittings/{sid}/events*", stream)
+                page.route(f"**/api/sittings/{sid}/commands", commands)
+                try:
+                    page.goto(base + f"/banks/Stand-in%20bank/ai/{sid}")
+                    main = page.locator("main#main .qmain")
+                    expect(main.get_by_text("The Planner found similar questions. Look at them, then choose.")).to_be_visible(timeout=15_000)
+                    cards = main.locator(".similar-card")
+                    expect(cards).to_have_count(2)
+                    first, second = cards.nth(0), cards.nth(1)
+                    expect(first).to_contain_text("From the open bank (Topics/Algebra/expand a square.xml, CC BY-SA 4.0)")
+                    expect(first).to_contain_text("How it differs: nothing: it is what you asked for.")
+                    expect(second).to_contain_text("Its question isn't on this computer")
+                    expect(second.get_by_role("button", name="See the question")).to_have_count(0)
+                    # One filled button on the page: the first card's Start from this.
+                    expect(page.locator("main .btn--primary:visible")).to_have_text(["Start from this"])
+                    # Its plan in plain words, folded; "(none)" parts left out.
+                    first.locator(".similar-card__plan summary").click()
+                    expect(first.locator(".similar-card__plan")).to_contain_text("What it's for")
+                    expect(first.locator(".similar-card__plan")).not_to_contain_text("Other languages")
+                    expect(first.locator(".similar-card__plan summary")).to_contain_text("3 parts")
+                    # Its question in the page's own preview, in the draft's place, then put away.
+                    first.get_by_role("button", name="See the question").click()
+                    expect(frame(page).locator(".frame-content[data-shown] > .que")).to_contain_text("Expand", timeout=30_000)
+                    expect(main.get_by_text("A similar question: “Expand a square”, not your draft")).to_be_visible()
+                    run.shot("ai-similar-cards")
+                    first.get_by_role("button", name="Hide it").click()
+                    expect(main.get_by_text("The draft appears here as soon as it passes STACK's tests.")).to_be_visible()
+                    # The chat says it in one line.
+                    chat = page.locator("main .assistant")
+                    expect(chat.get_by_text("The Planner found 2 similar questions in the banks")).to_be_visible()
+                    # One decision at a time: the chat's own Build it waits until the person chose.
+                    expect(chat.get_by_role("button", name="Build it", exact=True)).to_have_count(0)
+                    # The three messages, exactly (the first two refused, their refusal said beside them).
+                    second.get_by_role("button", name="Build it as it is").click()
+                    expect(main.locator(".similar [role=alert]")).to_contain_text("isn't waiting for an answer")
+                    main.get_by_role("button", name="None of these").click()
+                    for _ in range(50):   # its refusal reads the same: wait for the message itself
+                        if len(sent) >= 2:
+                            break
+                        page.wait_for_timeout(100)
+                    expect(first.get_by_role("button", name="Start from this")).to_be_enabled()
+                    first.get_by_role("button", name="Start from this").click()
+                    expect(main.locator(".similar-fold > summary")).to_have_text("Similar questions: you started from “Expand a square”", timeout=15_000)
+                    assert sent == ["[[build_as_is:Test bank/algebra/roots]]", "[[none_of_these]]", f"[[start_from:{found_id}]]"], sent
+                    # The chat shows the choice as a sentence, never the [[...]] the Planner reads.
+                    expect(chat.locator(".msg--you").last).to_have_text(re.compile("You chose to start from “Expand a square”."))
+                    expect(chat.get_by_text("[[start_from", exact=False)).to_have_count(0)
+                    # Folded: one line; opened, the same cards to read, with no choice left on them.
+                    main.locator(".similar-fold > summary").click()
+                    expect(main.locator(".similar-fold .similar-card")).to_have_count(2)
+                    expect(main.locator(".similar-fold").get_by_role("button", name="Start from this")).to_have_count(0)
+                    run.shot("ai-similar-folded")
+                finally:
+                    # Off the faked sitting first: its stream and state would be asked again of the real server (404).
+                    page.goto(base + "/banks/Stand-in%20bank/questions")
+                    page.unroute(f"**/api/sittings/{sid}")
+                    page.unroute(f"**/api/sittings/{sid}/events*")
+                    page.unroute(f"**/api/sittings/{sid}/commands")
+                    run.errors[:] = [e for e in run.errors if "status of 409" not in e]   # the refusals are the point
+            run.check("similar questions: cards, their plan and question, the three choices sent exactly, then folded", similar_questions_as_cards)
+
             def change_with_the_ai():
                 # A question with no draft open (the check above added its draft); this one leaves a draft on it.
                 page.goto(base + "/banks/Stand-in%20bank/new?change=calculus/parabola_crossing/parabola_crossing.xml")

@@ -54,6 +54,46 @@ START_FROM_TOOL = {
     },
 }
 
+SHOW_SIMILAR = "show_similar"
+# The person chooses (Michele, 2026-11-26: "mostrare le domande prima al planner poi all'utente ... e chiedere
+# all'utente se vuole usare una o più di quelle"): the Planner shows the ones it judges fit as cards on the page,
+# each with its plan and its question; the person starts from one, builds one as it is, or takes none.
+SHOW_SIMILAR_TOOL = {
+    "name": SHOW_SIMILAR,
+    "description": ("Show the person, as cards they can open, the similar questions that fit (at most three, the best "
+                    "first), each with its plan and its question, so they choose: start from one, build one as it "
+                    "is, or none."),
+    "input_schema": {
+        "type": "object",
+        "properties": {"ids": {"type": "array", "items": {"type": "string"},
+                               "description": "The IDs similar_questions wrote, best first, at most three."}},
+        "required": ["ids"],
+    },
+}
+MAX_SHOWN = 3
+
+# The cards' buttons, as the person's chat message (webapp/web/src/pages/ConversationPage.tsx sends them).
+_CHOICE = re.compile(r"^\s*\[\[(start_from|build_as_is):(.+?)\]\]\s*$|^\s*\[\[(none_of_these)\]\]\s*$", re.S)
+
+
+def parse_choice(message: str) -> Optional[tuple]:
+    """(kind, id) for a card's button ("start_from", "build_as_is", or "none_of_these" with ""); None otherwise."""
+    match = _CHOICE.match(message or "")
+    if not match:
+        return None
+    return (match.group(3), "") if match.group(3) else (match.group(1), match.group(2).strip())
+
+
+# A first draft this close to a plan proposed whole is taken from it, though the Planner wrote it out by hand
+# (the open bank test, 2026-11-26: "adapted from the library question Int_exp_1", saved, no start_from): the
+# share of the proposed plan's GOAL and STRUCTURE words the draft's hold too.
+CLOSE_ENOUGH = 0.6
+
+
+def _words(text: str) -> set:
+    return {w for w in re.findall(r"[a-z0-9]+", plan_words(text).lower()) if len(w) > 2}
+
+
 # How many plans code shortlists for the finder and the readers, when the pipeline reads the plans like the
 # documentation (the docs_reader tool): a few more than it shows, the finder choosing among them.
 SHORTLIST_PLANS = 6
@@ -153,6 +193,7 @@ class SimilarQuestions:
         self.readers = readers
         self.wholes = []                # the plans the last search proposed whole (docs_reader.WholeChoice)
         self.ever_whole = []            # every plan any search proposed whole, by id (for the bench's record)
+        self.wholes_seen = []           # every WholeChoice any search made, for the cards' why and differs
         self.pieces = []                # (label, lines) it quoted
         self.shelf = {}                 # id -> PlanEntry of every plan shown so far: what start_from may name
         self.responses = []             # the finder's and readers' calls, for the costs
@@ -171,6 +212,7 @@ class SimilarQuestions:
         self.responses += found.responses
         self.wholes, self.pieces = found.wholes, found.blocks
         self.ever_whole += [choice.key for choice in found.wholes if choice.key not in self.ever_whole]
+        self.wholes_seen += found.wholes
 
     @staticmethod
     def _asks(entry) -> str:
@@ -225,6 +267,35 @@ class SimilarQuestions:
         self.wholes, self.pieces = [], []
         if self.readers is not None and self.proposals:
             self._read(request)
+
+    def close_to(self, plan: str):
+        """The plan proposed whole that `plan` was clearly taken from (CLOSE_ENOUGH), or None."""
+        mine, best, chosen = _words(plan), 0.0, None
+        for plan_id in self.ever_whole:
+            entry = self.shelf.get(plan_id)
+            theirs = _words(plan_text_of(entry)) if entry else set()
+            share = len(mine & theirs) / len(theirs) if theirs else 0.0
+            if share > best:
+                best, chosen = share, entry
+        return chosen if best >= CLOSE_ENOUGH else None
+
+    def candidates(self, ids: list, question_xml=None) -> list:
+        """
+        The cards for show_similar: each plan shown so far that `ids` names (at most MAX_SHOWN, in that order),
+        with where it is from, why it fits and how it differs (a reader's words when it proposed it whole), its
+        plan, and its question's XML (`question_xml(entry)`, "" when not on this machine).
+        """
+        reasons = {choice.key: choice for choice in self.wholes_seen}
+        cards = []
+        for plan_id in [str(i).strip().strip("`") for i in ids or []][:MAX_SHOWN]:
+            entry = self.shelf.get(plan_id)
+            if entry is None:
+                raise ValueError(f"No plan {plan_id!r} was shown. The ids shown: {', '.join(self.shelf) or 'none yet'}.")
+            reason = reasons.get(plan_id)
+            cards.append({"id": entry.id, "title": entry.title, "where": where_from(entry),
+                          "why": reason.reason if reason else "", "differs": reason.differences if reason else "",
+                          "plan": plan_text_of(entry), "xml": question_xml(entry) if question_xml else ""})
+        return cards
 
     def start(self, plan_id: str):
         """(entry, plan text) for start_from: a plan a search showed; ValueError naming the ids when not."""
