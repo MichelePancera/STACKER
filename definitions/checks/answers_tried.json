@@ -1,0 +1,25 @@
+{
+  "_about": "The other forms of a model answer the build tries on every variant (agents/qtest_observation.py), for algebraic, numerical and units answer boxes: what the review calls it, then the Maxima that makes it from the model answer {tans}. An outcome the same on every variant becomes a test case.",
+  "value": [
+    {
+      "label": "its model answer expanded",
+      "maxima": "ev(expand({tans}), simp)"
+    },
+    {
+      "label": "its model answer factored",
+      "maxima": "ev(factor({tans}), simp)"
+    },
+    {
+      "label": "its model answer simplified",
+      "maxima": "ev(fullratsimp({tans}), simp)"
+    },
+    {
+      "label": "0",
+      "maxima": "0"
+    },
+    {
+      "label": "its model answer plus 1",
+      "maxima": "ev({tans}+1, simp)"
+    }
+  ]
+}

@@ -209,6 +209,12 @@ def _read(name: str, path: str, ours: bool) -> Pipeline:
         raise PipelineProblem(f"{path}: build.block is one of {', '.join(BUILD_BLOCKS)}, not {block!r}")
     settings = _settings(block, {k: v for k, v in build.items() if k != "block"}, path)
     settings["tools"] = _tools(block, data.get("tools", []), path)
+    # The house rules this pipeline switches off (issue #66 part A; agents/pipeline_steps.py's HOUSE_RULES).
+    from agents.pipeline_steps import steps_off_problem
+    problem = steps_off_problem(block, data.get("steps_off", []))
+    if problem:
+        raise PipelineProblem(f"{path}: {problem}")
+    settings["steps_off"] = list(data.get("steps_off", []))
     needed = set(block_agents(block)) | set(block_agents(settings.get("otherwise", "")))
     left_out = sorted(needed - set(agents))
     if left_out:
@@ -420,7 +426,7 @@ def _words_value(name: str, value) -> str:
 def block_view(block: str, settings: dict) -> dict:
     """What the page shows of one block: its title, its steps with the settings filled in, and the settings."""
     words = BLOCK_WORDS[block]
-    filled = {name: _words_value(name, value) for name, value in settings.items() if name != "tools"}
+    filled = {name: _words_value(name, value) for name, value in settings.items() if name not in ("tools", "steps_off")}
     steps = []
     for flag, text in words["steps"]:
         # A step tied to a setting shows while it is on (a flag true, a count above 0).

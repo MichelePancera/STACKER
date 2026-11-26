@@ -62,6 +62,8 @@ my_rules.md
 my_agents/
 # A person's own pipelines (agents/pipelines.py), like their own copies of the agents' parts
 my_pipelines/
+# A person's own copies of the lists the checks know (agents/check_lists.py, issue #66)
+my_checks/
 my_reference/
 my_rules_by_bank/
 rules_order.json
@@ -107,3 +109,5 @@ experiments/conductor/
 
 # Ben Davies's kit for the "Ben system (demonstration)" pipeline (tools/fetch_ben_kit.py): his text, never ours to track
 external/
+# The open bank's quality pass (tools/check_open_bank.py, issue #74): results and report, made here
+experiments/open_bank_check/

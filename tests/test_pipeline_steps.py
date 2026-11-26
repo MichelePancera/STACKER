@@ -243,3 +243,60 @@ def test_the_pipeline_view_carries_the_steps_for_the_page():
     pipeline = pipelines.load_ours()["standard"]
     view = pipelines.view(pipeline, "standard")
     assert view["steps"]["listed"] and view["steps"]["places"]
+
+
+# --- Part A: a pipeline switches house rules off ----------------------------------------------------------
+
+def _pipeline_file(tmp_path, steps_off, block="author"):
+    ours = json.load(open(os.path.join(ROOT, "definitions/pipelines/standard/pipeline.json"), encoding="utf-8"))
+    if block != "author":
+        ours = json.load(open(os.path.join(ROOT, "definitions/pipelines/small_steps/pipeline.json"), encoding="utf-8"))
+    ours["steps_off"] = steps_off
+    path = tmp_path / "pipeline.json"
+    path.write_text(json.dumps(ours), encoding="utf-8")
+    return str(path)
+
+
+def test_a_pipeline_may_switch_off_house_rules_only(tmp_path):
+    pipeline = pipelines._read("mine", _pipeline_file(tmp_path, ["silent_marks", "unseen_marks"]), ours=False)
+    assert pipeline.settings["steps_off"] == ["silent_marks", "unseen_marks"]
+    for wrong in (["engine_check"], ["scope"], ["no_such_step"], "silent_marks"):
+        with pytest.raises(pipelines.PipelineProblem, match="steps_off"):
+            pipelines._read("mine", _pipeline_file(tmp_path, wrong), ours=False)
+    # Small steps has no "routes no test reaches" step to switch off.
+    with pytest.raises(pipelines.PipelineProblem, match="unseen_marks"):
+        pipelines._read("mine", _pipeline_file(tmp_path, ["unseen_marks"], block="small_steps"), ours=False)
+
+
+def test_ours_switch_nothing_off_and_the_page_marks_a_step_that_is():
+    for name in ("standard", "small_steps"):
+        assert pipelines.load_ours()[name].settings["steps_off"] == []
+    pipeline = pipelines.load_ours()["standard"]
+    pipeline.settings["steps_off"] = ["silent_marks"]
+    try:
+        steps = {s["name"]: s for place in pipeline_steps.view(pipeline)["places"] for g in place["groups"] for s in g["steps"]}
+    finally:
+        pipeline.settings["steps_off"] = []
+    assert steps["silent_marks"]["switched_off"] and not steps["silent_marks"]["on"]
+    assert steps["scope"]["on"] and not steps["scope"]["can_switch_off"]
+
+
+def test_a_check_switched_off_is_skipped_and_the_rest_still_run():
+    fields, existing, topic = DRAFTS["silent marks"]
+    assert local_checks(fields, existing, topic, "", "Q", _Engine())[1]
+    assert local_checks(fields, existing, topic, "", "Q", _Engine(), steps_off=("silent_marks",))[1] == []
+    fields, existing, topic = DRAFTS["several at once"]
+    assert local_checks(fields, existing, topic, "", "Q", _Engine(), steps_off=("silent_marks",))[1]
+
+
+def test_the_planner_is_told_what_was_not_checked():
+    from agents.retrieved_authoring import BuildResult, summarize_build_result
+    said = summarize_build_result(BuildResult(succeeded=True, final_xml=None, steps_off=["silent_marks", "form_only"]))
+    assert "NOT CHECKED" in said and "No silent marks" in said and "Full marks for the answer, not its form" in said
+    assert "NOT CHECKED" not in summarize_build_result(BuildResult(succeeded=True, final_xml=None))
+
+
+def test_only_the_ai_author_s_own_steps_reach_its_build():
+    from agents.build_blocks import author_steps_off
+    assert author_steps_off({"steps_off": ["silent_marks", "unseen_marks"]}) == ("silent_marks", "unseen_marks")
+    assert author_steps_off({}) == ()

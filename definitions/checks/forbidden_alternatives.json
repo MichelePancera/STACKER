@@ -1,0 +1,19 @@
+{
+  "_about": "What the build tells an assistant to use instead of a function STACK forbids (agents/forbidden_names.py): the function's name, then the advice.",
+  "value": {
+    "concat": "use sconcat(...) to join text, or stack_var_makelist(k, n) for the names k0, ..., kn",
+    "printf": "use string(x) or sconcat(...) for text, and dispdp(x, n) to show a number with n decimals",
+    "sprint": "use string(x) or sconcat(...) for text",
+    "print": "use string(x) or sconcat(...) for text",
+    "display": "CASText shows a value with {@x@}, nothing more is needed",
+    "ldisplay": "CASText shows a value with {@x@}, nothing more is needed",
+    "ldisp": "CASText shows a value with {@x@}, nothing more is needed",
+    "plot2d": "use plot(...), STACK's own",
+    "define": "use f(x) := ... or lambda([x], ...)",
+    "kill": "to use a constant such as e or i as a plain symbol, use stack_reset_vars(true)",
+    "eval_string": "build the expression directly: STACK doesn't evaluate strings",
+    "parse_string": "build the expression directly: STACK doesn't evaluate strings",
+    "load": "use stack_include(\"contribl://file.mac\") for a contributed library",
+    "vector": "use a column matrix, matrix([a],[b],[c]), or a list"
+  }
+}

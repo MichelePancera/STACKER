@@ -22,6 +22,22 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-26 (late night) — House rules a pipeline can switch off, and the checks' lists as files anyone can change (#66, parts A and 3)
+
+**Why.** Michele: go ahead with the rest of #66. The page already showed what runs; this makes the first two layers of editing real, the ones that are safe everywhere: switching a check off, and changing what a check checks against.
+
+**Switching off (part A).** A pipeline file may list `"steps_off"`, from the **house rules** only (`pipeline_steps.HOUSE_RULES`): +c in an integral, silent marks, form-only full marks, matrix feedback, answers read too early, unknown functions, routes no test reaches. What STACK itself needs to run the question (structure, forbidden names, argument counts, assembly, STACK's check, the commit) can't be switched off, and a file that tries is refused with the list of what can. The switch reaches every door the same way the code tools do: the app's build, the CLI conductor, "Build it as it is", Small steps. The build tells the Planner what wasn't checked (`STEPS_OFF_HEADING`, agent-facing: DRAFT for Michele), and the page marks the step "Switched off by this pipeline". *Not built:* a switch on the page. It would need a person's own copy of a pipeline, which the app can't make yet; until then the file is the switch. *Options considered:* re-plumbing STACK's engine steps through a generic runner (they hand state to each other and are called from four places: no gain on the page, much risk); any step switchable (a person could switch off STACK's own check and get a question Moodle won't import).
+
+**The lists (part 3).** Four lists of house choices left the code for `definitions/checks/*.json`, read by `agents/check_lists.py` each time a check runs:
+- the advice for each function STACK forbids;
+- the words that mean a text isn't finished;
+- the answer tests that look only at the form;
+- the other forms of a model answer the build tries.
+
+A person's copy (`my_checks/`, or the data folder in the desktop app) is used instead on their computer. A copy without the list's shape is never used: ours runs and the panel says why, so a broken file never fails a build. Saving checks the shape first. On the page, each step shows its lists with **Change it** (plain lines, not JSON), **Save as yours** and **Back to ours**. An assistant changes one through `edit_instructions` (a new target, `list`), only when the person asked, with Undo in the chat; the tool's description grew by one sentence (agent-facing: DRAFT). Ours are pinned to the constants they replace (`tests/test_check_lists.py`). *Not lists:* STACK's own facts (the names it forbids, its 842 signatures), generated from its source; nobody changes those by wishing. *Options considered:* JSON in a text box (fine for a coder, not for the people this is for); a list per check inside the pipeline file (would tie a house choice to one pipeline, when the code tools were made pipeline-free for the same reason, 2026-11-02).
+
+**Found:** GitHub hasn't run the mirror's tests since at least 2026-11-26 noon: the jobs aren't started, "recent account payments have failed or your spending limit needs to be increased". Until Michele sorts the billing, only local runs test master. Locally: the tests these changes can affect, 3,770 passed; the one failure is the timing test `test_two_servers_writing_at_once_lose_no_update`, which fails under load and passes alone (three in three).
+
 ## 2026-11-26 (night) — What happens on the arrows: the code between the assistants, and where you come in, on the Pipeline page (#66, part 1)
 
 **Why.** Michele: "visualize in the pipeline in the app not only the agents ... but also within the arrow which deterministic code is happening there", without crowding the graph, and that code editable like the documentation and the prompts, by people and by agents. Then: the graph should also show "where the human input is ... what just runs and what waits for the user". He left the design decisions to Claude; they are in issue #66 and its first comment. Most of what happens to a question is code nobody could see in the app: on the AI author's reply alone, 23 steps (the reading, the mends, eleven checks before STACK, eight steps of STACK's engine); the page showed five of them, as a list of code tools, with no place.

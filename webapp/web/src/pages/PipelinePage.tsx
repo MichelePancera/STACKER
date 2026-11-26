@@ -35,6 +35,7 @@ import { api, ApiError, settingsApi, type AgentInstructions, type PipelineBlock,
   type PipelineView } from "../api";
 import { DefaultChip } from "../components/DefaultChip";
 import { verbLabel } from "../components/nextActions";
+import { CheckListBox } from "./CheckListEditor";
 import { BackLink, Badge, Button, ErrorCard, Icon, IconButton, SkeletonRows } from "../components/ui";
 import { useChat, useScreen } from "../chat/useChat";
 import { hrefFor } from "../shell/pages";
@@ -132,6 +133,14 @@ export function PipelinePage() {
   // The code and the moments on each box and arrow (agents/pipeline_steps.py's view).
   const places = new Map((shown?.steps?.places ?? []).map((p) => [p.at, p]));
   const openedPlace = opened ? places.get(opened) ?? null : null;
+  // ?step=<name> or ?list=<name> (the chat's See it, after an assistant changed a list): that step's panel opens.
+  const wantedStep = params.get("step"), wantedList = params.get("list");
+  useEffect(() => {
+    if (!shown?.steps || (!wantedStep && !wantedList)) return;
+    const found = shown.steps.places.find((p) => p.groups.some((g) => g.steps.some((s) =>
+      s.name === wantedStep || s.lists.some((l) => l.name === wantedList))));
+    if (found) setOpened(found.at);
+  }, [shown, wantedStep, wantedList]);
   const placeName = (at: string) => at.includes(">") ? at.split(">").map(name).join(" → ") : name(at);
   const skips = plan?.arrows.filter((a) => a.kind === "skip").length ?? 0;
   const backs = plan?.arrows.filter((a) => a.kind === "back").length ?? 0;
@@ -699,10 +708,13 @@ function StepsPanel({ place, title, onClose }: { place: PipelinePlace; title: st
                   <div className="row-s">
                     <b>{step.title}</b>
                     <span className={`pipe-kind pipe-kind--${step.kind}`}>{step.kind_words.split(":")[0]}</span>
-                    {step.on ? null : <Badge>Off in this pipeline</Badge>}
+                    {step.switched_off ? <Badge tone="warning">Switched off by this pipeline</Badge>
+                      : step.on ? null : <Badge>Off in this pipeline</Badge>}
                   </div>
                   <p className="small">{step.what}{step.when ? <span className="muted"> Only {step.when}.</span> : null}</p>
-                  <p className="muted small"><code>{step.module.split(".").join("/")}.py</code> · <code>{step.function}</code></p>
+                  <p className="muted small"><code>{step.module.split(".").join("/")}.py</code> · <code>{step.function}</code>
+                    {step.can_switch_off ? <> · a house rule: a pipeline can switch it off</> : null}</p>
+                  {step.lists.map((list) => <CheckListBox key={list.name} list={list} />)}
                 </li>
               ))}
             </ol>

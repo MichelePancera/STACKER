@@ -191,6 +191,16 @@ def _bank_root(bank: str) -> Optional[str]:
     return resolve_bank(bank).path
 
 
+def _steps_off() -> tuple:
+    """The house rules the pipeline in use switches off (agents/pipeline_steps.py), as the app's build skips them."""
+    try:
+        from agents import pipelines
+        from agents.build_blocks import author_steps_off
+        return author_steps_off(pipelines.chosen().settings)
+    except Exception:  # noqa: BLE001 - a pipeline that won't read leaves every check on
+        return ()
+
+
 def _code_tools() -> tuple:
     """The code tools of the pipeline in use (agents/pipelines.py): the mends, the desk's shelves."""
     try:
@@ -286,7 +296,7 @@ def start(plan: str, title: str = "", existing_xml: str = "", bank: str = "", sa
         "plan": plan, "title": title or "Question", "bank": bank,
         "existing_xml": existing_xml or "", "existing_fields": existing_fields, "instruction": instruction,
         "save_as": save_as or os.path.join(conductor_dir(), f"{run}.xml"),
-        "code_tools": list(tools), "docs_on": "docs_reader" in tools, "examples_on": "examples_reader" in tools,
+        "code_tools": list(tools), "steps_off": list(_steps_off()), "docs_on": "docs_reader" in tools, "examples_on": "examples_reader" in tools,
         "reference_text": "", "extra_reference": "",   # the desk's quotes: round 1's, and the failures'
         # The round's bookkeeping, as the app's loop keeps it (propose_and_validate_question):
         "reference_fields": existing_fields,   # what the next reply's diff applies to
@@ -567,7 +577,8 @@ def _check_round(state: dict, reply: str, client) -> Answer:
     checked = None
     if problem is None:
         checked = check_fields(fields, state["existing_fields"], state["plan"], state["existing_xml"],
-                               state["title"], client, tuple(state["code_tools"]), say=_quiet)
+                               state["title"], client, tuple(state["code_tools"]), say=_quiet,
+                               steps_off=tuple(state.get("steps_off", ())))
         fields = checked.fields
         for note in checked.name_fixes + [f"Code tidied the fields: {fix}" for fix in checked.tidied]:
             if note not in state["name_fixes"]:
@@ -590,7 +601,8 @@ def _check_round(state: dict, reply: str, client) -> Answer:
         _failed(state, problem)
         return _end_round(state, reached_stack=False)
 
-    engine = check_with_engine(checked.xml, client, _bank_root(state["bank"]), say=_quiet)
+    engine = check_with_engine(checked.xml, client, _bank_root(state["bank"]), say=_quiet,
+                               steps_off=tuple(state.get("steps_off", ())))
     if engine.observation.problems:
         problems = engine.observation.problems
         _failed(state, "\n".join(problems))

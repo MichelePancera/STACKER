@@ -21,10 +21,10 @@ them), looks each function up only when it runs (so a test that replaces a check
 nothing of the build loop or the pipelines.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable, Optional
 
-from agents import (answers_too_early, author_scope_check, call_arity, forbidden_names, form_only_marks,
+from agents import (answers_too_early, author_scope_check, call_arity, check_lists, forbidden_names, form_only_marks,
                     integration_constant, matrix_feedback, silent_marks)
 
 # What each kind of step does, as the page says it.
@@ -78,6 +78,7 @@ class Step:
     run: Optional[Callable] = None   # for a step run from the list: Draft -> problems
     tool: str = ""             # the code tool that turns it on (agents/code_tools.py), "" when always on
     when: str = ""             # when it runs, if not always, in plain words
+    can_switch_off: bool = False   # a house rule a pipeline may switch off (HOUSE_RULES below)
 
 
 def _check(module, function: str, *args: str) -> Callable:
@@ -237,7 +238,12 @@ _STEPS = [
          "writes", "after", "agents.session_draft", "commit_build_result",
          {"author": _AFTER, "small_steps": _SS_AFTER}),
 ]
-STEPS = {step.name: step for step in _STEPS}
+# The house rules a pipeline may switch off ("steps_off" in its file, issue #66 part A): checks of what makes a
+# good question, not of what STACK needs to run it. Its structure, names, calls, assembly, STACK's own check and
+# the commit can't be switched off.
+HOUSE_RULES = {"integration_constant", "silent_marks", "form_only", "matrix_feedback", "answers_too_early",
+               "unknown_functions", "unseen_marks"}
+STEPS = {step.name: replace(step, can_switch_off=step.name in HOUSE_RULES) for step in _STEPS}
 
 # The local checks run from the list, in order (authoring_loop.local_checks, between reading the fields and
 # putting them together); and Small steps' two lists (always, and on the final draft only).
@@ -258,12 +264,35 @@ ORDER = {
 }
 
 
-def run_checks(names: list, draft: Draft) -> list:
-    """The problems the named checks find, in the order named."""
+def run_checks(names: list, draft: Draft, off=()) -> list:
+    """The problems the named checks find, in the order named; a check the pipeline switched off is skipped."""
     problems = []
     for name in names:
-        problems += STEPS[name].run(draft)
+        if name not in off:
+            problems += STEPS[name].run(draft)
     return problems
+
+
+def switchable(block: str) -> list:
+    """The steps of a build block a pipeline may switch off, in its order."""
+    return [name for name in ORDER.get(block, ()) if STEPS[name].can_switch_off]
+
+
+def steps_off_problem(block: str, given) -> str:
+    """Why a pipeline file's "steps_off" can't be used ("" when it can): each a step of its block that can be off."""
+    if not isinstance(given, list) or not all(isinstance(name, str) for name in given):
+        return "steps_off is a list of step names"
+    allowed = switchable(block)
+    wrong = [name for name in given if name not in allowed]
+    if wrong:
+        return (f"steps_off: {', '.join(map(repr, wrong))} can't be switched off in the {block!r} block "
+                f"(these can: {', '.join(allowed) or 'none'})")
+    return ""
+
+
+def steps_off_words(off) -> str:
+    """The steps switched off, for the build's summary to the Planner ("" when none): the review must see them."""
+    return ", ".join(STEPS[name].title for name in off if name in STEPS)
 
 
 # --- The person's moments ---------------------------------------------------------------------------------
@@ -319,10 +348,13 @@ def moment_view(moment: Moment) -> dict:
             "state_words": MOMENT_STATES[moment.state], "buttons": list(moment.buttons)}
 
 
-def _step_view(step: Step, tools: set) -> dict:
+def _step_view(step: Step, tools: set, off: set) -> dict:
     return {"name": step.name, "title": step.title, "what": step.what, "kind": step.kind,
             "kind_words": KINDS[step.kind], "module": step.module, "function": step.function,
-            "tool": step.tool, "on": not step.tool or step.tool in tools, "when": step.when}
+            "tool": step.tool, "on": (not step.tool or step.tool in tools) and step.name not in off,
+            "switched_off": step.name in off, "can_switch_off": step.can_switch_off, "when": step.when,
+            # The lists it checks against, ours and the person's (agents/check_lists.py, issue #66 part 3).
+            "lists": check_lists.views_for(step.name)}
 
 
 def view(pipeline) -> dict:
@@ -342,13 +374,14 @@ def view(pipeline) -> dict:
     order = ORDER.get(pipeline.block)
     if order is not None:
         tools = set(pipeline.tools)
+        off = set(pipeline.settings.get("steps_off", ()))
         for name in order:
             step = STEPS[name]
             at = step.at[pipeline.block]
             here = place(at)
             if not here["groups"] or here["groups"][-1]["group"] != step.group:
                 here["groups"].append({"group": step.group, "title": GROUPS[step.group], "steps": []})
-            here["groups"][-1]["steps"].append(_step_view(step, tools))
+            here["groups"][-1]["steps"].append(_step_view(step, tools, off))
             here["steps"] += 1
     for moment in MOMENTS:
         if moment.plans and pipeline.plan_block not in moment.plans:

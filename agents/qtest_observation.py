@@ -49,21 +49,15 @@ from dataclasses import dataclass, field
 from typing import Optional
 from xml.sax.saxutils import escape
 
+from agents import check_lists
 from agents.bank_settings import checks_full_routes
 from agents.prt_qtest_format import _qtest_input_value, display_variables
 from agents.question_model import _unwrap_ct_recipe, parse_question_xml
 
 _FIRST_CASE = 9301
 _PROBED_TYPES = {"algebraic", "numerical", "units"}
-_FORMS = (
-    ("its model answer expanded", "ev(expand({tans}), simp)"),
-    ("its model answer factored", "ev(factor({tans}), simp)"),
-    ("its model answer simplified", "ev(fullratsimp({tans}), simp)"),
-    ("0", "0"),
-    # A near miss, not only a trivially wrong 0 (2026-11-24, from Ben Davies's kit: wrong answers built
-    # as offsets from the teacher's answer, which no draw can make equal to it).
-    ("its model answer plus 1", "ev({tans}+1, simp)"),
-)
+# The other forms of a model answer tried (its expansion, factorisation, simplification, 0, plus 1): a list anyone
+# can change (definitions/checks/answers_tried.json, agents/check_lists.py; issue #66 part 3), read at each try.
 # Wrong answers a choice or Parsons input can be given (2026-10-22): the
 # build tried only a choice input's right option and the blocks in the model
 # order, so a wrong option scoring 1 or a swap going unnoticed passed. Two
@@ -281,7 +275,7 @@ def attempts(xml: str) -> list:
         if not prts:
             continue
         others = [(name, recipe) for name, recipe in model_answers if name != item.name]
-        forms = _FORMS if item.type.strip().lower() in _PROBED_TYPES else _NEAR_MISSES.get(item.type.strip().lower(), ())
+        forms = check_lists.answers_tried() if item.type.strip().lower() in _PROBED_TYPES else _NEAR_MISSES.get(item.type.strip().lower(), ())
         for label, recipe in forms:
             found.append(Attempt(f"{item.name}: {label}", [(item.name, recipe.format(tans=item.tans.strip()))] + others,
                                  "probe", f"{item.name}: {label} {BY_THE_BUILD}"))

@@ -173,7 +173,7 @@ def _engine(monkeypatch, problems=(), passed=True):
     check = SimpleNamespace(passed=passed, messages=["ok" if passed else "PRT prt1 fails"], connection_error="",
                             observations=[])
     monkeypatch.setattr("agents.authoring_loop.check_with_engine",
-                        lambda xml, client, bank_root: EngineChecked(xml=xml + "<!--checked-->",
+                        lambda xml, client, bank_root, steps_off=(): EngineChecked(xml=xml + "<!--checked-->",
                                                                      observation=Observation(xml=xml, problems=list(problems)),
                                                                      check_result=None if problems else check))
     monkeypatch.setattr("agents.seed_choice.deploy_checked_seeds", lambda xml, client: xml)

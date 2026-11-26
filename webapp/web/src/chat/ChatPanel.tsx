@@ -410,6 +410,8 @@ function InstructionsNotice({ row }: { row: Extract<Row, { kind: "instructions" 
   const [problem, setProblem] = useState<string | null>(null);
   const where = row.target === "part"
     ? `/agents?agent=${encodeURIComponent(row.agent)}&part=${encodeURIComponent(row.path)}`
+    // A list a check knows (issue #66): the panel of the step that uses it, on the Assistants page.
+    : row.target === "list" ? `/pipeline?list=${encodeURIComponent(row.path)}`
     : `/agents?agent=documentation&page=${encodeURIComponent(row.path)}`;
   const undo = () => {
     setState("busy");

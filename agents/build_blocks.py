@@ -77,14 +77,21 @@ def build(
             return result
         fallback = build_question(author_backend, plan, question_title=question_title, existing_fields=existing_fields,
                                   existing_xml=existing_xml, instruction=instruction,
-                                  code_tools=_author_tools(settings), **author_options)
+                                  code_tools=_author_tools(settings), steps_off=author_steps_off(settings),
+                                  **author_options)
         note = f"Small steps can't build this question yet ({why}): the AI author built it."
         fallback.deviations = "\n".join(part for part in (note, fallback.deviations) if part)
         return fallback
     # The code tools ours turns on reach the AI author's loop (2026-11-03; agents/fields_tidy.py).
     return build_question(author_backend, plan, question_title=question_title, existing_fields=existing_fields,
                           existing_xml=existing_xml, instruction=instruction,
-                          code_tools=_author_tools(settings), **author_options)
+                          code_tools=_author_tools(settings), steps_off=author_steps_off(settings), **author_options)
+
+
+def author_steps_off(settings: Optional[dict]) -> tuple:
+    """The house rules the pipeline switches off that the AI author's build has (agents/pipeline_steps.py)."""
+    from agents.pipeline_steps import ORDER
+    return tuple(name for name in (settings or {}).get("steps_off", ()) if name in ORDER["author"])
 
 
 def _author_tools(settings: Optional[dict]) -> tuple:

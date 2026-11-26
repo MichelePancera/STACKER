@@ -41,6 +41,7 @@ NOT_BUNDLED = {
     "moodles.json": "a developer's own Moodles; the app keeps the person's in their folder (desktop.py, MOODLES_FILE)",
     "my_agents": "a developer's own copies of the agents' instructions; the app keeps the person's in their folder (desktop.py)",
     "my_pipelines": "a developer's own pipelines; the app keeps the person's in their folder (desktop.py)",
+    "my_checks": "a developer's own copies of the checks' lists; the app keeps the person's in their folder (desktop.py)",
     "my_reference": "a developer's own reference pages; the app keeps the person's in their folder (desktop.py)",
     "materials_private": "a developer's private materials; the app keeps the person's in their folder (desktop.py)",
 }

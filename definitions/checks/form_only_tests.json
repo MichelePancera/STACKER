@@ -1,0 +1,11 @@
+{
+  "_about": "The answer tests that look only at an answer's form, not whether it is right (agents/form_only_marks.py): a way to full marks through these alone is sent back.",
+  "value": [
+    "SameType",
+    "Expanded",
+    "SigFigsStrict",
+    "LowestTerms",
+    "AddConst",
+    "Validator"
+  ]
+}

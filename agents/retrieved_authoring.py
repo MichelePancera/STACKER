@@ -161,7 +161,13 @@ class BuildResult:
     # What passed but the person should look at (2026-11-26; agents/authoring_loop.py's EngineChecked.warnings):
     # a clumsy display, a route with marks no test case reaches, variants left out. Each line says what and where.
     warnings: list = field(default_factory=list)
+    # The house rules the pipeline switched off for this build (issue #66 part A): said to the Planner, so the
+    # review knows what was not checked.
+    steps_off: list = field(default_factory=list)
 
+
+# Above the steps switched off (agent-facing wording: DRAFT for Michele, 2026-11-26).
+STEPS_OFF_HEADING = "NOT CHECKED: this pipeline switches these checks off, so the build didn't look for them:"
 
 # Above the warnings in the Planner's summary (agent-facing wording: DRAFT for Michele, 2026-11-26).
 WARNINGS_HEADING = ("PASSED, WITH THINGS TO LOOK AT (they don't block the build; tell the person what each is "
@@ -292,6 +298,10 @@ def summarize_build_result(build_result: BuildResult, plan: str = "", notes: str
 
     if build_result.deviations:
         lines.append(f"\nDeviations the Author reported from the plan:\n{build_result.deviations}")
+
+    if build_result.steps_off:
+        from agents.pipeline_steps import steps_off_words
+        lines.append(f"\n{STEPS_OFF_HEADING} {steps_off_words(build_result.steps_off)}.")
 
     if build_result.succeeded and build_result.warnings:
         lines.append(f"\n{WARNINGS_HEADING}\n" + "\n".join(f"- {line}" for line in build_result.warnings))
@@ -436,7 +446,7 @@ AS_IS_FIX_INSTRUCTION = ("This question was taken as it is, from {where}, for a 
 
 
 def _check_as_is(stack_api_client: StackApiClient, plan: str, xml: str, bank_root: Optional[str],
-                 where: str) -> tuple:
+                 where: str, steps_off=()) -> tuple:
     """
     (BuildResult or None, what failed, the xml as checked) for a question taken as it is (2026-11-26): every
     check a passing Author round gets (check_with_engine: the bank's STACK version stamped, the answers worth
@@ -449,7 +459,7 @@ def _check_as_is(stack_api_client: StackApiClient, plan: str, xml: str, bank_roo
     from agents.question_model import parse_question_xml
     from agents.seed_choice import deploy_checked_seeds
     emit("pipeline", "as_is", f"The plan is the question's own ({where}): checking it as it is, no Author call...")
-    engine = check_with_engine(xml, stack_api_client, bank_root)
+    engine = check_with_engine(xml, stack_api_client, bank_root, steps_off=steps_off)
     if engine.observation.problems:
         log_check(plan, 0, False, engine.observation.problems)
         return None, "\n".join(engine.observation.problems), engine.xml
@@ -499,6 +509,7 @@ def build_question(
     docs_backends: Optional[dict] = None,
     as_is: str = "",
     start_from=None,
+    steps_off: tuple = (),
 ) -> BuildResult:
     """
     Run the whole build phase described in this module's docstring and
@@ -549,8 +560,10 @@ def build_question(
     # `as_is` (2026-11-26): where the existing question comes from, when the plan was taken from it unchanged
     # (agents/plan_origin.py): checked as it is first; the Author only fixes what a check names.
     if as_is and existing_xml.strip():
-        passed, failure, existing_xml = _check_as_is(stack_api_client, plan, existing_xml, bank_root, as_is)
+        passed, failure, existing_xml = _check_as_is(stack_api_client, plan, existing_xml, bank_root, as_is,
+                                                     steps_off)
         if passed is not None:
+            passed.steps_off = list(steps_off)
             return passed
         instruction = AS_IS_FIX_INSTRUCTION.format(where=as_is, failure=failure)
 
@@ -671,6 +684,7 @@ def build_question(
         refresh_references=refresh_references,
         code_tools=tuple(code_tools),
         ask_docs=desk.answer if docs_on else None,
+        steps_off=tuple(steps_off),
     )
     responses.extend(response for response, _check in result.history)
     if desk is not None:
@@ -714,6 +728,7 @@ def build_question(
         round_failures=result.round_failures,
         observations=result.observations,
         warnings=list(getattr(result, "warnings", []) or []),
+        steps_off=list(steps_off),
         # Nothing to reuse from a desk: it answers each round's own failure.
         planning_selection=(PlanningSelection(plan=plan, suggested=list(planner_suggested), result=initial)
                             if desk is None else None),

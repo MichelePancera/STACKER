@@ -17,15 +17,20 @@ prompt). Nothing leaves the computer: changing a part for everyone is a pull
 request to the project, as the reports do. Each change is an
 "instructions_changed" record the chat shows with Undo and a link to it in
 Assistants › Instructions (a part) or Assistants › Reference pages (a page).
+
+Since 2026-11-26 (issue #66 part 3) also a list a check knows (agents/check_lists.py: the advice for a forbidden
+function, the words of an unfinished text, the form-only answer tests, the other forms of a model answer tried),
+read and changed as its JSON text; a change that breaks the list's shape is refused, and Undo works the same way.
 """
 
 import re
 
-from agents import definitions, reference_files
+from agents import check_lists, definitions, reference_files
 
 # Where the person finds a part or a page in the app (the UI restructure of 2026-10-30: both
 # were tabs of the Agents page before). Agent-facing wording: DRAFT for Michele.
-PLACE = {"part": "Assistants › Instructions", "page": "Assistants › Reference pages"}
+PLACE = {"part": "Assistants › Instructions", "page": "Assistants › Reference pages",
+         "list": "Assistants, in the panel of the step that uses it"}
 
 EDIT_INSTRUCTIONS = "edit_instructions"
 AGENT_TITLES = {"concierge": "Guide", "planner": "Planner", "author": "AI author", "retriever": "Reference picker"}
@@ -34,15 +39,17 @@ AGENT_TITLES = {"concierge": "Guide", "planner": "Planner", "author": "AI author
 def edit_instructions_tool() -> dict:
     return {
         "name": EDIT_INSTRUCTIONS,
-        "description": "Read or change the person's own copy of an assistant's instructions (a part) or of a reference "
-                       "page. Changes stay on their computer; empty `find` reads the text first.",
+        "description": "Read or change the person's own copy of an assistant's instructions (a part), of a reference "
+                       "page, or of a list a check knows (a list). Changes stay on their computer; empty `find` reads "
+                       "the text first.",
         "input_schema": {
             "type": "object",
             "properties": {
-                "target": {"type": "string", "enum": ["part", "page"]},
+                "target": {"type": "string", "enum": ["part", "page", "list"]},
                 "path": {"type": "string",
                          "description": "part: as in Assistants › Instructions, e.g. planner/3_talk.md or author/5_STACK/4_grading.md. "
-                                        "page: below reference/, e.g. stack-docs/cheat-sheets/CAS/Numbers.md."},
+                                        "page: below reference/, e.g. stack-docs/cheat-sheets/CAS/Numbers.md. "
+                                        "list: its name, one of " + ", ".join(check_lists.LISTS) + " (JSON text)."},
                 "find": {"type": "string", "description": "Text now there, to replace. Empty: return the whole text."},
                 "replace": {"type": "string", "description": "The new text; empty removes `find`."},
                 "asked": {"type": "boolean", "description": "true only if the person asked for this change in their own words."},
@@ -65,6 +72,10 @@ def _current(target: str, path: str) -> tuple:
             raise KeyError(f"No assistant '{agent}'. Paths start with one of: {', '.join(definitions.agent_names())}.")
         part = definitions._part(agent, path)
         return part.text, f"{AGENT_TITLES.get(agent, agent)}: {part.name}", agent
+    if target == "list":
+        if path not in check_lists.LISTS:
+            raise KeyError(f"No list '{path}'. The lists: {', '.join(check_lists.LISTS)}.")
+        return check_lists.text(path), check_lists.LISTS[path].title, ""
     page = reference_files.page(path)
     if page is None:
         raise KeyError(f"No reference page at '{path}'.")
@@ -75,6 +86,8 @@ def _save(target: str, path: str, agent: str, text: str) -> str:
     """Keep `text` as the person's copy; the text as it now reads."""
     if target == "part":
         return definitions.save_my_part(agent, path, text).text
+    if target == "list":
+        return check_lists.save_text(path, text)
     return reference_files.save_my_page(path, text).text
 
 
@@ -83,8 +96,8 @@ def execute_edit_instructions(tool_input: dict, agent_name: str) -> str:
     from agents.progress_log import emit
     target, path = tool_input.get("target"), str(tool_input.get("path") or "").strip()
     find, replace = str(tool_input.get("find") or ""), str(tool_input.get("replace") or "")
-    if target not in ("part", "page") or not path:
-        return "Error: give `target` (part or page) and its `path`."
+    if target not in ("part", "page", "list") or not path:
+        return "Error: give `target` (part, page or list) and its `path`."
     try:
         before, label, agent = _current(target, path)
     except (KeyError, ValueError) as problem:
@@ -92,8 +105,8 @@ def execute_edit_instructions(tool_input: dict, agent_name: str) -> str:
     if not find.strip():
         return before or "(blank: switched off)"
     if tool_input.get("asked") is not True:
-        return ("Refused: an assistant's instructions and the reference pages change only when the person asked "
-                "for it in their own words. Ask them first.")
+        return ("Refused: an assistant's instructions, the reference pages and the checks' lists change only when "
+                "the person asked for it in their own words. Ask them first.")
     spans = _spans(before, find)
     if len(spans) != 1:
         return ("Refused: that text isn't there. Read it first with an empty `find`." if not spans
@@ -101,7 +114,7 @@ def execute_edit_instructions(tool_input: dict, agent_name: str) -> str:
     edited = before[:spans[0].start()] + replace.strip("\n") + before[spans[0].end():]
     try:
         after = _save(target, path, agent, edited)
-    except (definitions.PartRefused, reference_files.PageRefused) as refused:
+    except (definitions.PartRefused, reference_files.PageRefused, check_lists.ListRefused) as refused:
         return f"Refused: {refused}"
     emit(agent_name, "instructions_changed", f"Changed your copy of {label}", target=target, path=path,
          instructions_of=agent, label=label, before=before, after=after)

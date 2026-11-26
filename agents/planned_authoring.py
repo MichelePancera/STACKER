@@ -116,7 +116,7 @@ from agents.question_metadata import (
     MetadataEntry, append_entry, latest_entry_recommended_files, new_metadata_file, next_sequence,
 )
 from agents.question_plan import new_plan_file
-from agents.build_blocks import _author_tools, build as build_with_block, choose as choose_block
+from agents.build_blocks import _author_tools, author_steps_off, build as build_with_block, choose as choose_block
 from agents.retrieved_authoring import build_question, summarize_build_result
 from agents.agent_notes import begin_round, close_notes, review_notes_text
 from agents import students
@@ -1477,7 +1477,8 @@ def _plan_build_and_review(
         # pipeline's block goes through build_blocks. Until 2026-11-26 ours was called without them, so in
         # the app ours never had the tidy tools, the docs desk or the examples its file lists (the bench, which
         # passes them, measured the desk at 20 of 20): a regression test holds it now.
-        build_call = functools.partial(build_question, code_tools=_author_tools(block_settings)) \
+        build_call = functools.partial(build_question, code_tools=_author_tools(block_settings),
+                                       steps_off=author_steps_off(block_settings)) \
             if block == "author" else functools.partial(build_with_block, block, settings=block_settings)
         # The first round of a new question whose plan the Planner started from a similar question
         # (agents/plan_origin.py): its question as it is, or proposed whole with what changed.

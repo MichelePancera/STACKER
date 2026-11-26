@@ -1,0 +1,15 @@
+{
+  "_about": "Text a student would see that isn't finished (agents/stack_api_client.py): `words` match as whole words, in capitals as written; `phrases` match anywhere, in any case.",
+  "value": {
+    "words": [
+      "TODO",
+      "TBC",
+      "TBD",
+      "FIXME"
+    ],
+    "phrases": [
+      "lorem ipsum",
+      "[[todo"
+    ]
+  }
+}

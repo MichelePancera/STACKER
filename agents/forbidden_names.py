@@ -33,6 +33,7 @@ a question text is not the forbidden function `time`.
 
 import re
 
+from agents import check_lists
 from agents.author_fields import _INPUT_OPTION_KEYS, _TOP_LEVEL_KEYWORDS
 from agents.prt_qtest_format import _NODE_KEYS, _PRT_BODY_KEYWORDS
 from agents.stack_forbidden_names import FORBIDDEN_FUNCTIONS, FORBIDDEN_VARIABLES
@@ -72,23 +73,8 @@ _STRING_OR_COMMENT = re.compile(r'"(?:[^"\\]|\\.)*"|/\*.*?\*/', re.S)
 _IDENTIFIER = re.compile(r"(?<![A-Za-z0-9_%])([A-Za-z_%][A-Za-z0-9_%]*)")
 _CONTRIB_INCLUDE = re.compile(r"stack_include_contrib\s*\(\s*\"([^\"]+)\"\s*\)")
 
-# The usual way round a forbidden function, for the ones an author reaches for.
-_ALTERNATIVES = {
-    "concat": "use sconcat(...) to join text, or stack_var_makelist(k, n) for the names k0, ..., kn",
-    "printf": "use string(x) or sconcat(...) for text, and dispdp(x, n) to show a number with n decimals",
-    "sprint": "use string(x) or sconcat(...) for text",
-    "print": "use string(x) or sconcat(...) for text",
-    "display": "CASText shows a value with {@x@}, nothing more is needed",
-    "ldisplay": "CASText shows a value with {@x@}, nothing more is needed",
-    "ldisp": "CASText shows a value with {@x@}, nothing more is needed",
-    "plot2d": "use plot(...), STACK's own",
-    "define": "use f(x) := ... or lambda([x], ...)",
-    "kill": "to use a constant such as e or i as a plain symbol, use stack_reset_vars(true)",
-    "eval_string": "build the expression directly: STACK doesn't evaluate strings",
-    "parse_string": "build the expression directly: STACK doesn't evaluate strings",
-    "load": 'use stack_include("contribl://file.mac") for a contributed library',
-    "vector": "use a column matrix, matrix([a],[b],[c]), or a list",
-}
+# The usual way round a forbidden function, for the ones an author reaches for: a list anyone can change
+# (definitions/checks/forbidden_alternatives.json, agents/check_lists.py; issue #66 part 3).
 
 
 def _spans(text: str) -> list:
@@ -222,7 +208,7 @@ def forbidden_name_problems(text: str) -> list:
     for name, is_call, _, _, where in maxima_names(text):
         if is_call and name in FORBIDDEN_FUNCTIONS:
             key = (name, "function", where)
-            alternative = _ALTERNATIVES.get(name, "write it another way")
+            alternative = check_lists.alternative(name) or "write it another way"
             line = f"`{name}(` in {where}: STACK forbids this function; {alternative}."
         elif not is_call and name in FORBIDDEN_VARIABLES:
             key = (name, "variable", where)

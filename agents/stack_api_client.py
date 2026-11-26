@@ -148,17 +148,19 @@ def _find_missing_cdata(xml: str) -> list:
 _STUDENT_FIELDS = re.compile(
     r"<(questiontext|generalfeedback|specificfeedback|truefeedback|falsefeedback|"
     r"prtcorrect|prtpartiallycorrect|prtincorrect)\b[^>]*>\s*<text>(.*?)</text>", re.DOTALL)
-_PLACEHOLDER_WORD = re.compile(r"\b(?:TODO|TBC|TBD|FIXME)\b")
-_PLACEHOLDER_ANY_CASE = re.compile(r"lorem ipsum|\[\[todo\b", re.IGNORECASE)
+# The words that mean a text isn't finished are a list anyone can change (definitions/checks/placeholder_words.json,
+# agents/check_lists.py; issue #66 part 3), read each time the check runs.
 _HTML_COMMENT = re.compile(r"<!--.*?-->|&lt;!--.*?--&gt;", re.DOTALL)
 
 
 def _find_placeholder_text(xml: str) -> list:
     """Placeholder words in the fields a student sees; HTML comments, which students don't see, left out."""
+    from agents.check_lists import placeholder_patterns
+    placeholder_word, placeholder_any_case = placeholder_patterns()
     issues = []
     for field_name, text in _STUDENT_FIELDS.findall(xml):
         visible = _HTML_COMMENT.sub("", text)
-        found = _PLACEHOLDER_WORD.search(visible) or _PLACEHOLDER_ANY_CASE.search(visible)
+        found = placeholder_word.search(visible) or placeholder_any_case.search(visible)
         if found:
             issues.append(f"Placeholder text in {field_name}, which students see: \"{found.group(0)}\". Write the "
                           "real text; a decision left to the teacher goes in a [[todo]] block in the question "

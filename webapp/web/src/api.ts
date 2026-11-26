@@ -463,6 +463,15 @@ export type PipelineStep = {
   kind: string; kind_words: string;       // mends, sends_back, warns, calls_stack, records, writes
   module: string; function: string;       // where its code is
   tool: string; on: boolean; when: string; // the code tool that turns it on ("" when always on)
+  switched_off: boolean;                  // a house rule this pipeline's file switches off ("steps_off")
+  can_switch_off: boolean;                // a house rule a pipeline may switch off
+  lists: CheckList[];                     // the lists it checks against (agents/check_lists.py, issue #66 part 3)
+};
+/* A list a check knows: ours as shipped, and the person's own copy, used instead on their computer. */
+export type CheckList = {
+  name: string; title: string; about: string; step: string;
+  ours: unknown; mine: unknown | null;    // the value, in the list's own shape
+  problem: string;                        // why the person's copy isn't used ("" when there is none, or it is)
 };
 export type PipelineMoment = {
   name: string; title: string; what: string;
@@ -591,6 +600,9 @@ export const api = {
   saveAgentPart: (agent: string, path: string, text: string, openedAs: string) =>
     call<AgentInstructions>("PUT", `/api/agents/${encodeURIComponent(agent)}/part?path=${encodeURIComponent(path)}`,
       { text, opened_as: openedAs }),
+  saveCheckList: (name: string, value: unknown) =>
+    call<CheckList>("PUT", `/api/check-lists/${encodeURIComponent(name)}`, { value }),
+  resetCheckList: (name: string) => call<CheckList>("DELETE", `/api/check-lists/${encodeURIComponent(name)}`),
   resetAgentPart: (agent: string, path: string) =>
     call<AgentInstructions>("DELETE", `/api/agents/${encodeURIComponent(agent)}/part?path=${encodeURIComponent(path)}`),
   /* The reference pages: your own copy of one (blank switches it off), one you add, back to the app's. */

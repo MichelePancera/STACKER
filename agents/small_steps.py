@@ -1160,17 +1160,21 @@ class SmallStepsBuild:
         # ones as the AI author's build: always these three, then the text's needs, then, on the final draft,
         # the rest, with the plan as what may allow some.
         draft = Draft(fields=fields_text, parsed=parsed, topic=self.plan)
-        problems = run_checks(SMALL_STEPS_ALWAYS, draft)
+        problems = run_checks(SMALL_STEPS_ALWAYS, draft, off=self._steps_off())
         problems += need_problems(self.needs, self._variables())
         if final:
-            problems += run_checks(SMALL_STEPS_FINAL, draft)
+            problems += run_checks(SMALL_STEPS_FINAL, draft, off=self._steps_off())
         try:
             xml = apply_fields_to_xml("", fields_text, self.question_title)
         except ValueError as error:
             return None, problems + [f"The fields could not be assembled: {error}"]
-        if not problems:
+        if not problems and "unknown_functions" not in self._steps_off():
             problems += unknown_function_problems(fields_text, xml, self.client)
         return xml, problems
+
+    def _steps_off(self) -> tuple:
+        """The house rules the pipeline switches off (its file's "steps_off", agents/pipeline_steps.py)."""
+        return tuple(self.settings.get("steps_off", ()))
 
     def _core_by_candidates(self, todo: list) -> Optional[Core]:
         """
@@ -1320,7 +1324,9 @@ class SmallStepsBuild:
             except ValueError as error:
                 return None, [str(error)]
             problems = run_checks(SMALL_STEPS_ALWAYS, Draft(fields=fields_text, parsed=parsed))
-            return xml, problems or unknown_function_problems(fields_text, xml, self.client)
+            if problems or "unknown_functions" in self._steps_off():
+                return xml, problems
+            return xml, unknown_function_problems(fields_text, xml, self.client)
         observed, problems, _observations, _table = self._engine_with_decimals(core, build)
         return problems or self._mistake_collisions(observed, core) or self._variant_problems(core)
 

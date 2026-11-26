@@ -67,7 +67,7 @@ import re
 import threading
 import time
 from dataclasses import dataclass
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 import anyio
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request
@@ -310,6 +310,12 @@ class RulesBody(BaseModel):
     opened_as: Optional[str] = None
     # My rules only: the bank whose rules of the person's own these are; none for every bank.
     for_bank: Optional[str] = None
+
+
+class CheckListBody(BaseModel):
+    """A list a check knows, as the person saves it (agents/check_lists.py, issue #66): its value, in its shape."""
+
+    value: Any
 
 
 class InstructionsUndoBody(BaseModel):
@@ -1054,6 +1060,32 @@ def create_app(
         except reference_files.PageRefused as error:
             raise page_problem(error) from None
         return page_view(page) if page else {"path": path, "deleted": True}
+
+    # --- The lists the checks know, with the person's own copies (agents/check_lists.py, issue #66 part 3) ---
+
+    def known_list(name: str) -> str:
+        from agents import check_lists
+        if name not in check_lists.LISTS:
+            raise HTTPException(404, f"There's no list called {name!r}.")
+        return name
+
+    @app.put("/api/check-lists/{name}")
+    def save_check_list(name: str, body: CheckListBody, request: Request,
+                        allowed: Allowed = Depends(guard("account.read", "workspace"))):
+        """Keep the person's own copy of a list; refused (422, in words) when it doesn't have the list's shape."""
+        from agents import check_lists
+        try:
+            check_lists.save_mine(known_list(name), body.value)
+        except check_lists.ListRefused as refused:
+            raise HTTPException(422, f"Not saved: {refused}.") from None
+        return check_lists.view(name)
+
+    @app.delete("/api/check-lists/{name}")
+    def reset_check_list(name: str, request: Request, allowed: Allowed = Depends(guard("account.read", "workspace"))):
+        """Back to ours: the person's copy of the list is deleted."""
+        from agents import check_lists
+        check_lists.reset_mine(known_list(name))
+        return check_lists.view(name)
 
     @app.post("/api/agents/undo")
     def undo_instructions(body: InstructionsUndoBody, request: Request,

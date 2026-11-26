@@ -20,6 +20,7 @@ A pipeline file says:
 | `tools` | the code tools it turns on (optional; none when left out): code that mends or checks what an agent wrote, with no model. They belong to no pipeline (Michele, 2026-11-02); a pipeline can turn on only those its block calls. The list: `agents/code_tools.py` |
 | `build` | how a question is built from a locked plan: `block` names a block of code with a stated contract, the rest are that block's settings |
 | `plan` | how a question is planned with the person (optional; ours' Planner when left out): `block` is `planner` or `small_planner` (Small steps' Planner, in the app's chat since 2026-11-09, for new questions), the rest its settings |
+| `steps_off` | the house rules it switches off (optional; none when left out): checks of what makes a good question, not of what STACK needs to run it (`agents/pipeline_steps.py`'s `HOUSE_RULES`). The build skips them and tells the Planner what wasn't checked; the Pipeline page marks them. |
 | `arrows`, `arrows_without` | the arrows of the Assistants page this pipeline adds (`from`, `to`, `what`), and the assistants' own arrows it doesn't use (`from`, `to`) |
 
 The blocks (code: `agents/pipelines.py`, `BUILD_BLOCKS`):

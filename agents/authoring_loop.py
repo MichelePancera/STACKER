@@ -272,7 +272,7 @@ class AuthoringResult:
 
 
 def local_checks(candidate_fields: str, existing_fields: str, topic: str, existing_xml: str, question_title: str,
-                 stack_api_client) -> tuple:
+                 stack_api_client, steps_off=()) -> tuple:
     """
     Everything checkable without the STACK API, reported together, as
     (xml, problems): what the build runs on each of the Author's replies, and
@@ -293,7 +293,7 @@ def local_checks(candidate_fields: str, existing_fields: str, topic: str, existi
     # silent marks, full marks not for the form alone, one feedback for a wrong matrix, no answer read
     # too early. The plan in `topic` may allow some.
     draft = Draft(fields=candidate_fields, parsed=parsed_fields, existing=existing_fields, topic=topic)
-    problems = run_checks(OUR_LOCAL_CHECKS, draft)
+    problems = run_checks(OUR_LOCAL_CHECKS, draft, off=steps_off)
     # The fields are mapped onto the question's existing XML
     # (agents/question_fields_bridge.py), so an edit keeps what it
     # doesn't change. Fields that parse can still fail here: a PRT
@@ -306,7 +306,7 @@ def local_checks(candidate_fields: str, existing_fields: str, topic: str, existi
     # A function neither Maxima nor STACK has (setequal, subtract):
     # one /render asks the engine, and says nothing if it can't
     # (agents/unknown_functions.py). Only for a draft otherwise sound.
-    if xml is not None and not problems:
+    if xml is not None and not problems and "unknown_functions" not in steps_off:
         problems += unknown_function_problems(candidate_fields, xml, stack_api_client)
     return xml, problems
 
@@ -374,7 +374,8 @@ class FieldsChecked:
 
 
 def check_fields(candidate_fields: str, existing_fields: str, topic: str, existing_xml: str, question_title: str,
-                 stack_api_client, code_tools: tuple = (), say: Optional[Callable] = None) -> FieldsChecked:
+                 stack_api_client, code_tools: tuple = (), say: Optional[Callable] = None,
+                 steps_off=()) -> FieldsChecked:
     """
     The build's mends, then every check before the STACK engine (local_checks):
     a forbidden name with an exact replacement is replaced in the fields; the
@@ -391,7 +392,8 @@ def check_fields(candidate_fields: str, existing_fields: str, topic: str, existi
     for fix in tidied:
         say("pipeline", "tidied", f"Code tidied the fields: {fix}")
     say("pipeline", "assembling", "checking the fields and assembling them into XML...")
-    xml, problems = local_checks(candidate_fields, existing_fields, topic, existing_xml, question_title, stack_api_client)
+    xml, problems = local_checks(candidate_fields, existing_fields, topic, existing_xml, question_title, stack_api_client,
+                                 steps_off)
     return FieldsChecked(fields=candidate_fields, xml=xml, problems=tidy_problems + problems,
                          name_fixes=name_fixes, tidied=tidied)
 
@@ -409,7 +411,7 @@ class EngineChecked:
 
 
 def check_with_engine(candidate_xml: str, stack_api_client, bank_root: Optional[str],
-                      say: Optional[Callable] = None) -> EngineChecked:
+                      say: Optional[Callable] = None, steps_off=()) -> EngineChecked:
     """
     The engine's part of a round: the question stamped with the STACK version
     of the bank's Moodle (the stamp decides whether the test cases written next
@@ -426,7 +428,7 @@ def check_with_engine(candidate_xml: str, stack_api_client, bank_root: Optional[
     observation = observe_qtests(candidate_xml, stack_api_client)
     candidate_xml = observation.xml
     warnings = list(getattr(observation, "warnings", []) or [])
-    if observation.observed and not observation.problems:
+    if observation.observed and not observation.problems and "unseen_marks" not in steps_off:
         # A route giving marks that no test case reaches: told, not failing the round (Michele, 2026-11-26: "non
         # sono convinto che sia necessariamente un errore"). Until then it failed the round (2026-11-09).
         warnings += unseen_mark_problems(candidate_xml, observation.seen)
@@ -462,6 +464,7 @@ def propose_and_validate_question(
     refresh_references: Optional[Callable[[str, str], str]] = None,
     code_tools: tuple = (),
     ask_docs: Optional[Callable[[str], str]] = None,
+    steps_off: tuple = (),
 ) -> AuthoringResult:
     """
     Propose a change implementing `instruction` against `existing_fields`
@@ -606,7 +609,7 @@ def propose_and_validate_question(
             # The build's mends and every check before the engine (check_fields above): the next round
             # starts from the mended fields, and the Author is told what was changed, so it keeps it.
             checked = check_fields(candidate_fields, existing_fields, topic, existing_xml, question_title,
-                                   stack_api_client, code_tools)
+                                   stack_api_client, code_tools, steps_off=steps_off)
             candidate_fields, xml, problems = checked.fields, checked.xml, checked.problems
             for note in checked.name_fixes + [f"Code tidied the fields: {fix}" for fix in checked.tidied]:
                 if note not in name_fixes:
@@ -657,7 +660,7 @@ def propose_and_validate_question(
 
         # The engine's part (check_with_engine above): the stamp, the answers tried on every variant and
         # kept as test cases, the routes no test reaches, then STACK's render and tests.
-        engine = check_with_engine(candidate_xml, stack_api_client, bank_root)
+        engine = check_with_engine(candidate_xml, stack_api_client, bank_root, steps_off=steps_off)
         candidate_xml, observation = engine.xml, engine.observation
         if observation.problems:
             # The model answers miss full marks on some variant, or a route
