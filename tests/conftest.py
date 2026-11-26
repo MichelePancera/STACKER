@@ -88,6 +88,21 @@ def no_real_private_materials(monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def no_real_open_bank(monkeypatch, tmp_path):
+    """
+    The open bank (agents/open_bank.py) is the developer's clone of a shared repo, and the private index
+    of the plan library (agents/plan_library.py) is built from their real banks: no test reads either.
+    OPEN_BANK_DIR is blank (no open bank, as on a computer that hasn't cloned it), the private index is a
+    file of this test's own, and the Planner's library index kept between searches starts empty. A test
+    of the open bank makes its own in tmp_path and sets OPEN_BANK_DIR to it.
+    """
+    from agents import similar_questions
+    monkeypatch.setenv("OPEN_BANK_DIR", "")
+    monkeypatch.setenv("PRIVATE_PLAN_INDEX", str(tmp_path / "private_index.json"))
+    monkeypatch.setattr(similar_questions, "_index_cache", {})
+
+
+@pytest.fixture(autouse=True)
 def no_real_reports(monkeypatch):
     """
     agents/reporting.py files issues on GitHub through gh: no test may. A test

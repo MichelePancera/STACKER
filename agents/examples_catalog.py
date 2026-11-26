@@ -501,45 +501,37 @@ def _fields_view(model, render_fields_view) -> str:
         return render_fields_view(replace(model, qtests=[]))
 
 
-def examples_from_library(source_dir: str) -> tuple:
-    """(examples, ids of the questions our reader couldn't parse) from STACK's library in a clone of its source."""
+def example_from(question) -> Optional[Example]:
+    """
+    One question of STACK's library (agents/plan_library.py's LibraryQuestion: read and parsed once, for
+    the plan library, the open bank and this catalog alike) as an example; None when its fields view can't
+    be made, since an example is its fields (the plan library keeps such a question, with thinner search
+    features).
+    """
     from agents.examples_search import fingerprint
     from agents.question_fields_bridge import render_fields_view
-    from agents.question_model import parse_question_xml
+    try:
+        fields_text = compact_fields(_fields_view(question.model, render_fields_view))
+    except Exception:
+        return None
+    model = question.model
+    return Example(
+        id=question.key, title=question.title, level=question.level, tags=tags_of(fields_text),
+        description=description_of(fields_text), fields=fields_text, topic=question.topic,
+        licence=question.licence, source=question.source, fingerprint=sorted(fingerprint(fields_text)),
+        qtests=len(model.qtests), seeds=sum(1 for option in model.options if option.tag == "deployedseed"))
 
-    root = os.path.join(source_dir, LIBRARY_FOLDER)
+
+def examples_from_library(source_dir: str) -> tuple:
+    """(examples, ids of the questions our reader couldn't parse) from STACK's library in a clone of its source."""
+    from agents.plan_library import library_questions   # it imports this module: imported here, when used
     examples, unreadable = [], []
-    for folder, level, licence in LIBRARY_SOURCES:
-        if licence in EXCLUDED_LICENCES:
-            continue
-        category_info = {}
-        for dirpath, dirs, files in os.walk(os.path.join(root, folder)):
-            dirs.sort()   # the same order on every machine
-            relative_dir = os.path.relpath(dirpath, root).replace(os.sep, "/")
-            if _CODE_FOLDER.match(os.path.basename(dirpath)):
-                category_info[relative_dir] = _category_description(dirpath)
-            topic = topic_of(relative_dir.split("/"), category_info)
-            for name in sorted(files):
-                if not name.endswith(".xml") or name == "gitsync_category.xml":
-                    continue
-                with open(os.path.join(dirpath, name), encoding="utf-8", errors="replace") as f:
-                    questions = _QUESTION.findall(f.read())
-                source = f"{relative_dir}/{name}"
-                for number, xml in enumerate(questions, 1):
-                    key = source[:-4] + (f"#{number}" if len(questions) > 1 else "")
-                    try:
-                        model = parse_question_xml(f"<quiz>{xml}</quiz>")
-                        fields_text = compact_fields(_fields_view(model, render_fields_view))
-                    except Exception:   # a question our reader can't parse is left out, and counted
-                        unreadable.append(key)
-                        continue
-                    title = _NAME.search(xml)
-                    examples.append(Example(
-                        id=key, title=(_CDATA.sub(r"\1", title.group(1)).strip() if title else name[:-4]),
-                        level=level, tags=tags_of(fields_text), description=description_of(fields_text),
-                        fields=fields_text, topic=topic, licence=licence, source=source,
-                        fingerprint=sorted(fingerprint(fields_text)), qtests=len(model.qtests),
-                        seeds=sum(1 for option in model.options if option.tag == "deployedseed")))
+    for question in library_questions(source_dir, unreadable):
+        example = example_from(question)
+        if example is None:   # a question our reader can't show is left out, and counted
+            unreadable.append(question.key)
+        else:
+            examples.append(example)
     return examples, unreadable
 
 
@@ -549,8 +541,23 @@ def save_catalog(examples: list, path: str = CATALOG_PATH) -> None:
         json.dump([asdict(e) for e in examples], f, ensure_ascii=False, indent=1)
 
 
-def load_catalog(path: str = CATALOG_PATH) -> dict:
-    """id -> Example; {} when the catalog hasn't been built (tools/build_examples_catalog.py)."""
+def default_catalog_path() -> str:
+    """
+    The catalog to read when no path is given: the open bank's (index/examples_catalog.json in the clone
+    OPEN_BANK_DIR names, committed there, so nothing is built on this machine) when it is there, else the
+    one built here by tools/build_examples_catalog.py. Before the open bank (2026-11-26) only the local one
+    existed, and where it wasn't built the Author's examples shelf was empty without a word.
+    """
+    from agents.open_bank import catalog_path, open_bank_dir
+    folder = open_bank_dir()
+    if folder and os.path.isfile(catalog_path(folder)):
+        return catalog_path(folder)
+    return CATALOG_PATH
+
+
+def load_catalog(path: Optional[str] = None) -> dict:
+    """id -> Example; {} when there is no catalog (no open bank, nothing built by tools/build_examples_catalog.py)."""
+    path = path or default_catalog_path()
     if not os.path.isfile(path):
         return {}
     known = {f.name for f in dataclass_fields(Example)}

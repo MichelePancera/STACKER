@@ -32,8 +32,8 @@ tools (save, PR, merge).
 THE SAME CODE, IN THE SAME ORDER, AS THE APP. The Author's reply, fields and
 engine go through agents/authoring_loop.py's read_reply, check_fields and
 check_with_engine; the desk's calls are worded by agents/docs_reader.py's
-finder_message and reader_message, read by its parse_pages and parse_quotes,
-and put together by its assemble and the desk's shelved. What is this
+finder_message and reader_message, read by its parse_pages and parse_reply,
+and put together by its gather and the desk's shelved. What is this
 module's own is the bookkeeping, to the app's limits: 3 rounds (MAX_ROUNDS);
 one free retry per round for a reply that never reached the engine; a stop
 when STACK's same error comes twice in a row, or when the engine can't be
@@ -207,14 +207,16 @@ _DESKS: dict = {}
 
 def _desk(state: dict):
     from agents.docs_reader import ReferenceDesk
-    key = (state["plan"], state["docs_on"], state["examples_on"])
+    whole_on = "whole_examples" in state.get("code_tools", ())   # the same switch as the app's (agents/code_tools.py)
+    key = (state["plan"], state["docs_on"], state["examples_on"], whole_on)
     if key not in _DESKS:
         examples = None
         if state["examples_on"]:
             from agents.examples_catalog import load_catalog
             examples = load_catalog() or None
         _DESKS.clear()  # one run at a time, as a person works
-        _DESKS[key] = ReferenceDesk(state["plan"], None, None, docs=state["docs_on"], examples=examples)
+        _DESKS[key] = ReferenceDesk(state["plan"], None, None, docs=state["docs_on"], examples=examples,
+                                    whole_examples=whole_on)
     return _DESKS[key]
 
 
@@ -433,16 +435,30 @@ def _submit_finder(state: dict, reply: str) -> Answer:
 
 def _reader_step(state: dict, parts: list) -> str:
     from agents.definitions import agent_prompt
-    from agents.docs_reader import reader_message
+    from agents.docs_reader import offer_for, part_counts, reader_message
     lookup = state["lookup"]
+    corpus, counts = _corpus(state), part_counts(lookup["parts"])
     lines = [_READERS, "", f"=== EACH READER'S INSTRUCTIONS ===\n{agent_prompt('docs_reader')}"]
     for number in parts:
         page, label, text = lookup["parts"][number - 1]
-        message = reader_message(lookup["request"], label, text)
+        # What the reader may answer besides quotes (WHOLE, PART:), as the app's desk offers it.
+        message = reader_message(lookup["request"], label, text, offer_for(corpus, page, counts[page]))
         if lookup["retry"]:
             message += f"\n\nYOUR LAST REPLY DIDN'T READ: {lookup.get('problems', {}).get(str(number), '')}"
         lines.append(f"\n=== PART {number}: THE MESSAGE ===\n{message}")
     return "\n".join(lines)
+
+
+def _reader_reply(saved):
+    """A reader's reply as the run's state keeps it (a dict; a list of quotes before 2026-11-26), read back."""
+    from agents.docs_reader import ReaderReply, WholeChoice
+    if not saved:
+        return ReaderReply()
+    if isinstance(saved, list):
+        return ReaderReply(quotes=saved)
+    whole = saved.get("whole")
+    return ReaderReply(quotes=saved.get("quotes", []), boxes=saved.get("boxes", []),
+                       whole=WholeChoice(**whole) if whole else None)
 
 
 def _submit_reader(state: dict, result: str, part: Optional[int]) -> Optional[Answer]:
@@ -451,7 +467,8 @@ def _submit_reader(state: dict, result: str, part: Optional[int]) -> Optional[An
     other parts are still out; once every part waiting has its reply, they are
     read together, as the app's desk reads its readers.
     """
-    from agents.docs_reader import DocsReplyError, assemble, parse_quotes
+    from dataclasses import asdict
+    from agents.docs_reader import DocsReplyError, gather, offer_for, parse_reply, part_counts
     lookup = state["lookup"]
     if part is not None:
         number = _parts_asked(state, part)[0]
@@ -471,10 +488,13 @@ def _submit_reader(state: dict, result: str, part: Optional[int]) -> Optional[An
                                    'reply, e.g. {"1": "...", "2": "..."}. Nothing was read; send it again.')
     lookup["answers"] = {}
     problems, still = {}, []
+    corpus, counts = _corpus(state), part_counts(lookup["parts"])
     for number in lookup["pending"]:
-        _page, _label, text = lookup["parts"][number - 1]
+        page, _label, text = lookup["parts"][number - 1]
         try:
-            lookup["quotes"][str(number)] = parse_quotes(str(replies.get(str(number), "")), text)
+            # Kept as a plain dict: the run's state is written as JSON.
+            lookup["quotes"][str(number)] = asdict(parse_reply(str(replies.get(str(number), "")), text,
+                                                               offer_for(corpus, page, counts[page])))
         except DocsReplyError as problem:
             problems[str(number)] = str(problem)
             still.append(number)
@@ -483,11 +503,10 @@ def _submit_reader(state: dict, result: str, part: Optional[int]) -> Optional[An
         lookup["retry"], lookup["pending"], lookup["problems"] = "yes", still, problems
         return Answer("retry", "These parts' replies didn't read: " +
                       "; ".join(f"part {n}: {problems[str(n)]}" for n in still))
-    corpus, desk = _corpus(state), _desk(state)
-    found = [(page, label, corpus.widen(page, quote, text) if corpus.widen else quote)
-             for number, (page, label, text) in enumerate(lookup["parts"], 1)
-             for quote in lookup["quotes"].get(str(number), [])]
-    text = desk.shelved(assemble(found, corpus))
+    read = [(page, label, text, _reader_reply(lookup["quotes"].get(str(number))))
+            for number, (page, label, text) in enumerate(lookup["parts"], 1)]
+    blocks, wholes = gather(read, corpus)
+    text = _desk(state).shelved(blocks, wholes)
     kind = lookup["kind"]
     _end_lookup(state, text)
     kept = text.count("\n=== ")

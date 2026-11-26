@@ -544,7 +544,8 @@ def build_question(
     if docs_on or examples:
         from agents.backend_router import build_backend
         finder, reader = ((docs_backends or {}).get(a) or build_backend(agent_name=a) for a in ("docs_finder", "docs_reader"))
-        desk = ReferenceDesk(plan, finder, reader, suggested=planner_suggested, docs=docs_on, examples=examples or None)
+        desk = ReferenceDesk(plan, finder, reader, suggested=planner_suggested, docs=docs_on, examples=examples or None,
+                             whole_examples="whole_examples" in code_tools)
     if docs_on:
         initial = RetrieverResult(selected=[], reference_text=desk.for_job(AUTHOR_JOB), signalled=True)
         instruction = f"{instruction}\n\n{ASK_DOCS_OFFER}"

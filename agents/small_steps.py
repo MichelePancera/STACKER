@@ -277,7 +277,7 @@ class SmallStepsBuild:
             # 2026-11-05: "fields nel nostro formato"); ours reads them as the library wrote them.
             self.desk = ReferenceDesk(plan, finder, reader, suggested=self.suggested_sheets, sheets=sheets,
                                       docs=self._docs_on(), examples=examples or None,
-                                      examples_view=fields_as_steps)
+                                      examples_view=fields_as_steps, whole_examples="whole_examples" in tools)
         if self._docs_on():
             # The documentation comes quoted: no whole sheet besides.
             self.tails = {}

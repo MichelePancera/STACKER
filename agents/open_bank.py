@@ -11,10 +11,12 @@ as they work, once that is built.
 
 ITS INDEX. index/plan_library.json, committed in the repo: one plan library entry per question
 (agents/plan_library.py's PlanEntry, with `path`), so a STACKER that clones the repo has the library at once,
-with nothing to build. The person's own banks are indexed on their machine, never here.
+with nothing to build. Beside it index/examples_catalog.json, the same questions as the Author's examples
+(agents/examples_catalog.py's Example records). The person's own banks are indexed on their machine, never
+here (agents/plan_library.py's private index).
 
-WHERE IT IS. OPEN_BANK_DIR in .env: the local clone. Not set, or not cloned: the app says so and plans as it
-did before.
+WHERE IT IS. OPEN_BANK_DIR in .env: the local clone. Not set, or not cloned: the app says so (status() below,
+shown by the Planner's similar questions and the desktop app's Setup) and plans as it did before.
 """
 
 import os
@@ -24,7 +26,10 @@ from typing import Optional
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OPEN_BANK_ENV = "OPEN_BANK_DIR"
 INDEX_RELATIVE = os.path.join("index", "plan_library.json")
+CATALOG_RELATIVE = os.path.join("index", "examples_catalog.json")
 QUESTIONS_FOLDER = "questions"
+# Where to get it, for the messages below: the repo on IDEMS's Forgejo.
+REPO = "IDEMSInternational/STACKER-open-bank"
 
 
 def open_bank_dir(environ: Optional[dict] = None) -> str:
@@ -38,6 +43,37 @@ def open_bank_dir(environ: Optional[dict] = None) -> str:
 
 def index_path(bank_dir: str) -> str:
     return os.path.join(bank_dir, INDEX_RELATIVE)
+
+
+def catalog_path(bank_dir: str) -> str:
+    return os.path.join(bank_dir, CATALOG_RELATIVE)
+
+
+def status(environ: Optional[dict] = None) -> dict:
+    """
+    Whether this STACKER can read the open bank, for what a person sees: the folder named, whether it is
+    there with its index and catalog, and, when something is missing, `problem`, one sentence saying what and
+    how to fix it ("" when all is well).
+    """
+    folder = open_bank_dir(environ)
+    cloned = bool(folder) and os.path.isdir(folder)
+    has_index = cloned and os.path.isfile(index_path(folder))
+    has_catalog = cloned and os.path.isfile(catalog_path(folder))
+    if not folder:
+        problem = (f"The open bank isn't set up: clone {REPO} and put its folder in OPEN_BANK_DIR, in .env "
+                   f"(README, step 3) or the desktop app's settings.env.")
+    elif not cloned:
+        problem = f"The open bank isn't at {folder} (OPEN_BANK_DIR): clone {REPO} there, or correct the folder."
+    elif not has_index or not has_catalog:
+        # Either file missing leaves an assistant without its shelf: the index the Planner's similar questions,
+        # the catalog the Author's examples. Both count, or Setup would say "found" with a shelf empty.
+        missing = " and ".join(name.replace(os.sep, "/") for name, there in
+                               ((INDEX_RELATIVE, has_index), (CATALOG_RELATIVE, has_catalog)) if not there)
+        problem = f"{folder} (OPEN_BANK_DIR) has no {missing}: is it a clone of {REPO}? A git pull there may fix it."
+    else:
+        problem = ""
+    return {"dir": folder, "cloned": cloned, "has_index": has_index, "has_catalog": has_catalog,
+            "problem": problem}
 
 
 def _slug(text: str) -> str:

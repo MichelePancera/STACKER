@@ -53,7 +53,7 @@ from agents.rules import REMEMBER_RULE, execute_rule_tool, remember_rule_tool, w
 from agents.session import current_session
 from agents.own_tests import REFUSAL as OWN_TESTS_REFUSAL
 from agents.review_checks import REVIEW_CHECK_TOOL_NAMES, REVIEW_CHECK_TOOLS, run_review_check
-from agents.similar_questions import NOT_BUILT, SIMILAR_QUESTIONS, SIMILAR_QUESTIONS_TOOL
+from agents.similar_questions import SIMILAR_QUESTIONS, SIMILAR_QUESTIONS_TOOL, not_built_text
 
 
 # The Planner's system prompt is in definitions/agents/planner/, in parts (moved out
@@ -855,7 +855,7 @@ def build_planning_signal_executor(
 
     def _execute(tool_name: str, tool_input: dict) -> str:
         if tool_name == SIMILAR_QUESTIONS:
-            return similar.search(str(tool_input.get("words", "") or "")) if similar is not None else NOT_BUILT
+            return similar.search(str(tool_input.get("words", "") or "")) if similar is not None else not_built_text()
         if tool_name == "save_plan_draft":
             plan = str(tool_input.get("plan", "") or "").strip()
             if not plan:

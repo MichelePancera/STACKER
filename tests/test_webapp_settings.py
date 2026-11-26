@@ -167,6 +167,27 @@ def test_a_new_person_sees_no_keys_no_banks_and_idems_stack(client):
     assert view["banks"] == []
     assert view["github"]["login"] == "someone"
     assert view["stack"]["is_idems"] is True
+    # No open bank on a new computer (the tests' OPEN_BANK_DIR is blank): Setup says what is missing and how.
+    assert view["open_bank"]["dir"] == "" and view["open_bank"]["cloned"] is False
+    assert "OPEN_BANK_DIR" in view["open_bank"]["problem"] and "STACKER-open-bank" in view["open_bank"]["problem"]
+
+
+def test_setup_shows_the_open_bank_once_it_is_cloned(client, tmp_path, monkeypatch):
+    clone = tmp_path / "open-bank"
+    (clone / "index").mkdir(parents=True)
+    monkeypatch.setenv("OPEN_BANK_DIR", str(clone / "elsewhere"))
+    missing = client.get("/api/settings").json()["open_bank"]
+    assert missing["cloned"] is False and str(clone / "elsewhere") in missing["problem"]
+    monkeypatch.setenv("OPEN_BANK_DIR", str(clone))
+    no_index = client.get("/api/settings").json()["open_bank"]
+    assert no_index["cloned"] is True and "index/plan_library.json" in no_index["problem"]
+    (clone / "index" / "plan_library.json").write_text("[]", encoding="utf-8")
+    # The index alone isn't "found": without the catalog the Author's examples shelf would be empty (2026-11-26).
+    no_catalog = client.get("/api/settings").json()["open_bank"]
+    assert no_catalog["has_index"] is True and "index/examples_catalog.json" in no_catalog["problem"]
+    (clone / "index" / "examples_catalog.json").write_text("[]", encoding="utf-8")
+    found = client.get("/api/settings").json()["open_bank"]
+    assert found == {"dir": str(clone), "cloned": True, "has_index": True, "has_catalog": True, "problem": ""}
 
 
 # --- AI keys ------------------------------------------------------------------------------

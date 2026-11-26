@@ -34,6 +34,18 @@ Since 2026-11-05, for the examples (STACK's whole library, about 2,500 questions
   "quote bigger pieces, whole fields or the meaningful unit of a field".
   `p2: expand(p1)` says nothing without p1, and a small model copies an expert
   idiom without its structure (bench case B77: inpart, fullmap).
+
+Since 2026-11-26 (the open bank, PROJECT_LOG.md of that day), a reader decides, for an entry that can be
+taken whole (a solved question), between three answers:
+- WHOLE: the question fits the request as a whole, start from it; the reader says why and how it differs
+  from what is asked ("uses 2x2 matrices; the plan asks 3x3"). A proposal: the agent that gets it, and the
+  person, can set it aside. Only when the reader saw the whole entry (one part) and the corpus allows it
+  (`Corpus.whole`); the cheat-sheets never do.
+- pieces: quotes, as before, and "a part" of a question by its answer box (`PART: ans2`): the question
+  text around the box, its INPUT, the PRTs that read it and its test lines (`question_part`).
+- NOTHING.
+The message tells the reader which of these it may use (`offer_for`), so its prompt stays short; code
+refuses one it may not (re-asked free, as any reply that doesn't read).
 """
 
 import contextvars
@@ -78,6 +90,35 @@ class DocsReplyError(ValueError):
 
 
 @dataclass
+class WholeChoice:
+    """
+    A reader's proposal to start from one entry as a whole, not from pieces of it (Michele, 2026-11-26):
+    which entry, why it fits, how it differs from what is asked. The agent that gets it, and the person,
+    can set it aside. `text` and `source` are filled by code from the corpus, never by the reader.
+    """
+    key: str = ""           # the entry, as the index names it
+    reason: str = ""        # why it fits the request as a whole
+    differences: str = ""   # how it differs from what is asked ("nothing" when the reader saw no difference)
+    text: str = ""          # the entry as one takes it whole (a question: its fields view)
+    source: str = ""        # where it comes from (a question from STACK's library: its file and licence)
+
+
+@dataclass
+class ReaderReply:
+    """One reader's reply, read: the lines it quoted, the parts it named (by answer box), or a whole choice."""
+    quotes: list = field(default_factory=list)   # lines checked to be in the part
+    boxes: list = field(default_factory=list)    # answer boxes named with PART:, each one of the entry's
+    whole: Optional[WholeChoice] = None          # WHOLE: why and how it differs (the key is filled by code)
+
+
+@dataclass
+class Offer:
+    """What a reader may answer for the part it reads, besides quotes and NOTHING: decided by code."""
+    whole: bool = False                          # WHOLE: the part is the whole entry, and the corpus allows it
+    boxes: list = field(default_factory=list)    # PART: the entry's answer boxes, when it is a question
+
+
+@dataclass
 class Consultation:
     """What one request got: the quoted lines, ready to paste, and the trace."""
     text: str = ""                                  # "" when nothing was found
@@ -85,6 +126,7 @@ class Consultation:
     quotes: int = 0                                 # quoted passages kept
     responses: list = field(default_factory=list)   # every call's response, for the costs
     blocks: list = field(default_factory=list)      # (label, quote) of each passage kept, in order
+    wholes: list = field(default_factory=list)      # WholeChoice of each entry proposed whole, in order
 
 
 @dataclass
@@ -104,6 +146,10 @@ class Corpus:
     # The items whose quotes come back as whole units (the examples): `consult` compares such a passage
     # only with the earlier ones of the same item, never with the lines of all the others put together.
     units: set = field(default_factory=set)
+    # id -> (the entry as one takes it whole, where it comes from), or None for an entry that can't be taken
+    # whole. Such an entry may be answered WHOLE, and asked for in parts when it has answer boxes. None for
+    # a corpus read only in quotes (the cheat-sheets).
+    whole: Optional[Callable[[str], Optional[tuple]]] = None
 
 
 def docs_corpus(sheets: dict) -> Corpus:
@@ -127,21 +173,28 @@ def one_index(docs: Optional[Corpus], examples: Optional[Corpus]) -> Optional[Co
     def widen(key: str, quote: str, part: str) -> str:
         shelf = docs if key in docs.known else examples
         return shelf.widen(key, quote, part) if shelf.widen else quote
+
+    def whole(key: str) -> Optional[tuple]:
+        shelf = docs if key in docs.known else examples
+        return shelf.whole(key) if shelf.whole else None
     # The documentation's table comes first: it is the same for every request, so the provider can cache
     # it; the examples' table after it is the request's shortlist (ReferenceDesk), different each time.
     index = (f"STACK'S DOCUMENTATION, one row per page:\n{docs.index}\n\n"
              f"SOLVED EXAMPLES, one row per example question:\n{examples.index}")
     return Corpus("pages and examples", index, docs.known | examples.known,
                   lambda key: docs.parts(key) if key in docs.known else examples.parts(key), resolve,
-                  widen if (docs.widen or examples.widen) else None, docs.units | examples.units)
+                  widen if (docs.widen or examples.widen) else None, docs.units | examples.units,
+                  whole if (docs.whole or examples.whole) else None)
 
 
-def examples_corpus(examples: dict, view: Optional[Callable[[str], str]] = None) -> Corpus:
+def examples_corpus(examples: dict, view: Optional[Callable[[str], str]] = None, wholes: bool = False) -> Corpus:
     """
     The examples catalog (agents/examples_catalog.py), each example's fields cut at their headings.
     `view` turns an example's fields into the form the step reads before they are cut (Small steps
     passes the fields as its steps; None reads them as the fields view writes them). A quote is widened
-    to its whole unit (`widen_quote`).
+    to its whole unit (`widen_quote`). `wholes` (the pipeline's whole_examples tool) lets a reader take an
+    example whole or by its parts; off, the reader is offered neither and its message is as before
+    (2026-11-26: off until the Planner and the Author act on a whole choice).
     """
     def resolve(lines: list) -> tuple:
         # An id written as a file (`Radio.md`, `Radio.xml`) names the same example: one reading (the trial
@@ -152,8 +205,14 @@ def examples_corpus(examples: dict, view: Optional[Callable[[str], str]] = None)
     def parts(key: str) -> list:
         fields = examples[key].fields
         return [(key, part) for part in split_page(view(fields) if view else fields, PART_CHARS, _FIELD_HEADING)]
+
+    def whole(key: str) -> tuple:
+        # The question in the form the step reads (Small steps: its variables as rows), and where it is from.
+        example = examples[key]
+        source = ", ".join(word for word in (example.source or key, example.licence) if word)
+        return (view(example.fields) if view else example.fields), source
     return Corpus("examples", index_text(examples), set(examples), parts, resolve,
-                  lambda _key, quote, part: widen_quote(quote, part), set(examples))
+                  lambda _key, quote, part: widen_quote(quote, part), set(examples), whole if wholes else None)
 
 
 # --- The pages and their parts (code) ------------------------------------------------------------
@@ -376,6 +435,102 @@ def widen_quote(quote: str, part: str, limit: Optional[int] = None) -> str:
     return "".join(out)
 
 
+# --- A part of a question: everything about one answer box (code, 2026-11-26) ---------------------------
+#
+# The units above are scattered: a node here, an input there. A part is the piece a step most often needs
+# whole, what a question does with one answer box, in the fields view's own format:
+# - the question text's paragraph(s) holding [[input:ans2]] or [[validation:ans2]] (or the CASText block
+#   around the tag), without the lines that hold only other boxes (STACK's "Identifying quadratics" puts
+#   its five boxes in one <ol>: the part of ans2 is the list with ans2's item only);
+# - the INPUT ans2 block;
+# - every PRT whose nodes or feedback variables read ans2, whole;
+# - from each test case that gives ans2 a value: its description, that value and those PRTs' outcomes.
+# The question variables are not in it (`ta2: ...`): a reader quotes them when the request needs them.
+
+_BOX_TAG = re.compile(r"\[\[\s*(?:input|validation)\s*:\s*(\w+)\s*\]\]")
+
+
+def question_boxes(fields: str) -> list:
+    """The answer boxes of a question's fields view, in order (its `INPUT ans1:` blocks); [] for any other text."""
+    lines = fields.split("\n")
+    return [_UNIT_HEADING.match(lines[n]).group(3) for n, kind in _unit_headings(lines) if kind == "input"]
+
+
+def _size(lines: list, numbers) -> int:
+    return sum(len(lines[n]) + 1 for n in numbers)
+
+
+def _text_around_box(lines: list, low: int, high: int, line: int, tag: str) -> set:
+    """The lines of the question text that go with the box's tag on `line`: its CASText block, else its paragraph,
+    else the line alone, whichever is first within UNIT_CHARS."""
+    for unit in (_castext_block(lines, low, high, line, tag), _paragraph(lines, low, high, line)):
+        if unit and _size(lines, unit) <= UNIT_CHARS:
+            return set(unit)
+    return {line}
+
+
+def _joined(lines: list, numbers: list) -> str:
+    """A piece's lines in order, its heading first: a blank line where the part skips a paragraph of the text,
+    none where it only drops another box's line, and none after the heading, as the fields view writes it."""
+    out, previous = [], None
+    for n in numbers:
+        if previous is not None:
+            skipped = range(previous + 1, n)
+            after_heading = previous == numbers[0]
+            out.append("\n\n" if not after_heading and any(not lines[k].strip() for k in skipped) else "\n")
+        out.append(lines[n])
+        previous = n
+    return "".join(out)
+
+
+def question_part(fields: str, box: str) -> str:
+    """The part of a question about the answer box `box` (see above), in the fields view's format; "" when the
+    question has no such box."""
+    lines = fields.split("\n")
+    headings = _unit_headings(lines)
+    if box not in question_boxes(fields):
+        return ""
+    reads_box = re.compile(rf"\b{re.escape(box)}\b")
+    pieces, prts = [], []   # pieces: the line numbers of each piece, in order
+    for n, (start, kind) in enumerate(headings):
+        stop = headings[n + 1][0] if n + 1 < len(headings) else len(lines)
+        end = _block_end(lines, start, stop)
+        heading = _UNIT_HEADING.match(lines[start])
+        word, name = heading.group(1), heading.group(3)
+        if word == "QUESTIONTEXT":
+            kept = set()
+            for line in range(start + 1, end + 1):
+                for tag in _BOX_TAG.finditer(lines[line]):
+                    if tag.group(1) == box:
+                        kept |= _text_around_box(lines, start + 1, end, line, tag.group(0))
+            # A line that holds only other boxes' tags is theirs, not this part's.
+            kept = {k for k in kept if box in (tags := {t.group(1) for t in _BOX_TAG.finditer(lines[k])}) or not tags}
+            if kept:
+                pieces.append([start] + sorted(kept))
+        elif kind == "input" and name == box:
+            pieces.append(list(range(start, end + 1)))
+        elif kind == "prt":
+            # The PRT runs through its nodes and feedback variables, as `_unit_of` reads it.
+            after = next((m for m in range(n + 1, len(headings)) if headings[m][1] not in ("node", "variables")),
+                         len(headings))
+            last = _block_end(lines, start, headings[after][0] if after < len(headings) else len(lines))
+            if any(reads_box.search(lines[k]) for k in range(start + 1, last + 1)):
+                pieces.append(list(range(start, last + 1)))
+                prts.append(name)
+    for start, kind in headings:
+        if kind != "qtest":
+            continue
+        later = [h for h, _kind in headings if h > start]
+        end = _block_end(lines, start, later[0] if later else len(lines))
+        body = range(start + 1, end + 1)
+        if not any(lines[k].startswith(f"INPUT {box}:") for k in body):
+            continue   # a test that gives this box no value says nothing about this part
+        kept = [k for k in body if lines[k].startswith(("DESCRIPTION:", f"INPUT {box}:"))
+                or any(lines[k].startswith(f"EXPECT {prt}:") for prt in prts)]
+        pieces.append([start] + kept)
+    return "\n\n".join(_joined(lines, piece) for piece in sorted(pieces, key=lambda piece: piece[0]))
+
+
 # --- The replies (code) --------------------------------------------------------------------------
 
 # A heading line in the finder's reply, like the index's own ("EXAMPLES:", "SOLVED EXAMPLES:"); no path is
@@ -418,17 +573,76 @@ def _flat(text: str) -> str:
 
 
 def parse_quotes(text: str, part: str) -> list:
+    """The reader's quotes, [] for NOTHING (`parse_reply` for a part that offers nothing more)."""
+    return parse_reply(text, part).quotes
+
+
+# The reader's WHOLE answer (2026-11-26): the word on a line of its own, then WHY: and DIFFERS: lines.
+# Bold or a colon around the word (`**WHOLE**`, `WHOLE:`) is formatting.
+_WHOLE = re.compile(r"^[ \t*#]*WHOLE[ \t*:]*$", re.M)
+_LABELLED = re.compile(r"^[ \t*-]*(WHY|DIFFERS)[ \t*]*:[ \t*]*(.*)$", re.M)
+# A part named by its answer box: `PART: ans2`, the box written as its tag too (`PART: [[input:ans2]]`).
+# Each pattern reads one line, never the next.
+_PART_LINE = re.compile(r"^[ \t*-]*PART[ \t*]*:[ \t*]*(.*?)[ \t]*$", re.M)
+
+# The reader's corrections (agent-facing wording: DRAFT for Michele, 2026-11-26).
+_ONLY_QUOTES = "Reply with the lines under `QUOTE:`, or only `NOTHING`."
+
+
+def _what_to_reply(offer: Offer) -> str:
+    """The replies a reader may give for this part, for a correction."""
+    others = (["`PART:` and an answer box"] if offer.boxes else []) + (["`WHOLE`"] if offer.whole else [])
+    return _ONLY_QUOTES if not others else \
+        f"Reply with the lines under `QUOTE:`, {', '.join(others)}, or only `NOTHING`."
+
+
+def _labelled(text: str) -> dict:
+    """WHY: and DIFFERS: of a WHOLE reply, each with the lines that follow it up to the next label or a blank
+    line (a model may wrap a long one), flattened."""
+    found, matches = {}, list(_LABELLED.finditer(text))
+    for n, match in enumerate(matches):
+        stop = matches[n + 1].start() if n + 1 < len(matches) else len(text)
+        following = re.split(r"\n[ \t]*\n", text[match.end():stop], maxsplit=1)[0]
+        found.setdefault(match.group(1), _flat(match.group(2) + " " + following).strip("`* "))
+    return found
+
+
+def _box_named(line: str) -> str:
+    """The box a PART: line names: `ans2`, "[[input:ans2]]" or "ans2 (the second root)" all read ans2."""
+    tag = _BOX_TAG.search(line)
+    words = re.findall(r"\w+", line)
+    return tag.group(1) if tag else (words[0] if words else "")
+
+
+def parse_reply(text: str, part: str, offer: Optional[Offer] = None) -> ReaderReply:
     """
-    The reader's quotes, [] for NOTHING: only the lines that are in the part as written. A code fence
-    is formatting, and a line of the reader's own (a remark between two quotes) isn't kept; when no
-    line of the reply is in the part, it is sent back (the trial of 2026-11-04: the reveal example
-    quoted right, fenced in ``` with a sentence of its own, and the whole reply was refused twice).
+    A reader's reply, read: NOTHING; WHOLE with why and how it differs, when the offer allows it; or
+    quotes and parts. A quote keeps only the lines that are in the part as written: a code fence is
+    formatting, and a line of the reader's own (a remark between two quotes) isn't kept; when no line of
+    the reply is in the part, and it names no part, it is sent back (the trial of 2026-11-04: the reveal
+    example quoted right, fenced in ``` with a sentence of its own, and the whole reply was refused
+    twice). A part (`PART: ans2`) must be one of the offer's answer boxes.
     """
-    if re.match(r"^\s*NOTHING\b", text or ""):
-        return []
-    blocks = [b.strip("\n") for b in re.split(r"^\s*QUOTE:\s*$", text or "", flags=re.M)[1:]]
-    if not blocks:
-        raise DocsReplyError("Reply with the lines under `QUOTE:`, or only `NOTHING`.")
+    offer = offer or Offer()
+    text = text or ""
+    if re.match(r"^\s*NOTHING\b", text):
+        return ReaderReply()
+    if _WHOLE.search(text):
+        if not offer.whole:
+            raise DocsReplyError(f"`WHOLE` is only for a part the message says is the whole question. "
+                                 f"{_what_to_reply(offer)}")
+        said = _labelled(text)
+        if not said.get("WHY"):
+            raise DocsReplyError("After `WHOLE`, say why it fits the request on a line `WHY: ...`.")
+        if not said.get("DIFFERS"):
+            raise DocsReplyError("After `WHOLE`, say how it differs from the request on a line `DIFFERS: ...`, "
+                                 "or `DIFFERS: nothing`.")
+        return ReaderReply(whole=WholeChoice(reason=said["WHY"], differences=said["DIFFERS"]))
+    named = [_box_named(match.group(1)) for match in _PART_LINE.finditer(text)]
+    boxes = [box for box in dict.fromkeys(named) if box in offer.boxes]
+    unknown = [box for box in named if box not in offer.boxes]
+    text = _PART_LINE.sub("", text)   # a PART: line inside a QUOTE: block is no quoted line
+    blocks = [b.strip("\n") for b in re.split(r"^\s*QUOTE:\s*$", text, flags=re.M)[1:]]
     whole = _flat(part)
     kept, first_wrong = [], ""
     for block in blocks:
@@ -437,10 +651,19 @@ def parse_quotes(text: str, part: str) -> list:
         first_wrong = first_wrong or next((line for line in lines if _flat(line) and _flat(line) not in whole), "")
         if found:
             kept.append("\n".join(found))
-    if not kept:
-        raise DocsReplyError(f"`{first_wrong.strip()[:80]}` isn't in the part as written: copy the lines exactly, "
-                             "never reword them.")
-    return kept
+    # As with the finder's pages: a wrong line or box is dropped when the rest of the reply reads; only a
+    # reply with nothing that reads is sent back.
+    if kept or boxes:
+        return ReaderReply(quotes=kept, boxes=boxes)
+    if unknown and not offer.boxes:
+        raise DocsReplyError(f"`PART:` is only for a question whose parts the message lists. {_what_to_reply(offer)}")
+    if unknown:
+        raise DocsReplyError(f"This question has no answer box `{unknown[0]}`: name one of "
+                             f"{', '.join(offer.boxes)} after `PART:`.")
+    if not blocks:
+        raise DocsReplyError(_what_to_reply(offer))
+    raise DocsReplyError(f"`{first_wrong.strip()[:80]}` isn't in the part as written: copy the lines exactly, "
+                         "never reword them.")
 
 
 # --- The calls --------------------------------------------------------------------------------------
@@ -479,9 +702,33 @@ def finder_message(request: str, corpus: Corpus, suggested: list, read: list) ->
             f"THE INDEX ({corpus.noun}):\n{corpus.index}")
 
 
-def reader_message(request: str, label: str, part: str) -> str:
-    """The message of one reader call: the request and that one part, never the index."""
-    return f"THE REQUEST:\n{request}\n\nTHE PART ({label}):\n{part}"
+def offer_for(corpus: Corpus, key: str, parts_of_key: int) -> Offer:
+    """
+    What a reader of one part of `key` may answer besides quotes (code decides it, never the reader):
+    WHOLE when the corpus can give the entry whole and this part is all of it (a reader who saw half of a
+    question can't tell whether it fits as a whole); PART when the entry is a question with answer boxes.
+    """
+    taken = corpus.whole(key) if corpus.whole else None
+    if taken is None:
+        return Offer()
+    return Offer(whole=parts_of_key == 1, boxes=question_boxes(taken[0]))
+
+
+def reader_message(request: str, label: str, part: str, offer: Optional[Offer] = None) -> str:
+    """The message of one reader call: the request and that one part, never the index; then what the reader may
+    answer besides quotes, when it may (agent-facing wording: DRAFT for Michele, 2026-11-26)."""
+    message = f"THE REQUEST:\n{request}\n\nTHE PART ({label}):\n{part}"
+    # The rules for PART and WHOLE travel with the offer, not in the reader's prompt: a reader never offered
+    # them (a cheat-sheet, or the whole_examples tool off) reads exactly what it read before (2026-11-26).
+    if offer and offer.boxes:
+        message += (f"\n\nTHE QUESTION'S PARTS, one per answer box (its text, input, PRTs and tests): "
+                    f"{', '.join(offer.boxes)}\nTo take a part the request needs, name it on a line of its own, "
+                    f"`PART: {offer.boxes[0]}`, rather than quoting its lines.")
+    if offer and offer.whole:
+        message += ("\n\nTHIS IS THE WHOLE QUESTION. If the request could start from it as it is, reply only:\n"
+                    "WHOLE\nWHY: <why it fits the request, in one line>\n"
+                    "DIFFERS: <how it differs from the request, e.g. \"2x2 matrices; it asks 3x3\", or `nothing`>")
+    return message
 
 
 def _find(finder, request: str, corpus: Corpus, suggested: list, read: list, responses: list) -> list:
@@ -492,9 +739,46 @@ def _find(finder, request: str, corpus: Corpus, suggested: list, read: list, res
     return pages or []
 
 
-def _read_part(reader, request: str, label: str, part: str, responses: list) -> list:
-    return _ask(reader, "docs_reader", reader_message(request, label, part),
-                lambda text: parse_quotes(text, part), responses) or []
+def _read_part(reader, request: str, label: str, part: str, offer: Offer, responses: list) -> ReaderReply:
+    return _ask(reader, "docs_reader", reader_message(request, label, part, offer),
+                lambda text: parse_reply(text, part, offer), responses) or ReaderReply()
+
+
+def part_counts(jobs: list) -> dict:
+    """How many parts each entry was cut into, from the jobs [(entry, label, part)]: WHOLE needs one."""
+    counts = {}
+    for job in jobs:
+        counts[job[0]] = counts.get(job[0], 0) + 1
+    return counts
+
+
+def gather(read: list, corpus: Corpus) -> tuple:
+    """
+    (passages, whole choices) from the readers' replies, `read`: [(entry, label, part, ReaderReply)] in
+    the parts' order. An entry proposed whole gives its WholeChoice, filled from the corpus, and none of
+    its pieces (the whole holds them). Otherwise each part named comes first, then the quotes widened, so
+    a quote the part already holds goes (`assemble`). Shared by `consult` and the conductor.
+    """
+    wholes = []
+    for page, _label, _part, reply in read:
+        if reply.whole and page not in {choice.key for choice in wholes}:
+            text, source = corpus.whole(page)
+            wholes.append(WholeChoice(page, reply.whole.reason, reply.whole.differences, text, source))
+    taken = {choice.key for choice in wholes}
+    found = []
+    for page, label, part, reply in read:
+        if page in taken:
+            continue
+        found += [(page, f"{label} (part: {box})", question_part(corpus.whole(page)[0], box)) for box in reply.boxes]
+        found += [(page, label, corpus.widen(page, quote, part) if corpus.widen else quote) for quote in reply.quotes]
+    return assemble(found, corpus), wholes
+
+
+def whole_block(choice: WholeChoice) -> str:
+    """A whole choice as an agent reads it: the entry's key, where it is from, why, how it differs, then
+    the entry itself (agent-facing wording: DRAFT for Michele, 2026-11-26)."""
+    return (f"=== {choice.key} (whole) ===\nSOURCE: {choice.source}\nWHY: {choice.reason}\n"
+            f"DIFFERS: {choice.differences}\n\n{choice.text.strip()}")
 
 
 def assemble(found: list, corpus: Corpus) -> list:
@@ -540,20 +824,24 @@ def consult(request: str, finder, reader, suggested: Optional[list] = None, shee
             break
         result.pages += pages
         jobs = [(page, label, text) for page in pages for label, text in corpus.parts(page)]
+        counts = part_counts(jobs)
         emit("docs_reader", "reading", f"reading {len(jobs)} part(s) of {', '.join(pages)}...")
         with ThreadPoolExecutor(max_workers=max(1, min(READERS_AT_ONCE, len(jobs)))) as pool:
             futures = [pool.submit(contextvars.copy_context().run, _read_part, reader, request, label, text,
-                                   result.responses) for _page, label, text in jobs]
-            # An example's quote is widened to its whole unit here, before the passages are compared.
-            found = [(page, label, corpus.widen(page, quote, text) if corpus.widen else quote)
-                     for (page, label, text), future in zip(jobs, futures) for quote in future.result()]
-        if found:
-            result.blocks = assemble(found, corpus)
-            result.text = "\n\n".join(f"=== {label} ===\n{quote}" for label, quote in result.blocks)
-            result.quotes = len(result.blocks)
+                                   offer_for(corpus, page, counts[page]), result.responses)
+                       for page, label, text in jobs]
+            replies = [(page, label, text, future.result()) for (page, label, text), future in zip(jobs, futures)]
+        # An example's quote is widened to its whole unit here, before the passages are compared.
+        blocks, wholes = gather(replies, corpus)
+        if blocks or wholes:
+            result.blocks, result.wholes = blocks, wholes
+            result.text = "\n\n".join([whole_block(choice) for choice in wholes] +
+                                      [f"=== {label} ===\n{quote}" for label, quote in blocks])
+            result.quotes = len(blocks)
             break
         read += pages
-    emit("docs_reader", "done", f"{result.quotes} passage(s) quoted from {len(result.pages)} page(s)")
+    emit("docs_reader", "done", f"{result.quotes} passage(s) quoted from {len(result.pages)} page(s)" +
+         (f", {len(result.wholes)} proposed whole" if result.wholes else ""))
     return result
 
 
@@ -561,6 +849,11 @@ def consult(request: str, finder, reader, suggested: Optional[list] = None, shee
 
 QUOTED = "STACK'S DOCUMENTATION FOR THIS (quoted from it):"
 QUOTED_EXAMPLES = "SOLVED EXAMPLES FOR THIS (pieces quoted from them):"
+# Above the entries a reader proposed whole (2026-11-26; agent-facing wording: DRAFT for Michele).
+PROPOSED_WHOLE = ("PROPOSED AS A WHOLE (the docs reader's proposal: start from it and change what DIFFERS says, "
+                  "or set it aside):")
+# Every heading the desk's text can carry, first to last: agents/authoring_loop.py's new_reference cuts there.
+DESK_HEADINGS = (PROPOSED_WHOLE, QUOTED, QUOTED_EXAMPLES)
 
 
 class ReferenceDesk:
@@ -583,12 +876,16 @@ class ReferenceDesk:
     request and the Maxima written so far (`code`, agents/examples_search.py), and the finder sees and
     may name only those. `examples_view` (str -> str) turns each example's fields into the form the
     step reads before they are cut into parts; None reads the fields view as it is.
+
+    A reader may propose an example whole (2026-11-26): it comes first in the text, under PROPOSED_WHOLE,
+    and every one proposed in the build is in `wholes` (WholeChoice), for a caller that acts on it.
     """
 
     def __init__(self, plan: str, finder, reader, suggested: Optional[list] = None, sheets: Optional[dict] = None,
                  docs: bool = True, examples: Optional[dict] = None,
-                 examples_view: Optional[Callable[[str], str]] = None):
+                 examples_view: Optional[Callable[[str], str]] = None, whole_examples: bool = False):
         self.plan = plan
+        self.whole_examples = whole_examples   # the whole_examples tool: an example may be taken whole or by parts
         self.finder, self.reader = finder, reader
         self.suggested = list(suggested or [])
         self.sheets = sheets if sheets is not None else load_sheets()
@@ -596,7 +893,7 @@ class ReferenceDesk:
         # Indexed once a build; each lookup ranks it again.
         self.examples = ExampleIndex(examples) if examples else None
         self.examples_view = examples_view
-        self.responses, self.pages = [], []
+        self.responses, self.pages, self.wholes = [], [], []
         self._asked = {}   # request (and code) -> its quotes: the same request isn't paid twice in a build
         self._lock = threading.Lock()   # Small steps' core candidates ask at once
 
@@ -615,7 +912,7 @@ class ReferenceDesk:
         if self.examples:
             chosen.update({key: example for key, example in self.examples.examples.items()
                            if key.split("/", 1)[0] in ALWAYS_SHOWN and key not in chosen})
-        return one_index(self.docs, examples_corpus(chosen, self.examples_view) if chosen else None)
+        return one_index(self.docs, examples_corpus(chosen, self.examples_view, self.whole_examples) if chosen else None)
 
     def _read(self, request: str, hints: tuple = (), rounds: int = 1, code: str = "", search: str = "") -> str:
         """`request` looked up once on every shelf, each one's quotes under its heading; "" when none has any."""
@@ -630,20 +927,26 @@ class ReferenceDesk:
             return ""
         found = consult(request, self.finder, self.reader, suggested=[*self.suggested, *hints], corpus=corpus,
                         rounds=rounds)
-        text = self.shelved(found.blocks)
+        text = self.shelved(found.blocks, found.wholes)
         with self._lock:
             self.responses += found.responses
             self.pages += [page for page in found.pages if page not in self.pages]
+            self.wholes += [choice for choice in found.wholes
+                            if choice.key not in {earlier.key for earlier in self.wholes}]
             self._asked[key] = text
         return text
 
-    def shelved(self, blocks: list) -> str:
-        """The kept passages [(label, quote)] under each shelf's heading; "" when there are none."""
+    def shelved(self, blocks: list, wholes: list = ()) -> str:
+        """
+        The kept passages [(label, quote)] under each shelf's heading, after the entries proposed whole
+        (WholeChoice) under theirs; "" when there are none.
+        """
         docs = [f"=== {label} ===\n{quote}" for label, quote in blocks if self.docs and label in self.docs.known]
         examples = [f"=== {label} ===\n{quote}" for label, quote in blocks
                     if not (self.docs and label in self.docs.known)]
-        return "\n\n".join(f"{heading}\n" + "\n\n".join(shelf)
-                             for heading, shelf in ((QUOTED, docs), (QUOTED_EXAMPLES, examples)) if shelf)
+        whole = [whole_block(choice) for choice in wholes]
+        return "\n\n".join(f"{heading}\n" + "\n\n".join(shelf) for heading, shelf in
+                           ((PROPOSED_WHOLE, whole), (QUOTED, docs), (QUOTED_EXAMPLES, examples)) if shelf)
 
     def job_request(self, job: str) -> tuple:
         """(request, search) of the lookup for `job`, as for_job asks it."""

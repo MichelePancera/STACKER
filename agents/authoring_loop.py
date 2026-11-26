@@ -123,7 +123,7 @@ from agents.question_fields_bridge import apply_fields_to_xml
 from agents.question_editor import parse_proposed_change, propose_question_change
 from agents.reference_cache import ReferenceCache
 from agents.retriever import pasted_sheet_paths, sheets_not_in
-from agents.docs_reader import QUOTED, QUOTED_EXAMPLES
+from agents.docs_reader import DESK_HEADINGS
 from agents.unknown_functions import unknown_function_problems
 from agents.stack_api_client import StackApiClient
 
@@ -160,7 +160,8 @@ def new_reference(fresh: str, already: str) -> str:
     failure and the Author never saw its answer (found 2026-11-25, while the
     conductor was given the same moments).
     """
-    starts = [fresh.find(heading) for heading in (QUOTED, QUOTED_EXAMPLES) if heading in (fresh or "")]
+    # DESK_HEADINGS: the questions proposed whole too (2026-11-26), which have no sheet header either.
+    starts = [fresh.find(heading) for heading in DESK_HEADINGS if heading in (fresh or "")]
     cut = min(starts) if starts else len(fresh or "")
     sheets, quotes = (fresh or "")[:cut], (fresh or "")[cut:].strip()
     if quotes and quotes in (already or ""):

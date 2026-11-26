@@ -151,6 +151,11 @@ export function SetupPage() {
             <dt>GitHub</dt><dd>{view.github.login ? `@${view.github.login}` : "not signed in"}</dd>
             <dt>Banks</dt><dd>{view.banks.map((b) => b.name).join(", ") || "none yet"}</dd>
             <dt>AI</dt><dd>{saved.length ? `${saved.join(" and ")} key` : "none yet (optional)"}</dd>
+            {/* The shared questions and plans the assistants start from (agents/open_bank.py): without it they
+                plan and write from scratch, so a missing one is said here rather than nowhere. */}
+            {view.open_bank ? <><dt>Open bank</dt><dd>{view.open_bank.problem
+              ? <>not found <span className="muted small">— {view.open_bank.problem}</span></>
+              : <>found, at <Mono>{view.open_bank.dir}</Mono></>}</dd></> : null}
             <dt>Checked with</dt><dd>{view.stack.is_idems ? "IDEMS's STACK server" : view.stack.is_edinburgh ? "Edinburgh's STACK server" : view.stack.url} <span className="muted small">(change it in Settings › STACK)</span></dd>
             <dt>Your settings and logs</dt><dd><Mono>{view.computer.data_dir}</Mono></dd>
           </dl>

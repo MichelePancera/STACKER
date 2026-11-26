@@ -244,6 +244,30 @@ def test_a_reader_whose_reply_doesn_t_read_is_asked_once_more_then_left_out(desk
     assert conductor._load(run)["step"] == conductor.AUTHOR
 
 
+def test_a_reader_in_the_cli_may_propose_an_example_whole_as_in_the_app(monkeypatch):
+    """2026-11-26: the CLI's readers get the app's offer (with the whole_examples tool on, as in the app), and a WHOLE
+    reply reaches the Author as the app's desk shows it."""
+    from agents.docs_reader import PROPOSED_WHOLE
+    from agents.examples_catalog import Example
+    monkeypatch.setattr(conductor, "_code_tools",
+                        lambda: ("tidy_maxima", "tidy_castext", "examples_reader", "whole_examples"))
+    fields = "QUESTIONTEXT:\n<p>Multiply: [[input:ans1]] [[validation:ans1]]</p>\n\nINPUT ans1:\nTYPE: matrix\nTANS: ta\n"
+    product = Example("Features/Product", "Product", "STACK's feature example", fields=fields,
+                      source="Features/Product.xml", licence="CC BY-SA 4.0")
+    monkeypatch.setattr("agents.examples_catalog.load_catalog", lambda *args, **kwargs: {product.id: product})
+    conductor._DESKS.clear()
+    run = conductor.start(PLAN)["run"]
+    _submit(run, "PAGES:\nFeatures/Product")
+    step = conductor.next_step(run)
+    assert "THIS IS THE WHOLE QUESTION. If the request could start from it" in step.text and "per answer box" in step.text
+
+    said = _submit(run, json.dumps({"1": "WHOLE\nWHY: a matrix product\nDIFFERS: 3x3; the plan asks 2x2"}))
+    assert said.verdict == "next"
+    instructions, _message = conductor.next_step(run).text.split("=== THE MESSAGE ===")
+    assert PROPOSED_WHOLE in instructions and "=== Features/Product (whole) ===" in instructions
+    assert "SOURCE: Features/Product.xml, CC BY-SA 4.0" in instructions and "DIFFERS: 3x3; the plan asks 2x2" in instructions
+
+
 def test_a_failed_round_asks_the_desk_about_the_failure_and_its_quotes_ride_in_the_retry(desk, engine):
     engine(("fail", "Seed 7: Matrix input: entries must be numbers"), ("pass", None))
     run = conductor.start(PLAN)["run"]

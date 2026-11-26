@@ -15,8 +15,10 @@ What was found stays in the Planner's system prompt's tail for the turns after (
 so "start from the second one" still finds it. Ideas only: a STACK library question is shown as its plan
 in our words, never its text (issue #52), with its source and licence.
 
-The library is built data (tools/build_plan_library.py, gitignored): where it isn't built, the tool says
-there is nothing to show, and the Planner carries on as before.
+The library is the open bank's index (OPEN_BANK_DIR, a clone of the shared repo) and the private index of
+the person's own banks (agents/plan_library.py's load_library()). Where the open bank isn't there, the tool
+says so, naming what is missing and how to fix it, with whatever the person's banks gave; the Planner
+carries on. (Until 2026-11-26 it said only "not built", and nobody saw the library was missing.)
 """
 
 import re
@@ -40,8 +42,12 @@ SIMILAR_QUESTIONS_TOOL = {
 
 NONE_FOUND = "No similar question found."
 OFF = "Similar questions are off in this pipeline: plan without them."
-NOT_BUILT = "There are no similar questions here (the plan library isn't built): plan without them."
+# A search with no library: what is missing, from agents/open_bank.py's status() (not_built_text() below).
+NOT_BUILT_BECAUSE = "There are no similar questions here. {why} Plan without them, and tell the person."
+# A search of the person's own banks alone, the open bank missing.
+ONLY_OWN_BANKS = "Only the person's own banks were searched. {why} Tell the person."
 
+# The library's index, kept while the library is the same (plan_library.library_signature()).
 _index_cache = {}
 
 # What the plan says the question tests and how it is cut: its GOAL and STRUCTURE. The whole plan searched
@@ -58,13 +64,30 @@ def plan_words(plan: str) -> str:
 
 
 def default_index():
-    """The plan library's index, built once per process; None where the library isn't built."""
-    if "index" not in _index_cache:
-        from agents.plan_library import load_library
+    """
+    The plan library's index; None where there is nothing to search. Made again only when the library
+    changed (the open bank pulled, a bank committed to), so a server running for days still finds a
+    question added to a bank this morning.
+    """
+    from agents.plan_library import library_signature, load_library
+    signature = library_signature()
+    if _index_cache.get("signature") != signature:
         from agents.plan_search import PlanIndex
         library = load_library()
-        _index_cache["index"] = PlanIndex(library) if library else None
+        _index_cache.update(signature=signature, index=PlanIndex(library) if library else None)
     return _index_cache["index"]
+
+
+def open_bank_problem() -> str:
+    """What is missing for the open bank to be searched, in a sentence; "" when it is there."""
+    from agents.open_bank import status
+    return status()["problem"]
+
+
+def not_built_text(missing: Optional[str] = None) -> str:
+    """What the Planner reads when there is nothing to search: why, and how to fix it."""
+    missing = open_bank_problem() if missing is None else missing
+    return NOT_BUILT_BECAUSE.format(why=missing or "The plan library is empty.")
 
 
 def chosen_count() -> int:
@@ -90,11 +113,13 @@ class SimilarQuestions:
         self.proposals = []
         self.searched_with_plan = False
         self.searches = []              # the words of each search, the draft's as "(the first draft)"
+        self.missing = ""               # what keeps the open bank out of the search, when the library is loaded
 
     @property
     def index(self):
         if self._index is None and self.load is not None:
             self._index, self.load = self.load(), None
+            self.missing = open_bank_problem()
         return self._index
 
     def search(self, words: str) -> str:
@@ -102,11 +127,14 @@ class SimilarQuestions:
         if self.k <= 0:
             return OFF
         if self.index is None:
-            return NOT_BUILT
+            return not_built_text(self.missing)
         self.words = str(words or "").strip()
         self.searches.append(self.words)
         self.proposals = self.index.propose(self.words, k=self.k, exclude=self.exclude)
-        return self.listing() or NONE_FOUND
+        found = self.listing() or NONE_FOUND
+        # Said on the first search only: once is enough for the person to hear it.
+        first = len(self.searches) == 1
+        return found + "\n\n" + ONLY_OWN_BANKS.format(why=self.missing) if self.missing and first else found
 
     def with_plan(self, plan: str) -> str:
         """

@@ -9,7 +9,10 @@ questions/<the library's folders>/<name>/:
 - <name>.xml, the question written out import-safe (agents/moodle_import_defaults.py), as every bank holds it;
 - <name>_description.md, its plan, written by code from the plan form (agents/plan_form.py's to_plan_text);
 - <name>_logs.md, where it came from (file, STACK commit), its licence, and what was done to it;
-and index/plan_library.json, the plan library entry of each (agents/plan_library.py), and README.md.
+and index/plan_library.json, the plan library entry of each (agents/plan_library.py), the Planner's search;
+index/examples_catalog.json, the same questions as the Author's examples (agents/examples_catalog.py's
+Example records, as tools/build_examples_catalog.py makes them: a question whose fields view can't be made
+is left out of it, as there); and README.md. Each question is read and parsed once, for all three.
 
 THE WORDS. A plan read by code alone has the parts, the boxes, what counts as right and the mistakes, but
 not what the question tests or each mistake means: those are the plan reader's words, one billed call per
@@ -31,9 +34,9 @@ from dataclasses import asdict
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, PROJECT_ROOT)
 
-from agents.examples_catalog import library_dir  # noqa: E402
+from agents.examples_catalog import example_from, library_dir  # noqa: E402
 from agents.moodle_import_defaults import make_import_safe  # noqa: E402
-from agents.open_bank import INDEX_RELATIVE, QUESTIONS_FOLDER, folder_for, leaf_name  # noqa: E402
+from agents.open_bank import CATALOG_RELATIVE, INDEX_RELATIVE, QUESTIONS_FOLDER, folder_for, leaf_name  # noqa: E402
 from agents.plan_form import from_rows, to_plan_text  # noqa: E402
 from agents.plan_library import _entry, carry_words, library_questions, load_library  # noqa: E402
 
@@ -44,7 +47,9 @@ these when it fits what is asked, instead of writing from scratch. Internal test
 
 - `questions/<topic folders>/<name>/`: the question (`<name>.xml`, import-safe Moodle XML), its plan
   (`<name>_description.md`) and its log (`<name>_logs.md`: where it came from, its licence, what changed).
-- `index/plan_library.json`: the search index STACKER reads (one entry per question).
+- `index/plan_library.json`: the search index STACKER's Planner reads (one entry per question).
+- `index/examples_catalog.json`: the same questions as examples for STACKER's AI author (their fields, tags
+  and topic).
 
 ## Where the questions come from
 
@@ -89,7 +94,13 @@ def build(out_dir: str, words_from: str = "", source_dir: str = "") -> dict:
     commit = _stack_commit(source_dir)
     questions_root = os.path.join(out_dir, QUESTIONS_FOLDER)
     taken, written, entries, unreadable, no_words = set(), set(), [], [], []
+    examples, no_example = [], []
     for question in library_questions(source_dir, unreadable):
+        example = example_from(question)
+        if example is None:
+            no_example.append(question.key)
+        else:
+            examples.append(example)
         entry = _entry("library", question.key, question.title, question.topic, question.licence, question.source,
                        question.model, own=False)
         before = old.get(entry.id)
@@ -122,9 +133,12 @@ def build(out_dir: str, words_from: str = "", source_dir: str = "") -> dict:
     os.makedirs(os.path.dirname(os.path.join(out_dir, INDEX_RELATIVE)), exist_ok=True)
     with open(os.path.join(out_dir, INDEX_RELATIVE), "w", encoding="utf-8", newline="\n") as f:
         json.dump([asdict(e) for e in entries], f, ensure_ascii=False, indent=1)
+    with open(os.path.join(out_dir, CATALOG_RELATIVE), "w", encoding="utf-8", newline="\n") as f:
+        json.dump([asdict(e) for e in examples], f, ensure_ascii=False, indent=1)
     with open(os.path.join(out_dir, "README.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write(README.replace("{commit}", commit))
     return {"questions": len(entries), "with words": len(entries) - len(no_words), "without words": no_words,
+            "examples": len(examples), "not examples": no_example,
             "unreadable": unreadable, "removed": removed, "stack commit": commit}
 
 
@@ -136,6 +150,9 @@ def main() -> int:
     counts = build(args.out, args.words_from)
     print(f"{counts['questions']} questions written ({counts['with words']} with the plan reader's words), "
           f"from STACK {counts['stack commit']}; {counts['removed']} old folders removed.")
+    print(f"{counts['examples']} of them in the examples catalog"
+          + (f"; {len(counts['not examples'])} left out of it (no fields view): {', '.join(counts['not examples'][:10])}"
+             if counts["not examples"] else "") + ".")
     if counts["unreadable"]:
         print(f"{len(counts['unreadable'])} the reader couldn't parse, left out: {', '.join(counts['unreadable'][:20])}")
     if counts["without words"]:

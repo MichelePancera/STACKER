@@ -105,8 +105,11 @@ code: where the built question differs from the plan's form (7_review.md's point
 
 ## The plan library
 
-`python tools/build_plan_library.py` (free, about 30 s) writes `reference/plans/plan_library.json` (out of
-git: other people's content, rebuilt from its sources):
+Since 2026-11-26 the library has two sources, joined by `agents/plan_library.py`'s `load_library()`: STACK's
+library comes with the **open bank** (`index/plan_library.json` in its clone, `OPEN_BANK_DIR`; written by
+`tools/build_open_bank.py`), and the person's own banks are indexed on their machine, free, rebuilt when a
+bank's commit moved (`reference/plans/private_index.json`, gitignored; `python tools/build_plan_library.py`).
+Before, one local build held both, and where it wasn't built the Planner found nothing, silently:
 
 - **STACK's library without HELM**: 1,248 questions, CC BY-SA 4.0. HELM's 1,231 are CC BY-NC (Michele,
   2026-11-05: the app may one day be paid for; issues #52, #53).

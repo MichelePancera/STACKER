@@ -7,7 +7,7 @@ from agents.pipelines import PLAN_BLOCKS, get
 from agents.planner import PLANNER_TOOLS, _planner_executor, build_planning_signal_executor, build_review_signal_executor
 from agents.plan_library import PlanEntry
 from agents.plan_search import PlanIndex
-from agents.similar_questions import NONE_FOUND, NOT_BUILT, OFF, SIMILAR_QUESTIONS, SimilarQuestions, plan_words
+from agents.similar_questions import NONE_FOUND, OFF, SIMILAR_QUESTIONS, SimilarQuestions, not_built_text, plan_words
 
 
 def _entry(key: str, title: str, rows: str, kind: str = "library") -> PlanEntry:
@@ -55,7 +55,9 @@ def test_what_was_found_stays_for_the_turns_after():
 def test_nothing_found_off_and_not_built_each_say_so():
     assert _similar().search("zzzz qqqq") == NONE_FOUND
     assert SimilarQuestions(k=0, index=PlanIndex(LIBRARY)).search("derivative") == OFF
-    assert SimilarQuestions(k=3, load=lambda: None).search("derivative") == NOT_BUILT
+    # Nothing to search says why: no open bank here (the tests' OPEN_BANK_DIR is blank), and how to fix it.
+    not_built = SimilarQuestions(k=3, load=lambda: None).search("derivative")
+    assert not_built.startswith("There are no similar questions here.") and "OPEN_BANK_DIR" in not_built
 
 
 def test_the_library_is_read_on_the_first_search_not_when_a_plan_starts():
@@ -101,7 +103,8 @@ def test_the_planning_conversation_runs_it_and_the_review_refuses_it():
 
 def test_without_a_library_the_planning_conversation_carries_on():
     executor, _ = build_planning_signal_executor()
-    assert executor(SIMILAR_QUESTIONS, {"words": "derivative"}) == NOT_BUILT
+    without = executor(SIMILAR_QUESTIONS, {"words": "derivative"})
+    assert without == not_built_text() and "OPEN_BANK_DIR" in without, "what is missing, and how to fix it"
 
 
 def test_the_draft_is_searched_by_what_it_tests_not_by_its_headers():

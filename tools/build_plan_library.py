@@ -1,16 +1,27 @@
 """
-Builds the plan library (agents/plan_library.py) into reference/plans/plan_library.json: a plan for
-every question of STACK's library (HELM left out, issue #52) and of the person's own banks.
+Builds the private index of the plan library (agents/plan_library.py): a plan for every question of the
+person's own banks (question_banks.json), on this machine only, in reference/plans/private_index.json
+(gitignored). STACK's library is in the open bank's index now (tools/build_open_bank.py, OPEN_BANK_DIR),
+and the Planner searches both (load_library()).
 
-    python tools/build_plan_library.py                      # code's part only: free, about 30 s
+    python tools/build_plan_library.py                      # code's part only: free, seconds
+    python tools/build_plan_library.py --words-from C:/old/reference/plans/plan_library.json   # free
     python tools/build_plan_library.py --words 20 --dry-run # the plan reader's words on 20, scripted: free
     python tools/build_plan_library.py --words 20 --model glm-5.3-flash   # billed: on Michele's go
+    python tools/build_plan_library.py --library --no-banks --out C:/somewhere/library_words.json --words all
+                                                            # STACK's library, for the open bank: billed
 
 WHAT IS FREE AND WHAT IS NOT. Code reads every question into its form (the parts, the boxes, what counts
-as right, the mistakes, the values drawn): no model. The words (what it tests, what each part asks, what
-each mistake means) are one call per question to the plan reader; --words N writes them for N questions
-(a sample, spread over the library's topics and the banks), --words all for every one. Entries that
-already have words keep them: a second run only adds.
+as right, the mistakes, the values drawn): no model. The app does this part by itself whenever a bank
+changed (agents/plan_library.py's private_library()), so running it by hand is only needed for the words.
+The words (what it tests, what each part asks, what each mistake means) are one call per question to the
+plan reader; --words N writes them for N questions (a sample, spread over the banks' topics), --words all
+for every one. Words already written stay (a second run only adds): the private index's own, and with
+--words-from those of a plan library built before the open bank (2026-11-26), so nothing is paid twice.
+
+THE OPEN BANK'S QUESTIONS. --library adds STACK's library, as before the open bank; its entries belong to
+the open bank, so they go to the file --out names (never the private index), to be carried into the open
+bank with tools/build_open_bank.py --words-from.
 """
 
 import argparse
@@ -24,8 +35,9 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, PROJECT_ROOT)
 
 from agents.backend import AgentResponse  # noqa: E402
-from agents.plan_library import (LIBRARY_PATH, bank_entries, carry_words, library_entries, load_library,  # noqa: E402
-                                 save_library, words_message, write_words)
+from agents.plan_library import (bank_stamps, carry_words, library_entries, load_library, private_banks,  # noqa: E402
+                                 private_entries, private_index_path, save_library, save_private_index,
+                                 words_message, write_words)
 
 
 class _ScriptedReader:
@@ -51,37 +63,63 @@ def sample(entries: list, n: int) -> list:
     return picked
 
 
+def output_path(args) -> str:
+    """
+    Where the run saves. The private index by default; a dry run's beside it, so scripted words never reach
+    the real one; with --library, only the file --out names, since STACK's library is the open bank's.
+    """
+    private = private_index_path()
+    if args.library:
+        if not args.out:
+            raise SystemExit("--library writes STACK's library's plans, which belong to the open bank: name the "
+                             "file with --out (then carry them in with tools/build_open_bank.py --words-from).")
+        if os.path.normcase(os.path.abspath(args.out)) == os.path.normcase(os.path.abspath(private)):
+            raise SystemExit("--out is the private index, which holds the person's banks only: name another file.")
+        return args.out
+    if args.dry_run:
+        return (args.out or private).replace(".json", ".dry_run.json")
+    return args.out or private
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--words", default="0", help="how many entries get the plan reader's words: a number or 'all'")
     parser.add_argument("--model", default="", help="the plan reader's model (its recommended one when empty)")
     parser.add_argument("--dry-run", action="store_true", help="a scripted plan reader: free")
-    parser.add_argument("--out", default="", help="where to save (the library's own file by default; a dry run's "
-                                                    "goes beside it, so scripted words never reach the real one)")
-    parser.add_argument("--no-banks", action="store_true", help="leave the person's banks out")
+    parser.add_argument("--out", default="", help="where to save (the private index by default; needed with --library)")
+    parser.add_argument("--words-from", default="", help="a plan library built before, whose words are carried")
+    parser.add_argument("--library", action="store_true", help="STACK's library too (its plans go to --out)")
+    parser.add_argument("--no-banks", action="store_true", help="leave the person's banks out (with --library)")
     parser.add_argument("--workers", type=int, default=8, help="plan reader calls at once")
     args = parser.parse_args()
-    args.out = args.out or (LIBRARY_PATH.replace(".json", ".dry_run.json") if args.dry_run else LIBRARY_PATH)
+    out = output_path(args)
+    private = not args.library
 
-    from agents.examples_catalog import library_dir
-    source = library_dir()
     started = time.time()
-    entries, unreadable = library_entries(source) if source else ([], [])
-    if not source:
-        print("STACK_SOURCE_DIR is not set in .env: STACK's library left out.")
-    if not args.no_banks:
-        own, own_unreadable = bank_entries()
-        entries += own
-        unreadable += own_unreadable
-    # Words already written stay (a second run only adds), on what code reads today (carry_words).
-    before = load_library(args.out)
+    entries, unreadable = [], []
+    if args.library:
+        from agents.examples_catalog import library_dir
+        source = library_dir()
+        if source:
+            entries, unreadable = library_entries(source)
+        else:
+            print("STACK_SOURCE_DIR is not set in .env: STACK's library left out.")
+    banks = [] if args.no_banks and args.library else private_banks()
+    # Words already written stay (a second run only adds), on what code reads today (carry_words): this
+    # file's own first, then the older build's.
+    before = load_library(out)
+    older = load_library(args.words_from) if args.words_from else {}
+    own, own_unreadable = private_entries(banks, before, older)
+    entries += own
+    unreadable += own_unreadable
     for i, entry in enumerate(entries):
-        old = before.get(entry.id)
-        if old is not None and old.words:
+        old = before.get(entry.id) or older.get(entry.id)
+        if entry.kind == "library" and old is not None and old.words:
             entries[i].rows, entries[i].words = carry_words(entry.rows, old.rows), True
+    carried = sum(1 for e in entries if e.words)
     print(f"{len(entries)} plans read by code ({sum(e.kind == 'library' for e in entries)} from STACK's library, "
-          f"{sum(e.kind == 'bank' for e in entries)} from the banks), {len(unreadable)} questions unreadable, "
-          f"{time.time() - started:.0f} s.")
+          f"{sum(e.kind == 'bank' for e in entries)} from {len(banks)} bank(s)), {carried} with words carried, "
+          f"{len(unreadable)} questions unreadable, {time.time() - started:.0f} s.")
 
     wanted = [e for e in entries if not e.words]
     count = len(wanted) if args.words == "all" else int(args.words or 0)
@@ -117,10 +155,12 @@ def main():
         print(f"Words written for {written} of {len(chosen)}; ${spent:.4f}.")
         if chosen and not args.dry_run:
             print("One message the plan reader got, for checking:\n" + words_message(chosen[0])[:1500])
-    for entry in entries:
-        entry.question = ""   # rebuilt from the sources each time: not stored twice
-    save_library(entries, args.out)
-    print(f"Saved to {os.path.relpath(args.out, PROJECT_ROOT)}.")
+    if private:
+        # With what it was built from, so the app doesn't build it again until a bank changes.
+        save_private_index(entries, bank_stamps(banks), out)
+    else:
+        save_library(entries, out)
+    print(f"Saved to {out}.")
 
 
 if __name__ == "__main__":

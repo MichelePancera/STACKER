@@ -1,6 +1,6 @@
 {
   "title": "Docs reader",
-  "role": "reads one part of STACK's documentation or of a solved example and copies out the lines a step needs, checked by code to be there",
+  "role": "reads one part of STACK's documentation or of a solved example and copies out the lines a step needs, checked by code to be there; with the whole_examples tool, may instead name a part of an example or propose it whole",
   "order": 14,
   "default": {"model": "claude-haiku-5-5", "effort": "low"},
   "xai_only": {"model": "grok-4.20-0309-non-reasoning", "effort": "low"},

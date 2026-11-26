@@ -213,6 +213,16 @@ That's the normal authoring flow (Planner → Retriever → Author). It never pu
 
 **Separately, Concierge itself has full admin power over a bank's repo** (2026-07-23) — it can read, write, or delete any file in it, and create, delete, or merge branches straight into `main`, no PR, on top of the flow above. This is real, immediate power with no code-level gate behind it: the only thing standing between a user's message and Concierge actually doing one of these is its own read of whether that message is an explicit, current request for that exact action (see `agents/concierge.py`'s "Full repo admin power" prompt section, and PROJECT_LOG.md for the full reasoning behind not adding a stricter check).
 
+#### The open bank (every STACKER reads it)
+
+Besides your own banks, clone the **open bank**: a shared bank of STACK questions with their plans, seeded from STACK's own question library (HELM left out), which the Planner's similar questions search and the AI author's examples come from. Its search indexes are committed in it (`index/plan_library.json`, `index/examples_catalog.json`), so nothing needs building. It is on IDEMS's Forgejo, `IDEMSInternational/STACKER-open-bank` (private for now: ask for access):
+
+```
+git clone https://git.idems.international/IDEMSInternational/STACKER-open-bank.git
+```
+
+Note its full local path for `OPEN_BANK_DIR` in step 5, and `git pull` it now and then. Your own banks are indexed on your computer, by the app, without being asked (`reference/plans/private_index.json`, untracked): their questions never go into the open bank. Without the open bank the app still works, and says it is missing (the Planner, the desktop app's Setup).
+
 ### 4. Start the STACK-API validation service
 
 This is a standalone Docker service (NOT a full Moodle install) that actually renders questions and runs their test cases — it's what the Author↔STACK-API build loop calls to check a draft really works, not just that it looks right.
@@ -258,6 +268,7 @@ Then fill in the values:
 | `OPENROUTER_API_KEY` | **Optional.** Only for the open models reached through OpenRouter. Key from [openrouter.ai/keys](https://openrouter.ai/keys). See [Open models through OpenRouter](#open-models-through-openrouter). |
 | `STACK_API_URL` | Leave **blank** unless you changed the port in step 4 — blank means the default `http://localhost:3080`. |
 | `QUESTION_BANK_ROOT` | The **local filesystem path** to your bank clone from step 3 — not a URL. An absolute path is safest (e.g. `/home/you/my-stack-questions` or `C:\Users\you\my-stack-questions`); a relative one is resolved from wherever you launch Python, so it only works if you always run from this repo's root. Only needed if you're working with a single bank — see `question_banks.json` below if you have more than one. |
+| `OPEN_BANK_DIR` | The **local path** to your clone of the open bank from step 3 (e.g. `C:\Users\you\question-banks\STACKER-open-bank`). Blank or not cloned: the Planner and the AI author work without it, and say so. |
 | `MOODLE_IMPORT_URL` | **Optional.** The full URL of your course's question-import page, copied from your browser's address bar. Only used to give you a clickable link when exporting a question for Moodle — leave blank if you don't use Moodle. Not a credential: this project never logs in to Moodle. |
 
 `.env` is gitignored and never committed — only `.env.example` (which holds no real values) is tracked.
@@ -353,6 +364,12 @@ print(list_question_files(bank_root=bank.path, layout=bank.layout))
 ```
 
 `verify_bank_layout` fails loudly if the bank's actual folder structure doesn't match its `layout` tag (e.g. no `top/` folder for one tagged `"gitsync"`) — a mislabeled bank or a typo'd path, caught here rather than silently looking in the wrong place later.
+
+Confirm the open bank is found (it prints what is missing and how to fix it, or an empty `problem`):
+
+```
+python -c "from agents.open_bank import status; print(status())"
+```
 
 Then install the bank's pre-commit hook, which refuses to commit a question Moodle would import wrongly (see `bank_tools/README.md`). The pipeline also installs it by itself the first time it edits a bank, but doing it now covers any hand edits made before that:
 

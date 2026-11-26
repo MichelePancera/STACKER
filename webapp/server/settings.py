@@ -50,7 +50,8 @@ from dotenv import dotenv_values, set_key, unset_key
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from agents import agent_registry, agent_settings, batch, model_registry, moodle_sites, pipelines, question_banks, reporting
+from agents import (agent_registry, agent_settings, batch, model_registry, moodle_sites, open_bank, pipelines,
+                    question_banks, reporting)
 from agents.question_banks import BankInfo
 from agents.app_name import APP_NAME
 from webapp.server.update_check import UpdateCheck
@@ -592,6 +593,9 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
                       "is_idems": stack_url.rstrip("/") == settings.idems_stack_url.rstrip("/"),
                       "edinburgh_url": EDINBURGH_STACK_API_URL,
                       "is_edinburgh": stack_url.rstrip("/") == EDINBURGH_STACK_API_URL},
+            # The shared bank of questions and plans the Planner and the AI author start from
+            # (agents/open_bank.py): its folder, and what is missing when it can't be read.
+            "open_bank": open_bank.status(),
             "moodle": {"import_url": moodle_sites.first_import_url() or "", "moodles": moodle_sites.list_moodles()},
             "batches": {"max_runs": batch.max_runs(), "default_max_runs": batch.DEFAULT_MAX_RUNS},
             "reporting": {"issues": reporting.issue_mode(), "upstream": reporting.upstream_mode(), "fixes": reporting.fix_mode(),

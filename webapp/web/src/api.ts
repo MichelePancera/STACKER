@@ -980,6 +980,9 @@ export interface SettingsView {
   banks: { name: string; path: string; layout: string; default: boolean }[];
   banks_problem: string | null;   // the list of banks exists but can't be read: nothing is saved over it
   stack: { url: string; idems_url: string; is_idems: boolean; edinburgh_url: string; is_edinburgh: boolean };
+  /* The open bank (agents/open_bank.py): the shared questions and plans the Planner and the AI author start
+     from. `problem` says what is missing and how to fix it, "" when it is there. */
+  open_bank?: { dir: string; cloned: boolean; has_index: boolean; has_catalog: boolean; problem: string };
   moodle: { import_url: string; moodles: MoodleSite[] };
   /* A batch's limits (agents/batch.py): questions at once, and a new batch's spending cap in euros,
      checked at the ECB's dollars-per-euro rate ("none": never read, a euro counts as a dollar). */

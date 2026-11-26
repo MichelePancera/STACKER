@@ -99,6 +99,8 @@ DESKTOP_SETTINGS = {
     "stack": {"url": "https://stackapi-1-43834256136.europe-west1.run.app", "is_idems": True,
               "idems_url": "https://stackapi-1-43834256136.europe-west1.run.app",
               "edinburgh_url": "https://stack-api.maths.ed.ac.uk", "is_edinburgh": False},
+    "open_bank": {"dir": "C:\\Users\\you\\banks\\STACKER-open-bank", "cloned": True, "has_index": True,
+                  "has_catalog": True, "problem": ""},
     "moodle": {"import_url": ""},
     "batches": {"max_runs": 3, "default_max_runs": 3},
     "reporting": {"issues": "auto", "upstream": "draft", "fixes": "auto", "repo": "", "default_repo": ""},

@@ -108,6 +108,13 @@ in `.env` (untracked; see `.env.example`).
     issue on the project's main repo automatically, by default, unless the
     person changes Settings > Reports. It never covers a bank's issues or
     branches, and STACK's tracker stays a draft the person files.
+- **The open bank** (2026-11-26, log of that day): `IDEMSInternational/STACKER-open-bank`
+  on Forgejo, a native bank seeded from STACK's library with its indexes committed
+  (`index/`), cloned where `OPEN_BANK_DIR` says (`agents/open_bank.py`). The Planner's
+  similar questions and the Author's examples read it (`load_library()`, `load_catalog()`
+  with no path), the library joined with a private index of the person's own banks built
+  locally by itself (`reference/plans/private_index.json`). Our banks' questions never go
+  into it. It is rebuilt with `tools/build_open_bank.py`; nothing is committed there unasked.
 - **STACK-API**: the validation service, run locally from
   `stack-api/docker-compose.yml` (README step 4). It is at
   `http://localhost:3080` unless `STACK_API_URL` in `.env` says otherwise.

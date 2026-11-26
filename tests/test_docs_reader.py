@@ -447,3 +447,228 @@ def test_a_desk_without_examples_is_the_documentation_alone():
     found = ReferenceDesk("show the box", docs, docs, sheets=SHEETS).for_job("Build the whole question.")
     assert found == f"{QUOTED}\n=== {REVEAL} ===\n" + QUOTE.split("\n", 1)[1], "a sheet's quote as the reader made it"
     assert "SOLVED EXAMPLES" not in docs.calls[0]["system_prompt_tail"]
+
+
+# --- WHOLE, pieces or NOTHING, and "a part" as a piece (2026-11-26) ----------------------------------------
+
+# A question of two parts: prt1 reads ans1, prt2 reads both boxes (ans2 against ans1), and each test case
+# gives both boxes a value. ans10 is there so a part of ans1 can't catch it by its name.
+TWO_PARTS = r"""QUESTIONTEXT:
+<p>Let \(f(x)={@f@}\).</p>
+<p>Find \(f'(x)\): [[input:ans1]] [[validation:ans1]]</p>
+<p>Find \(f'(2)\): [[input:ans2]] [[validation:ans2]]</p>
+<p>A note for later: [[input:ans10]]</p>
+
+QUESTIONVARIABLES:
+f: x^3;
+ta1: diff(f,x);
+ta2: subst(x=2,ta1);
+
+INPUT ans1:
+TYPE: algebraic
+TANS: ta1
+
+INPUT ans2:
+TYPE: numerical
+TANS: ta2
+
+INPUT ans10:
+TYPE: string
+TANS: "x"
+
+PRT prt1:
+NODE 0:
+SANS: ans1
+TANS: ta1
+TEST: AlgEquiv
+
+PRT prt2:
+FEEDBACKVARIABLES:
+own: subst(x=2,ans1);
+NODE 0:
+SANS: ans2
+TANS: ta2
+TEST: NumAbsolute
+NODE 1:
+SANS: ans2
+TANS: own
+TEST: NumAbsolute
+
+PRT prt3:
+NODE 0:
+SANS: ans10
+TANS: "x"
+TEST: String
+
+QTEST 1:
+DESCRIPTION: all right
+INPUT ans1: ta1
+INPUT ans2: ta2
+INPUT ans10: "x"
+EXPECT prt1: NODE0-T
+EXPECT prt2: NODE0-T
+EXPECT prt3: NODE0-T
+
+QTEST 2:
+INPUT ans1: 3*x
+EXPECT prt1: NODE0-F
+"""
+
+
+def test_a_part_is_everything_the_question_does_with_one_answer_box():
+    """
+    Michele, 2026-11-26: "a part" as a piece size. The units widened from quotes are scattered; a part is the
+    box's text, its INPUT, the PRTs that read it and its test lines, in the fields view's own format.
+    """
+    from agents.docs_reader import question_boxes, question_part
+    assert question_boxes(TWO_PARTS) == ["ans1", "ans2", "ans10"]
+    assert question_boxes(SHEETS[REVEAL]) == [], "a page of the documentation has no boxes"
+    # The text is one paragraph: its line holding no box stays, the other boxes' lines go.
+    assert question_part(TWO_PARTS, "ans2") == (
+        "QUESTIONTEXT:\n<p>Let \\(f(x)={@f@}\\).</p>\n<p>Find \\(f'(2)\\): [[input:ans2]] [[validation:ans2]]</p>\n\n"
+        "INPUT ans2:\nTYPE: numerical\nTANS: ta2\n\n"
+        "PRT prt2:\nFEEDBACKVARIABLES:\nown: subst(x=2,ans1);\nNODE 0:\nSANS: ans2\nTANS: ta2\nTEST: NumAbsolute\n"
+        "NODE 1:\nSANS: ans2\nTANS: own\nTEST: NumAbsolute\n\n"
+        "QTEST 1:\nDESCRIPTION: all right\nINPUT ans2: ta2\nEXPECT prt2: NODE0-T"), \
+        "a test that gives the box no value (QTEST 2) is left out"
+    part1 = question_part(TWO_PARTS, "ans1")
+    assert "PRT prt1:" in part1 and "PRT prt2:" in part1, "prt2's feedback variables read ans1 too"
+    assert "prt3" not in part1 and "ans10" not in part1, "ans1 never catches ans10"
+    assert part1.endswith("QTEST 1:\nDESCRIPTION: all right\nINPUT ans1: ta1\nEXPECT prt1: NODE0-T\n"
+                          "EXPECT prt2: NODE0-T\n\nQTEST 2:\nINPUT ans1: 3*x\nEXPECT prt1: NODE0-F")
+    assert question_part(TWO_PARTS, "ans3") == "", "no such box"
+
+
+def test_a_part_keeps_its_paragraph_without_the_lines_of_the_other_boxes():
+    """STACK's "Identifying quadratics" (open bank, Introductory Mathematics week 1) puts its boxes in one <ol>."""
+    from agents.docs_reader import question_part
+    fields = ("QUESTIONTEXT:\n<p>Are these quadratic?</p>\n<ol>\n<li>\\(x^2=1\\) [[input:ans1]] [[validation:ans1]]</li>\n"
+              "<li>\\(x=1\\) [[input:ans2]] [[validation:ans2]]</li>\n</ol>\n\n"
+              "INPUT ans1:\nTYPE: boolean\nTANS: true\n\nINPUT ans2:\nTYPE: boolean\nTANS: false\n")
+    assert question_part(fields, "ans2") == (
+        "QUESTIONTEXT:\n<p>Are these quadratic?</p>\n<ol>\n<li>\\(x=1\\) [[input:ans2]] [[validation:ans2]]</li>\n</ol>"
+        "\n\nINPUT ans2:\nTYPE: boolean\nTANS: false")
+    # In a CASText block, the block is the box's text.
+    reveal = question_part(FIELDS + "\nINPUT ans3:\nTYPE: algebraic\nTANS: r\n", "ans3")
+    assert reveal == ('QUESTIONTEXT:\n[[reveal input="ans2" value="true"]]\n<p>Write the root: [[input:ans3]]</p>\n'
+                      "[[/reveal]]\n\nINPUT ans3:\nTYPE: algebraic\nTANS: r")
+
+
+def test_the_reader_s_whole_answer_reads_with_why_and_what_differs():
+    """Michele, 2026-11-26: the docs reader decides whole / pieces / nothing, saying why and how a match differs."""
+    from agents.docs_reader import Offer, parse_reply
+    offer = Offer(whole=True, boxes=["ans1", "ans2"])
+    reply = parse_reply("**WHOLE**\nWHY: it differentiates a cubic and evaluates it\n"
+                        "DIFFERS: uses x^3; the plan asks\na random cubic\n\nQUOTE:\nTEST: AlgEquiv", TWO_PARTS, offer)
+    assert reply.whole.reason == "it differentiates a cubic and evaluates it"
+    assert reply.whole.differences == "uses x^3; the plan asks a random cubic", "a wrapped line is one"
+    assert reply.quotes == [] and reply.boxes == [], "a whole choice has no pieces"
+    assert parse_reply("WHOLE:\nWHY: same question\nDIFFERS: nothing", TWO_PARTS, offer).whole.differences == "nothing"
+    with pytest.raises(DocsReplyError, match="`DIFFERS: ...`"):
+        parse_reply("WHOLE\nWHY: same question", TWO_PARTS, offer)
+    with pytest.raises(DocsReplyError, match="`WHY: ...`"):
+        parse_reply("WHOLE\nDIFFERS: nothing", TWO_PARTS, offer)
+    with pytest.raises(DocsReplyError, match="only for a part the message says is the whole question"):
+        parse_reply("WHOLE\nWHY: same\nDIFFERS: nothing", TWO_PARTS, Offer(boxes=["ans1"]))
+    # Parts by their box, written as its tag too; a quote alongside.
+    reply = parse_reply("PART: ans2\n- PART: [[input:ans1]]\n\nQUOTE:\nf: x^3;", TWO_PARTS, offer)
+    assert reply.boxes == ["ans2", "ans1"] and reply.quotes == ["f: x^3;"]
+    assert parse_reply("PART: ans7\nPART: ans1", TWO_PARTS, offer).boxes == ["ans1"], "a wrong box beside a right one"
+    with pytest.raises(DocsReplyError, match="no answer box `ans7`: name one of ans1, ans2"):
+        parse_reply("PART: ans7", TWO_PARTS, offer)
+    with pytest.raises(DocsReplyError, match="only for a question whose parts the message lists"):
+        parse_reply("PART: ans1", TWO_PARTS)
+    assert parse_reply("PART: ans1\nQUOTE:\nf: x^3;", TWO_PARTS).quotes == ["f: x^3;"], \
+        "a PART: line where none is offered is dropped when the quotes read"
+    # What a reader may give is named in the correction; for a cheat-sheet, as before.
+    with pytest.raises(DocsReplyError, match="under `QUOTE:`, `PART:` and an answer box, `WHOLE`, or only"):
+        parse_reply("It is a good match.", TWO_PARTS, offer)
+    with pytest.raises(DocsReplyError, match=r"^Reply with the lines under `QUOTE:`, or only `NOTHING`\.$"):
+        parse_reply("It is a good match.", TWO_PARTS)
+
+
+def test_a_corpus_that_can_t_be_taken_whole_refuses_whole_and_asks_again():
+    """A cheat-sheet is never taken whole: the reader isn't offered it, and a WHOLE reply is re-asked free."""
+    replies = iter(["WHOLE\nWHY: it is all about reveal\nDIFFERS: nothing", QUOTE])
+    docs = Docs(finder=[f"PAGES:\n{REVEAL}"], reader=lambda message: next(replies))
+    found = consult("THE QUESTION: reveal?", docs, docs, sheets=SHEETS)
+    first, second = docs.asked("docs_reader")
+    assert first.endswith(SHEETS[REVEAL].split("---\n", 2)[2].strip()), "a page's message as before: no offer"
+    assert "`WHOLE` is only for a part the message says is the whole question" in second
+    assert found.wholes == [] and found.quotes == 1
+
+
+def test_an_example_read_in_two_parts_is_never_offered_whole(monkeypatch):
+    """A reader who saw half a question can't tell whether it fits as a whole; it may still name a part."""
+    from agents.docs_reader import examples_corpus, offer_for
+    corpus = examples_corpus({"Lib/Two": _example("Lib/Two", TWO_PARTS)}, wholes=True)
+    assert offer_for(corpus, "Lib/Two", 1).whole and offer_for(corpus, "Lib/Two", 1).boxes == ["ans1", "ans2", "ans10"]
+    monkeypatch.setattr("agents.docs_reader.PART_CHARS", 400)
+    assert len(corpus.parts("Lib/Two")) > 1
+    docs = Docs(finder=["PAGES:\nLib/Two"], reader=lambda m: "NOTHING")
+    consult("THE QUESTION: derivative?", docs, docs, corpus=corpus)
+    asked = docs.asked("docs_reader")
+    assert all("THIS IS THE WHOLE QUESTION" not in message for message in asked)
+    assert all("THE QUESTION'S PARTS, one per answer box" in message and "ans1, ans2, ans10" in message
+               for message in asked)
+
+
+def test_with_whole_examples_off_a_reader_reads_exactly_what_it_read_before(monkeypatch):
+    """
+    2026-11-26: the whole_examples tool is off in both pipelines until the Planner and the Author act on a
+    whole choice, and off must mean the reader's message and prompt are as they were before it (the
+    examples reader's measure, 20 of 20, was made on them). A WHOLE reply is then a reply that doesn't read.
+    """
+    from agents.definitions import agent_prompt
+    from agents.docs_reader import examples_corpus, offer_for
+    corpus = examples_corpus({"Lib/Two": _example("Lib/Two", TWO_PARTS)})
+    assert offer_for(corpus, "Lib/Two", 1).whole is False and not offer_for(corpus, "Lib/Two", 1).boxes
+    replies = iter(["WHOLE\nWHY: fits\nDIFFERS: nothing", "NOTHING"])
+    docs = Docs(finder=["PAGES:\nLib/Two"], reader=lambda m: next(replies))
+    found = consult("THE QUESTION: derivative?", docs, docs, corpus=corpus)
+    first = docs.asked("docs_reader")[0]
+    label, part = corpus.parts("Lib/Two")[0]
+    assert first == f"THE REQUEST:\nTHE QUESTION: derivative?\n\nTHE PART ({label}):\n{part}", "the message before the open bank"
+    assert found.wholes == [], "WHOLE not offered: not taken"
+    assert "WHOLE" not in agent_prompt("docs_reader") and "PART:" not in agent_prompt("docs_reader")
+
+
+def test_a_part_named_comes_back_whole_and_a_quote_it_holds_goes():
+    from agents.docs_reader import examples_corpus, question_part
+    corpus = examples_corpus({"Lib/Two": _example("Lib/Two", TWO_PARTS)}, wholes=True)
+    docs = Docs(finder=["PAGES:\nLib/Two"], reader=lambda m: "PART: ans2\n\nQUOTE:\nTEST: NumAbsolute\n\nQUOTE:\nf: x^3;")
+    found = consult("THE QUESTION: how is f'(2) marked?", docs, docs, corpus=corpus)
+    assert found.blocks == [("Lib/Two (part: ans2)", question_part(TWO_PARTS, "ans2")),
+                            ("Lib/Two", "QUESTIONVARIABLES:\nf: x^3;\nta1: diff(f,x);\nta2: subst(x=2,ta1);")], \
+        "the node quoted is in the part; the variables are not, and come as their unit"
+
+
+def test_the_desk_shows_a_whole_choice_first_with_its_key_source_reason_and_differences(monkeypatch):
+    from dataclasses import replace
+    from agents.authoring_loop import new_reference
+    from agents.docs_reader import PROPOSED_WHOLE, QUOTED, ReferenceDesk, WholeChoice
+    FakeIndex.asked = []
+    monkeypatch.setattr("agents.docs_reader.ExampleIndex", FakeIndex)
+    chosen = replace(_example("Lib/Chosen", TWO_PARTS), source="Topics/Calculus/derivative.xml", licence="CC BY-SA 4.0")
+    examples = {"Lib/Chosen": chosen, "Lib/Other": _example("Lib/Other")}
+
+    def reader(message):
+        if "THE PART (Lib/Chosen)" in message:
+            assert "THIS IS THE WHOLE QUESTION. If the request could start from it as it is, reply only:" in message
+            return "WHOLE\nWHY: a derivative, then its value at a point\nDIFFERS: x^3; the plan asks x^4"
+        return _reveal_only(message)
+    docs = Docs(finder=[f"PAGES:\n{REVEAL}\nLib/Chosen"], reader=reader)
+    desk = ReferenceDesk("differentiate x^4, then at 2", docs, docs, sheets=SHEETS, examples=examples,
+                         whole_examples=True)
+    text = desk.for_job("Build the whole question.")
+    assert text == (f"{PROPOSED_WHOLE}\n=== Lib/Chosen (whole) ===\nSOURCE: Topics/Calculus/derivative.xml, CC BY-SA 4.0\n"
+                    "WHY: a derivative, then its value at a point\nDIFFERS: x^3; the plan asks x^4\n\n"
+                    f"{TWO_PARTS.strip()}\n\n{QUOTED}\n=== {REVEAL} ===\n" + QUOTE.split("\n", 1)[1])
+    assert desk.wholes == [WholeChoice("Lib/Chosen", "a derivative, then its value at a point",
+                                       "x^3; the plan asks x^4", TWO_PARTS, "Topics/Calculus/derivative.xml, CC BY-SA 4.0")]
+    # A retry's reference keeps a whole choice: it has no sheet header, and would go with the sheets given.
+    whole_only = desk.shelved([], desk.wholes)
+    assert new_reference(whole_only, "") == whole_only
+    # With no whole choice, the desk's text is what it always was.
+    blocks = [(REVEAL, "Shows content.")]
+    assert desk.shelved(blocks) == desk.shelved(blocks, []) == f"{QUOTED}\n=== {REVEAL} ===\nShows content."

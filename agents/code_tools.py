@@ -80,9 +80,23 @@ CODE_TOOLS = {
               "and at the same three moments (before a job, after a failure, an author's question): the docs "
               "finder names examples from a catalog where code tagged each one by what it uses (its answer boxes, "
               "answer tests, blocks such as reveal, how it draws), a docs reader per part of an example copies "
-              "out the pieces, and code keeps only what is really there. The catalog is built locally by "
-              "tools/build_examples_catalog.py, first from STACK's own library; without it, nothing is added."),
+              "out the pieces, and code keeps only what is really there. The catalog comes with the open bank "
+              "(OPEN_BANK_DIR), STACK's own library; or one built locally by tools/build_examples_catalog.py; "
+              "without either, nothing is added."),
         module="agents/examples_catalog.py",
+        blocks=("small_steps", "author"),
+    ),
+    # The open bank (Michele, 2026-11-26): a reader may propose a solved example whole, or name a part of it,
+    # instead of quoting lines. Off in both pipelines until the Planner and the Author are told what to do
+    # with a whole choice; without examples_reader it does nothing.
+    "whole_examples": CodeTool(
+        name="whole_examples",
+        title="Whole examples and their parts",
+        what=("With the solved examples on, lets a docs reader propose an example whole, saying why it fits and "
+              "how it differs from what is asked, so the author starts from it; or name one of its parts (an "
+              "answer box with its text, input, PRTs and tests) instead of quoting its lines. Code decides when "
+              "each is offered: whole only for an example read in one piece, parts only when it has answer boxes."),
+        module="agents/docs_reader.py",
         blocks=("small_steps", "author"),
     ),
     # Michele, 2026-11-05: a link to Maxima "to see whether things run as expected" (23% of the Small steps
@@ -134,8 +148,8 @@ CODE_TOOLS = {
         title="Start from the nearest question",
         what=("Code finds the question in STACK's library closest to the plan (by the rare words of its goal) and, "
               "when it is close enough, gives it whole to the Maxima author with the core's first message, in the "
-              "steps' own form, to adapt, never to copy. Needs the examples catalog (tools/build_examples_catalog.py); "
-              "without it, or when nothing is close, nothing is added. No model."),
+              "steps' own form, to adapt, never to copy. Needs the examples catalog (the open bank's, OPEN_BANK_DIR, or "
+              "tools/build_examples_catalog.py's); without it, or when nothing is close, nothing is added. No model."),
         module="agents/nearest_question.py",
         blocks=("small_steps",),
     ),

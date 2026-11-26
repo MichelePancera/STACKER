@@ -280,6 +280,9 @@ def create_desktop_app(data_dir: str, key: str, port: int, pages_dir: str = DEFA
     os.environ["MY_REFERENCE_DIR"] = os.path.join(data_dir, "my_reference")
     # The batches (agents/batch.py, session 5), kept so a restart loses none.
     os.environ["BATCHES_DIR"] = os.path.join(data_dir, "batches")
+    # The plan library's index of their banks (agents/plan_library.py), built by itself: beside their banks'
+    # list, since the app's own folder may be read-only once installed.
+    os.environ["PRIVATE_PLAN_INDEX"] = os.path.join(data_dir, "private_plan_index.json")
     # The kept transcriptions of images in GitHub issues (agents/issue_images.py).
     os.environ["ISSUE_IMAGES_DIR"] = os.path.join(data_dir, "issue_images")
     cookie = key_cookie_name(port)

@@ -1,8 +1,13 @@
 """
 The plan library: a plan for every question the small Planner can learn from (Michele, 2026-11-05),
-searchable by the person and by the Planner (agents/plan_search.py). Built once, before any planning,
-by tools/build_plan_library.py, into reference/plans/plan_library.json (out of git, like the examples
-catalog: other people's content, built from its sources on each machine).
+searchable by the person and by the Planner (agents/plan_search.py).
+
+WHERE IT IS READ FROM (since 2026-11-26, the open bank; PROJECT_LOG.md of that day). load_library() joins
+two indexes: the open bank's (index/plan_library.json in its clone, OPEN_BANK_DIR; committed there, so
+nothing is built for it on this machine) for STACK's library, and the private index of the person's own
+banks, built here by code and kept up to date by itself (private_library() below). Before, the whole
+library was one local build (reference/plans/plan_library.json, gitignored), and where it wasn't built the
+Planner's similar questions were empty without a word.
 
 TWO SOURCES.
 - STACK's question library, in a clone of STACK's source (STACK_SOURCE_DIR), **without HELM**: its
@@ -21,6 +26,8 @@ right keys, no run of the question's own words copied).
 import json
 import os
 import re
+import subprocess
+import threading
 from dataclasses import asdict, dataclass, field, fields as dataclass_fields
 from typing import Callable, Iterator, Optional
 
@@ -31,7 +38,6 @@ from agents.plan_reader import form_from_question
 from agents.small_steps_format import ReplyError
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LIBRARY_PATH = os.path.join(PROJECT_ROOT, "reference", "plans", "plan_library.json")
 # The rows the plan reader writes; everything else is code's. A part's ACCEPT only to say in words what
 # code read as a property or "other" (its category stays code's).
 WORDS_KEYS = {"GOAL", "ASKS", "COURSE", "CASES", "KEYWORDS", "PART ASK", "PART MISTAKE", "PART ACCEPT"}
@@ -87,6 +93,7 @@ class LibraryQuestion:
     source: str     # its file in the library
     xml: str        # the <question> element, as STACK's file has it
     model: object   # the parsed question (agents/question_model.py)
+    level: str = "" # how far it can be trusted as an example (examples_catalog.LIBRARY_SOURCES)
 
 
 def library_questions(source_dir: str, unreadable: Optional[list] = None) -> Iterator[LibraryQuestion]:
@@ -98,7 +105,7 @@ def library_questions(source_dir: str, unreadable: Optional[list] = None) -> Ite
                                          _category_description, topic_of)
     from agents.question_model import parse_question_xml
     root = os.path.join(source_dir, LIBRARY_FOLDER)
-    for folder, _level, licence in LIBRARY_SOURCES:
+    for folder, level, licence in LIBRARY_SOURCES:
         if licence in EXCLUDED_LICENCES:
             continue
         category_info = {}
@@ -124,7 +131,7 @@ def library_questions(source_dir: str, unreadable: Optional[list] = None) -> Ite
                         continue
                     title = _NAME.search(xml)
                     title = _CDATA.sub(r"\1", title.group(1)).strip() if title else name[:-4]
-                    yield LibraryQuestion(key, title, topic, licence, source, xml, model)
+                    yield LibraryQuestion(key, title, topic, licence, source, xml, model, level)
 
 
 def library_entries(source_dir: str) -> tuple:
@@ -189,19 +196,182 @@ def agreed_plan(metadata: str) -> str:
     return match.group(2) if match else ""
 
 
-def save_library(entries: list, path: str = LIBRARY_PATH) -> None:
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump([asdict(e) for e in entries], f, ensure_ascii=False, indent=1)
+def save_library(entries: list, path: str) -> None:
+    """The entries as a plan library file (a list), at `path`: the tools' own files (tools/build_plan_library.py)."""
+    _write_json(path, [_saved(e) for e in entries])
 
 
-def load_library(path: str = LIBRARY_PATH) -> dict:
-    """id -> PlanEntry; {} when the library hasn't been built (tools/build_plan_library.py)."""
+def _saved(entry: PlanEntry) -> dict:
+    # The question's fields view is rebuilt from its source each time: not stored twice.
+    return {**asdict(entry), "question": ""}
+
+
+def _write_json(path: str, data) -> None:
+    """Written to a file beside it first, then put in place: a Planner reading it never finds half a file."""
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    partial = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
+    with open(partial, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    os.replace(partial, path)
+
+
+def _read_index(path: str) -> tuple:
+    """
+    (id -> PlanEntry, what it was built from or None) from a plan library file: a list of entries (the open
+    bank's index, a tool's file) or the private index's {"built_from": ..., "entries": [...]}.
+    """
     if not os.path.isfile(path):
-        return {}
-    known = {f.name for f in dataclass_fields(PlanEntry)}
+        return {}, None
     with open(path, encoding="utf-8") as f:
-        return {item["id"]: PlanEntry(**{k: v for k, v in item.items() if k in known}) for item in json.load(f)}
+        data = json.load(f)
+    built_from = data.get("built_from") if isinstance(data, dict) else None
+    items = data.get("entries", []) if isinstance(data, dict) else data
+    known = {f.name for f in dataclass_fields(PlanEntry)}
+    return {item["id"]: PlanEntry(**{k: v for k, v in item.items() if k in known}) for item in items}, built_from
+
+
+def load_library(path: Optional[str] = None) -> dict:
+    """
+    id -> PlanEntry. With a path, that file alone ({} when it isn't there): the tools read their own files so.
+    Without, the library the Planner searches: the open bank's index (STACK's library and what people give
+    back, public) and the private index of this person's own banks, kept up to date (private_library()).
+    {} when neither has anything: similar_questions says why (agents/open_bank.py's status()).
+    """
+    if path:
+        return _read_index(path)[0]
+    from agents.open_bank import index_path, open_bank_dir
+    library = {}
+    folder = open_bank_dir()
+    if folder:
+        try:
+            library.update(_read_index(index_path(folder))[0])
+        except (OSError, ValueError):   # a clone mid-pull, a broken file: the private part still serves
+            pass
+    library.update(private_library())
+    return library
+
+
+# --- The private index: the person's own banks, on this machine only ---------------------------------
+#
+# The person's banks are searched as the open bank is, but their questions never go into the open bank
+# (Michele, 2026-11-26: "we still use them"). Their index is built here, free (code reads every question:
+# no model), into a file git ignores, and built again by itself when a bank changed: each bank's HEAD
+# commit is kept in the file, and a different one, a bank added or a bank removed means it is out of date.
+# The plan reader's words already written for a question are carried across a rebuild (carry_words), so a
+# commit to a bank never throws away what was paid for.
+
+PRIVATE_INDEX_ENV = "PRIVATE_PLAN_INDEX"
+PRIVATE_INDEX_PATH = os.path.join(PROJECT_ROOT, "reference", "plans", "private_index.json")
+# Two Planners of a batch may both find it out of date: one builds it, the other waits and reads it.
+_private_lock = threading.Lock()
+
+
+def private_index_path() -> str:
+    """PRIVATE_PLAN_INDEX when set (the tests' own file), else reference/plans/private_index.json (gitignored)."""
+    return (os.environ.get(PRIVATE_INDEX_ENV) or "").strip() or PRIVATE_INDEX_PATH
+
+
+def private_banks() -> list:
+    """
+    The person's banks the private index covers: the native ones (a gitsync bank has no plans), never the
+    open bank itself (added as a bank in Settings, it would be indexed twice, as the person's own).
+    [] when no bank is configured: the open bank alone is searched.
+    """
+    from agents.open_bank import open_bank_dir
+    from agents.question_banks import list_known_banks
+    try:
+        banks = list_known_banks()
+    except RuntimeError:
+        return []
+    open_folder = open_bank_dir()
+
+    def same(a: str, b: str) -> bool:
+        return bool(a and b) and os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
+
+    return [b for b in banks if (getattr(b, "layout", "native") or "native") == "native" and not same(b.path, open_folder)]
+
+
+def bank_head(path: str) -> str:
+    """The commit a bank's clone has checked out, or "" when git can't say (then the index isn't rebuilt each time)."""
+    try:
+        # stdin named, as every program the app starts (the desktop app's own standard input can be lost).
+        result = subprocess.run(["git", "-C", path, "rev-parse", "HEAD"], capture_output=True, text=True,
+                                stdin=subprocess.DEVNULL, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def bank_stamps(banks: list) -> dict:
+    """What the private index is built from: each bank's name, folder and checked-out commit."""
+    return {b.name: {"path": b.path, "head": bank_head(b.path)} for b in banks}
+
+
+def private_entries(banks: list, *earlier: dict) -> tuple:
+    """
+    (entries, paths that couldn't be read) of `banks`, read by code, each with the plan reader's words of an
+    earlier build when one of `earlier` (id -> PlanEntry, the first that has words wins) has them.
+    """
+    entries, unreadable = bank_entries(banks)
+    for i, entry in enumerate(entries):
+        before = next((old[entry.id] for old in earlier if entry.id in old and old[entry.id].words), None)
+        if before is not None:
+            entries[i].rows, entries[i].words = carry_words(entry.rows, before.rows), True
+    return entries, unreadable
+
+
+def save_private_index(entries: list, stamps: dict, path: Optional[str] = None) -> None:
+    _write_json(path or private_index_path(),
+                {"built_from": stamps, "entries": [_saved(e) for e in entries if e.kind == "bank"]})
+
+
+def private_library() -> dict:
+    """
+    id -> PlanEntry of the person's own banks, from the private index; built first when it is missing or a
+    bank changed since. Never fails the Planner: a bank that can't be read, or a file that can't be written,
+    leaves what could be read.
+    """
+    path = private_index_path()
+    banks = private_banks()
+    stamps = bank_stamps(banks)
+    try:
+        entries, built_from = _read_index(path)
+    except (OSError, ValueError):
+        entries, built_from = {}, None
+    if built_from == stamps:
+        return entries
+    with _private_lock:
+        try:   # another thread may have built it while this one waited
+            again, built_from = _read_index(path)
+            if built_from == stamps:
+                return again
+        except (OSError, ValueError):
+            pass
+        try:
+            fresh, _unreadable = private_entries(banks, entries)
+        except Exception:   # a bank the reader trips on: the index as it was, built again next time
+            return entries
+        try:
+            save_private_index(fresh, stamps, path)
+        except OSError:
+            pass
+        return {e.id: e for e in fresh}
+
+
+def library_signature() -> tuple:
+    """
+    Changes whenever load_library() would give something else: the open bank's index (its file's time) and
+    the private index's banks. Cheap (a git call per bank), so a long-running server can ask it before each
+    plan and search a library built again only when it changed (agents/similar_questions.py).
+    """
+    from agents.open_bank import index_path, open_bank_dir
+    folder = open_bank_dir()
+    index = index_path(folder) if folder else ""
+    try:
+        modified = os.path.getmtime(index) if index else 0.0
+    except OSError:
+        modified = 0.0
+    return index, modified, json.dumps(bank_stamps(private_banks()), sort_keys=True)
 
 
 # --- The plan reader's words ------------------------------------------------------------------------
