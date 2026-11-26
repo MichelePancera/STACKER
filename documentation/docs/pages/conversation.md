@@ -1,5 +1,5 @@
 ---
-description: The Writing with the AI page, a question being written with the Planner and the AI author. It covers the road Plan → Build → Review, the plan card, Build it, the build, the students, the review's marks and findings, Add to bank, Ask for changes, Keep as a draft, Stop and Carry on.
+description: The Writing with the AI page, a question being written with the Planner and the AI author. It covers the road Plan → Build → Review, the similar questions found in the banks, the plan card, Build it, the build, the students, the review's marks and findings, Add to bank, Ask for changes, Keep as a draft, Stop and Carry on.
 page: conversation
 ---
 # Writing with the AI
@@ -21,6 +21,7 @@ On this page a question is written with the AI: the Planner agrees a [plan](../g
 |---|---|
 | "The Planner is reading your description…" | Wait. |
 | "The Planner asked you something. Answer in the chat beside this page." | Answer in the chat. The cursor is already there. Once a draft exists, **Edit by hand** is offered too. |
+| "The Planner found similar questions. Look at them, then choose." | **Start from this**, **Build it as it is** or **None of these** (see [Starting from a question that exists](#starting-from-a-question-that-exists)). |
 | "The plan is ready. Reply in the chat to change it." | **Build it**, on the plan card. |
 | "The AI author is writing it. You can leave; it carries on." | Nothing, or send a note (below). |
 | "The next build waits for you: say Continue in the chat beside this page." | **Continue** in the chat. |
@@ -30,10 +31,16 @@ On this page a question is written with the AI: the Planner agrees a [plan](../g
 
 ## Starting from a question that exists
 
-Before its first draft, the Planner looks for similar questions, in the open bank (STACK's own question library, shared by every STACKER) and in your own banks. When one is nearly what you asked, it says so by name, says where it comes from and how it differs, and offers to start from it. Say yes and its plan becomes the first draft and its question shows in the preview. Change the plan as you like.
+Before its first draft, the Planner looks for similar questions, in the open bank (STACK's own question library, shared by every STACKER) and in your own banks. When it finds some, they show on this page as cards, one per question, and the page says "The Planner found similar questions. Look at them, then choose." Each card says where the question comes from, why it fits and how it differs from what you asked. **Its plan** opens its plan, and **See the question** shows it in the preview, as students see it (**Back to the draft** puts your draft back). Then choose:
 
-- If you build the plan unchanged, that question is built as it is: no writing, the same checks and students as any build, and the AI author only fixes what a check finds. The Planner is told it was built as it is, and from where.
-- If you changed the plan, the AI author starts from that question and changes what differs. It may still pick another question that fits better.
+- **Start from this**: its plan becomes your draft, and you change it with the Planner. The AI author then starts from that question and changes what the plan changed.
+- **Build it as it is**: you take its plan and its question. It is built with every check, the AI author fixing only what a check finds, and the students try it. In the review, add it as it is, or change the question with **Ask for changes** or **Edit by hand**. The plan stays.
+- **None of these**, under the cards: the Planner carries on without them.
+
+You can also say in the chat exactly what you'd change. Once you have chosen, the cards fold to one line, such as "Similar questions: you started from “…”". Open it to see them again.
+
+!!! note "You decide"
+    Whether to start from a question that exists, and which. Nothing is taken from the cards until you choose.
 
 ## The build
 

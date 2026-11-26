@@ -284,26 +284,71 @@ def talk_ours(case: dict, bank_root: str, teacher, original: str, model: str, dr
         save_draft(plan)
         saved["origin"] = origin_from_entry(entry, plan)
 
-    executor, outcome = build_planning_signal_executor(save_draft=save_draft, similar=similar, start_from=start_from,
-                                                       saved_plan=lambda: saved["plan"])
+    shown = []   # the cards show_similar put on the page, for the teacher to read as a person sees them
+
+    def show_similar(ids: list) -> str:
+        cards = similar.candidates(ids)
+        shown[:] = cards
+        return ", ".join(f"“{c['title']}”" for c in cards)
+
+    def planner_saves(plan: str, ready: bool = False):
+        # As the planning session's _planner_saves: a draft taken from a plan proposed whole keeps its origin.
+        save_draft(plan, ready)
+        if saved["origin"] is None and similar is not None:
+            entry = similar.close_to(plan)
+            if entry is not None:
+                from agents.plan_origin import origin_from_entry
+                from agents.similar_questions import plan_text_of
+                saved["origin"], saved["origin_by_code"] = origin_from_entry(entry, plan_text_of(entry)), True
+
+    executor, outcome = build_planning_signal_executor(save_draft=planner_saves, similar=similar, start_from=start_from,
+                                                       saved_plan=lambda: saved["plan"], show_similar=show_similar)
     history, transcript, responses, teacher_responses = [], [], [], []
-    turns = 0
+    turns, choice_made, as_is = 0, "", False
     while turns < max_turns:
         message, response = teacher_turn(teacher, original, transcript)
         teacher_responses.append(response)
         turns += 1
         transcript.append({"who": "teacher", "text": message})
+        # A card's button, as the planning session does it (agents/planning_session.py, 2026-11-26).
+        from agents.planning_session import CHOSE_NONE, CHOSE_START_FROM
+        from agents.similar_questions import parse_choice, where_from
+        choice = parse_choice(message) if similar is not None else None
+        if choice is not None:
+            kind, plan_id = choice
+            choice_made = kind
+            if kind == "none_of_these":
+                message = CHOSE_NONE
+            else:
+                try:
+                    entry, found_plan = similar.start(plan_id)
+                except ValueError:
+                    entry = None
+                if entry is not None:
+                    start_from(entry, found_plan)
+                    if kind == "build_as_is":
+                        saved["ready"], as_is = True, True
+                        break
+                    message = CHOSE_START_FROM.format(title=entry.title, where=where_from(entry))
         reply = plan_turn(backend, history, message, already_fetched=similar.block() if similar else "",
                           bank_root=bank_root, signal_executor=executor, stop_when=outcome.decided)
         responses.append(reply)
         history += [{"role": "user", "content": message}, {"role": "assistant", "content": reply.text or ""}]
-        transcript.append({"who": "planner", "text": reply.text or ""})
+        said = reply.text or ""
+        if shown:
+            # The cards, as the person sees them on the page, with the buttons the teacher may answer with.
+            said += "\n\n[CARDS ON THE PAGE]\n" + "\n\n".join(
+                f"ID: {c['id']}\n{c['title']} — from {c['where']}\nWhy: {c['why']}\nDiffers: {c['differs']}\n"
+                f"Its plan:\n{c['plan']}" for c in shown)
+            shown.clear()
+        transcript.append({"who": "planner", "text": said})
         if saved["ready"] or outcome.finalized_plan is not None or outcome.abandoned:
             break
-    plan = outcome.finalized_plan or saved["plan"]
+    plan = saved["plan"] if as_is else (outcome.finalized_plan or saved["plan"])
     return {"ready": bool(saved["ready"] or outcome.finalized_plan), "abandoned": outcome.abandoned,
             "teacher_messages": turns, "transcript": transcript, "plan": plan, "form": None,
-            "responses": responses, "teacher_responses": teacher_responses, "notes": [], "origin": saved["origin"]}
+            "responses": responses, "teacher_responses": teacher_responses, "notes": [], "origin": saved["origin"],
+            "choice": choice_made, "origin_by_code": bool(saved.get("origin_by_code"))}
 
 
 def read_plan(plan: str, model: str, dry_run: bool) -> tuple:
@@ -645,6 +690,7 @@ def run_case(case: dict, args, index=None, teacher=None) -> dict:
         talk = talk_ours(case, bank.path, teacher, original, args.model, args.dry_run, args.max_turns, similar)
         record["wholes_proposed"] = list(similar.ever_whole)
         record["origin"] = talk["origin"].id if talk.get("origin") else ""
+        record["choice"], record["origin_by_code"] = talk.get("choice", ""), talk.get("origin_by_code", False)
         talk["responses"] = talk["responses"] + similar.responses
         record["library"] = args.library
         record["searches"] = similar.searches
@@ -694,6 +740,7 @@ def run_case(case: dict, args, index=None, teacher=None) -> dict:
         record["failures"] = [{"round": f.round_number, "text": f.text} for f in result.round_failures]
         record["observations"] = [o.description or f"test case {o.testcase}" for o in (result.observations or [])]
         record["deviations"] = result.deviations
+        record["warnings"] = list(getattr(result, "warnings", []) or [])
         if built["xml"] and getattr(args, "out_dir", ""):
             record["xml_file"] = f"{case['id']}.xml"   # the draft, next to the report, for a look
             with open(os.path.join(args.out_dir, record["xml_file"]), "w", encoding="utf-8") as f:

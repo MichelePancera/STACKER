@@ -21,6 +21,9 @@
  * the plan is ready, Build it is on the plan card (the chat's own Build it steps aside); the
  * review is decided in the chat column (Add to bank, its one filled button); once it is over, a
  * Next bar: Download for Moodle after Add to bank, Carry on with the AI after Keep or a stop.
+ * When the Planner finds similar questions in the banks, they show as cards above the plan
+ * (chat/SimilarQuestions.tsx) and the page waits for a choice (similar_choice); a card's question
+ * shows in the page's own preview, in the draft's place, until Back to the draft.
  * The title is the question's name ("Changing: …" on a change), never its file's name, and the
  * line under it says truly where it began (New question, an issue, a draft, the chat).
  */
@@ -35,7 +38,8 @@ import { ChatAwayLine, CHAT_ID, focusChatWindow, focusWhenDrawn, useChatWindow }
 import { ChatPanel } from "../chat/ChatPanel";
 import { BuildItButton, CarryOnButton, useAiReady } from "../chat/aiParts";
 import { isLive, useConversation, type ConversationData } from "../chat/conversation";
-import { nameFromPath, originOf, type Origin } from "../chat/transcript";
+import { nameFromPath, originOf, similarOf, type Origin, type SimilarSet } from "../chat/transcript";
+import { SimilarQuestions } from "../chat/SimilarQuestions";
 import { NextSteps } from "../components/NextSteps";
 import { useDrafts } from "../work/workData";
 import { useBankBatches } from "../work/todo";
@@ -44,7 +48,7 @@ import { MoodleDownload } from "../moodle/MoodleDownload";
 import { StudentPreview } from "../preview/StudentPreview";
 import { Keep } from "../shell/Keep";
 import { hrefFor } from "../shell/pages";
-import { PreviewPlace } from "../preview/previewPlace";
+import { PreviewPlace, setPreviewHidden } from "../preview/previewPlace";
 import { APP_NAME } from "../shell/appName";
 
 const ROAD_STEP: Record<string, string> = { planning: "plan", building: "build", review: "review", finishing: "review" };
@@ -56,7 +60,7 @@ const ENDINGS = new Set(["added", "kept", "stopped", "crashed", "discarded"]);
  * Which of next/conversation.json's states the page is in, from the sitting's state (null:
  * nothing to say yet). `added`: the conversation put the question in the bank.
  */
-function stateOf(state: SittingState | null, events: EventItem[], added: boolean): string | null {
+function stateOf(state: SittingState | null, events: EventItem[], added: boolean, similar: SimilarSet | null): string | null {
   if (!state) return null;
   if (added) return "added";
   const conv = state.conversation;
@@ -86,6 +90,8 @@ function stateOf(state: SittingState | null, events: EventItem[], added: boolean
     case "finishing": return "finishing";
     case "planning":
       if (!waiting) return events.some((e) => e.event === "message" && e.agent === "planner") ? "planner_thinking" : "planner_reading";
+      // Similar questions on the page wait for a choice: that comes first, even over a ready plan.
+      if (similar && !similar.settled) return "similar_choice";
       return conv.ready_to_build ? "plan_ready" : "planning_your_turn";
     default:
       return null; // the Concierge's part of a conversation: its own page says nothing about it
@@ -154,6 +160,23 @@ export function ConversationPage() {
   const openedSeq = (events ?? []).find((e) => e.has_xml && e.event === "question_preview" && e.agent === "planner")?.seq ?? null;
   const previewSeq = draftSeq ?? openedSeq;
   const preview = usePreparedRecord(sittingId, previewSeq);
+  // Similar questions the Planner found in the banks (chat/SimilarQuestions.tsx), and the one whose
+  // question the page's preview shows instead of the draft (See the question), if any.
+  const similar = useMemo(() => similarOf(events ?? []), [events]);
+  const [lookingAt, setLookingAt] = useState<{ set: number; id: string } | null>(null);
+  // A new draft takes the preview back: it is what the person came to see.
+  const [draftSeen, setDraftSeen] = useState(draftSeq);
+  if (draftSeq !== draftSeen) { setDraftSeen(draftSeq); setLookingAt(null); }
+  const looked = similar && lookingAt?.set === similar.seq
+    ? similar.candidates.find((c) => c.id === lookingAt.id && c.xml) ?? null : null;
+  const lookedPreview = usePreparedXml(looked?.xml ?? "");
+  const previewRef = useRef<HTMLDivElement>(null);
+  const look = (id: string | null) => {
+    setLookingAt(id && similar ? { set: similar.seq, id } : null);
+    if (!id) return;
+    setPreviewHidden(false); // a hidden preview would make See the question do nothing
+    window.setTimeout(() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+  };
 
   // Its name: the draft's, else the bank's (a change), else none yet. A change reads "Changing: …".
   const inBank = listing?.questions.find((q) => q.path === path) ?? null;
@@ -174,7 +197,7 @@ export function ConversationPage() {
   const layout = banks?.find((b) => b.name === bank)?.layout;
   const end: RoadEnd = layout === "gitsync" ? "moodle" : "";
   const roadAt = added ? "bank" : ROAD_STEP[conv?.phase ?? ""] ?? "plan";
-  const now = stateOf(state, events ?? [], added);
+  const now = stateOf(state, events ?? [], added, similar);
   useCursorInTheChatWhenAsked(now);
 
   if (ours?.trouble && !state) {
@@ -232,12 +255,26 @@ export function ConversationPage() {
               }} />
           ) : null}
 
+          {similar && (similar.settled || conv?.phase === "planning") ? (
+            <SimilarQuestions set={similar} looking={looked?.id ?? null} onLook={look}
+              canChoose={state?.state === "waiting_for_user" && state.prompt_kind === "chat"}
+              send={ours?.send ?? (async () => "There's no conversation here.")}
+              backLabel={previewSeq === null ? "Hide it" : "Back to the draft"} />
+          ) : null}
+
           {planShown ? (
             <PlanCard bank={bank} path={path} branch={branch!} open={draftSeq === null || !!buildIt} next={buildIt}
               saves={(events ?? []).filter((e) => e.event === "plan_saved").length} untilSaved={origin.how === "change"} />
           ) : null}
 
-          {previewSeq === null ? (
+          <div ref={previewRef} className="preview-anchor" />
+          {looked ? (
+            <PreviewPlace title={looked.title}>
+              <StudentPreview prepared={lookedPreview.prepared} error={lookedPreview.error} onRetry={lookedPreview.retry}
+                onExpired={lookedPreview.retry} versionKey={`similar:${similar!.seq}:${looked.id}`}
+                showing={{ text: `A similar question: “${looked.title}”, not your draft`, draft: false }} />
+            </PreviewPlace>
+          ) : previewSeq === null ? (
             <section className="preview-frame" aria-label="The draft">
               <div className="preview-frame__bar"><span className="eyebrow">The draft</span></div>
               <div className="preview-frame__body"><p className="muted">The draft appears here as soon as it passes STACK's tests. You'll be able to try it while the Planner reviews it.</p></div>
@@ -346,6 +383,24 @@ export function PlanCard({ bank, path, branch, open, saves, next, untilSaved }: 
     <span className="plan-card__edit"><Button size="sm" kind="quiet" icon="plan" to={planHref(bank, path, branch)}>Edit the plan</Button></span>
     </div>
   );
+}
+
+/* A question's XML that is on no record of the sitting (a similar question's), prepared for the student preview. */
+function usePreparedXml(xml: string) {
+  const [state, setState] = useState<{ prepared: Prepared | null; error: ApiError | null; key: string }>({ prepared: null, error: null, key: "" });
+  const [round, setRound] = useState(0);
+  const key = xml ? `${round}|${xml}` : "";
+  useEffect(() => {
+    if (!xml) return;
+    let live = true;
+    api.prepareXml(xml).then(
+      (prepared) => live && setState({ prepared, error: null, key }),
+      (error) => live && setState({ prepared: null, error: error instanceof ApiError ? error : new ApiError(0, String(error)), key }),
+    );
+    return () => { live = false; };
+  }, [key, xml]);
+  const current = state.key === key;
+  return { prepared: current ? state.prepared : null, error: current ? state.error : null, retry: () => setRound((r) => r + 1) };
 }
 
 /* The question on record `seq` of the sitting, prepared for the student preview. */

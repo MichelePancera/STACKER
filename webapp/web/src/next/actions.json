@@ -33,6 +33,9 @@
     "carry_on_with_ai": { "label": "Carry on with the AI", "icon": "chat" },
     "plan_with_ai": { "label": "Plan it with the AI", "icon": "chat" },
     "build_it": { "label": "Build it" },
+    "start_from_this": { "label": "Start from this" },
+    "build_as_is": { "label": "Build it as it is" },
+    "none_of_these": { "label": "None of these" },
     "build_with_ai": { "label": "Build it with the AI" },
     "add_ai_key": { "label": "Add an AI key", "to": "settings", "params": { "section": "keys" } },
 

@@ -152,7 +152,7 @@ from agents.session import current_session
 from agents.question_banks import list_known_banks
 from agents.question_metadata import MetadataEntry, append_entry, entries_since, latest_entry_body, next_sequence
 from agents.reference_cache import ReferenceCache
-from agents.similar_questions import SimilarQuestions, chosen_count as similar_count
+from agents.similar_questions import SimilarQuestions, chosen_count as similar_count, parse_choice, where_from
 
 
 def _issue_and_materials(issue_ref: str, bank_root) -> str:
@@ -376,6 +376,13 @@ PLAN_UPDATE_TEMPLATE = (
 # "call finalize_plan again" for the lock (that second wording: DRAFT, for
 # Michele's review).
 PLAN_CHANGED_MEANWHILE = "The user changed the plan meanwhile: merge their changes and {again}.\n{change}"
+# What the Planner hears when the person chose on a similar question's card (2026-11-26; agent-facing wording: DRAFT
+# for Michele). A change the person wants to the question must reach the plan: a plan left as found is built as
+# the question is, so a change asked only in words would be lost.
+CHOSE_START_FROM = ("[The user chose to start from “{title}” ({where}): it is saved as your draft, exactly as found. "
+                    "Ask what they want changed; put every change, the question's too, in the plan with "
+                    "save_plan_draft.]")
+CHOSE_NONE = "[The user chose none of the similar questions shown: plan without them.]"
 
 
 def _with_branch_update(change: str, user_message: str, plan_change: str = "") -> str:
@@ -789,6 +796,8 @@ def run_planning_session(
     # Similar questions from the plan library, as many as the pipeline's plan block says (agents/pipelines.py).
     similar = SimilarQuestions(k=similar_count(), readers=_plan_readers())
 
+    origin_kept = {"done": False}   # where this plan came from is in the log (start_from, or code below)
+
     def _start_from(entry, plan: str) -> None:
         """start_from's effect (2026-11-26): the found plan saved as the first draft, where it came from
         kept in the log (agents/plan_origin.py), and its question shown to the person, not committed."""
@@ -796,14 +805,44 @@ def run_planning_session(
         _save_draft(plan)
         origin = origin_from_entry(entry, plan)
         _commit_outcome(origin.body(), "Planner: started from a similar question", round_label=ORIGIN_LABEL)
+        origin_kept["done"] = True
         shown = origin_question(origin, entry.title)
         if shown:
             emit("planner", "question_preview", f"Preview: {entry.title}, from {origin.where}.", console=False,
                  relative_path=relative_path, xml=shown, **branch_identity(session))
 
+    def _planner_saves(plan: str, ready: bool = False) -> None:
+        """
+        save_plan_draft's effect, and, on a draft clearly taken from a plan a reader proposed whole though the
+        Planner wrote it out by hand (SimilarQuestions.close_to; the open bank test, 2026-11-26: "adapted from
+        Int_exp_1", no start_from), where it came from kept by code: the author then starts from that question,
+        with what the plan changed (agents/planned_authoring.py). Once a conversation.
+        """
+        _save_draft(plan, ready)
+        if origin_kept["done"]:
+            return
+        entry = similar.close_to(plan)
+        if entry is not None:
+            from agents.plan_origin import ORIGIN_LABEL, origin_from_entry
+            from agents.similar_questions import plan_text_of
+            origin = origin_from_entry(entry, plan_text_of(entry))
+            _commit_outcome(origin.body() + "\n\n(Kept by code: the draft was taken from it.)",
+                            "Planner: draft taken from a similar question", round_label=ORIGIN_LABEL)
+            origin_kept["done"] = True
+
+    def _show_similar(ids: list) -> str:
+        """show_similar's effect (2026-11-26): the cards on the page, each with its plan and question."""
+        from agents.plan_origin import origin_from_entry, origin_question
+        cards = similar.candidates(ids, question_xml=lambda e: origin_question(origin_from_entry(e, ""), e.title))
+        if not cards:
+            raise ValueError("name at least one ID similar_questions wrote")
+        emit("planner", "similar_shown", f"Similar questions to choose from: {', '.join(c['title'] for c in cards)}.",
+             console=False, candidates=cards)
+        return ", ".join(f"“{c['title']}”" for c in cards)
+
     signal_executor, outcome = build_planning_signal_executor(
-        save_draft=_save_draft, before_lock=lambda: _check_plan_unchanged("call finalize_plan again"),
-        similar=similar, start_from=_start_from, saved_plan=lambda: known_plan,
+        save_draft=_planner_saves, before_lock=lambda: _check_plan_unchanged("call finalize_plan again"),
+        similar=similar, start_from=_start_from, saved_plan=lambda: known_plan, show_similar=_show_similar,
     )
 
     def _turn(message):
@@ -920,6 +959,35 @@ def run_planning_session(
             _commit_outcome(describe_left_session(request), "Planner: session left via the interface")
             raise QuestionSwitchRequested(request, responses)
         lowered = user_message.lower()
+
+        # A similar question's card (2026-11-26; the page sends the button as a machine message): done by code,
+        # then the Planner hears what the person chose. Build it as it is locks the found plan at once: the
+        # question is then built as it is, every check and the students kept, and changed in the review if wanted.
+        choice = parse_choice(user_message)
+        if choice is not None:
+            kind, plan_id = choice
+            if kind == "none_of_these":
+                told = CHOSE_NONE
+            else:
+                try:
+                    entry, found_plan = similar.start(plan_id)
+                    _start_from(entry, found_plan)
+                except (ValueError, PlanChangedMeanwhile) as error:
+                    print(f"\n[That choice couldn't be made: {error}]\n")
+                    continue
+                if kind == "build_as_is":
+                    print(f"\n[Building “{entry.title}” as it is.]\n")
+                    clean_plan, additional_languages = _finalize_plan(found_plan, "Planner: plan finalized")
+                    return clean_plan, responses, additional_languages, ""
+                told = CHOSE_START_FROM.format(title=entry.title, where=where_from(entry))
+            message_for_planner = _with_branch_update(branch_change, told, plan_change)
+            response = _turn(message_for_planner)
+            conversation_history.append({"role": "user", "content": _kept(message_for_planner, response)})
+            conversation_history.append({"role": "assistant", "content": response.text})
+            ended = _ended()
+            if ended is not None:
+                return ended
+            continue
 
         if lowered in START_PHRASES:
             finalize_request = _with_branch_update(branch_change, (

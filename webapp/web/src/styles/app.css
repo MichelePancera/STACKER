@@ -194,6 +194,28 @@
 /* Folded, the card is one of the page's folds (.fold): its title, then what it holds, quieter. */
 .plan-card__count { font-weight: 400; color: var(--muted); }
 
+/* Similar questions found in the banks (chat/SimilarQuestions.tsx): a card each, side by side when they fit,
+   the choice at each card's foot, None of these under them; once chosen, one folded line. */
+.similar { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
+.similar__head { display: flex; flex-direction: column; gap: 2px; }
+.similar__head p { margin: 0; }
+.similar__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.similar-card { display: flex; flex-direction: column; gap: var(--s1); overflow-wrap: anywhere; }
+.similar-card.is-looking { border-color: var(--accent); }
+.similar-card__title { margin: 0; font-size: var(--fs-h3); line-height: var(--lh-h3); font-weight: 650; }
+.similar-card__where, .similar-card__line { margin: 0; }
+.similar-card__label { font-weight: 600; }
+.similar-card__look { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); }
+.similar-card__look > p { margin: 0; }
+.similar-card__plan { align-self: stretch; }
+.similar-card__plan > summary { padding: var(--s1) 0; }
+.similar-card__plan .fold__body { padding: 0 0 var(--s2) 15px; }
+.similar-card__choices { margin-top: auto; padding-top: var(--s2); border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: var(--s2); }
+.similar-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.similar__none { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.similar-fold > .similar { padding: 0 var(--s3) var(--s3); }
+.similar-fold > summary { font-weight: 400; }
+
 /* A request run as a batch (pages/BatchPage.tsx, session 5): the spending against its cap, and the rows whose plan waits for you. */
 /* A question's "now" line under its stage: what its Planner is doing, read every 2 s. */
 .batch-doing { margin-top: 4px; align-items: baseline; max-width: 36ch; }
@@ -373,3 +395,5 @@ body.is-resizing iframe { pointer-events: none; }
 .draft-stage--ready { color: var(--success); }
 .draft-stage--changes_asked { color: var(--warning); }
 .draft-stage--failed { color: var(--danger); }
+/* Where See the question scrolls to: just above the preview, taking no room in the column (its gap cancelled). */
+.preview-anchor { height: 0; margin-top: calc(-1 * var(--s3)); scroll-margin-top: var(--s4); }

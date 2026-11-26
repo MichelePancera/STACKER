@@ -41,7 +41,7 @@ import { useChatWindow } from "./chatWindow";
 import { useChat } from "./useChat";
 import { enterSends, isSendKey } from "./enterKey";
 import {
-  clock, duration, nameFromPath, originOf, rowsOf, type QuestionEnding, type Row, type Step, type Thought, type Who,
+  clock, duration, nameFromPath, originOf, rowsOf, similarOf, type QuestionEnding, type Row, type Step, type Thought, type Who,
 } from "./transcript";
 
 export const NAMES: Record<Who, string> = { planner: "Planner", concierge: "Guide", author: "AI author", retriever: "Reference picker",
@@ -1027,6 +1027,10 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
   const state = sitting?.state ?? null;
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Similar questions wait for the person's choice on the question's page (chat/SimilarQuestions.tsx):
+  // no Build it beside them, one decision at a time (it comes back after the choice).
+  const events = sitting?.events;
+  const choosing = useMemo(() => { const set = similarOf(events ?? []); return !!set && !set.settled; }, [events]);
   // Stop is the run pill's while this is the tab's conversation (docs/ui_restructure.md 2.5; the walk
   // round of 2026-10-30 found two Stops); in its own window the chat keeps its own, away from the bar.
   const tabs = useChat().sitting;
@@ -1149,7 +1153,7 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
   return (
     <div className="composer">
       {working}
-      {phase === "planning" && !(buildOnPage && state!.conversation.ready_to_build) ? (
+      {phase === "planning" && !choosing && !(buildOnPage && state!.conversation.ready_to_build) ? (
         // Building starts only from this button (or the orchestrator's press of it): it stands out
         // once the Planner says the plan is agreed and ready (2026-10-23).
         state!.conversation.ready_to_build ? (
