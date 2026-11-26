@@ -317,6 +317,8 @@ body.is-resizing iframe { pointer-events: none; }
 .pipe-list { margin-top: var(--s1); padding: var(--s2); border: 1px solid var(--border); border-radius: var(--r-control); background: var(--bg); }
 .pipe-list p { margin: 0; }
 .pipe-list__text { font-family: var(--font-mono, ui-monospace, monospace); font-size: .8rem; }
+.pipe-code__text { min-height: 320px; white-space: pre; overflow-wrap: normal; overflow-x: auto; }
+.pipe-list > summary { cursor: pointer; }
 .pipe-list__show { margin: var(--s1) 0 0; white-space: pre-wrap; font-size: .75rem; max-height: 220px; overflow: auto; }
 .pipe-kind { font-size: .75rem; padding: 0 6px; border-radius: var(--r-pill); background: var(--sunken); color: var(--muted); }
 .pipe-kind--sends_back { background: var(--danger-soft); color: var(--danger); }

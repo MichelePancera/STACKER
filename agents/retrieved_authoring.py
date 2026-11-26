@@ -166,6 +166,10 @@ class BuildResult:
     steps_off: list = field(default_factory=list)
 
 
+# Above the checks that ran as the person's own code (agent-facing wording: DRAFT for Michele, 2026-11-26).
+MY_CODE_HEADING = ("RUN AS THE PERSON'S OWN CODE, not ours (their copy passed sample drafts, not our tests; if a "
+                   "result looks wrong, say it may come from their copy):")
+
 # Above the steps switched off (agent-facing wording: DRAFT for Michele, 2026-11-26).
 STEPS_OFF_HEADING = "NOT CHECKED: this pipeline switches these checks off, so the build didn't look for them:"
 
@@ -298,6 +302,12 @@ def summarize_build_result(build_result: BuildResult, plan: str = "", notes: str
 
     if build_result.deviations:
         lines.append(f"\nDeviations the Author reported from the plan:\n{build_result.deviations}")
+
+    from agents import my_code
+    mine = my_code.in_use()
+    if mine:
+        from agents.pipeline_steps import steps_off_words as titles
+        lines.append(f"\n{MY_CODE_HEADING} {titles(mine)}.")
 
     if build_result.steps_off:
         from agents.pipeline_steps import steps_off_words

@@ -75,7 +75,9 @@ class Step:
     module: str                # where its code is
     function: str              # the function that does it
     at: dict                   # per build block, where it sits: an assistant ("author") or an arrow ("author>planner")
-    run: Optional[Callable] = None   # for a step run from the list: Draft -> problems
+    # For a step run from the list: (Draft, the function to use, ours when None) -> problems. The function is the
+    # person's own code when they have a copy (agents/my_code.py, issue #66 part 4).
+    run: Optional[Callable] = None
     tool: str = ""             # the code tool that turns it on (agents/code_tools.py), "" when always on
     when: str = ""             # when it runs, if not always, in plain words
     can_switch_off: bool = False   # a house rule a pipeline may switch off (HOUSE_RULES below)
@@ -83,7 +85,12 @@ class Step:
 
 def _check(module, function: str, *args: str) -> Callable:
     """A check run from the list: the fields first, then the Draft's other parts it reads, by name."""
-    return lambda draft: list(getattr(module, function)(draft.fields, *(getattr(draft, a) for a in args)))
+    def run(draft, fn=None):
+        found = (fn or getattr(module, function))(draft.fields, *(getattr(draft, a) for a in args))
+        # Ours give a list or a tuple; a person's own code must give a list (agents/my_code.py checks it), so that a
+        # text isn't taken for a list of its letters.
+        return list(found) if fn is None else found
+    return run
 
 
 _AUTHOR, _AFTER = "author", "author>planner"
@@ -125,7 +132,7 @@ _STEPS = [
          "described.",
          "sends_back", "local", "agents.author_scope_check", "check_author_scope",
          {"author": _AUTHOR, "small_steps": _MAXIMA},
-         run=lambda d: list(getattr(author_scope_check, "check_author_scope")(d.parsed))),
+         run=lambda d, fn=None: list(author_scope_check.check_author_scope(d.parsed)) if fn is None else fn(d.parsed)),
     Step("forbidden_names", "No forbidden names left",
          "A name STACK forbids that no exact fix could replace, with what to use instead.",
          "sends_back", "local", "agents.forbidden_names", "forbidden_name_problems",
@@ -266,10 +273,26 @@ ORDER = {
 
 def run_checks(names: list, draft: Draft, off=()) -> list:
     """The problems the named checks find, in the order named; a check the pipeline switched off is skipped."""
+    from agents import my_code
     problems = []
     for name in names:
-        if name not in off:
-            problems += STEPS[name].run(draft)
+        if name in off:
+            continue
+        step, mine = STEPS[name], my_code.function(name)
+        if mine is not None:
+            # The person's own code for this check (agents/my_code.py): trusted for this draft only if it answers
+            # in words; if it stops, ours runs, and the progress log says so.
+            try:
+                found = step.run(draft, mine)
+                if isinstance(found, list) and all(isinstance(problem, str) for problem in found):
+                    problems += found
+                    continue
+                raise TypeError("it didn't give a list of problems in words")
+            except Exception as error:  # noqa: BLE001 - the person's code, whatever it does wrong
+                from agents.progress_log import emit
+                emit("pipeline", "my_code_failed",
+                     f"Your copy of the check '{step.title}' stopped ({type(error).__name__}: {error}); ours ran instead.")
+        problems += step.run(draft)
     return problems
 
 
@@ -354,7 +377,9 @@ def _step_view(step: Step, tools: set, off: set) -> dict:
             "tool": step.tool, "on": (not step.tool or step.tool in tools) and step.name not in off,
             "switched_off": step.name in off, "can_switch_off": step.can_switch_off, "when": step.when,
             # The lists it checks against, ours and the person's (agents/check_lists.py, issue #66 part 3).
-            "lists": check_lists.views_for(step.name)}
+            "lists": check_lists.views_for(step.name),
+            # Whether its code is one a person may change (agents/my_code.py, part 4).
+            "code": step.run is not None}
 
 
 def view(pipeline) -> dict:

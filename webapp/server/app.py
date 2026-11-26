@@ -318,6 +318,12 @@ class CheckListBody(BaseModel):
     value: Any
 
 
+class StepCodeBody(BaseModel):
+    """A check's code as the person saves it (agents/my_code.py, issue #66 part 4)."""
+
+    source: str
+
+
 class InstructionsUndoBody(BaseModel):
     """One edit_instructions to undo (agents/instructions_tool.py), from the chat's notice."""
 
@@ -1086,6 +1092,63 @@ def create_app(
         from agents import check_lists
         check_lists.reset_mine(known_list(name))
         return check_lists.view(name)
+
+    # --- A check's code, the person's own copy (agents/my_code.py, issue #66 part 4): only where it may run ---
+
+    def known_code_step(step: str) -> str:
+        from agents import my_code
+        if step not in my_code.code_steps():
+            raise HTTPException(404, f"There's no check {step!r} whose code can be changed.")
+        return step
+
+    def code_view(step: str) -> dict:
+        from agents import my_code
+        return {**my_code.view(step), "ours": my_code.ours(step), "source": my_code.mine(step) or my_code.ours(step)}
+
+    def code_refused(error) -> HTTPException:
+        from agents import my_code
+        status = 422 if my_code.available() else 403
+        return HTTPException(status, f"Not kept: {error}.")
+
+    @app.get("/api/step-code/{step}")
+    def read_step_code(step: str, request: Request, allowed: Allowed = Depends(guard("account.read", "workspace"))):
+        """The check's code: ours, the person's copy in use, an assistant's proposal, and whether it can be changed here."""
+        return code_view(known_code_step(step))
+
+    @app.put("/api/step-code/{step}")
+    def save_step_code(step: str, body: StepCodeBody, request: Request,
+                       allowed: Allowed = Depends(guard("account.read", "workspace"))):
+        """Keep the person's copy through the gate; where it says otherwise than ours on the sample drafts."""
+        from agents import my_code
+        try:
+            differences = my_code.save_mine(known_code_step(step), body.source)
+        except my_code.CodeRefused as error:
+            raise code_refused(error) from None
+        return {**code_view(step), "differences": differences}
+
+    @app.delete("/api/step-code/{step}")
+    def reset_step_code(step: str, request: Request, allowed: Allowed = Depends(guard("account.read", "workspace"))):
+        """Back to ours: the person's copy is deleted."""
+        from agents import my_code
+        my_code.reset_mine(known_code_step(step))
+        return code_view(step)
+
+    @app.post("/api/step-code/{step}/accept")
+    def accept_step_code(step: str, request: Request, allowed: Allowed = Depends(guard("account.read", "workspace"))):
+        """The person accepts an assistant's proposal: through the gate, then it is theirs."""
+        from agents import my_code
+        try:
+            differences = my_code.accept(known_code_step(step))
+        except my_code.CodeRefused as error:
+            raise code_refused(error) from None
+        return {**code_view(step), "differences": differences}
+
+    @app.delete("/api/step-code/{step}/proposal")
+    def discard_step_code(step: str, request: Request, allowed: Allowed = Depends(guard("account.read", "workspace"))):
+        """The person drops an assistant's proposal."""
+        from agents import my_code
+        my_code.discard(known_code_step(step))
+        return code_view(step)
 
     @app.post("/api/agents/undo")
     def undo_instructions(body: InstructionsUndoBody, request: Request,

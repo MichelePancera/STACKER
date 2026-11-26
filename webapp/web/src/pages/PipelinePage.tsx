@@ -36,6 +36,7 @@ import { api, ApiError, settingsApi, type AgentInstructions, type PipelineBlock,
 import { DefaultChip } from "../components/DefaultChip";
 import { verbLabel } from "../components/nextActions";
 import { CheckListBox } from "./CheckListEditor";
+import { StepCodeBox } from "./StepCodeEditor";
 import { BackLink, Badge, Button, ErrorCard, Icon, IconButton, SkeletonRows } from "../components/ui";
 import { useChat, useScreen } from "../chat/useChat";
 import { hrefFor } from "../shell/pages";
@@ -715,6 +716,7 @@ function StepsPanel({ place, title, onClose }: { place: PipelinePlace; title: st
                   <p className="muted small"><code>{step.module.split(".").join("/")}.py</code> · <code>{step.function}</code>
                     {step.can_switch_off ? <> · a house rule: a pipeline can switch it off</> : null}</p>
                   {step.lists.map((list) => <CheckListBox key={list.name} list={list} />)}
+                  {step.code ? <StepCodeBox step={step.name} /> : null}
                 </li>
               ))}
             </ol>

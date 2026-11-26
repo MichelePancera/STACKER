@@ -64,6 +64,8 @@ my_agents/
 my_pipelines/
 # A person's own copies of the lists the checks know (agents/check_lists.py, issue #66)
 my_checks/
+# A person's own code for a check (agents/my_code.py; set MY_CODE_DIR to try it outside the desktop app)
+my_code/
 my_reference/
 my_rules_by_bank/
 rules_order.json

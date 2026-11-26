@@ -1,0 +1,71 @@
+{
+  "_about": "Drafts every check's code is tried on before a person's own copy of it is used (agents/my_code.py, issue #66 part 4): each must give a list of problems, and the panel shows where the copy says otherwise than ours. Some are clean, some trip one check, one trips several.",
+  "value": [
+    {
+      "name": "clean",
+      "fields": "QUESTIONTEXT:\n<p>Differentiate \\(f(x) = {@fx@}\\) with respect to \\(x\\).</p>\n[[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]\n\nQUESTIONVARIABLES:\na: rand_with_prohib(-5, 5, [0]);\nb: rand(10)+1;\nfx: a*x^2+b*x;\nta1: 2*a*x+b;\n\nGENERALFEEDBACK:\n<p>By the power rule, the derivative of \\({@fx@}\\) is \\({@ta1@}\\).</p>\n\nQUESTIONNOTE:\n\\(a={@a@}, b={@b@}\\)\n\nINPUT ans1:\nTYPE: algebraic\nTANS: ta1\nFORBIDWORDS: diff\n\nPRT prt_ans1:\nNODE 0:\nDESCRIPTION: Is the derivative right?\nTANS: ta1\nTRUESCORE: 1\nFALSESCORE: 0\nFALSEFEEDBACK: <p>Not quite — differentiate each term separately, and remember the power rule brings the exponent down as a coefficient.</p>\n\nQTEST 1:\nDESCRIPTION: A correct answer in another order\nINPUT ans1: b+2*a*x\n\nQTEST 2:\nDESCRIPTION: The power rule forgotten\nINPUT ans1: a*x+b\n",
+      "existing": "",
+      "topic": ""
+    },
+    {
+      "name": "unparsable",
+      "fields": "QUESTIONTEXT:\n<p>hi</p>",
+      "existing": "",
+      "topic": ""
+    },
+    {
+      "name": "forbidden name",
+      "fields": "QUESTIONTEXT:\n<p>Differentiate \\(f(x) = {@fx@}\\) with respect to \\(x\\).</p>\n[[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]\n\nQUESTIONVARIABLES:\na: rand_with_prohib(-5, 5, [0]);\nkey: rand(10)+1;\nb: key;\nfx: a*x^2+b*x;\nta1: 2*a*x+b;\n\nGENERALFEEDBACK:\n<p>By the power rule, the derivative of \\({@fx@}\\) is \\({@ta1@}\\).</p>\n\nQUESTIONNOTE:\n\\(a={@a@}, b={@b@}\\)\n\nINPUT ans1:\nTYPE: algebraic\nTANS: ta1\nFORBIDWORDS: diff\n\nPRT prt_ans1:\nNODE 0:\nDESCRIPTION: Is the derivative right?\nTANS: ta1\nTRUESCORE: 1\nFALSESCORE: 0\nFALSEFEEDBACK: <p>Not quite — differentiate each term separately, and remember the power rule brings the exponent down as a coefficient.</p>\n\nQTEST 1:\nDESCRIPTION: A correct answer in another order\nINPUT ans1: b+2*a*x\n\nQTEST 2:\nDESCRIPTION: The power rule forgotten\nINPUT ans1: a*x+b\n",
+      "existing": "",
+      "topic": ""
+    },
+    {
+      "name": "arity",
+      "fields": "QUESTIONTEXT:\n<p>Differentiate \\(f(x) = {@fx@}\\) with respect to \\(x\\).</p>\n[[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]\n\nQUESTIONVARIABLES:\na: rand_with_prohib(-5, 5);\nb: rand(10)+1;\nfx: a*x^2+b*x;\nta1: 2*a*x+b;\n\nGENERALFEEDBACK:\n<p>By the power rule, the derivative of \\({@fx@}\\) is \\({@ta1@}\\).</p>\n\nQUESTIONNOTE:\n\\(a={@a@}, b={@b@}\\)\n\nINPUT ans1:\nTYPE: algebraic\nTANS: ta1\nFORBIDWORDS: diff\n\nPRT prt_ans1:\nNODE 0:\nDESCRIPTION: Is the derivative right?\nTANS: ta1\nTRUESCORE: 1\nFALSESCORE: 0\nFALSEFEEDBACK: <p>Not quite — differentiate each term separately, and remember the power rule brings the exponent down as a coefficient.</p>\n\nQTEST 1:\nDESCRIPTION: A correct answer in another order\nINPUT ans1: b+2*a*x\n\nQTEST 2:\nDESCRIPTION: The power rule forgotten\nINPUT ans1: a*x+b\n",
+      "existing": "",
+      "topic": ""
+    },
+    {
+      "name": "no description",
+      "fields": "QUESTIONTEXT:\n<p>Differentiate \\(f(x) = {@fx@}\\) with respect to \\(x\\).</p>\n[[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]\n\nQUESTIONVARIABLES:\na: rand_with_prohib(-5, 5, [0]);\nb: rand(10)+1;\nfx: a*x^2+b*x;\nta1: 2*a*x+b;\n\nGENERALFEEDBACK:\n<p>By the power rule, the derivative of \\({@fx@}\\) is \\({@ta1@}\\).</p>\n\nQUESTIONNOTE:\n\\(a={@a@}, b={@b@}\\)\n\nINPUT ans1:\nTYPE: algebraic\nTANS: ta1\nFORBIDWORDS: diff\n\nPRT prt_ans1:\nNODE 0:\nTANS: ta1\nTRUESCORE: 1\nFALSESCORE: 0\nFALSEFEEDBACK: <p>Not quite — differentiate each term separately, and remember the power rule brings the exponent down as a coefficient.</p>\n\nQTEST 1:\nDESCRIPTION: A correct answer in another order\nINPUT ans1: b+2*a*x\n\nQTEST 2:\nDESCRIPTION: The power rule forgotten\nINPUT ans1: a*x+b\n",
+      "existing": "",
+      "topic": ""
+    },
+    {
+      "name": "answer too early",
+      "fields": "QUESTIONTEXT:\n<p>Differentiate \\(f(x) = {@fx@}\\) with respect to \\(x\\).</p>\n[[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]\n\nQUESTIONVARIABLES:\na: rand_with_prohib(-5, 5, [0]);\nb: rand(10)+1;\nfx: a*x^2+b*x;\nta1: 2*a*x+b;\nc: ans1+1;\n\nGENERALFEEDBACK:\n<p>By the power rule, the derivative of \\({@fx@}\\) is \\({@ta1@}\\).</p>\n\nQUESTIONNOTE:\n\\(a={@a@}, b={@b@}\\)\n\nINPUT ans1:\nTYPE: algebraic\nTANS: ta1\nFORBIDWORDS: diff\n\nPRT prt_ans1:\nNODE 0:\nDESCRIPTION: Is the derivative right?\nTANS: ta1\nTRUESCORE: 1\nFALSESCORE: 0\nFALSEFEEDBACK: <p>Not quite — differentiate each term separately, and remember the power rule brings the exponent down as a coefficient.</p>\n\nQTEST 1:\nDESCRIPTION: A correct answer in another order\nINPUT ans1: b+2*a*x\n\nQTEST 2:\nDESCRIPTION: The power rule forgotten\nINPUT ans1: a*x+b\n",
+      "existing": "",
+      "topic": ""
+    },
+    {
+      "name": "silent marks",
+      "fields": "QUESTIONTEXT:\n<p>Differentiate \\(f(x) = {@fx@}\\) with respect to \\(x\\).</p>\n[[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]\n\nQUESTIONVARIABLES:\na: rand_with_prohib(-5, 5, [0]);\nb: rand(10)+1;\nfx: a*x^2+b*x;\nta1: 2*a*x+b;\n\nGENERALFEEDBACK:\n<p>By the power rule, the derivative of \\({@fx@}\\) is \\({@ta1@}\\).</p>\n\nQUESTIONNOTE:\n\\(a={@a@}, b={@b@}\\)\n\nINPUT ans1:\nTYPE: algebraic\nTANS: ta1\nFORBIDWORDS: diff\n\nPRT prt_ans1:\nNODE 0:\nDESCRIPTION: Is the derivative right?\nTANS: ta1\nTRUESCORE: 1\nFALSESCORE: 0\n\nQTEST 1:\nDESCRIPTION: A correct answer in another order\nINPUT ans1: b+2*a*x\n\nQTEST 2:\nDESCRIPTION: The power rule forgotten\nINPUT ans1: a*x+b\n",
+      "existing": "",
+      "topic": ""
+    },
+    {
+      "name": "silent marks allowed",
+      "fields": "QUESTIONTEXT:\n<p>Differentiate \\(f(x) = {@fx@}\\) with respect to \\(x\\).</p>\n[[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]\n\nQUESTIONVARIABLES:\na: rand_with_prohib(-5, 5, [0]);\nb: rand(10)+1;\nfx: a*x^2+b*x;\nta1: 2*a*x+b;\n\nGENERALFEEDBACK:\n<p>By the power rule, the derivative of \\({@fx@}\\) is \\({@ta1@}\\).</p>\n\nQUESTIONNOTE:\n\\(a={@a@}, b={@b@}\\)\n\nINPUT ans1:\nTYPE: algebraic\nTANS: ta1\nFORBIDWORDS: diff\n\nPRT prt_ans1:\nNODE 0:\nDESCRIPTION: Is the derivative right?\nTANS: ta1\nTRUESCORE: 1\nFALSESCORE: 0\n\nQTEST 1:\nDESCRIPTION: A correct answer in another order\nINPUT ans1: b+2*a*x\n\nQTEST 2:\nDESCRIPTION: The power rule forgotten\nINPUT ans1: a*x+b\n",
+      "existing": "",
+      "topic": "Silent marks: allowed"
+    },
+    {
+      "name": "an edit",
+      "fields": "QUESTIONTEXT:\n<p>Differentiate \\(f(x) = {@fx@}\\) with respect to \\(x\\).</p>\n[[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]\n\nQUESTIONVARIABLES:\na: rand_with_prohib(-5, 5, [0]);\nb: rand(10)+1;\nfx: a*x^2+b*x;\nta1: 2*a*x+b;\n\nGENERALFEEDBACK:\n<p>By the power rule, the derivative of \\({@fx@}\\) is \\({@ta1@}\\).</p>\n\nQUESTIONNOTE:\n\\(a={@a@}, b={@b@}\\)\n\nINPUT ans1:\nTYPE: algebraic\nTANS: ta1\nFORBIDWORDS: diff\n\nPRT prt_ans1:\nNODE 0:\nDESCRIPTION: Is the derivative right?\nTANS: ta1\nTRUESCORE: 1\nFALSESCORE: 0\n\nQTEST 1:\nDESCRIPTION: A correct answer in another order\nINPUT ans1: b+2*a*x\n\nQTEST 2:\nDESCRIPTION: The power rule forgotten\nINPUT ans1: a*x+b\n",
+      "existing": "QUESTIONTEXT:\n<p>Differentiate \\(f(x) = {@fx@}\\) with respect to \\(x\\).</p>\n[[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]\n\nQUESTIONVARIABLES:\na: rand_with_prohib(-5, 5, [0]);\nb: rand(10)+1;\nfx: a*x^2+b*x;\nta1: 2*a*x+b;\n\nGENERALFEEDBACK:\n<p>By the power rule, the derivative of \\({@fx@}\\) is \\({@ta1@}\\).</p>\n\nQUESTIONNOTE:\n\\(a={@a@}, b={@b@}\\)\n\nINPUT ans1:\nTYPE: algebraic\nTANS: ta1\nFORBIDWORDS: diff\n\nPRT prt_ans1:\nNODE 0:\nDESCRIPTION: Is the derivative right?\nTANS: ta1\nTRUESCORE: 1\nFALSESCORE: 0\nFALSEFEEDBACK: <p>Not quite — differentiate each term separately, and remember the power rule brings the exponent down as a coefficient.</p>\n\nQTEST 1:\nDESCRIPTION: A correct answer in another order\nINPUT ans1: b+2*a*x\n\nQTEST 2:\nDESCRIPTION: The power rule forgotten\nINPUT ans1: a*x+b\n",
+      "topic": ""
+    },
+    {
+      "name": "bad truenext",
+      "fields": "QUESTIONTEXT:\n<p>Differentiate \\(f(x) = {@fx@}\\) with respect to \\(x\\).</p>\n[[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]\n\nQUESTIONVARIABLES:\na: rand_with_prohib(-5, 5, [0]);\nb: rand(10)+1;\nfx: a*x^2+b*x;\nta1: 2*a*x+b;\n\nGENERALFEEDBACK:\n<p>By the power rule, the derivative of \\({@fx@}\\) is \\({@ta1@}\\).</p>\n\nQUESTIONNOTE:\n\\(a={@a@}, b={@b@}\\)\n\nINPUT ans1:\nTYPE: algebraic\nTANS: ta1\nFORBIDWORDS: diff\n\nPRT prt_ans1:\nNODE 0:\nDESCRIPTION: Is the derivative right?\nTANS: ta1\nTRUESCORE: 1\nTRUENEXT: x\nFALSESCORE: 0\nFALSEFEEDBACK: <p>Not quite — differentiate each term separately, and remember the power rule brings the exponent down as a coefficient.</p>\n\nQTEST 1:\nDESCRIPTION: A correct answer in another order\nINPUT ans1: b+2*a*x\n\nQTEST 2:\nDESCRIPTION: The power rule forgotten\nINPUT ans1: a*x+b\n",
+      "existing": "",
+      "topic": ""
+    },
+    {
+      "name": "several at once",
+      "fields": "QUESTIONTEXT:\n<p>Differentiate \\(f(x) = {@fx@}\\) with respect to \\(x\\).</p>\n[[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]\n\nQUESTIONVARIABLES:\na: rand_with_prohib(-5, 5);\nb: rand(10)+1;\nfx: a*x^2+b*x;\nta1: 2*a*x+b;\nc: ans1+1;\n\nGENERALFEEDBACK:\n<p>By the power rule, the derivative of \\({@fx@}\\) is \\({@ta1@}\\).</p>\n\nQUESTIONNOTE:\n\\(a={@a@}, b={@b@}\\)\n\nINPUT ans1:\nTYPE: algebraic\nTANS: ta1\nFORBIDWORDS: diff\n\nPRT prt_ans1:\nNODE 0:\nTANS: ta1\nTRUESCORE: 1\nFALSESCORE: 0\nFALSEFEEDBACK: <p>Not quite — differentiate each term separately, and remember the power rule brings the exponent down as a coefficient.</p>\n\nQTEST 1:\nDESCRIPTION: A correct answer in another order\nINPUT ans1: b+2*a*x\n\nQTEST 2:\nDESCRIPTION: The power rule forgotten\nINPUT ans1: a*x+b\n",
+      "existing": "",
+      "topic": ""
+    }
+  ]
+}

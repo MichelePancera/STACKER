@@ -1104,6 +1104,8 @@ def _isolate(folder: str, banks: list):
     os.environ["MY_AGENTS_DIR"] = os.path.join(folder, "my_agents")
     os.environ["MY_PIPELINES_DIR"] = os.path.join(folder, "my_pipelines")
     os.environ["MY_CHECKS_DIR"] = os.path.join(folder, "my_checks")
+    # The stand-in plays the desktop app, on this computer: a check's code can be changed (agents/my_code.py).
+    os.environ["MY_CODE_DIR"] = os.path.join(folder, "my_code")
     os.environ["MY_REFERENCE_DIR"] = os.path.join(folder, "my_reference")
     os.environ["ISSUE_IMAGES_DIR"] = os.path.join(folder, "issue_images")
     # The open bank (agents/open_bank.py): never copied or updated from here, as no real bank is reached

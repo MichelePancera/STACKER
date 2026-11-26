@@ -18,6 +18,11 @@ RUNTIME_DATA = [
     "documentation/docs",   # the app's documentation, which the assistants read (agents/reference_files.py, app_docs.py)
     "documentation/mkdocs.yml",  # its menu, the order the assistants' menu follows (agents/app_docs.py)
     "documentation/site",   # the same, built: the help ? opens under /help/ (webapp/server/app.py)
+    # The checks whose code a person may change: their source, shown as "ours" (agents/my_code.py; the bundle
+    # itself carries only compiled code). Kept in step with my_code.code_steps() by tests/test_my_code.py.
+    "agents/author_scope_check.py", "agents/forbidden_names.py", "agents/call_arity.py",
+    "agents/integration_constant.py", "agents/silent_marks.py", "agents/form_only_marks.py",
+    "agents/matrix_feedback.py", "agents/answers_too_early.py",
 ]
 
 # Libraries installed on a developer's machine that PyInstaller would pull in
@@ -42,6 +47,7 @@ NOT_BUNDLED = {
     "my_agents": "a developer's own copies of the agents' instructions; the app keeps the person's in their folder (desktop.py)",
     "my_pipelines": "a developer's own pipelines; the app keeps the person's in their folder (desktop.py)",
     "my_checks": "a developer's own copies of the checks' lists; the app keeps the person's in their folder (desktop.py)",
+    "my_code": "a developer's own code for checks; the app keeps the person's in their folder (desktop.py)",
     "my_reference": "a developer's own reference pages; the app keeps the person's in their folder (desktop.py)",
     "materials_private": "a developer's private materials; the app keeps the person's in their folder (desktop.py)",
 }

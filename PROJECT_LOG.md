@@ -22,6 +22,37 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-26 (night, last) — A check's code, yours to change in the desktop app (#66, part 4)
+
+**Why.** The last layer of Michele's request: the code between the assistants editable like the prompts, by the person and by the assistants.
+
+**What can be changed.** The eight checks the build runs on the AI author's fields from the list of its steps:
+- nothing out of place;
+- forbidden names;
+- functions called rightly;
+- +c in an integral;
+- silent marks;
+- form-only full marks;
+- matrix feedback;
+- answers read too early.
+
+Each is one module whose function takes the draft and gives its problems. A person's copy is the whole module, kept at `MY_CODE_DIR/<module>.py` (`agents/my_code.py`); its function runs in ours' place.
+
+**Only on the person's own computer.** `MY_CODE_DIR` is set by the desktop app (and the stand-in, which plays it); unset, nothing loads whatever files lie in a folder. The rule is in the loader, not the page (plan §5.2: no person's code on IDEMS's servers). On a server the page shows the code and says a change is a pull request.
+
+**The gate.** Before a copy is kept, it must load, have the check's function, and answer with a list of problems in words on every sample draft (`definitions/checks/sample_drafts.json`, the eleven drafts of `tests/test_pipeline_steps.py`) within 5 seconds each. Then the person sees where it says otherwise than ours on those drafts. *Why not the check's own tests, as #66 first said:* the desktop app ships neither pytest nor `tests/`. What no gate can know is whether a copy is right. So the build's summary names every check that ran as the person's code (`MY_CODE_HEADING`, agent-facing: DRAFT for Michele), and a copy that stops on a draft during a build leaves that draft to ours, with a line in the progress log. Writing the tests found one hole, closed: a copy returning a text, not a list, passed, because the build turned the text into a list of its letters. A person's function must now return a real list.
+
+**An assistant's change is a proposal.** `edit_instructions` takes a fourth target, `code`, only when the person asked. The change is kept apart (`proposed/`) and runs only once the person reads it and presses **Accept** in the check's panel, through the same gate; **Discard** or the chat's Undo drops it. *Why not like a list:* an assistant's `asked=true` is its own word. A wrong list makes a check stricter or looser; wrong code can do anything a program can, on the person's computer.
+
+**The desktop app ships the eight modules' source as data** (`packaging/runtime_files.py`), since the bundle carries only compiled code and "ours" must be shown. A test keeps the list in step with the checks whose code can change. Not verified in a packaged build: only in development and on the stand-in.
+
+*Options considered:*
+- **What a person edits:** a whole module (chosen: what the code really is; the gate checks the one function the build calls), or a single function pasted alone (loses the helpers it uses).
+- **The gate:** running the real tests (not shipped); running the copy in a separate process with a hard time limit (the desktop app's executable is the server, not a Python); a thread with a time limit (chosen: a copy that loops is refused, and its thread ends with the app).
+- **Who may edit:** steps beyond these eight (STACK's engine steps hand state to each other; one wrong change there breaks every build), or these eight only (chosen).
+
+**Not done:** the graph showing where a live run is ("you are here"). Proposed to Michele as an issue of its own; not filed, since nobody asked for a new issue.
+
 ## 2026-11-26 (late night) — House rules a pipeline can switch off, and the checks' lists as files anyone can change (#66, parts A and 3)
 
 **Why.** Michele: go ahead with the rest of #66. The page already showed what runs; this makes the first two layers of editing real, the ones that are safe everywhere: switching a check off, and changing what a check checks against.

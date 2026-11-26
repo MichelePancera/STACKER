@@ -466,6 +466,15 @@ export type PipelineStep = {
   switched_off: boolean;                  // a house rule this pipeline's file switches off ("steps_off")
   can_switch_off: boolean;                // a house rule a pipeline may switch off
   lists: CheckList[];                     // the lists it checks against (agents/check_lists.py, issue #66 part 3)
+  code: boolean;                          // its code is one a person may change (agents/my_code.py, part 4)
+};
+/* A check's code (agents/my_code.py): ours, the person's copy in use, an assistant's proposal. */
+export type StepCode = {
+  step: string; available: boolean;       // false: not on this computer (a server): there, a change is a pull request
+  module: string; function: string;
+  mine: boolean; proposed: string | null;
+  ours: string; source: string;           // ours as shipped; what runs now (theirs, or ours)
+  differences?: string[];                 // after a save or an accept: the sample drafts where theirs says otherwise
 };
 /* A list a check knows: ours as shipped, and the person's own copy, used instead on their computer. */
 export type CheckList = {
@@ -600,6 +609,12 @@ export const api = {
   saveAgentPart: (agent: string, path: string, text: string, openedAs: string) =>
     call<AgentInstructions>("PUT", `/api/agents/${encodeURIComponent(agent)}/part?path=${encodeURIComponent(path)}`,
       { text, opened_as: openedAs }),
+  stepCode: (step: string) => call<StepCode>("GET", `/api/step-code/${encodeURIComponent(step)}`),
+  saveStepCode: (step: string, source: string) =>
+    call<StepCode>("PUT", `/api/step-code/${encodeURIComponent(step)}`, { source }),
+  resetStepCode: (step: string) => call<StepCode>("DELETE", `/api/step-code/${encodeURIComponent(step)}`),
+  acceptStepCode: (step: string) => call<StepCode>("POST", `/api/step-code/${encodeURIComponent(step)}/accept`),
+  discardStepCode: (step: string) => call<StepCode>("DELETE", `/api/step-code/${encodeURIComponent(step)}/proposal`),
   saveCheckList: (name: string, value: unknown) =>
     call<CheckList>("PUT", `/api/check-lists/${encodeURIComponent(name)}`, { value }),
   resetCheckList: (name: string) => call<CheckList>("DELETE", `/api/check-lists/${encodeURIComponent(name)}`),

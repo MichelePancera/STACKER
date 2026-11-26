@@ -180,7 +180,7 @@ def test_a_check_that_says_no_refuses_every_route(tmp_path, monkeypatch):
     monkeypatch.setattr(foundations, "may", lambda directory, account, action, thing: asked.append(action) or False)
     for route in _api_routes(client.app):
         path = route.path.format(sitting_id=sitting_id, seq=1, bank_name="Bank", name="plot.svg", number=1, stem="quiz-1",
-                                 conversation_id=conversation_id, agent="planner")
+                                 conversation_id=conversation_id, agent="planner", step="silent_marks")
         for method in route.methods:
             response = client.request(method, path, json={}, params={"path": RELATIVE_PATH})
             assert response.status_code == 403, (method, route.path, response.status_code)
