@@ -22,12 +22,20 @@
  * when it skips a column; one to an earlier agent goes back underneath. Each box is put in the
  * column after everything that hands work on to it. The graph is drawn roomy, wider than the page,
  * on a canvas the wheel zooms and a drag moves (Canvas, below).
+ * Since 2026-11-26 (issue #66, Michele: show "which deterministic code is happening" on the arrows,
+ * and where the person comes in, without crowding the graph): a box or an arrow with code on it, or a
+ * moment of the person's, carries one small mark (the number of code steps, and a person when the run
+ * waits for you or you can step in there); the mark opens a side panel with that place's steps, in
+ * groups, each with its kind, and the moments with what you can do. All of it comes from the list the
+ * build runs (agents/pipeline_steps.py), never from words written here.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
-import { api, ApiError, settingsApi, type AgentInstructions, type PipelineBlock, type PipelineInUse, type PipelineView } from "../api";
+import { api, ApiError, settingsApi, type AgentInstructions, type PipelineBlock, type PipelineInUse, type PipelinePlace,
+  type PipelineView } from "../api";
 import { DefaultChip } from "../components/DefaultChip";
-import { BackLink, Badge, Button, ErrorCard, Icon, SkeletonRows } from "../components/ui";
+import { verbLabel } from "../components/nextActions";
+import { BackLink, Badge, Button, ErrorCard, Icon, IconButton, SkeletonRows } from "../components/ui";
 import { useChat, useScreen } from "../chat/useChat";
 import { hrefFor } from "../shell/pages";
 import { EffortPick, ForAllAssistants, ModelPick, OnOff, offRecommended, useAssistants, type Assistants } from "../settings/assistants";
@@ -58,6 +66,8 @@ function layOut(agents: AgentInstructions[]) {
 const LANE = 22;
 
 type Drawn = { d: string; off: boolean; title: string };
+// A mark on an arrow (issue #66): where it is drawn, and the place ("from>to") it opens.
+type Mark = { x: number; y: number; at: string };
 // "above": the words sit just over their arrow; "center": on it, or between the arrows they share.
 // A width wraps them, to fit between two columns.
 type Words = { x: number; y: number; text: string; align: "center" | "above"; width?: number };
@@ -79,6 +89,8 @@ export function PipelinePage() {
   const [failure, setFailure] = useState<ApiError | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [chooseProblem, setChooseProblem] = useState("");
+  // The place whose side panel is open: a box ("author") or an arrow ("author>planner"), issue #66.
+  const [opened, setOpened] = useState<string | null>(null);
   const assistants = useAssistants();
   const load = useCallback(() => {
     api.agents().then((r) => {
@@ -100,6 +112,7 @@ export function PipelinePage() {
   const agents = data && shown ? inPipeline(data.agents, shown) : null;
   const show = (name: string) => {
     setChooseProblem("");
+    setOpened(null);
     setParams(name === inUse?.name ? {} : { view: name }, { replace: true });
   };
   // Use this one: new questions plan and build with it (the desktop app keeps it in settings.env).
@@ -116,6 +129,10 @@ export function PipelinePage() {
   const on = (agent: string) => assistants.row(agent)?.enabled ?? true;
   const name = (agent: string) => agents?.find((a) => a.agent === agent)?.name ?? agent;
   const plan = agents ? layOut(agents) : null;
+  // The code and the moments on each box and arrow (agents/pipeline_steps.py's view).
+  const places = new Map((shown?.steps?.places ?? []).map((p) => [p.at, p]));
+  const openedPlace = opened ? places.get(opened) ?? null : null;
+  const placeName = (at: string) => at.includes(">") ? at.split(">").map(name).join(" → ") : name(at);
   const skips = plan?.arrows.filter((a) => a.kind === "skip").length ?? 0;
   const backs = plan?.arrows.filter((a) => a.kind === "back").length ?? 0;
 
@@ -178,11 +195,19 @@ export function PipelinePage() {
       {agents && plan && shown ? (
         <>
           {/* A canvas per pipeline: switching tabs starts the new graph at its own place and zoom. */}
-          <Canvas key={shown.name}>
-            <Graph cols={plan.cols} arrows={plan.arrows} offAgents={agents.filter((a) => !on(a.agent)).map((a) => a.agent).join(",")}
-              assistants={assistants}
-              top={skips ? skips * LANE + 20 : 12} bottom={backs ? backs * LANE + 24 : 24} right={plan.aside ? 28 : 0} />
-          </Canvas>
+          {/* The side panel opens beside the graph, in the page (a panel over the window's edge would cover
+              the chat): the canvas narrows, and the boxes stay where they are. */}
+          <div className={openedPlace ? "pipe-split is-open" : "pipe-split"}>
+            <div className="pipe-split__graph">
+              <Canvas key={shown.name}>
+                <Graph cols={plan.cols} arrows={plan.arrows} offAgents={agents.filter((a) => !on(a.agent)).map((a) => a.agent).join(",")}
+                  assistants={assistants} places={places} opened={opened} onOpen={setOpened} placeName={placeName}
+                  top={skips ? skips * LANE + 20 : 12} bottom={backs ? backs * LANE + 24 : 24} right={plan.aside ? 28 : 0} />
+              </Canvas>
+            </div>
+            {openedPlace ? <StepsPanel place={openedPlace} title={placeName(openedPlace.at)} onClose={() => setOpened(null)} /> : null}
+          </div>
+          <MarksKey listed={shown.steps?.listed ?? false} />
           <HowItWorks pipeline={shown} />
           <section className="stack-s" aria-labelledby="arrows-h">
             <h2 className="t-h3" id="arrows-h">Who passes what</h2>
@@ -259,12 +284,16 @@ function BlockCard({ heading, block }: { heading: string; block: PipelineBlock }
  * The boxes in their columns, with the arrows drawn over them from where the boxes are in the graph
  * (measured after each render and whenever a box changes size).
  */
-function Graph({ cols, arrows, offAgents, assistants, top, bottom, right }: {
-  cols: AgentInstructions[][]; arrows: Arrow[]; offAgents: string; assistants: Assistants; top: number; bottom: number; right: number;
+function Graph({ cols, arrows, offAgents, assistants, places, opened, onOpen, placeName, top, bottom, right }: {
+  cols: AgentInstructions[][]; arrows: Arrow[]; offAgents: string; assistants: Assistants;
+  places: Map<string, PipelinePlace>; opened: string | null; onOpen: (at: string) => void; placeName: (at: string) => string;
+  top: number; bottom: number; right: number;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const nodes = useRef(new Map<string, HTMLElement>());
-  const [drawn, setDrawn] = useState<{ lines: Drawn[]; words: Words[] }>({ lines: [], words: [] });
+  const [drawn, setDrawn] = useState<{ lines: Drawn[]; words: Words[]; marks: Mark[] }>({ lines: [], words: [], marks: [] });
+  // The arrows that carry a mark, as one string, so the drawing is redone only when they change.
+  const marked = [...places.keys()].filter((at) => at.includes(">")).join(",");
   const lastDrawn = useRef("");
 
   const measure = useCallback(() => {
@@ -284,7 +313,12 @@ function Graph({ cols, arrows, offAgents, assistants, top, bottom, right }: {
     const all = [...at.values()];
     // The boxes an arrow passes over or under, from one x to another: its lane keeps clear of those only.
     const passed = (x1: number, x2: number) => all.filter((n) => n.r > Math.min(x1, x2) && n.l < Math.max(x1, x2));
-    const lines: Drawn[] = [], words: Words[] = [];
+    const lines: Drawn[] = [], words: Words[] = [], marks: Mark[] = [];
+    // An arrow's mark goes just by its words (issue #66).
+    const hasMark = new Set(marked.split(","));
+    const markAt = (a: Arrow, x: number, y: number) => {
+      if (hasMark.has(`${a.from}>${a.to}`)) marks.push({ x, y, at: `${a.from}>${a.to}` });
+    };
     const isOff = new Set(offAgents.split(","));
     const off = (a: Arrow) => isOff.has(a.from) || isOff.has(a.to);
     const names = new Map(cols.flat().map((a) => [a.agent, a.name]));
@@ -301,6 +335,7 @@ function Graph({ cols, arrows, offAgents, assistants, top, bottom, right }: {
       if (!s || !t) return;
       const mid = (s.r + t.l) / 2;
       lines.push({ d: `M${s.r},${s.cy} C${mid},${s.cy} ${mid},${t.cy} ${t.l - 2},${t.cy}`, off: off(a), title: title(a) });
+      markAt(a, mid, (s.cy + t.cy) / 2 + 14);
       const key = `${a.from}|${a.what}`;
       const label = said.get(key) ?? { xs: [], ys: [], width: t.l - s.r - 8 };
       label.xs.push(mid);
@@ -329,6 +364,7 @@ function Graph({ cols, arrows, offAgents, assistants, top, bottom, right }: {
       const y = lane(over, [s.cx, t.cx], Math.min(...passed(s.cx, t.cx).map((n) => n.t)) - 24, -LANE);
       lines.push({ d: `M${s.cx},${s.t} V${y + r} Q${s.cx},${y} ${s.cx + r},${y} H${t.cx - r} Q${t.cx},${y} ${t.cx},${y + r} V${t.t - 2}`, off: off(a), title: title(a) });
       words.push({ x: (s.cx + t.cx) / 2, y, text: a.what, align: "center" });
+      markAt(a, (s.cx + t.cx) / 2, y + 16);
     });
 
     // Back: out of the box's bottom (or, if another box is under it, out of its right side and down
@@ -355,16 +391,17 @@ function Graph({ cols, arrows, offAgents, assistants, top, bottom, right }: {
           : `M${e.s.r},${e.s.cy} H${e.sx - r} Q${e.sx},${e.s.cy} ${e.sx},${e.s.cy + r} V${y - r} Q${e.sx},${y} ${e.sx - r},${y}`;
         lines.push({ d: `${start} H${tx + r} Q${tx},${y} ${tx},${y - r} V${e.t.b + 2}`, off: off(e.a), title: title(e.a) });
         if (!shown.has(e.a.what)) { shown.add(e.a.what); words.push({ x: (tx + e.sx) / 2, y, text: e.a.what, align: "center" }); }
+        markAt(e.a, (tx + e.sx) / 2, y + 16);
       });
     });
     // Measured after every render: drawn again only when something moved, or it would never stop. Nothing
     // drawn may change where the boxes are: the room for the lanes comes from counting the arrows, and the
     // drawing takes the frame's size from CSS. (Room measured from the drawing fed each render's rounding
     // into the next, and the page redrew itself until React gave up: error #185, 2026-11-05.)
-    const next = { lines, words };
+    const next = { lines, words, marks };
     const key = JSON.stringify(next);
     if (key !== lastDrawn.current) { lastDrawn.current = key; setDrawn(next); }
-  }, [cols, arrows, offAgents]);
+  }, [cols, arrows, offAgents, marked]);
 
   useLayoutEffect(measure);
   useEffect(() => {
@@ -390,10 +427,16 @@ function Graph({ cols, arrows, offAgents, assistants, top, bottom, right }: {
         <span key={i} className={`pipe__words pipe__words--${w.align}${w.width ? " pipe__words--wrap" : ""}`}
           style={{ left: w.x, top: w.y, maxWidth: w.width }} aria-hidden="true">{w.text}</span>
       ))}
+      {drawn.marks.map((m) => {
+        const place = places.get(m.at);
+        return place ? <PlaceMark key={m.at} place={place} title={placeName(m.at)} open={opened === m.at} onOpen={onOpen}
+          style={{ left: m.x, top: m.y }} /> : null;
+      })}
       {cols.map((col, i) => (
         <div key={i} className="pipe__col">
           {col.map((a) => (
-            <Node key={a.agent} agent={a} assistants={assistants}
+            <Node key={a.agent} agent={a} assistants={assistants} place={places.get(a.agent)} open={opened === a.agent}
+              onOpen={onOpen}
               ref={(el) => { if (el) nodes.current.set(a.agent, el); else nodes.current.delete(a.agent); }} />
           ))}
         </div>
@@ -540,7 +583,10 @@ function Canvas({ children }: { children: ReactNode }) {
 
 /* One assistant's box: its name (to its instructions), its switch, what it does (or what
    happens while it is off), its model and effort, and how many of its parts are your own. */
-function Node({ agent, assistants, ref }: { agent: AgentInstructions; assistants: Assistants; ref: (el: HTMLElement | null) => void }) {
+function Node({ agent, assistants, place, open, onOpen, ref }: {
+  agent: AgentInstructions; assistants: Assistants; place?: PipelinePlace; open: boolean; onOpen: (at: string) => void;
+  ref: (el: HTMLElement | null) => void;
+}) {
   const row = assistants.row(agent.agent);
   const off = row ? !row.enabled : false;
   const mine = agent.parts.filter((p) => p.changed).length;
@@ -560,8 +606,110 @@ function Node({ agent, assistants, ref }: { agent: AgentInstructions; assistants
       ) : null}
       {row ? <DefaultChip changed={offRecommended(row)} label="Your choice"
         onReset={() => assistants.change(row.agent, { model: row.recommended.model, effort: row.recommended.effort })} /> : null}
-      <Link className="small" to={href} aria-label={`Instructions for the ${agent.name}${mine ? `, ${mine} of them yours` : ""}`}>
-        Instructions{mine ? ` · ${mine} yours` : ""}</Link>
+      <div className="spread">
+        <Link className="small" to={href} aria-label={`Instructions for the ${agent.name}${mine ? `, ${mine} of them yours` : ""}`}>
+          Instructions{mine ? ` · ${mine} yours` : ""}</Link>
+        {place ? <PlaceMark place={place} title={agent.name} open={open} onOpen={onOpen} inBox /> : null}
+      </div>
     </article>
+  );
+}
+
+/*
+ * A place's mark (issue #66): the number of code steps there, and a person where you come in, in the
+ * waiting colour when the run waits for you there. It opens the side panel; drawn on an arrow by its
+ * words, or in a box.
+ */
+function PlaceMark({ place, title, open, onOpen, style, inBox }: {
+  place: PipelinePlace; title: string; open: boolean; onOpen: (at: string) => void; style?: CSSProperties; inBox?: boolean;
+}) {
+  const waits = place.moments.some((m) => m.state === "waits");
+  const said = [place.steps ? `${place.steps} code step${place.steps === 1 ? "" : "s"}` : "",
+    place.moments.length ? (waits ? "the run waits for you" : "you can step in") : ""].filter(Boolean).join(", ");
+  return (
+    <button type="button" className={`pipe-mark${inBox ? "" : " pipe-mark--arrow"}${open ? " is-open" : ""}`} style={style}
+      aria-expanded={open} aria-label={`${title}: ${said}. Show what happens there`} title={`${title}: ${said}`}
+      onClick={() => onOpen(place.at)}>
+      {place.steps ? <span className="pipe-mark__part"><Icon name="code" />{place.steps}</span> : null}
+      {place.moments.length ? (
+        <span className={`pipe-mark__part pipe-mark__you${waits ? " is-waits" : ""}`}><Icon name="user" /></span>
+      ) : null}
+    </button>
+  );
+}
+
+/* What the marks mean, under the graph; and, for a pipeline whose code isn't listed yet, that it isn't. */
+function MarksKey({ listed }: { listed: boolean }) {
+  return (
+    <p className="muted small pipe-key">
+      <span className="pipe-mark pipe-mark--key" aria-hidden="true"><span className="pipe-mark__part"><Icon name="code" />3</span></span>
+      {" "}code that runs there, with no model ·{" "}
+      <span className="pipe-mark pipe-mark--key" aria-hidden="true"><span className="pipe-mark__part pipe-mark__you is-waits"><Icon name="user" /></span></span>
+      {" "}the run waits for you there ·{" "}
+      <span className="pipe-mark pipe-mark--key" aria-hidden="true"><span className="pipe-mark__part pipe-mark__you"><Icon name="user" /></span></span>
+      {" "}you can step in. A mark opens what happens there.
+      {listed ? null : <> This pipeline's code isn't listed yet: How it works, below, says it in words.</>}
+    </p>
+  );
+}
+
+/*
+ * The side panel of one box or arrow (issue #66): where you come in first, then the code, group by group,
+ * in the order it runs, each step with its kind and where its code is. Escape or Close shuts it, and the
+ * mark that opened it gets the focus back.
+ */
+function StepsPanel({ place, title, onClose }: { place: PipelinePlace; title: string; onClose: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    heading.current?.focus();
+    return () => { if (opener && opener.isConnected) opener.focus(); };
+  }, [place.at]);
+  return (
+    <aside className="pipe-panel" aria-labelledby="pipe-panel-h"
+      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
+      <div className="pipe-panel__head">
+        <h2 className="t-h3" id="pipe-panel-h" tabIndex={-1} ref={heading}>{title}</h2>
+        <IconButton icon="x" label="Close" onClick={onClose} />
+      </div>
+      <div className="pipe-panel__body stack">
+        {place.moments.length ? (
+          <section className="stack-s" aria-label="Where you come in">
+            <h3 className="pipe-how__h">Where you come in</h3>
+            <ul className="pipe-panel__list">
+              {place.moments.map((m) => (
+                <li key={m.name} className={`pipe-moment${m.state === "waits" ? " is-waits" : ""}`}>
+                  <div className="row-s">
+                    <b>{m.title}</b>
+                    <Badge tone={m.state === "waits" ? "warning" : ""}>{m.state === "waits" ? "Waits for you" : "You can step in"}</Badge>
+                  </div>
+                  <p className="small">{m.what}</p>
+                  {m.buttons.length ? <p className="muted small">On the page: {m.buttons.map((b) => verbLabel(b)).join(" · ")}</p> : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {place.groups.map((g, i) => (
+          <section key={`${g.group}-${i}`} className="stack-s" aria-label={g.title}>
+            <h3 className="pipe-how__h">{g.title}</h3>
+            <ol className="pipe-panel__list">
+              {g.steps.map((step) => (
+                <li key={step.name} className={`pipe-step${step.on ? "" : " is-off"}`}>
+                  <div className="row-s">
+                    <b>{step.title}</b>
+                    <span className={`pipe-kind pipe-kind--${step.kind}`}>{step.kind_words.split(":")[0]}</span>
+                    {step.on ? null : <Badge>Off in this pipeline</Badge>}
+                  </div>
+                  <p className="small">{step.what}{step.when ? <span className="muted"> Only {step.when}.</span> : null}</p>
+                  <p className="muted small"><code>{step.module.split(".").join("/")}.py</code> · <code>{step.function}</code></p>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ))}
+        {place.steps ? <p className="muted small">The code can't be changed here yet: that is the next part of issue #66.</p> : null}
+      </div>
+    </aside>
   );
 }

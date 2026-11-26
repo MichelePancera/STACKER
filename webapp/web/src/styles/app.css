@@ -264,6 +264,39 @@ body.is-resizing iframe { pointer-events: none; }
 .pipe-code { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--s2) var(--s3); }
 .pipe-code__row dt { font-weight: 600; }
 .pipe-code__row dd { margin: 2px 0 0; }
+/* The code on the boxes and arrows, and where the person comes in (issue #66, 2026-11-26): one small mark
+   a place, opening a side panel beside the graph. The person's mark takes the colour the chat rail uses
+   when something waits for you (.chat-rail__wait). */
+.pipe-mark { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; font: inherit; font-size: .75rem; line-height: 1rem;
+  color: var(--ink); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-pill); cursor: pointer; white-space: nowrap; }
+.pipe-mark:hover, .pipe-mark.is-open { border-color: var(--accent); background: var(--accent-soft); }
+.pipe-mark .icon { width: 12px; height: 12px; }
+.pipe-mark--arrow { position: absolute; z-index: 3; transform: translate(-50%, -50%); }
+.pipe-mark--key { cursor: default; vertical-align: middle; }
+.pipe-mark__part { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
+.pipe-mark__you { color: var(--accent-ink); }
+.pipe-mark__you.is-waits { color: var(--warning); background: var(--warning-soft); border-radius: var(--r-pill); padding: 0 3px; margin: 0 -3px; }
+.pipe-mark:has(.is-waits) { border-color: var(--warning); }
+.pipe-key { margin: 0; }
+.pipe-split { display: flex; gap: var(--s3); align-items: flex-start; }
+.pipe-split__graph { flex: 1 1 auto; min-width: 0; }
+.pipe-panel { flex: 0 0 min(400px, 40%); box-sizing: border-box; max-height: 75vh; display: flex; flex-direction: column; margin-top: 38px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); box-shadow: var(--shadow); position: sticky; top: var(--s3); }
+.pipe-panel__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: var(--s2) var(--s3); border-bottom: 1px solid var(--border); }
+.pipe-panel__head h2 { margin: 0; }
+.pipe-panel__head h2:focus { outline: none; }
+.pipe-panel__body { overflow: auto; padding: var(--s3); }
+.pipe-panel__list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--s2); }
+.pipe-panel__list p { margin: 2px 0 0; }
+.pipe-step, .pipe-moment { padding-left: var(--s2); border-left: 3px solid var(--border); }
+.pipe-step.is-off { opacity: .6; }
+.pipe-moment { border-left-color: var(--accent); }
+.pipe-moment.is-waits { border-left-color: var(--warning); }
+.pipe-kind { font-size: .75rem; padding: 0 6px; border-radius: var(--r-pill); background: var(--sunken); color: var(--muted); }
+.pipe-kind--sends_back { background: var(--danger-soft); color: var(--danger); }
+.pipe-kind--warns { background: var(--warning-soft); color: var(--warning); }
+.pipe-kind--mends { background: var(--success-soft); color: var(--success); }
+.pipe-kind--calls_stack, .pipe-kind--writes { background: var(--accent-soft); color: var(--accent-ink); }
 
 /* The quiz editor (pages/QuizEditor.tsx): Moodle's Questions page, then its settings form. */
 .quiz-slots { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }

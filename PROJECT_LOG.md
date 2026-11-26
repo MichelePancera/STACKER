@@ -22,6 +22,29 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-26 (night) — What happens on the arrows: the code between the assistants, and where you come in, on the Pipeline page (#66, part 1)
+
+**Why.** Michele: "visualize in the pipeline in the app not only the agents ... but also within the arrow which deterministic code is happening there", without crowding the graph, and that code editable like the documentation and the prompts, by people and by agents. Then: the graph should also show "where the human input is ... what just runs and what waits for the user". He left the design decisions to Claude; they are in issue #66 and its first comment. Most of what happens to a question is code nobody could see in the app: on the AI author's reply alone, 23 steps (the reading, the mends, eleven checks before STACK, eight steps of STACK's engine); the page showed five of them, as a list of code tools, with no place.
+
+**What was built** (the first two of #66's four parts):
+- **One list of the steps** (`agents/pipeline_steps.py`): every step of the two build blocks (ours, `author`; Small steps), each with plain words, a kind (mends, sends back, warns, calls STACK, records, writes), a group, the function that does it, and where it sits, at an assistant's box (it runs on that assistant's reply) or on an arrow. Ours has no Author → STACK arrow: STACK isn't a box, so the checks sit at the AI author's box and the summary and commit on AI author → Planner.
+- **The build runs its local checks from the list**: `authoring_loop.local_checks` and Small steps' `_local_problems` call `run_checks` with the list's order. Small steps' own copy of the same calls is gone. The other steps (STACK's engine, the commit) are listed and drawn but still called by their own code, in the order the list gives: re-plumbing them would have touched files another session was changing that day, and gained the page nothing.
+- **The person's moments**, in the same list: six (the Planner asks you, Build it, while it's built, before another round, should this answer get full marks, your decision), each waiting for you or one you can step in on, tied to the conversation page's own states and buttons (`next/conversation.json`, `next/actions.json`), so the panel promises only what the page has.
+- **On the page**: one small mark per box or arrow (the number of code steps, a person where you come in, in the waiting colour when the run waits); a mark opens a side panel beside the graph with the moments first, then the steps in groups, each with its kind and where its code is. Ben's pipeline says its code isn't listed yet, rather than showing none.
+- **The guard**: `tests/test_pipeline_steps.py` fails when a build module calls a function that looks like a step (`*_problems`, `check_*`, `fix_*`, `tidy_*`, `observe_*`, `stamp_*`, `deploy_*`) and isn't listed or excused with a reason; when a step or a moment lands on no box or arrow of its pipeline; and when a moment names a state or a button the page doesn't have. Written first: the checks run from the list give exactly what the hand-written calls gave on eleven drafts, the old calls copied into the test. It can't catch a check written inline as an `if`: a step is a function.
+
+**Found on the way: the last PRT was never checked for silent or form-only marks.** Both checks split the fields at PRT headers only, so the last PRT took in the test cases after it, didn't read, and was skipped without a word; in the Author's usual order (PRTs, then QTESTs) that is the last PRT, often the only one. Fixed in its own commit (`96edbe0`), with a regression test each: builds that passed with such a route on their last PRT are now sent back, as the checks always meant. Worth a look at the bench's numbers, since the 2026-11-26 evening runs had it.
+
+*Options considered.*
+- **Showing the steps:** the arrow opening into a strip of steps inside the graph (moves the boxes on every click); a fixed panel over the window's edge (covers the chat); a panel beside the graph in the page (chosen: the canvas narrows, nothing moves).
+- **Granularity:** one mark per step (25 on one box: the crowding Michele feared); per group only (hides which check said what); a mark per place, opening to groups and then steps (chosen).
+- **How true the picture stays:** words written for the page (the map's problem: they drift); the list the build runs, plus a test both ways (chosen).
+- **Order of #66's parts:** code editing first (the riskiest, on an unlisted base); the list and the page first, then the lists the checks know as editable files, then the code itself in the desktop app (chosen: each part is useful alone).
+
+**Built in a worktree** (`C:/Users/ACER/stack-agents-arrows`, branch `code-on-arrows`), because another session was changing the Planner in the main folder at the same time.
+
+**Next (#66):** part 3, the lists the checks know (forbidden names, the 842 signatures, the form-only tests, the placeholder words, the answers tried) as files under `definitions/`, editable like a prompt with a person's own copy; part 4, a step's code editable in the desktop app, its own tests as the gate and ours as the fallback. Later: the same graph showing where a live run is ("you are here"). Open: the "Build it as it is" cards of the same evening are a new waiting moment, to add once both are on master.
+
 ## 2026-11-26 (evening) — The open bank measured, and three checks that now warn instead of blocking
 
 **Why.** Michele: test the pipeline "if it works as intended, but also if there are any improvements either in time consumed or in quality, or token usage", cheaply (Haiku first; Sonnet stays the app's default for the Planner and the author, and is the person's choice anyway).

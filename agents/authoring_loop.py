@@ -101,20 +101,14 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional
 
 from agents.answer_probes import unseen_mark_problems
-from agents.answers_too_early import answers_too_early_problems
 from agents.api_check_log import log_check
 from agents.author_fields import parse_author_fields
-from agents.author_scope_check import check_author_scope
 from agents.backend import AgentBackend
-from agents.call_arity import argument_count_problems
 from agents.fields_tidy import tidy_fields
 from agents.edit_apply import apply_edits, describe_apply_failures
-from agents.forbidden_names import fix_forbidden_names, forbidden_name_problems
-from agents.integration_constant import integration_constant_problems
+from agents.forbidden_names import fix_forbidden_names
 from agents.materials import names_line
-from agents.matrix_feedback import repeated_matrix_feedback_problems
-from agents.silent_marks import silent_mark_problems
-from agents.form_only_marks import form_only_mark_problems
+from agents.pipeline_steps import OUR_LOCAL_CHECKS, Draft, run_checks
 from agents.progress_log import emit
 from agents.qtest_observation import observe_qtests
 from agents.bank_settings import settings_for, stamp_stack_version
@@ -293,30 +287,13 @@ def local_checks(candidate_fields: str, existing_fields: str, topic: str, existi
         parsed_fields = parse_author_fields(candidate_fields)
     except ValueError as e:
         return None, [f"Fields could not be parsed: {e}"]
-    # No stray XML, every input graded, every node described
-    # (agents/author_scope_check.py).
-    problems = list(check_author_scope(parsed_fields))
-    # Names STACK forbids that no exact fix could replace, each with
-    # what to use instead (agents/forbidden_names.py).
-    problems += forbidden_name_problems(candidate_fields)
-    # A STACK function called with the wrong number of arguments
-    # (rand_with_prohib with two; agents/call_arity.py).
-    problems += argument_count_problems(candidate_fields)
-    # An input graded by Int whose model answer has no +c
-    # (agents/integration_constant.py).
-    problems += integration_constant_problems(candidate_fields)
-    # A way through a PRT that loses marks with no hint, unless the
-    # plan allows it (agents/silent_marks.py).
-    problems += silent_mark_problems(candidate_fields, existing_fields, topic)
-    # A way to full marks that only checks the answer's form, so a wrong
-    # answer in the right form scores 1 (agents/form_only_marks.py, #29).
-    problems += form_only_mark_problems(candidate_fields, existing_fields, topic)
-    # A wrong matrix underlined by more than one node, each against its own
-    # matrix (agents/matrix_feedback.py).
-    problems += repeated_matrix_feedback_problems(candidate_fields, existing_fields)
-    # A student's answer read in the question variables, where it doesn't
-    # exist yet (agents/answers_too_early.py).
-    problems += answers_too_early_problems(candidate_fields, existing_fields)
+    # The checks on the fields alone, from the list of the pipeline's steps, in its order (issue #66,
+    # agents/pipeline_steps.py: what each one catches is written there, and the Pipeline page shows it):
+    # nothing out of place, no forbidden name left, functions called rightly, +c in an integral, no
+    # silent marks, full marks not for the form alone, one feedback for a wrong matrix, no answer read
+    # too early. The plan in `topic` may allow some.
+    draft = Draft(fields=candidate_fields, parsed=parsed_fields, existing=existing_fields, topic=topic)
+    problems = run_checks(OUR_LOCAL_CHECKS, draft)
     # The fields are mapped onto the question's existing XML
     # (agents/question_fields_bridge.py), so an edit keeps what it
     # doesn't change. Fields that parse can still fail here: a PRT

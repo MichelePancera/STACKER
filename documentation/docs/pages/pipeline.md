@@ -18,7 +18,15 @@ The Assistants page shows the [assistants](../glossary.md#assistants) that write
     - its switch, **On** or **Off**, or **Always on** for the Guide, the Planner and the Reference picker;
     - one line on its job or, while it is off, what happens without it;
     - its model and its thinking effort, as two menus;
-    - **Instructions**, with how many of its parts are your own copy ("· 2 yours").
+    - **Instructions**, with how many of its parts are your own copy ("· 2 yours");
+    - a **mark** when code runs on what that assistant writes, or you come in there (below).
+- **The marks**, on a box or on an arrow, by its words: what happens there besides the assistants.
+    - A gear and a number: how many steps of code run there, with no model, for example the 23 checks and mends on what the AI author writes.
+    - A person: where you come in. In the waiting colour, the run **waits for you** there (a plan to approve, a review to decide); otherwise **you can step in** while it runs (a note to the AI author, Stop).
+    - A pipeline whose code isn't listed yet (Ben system) says so under the canvas.
+- **The side panel**, beside the canvas, when you open a mark:
+    - **Where you come in**: each moment, whether it waits for you, what you can do, and the buttons the conversation page shows then;
+    - the code, in groups in the order it runs (**Reading the reply**, **Tidying**, **Checks before STACK**, **STACK's engine**, **After the build**), each step with what it does, its kind (**mends**, **sends back**, **warns**, **calls STACK**, **records**, **writes**) and where its code is. A step a code tool turns on shows **Off in this pipeline** when the pipeline doesn't turn it on.
 - **How it works**, under the boxes: what no box shows.
     - **Planning** and **Building**: how the pipeline plans a question with you and how it builds it, step by step, each with **Its settings** folded underneath (how many rounds, which answer boxes, ...).
     - **Code between the assistants**: the code tools the pipeline turns on. They use no model: they mend or check what an assistant wrote, for example **Tidy the Maxima**.
@@ -48,6 +56,7 @@ The jobs: the **Guide** answers in the chat and hands work on; the **Coordinator
 
 - A pipeline's tab: shows its boxes, arrows and how it works.
 - **Use this one**, in the desktop app, under a pipeline that isn't in use: from then on, the questions you start are planned and built with it. Outside the desktop app, the server's settings file chooses (`PIPELINE`).
+- A **mark** on a box or an arrow: opens its side panel; **Close**, or Escape, shuts it.
 - **Zoom out** and **Zoom in**: one step smaller or bigger, between 40% and 150%; the size shows between them. **Show all**: the whole pipeline in view at once.
 - **On** / **Off**: switches the assistant for the next conversation. With the **AI author** off, you write by hand and a build only checks your draft with [STACK](../glossary.md#stack). With a student off, the review goes ahead without its findings. With the **Coordinator** off, the Guide hands over one question at a time, and a batch's page still runs by hand.
 - The model and thinking effort menus: saved at once, for new conversations. A Claude or Grok model can't be picked until you add its provider's key, and the menu says which key it needs; the other providers' models in the list can't be picked in the app. A model that takes no effort shows "no effort setting".

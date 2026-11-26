@@ -54,6 +54,7 @@ const ICON_PATHS: Record<string, string> = {
   trash: '<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>',
   plan: '<path d="M9 6.5h10.5M9 12h10.5M9 17.5h10.5"/><path d="M4.5 6.5h.1M4.5 12h.1M4.5 17.5h.1"/>',
   // Three boxes and the arrows between them: the Pipeline page.
+  code: '<path d="M8.5 7.5L4 12l4.5 4.5M15.5 7.5L20 12l-4.5 4.5"/>',
   pipeline: '<rect x="3.5" y="3.5" width="7" height="5" rx="1"/><rect x="13.5" y="9.5" width="7" height="5" rx="1"/><rect x="3.5" y="15.5" width="7" height="5" rx="1"/><path d="M10.5 6h3.5v3.5M13.5 12H7v3.5"/>',
 };
 export const ICON_NAMES = Object.keys(ICON_PATHS);

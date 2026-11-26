@@ -44,18 +44,15 @@ from typing import Callable, Optional
 from agents.agent_settings import live_settings
 from agents.answer_probes import unreached_routes
 from agents.author_fields import parse_author_fields
-from agents.author_scope_check import check_author_scope
 from agents.authoring_loop import RoundFailure
 from agents.backend import ResponseCutOffError
 from agents.castext_tidy import (language_problems, math_comparisons, names_that_can_be_negative,
                                  parenthesised_negatives, plain_markup, sign_problems, signs_inline, tidy_tags)
-from agents.call_arity import argument_count_problems
 from agents.definitions import agent_prompt
-from agents.forbidden_names import fix_forbidden_names, forbidden_name_problems
+from agents.forbidden_names import fix_forbidden_names
 from agents.golden_steps import load_corpus, similar
-from agents.answers_too_early import answers_too_early_problems
-from agents.integration_constant import integration_constant_problems
 from agents.pipelines import SMALL_STEPS_TYPES
+from agents.pipeline_steps import SMALL_STEPS_ALWAYS, SMALL_STEPS_FINAL, Draft, run_checks
 from agents.plan_answer_tests import answer_test_notes
 from agents.progress_log import emit
 from agents.qtest_observation import observe_qtests
@@ -66,9 +63,6 @@ from agents.examples_catalog import buildable, fields_as_steps, load_catalog
 from agents.retriever import load_sheets, paste_reference
 from agents.review_checks import _as_text
 from agents.rules import with_rules
-from agents.matrix_feedback import repeated_matrix_feedback_problems
-from agents.silent_marks import silent_mark_problems
-from agents.form_only_marks import form_only_mark_problems
 from agents.small_steps_sheet import check_code, check_xml, combinations, parse_sheet, read_check
 from agents.small_steps_sheet import variables as sheet_variables
 from agents.small_steps_format import (
@@ -1162,12 +1156,14 @@ class SmallStepsBuild:
             parsed = parse_author_fields(fields_text)
         except ValueError as error:
             return None, [f"The fields could not be parsed: {error}"]
-        problems = list(check_author_scope(parsed)) + forbidden_name_problems(fields_text) + argument_count_problems(fields_text)
+        # The checks from the list of the pipeline's steps (agents/pipeline_steps.py, issue #66), the same
+        # ones as the AI author's build: always these three, then the text's needs, then, on the final draft,
+        # the rest, with the plan as what may allow some.
+        draft = Draft(fields=fields_text, parsed=parsed, topic=self.plan)
+        problems = run_checks(SMALL_STEPS_ALWAYS, draft)
         problems += need_problems(self.needs, self._variables())
         if final:
-            problems += integration_constant_problems(fields_text) + silent_mark_problems(fields_text, "", self.plan)
-            problems += form_only_mark_problems(fields_text, "", self.plan)
-            problems += repeated_matrix_feedback_problems(fields_text) + answers_too_early_problems(fields_text)
+            problems += run_checks(SMALL_STEPS_FINAL, draft)
         try:
             xml = apply_fields_to_xml("", fields_text, self.question_title)
         except ValueError as error:
@@ -1323,7 +1319,7 @@ class SmallStepsBuild:
                 xml = apply_fields_to_xml("", fields_text, self.question_title)
             except ValueError as error:
                 return None, [str(error)]
-            problems = list(check_author_scope(parsed)) + forbidden_name_problems(fields_text) + argument_count_problems(fields_text)
+            problems = run_checks(SMALL_STEPS_ALWAYS, Draft(fields=fields_text, parsed=parsed))
             return xml, problems or unknown_function_problems(fields_text, xml, self.client)
         observed, problems, _observations, _table = self._engine_with_decimals(core, build)
         return problems or self._mistake_collisions(observed, core) or self._variant_problems(core)

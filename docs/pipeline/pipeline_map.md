@@ -156,6 +156,8 @@ For each round:
 
 ### Checks before the STACK-API (all block; the Author is re-asked)
 
+**The list of the build's steps** (since 2026-11-26, issue #66): `agents/pipeline_steps.py`, which the Pipeline page draws (each step's place, kind and group; the person's moments) and from which `local_checks` and Small steps' `_local_problems` run the checks on the fields (`run_checks`). A step the build calls that isn't listed fails `tests/test_pipeline_steps.py`. The table below is the detail; the list is the order.
+
 | Check | Module | Catches |
 |---|---|---|
 | Reply parse | `question_editor.parse_proposed_change` | neither a diff nor fields; bad JSON |

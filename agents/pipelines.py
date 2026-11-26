@@ -436,6 +436,7 @@ def view(pipeline: Pipeline, in_use: str = "") -> dict:
     One pipeline as the Pipeline page draws it: its assistants in its own order and the arrows among
     them, how it plans and how it builds (block_view), and the code tools it turns on.
     """
+    from agents import pipeline_steps
     from agents.code_tools import CODE_TOOLS
     return {
         "name": pipeline.name, "title": pipeline.title, "description": pipeline.description,
@@ -444,4 +445,6 @@ def view(pipeline: Pipeline, in_use: str = "") -> dict:
         "plan": block_view(pipeline.plan_block, pipeline.plan_settings),
         "build": block_view(pipeline.block, pipeline.settings),
         "tools": [{"name": tool, "title": CODE_TOOLS[tool].title, "what": CODE_TOOLS[tool].what} for tool in pipeline.tools],
+        # The code on the boxes and arrows, and the person's moments (agents/pipeline_steps.py, issue #66).
+        "steps": pipeline_steps.view(pipeline),
     }

@@ -455,7 +455,27 @@ export type PipelineView = {
   plan: PipelineBlock;
   build: PipelineBlock;
   tools: { name: string; title: string; what: string }[];   // the code between the assistants it turns on
+  steps?: PipelineSteps;                  // the code on each box and arrow, and the person's moments (issue #66)
 };
+/* The steps on the pipeline's arrows (agents/pipeline_steps.py, issue #66). */
+export type PipelineStep = {
+  name: string; title: string; what: string;
+  kind: string; kind_words: string;       // mends, sends_back, warns, calls_stack, records, writes
+  module: string; function: string;       // where its code is
+  tool: string; on: boolean; when: string; // the code tool that turns it on ("" when always on)
+};
+export type PipelineMoment = {
+  name: string; title: string; what: string;
+  state: "waits" | "step_in"; state_words: string;
+  buttons: string[];                      // verbs of next/actions.json
+};
+export type PipelinePlace = {
+  at: string;                             // a box ("author") or an arrow ("author>planner")
+  groups: { group: string; title: string; steps: PipelineStep[] }[];
+  steps: number;
+  moments: PipelineMoment[];
+};
+export type PipelineSteps = { listed: boolean; places: PipelinePlace[] };
 /* The pipeline in use (2026-11-02): its assistants and arrows are the Pipeline page's unless another is shown. */
 export type PipelineInUse = PipelineView & {
   problem: string;                       // why the one chosen couldn't be used (then this is ours)
