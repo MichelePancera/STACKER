@@ -19,7 +19,9 @@ INPUT_TAGS = ("boxsize", "strictsyntax", "insertstars", "syntaxhint", "syntaxatt
 
 
 def get(block, tag):
-    m = re.search(r"<%s>([^<]*)</%s>" % (tag, tag), block)
+    # A value may be wrapped in CDATA: STACK's own Free-text sample writes
+    # <syntaxhint><![CDATA["Try a new proof"]]></syntaxhint>, which read as missing (2026-11-26).
+    m = re.search(r"<%s>(<!\[CDATA\[.*?\]\]>|[^<]*)</%s>" % (tag, tag), block, re.S)
     return None if m is None else m.group(1)
 
 

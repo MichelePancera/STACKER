@@ -11,6 +11,7 @@ both halves to that: the hook gets installed, it really refuses a compact
 commit, and it never clobbers a hook it didn't write.
 """
 import os
+import re
 import subprocess
 import sys
 
@@ -72,6 +73,14 @@ def test_checker_accepts_what_the_pipeline_writes():
 
 
 # --- installing the hook -------------------------------------------------
+
+def test_checker_reads_a_value_wrapped_in_cdata():
+    """STACK's Free-text sample has <syntaxhint><![CDATA[...]]></syntaxhint>: present, not missing (2026-11-26)."""
+    safe = make_import_safe(COMPACT)
+    wrapped = re.sub(r"<syntaxhint>[^<]*</syntaxhint>", '<syntaxhint><![CDATA["Try a new proof"]]></syntaxhint>', safe)
+    assert "CDATA" in wrapped
+    assert problems(wrapped) == []
+
 
 def test_installs_into_a_clone_without_a_hook(bank):
     assert install_hook(bank) == INSTALLED

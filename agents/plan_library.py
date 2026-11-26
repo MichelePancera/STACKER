@@ -54,6 +54,7 @@ class PlanEntry:
     tags: list = field(default_factory=list)          # its STACK features (agents/examples_catalog.py)
     plan: str = ""           # bank questions: the plan the teacher agreed, as it was written
     question: str = ""       # the question's fields view, for the plan reader (dropped when saved: rebuilt)
+    path: str = ""           # in the open bank: the question's folder under questions/ (agents/open_bank.py)
 
     def form(self) -> PlanForm:
         return from_rows(self.rows, CODE) if self.rows.strip() else PlanForm()
@@ -76,13 +77,27 @@ def _entry(kind: str, key: str, title: str, topic: str, licence: str, source: st
                      plan=plan, question=view)
 
 
-def library_entries(source_dir: str) -> tuple:
-    """(entries, ids that couldn't be read) from STACK's library in a clone of its source, HELM left out."""
+@dataclass
+class LibraryQuestion:
+    """One question of STACK's library as read from its file: what the plan library and the open bank need."""
+    key: str        # its file in the library without .xml, "#2" for the second question of a file
+    title: str
+    topic: str
+    licence: str
+    source: str     # its file in the library
+    xml: str        # the <question> element, as STACK's file has it
+    model: object   # the parsed question (agents/question_model.py)
+
+
+def library_questions(source_dir: str, unreadable: Optional[list] = None) -> Iterator[LibraryQuestion]:
+    """
+    Every question of STACK's library in a clone of its source, HELM left out, in the same order on every
+    machine. A question the reader can't parse is skipped, its key added to `unreadable` when given.
+    """
     from agents.examples_catalog import (LIBRARY_FOLDER, LIBRARY_SOURCES, _CDATA, _CODE_FOLDER, _NAME, _QUESTION,
                                          _category_description, topic_of)
     from agents.question_model import parse_question_xml
     root = os.path.join(source_dir, LIBRARY_FOLDER)
-    entries, unreadable = [], []
     for folder, _level, licence in LIBRARY_SOURCES:
         if licence in EXCLUDED_LICENCES:
             continue
@@ -104,11 +119,19 @@ def library_entries(source_dir: str) -> tuple:
                     try:
                         model = parse_question_xml(f"<quiz>{xml}</quiz>")
                     except Exception:   # a question the reader can't parse is left out, and counted
-                        unreadable.append(key)
+                        if unreadable is not None:
+                            unreadable.append(key)
                         continue
                     title = _NAME.search(xml)
                     title = _CDATA.sub(r"\1", title.group(1)).strip() if title else name[:-4]
-                    entries.append(_entry("library", key, title, topic, licence, source, model, own=False))
+                    yield LibraryQuestion(key, title, topic, licence, source, xml, model)
+
+
+def library_entries(source_dir: str) -> tuple:
+    """(entries, ids that couldn't be read) from STACK's library in a clone of its source, HELM left out."""
+    unreadable = []
+    entries = [_entry("library", q.key, q.title, q.topic, q.licence, q.source, q.model, own=False)
+               for q in library_questions(source_dir, unreadable)]
     return entries, unreadable
 
 
