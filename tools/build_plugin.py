@@ -34,10 +34,10 @@ sys.path.insert(0, ROOT)
 PLUGIN = "stacker"
 SERVER = "stacker"
 PLUGIN_DIR = os.path.join("plugin", PLUGIN)
-VERSION = "0.1.0"
-DESCRIPTION = ("STACK questions for Moodle, built by STACKER from an agreed plan: STACK's documentation "
-               "looked up, the question written, and every step checked by STACKER's own code and the STACK "
-               "engine.")
+VERSION = "0.2.0"
+DESCRIPTION = ("STACK questions for Moodle with STACKER's own agents and code: planned with you, written, "
+               "tried by blind students, reviewed and added to your question bank, every step checked by "
+               "STACKER's code and the STACK engine.")
 # Claude Code's name for a tool of a plugin's MCP server (its MCP docs, "Tool naming").
 TOOL = f"mcp__plugin_{PLUGIN}_{SERVER}__{{}}"
 # Claude Code's model aliases for the ids in agent.json; any other id is written as it is.
@@ -58,18 +58,35 @@ SUBAGENTS = [
      "it marks wrongly", _STUDENT_TOOLS, "student"),
     ("student", "student", "typical student: makes the usual mistakes on a passing question, and judges the "
      "feedback", _STUDENT_TOOLS, "student"),
+    # A batch's Planner (agents/batch.py): one turn of one question's conversation with the Coordinator; the
+    # person's own Planner is the main conversation (agents/client_models.py).
+    ("planner", "planner", "Planner of one question in a batch: one turn of its conversation (planning with the "
+     "Coordinator, or reviewing its build)", [], ""),
 ]
 AUTHOR = {"name": "IDEMS International"}
 
-_SUBAGENT_BODY = """You do one step of a STACKER build. Your message gives the run{also_said}.
+_SUBAGENT_BODY = """You do one step of STACKER's work. Your message says which.
 
+"call <id>" (a call of a STACKER sitting):
+1. Call `step` with that call. It gives your instructions, your message and your tools.
+2. Follow those instructions as your own. Use your tools with `use_tool`: the call, the tool's name, its input.
+3. End with `reply`: the call, and your whole reply as `text`. If `use_tool` or `reply` answers with another call to do first, do that one the same way, then carry on.
+4. Return one line: done, or what stopped you.
+{run_part}"""
+_RUN_PART = """
+"run <id>{also_said_short}" (a run of the build-question skill):
 1. Call `next_step` with that run{also_arg} and `full: true`. It gives your instructions, your message and a ticket.
 2. Follow those instructions as your own, and write your reply to the message.
 3. Call `submit` with the run, the ticket{also_arg} and your whole reply as `result`.
 4. Return the first line of what `submit` answers, nothing else.
 """
-_ALSO = {"": ("", ""), "part": (" and your part", ", your part as `part`"),
-         "student": (" and your name", ", your name as `student`")}
+# A sitting's call tools (agents/cli_sitting.py): every subagent has them, beside its build-question tools.
+_CALL_TOOLS = ["step", "use_tool", "reply", "wait"]
+# The helper does any agent's call that has no subagent of its own (agents/client_models.py's HELPER).
+HELPER = ("helper", None, "helper: does one call of a STACKER sitting for an agent with no subagent of its own",
+          [], "")
+_ALSO = {"": ("", ""), "part": (", part <n>", ", your part as `part`"),
+         "student": (", student <name>", ", your name as `student`")}
 
 # The skills are files, one folder each (definitions/skills/<name>/, SKILL.md and anything beside it),
 # copied into the plugin as they are: adding a skill is adding a folder (Michele, 2026-11-25: skills
@@ -109,12 +126,21 @@ To change a skill or add one: `definitions/skills/` in STACKER, then a pull requ
 
 ## Use
 
-- Ask for a STACK question: the `build-question` skill agrees the plan with you, then runs the build
-  with its subagents (`stacker:docs-finder`, `stacker:docs-reader`, `stacker:author`), and the blind
-  students try what passed (`stacker:breaker`, `stacker:student`).
+- Ask to work on a question in one of your banks, or to talk to STACKER's Guide: the `stacker` skill runs a
+  sitting of STACKER's own agents, the app's whole road (plan, build, students, review, Add to bank, the PR
+  and the merge), with your Claude Code doing their model calls: the Planner and the Guide in your
+  conversation, the AI author, the docs desk and the students as subagents. Only your own `decide` puts a
+  question in the bank. It needs a bank (STACKER's README, step 3) and `gh` logged in.
+- Ask for a STACK question with no bank: the `build-question` skill agrees the plan with you, then runs the
+  build with its subagents (`stacker:docs-finder`, `stacker:docs-reader`, `stacker:author`), and the blind
+  students try what passed (`stacker:breaker`, `stacker:student`). The question is written to a file.
 - Ask to check a question file: the `check-question` skill.
 
-Not in this version yet: the Planner and the review as steps, saving to a bank.
+Nothing here calls an AI provider's API: every model call is your Claude Code's, on your subscription.
+Batches too: one request, several questions, a Planner each (`stacker:planner`, a turn at a time) and the
+Coordinator in your conversation; at most 2 questions' Planners at once here (`CLI_BATCH_MAX_RUNS` in `.env`).
+Not in the CLI (yet): images, the choice of model per agent (each subagent has its own), and the cost
+journal (your Claude Code shows its own usage).
 """
 
 _SERVER = '''"""
@@ -143,7 +169,9 @@ sys.exit(main())
 '''
 
 
-def _model(agent: str) -> tuple:
+def _model(agent) -> tuple:
+    if agent is None:
+        return "sonnet", ""  # the helper: no agent.json of its own
     with open(os.path.join(ROOT, "definitions", "agents", agent, "agent.json"), encoding="utf-8") as f:
         default = json.load(f)["default"]
     model = default.get("model", "")
@@ -151,16 +179,19 @@ def _model(agent: str) -> tuple:
     return alias, default.get("effort", "")
 
 
-def _subagent(name: str, agent: str, what: str, tools: list, also: str) -> str:
+def _subagent(name: str, agent, what: str, tools: list, also: str) -> str:
     model, effort = _model(agent)
     named = {"": "", "part": ", part <n>", "student": f", student {name}"}[also]
-    head = ["---", f"name: {name}", f"description: STACKER's {what}. Started by the build-question skill "
-            f"with \"run <id>{named}\".", "tools: " + ", ".join(TOOL.format(t) for t in tools),
-            f"model: {model}"]
+    started = "Started with \"call <id>\" in a STACKER sitting"
+    if tools:
+        started += f", or by the build-question skill with \"run <id>{named}\""
+    head = ["---", f"name: {name}", f"description: STACKER's {what}. {started}.",
+            "tools: " + ", ".join(TOOL.format(t) for t in tools + _CALL_TOOLS), f"model: {model}"]
     if effort:
         head.append(f"effort: {effort}")
     said, arg = _ALSO[also]
-    body = _SUBAGENT_BODY.format(also_said=said, also_arg=arg)
+    run_part = _RUN_PART.format(also_said_short=said, also_arg=arg) if tools else ""
+    body = _SUBAGENT_BODY.format(run_part=run_part)
     return "\n".join(head + ["---", "", body])
 
 
@@ -185,7 +216,7 @@ def files() -> dict:
     }
     for path, text in skills().items():
         out[os.path.join(PLUGIN_DIR, path)] = text
-    for name, agent, what, tools, also in SUBAGENTS:
+    for name, agent, what, tools, also in SUBAGENTS + [HELPER]:
         out[os.path.join(PLUGIN_DIR, "agents", f"{name}.md")] = _subagent(name, agent, what, tools, also)
     return out
 

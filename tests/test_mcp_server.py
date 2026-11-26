@@ -49,7 +49,10 @@ def test_the_server_answers_initialize_and_lists_its_tools_over_stdin():
     assert replies[0]["result"]["protocolVersion"] == "2025-06-18"
     assert [t["name"] for t in replies[1]["result"]["tools"]] == [
         "list_banks", "local_checks", "check_question", "observe_qtests", "display_check", "unreached_routes",
-        "next_step", "submit", "show_question", "check_answer", "submit_answers", "read_reference_file", "preview"]
+        "next_step", "submit", "show_question", "check_answer", "submit_answers", "read_reference_file", "preview",
+        # The whole app, a sitting (agents/cli_sitting.py).
+        "start_sitting", "bank_overview", "say", "build_it", "go_on", "mark", "judge", "decide", "note",
+        "stop_sitting", "batch", "add_material", "look", "wait", "step", "use_tool", "reply"]
     assert replies[2]["error"]["code"] == -32601
 
 

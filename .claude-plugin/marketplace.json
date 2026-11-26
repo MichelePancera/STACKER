@@ -8,7 +8,7 @@
     {
       "name": "stacker",
       "source": "./plugin/stacker",
-      "description": "STACK questions for Moodle, built by STACKER from an agreed plan: STACK's documentation looked up, the question written, and every step checked by STACKER's own code and the STACK engine."
+      "description": "STACK questions for Moodle with STACKER's own agents and code: planned with you, written, tried by blind students, reviewed and added to your question bank, every step checked by STACKER's code and the STACK engine."
     }
   ]
 }

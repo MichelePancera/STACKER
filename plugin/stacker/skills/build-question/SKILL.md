@@ -13,4 +13,4 @@ description: Build a STACK question for Moodle with STACKER, from a plan agreed 
 
 - Never do a step's work while its subagent can, never change a subagent's reply, and never call `submit` for one.
 - Without subagents: call `next_step` with `full: true` and do the step yourself, from its text alone.
-- Nothing goes into a bank from this skill.
+- Nothing goes into a bank from this skill: for a question in a bank, the `stacker` skill.

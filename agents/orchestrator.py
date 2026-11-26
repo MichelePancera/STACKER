@@ -93,7 +93,7 @@ OPENING_TEMPLATE = """\
 The person handed you request #{issue} in the bank '{bank}'.{language}
 The request, as it is on GitHub now, with its comments:
 {request}
-{materials}
+{materials}{plan}
 The batch, from the code:
 {status}
 [END OF BATCH]"""
@@ -207,9 +207,22 @@ def build_tools(bank_name: str) -> list:
         {"name": "start_batch", "description": "Make the missing sub-issues and start the Planners. Only after the "
                                                "person said yes to the list.",
          "input_schema": {"type": "object", "properties": {}}},
-        {"name": "save_brief", "description": "Write what every question shares into the request, where every "
-                                              "Planner reads it.",
+        {"name": "save_batch_plan", "description": "Save the batch plan: first what every question shares, then one "
+                                                   "row per question headed Q1, Q2, ... (its aim, and its source "
+                                                   "pages when the batch works from documents). The person sees, "
+                                                   "edits and approves it on the batch's page; every Planner reads it.",
          "input_schema": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}},
+        {"name": "read_batch_plan", "description": "The batch plan as it is now (the person may have edited it), with "
+                                                   "its version and whether the person approved it.",
+         "input_schema": {"type": "object", "properties": {}}},
+        {"name": "set_sources", "description": "The documents the batch works from, by their names in the materials "
+                                               "(read_material's menu). Only those the person pointed at.",
+         "input_schema": {"type": "object", "properties": {"materials": {"type": "array", "items": {"type": "string"}}},
+                          "required": ["materials"]}},
+        {"name": "send_changes", "description": "Send one question's Planner a change to its plan, to keep the batch "
+                                                "consistent; the code keeps it for the person instead when it can't go.",
+         "input_schema": {"type": "object", "properties": {"question": question, "changes": {"type": "string"}},
+                          "required": ["question", "changes"]}},
         {"name": "message_planner", "description": "A message to one question's Planner, marked as yours.",
          "input_schema": {"type": "object", "properties": {"question": question, "text": {"type": "string"}},
                           "required": ["question", "text"]}},
@@ -228,8 +241,10 @@ def build_tools(bank_name: str) -> list:
          "input_schema": {"type": "object", "properties": {"question": question, "changes": {"type": "string"},
                                                            "send": {"type": "boolean"}},
                           "required": ["question", "changes"]}},
-        {"name": "read_planner", "description": "One question's Planner summed up: its stage, its plan, its last message.",
-         "input_schema": {"type": "object", "properties": {"question": question}, "required": ["question"]}},
+        {"name": "read_planner", "description": "One question's Planner summed up: its stage, its plan, its last message; "
+                                               "whole: true adds its whole conversation.",
+         "input_schema": {"type": "object", "properties": {"question": question, "whole": {"type": "boolean"}},
+                          "required": ["question"]}},
         {"name": "read_reviews", "description": "The shared brief, then each question's locked plan and final "
                                                 "review comments (or why it has none yet).",
          "input_schema": {"type": "object", "properties": {}}},
@@ -286,9 +301,21 @@ def build_tool_executor(batch_id: str) -> tuple:
                 batches.runner().ensure_running()
                 return ("The batch started: its drafts and Planners start in a moment, as the limits allow.\n"
                         + batches.describe(batches.view(batch_id)))
-            if tool_name == "save_brief":
-                batches.save_brief(batch_id, str(tool_input.get("text") or ""))
-                return "The brief is in the request now: every Planner reads it there."
+            if tool_name == "save_batch_plan":
+                saved = batches.save_batch_plan(batch_id, str(tool_input.get("text") or ""), by="coordinator")
+                return (f"The batch plan is saved (version {saved.plan_version}), in the request too. The person "
+                        "approves it on the batch's page before the batch starts.")
+            if tool_name == "read_batch_plan":
+                b = batches.store().load(batch_id)
+                state = "approved by the person" if batches.plan_approved_now(b) else "not approved by the person yet"
+                return (f"Version {b.plan_version}, saved by the {b.plan_by or 'Coordinator'}, {state}:\n{b.plan_text}"
+                        if b.plan_version else "No batch plan yet: write one with save_batch_plan.")
+            if tool_name == "set_sources":
+                saved = batches.set_sources(batch_id, [str(m) for m in tool_input.get("materials") or []])
+                return "The batch works from: " + (", ".join(saved.sources) or "no document now") + "."
+            if tool_name == "send_changes":
+                return batches.send_changes(batch_id, int(tool_input.get("question") or 0),
+                                            str(tool_input.get("changes") or ""))
             if tool_name == "message_planner":
                 how = batches.message_planner(batch_id, int(tool_input.get("question") or 0), str(tool_input.get("text") or ""))
                 return ("Sent: the Planner answers in its own conversation." if how == "message"
@@ -305,7 +332,8 @@ def build_tool_executor(batch_id: str) -> tuple:
                     return batches.send_suggestion(batch_id, position)
                 return f"Kept for question {position}: the person can send it to its Planner from the batch's page."
             if tool_name == "read_planner":
-                return batches.planner_summary(batch_id, int(tool_input.get("question") or 0))
+                return batches.planner_summary(batch_id, int(tool_input.get("question") or 0),
+                                               whole=bool(tool_input.get("whole")))
             if tool_name == "read_reviews":
                 return batches.read_reviews(batch_id)
             if tool_name in QUIZ_TOOL_NAMES:
@@ -374,8 +402,9 @@ def opening(batch_id: str, user_language: str = "") -> str:
         text = f"(It couldn't be read from GitHub just now: {problem})"
     language = f" They write in {user_language}." if user_language.strip() else ""
     materials = names_line(root)
+    plan = f"\nThe batch plan now (version {batch.plan_version}):\n{batch.plan_text}\n" if batch.plan_text else ""
     return OPENING_TEMPLATE.format(issue=batch.issue, bank=batch.bank_name, language=language, request=text,
-                                   materials=f"\n{materials}\n" if materials else "",
+                                   materials=f"\n{materials}\n" if materials else "", plan=plan,
                                    status=batches.describe(batches.view(batch_id)))
 
 
@@ -486,6 +515,38 @@ def run_orchestrator_session(batch_id: str, backend: AgentBackend, open_with_a_t
                 return OrchestratorResult(responses, history)
     finally:
         batches.talk_closed(batch_id, session)
+
+
+# The check of the plans with nobody in the conversation (agents/batch.py's _coordinate): these tools only, so
+# a call no one watches can read and send changes to Planners, never start, abandon or approve anything.
+AUTOMATIC_TOOLS = ("read_batch", "read_batch_plan", "read_planner", "read_material", "search_materials",
+                   "send_changes", "suggest_changes")
+AUTOMATIC_NOTE = ("(Nobody is in this conversation: the person reads what you write on the batch's page. Say in a "
+                  "line or two what you sent and why, or that the plans fit.)")
+
+
+def run_plan_check(batch_id: str, backend: Optional[AgentBackend] = None) -> str:
+    """
+    The Coordinator's check of the plans ready so far, as one call of its own
+    (no chat open: Michele, 2026-11-26, "the coordination should be automated
+    unless the user intervenes"). Answers what it said, for the batch's page.
+    """
+    batch = batches.store().load(batch_id)
+    executor, _outcome = build_tool_executor(batch_id)
+
+    def only_these(tool_name: str, tool_input: dict) -> str:
+        if tool_name not in AUTOMATIC_TOOLS:
+            return f"Error: with nobody in the conversation only these tools run: {', '.join(AUTOMATIC_TOOLS)}."
+        return executor(tool_name, tool_input)
+
+    message = batches.PLAN_CHECK_TEMPLATE.format(material=batches.plan_check_material(batch_id)) + "\n\n" + AUTOMATIC_NOTE
+    tools = [tool for tool in build_tools(batch.bank_name) if tool["name"] in AUTOMATIC_TOOLS]
+    with use_run(f"batch #{batch.issue}", run_id=batch.orchestrator_run):
+        response = (backend or make_backend()).generate(
+            system_prompt=build_system_prompt(batch.bank_name), user_message=message, tools=tools,
+            tool_executor=only_these, agent_label=AGENT, max_tool_rounds=MAX_TOOL_ROUNDS, strip_code_fence=False,
+            emit_event="plan_check")
+    return response.text.strip() or "Checked the plans."
 
 
 def make_backend() -> AgentBackend:

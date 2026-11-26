@@ -22,11 +22,13 @@ def test_the_plugin_in_the_repo_is_what_the_generator_makes():
 
 
 def test_every_step_has_its_subagent_and_every_subagent_tool_is_the_server_s():
-    names = {f"stacker:{name}" for name, *_rest in build_plugin.SUBAGENTS}
-    assert set(conductor.SUBAGENTS.values()) == names
+    # The conductor's steps (build-question) and a sitting's calls (agents/client_models.py), each a subagent.
+    from agents import client_models
+    names = {f"stacker:{name}" for name, *_rest in build_plugin.SUBAGENTS + [build_plugin.HELPER]}
+    assert set(conductor.SUBAGENTS.values()) | set(client_models.SUBAGENTS.values()) | {client_models.HELPER} == names
     served = {tool["name"] for tool in mcp_server.TOOLS}
-    for _name, _agent, _what, tools, _also in build_plugin.SUBAGENTS:
-        assert set(tools) <= served
+    for _name, _agent, _what, tools, _also in build_plugin.SUBAGENTS + [build_plugin.HELPER]:
+        assert set(tools) | set(build_plugin._CALL_TOOLS) <= served
     text = build_plugin.files()[os.path.join("plugin", "stacker", "agents", "author.md")]
     assert "tools: mcp__plugin_stacker_stacker__next_step, " in text and "model: sonnet" in text
 
@@ -63,8 +65,11 @@ def test_the_students_have_only_a_student_s_tools():
     for name in ("breaker", "student"):
         text = files[os.path.join("plugin", "stacker", "agents", f"{name}.md")]
         tools = text.split("tools: ")[1].split("\n")[0].split(", ")
+        # A student's tools, and a sitting's call tools (agents/cli_sitting.py), whose call ids can't be
+        # guessed (agents/client_models.py): never a file, the question's XML, or a check of it.
         assert {tool.rsplit("__", 1)[1] for tool in tools} == {
-            "next_step", "submit", "show_question", "check_answer", "submit_answers"}
+            "next_step", "submit", "show_question", "check_answer", "submit_answers",
+            "step", "use_tool", "reply", "wait"}
 
 
 def test_every_skill_folder_is_a_skill_named_as_its_folder():

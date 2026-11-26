@@ -29,13 +29,23 @@ desk's finder and readers, then the Author, each a subagent of the plugin
 it back; our code checks each reply as the app does. `read_reference_file`
 is the Author's own tool, so its instructions hold here too.
 
-Not here yet (the design note's later steps, waiting for Michele's comments):
-the Planner and review steps, the skill pack, the students as subagents, the
-bank tools (save, PR, merge).
+THE WHOLE APP, A SITTING (2026-11-25, evening; Michele: "make the cli have as
+much of our stacker as possible"): `start_sitting` runs one sitting of the
+app's own agents, on the web app's own run host, with every model call done
+by the person's CLI (agents/cli_sitting.py, agents/client_models.py): the
+Guide or the Planner in the main conversation, the AI author, the docs desk
+and the students as the plugin's subagents. The person's commands are the
+web app's buttons (`say`, `build_it`, `go_on`, `mark`, `judge`, `decide`,
+`note`, `stop_sitting`); a call is done with `step`, `use_tool` and `reply`;
+`wait` asks what comes next. Branch, plan file, PR, merge, description and
+review mark are the app's code, unchanged. In this process no call ever
+reaches a provider's API (client_models.set_client_only).
 
 THE PROTOCOL: JSON-RPC 2.0, one message per line on stdin/stdout, written by
 hand as tools/blind_browser_mcp.py does, so no new package. Other option: the
 official `mcp` Python package (one more dependency for a protocol this small).
+Each tool call is answered on its own thread, so a subagent's call never waits
+behind the main conversation's `wait`; one lock keeps the replies' lines whole.
 
 To add it to Claude Code, from this project's folder:
 
@@ -49,6 +59,7 @@ import json
 import os
 import sys
 import tempfile
+import threading
 from typing import Callable, Optional
 
 SERVER_NAME = "stacker"
@@ -141,8 +152,107 @@ TOOLS = [
      "description": ("The interactive preview of a question as an HTML file: real answer boxes, live validation, "
                      "a Submit button graded by STACK. Returns the file's path, to open in a browser."),
      "inputSchema": {"type": "object", "properties": {**_QUESTION,
+         "draft": {"type": "boolean", "description": "The sitting's draft under review, instead of a path or XML."},
+         "question": {"type": "integer", "description": "With draft: a batch question's draft, by its number."},
          "seed": {"type": "integer", "description": "One variant, by its seed."},
          "save_as": {"type": "string", "description": "Where to write the HTML; a temporary file when left out."}}}},
+    # --- The whole app, a sitting (agents/cli_sitting.py) ---
+    {"name": "start_sitting",
+     "description": ("Start a sitting of STACKER's own agents, the app's whole road, with you doing their model "
+                     "calls: road new (a question written with the Planner, in a bank), change (a question on the "
+                     "bank's main), draft (carry on an open draft), guide (the Guide's conversation, any bank). "
+                     "Branches, PRs and the merge are the app's own; only the person's `decide` adds a question. "
+                     "Answers what comes next."),
+     "inputSchema": {"type": "object", "required": ["road"], "properties": {
+         "road": {"type": "string", "enum": ["new", "change", "draft", "guide"]},
+         "bank": {"type": "string", "description": "A configured bank's name (list_banks); not for guide."},
+         "description": {"type": "string", "description": "The person's first message: new, what the question "
+                                                          "should do; change, what should change; else optional."},
+         "category": {"type": "string", "description": "new: the folders it goes in, e.g. 'algebra/linear'."},
+         "path": {"type": "string", "description": "change and draft: the question's path (bank_overview)."},
+         "branch": {"type": "string", "description": "draft: the draft's branch (bank_overview)."}}}},
+    {"name": "bank_overview",
+     "description": "A bank's questions on main and its open drafts (each draft's branch), as the app lists them.",
+     "inputSchema": {"type": "object", "required": ["bank"], "properties": {"bank": {"type": "string"}}}},
+    {"name": "say",
+     "description": "The person's own words, as they wrote them, to the agent waiting for them. Answers what comes next.",
+     "inputSchema": {"type": "object", "required": ["text"], "properties": {"question": {"type": "integer", "description": "A batch question's number, for its own conversation; none: yours."}, "text": {"type": "string"}}}},
+    {"name": "build_it",
+     "description": "The person's Build it, while planning: the plan is locked in and the build starts.",
+     "inputSchema": {"type": "object", "properties": {"question": {"type": "integer", "description": "A batch question's number, for its own conversation; none: yours."}}}},
+    {"name": "go_on",
+     "description": "The person's Continue, at the pause before a build round.",
+     "inputSchema": {"type": "object", "properties": {"question": {"type": "integer", "description": "A batch question's number, for its own conversation; none: yours."}}}},
+    {"name": "mark",
+     "description": ("The person's answer to one mark of the open review: intended (STACK's mark is right) or bug "
+                     "(the grading is wrong); \"\" undoes it."),
+     "inputSchema": {"type": "object", "required": ["testcase", "prt", "verdict"], "properties": {"question": {"type": "integer", "description": "A batch question's number, for its own conversation; none: yours."}, 
+         "testcase": {"type": "string"}, "prt": {"type": "string"},
+         "verdict": {"type": "string", "enum": ["intended", "bug", ""]}}}},
+    {"name": "judge",
+     "description": ("The person's verdict on a student's finding (F1, F2, ...) in the open review: defect or "
+                     "not_a_defect; \"\" goes back to the Planner's."),
+     "inputSchema": {"type": "object", "required": ["finding", "verdict"], "properties": {"question": {"type": "integer", "description": "A batch question's number, for its own conversation; none: yours."}, 
+         "finding": {"type": "string"}, "verdict": {"type": "string", "enum": ["defect", "not_a_defect", ""]}}}},
+    {"name": "decide",
+     "description": ("The person's own review decision, only when they give it: add (Add to bank: merged into the "
+                     "bank's main), keep (stays a draft), discard (the draft is deleted). `anyway`: add although "
+                     "some of its own tests fail, after the person was told which."),
+     "inputSchema": {"type": "object", "required": ["choice"], "properties": {"question": {"type": "integer", "description": "A batch question's number, for its own conversation; none: yours."}, 
+         "choice": {"type": "string", "enum": ["add", "keep", "discard"]}, "anyway": {"type": "boolean"}}}},
+    {"name": "note",
+     "description": "The person's note to the AI author or the Planner while a build runs, read at its next step.",
+     "inputSchema": {"type": "object", "required": ["to", "text"], "properties": {"question": {"type": "integer", "description": "A batch question's number, for its own conversation; none: yours."}, 
+         "to": {"type": "string", "enum": ["author", "planner"]}, "text": {"type": "string"}}}},
+    {"name": "stop_sitting",
+     "description": "The person's Stop: the sitting ends after the step it is in; its draft stays on its branch.",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "batch",
+     "description": ("A batch (one request, several questions, a Planner each, the Coordinator), with the batch "
+                     "page's controls, all the person's own: open or create (by bank and request issue), start, "
+                     "view, approve (positions, or every plan ready), release, resume, hand_back, "
+                     "send_suggestions, stop_waiting, add_again, abandon, talk (a conversation with the Coordinator); "
+                     "the batch plan: plan (show it), save_plan (the person's edit), approve_plan (as last shown); "
+                     "sources (the documents it works from); coordination (the Coordinator's own changes on or off)."),
+     "inputSchema": {"type": "object", "required": ["action"], "properties": {
+         "action": {"type": "string", "enum": ["open", "create", "start", "view", "approve", "release", "resume",
+                                               "hand_back", "send_suggestions", "stop_waiting", "add_again",
+                                               "abandon", "talk", "plan", "save_plan", "approve_plan", "sources",
+                                               "coordination"]},
+         "text": {"type": "string", "description": "save_plan: the batch plan as the person edited it."},
+         "materials": {"type": "array", "items": {"type": "string"}, "description": "sources: the documents, by name."},
+         "on": {"type": "boolean", "description": "coordination: the Coordinator's own changes on or off."},
+         "bank": {"type": "string"}, "issue": {"type": "integer", "description": "The request's issue number."},
+         "positions": {"type": "array", "items": {"type": "integer"}, "description": "Question numbers."},
+         "category": {"type": "string", "description": "start: where its new questions go."},
+         "delete_drafts": {"type": "boolean"}, "close_issues": {"type": "boolean"}}}},
+    {"name": "add_material",
+     "description": ("Make a file the person pointed at one of their materials, so the Coordinator and the Planners "
+                     "can read it: private on this computer, or shared in a bank (a commit to its main). Not an image: "
+                     "write its text into a .md file and add that."),
+     "inputSchema": {"type": "object", "required": ["path"], "properties": {
+         "path": {"type": "string"}, "shared": {"type": "boolean"}, "bank": {"type": "string"}}}},
+    {"name": "look",
+     "description": "One question of the batch as its own conversation shows it: its Planner's last words, its review.",
+     "inputSchema": {"type": "object", "required": ["question"], "properties": {"question": {"type": "integer"}}}},
+    {"name": "wait",
+     "description": ("What comes next: for the main conversation (for='main', the default), or for whoever waits "
+                     "on a call's tool (for=that call)."),
+     "inputSchema": {"type": "object", "properties": {"for": {"type": "string"}}}},
+    {"name": "step",
+     "description": ("One model call of the sitting, as its doer reads it: instructions, message, tools. `full`: "
+                     "everything, also what the main conversation was given before."),
+     "inputSchema": {"type": "object", "required": ["call"], "properties": {
+         "call": {"type": "string"}, "full": {"type": "boolean"}}}},
+    {"name": "use_tool",
+     "description": "Use one of a call's own tools (the step lists them), run by STACKER's code as in the app.",
+     "inputSchema": {"type": "object", "required": ["call", "name"], "properties": {
+         "call": {"type": "string"}, "name": {"type": "string"},
+         "input": {"type": "object", "description": "The tool's input, as its schema in the step says."}}}},
+    {"name": "reply",
+     "description": "A call's whole reply, which ends it. Answers what comes next for whoever handed it in.",
+     "inputSchema": {"type": "object", "required": ["call", "text"], "properties": {
+         "call": {"type": "string"}, "text": {"type": "string"}}}},
 ]
 
 
@@ -264,6 +374,12 @@ def _unreached_routes(args: dict, client) -> str:
 
 def _preview(args: dict, client) -> str:
     from ui.interactive_preview import build_interactive_preview_html
+    if args.get("draft"):
+        from agents import cli_sitting
+        xml = cli_sitting.draft_xml(args.get("question"))
+        if not xml:
+            raise ToolError("The sitting has no draft to show yet.")
+        args = {**args, "xml": xml}
     html = build_interactive_preview_html(_question(args), seed=args.get("seed"))
     path = args.get("save_as") or os.path.join(tempfile.mkdtemp(prefix="stacker-preview-"), "preview.html")
     return f"The preview: {_write(path, html)} (open it in a browser; STACK grades each Submit)."
@@ -310,6 +426,42 @@ def _read_reference_file(args: dict, client) -> str:
     return read_on_demand_file(args.get("path", ""))
 
 
+def _sitting(action: Callable) -> Callable:
+    """A sitting tool (agents/cli_sitting.py): its refusals go back in words, as every tool's do."""
+    def run_it(args: dict, client) -> str:
+        from agents import cli_sitting, client_models
+        try:
+            return action(cli_sitting, args)
+        except (cli_sitting.SittingError, client_models.CallError) as problem:
+            raise ToolError(str(problem)) from problem
+    return run_it
+
+
+_SITTING_HANDLERS = {
+    "start_sitting": lambda s, a: s.start(a.get("road", ""), a.get("bank", ""), a.get("path", ""),
+                                          a.get("description", ""), a.get("category", ""), a.get("branch", "")),
+    "bank_overview": lambda s, a: s.bank_overview(a.get("bank", "")),
+    "say": lambda s, a: s.say(a.get("text", ""), a.get("question")),
+    "build_it": lambda s, a: s.build_it(a.get("question")),
+    "go_on": lambda s, a: s.go_on(a.get("question")),
+    "mark": lambda s, a: s.mark(str(a.get("testcase", "")), str(a.get("prt", "")), a.get("verdict", ""),
+                                a.get("question")),
+    "judge": lambda s, a: s.judge(str(a.get("finding", "")), a.get("verdict", ""), a.get("question")),
+    "decide": lambda s, a: s.decide(a.get("choice", ""), bool(a.get("anyway")), a.get("question")),
+    "note": lambda s, a: s.note(a.get("to", ""), a.get("text", ""), a.get("question")),
+    "batch": lambda s, a: s.batch(a.get("action", ""), a.get("bank", ""), a.get("issue") or 0, a.get("positions"),
+                                  a.get("category", ""), bool(a.get("delete_drafts")), bool(a.get("close_issues")),
+                                  a.get("text", ""), a.get("materials"), a.get("on")),
+    "look": lambda s, a: s.look(a.get("question") or 0),
+    "add_material": lambda s, a: s.add_material(a.get("path", ""), a.get("bank", ""), bool(a.get("shared"))),
+    "stop_sitting": lambda s, a: s.stop(),
+    "wait": lambda s, a: s.wait(a.get("for", "main")),
+    "step": lambda s, a: s.step(a.get("call", ""), bool(a.get("full", True))),
+    "use_tool": lambda s, a: s.tool(a.get("call", ""), a.get("name", ""), a.get("input") or {}),
+    "reply": lambda s, a: s.reply(a.get("call", ""), a.get("text", "")),
+}
+
+
 HANDLERS: dict = {
     "list_banks": _list_banks,
     "local_checks": _local_checks,
@@ -322,6 +474,7 @@ HANDLERS: dict = {
     "submit": _submit,
     "read_reference_file": _read_reference_file,
     **{tool["name"]: _student_tool(tool["name"]) for tool in _STUDENT_TOOLS},
+    **{name: _sitting(action) for name, action in _SITTING_HANDLERS.items()},
 }
 assert set(HANDLERS) == {tool["name"] for tool in TOOLS}
 
@@ -368,22 +521,40 @@ def main() -> int:
         load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"))
     except ImportError:
         pass
+    # No model call in this process ever reaches a provider: the person's CLI does them all
+    # (agents/client_models.py), so their API keys are never used from here.
+    from agents.client_models import set_client_only
+    set_client_only()
     stdout = sys.stdout.buffer
     # Stdout is the protocol's: anything else printed (the progress log's console lines, a library's
     # warning) goes to stderr, where the CLI shows it as the server's log, or one stray line breaks the session.
     sys.stdout = sys.stderr
+    write_lock = threading.Lock()
+
+    def answer(message: dict) -> None:
+        reply = handle(message)
+        if reply is not None:
+            with write_lock:  # one reply's line at a time, whole
+                stdout.write((json.dumps(reply) + "\n").encode("utf-8"))
+                stdout.flush()
+
     for raw in sys.stdin.buffer:
         if not raw.strip():
             continue
         try:
             message = json.loads(raw)
         except json.JSONDecodeError:
-            reply = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "not JSON"}}
+            message = None
+        if message is None:
+            with write_lock:
+                stdout.write((json.dumps({"jsonrpc": "2.0", "id": None,
+                                          "error": {"code": -32700, "message": "not JSON"}}) + "\n").encode("utf-8"))
+                stdout.flush()
+        elif message.get("method") == "tools/call":
+            # On its own thread: a sitting's `wait` may wait a while, and a subagent's call must not queue behind it.
+            threading.Thread(target=answer, args=(message,), daemon=True).start()
         else:
-            reply = handle(message)
-        if reply is not None:
-            stdout.write((json.dumps(reply) + "\n").encode("utf-8"))
-            stdout.flush()
+            answer(message)
     return 0
 
 

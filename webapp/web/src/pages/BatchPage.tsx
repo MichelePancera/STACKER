@@ -24,7 +24,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
-import { ApiError, batchApi, type BatchQuestionView, type BatchStage, type BatchView } from "../api";
+import { ApiError, api, batchApi, type BatchQuestionView, type BatchStage, type BatchView, type MaterialItem } from "../api";
 import { useBankQuestions } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
 import { verbLabel } from "../components/nextActions";
@@ -194,6 +194,8 @@ export function BatchPage() {
     main = <>{head}<h1 className="t-h1">Batch</h1><SkeletonRows n={4} /></>;
   } else {
     const categoryWrong = batch.state === "draft" ? categoryProblem(category || batch.category) : "";
+    // A batch with a plan starts once the plan is approved as it is (agents/batch.py's start).
+    const planWaits = !!batch.batch_plan?.version && !batch.batch_plan.approved;
     main = (
       <>
         {head}
@@ -216,6 +218,11 @@ export function BatchPage() {
         ) : null}
         {problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{problem}</span></p> : null}
 
+        <BatchPlan bank={bank} batch={batch} busy={busy}
+          onSave={(text, version) => act("plan-save", () => batchApi.savePlan(bank, number, text, version), "The batch plan is saved.")}
+          onApprove={(version) => act("plan-approve", () => batchApi.approvePlan(bank, number, version), "The batch plan is approved.")}
+          onSources={(names) => act("sources", () => batchApi.setSources(bank, number, names), "The batch's documents are set.")} />
+
         {batch.state === "draft" ? (
           <section className="card card--pad-l stack" aria-labelledby="start-h">
             <h2 className="t-h3" id="start-h">Start the batch</h2>
@@ -231,9 +238,11 @@ export function BatchPage() {
               {categoryWrong ? <p className="field-error" id="batch-category-error"><Icon name="alert" /><span>{categoryWrong}</span></p> : null}
             </div>
             <div>
-              <Button kind="primary" icon="send" loading={busy === "start"} loadingLabel="Starting…" disabled={!batch.questions.length || !!categoryWrong}
+              <Button kind="primary" icon="send" loading={busy === "start"} loadingLabel="Starting…"
+                disabled={!batch.questions.length || !!categoryWrong || planWaits}
                 reason={!batch.questions.length ? "Add sub-issues to the issue first, or ask the Coordinator to propose them."
-                  : categoryWrong ? "Fix where new questions go first" : undefined}
+                  : categoryWrong ? "Fix where new questions go first"
+                    : planWaits ? "Approve the batch plan first" : undefined}
                 onClick={() => act("start", () => batchApi.start(bank, number, category || batch.category),
                   "Started: the drafts and Planners start in a moment.")}>
                 Start with {batch.questions.length} question{batch.questions.length === 1 ? "" : "s"}</Button>
@@ -306,11 +315,16 @@ export function BatchPage() {
             <p className="muted small">It is in the chat beside this list: ask how it is going, what is slow, what is ready, or what to change.</p>
           ) : (
             <>
-              <p className="muted small">It agrees the list and the shared brief with you, steers the Planners and answers
-                “how is it going” from this page's numbers. It presses a question's Build it when you ask, or when its plan fits the brief.</p>
+              <p className="muted small">It agrees the list and the batch plan with you, steers the Planners and answers
+                “how is it going” from this page's numbers. It presses a question's Build it when you ask, or when its plan fits the batch plan.</p>
               <div><Button icon="chat" loading={busy === "talk"} loadingLabel="Opening…" onClick={talk}>Talk to the Coordinator</Button></div>
             </>
           )}
+          {batch.orchestrator_on ? (
+            <Coordination batch={batch} busy={busy === "coordination"}
+              onSwitch={(on) => act("coordination", () => batchApi.setCoordination(bank, number, on),
+                on ? "The Coordinator checks the plans again." : "The Coordinator's own changes are off.")} />
+          ) : null}
         </section>
 
         <Abandon batch={batch} busy={busy === "abandon"}
@@ -545,5 +559,121 @@ function QuestionRow({ bank, number, q, serverTime, ticked, busy, onTick, onHand
         </div>
       </td>
     </tr>
+  );
+}
+
+/*
+ * The batch plan (agents/batch.py, Michele 2026-11-26): what every question shares, then a row for each
+ * ("Q1 ..."), written by the Coordinator or by you, editable like a question's plan and approved by you;
+ * every Planner reads it. An edit saves onto the version you opened (refused when someone saved since),
+ * and an approval holds only for the version shown. The documents it works from are named here too.
+ */
+function BatchPlan({ bank, batch, busy, onSave, onApprove, onSources }: {
+  bank: string; batch: BatchView; busy: string;
+  onSave: (text: string, version: number) => void; onApprove: (version: number) => void; onSources: (names: string[]) => void;
+}) {
+  const plan = batch.batch_plan;
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [picking, setPicking] = useState(false);
+  const [materials, setMaterials] = useState<MaterialItem[] | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  if (!plan) return null;  // an older server: no batch plan to show
+  const sources = batch.sources ?? [];
+  const open = () => { setDraft(plan.text); setEditing(true); };
+  const pick = () => {
+    setPicked(sources);
+    setPicking(true);
+    if (materials === null) api.materials(bank).then((r) => setMaterials(r.materials), () => setMaterials([]));
+  };
+  return (
+    <section className="card stack-s" aria-labelledby="bplan-h">
+      <div className="spread">
+        <h2 className="t-h3" id="bplan-h">Batch plan</h2>
+        {plan.version ? (
+          <Badge tone={plan.approved ? "success" : "warning"}>
+            {plan.approved ? "Approved" : "Waits for your approval"} · version {plan.version}, {plan.by === "person" ? "yours" : "the Coordinator's"}
+          </Badge>
+        ) : null}
+      </div>
+      <p className="muted small">What every question shares, then a row for each (Q1, Q2, …) with its aim and, when the batch
+        works from documents, its pages. Every Planner reads it. The Coordinator writes it with you; you can edit it, and you
+        approve it before the batch starts.</p>
+      {editing ? (
+        <div className="stack-s">
+          <label className="label" htmlFor="bplan-text">The batch plan</label>
+          <textarea id="bplan-text" className="input" rows={14} value={draft} onChange={(e) => setDraft(e.target.value)} />
+          <div className="btn-group">
+            <Button kind="primary" disabled={!draft.trim()} reason={!draft.trim() ? "Write the plan first" : undefined}
+              loading={busy === "plan-save"} loadingLabel="Saving…" onClick={() => { onSave(draft, plan.version); setEditing(false); }}>
+              Save the batch plan</Button>
+            <Button kind="quiet" onClick={() => setEditing(false)}>Cancel</Button>
+          </div>
+        </div>
+      ) : plan.version ? (
+        <pre className="plan-text prose small">{plan.text}</pre>
+      ) : (
+        <p className="muted small">No batch plan yet: ask the Coordinator to write one, or write it yourself.</p>
+      )}
+      {!editing ? (
+        <div className="btn-group">
+          {plan.version && !plan.approved ? (
+            <Button kind="primary" loading={busy === "plan-approve"} loadingLabel="Approving…" onClick={() => onApprove(plan.version)}>
+              Approve the batch plan</Button>
+          ) : null}
+          <Button kind="secondary" icon="edit" onClick={open}>{plan.version ? "Edit the batch plan" : "Write the batch plan"}</Button>
+        </div>
+      ) : null}
+      <div className="stack-s">
+        <p className="small"><b>Documents it works from:</b> {sources.length ? sources.join(", ") : "none"}</p>
+        {picking ? (
+          <div className="stack-s">
+            {materials === null ? <p className="muted small" role="status"><span className="spinner" aria-hidden="true" />Reading your materials…</p>
+              : materials.length ? materials.map((m) => (
+                <label className="check" key={m.name}>
+                  <input type="checkbox" checked={picked.includes(m.name)}
+                    onChange={(e) => setPicked((p) => (e.target.checked ? [...p, m.name] : p.filter((n) => n !== m.name)))} />
+                  <span>{m.name}{m.state === "no_text" ? " (no text to read: a scan)" : ""}</span>
+                </label>
+              )) : <p className="muted small">No materials yet: add them on the Materials page.</p>}
+            <div className="btn-group">
+              <Button kind="secondary" loading={busy === "sources"} loadingLabel="Saving…"
+                onClick={() => { onSources(picked); setPicking(false); }}>Use these documents</Button>
+              <Button kind="quiet" onClick={() => setPicking(false)}>Cancel</Button>
+            </div>
+          </div>
+        ) : (
+          <div><Button size="sm" kind="quiet" onClick={pick}>Choose documents</Button></div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/*
+ * The Coordinator's check of the plans while they are made (Michele, 2026-11-26: "automated unless the
+ * user intervenes"): once every running Planner's plan is ready, it checks them against the batch plan
+ * and each other and sends a Planner its change itself, a few at most, never to one you are talking to.
+ * Switched off here, its changes wait for you to send them. What it did, newest last.
+ */
+function Coordination({ batch, busy, onSwitch }: { batch: BatchView; busy: boolean; onSwitch: (on: boolean) => void }) {
+  const on = batch.auto_coordinate ?? true;
+  const notes = batch.coordination ?? [];
+  return (
+    <div className="stack-s">
+      <label className="check">
+        <input type="checkbox" checked={on} disabled={busy} onChange={(e) => onSwitch(e.target.checked)} />
+        <span>The Coordinator checks the plans and sends the Planners its changes itself</span>
+      </label>
+      {batch.plan_check ? (
+        <p className="muted small">Checks so far: {batch.plan_check.checks} of at most {batch.plan_check.most}
+          {batch.plan_check.due ? "; one is due now" : ""}.</p>
+      ) : null}
+      {notes.length ? (
+        <ul className="stack-xs small" aria-label="What the Coordinator did">
+          {notes.map((n, i) => <li key={`${n.at}-${i}`}><span className="muted">{n.at.slice(11, 16)}</span> {n.text}</li>)}
+        </ul>
+      ) : null}
+    </div>
   );
 }

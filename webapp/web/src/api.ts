@@ -910,6 +910,16 @@ export interface BatchView {
   cross_check: { state: "" | "waiting" | "due" | "done" | "again"; at: string; text: string };
   /* The scheduler's last step that failed, "" once one goes through; it tries again every few seconds. */
   scheduler_problem: { text: string; at: string };
+  /* The batch plan (agents/batch.py, 2026-11-26): what every question shares, then a row each ("Q1 ...").
+     Approved holds only for the version approved; optional only so an older server is still read. */
+  batch_plan?: { text: string; version: number; by: string; approved: boolean; approved_version: number };
+  /* The documents the batch works from, by their names in the materials. */
+  sources?: string[];
+  /* The Coordinator's check of the plans while they are made, and the changes it sends by itself: on unless switched off. */
+  auto_coordinate?: boolean;
+  /* What the Coordinator did by itself, newest last. */
+  coordination?: { at: string; text: string }[];
+  plan_check?: { due: boolean; checks: number; most: number };
 }
 
 const batchPath = (bank: string, n: number) => `/api/banks/${encodeURIComponent(bank)}/requests/${n}/batch`;
@@ -943,6 +953,18 @@ export const batchApi = {
   /* Every Planner stops; the drafts deleted and the issues closed only as asked. */
   abandon: (bank: string, n: number, deleteDrafts: boolean, closeIssues: boolean) =>
     call<BatchView>("POST", `${batchPath(bank, n)}/abandon`, { delete_drafts: deleteDrafts, close_issues: closeIssues }),
+  /* The person's edit of the batch plan, onto the version they opened (refused when it moved since). */
+  savePlan: (bank: string, n: number, text: string, version: number) =>
+    call<BatchView>("POST", `${batchPath(bank, n)}/plan`, { text, version }),
+  /* The person approves the batch plan as the version the page showed. */
+  approvePlan: (bank: string, n: number, version: number) =>
+    call<BatchView>("POST", `${batchPath(bank, n)}/plan/approve`, { version }),
+  /* The documents the batch works from: materials by name. */
+  setSources: (bank: string, n: number, materials: string[]) =>
+    call<BatchView>("POST", `${batchPath(bank, n)}/sources`, { materials }),
+  /* The Coordinator's check of the plans, on or off. */
+  setCoordination: (bank: string, n: number, on: boolean) =>
+    call<BatchView>("POST", `${batchPath(bank, n)}/coordination`, { on }),
   /* A conversation with the orchestrator about the batch, in the chat's conversation. */
   talk: (bank: string, n: number, conversationId: string | null) =>
     call<SittingState>("POST", `${batchPath(bank, n)}/talk`, { conversation_id: conversationId }),

@@ -11,18 +11,23 @@ A [batch](../glossary.md#batch) runs an issue's questions together: one Planner 
 ## What it shows
 
 - **The head**: "Issue #N · as a batch", the title, its state (**Not started**, **Running**, **Paused**, **Done**, **Ended** or **Abandoned**), how many questions, how many are in the bank, how many are at work out of the most at once, and where new questions go.
+- **Batch plan**: what every question shares (level, notation, language, style), then a row for each question, "Q1 …", with its aim and, when the batch works from documents, its pages. The Coordinator writes it with you; every Planner reads it. It says whether you approved it, and which version it is. Under it, **Documents it works from**: the [materials](materials.md) the batch is based on.
 - **Start the batch**, before it starts: starting makes a sub-issue for each question that has none, then a draft and a Planner for each. **Where new questions go** takes a [category](../glossary.md#category) of the bank, written with letters, numbers, _ and - only.
 - **Strips that need you**: the app restarted (with **Resume**), a question couldn't start (with **Try again**), the first build stopped before passing (with **Build the rest anyway**), and a line on whether the Coordinator's check of the final reviews has run.
 - **Questions**, one row each:
   - "Q1." and its title, its sub-issue, whether it is a new question or changes one, and which question's plan it follows;
   - its stage, such as "Planning", "Plan ready for you", "Building", "Ready for your review", "In the bank" or "Stopped", with how long it has been there and what its Planner is doing now;
   - **The Coordinator suggests**, when its check of the reviews proposes a change for that question.
-- **The Coordinator**: what it does, with **Talk to the Coordinator**, or its chat in the column beside the list. It agrees the list and a shared brief with you, steers the Planners and answers "how is it going". It can also press a question's **Build it** itself, when you ask or when the plan fits the brief and the plans it follows. With the Coordinator switched off on the [Assistants](pipeline.md) page, you run the batch from this page by hand.
+- **The Coordinator**: what it does, with **Talk to the Coordinator**, or its chat in the column beside the list. It agrees the list and the batch plan with you, steers the Planners and answers "how is it going". Once every running Planner's plan is ready, it checks them against the batch plan and each other, and sends a Planner a change itself where they don't fit: at most two per question, and never to a Planner you are talking to (that one waits for you to send). Under it, how many checks it has made, and what it did. It can also press a question's **Build it** itself, when you ask or when the plan fits the batch plan and the plans it follows. With the Coordinator switched off on the [Assistants](pipeline.md) page, you run the batch from this page by hand.
 
 The page shows no costs. The assistants' messages are billed to your AI key as usual.
 
 ## Buttons
 
+- **Write the batch plan** or **Edit the batch plan**, then **Save the batch plan**: your own edit, onto the version you opened. If the Coordinator saved meanwhile, the page says so: look again, then save.
+- **Approve the batch plan**: the version shown. An edit after it, yours or the Coordinator's, asks for your approval again. A batch with a plan starts only once it is approved.
+- **Choose documents**, then **Use these documents**: the materials the batch works from. A scanned PDF has no text to read.
+- **The Coordinator checks the plans and sends the Planners its changes itself**: untick it, and its changes wait on each row for you to send.
 - **Start with N questions**: starts the batch.
 - **Approve selected** (the ticked plans) and **Approve all plans**: each approval starts that plan's build. The first approved plan builds alone, then the rest. A plan changed since the page showed it isn't approved; the page names it so you can look again.
 - **Open Q1's conversation**, or **Review Q1** at its review: the question's own page with its Planner, where you talk to it, review the draft and press **Add to bank**.
@@ -36,7 +41,7 @@ The page shows no costs. The assistants' messages are billed to your AI key as u
 How many questions run at once is set on the [Assistants](pipeline.md) page, under **For all assistants › Batches › Questions at once**.
 
 !!! note "You decide"
-    You approve plans yourself, or let the Coordinator press **Build it** on one that fits the brief; you choose which of the Coordinator's suggestions to send, and add each question to the bank at its review. Nothing reaches the bank without your **Add to bank**, or your explicit request in the chat.
+    You approve the batch plan and each question's plan yourself, or let the Coordinator press **Build it** on one that fits the batch plan; you choose which of the Coordinator's suggestions to send, and add each question to the bank at its review. Nothing reaches the bank without your **Add to bank**, or your explicit request in the chat.
 
 ## Next
 

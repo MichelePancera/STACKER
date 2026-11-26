@@ -151,6 +151,30 @@ BRIEF_START = "<!-- batch brief: start -->"
 BRIEF_END = "<!-- batch brief: end -->"
 BRIEF_HEADING = "### Shared brief for every question of this request"
 
+# The batch plan (Michele, 2026-11-26: "a plan for batches, that the planners for the questions then read",
+# editable like a question's plan, approved by the person): kept in the batch's file, where the page reads it,
+# and in the request's own text between these lines, where colleagues and every Planner read it. It replaces
+# the shared brief (BRIEF_START), which an older batch may still have. Its shape, for the code to find each
+# question's part: what every question shares first, then one row per question headed "Q1 ...", "Q2 ...".
+PLAN_START = "<!-- batch plan: start -->"
+PLAN_END = "<!-- batch plan: end -->"
+PLAN_HEADING = "### Batch plan for every question of this request"
+_PLAN_ROW = re.compile(r"^[ \t]*(?:#+[ \t]*)?(?:\*\*)?Q(\d+)\b", re.MULTILINE)
+# A row's documents: "Source: shared/unit8.pdf, pages 12-14" (one line, any number of them).
+_SOURCE_LINE = re.compile(r"^[ \t]*[-*]?[ \t]*sources?[ \t]*:[ \t]*(.+)$", re.IGNORECASE | re.MULTILINE)
+PLAN_LINES = (
+    "\n\nThe batch plan, as the person approved it: what every question shares:\n{shared}"
+    "\n\nThis question's row:\n{row}"
+)
+SOURCES_LINE = ("\n\nThe batch works from these documents: {names}. Read this question's pages with read_material, "
+                "as its row names them.")
+
+# The Coordinator's check of the plans while they are made (Michele, 2026-11-26: "the coordination should be
+# automated unless the user intervenes"), capped as every loop with nobody in it is (2026-11-01).
+AUTO_CHANGES_PER_QUESTION = 2   # the Coordinator's changes sent to one Planner by itself; then they wait for the person
+PLAN_CHECKS_PER_QUESTION = 2    # the batch's automatic checks, at most this many times its questions
+COORDINATION_KEPT = 30          # the Coordinator's notes kept on the batch for its page
+
 # What a Planner of the batch reads first (from the orchestrator, marked as such).
 FIRST_MESSAGE = (
     "Request #{issue}: {title}{body}\n\n"
@@ -208,6 +232,8 @@ class BatchQuestion:
     mark_at: str = ""
     # Why its conversation stopped on an error, in the words the person reads (a colleague's save first, ...).
     ended_why: str = ""
+    # How many changes the Coordinator sent this question's Planner by itself, checking the plans (send_changes).
+    auto_changes: int = 0
 
 
 @dataclass
@@ -243,6 +269,21 @@ class Batch:
     # One question started on its own (agents/work.py, the one road, issue #46): the scheduler follows it
     # like any batch's, with no orchestrator, trial, cross-check or request to close, and no page.
     single: bool = False
+    # The batch plan (PLAN_START): its text, how many times it was saved, by whom last, and the version the
+    # person approved (0: none). An approval holds only for the version the person saw, as for plans (A13).
+    plan_text: str = ""
+    plan_version: int = 0
+    plan_by: str = ""
+    plan_approved: int = 0
+    # The documents the batch works from (agents/materials.py names: "shared/...", "private/..."), if any.
+    sources: list = field(default_factory=list)
+    # The Coordinator's check of the plans while they are made: on unless the person switched it off; which
+    # set of plans waits for it, which one it last checked, how many times it ran, and what it did.
+    auto_coordinate: bool = True
+    plan_check_due: str = ""
+    plan_check_done: str = ""
+    plan_checks: int = 0
+    coordination: list = field(default_factory=list)   # [{"at", "text"}], newest last
     questions: list = field(default_factory=list)
 
     def question(self, position: int) -> BatchQuestion:
@@ -704,12 +745,15 @@ def review_material(batch_id: str, host: Optional[PlannerHost] = None, brief: Op
     """
     host = host or planner_host()
     batch = store().load(batch_id)
+    if brief is None and batch.plan_text.strip():
+        brief = batch.plan_text  # the batch plan, where there is one (2026-11-26); else an older batch's brief
     if brief is None:
         try:
             brief = brief_of(_read_request(_bank(batch.bank_name), batch.issue).get("body") or "")
         except Exception as problem:  # GitHub didn't answer: said, the rest still goes
             brief = f"(The request couldn't be read just now: {problem})"
-    parts = [f"Request #{batch.issue}: {batch.title}", "The shared brief:\n" + (brief.strip() or "(none written)")]
+    shared = "The batch plan:" if batch.plan_text.strip() else "The shared brief:"
+    parts = [f"Request #{batch.issue}: {batch.title}", f"{shared}\n" + (brief.strip() or "(none written)")]
     for position, q in enumerate(batch.questions, start=1):
         view = _view(host, q)
         stage = stage_of(batch, position, view)[0]
@@ -978,6 +1022,11 @@ def start(batch_id: str, category: Optional[str] = None) -> Batch:
             raise ValueError("The batch has already started.")
         if not batch.questions:
             raise ValueError("The batch has no questions yet: add sub-requests to the request, or agree a list first.")
+        # A batch with a plan starts once the person approved it as it is (Michele, 2026-11-26); one with none
+        # starts as before.
+        if batch.plan_version and not plan_approved_now(batch):
+            raise ValueError("The batch plan waits for the person's approval (as it is now, version "
+                             f"{batch.plan_version}): approve it on the batch's page, then start.")
         _check_category(category if category is not None else batch.category)
         bank = _bank(batch.bank_name)
         from agents.question_bank import create_issue
@@ -1047,6 +1096,307 @@ def brief_of(body: str) -> str:
         return ""
     inside = body.split(BRIEF_START, 1)[1].split(BRIEF_END, 1)[0]
     return inside.replace(BRIEF_HEADING, "", 1).strip()
+
+
+# --- The batch plan (Michele, 2026-11-26) ------------------------------------------------------------
+
+
+def plan_parts(text: str) -> tuple:
+    """(what every question shares, {position: its row}) of a batch plan: rows are headed "Q1 ...", "Q2 ..."."""
+    text = text or ""
+    found = list(_PLAN_ROW.finditer(text))
+    if not found:
+        return text.strip(), {}
+    rows = {}
+    for index, match in enumerate(found):
+        end = found[index + 1].start() if index + 1 < len(found) else len(text)
+        rows.setdefault(int(match.group(1)), text[match.start():end].strip())
+    return text[:found[0].start()].strip(), rows
+
+
+def plan_sources(row: str) -> list:
+    """The documents a row names ("Source: shared/unit8.pdf, pages 12-14"), as written."""
+    return [match.group(1).strip() for match in _SOURCE_LINE.finditer(row or "")]
+
+
+def plan_approved_now(batch: Batch) -> bool:
+    """The person approved the batch plan as it is now (an edit since undoes it, as for a question's plan)."""
+    return bool(batch.plan_version) and batch.plan_approved == batch.plan_version
+
+
+def save_batch_plan(batch_id: str, text: str, by: str = "coordinator", seen_version: Optional[int] = None) -> Batch:
+    """
+    The batch plan, saved: in the request's text between PLAN_START and
+    PLAN_END (replacing the plan, or an older batch's shared brief, or added
+    at the end), then in the batch's file, one version more. `by`:
+    "coordinator" or "person". `seen_version`: the version the person was
+    editing; refused when it moved since (someone else saved meanwhile).
+    Saving never approves it. Nothing is changed when GitHub refuses.
+    """
+    from agents.question_bank import edit_issue
+    text = (text or "").strip()
+    if not text:
+        raise ValueError("Write the batch plan first.")
+    batch = store().load(batch_id)
+    if seen_version is not None and int(seen_version) != batch.plan_version:
+        raise ValueError(f"The batch plan changed since you opened it (it is version {batch.plan_version} now, "
+                         f"saved by the {batch.plan_by or 'Coordinator'}). Look at it again, then save.")
+    bank = _bank(batch.bank_name)
+    body = _read_request(bank, batch.issue).get("body") or ""
+    block = f"{PLAN_START}\n{PLAN_HEADING}\n\n{text}\n{PLAN_END}"
+    new_body = None
+    for start_line, end_line in ((PLAN_START, PLAN_END), (BRIEF_START, BRIEF_END)):
+        if start_line in body and end_line in body:
+            before, rest = body.split(start_line, 1)
+            new_body = f"{before}{block}{rest.split(end_line, 1)[1]}"
+            break
+    if new_body is None:
+        new_body = f"{body.rstrip()}\n\n{block}\n" if body.strip() else f"{block}\n"
+    edit_issue(batch.issue, bank_root=bank.path, body=new_body)
+
+    def change(b: Batch) -> None:
+        b.plan_text, b.plan_version, b.plan_by = text, b.plan_version + 1, by
+    saved = _updated(batch_id, change)
+    emit("pipeline", "batch_plan_saved", f"The batch plan for request #{batch.issue} was saved (version "
+         f"{saved.plan_version}, by the {by}).", console=False, batch_id=batch_id, version=saved.plan_version, by=by)
+    return saved
+
+
+def approve_batch_plan(batch_id: str, version: int) -> Batch:
+    """The person approves the batch plan, as the version they saw: refused when it changed since (A13)."""
+    batch = store().load(batch_id)
+    if not batch.plan_version:
+        raise ValueError("There's no batch plan to approve yet.")
+    if int(version) != batch.plan_version:
+        raise ValueError(f"The batch plan changed since you saw it: it is version {batch.plan_version} now, saved "
+                         f"by the {batch.plan_by or 'Coordinator'}. Look at it again, then approve.")
+
+    def change(b: Batch) -> None:
+        b.plan_approved = int(version)
+    return _updated(batch_id, change)
+
+
+def set_sources(batch_id: str, names: list) -> Batch:
+    """The documents the batch works from: materials by name (agents/materials.py), each checked; ValueError naming any not found."""
+    from agents.materials import MaterialRefused, find_material
+    batch = store().load(batch_id)
+    root = _bank(batch.bank_name).path
+    kept, problems = [], []
+    for name in names or []:
+        name = str(name or "").strip()
+        if not name:
+            continue
+        try:
+            material = find_material(name, root, fetch=True)
+        except MaterialRefused as problem:
+            problems.append(str(problem))
+            continue
+        if material.name not in kept:
+            kept.append(material.name)
+    if problems:
+        raise ValueError(" ".join(problems))
+
+    def change(b: Batch) -> None:
+        b.sources = kept
+    return _updated(batch_id, change)
+
+
+def set_auto_coordinate(batch_id: str, on: bool) -> Batch:
+    """The person switches the Coordinator's check of the plans (and the changes it sends by itself) on or off."""
+    def change(b: Batch) -> None:
+        b.auto_coordinate = bool(on)
+    return _updated(batch_id, change)
+
+
+def note_coordination(batch_id: str, text: str) -> None:
+    """One line of what the Coordinator did, kept on the batch for its page (the newest COORDINATION_KEPT)."""
+    text = str(text or "").strip()
+    if not text:
+        return
+
+    def change(b: Batch) -> None:
+        b.coordination = (b.coordination + [{"at": _now(), "text": text}])[-COORDINATION_KEPT:]
+    try:
+        store().update(batch_id, change)
+    except KeyError:
+        pass
+
+
+AUTO_CHANGES_MESSAGE = ("Checking the batch's plans against the batch plan and each other, please change your plan:\n"
+                        "{changes}\nThen save the plan again: the person sees it and approves it.")
+
+
+def send_changes(batch_id: str, position: int, changes: str, host: Optional[PlannerHost] = None) -> str:
+    """
+    The Coordinator's change to one question's plan, sent to its Planner by
+    itself (marked as the Coordinator's): a message when it waits, a note when
+    it works. Kept for the person to send instead when the person is talking to
+    that Planner, switched the automatic changes off, or the Coordinator already
+    sent it AUTO_CHANGES_PER_QUESTION. Answers what happened, in words.
+    """
+    host = host or planner_host()
+    changes = str(changes or "").strip()
+    if not changes:
+        raise ValueError("Say what to change first.")
+    batch = store().load(batch_id)
+    q = batch.question(position)
+    v = _view(host, q)
+    why = ""
+    if not batch.auto_coordinate:
+        why = "the person switched the Coordinator's own changes off"
+    elif taken_over(q, v):
+        why = "the person is talking to its Planner"
+    elif q.auto_changes >= AUTO_CHANGES_PER_QUESTION:
+        why = f"it already sent its Planner {AUTO_CHANGES_PER_QUESTION} changes by itself"
+    elif v is None or v.get("state") in _ENDED_HOST_STATES:
+        why = "its Planner isn't running"
+    if why:
+        suggest_changes(batch_id, position, changes)
+        note_coordination(batch_id, f"Q{position}: kept for you to send ({why}): {changes}")
+        return f"Not sent ({why}): kept on the batch's page for the person to send."
+    how = host.send(q.sitting, AUTO_CHANGES_MESSAGE.format(changes=changes))
+
+    def change(b: Batch) -> None:
+        b.question(position).auto_changes += 1
+    store().update(batch_id, change)
+    note_coordination(batch_id, f"Q{position}: sent to its Planner: {changes}")
+    return ("Sent to its Planner: it changes its plan, and the person sees it." if how == "message"
+            else "Sent as a note: its Planner is working and reads it at its next step.")
+
+
+def plans_signature(batch: Batch, views: dict) -> str:
+    """
+    Which plans the Coordinator's check is about ("plan2|1:3|2:5": the batch
+    plan's version, then each ready plan's), "" while a running Planner is
+    still planning or no plan is ready yet: the check reads them side by side.
+    """
+    ready = []
+    for position, q in enumerate(batch.questions, start=1):
+        if q.outcome or not q.sitting:
+            continue
+        view = views.get(q.sitting)
+        stage = stage_of(batch, position, view)[0]
+        if stage == PLANNING:
+            return ""
+        if stage == PLAN_READY:
+            ready.append(f"{position}:{plan_version(view)}")
+    return f"plan{batch.plan_version}|" + "|".join(ready) if ready else ""
+
+
+def plan_check_material(batch_id: str, host: Optional[PlannerHost] = None) -> str:
+    """What the Coordinator's check of the plans reads: the batch plan, its documents, each question's plan now."""
+    host = host or planner_host()
+    batch = store().load(batch_id)
+    plan = batch.plan_text or "(no batch plan written)"
+    approved = "approved by the person" if plan_approved_now(batch) else "not approved by the person yet"
+    parts = [f"Request #{batch.issue}: {batch.title}", f"The batch plan ({approved}):\n{plan}"]
+    if batch.sources:
+        parts.append("The documents it works from: " + ", ".join(batch.sources))
+    for position, q in enumerate(batch.questions, start=1):
+        view = _view(host, q)
+        stage = stage_of(batch, position, view)[0]
+        head = f"Q{position} #{q.issue} {q.title}: {STAGE_WORDS[stage]}" + \
+            (f", follows {', '.join(f'Q{p}' for p in q.follows)}" if q.follows else "")
+        if q.outcome == ABANDONED:
+            parts.append(f"{head}: discarded, left out.")
+            continue
+        lines = [head]
+        saved = _plans((view or {}).get("records") or [])
+        text = saved[-1][0] if saved else q.locked_plan
+        lines.append(("Its plan now:\n" + _cut(text, 6000)) if text.strip() else "No plan yet.")
+        if taken_over(q, view):
+            lines.append("The person is talking to its Planner: a change for it is kept for the person.")
+        elif q.auto_changes:
+            lines.append(f"Changes you already sent it by yourself: {q.auto_changes} of {AUTO_CHANGES_PER_QUESTION}.")
+        parts.append("\n".join(lines))
+    return "\n\n".join(parts)
+
+
+PLAN_CHECK_TEMPLATE = """\
+[PLANS]
+From the system, not the person: the plans ready so far. Check them against the batch plan and each other.
+
+{material}
+[END OF PLANS]"""
+# The line the Coordinator's chat shows when the code gives it the plans.
+PLAN_CHECK_LINE = "The plans ready so far: the Coordinator checks them against the batch plan and each other."
+
+# Whether the code runs the Coordinator's checks by itself (a model call, or a turn in its chat). The tests
+# switch it off (tests/conftest.py), as they stub the scheduler's thread, and on where they test it.
+AUTOMATIC_CHECKS = True
+# What runs a check with no chat open: agents/orchestrator.py's run_plan_check unless a test stands one in.
+_check_runner: Optional[Callable] = None
+# The context a check made with no chat open runs in (the person's CLI: their model does the call,
+# agents/cli_sitting.py), None for none.
+_runner_context: Optional[Callable] = None
+_checking: set = set()
+_checking_lock = threading.Lock()
+
+
+def use_runner_context(factory: Optional[Callable]) -> None:
+    """What the scheduler's own model calls run inside: a context manager factory (the CLI's hub), or None."""
+    global _runner_context
+    _runner_context = factory
+
+
+def _coordinate(batch_id: str, host: Optional[PlannerHost]) -> None:
+    """
+    The Coordinator's check of the plans, when one is due: a turn in its chat
+    when the chat is open (as the cross-check), else one call of its own, on a
+    thread of its own, never in a request's thread or under the batch's lock.
+    """
+    if not AUTOMATIC_CHECKS or host is None:
+        return
+    try:
+        batch = store().load(batch_id)
+    except KeyError:
+        return
+    due = batch.plan_check_due
+    if not due:
+        return
+    with _checking_lock:
+        if batch_id in _checking:
+            return
+        _checking.add(batch_id)
+    if talk_session(batch_id) is not None:
+        try:
+            if host.tell_orchestrator(batch_id, PLAN_CHECK_TEMPLATE.format(material=plan_check_material(batch_id, host))):
+                _checked(batch_id, due, "Checked the plans in its chat.")
+        finally:
+            with _checking_lock:
+                _checking.discard(batch_id)
+        return  # a chat that's busy: tried again at the next tick
+    threading.Thread(target=_run_check, args=(batch_id, due), daemon=True, name="plan-check").start()
+
+
+def _run_check(batch_id: str, due: str) -> None:
+    import contextlib
+    try:
+        with (_runner_context() if _runner_context is not None else contextlib.nullcontext()):
+            try:
+                if _check_runner is not None:
+                    said = _check_runner(batch_id)
+                else:
+                    from agents.orchestrator import run_plan_check
+                    said = run_plan_check(batch_id)
+            except Exception as problem:  # noqa: BLE001 - said on the page; the batch goes on
+                said = f"The check of the plans stopped on an error: {problem}"
+        _checked(batch_id, due, said)
+    finally:
+        with _checking_lock:
+            _checking.discard(batch_id)
+
+
+def _checked(batch_id: str, due: str, said: str) -> None:
+    def change(b: Batch) -> None:
+        b.plan_check_done, b.plan_checks = due, b.plan_checks + 1
+        if b.plan_check_due == due:
+            b.plan_check_due = ""
+    try:
+        store().update(batch_id, change)
+    except KeyError:
+        return
+    note_coordination(batch_id, said)
 
 
 def approve(batch_id: str, positions: Optional[list] = None, host: Optional[PlannerHost] = None,
@@ -1201,6 +1551,14 @@ def _view(host: Optional[PlannerHost], q: BatchQuestion) -> Optional[dict]:
 def _first_message(batch: Batch, q: BatchQuestion, body: str) -> str:
     text = FIRST_MESSAGE.format(issue=q.issue, title=q.title, body=f"\n\n{body.strip()}" if body.strip() else "",
                                 count=len(batch.questions), parent=batch.issue, parent_title=batch.title)
+    # The batch plan, its shared part and this question's row (a plan with no rows: all of it is shared).
+    if batch.plan_text.strip():
+        shared, rows = plan_parts(batch.plan_text)
+        position = next((i for i, each in enumerate(batch.questions, start=1) if each is q), 0)
+        text += PLAN_LINES.format(shared=shared or "(nothing beyond the rows)",
+                                  row=rows.get(position) or "(the plan has no row for it: the shared part is all)")
+    if batch.sources:
+        text += SOURCES_LINE.format(names=", ".join(batch.sources))
     for p in q.follows:
         dep = batch.question(p)
         text += "\n\n" + FOLLOWS_LINE.format(issue=dep.issue, title=dep.title, plan=dep.locked_plan.strip())
@@ -1308,6 +1666,7 @@ def tick(batch_id: str, host: Optional[PlannerHost] = None) -> None:
     _step(batch_id, host)
     _keep_marks(batch_id)
     _deliver_cross_check(batch_id, host)
+    _coordinate(batch_id, host)
 
 
 _mark_tried: dict = {}  # (batch id, position) -> when this process last tried to mark the question's draft
@@ -1447,6 +1806,11 @@ def _step(batch_id: str, host: Optional[PlannerHost]) -> None:
         # due again after a new round on any of them, once all are final again (THE CROSS-CHECK).
         signature = "" if batch.single else reviews_signature(batch, views)
         batch.cross_check_due = signature if signature and signature != batch.cross_check_done else ""
+        # The Coordinator's check of the plans is due once every running Planner has its plan ready and that
+        # set of plans wasn't checked yet; capped, and off when the person switched it off.
+        plans = "" if batch.single or not batch.auto_coordinate or \
+            batch.plan_checks >= PLAN_CHECKS_PER_QUESTION * len(batch.questions) else plans_signature(batch, views)
+        batch.plan_check_due = plans if plans and plans != batch.plan_check_done else ""
 
         # Over when every question ended, or can't start. The request closes only once every
         # question is in the bank, and the batch is done only once it is closed (tried again next tick).
@@ -1788,6 +2152,8 @@ def view(batch_id: str, host: Optional[PlannerHost] = None) -> dict:
                      if trial_stage == REVIEW else
                      f"The first approved question ended before a passing build ({STAGE_WORDS[trial_stage].lower()}), "
                      f"so the other approved plans wait.")
+    if batch.plan_version and not plan_approved_now(batch) and batch.state == DRAFT:
+        needs.append("The batch plan waits for your approval before the batch starts.")
     ready = sum(1 for q in questions if q["can_approve"])
     if ready:
         needs.append(f"{ready} plan{'s' if ready != 1 else ''} ready for your approval.")
@@ -1816,6 +2182,14 @@ def view(batch_id: str, host: Optional[PlannerHost] = None) -> dict:
         "discard_pending": _discard_pending(batch),
         "questions": questions, "needs": needs, "server_time": _now(),
         "cross_check": cross_check_state(batch, views),
+        # The batch plan, its documents and the Coordinator's check of the plans (Michele, 2026-11-26).
+        "batch_plan": {"text": batch.plan_text, "version": batch.plan_version, "by": batch.plan_by,
+                       "approved": plan_approved_now(batch), "approved_version": batch.plan_approved},
+        "sources": list(batch.sources),
+        "auto_coordinate": batch.auto_coordinate,
+        "coordination": list(batch.coordination[-10:]),
+        "plan_check": {"due": bool(batch.plan_check_due), "checks": batch.plan_checks,
+                       "most": PLAN_CHECKS_PER_QUESTION * len(batch.questions)},
         # The scheduler's last step that failed (A7): it tries again every few seconds.
         "scheduler_problem": {"text": batch.scheduler_problem, "at": batch.scheduler_problem_at},
     }
@@ -1851,6 +2225,16 @@ def describe(batch_view: dict) -> str:
              + f": {batch_view['running']} running, at most {batch_view['max_runs']} at once."]
     if batch_view["category"]:
         lines.append(f"New questions go in: {batch_view['category']}")
+    plan = batch_view.get("batch_plan") or {}
+    if plan.get("version"):
+        lines.append(f"The batch plan: version {plan['version']}, saved by the {plan.get('by') or 'Coordinator'}, "
+                     + ("approved by the person." if plan.get("approved") else "not approved by the person yet."))
+    else:
+        lines.append("No batch plan yet.")
+    if batch_view.get("sources"):
+        lines.append("It works from: " + ", ".join(batch_view["sources"]))
+    if not batch_view.get("auto_coordinate", True):
+        lines.append("The person switched off your own changes to the plans: keep them for the person (suggest_changes).")
     for q in batch_view["questions"]:
         issue = f"#{q['issue']}" if q["issue"] else "(no sub-issue yet)"
         since = f", for {_minutes_since(q['since'], batch_view['server_time'])} min" if q["since"] else ""
@@ -1869,8 +2253,18 @@ def describe(batch_view: dict) -> str:
     return "\n".join(lines)
 
 
-def planner_summary(batch_id: str, position: int, host: Optional[PlannerHost] = None) -> str:
-    """One question's Planner, summed up for the orchestrator: its stage, its latest plan, its last message."""
+# How much of a Planner's whole conversation the Coordinator reads (planner_summary's whole): each message, then all.
+_WHOLE_MESSAGE, _WHOLE_LIMIT = 2000, 16000
+
+
+def planner_summary(batch_id: str, position: int, host: Optional[PlannerHost] = None, whole: bool = False) -> str:
+    """
+    One question's Planner, summed up for the orchestrator: its stage, its
+    latest plan, its last message. `whole`: its conversation too, every message
+    of the Planner, the person and the Coordinator in order (Michele,
+    2026-11-26: the Coordinator "should look at the single conversations it
+    holds with the planners"), cut to _WHOLE_LIMIT from its start.
+    """
     host = host or planner_host()
     batch = store().load(batch_id)
     q = batch.question(position)
@@ -1896,6 +2290,17 @@ def planner_summary(batch_id: str, position: int, host: Optional[PlannerHost] = 
                      f"{len(review.get('findings') or [])} student findings.")
     if taken_over(q, v):
         lines.append("The person is talking to this Planner.")
+    if whole:
+        talk = []
+        for r in records:
+            if r.get("event") == "message" and r.get("agent") in ("planner", "user"):
+                who = "The Planner" if r.get("agent") == "planner" else "The person"
+            elif r.get("event") == "orchestrator_message":
+                who = "You (the Coordinator)"
+            else:
+                continue
+            talk.append(f"{who}: {_cut(r.get('message'), _WHOLE_MESSAGE)}")
+        lines.append("The conversation:\n" + (_cut("\n\n".join(talk), _WHOLE_LIMIT) if talk else "(nothing said yet)"))
     return "\n".join(lines)
 
 

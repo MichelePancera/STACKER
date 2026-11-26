@@ -4,6 +4,33 @@ Draft for Michele to comment on, 2026-11-24. Michele, 2026-11-25: the aim is STA
 subscription, through skills, from a CLI or another way; "prendi pure tu le decisioni, basta che tu me le
 faccia sapere", the licence left for later. The decisions are in section 7.
 
+**Changed on 2026-11-25 (evening): the CLI runs the app itself.** Michele: "make the cli have as much of
+our stacker as possible". Instead of rebuilding each step for the CLI (the conductor below), the CLI is now
+one more front end of the web app's own sitting code, and the person's CLI is one more model provider:
+- `agents/client_models.py`: a backend that makes no model call. `RoutingBackend.generate`
+  (`agents/backend_router.py`) hands each call of a CLI sitting to it, so every agent of the app runs
+  unchanged; the call waits for the person's CLI to do it. The Guide's and the Planner's calls go to the
+  main conversation (it reads their instructions once, then "the same as in call N"), every other agent's
+  to a subagent of the plugin (`stacker:helper` for one with no subagent of its own), and a call made while
+  another call's tool runs (the Author's `ask_docs`) to whoever waits on that tool. The tools run on the
+  call's own thread, through the caller's own executor. In the MCP server's process no call can reach a
+  provider (`set_client_only`).
+- `agents/cli_sitting.py`: the sitting, on the web app's own `InProcessRunHost` and its roads
+  (`agents/new_question.py`: new, change, draft; the Guide's whole sitting), with only the person's
+  buttons adding (`buttons_decide`). The person's commands are the run host's (`say`, `build_it`, `go_on`,
+  `mark`, `judge`, `decide`, `note`, `stop_sitting`); a call is done with `step`, `use_tool`, `reply`;
+  `wait` says what comes next.
+- The skill `stacker` (definitions/skills/stacker/, DRAFT for Michele). Test: `tests/test_cli_sitting.py`
+  runs the whole new-question road through the MCP tools, the scripted sitting's responses playing the
+  CLI's model, on the test bank: plan, Build it, build, review, Add to bank refused then merged.
+- So section 7's decision 7 ("the app onto the conductor") is turned round: the CLI is on the app. The
+  conductor stays for `build-question` (no bank, a file), and its bookkeeping still copies the app's: to
+  retire it, a sitting would need a road with no bank.
+- Batches and the Coordinator too (same evening): the web app's `RunHostPlanners` over the CLI's run host, a batch's Planners as `stacker:planner` subagents a turn at a time, the Coordinator in the main conversation, the page's controls as the `batch` tool, at most 2 Planners at once (`CLI_BATCH_MAX_RUNS`).
+- Not in the CLI: images, the model
+  chosen per agent in Settings, the cost journal, the draft's mark that tells a colleague's app someone
+  is on a draft (`agents/draft_mark.py`; the web app's one road takes it). Not tried with a model yet.
+
 **Built on 2026-11-25 (afternoon):** the plugin (step 5) and the reference desk as steps.
 - `plugin/stacker/` and `.claude-plugin/marketplace.json`, made by `tools/build_plugin.py` (test
   `tests/test_plugin.py`; `claude plugin validate` passes): the MCP server started by a launcher that

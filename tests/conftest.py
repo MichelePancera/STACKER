@@ -155,6 +155,11 @@ def no_real_batches(monkeypatch, tmp_path):
     monkeypatch.setenv("BATCHES_DIR", str(tmp_path / "batches"))
     monkeypatch.setenv("BATCH_MAX_RUNS", "")
     monkeypatch.setattr(batch, "_host", None)
+    # The Coordinator's check of the plans makes a model call (or a turn in its chat) by itself: off unless a
+    # test switches it on (tests/test_batch_plan.py), as the scheduler's thread is stubbed below.
+    monkeypatch.setattr(batch, "AUTOMATIC_CHECKS", False)
+    monkeypatch.setattr(batch, "_check_runner", None)
+    monkeypatch.setattr(batch, "_runner_context", None)
 
 
 class StubBatchRunner:

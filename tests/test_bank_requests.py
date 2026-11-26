@@ -657,3 +657,22 @@ def test_the_standin_keeps_events_without_a_sitting_out_of_the_real_progress_log
     folder.mkdir()
     create_standin_app(str(folder))
     assert Path(sessions.DEFAULT_LOG_PATH).resolve().is_relative_to(folder.resolve())
+
+
+def test_a_batchs_plan_is_written_edited_and_approved_from_its_page(standin):
+    """The batch page's batch plan (Michele, 2026-11-26): saved onto the version opened, approved as shown, Start waits."""
+    number = _requests(standin.client)["We need 5 questions on eigenvalues"]["number"]
+    base = f"{BANK}/requests/{number}/batch"
+    assert standin.client.post(base).status_code == 201
+    saved = standin.client.post(f"{base}/plan", json={"text": "Shared: capitals.\n\nQ1 A\nAim: x.", "version": 0}).json()
+    assert saved["batch_plan"]["version"] == 1 and saved["batch_plan"]["approved"] is False
+    assert "Shared: capitals." in standin.client.get(f"{BANK}/requests/{number}").json()["body"], "it is in the issue too"
+    stale = standin.client.post(f"{base}/plan", json={"text": "Another.", "version": 0})
+    assert stale.status_code == 422 and "changed since you opened it" in stale.json()["detail"]
+    assert standin.client.post(f"{base}/start", json={"category": "algebra"}).status_code == 422, "the plan waits"
+    assert standin.client.post(f"{base}/plan/approve", json={"version": 2}).status_code == 422
+    approved = standin.client.post(f"{base}/plan/approve", json={"version": 1}).json()
+    assert approved["batch_plan"]["approved"] is True
+    assert standin.client.post(f"{base}/coordination", json={"on": False}).json()["auto_coordinate"] is False
+    refused = standin.client.post(f"{base}/sources", json={"materials": ["nowhere.pdf"]})
+    assert refused.status_code == 422 and "no material called" in refused.json()["detail"]

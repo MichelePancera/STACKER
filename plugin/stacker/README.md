@@ -15,9 +15,18 @@ To change a skill or add one: `definitions/skills/` in STACKER, then a pull requ
 
 ## Use
 
-- Ask for a STACK question: the `build-question` skill agrees the plan with you, then runs the build
-  with its subagents (`stacker:docs-finder`, `stacker:docs-reader`, `stacker:author`), and the blind
-  students try what passed (`stacker:breaker`, `stacker:student`).
+- Ask to work on a question in one of your banks, or to talk to STACKER's Guide: the `stacker` skill runs a
+  sitting of STACKER's own agents, the app's whole road (plan, build, students, review, Add to bank, the PR
+  and the merge), with your Claude Code doing their model calls: the Planner and the Guide in your
+  conversation, the AI author, the docs desk and the students as subagents. Only your own `decide` puts a
+  question in the bank. It needs a bank (STACKER's README, step 3) and `gh` logged in.
+- Ask for a STACK question with no bank: the `build-question` skill agrees the plan with you, then runs the
+  build with its subagents (`stacker:docs-finder`, `stacker:docs-reader`, `stacker:author`), and the blind
+  students try what passed (`stacker:breaker`, `stacker:student`). The question is written to a file.
 - Ask to check a question file: the `check-question` skill.
 
-Not in this version yet: the Planner and the review as steps, saving to a bank.
+Nothing here calls an AI provider's API: every model call is your Claude Code's, on your subscription.
+Batches too: one request, several questions, a Planner each (`stacker:planner`, a turn at a time) and the
+Coordinator in your conversation; at most 2 questions' Planners at once here (`CLI_BATCH_MAX_RUNS` in `.env`).
+Not in the CLI (yet): images, the choice of model per agent (each subagent has its own), and the cost
+journal (your Claude Code shows its own usage).

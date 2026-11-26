@@ -2076,6 +2076,20 @@ def main() -> int:
                 where.fill("linear-algebra")
                 expect(page.locator("#batch-category-error")).to_have_count(0)
                 expect(start).to_be_enabled()
+                # The batch plan (Michele, 2026-11-26): written here, it waits for the person's approval, and Start
+                # with it; approved, Start goes again. An edit asks for the approval again.
+                page.get_by_role("button", name="Write the batch plan").click()
+                page.get_by_label("The batch plan").fill("Level: first year.\n\nQ1 Eigenvalues\nAim: integer eigenvalues.\n\n"
+                                                         "Q2 Eigenvectors\nAim: one for each eigenvalue.")
+                page.get_by_role("button", name="Save the batch plan").click()
+                plan_card = page.locator("section", has=page.locator("#bplan-h"))
+                expect(plan_card).to_contain_text("Waits for your approval", timeout=15_000)
+                expect(plan_card).to_contain_text("Q2 Eigenvectors")
+                expect(start).to_be_disabled()
+                page.get_by_role("button", name="Approve the batch plan").click()
+                expect(plan_card).to_contain_text("Approved", timeout=15_000)
+                expect(start).to_be_enabled()
+                run.shot("batch-plan")
                 # Abandon is folded under More, not a red section (docs/ui_restructure.md 5).
                 abandon = page.get_by_role("button", name="Abandon the batch…")
                 expect(abandon).to_be_hidden()

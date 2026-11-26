@@ -184,6 +184,24 @@ class TalkBody(BaseModel):
     conversation_id: Optional[str] = None
 
 
+class BatchPlanBody(BaseModel):
+    text: str
+    # The version the person was editing (agents/batch.py's save_batch_plan): refused when it moved since.
+    version: Optional[int] = None
+
+
+class VersionBody(BaseModel):
+    version: int
+
+
+class SourcesBody(BaseModel):
+    materials: list[str] = []
+
+
+class SwitchBody(BaseModel):
+    on: bool
+
+
 def orchestrator_switched_on(state) -> bool:
     """Whether the orchestrator is on, as the person chose (see the module docstring)."""
     desktop = getattr(state, "desktop_settings", None)
@@ -340,6 +358,43 @@ def batch_routes(guard: Callable) -> APIRouter:
         except ValueError as problem:
             raise words(problem) from problem
         return shown(request, batch.id)
+
+    @router.post(base + "/plan")
+    def save_plan(bank_name: str, number: int, body: BatchPlanBody, request: Request, allowed=Depends(write)):
+        """The person's own edit of the batch plan, onto the version they opened (it goes into the request too)."""
+        batch = found(bank_name, number)
+        try:
+            batches.save_batch_plan(batch.id, body.text, by="person", seen_version=body.version)
+        except (ValueError, RuntimeError) as problem:
+            raise words(problem) from problem
+        return shown(request, batch.id)
+
+    @router.post(base + "/plan/approve")
+    def approve_plan(bank_name: str, number: int, body: VersionBody, request: Request, allowed=Depends(write)):
+        """The person approves the batch plan as the version the page showed (A13)."""
+        batch = found(bank_name, number)
+        try:
+            batches.approve_batch_plan(batch.id, body.version)
+        except ValueError as problem:
+            raise words(problem) from problem
+        return shown(request, batch.id)
+
+    @router.post(base + "/sources")
+    def set_sources(bank_name: str, number: int, body: SourcesBody, request: Request, allowed=Depends(write)):
+        """The documents the batch works from: materials by name."""
+        batch = found(bank_name, number)
+        try:
+            batches.set_sources(batch.id, body.materials)
+        except ValueError as problem:
+            raise words(problem) from problem
+        return shown(request, batch.id)
+
+    @router.post(base + "/coordination")
+    def coordination(bank_name: str, number: int, body: SwitchBody, request: Request, allowed=Depends(write)):
+        """The Coordinator's check of the plans, and the changes it sends by itself: on or off for this batch."""
+        batch = found(bank_name, number)
+        batches.set_auto_coordinate(batch.id, body.on)
+        return acted(request, batch.id)
 
     @router.post(base + "/talk", status_code=201)
     def talk(bank_name: str, number: int, body: TalkBody, request: Request, allowed=Depends(write)):

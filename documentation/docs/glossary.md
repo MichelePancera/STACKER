@@ -221,6 +221,10 @@ Makes the draft the bank's current version. STACK checks it first.
 
 An issue with several questions, run together: one Planner for each question, with the Coordinator keeping them in step. See [Run a batch](tasks/run-a-batch.md).
 
+### Batch plan
+
+A batch's own plan: what every question shares, then a row for each question with its aim and, when the batch works from a document, its pages. Every Planner reads it; you approve it before the batch starts. See [A batch](pages/batch.md).
+
 ### Quiz
 
 A list of the bank's questions saved together. Moodle can't import a quiz, so the app gives you its questions as one file and the steps to build the quiz in Moodle.

@@ -462,9 +462,15 @@ Other entry points, once the above works: `scripts/run_experiment.py` exercises 
 
 ### From your own Claude Code (your subscription)
 
-STACKER is also a Claude Code plugin (`plugin/stacker/`, made by `tools/build_plugin.py`): skills that
-build or check a STACK question, with subagents doing the writing and STACKER's own code checking each
-step. With steps 1, 2 and 4 above done, in Claude Code:
+STACKER is also a Claude Code plugin (`plugin/stacker/`, made by `tools/build_plugin.py`). Its `stacker`
+skill runs a sitting of STACKER's own agents, the web app's whole road (plan, build, blind students,
+review, Add to bank, the PR and the merge, and batches with their Coordinator), with your Claude Code doing every model call: the Planner and
+the Guide in your conversation, the AI author, the docs desk and the students as subagents
+(`agents/cli_sitting.py`, `agents/client_models.py`). No AI provider's API is called, so no API key is
+needed. Its `build-question` skill builds a question to a file, with no bank; `check-question` checks one.
+
+For the `stacker` skill: Python, git, `gh` logged in and Docker from step 1 (not the API keys), then steps 2,
+3 and 4. For the other two, steps 2 and 4 are enough. Then, in Claude Code:
 
 ```
 /plugin marketplace add <the folder you cloned STACKER into>

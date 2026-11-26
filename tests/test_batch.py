@@ -905,7 +905,7 @@ def test_the_orchestrator_is_registered_switchable_and_presses_build_it_only_thr
     assert info.can_switch_off and info.model == "claude-sonnet-5-5"
     assert agent_registry.names().index("orchestrator") == agent_registry.names().index("concierge") + 1
     names = {tool["name"] for tool in orchestrator.build_tools("Bank")}
-    assert {"read_batch", "set_questions", "start_batch", "save_brief", "message_planner", "read_planner",
+    assert {"read_batch", "set_questions", "start_batch", "save_batch_plan", "message_planner", "read_planner",
             "save_quiz", "back_to_concierge", "press_build_it"} <= names
     assert not any("approve" in name for name in names), "it presses Build it; adding to the bank stays the person's"
 

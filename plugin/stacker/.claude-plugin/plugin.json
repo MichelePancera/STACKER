@@ -1,7 +1,7 @@
 {
   "name": "stacker",
-  "version": "0.1.0",
-  "description": "STACK questions for Moodle, built by STACKER from an agreed plan: STACK's documentation looked up, the question written, and every step checked by STACKER's own code and the STACK engine.",
+  "version": "0.2.0",
+  "description": "STACK questions for Moodle with STACKER's own agents and code: planned with you, written, tried by blind students, reviewed and added to your question bank, every step checked by STACKER's code and the STACK engine.",
   "author": {
     "name": "IDEMS International"
   },

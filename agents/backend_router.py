@@ -72,17 +72,41 @@ class RoutingBackend(AgentBackend):
         self.agent_name = agent_name
         self.pinned_model = model
         self.pinned_effort = effort
-        # Both built up front; each resolves model/effort live per turn on its
-        # own, so nothing here is rebuilt when a slider moves. The Anthropic
-        # api_key is the session/Anthropic key; each OpenAI-compatible
+        self._api_key = api_key
+        # Each built on its first real use, then kept; each resolves model/effort
+        # live per turn on its own, so nothing here is rebuilt when a slider moves.
+        # The Anthropic api_key is the session/Anthropic key; each OpenAI-compatible
         # vendor's key (DeepSeek's, xAI's) is resolved separately inside
-        # OpenAICompatibleBackend, per model, with its own lazy client.
-        self._anthropic = AnthropicBackend(
-            agent_name=agent_name, model=model, effort=effort, api_key=api_key
-        )
-        self._openai = OpenAICompatibleBackend(
-            agent_name=agent_name, model=model, effort=effort
-        )
+        # OpenAICompatibleBackend, per model, with its own lazy client. Not built up
+        # front since 2026-11-25: a sitting run from the person's CLI
+        # (agents/client_models.py) never uses either, and building the Anthropic
+        # client with no key set fails.
+        self._anthropic_backend: Optional[AgentBackend] = None
+        self._openai_backend: Optional[AgentBackend] = None
+
+    @property
+    def _anthropic(self) -> AgentBackend:
+        if self._anthropic_backend is None:
+            self._anthropic_backend = AnthropicBackend(
+                agent_name=self.agent_name, model=self.pinned_model, effort=self.pinned_effort, api_key=self._api_key
+            )
+        return self._anthropic_backend
+
+    @_anthropic.setter
+    def _anthropic(self, backend: AgentBackend) -> None:
+        self._anthropic_backend = backend
+
+    @property
+    def _openai(self) -> AgentBackend:
+        if self._openai_backend is None:
+            self._openai_backend = OpenAICompatibleBackend(
+                agent_name=self.agent_name, model=self.pinned_model, effort=self.pinned_effort
+            )
+        return self._openai_backend
+
+    @_openai.setter
+    def _openai(self, backend: AgentBackend) -> None:
+        self._openai_backend = backend
 
     def _resolve_model(self) -> str:
         """
@@ -124,6 +148,23 @@ class RoutingBackend(AgentBackend):
         stop_when: Optional[Callable[[], bool]] = None,
         images: Optional[list] = None,
     ) -> AgentResponse:
+        # A sitting run from the person's own CLI (agents/client_models.py): the call goes to their
+        # model, not to a provider, unbilled here and unjournaled. In the MCP server's process no call
+        # may reach a provider at all, so one that arrives with no sitting to take it is refused.
+        from agents import client_models
+        hub = client_models.current_hub()
+        if hub is not None:
+            return hub.generate(
+                system_prompt=system_prompt, user_message=user_message, tools=tools,
+                tool_executor=tool_executor, max_tool_rounds=max_tool_rounds, agent_label=agent_label,
+                conversation_history=conversation_history, system_prompt_tail=system_prompt_tail,
+                strip_code_fence=strip_code_fence, emit_event=emit_event, terminal_tools=terminal_tools,
+                stop_when=stop_when, images=images,
+            )
+        if client_models.client_only():
+            raise client_models.NoClientModel(
+                f"The {agent_label}'s model call has no CLI to do it, and this process never calls a "
+                f"provider's API (agents/client_models.py): nothing was billed.")
         # Real wall-clock, not inferred from token counts — every live call
         # from every entry point passes through here regardless of provider
         # (see AgentResponse.duration_seconds's own docstring for why this
