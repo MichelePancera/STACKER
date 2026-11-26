@@ -150,11 +150,41 @@ class Corpus:
     # whole. Such an entry may be answered WHOLE, and asked for in parts when it has answer boxes. None for
     # a corpus read only in quotes (the cheat-sheets).
     whole: Optional[Callable[[str], Optional[tuple]]] = None
+    # How many entries one lookup may propose whole; a reader's WHOLE past that is dropped. A whole question
+    # can be ~10,000 characters: one is enough to start from, a few would drown the step (2026-11-26).
+    max_wholes: int = 1
 
 
 def docs_corpus(sheets: dict) -> Corpus:
     """Our cheat-sheets, by the manifest."""
     return Corpus("pages", load_manifest(), set(sheets), lambda path: parts_of(path, sheets), partition_sheet_paths)
+
+
+@dataclass
+class PlanShelfItem:
+    """One plan on the Planner's shelf (agents/similar_questions.py makes them from the plan library)."""
+    title: str
+    topic: str
+    asks: str       # what it asks, in a line, for the finder's index
+    text: str       # the plan as the Planner would save it
+    source: str     # where it is from, as the person is told
+
+
+def plans_corpus(plans: dict, max_wholes: int = 2) -> Corpus:
+    """
+    The Planner's shelf (Michele, 2026-11-26: the Planner's search like the Author's): the plans code
+    shortlisted, key -> PlanShelfItem. The finder names the ones close to the request from their index rows;
+    a reader per plan quotes the lines worth taking, or proposes the plan whole (code offers WHOLE when the
+    plan is read in one piece). Up to `max_wholes` whole proposals a search: the person chooses among them.
+    """
+    def resolve(lines: list) -> tuple:
+        return [line for line in lines if line in plans], [line for line in lines if line not in plans]
+
+    rows = ["| Plan | Topic | Title | Asks |", "|---|---|---|---|"]
+    rows += [f"| `{key}` | {item.topic} | {item.title} | {item.asks} |" for key, item in plans.items()]
+    return Corpus("plans", "\n".join(rows), set(plans),
+                  lambda key: [(key, part) for part in split_page(plans[key].text, PART_CHARS)], resolve,
+                  whole=lambda key: (plans[key].text, plans[key].source), max_wholes=max_wholes)
 
 
 def one_index(docs: Optional[Corpus], examples: Optional[Corpus]) -> Optional[Corpus]:
@@ -210,7 +240,10 @@ def examples_corpus(examples: dict, view: Optional[Callable[[str], str]] = None,
         # The question in the form the step reads (Small steps: its variables as rows), and where it is from.
         example = examples[key]
         source = ", ".join(word for word in (example.source or key, example.licence) if word)
-        return (view(example.fields) if view else example.fields), source
+        text = view(example.fields) if view else example.fields
+        # A golden question comes with why it is golden (agents/golden.py): that is what it teaches.
+        why = getattr(example, "golden_why", "")
+        return (f"WHY IT IS A GOLDEN QUESTION:\n{why.strip()}\n\n{text}" if why.strip() else text), source
     return Corpus("examples", index_text(examples), set(examples), parts, resolve,
                   lambda _key, quote, part: widen_quote(quote, part), set(examples), whole if wholes else None)
 
@@ -759,12 +792,16 @@ def gather(read: list, corpus: Corpus) -> tuple:
     its pieces (the whole holds them). Otherwise each part named comes first, then the quotes widened, so
     a quote the part already holds goes (`assemble`). Shared by `consult` and the conductor.
     """
-    wholes = []
+    wholes, proposed = [], set()
     for page, _label, _part, reply in read:
-        if reply.whole and page not in {choice.key for choice in wholes}:
-            text, source = corpus.whole(page)
-            wholes.append(WholeChoice(page, reply.whole.reason, reply.whole.differences, text, source))
-    taken = {choice.key for choice in wholes}
+        if reply.whole:
+            proposed.add(page)
+            # The first ones, in the finder's order, up to the shelf's cap (Corpus.max_wholes).
+            if page not in {choice.key for choice in wholes} and len(wholes) < corpus.max_wholes:
+                text, source = corpus.whole(page)
+                wholes.append(WholeChoice(page, reply.whole.reason, reply.whole.differences, text, source))
+    # An entry the reader proposed whole gives no pieces, kept or not: its reader quoted none.
+    taken = proposed
     found = []
     for page, label, part, reply in read:
         if page in taken:
@@ -912,6 +949,11 @@ class ReferenceDesk:
         if self.examples:
             chosen.update({key: example for key, example in self.examples.examples.items()
                            if key.split("/", 1)[0] in ALWAYS_SHOWN and key not in chosen})
+            # The golden questions too (Santiago's, chosen by hand with why they are exemplary; agents/golden.py,
+            # 2026-11-26): a few, and the finder should always be able to name one.
+            from agents.golden import golden_entries
+            chosen.update({key: example for key, example in golden_entries(self.examples.examples).items()
+                           if key not in chosen})
         return one_index(self.docs, examples_corpus(chosen, self.examples_view, self.whole_examples) if chosen else None)
 
     def _read(self, request: str, hints: tuple = (), rounds: int = 1, code: str = "", search: str = "") -> str:

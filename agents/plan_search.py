@@ -20,6 +20,7 @@ from typing import Callable, Optional
 
 from agents.examples_catalog import Example
 from agents.examples_search import ExampleIndex
+from agents.golden import ranking_key
 from agents.plan_form import EXAMPLE, PlanForm, accept_category, apply_rows, read_rows, to_rows
 from agents.plan_library import PlanEntry
 
@@ -70,6 +71,8 @@ class PlanIndex:
 
     def __init__(self, library: dict):
         self.library = dict(library)
+        # The Example records here carry no `golden`: a golden plan's lead is given once, in propose(), on
+        # its whole score (words, Maxima and shape), not on its words alone too.
         self.index = ExampleIndex({key: Example(id=key, title=entry.title, level=entry.kind, topic=entry.topic,
                                                 description=search_text(entry), fingerprint=list(entry.fingerprint),
                                                 tags=list(entry.tags))
@@ -102,16 +105,37 @@ class PlanIndex:
                 score += SHAPE_WEIGHT * ((count == shape[0]) + _overlap(boxes, shape[1]) + _overlap(accepts, shape[2])) / 3
             if score > 0:
                 scored.append((score, key))
-        scored.sort(key=lambda pair: (-round(pair[0], 9), pair[1]))
+        # A golden plan (agents/golden.py) that matches goes ahead of one of similar score; the score given
+        # back is its real one.
+        def order_key(pair: tuple) -> tuple:
+            score, key = pair
+            return -round(ranking_key(score, getattr(self.library[key], "golden", False)), 9), key
+
+        scored.sort(key=order_key)
         return [(self.library[key], round(score, 3)) for score, key in scored[:max(k, 0)]]
+
+
+def where_text(entry: PlanEntry) -> str:
+    """
+    Where a plan comes from, as the person reads it: their bank, STACK's library (as seeded into the open
+    bank), or another question of the open bank; and "golden" for a golden question (agents/golden.py).
+    """
+    if entry.kind == "bank":
+        where = "your bank"
+    elif entry.kind == "open":
+        where = "the open bank" + (f", {entry.licence}" if entry.licence else "")
+    else:
+        where = f"STACK's library, {entry.licence}"
+    # DRAFT wording for Michele: how a golden question is named to the person.
+    return where + (", a golden question" if getattr(entry, "golden", False) else "")
 
 
 def proposal_lines(proposals: list) -> str:
     """The proposals as the person reads them: number, title, where it is from, what it tests if we know."""
     lines = []
     for number, (entry, _score) in enumerate(proposals, 1):
-        where = "your bank" if entry.kind == "bank" else f"STACK's library, {entry.licence}"
         goal = entry.form().get("GOAL")
+        where = where_text(entry)
         lines.append(f"{number}. {entry.title} — {entry.topic or entry.source} ({where})" + (f": {goal}" if goal else ""))
     return "\n".join(lines)
 

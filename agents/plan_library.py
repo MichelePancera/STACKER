@@ -47,9 +47,12 @@ COPIED_RUN = 8
 
 @dataclass
 class PlanEntry:
-    id: str                  # "library:Topics/.../file#2", "bank:Test bank/calculus/product_rule"
+    id: str                  # "library:Topics/.../file#2", "bank:Test bank/calculus/product_rule", "open:Topics/x/y"
     title: str
-    kind: str                # "library" or "bank"
+    # "library": seeded into the open bank from STACK's library (still so once changed or marked golden: its id
+    # stays the seed's); "open": any other question of the open bank, such as a contribution or a golden
+    # question that isn't STACK's (tools/build_open_bank.py); "bank": the person's own banks (the private index).
+    kind: str
     topic: str = ""          # where it sits: the library's folders, or the bank's category
     licence: str = ""
     source: str = ""         # its file in STACK's library, or bank/path
@@ -61,6 +64,10 @@ class PlanEntry:
     plan: str = ""           # bank questions: the plan the teacher agreed, as it was written
     question: str = ""       # the question's fields view, for the plan reader (dropped when saved: rebuilt)
     path: str = ""           # in the open bank: the question's folder under questions/ (agents/open_bank.py)
+    # Santiago's golden questions (agents/golden.py; not golden_steps): marked by a `<name>_golden.md` in the
+    # folder, whose text is `golden_why`. An index written before 2026-11-26 reads them as these defaults.
+    golden: bool = False
+    golden_why: str = ""
 
     def form(self) -> PlanForm:
         return from_rows(self.rows, CODE) if self.rows.strip() else PlanForm()
@@ -440,7 +447,7 @@ def apply_words(entry: PlanEntry, reply: str) -> PlanEntry:
             if re.sub(r"\s+", "", row.cells[0]) not in expressions:
                 problems.append(f"line {row.line}: a mistake's expression is code's; keep `{row.cells[0]}` "
                                 f"as it was, only its hint is yours")
-        if entry.kind == "library":
+        if entry.kind in ("library", "open"):   # not the person's own question: its words are never copied
             copied = copied_run(" ".join(row.cells), entry.question)
             if copied:
                 problems.append(f"line {row.line} copies the question's words (\"{copied}\"): say it in your own words")
@@ -522,7 +529,7 @@ def write_words(entry: PlanEntry, ask: Callable[[str], str], retries: int = 2) -
     return entry
 
 
-def entries_for(library: dict, kinds: tuple = ("library", "bank")) -> Iterator[PlanEntry]:
+def entries_for(library: dict, kinds: tuple = ("library", "open", "bank")) -> Iterator[PlanEntry]:
     for entry in library.values():
         if entry.kind in kinds:
             yield entry

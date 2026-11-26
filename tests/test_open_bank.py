@@ -212,7 +212,9 @@ def test_build_plan_library_writes_the_private_index_and_carries_an_old_build_s_
 # --- Saying so when it is missing ---------------------------------------------------------------------
 
 def test_status_names_what_is_missing_and_how_to_fix_it(tmp_path):
-    assert "OPEN_BANK_DIR" in status({})["problem"]
+    # Not copied yet: STACKER copies it by itself (tests/test_open_bank_copy.py), or a copy of one's own.
+    not_yet = status({"OPEN_BANK_HOME": str(tmp_path / "copies")})["problem"]
+    assert "isn't on this computer yet" in not_yet and "OPEN_BANK_DIR" in not_yet and "STACKER-open-bank" in not_yet
     assert "isn't at" in status({"OPEN_BANK_DIR": str(tmp_path / "nowhere")})["problem"]
     (tmp_path / "clone").mkdir()
     assert "index/plan_library.json" in status({"OPEN_BANK_DIR": str(tmp_path / "clone")})["problem"]
@@ -232,7 +234,8 @@ def test_the_planner_hears_the_open_bank_is_missing_with_or_without_the_person_s
     _bank(tmp_path)
     similar = SimilarQuestions(k=3)
     first = similar.search("tangent slope")
-    assert "(your bank)" in first, "the person's own banks are still searched"
+    # Where it is from as the person is told it, its bank and path (2026-11-26, the Planner's start_from).
+    assert "(your bank, " in first, "the person's own banks are still searched"
     assert "Only the person's own banks were searched." in first and "OPEN_BANK_DIR" in first
     assert "OPEN_BANK_DIR" not in similar.search("tangent"), "said once, on the first search"
 

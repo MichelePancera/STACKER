@@ -418,6 +418,50 @@ def _check_existing_draft(
     )
 
 
+# 2026-11-26 (the open bank): a question built as it is, from a plan the Planner took unchanged, that fails a
+# check goes to the Author with only the check to fix (agent-facing wording: DRAFT for Michele).
+AS_IS_FIX_INSTRUCTION = ("This question was taken as it is, from {where}, for a plan the person approved unchanged, "
+                         "and a check failed:\n{failure}\nFix only what the check names; keep the rest as it is.")
+
+
+def _check_as_is(stack_api_client: StackApiClient, plan: str, xml: str, bank_root: Optional[str],
+                 where: str) -> tuple:
+    """
+    (BuildResult or None, what failed, the xml as checked) for a question taken as it is (2026-11-26): every
+    check a passing Author round gets (check_with_engine: the bank's STACK version stamped, the answers worth
+    trying tried on every variant and kept as test cases, then STACK's render and tests), with no Author call.
+    A passing result when it passes, or one that stops on an unreachable engine; None and what failed
+    otherwise, for the Author to fix.
+    """
+    from agents.authoring_loop import check_with_engine
+    from agents.question_fields_bridge import render_fields_view
+    from agents.question_model import parse_question_xml
+    from agents.seed_choice import deploy_checked_seeds
+    emit("pipeline", "as_is", f"The plan is the question's own ({where}): checking it as it is, no Author call...")
+    engine = check_with_engine(xml, stack_api_client, bank_root)
+    if engine.observation.problems:
+        log_check(plan, 0, False, engine.observation.problems)
+        return None, "\n".join(engine.observation.problems), engine.xml
+    check = engine.check_result
+    log_check(plan, 0, check.passed, check.messages)
+    if check.connection_error:
+        emit("stack_api", "unreachable", f"UNREACHABLE: {check.connection_error}")
+        return BuildResult(succeeded=False, final_xml=engine.xml, stopped_reason="api_unreachable",
+                           round_failures=[RoundFailure(0, f"UNREACHABLE: {check.connection_error}")]), "", engine.xml
+    if not check.passed:
+        return None, "\n".join(check.messages), engine.xml
+    emit("stack_api", "check_passed", f"PASSED: {'; '.join(check.messages)}")
+    final = deploy_checked_seeds(engine.xml, stack_api_client)
+    unreached = unreached_routes(final, set())
+    probes = (engine.observation.table or "") + (
+        "\n\nRoutes no test case reaches (nobody has seen them work):\n" + "\n".join(unreached) if unreached else "")
+    return BuildResult(
+        succeeded=True, final_xml=final, final_fields=render_fields_view(parse_question_xml(final)),
+        stopped_reason="passed", rounds_used=0, observations=check.observations, probes=probes,
+        deviations=f"Built as it is, from {where}: no Author call.",
+    ), "", final
+
+
 def build_question(
     author_backend: AgentBackend,
     plan: str,
@@ -434,6 +478,8 @@ def build_question(
     previous_selection: Optional[PlanningSelection] = None,
     code_tools: tuple = (),
     docs_backends: Optional[dict] = None,
+    as_is: str = "",
+    start_from=None,
 ) -> BuildResult:
     """
     Run the whole build phase described in this module's docstring and
@@ -480,6 +526,14 @@ def build_question(
         retriever_backend = author_backend
     if instruction is None:
         instruction = _REVISE_INSTRUCTION if existing_fields.strip() else _WRITE_INSTRUCTION
+
+    # `as_is` (2026-11-26): where the existing question comes from, when the plan was taken from it unchanged
+    # (agents/plan_origin.py): checked as it is first; the Author only fixes what a check names.
+    if as_is and existing_xml.strip():
+        passed, failure, existing_xml = _check_as_is(stack_api_client, plan, existing_xml, bank_root, as_is)
+        if passed is not None:
+            return passed
+        instruction = AS_IS_FIX_INSTRUCTION.format(where=as_is, failure=failure)
 
     if not live_settings().get("author").enabled:
         return _check_existing_draft(stack_api_client, plan, existing_xml, existing_fields)
@@ -581,13 +635,20 @@ def build_question(
         chosen = without_entries(run_retriever(fields=failed_fields, feedback=why_it_failed).reference_text, noted_tests)
         return "\n\n".join(part for part in (chosen, desk.for_failure(AUTHOR_JOB, why_it_failed) if desk else "") if part)
 
+    reference_text = (initial.reference_text if docs_on
+                      else "\n\n".join(part for part in (without_entries(initial.reference_text, noted_tests),
+                                                           desk.for_job(AUTHOR_JOB) if desk else "") if part))
+    # `start_from` (a docs_reader.WholeChoice, 2026-11-26): the question the plan was started from, the plan
+    # changed since; proposed whole, first, with what changed (agents/plan_origin.py). The desk's own finds follow.
+    if start_from is not None:
+        from agents.docs_reader import PROPOSED_WHOLE, whole_block
+        reference_text = f"{PROPOSED_WHOLE}\n{whole_block(start_from)}" + (f"\n\n{reference_text}" if reference_text else "")
+
     result = propose_and_validate_question(
         author_backend, plan, existing_fields, instruction, question_title, stack_api_client,
         max_rounds=max_rounds, existing_xml=existing_xml, bank_root=bank_root,
         reference_cache=reference_cache,
-        reference_text=(initial.reference_text if docs_on
-                        else "\n\n".join(part for part in (without_entries(initial.reference_text, noted_tests),
-                                                             desk.for_job(AUTHOR_JOB) if desk else "") if part)),
+        reference_text=reference_text,
         refresh_references=refresh_references,
         code_tools=tuple(code_tools),
         ask_docs=desk.answer if docs_on else None,

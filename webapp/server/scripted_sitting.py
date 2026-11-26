@@ -281,9 +281,22 @@ def _entry(agent: str, text: str = "", tool_calls: tuple = (), thinking: str = "
     return entry
 
 
+def _retriever_runs() -> bool:
+    """
+    Whether the build asks the Retriever: only when the pipeline in use leaves its docs_reader tool off. With it
+    on (ours, as the app has really run it since 2026-11-26), the desk takes the Retriever's place, its finder
+    and readers stand-ins here (NothingFound), so the script has no Retriever step.
+    """
+    from agents import pipelines
+    try:
+        return "docs_reader" not in pipelines.chosen().tools
+    except pipelines.PipelineProblem:
+        return "docs_reader" not in pipelines.get(pipelines.DEFAULT).tools
+
+
 def _shared_until_review() -> list:
     """The responses both scenarios share: planning, the first build, the first review's opening."""
-    return [
+    records = [
         _entry("planner", PLANNER_OPENING, about="the opening: a new question, nothing decided"),
         _entry("planner", PLANNER_DRAFT_REPLY, thinking=PLANNER_DRAFT_THINKING, seconds=5,
                tool_calls=(("save_plan_draft", {"plan": PLAN}),), about="the person's description"),
@@ -295,6 +308,7 @@ def _shared_until_review() -> list:
         _entry("planner", REVIEW_OPENING, thinking=REVIEW_OPENING_THINKING, seconds=3,
                about="round 1: the review's opening"),
     ]
+    return records if _retriever_runs() else [r for r in records if r["agent_label"] != "retriever"]
 
 
 def scripted_records(scenario: str) -> list:
@@ -320,6 +334,8 @@ def scripted_records(scenario: str) -> list:
             _entry("planner", REVIEW_OPENING_ROUND_2, about="round 2: the review's opening"),
             _entry("planner", DESCRIPTION_CHANGES, about="after Add to bank: the final description"),
         ]
+    if not _retriever_runs():
+        records = [record for record in records if record["agent_label"] != "retriever"]
     for index, record in enumerate(records):
         record["call_index"] = index
     return records
@@ -466,11 +482,29 @@ def standin_new_question_pipeline(bank_name: str, save_path: str, scenario: str 
     `change`: Change with the AI on a question already in the bank (the same
     script plans and builds over it).
     """
-    return new_question_pipeline(
+    inner = new_question_pipeline(
         bank_name, save_path,
         backends_factory=lambda: scripted_backends(scenario, pace_seconds=pace_seconds),
         stack_api_factory=ScriptedStackCheck, resume_branch=resume_branch, change=change,
     )
+
+    def pipeline():
+        # The docs finder and readers are built by name deep in the pipeline (ours' desk, the Planner's similar
+        # questions): here they find nothing, and no model is called (agents/backend_router.py's stand_in_backends).
+        from agents.backend_router import stand_in_backends
+        with stand_in_backends({"docs_finder": NothingFound(), "docs_reader": NothingFound()}):
+            return inner()
+    return pipeline
+
+
+class NothingFound:
+    """A docs finder that names nothing and a docs reader that finds nothing: the stand-in's desk, no model."""
+
+    def generate(self, *args, **kwargs):
+        from agents.backend import AgentResponse
+        label = kwargs.get("agent_label", "")
+        return AgentResponse(text="PAGES:" if label == "docs_finder" else "NOTHING", model="stand-in",
+                             input_tokens=0, output_tokens=0, agent_label=label)
 
 
 # --- A stand-in orchestrator (session 5, 2026-10-22) -------------------------------------------------

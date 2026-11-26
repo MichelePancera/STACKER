@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from agents import assistant_switch, question_banks
+from agents import assistant_switch, open_bank, question_banks
 from agents.session import new_session
 from webapp.server import desktop, settings as settings_module
 from tests.test_webapp_server import all_api_routes
@@ -160,19 +160,24 @@ def test_every_settings_route_asks_the_one_permission_check(client):
     assert [r.path for r in routes if not any(hasattr(d.call, "permission_check") for d in r.dependant.dependencies)] == []
 
 
-def test_a_new_person_sees_no_keys_no_banks_and_idems_stack(client):
+def test_a_new_person_sees_no_keys_no_banks_and_idems_stack(client, tmp_path, monkeypatch):
+    monkeypatch.delenv("OPEN_BANK_URL")   # the default address, as on a person's computer (tests switch it off)
     view = client.get("/api/settings").json()
     assert view["setup_done"] is False
     assert [p["saved"] for p in view["ai"]["providers"]] == [False, False]
     assert view["banks"] == []
     assert view["github"]["login"] == "someone"
     assert view["stack"]["is_idems"] is True
-    # No open bank on a new computer (the tests' OPEN_BANK_DIR is blank): Setup says what is missing and how.
-    assert view["open_bank"]["dir"] == "" and view["open_bank"]["cloned"] is False
-    assert "OPEN_BANK_DIR" in view["open_bank"]["problem"] and "STACKER-open-bank" in view["open_bank"]["problem"]
+    # No open bank on a new computer yet: the app keeps its copy in its own folder, from IDEMS's address, and
+    # Setup says it isn't there yet (the tests never copy it: tests/conftest.py's no_real_open_bank).
+    bank = view["open_bank"]
+    assert bank["dir"].startswith(os.path.join(str(tmp_path / "data"), "open_bank")) and bank["cloned"] is False
+    assert bank["url"] == bank["default_url"] == open_bank.DEFAULT_URL and bank["own"] is False
+    assert "OPEN_BANK_DIR" in bank["problem"] and "STACKER-open-bank" in bank["problem"]
 
 
 def test_setup_shows_the_open_bank_once_it_is_cloned(client, tmp_path, monkeypatch):
+    monkeypatch.delenv("OPEN_BANK_URL")   # the default address (tests switch copying off)
     clone = tmp_path / "open-bank"
     (clone / "index").mkdir(parents=True)
     monkeypatch.setenv("OPEN_BANK_DIR", str(clone / "elsewhere"))
@@ -187,7 +192,71 @@ def test_setup_shows_the_open_bank_once_it_is_cloned(client, tmp_path, monkeypat
     assert no_catalog["has_index"] is True and "index/examples_catalog.json" in no_catalog["problem"]
     (clone / "index" / "examples_catalog.json").write_text("[]", encoding="utf-8")
     found = client.get("/api/settings").json()["open_bank"]
-    assert found == {"dir": str(clone), "cloned": True, "has_index": True, "has_catalog": True, "problem": ""}
+    assert found == {"dir": str(clone), "url": open_bank.DEFAULT_URL, "default_url": open_bank.DEFAULT_URL,
+                     "own": True, "cloned": True, "has_index": True, "has_catalog": True, "busy": "",
+                     "updated": "", "update_problem": "", "problem": ""}
+
+
+class FakeOpenBankGit:
+    """Stands in for git when the app copies or updates the open bank: records each command, answers as told."""
+
+    def __init__(self, code=0, stderr=""):
+        self.commands, self.code, self.stderr = [], code, stderr
+
+    def __call__(self, command, cwd, env, timeout):
+        self.commands.append(command)
+        if command[3] == "clone" and self.code == 0:
+            for name in ("plan_library.json", "examples_catalog.json"):
+                os.makedirs(os.path.join(command[-1], ".git"), exist_ok=True)
+                os.makedirs(os.path.join(command[-1], "index"), exist_ok=True)
+                Path(command[-1], "index", name).write_text("[]", encoding="utf-8")
+        return subprocess.CompletedProcess(command, self.code, "", self.stderr)
+
+
+def test_setup_shows_the_copy_under_way_a_failed_login_and_try_again(client, monkeypatch):
+    monkeypatch.delenv("OPEN_BANK_URL")
+    folder = client.get("/api/settings").json()["open_bank"]["dir"]
+    monkeypatch.setitem(open_bank._busy, folder, "copying")
+    copying = client.get("/api/settings").json()["open_bank"]
+    assert copying["busy"] == "copying" and "being copied" in copying["problem"]
+    monkeypatch.delitem(open_bank._busy, folder)
+    # The copy fails for want of a login: said in words, with what to do.
+    refused = FakeOpenBankGit(128, "fatal: could not read Username for 'https://git.idems.international': "
+                                   "terminal prompts disabled")
+    monkeypatch.setattr(open_bank, "_runner", refused)
+    failed = client.post("/api/settings/open-bank/update").json()
+    assert failed["cloned"] is False and "private" in failed["problem"] and "git ls-remote" in failed["problem"]
+    # Try again, once signed in: copied at once, though the last try was moments ago.
+    works = FakeOpenBankGit()
+    monkeypatch.setattr(open_bank, "_runner", works)
+    found = client.post("/api/settings/open-bank/update").json()
+    assert [c[3] for c in works.commands] == ["clone"]
+    assert found["problem"] == "" and found["cloned"] is True and found["dir"] == folder and found["updated"]
+    # Update now, the same day: an update (fast-forward only), not a second copy.
+    client.post("/api/settings/open-bank/update")
+    assert [c[3] for c in works.commands] == ["clone", "status", "pull"]
+
+
+def test_the_open_bank_s_address_is_edited_in_settings_and_copied_at_once(client, tmp_path, monkeypatch):
+    monkeypatch.delenv("OPEN_BANK_URL")
+    git = FakeOpenBankGit()
+    monkeypatch.setattr(open_bank, "_runner", git)
+    settings_env = tmp_path / "data" / "settings.env"
+    fork = "https://example.org/someone/STACKER-open-bank.git"
+    first = client.get("/api/settings").json()["open_bank"]["dir"]
+    view = client.put("/api/settings/open-bank", json={"url": fork}).json()
+    assert view["url"] == fork and view["dir"] != first and view["cloned"] is True
+    assert git.commands[-1][-2] == fork, "the new address is copied at once, into its own folder"
+    assert f"OPEN_BANK_URL={fork}" in settings_env.read_text(encoding="utf-8")
+    # Blank (or IDEMS's own address) is the default: the line goes.
+    back = client.put("/api/settings/open-bank", json={"url": ""}).json()
+    assert back["url"] == open_bank.DEFAULT_URL and back["dir"] == first
+    assert "OPEN_BANK_URL" not in settings_env.read_text(encoding="utf-8")
+    # Refused, with nothing saved: not an address, or one with a login in it (settings.env is plain text).
+    for bad in ("not an address", "https://someone:secret@example.org/x/y.git", "https://example.org/x\ny"):
+        refused = client.put("/api/settings/open-bank", json={"url": bad})
+        assert refused.status_code == 422, bad
+    assert "OPEN_BANK_URL" not in settings_env.read_text(encoding="utf-8")
 
 
 # --- AI keys ------------------------------------------------------------------------------

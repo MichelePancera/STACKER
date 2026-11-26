@@ -285,6 +285,10 @@ def create_desktop_app(data_dir: str, key: str, port: int, pages_dir: str = DEFA
     os.environ["PRIVATE_PLAN_INDEX"] = os.path.join(data_dir, "private_plan_index.json")
     # The kept transcriptions of images in GitHub issues (agents/issue_images.py).
     os.environ["ISSUE_IMAGES_DIR"] = os.path.join(data_dir, "issue_images")
+    # The open bank's copy, which the app makes and keeps up to date by itself (agents/open_bank.py), with
+    # their other files: the app's own folder may be read-only once installed. OPEN_BANK_DIR in settings.env,
+    # a copy of their own, still wins.
+    os.environ["OPEN_BANK_HOME"] = os.path.join(data_dir, "open_bank")
     cookie = key_cookie_name(port)
     own_origins = {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
     settings = DesktopSettings(data_dir, key_store or KeyStore(), gh or Gh(), key_checker, IDEMS_STACK_API_URL)

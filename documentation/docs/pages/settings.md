@@ -34,6 +34,14 @@ Each [bank](../glossary.md#bank): its name (**default** for the one that opens f
 - **Copy a bank from GitHub**: pick one of the repositories your account can open, its name in the app and the folder to copy it into, then **Copy it**.
 - **Start a new bank**: choose the owner (you or an organization), the name, **Private** or **Public**, and its folder, then **Create it**.
 
+#### Open bank
+
+The open bank is a shared bank of STACK questions with their plans: the Planner looks in it, with your own banks, for questions like the one you ask for, and the AI author takes examples from it. The app keeps a copy of it on this computer, made and updated by itself once a day. This part shows how the copy is: being copied or updated, "found" with its folder and when it was last updated (and why the last update didn't work, if it didn't: the copy you have is still used), or "not found" with what to do.
+
+- **Try again** (not found) copies it again at once; **Update now** (found) updates it at once. **Open folder** opens the copy's folder.
+- **Address**: where the app copies it from, IDEMS's repository unless you change it. Type another and press **Use it**: the app copies that one into a folder of its own and leaves the old copy as it was. **Back to IDEMS's open bank** returns to the usual address. Leave the login out of the address: git asks for it once and keeps it.
+- With the setting `OPEN_BANK_DIR` in your settings file, the app reads that folder instead, a copy of your own, and never updates it.
+
 ### GitHub
 
 Signed in, it shows your GitHub name, and **Sign out on this computer** (git and the gh tool sign out too). Not signed in, **Sign in with GitHub** gives you a code: **Copy** it, **Open GitHub**, type it there and allow access; the app carries on by itself. Saving and sharing need GitHub.

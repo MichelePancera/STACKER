@@ -12,13 +12,14 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { ApiError, settingsApi, type MoodleSite, type SettingsView } from "../api";
+import { ApiError, settingsApi, type MoodleSite, type OpenBankView, type SettingsView } from "../api";
 import { useBanks } from "../bankData";
 import { BackLink, Button, Dialog, EmptyState, ErrorCard, Icon, useToast } from "../components/ui";
 import { forgetKeptRenders, PREVIEW_LANGUAGE_KEY } from "../preview/previewMemory";
 import { stackServerChanged } from "../preview/readyQueue";
 import {
-  BankAdder, BanksProblem, Field, GitHubSignIn, KeyForm, Mono, OpenFolder, PROVIDER_SETUP, reloadSettings, useDesktopSettings, useId,
+  BankAdder, BanksProblem, Field, GitHubSignIn, KeyForm, Mono, OpenBankState, OpenFolder, PROVIDER_SETUP, reloadSettings,
+  useDesktopSettings, useId,
 } from "../settings/parts";
 import { THEME_KEY, applyTheme, currentTheme, type Theme } from "../settings/theme";
 import { useScreen } from "../chat/useChat";
@@ -213,6 +214,7 @@ function Banks({ view }: { view: SettingsView }) {
       {problem ? <ErrorCard title="That didn't work." safe={problem} /> : null}
       {adding ? <BankAdder view={view} onAdded={(name) => { setAdding(false); toast(`Added ${name}.`, true); }} />
         : <div><Button icon="plus" onClick={() => setAdding(true)}>Add a bank</Button></div>}
+      {view.open_bank ? <OpenBank bank={view.open_bank} /> : null}
       {removing ? (
         <Dialog alert title={`Remove ${removing} from the app?`} onClose={() => setRemoving(null)}
           foot={<><Button onClick={() => setRemoving(null)}>Cancel</Button><Button kind="danger" onClick={() => { void act(settingsApi.removeBank(removing), `Removed ${removing}. Its folder and its bank on GitHub aren't touched.`); setRemoving(null); }}>Remove</Button></>}>
@@ -220,6 +222,47 @@ function Banks({ view }: { view: SettingsView }) {
         </Dialog>
       ) : null}
     </>
+  );
+}
+
+/*
+ * The open bank (agents/open_bank.py): the shared questions and plans every copy of the app reads, which the
+ * app copies to this computer and updates by itself. Its address is a setting with a default, IDEMS's repo
+ * (Michele, 2026-11-26: "part of Stacker. Editable, of course."); a new address is copied at once, into a
+ * folder of its own.
+ */
+function OpenBank({ bank }: { bank: OpenBankView }) {
+  const toast = useToast();
+  const urlId = useId("open-bank-url");
+  const [url, setUrl] = useState(bank.url);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => { setUrl(bank.url); }, [bank.url]);
+  const save = (to: string | null) => {
+    setProblem(null);
+    settingsApi.setOpenBank(to).then((saved) => {
+      setUrl(saved.url);
+      reloadSettings();
+      toast(to ? "Saved. The app copies the open bank from there now." : "Back to IDEMS's open bank.", true);
+    }, (e) => setProblem((e as ApiError).detail));
+  };
+  return (
+    <section className="card stack-s" aria-labelledby={`${urlId}-h`}>
+      <h2 className="t-h3" id={`${urlId}-h`}>Open bank</h2>
+      <p className="muted small">Shared STACK questions with their plans. The Planner looks in it, with your own banks, for
+        questions like the one you ask for, and the AI author takes examples from it. The app keeps a copy of it on this
+        computer and updates it once a day.</p>
+      <OpenBankState bank={bank} />
+      {bank.own ? <p className="muted small">OPEN_BANK_DIR in your settings names a copy of your own, so the app reads that
+        one and leaves it as it is. Without it, the app keeps its own copy of the address below.</p> : null}
+      {bank.cloned ? <div><OpenFolder path={bank.dir} /></div> : null}
+      <Field id={urlId} label="Address" error={problem ?? undefined}
+        hint="Where the app copies it from. Leave it blank for IDEMS's open bank.">
+        <div className="row-s"><input className="input input--mono grow" id={urlId} value={url} onChange={(e) => setUrl(e.target.value)} />
+          <Button kind="primary" onClick={() => save(url.trim() || null)}>Use it</Button></div>
+      </Field>
+      {bank.default_url && bank.url !== bank.default_url
+        ? <div><Button size="sm" kind="quiet" onClick={() => save(null)}>Back to IDEMS's open bank</Button></div> : null}
+    </section>
   );
 }
 

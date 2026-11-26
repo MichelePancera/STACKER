@@ -9,7 +9,7 @@ dir) or with Windows:
   picks the setup from the keys there are.
 - GitHub: gh's own sign-in, shared with git and gh on the computer (Gh).
 - Banks: question_banks.json, written through agents/question_banks.py.
-- STACK's address, the Moodle import page: settings.env.
+- STACK's address, the Moodle import page, the open bank's address: settings.env.
 - The assistants' models and efforts: assistants.json, applied to every new
   sitting (apply_assistants).
 - Whether the first run is done: app.json.
@@ -24,6 +24,9 @@ THE ROUTES (all under /api/settings, all through guard()):
   POST /banks, DELETE /banks/{name}, POST /banks/{name}/default
   POST /banks/clone, POST /banks/create   (jobs: GET /jobs/{id})
   PUT  /stack, POST /stack/test
+  GET  /open-bank             the open bank's view alone (what Setup asks while a copy runs: no GitHub call)
+  PUT  /open-bank             {url}: the open bank's address (OPEN_BANK_URL; blank: IDEMS's), copied at once
+  POST /open-bank/update      copy or update the open bank now (Setup's and Settings' Try again, Update now)
   GET/PUT /assistants, POST /assistants/reset
   PUT  /batches               {max_runs}: how many of a batch's questions run at once (agents/batch.py), in settings.env
   PUT  /pipeline              {name}: the pipeline new conversations use (agents/pipelines.py), PIPELINE in settings.env
@@ -491,6 +494,10 @@ class StackBody(BaseModel):
     url: Optional[str] = None   # None: IDEMS's STACK server
 
 
+class OpenBankBody(BaseModel):
+    url: Optional[str] = None   # None or "": the default, IDEMS's repo (agents/open_bank.py's DEFAULT_URL)
+
+
 class AssistantChoice(BaseModel):
     model: str
     effort: Optional[str] = None
@@ -594,8 +601,9 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
                       "edinburgh_url": EDINBURGH_STACK_API_URL,
                       "is_edinburgh": stack_url.rstrip("/") == EDINBURGH_STACK_API_URL},
             # The shared bank of questions and plans the Planner and the AI author start from
-            # (agents/open_bank.py): its folder, and what is missing when it can't be read.
-            "open_bank": open_bank.status(),
+            # (agents/open_bank.py): its address and folder, whether it is being copied or updated, when it
+            # last was, and what is missing when it can't be read.
+            "open_bank": open_bank_view(),
             "moodle": {"import_url": moodle_sites.first_import_url() or "", "moodles": moodle_sites.list_moodles()},
             "batches": {"max_runs": batch.max_runs(), "default_max_runs": batch.DEFAULT_MAX_RUNS},
             "reporting": {"issues": reporting.issue_mode(), "upstream": reporting.upstream_mode(), "fixes": reporting.fix_mode(),
@@ -821,6 +829,37 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
         except requests.RequestException as problem:
             return {"answered": False, "seconds": round(time.monotonic() - started, 1), "problem": str(problem)[:300]}
         return {"answered": True, "seconds": round(time.monotonic() - started, 1), "problem": ""}
+
+    # --- The open bank ---
+
+    def open_bank_view() -> dict:
+        return {**open_bank.status(), "default_url": open_bank.DEFAULT_URL}
+
+    @router.get("/open-bank")
+    def get_open_bank(allowed=Depends(read)):
+        return open_bank_view()
+
+    @router.put("/open-bank")
+    def set_open_bank(body: OpenBankBody, allowed=Depends(write)):
+        """
+        The open bank's address. Blank, or IDEMS's own, is the line's absence (the default). A login in the
+        address is refused: settings.env is plain text, and git asks for the login and keeps it itself.
+        A new address is copied at once, into a folder of its own; the old copy is left as it was.
+        """
+        url = (body.url or "").strip()
+        if url and not re.fullmatch(r"https?://[^\s/]+/\S+", url):   # whole address, no line break
+            raise HTTPException(422, f"Type the open bank's address, starting with https://, for example {open_bank.DEFAULT_URL}.")
+        if url and "@" in url.split("/")[2]:   # the host part: https://name:secret@host/...
+            raise HTTPException(422, "Leave the login out of the address: git asks for it once and keeps it.")
+        settings.write_setting(open_bank.URL_ENV, None if url in ("", open_bank.DEFAULT_URL) else url)
+        open_bank.refresh(force=True)
+        return open_bank_view()
+
+    @router.post("/open-bank/update")
+    def update_open_bank(allowed=Depends(write)):
+        """Copy the open bank now, or update it (Try again, Update now): in the background; the view says how it goes."""
+        open_bank.refresh(force=True)
+        return open_bank_view()
 
     # --- The assistants ---
 

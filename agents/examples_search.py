@@ -23,6 +23,7 @@ import re
 from typing import Optional
 
 from agents.examples_catalog import _HEADING, _NODE
+from agents.golden import ranking_key
 
 # Examples the finder is shown for one request.
 SHORTLIST = 15
@@ -255,13 +256,22 @@ class ExampleIndex:
     # --- the ranking ---------------------------------------------------------------------------------
 
     def ranked(self, request: str, code: str = "") -> list:
-        """[(id, score)] for every example, best first; ties, and examples matching nothing, by id."""
+        """
+        [(id, score)] for every example, best first; ties, and examples matching nothing, by id. A golden
+        question (agents/golden.py) that matches goes ahead of one of similar score (ranking_key); the score
+        given back is its real one.
+        """
         words = self._word_scores(request)
         top = max(words.values(), default=0.0)
         scores = {position: value / top for position, value in words.items()} if top else {}
         for position, value in self._code_scores(request, code or "").items():
             scores[position] = scores.get(position, 0.0) + CODE_WEIGHT * value
-        order = sorted(range(len(self._ids)), key=lambda p: (-round(scores.get(p, 0.0), 9), self._ids[p]))
+
+        def order_key(position: int) -> tuple:
+            golden = getattr(self.examples[self._ids[position]], "golden", False)
+            return -round(ranking_key(scores.get(position, 0.0), golden), 9), self._ids[position]
+
+        order = sorted(range(len(self._ids)), key=order_key)
         return [(self._ids[p], scores.get(p, 0.0)) for p in order]
 
     def shortlist(self, request: str, code: str = "", k: int = SHORTLIST) -> dict:

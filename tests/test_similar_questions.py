@@ -39,7 +39,10 @@ def test_the_planner_has_the_tool_and_ours_shows_three():
 def test_a_search_lists_the_plans_in_our_words_with_where_they_are_from():
     found = _similar().search("derivative of a power")
     assert found.splitlines()[0].startswith("SIMILAR QUESTIONS")
-    assert "1. Diff of one power — Calculus (STACK's library, CC BY-SA 4.0)" in found
+    # Since 2026-11-26: where it is from as the person is told it (the open bank, its file and licence), and its
+    # id, for start_from.
+    assert "1. Diff of one power — Calculus (the open bank (Calculus/power.xml, CC BY-SA 4.0))" in found
+    assert "ID: library:Calculus/power" in found
     assert "PART 1 ANSWER | k*x^(k-1)" in found
     # Where it is from is said once, on its title line; never its file as a row to copy.
     assert "SOURCE |" not in found

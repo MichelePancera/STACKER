@@ -28,6 +28,13 @@ On this page a question is written with the AI: the Planner agrees a [plan](../g
 | "Review ready: confirm 2 answers, then add it." | Confirm each answer (below), then **Add to bank**. Or **Edit by hand** (see [Changing the draft yourself](#changing-the-draft-yourself)). |
 | "A mark needs fixing: ask for changes in the chat beside this page, or undo your No." | **Ask for changes**, **Undo**, or **Edit by hand**. |
 
+## Starting from a question that exists
+
+Before its first draft, the Planner looks for similar questions, in the open bank (STACK's own question library, shared by every STACKER) and in your own banks. When one is nearly what you asked, it says so by name, says where it comes from and how it differs, and offers to start from it. Say yes and its plan becomes the first draft and its question shows in the preview. Change the plan as you like.
+
+- If you build the plan unchanged, that question is built as it is: no writing, the same checks and students as any build, and the AI author only fixes what a check finds. The Planner is told it was built as it is, and from where.
+- If you changed the plan, the AI author starts from that question and changes what differs. It may still pick another question that fits better.
+
 ## The build
 
 The AI author writes the question in STACK from the plan, and STACK checks every attempt. When STACK finds a problem, the build card shows the first lines of what it said; **Show all** shows the rest. While it works, the chat's box sends a note instead of a message. Choose **AI author** (it reads the note at its next step, without stopping) or **Planner** (it reads it with the review), then **Send note**.

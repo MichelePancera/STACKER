@@ -981,8 +981,11 @@ export interface SettingsView {
   banks_problem: string | null;   // the list of banks exists but can't be read: nothing is saved over it
   stack: { url: string; idems_url: string; is_idems: boolean; edinburgh_url: string; is_edinburgh: boolean };
   /* The open bank (agents/open_bank.py): the shared questions and plans the Planner and the AI author start
-     from. `problem` says what is missing and how to fix it, "" when it is there. */
-  open_bank?: { dir: string; cloned: boolean; has_index: boolean; has_catalog: boolean; problem: string };
+     from. The app copies it from `url` by itself and updates it once a day; `own` when the folder is the
+     person's own copy (OPEN_BANK_DIR), which the app only reads. `problem` says what keeps it from being
+     read and how to fix it, "" when it is there; `update_problem`, why the last update failed (the copy is
+     still used); `busy`, a copy or an update under way; `updated`, when one last worked. */
+  open_bank?: OpenBankView;
   moodle: { import_url: string; moodles: MoodleSite[] };
   /* A batch's limits (agents/batch.py): questions at once, and a new batch's spending cap in euros,
      checked at the ECB's dollars-per-euro rate ("none": never read, a euro counts as a dollar). */
@@ -990,6 +993,10 @@ export interface SettingsView {
   /* Settings > Reports (agents/reporting.py): automatic by default. */
   reporting: { issues: "auto" | "ask" | "off"; upstream: "draft" | "auto"; fixes: "auto" | "off"; repo: string; default_repo: string };
   computer: { version: string; data_dir: string; logs: string; bank_folder: string };
+}
+export interface OpenBankView {
+  dir: string; url: string; default_url?: string; own: boolean; cloned: boolean; has_index: boolean; has_catalog: boolean;
+  busy: "" | "copying" | "updating"; updated: string; update_problem: string; problem: string;
 }
 export type KeyState = "works" | "refused" | "unreachable";
 export interface GitHubLoginState { state: "waiting" | "done" | "failed"; code: string | null; url: string; message: string }
@@ -1036,6 +1043,10 @@ export const settingsApi = {
     call<{ job: string }>("POST", "/api/settings/banks/create", { owner, name, private: isPrivate, folder }),
   job: (id: string) => call<Job>("GET", `/api/settings/jobs/${id}`),
   setStack: (url: string | null) => call<SettingsView["stack"]>("PUT", "/api/settings/stack", { url }),
+  /* The open bank's address (blank: IDEMS's), and copying or updating it now: both answer its view. */
+  openBank: () => call<OpenBankView>("GET", "/api/settings/open-bank"),
+  setOpenBank: (url: string | null) => call<OpenBankView>("PUT", "/api/settings/open-bank", { url }),
+  updateOpenBank: () => call<OpenBankView>("POST", "/api/settings/open-bank/update"),
   testStack: (url?: string) => call<{ answered: boolean; seconds: number; problem: string }>("POST", "/api/settings/stack/test", url ? { url } : undefined),
   assistants: () => call<AssistantsView>("GET", "/api/settings/assistants"),
   saveAssistants: (body: { agents: Record<string, { model: string; effort?: string }>; enabled: Record<string, boolean>; cache_ttl?: string }) =>

@@ -116,7 +116,7 @@ from agents.question_metadata import (
     MetadataEntry, append_entry, latest_entry_recommended_files, new_metadata_file, next_sequence,
 )
 from agents.question_plan import new_plan_file
-from agents.build_blocks import build as build_with_block, choose as choose_block
+from agents.build_blocks import _author_tools, build as build_with_block, choose as choose_block
 from agents.retrieved_authoring import build_question, summarize_build_result
 from agents.agent_notes import begin_round, close_notes, review_notes_text
 from agents import students
@@ -668,6 +668,45 @@ def _apply_agent_settings_change(raw: str) -> list:
         except ValueError as e:
             emit("pipeline", "agent_settings_change_rejected", str(e))
     return changed
+
+
+def _start_from_origin(session: EditingSession, relative_path: str, metadata: str, plan_text: str) -> dict:
+    """
+    What a new question's first build starts from when its plan began as a similar question's (the Planner's
+    start_from, agents/plan_origin.py; Michele, 2026-11-26), as build_question's keywords:
+    - the plan locked UNCHANGED: the origin's question as it is (`existing_xml`, `existing_fields`, `as_is`
+      naming where it is from), checked first, the Author called only if a check fails;
+    - the plan CHANGED: the origin's question proposed whole (`start_from`), with what changed in the plan;
+      the desk searches again as always, so another question can still win.
+    {} when there is no origin, or its question isn't on this machine (the build then writes from the plan).
+    """
+    from agents.docs_reader import WholeChoice
+    from agents.plan_origin import ORIGIN_LABEL, latest_origin, origin_question, unchanged, what_changed
+    if ORIGIN_LABEL not in (metadata or ""):
+        return {}   # no plan here started from a similar question: nothing to read from git
+    from agents.question_bank import session_baseline_sequence
+    from agents.question_fields_bridge import render_fields_view
+    from agents.question_metadata import entries_since
+    from agents.question_model import parse_question_xml
+    origin = latest_origin(entries_since(metadata, session_baseline_sequence(session, relative_path)))
+    if origin is None:
+        return {}
+    xml = origin_question(origin, derive_question_title(relative_path))
+    if not xml.strip():
+        emit("pipeline", "origin_missing",
+             f"The plan was started from {origin.title} ({origin.where}), but its question isn't here: "
+             f"the Author writes it from the plan.")
+        return {}
+    if unchanged(origin, plan_text):
+        emit("pipeline", "origin_as_is", f"The plan is {origin.title}'s, unchanged: building it as it is.")
+        return {"existing_xml": xml, "existing_fields": render_fields_view(parse_question_xml(xml)),
+                "as_is": origin.where}
+    emit("pipeline", "origin_changed", f"The plan was started from {origin.title} and changed: the Author "
+         f"is given that question to start from, with what changed.")
+    return {"start_from": WholeChoice(
+        key=origin.title, reason="the plan was started from this question",
+        differences=what_changed(origin, plan_text), text=render_fields_view(parse_question_xml(xml)),
+        source=origin.where)}
 
 
 def _plan_edited_by_hand(session: EditingSession, relative_path: str, plan_text: str,
@@ -1434,17 +1473,26 @@ def _plan_build_and_review(
         branch_xml, metadata, branch_fields, reference_cache = read_current_draft(session, relative_path)
         if block is None:
             block, block_settings = choose_block(new_question=not branch_fields.strip())
-        # Ours builds exactly as it always has; another pipeline's block goes through build_blocks.
-        build_call = build_question if block == "author" else functools.partial(
-            build_with_block, block, settings=block_settings)
+        # Ours goes to the AI author's build with the code tools its pipeline file turns on; another
+        # pipeline's block goes through build_blocks. Until 2026-11-26 ours was called without them, so in
+        # the app ours never had the tidy tools, the docs desk or the examples its file lists (the bench, which
+        # passes them, measured the desk at 20 of 20): a regression test holds it now.
+        build_call = functools.partial(build_question, code_tools=_author_tools(block_settings)) \
+            if block == "author" else functools.partial(build_with_block, block, settings=block_settings)
+        # The first round of a new question whose plan the Planner started from a similar question
+        # (agents/plan_origin.py): its question as it is, or proposed whole with what changed.
+        start = _start_from_origin(session, relative_path, metadata, plan_text) \
+            if round_number == 1 and block == "author" and not branch_fields.strip() else {}
         build_result = build_call(
             author_backend, plan_text,
             question_title=derive_question_title(relative_path),
-            existing_fields=branch_fields, existing_xml=branch_xml,
+            existing_fields=start.get("existing_fields", branch_fields),
+            existing_xml=start.get("existing_xml", branch_xml),
             instruction=feedback_to_author or None,
             retriever_backend=retriever_backend, stack_api_client=stack_api_client,
             reference_cache=reference_cache, bank_root=session.bank_root,
             previous_selection=previous_selection,
+            **{key: start[key] for key in ("as_is", "start_from") if key in start},
         )
         all_responses.extend(build_result.responses)
         previous_selection = build_result.planning_selection or previous_selection

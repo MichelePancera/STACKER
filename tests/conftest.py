@@ -95,9 +95,27 @@ def no_real_open_bank(monkeypatch, tmp_path):
     OPEN_BANK_DIR is blank (no open bank, as on a computer that hasn't cloned it), the private index is a
     file of this test's own, and the Planner's library index kept between searches starts empty. A test
     of the open bank makes its own in tmp_path and sets OPEN_BANK_DIR to it.
+
+    STACKER also copies and updates the open bank by itself (open_bank.refresh): no test may reach the
+    network or the developer's own copy. Copying is switched off in the environment (OPEN_BANK_URL=off),
+    which a server a test starts as a program of its own inherits too (test_webapp_desktop's real launch
+    tried a real copy before it was); the copies are kept in this test's folder (OPEN_BANK_HOME); the
+    automatic wake-up does nothing; git refuses; and a copy or update a test starts runs in place, with no
+    thread to outlive it. A test of the copy sets the address back and passes its own fake runner.
     """
-    from agents import similar_questions
+    from agents import open_bank, similar_questions
     monkeypatch.setenv("OPEN_BANK_DIR", "")
+    monkeypatch.setenv("OPEN_BANK_HOME", str(tmp_path / "open-bank-copies"))
+    monkeypatch.setenv("OPEN_BANK_URL", open_bank.OFF)
+
+    def _no_git(command, cwd, env, timeout):
+        raise AssertionError(f"A test tried to run git for the open bank: {command}")
+
+    monkeypatch.setattr(open_bank, "_runner", _no_git)
+    monkeypatch.setattr(open_bank, "refresh_in_background", lambda: None)
+    monkeypatch.setattr(open_bank, "_start", lambda work: work())
+    monkeypatch.setattr(open_bank, "_busy", {})
+    monkeypatch.setattr(open_bank, "_not_before", {})
     monkeypatch.setenv("PRIVATE_PLAN_INDEX", str(tmp_path / "private_index.json"))
     monkeypatch.setattr(similar_questions, "_index_cache", {})
 

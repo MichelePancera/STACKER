@@ -1105,7 +1105,20 @@ def _isolate(folder: str, banks: list):
     os.environ["MY_PIPELINES_DIR"] = os.path.join(folder, "my_pipelines")
     os.environ["MY_REFERENCE_DIR"] = os.path.join(folder, "my_reference")
     os.environ["ISSUE_IMAGES_DIR"] = os.path.join(folder, "issue_images")
+    # The open bank (agents/open_bank.py): never copied or updated from here, as no real bank is reached
+    # (OPEN_BANK_URL=off, and git refuses besides); any copy would go in the stand-in's folder.
+    from agents import open_bank
+    os.environ["OPEN_BANK_URL"] = open_bank.OFF
+    os.environ["OPEN_BANK_HOME"] = os.path.join(folder, "open_bank")
+    open_bank.refresh_in_background = lambda: None
+    open_bank._runner = _no_open_bank_git
     return new_sitting_session
+
+
+def _no_open_bank_git(command, cwd, env, timeout):
+    """The stand-in's git for the open bank: it refuses, said in the open bank's status as a failure."""
+    import subprocess
+    return subprocess.CompletedProcess(command, 1, "", "The stand-in doesn't copy the open bank.")
 
 
 # How long each scripted step of a New question's sitting takes on the stand-in (see

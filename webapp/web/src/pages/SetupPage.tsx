@@ -16,7 +16,7 @@ import { useNavigate, useParams } from "react-router";
 import { settingsApi, type SettingsView } from "../api";
 import { NextSteps } from "../components/NextSteps";
 import { AlphaTag, BrandMark, Button, EmptyState, ErrorCard, Icon } from "../components/ui";
-import { BankAdder, BanksProblem, ChoiceCards, GitHubSignIn, KeyForm, Mono, PROVIDER_SETUP, reloadSettings, useDesktopSettings } from "../settings/parts";
+import { BankAdder, BanksProblem, ChoiceCards, GitHubSignIn, KeyForm, Mono, OpenBankState, PROVIDER_SETUP, reloadSettings, useDesktopSettings } from "../settings/parts";
 import { useScreen } from "../chat/useChat";
 import { markOverviewSeen, OverviewMap } from "../shell/Overview";
 import { hrefFor, lastBank, MAP_WORDS } from "../shell/pages";
@@ -152,10 +152,9 @@ export function SetupPage() {
             <dt>Banks</dt><dd>{view.banks.map((b) => b.name).join(", ") || "none yet"}</dd>
             <dt>AI</dt><dd>{saved.length ? `${saved.join(" and ")} key` : "none yet (optional)"}</dd>
             {/* The shared questions and plans the assistants start from (agents/open_bank.py): without it they
-                plan and write from scratch, so a missing one is said here rather than nowhere. */}
-            {view.open_bank ? <><dt>Open bank</dt><dd>{view.open_bank.problem
-              ? <>not found <span className="muted small">— {view.open_bank.problem}</span></>
-              : <>found, at <Mono>{view.open_bank.dir}</Mono></>}</dd></> : null}
+                plan and write from scratch, so a missing one is said here rather than nowhere. The app copies
+                it by itself; Try again if that failed (settings/parts.tsx's OpenBankState). */}
+            {view.open_bank ? <><dt>Open bank</dt><dd><OpenBankState bank={view.open_bank} /></dd></> : null}
             <dt>Checked with</dt><dd>{view.stack.is_idems ? "IDEMS's STACK server" : view.stack.is_edinburgh ? "Edinburgh's STACK server" : view.stack.url} <span className="muted small">(change it in Settings › STACK)</span></dd>
             <dt>Your settings and logs</dt><dd><Mono>{view.computer.data_dir}</Mono></dd>
           </dl>

@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useId as useReactId, useState, type ReactNode } from "react";
 import {
   ApiError, desktopBridge, finishedJob, settingsApi,
-  type FolderCheck, type GitHubLoginState, type KeyState, type SettingsView,
+  type FolderCheck, type GitHubLoginState, type KeyState, type OpenBankView, type SettingsView,
 } from "../api";
 import { forgetBanks } from "../bankData";
 import { Button, ErrorCard, Icon } from "../components/ui";
@@ -289,6 +289,55 @@ function FromFolder({ onAdded }: { onAdded: (name: string) => void }) {
 }
 
 /** A list of banks that exists but can't be read: the server changes nothing until it is mended (review, 2026-10-08). */
+/*
+ * The open bank (agents/open_bank.py), for Setup's recap and Settings › Banks: found (and when it was last
+ * updated), being copied or updated, or what keeps it from being read, with Try again or Update now. A copy
+ * the app keeps is copied and updated by the server in the background: while it works, this asks every few
+ * seconds how it goes (the open bank's view alone, no GitHub call), then reads the settings again once. A copy of the person's own (OPEN_BANK_DIR) has
+ * no buttons: the app only reads it.
+ */
+export function OpenBankState({ bank }: { bank: OpenBankView }) {
+  const [live, setLive] = useState(bank);
+  const [asking, setAsking] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => { setLive(bank); }, [bank]);
+  useEffect(() => {
+    if (!live.busy) return;
+    const timer = window.setInterval(() => {
+      settingsApi.openBank().then((now) => {
+        setLive(now);
+        if (!now.busy) reloadSettings();
+      }, () => undefined);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [live.busy]);
+  const again = () => {
+    setAsking(true);
+    setProblem(null);
+    settingsApi.updateOpenBank().then((view) => { setAsking(false); setLive(view); },
+      (e) => { setAsking(false); setProblem(e instanceof ApiError ? e.detail : String(e)); });
+  };
+  if (live.busy) {
+    return <span className="row-s" role="status"><span className="spinner" aria-hidden="true" />
+      {live.busy === "copying" ? "Copying it to this computer…" : "Updating it…"}</span>;
+  }
+  const button = live.own ? null : (
+    <Button size="sm" kind={live.problem ? "secondary" : "quiet"} loading={asking} onClick={again}>
+      {live.problem ? "Try again" : "Update now"}</Button>);
+  return (
+    <span className="stack-s" style={{ display: "block" }}>
+      {live.problem
+        ? <span>not found <span className="muted small">— {live.problem}</span></span>
+        : <span>found, at <Mono>{live.dir}</Mono>
+            {live.updated ? <span className="muted small"> · updated {live.updated}</span> : null}
+            {live.own ? <span className="muted small"> · your own copy, which the app doesn't update</span> : null}</span>}
+      {!live.problem && live.update_problem ? <span className="small" style={{ display: "block" }}>{live.update_problem}</span> : null}
+      {problem ? <span className="field-error" role="alert"><Icon name="alert" /><span>{problem}</span></span> : null}
+      {button ? <span style={{ display: "block" }}>{button}</span> : null}
+    </span>
+  );
+}
+
 export function BanksProblem({ view }: { view: SettingsView }) {
   if (!view.banks_problem) return null;
   return <ErrorCard title="Your list of banks can't be read." safe="Nothing was changed, and no bank can be added or removed until it's mended. Fix the file, or move it away to start a new list, then reopen the app." details={view.banks_problem} />;

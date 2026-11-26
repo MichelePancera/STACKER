@@ -215,13 +215,17 @@ That's the normal authoring flow (Planner → Retriever → Author). It never pu
 
 #### The open bank (every STACKER reads it)
 
-Besides your own banks, clone the **open bank**: a shared bank of STACK questions with their plans, seeded from STACK's own question library (HELM left out), which the Planner's similar questions search and the AI author's examples come from. Its search indexes are committed in it (`index/plan_library.json`, `index/examples_catalog.json`), so nothing needs building. It is on IDEMS's Forgejo, `IDEMSInternational/STACKER-open-bank` (private for now: ask for access):
+Besides your own banks, the app reads the **open bank**: a shared bank of STACK questions with their plans, seeded from STACK's own question library (HELM left out), which the Planner's similar questions search and the AI author's examples come from. Its search indexes are committed in it (`index/plan_library.json`, `index/examples_catalog.json`), so nothing needs building. It is on IDEMS's Forgejo, `IDEMSInternational/STACKER-open-bank` (private for now: ask for access).
+
+**The app copies it by itself**: when the server starts, or the first time it is needed, it clones it in the background into its own folder (`~/.stacker/open-bank/`, or the desktop app's data folder; `OPEN_BANK_HOME` puts it elsewhere), and pulls it, fast-forward only, at most once a day. Its address is `OPEN_BANK_URL` (blank: IDEMS's repo). While the repo is private, git needs your Forgejo login: sign in once with
 
 ```
-git clone https://git.idems.international/IDEMSInternational/STACKER-open-bank.git
+git ls-remote https://git.idems.international/IDEMSInternational/STACKER-open-bank.git
 ```
 
-Note its full local path for `OPEN_BANK_DIR` in step 5, and `git pull` it now and then. Your own banks are indexed on your computer, by the app, without being asked (`reference/plans/private_index.json`, untracked): their questions never go into the open bank. Without the open bank the app still works, and says it is missing (the Planner, the desktop app's Setup).
+in a terminal (git's credential helper keeps the login), and the app's copy works from then on. If it can't copy it, it says why (the Planner, the desktop app's Setup and Settings › Banks, `status()` below).
+
+*Optional: a clone of your own.* If you work on the open bank itself (`tools/build_open_bank.py`), clone it by hand with `git clone <address>` and put its full local path in `OPEN_BANK_DIR` in step 5: the app then reads that folder and never pulls or changes it, so `git pull` it yourself now and then. Your own banks are indexed on your computer, by the app, without being asked (`reference/plans/private_index.json`, untracked): their questions never go into the open bank. Without the open bank the app still works, and says it is missing (the Planner, the desktop app's Setup).
 
 ### 4. Start the STACK-API validation service
 
@@ -268,7 +272,9 @@ Then fill in the values:
 | `OPENROUTER_API_KEY` | **Optional.** Only for the open models reached through OpenRouter. Key from [openrouter.ai/keys](https://openrouter.ai/keys). See [Open models through OpenRouter](#open-models-through-openrouter). |
 | `STACK_API_URL` | Leave **blank** unless you changed the port in step 4 — blank means the default `http://localhost:3080`. |
 | `QUESTION_BANK_ROOT` | The **local filesystem path** to your bank clone from step 3 — not a URL. An absolute path is safest (e.g. `/home/you/my-stack-questions` or `C:\Users\you\my-stack-questions`); a relative one is resolved from wherever you launch Python, so it only works if you always run from this repo's root. Only needed if you're working with a single bank — see `question_banks.json` below if you have more than one. |
-| `OPEN_BANK_DIR` | The **local path** to your clone of the open bank from step 3 (e.g. `C:\Users\you\question-banks\STACKER-open-bank`). Blank or not cloned: the Planner and the AI author work without it, and say so. |
+| `OPEN_BANK_URL` | **Optional.** Where the app copies the open bank from (step 3). Blank means IDEMS's repo, `https://git.idems.international/IDEMSInternational/STACKER-open-bank.git`. A different address gets a copy of its own; `off` means it is never copied. |
+| `OPEN_BANK_DIR` | **Optional.** The **local path** to a clone of the open bank of your own (step 3), e.g. `C:\Users\you\question-banks\STACKER-open-bank`. Blank: the app keeps its own copy and updates it. Set: the app reads that folder and never changes it. |
+| `OPEN_BANK_HOME` | **Optional.** The folder the app keeps its copies of the open bank in. Blank: `~/.stacker/open-bank`. |
 | `MOODLE_IMPORT_URL` | **Optional.** The full URL of your course's question-import page, copied from your browser's address bar. Only used to give you a clickable link when exporting a question for Moodle — leave blank if you don't use Moodle. Not a credential: this project never logs in to Moodle. |
 
 `.env` is gitignored and never committed — only `.env.example` (which holds no real values) is tracked.
@@ -365,7 +371,7 @@ print(list_question_files(bank_root=bank.path, layout=bank.layout))
 
 `verify_bank_layout` fails loudly if the bank's actual folder structure doesn't match its `layout` tag (e.g. no `top/` folder for one tagged `"gitsync"`) — a mislabeled bank or a typo'd path, caught here rather than silently looking in the wrong place later.
 
-Confirm the open bank is found (it prints what is missing and how to fix it, or an empty `problem`):
+Confirm the open bank is found (it prints what is missing and how to fix it, or an empty `problem`; on a first run it may still be copying it: run it again a minute later):
 
 ```
 python -c "from agents.open_bank import status; print(status())"

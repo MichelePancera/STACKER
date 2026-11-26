@@ -546,6 +546,29 @@ def _resync_with_branch(session: EditingSession, relative_path: str, known_xml: 
     return xml, metadata, change
 
 
+def _plan_readers():
+    """
+    (finder, reader) for similar_questions when the pipeline in use reads the documentation with the docs
+    finder and readers (its docs_reader tool, agents/code_tools.py): the plans read the same way (2026-11-26).
+    None otherwise: code's list alone. The backends are made on the first search, not when planning starts.
+    """
+    from agents import pipelines
+    try:
+        tools = pipelines.chosen().tools
+    except pipelines.PipelineProblem:
+        return None
+    if "docs_reader" not in tools:
+        return None
+    made = {}
+
+    def readers():
+        if not made:
+            from agents.backend_router import build_backend
+            made["pair"] = (build_backend(agent_name="docs_finder"), build_backend(agent_name="docs_reader"))
+        return made["pair"]
+    return readers
+
+
 def _pipeline_planning_small():
     """The pipeline in use when it plans with Small steps' Planner, else None (ours plans: also when the
     pipeline chosen can't be read, which the build says where the person sees it, agents/build_blocks.py)."""
@@ -764,10 +787,23 @@ def run_planning_session(
     conversation_history = []
     responses = []
     # Similar questions from the plan library, as many as the pipeline's plan block says (agents/pipelines.py).
-    similar = SimilarQuestions(k=similar_count())
+    similar = SimilarQuestions(k=similar_count(), readers=_plan_readers())
+
+    def _start_from(entry, plan: str) -> None:
+        """start_from's effect (2026-11-26): the found plan saved as the first draft, where it came from
+        kept in the log (agents/plan_origin.py), and its question shown to the person, not committed."""
+        from agents.plan_origin import ORIGIN_LABEL, origin_from_entry, origin_question
+        _save_draft(plan)
+        origin = origin_from_entry(entry, plan)
+        _commit_outcome(origin.body(), "Planner: started from a similar question", round_label=ORIGIN_LABEL)
+        shown = origin_question(origin, entry.title)
+        if shown:
+            emit("planner", "question_preview", f"Preview: {entry.title}, from {origin.where}.", console=False,
+                 relative_path=relative_path, xml=shown, **branch_identity(session))
+
     signal_executor, outcome = build_planning_signal_executor(
         save_draft=_save_draft, before_lock=lambda: _check_plan_unchanged("call finalize_plan again"),
-        similar=similar,
+        similar=similar, start_from=_start_from, saved_plan=lambda: known_plan,
     )
 
     def _turn(message):
@@ -779,6 +815,9 @@ def run_planning_session(
             signal_executor=signal_executor, stop_when=outcome.decided,
         )
         reference_cache.record(response)
+        # The docs finder's and readers' calls for similar_questions, billed too (agents/pricing.py).
+        responses.extend(similar.responses)
+        similar.responses.clear()
         responses.append(response)
         return response
 

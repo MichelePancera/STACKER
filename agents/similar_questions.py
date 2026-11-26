@@ -40,6 +40,24 @@ SIMILAR_QUESTIONS_TOOL = {
     },
 }
 
+START_FROM = "start_from"
+# The Planner starts from a plan the search found (Michele, 2026-11-26): the plan saved as its first draft,
+# its question shown, where it came from kept on the branch for the build (agents/planning_session.py).
+START_FROM_TOOL = {
+    "name": START_FROM,
+    "description": ("Start from a plan similar_questions found, once the person agreed: it is saved as your "
+                    "first draft, its question is shown to them, and the build can start from that question."),
+    "input_schema": {
+        "type": "object",
+        "properties": {"id": {"type": "string", "description": "The plan's id, as similar_questions wrote it."}},
+        "required": ["id"],
+    },
+}
+
+# How many plans code shortlists for the finder and the readers, when the pipeline reads the plans like the
+# documentation (the docs_reader tool): a few more than it shows, the finder choosing among them.
+SHORTLIST_PLANS = 6
+
 NONE_FOUND = "No similar question found."
 OFF = "Similar questions are off in this pipeline: plan without them."
 # A search with no library: what is missing, from agents/open_bank.py's status() (not_built_text() below).
@@ -100,11 +118,26 @@ def chosen_count() -> int:
     return int(pipeline.plan_settings.get("similar_questions", 0)) if pipeline.plan_block == "planner" else 0
 
 
+def plan_text_of(entry) -> str:
+    """The plan a library entry gives the Planner to start from: a bank question's agreed plan, else the
+    plan code writes from its form (the open bank's `_description.md` is the same text)."""
+    from agents.plan_form import to_plan_text
+    return (entry.plan or "").strip() or to_plan_text(entry.form()).strip()
+
+
+def where_from(entry) -> str:
+    """Where a library entry comes from, as the person is told (Michele, 2026-11-26: "specify where it comes from")."""
+    golden = ", a golden question" if getattr(entry, "golden", False) else ""   # agents/golden.py
+    if entry.kind == "bank":
+        return f"your bank, {entry.source}{golden}"
+    return f"the open bank ({entry.source or entry.topic}, {entry.licence}){golden}".replace(", )", ")")
+
+
 class SimilarQuestions:
     """One planning conversation's similar questions: what was searched, what was found, what to show."""
 
     def __init__(self, k: int = 3, index=None, exclude: Optional[Callable] = None,
-                 load: Optional[Callable] = default_index):
+                 load: Optional[Callable] = default_index, readers: Optional[Callable] = None):
         self.k = k
         self._index = index
         self.load = load                # the library is read on the first search, not when a plan starts
@@ -114,6 +147,33 @@ class SimilarQuestions:
         self.searched_with_plan = False
         self.searches = []              # the words of each search, the draft's as "(the first draft)"
         self.missing = ""               # what keeps the open bank out of the search, when the library is loaded
+        # `readers()` -> (finder, reader) when the pipeline reads the plans like the documentation (the
+        # docs_reader tool, 2026-11-26): code shortlists, the finder chooses, a reader per plan proposes it
+        # whole or quotes what is worth taking. None: code's list alone, as before.
+        self.readers = readers
+        self.wholes = []                # the plans the last search proposed whole (docs_reader.WholeChoice)
+        self.pieces = []                # (label, lines) it quoted
+        self.shelf = {}                 # id -> PlanEntry of every plan shown so far: what start_from may name
+        self.responses = []             # the finder's and readers' calls, for the costs
+
+    def _read(self, request: str) -> None:
+        """The finder and the readers over the plans just shortlisted: the whole proposals and the pieces."""
+        from agents.docs_reader import PlanShelfItem, consult, plans_corpus
+        finder, reader = self.readers()
+        def shown(entry) -> str:
+            # A golden question's plan comes with why it is golden (agents/golden.py).
+            why = (getattr(entry, "golden_why", "") or "").strip()
+            return f"WHY IT IS A GOLDEN QUESTION:\n{why}\n\n{plan_text_of(entry)}" if why else plan_text_of(entry)
+        items = {entry.id: PlanShelfItem(entry.title, entry.topic, self._asks(entry), shown(entry), where_from(entry))
+                 for entry, _score in self.proposals}
+        found = consult(request, finder, reader, corpus=plans_corpus(items), rounds=1)
+        self.responses += found.responses
+        self.wholes, self.pieces = found.wholes, found.blocks
+
+    @staticmethod
+    def _asks(entry) -> str:
+        form = entry.form()
+        return re.sub(r"\s+", " ", form.get("GOAL") or form.get("ASKS") or entry.description or "")[:160]
 
     @property
     def index(self):
@@ -130,7 +190,7 @@ class SimilarQuestions:
             return not_built_text(self.missing)
         self.words = str(words or "").strip()
         self.searches.append(self.words)
-        self.proposals = self.index.propose(self.words, k=self.k, exclude=self.exclude)
+        self._propose(self.words, f"THE QUESTION BEING PLANNED (the Planner's search words): {self.words}")
         found = self.listing() or NONE_FOUND
         # Said on the first search only: once is enough for the person to hear it.
         first = len(self.searches) == 1
@@ -145,24 +205,76 @@ class SimilarQuestions:
         self.searched_with_plan = True
         self.searches.append("(the first draft)")
         before = [entry.id for entry, _ in self.proposals]
-        found = self.index.propose(f"{self.words} {plan_words(plan)}".strip(), k=self.k, exclude=self.exclude)
-        if not found or [entry.id for entry, _ in found] == before:
+        words = f"{self.words} {plan_words(plan)}".strip()
+        shortlist = self.index.propose(words, k=self._shortlist_size(), exclude=self.exclude)
+        if not shortlist or [entry.id for entry, _ in shortlist] == before:
             return ""
-        self.proposals = found
+        self._propose(words, f"THE PLAN DRAFTED SO FAR:\n{plan.strip()}", shortlist)
         return self.listing()
 
+    def _shortlist_size(self) -> int:
+        return max(self.k, SHORTLIST_PLANS) if self.readers is not None else self.k
+
+    def _propose(self, words: str, request: str, shortlist: Optional[list] = None) -> None:
+        """Code's shortlist, then, with the readers on, what they propose whole and quote."""
+        self.proposals = shortlist if shortlist is not None else self.index.propose(
+            words, k=self._shortlist_size(), exclude=self.exclude)
+        self.shelf.update({entry.id: entry for entry, _score in self.proposals})
+        self.wholes, self.pieces = [], []
+        if self.readers is not None and self.proposals:
+            self._read(request)
+
+    def start(self, plan_id: str):
+        """(entry, plan text) for start_from: a plan a search showed; ValueError naming the ids when not."""
+        entry = self.shelf.get(str(plan_id or "").strip().strip("`"))
+        if entry is None:
+            shown = ", ".join(self.shelf) or "none yet: call similar_questions first"
+            raise ValueError(f"No plan {plan_id!r} was shown. The ids shown: {shown}.")
+        return entry, plan_text_of(entry)
+
     def listing(self) -> str:
-        """The questions found, each with where it is from and its plan as rows (ideas, never its text)."""
+        """
+        What the Planner reads. With the readers on: the plans proposed whole first (each with its id, where
+        it is from, why it fits, how it differs, the plan), then the lines quoted from others, then the rest
+        by name. Without: the plans code found, each with its id, where from and its plan as rows.
+        Agent-facing wording: DRAFT for Michele, 2026-11-26.
+        """
+        if self.readers is not None and (self.wholes or self.pieces):
+            return self._read_listing()
         from agents.plan_form import to_rows
         blocks = []
-        for number, (entry, _score) in enumerate(self.proposals, 1):
-            where = "your bank" if entry.kind == "bank" else f"STACK's library, {entry.licence}"
+        for number, (entry, _score) in enumerate(self.proposals[:self.k], 1):
             rows = to_rows(entry.form(), keywords=False)
             rows = "\n".join(line for line in rows.splitlines() if not line.startswith("SOURCE |"))
-            blocks.append(f"{number}. {entry.title} — {entry.topic or entry.source} ({where})\n{rows}")
+            blocks.append(f"{number}. {entry.title} — {entry.topic or entry.source} ({where_from(entry)})\n"
+                          f"ID: {entry.id}\n{rows}")
         if not blocks:
             return ""
-        return ("SIMILAR QUESTIONS (found by code; ideas for this plan, never to copy):\n\n" + "\n\n".join(blocks))
+        return ("SIMILAR QUESTIONS (found by code; ideas for this plan, or start_from one the person wants):\n\n"
+                + "\n\n".join(blocks))
+
+    def _read_listing(self) -> str:
+        entries = {entry.id: entry for entry, _score in self.proposals}
+        parts = []
+        if self.wholes:
+            parts.append("PROPOSED WHOLE (a docs reader's proposal; offer it to the person, and with their yes "
+                         "call start_from with its id):\n\n" + "\n\n".join(
+                             f"{entries[c.key].title} — FROM: {c.source}\nID: {c.key}\nWHY: {c.reason}\n"
+                             f"DIFFERS: {c.differences}\n\n{c.text.strip()}"
+                             for c in self.wholes if c.key in entries))
+        def entry_of(label: str) -> Optional[str]:
+            # A passage's label is its plan's id, sometimes with a note after it; ids hold spaces (a bank's name).
+            return next((key for key in entries if label == key or label.startswith(key + " ")), None)
+
+        if self.pieces:
+            parts.append("WORTH TAKING FROM SIMILAR PLANS (quoted):\n\n" + "\n\n".join(
+                f"=== {label} (FROM: {where_from(entries[entry_of(label)]) if entry_of(label) else '?'}) ===\n{lines}"
+                for label, lines in self.pieces))
+        named = {c.key for c in self.wholes} | {entry_of(label) for label, _lines in self.pieces}
+        rest = [entry for entry, _score in self.proposals if entry.id not in named]
+        if rest:
+            parts.append("ALSO CLOSE: " + "; ".join(f"{e.title} (ID: {e.id}, {where_from(e)})" for e in rest))
+        return "SIMILAR QUESTIONS:\n\n" + "\n\n".join(parts)
 
     def block(self) -> str:
         """For the system prompt's tail: what the last search found, "" before any."""

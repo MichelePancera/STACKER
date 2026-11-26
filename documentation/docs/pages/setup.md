@@ -26,7 +26,13 @@ Choose **Without AI for now**, **Anthropic (Claude)** or **xAI (Grok)**. With a 
 
 "You're set up.", then the map of the app (the same as **?** in the top bar), the way to your first question, and **What you set up**: your GitHub name, your banks, your AI key, the open bank, the STACK server that checks your questions, and the folder of your settings and logs.
 
-The **open bank** is a shared bank of STACK questions with their plans. The Planner looks in it, and in your own banks, for questions like the one you ask for, and the AI author can use its questions as examples. **Open bank** says "found" with its folder, or "not found" with what is missing and how to fix it: the bank is a copy of the repository `IDEMSInternational/STACKER-open-bank` on this computer, named by the setting `OPEN_BANK_DIR`. Without it, the assistants still work, from your own banks and from scratch.
+The **open bank** is a shared bank of STACK questions with their plans. The Planner looks in it, and in your own banks, for questions like the one you ask for, and the AI author can use its questions as examples. The app copies it to this computer by itself, from the repository `IDEMSInternational/STACKER-open-bank`, and updates it once a day; you can change where it copies it from in [Settings › Banks](settings.md#open-bank). **Open bank** says one of:
+
+- "Copying it to this computer…" or "Updating it…", while the app does it. It carries on by itself.
+- "found", with its folder and when it was last updated. If the last update didn't work, the reason is under it: the copy you have is still used.
+- "not found", with what is missing and how to fix it. While the repository is private, the usual reason is that git on this computer has no login for IDEMS's Forgejo: sign in once in a terminal, as the message says, or ask for access.
+
+Without it, the assistants still work, from your own banks and from scratch.
 
 ## Buttons
 
@@ -38,6 +44,8 @@ The **open bank** is a shared bank of STACK questions with their plans. The Plan
     - **Write it with the AI**: filled when you saved a key and chose a provider. It opens New question on the AI's road. Without AI, it isn't offered.
     - **Write it myself**: filled when you chose no AI. It opens New question on the hand road.
     - **Look around first**: opens your questions.
+    - **Try again**, beside an open bank not found: copies it again at once.
+    - **Update now**, beside an open bank found: updates it at once rather than wait for the day's update.
 
 !!! note "You decide"
     Whether to use the AI assistants at all. Without a key you write, check and add questions by hand; you can add a key later in [Settings › AI keys](settings.md#ai-keys).

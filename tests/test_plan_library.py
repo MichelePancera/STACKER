@@ -5,6 +5,7 @@ library and a fake bank in tmp_path; no model, no engine.
 """
 
 import os
+from dataclasses import replace
 
 import pytest
 
@@ -100,6 +101,15 @@ def test_the_plan_reader_may_not_change_code_s_fields_or_copy_the_question(tmp_p
         apply_words(entry, "GOAL | Let f(x): the slope at x, the tangent's intercept")
     with pytest.raises(ReplyError, match="what counts as right is code's"):
         apply_words(entry, "PART 1 ACCEPT | factored form")
+
+
+def test_an_open_bank_question_s_words_are_never_copied_either(tmp_path):
+    # The open bank's own questions (kind "open", tools/build_open_bank.py) are not the person's: as STACK's.
+    entry = replace(_entry(tmp_path), id="open:Contributed/tangent", kind="open")
+    with pytest.raises(ReplyError, match="copies the question's words"):
+        apply_words(entry, "GOAL | Let f(x): the slope at x, the tangent's intercept")
+    assert apply_words(replace(entry, kind="bank"), "GOAL | Let f(x): the slope at x, the tangent's intercept").words, \
+        "the person's own question may be quoted"
 
 
 def test_copied_run_finds_eight_shared_words_and_ignores_fewer():

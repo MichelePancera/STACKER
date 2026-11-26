@@ -7,5 +7,5 @@
     {"from": "docs_reader", "to": "author", "what": "the lines quoted for the question, a failure or its question"}
   ],
   "build": {"block": "author"},
-  "tools": ["tidy_maxima", "tidy_castext", "docs_reader", "examples_reader"]
+  "tools": ["tidy_maxima", "tidy_castext", "docs_reader", "examples_reader", "whole_examples"]
 }

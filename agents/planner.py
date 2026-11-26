@@ -53,7 +53,8 @@ from agents.rules import REMEMBER_RULE, execute_rule_tool, remember_rule_tool, w
 from agents.session import current_session
 from agents.own_tests import REFUSAL as OWN_TESTS_REFUSAL
 from agents.review_checks import REVIEW_CHECK_TOOL_NAMES, REVIEW_CHECK_TOOLS, run_review_check
-from agents.similar_questions import SIMILAR_QUESTIONS, SIMILAR_QUESTIONS_TOOL, not_built_text
+from agents.similar_questions import (SIMILAR_QUESTIONS, SIMILAR_QUESTIONS_TOOL, START_FROM, START_FROM_TOOL,
+                                      not_built_text)
 
 
 # The Planner's system prompt is in definitions/agents/planner/, in parts (moved out
@@ -632,8 +633,12 @@ PLANNING_SIGNAL_TOOLS = [
                     ),
                 },
                 "agent_settings_change": _AGENT_SETTINGS_CHANGE_PROPERTY,
+                # 2026-11-26: the draft locked as it was saved, not retyped, so code knows a plan the
+                # person took from a similar question is unchanged (agents/planned_authoring.py).
+                "as_saved": {"type": "boolean", "description": (
+                    "True to lock the draft you saved last exactly as saved, when the user approved it "
+                    "unchanged; then omit `plan`.")},
             },
-            "required": ["plan"],
         },
     },
     # Not a signal that ENDS anything (issue #6 part B, 2026-10-13): it saves
@@ -783,7 +788,7 @@ PLANNER_TOOLS = (
      edit_instructions_tool(), show_page_tool(), READ_APP_DOCS_TOOL, REPORT_PROBLEM_TOOL]
     # Similar questions from the plan library (agents/similar_questions.py, 2026-11-05): run by the planning
     # conversation, which holds what was found; a review refuses it.
-    + [SIMILAR_QUESTIONS_TOOL]
+    + [SIMILAR_QUESTIONS_TOOL, START_FROM_TOOL]
     + PLANNING_SIGNAL_TOOLS + REVIEW_SIGNAL_TOOLS
     # try_answer and show_question (agents/review_checks.py, 2026-10-20 evening): offered in
     # every phase like the rest, so the list never varies; only a review runs them.
@@ -803,7 +808,8 @@ def _planner_executor(bank_root: Optional[str], signal_executor: Optional[Callab
     base_executor = _tool_executor(bank_root)
 
     def executor(tool_name: str, tool_input: dict) -> str:
-        if tool_name in _SIGNAL_TOOL_NAMES or tool_name in REVIEW_CHECK_TOOL_NAMES or tool_name == SIMILAR_QUESTIONS:
+        if tool_name in _SIGNAL_TOOL_NAMES or tool_name in REVIEW_CHECK_TOOL_NAMES or tool_name in (SIMILAR_QUESTIONS,
+                                                                                                    START_FROM):
             if signal_executor is None:
                 return f"Error: {tool_name} isn't part of this task — just answer with the text asked for."
             return signal_executor(tool_name, tool_input)
@@ -828,6 +834,8 @@ def build_planning_signal_executor(
     save_draft: Optional[Callable[[str], None]] = None,
     before_lock: Optional[Callable[[], None]] = None,
     similar=None,
+    start_from: Optional[Callable] = None,
+    saved_plan: Optional[Callable[[], str]] = None,
 ) -> tuple:
     """
     The planning conversation's signal tools: (executor, outcome). Same
@@ -850,12 +858,29 @@ def build_planning_signal_executor(
 
     `similar` (agents/similar_questions.py's SimilarQuestions) runs similar_questions and searches again
     with the first saved draft; without one, the tool says there is nothing to show.
+
+    `start_from(entry, plan)` (2026-11-26) is start_from's effect: the plan saved as the first draft, the
+    entry kept on the branch as where it came from, its question shown (agents/planning_session.py).
+    `saved_plan()` is the draft saved last, for finalize_plan's as_saved.
     """
     outcome = PlannerTurnOutcome()
 
     def _execute(tool_name: str, tool_input: dict) -> str:
         if tool_name == SIMILAR_QUESTIONS:
             return similar.search(str(tool_input.get("words", "") or "")) if similar is not None else not_built_text()
+        if tool_name == START_FROM:
+            if similar is None or start_from is None:
+                return "Error: there is nothing to start from here; plan without it."
+            try:
+                entry, plan = similar.start(tool_input.get("id", ""))
+                start_from(entry, plan)
+            except PlanChangedMeanwhile as error:
+                return f"Not saved. {error}"
+            except (ValueError, RuntimeError, OSError) as error:
+                return f"Error: {error}"
+            from agents.similar_questions import where_from
+            return (f"Saved as your first draft, from {where_from(entry)}; its question is shown to the user. "
+                    f"Tell them where it comes from, and what differs from what they asked.")
         if tool_name == "save_plan_draft":
             plan = str(tool_input.get("plan", "") or "").strip()
             if not plan:
@@ -881,6 +906,10 @@ def build_planning_signal_executor(
             return "Saved. The user can now edit it."
         if tool_name == "finalize_plan":
             plan = str(tool_input.get("plan", "") or "").strip()
+            if tool_input.get("as_saved") is True and not plan:
+                plan = (saved_plan() if saved_plan is not None else "").strip()
+                if not plan:
+                    return "Error: no draft is saved yet: pass the complete plan as `plan`."
             if not plan:
                 return "Error: finalize_plan needs the complete plan text as its `plan` argument."
             if before_lock is not None:
@@ -956,7 +985,7 @@ def build_review_signal_executor(
     }
 
     def _execute(tool_name: str, tool_input: dict) -> str:
-        if tool_name == SIMILAR_QUESTIONS:
+        if tool_name in (SIMILAR_QUESTIONS, START_FROM):
             return f"Error: {tool_name} is for planning a question; this is the review of a build result."
         if tool_name == "save_plan_draft":
             # Same fixed tool list in every phase (see PLANNER_TOOLS). In a

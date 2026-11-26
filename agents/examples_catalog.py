@@ -105,6 +105,10 @@ class Example:
     fingerprint: list = field(default_factory=list)   # the Maxima it computes (examples_search.fingerprint)
     qtests: int = 0                # how many question tests it comes with
     seeds: int = 0                 # how many fixed (deployed) variants
+    # Added 2026-11-26: Santiago's golden questions (agents/golden.py; not golden_steps), marked by a
+    # `<name>_golden.md` in the open bank's folder, whose text is `golden_why`. Older catalogs: these defaults.
+    golden: bool = False
+    golden_why: str = ""
 
 
 def tags_of(fields_text: str) -> list:

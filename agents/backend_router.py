@@ -27,6 +27,8 @@ agent run on any provider's model. Agents still see only the neutral
 AgentBackend interface — they never learn a router exists.
 """
 
+import contextlib
+import contextvars
 import time
 from typing import Callable, Optional
 
@@ -247,6 +249,23 @@ def _report_cost(agent: str, model: str, cost_usd: Optional[float], duration_sec
     emit_run_event(COST, agent=agent, model=model, cost_usd=cost_usd, seconds=round(duration_seconds, 2))
 
 
+# Stand-in backends by agent name, for a run that must call no model (the stand-in server's scripted sitting,
+# webapp/server/scripted_sitting.py). An agent built deep inside the pipeline by name, as the docs finder and
+# readers are, gets its stand-in instead of a real client: since 2026-11-26 ours really calls them in the app.
+_STAND_INS = contextvars.ContextVar("stand_in_backends", default=None)
+
+
+@contextlib.contextmanager
+def stand_in_backends(backends: dict):
+    """While inside, build_backend(agent_name=X) returns backends[X] for each X given (in this thread's context
+    and the threads that copy it)."""
+    token = _STAND_INS.set({**(_STAND_INS.get() or {}), **backends})
+    try:
+        yield
+    finally:
+        _STAND_INS.reset(token)
+
+
 def build_backend(
     agent_name: Optional[str] = None,
     model: Optional[str] = None,
@@ -257,6 +276,10 @@ def build_backend(
     The one call every entry point uses to build an agent's backend. Returns a
     RoutingBackend so the agent can run on any provider's model and switch
     between them live. Signature mirrors the concrete backends' constructors so
-    it's a direct replacement for AnthropicBackend(agent_name=...).
+    it's a direct replacement for AnthropicBackend(agent_name=...). Inside
+    stand_in_backends, a named agent's stand-in instead.
     """
+    stand_ins = _STAND_INS.get()
+    if stand_ins and agent_name in stand_ins:
+        return stand_ins[agent_name]
     return RoutingBackend(agent_name=agent_name, model=model, effort=effort, api_key=api_key)

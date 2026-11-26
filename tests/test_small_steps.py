@@ -604,8 +604,10 @@ def test_code_tools_belong_to_no_pipeline_and_a_pipeline_turns_on_those_its_bloc
         ("the docente on by default, with its examples (Michele, 2026-11-04), EVAL for the Maxima author, the variants "
          "chosen and the mistakes recomputed (2026-11-05); the nearest question off until measured")
     assert found["small_steps"].setting("format_retries") == 2 and found["small_steps"].setting("core_candidates") == 3
-    assert found["standard"].tools == ("tidy_maxima", "tidy_castext", "docs_reader", "examples_reader"), \
-        "ours too: the tidies since 2026-11-03, the desk since the measure of 2026-11-04 (20 of 20 against 17)"
+    assert found["standard"].tools == ("tidy_maxima", "tidy_castext", "docs_reader", "examples_reader", "whole_examples"), \
+        ("ours too: the tidies since 2026-11-03, the desk since the measure of 2026-11-04 (20 of 20 against 17), "
+         "and a question proposed whole since the open bank (2026-11-26; off in Small steps, whose steps can't "
+         "start from a whole question)")
     agents = ["concierge", "planner", "maxima", "writer", "solver", "diagnostician", "retriever", "author"]
     for name, data, problem in (
         ("unknown_tool", {"title": "x", "agents": agents, "tools": ["magic"], "build": {"block": "small_steps"}},

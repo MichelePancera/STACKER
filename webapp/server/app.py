@@ -1755,6 +1755,11 @@ def create_app(
 
     app.mount("/help", _Help(directory=HELP_DIR, html=True, check_dir=False), name="help")
 
+    # The open bank (agents/open_bank.py): copied, or updated if a day old, in the background as the server
+    # starts, so it is there by the first plan. Nothing waits for it.
+    from agents import open_bank
+    open_bank.refresh_in_background()
+
     return app
 
 
