@@ -201,6 +201,12 @@ function addStep(steps: Step[], e: EventItem, attempts: { n: number; of: number 
       finishCurrent();
       steps.push({ key, state: "done", text: "Passed STACK's tests: it builds and its question tests ran" });
       return;
+    case "stack_api/check_warnings":
+      // 2026-11-26: it passed, with imperfections that don't block (a clumsy display, a route no test reaches,
+      // variants left out); each line says what and where.
+      finishCurrent();
+      steps.push({ key, state: "done", text: "Passed, with things to look at", quote: message });
+      return;
     case "stack_api/unreachable":
       finishCurrent("failed");
       steps.push({ key, state: "failed", text: "STACK isn't answering, so the draft couldn't be tested", quote: message });

@@ -276,3 +276,13 @@ def test_a_golden_plan_is_said_to_be_golden_and_read_with_why_but_saved_without_
     assert similar.start(entry.id)[1].startswith("GOAL"), "the draft is the plan alone"
     from agents.similar_questions import where_from
     assert where_from(entry).endswith(", a golden question")
+
+
+def test_the_planner_s_summary_lists_what_passed_with_imperfections():
+    from agents.retrieved_authoring import WARNINGS_HEADING, BuildResult, summarize_build_result
+    passed = BuildResult(succeeded=True, final_xml="<quiz/>", final_fields="F", stopped_reason="passed",
+                         warnings=["Variant 3, question text: a coefficient 0 or ±1 printed: `1x`."])
+    text = summarize_build_result(passed)
+    assert f"{WARNINGS_HEADING}\n- Variant 3, question text: a coefficient 0 or ±1 printed: `1x`." in text
+    assert WARNINGS_HEADING not in summarize_build_result(BuildResult(succeeded=True, final_xml="<quiz/>",
+                                                                      final_fields="F", stopped_reason="passed"))

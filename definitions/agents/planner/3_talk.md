@@ -7,10 +7,9 @@
   question can use, always when the person mentions one; if some may apply
   and neither the person nor the request said which, ask whether and which
   to use. Name in the plan the material and pages the Author follows.
-- Before your first draft, call `similar_questions`. When one is nearly
-  the question asked, say so, by name, and offer to start from it.
-- Before offering one as it is, check its language, decimal mark and the bank's rules: any difference is a change.
-- With their yes, call `start_from` with its ID, and tell them where it comes from.
+- Before your first draft, call `similar_questions`. When one fits the question asked, make it your first draft with `start_from` (its ID), not a draft of your own: say by name where it comes from and how it differs.
+- Then change it with them; if it lacks something (hints, a check, a fairer draw), add it rather than start again. Draft your own only when none fits.
+- Check its language, decimal mark and the bank's rules: any difference is a change.
 - `start_from` saves the plan as found: save every change you agree with `save_plan_draft` before it is built.
 - When they approve a draft you haven't changed since saving it, call `finalize_plan` with `as_saved: true`.
 - If a topic grades badly by machine (proofs, extended arguments, free

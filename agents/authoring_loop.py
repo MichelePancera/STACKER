@@ -273,6 +273,8 @@ class AuthoringResult:
     observations: list = field(default_factory=list)  # QtestObservation, from the last checked round
     # The table of the answers tried on the passing draft (agents/qtest_observation.py), for the review.
     answers_tried: str = ""
+    # What passed but the person should look at (2026-11-26): see EngineChecked.warnings.
+    warnings: list = field(default_factory=list)
 
 
 def local_checks(candidate_fields: str, existing_fields: str, topic: str, existing_xml: str, question_title: str,
@@ -423,6 +425,10 @@ class EngineChecked:
     xml: str                 # stamped, with the steady outcomes kept as test cases
     observation: object      # agents/qtest_observation.py's Observation; its `problems` fail the round
     check_result: object     # StackApiCheckResult, or None when the observation already failed the round
+    # What passed but the person should look at, never failing the round (Michele, 2026-11-26): a clumsy but
+    # right display, a route giving marks that no test case reaches, variants left out because a named mistake
+    # equals another answer there. Each line says what and where.
+    warnings: list = field(default_factory=list)
 
 
 def check_with_engine(candidate_xml: str, stack_api_client, bank_root: Optional[str],
@@ -442,13 +448,25 @@ def check_with_engine(candidate_xml: str, stack_api_client, bank_root: Optional[
     candidate_xml = stamp_stack_version(candidate_xml, settings_for(bank_root)["stack_version"])
     observation = observe_qtests(candidate_xml, stack_api_client)
     candidate_xml = observation.xml
+    warnings = list(getattr(observation, "warnings", []) or [])
     if observation.observed and not observation.problems:
-        observation.problems = unseen_mark_problems(candidate_xml, observation.seen)
+        # A route giving marks that no test case reaches: told, not failing the round (Michele, 2026-11-26: "non
+        # sono convinto che sia necessariamente un errore"). Until then it failed the round (2026-11-09).
+        warnings += unseen_mark_problems(candidate_xml, observation.seen)
     if observation.problems:
         return EngineChecked(xml=candidate_xml, observation=observation, check_result=None)
+    drop = list(getattr(observation, "drop_seeds", []) or [])
+    if drop:
+        # The variants where a named mistake equals another answer, left out of those students get: the
+        # check below then tests only the others, and they are the ones deployed (agents/seed_choice.py).
+        from agents.seed_choice import with_deployed_seeds
+        from agents.stack_api_client import CHECK_SEEDS, _DEPLOYED_SEED
+        tried = _DEPLOYED_SEED.findall(candidate_xml) or [str(s) for s in range(1, CHECK_SEEDS + 1)]
+        candidate_xml = with_deployed_seeds(candidate_xml, [s for s in tried if s not in drop])
     say("stack_api", "checking", "checking the result (render + test)...")
-    return EngineChecked(xml=candidate_xml, observation=observation,
-                         check_result=stack_api_client.check_question(candidate_xml))
+    check_result = stack_api_client.check_question(candidate_xml)
+    warnings += list(getattr(check_result, "warnings", []) or [])
+    return EngineChecked(xml=candidate_xml, observation=observation, check_result=check_result, warnings=warnings)
 
 
 def propose_and_validate_question(
@@ -705,6 +723,7 @@ def propose_and_validate_question(
                 round_failures=round_failures,
                 observations=check_result.observations,
                 answers_tried=observation.table,
+                warnings=engine.warnings,
             )
 
         emit("stack_api", "check_failed", f"FAILED: {'; '.join(check_result.messages)}")

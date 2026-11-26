@@ -39,7 +39,15 @@ Before its first draft, the Planner looks for similar questions, in the open ban
 
 The AI author writes the question in STACK from the plan, and STACK checks every attempt. When STACK finds a problem, the build card shows the first lines of what it said; **Show all** shows the rest. While it works, the chat's box sends a note instead of a message. Choose **AI author** (it reads the note at its next step, without stopping) or **Planner** (it reads it with the review), then **Send note**.
 
-To make the question's tests, the build tries answers along the routes of the marking: the model answer in several forms and the mistakes the marking tests for. Those that get the same mark on every variant it tries become [question tests](../glossary.md#question-tests), and the Planner is told which routes no test reaches. When a build passes, the variants it was checked on (up to ten, each with its own [question note](../glossary.md#question-note)) become the question's [deployed variants](../glossary.md#deployed-variants), so students only get variants that were tested. A question that already has deployed variants, one exported from Moodle say, keeps its own, and every check runs its question tests on each of them. After a build that passes, the Tricky student and the Typical student try the draft blind, as students would, for about a minute each. The Tricky student looks for answers it marks wrongly. The Typical student makes the usual mistakes and judges the feedback.
+To make the question's tests, the build tries answers along the routes of the marking: the model answer in several forms and the mistakes the marking tests for. Those that get the same mark on every variant it tries become [question tests](../glossary.md#question-tests), and the Planner is told which routes no test reaches. Some imperfections don't stop a build that otherwise passes. The build card then says "Passed, with things to look at", and the Planner tells you what each is and where:
+
+- a number written clumsily but correctly, such as a coefficient 1 or 0 printed (`1x`) or a sign written twice (`x - -3`);
+- a way through the marking that gives marks but that no question test reaches;
+- variants left out because a mistake the marking tests for gives the same answer as another one there. At most one in five can be left out this way; more, and the build asks for the random draws to be fixed.
+
+Ask in the chat to fix any of them. A text the student would see broken (a value that never printed, Maxima or LaTeX left as typed) still stops the build.
+
+When a build passes, the variants it was checked on (up to ten, each with its own [question note](../glossary.md#question-note)) become the question's [deployed variants](../glossary.md#deployed-variants), so students only get variants that were tested. A question that already has deployed variants, one exported from Moodle say, keeps its own, and every check runs its question tests on each of them. After a build that passes, the Tricky student and the Typical student try the draft blind, as students would, for about a minute each. The Tricky student looks for answers it marks wrongly. The Typical student makes the usual mistakes and judges the feedback.
 
 ## The review
 

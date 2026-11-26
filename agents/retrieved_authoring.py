@@ -158,6 +158,14 @@ class BuildResult:
     # Other answers graded by the engine, and the routes nothing reaches
     # (agents/answer_probes.py, 2026-10-20 evening): "" when not run.
     probes: str = ""
+    # What passed but the person should look at (2026-11-26; agents/authoring_loop.py's EngineChecked.warnings):
+    # a clumsy display, a route with marks no test case reaches, variants left out. Each line says what and where.
+    warnings: list = field(default_factory=list)
+
+
+# Above the warnings in the Planner's summary (agent-facing wording: DRAFT for Michele, 2026-11-26).
+WARNINGS_HEADING = ("PASSED, WITH THINGS TO LOOK AT (they don't block the build; tell the person what each is "
+                    "and where, and fix the ones they want fixed):")
 
 
 def summarize_build_result(build_result: BuildResult, plan: str = "", notes: str = "", students: str = "") -> str:
@@ -284,6 +292,9 @@ def summarize_build_result(build_result: BuildResult, plan: str = "", notes: str
 
     if build_result.deviations:
         lines.append(f"\nDeviations the Author reported from the plan:\n{build_result.deviations}")
+
+    if build_result.succeeded and build_result.warnings:
+        lines.append(f"\n{WARNINGS_HEADING}\n" + "\n".join(f"- {line}" for line in build_result.warnings))
 
     if students:
         lines.append(f"\n{students}")
@@ -451,6 +462,7 @@ def _check_as_is(stack_api_client: StackApiClient, plan: str, xml: str, bank_roo
     if not check.passed:
         return None, "\n".join(check.messages), engine.xml
     emit("stack_api", "check_passed", f"PASSED: {'; '.join(check.messages)}")
+    tell_warnings(engine.warnings)
     final = deploy_checked_seeds(engine.xml, stack_api_client)
     unreached = unreached_routes(final, set())
     probes = (engine.observation.table or "") + (
@@ -458,8 +470,15 @@ def _check_as_is(stack_api_client: StackApiClient, plan: str, xml: str, bank_roo
     return BuildResult(
         succeeded=True, final_xml=final, final_fields=render_fields_view(parse_question_xml(final)),
         stopped_reason="passed", rounds_used=0, observations=check.observations, probes=probes,
-        deviations=f"Built as it is, from {where}: no Author call.",
+        deviations=f"Built as it is, from {where}: no Author call.", warnings=list(engine.warnings),
     ), "", final
+
+
+def tell_warnings(warnings: list) -> None:
+    """What passed but should be looked at, as a record the build card shows (webapp/web/src/chat/transcript.ts)."""
+    if warnings:
+        emit("stack_api", "check_warnings", "Passed, with things to look at:\n" + "\n".join(warnings),
+             warnings=list(warnings))
 
 
 def build_question(
@@ -668,6 +687,8 @@ def build_question(
     if not result.succeeded:
         emit("pipeline", "stopped",
              f"Author could not produce a draft that passes the STACK API ({stopped_reason}) — stopping.")
+    else:
+        tell_warnings(getattr(result, "warnings", []) or [])
 
     # Only for a draft that passed: the review's facts about other answers.
     # Since 2026-10-21 the build tries them itself, on every variant, and
@@ -692,6 +713,7 @@ def build_question(
         deviations=result.deviations,
         round_failures=result.round_failures,
         observations=result.observations,
+        warnings=list(getattr(result, "warnings", []) or []),
         # Nothing to reuse from a desk: it answers each round's own failure.
         planning_selection=(PlanningSelection(plan=plan, suggested=list(planner_suggested), result=initial)
                             if desk is None else None),

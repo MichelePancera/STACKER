@@ -192,6 +192,18 @@ def display_problems(xml: str, client, seeds: list, first_render: dict = None, f
             for problem in text_problems(html):
                 kind = problem.split(":")[0]
                 found.setdefault((label, kind), f"Variant {seed}, {label}: {problem}.")
+    return _lines(found)
+
+
+# Problems where the maths is right and only its writing is clumsy (Michele, 2026-11-26: "non penso che dovrebbe
+# bloccare la build, dovrebbe risultare come passata, ma con un messaggio allo user"): told, never blocking. The
+# others show the student a broken text (a value never printed, Maxima or Markdown as typed, lost LaTeX, an open
+# delimiter, a box not on the page) and still fail the round.
+COSMETIC_KINDS = ("a sign written twice", "a bare negative factor", "a coefficient 0 or ±1 printed")
+
+
+def _lines(found: dict) -> list:
+    """The problems' lines, then each kind's advice once."""
     if not found:
         return []
     advice = []
@@ -203,3 +215,16 @@ def display_problems(xml: str, client, seeds: list, first_render: dict = None, f
     if any(kind.startswith("a maths delimiter") for _field, kind in found) and _SIGNS not in advice:
         advice.append(_SIGNS)   # as before 2026-11-03: the delimiter problem came with the signs' advice
     return list(found.values()) + advice
+
+
+def split_display_problems(lines: list) -> tuple:
+    """(what blocks, what is only told) from display_problems' lines: a cosmetic kind (COSMETIC_KINDS) and the
+    advice that goes with cosmetic kinds alone are told; everything else blocks."""
+    def cosmetic(line: str) -> bool:
+        return any(f": {kind}:" in line for kind in COSMETIC_KINDS)
+    problems = [line for line in lines if line.startswith(("Variant ", "The source:"))]
+    advice = [line for line in lines if line not in problems]
+    blocking = [line for line in problems if not cosmetic(line)]
+    told = [line for line in problems if cosmetic(line)]
+    # With a blocking line the round fails anyway: the cosmetic ones and the advice go with it, to fix together.
+    return (blocking + told + advice, []) if blocking else ([], told + advice)

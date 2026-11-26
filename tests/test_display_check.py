@@ -155,3 +155,15 @@ def test_a_line_break_straight_before_a_value_is_flagged_from_the_source():
     xml = r"<questiontext><text>\(\begin{pmatrix}{@a@}\\{@b@}\end{pmatrix}\)</text></questiontext>"
     assert any("a line break straight before a value" in line for line in display_problems(xml, NoRender(), ["1"]))
     assert display_problems(xml.replace(r"\\{@b", r"\\ {@b"), NoRender(), ["1"]) == []
+
+
+def test_a_clumsy_but_right_display_is_told_and_a_broken_one_still_blocks():
+    """2026-11-26 (Michele: it "dovrebbe risultare come passata, ma con un messaggio allo user"): a coefficient
+    1 printed or `x - -3` is a warning; a value that never printed still fails the round, the clumsy line with it."""
+    from agents.display_check import split_display_problems
+    clumsy = "Variant 3, question text: a coefficient 0 or ±1 printed: `1x^2`."
+    broken = "Variant 2, question text: a value that never printed: `{@a@}`."
+    advice = "Write the calculation inside the braces."
+    assert split_display_problems([clumsy, advice]) == ([], [clumsy, advice])
+    assert split_display_problems([broken, clumsy, advice]) == ([broken, clumsy, advice], [])
+    assert split_display_problems([]) == ([], [])

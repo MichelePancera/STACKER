@@ -49,7 +49,7 @@ from dotenv import load_dotenv
 import requests
 
 from agents.moodle_import_defaults import explicit_specificfeedback
-from agents.display_check import display_problems
+from agents.display_check import display_problems, split_display_problems
 from agents.syntax_hint_check import hint_problems, hinted_inputs, latex_hint_problems, xml_submitting_hints
 
 
@@ -541,6 +541,8 @@ class StackApiCheckResult:
     test_response: Optional[dict] = None
     connection_error: Optional[str] = None
     observations: list = field(default_factory=list)  # QtestObservation, in response order
+    # What passed but the person should look at (2026-11-26): cosmetic display problems (agents/display_check.py).
+    warnings: list = field(default_factory=list)
 
 
 class StackApiClient:
@@ -945,10 +947,13 @@ class StackApiClient:
         # WHAT THE STUDENT READS, ON EVERY VARIANT (2026-10-22): `x - -3` or a
         # stray `\)` on the variants where a variable is negative. The renders
         # are local and four at a time; the one above is reused.
+        warnings = []
         if not any_blocking:
             problems = display_problems(xml, self, _DEPLOYED_SEED.findall(xml) or ["1"],
                                         render_data if rendered_seed else None, rendered_seed,
                                         feedback=branch_feedback(test_data, xml))
+            # A clumsy-but-right display (a coefficient 1 printed, `x - -3`) is told, not blocking (2026-11-26).
+            problems, warnings = split_display_problems(problems)
             if problems:
                 any_blocking = True
                 messages.extend(problems)
@@ -968,6 +973,7 @@ class StackApiClient:
             render_response=render_data,
             test_response=test_data,
             observations=observations,
+            warnings=warnings,
         )
 
 

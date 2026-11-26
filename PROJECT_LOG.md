@@ -22,6 +22,34 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-26 (evening) — The open bank measured, and three checks that now warn instead of blocking
+
+**Why.** Michele: test the pipeline "if it works as intended, but also if there are any improvements either in time consumed or in quality, or token usage", cheaply (Haiku first; Sonnet stays the app's default for the Planner and the author, and is the person's choice anyway).
+
+**How it ran** (`tools/planner_bench.py --arm before|tools|now`, ours end to end with a simulated teacher, build, students and the Planner's first review turn; every agent on Haiku 5.5). Nine questions (`tools/planner_bench/open_bank_cases.json`): three open-bank questions the teacher wants as they are, three with a change, and B68, B72, B75 (held out) with their own question hidden; then those three with it visible (Michele: "Don't we want to make sure that we try at least a few questions that are similar or equal to what we already have in the question bank?"). *Arms:* before = ours as the app ran until today (no code tools, the bug; no similar questions, no library here); tools = its tools, nothing of the open bank; now = everything.
+
+| | before | tools | now (after the O6 fix) |
+|---|---|---|---|
+| built, passing STACK's checks | 8 of 9 | 7 of 9 | 7 of 9 |
+| fidelity of the built question | 0.88 | 0.91 | 0.93 |
+| cost a question | $0.058 | $0.038 | $0.044 |
+| tokens a question | 387k | 251k | 251k |
+| time a question | 167 s | 183 s | 189 s |
+
+*What it shows:* the tools fix is the clear gain (a third fewer tokens and dollars, quality about the same: the desk quotes lines where the Retriever pasted sheets). The readers proposed the wanted question whole in 6 of 6 open-bank cases. Built "as is" (twice, first run): a 4 s build, $0.017 a question. Own question visible (B68, B72, B75): all three started from it, B72 and B75 built in one round at fidelity 1.0 (two or three rounds hidden). The failures differ between runs (O3 in every arm: Haiku can't satisfy the coefficient check; one other in each, a different one each time): within the noise of nine questions. Cost of the whole test: $2.02.
+
+*What it found:*
+- *A Planner said a change it never saved* (O6: "cosine becomes sine" after start_from, then locked as saved: the cosine question was built as it is). start_from's reply and the Planner's prompt now say the draft is as found and a change counts once saved (`2cf8e0e`); rerun: sine.
+- *The Planner seldom takes the bank's offer*: start_from in 2 of the 6 cases where the wanted question was proposed. It drafted its own and offered the bank's "if you prefer" (the teacher answers the draft in front of it), or judged the bank's worse (no hints for two mistakes; a draw that didn't force the shared factor) and wrote anew instead of starting from it and adding. Its prompt now says: when one fits, make it the first draft with start_from, then change it with the person, adding what it lacks; draft its own only when none fits (Michele: "riscrivi la riga, fallo pure tu"). To measure on the Sonnet run.
+- *The bench's with-own mode handed over no question* for a case that lives only in a commit (B72, B75): it now gives the commit's.
+
+**Three checks that warn instead of blocking** (Michele, on why builds fail: "non penso che dovrebbe bloccare la build, dovrebbe risultare come passata, ma con un messaggio allo user che dice c'è questa imperfezione. E indica dove trovarla"). Each was a failed round; now the build passes and the warning says what and where (the build card's "Passed, with things to look at", and the Planner's summary, which tells the person):
+1. *A clumsy but right display*: a coefficient 0 or ±1 printed, a sign twice, a bare negative factor (`display_check.COSMETIC_KINDS`). A text the student sees broken (a value never printed, Maxima, Markdown or LaTeX as typed, a delimiter left open, a box not on the page) still blocks. *Other option considered:* every display problem a warning (a broken text is a bug, priority 1).
+2. *A route with marks no test case reaches* (`unseen_mark_problems`, a failed round since 2026-11-09): "non sono convinto che sia necessariamente un errore", and a draw-dependent route can't always have one fixed case. Michele: per-variant test cases were meant to solve part of it, and aren't built.
+3. *A named mistake equal to another named answer on some variants*: those variants are left out of the deployed seeds, at most a fifth of those tried (`DROPPABLE_SHARE`), and the warning names them; more, and the round fails asking for the draw to be restricted, as before.
+
+*What it means:* a build passing no longer means none of the three; the review sees them. The two follow-through bugs of 2026-11-09 hid on an unreached route: that safeguard is now the person's and the Planner's reading of the warning.
+
 ## 2026-11-26 — The open bank: questions and plans every STACKER starts from, and gives back to
 
 **Why.** Asked how much of ours uses the bank of questions Small steps uses, the answer was: one place, the Planner's `similar_questions` (3 plans from the plan library), and in the main folder not even that. The plan library (`reference/plans/plan_library.json`) and the golden examples (`reference/examples/golden_steps.json`) are built locally and gitignored, and were only in the old worktrees `stack-agents-small-planner` and `stack-agents-small-steps`; where they're missing the tool says "not built" and the Planner carries on, so nobody saw it. Michele: "We need to have that in our pipeline", in "a separate repo that is a bank with all of the questions and the descriptions curated ... that every instance of Stacker points to ... so that both the planner and the author get things from there"; and people contribute to it when nothing matched or a question could be improved, "a point of collaboration for the STACK community".

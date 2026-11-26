@@ -3,6 +3,7 @@ agents/qtest_observation.py (2026-10-21): test cases written from what the
 engine does. The engine is a stand-in that grades by the value typed.
 """
 
+import json
 import re
 
 from agents.author_fields import FIELDS_FORMAT_EXAMPLE
@@ -598,3 +599,39 @@ def test_an_input_refusing_the_build_s_own_follow_through_answer_is_no_fault_of_
     observation = observe_qtests(_TWO_PARTS, _RefusesTheWrongEarlierAnswer())
     assert not [p for p in observation.problems if p.startswith("Follow-through")]
     assert "an input refuses the build's answer" in observation.table
+
+
+class _TenVariants(_TwoPartsEngine):
+    """_TwoPartsEngine on variants 1..10, m1 ending on prt1-1-T (another named answer's node) on `coinciding`."""
+
+    def __init__(self, coinciding=("7",), **kwargs):
+        super().__init__(**kwargs)
+        self.coinciding = set(coinciding)
+
+    def test(self, xml):
+        reply, error = super().test(xml)
+        one = reply["results"]["1"]
+        results = {}
+        for seed in [str(s) for s in range(1, 11)]:
+            copied = json.loads(json.dumps(one))
+            if seed in self.coinciding:
+                for case in copied["outcomes"].values():
+                    if case["outcomes"]["prt1"]["answernote"] == "prt1-2-T":
+                        case["outcomes"]["prt1"] = {"score": 0.0, "penalty": 0, "answernote": "prt1-1-T"}
+            results[seed] = copied
+        return {"results": results, "isupgradeerror": False}, None
+
+
+def test_a_mistake_equal_to_another_answer_on_few_variants_leaves_them_out_and_says_so():
+    """2026-11-26 (Michele: "togliere la variante dalle estrazioni in automatico, se sono sufficientemente poche
+    varianti, e indicarlo"): on 1 of 10 variants, that variant is left out, the round passes, a warning says it."""
+    observation = observe_qtests(_TWO_PARTS, _TenVariants(("7",)))
+    assert not [p for p in observation.problems if "ans1 = m1" in p]
+    assert observation.drop_seeds == ["7"]
+    assert observation.warnings and "on variant 7" in observation.warnings[0] and "left out" in observation.warnings[0]
+
+
+def test_a_mistake_equal_to_another_answer_on_many_variants_still_fails_the_round():
+    observation = observe_qtests(_TWO_PARTS, _TenVariants(("3", "5", "7")))
+    assert [p for p in observation.problems if p.startswith("ans1 = m1, a mistake the tree names")]
+    assert observation.drop_seeds == []

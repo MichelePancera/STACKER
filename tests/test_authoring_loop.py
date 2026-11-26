@@ -743,3 +743,27 @@ def test_ours_code_tools_mend_a_new_questions_fields_and_leave_an_edit_alone():
         loop.tidy_fields = original
     assert seen and all(tools == () for tools in seen), "an edit keeps what nobody asked to change"
     assert tidy_fields is original
+
+
+def test_the_engine_check_tells_what_passed_with_imperfections_and_leaves_out_coinciding_variants(monkeypatch):
+    """2026-11-26: a route with marks no test reaches, a clumsy display and variants left out are warnings, never a
+    failed round; the variants left out are not deployed."""
+    from types import SimpleNamespace
+    import agents.authoring_loop as loop
+    from agents.qtest_observation import Observation
+    xml = '<quiz><question type="stack"><questionvariables><text>a: rand(5);</text></questionvariables></question></quiz>'
+    monkeypatch.setattr(loop, "observe_qtests", lambda x, c: Observation(
+        xml=x, observed=True, drop_seeds=["7"], warnings=["ans1 = m1 ... variant 7 ... left out"]))
+    monkeypatch.setattr(loop, "unseen_mark_problems", lambda x, seen: ["prt1: a route no test case reaches"])
+    monkeypatch.setattr(loop, "stamp_stack_version", lambda x, v: x)
+    checked = {}
+
+    def check_question(x):
+        checked["xml"] = x
+        return SimpleNamespace(passed=True, messages=["ok"], observations=[], connection_error="",
+                               warnings=["Variant 3, question text: a coefficient 0 or ±1 printed: `1x`."])
+    engine = loop.check_with_engine(xml, SimpleNamespace(check_question=check_question), None, say=lambda *a, **k: None)
+    assert engine.check_result.passed
+    assert engine.warnings == ["ans1 = m1 ... variant 7 ... left out", "prt1: a route no test case reaches",
+                               "Variant 3, question text: a coefficient 0 or ±1 printed: `1x`."]
+    assert "<deployedseed>7</deployedseed>" not in checked["xml"] and "<deployedseed>6</deployedseed>" in checked["xml"]

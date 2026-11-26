@@ -154,6 +154,17 @@ class Observation:
     # line of the table (its own node there, the right answer or another case elsewhere): seen working, so the
     # unseen-marks check doesn't ask for a fixed test case, which no draw-dependent route can have (B80).
     seen: set = field(default_factory=set)
+    # The variants left out because a named mistake equals another answer the tree names there (2026-11-26,
+    # Michele: "togliere la variante dalle estrazioni in automatico, se sono sufficientemente poche varianti, e
+    # indicarlo"): the build hands out the others (agents/authoring_loop.py's check_with_engine), and `warnings`
+    # says which and why.
+    drop_seeds: list = field(default_factory=list)
+    warnings: list = field(default_factory=list)
+
+
+# At most this share of the variants tried may be left out for a mistake that equals another answer there; more,
+# and the draw itself is wrong: the round fails, asking for it to be restricted, as before.
+DROPPABLE_SHARE = 0.2
 
 
 def _model_recipe(item) -> str:
@@ -461,6 +472,7 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
     from agents.stack_api_client import _as_dict
     seeds = _as_dict(reply.get("results", {}))
     lines, new_cases, kept, seen_entered, problems, seen_routes = [], [], [], set(), [], set()
+    drop, warnings = [], []   # the variants to leave out and why (DROPPABLE_SHARE)
     numeric = set()  # the inputs whose model answer is numbers only (set when the model answers are read)
     must_score = _prts_answered_by_model(model)
     parsons_inputs = {item.name for item in model.inputs if item.type.strip().lower() == "parsons"}
@@ -605,6 +617,19 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
                              "fine if those variants are another case of the question, else restrict the draw")
                 seen_routes.add(note)
                 continue
+            if wrong and own and len(set(drop) | {str(s) for s, _ in wrong}) <= int(len(ends) * DROPPABLE_SHARE):
+                # Few variants: left out of those students get, and said (2026-11-26).
+                where = "; ".join(sorted({ended or "no node" for _, ended in wrong}))
+                gone = [str(s) for s, _ in wrong]
+                drop += [s for s in gone if s not in drop]
+                warnings.append(f"{attempt.label}, a mistake the tree names, equals another answer the tree names on "
+                                f"variant{'s' if len(gone) > 1 else ''} {', '.join(gone)} (it ends on {where} there): "
+                                f"{'those variants are' if len(gone) > 1 else 'that variant is'} left out of the ones "
+                                "students get. Restrict the draw to keep them.")
+                lines.append(f"  {attempt.label}: {shown}: its own node except on variant(s) {', '.join(gone)}, "
+                             "left out")
+                seen_routes.add(note)
+                continue
             if wrong and own:
                 where = "; ".join(sorted({ended or "no node" for _, ended in wrong}))
                 problems.append(f"{attempt.label}, a mistake the tree names, ends on its own node ({note}) on "
@@ -659,4 +684,5 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
         table = (f"Answers tried, graded by STACK's engine on {len(seeds)} variant{'s' if len(seeds) != 1 else ''} "
                  "(each kept as a test case when its outcome is the same on every variant). A correct answer written another way should keep its marks unless the plan "
                  "asks for that form; each mistake the plan names should end where the plan says:\n" + "\n".join(lines))
-    return Observation(xml=observed_xml, table=table, observed=True, kept=kept, problems=problems, seen=seen_routes)
+    return Observation(xml=observed_xml, table=table, observed=True, kept=kept, problems=problems, seen=seen_routes,
+                       drop_seeds=drop, warnings=warnings)
