@@ -224,3 +224,11 @@ def test_the_review_reads_the_plan_in_the_session_history_as_in_the_app(monkeypa
     reviewed = bench.review_built(built, "", "claude-haiku-5-5", dry_run=True)
     assert "GOAL (non-negotiable): the nth term" in seen["tail"]
     assert reviewed["findings"] == [], "the students try only a draft that passed"
+
+
+def test_the_open_bank_test_s_three_arms_build_with_the_tools_of_each():
+    """2026-11-26: before (as the app ran, no code tools), tools (all but whole_examples), now (all)."""
+    from tools.planner_bench import arm_tools
+    assert arm_tools("before") == ()
+    assert "docs_reader" in arm_tools("tools") and "whole_examples" not in arm_tools("tools")
+    assert "whole_examples" in arm_tools("now")

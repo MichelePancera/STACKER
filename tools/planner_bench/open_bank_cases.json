@@ -1,0 +1,101 @@
+{
+ "about": "The open bank test of 2026-11-26 (tools/planner_bench.py --arm): kind 1, a teacher wants an open-bank question; kind 2, one with a change; kind 3, held-out bank questions, their own question left out of the search.",
+ "cases": [
+  {
+   "id": "O1",
+   "kind": "1 as is",
+   "bank": "Test bank",
+   "path": "open/derivative_of_tan_linear",
+   "open": "Calculus-Refresher/CR_Diff_06/CR-Diff-06-chain-2-d"
+  },
+  {
+   "id": "O2",
+   "kind": "1 as is",
+   "bank": "Test bank",
+   "path": "open/complex_roots_of_a_quadratic",
+   "open": "Topics/Complex-Numbers/Quadratic_1"
+  },
+  {
+   "id": "O3",
+   "kind": "1 as is",
+   "bank": "Test bank",
+   "path": "open/multiply_algebraic_fractions",
+   "open": "Algebra-Refresher/14-Algebraic-fractions-involving-factorising/AlgMap-14-10"
+  },
+  {
+   "id": "O4",
+   "kind": "2 changed",
+   "bank": "Test bank",
+   "path": "open/integral_of_exponential",
+   "open": "Topics/Calculus/Integration/Int_exp_1",
+   "change": "add a second part: the definite integral of the same function from 0 to 1."
+  },
+  {
+   "id": "O5",
+   "kind": "2 changed",
+   "bank": "Test bank",
+   "path": "open/binomial_series_of_a_root",
+   "open": "Topics/Series/Maclaurin-Series/Series_2",
+   "change": "ask for the first three non-zero terms instead of four."
+  },
+  {
+   "id": "O6",
+   "kind": "2 changed",
+   "bank": "Test bank",
+   "path": "open/fundamental_period",
+   "open": "Topics/Functions/Fundamental_Period_1",
+   "change": "use a sine instead of a cosine."
+  },
+  {
+   "id": "B68",
+   "bank": "Test bank",
+   "commit": "157cb55",
+   "path": "algebra/arithmetic_sequence_nth_term",
+   "final": "06328f8",
+   "set": "simple",
+   "inputs": [
+    "algebraic"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; algebraic",
+   "kind": "3 no match"
+  },
+  {
+   "id": "B72",
+   "bank": "Test bank",
+   "commit": "1fefb10",
+   "path": "test/free_fall_random_height_initial_velocity_high",
+   "final": "631b232",
+   "set": "simple",
+   "inputs": [
+    "numerical",
+    "numerical"
+   ],
+   "tests": [
+    "AlgEquiv",
+    "NumRelative"
+   ],
+   "covers": "AlgEquiv, NumRelative; numerical, numerical",
+   "kind": "3 no match"
+  },
+  {
+   "id": "B75",
+   "bank": "Test bank",
+   "commit": "f8e70be",
+   "path": "linear-algebra/matrix_mult_2x2",
+   "final": "a00a0e5",
+   "set": "simple",
+   "inputs": [
+    "matrix",
+    "matrix"
+   ],
+   "tests": [
+    "AlgEquiv"
+   ],
+   "covers": "AlgEquiv; matrix, matrix",
+   "kind": "3 no match"
+  }
+ ]
+}

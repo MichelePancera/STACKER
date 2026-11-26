@@ -76,7 +76,9 @@ def test_start_from_saves_the_plan_it_names_and_says_where_it_comes_from():
     execute, _outcome = build_planning_signal_executor(similar=similar, start_from=lambda e, p: started.append((e.id, p)))
     said = execute(START_FROM, {"id": "library:Calculus/power"})
     assert started and started[0][0] == "library:Calculus/power" and "GOAL" in started[0][1]
-    assert said.startswith("Saved as your first draft, from the open bank (Calculus/power.xml, CC BY-SA 4.0)")
+    assert said.startswith("Saved as your first draft, exactly as found, from the open bank (Calculus/power.xml, CC BY-SA 4.0)")
+    # The bench of 2026-11-26 (O6): a change agreed in words but never saved was built as the plan found.
+    assert "Any change you agree is in the plan only once you save it with save_plan_draft." in said
     refused = execute(START_FROM, {"id": "library:Nowhere"})
     assert refused.startswith("Error: No plan 'library:Nowhere' was shown.") and "library:Calculus/power" in refused
     assert START_FROM in {tool["name"] for tool in PLANNER_TOOLS}

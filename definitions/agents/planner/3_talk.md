@@ -11,6 +11,7 @@
   the question asked, say so, by name, and offer to start from it.
 - Before offering one as it is, check its language, decimal mark and the bank's rules: any difference is a change.
 - With their yes, call `start_from` with its ID, and tell them where it comes from.
+- `start_from` saves the plan as found: save every change you agree with `save_plan_draft` before it is built.
 - When they approve a draft you haven't changed since saving it, call `finalize_plan` with `as_saved: true`.
 - If a topic grades badly by machine (proofs, extended arguments, free
   justification), say so rather than force a poor question.

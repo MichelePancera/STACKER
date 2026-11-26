@@ -879,8 +879,11 @@ def build_planning_signal_executor(
             except (ValueError, RuntimeError, OSError) as error:
                 return f"Error: {error}"
             from agents.similar_questions import where_from
-            return (f"Saved as your first draft, from {where_from(entry)}; its question is shown to the user. "
-                    f"Tell them where it comes from, and what differs from what they asked.")
+            # The draft is the plan as found, nothing changed: the bench of 2026-11-26 (O6) saw a Planner say
+            # "cosine becomes sine", save nothing, lock as_saved, and the cosine question built as it was.
+            return (f"Saved as your first draft, exactly as found, from {where_from(entry)}; its question is shown "
+                    f"to the user. Tell them where it comes from, and what differs from what they asked. Any change "
+                    f"you agree is in the plan only once you save it with save_plan_draft.")
         if tool_name == "save_plan_draft":
             plan = str(tool_input.get("plan", "") or "").strip()
             if not plan:

@@ -86,7 +86,16 @@ def load_cases(path: str, wanted: str = "", set_name: str = "") -> list:
 
 
 def original_xml(case: dict, bank_root: str) -> str:
-    """The case's question as it was finally built (its `final` commit, else the last one to change it); "" if never."""
+    """The case's question as it was finally built (its `final` commit, else the last one to change it); "" if never.
+    A case with `open` wants a question of the open bank (2026-11-26): its file in the open bank's clone."""
+    if case.get("open"):
+        from agents.open_bank import open_bank_dir
+        leaf = case["open"].rstrip("/").rsplit("/", 1)[-1]
+        path = os.path.join(open_bank_dir(), "questions", *case["open"].split("/"), f"{leaf}.xml")
+        if not os.path.isfile(path):
+            return ""
+        with open(path, encoding="utf-8") as f:
+            return f.read()
     name = case["path"].rsplit("/", 1)[-1]
     xml_path = f"questions/{case['path']}/{name}.xml"
     final = case.get("final") or subprocess.run(
@@ -264,12 +273,19 @@ def talk_ours(case: dict, bank_root: str, teacher, original: str, model: str, dr
     """
     from agents.planner import build_planning_signal_executor, plan_turn
     backend = ScriptedOurs() if dry_run else _backend("planner", model, False, None)
-    saved = {"plan": "", "ready": False}
+    saved = {"plan": "", "ready": False, "origin": None}
 
     def save_draft(plan: str, ready: bool = False):
         saved["plan"], saved["ready"] = plan, saved["ready"] or ready
 
-    executor, outcome = build_planning_signal_executor(save_draft=save_draft, similar=similar)
+    def start_from(entry, plan: str):
+        # As the planning session's _start_from: the plan saved, where it came from kept (here in memory).
+        from agents.plan_origin import origin_from_entry
+        save_draft(plan)
+        saved["origin"] = origin_from_entry(entry, plan)
+
+    executor, outcome = build_planning_signal_executor(save_draft=save_draft, similar=similar, start_from=start_from,
+                                                       saved_plan=lambda: saved["plan"])
     history, transcript, responses, teacher_responses = [], [], [], []
     turns = 0
     while turns < max_turns:
@@ -287,7 +303,7 @@ def talk_ours(case: dict, bank_root: str, teacher, original: str, model: str, dr
     plan = outcome.finalized_plan or saved["plan"]
     return {"ready": bool(saved["ready"] or outcome.finalized_plan), "abandoned": outcome.abandoned,
             "teacher_messages": turns, "transcript": transcript, "plan": plan, "form": None,
-            "responses": responses, "teacher_responses": teacher_responses, "notes": []}
+            "responses": responses, "teacher_responses": teacher_responses, "notes": [], "origin": saved["origin"]}
 
 
 def read_plan(plan: str, model: str, dry_run: bool) -> tuple:
@@ -381,8 +397,25 @@ def _other_backend(agent: str, others_model: str):
     return build_backend(agent_name=agent, model=model, effort=effort)
 
 
+# The three arms of the 2026-11-26 test (--arm): ours as the app ran it until that day (no code tools: the bug;
+# no similar questions: no library in the main folder), with its tools but nothing of the open bank, and now.
+ARMS = ("before", "tools", "now")
+
+
+def arm_tools(arm: str) -> tuple:
+    """The code tools ours' build gets in `arm`."""
+    from agents.build_blocks import _author_tools
+    from agents.pipelines import get as get_pipeline
+    tools = _author_tools(get_pipeline("standard").settings)
+    if arm == "before":
+        return ()
+    if arm == "tools":
+        return tuple(tool for tool in tools if tool != "whole_examples")
+    return tools
+
+
 def build_ours(case: dict, plan: str, bank_root: str, model: str, dry_run: bool, others_model: str = "",
-               planner_responses=()) -> dict:
+               planner_responses=(), arm: str = "now", origin=None, own_xml: str = "") -> dict:
     """
     The plan built by ours, as the app builds a locked plan (agents/planning_session.py, agents/planned_authoring.py):
     the plan without its REFERENCE POINTERS and ADDITIONAL LANGUAGES, the pointers and the pages the Planner read
@@ -400,7 +433,7 @@ def build_ours(case: dict, plan: str, bank_root: str, model: str, dry_run: bool,
     from agents.author import extract_fetched_paths
     from agents.planning_session import PLAN_LOCKED_LABEL
     from agents.question_metadata import MetadataEntry, append_entry, entries_since
-    tools = _author_tools(get_pipeline("standard").settings)
+    tools = arm_tools(arm)
     without_languages, _languages = split_additional_languages(plan)
     clean_plan, recommended = split_reference_pointers(without_languages)
     # The question's log as the planning session leaves it: one "plan locked" entry with the plan, the pages
@@ -423,12 +456,36 @@ def build_ours(case: dict, plan: str, bank_root: str, model: str, dry_run: bool,
         retriever = _other_backend("retriever", others_model)
         desk = ({agent: _other_backend(agent, others_model) for agent in ("docs_finder", "docs_reader")}
                 if set(tools) & set(author_bench.DESK_TOOLS) else None)
+    # Where the plan came from, followed as the app follows it: unchanged, the question as it is; changed, it
+    # proposed whole with what changed (agents/plan_origin.py).
+    start, path_taken = {}, "fresh"
+    if origin is not None and arm == "now":
+        from agents.docs_reader import WholeChoice
+        from agents.plan_origin import origin_question, unchanged, what_changed
+        from agents.question_fields_bridge import render_fields_view
+        from agents.question_model import parse_question_xml
+        title = case["path"].rsplit("/", 1)[-1].replace("_", " ").capitalize()
+        origin_xml = origin_question(origin, title)
+        if not origin_xml.strip() and own_xml and origin.id == f"bank:{case['bank']}/{case['path']}":
+            # --library with-own on a case whose question lives only in a commit (never on the bank's main): the
+            # app finds only questions that are files; the bench hands over the commit's (with_own's entry).
+            from agents.plan_origin import as_new_question
+            origin_xml = as_new_question(own_xml, title)
+        if origin_xml.strip() and unchanged(origin, clean_plan):
+            start = {"existing_xml": origin_xml, "existing_fields": render_fields_view(parse_question_xml(origin_xml)),
+                     "as_is": origin.where}
+            path_taken = "as_is"
+        elif origin_xml.strip():
+            start = {"start_from": WholeChoice(origin.title, "the plan was started from this question",
+                                               what_changed(origin, clean_plan),
+                                               render_fields_view(parse_question_xml(origin_xml)), origin.where)}
+            path_taken = "start_from"
     result = build_question(author, clean_plan, question_title=case["path"].rsplit("/", 1)[-1],
                             retriever_backend=retriever, stack_api_client=StackApiClient(), reference_cache=cache,
-                            bank_root=bank_root, code_tools=tools, docs_backends=desk)
+                            bank_root=bank_root, code_tools=tools, docs_backends=desk, **start)
     return {"succeeded": result.succeeded, "stopped_reason": result.stopped_reason, "xml": result.final_xml or "",
             "responses": [r for r in result.responses if r is not None], "result": result, "plan": clean_plan,
-            "cache": cache}
+            "cache": cache, "path_taken": path_taken}
 
 
 class ScriptedStudent:
@@ -494,6 +551,19 @@ def _cost(responses: list) -> dict:
     return by_agent
 
 
+def _tokens(responses: list) -> dict:
+    """Tokens by agent: every input token (cached or not) and every output token, summed."""
+    by_agent = {}
+    for response in responses:
+        if response is None:
+            continue
+        label = getattr(response, "agent_label", "") or "?"
+        used = sum(getattr(response, name, 0) or 0 for name in (
+            "input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+        by_agent[label] = by_agent.get(label, 0) + used
+    return by_agent
+
+
 def with_own(index, case: dict, bank_name: str, xml: str):
     """
     The index with the case's own question in it: the bank's entry when today's bank still holds it, else one
@@ -537,7 +607,12 @@ def run_case(case: dict, args, index=None, teacher=None) -> dict:
     xml = original_xml(case, bank.path)
     original_form = form_from_xml(xml, own=True) if xml else None
     original = _fields_view(xml) if xml else ""
-    record = {"case": case["id"], "planner": args.planner, "model": args.model, "path": case["path"]}
+    if original.strip() and case.get("change"):
+        # Kind 2: the teacher wants that question with one change, said as a teacher says it.
+        original += f"\n\nBUT YOU WANT THIS CHANGED: {case['change']}"
+    arm = getattr(args, "arm", "now")
+    record = {"case": case["id"], "planner": args.planner, "model": args.model, "path": case["path"], "arm": arm,
+              "kind": case.get("kind", "")}
     if not original.strip():
         record["error"] = "the case's question isn't in the bank: nothing for the teacher to want"
         return record
@@ -558,9 +633,19 @@ def run_case(case: dict, args, index=None, teacher=None) -> dict:
         from agents.similar_questions import SimilarQuestions
         if args.library == "with-own" and index is not None:
             index = with_own(index, case, bank.name, xml)
-        similar = SimilarQuestions(k=0 if args.library == "off" else 3, index=index, load=None,
-                                   exclude=None if args.library == "with-own" else _own_excluded(case, bank.name))
+        readers = None
+        if arm == "now" and not args.dry_run:
+            # The plans read like the documentation, as ours' planning session reads them (its docs_reader tool).
+            pair = (_other_backend("docs_finder", getattr(args, "others_model", "")),
+                    _other_backend("docs_reader", getattr(args, "others_model", "")))
+            readers = lambda: pair  # noqa: E731
+        similar = SimilarQuestions(k=0 if args.library == "off" or arm != "now" else 3, index=index, load=None,
+                                   exclude=None if args.library == "with-own" else _own_excluded(case, bank.name),
+                                   readers=readers)
         talk = talk_ours(case, bank.path, teacher, original, args.model, args.dry_run, args.max_turns, similar)
+        record["wholes_proposed"] = list(similar.ever_whole)
+        record["origin"] = talk["origin"].id if talk.get("origin") else ""
+        talk["responses"] = talk["responses"] + similar.responses
         record["library"] = args.library
         record["searches"] = similar.searches
         record["proposed"] = [f"{entry.title} ({entry.id})" for entry, _ in similar.proposals]
@@ -596,7 +681,9 @@ def run_case(case: dict, args, index=None, teacher=None) -> dict:
         build_started = time.time()
         if getattr(args, "build_pipeline", "small_steps") == "standard":
             built = build_ours(case, talk["plan"], bank.path, args.model, args.dry_run,
-                               getattr(args, "others_model", ""), talk["responses"])
+                               getattr(args, "others_model", ""), talk["responses"], arm=arm, origin=talk.get("origin"),
+                               own_xml=xml)
+            record["path_taken"] = built.get("path_taken", "fresh")
         else:
             built = build_plan(case, talk["plan"], bank.path, args.model, args.dry_run)
         record["build_seconds"] = round(time.time() - build_started, 1)
@@ -627,6 +714,8 @@ def run_case(case: dict, args, index=None, teacher=None) -> dict:
                 costs[agent] = round(costs.get(agent, 0.0) + cost, 5)
             # The Planner's review apart from its planning, both "planner" by their label.
             costs["planner_review"] = round(review["cost_usd"], 5)
+    record["tokens_by_agent"] = _tokens(talk["responses"] + talk["teacher_responses"] +
+                                        talk.get("reading_responses", []) + (built["responses"] if "built" in locals() else []))
     record["cost_by_agent"] = costs
     record["cost_usd"] = round(sum(costs.values()), 5)
     record["planning_cost_usd"] = round(sum(_cost(talk["responses"]).values()), 5)
@@ -725,6 +814,8 @@ def main():
                              "(their recommended ones when not given)")
     parser.add_argument("--review", action="store_true",
                         help="after the build, the students and the Planner's first review turn (on --model)")
+    parser.add_argument("--arm", choices=ARMS, default="now",
+                        help="ours as the app ran until 2026-11-26 (before), with its tools (tools), or now")
     parser.add_argument("--dry-run", action="store_true", help="scripted Planner and teacher: free")
     parser.add_argument("--label", default="")
     args = parser.parse_args()

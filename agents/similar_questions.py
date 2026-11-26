@@ -152,6 +152,7 @@ class SimilarQuestions:
         # whole or quotes what is worth taking. None: code's list alone, as before.
         self.readers = readers
         self.wholes = []                # the plans the last search proposed whole (docs_reader.WholeChoice)
+        self.ever_whole = []            # every plan any search proposed whole, by id (for the bench's record)
         self.pieces = []                # (label, lines) it quoted
         self.shelf = {}                 # id -> PlanEntry of every plan shown so far: what start_from may name
         self.responses = []             # the finder's and readers' calls, for the costs
@@ -169,6 +170,7 @@ class SimilarQuestions:
         found = consult(request, finder, reader, corpus=plans_corpus(items), rounds=1)
         self.responses += found.responses
         self.wholes, self.pieces = found.wholes, found.blocks
+        self.ever_whole += [choice.key for choice in found.wholes if choice.key not in self.ever_whole]
 
     @staticmethod
     def _asks(entry) -> str:
