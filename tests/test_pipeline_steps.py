@@ -210,7 +210,16 @@ def test_every_step_and_moment_lands_on_a_box_or_an_arrow_of_the_pipeline(name):
     drawn = {step["name"] for place in view["places"] for group in place["groups"] for step in group["steps"]}
     assert drawn == set(pipeline_steps.ORDER[pipeline.block]), "a step of the block that lands nowhere is lost"
     assert {m["name"] for place in view["places"] for m in place["moments"]} == {
-        m.name for m in pipeline_steps.MOMENTS}
+        m.name for m in pipeline_steps.MOMENTS if not m.plans or pipeline.plan_block in m.plans}
+
+
+def test_a_moment_of_one_planner_shows_only_in_the_pipelines_that_plan_with_it():
+    """The cards of similar questions are our Planner's; Small steps' Planner offers them its own way."""
+    def moments(name):
+        view = pipeline_steps.view(pipelines.load_ours()[name])
+        return {m["name"] for place in view["places"] for m in place["moments"]}
+    assert "similar_choice" in moments("standard")
+    assert "similar_choice" not in moments("small_steps")
 
 
 def test_a_block_whose_steps_aren_t_listed_says_so_instead_of_showing_none():

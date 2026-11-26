@@ -278,9 +278,15 @@ class Moment:
     # Where it sits: the first of these the pipeline has, a box or an arrow "from>to" (Small steps' own first).
     at: tuple
     buttons: tuple = field(default=())   # the verbs it offers (next/actions.json)
+    plans: tuple = field(default=())     # the planning blocks it belongs to (pipelines.PLAN_BLOCKS); () for every one
 
 
 MOMENTS = [
+    # The cards of similar questions (2026-11-26 evening, chat/SimilarQuestions.tsx): their buttons are the cards' own.
+    Moment("similar_choice", "Similar questions found",
+           "When the Planner finds questions like yours in the banks, it shows them as cards and waits for you: Start "
+           "from this (its plan becomes the draft, changed with the Planner), Build it as it is, or None of these.",
+           "waits", ("similar_choice",), ("planner",), plans=("planner",)),
     Moment("planning_answer", "The Planner asks you",
            "When the Planner asks something, it waits for your answer in the chat. You can also edit the plan by hand.",
            "waits", ("planning_your_turn",), ("plan_voice", "planner"), ("edit_by_hand",)),
@@ -345,6 +351,8 @@ def view(pipeline) -> dict:
             here["groups"][-1]["steps"].append(_step_view(step, tools))
             here["steps"] += 1
     for moment in MOMENTS:
+        if moment.plans and pipeline.plan_block not in moment.plans:
+            continue
         at = next((a for a in moment.at if a in boxes or a in arrow_names), None)
         if at is not None:
             place(at)["moments"].append(moment_view(moment))
