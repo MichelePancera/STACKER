@@ -68,6 +68,8 @@ def test_what_a_student_would_read_as_typed_is_found():
     assert text_problems(r"<p>\(\int_{-2}^{\,@q_disp@} f\)</p>") == [r"a value that never printed: `\int_-2^ @q_disp@ f`"]
     assert text_problems("<p>so theta = %pi - theta0</p>") == ["Maxima as typed: `so theta = %pi - theta0`"]
     assert text_problems("<p>Per scrivere \\(\\pi\\), digita %pi .</p>") == [], "an instruction on typing (bank, U07.01)"
+    assert text_problems("<p>is entered as <code>(6/5)*exp(%i*%pi/7)</code>.</p>") == [], \
+        "typed on purpose in <code> (STACK's Complex_cube_roots, issue #74)"
     assert text_problems("<p>in **radians**</p>") == ["Markdown as typed: `in **radians**`"]
     assert text_problems(r"<p>\(\frac{-12}{-3}\), e-mail@host, 50% off, \(x^{2}\)</p>") == []
 

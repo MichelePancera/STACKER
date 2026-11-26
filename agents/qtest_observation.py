@@ -184,12 +184,31 @@ _BLANK_HINT = (' A box the model answer leaves blank reaches the PRT as EMPTYANS
                "model answer as EMPTYANSWER, compare the box with EMPTYANSWER, and give the input allowempty.")
 
 
-def _model_answer_typed(item, question_variables: str) -> str:
+# A model answer written as a calculation (`int(p,v)+c`), not a variable, typed simplified when the question
+# simplifies (the open bank's quality pass, 2026-11-26, issue #74): STACK simplifies the teacher's answer then,
+# but a test input is evaluated with simplification off, so the build typed `false*%e^(0+4*x)*(1/(4*log(%e)))`
+# for e^(4x)/4+c, or a CASText error, and failed 30-odd correct questions of STACK's library (their own tests
+# write `ev(int(p,v)+c, simp)`).
+_BARE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+def _simplified(recipe: str, item, simplifies: bool) -> str:
+    if not simplifies or _BARE_NAME.fullmatch(recipe) or item.type.strip().lower() in ("radio", "dropdown", "checkbox", "parsons"):
+        return recipe
+    return f"ev({recipe}, simp)"
+
+
+def _model_answer_typed(item, question_variables: str, simplifies: bool = False) -> str:
     """The model answer as the build types it: a blank box where it is the empty string (only possible when `""` is written)."""
-    recipe = _model_recipe(item)
+    recipe = _simplified(_model_recipe(item), item, simplifies)
     if '""' in (question_variables or "") and item.type.strip().lower() in _PROBED_TYPES:
         return _TYPED_BLANK.format(tans=recipe)
     return recipe
+
+
+def _full_marks(branch) -> bool:
+    """A branch that sets the PRT's score to full marks."""
+    return branch.score_mode.strip() in ("", "=") and _as_number(branch.score) >= 1
 
 
 def _reads(text: str, name: str) -> bool:
@@ -207,6 +226,27 @@ def _definition(name: str, feedback_variables: str) -> str:
     """The right-hand side `name` is given in a PRT's feedback variables (its first assignment), or ""."""
     match = re.search(rf"(?:^|;)\s*{re.escape(name)}\s*:(?![:=])\s*([^;]+);", feedback_variables or "")
     return match.group(1).strip() if match else ""
+
+
+_FEEDBACK_ASSIGNED = re.compile(r"(?:^|;)\s*([A-Za-z_][A-Za-z0-9_]*)\s*:(?![:=])")
+
+
+def _with_feedback_variables(computed: str, feedback_variables: str, inputs) -> str:
+    """
+    `computed` with the feedback variables it reads written out as their definitions, so a test input can hold it:
+    those exist only inside the PRT (the open bank's pass, 2026-11-26, issue #74: `ftm: solve(ans1, v1)` with
+    `v1: first(listofvars(ans1))` was typed with v1 unbound, as {}, and a right follow-through failed).
+    """
+    names = [n for n in _FEEDBACK_ASSIGNED.findall(feedback_variables or "") if n not in inputs]
+    for _ in range(5):  # a chain of definitions, a few deep at most
+        before = computed
+        for name in names:
+            definition = _definition(name, feedback_variables)
+            if definition and _reads(computed, name):
+                computed = re.sub(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", f"({definition})", computed)
+        if computed == before:
+            break
+    return computed
 
 
 def _followthrough_attempts(model, graded: list, model_answers: list, mistakes_by_input: dict) -> list:
@@ -227,7 +267,8 @@ def _followthrough_attempts(model, graded: list, model_answers: list, mistakes_b
         for node in prt.nodes:
             b = node.sans.strip()
             compared = node.tans.strip()
-            computed = _definition(compared, prt.feedback_variables) or compared
+            computed = _with_feedback_variables(_definition(compared, prt.feedback_variables) or compared,
+                                                prt.feedback_variables, names)
             sources = [a for a in names if a != b and _reads(computed, a)]
             if (b in names and len(sources) == 1 and not _reads(computed, b)
                     and _as_number(node.true_branch.score) == 1.0):
@@ -259,7 +300,10 @@ def attempts(xml: str) -> list:
     model = parse_question_xml(xml)
     graded = [item for item in model.inputs if item.tans.strip() and item.type.strip().lower() != "notes"]
     variables = model.question_variables.content if model.question_variables else ""
-    model_answers = [(item.name, _model_answer_typed(item, variables)) for item in graded if _model_recipe(item)]
+    # STACK's default is to simplify: only an explicit <questionsimplify>0</questionsimplify> turns it off.
+    simplifies = not re.search(r"<questionsimplify>\s*0\s*</questionsimplify>", xml or "")
+    model_answers = [(item.name, _model_answer_typed(item, variables, simplifies)) for item in graded
+                     if _model_recipe(item)]
     if not model_answers or not model.prts:
         return []
     found = [Attempt("the model answers", model_answers, "model", "The model answers")]
@@ -298,8 +342,12 @@ def attempts(xml: str) -> list:
         for prt in prts:
             for node in prt.nodes:
                 tans = node.tans.strip()
+                # A node whose true branch gives full marks compares with the right answer, in another form
+                # (the issue #74 pass: `Int(ans1, ta1)` with the model answer `int(p,v)+c` and ta1 the integral
+                # without its constant, which the Int test accepts up to one), not with a mistake.
                 if (node.sans.strip() == item.name and tans != item.tans.strip()
-                        and tans in question_variables and tans not in mistakes):
+                        and tans in question_variables and tans not in mistakes
+                        and not _full_marks(node.true_branch)):
                     mistakes.append(tans)
                     branch = node.true_branch
                     if branch.answer_note.strip() and branch.next_node.strip() in ("", "-1") \
@@ -326,14 +374,32 @@ def attempts(xml: str) -> list:
     return unique
 
 
-def _observation_xml(xml: str, tried: list, prt_names: list, display_names: frozenset) -> str:
+# The inputs whose answer is a list of lines, sent as written (the open bank's pass, 2026-11-26, issue #74): wrapped
+# as CT:{#ta#} a reasoning-by-equivalence model answer reached the input as the text "x = 2 or x = 5", which it
+# refuses, so the PRT never ran; written `ta`, as STACK's own test cases have it, it passes.
+_AS_WRITTEN_TYPES = ("equiv", "textarea")
+
+
+def _as_written(model) -> frozenset:
+    return frozenset(item.name for item in model.inputs if item.type.strip().lower() in _AS_WRITTEN_TYPES)
+
+
+def _typed(name: str, value: str, display_names: frozenset, as_written: frozenset) -> str:
+    """A test input's value as the test case sends it."""
+    if name in as_written and not value.strip().startswith(("RAW:", "CT:")):
+        return value.strip()
+    return _qtest_input_value(value, display_names)
+
+
+def _observation_xml(xml: str, tried: list, prt_names: list, display_names: frozenset,
+                     as_written: frozenset = frozenset()) -> str:
     """The question on the check's variants, its test cases replaced by one per attempt (placeholder expectations)."""
     from agents.stack_api_client import explicit_specificfeedback, with_check_seeds
     question = with_check_seeds(explicit_specificfeedback(_QTEST.sub("", xml)))
     blocks = []
     for number, attempt in enumerate(tried, start=_FIRST_CASE):
         inputs = "".join(
-            f"\n  <testinput>\n    <name>{name}</name>\n    <value>{escape(_qtest_input_value(value, display_names))}</value>\n  </testinput>"
+            f"\n  <testinput>\n    <name>{name}</name>\n    <value>{escape(_typed(name, value, display_names, as_written))}</value>\n  </testinput>"
             for name, value in attempt.inputs)
         expected = "".join(
             f"\n  <expected>\n    <name>{prt}</name>\n    <expectedscore>0</expectedscore>"
@@ -393,12 +459,12 @@ def _expected_xml(prt: str, outcome, node_notes: frozenset = frozenset(), full_r
 
 
 def _qtest_xml(number: int, attempt: Attempt, prts: dict, display_names: frozenset,
-               node_notes: frozenset = frozenset(), full_routes: bool = False) -> str:
+               node_notes: frozenset = frozenset(), full_routes: bool = False, as_written: frozenset = frozenset()) -> str:
     lines = ["<qtest>", f"  <testcase>{number}</testcase>"]
     if attempt.description:
         lines.append(f"  <description>{escape(attempt.description)}</description>")
     for name, value in attempt.inputs:
-        lines.append(f"  <testinput>\n    <name>{name}</name>\n    <value>{escape(_qtest_input_value(value, display_names))}</value>\n  </testinput>")
+        lines.append(f"  <testinput>\n    <name>{name}</name>\n    <value>{escape(_typed(name, value, display_names, as_written))}</value>\n  </testinput>")
     for prt, outcome in sorted(prts.items()):
         lines.append(_expected_xml(prt, outcome, node_notes, full_routes))
     lines.append("</qtest>")
@@ -458,7 +524,7 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
             return Observation(xml=without_unchecked)
         display_names = display_variables(model.question_variables.content if model.question_variables else "")
         prt_names = [prt.name for prt in model.prts]
-        reply, error = client.test(_observation_xml(xml, tried, prt_names, display_names))
+        reply, error = client.test(_observation_xml(xml, tried, prt_names, display_names, _as_written(model)))
     except Exception:  # noqa: BLE001 - an engine that can't answer leaves the draft as it was
         return Observation(xml=without_unchecked)
     if error is not None or not reply or reply.get("isupgradeerror"):
@@ -670,7 +736,7 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
     start = max(numbers, default=0) + 1
     node_notes = frozenset(_node_notes(model))
     full_routes = checks_full_routes(xml)
-    blocks = [_qtest_xml(start + i, attempt, prts, display_names, node_notes, full_routes)
+    blocks = [_qtest_xml(start + i, attempt, prts, display_names, node_notes, full_routes, _as_written(model))
               for i, (attempt, prts) in enumerate(new_cases)]
     observed_xml = without_unchecked.replace("</question>", "\n".join(blocks) + "\n</question>", 1) if blocks else without_unchecked
     table = ""

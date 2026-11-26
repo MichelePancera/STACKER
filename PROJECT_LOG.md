@@ -22,6 +22,42 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-26 (night) — The open bank's quality pass, part 1: the check checked first (#74)
+
+**Why.** Michele asked for a quality pass on the open bank by hand, in this session: first a free check of every question, ordered worst first, then fixes by hand from the worst, each kept only if better (the #68 rule), the old version in git and the reason in its log.
+
+**The check** (`tools/check_open_bank.py`): every question through what a build's round runs (`check_with_engine`: the model answers in several forms and the named mistakes tried on every variant, then STACK's render and own tests, the display read), on the local STACK-API, no model called. Levels: 3 fails STACK's checks, 2 grading problems, our house rules only (kept apart: a stray letter accepted, a matrix cell taking a letter; these are our rules applied to STACK's library, for Michele to decide, not broken questions), 1 passes with warnings, 0 clean. Results and report in `experiments/open_bank_check/` (ignored by git).
+
+**The first run's 127 "grading problems" were partly the check's own mistakes.** Opening them one by one before fixing anything (the advisor's point: don't trust the list before reading it) found five, all in code the builds use too, so they were failing right questions in the pipeline as well. Each is fixed with its test:
+- **A model answer written as a calculation** (`int(p,v)+c`) was typed unsimplified, while STACK simplifies the teacher's answer: e^(4x)/4+c arrived as `false*%e^(0+4*x)*...` and got 0. Now typed `ev(..., simp)` when the question simplifies (`agents/qtest_observation.py`).
+- **A node giving full marks** (`Int(ans1, ta1)`, ta1 the integral without +c) was read as a named mistake. A node whose true branch gives full marks now compares with the right answer.
+- **Text in `<code>`/`<pre>`**, how to type an answer, was flagged as Maxima in the text (`agents/display_check.py`).
+- **Equiv and textarea answers** were sent as `CT:{#ta#}`, text the input refuses; now as written, as STACK's own test cases have them.
+- **A follow-through through two feedback variables** (`ftm: ...solve(ans1, v1)`, `v1: ...`) was typed with v1 unbound, as {}. The definitions it reads are now written out.
+
+*Other options considered:* fixing the questions to suit the check (wrong: STACK's own tests passed on them); keeping the first list and marking artefacts by hand (wrong: the same artefacts fail builds). The run was stopped and restarted with the final code, so the counts come from one version of the check.
+
+**The fixes so far** (in the open bank, each its own folder's change): 17 questions with real defects, each re-checked clean or with a cosmetic warning only, each with a log entry:
+- AlgMap-4-13: the model answer was `/x+1` for `/(x+1)`.
+- Domain_2: the model answer was `answer1`, a name never defined.
+- test_2_rectangle: the "shorter side" shown was the longer one.
+- AlgMap-15-1: the factored form shown wasn't fully factored for FacForm, so it got 0.
+- The five binomial probabilities:
+  - the model answer wasn't to the two significant figures NumSigFigs wants, so it is now `dispsf(ta1, 2)`;
+  - xx could exceed nn.
+- The three partial fractions: the follow-through node was the tree's root, so the right values got half marks. The STACK-API starts a tree from node 0, so the nodes were swapped.
+- The two binomial expansions: `taylor` of a product gave `nonegative_lp`, which the input refuses.
+- The sin² equation: no solution, or two in place of four, on 15 of 100 draws.
+
+**Left as they are, on purpose:**
+- STACK's feature demos: TrueORfalse gives 0.5 for anything, Free-text_input is graded by hand, the box-sizes demo.
+- Free-text_final_answer: the local engine doesn't evaluate its `[[ascii]]` block.
+- Two linear algebra questions whose own tests fail inside STACK's `vectorspaces.mac` contrib, an engine/library matter to look at apart.
+
+**Learned for the pipeline:**
+- The STACK-API starts a PRT from node 0 whatever the links say. A tree whose author meant another root fails silently, and a build check could catch it.
+- The display check's "coefficient 1" warns on `x+1 dx` (the constant before dx); a false warning left for the warnings round.
+
 ## 2026-11-26 (night, last) — A check's code, yours to change in the desktop app (#66, part 4)
 
 **Why.** The last layer of Michele's request: the code between the assistants editable like the prompts, by the person and by the assistants.

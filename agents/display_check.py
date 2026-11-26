@@ -84,6 +84,9 @@ _SIGNS = ("Write the calculation inside the braces, so the engine writes the sig
           "shows the step, {@a*b+c@} its result, and {@x-a@} rather than x - {@a@}.")
 
 
+_CODE = re.compile(r"<(code|pre)\b[^>]*>.*?</\1>", re.S | re.I)
+
+
 def _readable(rendered: str) -> str:
     """The rendered HTML as the reader sees it: no tags, no braces or spacing commands, `·` for any times sign."""
     text = html.unescape(_TAGS.sub(" ", rendered or ""))
@@ -114,6 +117,9 @@ def _context(text: str, start: int, end: int) -> str:
 def text_problems(rendered: str) -> list:
     """What is wrong in one rendered field, one short description each ([] when nothing is)."""
     problems = []
+    # What a <code> or <pre> shows is typed on purpose: how to enter an answer, `(6/5)*exp(%i*%pi/7)` (the
+    # open bank's pass, 2026-11-26, issue #74: STACK's Complex_cube_roots failed for its own typing example).
+    rendered = _CODE.sub(" ", rendered or "")
     readable = _readable(rendered)
     for pattern, what in ((_DOUBLE_SIGN, "a sign written twice"), (_BARE_NEGATIVE_FACTOR, "a bare negative factor")):
         match = pattern.search(readable)

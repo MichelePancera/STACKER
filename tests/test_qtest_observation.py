@@ -635,3 +635,48 @@ def test_a_mistake_equal_to_another_answer_on_many_variants_still_fails_the_roun
     observation = observe_qtests(_TWO_PARTS, _TenVariants(("3", "5", "7")))
     assert [p for p in observation.problems if p.startswith("ans1 = m1, a mistake the tree names")]
     assert observation.drop_seeds == []
+
+
+def _model_answer_as(tans: str, simplify: str = "") -> str:
+    """The worked example with its input's model answer written as `tans`, and a <questionsimplify> if given."""
+    xml = XML.replace("<type>algebraic</type>\n<tans>ta1</tans>", f"<type>algebraic</type>\n<tans>{tans}</tans>", 1)
+    if simplify:
+        xml = xml.replace("</questionvariables>", f"</questionvariables>\n<questionsimplify>{simplify}</questionsimplify>", 1)
+    return xml
+
+
+def test_a_model_answer_written_as_a_calculation_is_typed_simplified_when_the_question_simplifies():
+    # The open bank's pass (issue #74): STACK simplifies the teacher's answer, but a test input is not
+    # simplified, so `diff(fx,x)` typed as it is reached the PRT unsimplified and 30-odd correct questions failed.
+    assert attempts(_model_answer_as("diff(fx,x)"))[0].inputs == [("ans1", "ev(diff(fx,x), simp)")]
+    assert attempts(_model_answer_as("diff(fx,x)", "1"))[0].inputs == [("ans1", "ev(diff(fx,x), simp)")]
+    assert attempts(_model_answer_as("diff(fx,x)", "0"))[0].inputs == [("ans1", "diff(fx,x)")], "simplification off"
+    assert attempts(XML)[0].inputs == [("ans1", "ta1")], "a variable is already evaluated as the question says"
+
+
+def test_a_node_giving_full_marks_compares_with_the_right_answer_not_a_mistake():
+    # STACK's Int questions: model answer `int(p,v)+c`, node Int(ans1, ta1) with ta1 the integral alone.
+    labels = [a.label for a in attempts(_model_answer_as("ta1+0"))]
+    assert "ans1 = ta1" not in labels
+
+
+def test_an_answer_of_lines_is_sent_as_written_not_as_text():
+    # The open bank's pass (issue #74): an equiv or textarea model answer wrapped as CT:{#ta#} reached the input
+    # as the text "x = 2 or x = 5", refused, so the PRT never ran; STACK's own test cases write `ta`.
+    for kind in ("equiv", "textarea"):
+        engine = _Engine()
+        observe_qtests(XML.replace("<type>algebraic</type>", f"<type>{kind}</type>", 1), engine)
+        sent = engine.xmls[0]
+        assert "<value>ta1</value>" in sent and "CT:{#ta1#}" not in sent, kind
+    engine = _Engine()
+    observe_qtests(XML, engine)
+    assert "CT:{#ta1#}" in engine.xmls[0], "an algebraic input still gets its recipe evaluated first"
+
+
+def test_a_follow_through_through_two_feedback_variables_is_typed_with_both_written_out():
+    # STACK's test_2_rectangle (issue #74): `v1: first(listofvars(ans1)); ftm: ...solve(ans1, v1)`: typed with
+    # v1 unbound, the consistent answer was {} and a right follow-through failed.
+    xml = _TWO_PARTS.replace("<text>ft: ans1+1;</text>", "<text>k: ans1*1;\nft: k+1;</text>")
+    found = {a.label: a for a in attempts(xml)}
+    typed = dict(found["ans2 consistent with a wrong ans1 (ans1 = m1)"].inputs)["ans2"]
+    assert typed == "ev(((m1)*1)+1, simp)", typed
