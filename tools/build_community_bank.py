@@ -68,6 +68,9 @@ Source: {source}. Licence: {licence}.
 
 A question left out is not deleted: fix it, and the next build takes it back in. Improving a question is a commit
 with its log entry saying what changed and why.
+
+On Windows, clone with `git clone -c core.longpaths=true ...`: a plan's path repeats its question's name, and some
+pass Windows' 260-character limit.
 """
 
 
