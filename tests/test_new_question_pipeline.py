@@ -63,7 +63,10 @@ class _Sitting:
         self.prompts = []  # the kind of each prompt the run opened, in order
         self.run.start()
 
-    def next_prompt(self, timeout: float = 60.0) -> str:
+    # The waits are generous: a step takes up to ~36 s here alone, and the whole suite in parallel (-n auto,
+    # tools/affected_tests.py) pushed six of these tests past 60 s on 2026-11-26/27 with nothing wrong. They
+    # only bound how long a hung run is waited for.
+    def next_prompt(self, timeout: float = 240.0) -> str:
         """Wait for the run's next prompt and return its kind ("chat", "build_pause", "yes_no")."""
         deadline = time.time() + timeout
         while time.time() < deadline:
@@ -75,7 +78,7 @@ class _Sitting:
             time.sleep(0.02)
         raise AssertionError("the run never reached its next prompt")
 
-    def finish(self, timeout: float = 60.0):
+    def finish(self, timeout: float = 240.0):
         deadline = time.time() + timeout
         while not self.run.finished and time.time() < deadline:
             time.sleep(0.02)
@@ -242,7 +245,7 @@ def standin(tmp_path, monkeypatch):
                            github=app.state.standin_github, bank=str(folder / "native" / "bank"))
 
 
-def _until(condition, timeout=30.0):
+def _until(condition, timeout=120.0):
     deadline = time.time() + timeout
     while time.time() < deadline:
         if condition():

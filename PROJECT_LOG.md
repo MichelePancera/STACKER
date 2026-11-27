@@ -22,6 +22,32 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-27 — The community's banks: each its own repo, checked before anything goes in (#74)
+
+**Why.** Michele downloaded eight STACK banks shared by their community (statistics, Stats Gold, linear algebra, complex numbers, basic, applied, advanced maths, calculus; two more on his list, Statistics Textbooks and Fisica I, not downloaded yet). He asked for the open bank's treatment for each: a repo of its own in the shape Moodle's qbank_gitsync syncs, every check, the worst left out, the worthwhile fixed, a grade and summaries, all our system needs to use them, and the improving: "so that the community of STACK collaborates de facto at improving the banks and the system". The statistics bank should be the best; the others may be weak, and a question too poor to pass our checks is worse than none as a starting point.
+
+**Is it worth it?** Measured before starting (free):
+- Almost all new: of 1,919 STACK questions, 2 are identical to open-bank questions and about 17 share their variables; but 161 repeat within or across the eight (201 extra copies).
+- Statistics is the clear gain: the open bank has about 5 binomial-probability questions; the two statistics banks add 288.
+- Linear algebra, complex numbers, applied add variety where STACK's library is thin; calculus and basic maths add less per question.
+- Not yet shown: that more examples make our questions better (measured once: examples help, 20 of 20 against 17 of 20 without). The honest test is a small bench on statistics questions with and without, billed, to ask first.
+
+**One repo each, or one for all?** Several. Our system reads a prebuilt index, not the files: today about 1 s for 1,824 entries, once a session; eight more banks perhaps 2 s, and one background `git pull` each a day. Several repos map each to its own Moodle course for gitsync, keep each bank's licence and owner, and let a bank be dropped by one line. If one file to read is ever wanted, the open bank can hold a combined index pointing to them. Michele preferred several.
+
+**The shape** (STACK's own library is gitsync's layout, so it is the model):
+- `top/`: gitsync's, one question a file in its category folders, with `gitsync_category.xml`; every STACK question import-safe (`tools/split_moodle_export.py`). Other types (multichoice, cloze: about 70) are kept but not checked or indexed.
+- `stacker/`: a parallel tree with each STACK question's plan and log, kept out of `top/` so the Moodle-mirrored tree stays gitsync's.
+- `quality/`: the check's results and report, and `excluded.md`.
+- `index/`: what STACKER reads (`tools/build_community_bank.py`).
+- *Not verified yet:* an import through qbank_gitsync itself; the category text follows STACK's library.
+
+**Left out on purpose:**
+- Categories named after a person (two, in the applied maths bank), open or not, to be safe (Michele). Names kept out of STACKER's public repo too.
+- From the index (not from the repo): a question that fails STACK's checks or has a grading problem. Kept in `top/`, its level and reason in `excluded.md`, so anyone can fix it and the next build takes it back. One that fails only our house rules, or passes with warnings, goes in: a starting point the Author improves.
+- Licence: the exports state none, so each log says "not stated", never guessed; the repos stay private until it is known.
+
+*Other options considered:* one repo for all (no faster, and loses the per-course gitsync mapping and per-bank licence); adding the questions into the open bank (mixes licences and owners); checking a bank and keeping or dropping it whole (loses a weak bank's good questions, keeps a good bank's bad ones).
+
 ## 2026-11-26 (night) — The open bank's quality pass, part 1: the check checked first (#74)
 
 **Why.** Michele asked for a quality pass on the open bank by hand, in this session: first a free check of every question, ordered worst first, then fixes by hand from the worst, each kept only if better (the #68 rule), the old version in git and the reason in its log.
@@ -71,7 +97,14 @@ Of the final 8 grading problems, 3 were real and are fixed (block 2 below), 1 wa
 - Free-text_final_answer: the local engine doesn't evaluate its `[[ascii]]` block.
 - Two linear algebra questions whose own tests fail inside STACK's `vectorspaces.mac` contrib, an engine/library matter to look at apart.
 - Linear-system: saved with STACK 2026080700, it uses `aug()` for an augmented matrix in a matrix input, and our local engine is STACK 4.13 (2026062900), whose matrix input refuses it (its own render fails). An engine version matter: it needs the engine updated, not the question changed. 12 questions are newer than the engine; this is the only one that fails.
-- The 78 house-rule findings: questions right by STACK's standard, failing only our own rules (checkvars, a validator on number matrices). Whether to apply our rules to STACK's library is Michele's call.
+- The 53 matrix findings: a matrix of numbers that takes a letter in a cell, so a typo is marked and costs a try; STACK allows it, our rule wants a validator. Whether to apply our rules to STACK's library is Michele's call.
+
+**Block 3** (open bank 907b61f, 2026-11-27): the 78 "house-rule" findings were not all house rules. Read one by one, the 25 "a stray letter gets full marks" were:
+- 22 the probe's own artefact: where the model answer is 0 on a variant (`(k2-k1)/cf1` with k1 = k2), 0 times w is the right answer itself. The probe now tries the letter alone there (`agents/qtest_observation.py`, with its test); all 22 went away on the engine.
+- 1 a property-graded question (text_6_odd_even: "give an odd function", w·x³ is odd too), left as it is.
+- 2 real grading bugs, worse than the label: AlgMap-2-5 and AlgMap-14-4 never compared the answer with the right one, so any fraction in lowest terms got full marks (1/7 scored 1 on three variants). Each now checks the value (AlgEquiv) and the form; the wrong answers score 0.
+
+So a stray letter given full marks is now reported as a grading problem, not a house rule (`tools/check_open_bank.py`): that label hid two real bugs. *Other option considered:* keep it a house rule and read them anyway (no: the next bank's report would hide them again). My first split of the 78 to Michele (61 and 17) was wrong: it is 25 and 53.
 
 **Learned for the pipeline:**
 - The STACK-API starts a PRT from node 0 whatever the links say. A tree whose author meant another root fails silently, and a build check could catch it.

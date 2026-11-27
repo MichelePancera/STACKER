@@ -4,6 +4,7 @@ level each gets, and the report worst first. No engine: the check itself is agen
 """
 
 import json
+import os
 from types import SimpleNamespace
 
 import tools.check_open_bank as checker
@@ -46,11 +47,27 @@ def test_the_report_counts_and_lists_the_worst_first(tmp_path, monkeypatch):
     rows = [{"path": "a", "level": 1, "failed": [], "warnings": ["clumsy"]},
             {"path": "b", "level": 3, "failed": ["does not render"], "warnings": []},
             {"path": "c", "level": 0, "failed": [], "warnings": []},
-            {"path": "d", "level": 2, "failed": ["a letter it never uses gets full marks: `checkvars:1`"], "warnings": []}]
+            {"path": "d", "level": 2, "failed": ["ans1 accepts a letter in its cells and marks it"], "warnings": []},
+            {"path": "e", "level": 2, "failed": ["ans: its model answer times w gets full marks on prt1: `checkvars:1`"],
+             "warnings": []}]
     results.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
     monkeypatch.setattr(checker, "RESULTS", str(results))
     monkeypatch.setattr(checker, "REPORT", str(tmp_path / "report.md"))
     text = checker.report()
     assert "- fails STACK's checks: 1" in text and "- clean: 1" in text
-    assert text.index("`b`: does not render") < text.index("`d`:") < text.index("`a`: clumsy")
-    assert "- grading problems: 0" in text and "- our house rules only" in text, "a house rule alone is kept apart"
+    assert text.index("`b`: does not render") < text.index("`e`:") < text.index("`d`:") < text.index("`a`: clumsy")
+    assert "- grading problems: 1" in text and "- our house rules only" in text, "a house rule alone is kept apart"
+    # A stray letter given full marks stays a grading problem: two such were trees that never compared the value.
+
+
+def test_a_bank_in_gitsync_shape_lists_its_stack_questions_with_their_plan_beside(tmp_path):
+    # The community's banks (2026-11-27): one file a question under top/, the plan in the parallel stacker/ tree;
+    # a category marker and another question type are not checked.
+    folder = tmp_path / "top" / "Stats" / "Week-1"
+    folder.mkdir(parents=True)
+    (folder / "gitsync_category.xml").write_text('<quiz><question type="category"></question></quiz>', encoding="utf-8")
+    (folder / "Mean.xml").write_text('<quiz><question type="stack"></question></quiz>', encoding="utf-8")
+    (folder / "Pick.xml").write_text('<quiz><question type="multichoice"></question></quiz>', encoding="utf-8")
+    found = checker.question_folders(str(tmp_path))
+    assert [(r, os.path.relpath(p, tmp_path).replace(os.sep, "/")) for r, _, p in found] == [
+        ("Stats/Week-1/Mean", "stacker/Stats/Week-1/Mean/Mean_description.md")]

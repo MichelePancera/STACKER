@@ -5,6 +5,11 @@ build gets, on the local STACK-API at today's version, to know which to fix firs
     python tools/check_open_bank.py                       # every question, 6 at a time; resumes where it stopped
     python tools/check_open_bank.py --limit 10 --workers 2
     python tools/check_open_bank.py --report              # the summary of what was checked so far
+    python tools/check_open_bank.py --bank C:/path/to/a-gitsync-bank --out C:/path/to/a-gitsync-bank/quality
+
+A BANK IN GITSYNC'S SHAPE (2026-11-27, the community's banks, tools/split_moodle_export.py): every STACK question
+under top/, one a file, its plan beside it in the parallel stacker/ tree (stacker/<path>/<leaf>_description.md);
+other question types are not checked. --out writes the results and the report there (the bank's own quality/).
 
 WHAT EACH QUESTION GETS: agents/authoring_loop.py's check_with_engine, as a build's round: the question stamped with
 the default STACK version, the answers worth trying (the model answers in several forms, the named mistakes) tried on
@@ -34,20 +39,28 @@ sys.path.insert(0, PROJECT_ROOT)
 OUT_DIR = os.path.join(PROJECT_ROOT, "experiments", "open_bank_check")
 RESULTS = os.path.join(OUT_DIR, "results.jsonl")
 REPORT = os.path.join(OUT_DIR, "report.md")
+BANK_NAME = "the open bank"
 LEVELS = {3: "fails STACK's checks", 2: "grading problems", 1: "passes, with warnings", 0: "clean"}
-# A question whose only grading findings are our house rules, not STACK's (a stray letter accepted, a matrix of
-# numbers taking a letter in a cell): Michele's to decide for STACK's library, so the report keeps them apart
-# (between 2 and 1, so worst first still holds).
+# A question whose only grading findings are our house rules, not STACK's (a matrix of numbers taking a letter in
+# a cell, costing a try for a typo): Michele's to decide for STACK's library, so the report keeps them apart
+# (between 2 and 1, so worst first still holds). A stray letter given full marks is NOT one of them: read one by
+# one (2026-11-27), 2 of the 25 were trees that never compared the answer with the right one (any fraction in
+# lowest terms got full marks), so it stays a grading problem to read.
 HOUSE_RULES = 1.5
-LEVELS[HOUSE_RULES] = "our house rules only (a stray letter accepted, a matrix cell taking a letter)"
-_HOUSE_RULE = re.compile(r"checkvars|accepts a letter in its cells")
+LEVELS[HOUSE_RULES] = "our house rules only (a matrix cell taking a letter)"
+_HOUSE_RULE = re.compile(r"accepts a letter in its cells")
 # A plan line where code read a draw as the right answer ("right answer 9+rand(6)").
 _ODD_PLAN = re.compile(r"right answer[^\n]*\brand\w*\(", re.I)
 
 
 def question_folders(bank_dir: str) -> list:
-    """(path under questions/, the xml file, the plan file) of every question folder, in a stable order."""
+    """
+    (its path, the xml file, the plan file) of every question, in a stable order: a folder under questions/, or in a
+    bank in gitsync's shape a STACK question's file under top/ (its path without .xml).
+    """
     root = os.path.join(bank_dir, "questions")
+    if not os.path.isdir(root) and os.path.isdir(os.path.join(bank_dir, "top")):
+        return gitsync_questions(bank_dir)
     found = []
     for dirpath, dirs, files in os.walk(root):
         dirs.sort()
@@ -56,6 +69,24 @@ def question_folders(bank_dir: str) -> list:
             relative = os.path.relpath(dirpath, root).replace(os.sep, "/")
             found.append((relative, os.path.join(dirpath, f"{leaf}.xml"),
                           os.path.join(dirpath, f"{leaf}_description.md")))
+    return found
+
+
+def gitsync_questions(bank_dir: str) -> list:
+    """Every STACK question of a bank in gitsync's shape: (path under top/ without .xml, its file, its plan)."""
+    top, found = os.path.join(bank_dir, "top"), []
+    for dirpath, dirs, files in os.walk(top):
+        dirs.sort()
+        for name in sorted(files):
+            if not name.endswith(".xml") or name == "gitsync_category.xml":
+                continue
+            path = os.path.join(dirpath, name)
+            with open(path, encoding="utf-8", errors="replace") as f:
+                if '<question type="stack">' not in f.read():
+                    continue
+            relative = os.path.relpath(path, top).replace(os.sep, "/")[:-4]
+            leaf = relative.rsplit("/", 1)[-1]
+            found.append((relative, path, os.path.join(bank_dir, "stacker", *relative.split("/"), f"{leaf}_description.md")))
     return found
 
 
@@ -125,7 +156,7 @@ def report() -> str:
     rows = sorted(records.values(), key=lambda r: (-r["level"], r["path"]))
     order = (3, 2, HOUSE_RULES, 1, 0, -1)
     counts = {level: sum(1 for r in rows if r["level"] == level) for level in order}
-    lines = [f"# The open bank's quality pass: the checks (issue #74)", "",
+    lines = [f"# The quality pass on {BANK_NAME}: the checks (issue #74)", "",
              f"{len(rows)} questions checked, {time.strftime('%Y-%m-%d %H:%M')}.", ""]
     lines += [f"- {LEVELS.get(level, 'unchecked (the engine did not answer)')}: {counts[level]}" for level in order]
     lines.append(f"- plans with a draw read as the right answer: {sum(1 for r in rows if r.get('odd_plan'))}")
@@ -148,7 +179,14 @@ def main() -> int:
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--report", action="store_true", help="only write the summary of what was checked")
+    parser.add_argument("--out", default="", help="where the results and the report go (default experiments/open_bank_check)")
     args = parser.parse_args()
+    global OUT_DIR, RESULTS, REPORT, BANK_NAME
+    if args.out:
+        OUT_DIR = args.out
+        RESULTS, REPORT = os.path.join(OUT_DIR, "results.jsonl"), os.path.join(OUT_DIR, "report.md")
+    if args.bank:
+        BANK_NAME = os.path.basename(os.path.normpath(args.bank))
     if not args.report:
         from agents.open_bank import open_bank_dir
         run(args.bank or open_bank_dir(), args.workers, args.limit)

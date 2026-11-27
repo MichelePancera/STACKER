@@ -510,9 +510,12 @@ class _StrayLetterEngine(_TwoPartsEngine):
 
 def test_an_algebraic_answer_times_a_new_letter_is_tried_on_the_prt_grading_it_alone():
     probes = [a for a in attempts(_TWO_PARTS) if a.kind == "stray_letter"]
+    # Where the model answer is 0, 0*w is the right answer itself, so the letter alone is tried there: on STACK's
+    # library (issue #74) 22 of 25 findings were `(k2-k1)/cf1` with k1 = k2; checked on the local engine.
+    times = "ev(if is(ev({0}, simp) = 0) then w else ({0})*w, simp)"
     assert [(a.inputs[0], a.reads) for a in probes] == [
-        (("ans1", "ev((ta1)*w, simp)"), ("prt1",)),   # prt2 reads ans1 too, but grades ans2 by it
-        (("ans2", "ev((ta2)*w, simp)"), ())]
+        (("ans1", times.format("ta1")), ("prt1",)),   # prt2 reads ans1 too, but grades ans2 by it
+        (("ans2", times.format("ta2")), ())]
 
 
 def test_full_marks_for_the_answer_times_a_new_letter_fails_the_round_with_checkvars():

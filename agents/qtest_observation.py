@@ -104,7 +104,10 @@ _MATRIX_VALIDATOR_HINT = (
 # algebraic input graded by a property (a multiple of a vector, membership of a plane) can give full
 # marks to the model answer times a letter the question never uses: a whole family of answers, not one.
 # The fix is at the input, never a new PRT node.
-_TIMES_A_LETTER = "ev(({tans})*{letter}, simp)"
+# Where the model answer is 0 on a variant (`(k2-k1)/cf1` with k1 = k2), 0 times the letter is the right answer
+# itself, so the letter alone is tried there (the open bank's pass, 2026-11-27, issue #74: 22 of 25 findings on
+# STACK's library were this). `is(... = 0)` is exact, never "unknown" as `equal` is on a formula.
+_TIMES_A_LETTER = "ev(if is(ev({tans}, simp) = 0) then {letter} else ({tans})*{letter}, simp)"
 _STRAY_LETTER_HINT = (
     "Refuse letters the answer doesn't use at the input: `checkvars:1` in {name}'s OPTIONS (a letter the "
     "model answer lacks makes the answer invalid), or a validator when the allowed letters differ; a "
