@@ -48,6 +48,20 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 *Other options considered:* one repo for all (no faster, and loses the per-course gitsync mapping and per-bank licence); adding the questions into the open bank (mixes licences and owners); checking a bank and keeping or dropping it whole (loses a weak bank's good questions, keeps a good bank's bad ones).
 
+**What the banks' descriptions hold, and what changed (Michele):**
+- Credits (author, reviewer) in about 1,015 questions: kept.
+- A link to the design document behind a question (`<p id="concept">`, 271 of them, one with the tag typed as text): often a team's own document, so the link goes and the line stays, "a design document, not public" (`hide_concept_links`). The 5 Google Doc links in worked solutions students see are left alone: they are part of the question.
+- The authors' description (`<p id="description">`) is each plan's goal **for now** (980 of 1,855 plans, marked "(the authors' description, for now)"), until the plan reader's words or Michele's decision replace it. *Other option considered:* an empty goal until the billed plan reader runs (about $1.10 on Haiku, to ask first); the authors' words are a better start than nothing, and marked so nobody takes them for ours.
+
+**Found by the checks, fixed at the source of the defect:**
+- *A tree's root not listed first* (9 trees in 7 questions). Moodle starts at the root its graph names; the STACK-API, whose loader leaves the first node's name null, starts at the first node listed (`prt.class.php:288`). The same question then grades differently in the two. The builder lists the root first (`agents/prt_root.py`), which changes nothing in Moodle; the checker names it as the cause. *Other option considered:* a bug report to the STACK-API (worth it, not filed unasked).
+- *`quantile_normal(rand(1.0), m, s)`* for random data (36 questions, both statistics banks): Maxima's inversion fails to converge on some draws, the data is never built and that variant breaks: 4 of 20 seeds in one question. Replaced by a Box–Muller draw of the same distribution, which needs no inversion; each question re-checked and logged.
+- *A 2 dp model answer that loses its trailing zero* (12.50 shown as 12.5, marked down by NumDecPlaces): the Stats Gold fix, `dispdp`, applied to its four copies in the statistics bank.
+- Images without alt text, a maths cell opened with `(` instead of `\(`: fixed by hand.
+- *Left to the authors* (out of the index, the reason in `excluded.md`): unfinished drafts (`ta1:ta1`, a model answer never defined), test cases that fail on most of their own seeds, grading that needs a decision on rounding.
+
+**Found by the checks in our checker** (fixed, each with its test): the stray-letter probe failed a right answer of 0 (zero times w is zero); a variable the model answer only displays was counted as a named mistake; Maxima shown as how to type an answer ("is entered as %e^(a*x)") was flagged as Maxima leaking into the text; a test case's failure was reported by its seed's header alone, "1 test case(s) failed — ", with the failing tree's line now added (`first_finding`); a plan whose mistake row holds a `|` crashed the plan reader. The splitter's own bug: two questions "Q" and one "Q 2" gave two files Q-2, and 4 questions of a bank were lost; now the first free name.
+
 ## 2026-11-26 (night) — The open bank's quality pass, part 1: the check checked first (#74)
 
 **Why.** Michele asked for a quality pass on the open bank by hand, in this session: first a free check of every question, ordered worst first, then fixes by hand from the worst, each kept only if better (the #68 rule), the old version in git and the reason in its log.

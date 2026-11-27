@@ -69,3 +69,27 @@ def test_a_category_left_out_takes_its_subcategories_and_questions_with_it():
 </quiz>""")
     paths = [p for p, _ in splitter.split(export, leave_out=["STACK for Basic Maths/A teacher's questions"])]
     assert paths == ["top/STACK-for-Basic-Maths/Algebra/gitsync_category.xml", "top/STACK-for-Basic-Maths/Algebra/Kept.xml"]
+
+
+def test_a_name_already_taken_by_a_numbered_twin_is_never_written_twice():
+    # Two questions "Q" and a third named "Q 2": the second "Q" became Q-2 and so did "Q 2", which overwrote it
+    # (4 questions of a bank lost, 2026-11-27).
+    one = '<question type="stack"><name><text>{}</text></name></question>'
+    export = "<quiz>" + "".join(one.format(n) for n in ("Q", "Q", "Q 2")) + "</quiz>"
+    paths = [p for p, _ in splitter.split(export)]
+    assert paths == ["top/Q.xml", "top/Q-2.xml", "top/Q-2-2.xml"] and len(set(p.lower() for p in paths)) == 3
+
+
+def test_a_concept_link_goes_and_its_line_stays_and_no_other_link_moves():
+    # Michele (2026-11-27): the design document a question's description links to is often a team's own.
+    xml = ('<question type="stack"><name><text>Q</text></name><questiondescription><text><![CDATA['
+           '<p id="author">A. Teacher</p><p id="concept">https://docs.google.com/document/d/abc/edit</p>'
+           '<p id="concept">N/A</p>]]></text></questiondescription>'
+           '<generalfeedback><text><![CDATA[<a href="https://docs.google.com/document/d/xyz">worked solution</a>]]>'
+           '</text></generalfeedback></question>')
+    text = dict(splitter.split(f"<quiz>{xml}</quiz>"))["top/Q.xml"]
+    assert "docs.google.com/document/d/abc" not in text and f'<p id="concept">{splitter.CONCEPT_HIDDEN}</p>' in text
+    assert '<p id="concept">N/A</p>' in text and "<p id=\"author\">A. Teacher</p>" in text
+    assert "docs.google.com/document/d/xyz" in text, "a link students see is part of the question"
+    typo = splitter.hide_concept_links('<p>id="concept">https://docs.google.com/document/d/abc/edit</p>')
+    assert "docs.google" not in typo, "the attribute typed as text, as one question has it"

@@ -71,3 +71,28 @@ def test_a_bank_in_gitsync_shape_lists_its_stack_questions_with_their_plan_besid
     found = checker.question_folders(str(tmp_path))
     assert [(r, os.path.relpath(p, tmp_path).replace(os.sep, "/")) for r, _, p in found] == [
         ("Stats/Week-1/Mean", "stacker/Stats/Week-1/Mean/Mean_description.md")]
+
+
+def test_a_root_not_listed_first_is_named_as_the_cause(tmp_path, monkeypatch):
+    # Moodle starts a tree at its root, the STACK-API at the first node listed (agents/prt_root.py): the engine's
+    # "model answers get 0" is the API's reading of a tree Moodle reads otherwise, so the cause comes first.
+    from tests.test_prt_root import PRT
+    _question(tmp_path, "T/q")
+    xml = tmp_path / "questions/T/q/q.xml"
+    xml.write_text(f"<quiz>{PRT}</quiz>", encoding="utf-8")
+    check = SimpleNamespace(passed=True, messages=[], connection_error="")
+    monkeypatch.setattr("agents.authoring_loop.check_with_engine", lambda *a, **k: SimpleNamespace(
+        check_result=check, warnings=[], observation=SimpleNamespace(problems=["The model answers don't get full marks"])))
+    record = checker.check_one("T/q", str(xml), "", client=None)
+    assert record["level"] == 2 and record["failed"][0].startswith("prt1: its root is node 1, but node 0 is listed first")
+
+
+def test_a_seed_header_that_says_nothing_is_followed_by_the_first_failing_tree():
+    # Nine questions of a bank were reported as "Seed 361267886: 1 test case(s) failed — " and nothing else (2026-11-27).
+    record = {"failed": ["Seed 3: 1 test case(s) failed — ",
+                         "  Test case 1, input 'ans1': entered '2680' (status: Score)",
+                         "  Test case 1, PRT 'prt3': got score 0 (expected 1)"], "warnings": []}
+    assert checker.first_finding(record) == "Seed 3: 1 test case(s) failed — Test case 1, PRT 'prt3': got score 0 (expected 1)"
+    said = {"failed": ["Seed 3: 1 test case(s) failed — Default test using model answers does not return 1."], "warnings": []}
+    assert checker.first_finding(said) == said["failed"][0]
+    assert checker.first_finding({"failed": [], "warnings": ["a warning"]}) == "a warning"

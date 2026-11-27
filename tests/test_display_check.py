@@ -70,6 +70,10 @@ def test_what_a_student_would_read_as_typed_is_found():
     assert text_problems("<p>Per scrivere \\(\\pi\\), digita %pi .</p>") == [], "an instruction on typing (bank, U07.01)"
     assert text_problems("<p>is entered as <code>(6/5)*exp(%i*%pi/7)</code>.</p>") == [], \
         "typed on purpose in <code> (STACK's Complex_cube_roots, issue #74)"
+    assert text_problems(r"<p>(recall, the expression \(e^{ax}\) is entered as %e^(a*x) in STACK).</p>") == [], \
+        "how to type it, said in words (a community bank, 2026-11-27, issue #74)"
+    assert text_problems("<p>Type your answer. So theta = %pi - theta0</p>")[0].startswith("Maxima as typed"), \
+        "a hint well before the maths does not excuse it"
     assert text_problems("<p>in **radians**</p>") == ["Markdown as typed: `in **radians**`"]
     assert text_problems(r"<p>\(\frac{-12}{-3}\), e-mail@host, 50% off, \(x^{2}\)</p>") == []
 

@@ -48,6 +48,9 @@ _BARE_NEGATIVE_FACTOR = re.compile(r"· *[-−] *(?=[\w.\\])")
 _UNPRINTED = re.compile(r"(?<![\w@])@[A-Za-z_]\w*@(?![\w@])")
 # In an expression only (next to an operator or `=`): "to type π, enter %pi" is an instruction (bank sweep, U07.01).
 _MAXIMA_TYPED = re.compile(r"[-+*/=(^]\s*%(?:pi|e|i)\b|%(?:pi|e|i)\b\s*[-+*/^)]")
+# Maxima shown on purpose, as how to type an answer, outside <code>: "the expression \(e^{ax}\) is entered as
+# %e^(a*x) in STACK" (a community bank's three exponential-distribution questions, 2026-11-27, issue #74).
+_TYPING_HINT = re.compile(r"\b(?:entered as|enter(?:ed)?|typed?|type it as|input as|write it as|digita)\s*:?\s*$", re.I)
 _MARKDOWN = re.compile(r"\*\*\S")
 # A LaTeX command that lost its backslash in the maths: a string holding LaTeX, shown with {@s@}, prints
 # `30^{circ}` (B24, 2026-11-03, on the engine). Only next to a brace, a power or an index, inside \( \).
@@ -127,7 +130,9 @@ def text_problems(rendered: str) -> list:
             problems.append(f"{what}: `{_context(readable, match.start(), match.end())}`")
     for pattern, what in ((_UNPRINTED, "a value that never printed"), (_MAXIMA_TYPED, "Maxima as typed"),
                           (_MARKDOWN, "Markdown as typed")):
-        match = pattern.search(readable)
+        match = next((m for m in pattern.finditer(readable)
+                      if pattern is not _MAXIMA_TYPED or not _TYPING_HINT.search(readable[max(0, m.start() - 30):m.start()])),
+                     None)
         if match:
             problems.append(f"{what}: `{_context(readable, match.start(), match.end())}`")
     for maths in _MATHS.finditer(_TAGS.sub(" ", rendered or "")):

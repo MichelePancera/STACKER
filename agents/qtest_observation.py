@@ -209,6 +209,23 @@ def _model_answer_typed(item, question_variables: str, simplifies: bool = False)
     return recipe
 
 
+_DISPLAY_CALL_OF = re.compile(r"^\s*(?:dispdp|dispsf)\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*,")
+
+
+def _display_definition(tans: str, variables: str) -> str:
+    """`dispdp(ta, 2)` when the model answer is a variable defined so (`ta_shown: dispdp(ta, 2)`), else ""."""
+    if not _BARE_NAME.fullmatch(tans):
+        return ""
+    definition = re.search(rf"(?:^|;|\*/)\s*{re.escape(tans)}\s*:(?![:=])\s*([^;]+);", variables or "", re.M)
+    return definition.group(1).strip() if definition and _DISPLAY_CALL_OF.match(definition.group(1)) else ""
+
+
+def _displayed(tans: str, variables: str) -> str:
+    """The variable a model answer only displays (`dispdp(ta, 2)`, or `ta_shown` defined so, gives `ta`), or ""."""
+    shown = _DISPLAY_CALL_OF.match(_display_definition(tans, variables) or tans)
+    return shown.group(1) if shown else ""
+
+
 def _full_marks(branch) -> bool:
     """A branch that sets the PRT's score to full marks."""
     return branch.score_mode.strip() in ("", "=") and _as_number(branch.score) >= 1
@@ -342,13 +359,17 @@ def attempts(xml: str) -> list:
         # Each question variable a node compares this input with: a mistake the plan names. It must end on
         # that node's true branch when the branch ends the tree, or its feedback is never shown.
         mistakes, own = [], {}
+        # The number a model answer shows (`ta_1_shown: dispdp(ta_1, 2)`): the right answer too, not a mistake,
+        # where a node compares with it (Stats Gold's Pivot-Tables-1, 2026-11-27: ta_1 within 0.01 for half marks
+        # when the decimals are wrong).
+        shown = _displayed(item.tans.strip(), variables)
         for prt in prts:
             for node in prt.nodes:
                 tans = node.tans.strip()
                 # A node whose true branch gives full marks compares with the right answer, in another form
                 # (the issue #74 pass: `Int(ans1, ta1)` with the model answer `int(p,v)+c` and ta1 the integral
                 # without its constant, which the Int test accepts up to one), not with a mistake.
-                if (node.sans.strip() == item.name and tans != item.tans.strip()
+                if (node.sans.strip() == item.name and tans != item.tans.strip() and tans != shown
                         and tans in question_variables and tans not in mistakes
                         and not _full_marks(node.true_branch)):
                     mistakes.append(tans)
@@ -604,8 +625,14 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
                 problem = "The model answers don't get full marks"
                 problem += f": the input refuses {', '.join(invalid)}" if invalid else ""
                 problem += f"; {'; '.join(short[:3])}" if short else ""
-                errors = _runtime_errors(seeds)
-                problem += f". The engine reported: {errors}" if errors and not any(prts for _, prts in per_seed) else ""
+                # The engine's message whenever a variant ran no tree at all, not only when every variant did:
+                # 4 of a question's 30 deployed seeds divided by zero, and the report said only "prt5 did not run"
+                # (a community bank, 2026-11-27, issue #74).
+                broken = [seed for seed, (_, prts) in zip(seeds, per_seed) if not prts]
+                errors = _runtime_errors({seed: seeds[seed] for seed in broken})
+                if errors and broken:
+                    problem += (f". The engine reported: {errors}" if len(broken) == len(per_seed)
+                                else f". On {len(broken)} of {len(per_seed)} variants the engine reported: {errors}")
                 problem += ". Fix the model answer or the grading."
                 typed_blank = {name for name, recipe in attempt.inputs if "then EMPTYANSWER else" in recipe}
                 if any(name in typed_blank and value in ("", "EMPTYANSWER")

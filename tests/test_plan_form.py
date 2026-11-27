@@ -53,6 +53,16 @@ def test_mistake_rows_replace_the_part_s_list_and_scores_are_checked():
         apply_rows(form, read_rows("PART 1 MISTAKE | x | 1.5 | more than full marks"), ASSISTANT)
 
 
+def test_a_mistake_whose_expression_has_bars_reads_up_to_its_score():
+    # A community bank's question (2026-11-27): a mistake written as a regular expression, `(intercept|cut)s?`,
+    # made the plan code wrote unreadable: its second cell wasn't a score.
+    form = from_rows(ROWS)
+    form, _c, _k = apply_rows(form, read_rows('PART 1 MISTAKE | regex_match("(intercept|cut)s?", ans1) | 0 | which axis'),
+                              ASSISTANT)
+    assert [(m.expression, m.score, m.hint) for m in form.part(1).mistakes] == [
+        ('regex_match("(intercept | cut)s?", ans1)', "0", "which axis")]
+
+
 def test_removing_a_part_moves_the_later_ones_up_and_their_follow_through():
     form = from_rows(ROWS + "\nPART 3 ASK | its value at x=2\nPART 3 BOX | numerical\nPART 3 ACCEPT | any equivalent form\nPART 3 FOLLOWS | part 2")
     form, _c, _k = apply_rows(form, read_rows("PART 1 | (remove)"), PERSON)

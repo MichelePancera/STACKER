@@ -13,6 +13,11 @@ WHAT IT WRITES, in the bank's repo (top/ stays gitsync's: only questions and cat
   question whose log has more than that first entry (a fix, a person's change) keeps its plan as it is.
 - index/plan_library.json and index/examples_catalog.json: every STACK question the check passed, as the open
   bank's index has them (ids `open:<bank>/<path>`), the plan reader's words carried from the index before.
+- TEMPORARY (Michele, 2026-11-27: "maybe temporary, yes"): a plan's GOAL is the authors' own description of the
+  question (its Moodle question description, `<p id="description">`), marked as theirs, until the plan reader's words
+  or a decision replace it. Our plans are otherwise in our own words; this one copies theirs.
+- A tree whose root isn't listed first gets it listed first (agents/prt_root.py: Moodle reads the root from the
+  links, the STACK-API from the order, so such a tree grades wrongly in STACKER), with an entry in its log.
 - quality/excluded.md: the questions left out of the index, each with its level and the check's first finding.
   Left out, not deleted: the file stays in top/, so anyone can fix it, and the next build takes it back in.
 - README.md.
@@ -34,9 +39,11 @@ if PROJECT_ROOT not in sys.path:
 
 from agents.examples_catalog import example_from, topic_of  # noqa: E402
 from agents.open_bank import CATALOG_RELATIVE, INDEX_RELATIVE  # noqa: E402
-from agents.plan_form import from_rows, to_plan_text  # noqa: E402
+from agents.plan_form import CODE, from_rows, to_plan_text, to_rows  # noqa: E402
 from agents.plan_library import LibraryQuestion, _entry, carry_words, load_library  # noqa: E402
+from agents.prt_root import root_first  # noqa: E402
 from tools.check_open_bank import _HOUSE_RULE, gitsync_questions  # noqa: E402
+from tools.split_moodle_export import CONCEPT_HIDDEN  # noqa: E402
 
 SEED_ENTRY = "community bank seed"
 # DRAFT wording for Michele: how such an example is described in the Author's examples table (its Level column).
@@ -64,13 +71,52 @@ with its log entry saying what changed and why.
 """
 
 
-def _log_text(relative: str, title: str, source: str, licence: str) -> str:
+_AUTHORS_DESCRIPTION = re.compile(r'<p id="description">(.*?)</p>', re.S)
+_TAG = re.compile(r"<[^>]+>")
+AUTHORS_GOAL = "(the authors' description, for now) "
+LINK_NOTE = "the design document's link in the question description removed (the line kept)"
+
+
+def authors_description(xml: str) -> str:
+    """The authors' description of the question, on one line, from its Moodle question description; or ""."""
+    found = _AUTHORS_DESCRIPTION.search(xml)
+    text = " ".join(_TAG.sub(" ", found.group(1)).split()) if found else ""
+    return "" if text.lower().strip("[]. ") in ("", "n/a", "na") else text
+
+
+def with_authors_goal(rows: str, xml: str) -> str:
+    """The plan's rows with GOAL the authors' description, when the question has one (temporary)."""
+    description = authors_description(xml)
+    if not description:
+        return rows
+    form = from_rows(rows)
+    form.values["GOAL"] = AUTHORS_GOAL + description
+    form.origin["GOAL"] = CODE
+    return to_rows(form)
+
+
+def _log_text(relative: str, title: str, source: str, licence: str, link_hidden: bool = False) -> str:
+    changed = "written out import-safe; " + (f"{LINK_NOTE}; " if link_hidden else "") + "plan written by code."
     return (f"# Metadata — top/{relative}.xml\n\n"
             f"## Entry 1 — {SEED_ENTRY}\n\n"
             f"- **Source:** {source}.\n"
             f"- **Title:** {title}\n"
             f"- **Licence:** {licence}.\n"
-            f"- **Changed:** written out import-safe; plan written by code.\n")
+            f"- **Changed:** {changed}\n")
+
+
+def _link_entry(number: int) -> str:
+    return (f"\n## Entry {number} — design-document link removed\n\n"
+            f"- **Changed:** {LINK_NOTE}.\n"
+            f"- **Why:** often a team's own document (Michele, 2026-11-27).\n")
+
+
+def _root_entry(number: int, trees: list) -> str:
+    return (f"\n## Entry {number} — tree roots listed first (STACKER issue #74)\n\n"
+            f"- **Changed:** in {', '.join(trees)}, the root (the node no other node points to) is now listed first; "
+            f"nothing else moved.\n"
+            f"- **Why:** Moodle reads a tree's root from its links, the STACK-API from the order, so on the STACK-API "
+            f"(STACKER, PreTeXt books) this tree started at the wrong node. Unchanged in Moodle.\n")
 
 
 def _results(bank_dir: str) -> dict:
@@ -91,8 +137,8 @@ def left_out_because(record) -> str:
         return "not checked"
     house_rules_only = record["level"] == 2 and record["failed"] and all(_HOUSE_RULE.search(m) for m in record["failed"])
     if record["level"] in LEFT_OUT_LEVELS and not house_rules_only:
-        first = (record["failed"] or [""])[0].replace("\n", " ")
-        return f"level {record['level']}: {first[:300]}"
+        from tools.check_open_bank import first_finding
+        return f"level {record['level']}: {first_finding(record)[:400]}"
     return ""
 
 
@@ -108,6 +154,10 @@ def build(bank_dir: str, source: str, licence: str = "not stated") -> dict:
     for relative, xml_path, plan_path in gitsync_questions(bank_dir):
         with open(xml_path, encoding="utf-8", errors="replace") as f:
             xml = f.read()
+        xml, rooted = root_first(xml)
+        if rooted:
+            with open(xml_path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(xml)
         try:
             model = parse_question_xml(xml)
         except Exception:   # a question the reader can't parse stays out, and is listed
@@ -119,6 +169,7 @@ def build(bank_dir: str, source: str, licence: str = "not stated") -> dict:
         entry = _entry("open", f"{name}/{relative}", title, topic, licence, f"{name}/top/{relative}.xml", model,
                        own=False)
         entry.path, entry.question = relative, ""
+        entry.rows = with_authors_goal(entry.rows, xml)
         before = earlier.get(entry.id)
         if before is not None:
             entry.rows, entry.words = carry_words(entry.rows, before.rows), True
@@ -128,11 +179,17 @@ def build(bank_dir: str, source: str, licence: str = "not stated") -> dict:
         if len(_ENTRY_HEADING.findall(log)) <= 1:   # only the seed's entry: still the build's to write
             os.makedirs(folder, exist_ok=True)
             for path, text in ((plan_path, to_plan_text(from_rows(entry.rows)) + "\n"),
-                               (log_path, _log_text(relative, title, source, licence))):
+                               (log_path, _log_text(relative, title, source, licence, CONCEPT_HIDDEN in xml))):
                 with open(path, "w", encoding="utf-8", newline="\n") as f:
                     f.write(text)
         else:
             entry.plan = open(plan_path, encoding="utf-8").read().strip() if os.path.isfile(plan_path) else ""
+            if CONCEPT_HIDDEN in xml and LINK_NOTE not in log:   # a log already past its seed entry: an entry of its own
+                with open(log_path, "a", encoding="utf-8", newline="\n") as f:
+                    f.write(_link_entry(len(_ENTRY_HEADING.findall(log)) + 1))
+        if rooted:
+            with open(log_path, "a", encoding="utf-8", newline="\n") as f:
+                f.write(_root_entry(len(_ENTRY_HEADING.findall(open(log_path, encoding="utf-8").read())) + 1, rooted))
         why = left_out_because(results.get(relative))
         if why:
             excluded.append((relative, why))

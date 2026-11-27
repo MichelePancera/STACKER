@@ -408,6 +408,13 @@ def apply_rows(form: PlanForm, rows: list, who: str, mistakes: str = "replace") 
                 if value == NONE:
                     mistakes_given.setdefault(id(box), [])
                     continue
+                # An expression with bars in it (a regular expression's `a|b`): its cells run up to the score. A plan
+                # code wrote for a community bank's question (2026-11-27, issue #74) couldn't be read back without it.
+                if len(cells) > 2 and not _is_score(cells[1]):
+                    at = next((i for i in range(2, len(cells)) if _is_score(cells[i])), 0)
+                    if at:
+                        cells = [" | ".join(cells[:at])] + cells[at:]
+                        value = cells[0]
                 if REMOVE in cells[1:]:
                     # `| (remove)` in any cell after the expression removes it (the bench, 2026-11-05: B72
                     # wrote `expr | 0 | (remove)`); a draft that replaces the list just leaves it out.

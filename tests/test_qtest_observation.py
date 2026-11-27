@@ -211,6 +211,25 @@ def test_an_outcome_with_no_prt_at_all_is_not_full_marks():
     assert "The engine reported: This question generated the following errors at runtime." in observation.problems[0]
 
 
+class _OneSeedBroken(_Engine):
+    """The variables divide by zero on one deployed seed only (a community bank's life table, 2026-11-27)."""
+
+    def test(self, xml):
+        reply, error = super().test(xml)
+        broken = reply["results"]["2"]
+        broken["messages"] = "1 1This question generated the following errors at runtime. Division by zero."
+        for case in broken["outcomes"].values():
+            case["inputs"], case["outcomes"] = [], []
+        return reply, error
+
+
+def test_a_runtime_error_on_some_variants_is_named_with_how_many():
+    problem = observe_qtests(XML, _OneSeedBroken()).problems[0]
+    assert "variant 2: " in problem and "did not run" in problem
+    assert "On 1 of 2 variants the engine reported: This question generated the following errors at runtime. " \
+           "Division by zero." in problem
+
+
 class _TwoFiguresEngine(_Engine):
     """The model answer typed as 2.1 where 3 significant figures are asked: half marks."""
 
@@ -674,6 +693,22 @@ def test_an_answer_of_lines_is_sent_as_written_not_as_text():
     engine = _Engine()
     observe_qtests(XML, engine)
     assert "CT:{#ta1#}" in engine.xmls[0], "an algebraic input still gets its recipe evaluated first"
+
+
+def test_the_number_a_model_answer_displays_is_the_right_answer_not_a_mistake():
+    # Stats Gold's Pivot-Tables-1 (2026-11-27): the model answer `ta_1_shown: dispdp(ta_1, 2)`, and a node giving
+    # half marks for ta_1 within 0.01 (right value, wrong decimals) was tried as the mistake "ans1 = ta_1".
+    xml = XML.replace("ta1: 2*a*x+b;", "ta1: 2*a*x+b;\n/* shown to 2 dp */\nta1_shown: dispdp(ta1, 2);", 1)
+    xml = xml.replace("<tans>ta1</tans>", "<tans>ta1_shown</tans>", 1).replace("<truescore>1</truescore>",
+                                                                              "<truescore>0.5</truescore>", 1)
+    found = {a.label: a for a in attempts(xml)}
+    assert "ans1 = ta1" not in found, list(found)
+    direct = xml.replace("<tans>ta1_shown</tans>", "<tans>dispdp(ta1, 2)</tans>", 1)
+    assert "ans1 = ta1" not in {a.label for a in attempts(direct)}, "the display call written in the input itself"
+    assert "ans1 = ta1" in [a.label for a in attempts(XML.replace("<truescore>1</truescore>", "<truescore>0.5</truescore>", 1)
+                                                         .replace("ta1: 2*a*x+b;", "ta1: 2*a*x+b;\nm1: ta1+1;", 1)
+                                                         .replace("<tans>ta1</tans>", "<tans>m1</tans>", 1))], \
+        "a variable a node compares with, not the one shown, is still a mistake"
 
 
 def test_a_model_answer_held_as_a_noun_form_is_sent_as_written():

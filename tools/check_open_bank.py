@@ -112,6 +112,16 @@ def check_one(relative: str, xml_path: str, plan_path: str, client) -> dict:
             record.update(level=2, failed=list(engine.observation.problems), warnings=list(engine.warnings))
         else:
             record.update(level=1 if engine.warnings else 0, failed=[], warnings=list(engine.warnings))
+    # A root not listed first: Moodle starts there, the STACK-API at the first node listed (agents/prt_root.py), so
+    # the findings above are the API's reading of a tree Moodle reads otherwise. Named as the cause, first.
+    from agents.prt_root import misplaced_roots
+    misplaced = misplaced_roots(xml)
+    if misplaced and record["level"] >= 0:
+        record["failed"] = [
+            f"{tree}: its root is node {root}, but node {first} is listed first: Moodle starts at {root}, the STACK-API "
+            f"at {first}. List node {root} first (nothing else changes in Moodle)." for tree, root, first in misplaced
+        ] + record["failed"]
+        record["level"] = max(record["level"], 2)
     record["seconds"] = round(time.time() - started, 1)
     return record
 
@@ -142,6 +152,23 @@ def run(bank_dir: str, workers: int, limit: int) -> None:
         list(pool.map(one, todo))
 
 
+_SAYS_NOTHING = re.compile(r"test case\(s\) failed —\s*$")
+
+
+def first_finding(record) -> str:
+    """
+    A record's first finding on one line. When it is a seed's bare header ("Seed 3: 1 test case(s) failed — ", the
+    engine giving no message), the first failing tree's line is added: the header alone says nothing (a report of
+    nine such lines, 2026-11-27).
+    """
+    findings = [m.replace("\n", " ") for m in (record["failed"] or record["warnings"] or [""])]
+    first = findings[0]
+    if _SAYS_NOTHING.search(first):
+        tree = next((m.strip() for m in findings[1:] if ", PRT '" in m), "")
+        first = first.rstrip() + " " + tree if tree else first
+    return first
+
+
 def report() -> str:
     """The summary, worst first, written to report.md; returns its text."""
     records = {}
@@ -165,8 +192,7 @@ def report() -> str:
         if group:
             lines += ["", f"## {LEVELS[level]} ({len(group)})", ""]
             for r in group:
-                first = (r["failed"] or r["warnings"] or [""])[0].replace("\n", " ")
-                lines.append(f"- `{r['path']}`: {first[:220]}")
+                lines.append(f"- `{r['path']}`: {first_finding(r)[:320]}")
     text = "\n".join(lines) + "\n"
     with open(REPORT, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
