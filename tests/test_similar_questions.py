@@ -117,3 +117,44 @@ def test_the_draft_is_searched_by_what_it_tests_not_by_its_headers():
             "REFERENCE POINTERS (optional): Authoring/x.md")
     assert plan_words(plan) == "the derivative of a power Single part"
     assert plan_words("no sections at all") == "no sections at all"
+
+
+def test_the_request_restated_is_searched_by_what_the_question_is_and_read_with_its_labels():
+    """Since 2026-11-28 the Planner restates the request (REQUEST_FIELDS); its level and empty fields aren't searched."""
+    from agents.similar_questions import request_fields, request_search_text, request_text
+    given = {"topic": "power rule, derivatives", "student": "calculate", "answer": "an expression",
+             "level": "school", "also": "none", "missing": ""}
+    fields = request_fields(given)
+    assert fields == {"topic": "power rule, derivatives", "student": "calculate", "answer": "an expression",
+                      "level": "school"}
+    assert request_search_text(fields) == "power rule, derivatives. calculate. an expression"
+    assert request_text(fields).splitlines()[0] == "Topic: power rule, derivatives"
+    similar = _similar()
+    assert "Diff of one power" in similar.ask(given)
+    assert similar.words == "power rule, derivatives. calculate. an expression"
+
+
+def test_a_request_that_says_what_it_is_missing_is_asked_about_not_searched():
+    from agents import search_choices
+    similar = _similar()
+    said = similar.ask({"topic": "proof checking", "student": "find the first wrong step", "answer": "a choice",
+                        "missing": "which area of mathematics the proof is in."})
+    assert said.startswith("Not searched: the request doesn't say which area of mathematics the proof is in. Ask")
+    assert similar.searches == [], "nothing searched: the finder and readers would read a guess"
+    assert [line["kind"] for line in search_choices.read()] == ["not_searched"]
+    # Plain words, the tool before 2026-11-28 and what the benches send, are still searched.
+    assert "Diff of one power" in similar.ask({"words": "derivative of a power"})
+
+
+def test_the_choices_log_says_how_often_a_found_plan_was_taken_and_which_requests_found_nothing():
+    from agents import search_choices
+    lines = [{"kind": "searched", "question": "a", "request": {"topic": "power rule"}},
+             {"kind": "shown", "question": "a"}, {"kind": "chosen", "question": "a", "how": "start_from"},
+             {"kind": "searched", "question": "b", "request": {"topic": "Venn diagrams"}},
+             {"kind": "shown", "question": "b"}, {"kind": "none", "question": "b"},
+             {"kind": "not_searched", "question": "c"}]
+    found = search_choices.summary(lines)
+    assert found["questions searched"] == 2 and found["started from a found plan"] == 1 and found["taken"] == 0.5
+    assert found["gaps"] == [{"topic": "Venn diagrams"}]
+    search_choices.record("shown", question="d", ids=["x"])
+    assert search_choices.read()[-1]["ids"] == ["x"]

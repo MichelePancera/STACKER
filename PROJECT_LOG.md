@@ -22,6 +22,42 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-28 (evening) — Ask properly, then look: the search takes the request restated, and remembers what was chosen (#74)
+
+**Why.** Michele, on searching with loose teachers' requests: "should we have an in-between level between what the user asks for and the search? That would translate the user's request into a proper question request, more searchable", then: "The plan is very complicated to write, so we don't quickly write an imagined plan, but we write a proper request for a question". On where the search belongs: "as soon as we call a planner, we use the information we have to look for the proper plan and question … if the user keeps on asking for different plans, makes more specifications and so on, maybe the planner should have a tool to run the search again". And the aim: "more and more questions will just be available when people try to create them". Then "Okay, start. Do this on your own."
+
+**What.**
+- `similar_questions` takes the request restated (`REQUEST_FIELDS`): topic, student (what they do), answer (what they enter), level, also, missing. Code searches the topic, student, answer and also; the finder and the readers read the labelled lines. Plain `words` still work, for the benches.
+- A request whose `missing` is filled is not searched (`ASK_FIRST`): the Planner asks the person that one thing first. Two lines in the Planner's 3_talk: restate the request before the first draft and ask what is missing; search again when the person changes what is asked, not for a detail.
+- Code's shortlist for the finder is 12 plans (was 6).
+- Every search, card shown and choice is a line of `experiments/similar_choices.jsonl` (`agents/search_choices.py`). `python -m agents.search_choices` prints the share of searched questions that started from a found plan, and the requests whose cards were all turned down: the questions the banks don't have yet.
+- `tools/search_bench.py` reruns the 30-request benchmark from `experiments/search_bench/`. The folder is untracked: its targets name questions of private banks.
+
+**The measurement** (30 loose requests, each about a known question: 16 community, 10 open bank, 4 own banks; an agent restated them seeing only the teacher's words, about 58k subscription tokens). Found among code's first 6 / first 12:
+
+| search words | today's search | embeddings (bge-base) | both, reranked |
+|---|---|---|---|
+| the Planner's loose words | 12 / 17 | 13 / 14 | 14 / 19 |
+| the request restated | 12 / 18 | 15 / 16 | 14 / 19 |
+| the teacher's words as typed | 6 / 7 | | |
+
+So restating alone gains little on the exact question (1–2 in 30, within noise). The gains come from two other places:
+- **The shortlist of 12:** with today's search, 18 against the 12 the finder saw before.
+- **The `missing` line:** it marked 10 of the 30, and those were the hard ones, found 2 times in 10 against 10 in 20 for the rest. With the precise request a teacher's answer would give, the 10 went to 4.
+
+The earlier judged test (the same 30, an Opus judge) found a usable plan in today's first 6 for 21 of 30 and in the reranked for 23. Seconds a search: today's 0.008, embeddings 0.04, both with the reranker 1.4 (CPU).
+
+**Other options considered.**
+- *An imagined first plan as the search text* (HyDE-style): Michele turned it down, since a plan is the Planner's real work, too long and too slow for a step before searching.
+- *Embeddings or the reranker in the app:* at most 1–3 in 30 better. Each needs a local model of several hundred MB plus torch in the app and the desktop package, and the reranker takes over a second a search. Left out; to measure again after the full plan-words run, when the plans' words change.
+- *Code refusing the first saved draft until a search ran:* planned, then dropped. The refusal comes after the draft is written, so its tokens are spent anyway, and code already searches on the first saved draft (`with_plan`).
+- *Searching at the Concierge, or on the issue:* an issue isn't needed for a single question, and a search there would be paid on every chat, often on a request still vague. It stays when the Planner starts, with everything the conversation and the issue (if any) say.
+- *Searching on edits of an existing question:* not added; the plan is already there.
+- *Searching a filled `missing` anyway:* cheap for code, but the finder and readers would read a guess, and the person would get poor cards.
+- *Committing the benchmark:* its targets name private banks' questions, and this repo is public.
+
+Agent-facing wording, DRAFT for Michele: the tool's description and `REQUEST_FIELDS`' field descriptions, `ASK_FIRST`, and the two 3_talk lines.
+
 ## 2026-11-28 — The community banks read by the app, one copy of each, our words on a subscription (#74)
 
 **Why.** Michele, on the eight community banks: "The system should be able to read the banks. Please build it", "We don't want the duplicates", and, on the plan goals still the authors' descriptions, "why do we need to make it a billed run? Can't we use you with the subscription to do it? Would it be very expensive, very long? Can we do it in parallel?" Statistics Textbooks and Fisica I are dropped: Fisica I has no questions, Statistics Textbooks maybe another time.

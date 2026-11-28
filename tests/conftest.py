@@ -52,7 +52,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from agents import api_check_log, pipeline_usage_log, usage_log
+from agents import api_check_log, pipeline_usage_log, search_choices, usage_log
 from agents.session import new_session, use_session
 
 
@@ -358,6 +358,8 @@ def no_real_logs(monkeypatch, tmp_path):
     monkeypatch.setattr(pipeline_usage_log, "LOG_PATH", str(logs / "pipeline_usage_log.csv"))
     monkeypatch.setattr(api_check_log, "LOG_PATH", str(logs / "api_check_log.csv"))
     monkeypatch.setattr(usage_log, "LOG_PATH", str(logs / "usage_log.csv"))
+    # The similar-questions choices (agents/search_choices.py, 2026-11-28), this machine's own record too.
+    monkeypatch.setattr(search_choices, "LOG_PATH", str(logs / "similar_choices.jsonl"))
     # JOURNAL_PATH needs its own line: it is derived from LOG_PATH at IMPORT
     # time, so patching LOG_PATH above does not move it, and every call
     # through RoutingBackend writes to it (agents/backend_router.py).

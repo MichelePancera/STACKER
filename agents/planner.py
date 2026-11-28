@@ -869,7 +869,7 @@ def build_planning_signal_executor(
 
     def _execute(tool_name: str, tool_input: dict) -> str:
         if tool_name == SIMILAR_QUESTIONS:
-            return similar.search(str(tool_input.get("words", "") or "")) if similar is not None else not_built_text()
+            return similar.ask(tool_input or {}) if similar is not None else not_built_text()
         if tool_name == SHOW_SIMILAR:
             if similar is None or show_similar is None:
                 return "Error: there is nothing to show here; plan without them."

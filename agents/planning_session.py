@@ -152,6 +152,7 @@ from agents.session import current_session
 from agents.question_banks import list_known_banks
 from agents.question_metadata import MetadataEntry, append_entry, entries_since, latest_entry_body, next_sequence
 from agents.reference_cache import ReferenceCache
+from agents.search_choices import record as record_choice
 from agents.similar_questions import SimilarQuestions, chosen_count as similar_count, parse_choice, where_from
 
 
@@ -794,15 +795,16 @@ def run_planning_session(
     conversation_history = []
     responses = []
     # Similar questions from the plan library, as many as the pipeline's plan block says (agents/pipelines.py).
-    similar = SimilarQuestions(k=similar_count(), readers=_plan_readers())
+    similar = SimilarQuestions(k=similar_count(), readers=_plan_readers(), question=relative_path)
 
     origin_kept = {"done": False}   # where this plan came from is in the log (start_from, or code below)
 
-    def _start_from(entry, plan: str) -> None:
+    def _start_from(entry, plan: str, how: str = "start_from") -> None:
         """start_from's effect (2026-11-26): the found plan saved as the first draft, where it came from
         kept in the log (agents/plan_origin.py), and its question shown to the person, not committed."""
         from agents.plan_origin import ORIGIN_LABEL, origin_from_entry, origin_question
         _save_draft(plan)
+        record_choice("chosen", question=relative_path, id=entry.id, how=how)
         origin = origin_from_entry(entry, plan)
         _commit_outcome(origin.body(), "Planner: started from a similar question", round_label=ORIGIN_LABEL)
         origin_kept["done"] = True
@@ -838,6 +840,7 @@ def run_planning_session(
             raise ValueError("name at least one ID similar_questions wrote")
         emit("planner", "similar_shown", f"Similar questions to choose from: {', '.join(c['title'] for c in cards)}.",
              console=False, candidates=cards)
+        record_choice("shown", question=relative_path, ids=[c["id"] for c in cards])
         return ", ".join(f"“{c['title']}”" for c in cards)
 
     signal_executor, outcome = build_planning_signal_executor(
@@ -967,11 +970,12 @@ def run_planning_session(
         if choice is not None:
             kind, plan_id = choice
             if kind == "none_of_these":
+                record_choice("none", question=relative_path)
                 told = CHOSE_NONE
             else:
                 try:
                     entry, found_plan = similar.start(plan_id)
-                    _start_from(entry, found_plan)
+                    _start_from(entry, found_plan, how=kind)
                 except (ValueError, PlanChangedMeanwhile) as error:
                     print(f"\n[That choice couldn't be made: {error}]\n")
                     continue

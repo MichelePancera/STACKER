@@ -113,3 +113,8 @@ experiments/conductor/
 external/
 # The open bank's quality pass (tools/check_open_bank.py, issue #74): results and report, made here
 experiments/open_bank_check/
+
+# What the similar-questions search found and what people chose (agents/search_choices.py).
+experiments/similar_choices.jsonl
+# The search benchmark: its requests name questions of private banks (tools/search_bench.py).
+experiments/search_bench/

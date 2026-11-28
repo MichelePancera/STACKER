@@ -24,21 +24,65 @@ carries on. (Until 2026-11-26 it said only "not built", and nobody saw the libra
 import re
 from typing import Callable, Optional
 
+from agents.search_choices import record
+
 SIMILAR_QUESTIONS = "similar_questions"
+
+# The request restated, not loose search words (Michele, 2026-11-28: "we don't quickly write an imagined plan, but
+# we write a proper request for a question"): the same few lines every plan in the library begins with, so it
+# meets their words, short enough for a person to read, and a "missing" line that says when to ask before
+# searching. Measured on 30 loose teachers' requests (log 2026-11-28): found in code's first 12 for 18 of 30,
+# against 12 of 30 in the first 6 with the Planner's loose words; the 10 it marked missing were found 2 times
+# in 10, the 20 clear ones 10 in 20. Agent-facing wording: DRAFT for Michele, 2026-11-28.
+REQUEST_FIELDS = {
+    "topic": "The topic's standard names in English, most specific first (\"total differential, partial derivatives\").",
+    "student": "What the student does (\"calculate\", \"classify\", \"judge a proof and find the first wrong step\").",
+    "answer": "What they enter (\"a number\", \"an exact fraction\", \"an interval\", \"a choice from options\").",
+    "level": "School, first-year university, or advanced university.",
+    "also": "Anything particular the request names (a table of values, a graph, a setting); empty if none.",
+    "missing": ("What a search would need that the request doesn't say (\"which area of mathematics the proof is "
+                "in\"); empty if it is clear enough."),
+}
+# The fields searched: the level adds words every plan shares; what is missing isn't the question's.
+SEARCHED_FIELDS = ("topic", "student", "answer", "also")
+_EMPTY = {"", "none", "n/a", "-", "nothing"}
 
 SIMILAR_QUESTIONS_TOOL = {
     "name": SIMILAR_QUESTIONS,
-    "description": "Find questions similar to this one, in the person's banks and STACK's library, as ideas for the plan.",
+    "description": ("Find questions similar to the one asked for, in the person's banks and the shared banks, as "
+                    "ideas for the plan. Give the request restated in these fields, from everything the person "
+                    "said, in English."),
     "input_schema": {
         "type": "object",
-        "properties": {
-            "words": {"type": "string", "description": (
-                "Search words in English: the topic, what the student does, the kind of answer "
-                "(\"derivative chain rule polynomial\", \"eigenvalues 2x2 matrix\").")},
-        },
-        "required": ["words"],
+        "properties": {name: {"type": "string", "description": text} for name, text in REQUEST_FIELDS.items()},
+        "required": ["topic", "student", "answer"],
     },
 }
+
+# A request that misses what the search needs: nothing searched, the person asked first (DRAFT, 2026-11-28).
+ASK_FIRST = ("Not searched: the request doesn't say {missing}. Ask the person that, in one short question, then "
+             "call similar_questions again with their answer and `missing` empty.")
+
+
+def request_fields(tool_input: dict) -> dict:
+    """The request's fields as given, each stripped, an empty or "none" one left out."""
+    fields = {}
+    for name in REQUEST_FIELDS:
+        value = re.sub(r"\s+", " ", str((tool_input or {}).get(name, "") or "")).strip()
+        if value.lower().rstrip(".") not in _EMPTY:
+            fields[name] = value
+    return fields
+
+
+def request_search_text(fields: dict) -> str:
+    """What code searches with: the fields that say what the question is."""
+    return ". ".join(fields[name] for name in SEARCHED_FIELDS if name in fields)
+
+
+def request_text(fields: dict) -> str:
+    """The request as the finder and the readers read it, and the log keeps it: one labelled line a field."""
+    return "\n".join(f"{name.capitalize()}: {fields[name]}" for name in REQUEST_FIELDS if name in fields)
+
 
 START_FROM = "start_from"
 # The Planner starts from a plan the search found (Michele, 2026-11-26): the plan saved as its first draft,
@@ -95,8 +139,10 @@ def _words(text: str) -> set:
 
 
 # How many plans code shortlists for the finder and the readers, when the pipeline reads the plans like the
-# documentation (the docs_reader tool): a few more than it shows, the finder choosing among them.
-SHORTLIST_PLANS = 6
+# documentation (the docs_reader tool): a few more than it shows, the finder choosing among them. 12 since
+# 2026-11-28: the request's question was in code's first 12 six times more in 30 than in its first 6, and the
+# finder reads one line a plan, so the 6 more cost a few hundred tokens; the readers' calls are the same.
+SHORTLIST_PLANS = 12
 
 NONE_FOUND = "No similar question found."
 OFF = "Similar questions are off in this pipeline: plan without them."
@@ -181,7 +227,7 @@ class SimilarQuestions:
     """One planning conversation's similar questions: what was searched, what was found, what to show."""
 
     def __init__(self, k: int = 3, index=None, exclude: Optional[Callable] = None,
-                 load: Optional[Callable] = default_index, readers: Optional[Callable] = None):
+                 load: Optional[Callable] = default_index, readers: Optional[Callable] = None, question: str = ""):
         self.k = k
         self._index = index
         self.load = load                # the library is read on the first search, not when a plan starts
@@ -201,6 +247,7 @@ class SimilarQuestions:
         self.pieces = []                # (label, lines) it quoted
         self.shelf = {}                 # id -> PlanEntry of every plan shown so far: what start_from may name
         self.responses = []             # the finder's and readers' calls, for the costs
+        self.question = question        # the question's file, so the choices log pairs a search with its cards
 
     def _read(self, request: str) -> None:
         """The finder and the readers over the plans just shortlisted: the whole proposals and the pieces."""
@@ -230,15 +277,34 @@ class SimilarQuestions:
             self.missing = open_bank_problem()
         return self._index
 
-    def search(self, words: str) -> str:
-        """`similar_questions`: what the Planner reads."""
+    def ask(self, tool_input: dict) -> str:
+        """
+        `similar_questions` as the Planner calls it: the request restated (REQUEST_FIELDS). One that says what is
+        missing is not searched: the Planner asks the person first. Plain `words` (the tool before 2026-11-28,
+        still what the benches send) are searched as they are.
+        """
+        fields = request_fields(tool_input)
+        if not fields and (tool_input or {}).get("words"):
+            return self.search(str(tool_input["words"]))
+        if "missing" in fields and self.k > 0:
+            record("not_searched", question=self.question, request=fields)
+            return ASK_FIRST.format(missing=fields["missing"].rstrip("."))
+        return self.search(request_search_text(fields), request=request_text(fields), fields=fields)
+
+    def search(self, words: str, request: str = "", fields: Optional[dict] = None) -> str:
+        """The search itself, with these words; `request`, the request as the finder and readers read it."""
         if self.k <= 0:
             return OFF
         if self.index is None:
             return not_built_text(self.missing)
         self.words = str(words or "").strip()
         self.searches.append(self.words)
-        self._propose(self.words, f"THE QUESTION BEING PLANNED (the Planner's search words): {self.words}")
+        about = (f"THE QUESTION BEING PLANNED (the request, as the Planner restated it):\n{request}" if request
+                 else f"THE QUESTION BEING PLANNED (the Planner's search words): {self.words}")
+        self._propose(self.words, about)
+        record("searched", question=self.question, request=fields or {"words": self.words},
+               found=[entry.id for entry, _score in self.proposals],
+               proposed=[choice.key for choice in self.wholes])
         found = self.listing() or NONE_FOUND
         # Said on the first search only: once is enough for the person to hear it.
         first = len(self.searches) == 1

@@ -343,7 +343,8 @@ def _new_draft(bank):
 
 def _planning_with_cards(monkeypatch):
     import agents.planning_session as ps
-    monkeypatch.setattr(ps, "SimilarQuestions", lambda k=3, readers=None: SimilarQuestions(k=3, index=PlanIndex(LIBRARY)))
+    monkeypatch.setattr(ps, "SimilarQuestions", lambda k=3, readers=None, question="":
+                        SimilarQuestions(k=3, index=PlanIndex(LIBRARY), question=question))
     monkeypatch.setattr("agents.plan_origin.origin_question", lambda origin, title: "<quiz/>")
     return ps
 
@@ -361,6 +362,11 @@ def test_build_it_as_it_is_on_a_card_locks_the_found_plan_with_no_planner_turn(b
     # The plan locked is the found one (the build then makes its question as it is: plan_origin.unchanged).
     assert unchanged(Origin("i", "library", "t", "s", "p", "w", found), plan)
     assert len(backend.calls) == 1, "the button locks it: no Planner turn after the choice"
+    # The choices log (agents/search_choices.py): searched, the card shown, taken as it is, once.
+    from agents import search_choices
+    kinds = [(line["kind"], line.get("how", "")) for line in search_choices.read()]
+    assert kinds == [("searched", ""), ("shown", ""), ("chosen", "build_as_is")]
+    assert {line["question"] for line in search_choices.read()} == {relative_path}
 
 
 def test_start_from_on_a_card_tells_the_planner_and_puts_every_change_in_the_plan(bank, monkeypatch):
