@@ -9,6 +9,13 @@ teacher, measured end to end from a question of our banks.
 
 Every real run is billed and waits for Michele's go.
 
+A TOPIC CASE (2026-11-28, Michele: "choose the topics randomly without knowing what's in the questions, so we
+can see how many times random topics fall in what we have"): a case with `want`, a few lines on the question
+a teacher wants, written by someone who never saw the banks, and no question of its own (`bank` is only where
+the Planner reads; `path` only names it). The teacher answers from the want; nothing is measured against an
+original, only what the search found, what the teacher chose and what was built. The run's searches and
+choices are in its folder's similar_choices.jsonl, never in the app's own log.
+
 ONE CASE. A question of our banks (tools/author_bench/bank_cases.json) is what a simulated teacher wants
 (tools/planner_bench/teacher.md; a fixed model, --teacher-model, so it doesn't move when the Planner's
 does). The teacher writes a short request, as a teacher would, then answers the Planner, turn by turn,
@@ -649,9 +656,11 @@ def resolve_bank_path(name: str) -> str:
 def run_case(case: dict, args, index=None, teacher=None) -> dict:
     from agents.question_banks import resolve_bank
     bank = resolve_bank(case["bank"])
-    xml = original_xml(case, bank.path)
+    # A topic case (2026-11-28, `want`): no question of a bank, only what a teacher wants, written by someone who
+    # never saw the banks. Nothing to measure the plan against: no fidelity, only what was found and built.
+    xml = "" if case.get("want") else original_xml(case, bank.path)
     original_form = form_from_xml(xml, own=True) if xml else None
-    original = _fields_view(xml) if xml else ""
+    original = case["want"].strip() if case.get("want") else (_fields_view(xml) if xml else "")
     if original.strip() and case.get("change"):
         # Kind 2: the teacher wants that question with one change, said as a teacher says it.
         original += f"\n\nBUT YOU WANT THIS CHANGED: {case['change']}"
@@ -876,6 +885,10 @@ def main():
     out_dir = os.path.join(RESULTS_DIR, f"{datetime.datetime.now():%Y%m%d_%H%M%S}_{label}")
     os.makedirs(out_dir, exist_ok=True)
     args.out_dir = out_dir
+    # The searches and choices of a simulated teacher go beside the run, never into the app's own log of what
+    # people chose (agents/search_choices.py): that log is the measure of how often a found question is taken.
+    from agents import search_choices
+    search_choices.LOG_PATH = os.path.join(out_dir, "similar_choices.jsonl")
     index = None
     if args.planner in ("small", "ours") and args.library != "off":
         from agents.plan_library import load_library

@@ -1,0 +1,185 @@
+{
+ "note": "20 topic cases drawn with random.Random(20261128).sample from random_topics_pool.jsonl (42 requests written 2026-11-28 by a Sonnet agent that read no file: 'upper-secondary school to early university mathematics and statistics', its own spread of areas). Frozen: not edited or filtered.",
+ "cases": [
+  {
+   "id": "T01",
+   "kind": "topic",
+   "bank": "Test bank",
+   "path": "random-topics/determinant-and-invertibility",
+   "area": "Linear algebra",
+   "title": "Determinant and invertibility",
+   "want": "Give a 3 by 3 matrix with a parameter t. The student finds the value of t for which the matrix is not invertible and enters it as a number. If there are several values, they enter them as a set. Random entries, first-year university."
+  },
+  {
+   "id": "T02",
+   "kind": "topic",
+   "bank": "Test bank",
+   "path": "random-topics/exponential-equation-solving",
+   "area": "Functions",
+   "title": "Exponential equation solving",
+   "want": "The student solves 3^(2x-1) = 81 style equations where both sides can be written as powers of the same base. They enter a single number, which may be a fraction. Randomise the base and exponents. Level is Year 11 or 12."
+  },
+  {
+   "id": "T03",
+   "kind": "topic",
+   "bank": "Test bank",
+   "path": "random-topics/inverse-of-a-function",
+   "area": "Functions",
+   "title": "Inverse of a function",
+   "want": "Students find the inverse of f(x) = (2x + 1)/(x - 3) with random numbers in a Mobius-type function. They enter the inverse as an expression in x. This is for late secondary or first-year university, and I want feedback if they just give the reciprocal."
+  },
+  {
+   "id": "T04",
+   "kind": "topic",
+   "bank": "Test bank",
+   "path": "random-topics/solving-a-quadratic-by-factoring",
+   "area": "Algebra",
+   "title": "Solving a quadratic by factoring",
+   "want": "I teach Year 10 and want a question on solving a quadratic equation by factoring. The student is given a monic quadratic with integer roots, such as x^2 - 5x + 6 = 0 with random roots between -9 and 9. They enter both solutions as a set. Please make the roots different each time and accept the answers in any order."
+  },
+  {
+   "id": "T05",
+   "kind": "topic",
+   "bank": "Test bank",
+   "path": "random-topics/double-integral-over-rectangle",
+   "area": "Multivariable calculus",
+   "title": "Double integral over rectangle",
+   "want": "Evaluate the double integral of a polynomial like x y^2 over a rectangle with random bounds. The student enters an exact number. Second-year university. Add a hint to integrate in one variable at a time."
+  },
+  {
+   "id": "T06",
+   "kind": "topic",
+   "bank": "Test bank",
+   "path": "random-topics/gradient-at-a-point",
+   "area": "Multivariable calculus",
+   "title": "Gradient at a point",
+   "want": "The student computes the gradient vector of a function of two variables at a given point and enters it as a vector of numbers. Random polynomial coefficients and random point. Second-year level. Ask in a second part for the direction of fastest increase as a unit vector."
+  },
+  {
+   "id": "T07",
+   "kind": "topic",
+   "bank": "Test bank",
+   "path": "random-topics/partial-derivatives-of-a-function",
+   "area": "Multivariable calculus",
+   "title": "Partial derivatives of a function",
+   "want": "Given f(x,y) = x^2 y^3 + sin(xy) type functions with random exponents, the student finds the partial derivative with respect to y and enters an expression in x and y. Second-year university. Accept equivalent forms."
+  },
+  {
+   "id": "T08",
+   "kind": "topic",
+   "bank": "Test bank",
+   "path": "random-topics/inequality-solution-interval",
+   "area": "Algebra",
+   "title": "Inequality solution interval",
+   "want": "I want a question where the student solves a linear inequality with a negative coefficient on x, such as 3 - 2x > 11. They enter the solution as an inequality in x. The common mistake is forgetting to flip the sign, so please add a pointed hint for it. Random values for the numbers please."
+  },
+  {
+   "id": "T09",
+   "kind": "topic",
+   "bank": "Test bank",
+   "path": "random-topics/cross-product-of-vectors",
+   "area": "Geometry and vectors",
+   "title": "Cross product of vectors",
+   "want": "The student is given two 3D vectors and enters their cross product as a vector. Random small integers. I teach first-year university. As a second part, ask them to enter the area of the parallelogram they span, as an exact value."
+  },
+  {
+   "id": "T10",
+   "kind": "topic",
+   "bank": "Test bank",
+   "path": "random-topics/limit-with-l-hopital",
+   "area": "Calculus of one variable",
+   "title": "Limit with L'Hopital",
+   "want": "Compute the limit as x tends to 0 of (e^(ax) - 1)/(sin(bx)) with random nonzero a and b. The student enters the answer as a fraction in a and b's values. First-year university. Mention in the feedback that the limit can be found with l'Hopital's rule or standard limits."
+  },
+  {
+   "id": "T11",
+   "kind": "topic",
+   "bank": "Test bank",
+   "path": "random-topics/mean-and-standard-deviation",
+   "area": "Statistics",
+   "title": "Mean and standard deviation",
+   "want": "A small data set of 6 to 8 numbers is generated at random. The student enters the mean and the sample standard deviation as decimals. Upper secondary. I want feedback if they used n instead of n minus 1."
+  },
+  {
+   "id": "T12",
+   "kind": "topic",
+   "bank": "Test bank",
+   "path": "random-topics/find-a-stationary-point",
+   "area": "Calculus of one variable",
+   "title": "Find a stationary point",
+   "want": "Given a cubic with random coefficients that has two real stationary points, the student finds the x-value of the local maximum. They enter a single number. Upper secondary, and I want the question to check that they pick the maximum and not the minimum."
+  },
+  {
+   "id": "T13",
+   "kind": "topic",
+   "bank": "Test bank",
+   "path": "random-topics/matrix-multiplication",
+   "area": "Linear algebra",
+   "title": "Matrix multiplication",
+   "want": "The student multiplies two 2 by 2 matrices with small random integer entries and enters the product as a matrix. First-year university. Include feedback in case they multiply entry by entry instead of using rows and columns."
+  },
+  {
+   "id": "T14",
+   "kind": "topic",
+   "bank": "Test bank",
+   "path": "random-topics/next-term-of-arithmetic-sequence",
+   "area": "Sequences and series",
+   "title": "Next term of arithmetic sequence",
+   "want": "The student gets the first terms of an arithmetic sequence with random first term and difference and enters the 50th term as a number. Year 10 or 11. Add a hint showing the nth-term formula if they answer with the wrong index."
+  },
+  {
+   "id": "T15",
+   "kind": "topic",
+   "bank": "Test bank",
+   "path": "random-topics/complex-number-division",
+   "area": "Complex numbers",
+   "title": "Complex number division",
+   "want": "The student computes (a + bi)/(c + di) with small random integers and enters the result in the form x + yi. Upper secondary or first-year university. Please remind them to multiply by the conjugate if they get stuck."
+  },
+  {
+   "id": "T16",
+   "kind": "topic",
+   "bank": "Test bank",
+   "path": "random-topics/compound-interest-balance",
+   "area": "Financial maths",
+   "title": "Compound interest balance",
+   "want": "A sum is invested at a random annual rate compounded monthly for some years. The student enters the final balance rounded to two decimals. Upper secondary. Hint to use the monthly rate and number of months, and allow a small tolerance."
+  },
+  {
+   "id": "T17",
+   "kind": "topic",
+   "bank": "Test bank",
+   "path": "random-topics/right-triangle-side-length",
+   "area": "Trigonometry",
+   "title": "Right triangle side length",
+   "want": "A right triangle is given with an angle in degrees and the hypotenuse. The student finds the opposite side and enters it as a decimal to 2 places. Random angle and length, early secondary trigonometry. Accept a small rounding tolerance."
+  },
+  {
+   "id": "T18",
+   "kind": "topic",
+   "bank": "Test bank",
+   "path": "random-topics/distance-between-two-points",
+   "area": "Geometry and vectors",
+   "title": "Distance between two points",
+   "want": "Coordinate geometry for Year 10. Two points are given with random integer coordinates and the student finds the distance, entering an exact answer possibly with a square root. Please choose some pairs that give whole numbers and some that give surds, and accept any equivalent exact form."
+  },
+  {
+   "id": "T19",
+   "kind": "topic",
+   "bank": "Test bank",
+   "path": "random-topics/polar-form-of-complex-number",
+   "area": "Complex numbers",
+   "title": "Polar form of complex number",
+   "want": "Given a complex number like -1 + i sqrt(3), the student enters its modulus and its argument in radians, between -pi and pi. Random choice of numbers with nice arguments. Common mistake is the wrong quadrant for the argument, so please include a hint."
+  },
+  {
+   "id": "T20",
+   "kind": "topic",
+   "bank": "Test bank",
+   "path": "random-topics/differentiate-a-product",
+   "area": "Calculus of one variable",
+   "title": "Differentiate a product",
+   "want": "Differentiate f(x) = x^n e^(kx) with random n and k. The student enters the derivative as an expression, and any equivalent form is fine. Level is first-year university calculus or Year 12. I want feedback if they differentiate each factor separately and multiply."
+  }
+ ]
+}

@@ -125,6 +125,50 @@ def test_the_ours_arm_searches_the_library_when_asked_and_again_on_the_first_dra
     assert similar.proposals and similar.proposals[0][0].title == "Diff of one power"
 
 
+def test_a_topic_case_has_the_teacher_want_its_lines_and_measures_no_fidelity(monkeypatch):
+    """A topic case (2026-11-28) holds no question of a bank: the teacher answers from its want, and nothing is
+    compared with an original."""
+    import argparse
+    import agents.question_banks as question_banks
+    from agents.similar_questions import SimilarQuestions
+    from agents.plan_search import PlanIndex
+    from tests.test_similar_questions import LIBRARY
+    monkeypatch.setattr(question_banks, "resolve_bank", lambda name: argparse.Namespace(name=name, path=""))
+    monkeypatch.setattr(bench, "original_xml", lambda *a: (_ for _ in ()).throw(AssertionError("no question to read")))
+    teacher = bench.ScriptedTeacher()
+    case = {"id": "T01", "bank": "Test bank", "path": "random-topics/power-rule",
+            "want": "A derivative of a power of x, the power drawn at random; one box, any equivalent form."}
+    args = argparse.Namespace(planner="ours", model="m", arm="tools", library="on", dry_run=True, max_turns=8,
+                              build=False, reader_model="m")
+    record = bench.run_case(case, args, index=PlanIndex(LIBRARY), teacher=teacher)
+    assert record["ready"] and "error" not in record
+    assert "THE QUESTION YOU WANT:\nA derivative of a power of x" in teacher.messages[0]
+    assert "fidelity" not in record and "original_rows" not in record
+
+
+def test_a_run_s_searches_and_choices_are_logged_beside_it_not_in_the_app_s_log(monkeypatch, tmp_path):
+    import os
+    import sys
+    from agents import search_choices
+    results = tmp_path / "results"
+    monkeypatch.setattr(bench, "RESULTS_DIR", str(results))
+    monkeypatch.setattr(bench, "load_cases", lambda *a: [{"id": "T01"}])
+    seen = {}
+
+    def one_case(case, args, index=None, teacher=None):
+        search_choices.record("searched", question="", found=0)   # what a search in the case writes
+        seen["log"] = search_choices.LOG_PATH
+        return {"case": case["id"], "planner": args.planner, "model": args.model}
+
+    monkeypatch.setattr(bench, "run_case", one_case)
+    monkeypatch.setattr(search_choices, "LOG_PATH", search_choices.LOG_PATH)   # restored after the test
+    monkeypatch.setattr(sys, "argv", ["planner_bench.py", "--dry-run", "--planner", "ours", "--library", "off"])
+    bench.main()
+    (run_dir,) = list(results.iterdir())
+    assert seen["log"] == os.path.join(str(run_dir), "similar_choices.jsonl")
+    assert (run_dir / "similar_choices.jsonl").read_text(encoding="utf-8").count('"searched"') == 1
+
+
 def test_reading_ours_plan_keeps_the_reply_that_reads_best(monkeypatch):
     """The third try of the reader can be its worst (B70, 2026-11-05): each reply is read row by row, the best kept."""
     from agents.backend import AgentResponse
