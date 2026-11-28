@@ -114,6 +114,12 @@ def no_real_open_bank(monkeypatch, tmp_path):
     monkeypatch.setattr(open_bank, "_runner", _no_git)
     monkeypatch.setattr(open_bank, "refresh_in_background", lambda: None)
     monkeypatch.setattr(open_bank, "_start", lambda work: work())
+    # The community banks (agents/community_banks.py) are copied with the same code: off, and no folder of the
+    # developer's own. A test of them sets COMMUNITY_BANKS or COMMUNITY_BANK_DIRS itself.
+    from agents import community_banks
+    monkeypatch.setenv("COMMUNITY_BANKS", community_banks.OFF)
+    monkeypatch.setenv("COMMUNITY_BANK_DIRS", "")
+    monkeypatch.setattr(community_banks, "refresh_in_background", lambda: None)
     monkeypatch.setattr(open_bank, "_busy", {})
     monkeypatch.setattr(open_bank, "_not_before", {})
     monkeypatch.setenv("PRIVATE_PLAN_INDEX", str(tmp_path / "private_index.json"))

@@ -1115,6 +1115,10 @@ def _isolate(folder: str, banks: list):
     os.environ["OPEN_BANK_HOME"] = os.path.join(folder, "open_bank")
     open_bank.refresh_in_background = lambda: None
     open_bank._runner = _no_open_bank_git
+    # Nor the community banks (agents/community_banks.py), copied with the open bank's code.
+    from agents import community_banks
+    os.environ["COMMUNITY_BANKS"] = community_banks.OFF
+    community_banks.refresh_in_background = lambda: None
     return new_sitting_session
 
 

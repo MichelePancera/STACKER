@@ -560,8 +560,25 @@ def default_catalog_path() -> str:
 
 
 def load_catalog(path: Optional[str] = None) -> dict:
-    """id -> Example; {} when there is no catalog (no open bank, nothing built by tools/build_examples_catalog.py)."""
-    path = path or default_catalog_path()
+    """
+    id -> Example; {} when there is no catalog (no open bank, nothing built by tools/build_examples_catalog.py).
+    With no path, the community banks' catalogs too (agents/community_banks.py, since 2026-11-28), after the open
+    bank's: the Author's examples are shortlisted by code before any model reads them (agents/docs_reader.py), so
+    more questions cost nothing per call.
+    """
+    if path:
+        return _read_catalog(path)
+    catalog = _read_catalog(default_catalog_path())
+    from agents.community_banks import catalog_paths
+    for extra in catalog_paths():
+        try:
+            catalog.update({key: e for key, e in _read_catalog(extra).items() if key not in catalog})
+        except (OSError, ValueError):   # a clone mid-pull, a broken file: that bank is left out this time
+            continue
+    return catalog
+
+
+def _read_catalog(path: str) -> dict:
     if not os.path.isfile(path):
         return {}
     known = {f.name for f in dataclass_fields(Example)}

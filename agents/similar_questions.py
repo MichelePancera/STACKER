@@ -170,6 +170,10 @@ def where_from(entry) -> str:
     golden = ", a golden question" if getattr(entry, "golden", False) else ""   # agents/golden.py
     if entry.kind == "bank":
         return f"your bank, {entry.source}{golden}"
+    community = getattr(entry, "community", "")   # agents/community_banks.py
+    if community:
+        from agents.community_banks import shown_name
+        return f"the community bank {shown_name(community)} ({entry.source}, licence {entry.licence or 'not stated'}){golden}"
     return f"the open bank ({entry.source or entry.topic}, {entry.licence}){golden}".replace(", )", ")")
 
 

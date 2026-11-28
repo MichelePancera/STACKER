@@ -68,6 +68,8 @@ class PlanEntry:
     # folder, whose text is `golden_why`. An index written before 2026-11-26 reads them as these defaults.
     golden: bool = False
     golden_why: str = ""
+    # The community bank it is from (agents/community_banks.py; "calculus"), set when its index is read: "" else.
+    community: str = ""
 
     def form(self) -> PlanForm:
         return from_rows(self.rows, CODE) if self.rows.strip() else PlanForm()
@@ -241,11 +243,13 @@ def load_library(path: Optional[str] = None) -> dict:
     """
     id -> PlanEntry. With a path, that file alone ({} when it isn't there): the tools read their own files so.
     Without, the library the Planner searches: the open bank's index (STACK's library and what people give
-    back, public) and the private index of this person's own banks, kept up to date (private_library()).
-    {} when neither has anything: similar_questions says why (agents/open_bank.py's status()).
+    back, public), the community banks' (agents/community_banks.py, since 2026-11-28; each entry says which in
+    `community`) and the private index of this person's own banks, kept up to date (private_library()).
+    {} when none has anything: similar_questions says why (agents/open_bank.py's status()).
     """
     if path:
         return _read_index(path)[0]
+    from agents.community_banks import bank_of, index_paths
     from agents.open_bank import index_path, open_bank_dir
     library = {}
     folder = open_bank_dir()
@@ -254,6 +258,15 @@ def load_library(path: Optional[str] = None) -> dict:
             library.update(_read_index(index_path(folder))[0])
         except (OSError, ValueError):   # a clone mid-pull, a broken file: the private part still serves
             pass
+    for community_index in index_paths():
+        try:
+            entries = _read_index(community_index)[0]
+        except (OSError, ValueError):   # the same: that bank is left out this time
+            continue
+        for key, entry in entries.items():
+            if key not in library:      # the open bank's own copy wins (tools/community_duplicates.py)
+                entry.community = bank_of(entry.source)
+                library[key] = entry
     library.update(private_library())
     return library
 
@@ -367,18 +380,23 @@ def private_library() -> dict:
 
 def library_signature() -> tuple:
     """
-    Changes whenever load_library() would give something else: the open bank's index (its file's time) and
-    the private index's banks. Cheap (a git call per bank), so a long-running server can ask it before each
+    Changes whenever load_library() would give something else: the open bank's index (its file's time), the
+    community banks' indexes (theirs), and the private index's banks. Cheap (a git call per bank), so a long-running server can ask it before each
     plan and search a library built again only when it changed (agents/similar_questions.py).
     """
+    from agents.community_banks import index_paths
     from agents.open_bank import index_path, open_bank_dir
     folder = open_bank_dir()
     index = index_path(folder) if folder else ""
-    try:
-        modified = os.path.getmtime(index) if index else 0.0
-    except OSError:
-        modified = 0.0
-    return index, modified, json.dumps(bank_stamps(private_banks()), sort_keys=True)
+
+    def modified(path: str) -> float:
+        try:
+            return os.path.getmtime(path) if path else 0.0
+        except OSError:
+            return 0.0
+
+    community = tuple((path, modified(path)) for path in index_paths())
+    return index, modified(index), json.dumps(bank_stamps(private_banks()), sort_keys=True), community
 
 
 # --- The plan reader's words ------------------------------------------------------------------------

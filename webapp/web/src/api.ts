@@ -1033,6 +1033,8 @@ export interface SettingsView {
      read and how to fix it, "" when it is there; `update_problem`, why the last update failed (the copy is
      still used); `busy`, a copy or an update under way; `updated`, when one last worked. */
   open_bank?: OpenBankView;
+  /* The community banks read beside it (agents/community_banks.py). */
+  community_banks?: CommunityBanksView;
   moodle: { import_url: string; moodles: MoodleSite[] };
   /* A batch's limits (agents/batch.py): questions at once, and a new batch's spending cap in euros,
      checked at the ECB's dollars-per-euro rate ("none": never read, a euro counts as a dollar). */
@@ -1044,6 +1046,16 @@ export interface SettingsView {
 export interface OpenBankView {
   dir: string; url: string; default_url?: string; own: boolean; cloned: boolean; has_index: boolean; has_catalog: boolean;
   busy: "" | "copying" | "updating"; updated: string; update_problem: string; problem: string;
+}
+/* The community banks (agents/community_banks.py): STACK banks their communities shared, checked, read beside the
+   open bank. Each is copied from its address and updated once a day; `found` when it is read, else `problem` says
+   why (often: no login while its repo is private). `ours` when the list is STACKER's own; `own_dirs` when the
+   settings name folders of the person's own (COMMUNITY_BANK_DIRS), which the app only reads. */
+export interface CommunityBank {
+  name: string; url: string; dir: string; own: boolean; found: boolean; busy: "" | "copying" | "updating"; updated: string; problem: string;
+}
+export interface CommunityBanksView {
+  banks: CommunityBank[]; own_dirs: boolean; ours: boolean; off: boolean; default: { name: string; url: string }[];
 }
 export type KeyState = "works" | "refused" | "unreachable";
 export interface GitHubLoginState { state: "waiting" | "done" | "failed"; code: string | null; url: string; message: string }
@@ -1094,6 +1106,10 @@ export const settingsApi = {
   openBank: () => call<OpenBankView>("GET", "/api/settings/open-bank"),
   setOpenBank: (url: string | null) => call<OpenBankView>("PUT", "/api/settings/open-bank", { url }),
   updateOpenBank: () => call<OpenBankView>("POST", "/api/settings/open-bank/update"),
+  /* The community banks: their state; which ones (null: ours, []: none); copying or updating them now. */
+  communityBanks: () => call<CommunityBanksView>("GET", "/api/settings/community-banks"),
+  setCommunityBanks: (urls: string[] | null) => call<CommunityBanksView>("PUT", "/api/settings/community-banks", { urls }),
+  updateCommunityBanks: () => call<CommunityBanksView>("POST", "/api/settings/community-banks/update"),
   testStack: (url?: string) => call<{ answered: boolean; seconds: number; problem: string }>("POST", "/api/settings/stack/test", url ? { url } : undefined),
   assistants: () => call<AssistantsView>("GET", "/api/settings/assistants"),
   saveAssistants: (body: { agents: Record<string, { model: string; effort?: string }>; enabled: Record<string, boolean>; cache_ttl?: string }) =>

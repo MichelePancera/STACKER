@@ -259,6 +259,28 @@ def test_the_open_bank_s_address_is_edited_in_settings_and_copied_at_once(client
     assert "OPEN_BANK_URL" not in settings_env.read_text(encoding="utf-8")
 
 
+def test_the_community_banks_are_shown_and_their_list_edited_in_settings(client, tmp_path, monkeypatch):
+    from agents import community_banks
+    monkeypatch.delenv("COMMUNITY_BANKS")
+    git = FakeOpenBankGit()
+    monkeypatch.setattr(open_bank, "_runner", git)
+    settings_env = tmp_path / "data" / "settings.env"
+    view = client.get("/api/settings").json()["community_banks"]
+    assert view["ours"] and len(view["banks"]) == len(community_banks.default_banks()) == 8
+    mine = ["https://example.org/me/STACKER-bank-geometry.git"]
+    saved = client.put("/api/settings/community-banks", json={"urls": mine}).json()
+    assert [b["name"] for b in saved["banks"]] == ["geometry"] and saved["banks"][0]["found"] is True
+    assert git.commands[-1][-2] == mine[0], "a new address is copied at once"
+    assert f"COMMUNITY_BANKS={mine[0]}" in settings_env.read_text(encoding="utf-8")
+    # None: none read ("off"); back to ours: the line goes.
+    assert client.put("/api/settings/community-banks", json={"urls": []}).json()["banks"] == []
+    assert "COMMUNITY_BANKS=off" in settings_env.read_text(encoding="utf-8")
+    assert client.put("/api/settings/community-banks", json={"urls": None}).json()["ours"] is True
+    assert "COMMUNITY_BANKS" not in settings_env.read_text(encoding="utf-8")
+    for bad in ("not an address", "https://someone:secret@example.org/x/y.git"):
+        assert client.put("/api/settings/community-banks", json={"urls": [bad]}).status_code == 422, bad
+
+
 # --- AI keys ------------------------------------------------------------------------------
 
 

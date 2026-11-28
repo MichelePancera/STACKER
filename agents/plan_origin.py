@@ -35,6 +35,9 @@ class Origin:
     path: str        # in the open bank: its folder under questions/; "" for a bank question
     where: str       # where it is from, as the person is told
     plan: str        # the plan as start_from saved it: what "unchanged" is measured against
+    # A community bank's question (agents/community_banks.py): the bank's name; its file is found from `source`.
+    # An origin written before 2026-11-28 reads it as "".
+    community: str = ""
 
     def body(self) -> str:
         """The log entry's text: a line a person reads, then the record code reads back."""
@@ -48,7 +51,8 @@ def origin_from_entry(entry, plan: str) -> Origin:
     """The origin of a plan start_from took from a plan library entry (agents/plan_library.py's PlanEntry)."""
     from agents.similar_questions import where_from
     return Origin(id=entry.id, kind=entry.kind, title=entry.title, source=entry.source,
-                  path=getattr(entry, "path", "") or "", where=where_from(entry), plan=plan)
+                  path=getattr(entry, "path", "") or "", where=where_from(entry), plan=plan,
+                  community=getattr(entry, "community", "") or "")
 
 
 def read_origin(body: str) -> Optional[Origin]:
@@ -108,6 +112,9 @@ def origin_xml_path(origin: Origin) -> str:
                 candidate = os.path.join(root, "questions", *relative.split("/"), f"{_leaf(relative)}.xml")
                 return candidate if os.path.isfile(candidate) else ""
         return ""
+    if origin.community:   # a community bank's: top/<path>.xml in the copy read here (gitsync's layout)
+        from agents.community_banks import question_file
+        return question_file(origin.source)
     from agents.open_bank import open_bank_dir
     folder = open_bank_dir()
     if not folder or not origin.path:

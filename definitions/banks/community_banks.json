@@ -1,0 +1,37 @@
+{
+  "_about": "The community banks STACKER reads (agents/community_banks.py): STACK banks their community shared, each a repo in qbank_gitsync's shape with its index (tools/build_community_bank.py). The Planner's similar questions and the Author's examples read them beside the open bank. STACKER copies each into a folder of its own and updates it once a day. COMMUNITY_BANKS in the settings replaces this list (one address per line, or off).",
+  "value": [
+    {
+      "name": "Stats Gold",
+      "url": "https://git.idems.international/IDEMSInternational/STACKER-bank-stats-gold.git"
+    },
+    {
+      "name": "Statistics and Probability",
+      "url": "https://git.idems.international/IDEMSInternational/STACKER-bank-stats-probability.git"
+    },
+    {
+      "name": "Complex numbers",
+      "url": "https://git.idems.international/IDEMSInternational/STACKER-bank-complex-numbers.git"
+    },
+    {
+      "name": "Linear algebra",
+      "url": "https://git.idems.international/IDEMSInternational/STACKER-bank-linear-algebra.git"
+    },
+    {
+      "name": "Advanced mathematics",
+      "url": "https://git.idems.international/IDEMSInternational/STACKER-bank-advanced-mathematics.git"
+    },
+    {
+      "name": "Basic maths",
+      "url": "https://git.idems.international/IDEMSInternational/STACKER-bank-basic-maths.git"
+    },
+    {
+      "name": "Calculus",
+      "url": "https://git.idems.international/IDEMSInternational/STACKER-bank-calculus.git"
+    },
+    {
+      "name": "Applied mathematics",
+      "url": "https://git.idems.international/IDEMSInternational/STACKER-bank-applied-mathematics.git"
+    }
+  ]
+}

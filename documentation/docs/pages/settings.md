@@ -42,6 +42,14 @@ The open bank is a shared bank of STACK questions with their plans: the Planner 
 - **Address**: where the app copies it from, IDEMS's repository unless you change it. Type another and press **Use it**: the app copies that one into a folder of its own and leaves the old copy as it was. **Back to IDEMS's open bank** returns to the usual address. Leave the login out of the address: git asks for it once and keeps it.
 - With the setting `OPEN_BANK_DIR` in your settings file, the app reads that folder instead, a copy of your own, and never updates it.
 
+#### Community banks
+
+STACK banks their communities shared (statistics, calculus, linear algebra and others), checked by STACKER: only the questions that passed, one copy of each. The Planner and the AI author look in them too, beside the open bank. The app keeps a copy of each on this computer and updates it once a day. This part lists them, how many are read, and for each one "found" (and when it was last updated) or "not found" with why: while their repositories are private, git needs a login that can read them.
+
+- **Update now** copies or updates them all at once.
+- **Addresses**: one bank a line, STACKER's own list unless you change it. Press **Use them** to read those; empty the box and press it to read none. **Back to STACKER's community banks** returns to the usual list.
+- With the setting `COMMUNITY_BANK_DIRS` in your settings file, the app reads those folders instead, copies of your own, and never updates them.
+
 ### GitHub
 
 Signed in, it shows your GitHub name, and **Sign out on this computer** (git and the gh tool sign out too). Not signed in, **Sign in with GitHub** gives you a code: **Copy** it, **Open GitHub**, type it there and allow access; the app carries on by itself. Saving and sharing need GitHub.

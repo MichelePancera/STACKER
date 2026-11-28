@@ -53,7 +53,7 @@ from dotenv import dotenv_values, set_key, unset_key
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from agents import (agent_registry, agent_settings, batch, model_registry, moodle_sites, open_bank, pipelines,
+from agents import (agent_registry, agent_settings, batch, community_banks, model_registry, moodle_sites, open_bank, pipelines,
                     question_banks, reporting)
 from agents.question_banks import BankInfo
 from agents.app_name import APP_NAME
@@ -498,6 +498,11 @@ class OpenBankBody(BaseModel):
     url: Optional[str] = None   # None or "": the default, IDEMS's repo (agents/open_bank.py's DEFAULT_URL)
 
 
+class CommunityBanksBody(BaseModel):
+    # None: ours (definitions/banks/community_banks.json); []: none; else these addresses.
+    urls: Optional[list] = None
+
+
 class AssistantChoice(BaseModel):
     model: str
     effort: Optional[str] = None
@@ -604,6 +609,8 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
             # (agents/open_bank.py): its address and folder, whether it is being copied or updated, when it
             # last was, and what is missing when it can't be read.
             "open_bank": open_bank_view(),
+            # The community banks read beside it (agents/community_banks.py): each one's state.
+            "community_banks": community_view(),
             "moodle": {"import_url": moodle_sites.first_import_url() or "", "moodles": moodle_sites.list_moodles()},
             "batches": {"max_runs": batch.max_runs(), "default_max_runs": batch.DEFAULT_MAX_RUNS},
             "reporting": {"issues": reporting.issue_mode(), "upstream": reporting.upstream_mode(), "fixes": reporting.fix_mode(),
@@ -860,6 +867,47 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
         """Copy the open bank now, or update it (Try again, Update now): in the background; the view says how it goes."""
         open_bank.refresh(force=True)
         return open_bank_view()
+
+    # --- The community banks ---
+
+    def community_view() -> dict:
+        """Each bank's state, whether the list is ours or the person's, and ours (to go back to)."""
+        setting = (os.environ.get(community_banks.URLS_ENV) or "").strip()
+        return {"banks": community_banks.status(), "own_dirs": bool(community_banks.own_dirs()),
+                "ours": not setting, "off": setting.lower() == community_banks.OFF,
+                "default": community_banks.default_banks()}
+
+    @router.get("/community-banks")
+    def get_community_banks(allowed=Depends(read)):
+        return community_view()
+
+    @router.put("/community-banks")
+    def set_community_banks(body: CommunityBanksBody, allowed=Depends(write)):
+        """
+        Which community banks are read: None, ours (the line's absence); [] none (off); else these addresses,
+        each a whole https:// address with no login in it (settings.env is plain text; git keeps the login).
+        A new address is copied at once, into a folder of its own; a copy no longer listed is left as it was.
+        """
+        if body.urls is None:
+            settings.write_setting(community_banks.URLS_ENV, None)
+        else:
+            urls = [str(u).strip() for u in body.urls if str(u).strip()]
+            for url in urls:
+                if not re.fullmatch(r"https?://[^\s/,]+/[^\s,]+", url):
+                    raise HTTPException(422, f"\"{url[:120]}\" isn't a bank's address: type it whole, starting with https://.")
+                if "@" in url.split("/")[2]:
+                    raise HTTPException(422, "Leave the login out of the address: git asks for it once and keeps it.")
+            ours = [b["url"] for b in community_banks.default_banks()]
+            value = None if urls == ours else (",".join(urls) if urls else community_banks.OFF)
+            settings.write_setting(community_banks.URLS_ENV, value)
+        community_banks.refresh(force=True)
+        return community_view()
+
+    @router.post("/community-banks/update")
+    def update_community_banks(allowed=Depends(write)):
+        """Copy the community banks now, or update them: in the background; the view says how it goes."""
+        community_banks.refresh(force=True)
+        return community_view()
 
     # --- The assistants ---
 

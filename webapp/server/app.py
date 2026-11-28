@@ -1854,6 +1854,9 @@ def create_app(
     # starts, so it is there by the first plan. Nothing waits for it.
     from agents import open_bank
     open_bank.refresh_in_background()
+    # And the community banks beside it (agents/community_banks.py), the same way.
+    from agents import community_banks
+    community_banks.refresh_in_background()
 
     return app
 

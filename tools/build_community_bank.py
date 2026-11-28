@@ -61,7 +61,9 @@ ready for STACKER (IDEMS's assistant for writing STACK questions).
 - `stacker/`: beside each STACK question, its plan (`_description.md`, written by code) and its log (`_logs.md`:
   where it came from, its licence, and every change since, with why).
 - `quality/`: the free check every STACK question went through (the checks a STACKER build gets, on STACK
-  {engine}): `report.md` worst first, `results.jsonl`, and `excluded.md`, the questions left out of the index.
+  {engine}): `report.md` worst first, `results.jsonl`, and `excluded.md`, the questions left out of the index;
+  `duplicates.md`, when there is one, the copies removed (one copy of each question is kept, here or in another
+  bank STACKER reads) and the look-alikes left for their authors.
 - `index/`: what STACKER reads, the questions the check passed.
 
 Source: {source}. Licence: {licence}.

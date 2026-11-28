@@ -201,8 +201,12 @@ _NETWORK = re.compile(r"could not resolve host|failed to connect|couldn't connec
 _NOT_FORWARD = re.compile(r"not possible to fast-forward|diverg|non-fast-forward", re.I)
 
 
-def describe(result: subprocess.CompletedProcess, url: str, folder: str) -> str:
-    """Why git failed, in words a person can act on (git's own last line when it is none of the known cases)."""
+def describe(result: subprocess.CompletedProcess, url: str, folder: str, what: str = "The open bank") -> str:
+    """
+    Why git failed, in words a person can act on (git's own last line when it is none of the known cases). `what`
+    names the bank ("The open bank", or a community bank's, agents/community_banks.py).
+    """
+    the = what[:1].lower() + what[1:]
     text = f"{result.stderr or ''}\n{result.stdout or ''}".strip()
     host, shown = _host(url), shown_url(url)
     again = "then press Try again in Settings › Banks (STACKER also tries again by itself every hour)"
@@ -211,12 +215,13 @@ def describe(result: subprocess.CompletedProcess, url: str, folder: str) -> str:
     if result.returncode == GIT_STOPPED:
         return f"git took too long reaching {host} and was stopped: check this computer's internet connection, {again}."
     if _LOGIN.search(text):
-        return (f"The open bank is private for now, and git on this computer has no login for {host} that can "
+        own = (", or copy it yourself with git clone and name that folder in OPEN_BANK_DIR (README, step 3)"
+               if what == "The open bank" else "")
+        return (f"{what} is private for now, and git on this computer has no login for {host} that can "
                 f"read it. Sign in once: in a terminal, run git ls-remote {shown} and give your {host} login "
-                f"when asked (git keeps it), {again}. If it still fails, ask for access to {_repo_path(url)}, or "
-                f"copy it yourself with git clone and name that folder in OPEN_BANK_DIR (README, step 3).")
+                f"when asked (git keeps it), {again}. If it still fails, ask for access to {_repo_path(url)}{own}.")
     if _NOT_FORWARD.search(text):
-        return (f"The copy at {folder} has commits of its own that aren't in the open bank, so it can't be "
+        return (f"The copy at {folder} has commits of its own that aren't in {the}, so it can't be "
                 f"brought up to date by itself. Nothing in it was touched.")
     if _NETWORK.search(text):
         return f"{host} couldn't be reached: check this computer's internet connection, {again}."
@@ -290,7 +295,7 @@ def _sweep(folder: str, now: float) -> None:
             _remove(path)
 
 
-def _copy(url: str, folder: str, runner: Callable) -> str:
+def _copy(url: str, folder: str, runner: Callable, what: str = "The open bank") -> str:
     """
     The first copy: cloned into a folder beside, then renamed, so a copy cut off half-way (the app closed)
     never looks like the bank. Answers the problem in words, "" when it worked.
@@ -303,7 +308,7 @@ def _copy(url: str, folder: str, runner: Callable) -> str:
     result = runner([*GIT, "clone", "--quiet", "--", url, partial], home, git_environment(), COPY_SECONDS)
     if result.returncode != 0:
         _remove(partial)
-        return "The open bank couldn't be copied to this computer. " + describe(result, url, folder)
+        return f"{what} couldn't be copied to this computer. " + describe(result, url, folder, what)
     try:
         if os.path.isdir(folder) and not os.listdir(folder):
             os.rmdir(folder)        # an empty folder left by hand would stop the rename
@@ -311,11 +316,11 @@ def _copy(url: str, folder: str, runner: Callable) -> str:
     except OSError as problem:
         _remove(partial)
         if not is_copy(folder):     # another STACKER on this computer may have made it first: then all is well
-            return f"The open bank was copied, but couldn't be put in {folder}: {problem}"
+            return f"{what} was copied, but couldn't be put in {folder}: {problem}"
     return ""
 
 
-def _update(url: str, folder: str, runner: Callable) -> str:
+def _update(url: str, folder: str, runner: Callable, what: str = "The open bank") -> str:
     """
     git pull, fast-forward only, and never over a change of the copy's own: those are refused, and the copy
     stays as it is. Answers the problem in words, "" when it worked (also when there was nothing new).
@@ -323,13 +328,13 @@ def _update(url: str, folder: str, runner: Callable) -> str:
     env = git_environment()
     changed = runner([*GIT, "status", "--porcelain", "--untracked-files=no"], folder, env, 60)
     if changed.returncode != 0:
-        return "The open bank couldn't be updated: " + describe(changed, url, folder)
+        return f"{what} couldn't be updated: " + describe(changed, url, folder, what)
     if changed.stdout.strip():
-        return (f"The open bank wasn't updated: its copy at {folder} has changes of its own, and nothing in it "
+        return (f"{what} wasn't updated: its copy at {folder} has changes of its own, and nothing in it "
                 f"was touched. Keep them elsewhere and undo them there (git stash), and it updates again.")
     pulled = runner([*GIT, "pull", "--ff-only", "--quiet"], folder, env, UPDATE_SECONDS)
     if pulled.returncode != 0:
-        return "The open bank couldn't be updated. " + describe(pulled, url, folder)
+        return f"{what} couldn't be updated. " + describe(pulled, url, folder, what)
     return ""
 
 
@@ -339,17 +344,21 @@ def _start(work: Callable) -> None:
 
 
 def refresh(environ: Optional[dict] = None, force: bool = False, runner: Optional[Callable] = None,
-            now: Optional[float] = None) -> str:
+            now: Optional[float] = None, url: Optional[str] = None, folder: Optional[str] = None,
+            what: str = "The open bank") -> str:
     """
     Copy STACKER's own copy of the open bank if it isn't there, or update it if it is due (once a day; an hour
     after a failure), in the background. `force` (Try again, a changed address): now, whatever the time.
     Answers what happened: "own" (OPEN_BANK_DIR, never touched), "off" (OPEN_BANK_URL=off), "busy" (already
     under way here), "not due", or "copying" / "updating" (started). `runner` and `now` are for the tests.
+    With `url` and `folder`, that bank instead, named `what` in its messages: a community bank
+    (agents/community_banks.py), copied and kept up to date the same way.
     """
     environ = _environ(environ)
-    if own_dir(environ):
-        return "own"
-    url, folder = open_bank_url(environ), managed_dir(environ)
+    if url is None:
+        if own_dir(environ):
+            return "own"
+        url, folder = open_bank_url(environ), managed_dir(environ)
     if not url:
         return "off"
     now = time.time() if now is None else now
@@ -370,11 +379,11 @@ def refresh(environ: Optional[dict] = None, force: bool = False, runner: Optiona
         _write_state(folder, {**state, "url": shown_url(url), "tried": now})
 
     def work():
-        problem = "STACKER stopped while copying or updating the open bank."
+        problem = f"STACKER stopped while copying or updating {what[:1].lower() + what[1:]}."
         try:
-            problem = (_update if there else _copy)(url, folder, runner or _runner)
+            problem = (_update if there else _copy)(url, folder, runner or _runner, what)
         except OSError as error:   # a folder that can't be written: said like any other failure
-            problem = f"The open bank couldn't be copied or updated in {folder}: {error}"
+            problem = f"{what} couldn't be copied or updated in {folder}: {error}"
         finally:
             with _lock:
                 state = {**read_state(folder), "url": shown_url(url), "tried": now, "problem": problem}

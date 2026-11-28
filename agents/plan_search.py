@@ -122,6 +122,9 @@ def where_text(entry: PlanEntry) -> str:
     """
     if entry.kind == "bank":
         where = "your bank"
+    elif getattr(entry, "community", ""):   # a community bank's (agents/community_banks.py)
+        from agents.community_banks import shown_name
+        where = f"the community bank {shown_name(entry.community)}, licence {entry.licence or 'not stated'}"
     elif entry.kind == "open":
         where = "the open bank" + (f", {entry.licence}" if entry.licence else "")
     else:

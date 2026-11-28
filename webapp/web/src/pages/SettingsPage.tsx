@@ -12,7 +12,7 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { ApiError, settingsApi, type MoodleSite, type OpenBankView, type SettingsView } from "../api";
+import { ApiError, settingsApi, type CommunityBanksView, type MoodleSite, type OpenBankView, type SettingsView } from "../api";
 import { useBanks } from "../bankData";
 import { BackLink, Button, Dialog, EmptyState, ErrorCard, Icon, useToast } from "../components/ui";
 import { forgetKeptRenders, PREVIEW_LANGUAGE_KEY } from "../preview/previewMemory";
@@ -215,6 +215,7 @@ function Banks({ view }: { view: SettingsView }) {
       {adding ? <BankAdder view={view} onAdded={(name) => { setAdding(false); toast(`Added ${name}.`, true); }} />
         : <div><Button icon="plus" onClick={() => setAdding(true)}>Add a bank</Button></div>}
       {view.open_bank ? <OpenBank bank={view.open_bank} /> : null}
+      {view.community_banks ? <CommunityBanks start={view.community_banks} /> : null}
       {removing ? (
         <Dialog alert title={`Remove ${removing} from the app?`} onClose={() => setRemoving(null)}
           foot={<><Button onClick={() => setRemoving(null)}>Cancel</Button><Button kind="danger" onClick={() => { void act(settingsApi.removeBank(removing), `Removed ${removing}. Its folder and its bank on GitHub aren't touched.`); setRemoving(null); }}>Remove</Button></>}>
@@ -262,6 +263,83 @@ function OpenBank({ bank }: { bank: OpenBankView }) {
       </Field>
       {bank.default_url && bank.url !== bank.default_url
         ? <div><Button size="sm" kind="quiet" onClick={() => save(null)}>Back to IDEMS's open bank</Button></div> : null}
+    </section>
+  );
+}
+
+/*
+ * The community banks (agents/community_banks.py): STACK banks their communities shared, checked by STACKER, read
+ * beside the open bank (Michele, 2026-11-28). Each one's state; the list is ours unless the person types their own
+ * (one address a line); Update now copies or updates them all at once. While one is being copied, this asks every
+ * few seconds how it goes.
+ */
+function CommunityBanks({ start }: { start: CommunityBanksView }) {
+  const toast = useToast();
+  const listId = useId("community-banks");
+  const [view, setView] = useState(start);
+  const shown = (v: CommunityBanksView) => (v.off ? "" : v.banks.map((b) => b.url).join("\n"));
+  const [urls, setUrls] = useState(shown(start));
+  const [problem, setProblem] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => { setView(start); setUrls(shown(start)); }, [start]);
+  const busy = view.banks.some((b) => b.busy);
+  useEffect(() => {
+    if (!busy) return;
+    const timer = window.setInterval(() => {
+      settingsApi.communityBanks().then(setView, () => undefined);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [busy]);
+  const save = (to: string[] | null) => {
+    setProblem(null);
+    settingsApi.setCommunityBanks(to).then((saved) => {
+      setView(saved);
+      setUrls(shown(saved));
+      toast(to === null ? "Back to STACKER's community banks." : to.length ? "Saved. The app copies those banks now." : "No community banks are read now.", true);
+    }, (e) => setProblem((e as ApiError).detail));
+  };
+  const update = () => {
+    setAsking(true);
+    settingsApi.updateCommunityBanks().then((now) => { setAsking(false); setView(now); },
+      (e) => { setAsking(false); setProblem(e instanceof ApiError ? e.detail : String(e)); });
+  };
+  const read = view.banks.filter((b) => b.found).length;
+  return (
+    <section className="card stack-s" aria-labelledby={`${listId}-h`}>
+      <h2 className="t-h3" id={`${listId}-h`}>Community banks</h2>
+      <p className="muted small">STACK banks their communities shared, checked by STACKER: only the questions that passed, one
+        copy of each. The Planner and the AI author look in them too, beside the open bank. The app keeps a copy of each
+        on this computer and updates it once a day.</p>
+      {view.banks.length ? (
+        <>
+          <p className="small">{read} of {view.banks.length} read.</p>
+          <ul className="stack-s small">
+            {view.banks.map((b) => (
+              <li key={b.dir || b.url}>
+                <strong>{b.name}</strong>{" "}
+                {b.busy ? <span className="muted">— {b.busy === "copying" ? "copying it to this computer…" : "updating it…"}</span>
+                  : b.found ? <span className="muted">— found{b.updated ? `, updated ${b.updated}` : ""}{b.own ? ", your own copy, which the app doesn't update" : ""}</span>
+                  : <span className="muted">— not found: {b.problem}</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : <p className="muted small">{view.off ? "None are read: the list is empty." : "None."}</p>}
+      {view.own_dirs ? <p className="muted small">COMMUNITY_BANK_DIRS in your settings names folders of your own, so the app
+        reads those and leaves them as they are.</p> : (
+        <>
+          {view.banks.length ? <div><Button size="sm" kind="quiet" loading={asking} onClick={update}>Update now</Button></div> : null}
+          <Field id={listId} label="Addresses" error={problem ?? undefined}
+            hint="One bank a line, where the app copies it from. Empty the box to read none.">
+            <textarea className="input input--mono" id={listId} rows={Math.max(3, Math.min(10, urls.split("\n").length + 1))}
+              value={urls} onChange={(e) => setUrls(e.target.value)} />
+          </Field>
+          <div className="row-s">
+            <Button kind="primary" onClick={() => save(urls.split("\n").map((u) => u.trim()).filter(Boolean))}>Use them</Button>
+            {!view.ours ? <Button size="sm" kind="quiet" onClick={() => save(null)}>Back to STACKER's community banks</Button> : null}
+          </div>
+        </>
+      )}
     </section>
   );
 }

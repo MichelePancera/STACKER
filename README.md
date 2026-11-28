@@ -227,6 +227,10 @@ in a terminal (git's credential helper keeps the login), and the app's copy work
 
 *Optional: a clone of your own.* If you work on the open bank itself (`tools/build_open_bank.py`), clone it by hand with `git clone <address>` and put its full local path in `OPEN_BANK_DIR` in step 5: the app then reads that folder and never pulls or changes it, so `git pull` it yourself now and then. Your own banks are indexed on your computer, by the app, without being asked (`reference/plans/private_index.json`, untracked): their questions never go into the open bank. Without the open bank the app still works, and says it is missing (the Planner, the desktop app's Setup).
 
+#### The community banks (read beside it)
+
+The app also reads the **community banks**: STACK banks their communities shared (statistics, calculus, linear algebra and others), each checked by STACKER, with only the questions that passed and one copy of each, in a repo of its own on IDEMS's Forgejo (`IDEMSInternational/STACKER-bank-<name>`, private for now: ask for access). The list is `definitions/banks/community_banks.json`; `COMMUNITY_BANKS` replaces it (addresses separated by commas, or `off`), and Settings › Banks edits it. The app copies and updates them as it does the open bank, into `community/` beside its copy, with git's long paths on (some plans' paths pass Windows' 260 characters). A bank it can't copy is simply not read, and Settings › Banks says why. `COMMUNITY_BANK_DIRS` names clones of your own instead (`;` between folders; a folder holding several counts as each), never pulled or changed. Each bank is built with `tools/check_open_bank.py --bank`, `tools/community_duplicates.py` and `tools/build_community_bank.py`.
+
 ### 4. Start the STACK-API validation service
 
 This is a standalone Docker service (NOT a full Moodle install) that actually renders questions and runs their test cases — it's what the Author↔STACK-API build loop calls to check a draft really works, not just that it looks right.
@@ -275,6 +279,8 @@ Then fill in the values:
 | `OPEN_BANK_URL` | **Optional.** Where the app copies the open bank from (step 3). Blank means IDEMS's repo, `https://git.idems.international/IDEMSInternational/STACKER-open-bank.git`. A different address gets a copy of its own; `off` means it is never copied. |
 | `OPEN_BANK_DIR` | **Optional.** The **local path** to a clone of the open bank of your own (step 3), e.g. `C:\Users\you\question-banks\STACKER-open-bank`. Blank: the app keeps its own copy and updates it. Set: the app reads that folder and never changes it. |
 | `OPEN_BANK_HOME` | **Optional.** The folder the app keeps its copies of the open bank in. Blank: `~/.stacker/open-bank`. |
+| `COMMUNITY_BANKS` | **Optional.** The community banks the app reads (step 3), their addresses separated by commas. Blank: ours (`definitions/banks/community_banks.json`); `off`: none. |
+| `COMMUNITY_BANK_DIRS` | **Optional.** Local clones of community banks of your own, `;` between folders (a folder holding several counts as each). Set: the app reads those and never changes them. |
 | `MOODLE_IMPORT_URL` | **Optional.** The full URL of your course's question-import page, copied from your browser's address bar. Only used to give you a clickable link when exporting a question for Moodle — leave blank if you don't use Moodle. Not a credential: this project never logs in to Moodle. |
 
 `.env` is gitignored and never committed — only `.env.example` (which holds no real values) is tracked.
