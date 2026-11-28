@@ -288,3 +288,20 @@ def test_the_person_reads_the_boxes_and_today_s_plan_names_them():
     assert "(2) the solution at k = k1 (answer boxes: x, y, z) (may use the answer of part 1" in plan
     assert "Part 2, box y: algebraic answer box; counts as right: any equivalent form; right answer sol[2]" in plan
     assert "Part 2: box y: mistake `-sol[2]`, scores 0, hint: check the sign" in plan
+
+
+def test_a_description_is_the_plan_without_tags_with_what_a_student_sees_and_notes_and_gives_the_plan_back():
+    # Michele, 2026-11-28: the working plan becomes the description, which holds the plan and something more.
+    from agents.plan_form import plan_from_description, to_description_text
+    form = from_rows("GOAL | the slope of a tangent\nPART 1 BOX | algebraic\nPART 1 ASK | the slope\n"
+                     "PART 2 BOX | numerical\nPART 2 ASK | the intercept\nSOLUTION | shown")
+    text = to_description_text(form, "- the draw starts at 1.")
+    assert text.startswith("GOAL: the slope of a tangent")
+    assert "DESCRIPTION: 2 parts: (1) the slope, one algebraic box; (2) the intercept, one numerical box." in text
+    assert "A worked solution is shown after the attempt." in text
+    assert text.endswith("IMPLEMENTATION NOTES: - the draw starts at 1.") and "negotiable" not in text
+    plan = plan_from_description(text)
+    assert "DESCRIPTION:" not in plan and "IMPLEMENTATION NOTES" not in plan
+    assert plan.startswith("GOAL: the slope of a tangent") and "STRUCTURE:" in plan and "FEEDBACK:" in plan
+    # A plan in today's shape, its tags on, is its own plan.
+    assert plan_from_description(to_plan_text(form)) == to_plan_text(form).strip()

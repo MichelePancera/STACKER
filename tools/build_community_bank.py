@@ -8,9 +8,12 @@ log beside every STACK question, the index STACKER reads, and the list of questi
 Run it after the check (tools/check_open_bank.py --bank <repo> --out <repo>/quality), which it reads.
 
 WHAT IT WRITES, in the bank's repo (top/ stays gitsync's: only questions and category markers):
-- stacker/<path>/<leaf>_description.md, the plan, written by code; stacker/<path>/<leaf>_logs.md, its log, whose
-  first entry names the source and the licence ("not stated" when the export states none: never guessed). A
-  question whose log has more than that first entry (a fix, a person's change) keeps its plan as it is.
+- stacker/<path>/<leaf>_description.md, its description (Michele, 2026-11-28: the final plan with what a student sees
+  and the implementation notes, as an approved question has; agents/plan_form.py's to_description_text), written
+  by code: the notes from its log's entries after the first and from its check. A description code wrote carries a
+  mark with its text's fingerprint (code_wrote()): the build writes it again while it is as code left it, and
+  leaves one a person changed as they wrote it. stacker/<path>/<leaf>_logs.md, its log, whose first entry names the
+  source and the licence ("not stated" when the export states none: never guessed).
 - index/plan_library.json and index/examples_catalog.json: every STACK question the check passed, as the open
   bank's index has them (ids `open:<bank>/<path>`), the plan reader's words carried from the index before.
 - TEMPORARY (Michele, 2026-11-27: "maybe temporary, yes"): a plan's GOAL is the authors' own description of the
@@ -39,7 +42,7 @@ if PROJECT_ROOT not in sys.path:
 
 from agents.examples_catalog import example_from, topic_of  # noqa: E402
 from agents.open_bank import CATALOG_RELATIVE, INDEX_RELATIVE  # noqa: E402
-from agents.plan_form import CODE, from_rows, to_plan_text, to_rows  # noqa: E402
+from agents.plan_form import CODE, from_rows, to_description_text, to_rows  # noqa: E402
 from agents.plan_library import LibraryQuestion, _entry, carry_words, load_library  # noqa: E402
 from agents.prt_root import root_first  # noqa: E402
 from tools.check_open_bank import _HOUSE_RULE, gitsync_questions  # noqa: E402
@@ -124,6 +127,53 @@ def _root_entry(number: int, trees: list) -> str:
             f"(STACKER, PreTeXt books) this tree started at the wrong node. Unchanged in Moodle.\n")
 
 
+# The mark a description code wrote ends with: the fingerprint of the text above it. Edited by hand, the text no
+# longer matches, and the build leaves it alone.
+_CODE_MARK = re.compile(r"\n*<!-- written by code \(([0-9a-f]{12})\); edit it and the build keeps your text -->\s*$")
+
+
+def _fingerprint(text: str) -> str:
+    import hashlib
+    return hashlib.sha1(text.strip().encode("utf-8")).hexdigest()[:12]
+
+
+def with_code_mark(text: str) -> str:
+    return f"{text.strip()}\n\n<!-- written by code ({_fingerprint(text)}); edit it and the build keeps your text -->\n"
+
+
+def code_wrote(text: str) -> bool:
+    """Whether a description is as code wrote it (its mark's fingerprint is its text's)."""
+    found = _CODE_MARK.search(text or "")
+    return bool(found) and _fingerprint(text[:found.start()]) == found.group(1)
+
+
+_ENTRY = re.compile(r"^## Entry \d+ — (.+?)\n(.*?)(?=^## Entry |\Z)", re.M | re.S)
+
+
+def implementation_notes(log: str, record) -> str:
+    """
+    What the description's notes say, by code: each change its log records after the first entry (what changed and
+    why), and what the check found when it found something.
+    """
+    notes = []
+    for title, body in _ENTRY.findall(log or ""):
+        if title.startswith(SEED_ENTRY):
+            continue
+        changed = re.search(r"\*\*Changed:\*\*\s*(.+)", body)
+        why = re.search(r"\*\*Why:\*\*\s*(.+)", body)
+        if title.startswith("its copies removed"):
+            count = len(re.findall(r"^\s+- ", body, re.M))
+            notes.append(f"- {count} cop{'y' if count == 1 else 'ies'} of it removed from the banks (its log names them).")
+        elif changed:
+            notes.append(f"- {changed.group(1).strip().rstrip('.')}" + (f": {why.group(1).strip().rstrip('.')}" if why else "") + ".")
+    if record is not None and record.get("level", 0) > 0:
+        from tools.check_open_bank import first_finding
+        finding = first_finding(record).strip()
+        if finding:
+            notes.append(f"- STACKER's check (level {record['level']}): {finding[:300]}")
+    return "\n".join(notes)
+
+
 def _results(bank_dir: str) -> dict:
     """path -> the check's record (a later check of the same question wins); {} when it wasn't checked."""
     path, found = os.path.join(bank_dir, "quality", "results.jsonl"), {}
@@ -147,7 +197,11 @@ def left_out_because(record) -> str:
     return ""
 
 
-def build(bank_dir: str, source: str, licence: str = "not stated") -> dict:
+def build(bank_dir: str, source: str, licence: str = "not stated", rewrite: bool = False) -> dict:
+    """
+    The bank made ready (see the module). `rewrite`: write every description again, also one with no mark of code's
+    (written before the marks, 2026-11-28); only for a bank no person has edited yet.
+    """
     from agents.question_model import parse_question_xml
     name = os.path.basename(os.path.normpath(bank_dir))
     results = _results(bank_dir)
@@ -181,20 +235,25 @@ def build(bank_dir: str, source: str, licence: str = "not stated") -> dict:
         folder = os.path.dirname(plan_path)
         log_path = os.path.join(folder, f"{leaf}_logs.md")
         log = open(log_path, encoding="utf-8").read() if os.path.isfile(log_path) else ""
+        os.makedirs(folder, exist_ok=True)
         if len(_ENTRY_HEADING.findall(log)) <= 1:   # only the seed's entry: still the build's to write
-            os.makedirs(folder, exist_ok=True)
-            for path, text in ((plan_path, to_plan_text(from_rows(entry.rows)) + "\n"),
-                               (log_path, _log_text(relative, title, source, licence, CONCEPT_HIDDEN in xml))):
-                with open(path, "w", encoding="utf-8", newline="\n") as f:
-                    f.write(text)
-        else:
-            entry.plan = open(plan_path, encoding="utf-8").read().strip() if os.path.isfile(plan_path) else ""
-            if CONCEPT_HIDDEN in xml and LINK_NOTE not in log:   # a log already past its seed entry: an entry of its own
-                with open(log_path, "a", encoding="utf-8", newline="\n") as f:
-                    f.write(_link_entry(len(_ENTRY_HEADING.findall(log)) + 1))
+            log = _log_text(relative, title, source, licence, CONCEPT_HIDDEN in xml)
+            with open(log_path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(log)
+        elif CONCEPT_HIDDEN in xml and LINK_NOTE not in log:   # a log already past its seed entry: an entry of its own
+            with open(log_path, "a", encoding="utf-8", newline="\n") as f:
+                f.write(_link_entry(len(_ENTRY_HEADING.findall(log)) + 1))
         if rooted:
             with open(log_path, "a", encoding="utf-8", newline="\n") as f:
                 f.write(_root_entry(len(_ENTRY_HEADING.findall(open(log_path, encoding="utf-8").read())) + 1, rooted))
+        log = open(log_path, encoding="utf-8").read()
+        before = open(plan_path, encoding="utf-8").read() if os.path.isfile(plan_path) else ""
+        if not before.strip() or code_wrote(before) or rewrite or len(_ENTRY_HEADING.findall(log)) <= 1:
+            text = to_description_text(from_rows(entry.rows), implementation_notes(log, results.get(relative)))
+            with open(plan_path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(with_code_mark(text))
+        else:   # a person's description: theirs, and what the plan reader is shown as the plan agreed
+            entry.plan = before.strip()
         why = left_out_because(results.get(relative))
         if why:
             excluded.append((relative, why))
@@ -227,8 +286,10 @@ def main() -> int:
     parser.add_argument("--bank", required=True, help="the bank's repo, in gitsync's shape")
     parser.add_argument("--source", required=True, help="where its questions came from, for each log")
     parser.add_argument("--licence", default="not stated", help="its licence, only when the source states one")
+    parser.add_argument("--rewrite", action="store_true",
+                        help="write every description again, also those with no mark of code's (a bank no person edited)")
     args = parser.parse_args()
-    counts = build(args.bank, args.source, args.licence)
+    counts = build(args.bank, args.source, args.licence, args.rewrite)
     print(f"{counts['indexed']} indexed ({counts['examples']} as examples), {counts['left out']} left out, "
           f"{len(counts['unreadable'])} unreadable.")
     return 0

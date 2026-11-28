@@ -80,7 +80,34 @@ def test_the_authors_description_is_the_plans_goal_for_now_and_a_removed_link_is
     builder.build(str(bank), "a Moodle export of 2026-11-27")
     folder = bank / "stacker" / "Stats" / "Week-1" / "Mean"
     plan = (folder / "Mean_description.md").read_text(encoding="utf-8")
-    assert "GOAL (non-negotiable): (the authors' description, for now) Find the mean of a sample." in plan
+    assert "GOAL: (the authors' description, for now) Find the mean of a sample." in plan
     assert builder.LINK_NOTE in (folder / "Mean_logs.md").read_text(encoding="utf-8")
     median_plan = (bank / "stacker" / "Stats" / "Week-1" / "Median" / "Median_description.md").read_text(encoding="utf-8")
     assert "the authors' description" not in median_plan, "no description, no borrowed goal"
+
+
+def test_each_question_gets_its_description_with_notes_from_its_log_and_a_person_s_edit_is_kept(tmp_path):
+    # Michele, 2026-11-28: the description is the final plan with what a student sees and the implementation notes.
+    import json
+    bank = _bank(tmp_path)
+    builder.build(str(bank), "a Moodle export of 2026-11-27")
+    folder = bank / "stacker" / "Stats" / "Week-1" / "Mean"
+    text = (folder / "Mean_description.md").read_text(encoding="utf-8")
+    assert text.index("GOAL:") < text.index("DESCRIPTION:") < text.index("STRUCTURE:") < text.index("IMPLEMENTATION NOTES:")
+    assert "negotiable" not in text and "Nothing notable beyond the above." in text
+    assert builder.code_wrote(text)
+    # A fix logged: the next build writes the description again, with the fix in its notes.
+    log = folder / "Mean_logs.md"
+    log.write_text(log.read_text(encoding="utf-8") + "\n## Entry 2 — quality pass (x)\n\n- **Changed:** the draw starts at 1\n"
+                   "- **Why:** at 0 there is no answer\n", encoding="utf-8")
+    builder.build(str(bank), "a Moodle export of 2026-11-27")
+    text = (folder / "Mean_description.md").read_text(encoding="utf-8")
+    assert "IMPLEMENTATION NOTES: - the draw starts at 1: at 0 there is no answer." in text and builder.code_wrote(text)
+    # Edited by a person: kept as they wrote it, and given to the plan reader as the plan agreed.
+    (folder / "Mean_description.md").write_text(text.replace("GOAL:", "GOAL: mine,"), encoding="utf-8")
+    builder.build(str(bank), "a Moodle export of 2026-11-27")
+    assert "GOAL: mine," in (folder / "Mean_description.md").read_text(encoding="utf-8")
+    # The median's log has only its first entry, and its description was code's: written again, so still code's.
+    assert builder.code_wrote((bank / "stacker" / "Stats" / "Week-1" / "Median" / "Median_description.md")
+                              .read_text(encoding="utf-8"))
+    assert json.loads((bank / "index" / "plan_library.json").read_text(encoding="utf-8"))

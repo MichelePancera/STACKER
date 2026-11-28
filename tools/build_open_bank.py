@@ -8,7 +8,8 @@ and indexes every question the open bank holds, seeded or not.
 FREE: no model is called. For every question of the library (STACK_SOURCE_DIR in .env) it writes, under
 questions/<the library's folders>/<name>/:
 - <name>.xml, the question written out import-safe (agents/moodle_import_defaults.py), as every bank holds it;
-- <name>_description.md, its plan, written by code from the plan form (agents/plan_form.py's to_plan_text);
+- <name>_description.md, its description (the final plan, what a student sees, the implementation notes; Michele,
+  2026-11-28), written by code from the plan form (agents/plan_form.py's to_description_text);
 - <name>_logs.md, where it came from (file, STACK commit), its licence, and what was done to it;
 and index/plan_library.json, the plan library entry of each (agents/plan_library.py), the Planner's search;
 index/examples_catalog.json, the same questions as the Author's examples (agents/examples_catalog.py's
@@ -57,7 +58,7 @@ from agents.examples_catalog import (EXCLUDED_LICENCES, LIBRARY_SOURCES, example
 from agents.golden import read_golden  # noqa: E402
 from agents.moodle_import_defaults import make_import_safe  # noqa: E402
 from agents.open_bank import CATALOG_RELATIVE, INDEX_RELATIVE, QUESTIONS_FOLDER, folder_for, leaf_name  # noqa: E402
-from agents.plan_form import from_rows, to_plan_text  # noqa: E402
+from agents.plan_form import from_rows, to_description_text  # noqa: E402
 from agents.plan_library import (LibraryQuestion, _entry, carry_words, library_questions,  # noqa: E402
                                  load_library)
 
@@ -330,7 +331,7 @@ def build(out_dir: str, words_from: str = "", source_dir: str = "") -> dict:
         files = {
             f"{leaf}.xml": '<?xml version="1.0" encoding="UTF-8"?>\n<quiz>\n'
                            + make_import_safe(question.xml) + "\n</quiz>\n",
-            f"{leaf}_description.md": to_plan_text(from_rows(entry.rows)) + "\n",
+            f"{leaf}_description.md": to_description_text(from_rows(entry.rows)) + "\n",
             f"{leaf}_logs.md": _log_text(path, question, commit, entry.words),
         }
         for name, text in files.items():

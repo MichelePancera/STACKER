@@ -860,6 +860,78 @@ def render(form: PlanForm, *, mark: str = " *") -> str:
     return "\n".join(lines)
 
 
+# --- The description of a finished question --------------------------------------------------------
+#
+# Michele, 2026-11-28: a question has a working plan, and once it is approved the plan becomes its
+# description, which is the final plan with something more: DESCRIPTION (what a student sees) after GOAL,
+# and IMPLEMENTATION NOTES at the end, as the Planner writes it at approval (agents/planner.py's
+# FINAL_DESCRIPTION_INSTRUCTIONS_TEMPLATE). The plan is a part of the description (plan_from_description()).
+# For a question that came built (the open bank, the community banks) code writes it from the plan form.
+
+DESCRIPTION_SECTIONS = ("DESCRIPTION", "IMPLEMENTATION NOTES")
+_TAG = re.compile(r"^([A-Z][A-Z/ ]+?) \((?:non-negotiable|negotiable|optional)\):", re.M)
+_SECTION = re.compile(r"^([A-Z][A-Z/ ]+?)(?: \([a-z-]+\))?:", re.M)
+NOTHING_NOTABLE = "Nothing notable beyond the above."
+
+
+def what_a_student_sees(form: PlanForm) -> str:
+    """DESCRIPTION, by code: the parts, what each asks and its answer boxes, drawn values, a worked solution."""
+    def boxes(part: Part) -> str:
+        kinds = [b.kind or "answer" for b in part.boxes]
+        if len(kinds) == 1:
+            return f"one {kinds[0]} box"
+        if len(set(kinds)) == 1:
+            return f"{len(kinds)} {kinds[0]} boxes"
+        return f"{len(kinds)} boxes ({', '.join(kinds)})"
+
+    parts = form.parts
+    if not parts:
+        said = ["No answer box."]
+    elif len(parts) == 1:
+        ask = f": {parts[0].ask}" if parts[0].ask else ""
+        said = [f"One part{ask}, with {boxes(parts[0])}."]
+    else:
+        said = [f"{len(parts)} parts: " + "; ".join(
+            f"({p.number}) {p.ask + ', ' if p.ask else ''}{boxes(p)}" for p in parts) + "."]
+    if form.parameters:
+        said.append("Its values are drawn at random, so each student gets their own.")
+    if form.get("SOLUTION"):
+        said.append("A worked solution is shown after the attempt.")
+    return " ".join(said)
+
+
+def to_description_text(form: PlanForm, notes: str = "") -> str:
+    """
+    The description of a finished question: the plan's sections as they are now, without the negotiability
+    tags (nothing is left to negotiate), the optional ones only when they say something, DESCRIPTION after
+    GOAL and IMPLEMENTATION NOTES last (`notes`, or that there is nothing notable).
+    """
+    plan = _TAG.sub(r"\1:", to_plan_text(form))
+    kept, goal_done = [], False
+    for block in re.split(r"\n(?=[A-Z][A-Z/ ]+?:)", plan):
+        name, _, value = block.partition(":")
+        if name in ("PRT/QTEST SUGGESTIONS", "REFERENCE POINTERS", "ADDITIONAL LANGUAGES") and value.strip() == NONE:
+            continue
+        kept.append(block)
+        if name == "GOAL" and not goal_done:
+            kept.append(f"DESCRIPTION: {what_a_student_sees(form)}")
+            goal_done = True
+    kept.append(f"IMPLEMENTATION NOTES: {notes.strip() or NOTHING_NOTABLE}")
+    return "\n\n".join(kept)
+
+
+def plan_from_description(text: str) -> str:
+    """A description's plan: the description without its DESCRIPTION and IMPLEMENTATION NOTES sections."""
+    marks = list(_SECTION.finditer(text or ""))
+    if not marks:
+        return (text or "").strip()
+    pieces = [text[:marks[0].start()]]
+    for mark, after in zip(marks, marks[1:] + [None]):
+        if mark.group(1).strip() not in DESCRIPTION_SECTIONS:
+            pieces.append(text[mark.start():after.start() if after else len(text)])
+    return "".join(pieces).strip()
+
+
 def to_plan_text(form: PlanForm) -> str:
     """
     Today's plan (definitions/agents/planner/1_job.md's sections), written by code from the form, so the
