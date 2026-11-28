@@ -103,6 +103,18 @@ def test_the_plan_reader_may_not_change_code_s_fields_or_copy_the_question(tmp_p
         apply_words(entry, "PART 1 ACCEPT | factored form")
 
 
+def test_a_mistake_s_expression_is_code_s_so_only_its_hint_is_checked_for_copying(tmp_path):
+    # Since a flag's definition is written into the expression (2026-11-28), it is the question's own Maxima:
+    # both models' replies were refused for it, though neither had written it.
+    entry = _entry(tmp_path)
+    long = "flag = 1, where flag: if member(ans1, all of the summaries of these yields) then 1 else 0"
+    entry = replace(entry, rows=entry.rows.replace("a*x0", long),
+                    question=entry.question + f"\nflag: if member(ans1, all of the summaries of these yields) then 1 else 0;")
+    assert apply_words(entry, f"PART 1 MISTAKE | {long} | 0.5 | gave another summary statistic").words
+    with pytest.raises(ReplyError, match="copies the question's words"):
+        apply_words(entry, f"PART 1 MISTAKE | {long} | 0.5 | if member ans1 all of the summaries of these yields")
+
+
 def test_an_open_bank_question_s_words_are_never_copied_either(tmp_path):
     # The open bank's own questions (kind "open", tools/build_open_bank.py) are not the person's: as STACK's.
     entry = replace(_entry(tmp_path), id="open:Contributed/tangent", kind="open")

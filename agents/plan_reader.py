@@ -336,6 +336,7 @@ def _read_box(input_model, name: str, prt, question_text: str, own: bool, resolv
         if (first.answer_test or "AlgEquiv") == "AlgEquiv" and _compares_derivatives(prt, first):
             box.accept = "up to an added constant"
         right = (first.tans or "").strip()
+        defined = assignments(prt.feedback_variables)
         # A later node checking the form of the same right answer says which form is required.
         for node in prt.nodes[1:]:
             if (node.answer_test or "") in FORM_TESTS and (node.tans or "").strip() == right:
@@ -349,10 +350,35 @@ def _read_box(input_model, name: str, prt, question_text: str, own: bool, resolv
             if _is_full(branch.score):
                 continue   # another right answer, not a mistake
             hint = _plain(_content(branch.feedback))[:200] if own else ""
-            box.mistakes.append(Mistake(resolve(tans), _score(branch.score), hint))
+            expression = resolve(tans)
+            if expression == tans and tans in defined:   # a wrong answer the tree's own variables make
+                expression = re.sub(r"\s+", " ", defined[tans]).strip()
+            if (node.sans or "").strip() and input_model.name not in _names_in(node.sans):
+                expression = _condition(node, defined, resolve)
+            box.mistakes.append(Mistake(expression, _score(branch.score), hint))
     if box.kind not in _CHOICE_TYPES and box.kind != "boolean":
         box.answer = resolve(input_model.tans)
     return box
+
+
+# The tests a condition is written with as a relation; any other as STACK's test applied to the two sides.
+_RELATIONS = {"AlgEquiv": "=", "CasEqual": "=", "GT": ">", "GTE": ">="}
+
+
+def _condition(node, defined: dict, resolve) -> str:
+    """
+    A mistake node that doesn't compare the box's answer itself, as the condition it tests: a flag the author
+    computed (`node3_test = 1, where node3_test: if member(ans1, all_summaries) then 1 else 0`), or another
+    box (`ans1 > ans2`). Written as the wrong answer alone (`1`), the plan reader took it for one: "a constant
+    is not a yield summary" (Stats Gold's pivot-table questions, 2026-11-28).
+    """
+    sans, tans = (node.sans or "").strip(), resolve(node.tans)
+    test = (node.answer_test or "AlgEquiv").strip()
+    said = f"{sans} {_RELATIONS[test]} {tans}" if test in _RELATIONS else f"{test}({sans}, {tans})"
+    definition = re.sub(r"\s+", " ", defined.get(sans, "")).strip()
+    if definition and "|" not in definition:   # a plan's row is split at |
+        said += f", where {sans}: {definition[:200]}"
+    return said
 
 
 def _set(form: PlanForm, key: str, value: str) -> None:

@@ -42,6 +42,36 @@ def test_a_later_node_with_another_expression_and_less_than_full_marks_is_a_name
     assert [(m.expression, m.score, m.hint) for m in one.mistakes] == [("a*x0", "0.5", "The power comes down too.")]
 
 
+def test_a_mistake_node_that_tests_a_flag_or_another_box_is_written_as_its_condition():
+    # Stats Gold's pivot tables, 2026-11-28: `node3_test = 1` read as the mistake `1`, and the plan reader
+    # wrote "a constant is not a yield summary".
+    xml = QUESTION.replace(
+        "<truescore>0.5</truescore><truefeedback",
+        "<truescore>0.5</truescore><truefeedback", 1).replace(
+        '<prt><name>prt2</name>',
+        '<prt><name>prt3</name><feedbackvariables><text>other: if member(ans1, [a, x0]) then 1 else 0; wrong: a*x0/2;</text></feedbackvariables>'
+        '<node><name>0</name><answertest>AlgEquiv</answertest><sans>ans1</sans><tans>ta1</tans><testoptions></testoptions>'
+        '<truescore>1</truescore><falsescore>0</falsescore><falsenextnode>1</falsenextnode></node>'
+        '<node><name>1</name><answertest>AlgEquiv</answertest><sans>other</sans><tans>1</tans><testoptions></testoptions>'
+        '<truescore>0</truescore><falsescore>0</falsescore><falsenextnode>2</falsenextnode></node>'
+        '<node><name>3</name><answertest>AlgEquiv</answertest><sans>ans1</sans><tans>wrong</tans><testoptions></testoptions>'
+        '<truescore>0</truescore><falsescore>0</falsescore></node>'
+        '<node><name>2</name><answertest>GT</answertest><sans>ans2</sans><tans>ans1</tans><testoptions></testoptions>'
+        '<truescore>0.5</truescore><falsescore>0</falsescore><falsenextnode>3</falsenextnode></node>'
+        '</prt><prt><name>prt2</name>', 1)
+    from agents.plan_reader import _read_box, assignments as read_assignments
+    from agents.question_model import parse_question_xml
+    model = parse_question_xml(xml)
+    prt3 = next(p for p in model.prts if p.name == "prt3")
+    variables = read_assignments(model.question_variables.content)
+    box = _read_box(model.inputs[0], "", prt3, model.question_text.content, True, lambda e: variables.get(e.strip(), e.strip()))
+    assert [m.expression for m in box.mistakes] == [
+        "other = 1, where other: if member(ans1, [a, x0]) then 1 else 0", "a*x0/2", "ans2 > ans1"]
+    # (the second: a wrong answer the tree's own variables make, written as its definition, not its name)
+    # A node comparing the box's own answer is still the wrong answer itself.
+    assert [m.expression for m in form_from_xml(QUESTION, own=True).parts[0].mistakes] == ["a*x0"]
+
+
 def test_follow_through_is_read_through_the_feedback_variables():
     form = form_from_xml(QUESTION, own=True)
     assert form.parts[1].follows == "part 1" and not form.parts[0].follows

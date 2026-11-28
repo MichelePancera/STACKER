@@ -466,7 +466,8 @@ def apply_words(entry: PlanEntry, reply: str) -> PlanEntry:
                 problems.append(f"line {row.line}: a mistake's expression is code's; keep `{row.cells[0]}` "
                                 f"as it was, only its hint is yours")
         if entry.kind in ("library", "open"):   # not the person's own question: its words are never copied
-            copied = copied_run(" ".join(row.cells), entry.question)
+            # A mistake's expression is code's (it may be the question's own Maxima): only its hint is checked.
+            copied = copied_run(" ".join(row.cells[2:] if sub == "MISTAKE" else row.cells), entry.question)
             if copied:
                 problems.append(f"line {row.line} copies the question's words (\"{copied}\"): say it in your own words")
     # The MISTAKE rows a reply gives for a box replace its list: all of them, or none.
