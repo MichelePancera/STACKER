@@ -412,7 +412,8 @@ _NOUN_QUOTE = re.compile(r"'\s*[A-Za-z]")
 # With no quote at all, a sum the engine can't work out stays a noun and comes back as `'sum(...)`:
 # `ta1: sum(a[i]*u[i],i,2,n)` with n a letter (a community linear algebra bank's proofs, 2026-11-28, issue #74).
 # A sum that does work out is sent as written too, which only skips checking how it is typed.
-_MAY_STAY_NOUN = re.compile(r"\b(?:sum|product|integrate|limit)\s*\(")
+# So does `diff(y,x)` after `depends(y,x)` (a community calculus bank's implicit differentiation, the same day).
+_MAY_STAY_NOUN = re.compile(r"\b(?:sum|product|integrate|limit|diff)\s*\(")
 _STRING_OR_COMMENT = re.compile(r'"(?:[^"\\]|\\.)*"|/\*.*?\*/', re.S)
 
 
