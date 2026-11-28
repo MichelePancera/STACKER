@@ -428,7 +428,8 @@ def _holds_noun_form(tans: str, question_variables: str) -> bool:
             return True
         for name in set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", expression)) - seen:
             seen.add(name)
-            definition = re.search(rf"(?:^|;)\s*{re.escape(name)}\s*:(?![:=])([^;]*)", code)
+            # re.M: variables one per line with no `;` (a community applied maths bank, 2026-11-28) are found too.
+            definition = re.search(rf"(?:^|;)\s*{re.escape(name)}\s*:(?![:=])([^;]*)", code, re.M)
             if definition:
                 pending.append(definition.group(1))
     return False

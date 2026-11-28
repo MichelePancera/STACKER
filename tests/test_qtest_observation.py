@@ -733,6 +733,11 @@ def test_a_model_answer_held_as_a_noun_form_is_sent_as_written():
     engine = _Engine()
     observe_qtests(implicit, engine)
     assert "<value>ta1</value>" in engine.xmls[0] and "CT:{#ta1#}" not in engine.xmls[0]
+    # One variable a line, no `;` (a community applied maths bank): `demodel : 'diff(theta,t)=...` on a later line.
+    no_semicolons = XML.replace("ta1: 2*a*x+b;", "k1: 2\nta1: 'diff(fx,x)+0*b+0*k1", 1)
+    engine = _Engine()
+    observe_qtests(no_semicolons, engine)
+    assert "<value>ta1</value>" in engine.xmls[0] and "CT:{#ta1#}" not in engine.xmls[0]
 
 
 def test_a_follow_through_through_two_feedback_variables_is_typed_with_both_written_out():
