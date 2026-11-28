@@ -50,7 +50,14 @@ _UNPRINTED = re.compile(r"(?<![\w@])@[A-Za-z_]\w*@(?![\w@])")
 _MAXIMA_TYPED = re.compile(r"[-+*/=(^]\s*%(?:pi|e|i)\b|%(?:pi|e|i)\b\s*[-+*/^)]")
 # Maxima shown on purpose, as how to type an answer, outside <code>: "the expression \(e^{ax}\) is entered as
 # %e^(a*x) in STACK" (a community bank's three exponential-distribution questions, 2026-11-27, issue #74).
-_TYPING_HINT = re.compile(r"\b(?:entered as|enter(?:ed)?|typed?|type it as|input as|write it as|digita)\s*:?\s*$", re.I)
+# The hint may be earlier in the same sentence: "type %pi for 180°, 2*%pi for 360°" (2026-11-28, the same pass).
+_TYPING_HINT = re.compile(r"\b(?:entered as|enter(?:ed)?|typed?|type it as|input as|write it as|digita)\b", re.I)
+
+
+def _after_a_typing_hint(readable: str, start: int) -> bool:
+    """A typing instruction earlier in the sentence that holds `start` (within 60 characters)."""
+    before = readable[max(0, start - 60):start]
+    return bool(_TYPING_HINT.search(re.split(r"[.?!]\s", before)[-1]))
 _MARKDOWN = re.compile(r"\*\*\S")
 # A LaTeX command that lost its backslash in the maths: a string holding LaTeX, shown with {@s@}, prints
 # `30^{circ}` (B24, 2026-11-03, on the engine). Only next to a brace, a power or an index, inside \( \).
@@ -131,7 +138,7 @@ def text_problems(rendered: str) -> list:
     for pattern, what in ((_UNPRINTED, "a value that never printed"), (_MAXIMA_TYPED, "Maxima as typed"),
                           (_MARKDOWN, "Markdown as typed")):
         match = next((m for m in pattern.finditer(readable)
-                      if pattern is not _MAXIMA_TYPED or not _TYPING_HINT.search(readable[max(0, m.start() - 30):m.start()])),
+                      if pattern is not _MAXIMA_TYPED or not _after_a_typing_hint(readable, m.start())),
                      None)
         if match:
             problems.append(f"{what}: `{_context(readable, match.start(), match.end())}`")

@@ -409,18 +409,27 @@ _CHOICE_TYPES = ("radio", "dropdown", "checkbox", "parsons")
 # as STACK's own test case has it, the engine keeps the value. Strings and comments are left out of the search,
 # so "Euler's" is not a noun quote.
 _NOUN_QUOTE = re.compile(r"'\s*[A-Za-z]")
+# With no quote at all, a sum the engine can't work out stays a noun and comes back as `'sum(...)`:
+# `ta1: sum(a[i]*u[i],i,2,n)` with n a letter (a community linear algebra bank's proofs, 2026-11-28, issue #74).
+# A sum that does work out is sent as written too, which only skips checking how it is typed.
+_MAY_STAY_NOUN = re.compile(r"\b(?:sum|product|integrate|limit)\s*\(")
 _STRING_OR_COMMENT = re.compile(r'"(?:[^"\\]|\\.)*"|/\*.*?\*/', re.S)
 
 
 def _holds_noun_form(tans: str, question_variables: str) -> bool:
-    """The model answer, or a question variable it names, written with a noun quote ('sum, 'diff, 'int)."""
+    """The model answer, or a question variable it names (directly or through others), written with a noun quote
+    ('sum, 'diff, 'int) or with a sum, product, integral or limit that may stay unevaluated."""
     code = _STRING_OR_COMMENT.sub(" ", question_variables or "")
-    if _NOUN_QUOTE.search(_STRING_OR_COMMENT.sub(" ", tans)):
-        return True
-    for name in set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", tans)):
-        definition = re.search(rf"(?:^|;)\s*{re.escape(name)}\s*:(?![:=])([^;]*)", code)
-        if definition and _NOUN_QUOTE.search(definition.group(1)):
+    seen, pending = set(), [_STRING_OR_COMMENT.sub(" ", tans)]
+    while pending:
+        expression = pending.pop()
+        if _NOUN_QUOTE.search(expression) or _MAY_STAY_NOUN.search(expression):
             return True
+        for name in set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", expression)) - seen:
+            seen.add(name)
+            definition = re.search(rf"(?:^|;)\s*{re.escape(name)}\s*:(?![:=])([^;]*)", code)
+            if definition:
+                pending.append(definition.group(1))
     return False
 
 

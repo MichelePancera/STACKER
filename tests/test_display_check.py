@@ -74,6 +74,8 @@ def test_what_a_student_would_read_as_typed_is_found():
         "how to type it, said in words (a community bank, 2026-11-27, issue #74)"
     assert text_problems("<p>Type your answer. So theta = %pi - theta0</p>")[0].startswith("Maxima as typed"), \
         "a hint well before the maths does not excuse it"
+    assert text_problems("<p>Give the angle in radians (type %pi for 180°, 2*%pi for 360° and so on).</p>") == [], \
+        "the hint earlier in the same sentence (a community bank's Direct-proof, 2026-11-28, issue #74)"
     assert text_problems("<p>in **radians**</p>") == ["Markdown as typed: `in **radians**`"]
     assert text_problems(r"<p>\(\frac{-12}{-3}\), e-mail@host, 50% off, \(x^{2}\)</p>") == []
 

@@ -722,6 +722,12 @@ def test_a_model_answer_held_as_a_noun_form_is_sent_as_written():
     engine = _Engine()
     observe_qtests(in_a_string, engine)
     assert "CT:{#ta1#}" in engine.xmls[0], "an apostrophe inside a string leaves the recipe evaluated first"
+    # A community linear algebra bank (2026-11-28): `ta4: -sum(a[i]*v[i],i,1,m); ta5: ta4/(a[m+1]);` has no quote,
+    # but a sum to a letter stays a noun, `'sum(...)`, and the model answer ta5 reaches it through ta4.
+    unevaluated = XML.replace("ta1: 2*a*x+b;", "s: -sum(c[i]*x^i,i,1,m);\nta1: s/b+0*a;", 1)
+    engine = _Engine()
+    observe_qtests(unevaluated, engine)
+    assert "<value>ta1</value>" in engine.xmls[0] and "CT:{#ta1#}" not in engine.xmls[0]
 
 
 def test_a_follow_through_through_two_feedback_variables_is_typed_with_both_written_out():
