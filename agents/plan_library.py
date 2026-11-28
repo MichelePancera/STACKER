@@ -418,11 +418,45 @@ def copied_run(written: str, source: str, length: int = COPIED_RUN) -> str:
     return ""
 
 
+# How much of a question the plan reader is shown. A longer one is fitted (fit_question), not cut at the end.
+QUESTION_LIMIT = 12000
+# The question format's top-level sections (agents/author_fields.py's _TOP_LEVEL_KEYWORDS), a node too.
+_SECTION = re.compile(r"^(?=(?:QUESTIONTEXT|QUESTIONVARIABLES|GENERALFEEDBACK|QUESTIONNOTE|PENALTY|INPUT|PRT|QTEST|"
+                      r"DEVIATIONS|NODE)\b)", re.M)
+_LEFT_OUT = "\n[... {n} characters left out ...]\n"
+
+
+def fit_question(text: str, limit: int = QUESTION_LIMIT) -> str:
+    """
+    A question's text in at most `limit` characters, the longest sections shortened first, each to the same
+    length, so every section keeps its start. Until 2026-11-28 it was cut at the end: 122 of the community
+    banks' 1,551 questions lost their marking trees behind a long worked solution or graph code, and the
+    mistakes' hints were written from the rows alone.
+    """
+    text = (text or "").strip()
+    if len(text) <= limit:
+        return text
+    sections = [part for part in _SECTION.split(text) if part]
+    mark = len(_LEFT_OUT.format(n=99999))
+
+    def size(cap: int) -> int:
+        return sum(len(part) if len(part) <= cap else cap + mark for part in sections)
+
+    low, high = 0, max(len(part) for part in sections)
+    while low < high:                     # the longest each section may keep, so all fit
+        middle = (low + high + 1) // 2
+        low, high = (middle, high) if size(middle) <= limit else (low, middle - 1)
+    if low < 200:                         # too many sections to keep a start of each: the end cut, as before
+        return text[:limit]
+    return "".join(part if len(part) <= low else part[:low].rstrip() + _LEFT_OUT.format(n=len(part) - low)
+                   for part in sections)
+
+
 def words_message(entry: PlanEntry) -> str:
     """What the plan reader is shown: the question, the rows code read, the agreed plan for a bank question."""
     form = entry.form()
     parts = len(form.parts)
-    blocks = [f"THE QUESTION ({entry.title}; {entry.topic or entry.source}):\n{entry.question.strip()[:12000]}",
+    blocks = [f"THE QUESTION ({entry.title}; {entry.topic or entry.source}):\n{fit_question(entry.question)}",
               f"THE ROWS CODE READ FROM IT:\n{entry.rows.strip() or '(none)'}"]
     if entry.plan.strip():
         blocks.append(f"THE PLAN ITS TEACHER AGREED:\n{entry.plan.strip()[:6000]}")

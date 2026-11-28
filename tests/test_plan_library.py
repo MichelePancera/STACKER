@@ -165,3 +165,17 @@ def test_words_written_before_the_parts_were_grouped_are_carried_onto_today_s_re
     # The boxes differ in number: the question changed, its parts' words aren't carried.
     form = from_rows(carry_words(today.replace("\nPART 2 BOX ans2y | algebraic\nPART 2 ACCEPT ans2y | any equivalent form", ""), old))
     assert form.get("GOAL") == "Solve a system" and not form.part(1).ask
+
+
+def test_a_long_question_is_fitted_section_by_section_so_its_marking_trees_are_shown():
+    """Until 2026-11-28 the plan reader saw a question cut at 12,000 characters: a long worked solution or graph
+    code before them, 122 of the community banks' 1,551 questions lost their marking trees."""
+    from agents.plan_library import QUESTION_LIMIT, fit_question
+    text = ("QUESTIONTEXT: " + "a" * 9000 + "\nGENERALFEEDBACK: " + "b" * 9000
+            + "\nPRT prt1\nNODE 1\nSANS ans1\nTANS ta1\nNODE 2\nSANS ans1\nTANS 2*ta1")
+    fitted = fit_question(text)
+    assert len(fitted) <= QUESTION_LIMIT
+    assert "PRT prt1\nNODE 1\nSANS ans1\nTANS ta1\nNODE 2\nSANS ans1\nTANS 2*ta1" in fitted
+    assert fitted.startswith("QUESTIONTEXT: aaa") and "GENERALFEEDBACK: bbb" in fitted
+    assert fitted.count("characters left out") == 2, "the two long sections shortened, the tree kept whole"
+    assert fit_question("QUESTIONTEXT: short") == "QUESTIONTEXT: short"
