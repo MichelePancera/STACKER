@@ -22,6 +22,19 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-28 (late night) — Say what it is: a third of the community questions described as an approved one is, with a rough score (#74)
+
+**Why.** Michele, on the words: "I'm not convinced of words. We should base our search on the descriptions"; "Each question should have a real full description like the one we create with the pipeline. Then that is the basis for the search"; the describer "can give a rough score, very rough score, of the quality of it ... A very simple but also very efficient and working question can be perfectly fine". Banks chosen by real problems only (failing STACK's checks or grading), not warnings or our house rule (his call that evening): Stats Gold 0%, advanced mathematics 2%, calculus 5%; "I'll see how much of my weekly I use and then I'll decide if we want to go on".
+
+**What.** `tools/describe_by_hand.py` (3a16d05): a model reads each question whole (its fields with defaults, long sections fitted), the rows code read and the check's finding, and writes the description our Planner writes at approval (GOAL, DESCRIPTION, STRUCTURE, RANDOMIZATION, ANSWER TESTS, FEEDBACK, IMPLEMENTATION NOTES; no tags), then `QUALITY | 1-5 | why` and `PROBLEMS | ...`. Code refuses a reply missing a section or in the wrong order, a score outside 1-5, or a name in backticks the question doesn't have; it writes the description, a log entry (so a rebuild keeps it: a log past its seed entry), and `quality/review.jsonl` and `review.md`. The rebuild makes it each question's plan in the index, which is what the Planner gets on start_from and the card shows. The describer's instructions are a DRAFT, in the tool, to go over together.
+
+**The run.** 611 questions (Stats Gold 13, advanced mathematics 232, calculus 366), all described; bank commits ba850c3, bbfd1c1, b7f2b4f; the app's copies pulled. A trial of 3 first (format and content read: real prose from the question, faults that match earlier writers'), then 32 batches of up to 20, 20 at once, about 20 minutes; 5.5M subscription tokens (about 9,000 a question). 2 refused, both a real STACK name the question doesn't spell (`stackeq`, `divid`): backticks dropped. One batch stopped at 7 of 20 and was asked to finish.
+- Rough scores: Stats Gold 1/5/6/1/0 (5 to 1), advanced mathematics 17/106/62/31/15, calculus 42/132/116/58/18. A fault named in 454 of 611 (minor ones included): read before fixing.
+
+**Not yet.** The search still reads the words and code's rows, not the descriptions (the next step). The check on names is stricter than needed for STACK's own names.
+
+**Other options considered.** The open bank first (STACK's own library, a known licence): Michele chose the community banks by quality. A score from the checks alone (it says only that a question runs). Opus words kept as the search's text (Michele: the description is what the person and the Planner read, so the search should read it).
+
 ## 2026-11-28 (night) — Topics nobody chose: how often a random request falls in what we have, and whether it saves time (#74)
 
 **Why.** Michele: "choose the topics randomly without knowing what's in the questions, so we can see how many times random topics fall in what we have", on Haiku; then "measure if that bank saves time or not. I guess it does on average"; and "if we produce questions that are high quality enough that were not exactly corresponding to a plan, then we have a new plan and a new question to add to the banks".
