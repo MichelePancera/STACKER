@@ -22,6 +22,24 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-28 (night) — Topics nobody chose: how often a random request falls in what we have, and whether it saves time (#74)
+
+**Why.** Michele: "choose the topics randomly without knowing what's in the questions, so we can see how many times random topics fall in what we have", on Haiku; then "measure if that bank saves time or not. I guess it does on average"; and "if we produce questions that are high quality enough that were not exactly corresponding to a plan, then we have a new plan and a new question to add to the banks".
+
+**How.** A Sonnet agent that read no file wrote 42 teachers' requests ("upper-secondary school to early university mathematics and statistics", its own spread of areas); code drew 20 with a fixed seed and froze them (`tools/planner_bench/random_topics_cases.json`). The planner bench gained topic cases (`want`, no question behind it) and logs a run's searches in its own folder, not in the app's (e909334). Every case ran ours end to end on Haiku 5.5 (Planner, simulated teacher, build, students, the Planner's first review), twice: with the library (3,375 plans) and with none. An Opus judge on the subscription then rated, from the request alone, the best of the 12 plans code found.
+
+**What falls in what we have** (the judge, strict: same task, same kind of answer): 4 of 20 have the same question already, 11 a close one (a few changes), 3 a related one, 2 none. Both "none" are misses of the search, not of the banks: the product rule (T20) has a dozen questions in the open bank, all among its plans with no words, and the inverse function (T03) likely the same. 
+- The Planner started from a found question in 8 of 20 (5 community, 2 open bank, 1 Test bank). In 4 of the 8 a better one was in the 12 (T01: the Planner took the first card, a Cayley-Hamilton question, while a det = 0 question and an exact one of Algebra Lineare Moodle were there too). Of the 15 with a same or close question, 8 were planned from scratch. No plan was built "as is": every simulated teacher wanted something changed.
+
+**Does it save time?** Not here. With the library: $0.97 and 3,635 s for the 20 (without: $0.68 and 3,314 s), 4.6M tokens (3.6M). The 8 started from a found question: 1,418 s and $0.38 against 1,235 s and $0.25 for the same 8 built fresh, the build itself the same (436 s and 441 s), the same student findings (19 and 20). The extra is the search (its finder and readers, about $0.08) and the Planner reading the cards; about half of the cost gap is the review's own variation (2 to 12 answers tried, $0.005 to $0.07 a review). Fewer student findings with the library (39 against 55), mostly in cases that didn't start from a found question: within the noise of 20.
+- *Why no saving:* a found question saves the build only when used as it is (the 2026-11-26 test: a 4 s build, $0.017); changed, the author rebuilds it whole. Random requests carry details a bank question rarely has.
+
+**New questions for the banks.** All 40 built and passed their own tests; the review decided nothing in 39 (it asks the person) and rejected one (T18, with the library). Built on Haiku, 0 to 6 student findings each: candidates, not additions. The 5 topics with no same or close question (T03, T07, T15, T17, T20) are the ones a bank would gain from. Nothing added: which bank, and the check before adding, are Michele's.
+
+**Other options considered.** Topics picked by me (I had read the banks' names: not blind); the teacher's card choice as the hit rate (a lenient simulated teacher would inflate it); one arm only (no answer to "does it save time").
+
+Cost: $1.71 billed (the trial $0.05, with the library $0.97, without $0.68); subscription: the writer 54k tokens, the judges 112k and 131k (the first judge's input had 69 plans missing, ids with brackets cut by my script; judged again). About 45 minutes.
+
 ## 2026-11-28 (evening) — Ask properly, then look: the search takes the request restated, and remembers what was chosen (#74)
 
 **Why.** Michele, on searching with loose teachers' requests: "should we have an in-between level between what the user asks for and the search? That would translate the user's request into a proper question request, more searchable", then: "The plan is very complicated to write, so we don't quickly write an imagined plan, but we write a proper request for a question". On where the search belongs: "as soon as we call a planner, we use the information we have to look for the proper plan and question … if the user keeps on asking for different plans, makes more specifications and so on, maybe the planner should have a tool to run the search again". And the aim: "more and more questions will just be available when people try to create them". Then "Okay, start. Do this on your own."
