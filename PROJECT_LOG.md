@@ -58,6 +58,15 @@ The earlier judged test (the same 30, an Opus judge) found a usable plan in toda
 
 Agent-facing wording, DRAFT for Michele: the tool's description and `REQUEST_FIELDS`' field descriptions, `ASK_FIRST`, and the two 3_talk lines.
 
+**Then, the plan words for one bank with Opus** (stats-probability, 223 questions; bank commit 513f6d4), on the subscription. The rest wait for Michele's look at `/usage`.
+- Seven Opus writers did it in about 25 minutes of wall-clock (two rounds, 12 and 10 minutes), using about 1.7M subscription tokens (about 7,700 a question). Nothing was billed. At that rate the other 1,328 questions (Stats Gold's 13 Haiku plans redone with them) are about 10M tokens.
+- `apply_words` refused 3 of 223 on the first try: two had copied 8 or more of the question's own words, one was in the wrong format. All 3 passed on the retry.
+- **A fault of ours found on the way** (STACKER b3810fa): the plan reader saw a question cut at 12,000 characters. In 122 of the community banks' 1,551 questions, a long worked solution or graph code pushed the marking trees past the cut, and the hints were written from code's rows alone. `fit_question` now shortens the longest top-level sections first, so every section keeps its start; 121 of the 122 show every tree and node. The 36 such questions here were written again from the fitted text.
+- **What the words change, measured** (`tools/search_bench.py`, after the app's copies were pulled): the request restated finds its question in the first 6 for 16 of 30 (was 12) and in the first 12 for 20 (was 18). The two stats-probability targets went from 46th to 2nd and from 11th to 1st; a linear-algebra one went from 24th to 6th with that bank's own commits pulled at the same time. The Planner's loose words: 14 and 18; the teacher's words as typed: 9 and 10.
+- **Faults the writers saw in the questions:**
+  - Checked in the XML: Fertility_q1's `ta8` uses an undefined `not lower`; the garlic-bread conditional-probability question (…-2) divides by `Total_diners`, never defined; 9-ANOVA-table-Millet has `TRUEPENALTY: ta2`.
+  - Not trusted: the writers also read the question's text form, which leaves out default lines. Their "no SANS line" for Kenyan schools was false (26 in the XML), and their "missing semicolons" is the format's own. The rest of their list (Pivot-Tables prt2/prt3 testing `ans1`, LINEAR-REGRESSION-Q4 using 12 for n = 10, and others) waits for a check before anyone fixes it.
+
 ## 2026-11-28 — The community banks read by the app, one copy of each, our words on a subscription (#74)
 
 **Why.** Michele, on the eight community banks: "The system should be able to read the banks. Please build it", "We don't want the duplicates", and, on the plan goals still the authors' descriptions, "why do we need to make it a billed run? Can't we use you with the subscription to do it? Would it be very expensive, very long? Can we do it in parallel?" Statistics Textbooks and Fisica I are dropped: Fisica I has no questions, Statistics Textbooks maybe another time.
