@@ -78,6 +78,12 @@ from agents.stack_api_client import StackApiClient
 # FEEDBACK_TO_AUTHOR on every REJECT round) but shouldn't be a crash.
 _WRITE_INSTRUCTION = "Write this question, complete, from the plan above."
 _REVISE_INSTRUCTION = "Revise the current draft so it matches the plan above."
+# A build that starts from a question found in the library (2026-11-28, Michele: when not starting from scratch,
+# "If they want to change more than half, they just rewrite. If they want to change less than half, they provide
+# diffs"): the found question is the current draft, so the reply rule's half applies from the first round.
+# Agent-facing wording: DRAFT for Michele.
+START_FROM_INSTRUCTION = ("The current draft is {title}, a question found for this plan ({source}). Change it so it "
+                          "matches the plan above: {differences}")
 # The Author's job as the reference desk hears it (the docs_reader tool, agents/docs_reader.py): the whole
 # question at once, where Small steps' jobs are one step each.
 AUTHOR_JOB = ("Write the whole STACK question: the question text, the question variables, the inputs, the "
@@ -164,6 +170,10 @@ class BuildResult:
     # The house rules the pipeline switched off for this build (issue #66 part A): said to the Planner, so the
     # review knows what was not checked.
     steps_off: list = field(default_factory=list)
+    # A build started from a found question (2026-11-28): how much of it changed, 0 to 1, measured by code
+    # (agents/plan_origin.py's changed_share), and so whether the question is a variant of it or a new one.
+    changed_from_origin: Optional[float] = None
+    variant_or_new: str = ""
 
 
 # Above the checks that ran as the person's own code (agent-facing wording: DRAFT for Michele, 2026-11-26).
@@ -564,6 +574,13 @@ def build_question(
         stack_api_client = StackApiClient()
     if retriever_backend is None:
         retriever_backend = author_backend
+    start_from_base = start_from is not None and not existing_fields.strip() and bool((start_from.text or "").strip())
+    if start_from_base:
+        # The found question's fields are the draft the Author changes, so a small change is a diff of it.
+        existing_fields = start_from.text.strip()
+        if instruction is None:
+            instruction = START_FROM_INSTRUCTION.format(title=start_from.key, source=start_from.source,
+                                                        differences=start_from.differences or "what differs.")
     if instruction is None:
         instruction = _REVISE_INSTRUCTION if existing_fields.strip() else _WRITE_INSTRUCTION
 
@@ -682,7 +699,7 @@ def build_question(
                                                            desk.for_job(AUTHOR_JOB) if desk else "") if part))
     # `start_from` (a docs_reader.WholeChoice, 2026-11-26): the question the plan was started from, the plan
     # changed since; proposed whole, first, with what changed (agents/plan_origin.py). The desk's own finds follow.
-    if start_from is not None:
+    if start_from is not None and not start_from_base:
         from agents.docs_reader import PROPOSED_WHOLE, whole_block
         reference_text = f"{PROPOSED_WHOLE}\n{whole_block(start_from)}" + (f"\n\n{reference_text}" if reference_text else "")
 
@@ -743,4 +760,16 @@ def build_question(
         planning_selection=(PlanningSelection(plan=plan, suggested=list(planner_suggested), result=initial)
                             if desk is None else None),
         probes=probes,
+        **_origin_change(start_from, result.final_fields if result.succeeded else None),
     )
+
+
+def _origin_change(start_from, final_fields) -> dict:
+    """The share of the found question a build changed, and what that makes the built one; {} without either."""
+    if start_from is None or not (start_from.text or "").strip() or not final_fields:
+        return {}
+    from agents.plan_origin import changed_share, variant_or_new
+    share = changed_share(start_from.text, final_fields)
+    emit("pipeline", "origin_change",
+         f"About {round(share * 100)}% of {start_from.key} changed: {variant_or_new(share)} question.")
+    return {"changed_from_origin": share, "variant_or_new": variant_or_new(share)}

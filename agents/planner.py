@@ -649,18 +649,26 @@ PLANNING_SIGNAL_TOOLS = [
     # Wording approved by Michele.
     {
         "name": "save_plan_draft",
-        "description": "Save the plan without locking it or building, so the user can edit it. Pass the whole plan.",
+        # `edits` (2026-11-28, Michele: when not starting from scratch, rewrite when more than half changes, diffs
+        # when less): the saved draft changed in place. Its wording and the line on `edits`: DRAFT for Michele.
+        "description": ("Save the plan without locking it or building, so the user can edit it. Pass the whole "
+                        "plan, or, when less than about half of the saved draft changes, only `edits` to it."),
         "input_schema": {
             "type": "object",
             "properties": {
                 "plan": {"type": "string"},
+                "edits": {"type": "array", "description": (
+                    "Changes to the draft saved last, applied in order: each replaces old_string, copied exactly "
+                    "and found once, with new_string. Instead of `plan`."),
+                          "items": {"type": "object", "properties": {"old_string": {"type": "string"},
+                                                                     "new_string": {"type": "string"}},
+                                    "required": ["old_string", "new_string"]}},
                 # The Build it button changes look when this is set (Michele, 2026-10-23): the
                 # Planner says the plan is ready; the person's press, or the orchestrator's, builds.
                 "ready_to_build": {"type": "boolean", "description": (
                     "True when the user has agreed to this plan and nothing is left to ask: their "
                     "Build it button then shows the plan is ready.")},
             },
-            "required": ["plan"],
         },
     },
     {
@@ -864,6 +872,7 @@ def build_planning_signal_executor(
     entry kept on the branch as where it came from, its question shown (agents/planning_session.py).
     `saved_plan()` is the draft saved last, for finalize_plan's as_saved.
     `show_similar(ids)` (2026-11-26) puts those plans before the person as cards to choose from.
+    save_plan_draft takes `edits` to the draft saved last in place of the whole plan (2026-11-28, edited_plan).
     """
     outcome = PlannerTurnOutcome()
 
@@ -898,8 +907,13 @@ def build_planning_signal_executor(
                     f"you agree is in the plan only once you save it with save_plan_draft.")
         if tool_name == "save_plan_draft":
             plan = str(tool_input.get("plan", "") or "").strip()
+            edits = tool_input.get("edits") or []
+            if not plan and edits:
+                plan, problem = edited_plan(saved_plan() if saved_plan is not None else "", edits)
+                if problem:
+                    return f"Not saved. {problem}"
             if not plan:
-                return "Error: save_plan_draft needs the whole plan as its `plan` argument."
+                return "Error: save_plan_draft needs the whole plan as its `plan` argument, or `edits` to the saved draft."
             if save_draft is None:
                 return "Error: the plan can't be saved from here; carry on with the conversation."
             ready = tool_input.get("ready_to_build") is True
@@ -955,6 +969,26 @@ def build_planning_signal_executor(
         return f"Error: unknown tool '{tool_name}'."
 
     return _execute, outcome
+
+
+def edited_plan(saved: str, edits: list) -> tuple:
+    """
+    (the saved draft with `edits` applied, "") or ("", why not): save_plan_draft's `edits`, each an old_string
+    found once in the draft and its new_string, applied in order by the same code that applies the Author's diffs
+    (agents/edit_apply.py). Nothing is applied unless every edit is.
+    """
+    from agents.edit_apply import Edit, apply_edits, describe_apply_failures
+    if not (saved or "").strip():
+        return "", "No draft is saved yet: pass the whole plan as `plan`."
+    try:
+        parsed = [Edit(str(e["old_string"]), str(e["new_string"])) for e in edits]
+    except (KeyError, TypeError):
+        return "", "Each edit needs an old_string and a new_string."
+    result = apply_edits(saved, parsed)
+    if not result.succeeded:
+        return "", (f"The edits didn't apply to the saved draft:\n{describe_apply_failures(result.failures, saved)}\n"
+                    f"Fix them, or pass the whole plan as `plan`.")
+    return result.resulting_text.strip(), ""
 
 
 def build_review_signal_executor(

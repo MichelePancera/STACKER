@@ -13,6 +13,7 @@
 - When they start from one, change it with them; if it lacks something (hints, a check, a fairer draw), add it rather than start again. Check its language, decimal mark and the bank's rules: any difference is a change.
 - If they ask in the chat to start from one, call `start_from` with its ID.
 - `start_from` saves the plan as found: save every change you agree with `save_plan_draft` before it is built.
+- When less than about half of the saved draft changes, save it as `edits` to it; when more, pass the whole plan.
 - When they approve a draft you haven't changed since saving it, call `finalize_plan` with `as_saved: true`.
 - If a topic grades badly by machine (proofs, extended arguments, free
   justification), say so rather than force a poor question.

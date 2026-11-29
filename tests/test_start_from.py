@@ -211,12 +211,14 @@ def test_a_question_as_it_is_that_fails_a_check_goes_to_the_author_with_only_tha
     assert "PRT prt1 fails" in asked["instruction"] and asked["fields"] == "F"
 
 
-def test_a_changed_plan_gives_the_author_its_origin_proposed_whole_first(monkeypatch):
+def test_a_changed_plan_gives_the_author_its_origin_as_the_draft_to_change(monkeypatch):
+    """Since 2026-11-28 the question a plan was started from is the Author's current draft, not reading beside a
+    blank one: a small change can then be a diff of it from the first round (the reply's half rule)."""
     import agents.retrieved_authoring as ra
     seen = {}
 
     def author(backend, plan, fields, instruction, *a, **k):
-        seen["reference"] = k["reference_text"]
+        seen.update(reference=k["reference_text"], fields=fields, instruction=instruction, xml=k["existing_xml"])
         return SimpleNamespace(succeeded=False, final_xml=None, final_fields=None, stopped_reason="exhausted_rounds",
                                rounds_used=1, history=[], deviations="", round_failures=[], observations=[],
                                answers_tried="")
@@ -225,8 +227,16 @@ def test_a_changed_plan_gives_the_author_its_origin_proposed_whole_first(monkeyp
                         lambda *a, **k: SimpleNamespace(selected=[], reference_text="", signalled=True, response=None))
     choice = WholeChoice("Diff of one power", "the plan was started from this question", "k up to 9", "FIELDS", "the open bank")
     ra.build_question(object(), PLAN, question_title="Power", stack_api_client=object(), start_from=choice)
-    assert seen["reference"].startswith(f"{PROPOSED_WHOLE}\n=== Diff of one power (whole) ===\nSOURCE: the open bank\n")
-    assert "DIFFERS: k up to 9" in seen["reference"]
+    assert seen["fields"] == "FIELDS", "the found question is the draft the Author changes"
+    assert seen["instruction"].startswith("The current draft is Diff of one power, a question found for this plan "
+                                          "(the open bank)") and seen["instruction"].endswith("k up to 9")
+    assert PROPOSED_WHOLE not in seen["reference"], "not shown twice"
+    assert seen["xml"] == "", "a new question: nothing of the bank is overwritten"
+
+    # A question found with no fields to give (none on this machine) is still proposed as reading, as before.
+    ra.build_question(object(), PLAN, question_title="Power", stack_api_client=object(),
+                      start_from=WholeChoice("Diff of one power", "why", "k up to 9", "", "the open bank"))
+    assert seen["fields"] == "" and seen["reference"].startswith(f"{PROPOSED_WHOLE}\n=== Diff of one power (whole) ===")
 
 
 def test_ours_is_built_with_the_code_tools_its_pipeline_file_turns_on(monkeypatch):
@@ -383,3 +393,33 @@ def test_start_from_on_a_card_tells_the_planner_and_puts_every_change_in_the_pla
     told = backend.calls[1]["user_message"]
     assert "The user chose to start from “Diff of one power”" in told
     assert "put every change, the question's too, in the plan with save_plan_draft" in told
+
+
+def test_code_measures_how_much_of_the_found_question_changed_and_calls_it_variant_or_new():
+    """Michele, 2026-11-28: less than half changed is a variant of the found question, more a new one; measured by
+    code on the fields, not taken from the model's own guess."""
+    from agents.plan_origin import changed_share, variant_or_new
+    fields = "\n".join(f"LINE {n}: x^{n}" for n in range(10))
+    assert changed_share(fields, fields) == 0.0
+    one_changed = fields.replace("LINE 3: x^3", "LINE 3: x^5")
+    assert 0 < changed_share(fields, one_changed) < 0.5 and variant_or_new(changed_share(fields, one_changed)) == "variant"
+    rewritten = "\n".join(f"OTHER {n}: y^{n}" for n in range(10))
+    assert changed_share(fields, rewritten) == 1.0 and variant_or_new(1.0) == "new"
+
+
+def test_a_build_from_a_found_question_reports_its_share_changed(monkeypatch):
+    import agents.retrieved_authoring as ra
+    from agents.docs_reader import WholeChoice
+
+    def author(backend, plan, fields, instruction, *a, **k):
+        return SimpleNamespace(succeeded=True, final_xml="<quiz/>", final_fields=fields.replace("k up to 5", "k up to 9"),
+                               stopped_reason="passed", rounds_used=1, history=[], deviations="", round_failures=[],
+                               observations=[], answers_tried="", warnings=[])
+    monkeypatch.setattr(ra, "propose_and_validate_question", author)
+    monkeypatch.setattr(ra, "select_references",
+                        lambda *a, **k: SimpleNamespace(selected=[], reference_text="", signalled=True, response=None))
+    monkeypatch.setattr(ra, "_review_probes", lambda *a, **k: "", raising=False)
+    found = "\n".join(["QUESTIONTEXT: differentiate x^k", "k up to 5", "PRT prt1", "NODE 0", "TANS: k*x^(k-1)"])
+    result = ra.build_question(object(), PLAN, question_title="Power", stack_api_client=object(),
+                               start_from=WholeChoice("Diff of one power", "why", "k up to 9", found, "the open bank"))
+    assert result.variant_or_new == "variant" and 0 < result.changed_from_origin < 0.5

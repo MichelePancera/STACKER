@@ -24,6 +24,26 @@ from dataclasses import asdict, dataclass
 from typing import Optional
 
 ORIGIN_LABEL = "started from"
+# A built question that changed less than this share of the one it was started from is a variant of it, more is a
+# new question (Michele, 2026-11-28: the half that decides between diffs and a rewrite; a new one is what a bank gains).
+NEW_QUESTION_SHARE = 0.5
+
+
+def changed_share(before: str, after: str) -> float:
+    """
+    How much of `before` (a question's fields) is not in `after`, 0 to 1, by lines, measured by code: what the
+    model's own rough guess of the half is checked against, and what tells a variant from a new question.
+    """
+    import difflib
+    old, new = [l.strip() for l in (before or "").splitlines() if l.strip()], \
+               [l.strip() for l in (after or "").splitlines() if l.strip()]
+    if not old and not new:
+        return 0.0
+    return round(1.0 - difflib.SequenceMatcher(None, old, new, autojunk=False).ratio(), 3)
+
+
+def variant_or_new(share: float) -> str:
+    return "new" if share >= NEW_QUESTION_SHARE else "variant"
 
 
 @dataclass

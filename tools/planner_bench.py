@@ -750,6 +750,8 @@ def run_case(case: dict, args, index=None, teacher=None) -> dict:
         record["observations"] = [o.description or f"test case {o.testcase}" for o in (result.observations or [])]
         record["deviations"] = result.deviations
         record["warnings"] = list(getattr(result, "warnings", []) or [])
+        record["changed_from_origin"] = getattr(result, "changed_from_origin", None)   # 2026-11-28: the half rule
+        record["variant_or_new"] = getattr(result, "variant_or_new", "")
         if built["xml"] and getattr(args, "out_dir", ""):
             record["xml_file"] = f"{case['id']}.xml"   # the draft, next to the report, for a look
             with open(os.path.join(args.out_dir, record["xml_file"]), "w", encoding="utf-8") as f:

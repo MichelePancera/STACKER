@@ -900,10 +900,26 @@ def test_save_plan_draft_is_offered_with_its_approved_description():
     from agents.planner import PLANNER_TOOLS
 
     (tool,) = [t for t in PLANNER_TOOLS if t["name"] == "save_plan_draft"]
-    assert tool["description"] == (
-        "Save the plan without locking it or building, so the user can edit it. Pass the whole plan."
-    )
-    assert tool["input_schema"]["required"] == ["plan"]
+    # The approved sentence, then (2026-11-28, DRAFT for Michele) the half rule: the whole plan, or edits to it.
+    assert tool["description"].startswith(
+        "Save the plan without locking it or building, so the user can edit it. Pass the whole plan, or, when less "
+        "than about half of the saved draft changes, only `edits` to it.")
+    assert "required" not in tool["input_schema"], "either `plan` or `edits`"
+    assert set(tool["input_schema"]["properties"]["edits"]["items"]["required"]) == {"old_string", "new_string"}
+
+
+def test_a_small_change_to_the_saved_draft_is_saved_as_edits():
+    """Michele, 2026-11-28: less than half changing is a diff, more is a rewrite; a plan as much as a question."""
+    from agents.planner import build_planning_signal_executor
+    saved = ["GOAL: differentiate x^n\nRANDOMIZATION: n from 2 to 9"]
+    executor, _ = build_planning_signal_executor(save_draft=lambda plan, ready=False: saved.append(plan),
+                                                 saved_plan=lambda: saved[-1])
+    reply = executor("save_plan_draft", {"edits": [{"old_string": "n from 2 to 9", "new_string": "n from 2 to 5"}]})
+    assert reply.startswith("Saved.") and saved[-1] == "GOAL: differentiate x^n\nRANDOMIZATION: n from 2 to 5"
+    refused = executor("save_plan_draft", {"edits": [{"old_string": "n from 3 to 7", "new_string": "x"}]})
+    assert refused.startswith("Not saved. The edits didn't apply") and len(saved) == 2, "nothing half-applied"
+    bare, _ = build_planning_signal_executor(save_draft=saved.append, saved_plan=lambda: "")
+    assert "No draft is saved yet" in bare("save_plan_draft", {"edits": [{"old_string": "a", "new_string": "b"}]})
 
 
 def test_the_prompt_says_to_save_each_draft_next_to_finalize_plan():

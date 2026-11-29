@@ -158,3 +158,21 @@ def test_the_choices_log_says_how_often_a_found_plan_was_taken_and_which_request
     assert found["gaps"] == [{"topic": "Venn diagrams"}]
     search_choices.record("shown", question="d", ids=["x"])
     assert search_choices.read()[-1]["ids"] == ["x"]
+
+
+def test_a_described_question_is_found_by_its_description_s_first_section():
+    """A full description's GOAL and DESCRIPTION are what the search reads (2026-11-28), not its other sections or
+    the words; a plan with no such description is found as before."""
+    from dataclasses import replace
+    from agents.plan_search import first_section, search_text
+    described = replace(LIBRARY["library:Algebra/quadratic"], plan=(
+        "GOAL: Solve a monic quadratic by factoring.\nDESCRIPTION: The student sees x^2 - 5x + 6 = 0 and enters both "
+        "roots as a set.\nSTRUCTURE: Single part.\nRANDOMIZATION: two distinct integer roots, eigenvalue-free."))
+    assert first_section(described.plan) == ("Solve a monic quadratic by factoring. The student sees x^2 - 5x + 6 = 0 "
+                                             "and enters both roots as a set.")
+    assert search_text(described) == first_section(described.plan), "only the first section, not RANDOMIZATION"
+    index = PlanIndex({**LIBRARY, described.id: described})
+    assert index.propose("roots as a set monic", k=1)[0][0].id == described.id
+    assert index.propose("eigenvalue", k=3) == [], "a word only in a later section finds nothing"
+    plain = LIBRARY["library:Calculus/power"]
+    assert first_section(plain.plan) == "" and "derivative power rule" in search_text(plain)
