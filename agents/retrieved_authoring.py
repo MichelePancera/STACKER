@@ -82,8 +82,7 @@ _REVISE_INSTRUCTION = "Revise the current draft so it matches the plan above."
 # "If they want to change more than half, they just rewrite. If they want to change less than half, they provide
 # diffs"): the found question is the current draft, so the reply rule's half applies from the first round.
 # Agent-facing wording: DRAFT for Michele.
-START_FROM_INSTRUCTION = ("The current draft is {title}, a question found for this plan ({source}). Change it so it "
-                          "matches the plan above: {differences}")
+START_FROM_INSTRUCTION = "The draft is {title} ({source}), found for this plan. Change it to match the plan: {differences}"
 # The Author's job as the reference desk hears it (the docs_reader tool, agents/docs_reader.py): the whole
 # question at once, where Small steps' jobs are one step each.
 AUTHOR_JOB = ("Write the whole STACK question: the question text, the question variables, the inputs, the "

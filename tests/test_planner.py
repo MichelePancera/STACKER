@@ -900,10 +900,9 @@ def test_save_plan_draft_is_offered_with_its_approved_description():
     from agents.planner import PLANNER_TOOLS
 
     (tool,) = [t for t in PLANNER_TOOLS if t["name"] == "save_plan_draft"]
-    # The approved sentence, then (2026-11-28, DRAFT for Michele) the half rule: the whole plan, or edits to it.
-    assert tool["description"].startswith(
-        "Save the plan without locking it or building, so the user can edit it. Pass the whole plan, or, when less "
-        "than about half of the saved draft changes, only `edits` to it.")
+    # Agreed minimal with Michele (2026-11-29), with the half rule: the whole plan, or edits to it.
+    assert tool["description"] == ("Save the plan for the user to edit, without locking it or building. Pass `plan` "
+                                   "whole or, when less than about half of it changes, `edits`.")
     assert "required" not in tool["input_schema"], "either `plan` or `edits`"
     assert set(tool["input_schema"]["properties"]["edits"]["items"]["required"]) == {"old_string", "new_string"}
 

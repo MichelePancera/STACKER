@@ -22,6 +22,24 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-29 (evening) — Said once, and short: this work's prompt lines made minimal and agreed
+
+**Why.** Michele, on going over the DRAFT lines together: "you go on as long as agents prompts are as minimal as possible". The lines written for the search, the half rule, KEYWORDS, the describer and the description keeper (2026-11-26 to 11-29) were marked DRAFT; each is now cut to what it must say, with no instruction dropped, and marked agreed.
+
+**What.**
+- `similar_questions`: the tool ("Find questions like the one asked for, in the person's and the shared banks. Restate the request in English, from all the person said.") and its six fields, each a short line, one example where it carries the rule; the reply when something is missing ("Not searched: the request doesn't say {missing}. Ask the person, then call similar_questions again with `missing` empty.").
+- `start_from` and `show_similar`: one sentence each; their ids "Its ID" / "Their IDs, best first".
+- `save_plan_draft`: "Save the plan for the user to edit, without locking it or building. Pass `plan` whole or, when less than about half of it changes, `edits`." The same rule's line in the Planner's 3_talk.md went: the tool says it.
+- 3_talk.md's search lines: "Before your first draft, call `similar_questions`; if it says something is missing, ask that first." / "Call it again when what is asked changes, not for a detail." / "When some fit, show them with `show_similar` and wait for the person's choice; draft your own only if none fits or they chose none."
+- The Planner's `final_description`: "Last, KEYWORDS: its topic's usual English names and its course or level, comma separated."
+- The Author, starting from a found question: "The draft is {title} ({source}), found for this plan. Change it to match the plan: {differences}".
+- The describer's instructions (tools/describe_by_hand.py): the same eight sections, rules and scale, about a third shorter.
+- The description keeper's 1_job.md: six short lines; its `edits` field "Replacements, in order: each old_string copied exactly and found once. Instead of `description`."
+
+**Other options.** Keeping the examples in every field: the measured gain of the restated request came from the fields themselves; one example is kept where it shows the rule (most specific first). Leaving the half rule in both the tool and 3_talk: said twice, against the house rule of one line per rule, nothing the code or tool already says.
+
+**Left DRAFT.** The Community/Private screen wording: it describes sending, which waits on Michele's decisions (licence, whose default).
+
 ## 2026-11-29 (afternoon) — Words where they belong: the plan words are the plan's KEYWORDS (#74)
 
 **Why.** Michele: "the plan words generally speaking, they should be part of the plan ... I don't want to have another file with the plan words", and writing them "should be very cheap". They lived in a second place: each community bank's `index/plan_library.json` rows (the plan reader's ASKS, COURSE, KEYWORDS, each part's ask, the mistakes' hints), and since that morning the person's own banks' `private_written.json`.

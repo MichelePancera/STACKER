@@ -53,7 +53,7 @@ TOOL = "propose_description_change"
 # The longest change the call is shown: a question rewritten from top to bottom is still one cheap call.
 CHANGE_CAP = 15_000
 
-# The words the model reads besides its 1_job.md (agent-facing: DRAFT for Michele, 2026-11-29).
+# The words the model reads besides its 1_job.md (agent-facing: agreed minimal with Michele, 2026-11-29).
 PROPOSE_TOOL = {
     "name": TOOL,
     "description": "Your answer: nothing to change, or the changes to the description.",
@@ -62,8 +62,7 @@ PROPOSE_TOOL = {
         "properties": {
             "nothing_to_change": {"type": "boolean", "description": "True when the description still fits the question."},
             "edits": {"type": "array", "description": (
-                "Changes to the description, applied in order: each replaces old_string, copied exactly and found "
-                "once, with new_string. Instead of `description`."),
+                "Replacements, in order: each old_string copied exactly and found once. Instead of `description`."),
                 "items": {"type": "object", "properties": {"old_string": {"type": "string"},
                                                            "new_string": {"type": "string"}},
                           "required": ["old_string", "new_string"]}},

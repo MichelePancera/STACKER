@@ -650,16 +650,16 @@ PLANNING_SIGNAL_TOOLS = [
     {
         "name": "save_plan_draft",
         # `edits` (2026-11-28, Michele: when not starting from scratch, rewrite when more than half changes, diffs
-        # when less): the saved draft changed in place. Its wording and the line on `edits`: DRAFT for Michele.
-        "description": ("Save the plan without locking it or building, so the user can edit it. Pass the whole "
-                        "plan, or, when less than about half of the saved draft changes, only `edits` to it."),
+        # when less): the saved draft changed in place. Its wording: agreed minimal with Michele, 2026-11-29.
+        "description": ("Save the plan for the user to edit, without locking it or building. Pass `plan` whole or, "
+                        "when less than about half of it changes, `edits`."),
         "input_schema": {
             "type": "object",
             "properties": {
                 "plan": {"type": "string"},
                 "edits": {"type": "array", "description": (
-                    "Changes to the draft saved last, applied in order: each replaces old_string, copied exactly "
-                    "and found once, with new_string. Instead of `plan`."),
+                    "Replacements in the saved draft, in order: each old_string copied exactly and found once. "
+                    "Instead of `plan`."),
                           "items": {"type": "object", "properties": {"old_string": {"type": "string"},
                                                                      "new_string": {"type": "string"}},
                                     "required": ["old_string", "new_string"]}},
@@ -769,9 +769,9 @@ REVIEW_SIGNAL_TOOLS = [
                         "otherwise know: the reason for a non-obvious choice, an edge case that had "
                         "to be handled — one or two sentences each, or 'Nothing notable beyond the "
                         "above.'). "
-                        # DRAFT for Michele (2026-11-29: the plan words are part of the plan): the search reads it.
-                        "Last, KEYWORDS: the usual English names of its topic and its course or level, "
-                        "comma separated: the words a teacher would search with."
+                        # The plan words are part of the plan (2026-11-29; agreed minimal with Michele, 2026-11-29): the search reads it.
+                        "Last, KEYWORDS: its topic's usual English names and its course or level, comma "
+                        "separated."
                     ),
                 },
             },

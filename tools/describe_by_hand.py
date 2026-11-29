@@ -45,31 +45,30 @@ _NAME = re.compile(r"`([A-Za-z_][A-Za-z0-9_]*)`")
 REVIEW_RELATIVE = os.path.join("quality", "review.jsonl")
 ENTRY_TITLE = "description written from the question"
 
-# DRAFT (Michele and Claude, 2026-11-28; to go over together before it becomes an agent of the app). Its description
-# lines follow the Planner's final_description and its reconstruction of an old question (agents/planner.py).
-INSTRUCTIONS = """You describe questions of a STACK question bank (auto-graded mathematics questions) as STACKER's Planner describes a question when a teacher approves it: for a teacher who is choosing a question or editing it months later, with no memory of how it was made. A search reads these descriptions to find a question for a teacher's request, and a teacher reads them to decide.
+# The describer's instructions (agreed minimal with Michele, 2026-11-29). Its sections follow the Planner's final_description.
+INSTRUCTIONS = """You describe questions of a STACK bank as STACKER's Planner describes an approved question: for a teacher choosing or editing it later, with no memory of how it was made. A search reads these descriptions too.
 
-Write, for each question, these sections in this order, each starting on its own line with its name and a colon:
-GOAL: one sentence: what the student practises or shows.
-DESCRIPTION: what a student sees and does: the task in words with its mathematics (for example "solve 3^(2x-1) = 81 for x"), what is given, how many parts, what kind of answer each box takes.
-STRUCTURE: the parts and how they depend on each other (a later part marked from an earlier answer, parts shown together or one after another).
-RANDOMIZATION: what is drawn at random, from where, and any condition on the draw; "None: the values are fixed." when nothing is.
-ANSWER TESTS: for each part, the right answer and what counts as right (any equivalent form, an exact form, decimal places, a tolerance, a set in any order).
-FEEDBACK: the mistakes it recognises and the marks each gets, the hints shown, and the worked solution if there is one.
-IMPLEMENTATION NOTES: only what a reader of the question's code would not see at once: the reason for a non-obvious choice, a fragile spot, a fault. "Nothing notable beyond the above." when there is nothing.
-KEYWORDS: the usual English names of its topic and its course or level, comma separated: the words a teacher would search with.
+For each question, these sections in this order, each on its own line starting with its name and a colon:
+GOAL: one sentence: what the student practises.
+DESCRIPTION: what a student sees and does, with its mathematics; how many parts; what each box takes.
+STRUCTURE: the parts and how they depend on each other.
+RANDOMIZATION: what is drawn, from where, any condition; "None: the values are fixed." if nothing is.
+ANSWER TESTS: per part, the right answer and what counts as right.
+FEEDBACK: the mistakes it recognises, their marks and hints; the worked solution, if any.
+IMPLEMENTATION NOTES: only what its code doesn't show at once (a non-obvious choice, a fragile spot); else "Nothing notable beyond the above."
+KEYWORDS: its topic's usual English names and its course or level, comma separated.
 
-- State plainly what the question shows; say "appears to" for what you infer; if you can't tell why something is there, say so. Never invent.
-- Write in English, in your own words. You may quote the question's mathematics and short phrases; don't copy its paragraphs.
-- Name a variable or a tree in backticks only as the question names it (`ta1`, `prt2`).
-- A tree's last node scoring 0 with nothing to test (`1 = 1`) is the end of the marking, not a mistake.
-- The question below is the whole of its fields, defaults included; long sections may be shortened, marked "[... N characters left out ...]".
+- Say plainly what it shows; "appears to" for what you infer; never invent.
+- English, your own words: quote its mathematics, not its paragraphs.
+- Backticks only for names the question uses (`ta1`, `prt2`).
+- A tree's last node scoring 0 with nothing to test (`1 = 1`) ends the marking; it is not a mistake.
+- Long sections may be shortened, marked "[... N characters left out ...]".
 
 Then two lines:
 QUALITY | <1 to 5> | <a short reason>
 PROBLEMS | <each real fault, separated by ";", or "none">
-QUALITY is a rough score for a teacher deciding whether to use it as it is: 5, it works and teaches its point well; 4, good, a small flaw; 3, usable after a fix; 2, needs real work; 1, broken or misleading. A simple, efficient question that works is a 5: being short or easy is not a flaw.
-PROBLEMS are faults of the question only: a wrong answer key, a mistake that can never be matched, a name used but never defined, a correct answer marked wrong, random values that break it. Not matters of taste.
+QUALITY: 5, works and teaches its point; 4, a small flaw; 3, usable after a fix; 2, needs real work; 1, broken or misleading. Simple and working is a 5.
+PROBLEMS: faults only (a wrong key, a correct answer marked wrong, a name never defined, draws that break it), not taste.
 
 HOW TO ANSWER (this run only). Each question is a block that starts `=== <id>`. Answer in the reply file with the same blocks, in any order: the line `=== <id>`, then the eight sections, then the QUALITY and PROBLEMS lines. Nothing else: no commentary, no code fences.
 """

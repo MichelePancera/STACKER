@@ -35,15 +35,14 @@ SIMILAR_QUESTIONS = "similar_questions"
 # meets their words, short enough for a person to read, and a "missing" line that says when to ask before
 # searching. Measured on 30 loose teachers' requests (log 2026-11-28): found in code's first 12 for 18 of 30,
 # against 12 of 30 in the first 6 with the Planner's loose words; the 10 it marked missing were found 2 times
-# in 10, the 20 clear ones 10 in 20. Agent-facing wording: DRAFT for Michele, 2026-11-28.
+# in 10, the 20 clear ones 10 in 20. Agent-facing wording: agreed minimal with Michele, 2026-11-29.
 REQUEST_FIELDS = {
-    "topic": "The topic's standard names in English, most specific first (\"total differential, partial derivatives\").",
-    "student": "What the student does (\"calculate\", \"classify\", \"judge a proof and find the first wrong step\").",
-    "answer": "What they enter (\"a number\", \"an exact fraction\", \"an interval\", \"a choice from options\").",
-    "level": "School, first-year university, or advanced university.",
-    "also": "Anything particular the request names (a table of values, a graph, a setting); empty if none.",
-    "missing": ("What a search would need that the request doesn't say (\"which area of mathematics the proof is "
-                "in\"); empty if it is clear enough."),
+    "topic": "Its standard English names, most specific first (\"total differential, partial derivatives\").",
+    "student": "What the student does (\"calculate\", \"find a proof's first wrong step\").",
+    "answer": "What they enter (\"a number\", \"an exact fraction\", \"a choice\").",
+    "level": "School, first-year or advanced university.",
+    "also": "Anything particular it names (a table, a graph); else empty.",
+    "missing": "What the search needs that the request doesn't say; else empty.",
 }
 # The fields searched: the level adds words every plan shares; what is missing isn't the question's.
 SEARCHED_FIELDS = ("topic", "student", "answer", "also")
@@ -51,9 +50,8 @@ _EMPTY = {"", "none", "n/a", "-", "nothing"}
 
 SIMILAR_QUESTIONS_TOOL = {
     "name": SIMILAR_QUESTIONS,
-    "description": ("Find questions similar to the one asked for, in the person's banks and the shared banks, as "
-                    "ideas for the plan. Give the request restated in these fields, from everything the person "
-                    "said, in English."),
+    "description": ("Find questions like the one asked for, in the person's and the shared banks. Restate the "
+                    "request in English, from all the person said."),
     "input_schema": {
         "type": "object",
         "properties": {name: {"type": "string", "description": text} for name, text in REQUEST_FIELDS.items()},
@@ -61,9 +59,9 @@ SIMILAR_QUESTIONS_TOOL = {
     },
 }
 
-# A request that misses what the search needs: nothing searched, the person asked first (DRAFT, 2026-11-28).
-ASK_FIRST = ("Not searched: the request doesn't say {missing}. Ask the person that, in one short question, then "
-             "call similar_questions again with their answer and `missing` empty.")
+# A request that misses what the search needs: nothing searched, the person asked first (agreed minimal with Michele, 2026-11-29).
+ASK_FIRST = ("Not searched: the request doesn't say {missing}. Ask the person, then call similar_questions again "
+             "with `missing` empty.")
 
 
 def request_fields(tool_input: dict) -> dict:
@@ -91,11 +89,11 @@ START_FROM = "start_from"
 # its question shown, where it came from kept on the branch for the build (agents/planning_session.py).
 START_FROM_TOOL = {
     "name": START_FROM,
-    "description": ("Start from a plan similar_questions found, once the person agreed: it is saved as your "
-                    "first draft, its question is shown to them, and the build can start from that question."),
+    "description": ("Start from a found plan the person chose: it becomes your first draft, and the build starts "
+                    "from its question."),
     "input_schema": {
         "type": "object",
-        "properties": {"id": {"type": "string", "description": "The plan's id, as similar_questions wrote it."}},
+        "properties": {"id": {"type": "string", "description": "Its ID, as similar_questions wrote it."}},
         "required": ["id"],
     },
 }
@@ -106,13 +104,12 @@ SHOW_SIMILAR = "show_similar"
 # each with its plan and its question; the person starts from one, builds one as it is, or takes none.
 SHOW_SIMILAR_TOOL = {
     "name": SHOW_SIMILAR,
-    "description": ("Show the person, as cards they can open, the similar questions that fit (at most three, the best "
-                    "first), each with its plan and its question, so they choose: start from one, build one as it "
-                    "is, or none."),
+    "description": ("Show the found questions that fit as cards, best first, at most three: the person starts from "
+                    "one, builds one as it is, or takes none."),
     "input_schema": {
         "type": "object",
         "properties": {"ids": {"type": "array", "items": {"type": "string"},
-                               "description": "The IDs similar_questions wrote, best first, at most three."}},
+                               "description": "Their IDs, best first."}},
         "required": ["ids"],
     },
 }

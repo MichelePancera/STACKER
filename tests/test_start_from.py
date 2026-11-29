@@ -228,8 +228,7 @@ def test_a_changed_plan_gives_the_author_its_origin_as_the_draft_to_change(monke
     choice = WholeChoice("Diff of one power", "the plan was started from this question", "k up to 9", "FIELDS", "the open bank")
     ra.build_question(object(), PLAN, question_title="Power", stack_api_client=object(), start_from=choice)
     assert seen["fields"] == "FIELDS", "the found question is the draft the Author changes"
-    assert seen["instruction"].startswith("The current draft is Diff of one power, a question found for this plan "
-                                          "(the open bank)") and seen["instruction"].endswith("k up to 9")
+    assert seen["instruction"].startswith("The draft is Diff of one power (the open bank), found for this plan.")         and seen["instruction"].endswith("k up to 9")
     assert PROPOSED_WHOLE not in seen["reference"], "not shown twice"
     assert seen["xml"] == "", "a new question: nothing of the bank is overwritten"
 
