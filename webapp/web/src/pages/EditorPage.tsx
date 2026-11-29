@@ -471,7 +471,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       on={{
         add_to_bank: (
           <AddToBank target={{ kind: "edit", sitting: sitting.id!, seq: record.seq, sections: sectionsForAdd, bank }}
-            titles={[title]} disabled={addReason} announce={false}
+            titles={[title]} disabled={addReason} announce={false} share={bank && path ? { bank, paths: [path] } : undefined}
             closes={confirm.closes} others={confirm.others.map((login) => personName(login, drafts.data?.me ?? ""))}
             warning={undefinedNames.length ? <p>{`${undefinedNames[0]} isn't defined in Question variables, so students' answers would be compared with the bare name ${undefinedNames[0]}.`}</p> : undefined}
             onDone={(result) => { if (result.kind === "edit") afterAdded(result.seq, sentForAdd.current); }}

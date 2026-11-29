@@ -7,8 +7,12 @@
  * It owns:
  *   - the words ("Add to bank", the confirm, the busy line);
  *   - the one confirm rule: it asks a second time ONLY when it has something to say (it
- *     closes an issue, someone else is working on it, or there is a warning); otherwise one
- *     click adds (the review card, or the page around it, is already the decision);
+ *     closes an issue, someone else is working on it, there is a warning, or, given `share`,
+ *     whether it is a Community or a Private question: asked each time, Private picked, until
+ *     the bank has a default; Michele, 2026-11-29, work/sharing.tsx); otherwise one click adds
+ *     (the review card, or the page around it, is already the decision);
+ *   - that choice, made once the question is in the bank (PUT .../sharing, after the add: the
+ *     add itself is unchanged, and a choice that fails or never arrives leaves it private);
  *   - the busy and error states (the server's words, beside the button; nothing is lost);
  *   - Add anyway, when the server refused because the question's own tests fail (agents/own_tests.py,
  *     Michele 2026-11-02): the refusal lists them, and adding it anyway is the person's own act;
@@ -30,6 +34,8 @@ import { forgetBankListing } from "../bankData";
 import { verbLabel } from "../components/nextActions";
 import { Button, Dialog, Icon, useToast } from "../components/ui";
 import { forgetBankWork } from "./workData";
+import { applySharing, rememberSharing, SharingChoice, sharingDoneWords, useSharing } from "./sharing";
+import type { Sharing } from "../api";
 
 export type AddTarget =
   | { kind: "draft"; bank: string; branch: string }
@@ -65,6 +71,11 @@ export interface AddToBankProps {
   onDone?: (result: AddResult) => void;
   /* A refusal the page handles itself (the editor's "which draft?" choice, a 409): true when it did. */
   onRefused?: (error: ApiError) => boolean;
+  /*
+   * Ask whether it is a Community or a Private question (work/sharing.tsx): the bank, and the questions'
+   * paths when the page knows them (a draft's come back from the add). Not given: not asked (a quiz, a batch).
+   */
+  share?: { bank: string; paths?: string[] };
 }
 
 /* "issue #12", "issues #12 and #14". */
@@ -128,7 +139,7 @@ async function perform(target: AddTarget, anyway: boolean): Promise<AddResult> {
 }
 
 export function AddToBank({ target, titles = [], closes = [], others = [], warning, disabled, kind = "primary", size, label,
-  announce = true, onDone, onRefused }: AddToBankProps) {
+  announce = true, onDone, onRefused, share }: AddToBankProps) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -139,7 +150,25 @@ export function AddToBank({ target, titles = [], closes = [], others = [], warni
   const toast = useToast();
   const name = label ?? verbLabel("add_to_bank");
   // The one confirm rule: a second question only when it has something to say.
-  const hasSomethingToSay = closes.length > 0 || others.length > 0 || !!warning;
+  // Community or private: the bank's default, and what the question is now (a new version of a community one stays one).
+  const sharing = useSharing(share?.bank ?? "", share?.paths?.[0] ?? "");
+  const before: Sharing = sharing.view?.sharing ?? "private";
+  const bankDefault = sharing.view?.default ?? "ask";   // unread yet, or unreadable: asked, Private picked
+  const [picked, setPicked] = useState<Sharing | null>(null);
+  const shareChoice: Sharing = picked ?? (before === "community" || bankDefault === "community" ? "community" : "private");
+  const asksSharing = !!share && bankDefault === "ask";
+  const hasSomethingToSay = closes.length > 0 || others.length > 0 || !!warning || asksSharing;
+  // Once it is in the bank: the choice made for its questions (a review's, when the conversation says it went in).
+  const afterAdd = (result: AddResult) => {
+    if (!share) return;
+    const want = shareChoice;
+    if (target.kind === "review") { rememberSharing(target.sitting, want, before); return; }
+    const paths = share.paths ?? (result.kind === "draft" ? result.questions : []);
+    applySharing(share.bank, paths, want, before).then((problem) => {
+      const said = sharingDoneWords(want, problem);
+      if (said) toast(said.text, said.ok);
+    });
+  };
 
   const add = (anyway = false) => {
     setBusy(true);
@@ -150,6 +179,7 @@ export function AddToBank({ target, titles = [], closes = [], others = [], warni
       (result) => {
         setAsking(false);
         if (announce) toast("In your bank now.", true);
+        afterAdd(result);
         onDone?.(result);
       },
       (e) => {
@@ -172,6 +202,9 @@ export function AddToBank({ target, titles = [], closes = [], others = [], warni
         loading={busy && !asking} loadingLabel="Checking and adding…">{name}</Button>
       {/* What the wait is (the walk round of 2026-10-30: "Adding…" for up to half a minute, and nothing more). */}
       {busy && !asking ? <span className="muted small" role="status">STACK checks it, then it goes into your bank on GitHub: up to half a minute.</span> : null}
+      {/* The bank's default says Community: said beside the button, since one click adds it so. */}
+      {share && bankDefault === "community" && !busy && !problem && !asking
+        ? <span className="muted small">It goes in as a community question (this bank's setting).</span> : null}
       {problem && !asking ? <span className="field-error small" role="alert"><Icon name="alert" /><span>{refusalWords(problem)}{problemList}{anywayButton}</span></span> : null}
       {asking ? (
         <Dialog title="Add this to your bank?" onClose={() => setAsking(false)} blocking={busy} alert
@@ -184,6 +217,7 @@ export function AddToBank({ target, titles = [], closes = [], others = [], warni
             {closes.length ? <p>It closes {issuesWords(closes)}.</p> : null}
             {others.length ? <p>{peopleWords(others)}</p> : null}
             {warning ? <div>{warning}</div> : null}
+            {share ? <SharingChoice value={shareChoice} onChange={setPicked} disabled={busy} bank={share.bank} /> : null}
             <p className="muted small">STACK checks it first; if the check doesn't pass, nothing changes.</p>
             {problem ? <div className="field-error" role="alert"><Icon name="alert" /><span>{problem}{problemList}{anywayButton}</span></div> : null}
           </div>

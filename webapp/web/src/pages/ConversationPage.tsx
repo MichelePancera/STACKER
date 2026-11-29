@@ -45,6 +45,7 @@ import { useDrafts } from "../work/workData";
 import { useBankBatches } from "../work/todo";
 import { BackLink, Badge, Button, ErrorCard, Road, type RoadEnd } from "../components/ui";
 import { MoodleDownload } from "../moodle/MoodleDownload";
+import { SharingToggle } from "../work/sharing";
 import { StudentPreview } from "../preview/StudentPreview";
 import { Keep } from "../shell/Keep";
 import { hrefFor } from "../shell/pages";
@@ -230,6 +231,8 @@ export function ConversationPage() {
                     : <Badge tone="draft">Draft · not in your bank yet</Badge>}
                   <span className="muted small"><OriginLine origin={origin} bank={bank} /></span>
                 </div>
+                {/* In the bank now: a Community or a Private question, and the button that changes it (work/sharing.tsx). */}
+                {added && path ? <SharingToggle bank={bank} path={path} /> : null}
               </div>
             </div>
             <div className="road-row"><Road current={roadAt} made="ai" end={end} /></div>

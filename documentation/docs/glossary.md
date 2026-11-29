@@ -189,6 +189,14 @@ Maxima leaves expressions as typed (2+3 stays 2+3) instead of tidying them befor
 
 A page of STACK documentation the AI author reads before it writes the question.
 
+### Community question
+
+A question shared with the open bank, with its description, so everyone's search can find it and start from it.
+
+### Private question
+
+A question that stays in your bank: only the people who work on the bank see it. Every question is private until you share it.
+
 <!-- END hints.json -->
 
 ## Words of the app

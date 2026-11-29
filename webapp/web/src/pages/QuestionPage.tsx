@@ -47,6 +47,7 @@ import { putFirst } from "../preview/readyQueue";
 import { PreviewPlace } from "../preview/previewPlace";
 import { hrefFor, pageById, type RoadMade, nameThisAddress } from "../shell/pages";
 import { AddToBank } from "../work/AddToBank";
+import { SharingToggle } from "../work/sharing";
 import { useCarryOnWithAI } from "../work/carryOn";
 import { QuestionWork } from "../work/QuestionWork";
 import { holdsOf } from "../work/waiting";
@@ -190,6 +191,7 @@ export function QuestionPage() {
     <NextSteps page="question" state="draft" params={{ bank, path }}
       on={{
         add_to_bank: <AddToBank target={{ kind: "draft", bank, branch: draftBranch }} titles={[title]} announce={false}
+          share={{ bank, paths: [path] }}
           closes={draftItem?.requests.filter((r) => r.closes).map((r) => r.number) ?? []}
           others={draftItem ? draftItem.working.filter((login) => login !== me).map((login) => personName(login, me)) : []}
           onDone={() => {
@@ -223,6 +225,8 @@ export function QuestionPage() {
                   {item ? <Tags tags={item.tags} inline /> : null}
                 </div>
                 {item ? <p className="muted small">{categoryOf(item)}</p> : null}
+                {/* The bank's version: a Community or a Private question, and the button that changes it (work/sharing.tsx). */}
+                {item && view === "bank" ? <SharingToggle bank={bank} path={path} /> : null}
               </div>
               <div className="btn-group">
                 {menuVersions.length > 1 && shown && previewed ? (

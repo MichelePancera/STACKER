@@ -222,6 +222,27 @@ def test_a_deleted_question_takes_its_review_mark_with_it(bank, standin_github):
     assert _on_main(bank, "reviews") == set()
 
 
+def _shared(bank, path):
+    """A Community question's mark on main (agents/question_sharing.py)."""
+    from agents.question_sharing import mark_path, mark_text
+    full = os.path.join(bank, *mark_path(path).split("/"))
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    with open(full, "w", encoding="utf-8") as f:
+        f.write(mark_text())
+    _git(["add", "."], cwd=bank)
+    _git(["commit", "-m", f"share {path}"], cwd=bank)
+    _git(["push", "origin", "main"], cwd=bank)
+
+
+def test_a_moved_community_question_stays_one_and_a_deleted_one_leaves_no_mark(bank, standin_github):
+    _native(bank)
+    _shared(bank, EXPAND)
+    _shared(bank, SOLVE)
+    bank_admin.apply_change(bank, "native", "move", [EXPAND], "Algebra / Linear")
+    bank_admin.apply_change(bank, "native", "delete", [SOLVE])
+    assert _on_main(bank, "sharing") == {"sharing/Algebra/Linear/expand/expand.xml.json"}
+
+
 def test_a_merge_github_refuses_leaves_the_pull_request_open(bank, standin_github, monkeypatch):
     _native(bank)
 

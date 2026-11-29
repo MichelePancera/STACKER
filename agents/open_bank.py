@@ -7,7 +7,9 @@ WHAT IT HOLDS. A native bank (agents/question_bank.py's layout): a folder per qu
 the question's XML (import-safe), its plan (`<name>_description.md`, the plan as the Planner writes one) and
 its log (`<name>_logs.md`, where the question came from, its licence and what was done to it). Seeded from
 STACK's question library without HELM (CC BY-NC, issue #52) by tools/build_open_bank.py; people add to it
-as they work, once that is built.
+as they work, once that is built: a question the person makes a Community question (agents/question_sharing.py,
+2026-11-29) is prepared as a contribution and waits on their computer (agents/open_bank_contributions.py), never
+written into this copy. Only the person's Community choice sends one of their questions here; sending isn't built.
 
 ITS INDEX. index/plan_library.json, committed in the repo: one plan library entry per question
 (agents/plan_library.py's PlanEntry, with `path`), so a STACKER that clones the repo has the library at once,

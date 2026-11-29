@@ -25,7 +25,7 @@ Colleagues, downloads for Moodle and everything else that uses the bank keep get
 ## Buttons
 
 - **See it**: opens the question's page, showing the draft.
-- **Add to bank**: makes the draft the bank's current [version](../glossary.md#version). STACK checks it first and runs the question's own tests on every variant the check tries. If a test fails, nothing is added: the row lists the failing tests, with **Add anyway**. If adding closes an issue or someone else is on the draft, it asks you once more first.
+- **Add to bank**: makes the draft the bank's current [version](../glossary.md#version). STACK checks it first and runs the question's own tests on every variant the check tries. If a test fails, nothing is added: the row lists the failing tests, with **Add anyway**. If adding closes an issue or someone else is on the draft, it asks you once more first. Each time, it also asks whether the question is a [Community question](../glossary.md#community-question) (it goes to the open bank too, with its description, so everyone's search can find it) or a [Private question](../glossary.md#private-question) (it stays in your bank), with **Private question** picked (**Community question** for a question that is one already), until the bank has a default for it ([Overview › Settings](overview.md)).
 - **Carry on with the AI**: for a draft that holds only its plan. The Planner starts again from that plan.
 - **Open the quiz** and **Add to bank**: for a quiz draft.
 - **Open the batch**: for a draft that belongs to a batch. Its question carries on from the batch's page.

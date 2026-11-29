@@ -27,7 +27,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { api, ApiError, type BankActivity, type BankOverview, type BankSettings, type BankSettingsView,
-  type FeedbackPlacement, type QuestionItem } from "../api";
+  type FeedbackPlacement, type QuestionItem, type SharingDefault } from "../api";
 import { categoryOf, NO_CATEGORY, plural, shortDate, useBankQuestions, useBanks } from "../bankData";
 import { Markdown } from "../components/Markdown";
 import { NextSteps } from "../components/NextSteps";
@@ -315,8 +315,16 @@ const PLACEMENTS: { value: FeedbackPlacement; label: string; hint: string }[] = 
   { value: "end", label: "All together after the question", hint: "Every part's feedback in one place, below the whole question." },
 ];
 
+/* What Add to bank does about the open bank (work/sharing.tsx; DRAFT wording for Michele). */
+const SHARING_DEFAULTS: { value: SharingDefault; label: string; hint: string }[] = [
+  { value: "ask", label: "Ask each time", hint: "Add to bank asks whether it is a community or a private question, with Private picked." },
+  { value: "private", label: "Always private", hint: "Every question added stays in this bank only, without asking." },
+  { value: "community", label: "Always community", hint: "Every question added goes to the open bank too, with its description, without asking." },
+];
+
 const sameSettings = (a: BankSettings, b: BankSettings) =>
-  a.stack_version === b.stack_version && a.feedback_placement === b.feedback_placement;
+  a.stack_version === b.stack_version && a.feedback_placement === b.feedback_placement
+  && (a.sharing ?? "ask") === (b.sharing ?? "ask");
 
 function Settings({ bank }: { bank: string }) {
   const toast = useToast();
@@ -397,6 +405,17 @@ function Settings({ bank }: { bank: string }) {
               <label key={o.value} className="check">
                 <input type="radio" name="ov-feedback" checked={shown.feedback_placement === o.value}
                   onChange={() => pick({ feedback_placement: o.value })} />
+                <span>{o.label}<br /><span className="small muted">{o.hint}</span></span>
+              </label>
+            ))}
+          </fieldset>
+
+          <fieldset className="ov-settings__choices">
+            <legend className="label">New questions at Add to bank</legend>
+            {SHARING_DEFAULTS.map((o) => (
+              <label key={o.value} className="check">
+                <input type="radio" name="ov-sharing" checked={(shown.sharing ?? "ask") === o.value}
+                  onChange={() => pick({ sharing: o.value })} />
                 <span>{o.label}<br /><span className="small muted">{o.hint}</span></span>
               </label>
             ))}

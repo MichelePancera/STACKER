@@ -1,5 +1,5 @@
 ---
-description: "A bank's Overview, what choosing a bank opens: its description (which you can edit), its figures, questions by category, its settings (the STACK version of your Moodle, where feedback shows), a year of activity, its latest changes and the people who work on it."
+description: "A bank's Overview, what choosing a bank opens: its description (which you can edit), its figures, questions by category, its settings (the STACK version of your Moodle, where feedback shows, whether Add to bank asks community or private), a year of activity, its latest changes and the people who work on it."
 page: overview
 ---
 # A bank's Overview
@@ -15,6 +15,7 @@ The **Overview** is a [bank](../glossary.md#bank)'s main page. The bank's name a
 - **Settings**: the bank's own settings, the same for everyone who uses the bank (they are kept in the bank, on GitHub):
     - **STACK version on your Moodle**: the version of STACK on the Moodle the bank's questions go to, or **Not set**. Every question saved in the bank, and every file from **Download for Moodle**, carries it. It matters because Moodle runs a question's [question tests](../glossary.md#question-tests) only when the question carries its STACK version. It also decides how detailed those tests can be: from STACK 4.13 a test checks every [answer note](../glossary.md#answer-note) on the way through the marking, before that only the last one. When the bank holds questions exported from your Moodle, a line under the list says which version they carry and how many do, with a button to use it. To find the version yourself, ask your Moodle's administrator, or see [STACK's testing page](https://docs.stack-assessment.org/en/STACK_question_admin/Testing/).
     - **Feedback for each part**: **Next to its answer box** (each part's feedback right under the part the student answered) or **All together after the question** (every part's feedback in one place, below the whole question).
+    - **New questions at Add to bank**: **Ask each time** (the usual: Add to bank asks whether it is a [community](../glossary.md#community-question) or a [private](../glossary.md#private-question) question, with Private picked), **Always private** or **Always community** (every question added goes to the open bank too, with its description, without asking; a line beside **Add to bank** says so). Like the other settings it is the bank's, for everyone who adds to it.
 - **Activity**: the last year as a calendar, one square a day. The darker the square, the more changes reached the bank that day. Pointing at a square says how many, and on which day. Above it: how many changes, on how many days, and the busiest month.
 - **Latest changes**: the last changes to the bank, newest first, with who made them and when.
 - **People**: who changed the bank most this year, with how many changes each.

@@ -37,7 +37,7 @@ TWO_PARTS = "<![CDATA[<p>Part a: [[input:ans1]] [[validation:ans1]]</p><p>[[feed
 
 def test_clean_keeps_good_values_and_puts_bad_ones_back_to_their_default():
     assert bank_settings.clean({"stack_version": "2026010500", "feedback_placement": "end", "colour": "red"}) == \
-        {"stack_version": "2026010500", "feedback_placement": "end"}
+        {"stack_version": "2026010500", "feedback_placement": "end", "sharing": "ask"}
     assert bank_settings.clean({"stack_version": " 2026010500 "})["stack_version"] == "2026010500"
     for bad in ("4.11.1", "202601050", "20260105000", "abc", None, 2026010500.5):
         assert bank_settings.clean({"stack_version": bad})["stack_version"] == ""
@@ -200,7 +200,7 @@ def test_a_bank_without_settings_has_the_defaults_and_outside_a_bank_too(bank, t
 
 
 def test_saving_writes_one_commit_to_main_and_reads_back(bank):
-    wanted = {"stack_version": "2026010500", "feedback_placement": "end"}
+    wanted = {"stack_version": "2026010500", "feedback_placement": "end", "sharing": "ask"}
     after = bank_settings.save_settings(wanted, bank, opened_as=bank_settings.DEFAULTS)
     assert after == wanted
     assert json.loads(question_bank.read_repo_file(bank_settings.SETTINGS_FILE, bank_root=bank)) == wanted
@@ -219,7 +219,7 @@ def test_a_save_over_someone_else_s_change_is_refused_and_writes_nothing(bank):
 
 
 def test_the_same_settings_again_make_no_commit(bank):
-    same = {"stack_version": "2026010500", "feedback_placement": "inline"}
+    same = {"stack_version": "2026010500", "feedback_placement": "inline", "sharing": "ask"}
     bank_settings.save_settings(same, bank, opened_as=bank_settings.DEFAULTS)
     commits = _git(["rev-list", "--count", "origin/main"], cwd=bank)
     assert bank_settings.save_settings(same, bank, opened_as=same) == same
@@ -239,7 +239,7 @@ def test_a_hand_edited_file_is_read_cleaned(bank):
     question_bank.write_repo_files_bytes(
         {bank_settings.SETTINGS_FILE: b'{"stack_version": "4.11", "feedback_placement": "end", "x": 1}'},
         "By hand", bank_root=bank)
-    assert bank_settings.read_settings(bank) == {"stack_version": "", "feedback_placement": "end"}
+    assert bank_settings.read_settings(bank) == {"stack_version": "", "feedback_placement": "end", "sharing": "ask"}
     question_bank.write_repo_files_bytes({bank_settings.SETTINGS_FILE: b"not json"}, "Broken", bank_root=bank)
     assert bank_settings.read_settings(bank) == bank_settings.DEFAULTS
     assert os.path.isdir(bank)

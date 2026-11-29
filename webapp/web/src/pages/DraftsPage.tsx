@@ -244,7 +244,7 @@ function DraftSteps({ bank, draft, me, titleOf, waitsAbove, onAdded }: {
     return (
       <>
         {seeIt}
-        <AddToBank target={{ kind: "draft", bank, branch: draft.branch }} titles={titles} {...confirm}
+        <AddToBank target={{ kind: "draft", bank, branch: draft.branch }} titles={titles} {...confirm} share={{ bank, paths: draft.questions }}
           kind="secondary" size="sm" announce={false} onDone={() => onAdded({ kind: "questions", paths: draft.questions, titles })} />
       </>
     );

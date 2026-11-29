@@ -25,6 +25,11 @@ Two settings, both about the Moodle the bank's questions go to:
   inline; with "end", saving moves the tags (move_feedback_to_end), so every
   check that reads the inline tags keeps working.
 
+- **sharing**: what Add to bank does about the open bank (agents/question_sharing.py): "ask" (the
+  default: each time, Private picked), "private" or "community" (every question added becomes one, said
+  beside the button). Set by whoever may write to the bank, for everyone in it, like the two above
+  (Michele's decision to make: a default of the team's, or of each person's; PROJECT_LOG.md, 2026-11-29).
+
 WHERE: `bank_settings.json` at the root of the bank repo, read from main like
 the README (agents/bank_overview.py), saved as one commit to main as the
 person. Other options considered: question_banks.json (on one computer only,
@@ -41,7 +46,9 @@ from agents import question_bank
 
 SETTINGS_FILE = "bank_settings.json"
 PLACEMENTS = ("inline", "end")
-DEFAULTS = {"stack_version": "", "feedback_placement": "inline"}
+# What Add to bank does about the open bank (agents/question_sharing.py's DEFAULTS, kept here to avoid a cycle).
+SHARING = ("ask", "private", "community")
+DEFAULTS = {"stack_version": "", "feedback_placement": "inline", "sharing": "ask"}
 
 # STACK releases and their version numbers ($plugin->version in each tag's
 # version.php, read from github.com/maths/moodle-qtype_stack). For the
@@ -81,6 +88,8 @@ def clean(raw) -> dict:
             settings["stack_version"] = version
         if raw.get("feedback_placement") in PLACEMENTS:
             settings["feedback_placement"] = raw["feedback_placement"]
+        if raw.get("sharing") in SHARING:
+            settings["sharing"] = raw["sharing"]
     return settings
 
 
@@ -119,13 +128,15 @@ def save_settings(settings: dict, bank_root: str, opened_as: dict) -> dict:
     person. `opened_as` is what the page showed; when main's differs now,
     SettingsChanged and nothing is written. The same settings as main write
     nothing. ValueError for a version that isn't STACK's 10-digit number or an
-    unknown placement. Returns the settings as now on main.
+    unknown placement or sharing default. Returns the settings as now on main.
     """
     version = str(settings.get("stack_version") or "").strip()
     if version and not _VERSION.match(version):
         raise ValueError("The STACK version is a 10-digit number, such as 2026010500 for STACK 4.11.1.")
     if settings.get("feedback_placement", "inline") not in PLACEMENTS:
         raise ValueError(f"Feedback goes {' or '.join(PLACEMENTS)}.")
+    if settings.get("sharing", "ask") not in SHARING:
+        raise ValueError(f"The default at Add to bank is one of: {', '.join(SHARING)}.")
     wanted = clean(settings)
     root = question_bank._resolve_bank_root(bank_root)
     current = read_settings(root, fetch=True, strict=True)

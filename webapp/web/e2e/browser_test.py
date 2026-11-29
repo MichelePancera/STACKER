@@ -199,6 +199,17 @@ def tiny_png() -> bytes:
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
 
 
+def confirm_add_private(page: Page) -> None:
+    """
+    Add to bank asks whether the question is a Community or a Private question, each time, Private picked, until the
+    bank has a default (work/sharing.tsx, 2026-11-29): the dialog's Add to bank, the choice left as it is.
+    """
+    dialog = page.get_by_role("alertdialog", name="Add this to your bank?")
+    expect(dialog.get_by_role("radio", name=re.compile("^Private question"))).to_be_checked()
+    expect(dialog.get_by_role("radio", name=re.compile("^Community question"))).not_to_be_checked()
+    dialog.get_by_role("button", name="Add to bank").click()
+
+
 def frame(page: Page):
     # The page's own preview: a kept one waiting off screen sits outside <main> (shell/Keep.tsx).
     return page.frame_locator("main iframe.preview-iframe")
@@ -1066,9 +1077,10 @@ def main() -> int:
                 page.get_by_role("button", name="Got it").click()
                 expect(page.locator(".editor-head .badge")).to_have_text("Draft · not in your bank yet")
                 expect(prt.locator(".dtable--nodes tbody tr").first).to_contain_text("Is it fully expanded?")
-                # One click adds (no confirm unless it has something to say); the page stays with its Next bar.
-                # A draft added to the bank is one version, however many saves it had (2026-10-30): version 2.
+                # It asks only whether it is a community or a private question (Private picked); the page stays
+                # with its Next bar. A draft added to the bank is one version, however many saves it had: version 2.
                 page.get_by_role("button", name="Add to bank", exact=True).click()
+                confirm_add_private(page)
                 bar = page.locator("main#main .next-bar")
                 expect(bar).to_contain_text("Done. In your bank as version 2.", timeout=15_000)
                 expect(page).to_have_url(re.compile(r"/edit/algebra/expand_a_square/"))
@@ -1153,9 +1165,13 @@ def main() -> int:
                 expect(main).to_contain_text("Draft · not in your bank yet")
                 add = main.get_by_role("button", name="Add to bank", exact=True)
                 expect(add).to_have_class(filled)
-                add.click()   # no confirm: it closes no issue and nobody else is on it
+                add.click()   # it closes no issue and nobody else is on it: it asks only community or private
+                confirm_add_private(page)
                 bar = main.locator(".next-bar")
                 expect(bar).to_contain_text("Done. “Where a parabola crosses the axis” is in your bank.", timeout=30_000)
+                # The bank's version says which it is, with the button that changes it.
+                expect(main.locator(".sharing-line")).to_contain_text("Private question", timeout=15_000)
+                expect(main.get_by_role("button", name="Make it a community question")).to_be_visible()
                 expect(bar.get_by_role("button", name="Download for Moodle")).to_have_class(filled)
                 expect(page).not_to_have_url(re.compile(r"\?v="))
                 expect(main.locator(".btn--primary:visible")).to_have_count(1)
@@ -1299,13 +1315,14 @@ def main() -> int:
                 bar_during_a_run()
                 card.get_by_role("button", name=re.compile("^Yes")).click()
                 expect(page.get_by_text("Answers to confirm (0 left)")).to_be_visible()
-                # No issue to close: Add to bank adds in one click. Here from the chat beside Questions, whose
+                # No issue to close: Add to bank asks only community or private. Here from the chat beside Questions, whose
                 # list then shows the question without Read the bank again (blind trial, 2026-10-31: it didn't).
                 name = page.locator("main h1").inner_text().strip()
                 places().get_by_role("link", name="Questions").click()
                 if page.locator(".chat-rail").is_visible():
                     page.locator(".chat-rail").click()
                 page.locator(".chat-dock").get_by_role("button", name="Add to bank", exact=True).click()
+                confirm_add_private(page)
                 page.get_by_label("Search questions").fill(name)
                 expect(page.locator("main").get_by_role("link", name=name, exact=True)).to_be_visible(timeout=60_000)
                 page.go_back()
@@ -2710,10 +2727,15 @@ def main() -> int:
                 row = page.locator("tbody tr", has_text="Diagonalise")
                 expect(row).to_have_count(1, timeout=15_000)
                 # A draft whose question has no text yet ("Double a number", from the hand road): it closes no
-                # issue and nobody else is on it, so Add to bank asks nothing, and the refusal shows in its row,
-                # inside its cell (in 2026-10-30's first build the dialog took the cell's no-wrap and ran past it).
+                # issue and nobody else is on it, so Add to bank asks only community or private; the refusal shows
+                # in the dialog, and once it is closed in its row, inside its cell (in 2026-10-30's first build the
+                # dialog took the cell's no-wrap and ran past it).
                 empty = page.locator("tbody tr", has_text="Double a number")
                 empty.get_by_role("button", name="Add to bank").click()
+                confirm_add_private(page)
+                asked = page.get_by_role("alertdialog", name="Add this to your bank?")
+                expect(asked.get_by_role("alert")).to_contain_text("“Double a number” needs its text", timeout=30_000)
+                asked.get_by_role("button", name="Cancel").click()
                 refusal = empty.get_by_role("alert")
                 expect(refusal).to_contain_text("“Double a number” needs its text", timeout=30_000)
                 inside = refusal.evaluate("e => { const cell = e.closest('td').getBoundingClientRect(); const r = e.getBoundingClientRect();"
