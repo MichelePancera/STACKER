@@ -724,6 +724,26 @@ export const planApi = {
       { path, branch, base, sections, conversation_id: conversationId }),
 };
 
+// --- After a hand edit goes in: its description, checked (webapp/server/description_routes.py) ---
+
+/* What an Add to bank answers for each question changed by hand that has a description: the page asks the check with it. */
+export interface DescriptionCheckAsk { path: string; before: string }
+/* The check's answer. "change": `description` the new text, `changes` the small before/after, `base` the text read.
+   "fine": nothing to change. "unclear": its answer couldn't be used. No call made: "no_description", "new_question",
+   "no_change", "no_key" (`message`). "failed": git or the AI service didn't answer (`message`). */
+export interface DescriptionCheck {
+  state: "change" | "fine" | "unclear" | "no_description" | "new_question" | "no_change" | "no_key" | "failed";
+  why?: string; description?: string; changes?: { before: string; after: string }[]; base?: string; problem?: string; message?: string;
+}
+
+export const descriptionApi = {
+  check: (bank: string, ask: DescriptionCheckAsk) =>
+    call<DescriptionCheck>("POST", `/api/banks/${encodeURIComponent(bank)}/description-check`, ask, { background: true }),
+  /* Apply: one commit on the bank's main; 409 when the description changed since `base`. */
+  apply: (bank: string, path: string, base: string, description: string) =>
+    call<{ applied: boolean }>("POST", `/api/banks/${encodeURIComponent(bank)}/description-apply`, { path, base, description }),
+};
+
 // --- The chat with the agents: one conversation across pages and sittings (issue #6) ------------
 // (webapp/server/conversations.py). A conversation is the sittings one chat holds, in order; at most
 // the last is live. A message when none is live starts a new sitting (the Concierge) in it.

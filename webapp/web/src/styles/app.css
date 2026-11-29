@@ -406,3 +406,12 @@ body.is-resizing iframe { pointer-events: none; }
 .draft-stage--failed { color: var(--danger); }
 /* Where See the question scrolls to: just above the preview, taking no room in the column (its gap cancelled). */
 .preview-anchor { height: 0; margin-top: calc(-1 * var(--s3)); scroll-margin-top: var(--s4); }
+
+/* Its description, checked after a hand edit goes in (work/DescriptionCheck.tsx): what would change, now and after. */
+.desc-check { max-width: 70ch; }
+.desc-check__head { margin: 0; }
+.desc-check p { margin: 0; }
+.desc-change { display: flex; flex-direction: column; gap: 2px; }
+.desc-change__old, .desc-change__new { padding: 4px 8px; border-radius: var(--r-control); white-space: pre-wrap; overflow-wrap: anywhere; }
+.desc-change__old { background: var(--danger-soft); text-decoration: line-through; text-decoration-color: var(--danger); }
+.desc-change__new { background: var(--success-soft); }

@@ -15,7 +15,7 @@ from agents.planner import build_planner_system_prompt
 
 
 def test_every_agent_has_its_instructions():
-    assert agent_names() == ["author", "ben_author", "ben_enricher", "ben_planner", "ben_reviewer", "breaker", "concierge", "diagnostician", "docs_finder", "docs_reader", "maxima",
+    assert agent_names() == ["author", "ben_author", "ben_enricher", "ben_planner", "ben_reviewer", "breaker", "concierge", "description_keeper", "diagnostician", "docs_finder", "docs_reader", "maxima",
                              "orchestrator", "plan_drafter", "plan_listener", "plan_reader", "plan_router", "plan_voice",
                              "planner", "retriever", "solver", "student", "variants", "writer"]
     for agent in agent_names():

@@ -41,6 +41,8 @@ A draft whose card is already under Waiting for you says "Waiting for you, above
 
 After **Add to bank**, a **Next** bar says what is now in your bank and offers **Download for Moodle**, and **Open it in your bank** (or **Open the quiz**). At any point you can change a draft by hand from its question's page, or ask in the chat.
 
+A draft changed by hand, whose question has a description? Under the Next bar, one small AI call checks whether the description (its [plan](../glossary.md#plan), once it is in the bank) still fits your changes ("Checking whether its description still fits your changes…"). If a few words should change, it shows them, now and after, with **Apply** and **Leave it**. Nothing changes unless you press **Apply**, which is one change to your bank, made as you. Otherwise it says "Its description still fits your changes." With no AI key set up, it says the description wasn't checked. It runs only here, when the question goes in, never on **Save draft**.
+
 ## See also
 
 - [Work with colleagues](../tasks/work-with-colleagues.md)

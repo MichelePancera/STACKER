@@ -25,7 +25,7 @@ def test_the_page_lists_every_assistant_part_by_part(tmp_path, bank):
     assert [a["agent"] for a in agents] == ["concierge", "orchestrator", "planner", "retriever", "author", "breaker", "student",
                                            "variants", "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader",
                                            "plan_router", "plan_listener", "plan_drafter", "plan_voice", "plan_reader",
-                                           "ben_planner", "ben_author", "ben_reviewer", "ben_enricher"]
+                                           "ben_planner", "ben_author", "ben_reviewer", "ben_enricher", "description_keeper"]
     planner = next(a for a in agents if a["agent"] == "planner")
     assert planner["name"] == "Planner" and planner["placeholders"] == {"cheat_sheet_list": "the names of the STACK reference sheets"}
     # The parts are the files, in order, with the app's own text; nobody has a copy yet.
@@ -44,7 +44,9 @@ def test_the_pipeline_page_shows_the_pipeline_in_use(tmp_path, bank, monkeypatch
     reply = _client(tmp_path, bank).get("/api/agents").json()["pipeline"]
     assert reply["name"] == "standard" and reply["problem"] == ""
     assert reply["agents"] == ["concierge", "orchestrator", "planner", "retriever", "docs_finder", "docs_reader", "author",
-                               "breaker", "student"]
+                               "breaker", "student", "description_keeper"]
+    # The description keeper (2026-11-29): reached from the Planner, whose description it checks after a hand edit.
+    assert ("planner", "description_keeper") in {(a["from"], a["to"]) for a in reply["arrows"]}
     assert {"from": "planner", "to": "retriever", "what": "the approved plan, and each new round"} in reply["arrows"]
     # The reference desk, ours' default since the measure of 2026-11-04 (the Retriever stays for docs_reader off).
     assert {("planner", "docs_finder"), ("docs_reader", "author")} <= {(a["from"], a["to"]) for a in reply["arrows"]}

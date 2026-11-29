@@ -22,6 +22,7 @@ from pydantic import BaseModel
 from agents import bank_requests, new_question, own_tests, question_bank, work
 from agents.question_banks import resolve_bank
 from webapp.server.conversations import check_room_for_new_sitting, joined_by, joining_conversation
+from webapp.server.description_routes import description_checks
 from webapp.server.run_host import WAITING_FOR_USER, assistants_on
 
 # The first message a Planner hears on Carry on with the AI, when no issue says what's wanted
@@ -455,6 +456,8 @@ def requests_routes(guard: Callable, browser_for: Callable, new_question_path: C
             question_bank.commit_review_marks_on_branch(body.branch, adding, ["person"], bank_root=bank.path)
         except (RuntimeError, ValueError, OSError) as exc:
             print(f"Review marks not written for {body.branch}: {exc}", file=sys.stderr)  # the server log
+        # Changed by hand: once it is in, the page asks whether each one's description wants a small change.
+        checks = description_checks(bank.name, list(adding), body.branch, by_hand=False)
         try:
             question_bank.merge_branch_to_main(body.branch, bank_root=bank.path)
             question_bank.fetch_bank(bank_root=bank.path)
@@ -462,7 +465,7 @@ def requests_routes(guard: Callable, browser_for: Callable, new_question_path: C
             raise HTTPException(422, "The draft couldn't be added to your bank (GitHub refused, or it conflicts "
                                      f"with the bank's current version). It is still saved as a draft. ({exc})") from exc
         browser.forget()
-        return {"merged": True, "questions": paths if "questions" in holds else [], "holds": holds}
+        return {"merged": True, "questions": paths if "questions" in holds else [], "holds": holds, **checks}
 
     @router.post("/api/banks/{bank_name}/drafts/assign")
     def assign_draft(bank_name: str, body: DraftAssignBody, request: Request,

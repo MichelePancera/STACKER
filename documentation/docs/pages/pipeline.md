@@ -50,9 +50,10 @@ flowchart LR
   Author -->|the build, for the review| Planner
   Tricky -->|its findings, for the review| Planner
   Typical -->|its findings, for the review| Planner
+  Planner -->|its description, checked after a hand edit| Keeper[Description keeper]
 ```
 
-The jobs: the **Guide** answers in the chat and hands work on; the **Coordinator** runs an issue with several questions as a [batch](../glossary.md#batch), one Planner for each; the **Planner** plans a question with you and reviews every [draft](../glossary.md#draft); the **Reference picker** chooses the [reference sheets](../glossary.md#reference-sheet) the AI author reads; the **AI author** writes the drafts; the **Tricky student** looks for answers a draft marks wrongly; the **Typical student** makes the usual mistakes and judges the feedback.
+The jobs: the **Guide** answers in the chat and hands work on; the **Coordinator** runs an issue with several questions as a [batch](../glossary.md#batch), one Planner for each; the **Planner** plans a question with you and reviews every [draft](../glossary.md#draft); the **Reference picker** chooses the [reference sheets](../glossary.md#reference-sheet) the AI author reads; the **AI author** writes the drafts; the **Tricky student** looks for answers a draft marks wrongly; the **Typical student** makes the usual mistakes and judges the feedback. The **Description keeper** runs in no build: when a question you changed by hand goes into the bank, it checks whether its description still fits and proposes small changes, which you apply or leave (see [the editor](editor.md)).
 
 ## Buttons
 

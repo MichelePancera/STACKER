@@ -1,0 +1,12 @@
+{
+  "title": "Description keeper",
+  "role": "once a question changed by hand is added to the bank, proposes small changes to its description, or none; nothing changes unless the person applies them",
+  "order": 24,
+  "default": {"model": "claude-haiku-5-5", "effort": "low"},
+  "xai_only": {"model": "grok-4.20-0309-non-reasoning", "effort": "low"},
+  "can_switch_off": false,
+  "placeholders": {},
+  "hands_to": [
+    {"to": "planner", "what": "the question's description, changed only when the person applies the proposal"}
+  ]
+}

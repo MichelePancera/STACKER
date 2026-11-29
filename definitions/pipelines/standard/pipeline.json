@@ -1,8 +1,9 @@
 {
   "title": "Ours",
   "description": "The pipeline this app has always run: the Planner plans with you, the docs finder and readers quote the parts of STACK's documentation and of solved examples the question needs, the AI author writes the whole question, STACK's engine checks it, the students try it, and the Planner reviews it with you.",
-  "agents": ["concierge", "orchestrator", "planner", "retriever", "docs_finder", "docs_reader", "author", "breaker", "student"],
+  "agents": ["concierge", "orchestrator", "planner", "retriever", "docs_finder", "docs_reader", "author", "breaker", "student", "description_keeper"],
   "arrows": [
+    {"from": "planner", "to": "description_keeper", "what": "the description it wrote, checked against a hand edit once it is added to the bank"},
     {"from": "planner", "to": "docs_finder", "what": "the approved plan and the sheets it suggests, with the docs reader on"},
     {"from": "docs_reader", "to": "author", "what": "the lines quoted for the question, a failure or its question"}
   ],
