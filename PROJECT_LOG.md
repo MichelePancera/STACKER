@@ -22,6 +22,25 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-29 (afternoon) — Words where they belong: the plan words are the plan's KEYWORDS (#74)
+
+**Why.** Michele: "the plan words generally speaking, they should be part of the plan ... I don't want to have another file with the plan words", and writing them "should be very cheap". They lived in a second place: each community bank's `index/plan_library.json` rows (the plan reader's ASKS, COURSE, KEYWORDS, each part's ask, the mistakes' hints), and since that morning the person's own banks' `private_written.json`.
+
+**Measured first.** The search reading only the plan with its course and search words (no ASKS, no part asks) found the asked question in the first 6 for 23 of the 30 restated requests, against 22 with all the words: nothing the search needs is lost. In ours the Planner reads a found question's description (the readers are on), so only the search read the words.
+
+**What.**
+- The plan's last section is KEYWORDS: the usual English names of its topic and its course or level. The Planner writes it in `final_description` at approval (DRAFT line in agents/planner.py), so it costs no call of its own; the describer writes it as its eighth section (tools/describe_by_hand.py, DRAFT); a description written by code from a form adds it when the form has the words (agents/plan_form.py). The plan page calls it "Search words".
+- The search reads it from the plan (agents/plan_search.py's `plan_keywords`), with GOAL, the question's first words and the plan's start.
+- `tools/words_into_plans.py` moved the words already written: all 1,551 community descriptions got their KEYWORDS (8 banks committed and pushed); the person's own 576 too, 492 inside their descriptions and, for the 84 with a plan agreed in their log, one `keywords` line beside it (the bank isn't written to); the rows are gone.
+- `tools/build_community_bank.py`: a question whose plan has KEYWORDS keeps only the rows code reads in the index; nothing carries the plan reader's words any more. 0 of 1,551 index entries carry them now.
+- `tools/own_banks_by_hand.py` writes a description with its KEYWORDS, or for an agreed plan only its KEYWORDS line: no words step.
+
+**Result.** The search bench after the move, restated requests: the asked question in the first 6 for 23 of 30 (20 on 11-28 with the plan reader's words), in the first 12 for 26 (22), first for 11 (8).
+
+**Other options.** Keep the index's words as a cache beside the plan: two places to keep in step, the thing Michele didn't want. A KEYWORDS row in the plan form only: the form isn't what is stored or shown; the plan is. Asking a cheap model for the words: still a call each; the Planner already writes the plan.
+
+**Not yet.** The open bank's 1,248 keep their Haiku words in its index until it is rebuilt and pushed (needs Michele's go); tools/plan_words_by_hand.py and the plan_reader agent are no longer needed for these banks.
+
 ## 2026-11-29 — Your own, described: the person's banks get words and descriptions, and a question shows its description (#74, #78)
 
 **Why.** Michele, on "576 questions have no plan words, and only 84 have a plan": "fix this"; then "we should have a clean convenient way to see descriptions in the app when the user looks at a question"; and "raise an issue about having users be encouraged to use the system to write descriptions of their own questions" (#78). The search's only real misses on the 30 requests of 2026-11-28 were two of the person's own questions: searched by their Italian text, an English request never met them.

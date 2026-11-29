@@ -13,6 +13,7 @@ RANDOMIZATION: `a` from -5 to 5 but not 0; `b` from 1 to 10.
 ANSWER TESTS: Right answer `ta1`; any equivalent form counts.
 FEEDBACK: No mistake is recognised; a worked solution is shown.
 IMPLEMENTATION NOTES: Nothing notable beyond the above.
+KEYWORDS: derivative, polynomial, first-year calculus
 QUALITY | 5 | short and works
 PROBLEMS | none"""
 
@@ -60,4 +61,4 @@ def test_a_reply_missing_a_section_or_its_score_is_refused():
             raise AssertionError(f"not refused: {why}")
     description, score, _reason, faults = describe.read_reply(
         GOOD.replace("PROBLEMS | none", "PROBLEMS | `b` can be 0; the key is wrong"), fields + " a b")
-    assert score == 5 and faults == ["`b` can be 0", "the key is wrong"] and description.endswith("beyond the above.")
+    assert score == 5 and faults == ["`b` can be 0", "the key is wrong"] and description.endswith("first-year calculus")

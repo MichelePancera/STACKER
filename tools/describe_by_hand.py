@@ -34,7 +34,8 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-SECTIONS = ("GOAL", "DESCRIPTION", "STRUCTURE", "RANDOMIZATION", "ANSWER TESTS", "FEEDBACK", "IMPLEMENTATION NOTES")
+SECTIONS = ("GOAL", "DESCRIPTION", "STRUCTURE", "RANDOMIZATION", "ANSWER TESTS", "FEEDBACK", "IMPLEMENTATION NOTES",
+            "KEYWORDS")   # KEYWORDS since 2026-11-29: the plan words are part of the plan
 QUESTION_LIMIT = 20000          # the question whole, long sections shortened first (agents/plan_library.py's fit)
 _BLOCK = re.compile(r"^=== (\S+)[ \t]*$", re.M)
 _SECTION = re.compile(r"^(" + "|".join(re.escape(s) for s in SECTIONS) + r"):", re.M)
@@ -56,6 +57,7 @@ RANDOMIZATION: what is drawn at random, from where, and any condition on the dra
 ANSWER TESTS: for each part, the right answer and what counts as right (any equivalent form, an exact form, decimal places, a tolerance, a set in any order).
 FEEDBACK: the mistakes it recognises and the marks each gets, the hints shown, and the worked solution if there is one.
 IMPLEMENTATION NOTES: only what a reader of the question's code would not see at once: the reason for a non-obvious choice, a fragile spot, a fault. "Nothing notable beyond the above." when there is nothing.
+KEYWORDS: the usual English names of its topic and its course or level, comma separated: the words a teacher would search with.
 
 - State plainly what the question shows; say "appears to" for what you infer; if you can't tell why something is there, say so. Never invent.
 - Write in English, in your own words. You may quote the question's mathematics and short phrases; don't copy its paragraphs.
@@ -69,7 +71,7 @@ PROBLEMS | <each real fault, separated by ";", or "none">
 QUALITY is a rough score for a teacher deciding whether to use it as it is: 5, it works and teaches its point well; 4, good, a small flaw; 3, usable after a fix; 2, needs real work; 1, broken or misleading. A simple, efficient question that works is a 5: being short or easy is not a flaw.
 PROBLEMS are faults of the question only: a wrong answer key, a mistake that can never be matched, a name used but never defined, a correct answer marked wrong, random values that break it. Not matters of taste.
 
-HOW TO ANSWER (this run only). Each question is a block that starts `=== <id>`. Answer in the reply file with the same blocks, in any order: the line `=== <id>`, then the seven sections, then the QUALITY and PROBLEMS lines. Nothing else: no commentary, no code fences.
+HOW TO ANSWER (this run only). Each question is a block that starts `=== <id>`. Answer in the reply file with the same blocks, in any order: the line `=== <id>`, then the eight sections, then the QUALITY and PROBLEMS lines. Nothing else: no commentary, no code fences.
 """
 
 

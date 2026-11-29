@@ -642,6 +642,7 @@ export const PLAN_LABELS: Record<string, string> = {
   "ADDITIONAL LANGUAGES": "Other languages",
   "REFERENCE POINTERS": "Reference sheets",
   "IMPLEMENTATION NOTES": "Notes",
+  "KEYWORDS": "Search words",
 };
 const planLabel = (heading: string) => PLAN_LABELS[heading] ?? heading.charAt(0) + heading.slice(1).toLowerCase();
 /* A heading line: "GOAL:", or a heading with a note after it, "REFERENCE POINTERS (optional):" (the server's rule). */

@@ -79,6 +79,7 @@ PLAN_LABELS = {
     "ADDITIONAL LANGUAGES": "Other languages",
     "REFERENCE POINTERS": "Reference sheets",
     "IMPLEMENTATION NOTES": "Notes",
+    "KEYWORDS": "Search words",   # 2026-11-29: the words a teacher searches with, part of the plan
 }
 # What the text before the first heading is called, when there is any.
 PREAMBLE_LABEL = "The plan"

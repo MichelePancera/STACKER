@@ -111,3 +111,32 @@ def test_each_question_gets_its_description_with_notes_from_its_log_and_a_person
     assert builder.code_wrote((bank / "stacker" / "Stats" / "Week-1" / "Median" / "Median_description.md")
                               .read_text(encoding="utf-8"))
     assert json.loads((bank / "index" / "plan_library.json").read_text(encoding="utf-8"))
+
+
+def test_a_plan_with_its_own_keywords_gives_the_index_no_second_copy_of_the_words(tmp_path):
+    """2026-11-29: the plan words are part of the plan (its KEYWORDS); the index keeps only what code reads."""
+    bank = _bank(tmp_path)
+    builder.build(str(bank), "a Moodle export of 2026-11-27")
+    index_path = bank / "index" / "plan_library.json"
+    saved = json.loads(index_path.read_text(encoding="utf-8"))
+    mean = next(e for e in saved if e["path"] == "Stats/Week-1/Mean")
+    mean["rows"] += "\nCOURSE | first-year statistics\nKEYWORDS | mean, average"
+    mean["words"] = True
+    index_path.write_text(json.dumps(saved), encoding="utf-8")
+    folder = bank / "stacker" / "Stats" / "Week-1" / "Mean"
+    log = folder / "Mean_logs.md"
+    log.write_text(log.read_text(encoding="utf-8") + "\n## Entry 2 — description written from the question\n\n- x\n",
+                   encoding="utf-8")
+    (folder / "Mean_description.md").write_text("GOAL: The mean of a list.\n\nIMPLEMENTATION NOTES: None.\n",
+                                                encoding="utf-8")
+    builder.build(str(bank), "a Moodle export of 2026-11-27")
+    carried = next(e for e in json.loads(index_path.read_text(encoding="utf-8")) if e["path"] == "Stats/Week-1/Mean")
+    assert carried["words"] and "KEYWORDS | mean, average" in carried["rows"], "no KEYWORDS in its plan yet: carried"
+    from tools.words_into_plans import community
+    assert community(str(bank))["moved"] == 1
+    assert (folder / "Mean_description.md").read_text(encoding="utf-8").rstrip().endswith(
+        "KEYWORDS: first-year statistics, mean, average")
+    builder.build(str(bank), "a Moodle export of 2026-11-27")
+    after = next(e for e in json.loads(index_path.read_text(encoding="utf-8")) if e["path"] == "Stats/Week-1/Mean")
+    assert not after["words"] and "KEYWORDS |" not in after["rows"], "the words live in the plan only"
+    assert "KEYWORDS: first-year statistics, mean, average" in after["plan"]

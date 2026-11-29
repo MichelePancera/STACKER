@@ -305,3 +305,15 @@ def test_a_description_is_the_plan_without_tags_with_what_a_student_sees_and_not
     assert plan.startswith("GOAL: the slope of a tangent") and "STRUCTURE:" in plan and "FEEDBACK:" in plan
     # A plan in today's shape, its tags on, is its own plan.
     assert plan_from_description(to_plan_text(form)) == to_plan_text(form).strip()
+
+
+def test_a_description_written_by_code_ends_with_its_search_words():
+    """2026-11-29: the plan words are part of the plan, as its last section, KEYWORDS."""
+    from agents.plan_form import CODE, from_rows, to_description_text
+    from agents.plan_search import plan_keywords
+    form = from_rows("GOAL | the mean of a list\nCOURSE | first-year statistics\nKEYWORDS | mean, average\n"
+                     "PART 1 ASK | the mean\nPART 1 BOX | algebraic", CODE)
+    text = to_description_text(form)
+    assert text.rstrip().endswith("KEYWORDS: first-year statistics, mean, average")
+    assert plan_keywords(text) == "first-year statistics, mean, average"
+    assert "KEYWORDS:" not in to_description_text(from_rows("GOAL | x", CODE)), "none when it has none"

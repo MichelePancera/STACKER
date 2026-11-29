@@ -164,7 +164,7 @@ def _reconstructed_description_instructions() -> str:
         "change, open by presenting your own read of what this question "
         "currently does, in the same shape as a normal description (GOAL, "
         "DESCRIPTION, STRUCTURE, RANDOMIZATION, ANSWER TESTS, FEEDBACK, "
-        "IMPLEMENTATION NOTES). State what you can read directly off the "
+        "IMPLEMENTATION NOTES, KEYWORDS). State what you can read directly off the "
         "XML plainly; hedge anything you're inferring rather than reading "
         "directly (e.g. \"appears designed to...\"); if you genuinely "
         "can't tell why something is there, say so plainly rather than "
@@ -768,7 +768,10 @@ REVIEW_SIGNAL_TOOLS = [
                         "IMPLEMENTATION NOTES: after FEEDBACK (only what a reader of the XML would not "
                         "otherwise know: the reason for a non-obvious choice, an edge case that had "
                         "to be handled — one or two sentences each, or 'Nothing notable beyond the "
-                        "above.')."
+                        "above.'). "
+                        # DRAFT for Michele (2026-11-29: the plan words are part of the plan): the search reads it.
+                        "Last, KEYWORDS: the usual English names of its topic and its course or level, "
+                        "comma separated: the words a teacher would search with."
                     ),
                 },
             },

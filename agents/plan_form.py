@@ -917,6 +917,9 @@ def to_description_text(form: PlanForm, notes: str = "") -> str:
             kept.append(f"DESCRIPTION: {what_a_student_sees(form)}")
             goal_done = True
     kept.append(f"IMPLEMENTATION NOTES: {notes.strip() or NOTHING_NOTABLE}")
+    keywords = ", ".join(v for v in (form.get("COURSE"), form.get("KEYWORDS")) if v)
+    if keywords:   # the search words, part of the plan (2026-11-29), when the form has them
+        kept.append(f"KEYWORDS: {keywords}")
     return "\n\n".join(kept)
 
 

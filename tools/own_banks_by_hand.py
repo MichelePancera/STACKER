@@ -1,26 +1,27 @@
 """
-The plan reader's words and a full description for the person's OWN banks' questions, written by their own Claude
-(a Claude Code session on their subscription), as the community banks' were (tools/plan_words_by_hand.py,
-tools/describe_by_hand.py). Michele, 2026-11-29, on "576 questions have no plan words, and only 84 have a plan":
-"fix this".
+A full description for the person's OWN banks' questions, its search words (KEYWORDS) part of it, written by their
+own Claude (a Claude Code session on their subscription), as the community banks' were (tools/describe_by_hand.py).
+Michele, 2026-11-29, on "576 questions have no plan words, and only 84 have a plan": "fix this"; and, the same day,
+"the plan words ... should be part of the plan": no words of their own any more (tools/words_into_plans.py moved
+those written that morning).
 
     python tools/own_banks_by_hand.py dump  --out C:/tmp/own [--size 15]
-        writes instructions.md and the questions that still lack words or a description, in batches (batch_01.md,
-        ...): each question a block `=== Q0001` (keys.json says which question each key is: the ids have spaces)
-    (Claude answers each batch in reply_01.md: `=== Q0001`, then `--- words` and the rows, then, when the block
-    asks, `--- description` and the description with its QUALITY and PROBLEMS lines)
+        writes instructions.md and the questions that still lack a description or, with a plan agreed in their log,
+        their KEYWORDS, in batches (batch_01.md, ...): each question a block `=== Q0001` (keys.json says which
+        question each key is: the ids have spaces)
+    (Claude answers each batch in reply_01.md: `=== Q0001`, then `--- description` and the description with its
+    KEYWORDS, QUALITY and PROBLEMS lines; or, where the block asks only for them, `--- keywords` and one line)
     python tools/own_banks_by_hand.py dump  --out C:/tmp/own-redo --redo-not-stack
         the same, after marking the questions that aren't STACK's to be written again (until 2026-11-29 they were
         shown through the STACK fields view, which hid their options and their key)
     python tools/own_banks_by_hand.py apply --out C:/tmp/own [--by "Claude Opus"]
-        checks every reply with the app's own checks (apply_words(); describe_by_hand's read_reply()), keeps what
-        passes in reference/plans/private_written.json, writes retry.md for the rest, and builds the private index
-        again, so the search reads them at once
+        checks every reply (describe_by_hand's read_reply()), keeps what passes in reference/plans/private_written.json,
+        writes retry.md for the rest, and builds the private index again, so the search reads them at once
 
-Nothing goes into the banks themselves: no file, no commit. The words and descriptions stay on this computer, beside
-the private index, as private as it is. A question with a plan its teacher agreed keeps that plan (only its words
-are written); a description is used for the question it was written from, and dropped when the question changes.
-Nothing here calls a model.
+Nothing goes into the banks themselves: no file, no commit. The descriptions stay on this computer, beside the private
+index, as private as it is. A question with a plan its teacher agreed keeps that plan (only its KEYWORDS are written);
+a description is used for the question it was written from, and dropped when the question changes. Nothing here calls
+a model.
 """
 
 import argparse
@@ -34,32 +35,25 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from agents.plan_library import (apply_words, fit_question, private_banks, private_entries, private_library,  # noqa: E402
-                                 question_hash, read_private_written, save_private_written, words_message)
-from agents.small_steps_format import ReplyError  # noqa: E402
+from agents.plan_library import (fit_question, private_banks, private_entries, private_library, question_hash,  # noqa: E402
+                                 read_private_written, save_private_written)
+from agents.plan_search import plan_keywords  # noqa: E402
 from tools.describe_by_hand import INSTRUCTIONS as DESCRIBE_INSTRUCTIONS, QUESTION_LIMIT, ReplyProblem, read_reply  # noqa: E402
 
-_BLOCK = re.compile(r"^=== (Q\d+)[ \t]*$", re.M)
-_PART = re.compile(r"^--- (words|description)[ \t]*$", re.M)
+_BLOCK = re.compile(r"^=== (Q\d+)[ 	]*$", re.M)
+_PART = re.compile(r"^--- (keywords|description)[ 	]*$", re.M)
 
-INSTRUCTIONS = """This run writes two things for each question of a teacher's own STACK bank: the plan reader's words
-(PART A) and, where the block asks, a full description (PART B). Both are the app's own instructions, unchanged.
-
-# PART A: THE WORDS
-
-{words}
-
-# PART B: THE DESCRIPTION
+INSTRUCTIONS = """This run describes questions of a teacher's own STACK bank, with the app's own instructions:
 
 {describe}
 
 # HOW TO ANSWER (this run only)
 
 Each question below is a block that starts `=== Q0001`. Answer in the reply file with the same blocks, in any order:
-the line `=== Q0001`, then the line `--- words` and only the rows the block's WRITE THESE ROWS line asks for
-(`KEY | value`, one a line); then, only when the block says DESCRIBE: yes, the line `--- description`, the seven
-sections, and the QUALITY and PROBLEMS lines. Write in English, whatever language the question is in. Nothing else:
-no commentary, no code fences.
+the line `=== Q0001`, then, when the block says DESCRIBE: yes, the line `--- description`, the eight sections, and the
+QUALITY and PROBLEMS lines; when it says KEYWORDS ONLY (its teacher agreed a plan, shown), the line `--- keywords`
+and one line: the usual English names of its topic and its course or level, comma separated. Write in English,
+whatever language the question is in. Nothing else: no commentary, no code fences.
 """
 
 
@@ -98,21 +92,31 @@ def is_stack(xml: str) -> bool:
 
 
 def wants(entry, written: dict) -> tuple:
-    """(words wanted, description wanted) for one question."""
+    """(KEYWORDS wanted, description wanted) for one question: a description carries its own KEYWORDS."""
     kept = written.get(entry.id) or {}
-    if kept.get("redo"):   # written from a view that hid part of it: both again
-        return True, True
-    describe = not entry.plan.strip() and kept.get("question_hash") != question_hash(entry)
-    return not entry.words, describe
+    if kept.get("redo"):   # written from a view that hid part of it: again
+        return False, True
+    if not entry.plan.strip() and kept.get("question_hash") != question_hash(entry):
+        return False, True
+    return not plan_keywords(entry.plan), False
 
 
 def message(entry, fields: str, describe: bool) -> str:
-    """The plan reader's message (the question shown once, whole, with its defaults), and whether to describe it."""
-    words = words_message(entry)
-    question = f"THE QUESTION ({entry.title}; {entry.topic or entry.source}):\n{fit_question(fields, QUESTION_LIMIT)}"
-    words = re.sub(r"^THE QUESTION \(.*?\):\n.*?(?=\n\nTHE ROWS CODE READ FROM IT:)", lambda _m: question, words,
-                   count=1, flags=re.S)
-    return words + "\n\nSTACKER'S CHECK: not run on this bank\nDESCRIBE: " + ("yes" if describe else "no (its teacher agreed a plan)")
+    """The question shown once, whole, with its defaults; its agreed plan when it has one; what to write."""
+    blocks = [f"THE QUESTION ({entry.title}; {entry.topic or entry.source}):\n{fit_question(fields, QUESTION_LIMIT)}",
+              "STACKER'S CHECK: not run on this bank"]
+    if not describe and entry.plan.strip():
+        blocks.append(f"THE PLAN ITS TEACHER AGREED:\n{entry.plan.strip()[:6000]}")
+    blocks.append("DESCRIBE: yes" if describe else "KEYWORDS ONLY (its teacher agreed a plan)")
+    return "\n\n".join(blocks)
+
+
+def read_keywords(text: str) -> str:
+    """A `--- keywords` part: one line of comma-separated words, "KEYWORDS:" allowed in front."""
+    line = re.sub(r"^KEYWORDS:\s*", "", (text or "").strip())
+    if not line or "\n" in line or "|" in line:
+        raise ReplyProblem("the keywords are one line of words separated by commas, nothing else")
+    return line
 
 
 def mark_not_stack_for_redo() -> int:
@@ -129,15 +133,14 @@ def mark_not_stack_for_redo() -> int:
 
 
 def dump(out: str, size: int) -> None:
-    from agents.definitions import agent_prompt
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "instructions.md"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(INSTRUCTIONS.format(words=agent_prompt("plan_reader").strip(), describe=DESCRIBE_INSTRUCTIONS.strip()))
+        f.write(INSTRUCTIONS.format(describe=DESCRIBE_INSTRUCTIONS.strip()))
     written = read_private_written()
     wanted = []
     for entry, fields in own_questions():
-        need_words, describe = wants(entry, written)
-        if fields.strip() and (need_words or describe):
+        need_keywords, describe = wants(entry, written)
+        if fields.strip() and (need_keywords or describe):
             wanted.append((entry, fields, describe))
     keys = {f"Q{n:04d}": entry.id for n, (entry, _f, _d) in enumerate(wanted, 1)}
     with open(os.path.join(out, "keys.json"), "w", encoding="utf-8", newline="\n") as f:
@@ -158,7 +161,7 @@ def blocks(text: str) -> dict:
 
 
 def parts(reply: str) -> dict:
-    """A reply's `--- words` and `--- description` parts."""
+    """A reply's `--- keywords` and `--- description` parts."""
     marks = list(_PART.finditer(reply))
     return {m.group(1): reply[m.end():after.start() if after else len(reply)].strip()
             for m, after in zip(marks, marks[1:] + [None])}
@@ -175,27 +178,28 @@ def apply(out: str, by: str = "Claude Opus") -> None:
     questions = {entry.id: (entry, fields) for entry, fields in own_questions()}
     written = read_private_written()
     today = datetime.date.today().isoformat()
-    words_done = described = 0
+    keywords_done = described = 0
     problems = {}
     for key, reply in sorted(replies.items()):
         qid = keys.get(key)
         if qid not in questions:
             continue
         entry, fields = questions[qid]
-        need_words, describe = wants(entry, written)
+        need_keywords, describe = wants(entry, written)
         got, why = parts(reply), []
         kept = dict(written.get(qid) or {})
-        if need_words:
+        if need_keywords:
             try:
-                kept["rows"] = apply_words(entry, got.get("words", "")).rows
-                words_done += 1
-            except ReplyError as problem:
-                why.append(f"the words: {problem}")
+                kept["keywords"] = read_keywords(got.get("keywords", ""))
+                keywords_done += 1
+            except ReplyProblem as problem:
+                why.append(f"the keywords: {problem}")
         if describe:
             try:
                 description, score, reason, faults = read_reply(got.get("description", ""), fields)
                 kept.update(description=description, question_hash=question_hash(entry), score=score, reason=reason,
                             problems=faults)
+                kept.pop("rows", None)
                 described += 1
             except ReplyProblem as problem:
                 why.append(f"the description: {problem}")
@@ -211,13 +215,14 @@ def apply(out: str, by: str = "Claude Opus") -> None:
         f.write("\n\n".join(
             f"=== {key}\n{message(questions[keys[key]][0], questions[keys[key]][1], wants(questions[keys[key]][0], written)[1])}"
             f"\n\nYOUR LAST REPLY DIDN'T READ: {why}\nReply again, in the format asked (only what is still wanted: "
-            f"the words if they were refused, the description if it was). It was:\n{reply[:4000]}"
+            f"the keywords if they were refused, the description if it was). It was:\n{reply[:4000]}"
             for key, (why, reply) in sorted(problems.items())) + "\n")
     rebuilt = private_library(rebuild=True)
-    with_words = sum(1 for e in rebuilt.values() if e.words)
+    with_keywords = sum(1 for e in rebuilt.values() if plan_keywords(e.plan))
     with_plan = sum(1 for e in rebuilt.values() if e.plan.strip())
-    print(f"{words_done} words and {described} descriptions written; {len(problems)} refused (retry.md). "
-          f"The private index now: {len(rebuilt)} questions, {with_words} with words, {with_plan} with a plan or description.")
+    print(f"{keywords_done} keywords and {described} descriptions written; {len(problems)} refused (retry.md). "
+          f"The private index now: {len(rebuilt)} questions, {with_plan} with a plan or description, "
+          f"{with_keywords} with KEYWORDS.")
 
 
 def main() -> int:

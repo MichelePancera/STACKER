@@ -16,6 +16,7 @@ nearest plans' rows. From STACK's library only the plan in our words is used, ne
 text (issue #52); each idea taken keeps its source and licence in the plan's SOURCE.
 """
 
+import re
 from typing import Callable, Optional
 
 from agents.examples_catalog import Example
@@ -29,17 +30,30 @@ SHAPE_WEIGHT = 0.5
 PLAN_CODE_WEIGHT = 0.3
 
 
+_KEYWORDS = re.compile(r"^KEYWORDS:[ 	]*(.*?)(?=^[A-Z][A-Z /&-]{2,40}?(?: \([^)]*\))?:|\Z)", re.M | re.S)
+
+
+def plan_keywords(plan: str) -> str:
+    """
+    A plan's KEYWORDS section: the usual names of its topic and its course, the words a teacher searches with
+    (Michele, 2026-11-29: the plan words are part of the plan, not a file of their own). "" when it has none.
+    """
+    found = _KEYWORDS.search(plan or "")
+    return re.sub(r"\s+", " ", found.group(1)).strip() if found else ""
+
+
 def search_text(entry: PlanEntry) -> str:
     """
-    The words a plan is found by: its own words, its search words, its first words, and the start of its plan, which
-    for a described question is its description's GOAL and DESCRIPTION. Measured 2026-11-28 on the 30 requests
-    (tools/search_bench.py): this found the asked question in the first 6 for 20, the description's first section
-    alone for 15, the whole description for 15, both together for 19; so the description is read with the words,
-    not in their place.
+    The words a plan is found by: what it tests, its course and search words (from its plan's KEYWORDS, or, for
+    a plan not written that way yet, its rows), the question's first words, and the start of its plan, which
+    for a described question is its description's GOAL and DESCRIPTION. Measured on the 30 requests
+    (tools/search_bench.py): with the words read by the plan reader (what it asks, each part's ask) the asked
+    question was in the first 6 for 20 of 30 (2026-11-28), 22 once the person's own banks were described; read
+    from the plan with its course and search words alone, 23 (2026-11-29). The description alone found 15.
     """
     form = entry.form()
-    words = [form.get(key) for key in ("GOAL", "ASKS", "COURSE", "KEYWORDS")]
-    words += [part.ask for part in form.parts]
+    words = [form.get(key) for key in ("GOAL", "COURSE", "KEYWORDS")]
+    words.append(plan_keywords(entry.plan))
     words.append(entry.description)
     if entry.plan:
         words.append(entry.plan[:600])

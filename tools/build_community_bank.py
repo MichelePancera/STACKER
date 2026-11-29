@@ -44,6 +44,7 @@ from agents.examples_catalog import example_from, topic_of  # noqa: E402
 from agents.open_bank import CATALOG_RELATIVE, INDEX_RELATIVE  # noqa: E402
 from agents.plan_form import CODE, from_rows, to_description_text, to_rows  # noqa: E402
 from agents.plan_library import LibraryQuestion, _entry, carry_words, load_library  # noqa: E402
+from agents.plan_search import plan_keywords  # noqa: E402
 from agents.prt_root import root_first  # noqa: E402
 from tools.check_open_bank import _HOUSE_RULE, gitsync_questions  # noqa: E402
 from tools.split_moodle_export import CONCEPT_HIDDEN  # noqa: E402
@@ -229,6 +230,7 @@ def build(bank_dir: str, source: str, licence: str = "not stated", rewrite: bool
                        own=False)
         entry.path, entry.question = relative, ""
         entry.rows = with_authors_goal(entry.rows, xml)
+        code_rows = entry.rows
         before = earlier.get(entry.id)
         if before is not None:
             entry.rows, entry.words = carry_words(entry.rows, before.rows), True
@@ -254,6 +256,10 @@ def build(bank_dir: str, source: str, licence: str = "not stated", rewrite: bool
                 f.write(with_code_mark(text))
         else:   # a person's description: theirs, and what the plan reader is shown as the plan agreed
             entry.plan = before.strip()
+            if plan_keywords(entry.plan):
+                # Its search words are in the plan (2026-11-29): the index keeps only what code reads, never a
+                # second copy of the words.
+                entry.rows, entry.words = code_rows, False
         why = left_out_because(results.get(relative))
         if why:
             excluded.append((relative, why))

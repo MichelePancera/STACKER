@@ -367,12 +367,15 @@ def private_entries(banks: list, *earlier: dict) -> tuple:
     for i, entry in enumerate(entries):
         kept = written.get(entry.id) or {}
         before = next((old[entry.id] for old in earlier if entry.id in old and old[entry.id].words), None)
-        if kept.get("rows"):
+        if kept.get("rows"):   # words written before 2026-11-29, until tools/words_into_plans.py moves them
             entries[i].rows, entries[i].words = carry_words(entry.rows, kept["rows"]), True
         elif before is not None:
             entries[i].rows, entries[i].words = carry_words(entry.rows, before.rows), True
         if not entry.plan.strip() and kept.get("description") and kept.get("question_hash") == question_hash(entry):
             entries[i].plan = kept["description"]
+        elif entry.plan.strip() and kept.get("keywords") and "KEYWORDS:" not in entry.plan:
+            # A plan agreed in its log: its search words, kept here since the bank isn't written to.
+            entries[i].plan = f"{entry.plan.rstrip()}\n\nKEYWORDS: {kept['keywords']}"
     return entries, unreadable
 
 
