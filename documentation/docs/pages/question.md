@@ -1,5 +1,5 @@
 ---
-description: One question's page. It shows the student preview, its description, the versions, its open draft and where the draft stands, and the buttons Edit, Change with the AI, Add to bank, Carry on with the AI, Download for Moodle and Mark as reviewed, plus the … menu.
+description: One question's page. It shows the student preview, its description, the versions, its open draft and where the draft stands, whether it is a community or a private question, and the buttons Edit, Change with the AI, Add to bank, Carry on with the AI, Download for Moodle, Mark as reviewed and Make it a community question (or Make it private), plus the … menu.
 page: question
 ---
 # A question
@@ -11,6 +11,7 @@ This is one question's page: you try it as a student, see its versions, and deci
 ## What it shows
 
 - **The head**: the title, **In your bank · v3** (how many [versions](../glossary.md#version) the bank holds), whether that version is **Reviewed**, **Changed since review** or **Never reviewed** (as in the [Questions list](questions.md)), its ID number, tags and [category](../glossary.md#category).
+- **Community or private**, on the bank's version: **Private question** (it stays in your bank, only the people who work on the bank see it) or **Community question** (it goes to the [open bank](settings.md#open-bank) too, with its description, so everyone's search can find it and start from it). Every question is private until someone makes it a community one. The choice is kept in the bank, so your colleagues see it too. A community question also says where its copy for the open bank is: "Waiting to be sent". For now STACKER can't send questions to the open bank: the copy waits on the computer of whoever made it a community question, ready to go.
 - **The version menu**, when there is more than one version: "Version 3 of 3 · current". It lists every version with its date, and a draft that isn't in the bank yet above them. An older version says "You're looking at version 1, not the current one." with **Go to current**.
 - **The … menu** (More for this question): **Its plan**, **Details** (its file, ID number, category, tags and the version shown) and, for a question in the bank, **Move to…** and **Delete…**.
 - **Who else is on it**: the issues the question is for, as links, and anyone else working on its draft, with **Ask on GitHub**. Nobody is locked out: you can still edit.
@@ -38,10 +39,11 @@ What the head offers depends on what you are looking at:
 - **Carry on with the AI** starts the Planner on the draft and opens [Writing with the AI](conversation.md). It needs an AI key. If it can't start, it says why beside the button.
 - **Download for Moodle** gives this question as a file to import into Moodle.
 - **Mark as reviewed** records that you looked at the bank's version shown and approve it: one change to the bank, made as you, so your team sees it. It shows only while that version isn't reviewed. If the bank has a newer version than the one on your screen, nothing is marked and the page says so: look at the new one first. A question added with **Add to bank** is marked by that already.
-- **Add to bank** makes the draft the bank's current version. First STACK checks it and runs the question's own [question tests](../glossary.md#question-tests) on every variant the check tries. If a test fails, nothing changes: the tests are listed, with **Add anyway**. It asks a second time only when the draft closes an issue or someone else is working on it.
+- **Add to bank** makes the draft the bank's current version. First STACK checks it and runs the question's own [question tests](../glossary.md#question-tests) on every variant the check tries. If a test fails, nothing changes: the tests are listed, with **Add anyway**. Each time, it also asks whether the question is a [Community question](../glossary.md#community-question) (it goes to the open bank too, with its description, so everyone's search can find it) or a [Private question](../glossary.md#private-question) (it stays in your bank), with **Private question** picked (**Community question** for a question that is one already), until the bank has a default for it ([Overview › Settings](overview.md)). Otherwise it asks a second time only when the draft closes an issue or someone else is working on it. If the bank's default is **Always community**, a line beside the button says it goes in as a community question.
+- **Make it a community question** (on a private question) or **Make it private** (on a community one): changes which it is, after a confirm that says what changes. The change is saved in the bank, in your name. Making it private takes its copy waiting on this computer out, and its new versions don't go to the open bank.
 
 !!! note "You decide"
-    **Add to bank** is your call. Until you press it, colleagues and downloads keep getting the bank's version. **Add anyway** puts a question in even though its own tests fail.
+    Nothing of your bank goes to the open bank unless someone who works on it makes the question a community question, at **Add to bank** or here. **Add to bank** is your call. Until you press it, colleagues and downloads keep getting the bank's version. **Add anyway** puts a question in even though its own tests fail.
 
 After **Add to bank**, a Next bar says "Done. “…” is in your bank." with **Download for Moodle** and a way back to where you came from.
 

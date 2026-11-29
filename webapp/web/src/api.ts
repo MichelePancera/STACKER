@@ -123,10 +123,27 @@ export interface BankOverview { description: string; web_address: string | null;
 
 /* A bank's settings (GET/PUT /api/banks/{bank}/settings; agents/bank_settings.py): its bank_settings.json on main. */
 export type FeedbackPlacement = "inline" | "end";
+/* What Add to bank does about the open bank (agents/question_sharing.py): ask each time, or always one choice. */
+export type SharingDefault = "ask" | Sharing;
 export interface BankSettings {
   stack_version: string;                  // STACK's 10-digit version number of the bank's Moodle, "" when not set
   feedback_placement: FeedbackPlacement;  // each part's feedback next to its answer box, or all after the question
+  sharing?: SharingDefault;               // "ask" when the bank has none
 }
+
+/*
+ * Community or private (GET/PUT /api/banks/{bank}/sharing; agents/question_sharing.py): a Community question
+ * goes to the open bank, its question and its description; a Private one stays in the bank. No mark: private.
+ */
+export type Sharing = "private" | "community";
+export interface Contribution {
+  state: "waiting";                       // prepared on this computer, not sent (sending isn't built yet)
+  words: string;                          // the state in the server's words
+  queued: string;                         // when it was prepared (ISO)
+  target: string;                         // its folder in the open bank
+  has_description: boolean;
+}
+export interface SharingView { sharing: Sharing; default: SharingDefault; contribution: Contribution | null }
 export interface StackRelease { release: string; stack_version: string }
 export interface BankSettingsView {
   settings: BankSettings;
@@ -568,6 +585,11 @@ export const api = {
   versions: (bank: string, path: string) =>
     call<{ versions: Version[] }>("GET", `/api/banks/${encodeURIComponent(bank)}/versions?path=${encodeURIComponent(path)}`),
   refresh: (bank: string) => call<{ refreshed: boolean }>("POST", `/api/banks/${encodeURIComponent(bank)}/refresh`),
+  /* Community or private (agents/question_sharing.py): no path, the bank's default alone. */
+  sharing: (bank: string, path: string) =>
+    call<SharingView>("GET", `/api/banks/${encodeURIComponent(bank)}/sharing?path=${encodeURIComponent(path)}`),
+  setSharing: (bank: string, path: string, sharing: Sharing) =>
+    call<SharingView>("PUT", `/api/banks/${encodeURIComponent(bank)}/sharing`, { path, sharing }),
   /* Mark as reviewed (#28): the bank's current version, as the page showed it (its version count). */
   markReviewed: (bank: string, path: string, seenVersions: number | null) =>
     call<{ review: QuestionReview }>("POST", `/api/banks/${encodeURIComponent(bank)}/review`, { path, seen_versions: seenVersions }),

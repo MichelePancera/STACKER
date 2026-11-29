@@ -31,6 +31,7 @@ import { NextSteps } from "../components/NextSteps";
 import { MoodleDownload } from "../moodle/MoodleDownload";
 import { hrefFor } from "../shell/pages";
 import { AddToBank } from "../work/AddToBank";
+import { useSharingAfterAdd } from "../work/sharing";
 import { OnGitHub } from "../work/parts";
 import { readDrafts } from "../work/workData";
 import { CarryOnButton, useAiReady } from "./aiParts";
@@ -112,6 +113,8 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
 }) {
   const live = sitting?.live ?? null;
   const state = sitting?.state ?? null;
+  // An AI review's Add to bank: its Community or Private choice, made once the question is in (work/sharing.tsx).
+  useSharingAfterAdd(sitting);
   const now = useNow(!!state && state.state !== "finished" && state.state !== "stopped" && state.state !== "crashed");
   const offset = useServerOffset(state);
   const [composerText, setComposerText] = useState("");
@@ -796,7 +799,7 @@ function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand }:
               way on (team run 2, 2026-11-01: the two side by side read as a contradiction). */}
           {review.build_passed ? (
             <AddToBank target={{ kind: "review", sitting: conversation.id, review: review.id, send: conversation.command, bank: bank ?? undefined }}
-              disabled={addReason} closes={closes} announce={false} />
+              disabled={addReason} closes={closes} announce={false} share={bank && path ? { bank, paths: [path] } : undefined} />
           ) : null}
           <Button kind={review.build_passed ? undefined : "primary"} onClick={() => onAskForChanges()} disabled={!waiting}>
             {verbLabel("ask_for_changes")}</Button>

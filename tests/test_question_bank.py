@@ -218,6 +218,24 @@ def test_migrating_a_flat_question_takes_its_review_mark_along(bank):
         _git(["show", f"{branch}:reviews/Tests/marked.xml.json"], cwd=bank)
 
 
+def test_migrating_a_flat_question_takes_its_community_mark_along(bank):
+    """2026-11-29: a Community question stays one in its own folder, and nothing is left at the old path."""
+    write_question(bank, "Tests/shared.xml", QUESTION)
+    mark = os.path.join(bank, "sharing", "Tests", "shared.xml.json")
+    os.makedirs(os.path.dirname(mark), exist_ok=True)
+    with open(mark, "w", encoding="utf-8") as f:
+        f.write('{"sharing": "community", "when": "2026-11-29T10:00:00Z"}' + chr(10))
+    _git(["add", "."], cwd=bank)
+    _git(["commit", "-m", "share"], cwd=bank)
+    _git(["push", "origin", "main"], cwd=bank)
+    session, _ = start_editing_session("Tests/shared.xml", bank_root=bank)
+    _migrate_flat_question_to_folder(session, "Tests/shared.xml")
+    branch = session.branch_name
+    assert '"community"' in _git(["show", f"{branch}:sharing/Tests/shared/shared.xml.json"], cwd=bank)
+    with pytest.raises(RuntimeError):
+        _git(["show", f"{branch}:sharing/Tests/shared.xml.json"], cwd=bank)
+
+
 def test_migrating_a_bare_flat_question_moves_just_the_xml(bank):
     """
     A question predating even the metadata feature has no .md/.plan.md/

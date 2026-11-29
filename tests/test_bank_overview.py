@@ -97,11 +97,11 @@ def test_the_settings_routes_read_and_save_and_say_why_a_save_was_refused(tmp_pa
     """The bank's settings (agents/bank_settings.py) beside its description, refused the same way."""
     client: TestClient = _client(tmp_path, bank)
     seen = client.get("/api/banks/Bank/settings").json()
-    assert seen["settings"] == {"stack_version": "", "feedback_placement": "inline"}
+    assert seen["settings"] == {"stack_version": "", "feedback_placement": "inline", "sharing": "ask"}
     assert {"release": "4.11.1", "stack_version": "2026010500"} in seen["releases"]
     assert seen["releases"][0]["release"] == bank_settings.STACK_RELEASES[-1][0], "newest first"
     assert seen["suggested"] is None   # the fixture's questions carry no STACK version
-    wanted = {"stack_version": "2026010500", "feedback_placement": "end"}
+    wanted = {"stack_version": "2026010500", "feedback_placement": "end", "sharing": "community"}
     saved = client.put("/api/banks/Bank/settings", json={"settings": wanted, "opened_as": seen["settings"]})
     assert saved.status_code == 200 and saved.json() == {"settings": wanted}
     assert client.get("/api/banks/Bank/settings").json()["settings"] == wanted

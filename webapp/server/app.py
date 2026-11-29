@@ -121,6 +121,7 @@ from webapp.server.description_routes import description_checks, description_rou
 from webapp.server.bank_admin_routes import bank_admin_routes
 from webapp.server.moodle_routes import moodle_routes
 from webapp.server.overview_routes import overview_routes
+from webapp.server.sharing_routes import sharing_routes
 from webapp.server.requests_routes import requests_routes
 from webapp.server.settings import AGENT_ROLES
 from webapp.server.preview import (READY_AT_ONCE, PreviewStore, StackApiUpstream, WidgetPages, from_this_machine, make_ready,
@@ -1851,6 +1852,10 @@ def create_app(
     # --- a bank's Overview: its description, activity and people (webapp/server/overview_routes.py) ---
 
     app.include_router(overview_routes(guard))
+
+    # --- a question's Community or Private choice, and its contribution to the open bank (webapp/server/sharing_routes.py) ---
+
+    app.include_router(sharing_routes(guard, _browser))
 
     # --- the chat panel's conversations (webapp/server/conversations.py) ---
 

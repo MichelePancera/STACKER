@@ -618,3 +618,8 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 /* In progress (pages/DraftsPage.tsx): what each row's symbols mean, said once above the table. */
 .draft-key { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); margin: 0 0 var(--s2); }
 .dtable td.btn-group .icon-btn { width: 32px; height: 32px; border-color: var(--border); }
+
+/* Community or private (work/sharing.tsx): the choice in Add to bank's dialog, and the line on a question's page. */
+.sharing-choice { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
+.sharing-choice legend { margin-bottom: 6px; padding: 0; }
+.sharing-line { margin-top: 6px; flex-wrap: wrap; }
