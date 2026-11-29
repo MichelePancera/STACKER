@@ -152,3 +152,20 @@ def test_words_written_before_move_into_the_plans(tmp_path):
     assert words_into_plans.with_keywords(marked, "a, b") == (
         "GOAL: x\n\nKEYWORDS: a, b\n\n<!-- written from the question by A, 2026-11-28; keep -->\n")
     assert words_into_plans.with_keywords("GOAL: x\nKEYWORDS: c", "a, b") == "GOAL: x\nKEYWORDS: c", "kept as it is"
+
+
+def test_the_open_bank_s_descriptions_get_their_keywords_from_its_index(tmp_path):
+    import json as _json
+    bank = tmp_path / "open-bank"
+    folder = bank / "questions" / "Calc" / "power"
+    folder.mkdir(parents=True)
+    (folder / "power_description.md").write_text("GOAL: Differentiate a power.\n", encoding="utf-8")
+    (bank / "index").mkdir()
+    (bank / "index" / "plan_library.json").write_text(_json.dumps([
+        {"id": "library:Calc/power", "title": "Power", "kind": "library", "path": "Calc/power",
+         "rows": "GOAL | differentiate a power\nCOURSE | school calculus\nKEYWORDS | derivative, power rule"},
+        {"id": "library:Calc/none", "title": "None", "kind": "library", "path": "Calc/none", "rows": "GOAL | x"}]),
+        encoding="utf-8")
+    assert words_into_plans.open_bank(str(bank)) == {"moved": 1, "without words": 1}
+    assert (folder / "power_description.md").read_text(encoding="utf-8") == (
+        "GOAL: Differentiate a power.\n\nKEYWORDS: school calculus, derivative, power rule\n")
