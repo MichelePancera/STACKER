@@ -2024,7 +2024,7 @@ def main() -> int:
                 expect(page.locator(".editor-head")).not_to_contain_text("NODE 0")
                 page.locator("#sec-prt-prt1").get_by_role("button", name=re.compile("^Undo")).click()
                 expect(page.locator(".build-chip--ok")).to_be_visible(timeout=15_000)
-                # Words, then ta1 defined: one click adds, and the page stays with its Next bar.
+                # Words, then ta1 defined: it asks only community or private, and the page stays with its Next bar.
                 text = page.get_by_role("textbox", name="Question text", exact=True)
                 text.fill("<p>Triple \\(x\\).</p>" + text.input_value())
                 page.keyboard.press("Tab")
@@ -2033,6 +2033,7 @@ def main() -> int:
                 page.keyboard.press("Tab")
                 expect(add).to_be_enabled(timeout=15_000)
                 add.click()
+                confirm_add_private(page)
                 bar = page.locator("main#main .next-bar")
                 expect(bar).to_contain_text("Done. In your bank as version 1.", timeout=30_000)
                 expect(page).to_have_url(re.compile(r"/edit/"))
