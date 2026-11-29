@@ -1,7 +1,7 @@
 {
   "title": "Small steps",
   "description": "The AI author's work cut into small steps, each checked by code, to find how small a model each needs: a Maxima author and a text author build the question's core together until STACK and the text author agree, then the grading, the feedback and the worked solution; code writes the inputs, the PRTs from one simple shape and the test cases. Edits to a question already in the bank, and answers it can't build yet, go to the AI author.",
-  "agents": ["concierge", "orchestrator", "plan_reader", "plan_drafter", "plan_voice", "plan_router", "plan_listener", "variants", "docs_finder", "docs_reader", "maxima", "writer", "solver", "diagnostician", "retriever", "author", "breaker", "student", "planner"],
+  "agents": ["concierge", "orchestrator", "plan_reader", "plan_drafter", "plan_voice", "plan_router", "plan_listener", "variants", "docs_finder", "docs_reader", "maxima", "writer", "solver", "diagnostician", "retriever", "author", "breaker", "student", "planner", "description_keeper"],
   "plan": {
     "block": "small_planner",
     "format_retries": 2,
@@ -9,6 +9,7 @@
     "examples": 2
   },
   "arrows": [
+    {"from": "planner", "to": "description_keeper", "what": "the description it wrote, checked against a hand edit once it is added to the bank"},
     {"from": "concierge", "to": "plan_drafter", "what": "the teacher's request, for Small steps' Planner"},
     {"from": "orchestrator", "to": "plan_drafter", "what": "one Small steps' Planner for each question"},
     {"from": "plan_drafter", "to": "variants", "what": "the approved plan, with the variants setting on"},

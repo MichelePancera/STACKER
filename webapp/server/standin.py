@@ -1193,6 +1193,7 @@ def create_standin_app(folder: str, stack_down: bool = False, stream_seconds: fl
         new_question_pipeline=lambda bank_name, save_path, resume_branch="", change=False: standin_new_question_pipeline(
             bank_name, save_path, pace_seconds=NEW_QUESTION_PACE_SECONDS, resume_branch=resume_branch, change=change),
         transcribe=standin_transcribe,
+        describe_check=standin_describe_check,
         # The chat panel's conversations, in the stand-in's own folder; its agents need no
         # AI key, so the panel acts as it does with one.
         conversations_dir=os.path.join(folder, "conversations"),
@@ -1298,6 +1299,18 @@ def standin_transcribe(data: bytes, filename: str) -> str:
     """An attached image's "text" with no model: a fixed exercise after a short pause, so a browser sees the reading state."""
     time.sleep(0.8)
     return f"Esercizio 1 ({len(data)} byte). Calcola \\(\\int_0^1 x^2\\,dx\\)."
+
+
+def standin_describe_check(description: str, change: str) -> dict:
+    """
+    The description keeper with no model (agents/description_keeper.py), after a pause: a changed
+    question text gets one line added to the description, anything else nothing to change.
+    """
+    time.sleep(0.8)
+    if "QUESTIONTEXT" in change:
+        return {"why": "Your edit changed the question text.", "description": description.rstrip()
+                + "\n\nThe question text was changed by hand since this was written."}
+    return {"nothing_to_change": True, "why": "Your edit doesn't change what the question is."}
 
 
 def _remove(folder: str) -> None:

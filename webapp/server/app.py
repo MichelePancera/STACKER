@@ -80,6 +80,7 @@ from agents import (agent_registry, agent_settings, attachments, bank_settings, 
                     own_tests, question_banks, reference_files, reporting, rules)
 from agents import batch as batches
 from agents import work
+from agents import description_keeper
 from agents import pipelines
 from agents import orchestrator
 from agents import quiz as quizzes
@@ -116,6 +117,7 @@ from webapp.server.conversations import (
 from webapp.server.editor import form_routes, question_settings
 from webapp.server.foundations import LOCAL_ACCOUNT_ID, Account, Directory, Thing, Workspace
 from webapp.server.plan_routes import plan_routes
+from webapp.server.description_routes import description_checks, description_routes
 from webapp.server.bank_admin_routes import bank_admin_routes
 from webapp.server.moodle_routes import moodle_routes
 from webapp.server.overview_routes import overview_routes
@@ -546,6 +548,7 @@ def create_app(
     has_ai_key: Optional[Callable] = None,
     orchestrator_pipeline: Optional[Callable] = None,
     preview_store_dir: Optional[str] = None,
+    describe_check: Optional[Callable] = None,
 ) -> FastAPI:
     """
     The API. `host`: where sittings run (InProcessRunHost with the real
@@ -586,6 +589,9 @@ def create_app(
     `preview_store_dir`: where the preview keeps STACK's renders on disk, so
     they outlive a restart (webapp/server/preview.py's PreviewStore): the
     person's data folder in the desktop app; None, nothing on disk.
+    `describe_check`: (description, change) -> the description keeper's
+    answer, after a hand edit is added to the bank (agents/description_keeper.py's
+    ask_model by default, one billed call; tests and the stand-in pass a fake).
     """
     app = FastAPI(title="STACK question authoring", docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.state.host = host or InProcessRunHost()
@@ -600,6 +606,7 @@ def create_app(
     app.state.preview_store = PreviewStore(preview_store_dir) if preview_store_dir else None
     app.state.new_question_pipeline = new_question_pipeline or new_question.new_question_pipeline
     app.state.transcribe = transcribe or attachments.transcribe_image
+    app.state.describe_check = describe_check or description_keeper.ask_model
     app.state.bank_root = bank_root or (lambda name: resolve_bank(name).path)
     app.state.conversations = ConversationStore(conversations_dir or DEFAULT_CONVERSATIONS_DIR)
     app.state.has_ai_key = has_ai_key or agent_settings.has_any_key
@@ -1529,6 +1536,8 @@ def create_app(
                                      "added. Open the draft from the question's page to see it, then add it from there.")
         edit = ((editor["base_fields_text"], built[1]) if built
                 else (fields_text_from_xml(target.current_xml), editor["base_fields_text"]) if restoring else None)
+        # Changed by hand: once it is in, the page asks whether its description wants a small change.
+        checks = description_checks(record.get("bank_name"), [path], target.branch_name, by_hand=edit is not None)
         try:
             add_to_bank(sitting.run, record, target, from_record, path, xml, edit=edit, log=False)
         except MergeFailed as exc:
@@ -1539,7 +1548,7 @@ def create_app(
         except SaveError as exc:
             raise HTTPException(422, str(exc)) from exc
         _browser(request, allowed.workspace).forget()
-        return {"added": True, "seq": _last_record_seq(sitting.run, "added_to_bank")}
+        return {"added": True, "seq": _last_record_seq(sitting.run, "added_to_bank"), **checks}
 
     @app.post("/api/sittings/{sitting_id}/edits/export")
     def export(sitting_id: str, body: EditBody, request: Request,
@@ -1828,6 +1837,7 @@ def create_app(
     # --- a question's plan, edited by hand (webapp/server/plan_routes.py) ---
 
     app.include_router(plan_routes(guard, _browser))
+    app.include_router(description_routes(guard))  # after a hand edit is added: its description, checked
     app.include_router(bank_admin_routes(guard, _browser))  # moving and deleting questions by hand
 
     # --- requests and drafts: the bank's GitHub issues and pull requests (webapp/server/requests_routes.py) ---

@@ -55,6 +55,8 @@ An older version opened here says "Not the current version: Add to bank puts it 
 
 After **Add to bank**, a Next bar says "Done. In your bank as version 4." with **Download for Moodle**, **Open it in your bank**, **Write another** and a way back to where you came from. In a bank linked to Moodle it adds that Moodle gets the question the next time the bank is synced.
 
+Changed by hand and it has a description? Under the Next bar, one small AI call checks whether the description (its [plan](../glossary.md#plan), once it is in the bank) still fits your changes ("Checking whether its description still fits your changes…"). If a few words should change, it shows them, now and after, with **Apply** and **Leave it**. Nothing changes unless you press **Apply**, which is one change to your bank, made as you. Otherwise it says "Its description still fits your changes." With no AI key set up, it says the description wasn't checked. It runs only here, when the question goes in, never on **Save draft**.
+
 ## Next
 
 - [Get questions into Moodle](../tasks/get-into-moodle.md), from **Download for Moodle**.

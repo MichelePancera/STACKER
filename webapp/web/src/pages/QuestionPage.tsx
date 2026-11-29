@@ -32,7 +32,7 @@
 import { ReviewBadge } from "../components/ReviewBadge";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import { api, ApiError, type Prepared, type Version } from "../api";
+import { api, ApiError, type DescriptionCheckAsk, type Prepared, type Version } from "../api";
 import { categoryOf, draftHref, editHref, fallbackTitle, planHref, versionWords, questionHref, recallVersions, rememberVersions,
   shortDate, useBankQuestions, useBanks } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
@@ -47,6 +47,7 @@ import { putFirst } from "../preview/readyQueue";
 import { PreviewPlace } from "../preview/previewPlace";
 import { hrefFor, pageById, type RoadMade, nameThisAddress } from "../shell/pages";
 import { AddToBank } from "../work/AddToBank";
+import { DescriptionCheck, descriptionChecksOf } from "../work/DescriptionCheck";
 import { useCarryOnWithAI } from "../work/carryOn";
 import { QuestionWork } from "../work/QuestionWork";
 import { holdsOf } from "../work/waiting";
@@ -133,6 +134,9 @@ export function QuestionPage() {
   // Its draft went into the bank from here: a Next bar until the person goes elsewhere.
   const [addedFor, setAddedFor] = useState("");
   const added = addedFor === `${bank}|${path}` && view === "bank";
+  // Changed by hand, its description is checked once it is in (work/DescriptionCheck.tsx); Apply reads it again.
+  const [descriptionChecks, setDescriptionChecks] = useState<DescriptionCheckAsk[]>([]);
+  const [descriptionRound, setDescriptionRound] = useState(0);
 
   // The road (D1, decided 2026-10-07): how a question already in the bank was made isn't
   // recorded, so its road starts at In your bank; it ends where the bank is used. A bank
@@ -192,7 +196,8 @@ export function QuestionPage() {
         add_to_bank: <AddToBank target={{ kind: "draft", bank, branch: draftBranch }} titles={[title]} announce={false}
           closes={draftItem?.requests.filter((r) => r.closes).map((r) => r.number) ?? []}
           others={draftItem ? draftItem.working.filter((login) => login !== me).map((login) => personName(login, me)) : []}
-          onDone={() => {
+          onDone={(result) => {
+            setDescriptionChecks(descriptionChecksOf(result).filter((c) => c.path === path));
             setAddedFor(`${bank}|${path}`);
             setVersionsRound((r) => r + 1);
             navigate(questionHref(bank, path), { replace: true });
@@ -249,6 +254,7 @@ export function QuestionPage() {
               </div>
             </div>
             {steps}
+            {added ? <DescriptionCheck bank={bank} checks={descriptionChecks} onApplied={() => setDescriptionRound((r) => r + 1)} /> : null}
             {draftRoad ? (
               <div className="road-row"><Road current={draftRoad.current} made={draftRoad.made} end={end} /></div>
             ) : end && (view === "bank" || view === "old") ? (
@@ -275,7 +281,7 @@ export function QuestionPage() {
           {(view === "draft" || view === "plan_only") && draftBranch
             ? <PlanCard bank={bank} path={path} branch={draftBranch} open={view === "plan_only"} saves={0} /> : null}
           {/* The bank's version (2026-11-29): what the question is, folded under its first line, above the preview. */}
-          {view === "bank" ? <PlanCard bank={bank} path={path} branch={null} open={false} saves={0} description /> : null}
+          {view === "bank" ? <PlanCard key={descriptionRound} bank={bank} path={path} branch={null} open={false} saves={0} description /> : null}
 
           {versionsError ? (
             <ErrorCard

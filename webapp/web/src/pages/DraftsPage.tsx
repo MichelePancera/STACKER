@@ -26,7 +26,7 @@
  */
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { ApiError, workApi, type BatchBrief, type DraftItem } from "../api";
+import { ApiError, workApi, type BatchBrief, type DescriptionCheckAsk, type DraftItem } from "../api";
 import { draftHref, plural, useBankQuestions } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
 import { verbLabel } from "../components/nextActions";
@@ -35,6 +35,7 @@ import { MoodleDownload } from "../moodle/MoodleDownload";
 import { useChat, useScreen } from "../chat/useChat";
 import { hrefFor } from "../shell/pages";
 import { AddToBank } from "../work/AddToBank";
+import { DescriptionCheck, descriptionChecksOf } from "../work/DescriptionCheck";
 import { useCarryOnWithAI } from "../work/carryOn";
 import { OnGitHub, WorkFlag } from "../work/parts";
 import { batchOfDraft, draftConfirm, GOING, TodoHead, useBankBatches } from "../work/todo";
@@ -46,7 +47,7 @@ import { APP_NAME } from "../shell/appName";
 const ENDED = new Set(["finished", "stopped", "crashed"]);
 
 /* What was just added from this page, for its Next bar. */
-type Added = { kind: "questions"; paths: string[]; titles: string[] } | { kind: "quiz"; name: string; stem: string };
+type Added = { kind: "questions"; paths: string[]; titles: string[]; checks?: DescriptionCheckAsk[] } | { kind: "quiz"; name: string; stem: string };
 
 export function DraftsPage() {
   const bank = useParams().bank ?? "";
@@ -245,7 +246,8 @@ function DraftSteps({ bank, draft, me, titleOf, waitsAbove, onAdded }: {
       <>
         {seeIt}
         <AddToBank target={{ kind: "draft", bank, branch: draft.branch }} titles={titles} {...confirm}
-          kind="secondary" size="sm" announce={false} onDone={() => onAdded({ kind: "questions", paths: draft.questions, titles })} />
+          kind="secondary" size="sm" announce={false}
+          onDone={(result) => onAdded({ kind: "questions", paths: draft.questions, titles, checks: descriptionChecksOf(result) })} />
       </>
     );
   }
@@ -277,8 +279,12 @@ function AddedBar({ bank, added }: { bank: string; added: Added }) {
   }
   const what = added.titles.length === 1 ? `“${added.titles[0]}” is` : `${added.titles.length} questions are`;
   return (
-    <NextSteps page="drafts" state="added" vars={{ what }} params={{ bank, path: added.paths[0] }}
-      on={{ download_for_moodle: <MoodleDownload target={{ kind: "questions", bank, paths: added.paths }} /> }} />
+    <>
+      <NextSteps page="drafts" state="added" vars={{ what }} params={{ bank, path: added.paths[0] }}
+        on={{ download_for_moodle: <MoodleDownload target={{ kind: "questions", bank, paths: added.paths }} /> }} />
+      {/* Changed by hand: each one's description, checked once it is in (work/DescriptionCheck.tsx). */}
+      <DescriptionCheck bank={bank} checks={added.checks ?? []} />
+    </>
   );
 }
 

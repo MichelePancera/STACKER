@@ -32,7 +32,7 @@
 import { PREVIEW_WIDTH, ResizeHandle } from "../components/ResizeHandle";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import { api, ApiError, type CheckResult, type Fields, type Prepared, type SaveChoice, type SaveOption, type Section, type Version } from "../api";
+import { api, ApiError, type CheckResult, type Fields, type Prepared, type SaveChoice, type SaveOption, type Section, type Version, type DescriptionCheckAsk } from "../api";
 import { categoryOf, editHref, fallbackTitle, versionWords, forgetBankListing, questionHref, useBankQuestions, useBanks } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
 import { verbLabel } from "../components/nextActions";
@@ -55,6 +55,7 @@ import { PREVIEW_ID, setPreviewHidden, usePreviewPlace } from "../preview/previe
 import { useSitting } from "../sitting";
 import { useScreen } from "../chat/useChat";
 import { AddToBank, offersAnyway } from "../work/AddToBank";
+import { DescriptionCheck, descriptionChecksOf } from "../work/DescriptionCheck";
 import { draftConfirm, findDraft } from "../work/todo";
 import { addWaits, saveWaits, sendWaits, SENT_TO_PLANNER, useDraftAtWork } from "../work/draftAtWork";
 import { personName, useDrafts } from "../work/workData";
@@ -141,6 +142,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const saveWait = saveWaits(atWork);
   const arrived = (location.state as Arrived | null)?.added;
   const [justAdded, setJustAdded] = useState(typeof arrived === "number");
+  // Changed by hand, its description is checked once it is in (work/DescriptionCheck.tsx), under the Next bar.
+  const [descriptionChecks, setDescriptionChecks] = useState<DescriptionCheckAsk[]>([]);
   const [addedNumber, setAddedNumber] = useState(arrived ?? 0);
   // Which sections are unfolded: the question text always; on a blank form also Question
   // variables (where ta1 goes), the first input and the first tree, so its model answer and
@@ -165,6 +168,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
     const added = (location.state as Arrived | null)?.added;
     setJustAdded(typeof added === "number");
     setAddedNumber(added ?? 0);
+    setDescriptionChecks([]);  // they were about the question added before
     if (blank) {
       api.blank(sitting.id, bank, search.get("cat") ?? "", search.get("name") ?? "", search.get("draft") ?? "")
         .then((r) => { setBlankPath(r.relative_path); return load(r.seq); })
@@ -474,7 +478,11 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             titles={[title]} disabled={addReason} announce={false}
             closes={confirm.closes} others={confirm.others.map((login) => personName(login, drafts.data?.me ?? ""))}
             warning={undefinedNames.length ? <p>{`${undefinedNames[0]} isn't defined in Question variables, so students' answers would be compared with the bare name ${undefinedNames[0]}.`}</p> : undefined}
-            onDone={(result) => { if (result.kind === "edit") afterAdded(result.seq, sentForAdd.current); }}
+            onDone={(result) => {
+              if (result.kind !== "edit") return;
+              setDescriptionChecks(descriptionChecksOf(result));
+              afterAdded(result.seq, sentForAdd.current);
+            }}
             onRefused={addRefused} />
         ),
         send_to_planner: (
@@ -562,6 +570,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
         </div>
         {showRoad ? <div className="road-row"><Road current={roadAt} made="hand" end={end} /></div> : null}
         {ended ? steps : null}
+        {ended ? <DescriptionCheck bank={bank} checks={descriptionChecks} /> : null}
         {failure ? (
           <ErrorCard title={`We couldn't ${failure.what}.`}
             safe={refusalLine(failure.error.detail, "Your edits are still here; nothing was lost.")}

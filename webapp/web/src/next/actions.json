@@ -27,6 +27,8 @@
 
     "add_to_bank": { "label": "Add to bank", "icon": "check" },
     "mark_reviewed": { "label": "Mark as reviewed", "icon": "check" },
+    "apply_description": { "label": "Apply", "icon": "check" },
+    "leave_it": { "label": "Leave it" },
     "keep_as_draft": { "label": "Keep as a draft" },
     "ask_for_changes": { "label": "Ask for changes" },
     "send_to_planner": { "label": "Send to the Planner", "icon": "chat" },
