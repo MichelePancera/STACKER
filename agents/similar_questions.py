@@ -22,6 +22,8 @@ carries on. (Until 2026-11-26 it said only "not built", and nobody saw the libra
 """
 
 import re
+import threading
+import time
 from typing import Callable, Optional
 
 from agents.search_choices import record
@@ -153,6 +155,10 @@ ONLY_OWN_BANKS = "Only the person's own banks were searched. {why} Tell the pers
 
 # The library's index, kept while the library is the same (plan_library.library_signature()).
 _index_cache = {}
+_build_lock = threading.Lock()   # one build at a time: a search arriving mid-build waits for that one
+# How often the server's watcher looks for a changed library (watch_in_background()). Within twice that, a
+# search trusts the index the watcher last checked and waits for nothing.
+WATCH_SECONDS = 60
 
 # What the plan says the question tests and how it is cut: its GOAL and STRUCTURE. The whole plan searched
 # worse: every plan our Planner writes has the same headers and much the same words about feedback and
@@ -171,15 +177,62 @@ def default_index():
     """
     The plan library's index; None where there is nothing to search. Made again only when the library
     changed (the open bank pulled, a bank committed to), so a server running for days still finds a
-    question added to a bank this morning.
+    question added to a bank this morning. Where the server's watcher keeps it (watch_in_background()), a
+    search takes the index as it is, without the check (0.4 to 0.7 s, a git call per bank) or the build
+    (about 3 s, 7 s on a cold disk, for 3,375 plans; 2026-11-29); otherwise it checks, and builds if needed.
     """
-    from agents.plan_library import library_signature, load_library
-    signature = library_signature()
-    if _index_cache.get("signature") != signature:
-        from agents.plan_search import PlanIndex
-        library = load_library()
-        _index_cache.update(signature=signature, index=PlanIndex(library) if library else None)
-    return _index_cache["index"]
+    trusted = _index_cache.get("trust", 0)
+    if "signature" in _index_cache and time.monotonic() - _index_cache.get("checked", 0) < trusted:
+        return _index_cache["index"]
+    return _refresh_index()
+
+
+def _refresh_index():
+    """Check the library and build its index again if it changed. The new index replaces the old in one
+    step, so a search during the build reads the old one."""
+    with _build_lock:
+        from agents.plan_library import library_signature, load_library
+        signature = library_signature()
+        if _index_cache.get("signature") != signature:
+            from agents.plan_search import PlanIndex
+            library = load_library()
+            _index_cache.update(signature=signature, index=PlanIndex(library) if library else None)
+        _index_cache["checked"] = time.monotonic()
+        return _index_cache["index"]
+
+
+def watch_once(every: float = WATCH_SECONDS) -> None:
+    """One look of the watcher: the index checked and built if needed, then trusted for twice `every`."""
+    try:
+        _refresh_index()
+    except Exception:   # noqa: BLE001 -- a bank mid-pull: the search checks for itself until the next look
+        return
+    _index_cache["trust"] = 2 * every
+
+
+def _watch(every: float) -> None:
+    while True:
+        watch_once(every)
+        time.sleep(every)
+
+
+def _start_watch(work: Callable) -> None:
+    """The watcher's thread (tests/conftest.py starts none)."""
+    threading.Thread(target=work, name="plan-index", daemon=True).start()
+
+
+_watching = []
+
+
+def watch_in_background(every: float = WATCH_SECONDS) -> None:
+    """
+    Build the plan index as the server starts, and keep it up to date from then on, in the background, so
+    no search waits for it (Michele, 2026-11-29: "no 7 sec wait"). Once per process.
+    """
+    if _watching:
+        return
+    _watching.append(every)
+    _start_watch(lambda: _watch(every))
 
 
 def open_bank_problem() -> str:

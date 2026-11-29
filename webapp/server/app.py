@@ -1857,6 +1857,10 @@ def create_app(
     # And the community banks beside it (agents/community_banks.py), the same way.
     from agents import community_banks
     community_banks.refresh_in_background()
+    # And the plans they hold, indexed in the background now and kept up to date, so the first search
+    # doesn't wait seconds for the index (agents/similar_questions.py).
+    from agents import similar_questions
+    similar_questions.watch_in_background()
 
     return app
 

@@ -246,3 +246,23 @@ def test_the_index_kept_between_searches_follows_the_library(tmp_path, monkeypat
     assert isinstance(first, PlanIndex) and default_index() is first, "the same library: the same index"
     _bank(tmp_path)
     assert default_index() is not first, "a bank added: searched again from a new index"
+
+
+def test_the_server_s_watcher_builds_the_index_so_a_search_waits_for_nothing(tmp_path, monkeypatch):
+    """2026-11-29: the index built in the background as the server starts; a search then skips the check."""
+    from agents import plan_library, similar_questions
+    _open_bank(tmp_path, monkeypatch, entries=[_library_entry()])
+    started = []
+    monkeypatch.setattr(similar_questions, "_start_watch", started.append)
+    similar_questions.watch_in_background()
+    similar_questions.watch_in_background()
+    assert len(started) == 1, "one watcher a process"
+    similar_questions.watch_once()
+    built = similar_questions._index_cache["index"]
+    assert isinstance(built, PlanIndex)
+    checks = []
+    real = plan_library.library_signature
+    monkeypatch.setattr(plan_library, "library_signature", lambda: checks.append(1) or real())
+    assert default_index() is built and checks == [], "trusted: no check, no build"
+    similar_questions._index_cache["checked"] -= 3 * similar_questions.WATCH_SECONDS
+    assert default_index() is built and checks == [1], "a watcher gone quiet: the search checks for itself"

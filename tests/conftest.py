@@ -124,6 +124,8 @@ def no_real_open_bank(monkeypatch, tmp_path):
     monkeypatch.setattr(open_bank, "_not_before", {})
     monkeypatch.setenv("PRIVATE_PLAN_INDEX", str(tmp_path / "private_index.json"))
     monkeypatch.setattr(similar_questions, "_index_cache", {})
+    monkeypatch.setattr(similar_questions, "_start_watch", lambda work: None)   # no watcher thread
+    monkeypatch.setattr(similar_questions, "_watching", [])
 
 
 @pytest.fixture(autouse=True)
