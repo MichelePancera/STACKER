@@ -486,6 +486,14 @@ def _migrate_flat_question_to_folder(
         new_mark_full = os.path.join(root, *mark_path(new_relative_path).split("/"))
         os.makedirs(os.path.dirname(_long_path(new_mark_full)), exist_ok=True)
         _run(["git", "mv", mark_path(relative_path), mark_path(new_relative_path)], cwd=root)
+    # So does its Community mark (sharing/<path>.json, agents/question_sharing.py): left behind, the question
+    # would read as private and a later question at the old path would read as shared.
+    from agents.question_sharing import mark_path as sharing_mark_path
+    old_shared = os.path.join(root, *sharing_mark_path(relative_path).split("/"))
+    if moved_any and os.path.isfile(_long_path(old_shared)):
+        new_shared = os.path.join(root, *sharing_mark_path(new_relative_path).split("/"))
+        os.makedirs(os.path.dirname(_long_path(new_shared)), exist_ok=True)
+        _run(["git", "mv", sharing_mark_path(relative_path), sharing_mark_path(new_relative_path)], cwd=root)
 
     if moved_any:
         _run(["git", "commit", "-m", f"Migrate '{relative_path}' to folder-per-question layout"], cwd=root)

@@ -170,7 +170,8 @@ export function SharingToggle({ bank, path }: { bank: string; path: string }) {
       <span className={now === "community" ? "badge badge--accent" : "badge"} title={SHARING_HINT[now]}>{SHARING_LABEL[now]}</span>
       {now === "community" ? (
         <span className="muted">{waiting ? waiting.words
-          : "Its copy for the open bank waits on the computer of whoever made it a community question."}</span>
+          : "Its copy for the open bank waits on the computer of whoever made it a community question."}
+          {waiting && !waiting.has_description ? " It has no description in your bank, so it goes without one." : ""}</span>
       ) : null}
       <Button size="sm" kind="quiet" icon={next === "community" ? "upload" : "user"} onClick={() => { setProblem(""); setAsking(true); }}>
         {next === "community" ? "Make it a community question" : "Make it private"}</Button>
@@ -187,7 +188,8 @@ export function SharingToggle({ bank, path }: { bank: string; path: string }) {
               <>
                 <p>Its question and its description go to the open bank, STACKER's shared bank of questions, where
                   everyone's search can find it and start from it. Your bank keeps it as it is.</p>
-                <p className="muted small">The choice is saved in your bank, as you, so the people who work on it see it.
+                <p className="muted small">If it has no description in your bank, it goes without one.
+                  The choice is saved in your bank, as you, so the people who work on it see it.
                   STACKER can't send questions to the open bank yet: it waits on this computer, ready.</p>
               </>
             ) : (

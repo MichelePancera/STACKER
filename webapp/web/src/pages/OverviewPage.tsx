@@ -318,7 +318,7 @@ const PLACEMENTS: { value: FeedbackPlacement; label: string; hint: string }[] = 
 /* What Add to bank does about the open bank (work/sharing.tsx; DRAFT wording for Michele). */
 const SHARING_DEFAULTS: { value: SharingDefault; label: string; hint: string }[] = [
   { value: "ask", label: "Ask each time", hint: "Add to bank asks whether it is a community or a private question, with Private picked." },
-  { value: "private", label: "Always private", hint: "Every question added stays in this bank only, without asking." },
+  { value: "private", label: "Always private", hint: "Every question added stays in this bank only, without asking; one already shared stays shared." },
   { value: "community", label: "Always community", hint: "Every question added goes to the open bank too, with its description, without asking." },
 ];
 
