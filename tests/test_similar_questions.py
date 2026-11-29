@@ -160,19 +160,15 @@ def test_the_choices_log_says_how_often_a_found_plan_was_taken_and_which_request
     assert search_choices.read()[-1]["ids"] == ["x"]
 
 
-def test_a_described_question_is_found_by_its_description_s_first_section():
-    """A full description's GOAL and DESCRIPTION are what the search reads (2026-11-28), not its other sections or
-    the words; a plan with no such description is found as before."""
+def test_a_described_question_is_found_by_its_description_and_its_words():
+    """A full description's start (GOAL, DESCRIPTION) is read with the plan's words, not in their place: on the 30
+    requests of 2026-11-28 the description alone found fewer of the asked questions (15 of 30 against 20)."""
     from dataclasses import replace
-    from agents.plan_search import first_section, search_text
+    from agents.plan_search import search_text
     described = replace(LIBRARY["library:Algebra/quadratic"], plan=(
         "GOAL: Solve a monic quadratic by factoring.\nDESCRIPTION: The student sees x^2 - 5x + 6 = 0 and enters both "
-        "roots as a set.\nSTRUCTURE: Single part.\nRANDOMIZATION: two distinct integer roots, eigenvalue-free."))
-    assert first_section(described.plan) == ("Solve a monic quadratic by factoring. The student sees x^2 - 5x + 6 = 0 "
-                                             "and enters both roots as a set.")
-    assert search_text(described) == first_section(described.plan), "only the first section, not RANDOMIZATION"
+        "roots as a set.\nSTRUCTURE: Single part."))
+    text = search_text(described)
+    assert "enters both roots as a set" in text and "quadratic roots" in text, "the description and the words"
     index = PlanIndex({**LIBRARY, described.id: described})
     assert index.propose("roots as a set monic", k=1)[0][0].id == described.id
-    assert index.propose("eigenvalue", k=3) == [], "a word only in a later section finds nothing"
-    plain = LIBRARY["library:Calculus/power"]
-    assert first_section(plain.plan) == "" and "derivative power rule" in search_text(plain)

@@ -16,7 +16,6 @@ nearest plans' rows. From STACK's library only the plan in our words is used, ne
 text (issue #52); each idea taken keeps its source and licence in the plan's SOURCE.
 """
 
-import re
 from typing import Callable, Optional
 
 from agents.examples_catalog import Example
@@ -30,30 +29,14 @@ SHAPE_WEIGHT = 0.5
 PLAN_CODE_WEIGHT = 0.3
 
 
-_DESCRIPTION_HEAD = re.compile(r"^GOAL:(.*?)^DESCRIPTION:(.*?)(?=^[A-Z][A-Z /()]+:|\Z)", re.M | re.S)
-
-
-def first_section(plan: str) -> str:
-    """
-    A full description's first section, its GOAL and its DESCRIPTION (what a student sees and does), on one line;
-    "" when the plan is not such a description (a plan code wrote from rows, or none).
-    """
-    found = _DESCRIPTION_HEAD.search(plan or "")
-    if not found:
-        return ""
-    return " ".join(" ".join(part.split()) for part in found.groups() if part.strip())
-
-
 def search_text(entry: PlanEntry) -> str:
     """
-    The words a plan is found by. A question with a full description (the one our pipeline writes at approval, or
-    tools/describe_by_hand.py for a bank's) is found by its first section, GOAL and DESCRIPTION, as the person and
-    the Planner read it (Michele, 2026-11-28: "We should base our search on the descriptions. Maybe a first look just
-    on the first section of the description"). Any other plan: its own words, its search words, its first words.
+    The words a plan is found by: its own words, its search words, its first words, and the start of its plan, which
+    for a described question is its description's GOAL and DESCRIPTION. Measured 2026-11-28 on the 30 requests
+    (tools/search_bench.py): this found the asked question in the first 6 for 20, the description's first section
+    alone for 15, the whole description for 15, both together for 19; so the description is read with the words,
+    not in their place.
     """
-    head = first_section(entry.plan)
-    if head:
-        return head
     form = entry.form()
     words = [form.get(key) for key in ("GOAL", "ASKS", "COURSE", "KEYWORDS")]
     words += [part.ask for part in form.parts]
