@@ -398,3 +398,47 @@ def test_the_conversation_takes_the_plan_page_as_a_screen(standin):
     response = standin.client.put(f"/api/conversations/{conversation_id}/screen",
                                   json={"page": "plan", "bank_name": NATIVE, "relative_path": DERIVATIVE, "title": "D"})
     assert response.status_code == 200 and response.json()["sees"] == "D, its plan"
+
+
+def test_with_no_description_in_the_bank_the_one_this_computer_holds_is_shown_and_saved_as_a_draft(standin, monkeypatch):
+    """2026-11-29: the descriptions written for the person's own questions (tools/own_banks_by_hand.py) are kept on
+    this computer; the question page and the plan page show them, saying so, and a save puts one in the bank."""
+    from webapp.server import plan_routes
+    asked = []
+    monkeypatch.setattr(plan_routes, "description_here",
+                        lambda bank, path: asked.append((bank, path)) or ("GOAL: Expand a square.\nDESCRIPTION: The student expands.",
+                                                                          "Written from the question by Claude Opus on 2026-11-29, on this computer only."))
+    view = _get(standin.client, NATIVE, EXPAND)
+    assert view["plan"].startswith("GOAL: Expand a square.") and view["here"].startswith("Written from the question")
+    assert view["base"] == plan_token(""), "the file's own token: the bank has no description yet"
+    assert asked == [(NATIVE, EXPAND)]
+    saved = _put(standin.client, NATIVE, EXPAND, None, view["base"], view["sections"])
+    assert saved.status_code == 200, saved.text and saved.json()["branch"]
+    # A description in the bank's file wins, and says nothing about this computer.
+    asked.clear()
+    assert _get(standin.client, NATIVE, DERIVATIVE)["here"] == "" and asked == []
+
+
+def test_the_question_page_asks_for_the_bank_s_description_even_with_a_draft_open(standin):
+    client = standin.client
+    view = _get(client, NATIVE, DERIVATIVE)
+    branch = _put(client, NATIVE, DERIVATIVE, None, view["base"],
+                  _edited(view, "What changes", lambda b: b.replace("2 to 5", "2 to 9"))).json()["branch"]
+    assert "2 to 9" in _get(client, NATIVE, DERIVATIVE)["plan"], "the plan page opens the one draft"
+    bank = client.get(f"/api/banks/{NATIVE}/plan", params={"path": DERIVATIVE, "of_bank": "true"}).json()
+    assert bank["branch"] is None and "2 to 5" in bank["plan"] and bank["drafts"] == [branch]
+
+
+def test_a_question_s_page_path_finds_its_description_kept_here(monkeypatch):
+    from agents import plan_library
+    from agents.plan_library import PlanEntry
+    entry = PlanEntry(id="bank:My bank/algebra/expand_a_square", title="Expand", kind="bank",
+                      plan="GOAL: Expand a square.")
+    monkeypatch.setattr(plan_library, "private_library", lambda: {entry.id: entry})
+    monkeypatch.setattr(plan_library, "read_private_written", lambda: {entry.id: {
+        "description": "GOAL: Expand a square.", "by": "Claude Opus", "date": "2026-11-29"}})
+    text, here = plan_library.description_here("My bank", "algebra/expand_a_square/expand_a_square.xml")
+    assert text == "GOAL: Expand a square." and here == "Written from the question by Claude Opus on 2026-11-29, on this computer only."
+    monkeypatch.setattr(plan_library, "read_private_written", lambda: {})
+    assert plan_library.description_here("My bank", "algebra/expand_a_square/expand_a_square.xml")[1].startswith("The plan agreed")
+    assert plan_library.description_here("My bank", "other/q/q.xml") == ("", "")

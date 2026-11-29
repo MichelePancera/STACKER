@@ -23,6 +23,7 @@ mistake means): write_words() below, one small call per entry, checked by code (
 right keys, no run of the question's own words copied).
 """
 
+import hashlib
 import json
 import os
 import re
@@ -327,16 +328,51 @@ def bank_stamps(banks: list) -> dict:
     return {b.name: {"path": b.path, "head": bank_head(b.path)} for b in banks}
 
 
+def private_written_path() -> str:
+    """
+    What was written for the person's own questions, beside the private index and as private (gitignored):
+    id -> {"rows": the plan reader's words, "description": the full description, "question_hash", the score...}
+    (tools/own_banks_by_hand.py, 2026-11-29). A file of its own, so a rebuild of the index can't lose it, as
+    150 questions' words were lost between 2026-11-26 and 11-28.
+    """
+    return os.path.join(os.path.dirname(os.path.abspath(private_index_path())), "private_written.json")
+
+
+def read_private_written() -> dict:
+    try:
+        with open(private_written_path(), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_private_written(written: dict) -> None:
+    _write_json(private_written_path(), written)
+
+
+def question_hash(entry: PlanEntry) -> str:
+    """The question as code read it, in short: a description is kept for the question it was written from."""
+    return hashlib.sha1((entry.question or "").encode("utf-8")).hexdigest()
+
+
 def private_entries(banks: list, *earlier: dict) -> tuple:
     """
-    (entries, paths that couldn't be read) of `banks`, read by code, each with the plan reader's words of an
-    earlier build when one of `earlier` (id -> PlanEntry, the first that has words wins) has them.
+    (entries, paths that couldn't be read) of `banks`, read by code, each with the words written for it
+    (private_written.json) or, failing that, of an earlier build when one of `earlier` (id -> PlanEntry, the
+    first that has words wins) has them; and, when its log holds no agreed plan, the description written for
+    it, as its plan, while the question is the one it was written from.
     """
     entries, unreadable = bank_entries(banks)
+    written = read_private_written()
     for i, entry in enumerate(entries):
+        kept = written.get(entry.id) or {}
         before = next((old[entry.id] for old in earlier if entry.id in old and old[entry.id].words), None)
-        if before is not None:
+        if kept.get("rows"):
+            entries[i].rows, entries[i].words = carry_words(entry.rows, kept["rows"]), True
+        elif before is not None:
             entries[i].rows, entries[i].words = carry_words(entry.rows, before.rows), True
+        if not entry.plan.strip() and kept.get("description") and kept.get("question_hash") == question_hash(entry):
+            entries[i].plan = kept["description"]
     return entries, unreadable
 
 
@@ -345,11 +381,11 @@ def save_private_index(entries: list, stamps: dict, path: Optional[str] = None) 
                 {"built_from": stamps, "entries": [_saved(e) for e in entries if e.kind == "bank"]})
 
 
-def private_library() -> dict:
+def private_library(rebuild: bool = False) -> dict:
     """
     id -> PlanEntry of the person's own banks, from the private index; built first when it is missing or a
-    bank changed since. Never fails the Planner: a bank that can't be read, or a file that can't be written,
-    leaves what could be read.
+    bank changed since, or when `rebuild` (new words or descriptions written for them). Never fails the
+    Planner: a bank that can't be read, or a file that can't be written, leaves what could be read.
     """
     path = private_index_path()
     banks = private_banks()
@@ -358,12 +394,12 @@ def private_library() -> dict:
         entries, built_from = _read_index(path)
     except (OSError, ValueError):
         entries, built_from = {}, None
-    if built_from == stamps:
+    if built_from == stamps and not rebuild:
         return entries
     with _private_lock:
         try:   # another thread may have built it while this one waited
             again, built_from = _read_index(path)
-            if built_from == stamps:
+            if built_from == stamps and not rebuild:
                 return again
         except (OSError, ValueError):
             pass
@@ -396,7 +432,9 @@ def library_signature() -> tuple:
             return 0.0
 
     community = tuple((path, modified(path)) for path in index_paths())
-    return index, modified(index), json.dumps(bank_stamps(private_banks()), sort_keys=True), community
+    # What was written for the person's own questions (tools/own_banks_by_hand.py) changes the library too.
+    return (index, modified(index), json.dumps(bank_stamps(private_banks()), sort_keys=True), community,
+            modified(private_written_path()))
 
 
 # --- The plan reader's words ------------------------------------------------------------------------
@@ -586,3 +624,23 @@ def entries_for(library: dict, kinds: tuple = ("library", "open", "bank")) -> It
     for entry in library.values():
         if entry.kind in kinds:
             yield entry
+
+
+def description_here(bank_name: str, path: str) -> tuple:
+    """
+    (text, where it is from) of the description this computer holds for one of the person's own questions, for
+    its page when the bank's description file has none (2026-11-29): the one written from the question
+    (tools/own_banks_by_hand.py) or the plan agreed in its log. ("", "") when there is none.
+    """
+    folder = path[:-len(".xml")] if path.endswith(".xml") else path   # the app's path names the file:
+    head, _sep, leaf = folder.rpartition("/")                          # a/b/c/c.xml is the question a/b/c
+    if head and head.rsplit("/", 1)[-1] == leaf:
+        folder = head
+    entry = private_library().get(f"bank:{bank_name}/{folder}")
+    if entry is None or not entry.plan.strip():
+        return "", ""
+    kept = read_private_written().get(entry.id) or {}
+    if kept.get("description") and entry.plan.strip() == kept["description"].strip():
+        when = f" on {kept['date']}" if kept.get("date") else ""
+        return entry.plan.strip(), f"Written from the question by {kept.get('by') or 'an AI'}{when}, on this computer only."
+    return entry.plan.strip(), "The plan agreed when it was made, from its history, on this computer only."

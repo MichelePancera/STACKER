@@ -274,6 +274,8 @@ export function QuestionPage() {
           {/* Where a draft stands (2026-10-23): its plan above its preview, folded; open when the plan is all there is. */}
           {(view === "draft" || view === "plan_only") && draftBranch
             ? <PlanCard bank={bank} path={path} branch={draftBranch} open={view === "plan_only"} saves={0} /> : null}
+          {/* The bank's version (2026-11-29): what the question is, folded under its first line, above the preview. */}
+          {view === "bank" ? <PlanCard bank={bank} path={path} branch={null} open={false} saves={0} description /> : null}
 
           {versionsError ? (
             <ErrorCard

@@ -350,27 +350,35 @@ function useCursorInTheChatWhenAsked(now: string | null) {
  * only after the first save (Change with the AI: its fresh draft is listed as open only once
  * something is saved on it, and asking before answers 404, an error in the browser's console).
  */
-export function PlanCard({ bank, path, branch, open, saves, next, untilSaved }: {
-  bank: string; path: string; branch: string; open: boolean; saves: number; next?: ReactNode; untilSaved?: boolean;
+export function PlanCard({ bank, path, branch, open, saves, next, untilSaved, description }: {
+  bank: string; path: string; branch: string | null; open: boolean; saves: number; next?: ReactNode; untilSaved?: boolean;
+  /* The question page's bank version (2026-11-29): its description, from the bank or, when the bank has none, the
+     one this computer holds (saying so), folded under its first line. Edit opens the plan page, whose Save puts
+     it into a draft. */
+  description?: boolean;
 }) {
   const [plan, setPlan] = useState<PlanView | null>(null);
   const wait = !!untilSaved && saves === 0;
   useEffect(() => {
     if (wait) return;
     let live = true;
-    planApi.get(bank, path, branch).then((v) => live && setPlan(v), () => undefined);
+    planApi.get(bank, path, branch, !!description).then((v) => live && setPlan(v), () => undefined);
     return () => { live = false; };
-  }, [bank, path, branch, saves, wait]);
+  }, [bank, path, branch, saves, wait, description]);
   const shown = (plan?.sections ?? []).filter((s) => s.body.trim() && s.body.trim().toLowerCase() !== "(none)");
   if (!shown.length && !next) return null;
   const count = shown.length;
+  const glance = description ? glanceOf(shown[0]?.body ?? "") : "";
   return (
     <div className="plan-card-wrap">
-    <details className="preview-frame plan-card fold" open={open}>
+    <details className={`preview-frame plan-card fold${description ? " plan-card--described" : ""}`} open={open}>
       <summary>
-        The plan{count ? <span className="plan-card__count">· {count === 1 ? "1 part" : `${count} parts`}</span> : null}
+        {description ? "Description" : "The plan"}
+        {description ? (glance ? <span className="plan-card__count">· {glance}</span> : null)
+          : count ? <span className="plan-card__count">· {count === 1 ? "1 part" : `${count} parts`}</span> : null}
       </summary>
       <div className="preview-frame__body">
+        {plan?.here ? <p className="muted small plan-card__here">{plan.here}</p> : null}
         {shown.map((s, i) => (
           <div key={i} className="plan-card__section">
             <h3 className="eyebrow">{s.label}</h3>
@@ -380,9 +388,15 @@ export function PlanCard({ bank, path, branch, open, saves, next, untilSaved }: 
         {next ? <div className="plan-card__next">{next}</div> : null}
       </div>
     </details>
-    <span className="plan-card__edit"><Button size="sm" kind="quiet" icon="plan" to={planHref(bank, path, branch)}>Edit the plan</Button></span>
+    <span className="plan-card__edit"><Button size="sm" kind="quiet" icon="plan" to={planHref(bank, path, branch)}>{description ? "Edit the description" : "Edit the plan"}</Button></span>
     </div>
   );
+}
+
+/* A description's first line, for its folded row: what the question is, at a glance. */
+function glanceOf(body: string): string {
+  const line = body.split("\n").find((l) => l.trim())?.trim() ?? "";
+  return line.length > 90 ? `${line.slice(0, 88)}…` : line;
 }
 
 /* A question's XML that is on no record of the sitting (a similar question's), prepared for the student preview. */

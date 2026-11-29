@@ -709,11 +709,14 @@ export const api = {
 /* One section of a plan: its heading as written ("GOAL (non-negotiable): "), its plain words, its text. */
 export interface PlanSection { head: string; label: string; body: string }
 /* A plan as the server reads it. `branch` null: main (the question's description). `base`: a token of what was read. */
-export interface PlanView { path: string; branch: string | null; plan: string; sections: PlanSection[]; base: string; drafts?: string[] }
+/* `here`: on the bank's version with no description in the bank, the one this computer holds was sent, and this says
+   where it is from ("Written from the question by Claude Opus on 2026-11-29, on this computer only."); "" otherwise. */
+export interface PlanView { path: string; branch: string | null; plan: string; sections: PlanSection[]; base: string; drafts?: string[]; here?: string }
 
 export const planApi = {
-  get: (bank: string, path: string, branch: string | null) =>
-    call<PlanView>("GET", `/api/banks/${encodeURIComponent(bank)}/plan?path=${encodeURIComponent(path)}${branch ? `&branch=${encodeURIComponent(branch)}` : ""}`),
+  /* `ofBank`: the bank's version (its description), even with a draft open: the question page's card. */
+  get: (bank: string, path: string, branch: string | null, ofBank = false) =>
+    call<PlanView>("GET", `/api/banks/${encodeURIComponent(bank)}/plan?path=${encodeURIComponent(path)}${branch ? `&branch=${encodeURIComponent(branch)}` : ""}${ofBank ? "&of_bank=true" : ""}`),
   /* Commits the plan; 409 with `current` when it changed since `base` (ApiError.data). `planner_sees`: the chat's Planner is on it.
      `message`: set when nothing was committed ("Nothing changed."). */
   save: (bank: string, path: string, branch: string | null, base: string, sections: { head: string; body: string }[], conversationId: string | null) =>

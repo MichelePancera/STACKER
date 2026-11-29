@@ -4,7 +4,7 @@ page: plan
 ---
 # A plan
 
-A [plan](../glossary.md#plan) says in words what a question is for: how it is built, what changes between students, how answers are marked and what students are told. The AI author builds the question from it. Here you read and change it by hand. **Its plan** in a question's **…** menu opens it, and so does **Edit the plan** on a draft's plan card or on [Writing with the AI](conversation.md).
+A [plan](../glossary.md#plan) says in words what a question is for: how it is built, what changes between students, how answers are marked and what students are told. The AI author builds the question from it. Here you read and change it by hand. **Its plan** in a question's **…** menu opens it, and so do **Edit the plan** on a draft's plan card or on [Writing with the AI](conversation.md), and **Edit the description** on [a question's](question.md) description.
 
 ![A plan: its parts as folded sections, each with its first line showing, and Save in the head.](../assets/screens/plan.png)
 
@@ -16,6 +16,7 @@ A [plan](../glossary.md#plan) says in words what a question is for: how it is bu
     - how many parts you changed, with **All back to last save**.
 - **The parts of the plan**, one folded section each, named as the Planner writes them (goal, structure, what varies, how it is marked, feedback, ...). Each shows its first line, and a note such as "negotiable" when the Planner marked one. Each has its own **Undo** and **Back to last save**.
 - **The plan in your bank**, when you open the bank's version: "Saving makes a draft of this question: your bank keeps its version until the draft is added." If the question has several drafts, the page asks you to open the plan of the one you mean, with **Draft 1**, **Draft 2**, ...
+- **A description kept on this computer**, when the bank's version has none of its own: the one written from the question by an AI, or the plan agreed when it was made, with a line saying which and "Save puts it in a draft of this question, to add to your bank." **Save** works even before you change anything.
 - **No plan.** A question written by hand has none: "This question has no plan (written by hand, or before plans)." A plan only matters when the AI works on the question, so nothing is missing.
 
 Nothing runs or is charged on this page. Saving records one change.

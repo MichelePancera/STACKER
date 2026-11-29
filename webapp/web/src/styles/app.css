@@ -193,6 +193,9 @@
 .plan-card__text { margin: 0; white-space: pre-wrap; }
 /* Folded, the card is one of the page's folds (.fold): its title, then what it holds, quieter. */
 .plan-card__count { font-weight: 400; color: var(--muted); }
+/* A question's description (2026-11-29): its first line beside the title, on one line, clear of Edit the description. */
+.plan-card--described > summary { padding-right: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-card__here { margin: 0; }
 
 /* Similar questions found in the banks (chat/SimilarQuestions.tsx): a card each, side by side when they fit,
    the choice at each card's foot, None of these under them; once chosen, one folded line. */

@@ -43,6 +43,7 @@ from pydantic import BaseModel
 
 from agents import question_bank
 from agents.human_edit import SaveTarget, open_session_for_save
+from agents.plan_library import description_here
 from agents.question_banks import resolve_bank
 from agents.question_plan import is_placeholder_plan, plan_from_sections, plan_sections
 from webapp.server.conversations import current_sitting
@@ -136,17 +137,27 @@ def plan_routes(guard: Callable, browser_of: Callable) -> APIRouter:
             raise HTTPException(502, f"Couldn't read the plan: {exc}") from exc
 
     @router.get("/api/banks/{bank_name}/plan")
-    def get_plan(bank_name: str, path: str, request: Request, branch: Optional[str] = None,
+    def get_plan(bank_name: str, path: str, request: Request, branch: Optional[str] = None, of_bank: bool = False,
                  allowed=Depends(guard("bank.read", "bank"))):
-        """The question's plan: on `branch`, or on its one open draft, or on main. `drafts`: its open drafts."""
+        """
+        The question's plan: on `branch`, or on its one open draft, or on main (`of_bank`: main, drafts or
+        not: the question page's description). `drafts`: its open drafts. On main with no description in the
+        file, the one this computer holds, if any (agents/plan_library.py's description_here()), with `here`
+        saying where it is from; `base` stays the file's, so a save puts it into a draft as any hand save.
+        """
         browser = browser_of(request, allowed.workspace)
         drafts = check_question(browser, bank_name, path)
         if branch:
             check_branch(browser, bank_name, path, branch, drafts)
-        else:
+        elif not of_bank:
             branch = drafts[0] if len(drafts) == 1 else None
         bank = bank_of(bank_name)
-        return {**_plan_view(path, branch, read_plan(bank, path, branch)), "drafts": drafts}
+        view = _plan_view(path, branch, read_plan(bank, path, branch))
+        if branch is None and not view["plan"]:
+            text, here = description_here(bank_name, path)
+            if text:
+                return {**_plan_view(path, None, text), "base": view["base"], "here": here, "drafts": drafts}
+        return {**view, "here": "", "drafts": drafts}
 
     @router.put("/api/banks/{bank_name}/plan")
     def put_plan(bank_name: str, body: PlanBody, request: Request, allowed=Depends(guard("bank.write", "bank"))):

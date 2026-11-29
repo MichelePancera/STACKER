@@ -22,6 +22,25 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-29 — Your own, described: the person's banks get words and descriptions, and a question shows its description (#74, #78)
+
+**Why.** Michele, on "576 questions have no plan words, and only 84 have a plan": "fix this"; then "we should have a clean convenient way to see descriptions in the app when the user looks at a question"; and "raise an issue about having users be encouraged to use the system to write descriptions of their own questions" (#78). The search's only real misses on the 30 requests of 2026-11-28 were two of the person's own questions: searched by their Italian text, an English request never met them.
+
+**What.**
+- `tools/own_banks_by_hand.py` (dump/apply): the plan reader's words and, for a question with no agreed plan, a full description in the approved shape with a rough score, written by the person's own Claude (Opus subagents on the subscription), checked by the app's own checks (`apply_words`, describe_by_hand's `read_reply`). Kept on this computer only, in `reference/plans/private_written.json` beside the private index (gitignored): nothing is written into the banks, which are shared with colleagues. `agents/plan_library.py`'s `private_entries` reads it on every rebuild, so a rebuild can't lose it (150 words were lost that way between 11-26 and 11-28); a description is used only for the question it was written from (a hash of the question as code read it).
+- All 576 done: 576 with words, 576 with a plan or description (492 written, 84 agreed plans kept). Scores of the 492: 218 at 5, 155 at 4, 83 at 3, 24 at 2, 12 at 1; 195 name a fault. About 9M subscription tokens (39 + 10 batches).
+- 145 of them aren't STACK questions (Moodle multiple choice, true/false, cloze, numerical, description items). The STACK fields view hid their options and keys, and the first writers called them broken (scored 1-2). They are now shown as their XML (`is_stack`) and were written again (`--redo-not-stack`): most keys are right and score 4-5; a few real faults (a wrong key, an option marked wrong that is true).
+- The question page shows the bank's version's description, folded under its first line, above the preview, with **Edit the description** (`PlanCard description`, `GET .../plan?of_bank=true`). When the bank's file has none, the one this computer holds is shown and says where it is from; the plan page shows it the same way and **Save**, even unchanged, puts it into a draft (`description_here`, the route's `here`). Documentation: pages/question.md and pages/plan.md.
+- Issue #78 filed: encourage people to have the app describe their own questions.
+
+**Measured.** The search bench, restated requests: the asked question in the first 6 for 22 of 30 (20 before), in the first 12 for 24 (22). Q27, nowhere in the first 200 before, is now in the first 6; Q30, a true/false question, at 15th (other true/false questions ahead of it).
+
+**Other options.** Writing the descriptions into the banks as `_description.md`, as the community banks have them: a commit to each shared bank, unasked, and to colleagues' banks; kept local, and saving one into the bank is the person's choice through the plan page. The words in the private index only, carried across rebuilds: how 150 were lost. Showing the description on its own page: one more place to go; the plan page already edits it, so the card links there.
+
+**Measured after, for what comes next.** The search reading only the plan with COURSE and KEYWORDS (no ASKS, no part asks) found the asked question in the first 6 for 23 of 30, against 22 now: the words can move into the plan as a KEYWORDS section with nothing lost (agreed with Michele the same day, with a Community/Private choice per question and a check of hand edits at merge).
+
+**What it doesn't do yet.** A question added to a bank gets no plan reader words by itself (only runs like this one write them); nothing the person makes goes to the open bank (contribution not built); whether starting from found questions makes runs faster and cheaper is not measured yet. Michele: "It has to be faster. cheaper. And over time, higher quality."
+
 ## 2026-11-29 — Ready before asked: the plan index built in the background, and what the search really misses (#74)
 
 **Why.** Michele, on the timings: "Reading the plans into memory should be done in the background when possible so no 7 sec wait." Measured on this machine with the 3,375 plans: a search is 3 to 8 ms, but the first one waited about 7 s (3 s with the files already in the disk's cache) to read and index them, and every search after it waited 0.4 to 0.7 s to check whether any bank had changed (a git call per bank).

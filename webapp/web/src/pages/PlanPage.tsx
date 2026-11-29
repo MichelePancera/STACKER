@@ -285,13 +285,16 @@ export function PlanPage() {
                     </Button>
                   ))}
                 </span>
+              ) : !onDraft && view.here ? (
+                // The bank has no description: this one is on this computer only (2026-11-29). Save, even unchanged, puts it in a draft.
+                <span className="muted small">{view.here} Save puts it in a draft of this question, to add to your bank.</span>
               ) : !onDraft ? (
                 <span className="muted small">Saving makes a draft of this question: your bank keeps its version until the draft is added.</span>
               ) : null}
             </div>
             <div className="btn-group">
-              <Button size="sm" kind={dirty ? "primary" : "secondary"} loading={busy} loadingLabel="Saving…"
-                disabled={!dirty} onClick={() => save()}>Save</Button>
+              <Button size="sm" kind={dirty || (!onDraft && view.here) ? "primary" : "secondary"} loading={busy} loadingLabel="Saving…"
+                disabled={!dirty && !(!onDraft && view.here)} onClick={() => save()}>Save</Button>
             </div>
           </div>
         ) : null}
