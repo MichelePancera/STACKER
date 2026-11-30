@@ -36,7 +36,37 @@ def _folder_size_mb(path: str) -> float:
     return total / 1_000_000
 
 
+# The app carries these as they are on disk: the code, and RUNTIME_DATA but what the build makes itself.
+SOURCES = ["agents", "webapp/server", "bank_tools", "packaging"] + [
+    item for item in RUNTIME_DATA if item not in ("webapp/web/dist", "documentation/site")]
+
+
+def not_committed(root: str = ROOT) -> list:
+    """
+    What the app would carry that isn't committed: changed, new or ignored files under SOURCES (compiled
+    Python aside). A build from such a folder ships a developer's private files (reference/plans/ holds the
+    descriptions of their own banks) or someone's unfinished work (Michele, 2026-11-30): build from a clean
+    checkout instead.
+    """
+    listed = subprocess.run(["git", "status", "--porcelain", "-z", "--ignored", "--untracked-files=all", "--", *SOURCES],
+                            cwd=root, capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    # -z: one entry a NUL, paths unquoted; a rename's entry is followed by its old path, which isn't carried.
+    entries, paths = listed.split("\0"), []
+    while entries:
+        entry = entries.pop(0)
+        if len(entry) > 3:
+            paths.append(entry[3:])
+            if entry[0] in "RC" and entries:
+                entries.pop(0)
+    return [path for path in paths if "__pycache__" not in path and not path.endswith(".pyc")
+            and not path.startswith("packaging/build/")]   # the build's own output
+
+
 def main() -> int:
+    unclean = not_committed()
+    if unclean and "--allow-uncommitted" not in sys.argv:
+        raise SystemExit(f"{len(unclean)} files the app would carry aren't committed (first: {', '.join(unclean[:5])}). "
+                         "Build from a clean checkout, or pass --allow-uncommitted for a build that stays here.")
     if not os.path.isfile(os.path.join(ROOT, "webapp", "web", "dist", "index.html")):
         raise SystemExit("No built pages: run `npm run build` in webapp/web first.")
     tools = os.path.join(BUILD, "tools")

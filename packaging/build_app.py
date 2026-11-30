@@ -122,7 +122,14 @@ def _electron_builder(*args: str) -> None:
     _run(_npm("exec", "--", "electron-builder", "--win", "--x64", *args), DESKTOP)
 
 
-def build_everything(stop_at_folder: bool) -> None:
+def build_everything(stop_at_folder: bool, allow_uncommitted: bool = False) -> None:
+    # Before anything slow: a folder with uncommitted files would ship them (build_server.not_committed).
+    sys.path.insert(0, HERE)
+    from build_server import not_committed
+    unclean = not_committed()
+    if unclean and not allow_uncommitted:
+        raise SystemExit(f"{len(unclean)} files the app would carry aren't committed (first: {', '.join(unclean[:5])}). "
+                         "Build from a clean checkout, or pass --allow-uncommitted for a build that stays here.")
     tools = os.path.join(BUILD, "tools")
     if not (os.path.isdir(os.path.join(tools, "git")) and os.path.isdir(os.path.join(tools, "gh"))):
         _run([sys.executable, os.path.join(HERE, "fetch_tools.py")], ROOT)
@@ -130,7 +137,7 @@ def build_everything(stop_at_folder: bool) -> None:
         _run(_npm("ci"), PAGES)
     _run(_npm("run", "build"), PAGES)
     _run([sys.executable, os.path.join(ROOT, "tools", "build_docs.py")], ROOT)  # the help, documentation/site
-    _run([sys.executable, os.path.join(HERE, "build_server.py")], ROOT)
+    _run([sys.executable, os.path.join(HERE, "build_server.py")] + (["--allow-uncommitted"] if allow_uncommitted else []), ROOT)
     _run([sys.executable, os.path.join(HERE, "check_build.py"), "--app", SERVER_FOLDER], ROOT)
     # A folder left from an earlier build would mix old files into the new one.
     shutil.rmtree(UNPACKED, ignore_errors=True)
@@ -142,6 +149,8 @@ def main() -> int:
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--for-signing", action="store_true", help="stop at the app folder, for its programs to be signed")
     group.add_argument("--from-signed", metavar="DIR", help="make the installer from this app folder, already signed")
+    parser.add_argument("--allow-uncommitted", action="store_true",
+                        help="build even with uncommitted or ignored files in what the app carries (a build that stays here)")
     options = parser.parse_args()
 
     if options.from_signed:
@@ -151,7 +160,7 @@ def main() -> int:
             raise SystemExit("The signed folder isn't a complete app:\n  " + "\n  ".join(problems))
         _electron_builder("--prepackaged", folder, "--publish=never")
     else:
-        build_everything(stop_at_folder=options.for_signing)
+        build_everything(stop_at_folder=options.for_signing, allow_uncommitted=options.allow_uncommitted)
         problems = app_problems(UNPACKED)
         if problems:
             raise SystemExit("The app folder failed its checks:\n  " + "\n  ".join(problems))

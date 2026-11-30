@@ -22,6 +22,16 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-30 (late) — What the installed app carries: no tools, no private files
+
+**Why.** Michele asked what an installer built now would lack against his own copy, then: "i want them to have all the potential that i have locally". Two things in the build itself stood in the way. Sending a Community question indexed it with `tools/build_open_bank.py`'s `index_from_files`, but `tools/` is the developer's scripts, not a package PyInstaller carries (and the app's own `tools/` folder holds git and gh), so in an installed copy the send would have stopped on an error. And the build carries `reference/` whole from the folder it runs in: `reference/plans/` (gitignored) holds the descriptions and scores of the developer's own banks, and the working folder held another session's unfinished work, so a build from it would have shipped both.
+
+**What.** The open bank's indexing of a folder (`Folder`, `question_folders`, `index_from_files`, the seed's log reading) moved to `agents/open_bank_index.py`; `tools/build_open_bank.py` imports it from there. A test fails when anything under `agents/` or `webapp/server/` imports `tools`. `packaging/build_server.py`'s `not_committed()` lists every changed, new or ignored file under what the app carries; `build_server.py` and `build_app.py` refuse to build while there is one (before anything slow), unless `--allow-uncommitted` is passed for a build that stays on this computer. Tests: `test_the_app_never_imports_the_developers_tools`, `test_a_build_refuses_files_that_arent_committed`.
+
+**Other options.** A hidden import of `tools.build_open_bank` in the PyInstaller command: it would carry a developer script and its argument parsing into the app, and clash with the bundled `tools/` folder of git and gh. Leaving `reference/plans/` out of the bundle only: it fixes the private files but not someone's unfinished code; a clean checkout is the one rule that covers both. Building always from a fresh `git worktree` of HEAD: safer still, but slower and it hides from the developer what was left out; refusing says it.
+
+**What still differs for an installed copy** (not code, so not here): the open bank and the eight community banks are private on Forgejo, and the community banks' licence is "not stated", so they are other people's questions to ask about; the app signs in to GitHub only (gh), not to Forgejo; the descriptions and scores of a person's own banks are written by developer tools (#78), so another person's own questions count as unscored.
+
 ## 2026-11-30 (later) — None left at 3: the person's agreed plans scored too, and two gaps filed
 
 **Why.** Of the 3,375 questions the search reads, 84 had no score: the person's own questions with a plan agreed in their log, which the describer left alone (their words were written, no description). They counted as 3. Michele: "yes" to scoring them; the open bank's full descriptions (#80) "too costly for now"; the two other gaps "raise issues".

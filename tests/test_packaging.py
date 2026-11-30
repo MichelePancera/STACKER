@@ -83,6 +83,56 @@ def test_the_server_never_loads_a_library_the_build_leaves_out():
     assert result.stdout.strip() == "[]"
 
 
+_IMPORTS_TOOLS = re.compile(r"^\s*(?:from\s+tools(?:\.|\s+import)|import\s+tools\b)", re.M)
+
+
+def test_the_app_never_imports_the_developers_tools():
+    """
+    tools/ is the developer's scripts, not a package the build carries (and the app's own tools/ folder holds
+    git and gh). Sending a Community question imported tools.build_open_bank, so in an installed copy it would
+    have stopped on an error; its indexing moved to agents/open_bank_index.py (2026-11-30).
+    """
+    found = []
+    for folder in ("agents", os.path.join("webapp", "server")):
+        for dirpath, _dirs, files in os.walk(os.path.join(ROOT, folder)):
+            for name in files:
+                if name.endswith(".py"):
+                    with open(os.path.join(dirpath, name), encoding="utf-8") as f:
+                        if _IMPORTS_TOOLS.search(f.read()):
+                            found.append(os.path.relpath(os.path.join(dirpath, name), ROOT))
+    assert found == []
+
+
+def test_a_build_refuses_files_that_arent_committed(tmp_path):
+    """reference/ is carried whole, and reference/plans/ (gitignored) holds the descriptions of a developer's own
+    banks: a build from a working folder would ship them, and anyone's unfinished work (2026-11-30)."""
+    import subprocess
+    from build_server import not_committed
+
+    def git(*args):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    def write(path, text="x"):
+        os.makedirs(os.path.dirname(tmp_path / path), exist_ok=True)
+        (tmp_path / path).write_text(text, encoding="utf-8")
+
+    git("init", "-q")
+    write(".gitignore", "reference/plans/\n__pycache__/\npackaging/build/\n")
+    write("agents/a.py")
+    write("reference/sheet one.md")
+    git("add", "-A")
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "c")
+    assert not_committed(str(tmp_path)) == []
+
+    write("reference/plans/private_written.json", "{}")
+    write("reference/sheet one.md", "changed")
+    write("agents/new.py")
+    write("agents/__pycache__/a.cpython-314.pyc")
+    write("packaging/build/dist/x.txt")
+    assert sorted(not_committed(str(tmp_path))) == ["agents/new.py", "reference/plans/private_written.json",
+                                                    "reference/sheet one.md"]
+
+
 # --- The one program, two jobs ---------------------------------------------------------
 
 

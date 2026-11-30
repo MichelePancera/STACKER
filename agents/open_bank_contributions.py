@@ -233,7 +233,7 @@ def _commit(key: str, record: dict, title: str, run: Callable, git: list, work: 
 def _index_it(work: str, record: dict) -> None:
     """The question's entry in the working copy's index and catalog, and its score in quality/review.jsonl."""
     from dataclasses import asdict
-    from tools.build_open_bank import Folder, index_from_files
+    from agents.open_bank_index import Folder, index_from_files
     folder = record["target"].split("/", 1)[1]   # under questions/
     leaf = open_bank.leaf_name(folder)
     log_path = os.path.join(work, open_bank.QUESTIONS_FOLDER, *folder.split("/"), f"{leaf}_logs.md")
