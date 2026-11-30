@@ -419,6 +419,8 @@ def private_entries(banks: list, *earlier: dict) -> tuple:
         elif entry.plan.strip() and kept.get("keywords") and "KEYWORDS:" not in entry.plan:
             # A plan agreed in its log: its search words, kept here since the bank isn't written to.
             entries[i].plan = f"{entry.plan.rstrip()}\n\nKEYWORDS: {kept['keywords']}"
+        if kept.get("score") and not entries[i].quality:   # a plan agreed in its log, scored alone (2026-11-30)
+            entries[i].quality = int(kept["score"])
     return entries, unreadable
 
 

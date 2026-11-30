@@ -225,9 +225,62 @@ def apply(out: str, by: str = "Claude Opus") -> None:
           f"{with_keywords} with KEYWORDS.")
 
 
+def dump_scores(out: str, size: int) -> None:
+    """The own questions with no score yet (a plan agreed in their log, so never described), for a score alone, in
+    tools/score_by_hand.py's format and instructions (Michele, 2026-11-30)."""
+    from tools.score_by_hand import INSTRUCTIONS as SCORE_INSTRUCTIONS
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(out, "instructions.md"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(SCORE_INSTRUCTIONS)
+    written = read_private_written()
+    wanted = [(entry, fields) for entry, fields in own_questions()
+              if fields.strip() and not (written.get(entry.id) or {}).get("score")]
+    keys = {f"S{n:04d}": entry.id for n, (entry, _f) in enumerate(wanted, 1)}
+    with open(os.path.join(out, "keys.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(keys, f, ensure_ascii=False, indent=1)
+    for number, start in enumerate(range(0, len(wanted), size), 1):
+        with open(os.path.join(out, f"batch_{number:02d}.md"), "w", encoding="utf-8", newline="\n") as f:
+            f.write("\n\n".join(f"=== S{start + i + 1:04d}\nTHE QUESTION ({entry.title}):\n{fit_question(fields, QUESTION_LIMIT)}"
+                                for i, (entry, fields) in enumerate(wanted[start:start + size])) + "\n")
+    print(f"{len(wanted)} own questions to score, in {-(-len(wanted) // size)} batches of up to {size}, in {out}.")
+
+
+def apply_scores(out: str, by: str) -> None:
+    """The scores of dump_scores()'s batches, kept beside the descriptions (score, reason, problems)."""
+    from tools.score_by_hand import read_score
+    with open(os.path.join(out, "keys.json"), encoding="utf-8") as f:
+        keys = json.load(f)
+    written = read_private_written()
+    marks_re = re.compile(r"^=== (S\d+)[ \t]*$", re.M)
+    done, refused = 0, []
+    for name in sorted(os.listdir(out)):
+        if not (name.startswith("reply_") and name.endswith(".md")):
+            continue
+        with open(os.path.join(out, name), encoding="utf-8") as f:
+            text = f.read()
+        marks = list(marks_re.finditer(text))
+        for mark, after in zip(marks, marks[1:] + [None]):
+            qid = keys.get(mark.group(1))
+            if qid is None:
+                continue
+            try:
+                score, reason, faults = read_score(text[mark.end():after.start() if after else len(text)])
+            except ValueError as why:
+                refused.append(f"{mark.group(1)}: {why}")
+                continue
+            kept = dict(written.get(qid) or {})
+            kept.update(score=score, reason=reason, problems=faults, score_by=by,
+                        score_date=datetime.date.today().isoformat())
+            written[qid] = kept
+            done += 1
+    save_private_written(written)
+    private_library(rebuild=True)
+    print(f"{done} scored; {len(refused)} refused" + (":\n" + "\n".join(refused) if refused else "."))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("step", choices=("dump", "apply"))
+    parser.add_argument("step", choices=("dump", "apply", "dump-scores", "apply-scores"))
     parser.add_argument("--out", required=True, help="the folder for the batches and the replies")
     parser.add_argument("--size", type=int, default=15, help="questions a batch")
     parser.add_argument("--by", default="Claude Opus", help="apply: the model that wrote the replies")
@@ -236,7 +289,9 @@ def main() -> int:
     args = parser.parse_args()
     if args.step == "dump" and args.redo_not_stack:
         print(f"{mark_not_stack_for_redo()} questions that aren't STACK's marked to be written again.")
-    dump(args.out, args.size) if args.step == "dump" else apply(args.out, args.by)
+    {"dump": lambda: dump(args.out, args.size), "apply": lambda: apply(args.out, args.by),
+     "dump-scores": lambda: dump_scores(args.out, args.size),
+     "apply-scores": lambda: apply_scores(args.out, args.by)}[args.step]()
     return 0
 
 

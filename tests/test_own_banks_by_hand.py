@@ -169,3 +169,26 @@ def test_the_open_bank_s_descriptions_get_their_keywords_from_its_index(tmp_path
     assert words_into_plans.open_bank(str(bank)) == {"moved": 1, "without words": 1}
     assert (folder / "power_description.md").read_text(encoding="utf-8") == (
         "GOAL: Differentiate a power.\n\nKEYWORDS: school calculus, derivative, power rule\n")
+
+
+def test_a_question_with_an_agreed_plan_gets_a_score_alone_and_the_index_reads_it(tmp_path, monkeypatch):
+    """2026-11-30: 84 own questions with a plan agreed in their log had words but no score; they count for the search."""
+    from agents import plan_library
+    _bank(tmp_path)
+    real = plan_library.bank_entries
+
+    def agreed(banks=None):
+        entries, unreadable = real(banks)
+        for e in entries:
+            e.plan = "GOAL: The tangent's slope.\nSTRUCTURE: Single part."
+        return entries, unreadable
+    monkeypatch.setattr(plan_library, "bank_entries", agreed)
+    out = tmp_path / "scores"
+    own_banks_by_hand.dump_scores(str(out), size=30)
+    keys = json.loads((out / "keys.json").read_text(encoding="utf-8"))
+    assert list(keys) == ["S0001"]
+    (out / "reply_01.md").write_text("=== S0001\nQUALITY | 4 | works\nPROBLEMS | none\n", encoding="utf-8")
+    own_banks_by_hand.apply_scores(str(out), "Claude Sonnet")
+    assert next(iter(private_library(rebuild=True).values())).quality == 4
+    own_banks_by_hand.dump_scores(str(tmp_path / "again"), size=30)
+    assert json.loads((tmp_path / "again" / "keys.json").read_text(encoding="utf-8")) == {}, "nothing asked twice"

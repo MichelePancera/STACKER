@@ -22,6 +22,14 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-30 (later) — None left at 3: the person's agreed plans scored too, and two gaps filed
+
+**Why.** Of the 3,375 questions the search reads, 84 had no score: the person's own questions with a plan agreed in their log, which the describer left alone (their words were written, no description). They counted as 3. Michele: "yes" to scoring them; the open bank's full descriptions (#80) "too costly for now"; the two other gaps "raise issues".
+
+**What.** `tools/own_banks_by_hand.py dump-scores` / `apply-scores`: the score alone, in tools/score_by_hand.py's format and instructions, kept beside the descriptions on this computer; `private_entries` reads a score for a question with an agreed plan too. Sonnet scored the 84 (3 subagents). All 3,375 now carry a score. Issues: #82 (a question written by hand gets a score and a description at Add to bank), #83 (the person's banks' descriptions put into the banks, not only on one computer).
+
+**Other options.** Describing the 84 in full: their agreed plan is already the description a teacher wrote with the Planner; only the score was missing.
+
 ## 2026-11-30 — Better first: every question scored, the search orders by it, and a Community question goes straight in
 
 **Why.** Michele: "STACKER should push straight to the community but with a score. So search should prioritize golden, then 5 then 4"; "even low quality questions may go there as long as we know they are low quality and search for higher first"; "I want to minimize opus usage but I want the scores".
