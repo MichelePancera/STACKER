@@ -22,6 +22,14 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-30 (late) — On a Mac: run from the code, told on the install page
+
+**Why.** Michele asked what a Mac installer would cost (2–4 days of work, a Mac to build on, Apple's $99 a year and notarization), whether people could run the app from the code as he does ("yes"), then: "in our installer page we should specify to mac users what to do". The page may only say what works, and two things in the Electron shell assumed Windows: `npm start` ran `python`, which a Mac doesn't have (it has `python3`), and the shell refused to open any folder not starting with a drive letter, so every "open the folder" button would fail on a Mac.
+
+**What.** `desktop/src/server.js` runs `python3` when not on Windows (`STACK_DESKTOP_PYTHON` still wins). The folder rule moved to `rules.isLocalPath(folder, platform)`: a drive letter on Windows, never a network path; an absolute path not starting with `//` elsewhere. Tests in `desktop/tests/`. The install page has "On a Mac": the four tools to install (Apple's command line tools for git, Python 3.14, Node.js, gh), the first run, every other run, a new version, where the data and keys are (Python's keyring uses the Keychain), and where to report a problem. Not tried on a Mac yet: the page says it is new.
+
+**Other options.** A Mac installer now: days of work and Apple's paperwork for a handful of users. The command-line setup in the README only: written for developers (Docker, `.env`), not for a lecturer with a Mac.
+
 ## 2026-11-30 (late) — What the installed app carries: no tools, no private files
 
 **Why.** Michele asked what an installer built now would lack against his own copy, then: "i want them to have all the potential that i have locally". Two things in the build itself stood in the way. Sending a Community question indexed it with `tools/build_open_bank.py`'s `index_from_files`, but `tools/` is the developer's scripts, not a package PyInstaller carries (and the app's own `tools/` folder holds git and gh), so in an installed copy the send would have stopped on an error. And the build carries `reference/` whole from the folder it runs in: `reference/plans/` (gitignored) holds the descriptions and scores of the developer's own banks, and the working folder held another session's unfinished work, so a build from it would have shipped both.

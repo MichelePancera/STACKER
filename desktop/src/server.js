@@ -44,7 +44,7 @@ const KEPT_LINES = 40;
  *   STACK_DESKTOP_PAGES (other built pages).
  * Each comes with how long it may take to be ready (readyTimeoutMs).
  */
-function serverCommand({ isPackaged, resourcesPath, projectRoot, dataDir, env }) {
+function serverCommand({ isPackaged, resourcesPath, projectRoot, dataDir, env, platform = process.platform }) {
   const common = ["--data-dir", dataDir, "--watch-stdin"];
   if (isPackaged) {
     const folder = path.join(resourcesPath, "server");
@@ -56,7 +56,8 @@ function serverCommand({ isPackaged, resourcesPath, projectRoot, dataDir, env })
   }
   const pages = env.STACK_DESKTOP_PAGES || path.join(projectRoot, "webapp", "web", "dist");
   return {
-    command: env.STACK_DESKTOP_PYTHON || "python",
+    // A Mac's Python is python3: there is no plain `python` unless a person adds one.
+    command: env.STACK_DESKTOP_PYTHON || (platform === "win32" ? "python" : "python3"),
     args: ["-m", "webapp.server.desktop", ...common, "--pages", pages],
     cwd: projectRoot,
     readyTimeoutMs: DEV_READY_TIMEOUT_MS,

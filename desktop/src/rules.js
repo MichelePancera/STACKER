@@ -120,7 +120,18 @@ function parseReadyLine(line) {
   return { port: details.port, open: details.open };
 }
 
+/*
+ * A path on one of this computer's own disks, by its spelling only (whether it exists is main.js's question).
+ * Windows: a drive letter (C:\...), never a network path (\\server\share): asking about one sends
+ * Windows' sign-in to that server. A Mac or Linux: an absolute path (/Users/...), not one starting with //.
+ */
+function isLocalPath(folder, platform) {
+  if (typeof folder !== "string") return false;
+  if (platform === "win32") return /^[A-Za-z]:[\\/]/.test(folder);
+  return folder.startsWith("/") && !folder.startsWith("//");
+}
+
 module.exports = {
   isAppUrl, isWebAddress, isStartPage, mainFrameDecision, subFrameMayGo, newWindowDecision,
-  permissionAllowed, parseReadyLine, READY_PREFIX,
+  permissionAllowed, parseReadyLine, READY_PREFIX, isLocalPath,
 };

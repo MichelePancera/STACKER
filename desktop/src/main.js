@@ -140,9 +140,9 @@ function sentByStartPage(event) {
     && rules.isStartPage(frame.url, startPageUrl);
 }
 
-/* A folder on one of this computer's drives (C:\...), that exists. Not a network path: asking about one sends Windows' sign-in to that server. */
+/* A folder on one of this computer's disks (rules.isLocalPath: C:\... on Windows, /... on a Mac), that exists. */
 function isLocalFolder(folder) {
-  if (typeof folder !== "string" || !/^[A-Za-z]:[\\/]/.test(folder)) return false;
+  if (!rules.isLocalPath(folder, process.platform)) return false;
   try {
     return fs.statSync(folder).isDirectory();
   } catch {

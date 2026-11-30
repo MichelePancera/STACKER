@@ -15,8 +15,12 @@ test("the installed app waits a minute; developing waits three (log, 2026-11-03)
   const installed = server.serverCommand({ ...WHERE, isPackaged: true, env: {} });
   assert.equal(installed.readyTimeoutMs, 60_000);
 
-  const developing = server.serverCommand({ ...WHERE, isPackaged: false, env: {} });
+  const developing = server.serverCommand({ ...WHERE, isPackaged: false, env: {}, platform: "win32" });
   assert.equal(developing.command, "python");
+  assert.equal(server.serverCommand({ ...WHERE, isPackaged: false, env: {}, platform: "darwin" }).command, "python3",
+    "a Mac has python3, not python");
+  assert.equal(server.serverCommand({ ...WHERE, isPackaged: false, env: { STACK_DESKTOP_PYTHON: "/v/bin/python" },
+    platform: "darwin" }).command, "/v/bin/python");
   assert.equal(developing.readyTimeoutMs, 180_000);
 
   const packagedServerTried = server.serverCommand({ ...WHERE, isPackaged: false, env: { STACK_DESKTOP_SERVER_EXE: "C:\\b\\s.exe" } });

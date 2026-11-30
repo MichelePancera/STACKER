@@ -12,6 +12,15 @@ const rules = require("../src/rules");
 const PORT = 51234;
 const START = "file:///C:/app/desktop/src/start.html";
 
+test("a folder on this computer's own disks, on Windows and on a Mac", () => {
+  for (const ok of ["C:\\Users\\me\\bank", "d:/banks"]) assert.ok(rules.isLocalPath(ok, "win32"), ok);
+  for (const no of ["\\\\server\\share", "//server/share", "/Users/me/bank", "bank", "", null])
+    assert.equal(rules.isLocalPath(no, "win32"), false, String(no));
+  for (const ok of ["/Users/me/bank", "/Volumes/USB/bank"]) assert.ok(rules.isLocalPath(ok, "darwin"), ok);
+  for (const no of ["//server/share", "C:\\Users\\me", "bank", "", undefined])
+    assert.equal(rules.isLocalPath(no, "darwin"), false, String(no));
+});
+
 test("only this launch's server is the app", () => {
   assert.ok(rules.isAppUrl(`http://127.0.0.1:${PORT}/`, PORT));
   assert.ok(rules.isAppUrl(`http://127.0.0.1:${PORT}/questions/a.xml?x=1#y`, PORT));
