@@ -142,6 +142,13 @@ export function SharingToggle({ bank, path }: { bank: string; path: string }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const toast = useToast();
+  // While it is being sent (or just queued to be), read it again every few seconds: Sending… becomes its result.
+  const pending = view?.contribution?.state === "sending" || view?.contribution?.state === "waiting";
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(reread, 3000);
+    return () => clearTimeout(timer);
+  }, [pending, view, reread]);
   if (error) {
     return (
       <p className="sharing-line small muted row-s" role="status"><Icon name="alert" />
@@ -165,14 +172,24 @@ export function SharingToggle({ bank, path }: { bank: string; path: string }) {
     ).finally(() => setBusy(false));
   };
   const waiting = view.contribution;
+  const again = () => {
+    setProblem("");
+    api.sendAgain(bank, path).then(set, (e) => setProblem(e instanceof ApiError ? e.detail : String(e)));
+  };
   return (
     <div className="sharing-line small row-s">
       <span className={now === "community" ? "badge badge--accent" : "badge"} title={SHARING_HINT[now]}>{SHARING_LABEL[now]}</span>
       {now === "community" ? (
         <span className="muted">{waiting ? waiting.words
-          : "Its copy for the open bank waits on the computer of whoever made it a community question."}
-          {waiting && !waiting.has_description ? " It has no description in your bank, so it goes without one." : ""}</span>
+          : "It was sent to the open bank from the computer of whoever made it a community question."}
+          {waiting && !waiting.has_description ? " It has no description in your bank, so it goes without one." : ""}
+          {waiting?.state === "sent" && waiting.pull_request
+            ? <> <a href={waiting.pull_request} target="_blank" rel="noreferrer">See it on Forgejo ↗</a></> : null}</span>
       ) : null}
+      {now === "community" && (waiting?.state === "not_sent" || waiting?.state === "waiting")
+        ? <Button size="sm" kind="quiet" icon={waiting.state === "waiting" ? "upload" : "refresh"} onClick={again}>
+            {waiting.state === "waiting" ? "Send now" : "Send again"}</Button> : null}
+      {problem && !asking ? <span className="field-error" role="alert">{problem}</span> : null}
       <Button size="sm" kind="quiet" icon={next === "community" ? "upload" : "user"} onClick={() => { setProblem(""); setAsking(true); }}>
         {next === "community" ? "Make it a community question" : "Make it private"}</Button>
       {asking ? (
@@ -190,13 +207,14 @@ export function SharingToggle({ bank, path }: { bank: string; path: string }) {
                   everyone's search can find it and start from it. Your bank keeps it as it is.</p>
                 <p className="muted small">If it has no description in your bank, it goes without one.
                   The choice is saved in your bank, as you, so the people who work on it see it.
-                  STACKER can't send questions to the open bank yet: it waits on this computer, ready.</p>
+                  It is sent as a pull request, with your own login: the open bank's keepers review it before it
+                  goes in.</p>
               </>
             ) : (
               <>
-                <p>It stays in your bank only. Its copy waiting on this computer is taken out, and new versions won't go
-                  to the open bank.</p>
-                <p className="muted small">STACKER doesn't send questions to the open bank yet, so none of it has gone there.</p>
+                <p>It stays in your bank only. A copy not sent yet is taken out, and new versions won't go to the
+                  open bank.</p>
+                <p className="muted small">A pull request already sent stays open on Forgejo, for the open bank's keepers to close.</p>
               </>
             )}
             {problem ? <div className="field-error" role="alert"><Icon name="alert" /><span>{problem}</span></div> : null}

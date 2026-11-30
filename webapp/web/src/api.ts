@@ -137,8 +137,11 @@ export interface BankSettings {
  */
 export type Sharing = "private" | "community";
 export interface Contribution {
-  state: "waiting";                       // prepared on this computer, not sent (sending isn't built yet)
+  /* prepared on this computer; being sent; sent as a pull request on the open bank; the try failed (words say why) */
+  state: "waiting" | "sending" | "sent" | "not_sent";
   words: string;                          // the state in the server's words
+  pull_request: string;                   // the pull request's address, once sent
+  sent: string;                           // when it was sent (ISO), once sent
   queued: string;                         // when it was prepared (ISO)
   target: string;                         // its folder in the open bank
   has_description: boolean;
@@ -590,6 +593,9 @@ export const api = {
     call<SharingView>("GET", `/api/banks/${encodeURIComponent(bank)}/sharing?path=${encodeURIComponent(path)}`),
   setSharing: (bank: string, path: string, sharing: Sharing) =>
     call<SharingView>("PUT", `/api/banks/${encodeURIComponent(bank)}/sharing`, { path, sharing }),
+  /* Send again: a community question's current version sent to the open bank once more (in the background). */
+  sendAgain: (bank: string, path: string) =>
+    call<SharingView>("POST", `/api/banks/${encodeURIComponent(bank)}/sharing/send`, { path, sharing: "community" }),
   /* Mark as reviewed (#28): the bank's current version, as the page showed it (its version count). */
   markReviewed: (bank: string, path: string, seenVersions: number | null) =>
     call<{ review: QuestionReview }>("POST", `/api/banks/${encodeURIComponent(bank)}/review`, { path, seen_versions: seenVersions }),

@@ -110,9 +110,27 @@ def set_sharing(bank_name: str, relative_path: str, choice: str, bank_root: str,
                                                  f"Community question: {relative_path}", bank_root=bank_root)
         description = question_bank.read_question_plan(relative_path, bank_root=bank_root, layout=layout)
         open_bank_contributions.prepare(bank_name, relative_path, xml, description)
+        open_bank_contributions.send_in_background(bank_name, relative_path)
     else:
         if current == COMMUNITY:
             question_bank.delete_repo_paths([mark_path(relative_path)], f"Private question: {relative_path}",
                                             bank_root=bank_root)
         open_bank_contributions.withdraw(bank_name, relative_path)
+    return view(bank_name, relative_path, bank_root)
+
+
+def send_again(bank_name: str, relative_path: str, bank_root: str, layout: str = "native") -> dict:
+    """
+    Send Again: the bank's main read first, so a question made private since (here, on another computer, by a
+    colleague) isn't sent, and its current version prepared afresh; then sent, in the background. ValueError when it
+    isn't a community question any more. Returns view().
+    """
+    question_bank.fetch_bank(bank_root=bank_root)
+    if read_sharing(relative_path, bank_root) != COMMUNITY:
+        open_bank_contributions.withdraw(bank_name, relative_path)
+        raise ValueError("It isn't a community question any more, so it wasn't sent. Nothing was changed.")
+    xml = question_bank.read_question_file(relative_path, bank_root=bank_root, layout=layout)
+    description = question_bank.read_question_plan(relative_path, bank_root=bank_root, layout=layout)
+    open_bank_contributions.prepare(bank_name, relative_path, xml, description)
+    open_bank_contributions.send_in_background(bank_name, relative_path)
     return view(bank_name, relative_path, bank_root)

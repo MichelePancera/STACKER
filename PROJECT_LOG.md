@@ -22,6 +22,18 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-29 (evening) — Sent for review: a Community question goes to the open bank as a pull request
+
+**Why.** Michele, on "Waiting to be sent. ... STACKER can't send questions to the open bank yet": "build it".
+
+**What.** `agents/open_bank_contributions.py`'s `send()`: from a working copy of the open bank of its own (`_sender/` beside the queue, never STACKER's read-only copy nor OPEN_BANK_DIR), fetched and reset to the open bank's main, the prepared files put in, one commit (git's own name and email on this computer: the person's), pushed with Forgejo's AGit flow (`git push origin HEAD:refs/for/main -o topic=<the contribution's key> -o title=... -o description=...`): Forgejo opens a pull request, and a later push with the same topic updates it. The person's own git login (git's credential helper; git never asks: `open_bank.git_environment()`). Its states: waiting, sending, sent (with the pull request's address), not sent (why, in open_bank's `describe()` words). Making a question Community sends it at once in the background; **Send now** (a copy still waiting) and **Send again** (a failed one) read the bank's main first (`question_sharing.send_again`), so a question made private since isn't sent. The page reads the state again every 3 s while it is being sent, and links the pull request ("See it on Forgejo"). Nothing is merged: the open bank's keepers review it.
+
+**Licence.** The contribution's log and the pull request say CC BY-SA 4.0, the open bank's own (STACK's library's): DRAFT for Michele to confirm; a pull request can change before it is merged.
+
+**Not tried live.** Forgejo's AGit has not been tried on git.idems.international: the first send, from the app, is the test (a real pull request on the open bank, so Michele's own press). If AGit is off there, the push fails with git's message and the page says so; the fallback would be a branch push and a pull request through Forgejo's API with a token.
+
+**Other options.** A branch pushed and a pull request opened through Forgejo's API: needs a token on every person's computer, where AGit needs only the git login they already use for the open bank's copy. Sending from STACKER's copy of the open bank: a copy with commits of its own refuses its daily update.
+
 ## 2026-11-29 (evening) — Tests is not tests: a new question's folders take the bank's own spelling
 
 **What happened.** Michele's test run in the desktop app stopped at once: "Something went wrong inside the agents". The session log: `RuntimeError: Path 'questions/tests/factorizing_simple_polynomials/factorizing_simple_polynomials.xml' not found at revision 'question-edit/new-question-...'`. The question was asked for in the category `tests`; the bank has a folder `Tests`. Windows doesn't tell the two apart, so the empty draft was written into `Tests/` and git committed it as `questions/Tests/...`; git's paths are case-sensitive, and the Planner's read of `questions/tests/...` from the branch found nothing. Not from the day's work: any new question in a category spelled differently from an existing folder.

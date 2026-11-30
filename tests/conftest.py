@@ -120,6 +120,9 @@ def no_real_open_bank(monkeypatch, tmp_path):
     monkeypatch.setenv("COMMUNITY_BANKS", community_banks.OFF)
     monkeypatch.setenv("COMMUNITY_BANK_DIRS", "")
     monkeypatch.setattr(community_banks, "refresh_in_background", lambda: None)
+    # Sending a Community question to the open bank (agents/open_bank_contributions.py): never from a test by itself.
+    from agents import open_bank_contributions
+    monkeypatch.setattr(open_bank_contributions, "send_in_background", lambda bank_name, relative_path: None)
     monkeypatch.setattr(open_bank, "_busy", {})
     monkeypatch.setattr(open_bank, "_not_before", {})
     monkeypatch.setenv("PRIVATE_PLAN_INDEX", str(tmp_path / "private_index.json"))

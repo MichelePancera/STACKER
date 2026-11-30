@@ -61,4 +61,15 @@ def sharing_routes(guard: Callable, browser_for: Callable) -> APIRouter:
         browser_for(request, allowed.workspace).forget()   # the bank's main moved on
         return done
 
+    @router.post("/api/banks/{bank_name}/sharing/send")
+    def send_again(bank_name: str, body: SharingBody, request: Request, allowed=Depends(guard("bank.write", "bank"))):
+        """Send Again: a community question's current version sent to the open bank once more (in the background)."""
+        bank = bank_of(bank_name)
+        try:
+            return question_sharing.send_again(bank.name, body.path, bank.path, layout=bank.layout)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(502, f"The bank couldn't be read, so nothing was sent. Try again. ({exc})") from exc
+
     return router

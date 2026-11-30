@@ -81,7 +81,7 @@ def test_community_puts_its_mark_on_main_and_queues_it_for_the_open_bank(bank):
     # A fresh log in the open bank's shape: never the person's own, with its issues and the agents' reasoning.
     assert "- **Title:** Roots" in log and "- **Source:**" in log
     assert "#46" not in log and "secret reasoning" not in log
-    assert "Licence" not in log   # which licence a contribution carries is still Michele's decision
+    assert "- **Licence:** CC BY-SA 4.0" in log   # the open bank's own; DRAFT for Michele to confirm
 
 
 def _contribution_files(bank_name, path):
@@ -181,3 +181,68 @@ def test_the_routes_read_and_change_it(bank, tmp_path, monkeypatch):
     # Add to bank's page asks with no question yet (a draft's row): the bank's default alone.
     assert client.get("/api/banks/Bank/sharing", params={"path": ""}).json() == \
         {"sharing": PRIVATE, "default": "ask", "contribution": None}
+
+
+
+# --- sending it: a pull request on the open bank (git stood in) -----------------------------------------------
+
+
+class _Git:
+    """A stand-in git: records each command, answers what `answers` says for its verb."""
+
+    def __init__(self, answers=None):
+        self.commands, self.answers = [], answers or {}
+
+    def __call__(self, command, cwd, env, timeout):
+        import subprocess
+        self.commands.append(command)
+        verb = next(word for word in command if word in ("clone", "fetch", "checkout", "clean", "add", "commit", "push"))
+        if verb == "clone":
+            os.makedirs(os.path.join(command[-1], ".git"), exist_ok=True)
+        assert env["GIT_TERMINAL_PROMPT"] == "0", "git never asks anyone"
+        code, out, err = self.answers.get(verb, (0, "", ""))
+        return subprocess.CompletedProcess(command, code, out, err)
+
+
+PULL = "https://git.idems.international/IDEMSInternational/STACKER-open-bank/pulls/7"
+
+
+def test_a_community_question_is_sent_as_a_pull_request_with_the_person_s_own_login(bank, monkeypatch):
+    monkeypatch.setenv("OPEN_BANK_URL", open_bank.DEFAULT_URL)   # git is stood in: no network
+    _question(bank)
+    question_sharing.set_sharing("B", PATH, COMMUNITY, bank)
+    git = _Git({"push": (0, "", f"remote: Visit the existing pull request:\nremote:   {PULL}\n")})
+    record = open_bank_contributions.send("B", PATH, runner=git)
+    assert record["state"] == "sent" and record["pull_request"] == PULL
+    push = next(c for c in git.commands if "push" in c)
+    assert "HEAD:refs/for/main" in push and any(o.startswith("topic=") for o in push)
+    assert any(o.startswith("title=Contributed: Roots") for o in push)
+    sender = os.path.join(open_bank_contributions.queue_dir(), "_sender")
+    assert os.path.isfile(os.path.join(sender, "questions", "contributed", "algebra", "roots", "roots.xml"))
+    shown = question_sharing.view("B", PATH, bank)["contribution"]
+    assert shown["state"] == "sent" and shown["pull_request"] == PULL and "review" in shown["words"]
+
+
+def test_a_send_that_fails_says_why_and_can_be_sent_again(bank, monkeypatch):
+    monkeypatch.setenv("OPEN_BANK_URL", open_bank.DEFAULT_URL)   # git is stood in: no network
+    _question(bank)
+    question_sharing.set_sharing("B", PATH, COMMUNITY, bank)
+    no_login = _Git({"push": (128, "", "fatal: could not read Username for 'https://git.idems.international'")})
+    record = open_bank_contributions.send("B", PATH, runner=no_login)
+    assert record["state"] == "not_sent" and "login" in record["problem"]
+    words = question_sharing.view("B", PATH, bank)["contribution"]["words"]
+    assert words.startswith("Not sent to the open bank yet:") and "git ls-remote" in words
+    unchanged = _Git({"commit": (1, "nothing to commit, working tree clean", "")})
+    assert "nothing new to send" in open_bank_contributions.send("B", PATH, runner=unchanged)["problem"]
+    assert not any("push" in c for c in unchanged.commands), "nothing pushed when nothing changed"
+
+
+def test_send_again_reads_the_bank_first_and_never_sends_a_question_made_private(bank):
+    _question(bank)
+    question_sharing.set_sharing("B", PATH, COMMUNITY, bank)
+    again = question_sharing.send_again("B", PATH, bank)
+    assert again["sharing"] == COMMUNITY and again["contribution"]["state"] == "waiting"
+    question_sharing.set_sharing("B", PATH, PRIVATE, bank)
+    with pytest.raises(ValueError, match="isn't a community question any more"):
+        question_sharing.send_again("B", PATH, bank)
+    assert open_bank_contributions.find("B", PATH) is None
