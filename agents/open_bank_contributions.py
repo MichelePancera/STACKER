@@ -24,14 +24,16 @@ OPEN_BANK_HOME is the test's own folder (tests/conftest.py's no_real_open_bank).
 ITS STATE. "waiting": prepared, not sent; "sending"; "sent": a pull request on the open bank's Forgejo, its address
 kept; "not_sent": the try failed, with why in words (Send again tries once more).
 
-SENDING (Michele, 2026-11-29: "build it"). From a working copy of the open bank of its own, `_sender/` beside the
-queue (never STACKER's read-only copy, never OPEN_BANK_DIR): fetched, reset to the open bank's main, the prepared
-files put in, one commit (git's own name and email on this computer: the person's), then pushed with Forgejo's
-AGit flow, `git push origin HEAD:refs/for/main -o topic=<its key> -o title=... -o description=...`: Forgejo opens a
-pull request, and a later push with the same topic updates it. The person's own git login does it (git's credential
-helper, as for the open bank's copy; git never asks: open_bank.git_environment()). Nothing is merged: the open bank's
-keepers review it. Before sending, the caller reads the bank's main again (agents/question_sharing.py's send_again):
-a question made private since, on another computer or by a colleague, isn't sent.
+SENDING (Michele, 2026-11-29: "build it"; 2026-11-30: "STACKER should push straight to the community but with a
+score"). From a working copy of the open bank of its own, `_sender/` beside the queue (never STACKER's read-only
+copy, never OPEN_BANK_DIR): fetched, reset to the open bank's main, the prepared files put in, the question's entry
+added to the open bank's index and catalog (tools/build_open_bank.py's index_from_files) and its score to its
+quality/review.jsonl, all in one commit (git's own name and email on this computer: the person's), pushed straight
+to main: everyone's search finds it after their daily update, ordered by its score like any other. Someone else's
+push meanwhile: started again from the new main, once. A login that can't write to the open bank: pushed instead
+with Forgejo's AGit flow (`refs/for/main`, a topic per question), which opens a pull request for its keepers. git
+never asks anyone (open_bank.git_environment()). Before sending, the caller reads the bank's main again
+(agents/question_sharing.py's send_again): a question made private since isn't sent.
 """
 
 import hashlib
@@ -55,12 +57,16 @@ SENDER = "_sender"          # the working copy sending is done from, beside the 
 # The licence a contribution carries: the open bank's own (STACK's library's). DRAFT for Michele.
 LICENCE = "CC BY-SA 4.0"
 _PULL = re.compile(r"https?://\S+?/pulls/\d+")
+# git's words when the login may not write to main, or main moved on since the fetch.
+_REFUSED = re.compile(r"403|permission|not allowed|denied|protected branch|unauthori[sz]ed|forbidden", re.I)
+_MOVED_ON = re.compile(r"non-fast-forward|fetch first|rejected.*\(stale|updates were rejected", re.I)
 # The folder every contribution goes under in the open bank, so its keepers see at once what came from people.
 CONTRIBUTED = "contributed"
 # What the page says of a contribution, by its state (DRAFT wording for Michele).
 WORDS = {WAITING: "Waiting to be sent to the open bank.",
          SENDING: "Sending to the open bank…",
-         SENT: "Sent to the open bank, for its keepers to review.",
+         SENT: "In the open bank: everyone's search finds it after their next daily update.",
+         "sent_for_review": "Sent to the open bank as a pull request, for its keepers to review: this login can't add to it directly.",
          NOT_SENT: "Not sent to the open bank yet: {problem}"}
 
 
@@ -118,7 +124,9 @@ def view_of(record: dict) -> dict:
     """What the page shows of a contribution: its state in words, its pull request once sent, where it goes, and
     whether it has a description."""
     state = record.get("state", WAITING)
-    return {"state": state, "words": WORDS.get(state, WORDS[WAITING]).format(problem=record.get("problem", "")),
+    shown = "sent_for_review" if state == SENT and record.get("pull_request") else state
+    return {"state": state, "words": WORDS.get(shown, WORDS[WAITING]).format(problem=record.get("problem", "")),
+            "quality": record.get("quality", 0),
             "pull_request": record.get("pull_request", ""), "queued": record.get("queued", ""),
             "sent": record.get("sent", ""), "target": record.get("target", ""),
             "has_description": bool(record.get("has_description"))}
@@ -156,14 +164,15 @@ def send(bank_name: str, relative_path: str, runner: Optional[Callable] = None,
         if problem:
             record.update(state=NOT_SENT, problem=problem)
         else:
-            record.update(state=SENT, problem="", pull_request=pull,
+            record.update(state=SENT, problem="", pull_request=pull,   # "" when it went straight into main
                           sent=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
         _save(key, record)
         return record
 
 
 def _push(key: str, record: dict, run: Callable, environ: Optional[dict]) -> tuple:
-    """(the pull request's address, "") or ("", why): the git of send()."""
+    """("", "") when it went straight into the open bank's main, (the pull request's address, "") when it went as one,
+    or ("", why): the git of send()."""
     url = open_bank.open_bank_url(environ)
     if not url:
         return "", "STACKER's open bank is switched off on this computer (OPEN_BANK_URL=off)."
@@ -180,27 +189,97 @@ def _push(key: str, record: dict, run: Callable, environ: Optional[dict]) -> tup
         cloned = run([*git, "clone", "--quiet", "--", url, work], home, env, open_bank.COPY_SECONDS)
         if cloned.returncode != 0:
             return "", failed(cloned)
+    title = f"Contributed: {record.get('title') or open_bank.leaf_name(record['target'])}"
+    for attempt in (1, 2):   # main moved on during the first: once more, from the new main
+        problem = _commit(key, record, title, run, git, work, env, failed)
+        if problem:
+            return "", problem
+        pushed = run([*git, "push", "origin", "HEAD:main"], work, env, open_bank.UPDATE_SECONDS)
+        if pushed.returncode == 0:
+            return "", ""
+        said = f"{pushed.stdout}\n{pushed.stderr}"
+        if _MOVED_ON.search(said) and attempt == 1:
+            continue
+        if _REFUSED.search(said):
+            return _pull_request(key, record, title, run, git, work, env, url, failed)
+        return "", failed(pushed)
+    return "", "the open bank kept changing while it was being sent: try again in a minute."
+
+
+def _commit(key: str, record: dict, title: str, run: Callable, git: list, work: str, env: dict, failed) -> str:
+    """The open bank's main, fetched, with the question, its index entry and its score in one commit: "" or why."""
     for command in (["fetch", "--quiet", "origin"], ["checkout", "--quiet", "--force", "-B", "contribution", "origin/main"],
                     ["clean", "-fdq"]):
         result = run([*git, *command], work, env, open_bank.UPDATE_SECONDS)
         if result.returncode != 0:
-            return "", failed(result)
-    source = os.path.join(queue_dir(environ), key)
+            return failed(result)
+    source = os.path.join(queue_dir(), key)
     for relative in record.get("files", []):
         target = os.path.join(work, *relative.split("/"))
         os.makedirs(os.path.dirname(target), exist_ok=True)
         shutil.copyfile(os.path.join(source, *relative.split("/")), target)
-    added = run([*git, "add", "--", record["target"]], work, env, 60)
+    _index_it(work, record)
+    added = run([*git, "add", "--", record["target"], "index", "quality"], work, env, 60)
     if added.returncode != 0:
-        return "", failed(added)
-    title = f"Contributed: {record.get('title') or open_bank.leaf_name(record['target'])}"
+        return failed(added)
     committed = run([*git, "commit", "--quiet", "-m", title], work, env, 60)
     if committed.returncode != 0:
         if "nothing to commit" in f"{committed.stdout}{committed.stderr}":
-            return "", "the open bank already holds this question exactly as it is: there is nothing new to send."
-        return "", failed(committed)
+            return "the open bank already holds this question exactly as it is: there is nothing new to send."
+        return failed(committed)
+    return ""
+
+
+def _index_it(work: str, record: dict) -> None:
+    """The question's entry in the working copy's index and catalog, and its score in quality/review.jsonl."""
+    from dataclasses import asdict
+    from tools.build_open_bank import Folder, index_from_files
+    folder = record["target"].split("/", 1)[1]   # under questions/
+    leaf = open_bank.leaf_name(folder)
+    log_path = os.path.join(work, open_bank.QUESTIONS_FOLDER, *folder.split("/"), f"{leaf}_logs.md")
+    with open(log_path, encoding="utf-8") as f:
+        log = f.read()
+    made = index_from_files(Folder(path=folder, log=log, seed_key="", seed_only=False, golden_why=None),
+                            os.path.join(work, open_bank.QUESTIONS_FOLDER))
+    if made is None:
+        return
+    entry, example = made
+
+    def upsert(path: str, item: dict, key: str) -> None:
+        try:
+            with open(path, encoding="utf-8") as f:
+                items = json.load(f)
+        except (OSError, ValueError):
+            items = []
+        items = [i for i in items if i.get(key) != item.get(key)] + [item]
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(items, f, ensure_ascii=False, indent=1)
+
+    upsert(os.path.join(work, open_bank.INDEX_RELATIVE), asdict(entry), "id")
+    if example is not None:
+        upsert(os.path.join(work, open_bank.CATALOG_RELATIVE), asdict(example), "id")
+    if record.get("quality"):
+        review_path = os.path.join(work, "quality", "review.jsonl")
+        reviews = {}
+        if os.path.isfile(review_path):
+            with open(review_path, encoding="utf-8") as f:
+                reviews = {r["path"]: r for r in (json.loads(line) for line in f if line.strip())}
+        reviews[folder] = {"path": folder, "score": record["quality"], "reason": record.get("quality_reason", ""),
+                           "problems": record.get("quality_problems", []), "by": "its contributor's STACKER",
+                           "date": datetime.now(timezone.utc).strftime("%Y-%m-%d")}
+        os.makedirs(os.path.dirname(review_path), exist_ok=True)
+        with open(review_path, "w", encoding="utf-8", newline="\n") as f:
+            for path in sorted(reviews):
+                f.write(json.dumps(reviews[path], ensure_ascii=False) + "\n")
+
+
+def _pull_request(key: str, record: dict, title: str, run: Callable, git: list, work: str, env: dict, url: str,
+                  failed) -> tuple:
+    """The same commit, as a pull request (Forgejo's AGit flow): for a login that can't write to the open bank."""
     description = (f"A question contributed from a STACKER bank: its question, written out import-safe, its "
-                   f"description, and a log. Licence: {LICENCE}. Sent with STACKER; review it before merging.")
+                   f"description, its index entry and its rough score ({record.get('quality') or 'none yet'} of 5). "
+                   f"Licence: {LICENCE}. Sent with STACKER.")
     pushed = run([*git, "push", "origin", "HEAD:refs/for/main", "-o", f"topic={key}", "-o", f"title={title}",
                   "-o", f"description={description}"], work, env, open_bank.UPDATE_SECONDS)
     if pushed.returncode != 0:
@@ -215,7 +294,7 @@ def send_in_background(bank_name: str, relative_path: str) -> None:
     threading.Thread(target=lambda: send(bank_name, relative_path), name="open-bank-send", daemon=True).start()
 
 
-def prepare(bank_name: str, relative_path: str, xml: str, description: str = "") -> dict:
+def prepare(bank_name: str, relative_path: str, xml: str, description: str = "", quality: Optional[dict] = None) -> dict:
     """
     Prepare the question as a contribution (the module docstring) and queue it, in place of one waiting already
     for the same question (the newest version is the one agreed to). Returns its record.
@@ -240,7 +319,10 @@ def prepare(bank_name: str, relative_path: str, xml: str, description: str = "")
     for name, text in files.items():
         with open(os.path.join(files_dir, name), "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
+    quality = quality or {}
     record = {"bank": bank_name, "path": relative_path, "state": WAITING, "queued": when, "title": title,
+              "quality": int(quality.get("score") or 0), "quality_reason": quality.get("reason", ""),
+              "quality_problems": list(quality.get("problems") or []),
               "target": f"{open_bank.QUESTIONS_FOLDER}/{target}", "has_description": bool(description),
               "files": sorted(f"{open_bank.QUESTIONS_FOLDER}/{target}/{name}" for name in files)}
     with open(os.path.join(partial, RECORD), "w", encoding="utf-8") as f:

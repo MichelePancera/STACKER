@@ -499,7 +499,8 @@ export function nameFromPath(path: string): string {
  * as the person is told, `why` and `differs` in a few words ("" when not said), `plan` its plan
  * as text (GOAL:, STRUCTURE:, ...), `xml` its question for the preview ("" when not on this machine).
  */
-export interface SimilarCandidate { id: string; title: string; where: string; why: string; differs: string; plan: string; xml: string }
+export interface SimilarCandidate { id: string; title: string; where: string; why: string; differs: string; plan: string; xml: string;
+  quality?: number }   // its rough quality, 1 to 5; 0 or absent when not scored yet
 export type SimilarChoiceKind = "start_from" | "build_as_is" | "none";
 /*
  * The newest set of similar questions and what became of it. `seq`: its record. `choice`: the
@@ -643,6 +644,7 @@ export const PLAN_LABELS: Record<string, string> = {
   "REFERENCE POINTERS": "Reference sheets",
   "IMPLEMENTATION NOTES": "Notes",
   "KEYWORDS": "Search words",
+  "QUALITY": "Rough quality",
 };
 const planLabel = (heading: string) => PLAN_LABELS[heading] ?? heading.charAt(0) + heading.slice(1).toLowerCase();
 /* A heading line: "GOAL:", or a heading with a note after it, "REFERENCE POINTERS (optional):" (the server's rule). */

@@ -412,7 +412,8 @@ class SimilarQuestions:
             if entry is None:
                 raise ValueError(f"No plan {plan_id!r} was shown. The ids shown: {', '.join(self.shelf) or 'none yet'}.")
             reason = reasons.get(plan_id)
-            cards.append({"id": entry.id, "title": entry.title, "where": where_from(entry),
+            from agents.plan_search import quality_of
+            cards.append({"id": entry.id, "title": entry.title, "where": where_from(entry), "quality": quality_of(entry),
                           "why": reason.reason if reason else "", "differs": reason.differences if reason else "",
                           "plan": plan_text_of(entry), "xml": question_xml(entry) if question_xml else ""})
         return cards

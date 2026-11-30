@@ -25,6 +25,15 @@ from agents.golden import ranking_key
 from agents.plan_form import EXAMPLE, PlanForm, accept_category, apply_rows, read_rows, to_rows
 from agents.plan_library import PlanEntry
 
+# Among the good matches (within GOOD_MATCH of the best one's score), golden questions first, then the better scored
+# (Michele, 2026-11-30: "search should prioritize golden, then 5 then 4"); a question with no score yet counts as
+# UNSCORED, so the open bank's library isn't buried under every scored one. A weaker match never jumps ahead.
+# Measured 2026-11-30 on the 30 restated requests, 3,291 of 3,375 questions scored: at 0.8 the asked question is in
+# the first 6 for 23 and the first 12 for 25, as with no reordering, and the mean score of the first 6 rises from
+# 3.49 to 3.78; at 0.75 the first 12 lose one, at 0.6 the first 6 fall to 19.
+GOOD_MATCH = 0.8
+UNSCORED = 3
+
 # How much the plan's shape and its Maxima add, once it has parts (the words run from 0 to 1).
 SHAPE_WEIGHT = 0.5
 PLAN_CODE_WEIGHT = 0.3
@@ -132,7 +141,39 @@ class PlanIndex:
             return -round(ranking_key(score, getattr(self.library[key], "golden", False)), 9), key
 
         scored.sort(key=order_key)
+        scored = better_first(scored, self.library)
         return [(self.library[key], round(score, 3)) for score, key in scored[:max(k, 0)]]
+
+
+_QUALITY_LINE = re.compile(r"^QUALITY:[ \t]*([1-5])\b", re.M)
+
+
+def quality_of(entry) -> int:
+    """A question's rough quality, 1 to 5, 0 when unknown: its bank's score, else the QUALITY line the Planner wrote
+    in its plan at approval (2026-11-30)."""
+    found = getattr(entry, "quality", 0) or 0
+    if not found:
+        line = _QUALITY_LINE.search(getattr(entry, "plan", "") or "")
+        found = int(line.group(1)) if line else 0
+    return found
+
+
+def better_first(scored: list, library: dict) -> list:
+    """
+    [(score, key)] best match first, with the good matches (within GOOD_MATCH of the best) reordered: golden first,
+    then by quality (5 to 1, UNSCORED for none), then by match. The rest keep their order after them.
+    """
+    if not scored:
+        return scored
+    top = scored[0][0]
+    good = [pair for pair in scored if pair[0] >= GOOD_MATCH * top]
+    rest = [pair for pair in scored if pair[0] < GOOD_MATCH * top]
+
+    def rank(pair: tuple) -> tuple:
+        entry = library[pair[1]]
+        return (not getattr(entry, "golden", False), -(quality_of(entry) or UNSCORED), -pair[0], pair[1])
+
+    return sorted(good, key=rank) + rest
 
 
 def where_text(entry: PlanEntry) -> str:

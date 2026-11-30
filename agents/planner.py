@@ -770,8 +770,11 @@ REVIEW_SIGNAL_TOOLS = [
                         "to be handled — one or two sentences each, or 'Nothing notable beyond the "
                         "above.'). "
                         # The plan words are part of the plan (2026-11-29; agreed minimal with Michele, 2026-11-29): the search reads it.
-                        "Last, KEYWORDS: its topic's usual English names and its course or level, comma "
-                        "separated."
+                        "Then KEYWORDS: its topic's usual English names and its course or level, comma "
+                        "separated. "
+                        # Its score orders the search (Michele, 2026-11-30): agreed minimal, as the describer's scale.
+                        "Last, QUALITY: a rough score, 1 to 5 (5: works and teaches its point; simple and "
+                        "working is a 5), and why, in a few words."
                     ),
                 },
             },

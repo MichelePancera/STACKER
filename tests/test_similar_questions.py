@@ -172,3 +172,28 @@ def test_a_described_question_is_found_by_its_description_and_its_words():
     assert "enters both roots as a set" in text and "quadratic roots" in text, "the description and the words"
     index = PlanIndex({**LIBRARY, described.id: described})
     assert index.propose("roots as a set monic", k=1)[0][0].id == described.id
+
+
+def test_among_good_matches_golden_then_the_better_scored_come_first():
+    """Michele, 2026-11-30: "search should prioritize golden, then 5 then 4"; a weaker match never jumps ahead."""
+    from dataclasses import replace
+    from agents.plan_search import UNSCORED, better_first
+    entries = {key: replace(LIBRARY["library:Calculus/power"], id=key) for key in ("a", "b", "c", "d", "e")}
+    entries["a"].quality, entries["b"].quality, entries["c"].quality = 2, 5, 4
+    entries["d"].golden = True
+    entries["e"].quality = 5
+    scored = [(1.0, "a"), (0.95, "b"), (0.9, "c"), (0.8, "d"), (0.3, "e")]
+    assert [key for _s, key in better_first(scored, entries)] == ["d", "b", "c", "a", "e"]
+    entries["c"].quality = 0
+    assert UNSCORED == 3
+    assert [key for _s, key in better_first(scored, entries)] == ["d", "b", "c", "a", "e"], "unscored counts as 3"
+
+
+def test_a_plan_s_quality_line_counts_when_its_bank_has_no_score():
+    from dataclasses import replace
+    from agents.plan_search import quality_of
+    entry = replace(LIBRARY["library:Calculus/power"], plan="GOAL: x\nKEYWORDS: y\nQUALITY: 4 works, no hint on a slip")
+    assert quality_of(entry) == 4
+    entry.quality = 2
+    assert quality_of(entry) == 2, "the bank's score first"
+    assert quality_of(replace(entry, quality=0, plan="GOAL: x")) == 0

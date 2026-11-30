@@ -22,6 +22,21 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-30 — Better first: every question scored, the search orders by it, and a Community question goes straight in
+
+**Why.** Michele: "STACKER should push straight to the community but with a score. So search should prioritize golden, then 5 then 4"; "even low quality questions may go there as long as we know they are low quality and search for higher first"; "I want to minimize opus usage but I want the scores".
+
+**Which model scores.** Measured on 60 community questions Opus had scored, 12 at each score, Sonnet blind: the same score for 65%, within one point for 93%, no good question (4-5) scored broken (1-2); 2 of the 24 Opus had at 1-2 got a 4 (Sonnet missed faults in their marking trees: a box marked against a symbol the question never defines; a choice that never affects the mark). So Sonnet scored the open bank's 1,248 (tools/score_by_hand.py, 32 subagents of 40, Opus only coordinating), and a question STACKER's check failed counts at most 2 whatever its score.
+
+**What.**
+- Every question carries its quality (agents/plan_library.py's `PlanEntry.quality`): read when a bank's index loads, from its `quality/review.jsonl` and capped by its `quality/results.jsonl` (`bank_quality()`); the person's own banks from their written descriptions; else the QUALITY line the Planner now writes in the description at approval (one line, agreed minimal).
+- The search (agents/plan_search.py's `better_first`): among the good matches, those within GOOD_MATCH of the best, golden first, then 5, 4, 3...; a question with no score counts as 3; a weaker match never jumps ahead. The cards say "rough quality N of 5".
+- A Community question goes straight into the open bank's main, its index and catalog entry and its score in the same commit, so everyone's search finds it after their daily update; someone's push meanwhile: once more from the new main; a login that can't write to the open bank: a pull request instead (Forgejo's AGit). Words: "In the open bank: everyone's search finds it after their next daily update."
+
+**Measured.** With 3,291 of the 3,375 questions scored, on the 30 restated requests: at GOOD_MATCH 0.8 the asked question is in the first 6 for 23 and the first 12 for 25, as with no reordering, and the mean score of the first 6 rises from 3.49 to 3.78 (0.75 loses one from the first 12; 0.6 drops the first 6 to 19). The open bank's 1,248: Sonnet gave 637 a 5, 379 a 4, 167 a 3, 56 a 2, 9 a 1; STACKER's check failed 61 (pushed to the open bank, 208101f).
+
+**Other options.** Strict tiers over every match (golden, then 5...): a 5 about something else would come before the question asked for. Unscored questions last: STACK's library questions would fall behind every scored community question, however good. Opus for the scores: about twice the share of the limit, for agreement Sonnet mostly reaches; the check's cap catches the clearest of what Sonnet misses. A pull request for every contribution: the keepers' review as a gate, where Michele wants the score to do the sorting.
+
 ## 2026-11-29 (evening) — Sent for review: a Community question goes to the open bank as a pull request
 
 **Why.** Michele, on "Waiting to be sent. ... STACKER can't send questions to the open bank yet": "build it".

@@ -207,14 +207,14 @@ export function SharingToggle({ bank, path }: { bank: string; path: string }) {
                   everyone's search can find it and start from it. Your bank keeps it as it is.</p>
                 <p className="muted small">If it has no description in your bank, it goes without one.
                   The choice is saved in your bank, as you, so the people who work on it see it.
-                  It is sent as a pull request, with your own login: the open bank's keepers review it before it
-                  goes in.</p>
+                  It goes straight in, with your own login and its rough score, so a search puts better questions
+                  first. If your login can't add to the open bank, it goes as a pull request for its keepers.</p>
               </>
             ) : (
               <>
                 <p>It stays in your bank only. A copy not sent yet is taken out, and new versions won't go to the
                   open bank.</p>
-                <p className="muted small">A pull request already sent stays open on Forgejo, for the open bank's keepers to close.</p>
+                <p className="muted small">A copy already in the open bank stays there, for its keepers to remove.</p>
               </>
             )}
             {problem ? <div className="field-error" role="alert"><Icon name="alert" /><span>{problem}</span></div> : null}

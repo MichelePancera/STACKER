@@ -104,7 +104,8 @@ function SimilarCard({ candidate: c, readOnly, first, canChoose, busy, choose, l
   return (
     <li className={`card similar-card${looking ? " is-looking" : ""}`} aria-label={c.title}>
       <h3 className="similar-card__title">{c.title}</h3>
-      {c.where ? <p className="muted small similar-card__where">From {c.where}</p> : null}
+      {c.where ? <p className="muted small similar-card__where">From {c.where}
+        {c.quality ? <> · rough quality {c.quality} of 5</> : null}</p> : null}
       {c.why.trim() ? <p className="similar-card__line"><span className="similar-card__label">Why it fits:</span> {c.why}</p> : null}
       {differs ? (
         <p className="similar-card__line"><span className="similar-card__label">How it differs:</span>{" "}

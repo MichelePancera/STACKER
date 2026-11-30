@@ -188,53 +188,95 @@ def test_the_routes_read_and_change_it(bank, tmp_path, monkeypatch):
 
 
 class _Git:
-    """A stand-in git: records each command, answers what `answers` says for its verb."""
+    """A stand-in git: records each command; answers by verb ("push-main" and "push-pr" for the two pushes), a list
+    of answers taken one a call."""
 
     def __init__(self, answers=None):
-        self.commands, self.answers = [], answers or {}
+        self.commands, self.answers = [], {k: list(v) if isinstance(v, list) else [v] for k, v in (answers or {}).items()}
 
     def __call__(self, command, cwd, env, timeout):
         import subprocess
         self.commands.append(command)
         verb = next(word for word in command if word in ("clone", "fetch", "checkout", "clean", "add", "commit", "push"))
+        if verb == "push":
+            verb = "push-pr" if "HEAD:refs/for/main" in command else "push-main"
         if verb == "clone":
             os.makedirs(os.path.join(command[-1], ".git"), exist_ok=True)
         assert env["GIT_TERMINAL_PROMPT"] == "0", "git never asks anyone"
-        code, out, err = self.answers.get(verb, (0, "", ""))
+        queue = self.answers.get(verb) or [(0, "", "")]
+        code, out, err = queue.pop(0) if len(queue) > 1 else queue[0]
         return subprocess.CompletedProcess(command, code, out, err)
+
+    def pushes(self):
+        return [c for c in self.commands if "push" in c]
 
 
 PULL = "https://git.idems.international/IDEMSInternational/STACKER-open-bank/pulls/7"
 
 
-def test_a_community_question_is_sent_as_a_pull_request_with_the_person_s_own_login(bank, monkeypatch):
+def _sender(*parts):
+    return os.path.join(open_bank_contributions.queue_dir(), "_sender", *parts)
+
+
+def test_a_community_question_goes_straight_into_the_open_bank_with_its_entry_and_its_score(bank, monkeypatch):
+    """Michele, 2026-11-30: "STACKER should push straight to the community but with a score"."""
     monkeypatch.setenv("OPEN_BANK_URL", open_bank.DEFAULT_URL)   # git is stood in: no network
     _question(bank)
     question_sharing.set_sharing("B", PATH, COMMUNITY, bank)
-    git = _Git({"push": (0, "", f"remote: Visit the existing pull request:\nremote:   {PULL}\n")})
+    open_bank_contributions.prepare("B", PATH, XML, DESCRIPTION,
+                                    quality={"score": 4, "reason": "works", "problems": ["no hint on a sign slip"]})
+    git = _Git()
+    record = open_bank_contributions.send("B", PATH, runner=git)
+    assert record["state"] == "sent" and record["pull_request"] == ""
+    assert [p[-1] for p in git.pushes()] == ["HEAD:main"], "straight into main, no pull request"
+    assert os.path.isfile(_sender("questions", "contributed", "algebra", "roots", "roots.xml"))
+    index = json.load(open(_sender("index", "plan_library.json"), encoding="utf-8"))
+    assert [e["path"] for e in index] == ["contributed/algebra/roots"], "its entry in the same commit"
+    review = [json.loads(line) for line in open(_sender("quality", "review.jsonl"), encoding="utf-8")]
+    assert review[0]["path"] == "contributed/algebra/roots" and review[0]["score"] == 4
+    add = next(c for c in git.commands if "add" in c)
+    assert "index" in add and "quality" in add
+    shown = question_sharing.view("B", PATH, bank)["contribution"]
+    assert shown["words"].startswith("In the open bank") and shown["quality"] == 4
+
+
+def test_a_login_that_can_t_write_to_the_open_bank_sends_a_pull_request_instead(bank, monkeypatch):
+    monkeypatch.setenv("OPEN_BANK_URL", open_bank.DEFAULT_URL)
+    _question(bank)
+    question_sharing.set_sharing("B", PATH, COMMUNITY, bank)
+    git = _Git({"push-main": (1, "", "remote: User permission denied for writing.\nerror: failed to push some refs"),
+                "push-pr": (0, "", f"remote: Visit the existing pull request:\nremote:   {PULL}\n")})
     record = open_bank_contributions.send("B", PATH, runner=git)
     assert record["state"] == "sent" and record["pull_request"] == PULL
-    push = next(c for c in git.commands if "push" in c)
-    assert "HEAD:refs/for/main" in push and any(o.startswith("topic=") for o in push)
-    assert any(o.startswith("title=Contributed: Roots") for o in push)
-    sender = os.path.join(open_bank_contributions.queue_dir(), "_sender")
-    assert os.path.isfile(os.path.join(sender, "questions", "contributed", "algebra", "roots", "roots.xml"))
-    shown = question_sharing.view("B", PATH, bank)["contribution"]
-    assert shown["state"] == "sent" and shown["pull_request"] == PULL and "review" in shown["words"]
+    pr = git.pushes()[-1]
+    assert "HEAD:refs/for/main" in pr and any(o.startswith("topic=") for o in pr)
+    assert any(o.startswith("title=Contributed: Roots") for o in pr)
+    assert "pull request" in question_sharing.view("B", PATH, bank)["contribution"]["words"]
+
+
+def test_someone_else_s_push_meanwhile_is_met_by_starting_again_from_the_new_main(bank, monkeypatch):
+    monkeypatch.setenv("OPEN_BANK_URL", open_bank.DEFAULT_URL)
+    _question(bank)
+    question_sharing.set_sharing("B", PATH, COMMUNITY, bank)
+    git = _Git({"push-main": [(1, "", " ! [rejected] HEAD -> main (fetch first)\nerror: failed to push some refs"),
+                              (0, "", "")]})
+    record = open_bank_contributions.send("B", PATH, runner=git)
+    assert record["state"] == "sent" and len(git.pushes()) == 2
+    assert sum(1 for c in git.commands if "fetch" in c) == 2, "fetched again before the second try"
 
 
 def test_a_send_that_fails_says_why_and_can_be_sent_again(bank, monkeypatch):
-    monkeypatch.setenv("OPEN_BANK_URL", open_bank.DEFAULT_URL)   # git is stood in: no network
+    monkeypatch.setenv("OPEN_BANK_URL", open_bank.DEFAULT_URL)
     _question(bank)
     question_sharing.set_sharing("B", PATH, COMMUNITY, bank)
-    no_login = _Git({"push": (128, "", "fatal: could not read Username for 'https://git.idems.international'")})
+    no_login = _Git({"push-main": (128, "", "fatal: could not read Username for 'https://git.idems.international'")})
     record = open_bank_contributions.send("B", PATH, runner=no_login)
     assert record["state"] == "not_sent" and "login" in record["problem"]
     words = question_sharing.view("B", PATH, bank)["contribution"]["words"]
     assert words.startswith("Not sent to the open bank yet:") and "git ls-remote" in words
     unchanged = _Git({"commit": (1, "nothing to commit, working tree clean", "")})
     assert "nothing new to send" in open_bank_contributions.send("B", PATH, runner=unchanged)["problem"]
-    assert not any("push" in c for c in unchanged.commands), "nothing pushed when nothing changed"
+    assert not unchanged.pushes(), "nothing pushed when nothing changed"
 
 
 def test_send_again_reads_the_bank_first_and_never_sends_a_question_made_private(bank):

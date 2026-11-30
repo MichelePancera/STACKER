@@ -71,6 +71,10 @@ class PlanEntry:
     golden_why: str = ""
     # The community bank it is from (agents/community_banks.py; "calculus"), set when its index is read: "" else.
     community: str = ""
+    # A rough quality, 1 to 5 (5: works and teaches its point), from its bank's quality/review.jsonl or the person's
+    # own banks' written descriptions; 0 when unknown. The search puts the better of good matches first (Michele,
+    # 2026-11-30: "prioritize golden, then 5 then 4"); a question STACKER's check failed counts at most 2.
+    quality: int = 0
 
     def form(self) -> PlanForm:
         return from_rows(self.rows, CODE) if self.rows.strip() else PlanForm()
@@ -240,6 +244,43 @@ def _read_index(path: str) -> tuple:
     return {item["id"]: PlanEntry(**{k: v for k, v in item.items() if k in known}) for item in items}, built_from
 
 
+FAILED_CHECK_QUALITY = 2   # the most a question STACKER's check failed counts for (Sonnet missed such faults, 2026-11-30)
+
+
+def bank_quality(bank_dir: str) -> dict:
+    """
+    path -> quality (1 to 5) of a bank's questions: its quality/review.jsonl's scores, capped at FAILED_CHECK_QUALITY
+    for a question its quality/results.jsonl says STACKER's check failed (also one with no score). {} when it has
+    neither file.
+    """
+    def lines(name: str) -> list:
+        try:
+            with open(os.path.join(bank_dir, "quality", name), encoding="utf-8") as f:
+                return [json.loads(line) for line in f if line.strip()]
+        except (OSError, ValueError):
+            return []
+    failed = {r.get("path") for r in lines("results.jsonl") if r.get("failed")}
+    quality = {}
+    for review in lines("review.jsonl"):
+        try:
+            score = max(1, min(5, int(review.get("score", 0))))
+        except (TypeError, ValueError):
+            continue
+        quality[review.get("path")] = min(score, FAILED_CHECK_QUALITY) if review.get("path") in failed else score
+    for path in failed - set(quality):
+        quality[path] = FAILED_CHECK_QUALITY
+    return quality
+
+
+def _with_quality(entries: dict, bank_dir: str) -> dict:
+    """The entries of a bank's index, each with its quality (bank_quality(), by its path)."""
+    quality = bank_quality(bank_dir)
+    for entry in entries.values():
+        if entry.path in quality:
+            entry.quality = quality[entry.path]
+    return entries
+
+
 def load_library(path: Optional[str] = None) -> dict:
     """
     id -> PlanEntry. With a path, that file alone ({} when it isn't there): the tools read their own files so.
@@ -256,12 +297,13 @@ def load_library(path: Optional[str] = None) -> dict:
     folder = open_bank_dir()
     if folder:
         try:
-            library.update(_read_index(index_path(folder))[0])
+            library.update(_with_quality(_read_index(index_path(folder))[0], folder))
         except (OSError, ValueError):   # a clone mid-pull, a broken file: the private part still serves
             pass
     for community_index in index_paths():
         try:
-            entries = _read_index(community_index)[0]
+            entries = _with_quality(_read_index(community_index)[0],
+                                    os.path.dirname(os.path.dirname(community_index)))
         except (OSError, ValueError):   # the same: that bank is left out this time
             continue
         for key, entry in entries.items():
@@ -373,6 +415,7 @@ def private_entries(banks: list, *earlier: dict) -> tuple:
             entries[i].rows, entries[i].words = carry_words(entry.rows, before.rows), True
         if not entry.plan.strip() and kept.get("description") and kept.get("question_hash") == question_hash(entry):
             entries[i].plan = kept["description"]
+            entries[i].quality = int(kept.get("score") or 0)
         elif entry.plan.strip() and kept.get("keywords") and "KEYWORDS:" not in entry.plan:
             # A plan agreed in its log: its search words, kept here since the bank isn't written to.
             entries[i].plan = f"{entry.plan.rstrip()}\n\nKEYWORDS: {kept['keywords']}"
@@ -627,6 +670,24 @@ def entries_for(library: dict, kinds: tuple = ("library", "open", "bank")) -> It
     for entry in library.values():
         if entry.kind in kinds:
             yield entry
+
+
+def _own_id(bank_name: str, path: str) -> str:
+    """The private index's id of a question of the person's bank, from the app's path (a/b/c/c.xml is a/b/c)."""
+    folder = path[:-len(".xml")] if path.endswith(".xml") else path
+    head, _sep, leaf = folder.rpartition("/")
+    if head and head.rsplit("/", 1)[-1] == leaf:
+        folder = head
+    return f"bank:{bank_name}/{folder}"
+
+
+def own_question_quality(bank_name: str, path: str) -> dict:
+    """{"score", "reason", "problems"} of one of the person's own questions, from its written description's review on
+    this computer (tools/own_banks_by_hand.py); {} when it has none."""
+    kept = read_private_written().get(_own_id(bank_name, path)) or {}
+    if not kept.get("score"):
+        return {}
+    return {"score": int(kept["score"]), "reason": kept.get("reason", ""), "problems": list(kept.get("problems") or [])}
 
 
 def description_here(bank_name: str, path: str) -> tuple:

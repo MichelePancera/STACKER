@@ -109,7 +109,7 @@ def set_sharing(bank_name: str, relative_path: str, choice: str, bank_root: str,
             question_bank.write_repo_files_bytes({mark_path(relative_path): mark_text().encode("utf-8")},
                                                  f"Community question: {relative_path}", bank_root=bank_root)
         description = question_bank.read_question_plan(relative_path, bank_root=bank_root, layout=layout)
-        open_bank_contributions.prepare(bank_name, relative_path, xml, description)
+        open_bank_contributions.prepare(bank_name, relative_path, xml, description, quality=_quality(bank_name, relative_path))
         open_bank_contributions.send_in_background(bank_name, relative_path)
     else:
         if current == COMMUNITY:
@@ -131,6 +131,16 @@ def send_again(bank_name: str, relative_path: str, bank_root: str, layout: str =
         raise ValueError("It isn't a community question any more, so it wasn't sent. Nothing was changed.")
     xml = question_bank.read_question_file(relative_path, bank_root=bank_root, layout=layout)
     description = question_bank.read_question_plan(relative_path, bank_root=bank_root, layout=layout)
-    open_bank_contributions.prepare(bank_name, relative_path, xml, description)
+    open_bank_contributions.prepare(bank_name, relative_path, xml, description, quality=_quality(bank_name, relative_path))
     open_bank_contributions.send_in_background(bank_name, relative_path)
     return view(bank_name, relative_path, bank_root)
+
+
+def _quality(bank_name: str, relative_path: str) -> dict:
+    """The question's rough score, as its bank's description gives it ({"score", "reason", "problems"}), {} when it
+    has none: a contribution carries it into the open bank (Michele, 2026-11-30: "with a score")."""
+    from agents.plan_library import own_question_quality
+    try:
+        return own_question_quality(bank_name, relative_path)
+    except Exception:   # noqa: BLE001 -- a score unread is a score unknown, never a reason not to share
+        return {}
