@@ -138,14 +138,16 @@ def blank_question(bank_name: str, category: str, name: str, taken: set) -> dict
     """
     from agents.author_fields import parse_author_fields
     from agents.question_assembler import assemble_xml
-    from agents.question_bank import _layout_for, _nest_new_question_path
+    from agents.question_bank import _layout_for, _nest_new_question_path, with_existing_folder_case
     from agents.question_banks import resolve_bank
 
-    layout = resolve_bank(bank_name).layout
+    bank = resolve_bank(bank_name)
+    layout = bank.layout
     names = {path.replace("\\", "/").rsplit("/", 1)[-1] for path in taken}
     path = save_path_for(category, file_name_for(name or "new question", names))
     if _layout_for(layout).supports_folder_per_question:
         path = _nest_new_question_path(path)
+    path = with_existing_folder_case(path, bank_root=bank.path, layout=layout)
     title = (name or "New question").strip()
     return {
         "relative_path": path,

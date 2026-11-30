@@ -102,9 +102,9 @@ from agents.planner import (
 from agents.planning_session import PLAN_LOCKED_LABEL, emit_plan_saved, run_planning_session, run_review_conversation
 from agents.progress_log import emit
 from agents.question_bank import (
-    EditingSession, _layout_for, _nest_new_question_path, close_pr, commit_progress, commit_review_mark, create_issue,
+    EditingSession, _layout_for, _nest_new_question_path, with_existing_folder_case, close_pr, commit_progress, commit_review_mark, create_issue,
     create_new_question_stub, delete_branch, derive_question_title, discarded_on_failure, edit_issue,
-    list_unfinished_sessions, merge_pr, push_and_open_pr, question_file_exists, questions_changed_on_branch, read_branch_plan,
+    list_unfinished_sessions, merge_pr, push_and_open_pr, push_if_ahead, question_file_exists, questions_changed_on_branch, read_branch_plan,
     read_session_files,
     reserve_editing_session_for_edit, reserved_new_question_path, resume_editing_session, start_editing_session,
 )
@@ -429,6 +429,7 @@ def reserve_branch_for_issue(bank, issue_number: int, mode: str, path: str, clos
         # (see BankLayout.supports_folder_per_question) — same
         # reasoning as run_one_question_pipeline's NEW branch.
         nested_path = _nest_new_question_path(path) if _layout_for(bank.layout).supports_folder_per_question else path
+        nested_path = with_existing_folder_case(nested_path, bank_root=bank.path, layout=bank.layout)
         if question_file_exists(nested_path, bank_root=bank.path, layout=bank.layout):
             raise BranchSkipped(f"'{nested_path}': already exists in the question bank")
         # Reserved against the drafts in progress too; a taken name gets "_2"
@@ -1220,6 +1221,7 @@ def _question_session(
             if _layout_for(bank.layout).supports_folder_per_question
             else decision.save_path
         )
+        relative_path = with_existing_folder_case(relative_path, bank_root=bank_root, layout=bank.layout)
         if question_file_exists(relative_path, bank_root=bank_root, layout=bank.layout):
             emit("pipeline", "stopped", f"'{relative_path}' already exists in the question bank.")
             return PlannedPipelineResult(
@@ -1734,26 +1736,35 @@ def _plan_build_and_review(
                     sequence=next_sequence(metadata), agent="planner",
                     body="Wrote the current-state plan description for the approved, merged question.",
                 ))
+                # Not pushed here: push_and_open_pr below sends it with the review mark, in one push
+                # (each push was ~2-3 s of Michele's 41 s Add to bank, 2026-11-29).
                 commit_progress(
                     session, relative_path, current_xml,
                     "Planner: final description written", metadata_content=metadata,
-                    plan_content=description_text,
+                    plan_content=description_text, push=False,
                 )
             else:
                 emit("pipeline", "skipped", "No real draft to describe — skipping the final-description write.")
             if session.pr_url is not None:
+                # The review approved this exact question: its mark goes in with the PR (agents/
+                # question_review.py, issue #28). In the web app only the person's Add to bank button
+                # approves (agents/interface_decision.py), so both reviewed it. Never stops the merge.
+                # Committed only: the one push below sends it with the description.
+                try:
+                    commit_review_mark(session, relative_path,
+                                       ["planner", "person"] if only_buttons_approve() else ["planner"],
+                                       push=False)
+                except (RuntimeError, ValueError, OSError) as exc:
+                    emit("pipeline", "review_mark_skipped", f"The review mark wasn't written: {exc}", console=False)
                 if current_xml:
                     # The PR states the finished question, not the last round's change.
                     push_and_open_pr(session, relative_path, title=pr_title,
                                      body=description_text)
-                # The review approved this exact question: its mark goes in with the PR (agents/
-                # question_review.py, issue #28). In the web app only the person's Add to bank button
-                # approves (agents/interface_decision.py), so both reviewed it. Never stops the merge.
-                try:
-                    commit_review_mark(session, relative_path,
-                                       ["planner", "person"] if only_buttons_approve() else ["planner"])
-                except (RuntimeError, ValueError, OSError) as exc:
-                    emit("pipeline", "review_mark_skipped", f"The review mark wasn't written: {exc}", console=False)
+                else:
+                    try:  # the mark alone: as its commit, never stops the merge
+                        push_if_ahead(session)
+                    except (RuntimeError, ValueError, OSError) as exc:
+                        emit("pipeline", "review_mark_skipped", f"The review mark wasn't sent: {exc}", console=False)
                 left = merge_pr(session)
                 emit("pipeline", "pr_merged", "PR merged into main.")
                 if left:

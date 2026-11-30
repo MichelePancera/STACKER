@@ -22,6 +22,16 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-11-29 (evening) — Tests is not tests: a new question's folders take the bank's own spelling
+
+**What happened.** Michele's test run in the desktop app stopped at once: "Something went wrong inside the agents". The session log: `RuntimeError: Path 'questions/tests/factorizing_simple_polynomials/factorizing_simple_polynomials.xml' not found at revision 'question-edit/new-question-...'`. The question was asked for in the category `tests`; the bank has a folder `Tests`. Windows doesn't tell the two apart, so the empty draft was written into `Tests/` and git committed it as `questions/Tests/...`; git's paths are case-sensitive, and the Planner's read of `questions/tests/...` from the branch found nothing. Not from the day's work: any new question in a category spelled differently from an existing folder.
+
+**Fix.** `agents/question_bank.py`'s `with_existing_folder_case()`: each folder of a new question's path is spelled as the bank already spells a folder of that name, case aside (an exact match wins; a folder the bank doesn't have, or has twice, and the file name, are kept). Called where a new question's path is made: the AI's new question (planned_authoring's NEW start), an issue's draft (`reserve_branch_for_issue`), and the hand road (`new_question.blank_question`). Tests: `tests/test_folder_case.py`.
+
+**Other options.** Reading the branch case-insensitively: every read of a path would have to search the tree, and the bank would keep two spellings in its history. Lower-casing every category: renames the person's own folders. Refusing the request: the person asked for an existing folder; spelling it as it is was what they meant.
+
+**Left.** The half-made draft of that run (`question-edit/new-question-20261129_191346-c69ac2`, an empty question in `Tests/`) is on the bank: discard it from In progress, or carry on with it.
+
 ## 2026-11-29 (evening) — Said once, and short: this work's prompt lines made minimal and agreed
 
 **Why.** Michele, on going over the DRAFT lines together: "you go on as long as agents prompts are as minimal as possible". The lines written for the search, the half rule, KEYWORDS, the describer and the description keeper (2026-11-26 to 11-29) were marked DRAFT; each is now cut to what it must say, with no instruction dropped, and marked agreed.

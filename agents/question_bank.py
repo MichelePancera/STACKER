@@ -374,6 +374,30 @@ def _is_folder_per_question_convention(relative_path: str) -> bool:
     return parent_folder == stem
 
 
+def with_existing_folder_case(relative_path: str, bank_root: Optional[str] = None, layout: str = "native") -> str:
+    """
+    `relative_path` with each of its folders spelled as the bank already spells a folder of that name, case aside.
+    Windows doesn't tell `tests` from `Tests`: a new question asked for in `tests`, in a bank that has `Tests`, was
+    written into `Tests/` and committed so, and the Planner's read of `questions/tests/...` from the branch (git's
+    paths are case-sensitive) found nothing: the run stopped (2026-11-29). A folder the bank doesn't have, or has
+    twice in different cases, and the file name, are kept as given.
+    """
+    parts = relative_path.replace("\\", "/").split("/")
+    here = os.path.join(_resolve_bank_root(bank_root), _layout_for(layout).root_folder)
+    for i, part in enumerate(parts[:-1]):
+        try:
+            names = [n for n in os.listdir(here) if os.path.isdir(os.path.join(here, n))]
+        except OSError:
+            break
+        if part not in names:
+            same = [n for n in names if n.lower() == part.lower()]
+            if len(same) != 1:
+                break
+            parts[i] = same[0]
+        here = os.path.join(here, parts[i])
+    return "/".join(parts)
+
+
 def _nest_new_question_path(path: str) -> str:
     """
     Turn a flat path (e.g. `linear-algebra/intersection_of_planes_in_r3.xml`)
@@ -864,15 +888,18 @@ def read_all_review_marks(bank_root: Optional[str] = None) -> dict:
     return _read_blobs(sha_by_path, root)
 
 
-def commit_review_mark(session: "EditingSession", relative_path: str, by: list) -> bool:
+def commit_review_mark(session: "EditingSession", relative_path: str, by: list, push: bool = True) -> bool:
     """
     Record that this exact question was approved (issue #28): its mark,
-    written at reviews/<relative_path>.json and committed and pushed on the
-    session's branch, so it goes into main with the question's PR. Called
+    written at reviews/<relative_path>.json and committed (and pushed,
+    unless `push=False`) on the session's branch, so it goes into main with the question's PR. Called
     just before merge_pr() by the two roads that approve (Add to bank after
     a review, and from the editor). False, and nothing written, when the
     branch's XML can't be read as a question. Runs in the session's own
     worktree, like commit_progress().
+
+    `push=False`: committed only, for the caller's one push before the
+    merge (see commit_progress's `push`).
     """
     xml, _, _ = read_session_files(session, relative_path)
     mark = new_mark(xml, by)
@@ -887,8 +914,32 @@ def commit_review_mark(session: "EditingSession", relative_path: str, by: list) 
         f.write(mark_text(mark))
     _run(["git", "add", mark_relative], cwd=root)
     _run(["git", "commit", "-m", f"Reviewed: {relative_path} ({' and '.join(mark['by'])})"], cwd=root)
-    _push_branch(session.branch_name, root)
+    if push:
+        _push_branch(session.branch_name, root)
     return True
+
+
+def push_if_ahead(session: "EditingSession") -> bool:
+    """
+    Push the session's branch when it holds commits origin doesn't have
+    (left local with `push=False`), and only then: the check is local, the
+    push a round trip to GitHub. True when it pushed. A branch origin
+    doesn't have yet is pushed.
+    """
+    if not is_ahead(session):
+        return False
+    _push_branch(session.branch_name, session.worktree_path or session.bank_root)
+    return True
+
+
+def is_ahead(session: "EditingSession") -> bool:
+    """True when the session's branch holds commits origin hasn't got, or origin hasn't got the branch (a local check)."""
+    root = session.worktree_path or session.bank_root
+    try:
+        ahead = _run(["git", "rev-list", "--count", f"origin/{session.branch_name}..{session.branch_name}"], cwd=root)
+    except RuntimeError:
+        return True
+    return ahead.strip() != "0"
 
 
 def commit_review_marks_on_branch(branch_name: str, xml_by_path: dict, by: list,
@@ -2545,7 +2596,7 @@ def stored_form(content: str, bank_root: Optional[str]) -> str:
 
 def commit_progress(session: EditingSession, relative_path: str, content: str, message: str,
                     metadata_content: Optional[str] = None, plan_content: Optional[str] = None,
-                    bank_root: Optional[str] = None) -> None:
+                    bank_root: Optional[str] = None, push: bool = True) -> None:
     """
     Write `content` to `relative_path` (under the session's own bank's
     root folder — see BankLayout, resolved from `session.layout`) and
@@ -2553,6 +2604,11 @@ def commit_progress(session: EditingSession, relative_path: str, content: str, m
     result already passed the STACK-API check — not every attempt, so the
     branch's history stays meaningful rather than cluttered with broken
     states.
+
+    `push=False`: commit only, on a branch that already has its PR, for a
+    caller that pushes once right after, before a merge (push_if_ahead, or
+    push_and_open_pr): each push is ~2-3 s of an Add to bank (2026-11-29).
+    A branch with no PR yet is pushed anyway, since that push opens it.
 
     If `metadata_content` is given, the question's companion .md metadata
     file (see _logs_path_for) is written and committed in the SAME
@@ -2584,7 +2640,9 @@ def commit_progress(session: EditingSession, relative_path: str, content: str, m
     ALWAYS PUSHES, AND OPENS THE PR ON THE VERY FIRST COMMIT:
     Every commit made here is pushed to `origin` immediately, as part of
     this same call — nothing is ever left sitting only in the local clone
-    between commits. Previously, a session's branch stayed purely local
+    between commits. The one exception is `push=False` (above), for the
+    commits made just before a merge, which the same caller pushes once,
+    seconds later. Previously, a session's branch stayed purely local
     until agents/planned_authoring.py's build loop first got a passing
     round and called push_and_open_pr() itself — meaning Concierge's own
     stub commit, and Planner's whole planning conversation, were invisible
@@ -2673,6 +2731,8 @@ def commit_progress(session: EditingSession, relative_path: str, content: str, m
         _run(["git", "add", git_relative], cwd=root)
     _run(["git", "commit", "-m", message], cwd=root)
 
+    if not push and session.pr_url is not None:
+        return
     _push_branch(session.branch_name, root)
     if session.pr_url is None:
         generic_title = f"Question: {relative_path}"
