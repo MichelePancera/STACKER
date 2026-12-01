@@ -47,6 +47,18 @@ def _initialize(server, cwd, env):
                           env={**os.environ, **env}, timeout=120)
 
 
+def test_a_clone_of_the_repo_is_offered_the_plugin():
+    # The committed project settings name this repo as a marketplace and turn the plugin on, so whoever
+    # opens a clone in Claude Code is offered it with no /plugin commands (log 2026-12-01).
+    with open(os.path.join(ROOT, ".claude", "settings.json"), encoding="utf-8") as f:
+        settings = json.load(f)
+    with open(os.path.join(ROOT, ".claude-plugin", "marketplace.json"), encoding="utf-8") as f:
+        market = json.load(f)
+    source = settings["extraKnownMarketplaces"][market["name"]]["source"]
+    assert source == {"source": "directory", "path": "."}
+    assert settings["enabledPlugins"] == {f"{market['plugins'][0]['name']}@{market['name']}": True}
+
+
 def test_the_launcher_finds_stacker_in_place_or_by_stacker_home(tmp_path):
     run = _initialize(os.path.join(PLUGIN, "server.py"), tmp_path, {"CLAUDE_PROJECT_DIR": str(tmp_path)})
     assert json.loads(run.stdout)["result"]["serverInfo"]["name"] == "stacker"

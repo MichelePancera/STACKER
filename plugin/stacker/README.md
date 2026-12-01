@@ -7,6 +7,8 @@ To change a skill or add one: `definitions/skills/` in STACKER, then a pull requ
 ## Install
 
 1. Set STACKER up as its README says: a clone, Python's packages, and the STACK-API running (step 4).
+   Opening the clone in Claude Code is enough: its `.claude/settings.json` offers this plugin, you accept,
+   and steps 2-3 aren't needed. To use it from any other folder:
 2. In Claude Code: `/plugin marketplace add <the folder you cloned STACKER into>`, then
    `/plugin install stacker@stacker`.
    Installed from a git address instead, the plugin is copied without STACKER: set `STACKER_HOME` to

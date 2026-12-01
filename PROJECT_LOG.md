@@ -22,6 +22,12 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-01 — Clone and play: a clone of the repo is offered the plugin
+
+Michele asked that every skill be available to anyone with a clone. The repo's own skills (`analyze`, `live-test`, `stackify-textbook`) already were, being committed under `.claude/`. The plugin's (`stacker`, `build-question`, `check-question`) needed two `/plugin` commands per person. Now the committed `.claude/settings.json` names the repo itself as a marketplace (`extraKnownMarketplaces`, a `directory` source at `.`) and turns `stacker@stacker` on (`enabledPlugins`). Whoever opens a clone in Claude Code is asked once to accept it. The plugin loads in place from the clone, so its server finds STACKER with no `STACKER_HOME`.
+
+Other options considered: copying the plugin's skills into `.claude/skills/` (rejected: they need the plugin's MCP server and subagents, and a second copy would drift from `definitions/skills/`); a `git` source pointing at Forgejo (rejected: it copies the plugin away from the clone, so `STACKER_HOME` would be needed, and it would follow the remote rather than the clone's own checkout). The `/plugin` commands stay in the READMEs for using it from another folder. Not yet tried on a fresh clone: Claude Code's docs say a `directory` source takes "a local filesystem path" but not what a relative one is relative to, and only a trusted folder's marketplaces are used (the trust dialog). Test: `tests/test_plugin.py`, `test_a_clone_of_the_repo_is_offered_the_plugin`.
+
 ## 2026-12-01 — The analysis that said nothing: Markdown that wasn't wrong, gaps lost on a bar, and a report at the end
 
 **Why.** Michele's analysis of HELM 30.1 (5 questions, run `helm-20261201-111140`) "was going badly": he "could see nothing in the chat telling me if things were working or not", and wanted it undone. Reading the run's files: 4 of 5 questions failed as "Markdown as typed", and `gaps.json` was empty though both gap readers had answered.

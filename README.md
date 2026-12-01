@@ -495,7 +495,9 @@ needed. Its `build-question` skill builds a question to a file, with no bank; `c
 `analyze` also works in this repo with no plugin (`.claude/skills/analyze/`, steps as `python -m agents.bank_analysis`).
 
 For the `stacker` skill: Python, git, `gh` logged in and Docker from step 1 (not the API keys), then steps 2,
-3 and 4. For the others, steps 2 and 4 are enough. Then, in Claude Code:
+3 and 4. For the others, steps 2 and 4 are enough. Then open your clone in Claude Code: its committed
+`.claude/settings.json` offers the plugin, and you accept it once. The repo's own skills (`analyze`,
+`live-test`, `stackify-textbook`, in `.claude/`) come with the clone. To use the plugin from any other folder:
 
 ```
 /plugin marketplace add <the folder you cloned STACKER into>
