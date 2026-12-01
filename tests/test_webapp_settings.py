@@ -866,3 +866,12 @@ def test_setup_names_the_models_each_assistant_really_starts_on():
         for name in ("planner", "author", "concierge"):
             assert main == model_registry.spec(model_of(agents[name])).display_name, (provider, name)
         assert small == model_registry.spec(model_of(agents["retriever"])).display_name, provider
+
+
+def test_the_one_time_code_is_read_in_both_of_ghs_wordings():
+    """gh 2.102, the one the app carries, says it differently from older ones: the button showed no code (2026-12-01)."""
+    from webapp.server.settings import _DEVICE_CODE
+
+    for line in ("! First copy your one-time code: ABCD-1234", "! One-time code (447E-F748) copied to clipboard"):
+        assert _DEVICE_CODE.search(line), line
+    assert _DEVICE_CODE.search("! One-time code (447E-F748) copied to clipboard").group(1) == "447E-F748"

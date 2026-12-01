@@ -197,7 +197,9 @@ class WindowsKeyStore(KeyStore):
 
 # --- GitHub, through gh ------------------------------------------------------------------
 
-_DEVICE_CODE = re.compile(r"one-time code:\s*([A-Z0-9]{4}-[A-Z0-9]{4})")
+# gh's words for it changed: "First copy your one-time code: ABCD-1234", and since 2.10x (the one the app
+# carries) "One-time code (ABCD-1234) copied to clipboard". The button showed no code (2026-12-01).
+_DEVICE_CODE = re.compile(r"one-time code\W{1,3}([A-Z0-9]{4}-[A-Z0-9]{4})", re.I)
 _DEVICE_URL = re.compile(r"(https://github\.com/login/device\S*)")
 _GITHUB_REMOTE = re.compile(r"github\.com[:/]([^/\s]+)/([^/\s]+?)(?:\.git)?/?$")
 _SAVING_PERMISSIONS = {"ADMIN", "MAINTAIN", "WRITE"}

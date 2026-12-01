@@ -22,6 +22,14 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-01 — Sign in with GitHub showed no code, and the installers released from GitHub's machines
+
+**Why.** Michele: "make sure the github login button works during install". A check that starts the packaged app signed out and presses it found the code never shown: gh 2.102, the one the app carries, says "! One-time code (447E-F748) copied to clipboard", where older ones said "First copy your one-time code: ABCD-1234", and the app read only the old words. Then the uploads of 0.3.0 from Michele's connection crawled at 5-11 KB/s and broke off, four times for one 179 MB file.
+
+**What.** The code is read in both wordings (`_DEVICE_CODE`, with its test). `check_build.py` starts the server with an empty gh folder (signed out) and checks that **Sign in with GitHub** gives a one-time code and GitHub's address. `.github/workflows/installers.yml` replaces `installer-mac.yml`: it builds and checks the two Mac apps and the Windows one on GitHub's machines and, given a tag that is already on Forgejo, attaches the three files to the mirror's GitHub release of it; Forgejo's release links to them.
+
+**Other options.** Waiting for a better connection: the build would sit unpublished. Giving GitHub a Forgejo token to upload there: Michele's token can do everything on Forgejo, and a mirror whose code anyone can propose changes to is not where it should live.
+
 ## 2026-12-01 — Green here, red there: the two tests that failed only on GitHub
 
 **Why.** Michele: "look at github tests failing". Most red runs had run nothing: from at least 11-26 to 11-30, GitHub did not start the job ("recent account payments have failed or your spending limit needs to be increased"), while the mirror was private. It is public since 12-01 (the entry on public banks and reports), the jobs start again, and two tests failed there that pass here.

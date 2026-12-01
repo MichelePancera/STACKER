@@ -23,6 +23,7 @@ no real bank, no AI provider and nothing outside a temporary folder.
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -74,7 +75,11 @@ def check_banks(window, base):
 
 
 def check_server(exe, data, with_stack, with_banks=False):
-    process = subprocess.Popen([exe, "--data-dir", data, "--watch-stdin"], stdin=subprocess.PIPE,
+    # gh with a folder of its own, empty: a person who has never signed in, whatever this computer's gh knows.
+    signed_out = {**os.environ, "GH_CONFIG_DIR": os.path.join(os.path.dirname(data), "gh-config")}
+    signed_out.pop("GH_TOKEN", None)
+    signed_out.pop("GITHUB_TOKEN", None)
+    process = subprocess.Popen([exe, "--data-dir", data, "--watch-stdin"], stdin=subprocess.PIPE, env=signed_out,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
     started = time.monotonic()
     lines = []
@@ -117,6 +122,14 @@ def check_server(exe, data, with_stack, with_banks=False):
         if github.status_code != 200 or "couldn't start gh" in problem or "WinError" in problem:
             fail(f"the server starting gh (who is signed in): {github.status_code} {problem[:200]}")
         ok(f"the server starts gh ({github.json().get('login') or problem or 'not signed in'})")
+        # Setup's "Sign in with GitHub" (2026-12-01, Michele: "make sure the github login button works"): gh asks
+        # GitHub for a one-time code, which the page shows with the address to type it at.
+        signing = window.post(base + "/api/settings/github/login", headers={"Origin": base}, timeout=60)
+        shown = signing.json() if signing.status_code == 200 else {}
+        if not (shown.get("state") == "waiting" and re.fullmatch(r"[A-Z0-9]{4}-[A-Z0-9]{4}", shown.get("code") or "")
+                and (shown.get("url") or "").startswith("https://github.com/login/device")):
+            fail(f"Sign in with GitHub: {signing.status_code} {signing.text[:300]}")
+        ok(f"Sign in with GitHub gives a one-time code ({shown['code'][:2]}..) and {shown['url']}")
         if with_banks:
             check_banks(window, base)
         if with_stack:

@@ -1,7 +1,8 @@
 """
 Build the desktop app's installer in one command (docs/desktop_plan.md,
 step 6), for the system it runs on: Windows' installer on Windows, a .dmg on
-a Mac (2026-12-01; built on GitHub's Macs, .github/workflows/installer-mac.yml).
+a Mac (2026-12-01; all three are built, checked and released on GitHub's
+machines by .github/workflows/installers.yml).
 On Windows:
 
     python packaging/build_app.py                      # everything -> an unsigned installer

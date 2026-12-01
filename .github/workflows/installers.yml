@@ -1,0 +1,140 @@
+# The installers, built and checked on GitHub's machines (2026-12-01): a .dmg for each of Apple's chips (PyInstaller
+# makes programs only for the system it runs on) and Windows' installer. Run by hand:
+#     gh workflow run installers.yml -R MichelePancera/STACKER                      # build and check only
+#     gh workflow run installers.yml -R MichelePancera/STACKER -f release=v0.3.0    # and attach them to that release
+# A release puts the three files on this mirror's GitHub release of that tag (the tag must already be on Forgejo, so
+# the mirror's next push doesn't remove it); Forgejo's release links to them (Michele's connection was too slow to
+# upload 560 MB). Not signed: a person allows each app once. Each app is started from an empty folder, signed out of
+# GitHub, and its server, banks, STACK preview, "Sign in with GitHub" and window are checked; never by a person.
+name: Installers
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "A tag on Forgejo (v0.3.0) to release the installers as; empty to build and check only"
+        required: false
+        default: ""
+
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            chip: Apple-silicon
+          - runner: macos-15-intel
+            chip: Intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Install
+        run: python -m pip install -r requirements.txt -r packaging/requirements.txt
+      - name: Build the app and its .dmg
+        run: python packaging/build_app.py
+      - name: Check the app as a person gets it, out of the .dmg
+        run: |
+          set -euo pipefail
+          dmg=$(ls packaging/build/app/*.dmg)
+          mount=$(mktemp -d)
+          hdiutil attach "$dmg" -mountpoint "$mount" -nobrowse -readonly
+          copy=$(mktemp -d)
+          ditto "$mount/STACKER.app" "$copy/STACKER.app"
+          hdiutil detach "$mount"
+          codesign --verify --deep --strict --verbose=2 "$copy/STACKER.app"
+          python packaging/check_build.py --app "$copy/STACKER.app/Contents/Resources/server" --with-banks --with-stack
+          data=$(mktemp -d)
+          "$copy/STACKER.app/Contents/MacOS/STACKER" --data-dir="$data" &
+          app=$!
+          for i in $(seq 1 90); do
+            grep -q "the server is ready" "$data/logs/shell.log" 2>/dev/null && break
+            sleep 2
+          done
+          sleep 15
+          cat "$data/logs/shell.log"
+          grep -q "the server is ready" "$data/logs/shell.log"
+          ! grep -qE "couldn't open the app|didn't start|couldn't be started|the page stopped" "$data/logs/shell.log"
+          kill -0 "$app"   # the app is still open
+          kill "$app"
+          shasum -a 256 "$dmg"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: STACKER-Mac-${{ matrix.chip }}
+          path: packaging/build/app/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Install
+        run: python -m pip install -r requirements.txt -r packaging/requirements.txt
+      - name: Build the installer
+        run: python packaging/build_app.py
+      - name: Check the app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $server = (Resolve-Path packaging/build/app/win-unpacked/resources/server).Path
+          python packaging/check_build.py --app $server --with-banks --with-stack
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $data = Join-Path $env:RUNNER_TEMP "person"
+          $app = Start-Process -FilePath packaging/build/app/win-unpacked/STACKER.exe -ArgumentList "--data-dir=$data" -PassThru
+          $log = "$data/logs/shell.log"
+          for ($i = 0; $i -lt 90; $i++) { if ((Test-Path $log) -and (Select-String -Path $log -Pattern "the server is ready" -Quiet)) { break }; Start-Sleep 2 }
+          Start-Sleep 15
+          Get-Content $log
+          if (-not (Select-String -Path $log -Pattern "the server is ready" -Quiet)) { exit 1 }
+          if (Select-String -Path $log -Pattern "couldn't open the app|didn't start|couldn't be started|the page stopped" -Quiet) { exit 1 }
+          if ($app.HasExited) { exit 1 }
+          Stop-Process -Id $app.Id -Force
+          (Get-FileHash packaging/build/app/STACKER-Setup-*.exe -Algorithm SHA256).Hash.ToLower()
+      - uses: actions/upload-artifact@v5
+        with:
+          name: STACKER-Windows
+          path: packaging/build/app/STACKER-Setup-*.exe
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    if: inputs.release != ''
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: out
+          merge-multiple: true
+      - name: Attach them to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release }}
+        run: |
+          set -euo pipefail
+          ls -l out
+          sha256sum out/*
+          git ls-remote --exit-code "https://github.com/${GITHUB_REPOSITORY}" "refs/tags/$TAG"
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" -R "$GITHUB_REPOSITORY" \
+            --verify-tag --prerelease --title "STACKER ${TAG#v}" \
+            --notes "The STACKER desktop app's installers. Release notes, install steps and help: https://git.idems.international/IDEMSInternational/STACKER/releases/tag/$TAG"
+          gh release upload "$TAG" out/* -R "$GITHUB_REPOSITORY" --clobber
