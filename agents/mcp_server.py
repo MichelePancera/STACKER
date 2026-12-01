@@ -166,13 +166,17 @@ TOOLS = [
      "description": ("Analyze a bank, part of one, a folder or a Moodle export, and guide the fixes. Actions, in "
                      "order: start (choose the questions: `bank` or `path`, narrowed by `only` and `limit`), check "
                      "(runs on in the background; call again until done; each answer is a progress line), bank_view, "
-                     "review_batches and review_apply (the model's reading, its answers graded on STACK), summary, "
+                     "organize and organize_apply (the bank organizer's groups; groups shows or takes them as text), "
+                     "review_batches and review_apply (the model's reading, its answers graded on STACK), group_review and "
+                     "group_review_apply (each group reviewed: a sequence in order, or a set), gaps_brief and gaps_apply, summary, "
                      "then the guided fix: finding, working_copy, recheck, decide, finish. Also runs and status. "
                      "Nothing reaches a bank: `finish` gives a file of the fixed questions."),
      "inputSchema": {"type": "object", "required": ["action"], "properties": {
          "action": {"type": "string", "enum": ["start", "runs", "status", "check", "stop", "bank_view", "review_batches",
                                                "review_apply", "summary", "finding", "working_copy", "recheck",
-                                               "decide", "finish"]},
+                                               "decide", "finish", "gaps_brief", "gaps_apply", "organize",
+                                               "organize_apply", "groups", "group_review", "group_review_apply",
+                                               "handover_preview", "handover"]},
          "run": {"type": "string", "description": "The run's name, from start (every action but start and runs)."},
          "bank": {"type": "string", "description": "start: a bank's name (configured, 'open bank', or a community one)."},
          "path": {"type": "string", "description": ("start: a bank's clone, a folder of .xml files or one file "
@@ -192,10 +196,13 @@ TOOLS = [
                                       "without one, for all, or none (the default).")},
          "by": {"type": "string", "description": "review_apply: the model that wrote the replies."},
          "finding": {"type": "string", "description": "finding, decide: its id (F1, F2...)."},
-         "choice": {"type": "string", "enum": ["fixed", "skipped", "later", "not_for_this_course"]},
+         "choice": {"type": "string", "enum": ["batch", "fixed", "skipped", "later", "not_for_this_course"],
+                    "description": "decide: batch, fix it in the batch the analysis hands over; or fixed, skipped, later, not_for_this_course."},
          "note": {"type": "string", "description": "decide: the person's words, kept with the decision."},
          "reset": {"type": "boolean", "description": "working_copy: start again from the original."},
-         "how": {"type": "string", "enum": ["list", "export", "copy", "replies"],
+         "outline": {"type": "string", "description": "organize, gaps_brief: the course's outline, a file's path or the text."},
+         "text": {"type": "string", "description": "groups: the person's edited groups, in the format `groups` shows."},
+         "how": {"type": "string", "enum": ["list", "export", "copy", "replies", "gaps"],
                  "description": ("finish: export, the fixed questions in one file; copy, over the originals, only "
                                  "for files the person pointed at and only on their own word.")}}}},
     # --- The whole app, a sitting (agents/cli_sitting.py) ---

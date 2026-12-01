@@ -254,13 +254,16 @@ def test_the_report_counts_only_real_problems_and_lists_the_rest_apart(tmp_path,
     assert "1 questions' answers graded" in applied and "1 replies to ask again" in applied
     assert "checked: a right answer is marked wrong: 1" in applied
     report = a.summary(run, home)
-    assert "**Real problems: 0 of 2**" in report and "house rule only 1" in report
-    assert "**Fix first (counted)**" not in report, "no question here fails a check or has a grading problem"
-    tried = report.split("**Found by trying the reviewer's answers")[1].split("\n\n")[0]
-    assert "a right answer is marked wrong: 1" in tried, "graded on STACK, but the reviewer's 'right' is its claim"
-    assert "ans1 typed as b+2*a*x" in tried and "(the reviewer: right, the same, written out)" in tried
-    assert "teaching: feedback names the mistake" in report.split("**Teaching (not counted)**")[1]
-    assert "Checks understanding" in report and "no 1" in report
+    assert report.startswith("## b: 2 questions analysed\n\n**None needs fixing.**")
+    assert "1 break only our house rule" in report
+    assert "### Fix first" not in report, "no question here fails a check or has a grading problem"
+    tried = report.split("### Answers that may be marked wrongly")[1].split("\n\n")[0]
+    assert "is yours to judge" in tried, "graded on STACK, but the reviewer's 'right' is its claim"
+    assert "1. **A right answer is marked wrong**: 1 question" in tried
+    assert "`q`: ans1 = `b+2*a*x` (the reviewer: right, the same, written out): less than full marks on 2 of 2" in tried
+    assert "- **Feedback names the mistake**: 1 question" in report.split("### Teaching")[1]
+    assert "### Does it check understanding?\nYes 0 · partly 0 · no 1 (of 1 read)." in report
+    assert report.rstrip().endswith("one finding at a time?"), "the report ends saying what comes next"
 
 
 # --- the guided fix ---------------------------------------------------------------------------------------------
@@ -309,7 +312,7 @@ def test_not_for_this_course_is_remembered_for_the_bank(tmp_path, home, monkeypa
     a.review_batches(again, size=5, home=home)
     (tmp_path / "runs" / again / "review" / "reply_01.md").write_text(REPLY, encoding="utf-8")
     a.review_apply(again, _Engine(), home=home)
-    assert "teaching: feedback names the mistake" not in a.summary(again, home)
+    assert "Feedback names the mistake" not in a.summary(again, home)
 
 
 # --- the MCP tool -----------------------------------------------------------------------------------------------
@@ -422,7 +425,7 @@ def test_the_description_is_written_in_the_run_then_beside_its_question_only_on_
     assert "descriptions written: 1" in a.review_apply(run, _Engine(), by="Claude Sonnet", home=home)
     written = tmp_path / "runs" / run / "descriptions" / "questions" / "U1" / "q" / "q_description.md"
     assert written.read_text(encoding="utf-8").startswith("GOAL: Differentiate")
-    assert "Descriptions written: 1" in a.summary(run, home)
+    assert "### Descriptions\n1 written, waiting in" in a.summary(run, home)
     beside = tmp_path / "b" / "questions" / "U1" / "q" / "q_description.md"
     assert not beside.exists(), "nothing reaches the bank before finish"
     assert "Descriptions written beside their questions, NOT committed: 1" in a.finish(run, "copy", home=home)
@@ -513,3 +516,229 @@ def test_with_no_size_the_reading_is_split_so_up_to_ten_subagents_read_at_once(t
     assert "25 questions in 9 batches of up to 3" in a.review_batches(run, home=home)
     small = re.search(r"Run `([^`]+)`", a.start(path=bank, limit=8, home=home)).group(1)
     assert "8 questions in 8 batches of up to 1" in a.review_batches(small, home=home)
+
+
+# --- what the set is missing (2026-12-01) -------------------------------------------------------------------------
+
+GAPS_REPLY = """GAP | the chain rule | a step the set skips | chain rule, composite functions; differentiate; an expression; first-year
+GAP | reading a derivative's meaning | a skill only computed, never understood | derivative as rate of change; interpret; a choice; first-year
+COVERED | Differentiating polynomials term by term.
+"""
+
+
+class _Index:
+    """The plan library's index as a stand-in: one plan for the chain rule, and the set's own question."""
+
+    def propose(self, words, k=3, exclude=None):
+        plans = [SimpleNamespace(id="open:Calc/chain", title="Chain rule practice", kind="open", source="Calc/chain.xml",
+                                 licence="CC BY-SA", topic="Calc", community=""),
+                 SimpleNamespace(id="open:own", title="Worked example", kind="open", source="x.xml",
+                                 licence="CC BY-SA", topic="Calc", community="")]
+        found = [(p, 1.0) for p in plans if "chain" in words and not (exclude and exclude(p))]
+        return found[:k]
+
+
+def test_the_gaps_reader_gets_the_set_s_overview_and_the_outline(tmp_path, home):
+    bank = _bank(tmp_path / "b", {"U1/q": XML})
+    run = re.search(r"Run `([^`]+)`", a.start(path=bank, home=home)).group(1)
+    outline = tmp_path / "outline.txt"
+    outline.write_text("1. Derivatives. 2. The chain rule.", encoding="utf-8")
+    said = a.gaps_brief(run, outline=str(outline), home=home)
+    assert "reply_whole.md" in said and "`gaps_apply`" in said
+    view = open(f"{home}/{run}/gaps/scope_whole.md", encoding="utf-8").read()
+    assert "- U1/q: Worked example. Differentiate" in view and "[algebraic; randomised]" in view
+    assert "THE COURSE'S OUTLINE (from the teacher):\n1. Derivatives. 2. The chain rule." in view
+    assert "GAP |" in open(f"{home}/{run}/gaps/instructions.md", encoding="utf-8").read()
+
+
+def test_each_gap_names_a_question_that_already_fills_it_never_one_of_the_set(tmp_path, home):
+    bank = _bank(tmp_path / "b", {"U1/q": XML})
+    run = re.search(r"Run `([^`]+)`", a.start(path=bank, home=home)).group(1)
+    a.gaps_brief(run, home=home)
+    with pytest.raises(a.AnalyzeError):
+        a.gaps_apply(run, home=home, index=_Index())
+    reply = tmp_path / "runs" / run / "gaps" / "reply.md"
+    reply.write_text("GAP | something | why | only a topic", encoding="utf-8")
+    assert "Ask again: whole: in `only a topic`" in a.gaps_apply(run, home=home, index=_Index())
+    reply.write_text(GAPS_REPLY, encoding="utf-8")
+    assert a.gaps_apply(run, home=home, index=_Index()) == "2 gaps suggested in 1 scope(s); for 1 a similar question already exists."
+    report = a.summary(run, home) if a._results(a._run_dir(run, home)) else "\n".join(a._gap_lines(a._run_dir(run, home)))
+    assert "Covered well: Differentiating polynomials" in report
+    assert "1. **The chain rule**: a step the set skips. Similar: Chain rule practice (the open bank). (M1)" in report
+    assert "2. **Reading a derivative's meaning**" in report and "Nothing similar: a new question. (M2)" in report
+    assert "Worked example (" not in report, "the set's own question is never suggested back"
+    requests = a.finish(run, "gaps", home=home)
+    assert requests.startswith("1. the chain rule\nTopic: chain rule, composite functions\nStudent: differentiate")
+
+
+# --- the report, written to be read (2026-12-01) -------------------------------------------------------------------
+
+def test_the_report_shows_short_names_without_the_folders_every_question_shares():
+    info = {"questions": [{"path": "HELM/Course_quiz_12/top/Default/12-1-a"},
+                          {"path": "HELM/Course_quiz_12/top/Default/12-1-b"},
+                          {"path": "HELM/Course_quiz_12/top/Other/12-1-a"}]}
+    assert a.short_names(info) == {"HELM/Course_quiz_12/top/Default/12-1-a": "Default/12-1-a",
+                                   "HELM/Course_quiz_12/top/Default/12-1-b": "Default/12-1-b",
+                                   "HELM/Course_quiz_12/top/Other/12-1-a": "Other/12-1-a"}
+    long = {"questions": [{"path": "A/" + "x" * 70 + "/q1"}, {"path": "B/y/q2"}]}
+    assert a.short_names(long)["A/" + "x" * 70 + "/q1"] == "q1", "still long: its last part"
+
+
+def test_stack_s_messages_become_one_plain_phrase():
+    assert a.plain_words("Seed 1951675873: 1 test case(s) failed — Test case 1, PRT 'prt1': got score 0 (expected 1), "
+                         "penalty 0.1 (expected 0), answer note 'x'") == "its test 1 expects prt1 to give 1; it gives 0"
+    assert a.plain_words("The model answers don't get full marks; variant 1313167693: prt1 0 (prt1-1-F); variant 2: "
+                         "prt1 0 (prt1-1-F). Fix the model answer or the grading.") == \
+        "for the model answer, prt1 gives 0 (variant 1313167693 and maybe others)"
+    assert a.plain_words("The model answers don't get full marks: the input refuses ans1 (Forbidden variable or "
+                         "constant: aax.); variant 1: prt1 did not run.") == \
+        "the box ans1 refuses the model answer (Forbidden variable or constant: aax)"
+    assert a.plain_words("STACK reported an upgrade/validation error and did not run the test cases, so a pass cannot "
+                         "be confirmed: One image has no alt tag.") == "STACK won't run its tests: One image has no alt tag."
+    assert a.plain_words("These routes give marks, but no test case reaches them, so nobody has seen them give the right "
+                         "marks: prt8: node 0 false → node 1 true Add a test case for each: ...") == \
+        "no test reaches a route that gives marks (prt8: node 0 false → node 1 true)"
+    assert len(a.plain_words("word " * 100)) <= 150
+
+
+# --- the Analysis pipeline (2026-12-01): one of the set, its settings what the analysis runs with ----------------------
+
+def test_the_analysis_pipeline_is_a_pipeline_like_any_other_with_the_analysis_in_front(monkeypatch):
+    """Michele, 2026-12-01: "we want to be able to use it as any other pipeline"; and the agents at its end that
+    edit and write the questions."""
+    from agents import pipelines
+    analysis = pipelines.get("analysis")
+    assert analysis.kind == "analysis" and analysis.block == "author" and analysis.plan_block == "planner"
+    front = {"bank_organizer", "group_reviewer", "analysis_reviewer", "gaps_reader"}
+    assert front | {"orchestrator", "planner", "author"} <= set(analysis.agents)
+    arrows = {(start, end) for start, end, _what in pipelines.arrows(analysis)}
+    assert {("concierge", "bank_organizer"), ("bank_organizer", "group_reviewer"), ("group_reviewer", "analysis_reviewer"),
+            ("group_reviewer", "gaps_reader"), ("concierge", "orchestrator"), ("orchestrator", "planner"),
+            ("planner", "retriever"), ("retriever", "author")} <= arrows
+    view = pipelines.view(analysis, "analysis")
+    assert view["in_use"] and view["organize"]["title"] == "The bank organizer"
+    assert "Variants checked of each question: all." in view["analyze"]["steps"]
+    monkeypatch.setenv("PIPELINE", "analysis")
+    assert pipelines.chosen().name == "analysis", "it can be the pipeline in use"
+    with pytest.raises(pipelines.PipelineProblem, match="isn't an analysis pipeline"):
+        pipelines.analysis_pipeline("standard")
+    assert "analyze" not in pipelines.view(pipelines.get("standard"))
+
+
+def test_an_analysis_pipeline_file_is_checked_like_any_other(tmp_path):
+    from agents import pipelines
+    path = tmp_path / "p.json"
+
+    def read(data):
+        path.write_text(json.dumps(data), encoding="utf-8")
+        return pipelines._read("mine", str(path), ours=False)
+    base = {"title": "Mine", "agents": ["concierge", "planner", "retriever", "author", "bank_organizer",
+                                        "analysis_reviewer", "group_reviewer", "gaps_reader"],
+            "build": {"block": "author"}, "analyze": {"block": "analysis"}}
+    assert read(base).analysis_settings == {"questions_at_once": 0, "variants": 0, "readers_at_once": 10}
+    with pytest.raises(pipelines.PipelineProblem, match="from 0 to 50"):
+        read({**base, "analyze": {"block": "analysis", "variants": 80}})
+    with pytest.raises(pipelines.PipelineProblem, match="needs 'gaps_reader'"):
+        read({**base, "agents": [a for a in base["agents"] if a != "gaps_reader"]})
+    with pytest.raises(pipelines.PipelineProblem, match="missing 'build'"):
+        read({k: v for k, v in base.items() if k != "build"})
+
+
+def test_the_analysis_runs_with_the_pipeline_s_settings(tmp_path, home, monkeypatch):
+    from agents import pipelines
+    real = pipelines.analysis_pipeline
+    monkeypatch.setattr(pipelines, "analysis_pipeline", lambda name="analysis": SimpleNamespace(
+        analysis_settings={"questions_at_once": 6, "variants": 3, "readers_at_once": 2}))
+    assert a.default_workers("http://localhost:3080") == 6
+    assert a.default_workers("https://stack.example.ac.uk") == 2, "never more than 2 on a shared server"
+    bank = _bank(tmp_path / "b", {f"q{n}": XML for n in range(6)})
+    run = re.search(r"Run `([^`]+)`", a.start(path=bank, home=home)).group(1)
+    assert json.loads(open(f"{home}/{run}/run.json", encoding="utf-8").read())["max_seeds"] == 3
+    assert "6 questions in 2 batches of up to 3" in a.review_batches(run, home=home)
+    monkeypatch.setattr(pipelines, "analysis_pipeline", real)
+    assert a.pipeline_settings() == {"questions_at_once": 0, "variants": 0, "readers_at_once": 10}
+
+
+def test_the_app_s_own_calls_write_the_replies_and_apply_them(tmp_path, home, monkeypatch):
+    monkeypatch.setattr("agents.authoring_loop.check_with_engine", _engine(LEVELS))
+    bank = _bank(tmp_path / "b", {"U1/q": XML})
+    run = re.search(r"Run `([^`]+)`", a.start(path=bank, home=home)).group(1)
+    a.check_next(run, client=None, home=home)
+    asked = []
+
+    def ask(agent, system, message):
+        asked.append((agent, "UNDERSTANDING" in system or "GAP |" in system))
+        return REPLY if agent == "analysis_reviewer" else GAPS_REPLY
+    assert "1 questions' answers graded" in a.read_in_app(run, _Engine(), ask=ask, home=home)
+    monkeypatch.setattr("agents.similar_questions.default_index", lambda: _Index())
+    assert "2 gaps suggested" in a.gaps_in_app(run, ask=ask, home=home)
+    assert asked == [("analysis_reviewer", True), ("gaps_reader", True)], "each agent gets its own instructions"
+
+
+# --- groups: gaps per group, sequences, the report by group (2026-12-01) ---------------------------------------------
+
+def _grouped_run(tmp_path, home, monkeypatch):
+    monkeypatch.setattr("agents.authoring_loop.check_with_engine", _engine(LEVELS))
+    bank = _bank(tmp_path / "b", {f"U1/q{n}": XML + ("<!--GRADING-->" if n == 2 else "") for n in range(1, 5)})
+    run = re.search(r"Run `([^`]+)`", a.start(path=bank, home=home)).group(1)
+    a.check_next(run, client=None, home=home)
+    folder = a._run_dir(run, home)
+    groups = [{"id": "G1", "title": "Derivatives", "goal": "Differentiate polynomials", "paths": ["U1/q1", "U1/q2", "U1/q3"]},
+              {"id": "G1.1", "title": "Pairs", "goal": "Two in a row", "paths": ["U1/q3", "U1/q4"]}]
+    with open(f"{folder}/groups.json", "w", encoding="utf-8") as f:
+        json.dump(groups, f)
+    return run, folder
+
+
+def test_gaps_run_on_the_whole_and_on_each_group_big_enough(tmp_path, home, monkeypatch):
+    run, folder = _grouped_run(tmp_path, home, monkeypatch)
+    said = a.gaps_brief(run, home=home)
+    assert "One subagent a scope (2)" in said, "the whole set and G1; G1.1 has too few questions"
+    scope = open(f"{folder}/gaps/scope_G1.md", encoding="utf-8").read()
+    assert scope.startswith("THE GROUP: G1 Derivatives") and "ITS GOAL: Differentiate polynomials" in scope
+    assert scope.index("U1/q1") < scope.index("U1/q2") < scope.index("U1/q3") and "U1/q4" not in scope
+    open(f"{folder}/gaps/reply_whole.md", "w", encoding="utf-8").write(GAPS_REPLY)
+    open(f"{folder}/gaps/reply_G1.md", "w", encoding="utf-8").write(
+        "GAP | the power rule's proof | a skill only computed | power rule; explain why; a choice; first-year\nCOVERED | drills\n")
+    assert a.gaps_apply(run, home=home, index=_Index()).startswith("3 gaps suggested in 2 scope(s)")
+    data = a._gaps(folder)
+    assert [(g["id"], g["group"]) for g in data["gaps"]] == [("M1", ""), ("M2", ""), ("M3", "G1")]
+    assert a.decide(run, "M3", "", "batch", home=home) == "M3: batch."
+    assert a._jsonl(f"{folder}/decisions.jsonl")[-1] == {"finding": "M3", "kind": "missing: the power rule's proof",
+                                                          "path": "", "choice": "batch", "note": ""}
+
+
+def test_the_report_has_each_group_with_its_sequence_and_its_gaps(tmp_path, home, monkeypatch):
+    run, folder = _grouped_run(tmp_path, home, monkeypatch)
+    with open(f"{folder}/group_review.json", "w", encoding="utf-8") as f:
+        json.dump({"G1": {"issues": [{"kind": "order", "positions": [2, 3], "paths": ["U1/q2", "U1/q3"],
+                                      "what": "q3 is easier than q2", "change": "swap them"}], "ok": "one topic"}}, f)
+    with open(f"{folder}/gaps.json", "w", encoding="utf-8") as f:
+        json.dump({"gaps": [{"id": "M1", "group": "G1", "what": "a proof", "why": "never explained", "request": {},
+                             "found": []}], "covered": {"G1": "drills"}, "searched": True}, f)
+    report = a.summary(run, home)
+    by_group = report.split("### By group")[1]
+    assert "#### G1 Derivatives\n_Differentiate polynomials_ 3 questions, 1 to fix." in by_group
+    assert "- Group review, order (questions 2, 3): q3 is easier than q2. Change: swap them" in by_group
+    assert "- Missing: **A proof**: never explained. Nothing similar: a new question. (M1)" in by_group
+    assert "##### G1.1 Pairs" in by_group, "a subgroup one level deeper"
+    reviewed = next(f for f in a.findings(run, home, write=False) if f["track"] == "group")
+    assert reviewed["kind"] == "G1: order" and reviewed["paths"] == ["U1/q2", "U1/q3"]
+    assert "batch" in a.CHOICES
+
+
+def test_a_reply_sits_beside_its_batch_whatever_the_folder_is_called():
+    """Found by the sequence review's builder (2026-12-01): a folder with "batch_" in its name sent replies nowhere."""
+    import os
+    assert a.reply_of(os.path.join("runs", "my_batch_folder", "review", "batch_03.md")) == \
+        os.path.join("runs", "my_batch_folder", "review", "reply_03.md")
+
+
+
+def test_the_reading_goes_group_by_group_each_question_once_with_its_group_s_goal(tmp_path, home, monkeypatch):
+    run, folder = _grouped_run(tmp_path, home, monkeypatch)
+    a.review_batches(run, size=10, home=home)
+    batch = open(f"{folder}/review/batch_01.md", encoding="utf-8").read()
+    assert batch.count("THE QUESTION (U1/q3)") == 1, "in G1 and G1.1, read once"
+    assert "IN GROUP: G1 Derivatives: Differentiate polynomials\nTHE QUESTION (U1/q1)" in batch
+    assert batch.index("(U1/q1)") < batch.index("(U1/q2)") < batch.index("(U1/q3)") < batch.index("(U1/q4)")

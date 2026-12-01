@@ -21,6 +21,7 @@ A pipeline file says:
 | `build` | how a question is built from a locked plan: `block` names a block of code with a stated contract, the rest are that block's settings |
 | `plan` | how a question is planned with the person (optional; ours' Planner when left out): `block` is `planner` or `small_planner` (Small steps' Planner, in the app's chat since 2026-11-09, for new questions), the rest its settings |
 | `steps_off` | the house rules it switches off (optional; none when left out): checks of what makes a good question, not of what STACK needs to run it (`agents/pipeline_steps.py`'s `HOUSE_RULES`). The build skips them and tells the Planner what wasn't checked; the Pipeline page marks them. |
+| `analyze` | besides `plan` and `build`, for a pipeline that also analyses a set of questions (2026-12-01): `block` is `analysis`, the rest its settings: `questions_at_once` (0: up to 16 on a STACK-API on this computer, 2 on another), `variants` (0: all of each question's), `readers_at_once` (1 to 10). Ours is `analysis/`, chosen like any other: the Guide then gets the `analyze` tool (`agents/analysis_chat.py`); the `analyze` skill reads the same settings (`agents/bank_analysis.py`) |
 | `arrows`, `arrows_without` | the arrows of the Assistants page this pipeline adds (`from`, `to`, `what`), and the assistants' own arrows it doesn't use (`from`, `to`) |
 
 The blocks (code: `agents/pipelines.py`, `BUILD_BLOCKS`):
@@ -38,6 +39,10 @@ The blocks (code: `agents/pipelines.py`, `BUILD_BLOCKS`):
   `core_candidates` (how many cores the Maxima author is asked for at once, the first
   the engine accepts on its own kept; 1 when unset).
   Calls the code tool `tidy_maxima`.
+
+- `analysis` (in an `analyze` key, 2026-12-01): a set of questions analysed, not a question built
+  (`agents/bank_analysis.py`): the check every build gives a question, then, on the person's yes, the analysis
+  reviewer's reading and the gaps reader's suggestions, a report and a guided fix. Ours is `analysis/`.
 
 A pipeline only wires blocks and assistants that exist: a person's own code
 never runs from a pipeline file (plan §5.2).

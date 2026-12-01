@@ -1,0 +1,58 @@
+{
+  "title": "Analysis",
+  "description": "Starts from questions you already have (a bank, part of one, a folder or a Moodle export). The bank organizer groups them with you into groups and subgroups (units, quizzes, a course), each a sequence or a set. Every question goes through the checks a build gives a question, free, on STACK; a group reviewer for each group reviews it, passing its questions to the analysis reviewer and the group to the gaps reader, which finds what is missing; the gaps reader also looks at the whole set. A report by group, then the fixes and new questions you choose go to a batch: the Coordinator, a Planner and an author for each question, as in Ours. A question you ask for in the chat is planned and built as in Ours.",
+  "agents": [
+    "concierge",
+    "bank_organizer",
+    "group_reviewer",
+    "analysis_reviewer",
+    "gaps_reader",
+    "orchestrator",
+    "planner",
+    "retriever",
+    "docs_finder",
+    "docs_reader",
+    "author",
+    "breaker",
+    "student",
+    "description_keeper"
+  ],
+  "arrows": [
+    {
+      "from": "concierge",
+      "to": "bank_organizer",
+      "what": "a set of questions to analyse: a bank, part of one, a folder, a Moodle export"
+    },
+    {
+      "from": "planner",
+      "to": "description_keeper",
+      "what": "the description it wrote, checked against a hand edit once it is added to the bank"
+    },
+    {
+      "from": "planner",
+      "to": "docs_finder",
+      "what": "the approved plan and the sheets it suggests, with the docs reader on"
+    },
+    {
+      "from": "docs_reader",
+      "to": "author",
+      "what": "the lines quoted for the question, a failure or its question"
+    }
+  ],
+  "build": {
+    "block": "author"
+  },
+  "tools": [
+    "tidy_maxima",
+    "tidy_castext",
+    "docs_reader",
+    "examples_reader",
+    "whole_examples"
+  ],
+  "analyze": {
+    "block": "analysis",
+    "questions_at_once": 0,
+    "variants": 0,
+    "readers_at_once": 10
+  }
+}

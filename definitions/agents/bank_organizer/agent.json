@@ -1,0 +1,25 @@
+{
+  "title": "Bank organizer",
+  "role": "groups a set of questions into groups and subgroups for review (a bank's units, its quizzes, a course), each in the order a student meets them, with you",
+  "order": 27,
+  "default": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium"
+  },
+  "xai_only": {
+    "model": "grok-4.6",
+    "effort": "medium"
+  },
+  "can_switch_off": false,
+  "placeholders": {},
+  "hands_to": [
+    {
+      "to": "group_reviewer",
+      "what": "one for each group it makes, with the group's questions and goal"
+    },
+    {
+      "to": "gaps_reader",
+      "what": "the whole set, for what it is missing"
+    }
+  ]
+}

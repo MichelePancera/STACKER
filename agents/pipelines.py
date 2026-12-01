@@ -23,6 +23,15 @@ blocks, each with its contract (a locked plan in, a BuildResult out):
   enricher, as his /develop-section runs them (agents/ben_pipeline.py; the
   "Ben system (demonstration)" pipeline, docs/ben_demo_pipeline.md).
 
+AN ANALYSIS PIPELINE (Michele, 2026-12-01: "a new pipeline in the set of
+pipelines"; "we want to be able to use it as any other pipeline"): besides
+`plan` and `build` (the questions it changes and writes are planned and built
+as in any pipeline), an `analyze` block, "analysis", with its settings: a set
+of questions (a bank, part of one, a folder, a Moodle export) taken through
+agents/bank_analysis.py by the bank organizer, a group reviewer for each of its
+groups, the analysis reviewer and the gaps reader; the fixes chosen go to a
+batch. It can be the pipeline in use like any other.
+
 Read fresh on every call (a few small files), so an edited file counts at
 the next build without a restart, as the agents' parts do.
 """
@@ -81,6 +90,22 @@ BUILD_BLOCKS = {
 }
 
 
+# The blocks of an analysis pipeline (2026-12-01): how a set of questions is analysed. "count" is a whole number from
+# 0 to 50, 0 meaning the default the setting names.
+ANALYSIS_BLOCKS = {
+    "analysis": {
+        # Questions checked at once; 0: up to 16 on a STACK-API on this computer, 2 on another (default_workers).
+        "questions_at_once": ("count", 0),
+        # Variants checked of each question; 0: every one it deploys (about half the time at 5 on HELM).
+        "variants": ("count", 0),
+        # Batches the analysis reviewer reads at once (the person's subagents, or the app's calls).
+        "readers_at_once": ("int", 10),
+    },
+}
+# How an analysis pipeline starts: the person says what to analyse and which of the model's parts to run.
+ANALYSIS_START = "analysis_start"
+
+
 # The blocks that plan a question with the person, before it is built (2026-11-05): ours, the Planner as one
 # assistant; and Small steps' Planner, code leading the conversation over the plan's form with small calls
 # (agents/small_planner.py, docs/small_steps_planner.md). Same kinds of settings as the build blocks.
@@ -128,6 +153,10 @@ class Pipeline:
     # that block's settings, defaults filled in.
     plan_block: str = "planner"
     plan_settings: dict = field(default_factory=dict)
+    # "build": it plans and builds questions; "analysis": it also analyses a set of them (the module docstring),
+    # with its `analyze` block's settings.
+    kind: str = "build"
+    analysis_settings: dict = field(default_factory=dict)
 
     def setting(self, name: str):
         return self.settings[name]
@@ -160,6 +189,9 @@ def _settings(block: str, given: dict, path: str, blocks: Optional[dict] = None)
             if not isinstance(value, list) or not value or any(t not in SMALL_STEPS_TYPES for t in value):
                 raise PipelineProblem(
                     f"{path}: input_types is a list from {', '.join(SMALL_STEPS_TYPES)}, not {value!r}")
+        elif kind == "count":
+            if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= 50:
+                raise PipelineProblem(f"{path}: {name} is a whole number from 0 to 50, not {value!r}")
         elif kind == "flag":
             if not isinstance(value, bool):
                 raise PipelineProblem(f"{path}: {name} is true or false, not {value!r}")
@@ -239,12 +271,53 @@ def _read(name: str, path: str, ours: bool) -> Pipeline:
         if not all(end in agents for end in ends):
             raise PipelineProblem(f"{path}: an arrow left out is {{\"from\", \"to\"}} between two of its agents, not {arrow!r}")
         dropped.append(ends)
+    analysis = _analysis_block(data, path, tuple(agents)) if "analyze" in data else {}
     return Pipeline(
         name=name, title=str(data["title"]), description=str(data.get("description", "")),
         agents=tuple(dict.fromkeys(agents)), block=block, settings=settings,
         ours=ours, path=path, extra_arrows=tuple(extra), dropped_arrows=tuple(dropped),
         plan_block=plan_block, plan_settings=plan_settings,
+        kind="analysis" if "analyze" in data else "build", analysis_settings=analysis,
     )
+
+
+def _agents_and_arrows(data: dict, path: str) -> tuple:
+    """A pipeline file's assistants (each one registered) and its own arrows among them."""
+    known = set(agent_registry.names())
+    agents = data["agents"]
+    if not isinstance(agents, list) or not agents:
+        raise PipelineProblem(f"{path}: agents is a list of assistants")
+    missing = [agent for agent in agents if agent not in known]
+    if missing:
+        raise PipelineProblem(f"{path}: no assistant called {', '.join(map(repr, missing))} (there are: {', '.join(sorted(known))})")
+    extra = []
+    for arrow in data.get("arrows") or []:
+        ends = (arrow.get("from"), arrow.get("to")) if isinstance(arrow, dict) else (None, None)
+        if not all(end in agents for end in ends) or not str(arrow.get("what", "")).strip():
+            raise PipelineProblem(f"{path}: an arrow is {{\"from\", \"to\", \"what\"}} between two of its agents, not {arrow!r}")
+        extra.append((ends[0], ends[1], str(arrow["what"])))
+    return agents, extra
+
+
+def _analysis_block(data: dict, path: str, agents: tuple) -> dict:
+    """A pipeline file's `analyze` block: its settings (ANALYSIS_BLOCKS), its assistants checked in `agents`."""
+    analyze = data["analyze"]
+    block = analyze.get("block") if isinstance(analyze, dict) else None
+    if block not in ANALYSIS_BLOCKS:
+        raise PipelineProblem(f"{path}: analyze.block is one of {', '.join(ANALYSIS_BLOCKS)}, not {block!r}")
+    settings = _settings(block, {k: v for k, v in analyze.items() if k != "block"}, path, ANALYSIS_BLOCKS)
+    left_out = sorted(set(block_agents(block)) - set(agents))
+    if left_out:
+        raise PipelineProblem(f"{path}: the {block!r} block needs {', '.join(map(repr, left_out))} in agents")
+    return settings
+
+
+def analysis_pipeline(name: str = "analysis") -> Pipeline:
+    """The analysis pipeline called `name` (ours: "analysis"); PipelineProblem when it isn't one."""
+    pipeline = get(name)
+    if pipeline.kind != "analysis":
+        raise PipelineProblem(f"{name!r} has no analysis; it isn't an analysis pipeline.")
+    return pipeline
 
 
 def arrows(pipeline: Pipeline) -> list:
@@ -266,7 +339,8 @@ def block_agents(block: str) -> tuple:
             "planner": ("planner",),
             "small_planner": ("plan_router", "plan_listener", "plan_drafter", "plan_voice"),
             "ben": ("ben_author", "ben_reviewer", "ben_enricher"),
-            "ben_planner": ("ben_planner",)}.get(block, ())
+            "ben_planner": ("ben_planner",),
+            "analysis": ("bank_organizer", "analysis_reviewer", "group_reviewer", "gaps_reader")}.get(block, ())
 
 
 def _folder(folder: str, ours: bool) -> dict:
@@ -340,6 +414,26 @@ def build_for(pipeline: Pipeline, new_question: bool) -> str:
 # agents/retrieved_authoring.py, agents/small_steps.py, agents/planning_session.py, agents/small_planner.py.
 # A test checks every block has its words.
 BLOCK_WORDS = {
+    ANALYSIS_START: {
+        "title": "The bank organizer",
+        "steps": [
+            (None, "You ask the chat to analyse a bank, part of one, a folder or a Moodle export."),
+            (None, "The bank organizer groups the questions with you into groups and subgroups (units, quizzes, a course); each group a sequence (in the order a student meets it) or a set; you approve the groups."),
+            (None, "You say yes or no to the parts that use your AI: the reading, description files, what is missing."),
+        ],
+    },
+    "analysis": {
+        "title": "The analysis",
+        "steps": [
+            (None, "The check, free: every question as a build checks one, on STACK, in the background; questions at once: {questions_at_once}."),
+            (None, "Variants checked of each question: {variants}."),
+            (None, "The whole set, by code: near-duplicates, never randomised, no worked solution, marking that only gives a mark."),
+            (None, "The analysis reviewer reads each question ({readers_at_once} batches at once); every answer it proposes is graded on STACK."),
+            (None, "A group reviewer for each group: a sequence in order (difficulty, what comes before what), a set as a whole; notation, variety, coverage, its goal. Each passes its group's questions to the analysis reviewer and its group to the gaps reader."),
+            (None, "The gaps reader suggests what is missing, in the whole set and in each group; code finds a question that already fills each gap."),
+            (None, "A report by group in plain words; the fixes and missing questions you choose go to a batch: the Coordinator, then a Planner and an author for each question, planned and built as below."),
+        ],
+    },
     "planner": {
         "title": "The Planner",
         "steps": [
@@ -416,6 +510,10 @@ def _words_value(name: str, value) -> str:
     if name == "otherwise":   # "The AI author" -> "the AI author", said inside a sentence
         title = BLOCK_WORDS.get(value, {}).get("title", value)
         return "the " + title[4:] if title.startswith("The ") else title
+    if name == "questions_at_once" and value == 0:
+        return "up to 16 on this computer's STACK-API, 2 on another"
+    if name == "variants" and value == 0:
+        return "all"
     if isinstance(value, bool):
         return "on" if value else "off"
     if isinstance(value, list):
@@ -446,9 +544,12 @@ def view(pipeline: Pipeline, in_use: str = "") -> dict:
     from agents.code_tools import CODE_TOOLS
     return {
         "name": pipeline.name, "title": pipeline.title, "description": pipeline.description,
-        "ours": pipeline.ours, "in_use": pipeline.name == in_use, "agents": list(pipeline.agents),
+        "ours": pipeline.ours, "in_use": pipeline.name == in_use, "agents": list(pipeline.agents), "kind": pipeline.kind,
         "arrows": [{"from": start, "to": end, "what": what} for start, end, what in arrows(pipeline)],
         "plan": block_view(pipeline.plan_block, pipeline.plan_settings),
+        # An analysis pipeline's road before the planning: the bank organizer, then the analysis (2026-12-01).
+        **({"organize": block_view(ANALYSIS_START, {}), "analyze": block_view("analysis", pipeline.analysis_settings)}
+           if pipeline.kind == "analysis" else {}),
         "build": block_view(pipeline.block, pipeline.settings),
         "tools": [{"name": tool, "title": CODE_TOOLS[tool].title, "what": CODE_TOOLS[tool].what} for tool in pipeline.tools],
         # The code on the boxes and arrows, and the person's moments (agents/pipeline_steps.py, issue #66).

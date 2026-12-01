@@ -95,7 +95,8 @@ def test_every_agent_folder_is_registered_and_the_order_is_the_pipelines():
     assert agent_registry.names() == ("concierge", "orchestrator", "planner", "retriever", "author", "breaker", "student",
                                       "variants", "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader",
                                       "plan_router", "plan_listener", "plan_drafter", "plan_voice", "plan_reader",
-                                      "ben_planner", "ben_author", "ben_reviewer", "ben_enricher", "description_keeper")
+                                      "ben_planner", "ben_author", "ben_reviewer", "ben_enricher", "description_keeper",
+                                      "analysis_reviewer", "gaps_reader", "bank_organizer", "group_reviewer")
 
 
 def test_every_list_of_agents_comes_from_the_registry():

@@ -1,40 +1,41 @@
 ---
 name: analyze
-description: Analyze a set of STACK questions - a question bank, part of one, a folder or a Moodle export - and say in the chat what could be improved (what fails, grading that marks right answers wrong, teaching, whether a part checks understanding), write description files if the person wants them, then guide the fixes one finding at a time. Use when the person asks to analyze, review, audit or check a bank or several questions.
+description: Analyze a set of STACK questions - a question bank, part of one, a folder or a Moodle export - as a whole made of groups (units, quizzes, a course): a bank organizer groups them with the person, every question is checked, each group is reviewed (a sequence in order, or a set), what is missing is found in the whole and in each group, and the fixes the person chooses go to a batch, a Planner and an author for each question. Use when the person asks to analyze, review, audit or check a bank or several questions.
 ---
 
-<!-- DRAFT for Michele (2026-11-30). -->
+<!-- DRAFT for Michele (2026-12-01). -->
 
 # Analyze questions with STACKER
 
-Everything goes through the `analyze` tool, by `action` (in STACKER's repo with no plugin: the command `python -m agents.bank_analysis <action>`, the same arguments as options). Everything you report goes in the chat.
+Everything goes through the `analyze` tool, by `action` (in STACKER's repo with no plugin: the command `python -m agents.bank_analysis <action>`, the same arguments as options). Everything you report goes in the chat. A subagent's job is always the same sentence: "Read <instructions> and <its file>; write your answer, following the instructions exactly, to <reply file>."
 
-1. **Choose.** `start` with `bank` (a name; `list_banks` gives them) or `path`; `only` narrows (`["Unit 3"]`, `["*eigen*"]`). Say what was chosen.
-   Over 300 questions: offer `max_seeds` 5 (about half the time on HELM; a fault on the other variants goes unseen); default all.
-2. **Check, free.** `check` again and again until it says done: the check runs on in the background, each call waits up to a minute for news. After each call, one short line in the chat: where it stands, and each `new:` kind of finding with its example. `stop` if the person wants it stopped.
-3. **The whole set.** `bank_view`; one line on what stands out.
-4. **The model's reading, only on the person's word.** Say how many questions and batches first: it uses their subscription.
-   - Ask too: description files for these questions? `start` said how many have none. Only those, all, or none; it is the same reading, a little longer.
-   - `review_batches` with `describe` (none, missing or all), then one subagent a batch (sonnet), all at once, at most 10: "Read <instructions.md> and <batch_NN.md>; write your answer, following the instructions exactly, to <reply_NN.md>."
-   - When they are back, `review_apply` until it says done. Replies listed to ask again: one more subagent with the retry list.
-   - A line per batch as they come back: what it found.
-5. **Report.** `summary`, shown as it comes: the headline counts only real problems; the rest is listed, not counted.
-6. **Guided fix.** Ask: fix the questions here, or end with a reply to their author? Then go finding by finding, worst first, with a marker `[3/9] F3, 2 of 7`:
-   - `finding` for its questions; show one, its evidence and the fix you propose.
-   - The same mechanical fix on several questions: show it once, ask "apply to all N?".
-   - A grading problem: ask which side is right, the model answer or the marking, before changing either.
-   - A teaching suggestion: draft the new text in the chat; the person accepts, edits, skips or says "not for this course".
-   - Fix only on the person's yes: `working_copy`, edit that file, `recheck`. Worse than before: `working_copy` with `reset`, say so.
-   - `decide` after each (fixed, skipped, later, not_for_this_course).
-7. **End.** `finish` with `list`: what changed. Then ask what the person wants:
-   - `export`: the fixed questions, import-safe, in one file (to import in Moodle, or to put in a bank through STACKER), and the descriptions in a folder laid out as the bank;
-   - `copy`: over the originals, and the descriptions beside their questions, uncommitted; only for files or folders the person pointed at;
-   - `replies`: the material for a reply per question, written by you in its author's language;
-   - nothing.
+1. **Choose.** `start` with `bank` (a name; `list_banks` gives them) or `path`; `only` narrows (`["Unit 3"]`, `["*eigen*"]`). Say what was chosen. Then `check` once: the free check starts in the background now.
+   Over 300 questions: offer `max_seeds` 5 (about half the time on HELM; a fault on the other variants goes unseen).
+2. **Groups first (the bank organizer).** Ask for a course outline if they have one. `organize` (with `outline`), one subagent (sonnet) as it says; back, `organize_apply`.
+   - Show the groups: `groups`. Each is a `sequence` (an order a student meets) or a `set` (no order, e.g. the questions left over). The person approves or changes them; their changes go back with `groups` and `text`. Groups are agreed before anything that reads them.
+3. **Ask once, then run everything at once.** In one message, about the parts that use their subscription (say how many questions and groups):
+   - the reading of each question; description files: none, the missing ones, or all;
+   - each group reviewed by a group reviewer of its own: a sequence in order, a set as a whole;
+   - what is missing, in the whole set and in each group.
+   On their yes, all at once, in the background, none waiting for another:
+   - `review_batches` with `describe`; a subagent a batch (sonnet); each back: `review_apply` until done.
+   - `group_review`; a subagent a batch (sonnet); back: `group_review_apply`.
+   - `gaps_brief`; a subagent a scope (opus); back: `gaps_apply`.
+   Replies listed to ask again: one more subagent with what to fix.
+4. **The check, meanwhile.** `check` again and again until it says done; after each call one short line: where it stands, each `new:` kind with its example. `stop` if the person wants it stopped. Then `bank_view`.
+5. **Report**, when everything started is done: `summary`, shown as it comes. The headline counts only real problems; By group shows what each group's reviewer found and what the group is missing.
+6. **Decide.** Finding by finding, worst first, with a marker `[3/9] F3`: `finding` for its questions, then the person's choice with `decide`:
+   - `batch`: fix it in the batch (the default for anything that needs writing);
+   - fix it here instead, for a small mechanical fix: `working_copy`, edit, `recheck`, then `decide` fixed; worse than before: `working_copy` with `reset`;
+   - skipped, later, not_for_this_course (teaching only).
+   A grading problem: ask which side is right, the model answer or the marking, first. Missing questions (M1...) are decided the same way: `batch` to write them.
+7. **Hand over.** `handover_preview`: show the batch it would make. Only on the person's "Start fixing": `handover`. Then the batch is the `stacker` skill's: `batch` with action `open` and the issue it names; its Coordinator, a Planner and an author for each question, as when writing one.
+   - Not a bank the batch can work on (a folder, an export): say so; `finish` with `replies`, `gaps` or `export` instead.
 
 Rules:
-- Never `finish` with `copy` or `export` without the person's own word. No commit, branch, issue or pull request unless asked.
-- A tried answer: what the marking did is certain; whether the reviewer's answer was right is for the person to judge.
+- `handover`, `finish` with `copy` or `export`: only on the person's own word. No other commit, branch, issue or pull request.
+- A tried answer: what the marking did is certain; whether the reviewer's answer was right is the person's to judge.
 - A model's fault that `review_apply` didn't confirm is "not checked"; never present it as a fact.
-- Warnings, house rules and teaching never count as real problems.
+- Warnings, house rules, teaching and group reviews never count as real problems.
 - A run is kept: `runs` and `status` pick it up in a later session.
+- How many questions at once, how many variants, how many readers at once: the Analysis pipeline's settings (`definitions/pipelines/analysis/pipeline.json`).

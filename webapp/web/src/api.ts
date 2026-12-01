@@ -466,6 +466,9 @@ export type PipelineBlock = { block: string; title: string; steps: string[]; set
 /* One pipeline as the Pipeline page draws it (agents/pipelines.py's view, 2026-11-09): ours by default. */
 export type PipelineView = {
   name: string;
+  kind?: "build" | "analysis";           // an analysis pipeline also analyses a set of questions (agents/pipelines.py, 2026-12-01)
+  organize?: PipelineBlock;              // its bank organizer, before the planning
+  analyze?: PipelineBlock;               // its analysis
   title: string;
   description: string;
   ours: boolean;

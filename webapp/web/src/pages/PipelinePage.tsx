@@ -250,6 +250,8 @@ function HowItWorks({ pipeline }: { pipeline: PipelineView }) {
     <section className="stack" aria-labelledby="how-h">
       <h2 className="t-h3" id="how-h">How it works</h2>
       <div className="pipe-how">
+        {pipeline.organize ? <BlockCard heading="Organizing" block={pipeline.organize} /> : null}
+        {pipeline.analyze ? <BlockCard heading="Analysing" block={pipeline.analyze} /> : null}
         <BlockCard heading="Planning" block={pipeline.plan} />
         <BlockCard heading="Building" block={pipeline.build} />
       </div>

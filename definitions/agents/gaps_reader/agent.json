@@ -1,0 +1,21 @@
+{
+  "title": "Gaps reader",
+  "role": "looks at a set of questions whole and suggests what is missing, for a more complete set",
+  "order": 26,
+  "default": {
+    "model": "claude-opus-5-5",
+    "effort": "medium"
+  },
+  "xai_only": {
+    "model": "grok-4.6",
+    "effort": "medium"
+  },
+  "can_switch_off": false,
+  "placeholders": {},
+  "hands_to": [
+    {
+      "to": "concierge",
+      "what": "the gaps it suggests, each searched for a question that already fills it, for the analysis report"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "title": "Group reviewer",
+  "role": "reviews one group of questions: a sequence in order (difficulty, what comes before what) or a set as a whole; notation, variety, coverage, its goal",
+  "order": 28,
+  "default": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium"
+  },
+  "xai_only": {
+    "model": "grok-4.6",
+    "effort": "medium"
+  },
+  "can_switch_off": false,
+  "placeholders": {},
+  "hands_to": [
+    {
+      "to": "analysis_reviewer",
+      "what": "its group's questions, one by one, with the group's goal"
+    },
+    {
+      "to": "gaps_reader",
+      "what": "its group, for what it is missing"
+    }
+  ]
+}

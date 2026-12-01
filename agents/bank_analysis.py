@@ -17,6 +17,9 @@ WHAT A RUN DOES, cheapest first (feedback "pipeline priorities": no bugs, then q
    checked fact or is dropped.
    If the person wants them, the same reading writes each question's description file (the Planner's eight
    sections, agents/question_description.py): for those without one, or for all.
+   If the person says yes, `gaps_brief` / `gaps_apply`: what the set is missing, a subagent's suggestions from an
+   overview code writes (and the course's outline, when given), each searched in the plan library for a question
+   that already fills it (Michele, 2026-12-01).
 5. `summary`: the report for the chat. Real problems (fails + grading problems) are the headline; warnings, house
    rules and teaching suggestions are listed but never counted (Michele, 2026-11-28).
 6. The guided fix: `findings`, `working_copy`, `recheck`, `decide`, `finish`. Fixes are made on copies in the run's
@@ -44,7 +47,15 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Optional
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REVIEWER_RUBRIC = os.path.join(PROJECT_ROOT, "definitions", "skills", "analyze", "reviewer.md")
+# The two model parts are app agents (definitions/agents/<name>/, 2026-12-01): their words are on the Agents page, a
+# person's own copy of a part wins (agents/definitions.py), and the skill's subagents read the same text.
+REVIEWER_AGENT, GAPS_AGENT = "analysis_reviewer", "gaps_reader"
+
+
+def agent_words(agent: str) -> str:
+    """An analysis agent's instructions, as the app builds them (the person's own copy of a part included)."""
+    from agents.definitions import agent_prompt
+    return agent_prompt(agent)
 HOME_ENV = "STACKER_ANALYZE_HOME"
 
 
@@ -394,18 +405,36 @@ def cap_seeds(xml: str, most: int) -> str:
     return xml.replace("</question>", added + "</question>", 1)
 
 
+# The analysis pipeline's settings (definitions/pipelines/analysis/pipeline.json, agents/pipelines.py's
+# ANALYSIS_BLOCKS; Michele, 2026-12-01: the analysis as "a new pipeline in the set of pipelines"), with their defaults
+# when its file can't be read.
+PIPELINE = "analysis"
+_SETTING_DEFAULTS = {"questions_at_once": 0, "variants": 0, "readers_at_once": 10}
+
+
+def pipeline_settings() -> dict:
+    """The analysis pipeline's settings, read fresh (an edit counts at the next step)."""
+    from agents import pipelines
+    try:
+        return {**_SETTING_DEFAULTS, **pipelines.analysis_pipeline(PIPELINE).analysis_settings}
+    except pipelines.PipelineProblem:
+        return dict(_SETTING_DEFAULTS)
+
+
 def default_workers(base_url: str = "") -> int:
     """
-    Questions checked at once: up to 16 on a STACK-API on this computer (measured best, leaving the machine 4 CPUs),
-    2 on anyone else's (Edinburgh's demo server is under-resourced on purpose; never flood a shared server).
+    Questions checked at once: the pipeline's `questions_at_once`, or up to 16 on a STACK-API on this computer
+    (measured best, leaving the machine 4 CPUs); never more than 2 on anyone else's (Edinburgh's demo server is
+    under-resourced on purpose; never flood a shared server).
     """
     if not base_url:
         from agents.stack_api_client import StackApiClient
         base_url = StackApiClient().base_url
     from urllib.parse import urlparse
+    chosen = pipeline_settings()["questions_at_once"]
     if (urlparse(base_url).hostname or "") not in ("localhost", "127.0.0.1", "::1"):
-        return 2
-    return max(2, min(16, (os.cpu_count() or 6) - 4))
+        return min(chosen or 2, 2)
+    return chosen or max(2, min(16, (os.cpu_count() or 6) - 4))
 
 
 def first_finding(record) -> str:
@@ -508,7 +537,9 @@ def start(bank: str = "", path: str = "", only: Optional[list] = None, limit: in
         shutil.rmtree(folder, ignore_errors=True)
         narrowed = f" matching {', '.join(only)}" if only else ""
         raise AnalyzeError(f"No STACK question found in {source['name']}{narrowed}.")
-    info = {**source, "run": run, "only": only or [], "limit": limit, "max_seeds": max(0, int(max_seeds or 0)),
+    # The variants checked: as asked, else the analysis pipeline's setting (0: all).
+    max_seeds = int(max_seeds or 0) or pipeline_settings()["variants"]
+    info = {**source, "run": run, "only": only or [], "limit": limit, "max_seeds": max(0, max_seeds),
             "created": datetime.datetime.now().isoformat(timespec="seconds"),
             "questions": [{"path": p, "xml": x, "plan": d} for p, x, d in questions]}
     mark_descriptions(source, info["questions"])
@@ -623,6 +654,11 @@ def _worker_file(folder: str) -> str:
 
 
 def _worker_alive(folder: str) -> bool:
+    # In the app the worker is a thread of the server (agents/analysis_chat.py): alive while the thread is.
+    from agents import analysis_chat
+    run = os.path.basename(os.path.normpath(folder))
+    if run in analysis_chat._THREADS and "check" in analysis_chat._THREADS[run]:
+        return analysis_chat.running(run, "check")
     if not os.path.isfile(_worker_file(folder)):
         return False
     with open(_worker_file(folder), encoding="utf-8") as f:
@@ -681,13 +717,13 @@ def _news(folder: str, info: dict) -> str:
             reported = json.load(f)
     rows = _jsonl(os.path.join(folder, "results.jsonl"))
     results = {r["path"]: r for r in rows}
-    total, known = len(info["questions"]), set(reported["kinds"])
+    total, known, names = len(info["questions"]), set(reported["kinds"]), short_names(info)
     lines = [f"{len(results)}/{total} checked. " + _tally(results.values())]
     for record in rows[reported["count"]:]:
         for label in kinds_of(record):
             if label not in known:
                 known.add(label)
-                lines.append(f"new: {label} (`{record['path']}`)")
+                lines.append(f"new: {label} (`{names.get(record['path'], record['path'])}`)")
     left = total - len(results)
     if left:
         if os.path.isfile(_worker_file(folder)):
@@ -775,15 +811,17 @@ def bank_view(run: str, home: Optional[str] = None) -> str:
     total = len(info["questions"])
     twins = [paths for paths in groups.values() if len(paths) > 1]
     lines = [f"The whole set ({total} questions):"]
+    names = short_names(info)
 
     def listed(label, paths, note=""):
         if paths:
-            shown = ", ".join(f"`{p}`" for p in paths[:3]) + (f" and {len(paths) - 3} more" if len(paths) > 3 else "")
-            lines.append(f"- {label}: {len(paths)}{note}. E.g. {shown}.")
+            shown = ", ".join(f"`{names.get(p, p)}`" for p in paths[:3]) + \
+                (f" and {len(paths) - 3} more" if len(paths) > 3 else "")
+            lines.append(f"- {label}: {len(paths)}{note}, e.g. {shown}.")
 
     if twins:
-        lines.append(f"- near-duplicates (the same but for numbers): {len(twins)} groups. E.g. "
-                     + "; ".join(" = ".join(f"`{p}`" for p in group[:3]) for group in twins[:2]) + ".")
+        lines.append(f"- near-duplicates (the same but for numbers): {len(twins)} groups, e.g. "
+                     + "; ".join(" = ".join(f"`{names.get(p, p)}`" for p in group[:3]) for group in twins[:2]) + ".")
     listed("never randomised (no rand in the variables)", no_draw)
     listed("no worked solution (general feedback empty)", no_solution)
     listed("a tree that never says anything but the mark", silent)
@@ -837,12 +875,19 @@ def review_batches(run: str, size: int = 0, describe: str = "none", home: Option
     folder, info = _load(run, home)
     out = os.path.join(folder, "review")
     os.makedirs(out, exist_ok=True)
-    with open(REVIEWER_RUBRIC, encoding="utf-8") as f:
-        rubric = f.read()
+    rubric = agent_words(REVIEWER_AGENT)
     with open(os.path.join(out, "instructions.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write(rubric + (_DESCRIBE_HEAD + DESCRIBE if describe != "none" else ""))
     done = {r["path"] for r in _jsonl(os.path.join(folder, "review.jsonl"))}
     wanted = [q for q in info["questions"] if q["path"] not in done]
+    # Group by group (Michele, 2026-12-01: for each group its reviewer, then the analysis reviewer on its questions):
+    # each question once, in its first group's order, with that group's goal in front of the reviewer.
+    first_group, rank = {}, {}
+    for group in run_groups(folder):
+        for place, path in enumerate(group.get("paths", [])):
+            if path not in first_group:
+                first_group[path], rank[path] = group, (len(first_group), place)
+    wanted.sort(key=lambda q: rank.get(q["path"], (len(first_group), 0)))
     to_describe = sorted(q["path"] for q in wanted
                          if describe == "all" or (describe == "missing" and not q.get("described")))
     info["describe"] = describe
@@ -853,7 +898,7 @@ def review_batches(run: str, size: int = 0, describe: str = "none", home: Option
     keys = {f"A{n:04d}": q["path"] for n, q in enumerate(wanted, 1)}
     # No size given: split so up to READERS_AT_ONCE subagents read at once (8 questions: 8 batches of 1, not one
     # subagent alone; Michele, 2026-12-01: "cant this be parallelized?"). Same tokens, the rubric once a batch more.
-    size = size or min(20, max(1, -(-len(keys) // READERS_AT_ONCE)))
+    size = size or min(20, max(1, -(-len(keys) // (pipeline_settings()["readers_at_once"] or READERS_AT_ONCE))))
     with open(os.path.join(out, "keys.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(keys, f, ensure_ascii=False, indent=1)
     by_path = {q["path"]: q for q in wanted}
@@ -864,7 +909,10 @@ def review_batches(run: str, size: int = 0, describe: str = "none", home: Option
         for key, path in items[first:first + size]:
             with open(by_path[path]["xml"], encoding="utf-8", errors="replace") as f:
                 mark = "DESCRIBE: yes\n" if path in to_describe else ""
-                blocks.append(f"=== {key}\n{mark}THE QUESTION ({path}):\n{_as_model_reads(f.read())}")
+                group = first_group.get(path)
+                place = (f"IN GROUP: {group['id']} {group.get('title', '')}: {group.get('goal', '')}\n"
+                         if group else "")
+                blocks.append(f"=== {key}\n{mark}{place}THE QUESTION ({path}):\n{_as_model_reads(f.read())}")
         with open(name, "w", encoding="utf-8", newline="\n") as f:
             f.write("\n\n".join(blocks) + "\n")
         batches.append(name)
@@ -873,7 +921,14 @@ def review_batches(run: str, size: int = 0, describe: str = "none", home: Option
     return (f"{len(items)} questions in {len(batches)} batches of up to {size}, in {out}"
             + (f"; {len(to_describe)} to describe" if to_describe else "") + ".\n"
             f"Rubric: {os.path.join(out, 'instructions.md')}\n"
-            + "\n".join(f"- {b} -> {b.replace('batch_', 'reply_')}" for b in batches))
+            + "\n".join(f"- {b} -> {reply_of(b)}" for b in batches))
+
+
+def reply_of(batch: str) -> str:
+    """A batch file's reply beside it: batch_03.md -> reply_03.md, the file's name only (a folder named "..batch_.."
+    stays as it is: found by the sequence review's builder, 2026-12-01)."""
+    folder, name = os.path.split(batch)
+    return os.path.join(folder, name.replace("batch_", "reply_", 1))
 
 
 _BLOCK = re.compile(r"^=== (A\d+)[ \t]*$", re.M)
@@ -1107,6 +1162,274 @@ def write_description(folder: str, q: dict, description: str, by: str = "") -> s
     return target
 
 
+# --- what the set is missing (Michele, 2026-12-01: "check what questions are missing (suggestions on how to have a
+# more complete set) asking the user a yes or no question if they want this analysis") -----------------------------
+
+GAPS_MAX = 10
+# Up to this many questions, the overview has a line each; above it, each folder's question names only.
+OVERVIEW_LINES = 250
+
+
+def _gist(q: dict, folder: str, model) -> str:
+    """One line on what a question asks: its description's GOAL (written in this run, or the bank's own), else its
+    text's start."""
+    for target in (_description_target(folder, q), q.get("plan") or ""):
+        if target and os.path.isfile(target):
+            goal = re.search(r"^GOAL:\s*(.+)$", open(target, encoding="utf-8").read(), re.M)
+            if goal:
+                return goal.group(1).strip()
+    return _plain(model.question_text)[:160]
+
+
+def run_groups(folder: str) -> list:
+    """The groups the bank organizer and the person agreed (run/groups.json, agents/review_groups.py), as dicts
+    {"id", "title", "goal", "paths"}; [] when none were made."""
+    path = os.path.join(folder, "groups.json")
+    if not os.path.isfile(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    return data if isinstance(data, list) else data.get("groups", [])
+
+
+def overview(run: str, home: Optional[str] = None, group: Optional[dict] = None) -> str:
+    """The set as one reader sees it whole: a line a question (its name, what it asks, its boxes), or for a big set
+    each folder with its questions' names. With `group`: that group's questions only, in its order, under its title
+    and goal."""
+    from agents.question_model import parse_question_xml
+    folder, info = _load(run, home)
+    lines = []
+    questions = info["questions"]
+    if group is not None:
+        by_path = {q["path"]: q for q in questions}
+        questions = [by_path[p] for p in group.get("paths", []) if p in by_path]
+    big = len(questions) > OVERVIEW_LINES
+    by_folder = {}
+    for q in questions:
+        try:
+            with open(q["xml"], encoding="utf-8") as f:
+                model = parse_question_xml(f.read())
+        except (OSError, ValueError):
+            continue
+        name = _plain(SimpleText(model.title)) or q["path"].rsplit("/", 1)[-1]
+        if big:
+            by_folder.setdefault(q["path"].rsplit("/", 1)[0] if "/" in q["path"] else "(top)", []).append(name)
+            continue
+        boxes = ", ".join(sorted({i.type or "?" for i in model.inputs})) or "no boxes"
+        drawn = "randomised" if model.question_variables and "rand" in model.question_variables.content else "fixed"
+        lines.append(f"- {q['path']}: {name}. {_gist(q, folder, model)} [{boxes}; {drawn}]")
+    if big:
+        lines = [f"- {where} ({len(names)}): " + "; ".join(names) for where, names in sorted(by_folder.items())]
+    if group is not None:
+        return (f"THE GROUP: {group['id']} {group.get('title', '')}, of {info['name']}, {len(questions)} questions, in "
+                f"the order a student meets them.\nITS GOAL: {group.get('goal', '')}\n" + "\n".join(lines))
+    return f"THE SET: {info['name']}, {len(info['questions'])} questions.\n" + "\n".join(lines)
+
+
+class SimpleText:
+    """A plain string where _plain expects a field with `.content`."""
+
+    def __init__(self, text: str):
+        self.content = text or ""
+
+
+# A group with fewer questions than this has no gap analysis of its own (the whole set's covers it).
+GAPS_GROUP_MIN = 3
+
+
+def _scopes(folder: str) -> list:
+    """("whole", None), then (group id, group) for each group with GAPS_GROUP_MIN questions or more: Michele,
+    2026-12-01, "gap analysis on the whole and on the subsets"."""
+    return [("whole", None)] + [(g["id"], g) for g in run_groups(folder) if len(g.get("paths", [])) >= GAPS_GROUP_MIN]
+
+
+def gaps_brief(run: str, outline: str = "", home: Optional[str] = None) -> str:
+    """
+    Write what the gaps reader needs, a scope at a time: its instructions, then the whole set's overview
+    (scope_whole.md) and each group's (scope_G1.md...), the course's outline with each when the person gave one (a
+    file's path, or the text itself). One subagent a scope, each writing reply_<scope>.md beside it.
+    """
+    folder, _ = _load(run, home)
+    out = os.path.join(folder, "gaps")
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(out, "instructions.md"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(agent_words(GAPS_AGENT))
+    given = ""
+    if outline.strip():
+        given = os.path.expanduser(outline.strip())
+        if os.path.isfile(given):
+            with open(given, encoding="utf-8", errors="replace") as f:
+                given = f.read()
+    lines = []
+    for scope, group in _scopes(folder):
+        text = overview(run, home, group)
+        if given.strip():
+            text += "\n\nTHE COURSE'S OUTLINE (from the teacher):\n" + given.strip()
+        name = os.path.join(out, f"scope_{scope}.md")
+        with open(name, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text + "\n")
+        lines.append(f"- {name} -> {os.path.join(out, f'reply_{scope}.md')}")
+    return (f"One subagent a scope ({len(lines)}): read {os.path.join(out, 'instructions.md')} and its scope; write the "
+            "answer to its reply file. Then `gaps_apply`.\n" + "\n".join(lines))
+
+
+_GAP = re.compile(r"^GAP\s*\|(.*)$", re.M)
+_COVERED = re.compile(r"^COVERED\s*\|(.*)$", re.M)
+
+
+def read_gaps(text: str) -> tuple:
+    """([{what, why, request: {topic, student, answer, level}}], what is covered), or ValueError saying what to fix."""
+    gaps = []
+    for line in _GAP.findall(text or ""):
+        cells = [c.strip() for c in line.split("|")]
+        if len(cells) < 3:
+            raise ValueError("a GAP line is `GAP | <what> | <why> | <topic>; <student>; <answer>; <level>`")
+        parts = [p.strip() for p in cells[2].split(";")]
+        if len(parts) < 3 or not all(parts[:3]):
+            raise ValueError(f"in `{cells[2]}`, the request needs at least topic; what the student does; what they enter")
+        gaps.append({"what": cells[0], "why": cells[1],
+                     "request": dict(zip(("topic", "student", "answer", "level"), parts + [""] * 4))})
+    if not gaps:
+        raise ValueError("no GAP line")
+    covered = _COVERED.search(text or "")
+    return gaps[:GAPS_MAX], (covered.group(1).strip() if covered else "")
+
+
+def _same_question(info: dict):
+    """Leaves out of the search the set's own questions (the open bank holds STACK's library too)."""
+    from agents.question_model import parse_question_xml
+    names, paths = set(), {q["path"].lower() for q in info["questions"]}
+    for q in info["questions"]:
+        try:
+            with open(q["xml"], encoding="utf-8") as f:
+                names.add(re.sub(r"\W+", " ", parse_question_xml(f.read()).title or "").strip().lower())
+        except (OSError, ValueError):
+            pass
+
+    def same(entry) -> bool:
+        source = (getattr(entry, "source", "") or "").replace("\\", "/").lower()
+        source = source[:-4] if source.endswith(".xml") else source
+        return (re.sub(r"\W+", " ", entry.title or "").strip().lower() in names
+                or any(source.endswith(p) for p in paths))
+    return same
+
+
+def gaps_apply(run: str, home: Optional[str] = None, index=None) -> str:
+    """
+    Read each scope's reply (the whole set, each group) and search each gap's request in the plan library (the open
+    bank, the community banks, the person's own): a question that already fills it is named, so the person can start
+    from it instead of writing one. Each gap gets an id (M1, M2...: missing) to decide on, and its scope ("" for the
+    whole set, else the group's id). Kept in gaps.json for the report and the handover.
+    """
+    from agents.similar_questions import default_index, request_search_text, where_from
+    folder, info = _load(run, home)
+    out = os.path.join(folder, "gaps")
+    replies = {}
+    for scope, _group in _scopes(folder):
+        path = os.path.join(out, f"reply_{scope}.md")
+        if scope == "whole" and not os.path.isfile(path):
+            path = os.path.join(out, "reply.md")   # one scope only, as before groups (2026-12-01)
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as f:
+                replies[scope] = f.read()
+    if not replies:
+        raise AnalyzeError("No reply from the gaps reader yet: `gaps_brief`, then its subagents.")
+    gaps, covered, unread = [], {}, []
+    for scope, text in replies.items():
+        try:
+            found, said = read_gaps(text)
+        except ValueError as why:
+            unread.append(f"{scope}: {why}")
+            continue
+        group = "" if scope == "whole" else scope
+        covered[group] = said
+        gaps += [dict(gap, group=group) for gap in found]
+    index = index if index is not None else (default_index() if gaps else None)
+    same = _same_question(info)
+    for number, gap in enumerate(gaps, 1):
+        gap["id"] = f"M{number}"
+        found = index.propose(request_search_text(gap["request"]), k=3, exclude=same) if index is not None else []
+        gap["found"] = [{"id": e.id, "title": e.title, "where": where_from(e)} for e, _score in found[:2]]
+    with open(os.path.join(folder, "gaps.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump({"gaps": gaps, "covered": covered, "searched": index is not None}, f, ensure_ascii=False, indent=1)
+    filled = sum(1 for g in gaps if g["found"])
+    said = (f"{len(gaps)} gaps suggested in {len(replies) - len(unread)} scope(s); for {filled} a similar question "
+            "already exists" + ("" if index is not None or not gaps else
+                                " (the plan library isn't on this computer: nothing searched)") + ".")
+    if unread:
+        said += " Ask again: " + "; ".join(unread)
+    return said
+
+
+def _gaps(folder: str) -> dict:
+    path = os.path.join(folder, "gaps.json")
+    if not os.path.isfile(path):
+        return {"gaps": [], "covered": {}}
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    if not isinstance(data.get("covered"), dict):   # a gaps.json from before groups: the whole set's
+        data["covered"] = {"": data.get("covered") or ""}
+    for number, gap in enumerate(data.get("gaps", []), 1):
+        gap.setdefault("id", f"M{number}")
+        gap.setdefault("group", "")
+    return data
+
+
+def _gap_line(gap: dict) -> str:
+    found = ", ".join(f"{f['title']} ({f['where'].split(' (')[0]})" for f in gap.get("found", []))
+    return (f"**{gap['what'][0].upper() + gap['what'][1:]}**: {gap['why']}. "
+            + (f"Similar: {found}." if found else "Nothing similar: a new question.") + f" ({gap['id']})")
+
+
+def _gap_lines(folder: str) -> list:
+    """The whole set's gaps, for the report (each group's are under the group, `_group_lines`)."""
+    data = _gaps(folder)
+    whole = [g for g in data["gaps"] if not g["group"]]
+    if not whole and not data["covered"].get(""):
+        return []
+    lines = ["", "### What's missing", "_Suggestions for a more complete set; \"similar\" is a word search, yours to judge._"]
+    if data["covered"].get(""):
+        lines.append(f"Covered well: {data['covered']['']}")
+    lines += [f"{number}. {_gap_line(gap)}" for number, gap in enumerate(whole, 1)]
+    return lines
+
+
+def _group_review(folder: str) -> dict:
+    """What the sequence reviewer found in each group (run/group_review.json, agents/group_review.py); {} when none."""
+    path = os.path.join(folder, "group_review.json")
+    if not os.path.isfile(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _group_lines(folder: str, results: dict, shown: dict) -> list:
+    """The report's By group section: each group with its goal, its questions' state, its sequence and its gaps."""
+    groups = run_groups(folder)
+    if not groups:
+        return []
+    reviewed, gaps = _group_review(folder), _gaps(folder)
+    lines = ["", "### By group"]
+    for group in groups:
+        paths = group.get("paths", [])
+        real = sum(1 for p in paths if real_problem((results.get(p) or {}).get("level")))
+        depth = group["id"].count(".")
+        lines += ["", f"{'#' * min(6, 4 + depth)} {group['id']} {group.get('title', '')}",
+                  f"_{group.get('goal', '')}_ " + f"{_questions(len(paths))}, {real} to fix."]
+        found = reviewed.get(group["id"], {})
+        if found.get("ok"):
+            lines.append(f"Works: {found['ok']}")
+        for issue in found.get("issues", []):
+            where = ", ".join(str(n) for n in issue.get("positions", []))
+            at = f" (questions {where})" if where else ""
+            lines.append(f"- Group review, {issue['kind']}{at}: {issue['what']}. Change: {issue['change']}")
+        if gaps["covered"].get(group["id"]):
+            lines.append(f"Covered well: {gaps['covered'][group['id']]}")
+        for gap in [g for g in gaps["gaps"] if g["group"] == group["id"]]:
+            lines.append(f"- Missing: {_gap_line(gap)}")
+    return lines
+
+
 # --- stage 5: the report for the chat ---------------------------------------------------------------------------
 
 def _examples(paths: list, n: int = 3) -> str:
@@ -1164,6 +1487,11 @@ def findings(run: str, home: Optional[str] = None, write: bool = True) -> list:
         if u.get("verdict") in ("no", "partly"):
             add("understanding", f"checks understanding: {u['verdict']}", path, u.get("text", ""),
                 weight=0.3 if u["verdict"] == "no" else 0.2)
+    for group_id, found in sorted(_group_review(folder).items()):
+        for issue in found.get("issues", []):
+            for path in issue.get("paths", []):
+                add("group", f"{group_id}: {issue['kind']}", path,
+                    f"{issue['what']}. Change: {issue['change']}", weight=0.6)
     order = sorted(groups.values(), key=lambda g: (-g["real"], -g["weight"], -len(g["paths"]), g["kind"]))
     listed = []
     for number, group in enumerate(order, 1):
@@ -1176,51 +1504,160 @@ def findings(run: str, home: Optional[str] = None, write: bool = True) -> list:
     return listed
 
 
+def short_names(info: dict) -> dict:
+    """
+    path -> the name the report shows: the path without the folders every question shares, or its last part when
+    that is still long (two parts when two questions end alike). The full path stays what the steps take.
+    """
+    paths = [q["path"] for q in info["questions"]]
+    parts = [p.split("/") for p in paths]
+    common = 0
+    while parts and all(len(x) > common + 1 and x[common] == parts[0][common] for x in parts):
+        common += 1
+    shown = {p: "/".join(x[common:]) for p, x in zip(paths, parts)}
+    leaves = Counter(x[-1] for x in parts)
+    for p, x in zip(paths, parts):
+        if len(shown[p]) > 60:
+            shown[p] = x[-1] if leaves[x[-1]] == 1 else "/".join(x[-2:])
+    return shown
+
+
+_TEST_FAILED = re.compile(r"Test case (\d*), PRT '([^']+)': got score (\S+) \(expected (\S+)\)")
+_MODEL_SHORT = re.compile(r"variant (\S+): (\w+) (did not run|[\d.]+)")
+_REFUSES = re.compile(r"the input refuses (\w+) \(([^)]*)\)")
+# A tried answer's detail, as findings() writes it: "<answers> (the reviewer: right, why): ans1 typed as x: outcome".
+_TRIED = re.compile(r"^.+? \(the reviewer: (right|wrong)(?:, ([^)]*))?\): (\w+) typed as (.*?): (.*)$")
+
+
+def plain_words(detail: str) -> str:
+    """STACK's message as one plain phrase: what went wrong, in a line a teacher reads at a glance."""
+    text = re.sub(r"\s+", " ", detail or "").strip()
+    test = _TEST_FAILED.search(text)
+    if "test case(s) failed" in text and test:
+        number, prt, got, expected = test.groups()
+        got = "nothing (it didn't run)" if got == "None" else got
+        return f"its test {number or ''} expects {prt} to give {expected}; it gives {got}".replace("test  ", "test ")
+    if text.startswith("The model answers don't get full marks"):
+        refuses = _REFUSES.search(text)
+        if refuses:
+            return f"the box {refuses.group(1)} refuses the model answer ({refuses.group(2).rstrip('.')})"
+        short = _MODEL_SHORT.search(text)
+        if short:
+            variant, prt, score = short.groups()
+            got = "doesn't run" if score == "did not run" else f"gives {score}"
+            return f"for the model answer, {prt} {got} (variant {variant} and maybe others)"
+        return "the model answer doesn't get full marks"
+    if text.startswith("Render failed:"):
+        return "it doesn't render: " + text[len("Render failed:"):].strip()[:110]
+    if "did not run the test cases" in text:
+        why = text.split("cannot be confirmed:", 1)[-1].strip() if "cannot be confirmed:" in text else ""
+        return "STACK won't run its tests" + (f": {why[:110]}" if why else "")
+    tried = _TRIED.match(text)
+    if tried:
+        verdict, why, box, typed, outcome = tried.groups()
+        outcome = re.sub(r"short of full marks on (\d+ of \d+) variants.*", r"less than full marks on \1 variants", outcome)
+        return f"{box} = `{typed}` (the reviewer: {verdict}{', ' + why if why else ''}): {outcome}"
+    unseen = re.search(r"no test case reaches them.*?:\s*(\w+: node .+?)(?:\s+Add a test|$)", text)
+    if unseen:
+        return f"no test reaches a route that gives marks ({unseen.group(1)})"
+    text = re.sub(r"^(Seed|Variant) \d+[:,]\s*", "", text)
+    first = re.split(r"(?<=[a-z0-9)`])[.;] ", text, maxsplit=1)[0]
+    return first if len(first) <= 150 else first[:147].rstrip() + "..."
+
+
+def _examples_of(f: dict, shown: dict, n: int = 3) -> list:
+    """A finding's first few questions, a line each: its short name and what went wrong, plainly."""
+    lines = [f"   - `{shown.get(p, p)}`: {plain_words(f['details'][p])}" for p in f["paths"][:n]]
+    if len(f["paths"]) > n:
+        lines.append(f"   - and {len(f['paths']) - n} more")
+    return lines
+
+
+def _questions(n: int) -> str:
+    return f"{n} question" + ("" if n == 1 else "s")
+
+
 def summary(run: str, home: Optional[str] = None) -> str:
-    """The report for the chat: the headline, then the findings by kind, worst first, one example each."""
+    """
+    The report for the chat, written to be read: one headline, then numbered sections, worst first, each kind once
+    with its questions' short names and what went wrong in plain words, and what to do next.
+    """
     folder, info = _load(run, home)
     results = _results(folder)
     total = len(info["questions"])
     if not results:
         return f"Nothing checked yet in `{run}`: `check` first."
+    shown = short_names(info)
     counts = Counter(r["level"] for r in results.values())
     real = counts.get(3, 0) + counts.get(2, 0)
-    lines = [f"**{info['name']}**: {len(results)} of {total} questions checked on STACK.",
-             f"**Real problems: {real} of {len(results)}** (fail STACK's checks {counts.get(3, 0)}, grading "
-             f"{counts.get(2, 0)}). Not counted: house rule only {counts.get(HOUSE_RULES, 0)}, warnings only "
-             f"{counts.get(1, 0)}; clean {counts.get(0, 0)}."]
+    checked = f"{len(results)} of {total}" if len(results) < total else str(total)
+    lines = [f"## {info['name']}: {checked} questions analysed", ""]
+    headline = (f"**{real} need fixing** ({counts.get(3, 0)} fail STACK's checks, {counts.get(2, 0)} grade wrongly), "
+                if real else "**None needs fixing.** ")
+    headline += f"{counts.get(1, 0)} have warnings only, {counts.get(0, 0)} are clean."
+    if counts.get(HOUSE_RULES):
+        headline += f" {counts[HOUSE_RULES]} break only our house rule."
     if counts.get(-1):
-        lines.append(f"{counts[-1]} not checked: STACK didn't answer.")
+        headline += f" {counts[-1]} couldn't be checked: STACK didn't answer."
+    lines.append(headline)
     listed = findings(run, home)
-    sections = [("Fix first (counted)", lambda f: f["real"]),
-                ("Found by trying the reviewer's answers (graded on STACK; is the answer really right? you judge; "
-                 "not counted)", lambda f: f["track"] == "tried"),
-                ("Warnings (not counted)", lambda f: not f["real"] and f["track"] == "check"),
-                ("The model's view, not checked (not counted)", lambda f: f["track"] == "model"),
-                ("Teaching (not counted)", lambda f: f["track"] == "teaching"),
-                ("Checks understanding? (not counted)", lambda f: f["track"] == "understanding")]
-    for title, belongs in sections:
-        group = [f for f in listed if belongs(f)]
+
+    def numbered(title, note, group):
         if not group:
-            continue
-        lines += ["", f"**{title}**"]
-        for f in group[:8]:
-            lines.append(f"- {f['id']} {f['kind']}: {len(f['paths'])}. E.g. `{f['example']}`: {f['detail'][:220]}")
+            return
+        lines.extend(["", f"### {title}"] + ([f"_{note}_"] if note else []))
+        for number, f in enumerate(group[:8], 1):
+            lines.append(f"{number}. **{f['kind'][0].upper() + f['kind'][1:]}**: {_questions(len(f['paths']))} ({f['id']})")
+            lines.extend(_examples_of(f, shown))
         if len(group) > 8:
-            lines.append(f"- and {len(group) - 8} more kinds (`findings` lists them all).")
+            lines.append(f"{len(group) - 8} more kinds: ask for them.")
+
+    def brief(title, note, group, label=lambda f: f["kind"]):
+        if not group:
+            return
+        lines.extend(["", f"### {title}"] + ([f"_{note}_"] if note else []))
+        for f in group[:6]:
+            name = label(f)
+            lines.append(f"- **{name[0].upper() + name[1:]}**: {_questions(len(f['paths']))}, e.g. "
+                         f"`{shown.get(f['example'], f['example'])}`: {plain_words(f['detail'])} ({f['id']})")
+        if len(group) > 6:
+            lines.append(f"- {len(group) - 6} more kinds: ask for them.")
+
+    numbered("Fix first", "", [f for f in listed if f["real"]])
+    numbered("Answers that may be marked wrongly",
+             "Graded on STACK; whether the reviewer's answer is really right is yours to judge.",
+             [f for f in listed if f["track"] == "tried"])
+    brief("Worth a look", "Not counted: they work, but could be better.",
+          [f for f in listed if not f["real"] and f["track"] == "check"])
+    brief("Teaching", "Not counted: suggestions.", [f for f in listed if f["track"] == "teaching"],
+          label=lambda f: f["kind"].replace("teaching: ", ""))
     review = _jsonl(os.path.join(folder, "review.jsonl"))
     if review:
         verdicts = Counter((r.get("understanding") or {}).get("verdict", "?") for r in review)
-        lines.append(f"\nRead by the model: {len(review)}. Checks understanding, not only a computed answer: yes "
-                     f"{verdicts.get('yes', 0)}, partly {verdicts.get('partly', 0)}, no {verdicts.get('no', 0)}.")
-    written = [r for r in review if r.get("description_file")]
-    if written:
-        lines.append(f"Descriptions written: {len(written)}, in {os.path.join(folder, 'descriptions')} "
-                     "(laid out as in the bank; `finish` says where they can go).")
+        lines += ["", "### Does it check understanding?",
+                  f"Yes {verdicts.get('yes', 0)} · partly {verdicts.get('partly', 0)} · no {verdicts.get('no', 0)} "
+                  f"(of {len(review)} read)."]
+        for r in [r for r in review if (r.get("understanding") or {}).get("verdict") in ("no", "partly")][:3]:
+            lines.append(f"- `{shown.get(r['path'], r['path'])}`: {r['understanding']['text']}")
+    brief("The model's view", "Not checked: faults it names in questions it scored 3 or below.",
+          [f for f in listed if f["track"] == "model"])
+    brief("Groups", "Not counted: what the group reviewers found, group by group (each group's are also under By group).",
+          [f for f in listed if f["track"] == "group"])
+    lines += _group_lines(folder, results, shown)
+    lines += _gap_lines(folder)
     view = os.path.join(folder, "bank_view.md")
     if os.path.isfile(view):
         with open(view, encoding="utf-8") as f:
-            lines += ["", f.read().strip()]
+            whole = [line for line in f.read().strip().splitlines()[1:] if line.strip()]
+        if whole:
+            lines += ["", "### The whole set"] + whole
+    written = [r for r in review if r.get("description_file")]
+    if written:
+        lines += ["", "### Descriptions", f"{len(written)} written, waiting in {os.path.join(folder, 'descriptions')}; "
+                  "at the end you choose where they go."]
+    to_fix = sum(len(f["paths"]) for f in listed if f["real"] or f["track"] == "tried")
+    lines += ["", "**Next:** " + (f"go through what to fix ({_questions(to_fix)}), one finding at a time?" if to_fix
+                                   else "nothing needs fixing; go through the suggestions, or stop here?")]
     return "\n".join(lines)
 
 
@@ -1313,7 +1750,8 @@ def _sha(path: str) -> str:
         return hashlib.sha256(f.read()).hexdigest()
 
 
-CHOICES = ("fixed", "skipped", "later", "not_for_this_course")
+# "batch": fix it in the batch the analysis hands over (agents/analysis_handover.py; Michele, 2026-12-01).
+CHOICES = ("batch", "fixed", "skipped", "later", "not_for_this_course")
 
 
 def decide(run: str, finding_id: str, path: str, choice: str, note: str = "", home: Optional[str] = None) -> str:
@@ -1324,6 +1762,11 @@ def decide(run: str, finding_id: str, path: str, choice: str, note: str = "", ho
     folder, info = _load(run, home)
     if choice not in CHOICES:
         raise AnalyzeError(f"A decision is one of: {', '.join(CHOICES)}.")
+    gap = next((g for g in _gaps(folder)["gaps"] if g["id"].lower() == (finding_id or "").strip().lower()), None)
+    if gap is not None:   # a missing question: write it (batch), or not
+        _append(os.path.join(folder, "decisions.jsonl"), {"finding": gap["id"], "kind": f"missing: {gap['what']}",
+                                                          "path": "", "choice": choice, "note": note})
+        return f"{gap['id']}: {choice}."
     item = _finding(folder, finding_id)
     paths = item["paths"] if path.strip() == "*" else [path]
     for p in paths:
@@ -1405,8 +1848,15 @@ def finish(run: str, how: str = "list", home: Optional[str] = None) -> str:
             lines.append(f"## `{q['path']}`")
             lines += [f"- {d['kind']}: {d['choice']}" + (f" ({d['note']})" if d["note"] else "") for d in mine]
         return "\n".join(lines) or "No decisions yet."
+    if how == "gaps":
+        gaps = _gaps(folder)["gaps"]
+        if not gaps:
+            return "No gaps were suggested in this run."
+        from agents.similar_questions import request_text
+        return "\n\n".join(f"{n}. {g['what']}\n" + request_text({k: v for k, v in g["request"].items() if v})
+                             for n, g in enumerate(gaps, 1))
     if how not in ("copy", "export"):
-        raise AnalyzeError("`finish` takes how = list, export, copy or replies.")
+        raise AnalyzeError("`finish` takes how = list, export, copy, replies or gaps.")
     if how == "copy" and not _copy_reaches(info):
         raise AnalyzeError(f"Writing over the originals wouldn't reach {info['name']}: "
                            + ("the app reads a bank's main branch, so only a branch and a pull request do. "
@@ -1469,7 +1919,10 @@ def finish(run: str, how: str = "list", home: Optional[str] = None) -> str:
 # --- one step, by name: the MCP tool and the command both call this --------------------------------------------
 
 ACTIONS = ("start", "runs", "status", "check", "stop", "bank_view", "review_batches", "review_apply", "summary", "finding",
-           "working_copy", "recheck", "decide", "finish")
+           "working_copy", "recheck", "decide", "finish", "gaps_brief", "gaps_apply",
+           # The bank organizer's groups (agents/review_groups.py), each group's sequence (agents/group_review.py),
+           # and the fixes handed to a batch (agents/analysis_handover.py): Michele's design of 2026-12-01.
+           "organize", "organize_apply", "groups", "group_review", "group_review_apply", "handover_preview", "handover")
 
 
 def step(args: dict, client) -> str:
@@ -1492,10 +1945,57 @@ def step(args: dict, client) -> str:
         "decide": lambda: decide(run, args.get("finding", ""), args.get("path", ""), args.get("choice", ""),
                                  args.get("note", "")),
         "finish": lambda: finish(run, args.get("how") or "list"),
+        "gaps_brief": lambda: gaps_brief(run, args.get("outline", "")),
+        "gaps_apply": lambda: gaps_apply(run),
+        "organize": lambda: _groups_module().organizer_brief(run, args.get("outline", "")),
+        "organize_apply": lambda: _groups_module().organizer_apply(run),
+        "groups": lambda: _groups_step(run, args.get("text", "")),
+        "group_review": lambda: _group_review_module().group_brief(run),
+        "group_review_apply": lambda: _group_review_module().group_apply(run),
+        "handover_preview": lambda: _handover_preview(run),
+        "handover": lambda: _handover(run),
     }
     if action not in steps:
         raise AnalyzeError(f"analyze's action is one of: {', '.join(ACTIONS)}.")
     return steps[action]()
+
+
+def _groups_module():
+    from agents import review_groups
+    return review_groups
+
+
+def _group_review_module():
+    from agents import group_review
+    return group_review
+
+
+def _groups_step(run: str, text: str) -> str:
+    """The groups as text the person can edit; with `text`, their edited groups read and kept."""
+    groups = _groups_module()
+    if text.strip():
+        return groups.set_groups_from_text(run, text)
+    found = groups.load_groups(run)
+    return groups.groups_text(found) if found else "No groups yet: `organize` first."
+
+
+def _handover_preview(run: str) -> str:
+    """The batch the fixes would become, to read before saying "Start fixing"; or why it can't be made here."""
+    from agents import analysis_handover
+    _, info = _load(run)
+    why_not = analysis_handover.can_hand_over(info)
+    preview = analysis_handover.batch_preview(run)
+    return preview + (f"\n\nIt can't be handed over here: {why_not}" if why_not else "")
+
+
+def _handover(run: str) -> str:
+    """Only on the person's "Start fixing": the issue and its batch made (agents/analysis_handover.py)."""
+    from agents import analysis_handover
+    try:
+        made = analysis_handover.hand_over(run)
+    except ValueError as why:
+        raise AnalyzeError(str(why)) from why
+    return made.get("said", "") or f"Issue #{made.get('issue')} made, batch {made.get('batch')}."
 
 
 def main(argv: Optional[list] = None) -> int:
@@ -1510,7 +2010,7 @@ def main(argv: Optional[list] = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m agents.bank_analysis",
                                      description="Analyze a set of STACK questions, a step at a time.")
     parser.add_argument("action", choices=ACTIONS + ("work",))
-    for name in ("run", "bank", "path", "by", "finding", "note", "how", "describe", "choice"):
+    for name in ("run", "bank", "path", "by", "finding", "note", "how", "describe", "choice", "outline", "text"):
         parser.add_argument(f"--{name}", default="")
     for name in ("limit", "count", "size", "wait", "workers", "max_seeds"):
         parser.add_argument(f"--{name}", type=int, default=0)
@@ -1533,3 +2033,97 @@ def main(argv: Optional[list] = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+# --- the app's own calls (2026-12-01): the same steps, the model calls made by the app (for the analysis pipeline run
+# from the app's chat; the skill hands them to the person's subagents) ---------------------------------------------
+# The skill hands each batch to one of the person's subagents; the app makes the call itself, through its backend:
+# the person's model choice for each agent (Settings > Assistants), their key, the cost log.
+
+def ask_agent(agent: str, system: str, message: str) -> str:
+    """One call to an analysis agent through the app's backend. AnalyzeError, before anything is billed, with no key."""
+    from agents.agent_settings import live_settings
+    from agents.api_keys import missing_key_message
+    missing = missing_key_message(live_settings().get(agent).model)
+    if missing:
+        raise AnalyzeError(missing)
+    from agents.backend_router import build_backend
+    reply = build_backend(agent_name=agent).generate(system_prompt=system, user_message=message, agent_label=agent,
+                                                     strip_code_fence=False)
+    return getattr(reply, "text", "") or ""
+
+
+def _model_of(agent: str) -> str:
+    try:
+        from agents.agent_settings import live_settings
+        return live_settings().get(agent).model
+    except Exception:  # noqa: BLE001 - only a label for the record
+        return agent
+
+
+def read_in_app(run: str, client, describe: str = "none", ask=None, at_once: int = 4,
+                home: Optional[str] = None) -> str:
+    """
+    The model's reading made by the app: the batches (review_batches), one call each, `at_once` at a time, each reply
+    written where a subagent would write it, then review_apply over them all. A reply that doesn't read is asked
+    once more, with what to fix.
+    """
+    ask = ask or ask_agent
+    review_batches(run, describe=describe, home=home)
+    folder, _ = _load(run, home)
+    out = os.path.join(folder, "review")
+    with open(os.path.join(out, "instructions.md"), encoding="utf-8") as f:
+        rubric = f.read()
+    batches = sorted(os.path.join(out, n) for n in os.listdir(out) if re.match(r"batch_\d+\.md$", n))
+
+    def one(batch: str) -> None:
+        reply_path = reply_of(batch)
+        if os.path.isfile(reply_path):
+            return
+        with open(batch, encoding="utf-8") as f:
+            text = ask(REVIEWER_AGENT, rubric, f.read())
+        with open(reply_path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+
+    with ThreadPoolExecutor(max_workers=max(1, at_once)) as pool:
+        list(pool.map(one, batches))
+    by = _model_of(REVIEWER_AGENT)
+    said = review_apply(run, client, by=by, count=10 ** 6, home=home)
+    retry_path = os.path.join(out, "retry.md")
+    if os.path.isfile(retry_path) and open(retry_path, encoding="utf-8").read().strip():
+        with open(retry_path, encoding="utf-8") as f:
+            problems = f.read()
+        with open(os.path.join(out, "keys.json"), encoding="utf-8") as f:
+            keys = json.load(f)
+        wanted = {line.split(":", 1)[0].strip() for line in problems.splitlines() if line.strip()}
+        blocks = []
+        for batch in batches:
+            text = open(batch, encoding="utf-8").read()
+            for block in re.split(r"(?=^=== A\d+)", text, flags=re.M):
+                key = re.match(r"=== (A\d+)", block)
+                if key and key.group(1) in wanted and key.group(1) in keys:
+                    blocks.append(block.strip())
+        if blocks:
+            again = ask(REVIEWER_AGENT, rubric, "\n\n".join(blocks) + "\n\nYOUR LAST REPLY TO THESE DIDN'T READ:\n" +
+                        problems + "\nReply again, in the format asked.")
+            with open(os.path.join(out, "reply_retry.md"), "w", encoding="utf-8", newline="\n") as f:
+                f.write(again)
+            said = review_apply(run, client, by=by, count=10 ** 6, home=home)
+    return said
+
+
+def gaps_in_app(run: str, outline: str = "", ask=None, home: Optional[str] = None) -> str:
+    """What the set is missing, the calls made by the app: gaps_brief, one call a scope (the whole set, each group),
+    gaps_apply."""
+    ask = ask or ask_agent
+    gaps_brief(run, outline, home=home)
+    folder, _ = _load(run, home)
+    out = os.path.join(folder, "gaps")
+    with open(os.path.join(out, "instructions.md"), encoding="utf-8") as f:
+        rubric = f.read()
+    for scope, _group in _scopes(folder):
+        with open(os.path.join(out, f"scope_{scope}.md"), encoding="utf-8") as f:
+            text = ask(GAPS_AGENT, rubric, f.read())
+        with open(os.path.join(out, f"reply_{scope}.md"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+    return gaps_apply(run, home=home)

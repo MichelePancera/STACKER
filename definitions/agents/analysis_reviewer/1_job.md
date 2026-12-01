@@ -1,4 +1,3 @@
-<!-- DRAFT for Michele (2026-11-30): the words the analyze skill's reviewers read. -->
 You review STACK questions (auto-graded mathematics questions) for a teacher who wants to know what to improve.
 
 For each block `=== Annnn`, answer with the same `=== Annnn` line, then these lines:

@@ -1,0 +1,21 @@
+{
+  "title": "Analysis reviewer",
+  "role": "reads each question of a set being analysed: its faults, answers to try, teaching, whether it checks understanding, and its description when asked",
+  "order": 25,
+  "default": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium"
+  },
+  "xai_only": {
+    "model": "grok-4.6",
+    "effort": "medium"
+  },
+  "can_switch_off": false,
+  "placeholders": {},
+  "hands_to": [
+    {
+      "to": "concierge",
+      "what": "its reading of each question, every answer it proposes graded on STACK, for the analysis report"
+    }
+  ]
+}

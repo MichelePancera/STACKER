@@ -77,7 +77,49 @@ The orchestration layer (which agent runs after which, how state flows between a
   - **In the background:** the check runs on in a worker process, and each `check` call waits up to a minute for news. The engine no longer sits idle between the chat's calls, waiting for the slowest question.
   - **Result:** the same 25 questions in 172 s, 6.9 s a question, 2.7× faster, with the same findings (21 clean, 2 warnings, 1 grading problem, 1 fail).
   - **The model's reading split wider:** with no size given, the questions are split so up to 10 subagents read at once, instead of 20 a batch (8 questions had gone to one subagent alone). Same tokens, plus the rubric once more per batch.
+  - **The check and the model's reading run together** (Michele: "the free checks, cant they run in parallel with the agentic checks?"). The reading doesn't use the check's results, only the question, so the skill asks its one question (reading? descriptions?) right after `start` and runs both at once. The answers the reviewers propose are graded on the same engine as the check, so the two share it; the report waits for both.
   - **Optional, on request:** `max_seeds` checks fewer variants, about half the time on HELM (9 variants on average; Introductory-Mathematics 25). A fault on the other variants goes unseen, so the skill only offers it on sets over 300.
+- **What the set is missing, on a yes or no** (Michele, 2026-12-01: "check what questions are missing (suggestions on how to have a more complete set) asking the user a yes or no question"). Code writes an overview of the set: a line a question with its name, its GOAL or the start of its text, its answer boxes and whether it is randomised; each folder's names, above 250 questions. The course's outline goes with it, when the person gives one. One subagent suggests up to 10 gaps (`gaps.md`, DRAFT for Michele), each with a request in the Planner's similar-questions fields. Code then searches each request in the plan library (the open bank, the community banks, the person's own banks), leaving out the set's own questions, since the open bank holds STACK's library too. A gap a question already fills names it. `finish` with `gaps` gives the requests ready for a STACKER batch.
+  - Tried on HELM's chain rule with a hand-written reply: 14 s, mostly building the index. It is a word search, so the report says "similar" is the person's to judge.
+- **The report, rewritten to be read** (Michele: "the final report should be more clear and readable"):
+  - one headline ("2 need fixing (1 fails STACK's checks, 1 grades wrongly), 2 have warnings only, 21 are clean");
+  - numbered sections, worst first, each with a heading;
+  - each kind once, with up to 3 questions;
+  - names without the folders every question shares;
+  - STACK's messages as one plain phrase (`plain_words`: "its test 1 expects prt1 to give 1; it gives 0", not "Seed 1951675873: 1 test case(s) failed — …");
+  - a "Next" line at the end.
+- **A pipeline of its own** (2026-12-01). Michele first asked how to make the skill "part of the ui app"; a page with an Analyze button was built, then: "change of mind, i dont want it as a button in the app but rather as a new pipeline in the set of pipelines". The page, its routes, its registry entries and its help page were taken out again. What stayed:
+  - **The two model parts are app agents:** `definitions/agents/analysis_reviewer/` and `gaps_reader/`, their words the skill's two rubrics, moved unchanged. They are editable on the Agents page, their model is chosen per agent, and the skill's subagents read the same text (`agent_words`).
+  - **`definitions/pipelines/analysis/`, a new kind of pipeline:** an `analyze` block, "analysis", instead of `plan` and `build`. Its settings: questions at once, variants checked, readers at once (`agents/pipelines.py`'s `ANALYSIS_BLOCKS`; a new `count` kind, 0 to 50, where 0 means the default).
+    - It is in the set the Pipeline page shows, with its agents, arrows and settings, headed "Starting" and "Analysing", and without "Use this one".
+    - It can't be the pipeline in use: `chosen()` and `PUT /api/settings/pipeline` refuse it.
+    - `agents/bank_analysis.py` reads its settings, so editing the file changes how analyses run. Never more than 2 at once on a server that isn't this computer's.
+  - **The app's own calls,** ready for when it runs from the app's chat: `read_in_app` and `gaps_in_app` make the two agents' calls through the app's backend (the person's model choice, keys and cost log) instead of subagents.
+  - **Not built:** running the Analysis pipeline from the app's chat. It needs a conversational agent leading it, as the Planner leads a build, and that is Michele's to decide.
+- **Groups, sequences and a batch at the end** (2026-12-01). Michele's design: "we want the pipeline to start with a planner (question bank organizer) ... we are not considering questions as singles but as parts of a whole group and subgroup like question banks, quizzes, courses ... check the sequence of questions and properties of those sequences ... gap analysis on the whole and on the subsets ... another planner (question planner) to plan how the fixes are implemented ... an author per question acting on the plan just like our usual question creation/editing pipeline ... both a pipeline in the ui but also a skill". His answers: groups from any source; my list of sequence properties as a start; the issue made on "Start fixing"; the new agents' words mine; skill first, as much as possible in parallel.
+  - **The bank organizer** (`agents/review_groups.py`; agent `bank_organizer`): code proposes groups (each quiz of the bank that uses the questions, read on main with git alone; then a group per top folder, a subgroup per subfolder; then "Not grouped"). The organizer turns them into groups and subgroups with a goal each, every group in the order a student meets it. The person approves the text or edits it, and it is read back in the same format (`GROUP | G1.2 | title | goal`, then `- path` lines).
+  - **The sequence review** (`agents/sequence_review.py`; agent `sequence_reviewer`). Code's facts per position (answer boxes, randomised, parts, marking nodes, words, the Maxima it uses, a worked solution) and over the group (near-duplicates, runs of the same boxes). The reviewer judges order, prerequisites, notation, repetition, variety, the goal and the length, naming positions and a change. A parent whose questions are all in its subgroups isn't read again.
+  - **Gaps per scope:** the whole set, and each group of 3 or more with its goal; missing questions are numbered M1, M2... across scopes, each with its group.
+  - **The report by group:** each group's goal, how many of its questions need fixing, its sequence and its gaps. Sequence findings can be decided on, and never count as real problems.
+  - **A new decision, `batch`:** fix it in the batch. Missing questions are decided on too.
+  - **The handover** (`agents/analysis_handover.py`): the chosen fixes and missing questions become a preview. Only on "Start fixing" is the request issue made, with a batch holding one question each (EDIT with its bank path, or NEW with the request); the existing batch, Coordinator and a Planner and an author each then do the rest. Only a configured bank can take it. The sub-issues are made at the batch's own Start, as for every batch, so the person sees the batch and its plan before Planners cost anything. That is narrower than "Start fixing makes the sub-issues" and is reported to Michele.
+  - **The skill's steps** were rewritten for the new road, and the tool has new actions (organize, organize_apply, groups, sequence, sequence_apply, handover_preview, handover).
+  - **How it was built:** three subagents in parallel, one new module each with its tests, against contracts fixed beforehand; the lead wired them in. About 10 minutes' wall-clock; 409k subagent tokens (115k, 156k, 138k).
+  - **A bug found on the way:** `review_batches` made the reply's name by replacing "batch_" in the whole path, so a folder with "batch_" in its name lost the replies. Fixed (`reply_of`), with its test.
+  - **Not done yet:** the same road from the app's chat, the organizer leading it as the Planner leads a build.
+- **A full pipeline, group reviewers, the agents at the end** (2026-12-01, same day). Michele, looking at the Pipeline page:
+  - "I'm not seeing the agents at the end of the pipeline that would ... edit the questions";
+  - "I see one sequence reviewer, ... we should have multiple ... spawned by the bank organizer";
+  - "for each sequence reviewer, we want the analysis review, that gaps reader";
+  - "not all groups of questions should be sequences ... a group reviewer that may be reviewing a sequence or other characteristics";
+  - "we want to be able to use it as any other pipeline, we dont have a use button".
+
+  What changed:
+  - **The sequence reviewer is the group reviewer** (agent, module `agents/group_review.py`, the tool's `group_review` steps, the report). Each group is a `sequence` or a `set`, decided by the organizer (`GROUP | G1 | sequence | title | goal`; the old form still reads, as a sequence). A set is judged as a whole: coverage, notation, repetition, variety, its goal.
+  - **The arrows say one for each group:** the organizer hands each group to a group reviewer of its own; each group reviewer hands its questions to the analysis reviewer and its group to the gaps reader. The reading goes group by group, each question once, with its group's goal in front of the reviewer.
+  - **The Analysis pipeline is ours with the analysis in front:** the same agents, planning, building and tools, plus the `analyze` block. The Pipeline page shows its Organizing and Analysing cards, then Planning and Building, with Use this one. The end shows the Guide, then the Coordinator, then a Planner per question, then the reference desk and the AI author.
+  - **While it is in use, the Guide has the `analyze` tool** (`agents/analysis_chat.py`): the skill's steps, with the four agents' calls made by the app through its backend, in threads carrying the chat's session. The check runs as a thread of the server, because the packaged app has no Python to start a worker with. A configured bank only, as every bank tool of the Guide.
+  - Other options: a separate page with a button (built earlier the same day, taken out at Michele's request); a pipeline that builds nothing (it couldn't be chosen, and the fixes needed the build anyway).
 - **Shared check:** the per-question check moved here from `tools/check_open_bank.py`, which imports it, since the installed app carries `agents/`, not `tools/`. It still writes level 2 for a house-rule-only question, as the community banks' tools expect; the analysis sorts it apart.
 
 **What the trial taught (free, 8 questions of the community calculus bank).**
@@ -95,11 +137,10 @@ The orchestration layer (which agent runs after which, how state flows between a
 - **Fixing straight in the bank:** a bank's writes go through a branch and a PR, and no branch is made unasked. Copies in the run's folder keep the fixes reversible until the person says where they go.
 - **The breaker and student subagents for the common mistakes:** they need a sitting's run, not a question in a bank. The TRY lines do the same job at a few lines a question.
 
-**DRAFT for Michele:** `definitions/skills/analyze/SKILL.md` and `reviewer.md`. Every line is Claude's.
+**DRAFT for Michele:** `definitions/skills/analyze/SKILL.md` and the four agents' `1_job.md` (analysis_reviewer, gaps_reader, bank_organizer, group_reviewer). Every line is Claude's.
 
 **Left for later (proposed, not filed):**
 - automatic fixers for the mechanical kinds (the syntax hint, a root listed first);
-- topic coverage against a syllabus;
 - a "changed since" selector;
 - a page in the app.
 

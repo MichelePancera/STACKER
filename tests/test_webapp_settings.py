@@ -655,6 +655,8 @@ def test_the_pipeline_chosen_on_the_pipeline_page_is_kept_in_settings_env(client
     refused = client.put("/api/settings/pipeline", json={"name": "nonesuch"})
     assert refused.status_code == 422 and "no pipeline called 'nonesuch'" in refused.json()["detail"]
     assert pipelines.chosen().name == "small_steps", "nothing written"
+    assert client.put("/api/settings/pipeline", json={"name": "analysis"}).json() == {"name": "analysis"}, \
+        "the Analysis pipeline is chosen like any other (2026-12-01)"
     assert client.put("/api/settings/pipeline", json={"name": "standard"}).json() == {"name": "standard"}
     assert "PIPELINE" not in settings_env.read_text(encoding="utf-8")
     monkeypatch.delenv("PIPELINE", raising=False)
@@ -665,7 +667,8 @@ def test_choosing_models_per_assistant_reaches_every_new_sitting(client, tmp_pat
     assert [a["agent"] for a in view["agents"]] == ["concierge", "orchestrator", "planner", "retriever", "author", "breaker", "student",
                                                    "variants", "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader",
                                                    "plan_router", "plan_listener", "plan_drafter", "plan_voice", "plan_reader",
-                                           "ben_planner", "ben_author", "ben_reviewer", "ben_enricher", "description_keeper"]
+                                           "ben_planner", "ben_author", "ben_reviewer", "ben_enricher", "description_keeper",
+                                           "analysis_reviewer", "gaps_reader", "bank_organizer", "group_reviewer"]
     saved = client.put("/api/settings/assistants", json={
         "agents": {"planner": {"model": "claude-opus-4-8", "effort": "high"}}, "author_enabled": False, "cache_ttl": "5m"})
     assert saved.status_code == 200

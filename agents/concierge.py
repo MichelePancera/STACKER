@@ -80,6 +80,7 @@ from agents.reporting import REPORT_PROBLEM, REPORT_PROBLEM_TOOL, execute_report
 from agents.instructions_tool import EDIT_INSTRUCTIONS, edit_instructions_tool, execute_edit_instructions
 from agents.show_page_tool import SHOW_PAGE, execute_show_page, show_page_tool
 from agents.app_docs import READ_APP_DOCS, READ_APP_DOCS_TOOL, execute as execute_read_app_docs
+from agents import analysis_chat
 from agents.assistant_switch import SWITCH_ASSISTANT, execute_switch_assistant, switch_assistant_tool
 from agents.rules import RULE_TOOL_NAMES, execute_rule_tool, read_rules_tool, remember_rule_tool, with_rules
 from agents.issue_context import readable_text
@@ -708,6 +709,8 @@ def build_concierge_tools() -> list:
         READ_APP_DOCS_TOOL,  # agents/app_docs.py: the app's own documentation, read when asked about the app
         switch_assistant_tool(),  # agents/assistant_switch.py: Settings > Assistants' on/off, at the person's request
         REPORT_PROBLEM_TOOL,  # agents/reporting.py: a problem every user would hit, to the project
+        # The Analysis pipeline in the chat (agents/analysis_chat.py, 2026-12-01): only while it is the one in use.
+        *([analysis_chat.tool(bank)] if analysis_chat.in_use() else []),
         # Quizzes (agents/quiz.py, session 4): a quiz is two files in the bank, changed through a review request.
         bank_only("list_quizzes", "A bank's quizzes, each with its open draft if any. Read-only."),
         {
@@ -1230,6 +1233,8 @@ def build_tool_executor(
             return execute_show_page(tool_input, "concierge")
         if tool_name == READ_APP_DOCS:  # agents/app_docs.py: no bank
             return execute_read_app_docs(tool_input)
+        if tool_name == analysis_chat.ANALYZE:  # agents/analysis_chat.py: names its own bank
+            return analysis_chat.execute(tool_input)
         if tool_name == SWITCH_ASSISTANT:  # agents/assistant_switch.py: no bank
             return execute_switch_assistant(tool_input)
         if tool_name == EDIT_INSTRUCTIONS:  # agents/instructions_tool.py: the person's own copy, no bank
