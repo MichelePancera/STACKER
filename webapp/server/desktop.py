@@ -110,6 +110,8 @@ _SERVER_LOG_LIMIT_BYTES = 5_000_000
 # (packaging/build_server.py puts them there): MinGit's cmd\git.exe, gh's bin\gh.exe.
 BUNDLED_GIT = os.path.join("tools", "git", "cmd")
 BUNDLED_GH = os.path.join("tools", "gh", "bin")
+# gh's program in that folder: a Mac's has no ".exe", and carries no git (Apple's is used).
+GH_PROGRAM = "gh.exe" if sys.platform == "win32" else "gh"
 
 
 def use_bundled_tools(app_dir: str, environ=os.environ) -> list:
@@ -130,7 +132,7 @@ def use_bundled_tools(app_dir: str, environ=os.environ) -> list:
              if os.path.isdir(os.path.join(app_dir, folder))]
     if added:
         environ["PATH"] = os.pathsep.join(added + [environ.get("PATH", "")])
-    gh = os.path.join(app_dir, BUNDLED_GH, "gh.exe")
+    gh = os.path.join(app_dir, BUNDLED_GH, GH_PROGRAM)
     if os.path.isfile(gh):
         count = int(environ.get("GIT_CONFIG_COUNT", "0") or 0)
         helper = "credential.https://github.com.helper"

@@ -20,7 +20,7 @@ Add at least one bank, in one of three ways: **Use a bank already on this comput
 
 ### AI (optional)
 
-Choose **Without AI for now**, **Anthropic (Claude)** or **xAI (Grok)**. With a provider, paste its key and **Check and save**: the app checks it, then Windows keeps it on this computer. The step then shows which model the Planner, the AI author and the Guide get, and which the Reference picker gets. Everything except the AI assistants works without a key.
+Choose **Without AI for now**, **Anthropic (Claude)** or **xAI (Grok)**. With a provider, paste its key and **Check and save**: the app checks it, then your computer keeps it safely (Windows' Credential Manager, a Mac's Keychain). The step then shows which model the Planner, the AI author and the Guide get, and which the Reference picker gets. Everything except the AI assistants works without a key.
 
 ### Ready
 

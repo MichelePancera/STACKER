@@ -15,6 +15,7 @@ a newer release, change the version, the address and the digest together.
 
 import hashlib
 import os
+import platform
 import shutil
 import sys
 import urllib.request
@@ -35,6 +36,44 @@ TOOLS = {
 }
 
 
+# On a Mac only gh is carried: git is Apple's own (its command line tools, which macOS offers to install the
+# first time git is used), and there is no small portable git to bundle. The digests are the ones gh's release
+# publishes (gh_2.102.0_checksums.txt, read 2026-12-01).
+MAC_TOOLS = {
+    "arm64": {"gh": {
+        "url": "https://github.com/cli/cli/releases/download/v2.102.0/gh_2.102.0_macOS_arm64.zip",
+        "sha256": "da922c20d1792e5b2cbf375593d7a658acf034c12c84e007e71c76ef959c337e",
+    }},
+    "x86_64": {"gh": {
+        "url": "https://github.com/cli/cli/releases/download/v2.102.0/gh_2.102.0_macOS_amd64.zip",
+        "sha256": "b245f24eb2bf5f75b426b4c26da3651a107f8d5b6f4fddfbfccc5679041378b3",
+    }},
+}
+
+
+def tools_here(system: str = sys.platform, machine: str = "") -> dict:
+    """What a build on this computer carries: {name: {url, sha256}}."""
+    if system == "darwin":
+        return MAC_TOOLS[machine or platform.machine()]
+    return TOOLS
+
+
+def _unpack(archive: str, target: str) -> None:
+    """Unpack, with the folder the release wraps everything in (gh on a Mac) taken off, and its programs runnable."""
+    with zipfile.ZipFile(archive) as zf:
+        zf.extractall(target)
+    inside = os.listdir(target)
+    if len(inside) == 1 and os.path.isdir(os.path.join(target, inside[0], "bin")):
+        wrapper = os.path.join(target, inside[0])
+        for name in os.listdir(wrapper):
+            shutil.move(os.path.join(wrapper, name), os.path.join(target, name))
+        os.rmdir(wrapper)
+    programs = os.path.join(target, "bin")
+    if os.path.isdir(programs):   # zipfile forgets that a file could be run
+        for name in os.listdir(programs):
+            os.chmod(os.path.join(programs, name), 0o755)
+
+
 def _sha256(path: str) -> str:
     digest = hashlib.sha256()
     with open(path, "rb") as f:
@@ -45,7 +84,7 @@ def _sha256(path: str) -> str:
 
 def fetch(name: str) -> str:
     """Download one tool (or reuse a download that still matches its digest), check it, unpack it; answer its folder."""
-    spec = TOOLS[name]
+    spec = tools_here()[name]
     downloads = os.path.join(BUILD, "downloads")
     os.makedirs(downloads, exist_ok=True)
     archive = os.path.join(downloads, spec["url"].rsplit("/", 1)[1])
@@ -58,13 +97,12 @@ def fetch(name: str) -> str:
         raise SystemExit(f"{name}: the download's SHA-256 is {found}, not the pinned {spec['sha256']}. Nothing unpacked.")
     target = os.path.join(BUILD, "tools", name)
     shutil.rmtree(target, ignore_errors=True)
-    with zipfile.ZipFile(archive) as zf:
-        zf.extractall(target)
+    _unpack(archive, target)
     return target
 
 
 def main() -> int:
-    for name in TOOLS:
+    for name in tools_here():
         print(f"{name}: {fetch(name)}")
     return 0
 

@@ -39,6 +39,11 @@
       "enableNodeOptionsEnvironmentVariable": false,
       "enableNodeCliInspectArguments": false
     },
+    "mac": {
+      "icon": "installer/icon.png",
+      "identity": null,
+      "category": "public.app-category.education"
+    },
     "win": {
       "target": [
         {

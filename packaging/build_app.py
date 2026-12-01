@@ -1,6 +1,8 @@
 """
-Build the desktop app's Windows installer in one command (docs/desktop_plan.md,
-step 6):
+Build the desktop app's installer in one command (docs/desktop_plan.md,
+step 6), for the system it runs on: Windows' installer on Windows, a .dmg on
+a Mac (2026-12-01; built on GitHub's Macs, .github/workflows/installer-mac.yml).
+On Windows:
 
     python packaging/build_app.py                      # everything -> an unsigned installer
     python packaging/build_app.py --for-signing        # everything, stopping at the app folder
@@ -21,11 +23,16 @@ fuses, no new icon); then they sign the installer.
 After building, the app folder is checked: the fuses are off, the server,
 git and gh are where the shell looks for them. A failed check stops with a
 message and a non-zero exit.
+
+On a Mac the same steps make STACKER.app, which is then signed "ad hoc" (no
+Apple account: macOS asks the person to allow it once) and put in a .dmg
+beside a link to Applications. Signing rounds are Windows' only.
 """
 
 import argparse
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -37,7 +44,11 @@ PAGES = os.path.join(ROOT, "webapp", "web")
 BUILD = os.path.join(HERE, "build")
 SERVER_FOLDER = os.path.join(BUILD, "dist", "stack-authoring-server")
 OUTPUT = os.path.join(BUILD, "app")
-UNPACKED = os.path.join(OUTPUT, "win-unpacked")
+MAC = sys.platform == "darwin"
+MAC_ARCH = "arm64" if platform.machine() == "arm64" else "x64"   # electron-builder's names
+# Where electron-builder leaves the app folder (a Mac's is the .app itself).
+UNPACKED = (os.path.join(OUTPUT, "mac-arm64" if MAC_ARCH == "arm64" else "mac", "STACKER.app") if MAC
+            else os.path.join(OUTPUT, "win-unpacked"))
 
 # Electron's fuses: switches inside its exe that only a build can change
 # (https://www.electronjs.org/docs/latest/tutorial/fuses). The sentinel marks
@@ -67,23 +78,38 @@ def read_fuses(exe_bytes: bytes) -> dict:
     return {name: wire[i:i + 1] == b"1" for i, name in enumerate(FUSE_NAMES) if i < len(wire)}
 
 
-def app_problems(folder: str) -> list:
-    """What is wrong with a built app folder (win-unpacked or a signed copy of it); empty when nothing is."""
+def app_layout(folder: str, product: str, mac: bool) -> tuple:
+    """(the program, the file holding Electron's fuses, the parts the shell and the server look for)."""
+    if mac:
+        # A Mac's fuses are in Electron's framework, not in the app's own small program.
+        parts = ["Contents/Resources/app.asar", "Contents/Resources/server/stack-authoring-server",
+                 "Contents/Resources/server/tools/gh/bin/gh"]
+        return (os.path.join(folder, "Contents", "MacOS", product),
+                os.path.join(folder, "Contents", "Frameworks", "Electron Framework.framework", "Electron Framework"),
+                parts)
+    exe = os.path.join(folder, f"{product}.exe")
+    return exe, exe, ["resources/app.asar", "resources/server/stack-authoring-server.exe",
+                      "resources/server/tools/git/cmd/git.exe", "resources/server/tools/gh/bin/gh.exe"]
+
+
+def app_problems(folder: str, mac: bool = MAC) -> list:
+    """What is wrong with a built app folder (win-unpacked, a signed copy of it, or a .app); empty when nothing is."""
     with open(os.path.join(DESKTOP, "package.json"), encoding="utf-8") as handle:
         product = json.load(handle)["build"]["productName"]
-    exe = os.path.join(folder, f"{product}.exe")
+    exe, fused, parts = app_layout(folder, product, mac)
     if not os.path.isfile(exe):
         return [f"{exe} is missing"]
     problems = []
-    with open(exe, "rb") as handle:
+    if not os.path.isfile(fused):
+        return [f"{fused} is missing"]
+    with open(fused, "rb") as handle:
         try:
             fuses = read_fuses(handle.read())
             problems += [f"the {name} fuse is on" for name in FUSES_OFF if fuses.get(name, True)]
         except ValueError as problem:
             problems.append(f"{exe}: {problem}")
     # Where desktop/src/server.js and the server look for them.
-    for part in ["resources/app.asar", "resources/server/stack-authoring-server.exe",
-                 "resources/server/tools/git/cmd/git.exe", "resources/server/tools/gh/bin/gh.exe"]:
+    for part in parts:
         if not os.path.isfile(os.path.join(folder, part)):
             problems.append(f"{part} is missing")
     return problems
@@ -102,10 +128,28 @@ def _npm(*args: str) -> list:
     return [npm, *args]
 
 
-def _installer_name() -> str:
+def _installer_name(mac: bool = MAC, arch: str = MAC_ARCH) -> str:
     with open(os.path.join(DESKTOP, "package.json"), encoding="utf-8") as handle:
         package = json.load(handle)
+    if mac:
+        chip = "Apple-silicon" if arch == "arm64" else "Intel"
+        return f"{package['build']['productName']}-{package['version']}-Mac-{chip}.dmg"
     return package["build"]["nsis"]["artifactName"].replace("${version}", package["version"])
+
+
+def _make_dmg(app: str, target: str) -> None:
+    """Signs the app ad hoc, checks the signature, and makes the .dmg: the app beside a link to Applications."""
+    # After electron-builder changed Electron's files (fuses, the server added), its own signature no longer
+    # holds, and an Apple Silicon Mac runs no code without a valid one.
+    _run(["codesign", "--force", "--deep", "--sign", "-", app], ROOT)
+    _run(["codesign", "--verify", "--deep", "--strict", "--verbose=2", app], ROOT)
+    stage = os.path.join(OUTPUT, "dmg")
+    shutil.rmtree(stage, ignore_errors=True)
+    os.makedirs(stage)
+    _run(["ditto", app, os.path.join(stage, os.path.basename(app))], ROOT)   # keeps links and the signature
+    os.symlink("/Applications", os.path.join(stage, "Applications"))
+    _run(["hdiutil", "create", "-volname", "STACKER", "-srcfolder", stage, "-ov", "-format", "UDZO", target], ROOT)
+    shutil.rmtree(stage, ignore_errors=True)
 
 
 def _size_mb(path: str) -> float:
@@ -119,7 +163,8 @@ def _electron_builder(*args: str) -> None:
         _run(_npm("ci"), DESKTOP)
     # Never sign here, whatever certificates this computer holds: signing is the colleague's.
     os.environ["CSC_IDENTITY_AUTO_DISCOVERY"] = "false"
-    _run(_npm("exec", "--", "electron-builder", "--win", "--x64", *args), DESKTOP)
+    system = ["--mac", f"--{MAC_ARCH}"] if MAC else ["--win", "--x64"]
+    _run(_npm("exec", "--", "electron-builder", *system, *args), DESKTOP)
 
 
 def build_everything(stop_at_folder: bool, allow_uncommitted: bool = False) -> None:
@@ -131,7 +176,8 @@ def build_everything(stop_at_folder: bool, allow_uncommitted: bool = False) -> N
         raise SystemExit(f"{len(unclean)} files the app would carry aren't committed (first: {', '.join(unclean[:5])}). "
                          "Build from a clean checkout, or pass --allow-uncommitted for a build that stays here.")
     tools = os.path.join(BUILD, "tools")
-    if not (os.path.isdir(os.path.join(tools, "git")) and os.path.isdir(os.path.join(tools, "gh"))):
+    from fetch_tools import tools_here
+    if not all(os.path.isdir(os.path.join(tools, name)) for name in tools_here()):
         _run([sys.executable, os.path.join(HERE, "fetch_tools.py")], ROOT)
     if not os.path.isdir(os.path.join(PAGES, "node_modules")):
         _run(_npm("ci"), PAGES)
@@ -152,6 +198,18 @@ def main() -> int:
     parser.add_argument("--allow-uncommitted", action="store_true",
                         help="build even with uncommitted or ignored files in what the app carries (a build that stays here)")
     options = parser.parse_args()
+    if MAC and (options.for_signing or options.from_signed):
+        raise SystemExit("The signing rounds are Windows' only: on a Mac, run without them.")
+
+    if MAC:
+        build_everything(stop_at_folder=True, allow_uncommitted=options.allow_uncommitted)
+        problems = app_problems(UNPACKED)
+        if problems:
+            raise SystemExit("The app failed its checks:\n  " + "\n  ".join(problems))
+        installer = os.path.join(OUTPUT, _installer_name())
+        _make_dmg(UNPACKED, installer)
+        print(f"\nThe installer: {installer} ({_size_mb(installer):.0f} MB), signed ad hoc only.")
+        return 0
 
     if options.from_signed:
         folder = os.path.abspath(options.from_signed)
