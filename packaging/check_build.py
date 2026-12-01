@@ -65,7 +65,7 @@ def check_banks(window, base):
         if time.monotonic() - started > 600:
             fail(f"banks not copied after 10 minutes: {waiting}: {open_bank['problem']} "
                  f"{[b['problem'] for b in community if b['problem']]}")
-        time.sleep(5)
+        time.sleep(2)   # not 5: the server closes an idle connection then, and the next ask can meet it closing
     addresses = [open_bank["url"]] + [b["url"] for b in community]
     elsewhere = [a for a in addresses if "github.com/IDEMSInternational/" not in a]
     if elsewhere:
