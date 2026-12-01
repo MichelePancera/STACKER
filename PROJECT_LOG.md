@@ -22,6 +22,14 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-01 — Two installers, one of them on a rented Mac
+
+**Why.** Michele: "i need you to build the installer: both pc and mac, then put it in the download page. update the download page taking away the mac part and publishing the installer, maybe specify that was not tested", and "in the install page also put a link to the documentation". The earlier "On a Mac" section (run from the code) goes: a download replaces it.
+
+**What.** PyInstaller makes programs only for the system it runs on, so the Mac app is built on GitHub's Macs (`.github/workflows/installer-mac.yml`, run by hand; the mirror is public), one for Apple chips and one for Intel. The packaging learned a second system: gh alone is carried on a Mac (git is Apple's: there is no small portable one to bundle); no `.exe`; the app signed "ad hoc" after its files are changed, since an Apple Silicon Mac runs no code without a valid signature, and put in a `.dmg` beside a link to Applications; a Mac menu bar, without which Cmd+C and Cmd+V do nothing; a check that the bundle can keep a key in the Keychain; words that said "Windows keeps it" say "your computer". `check_build.py --with-banks` waits for the open bank and the community banks to be copied on a first start. The install page offers the three files, says how to allow an unsigned app on each system, links the documentation, and says the version is not tested on other computers.
+
+**Other options.** Signing and notarising with an Apple Developer account ($99 a year): a person's decision and money, so ad hoc for now. One universal Mac app: PyInstaller would need every library for both chips on one machine; two files are simpler. Run-from-code instructions kept beside the download: two ways to do one thing, and the user asked for the installer instead.
+
 ## 2026-12-01 — Open to whoever installs it: the banks and the reports are public on GitHub
 
 **Why.** Michele: "i want installers of the app to have all the capabilities including accessing the community question banks and the improving part"; then "if the banks are on github and public then fine. Reporting: same as above", and "do what you need to do". An installed copy could read none of the nine banks (private on Forgejo, sign-up closed, the app signs in to GitHub only), couldn't send a community question, and its reports went to a private repo.

@@ -181,7 +181,7 @@ def test_outside_the_app_the_hook_still_runs_python_and_the_checker(monkeypatch)
 def _app_with_tools(tmp_path):
     (tmp_path / "tools" / "git" / "cmd").mkdir(parents=True)
     (tmp_path / "tools" / "gh" / "bin").mkdir(parents=True)
-    (tmp_path / "tools" / "gh" / "bin" / "gh.exe").write_bytes(b"")
+    (tmp_path / "tools" / "gh" / "bin" / desktop.GH_PROGRAM).write_bytes(b"")
     return str(tmp_path)
 
 
@@ -193,7 +193,7 @@ def test_the_apps_git_and_gh_come_first_and_git_signs_in_through_gh(tmp_path):
 
     assert added == [os.path.join(app, "tools", "git", "cmd"), os.path.join(app, "tools", "gh", "bin")]
     assert environ["PATH"].split(os.pathsep) == added + [r"C:\Windows\system32"]
-    gh = os.path.join(app, "tools", "gh", "bin", "gh.exe").replace(os.sep, "/")
+    gh = os.path.join(app, "tools", "gh", "bin", desktop.GH_PROGRAM).replace(os.sep, "/")
     assert environ["GIT_CONFIG_COUNT"] == "1"
     assert environ["GIT_CONFIG_KEY_0"] == "credential.https://github.com.helper"
     assert environ["GIT_CONFIG_VALUE_0"] == f"!'{gh}' auth git-credential"

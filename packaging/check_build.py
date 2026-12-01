@@ -23,6 +23,7 @@ no real bank, no AI provider and nothing outside a temporary folder.
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -49,7 +50,30 @@ def fail(text):
     raise SystemExit(1)
 
 
-def check_server(exe, data, with_stack):
+def check_banks(window, base):
+    """
+    A person's first start: with an empty folder and no sign-in, the app copies the open bank and every
+    community bank by itself (2026-12-01).
+    """
+    started = time.monotonic()
+    while True:
+        view = window.get(base + "/api/settings", timeout=60).json()
+        open_bank, community = view["open_bank"], view["community_banks"]["banks"]
+        waiting = [b["name"] for b in community if not b["found"]] + ([] if not open_bank["problem"] else ["open bank"])
+        if community and not waiting:
+            break
+        if time.monotonic() - started > 600:
+            fail(f"banks not copied after 10 minutes: {waiting}: {open_bank['problem']} "
+                 f"{[b['problem'] for b in community if b['problem']]}")
+        time.sleep(5)
+    addresses = [open_bank["url"]] + [b["url"] for b in community]
+    elsewhere = [a for a in addresses if "github.com/IDEMSInternational/" not in a]
+    if elsewhere:
+        fail(f"banks read from somewhere else: {elsewhere}")
+    ok(f"the open bank and {len(community)} community banks copied from GitHub in {time.monotonic() - started:.0f} s")
+
+
+def check_server(exe, data, with_stack, with_banks=False):
     process = subprocess.Popen([exe, "--data-dir", data, "--watch-stdin"], stdin=subprocess.PIPE,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
     started = time.monotonic()
@@ -93,6 +117,8 @@ def check_server(exe, data, with_stack):
         if github.status_code != 200 or "couldn't start gh" in problem or "WinError" in problem:
             fail(f"the server starting gh (who is signed in): {github.status_code} {problem[:200]}")
         ok(f"the server starts gh ({github.json().get('login') or problem or 'not signed in'})")
+        if with_banks:
+            check_banks(window, base)
         if with_stack:
             from tests.test_session_draft import QUESTION_XML as xml
 
@@ -118,9 +144,14 @@ def check_server(exe, data, with_stack):
     ok("the key is not in server.log")
 
 
+WINDOWS = sys.platform == "win32"
+SERVER_PROGRAM = "stack-authoring-server" + (".exe" if WINDOWS else "")
+
+
 def check_tools(app):
-    git = os.path.join(app, "tools", "git", "cmd", "git.exe")
-    gh = os.path.join(app, "tools", "gh", "bin", "gh.exe")
+    # A Mac's app carries no git: Apple's is used.
+    git = os.path.join(app, "tools", "git", "cmd", "git.exe") if WINDOWS else shutil.which("git")
+    gh = os.path.join(app, "tools", "gh", "bin", "gh.exe" if WINDOWS else "gh")
     for tool in (git, gh):
         out = subprocess.run([tool, "--version"], capture_output=True, text=True)
         if out.returncode != 0:
@@ -131,7 +162,8 @@ def check_tools(app):
 
 def check_hook(exe, git, work):
     """The hook the app installs, run by the app's own git alone."""
-    env = {**os.environ, "PATH": os.pathsep.join([os.path.dirname(git), os.environ.get("SystemRoot", r"C:\Windows") + r"\system32"]),
+    system = [os.environ.get("SystemRoot", r"C:\Windows") + r"\system32"] if WINDOWS else ["/bin", "/usr/bin"]
+    env = {**os.environ, "PATH": os.pathsep.join([os.path.dirname(git), *system]),
            "GIT_AUTHOR_NAME": "check", "GIT_AUTHOR_EMAIL": "check@example.invalid",
            "GIT_COMMITTER_NAME": "check", "GIT_COMMITTER_EMAIL": "check@example.invalid"}
     repo = os.path.join(work, "bank")
@@ -145,6 +177,7 @@ def check_hook(exe, git, work):
         sys.executable = real
     with open(os.path.join(repo, ".git", "hooks", "pre-commit"), "w", encoding="utf-8", newline="\n") as f:
         f.write(hook)
+    os.chmod(os.path.join(repo, ".git", "hooks", "pre-commit"), 0o755)   # as install_hook does: a Mac's git needs it
     from tests.test_moodle_import_defaults import COMPACT
 
     question = os.path.join(repo, "questions", "q", "q.xml")
@@ -163,14 +196,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--app", default=os.path.join(HERE, "build", "dist", "stack-authoring-server"))
     parser.add_argument("--with-stack", action="store_true", help="also preview a question through the STACK server")
+    parser.add_argument("--with-banks", action="store_true",
+                        help="also wait for the open bank and the community banks to be copied from GitHub")
     args = parser.parse_args()
-    exe = os.path.join(args.app, "stack-authoring-server.exe")
+    exe = os.path.join(args.app, SERVER_PROGRAM)
     if not os.path.isfile(exe):
         fail(f"no {exe}: build it first (packaging/build_server.py)")
     with tempfile.TemporaryDirectory(prefix="stack-app-check-", ignore_cleanup_errors=True) as work:
-        check_server(exe, os.path.join(work, "person"), args.with_stack)
+        check_server(exe, os.path.join(work, "person"), args.with_stack, args.with_banks)
         git = check_tools(args.app)
         check_hook(exe, git, work)
+        if not WINDOWS:   # on a developer's Windows it would write to their own Credential Manager
+            kept = subprocess.run([exe, "check-key-store"], capture_output=True, text=True, timeout=120)
+            if kept.returncode != 0:
+                fail(f"the key store: {kept.stdout}{kept.stderr}")
+            ok(kept.stdout.strip())
     print("All checks passed.")
 
 

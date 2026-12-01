@@ -26,6 +26,7 @@ BUILD = os.path.join(HERE, "build")
 NAME = "stack-authoring-server"
 
 sys.path.insert(0, HERE)
+from fetch_tools import tools_here  # noqa: E402
 from runtime_files import EXCLUDED_MODULES, RUNTIME_DATA  # noqa: E402
 
 
@@ -70,7 +71,7 @@ def main() -> int:
     if not os.path.isfile(os.path.join(ROOT, "webapp", "web", "dist", "index.html")):
         raise SystemExit("No built pages: run `npm run build` in webapp/web first.")
     tools = os.path.join(BUILD, "tools")
-    if not (os.path.isdir(os.path.join(tools, "git")) and os.path.isdir(os.path.join(tools, "gh"))):
+    if not all(os.path.isdir(os.path.join(tools, name)) for name in tools_here()):
         raise SystemExit("No git or gh to bundle: run `python packaging/fetch_tools.py` first.")
 
     args = [
@@ -90,9 +91,10 @@ def main() -> int:
     subprocess.run(args, cwd=ROOT, check=True)
 
     app = os.path.join(BUILD, "dist", NAME)
-    shutil.copytree(tools, os.path.join(app, "tools"), dirs_exist_ok=True)
-    print(f"\n{app}: {_folder_size_mb(app):.0f} MB "
-          f"(git {_folder_size_mb(os.path.join(app, 'tools', 'git')):.0f}, gh {_folder_size_mb(os.path.join(app, 'tools', 'gh')):.0f})")
+    for name in tools_here():
+        shutil.copytree(os.path.join(tools, name), os.path.join(app, "tools", name), dirs_exist_ok=True)
+    carried = ", ".join(f"{name} {_folder_size_mb(os.path.join(app, 'tools', name)):.0f}" for name in tools_here())
+    print(f"\n{app}: {_folder_size_mb(app):.0f} MB ({carried})")
     return 0
 
 

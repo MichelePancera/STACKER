@@ -198,7 +198,7 @@ export function KeyForm({ provider, onSaved }: { provider: "anthropic" | "xai"; 
   };
   return (
     <div className="stack-s">
-      <Field id={id} label={`${name} key`} hint="We check it with your provider (a free request), then Windows keeps it. It's never shown again.">
+      <Field id={id} label={`${name} key`} hint="We check it with your provider (a free request), then your computer keeps it safely. It's never shown again.">
         <input className="input" id={id} type="password" placeholder="paste your key here" autoComplete="off" spellCheck={false}
           value={key} onChange={(e) => setKey(e.target.value)} aria-invalid={state === "refused" || undefined} />
       </Field>

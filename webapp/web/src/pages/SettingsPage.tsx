@@ -127,7 +127,7 @@ function Keys({ view }: { view: SettingsView }) {
             const r = results[p.id];
             return (
               <div key={p.id} className="set-row">
-                <div><b>{p.name}</b><br /><span className="muted small">Kept by Windows on this computer</span></div>
+                <div><b>{p.name}</b><br /><span className="muted small">Kept safely by this computer</span></div>
                 <div className="row-s">
                   {testing === p.id ? <span className="row-s small"><span className="spinner" aria-hidden="true" />Checking…</span>
                     : r?.state === "works" ? <span className="ok small"><Icon name="check" /> Works</span>
