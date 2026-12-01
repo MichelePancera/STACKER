@@ -175,3 +175,19 @@ def test_a_clumsy_but_right_display_is_told_and_a_broken_one_still_blocks():
     assert split_display_problems([clumsy, advice]) == ([], [clumsy, advice])
     assert split_display_problems([broken, clumsy, advice]) == ([broken, clumsy, advice], [])
     assert split_display_problems([]) == ([], [])
+
+
+def test_markdown_in_a_markdown_field_is_not_markdown_as_typed():
+    # HELM's questions (2026-12-01): questiontext format="markdown" shows `**30.1 E1 Rounding**` as typed in
+    # /render, but Moodle makes it bold; four of five failed for it. An HTML field still fails.
+    class Client:
+        def render(self, xml):
+            return {"questionrender": "<p>**30.1 E1 Rounding** Round each number.</p>",
+                    "questionsamplesolutiontext": "<p>in **radians**</p>"}, None
+
+    markdown_text = ('<question type="stack"><questiontext format="markdown"><text>**30.1**</text></questiontext>'
+                     '<generalfeedback format="html"><text></text></generalfeedback></question>')
+    problems = display_problems(markdown_text, Client(), ["1"])
+    assert not any("question text: Markdown as typed" in line for line in problems), problems
+    assert any("worked solution: Markdown as typed" in line for line in problems), problems
+    assert text_problems("<p>in **radians**</p>", markdown=True) == []

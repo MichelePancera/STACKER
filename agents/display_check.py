@@ -124,8 +124,23 @@ def _context(text: str, start: int, end: int) -> str:
     return text[max(0, start - 20):end + 12].strip()
 
 
-def text_problems(rendered: str) -> list:
-    """What is wrong in one rendered field, one short description each ([] when nothing is)."""
+def _markdown_fields(xml: str) -> set:
+    """The rendered fields whose source is written in Markdown (`format="markdown"`), where `**bold**` is right:
+    Moodle turns it into bold, though /render shows it as typed (HELM's questions, 2026-12-01: four of five
+    failed as "Markdown as typed"). "feedback" stands for the PRTs' feedback."""
+    fields = set()
+    if re.search(r'<questiontext\s+format="markdown"', xml or ""):
+        fields.add("questionrender")
+    if re.search(r'<generalfeedback\s+format="markdown"', xml or ""):
+        fields.add("questionsamplesolutiontext")
+    if re.search(r'<(?:true|false)feedback\s+format="markdown"', xml or ""):
+        fields.add("feedback")
+    return fields
+
+
+def text_problems(rendered: str, markdown: bool = False) -> list:
+    """What is wrong in one rendered field, one short description each ([] when nothing is). `markdown`: the
+    field's source is Markdown, so `**` is not looked for."""
     problems = []
     # What a <code> or <pre> shows is typed on purpose: how to enter an answer, `(6/5)*exp(%i*%pi/7)` (the
     # open bank's pass, 2026-11-26, issue #74: STACK's Complex_cube_roots failed for its own typing example).
@@ -135,8 +150,10 @@ def text_problems(rendered: str) -> list:
         match = pattern.search(readable)
         if match:
             problems.append(f"{what}: `{_context(readable, match.start(), match.end())}`")
-    for pattern, what in ((_UNPRINTED, "a value that never printed"), (_MAXIMA_TYPED, "Maxima as typed"),
-                          (_MARKDOWN, "Markdown as typed")):
+    typed = [(_UNPRINTED, "a value that never printed"), (_MAXIMA_TYPED, "Maxima as typed")]
+    if not markdown:
+        typed.append((_MARKDOWN, "Markdown as typed"))
+    for pattern, what in typed:
         match = next((m for m in pattern.finditer(readable)
                       if pattern is not _MAXIMA_TYPED or not _after_a_typing_hint(readable, m.start())),
                      None)
@@ -185,6 +202,7 @@ def display_problems(xml: str, client, seeds: list, first_render: dict = None, f
                     renders[seed] = data
     found = {}  # (field, problem kind) -> line
     boxes = _INPUT_NAMES.findall(xml or "")
+    markdown = _markdown_fields(xml)
     if _BREAK_BEFORE_VALUE.search(xml or ""):
         found[("source", "a line break straight before a value")] = (
             "The source: a line break straight before a value, `\\\\{@`, which shows a column vector wrongly.")
@@ -198,7 +216,7 @@ def display_problems(xml: str, client, seeds: list, first_render: dict = None, f
                              f"Variant {seed}, question text: an answer box not on the page: "
                              f"{', '.join(unseen)}, so the student can't answer it.")
         for field, label in (("questionrender", "question text"), ("questionsamplesolutiontext", "worked solution")):
-            for problem in text_problems(data.get(field, "")):
+            for problem in text_problems(data.get(field, ""), markdown=field in markdown):
                 kind = problem.split(":")[0]
                 found.setdefault((field, kind), f"Variant {seed}, {label}: {problem}.")
         solution = _readable(data.get("questionsamplesolutiontext", ""))
@@ -207,7 +225,7 @@ def display_problems(xml: str, client, seeds: list, first_render: dict = None, f
                              f"Variant {seed}, worked solution: written in another script than the question.")
     for seed in seeds:
         for label, html in (feedback or {}).get(seed, []):
-            for problem in text_problems(html):
+            for problem in text_problems(html, markdown="feedback" in markdown):
                 kind = problem.split(":")[0]
                 found.setdefault((label, kind), f"Variant {seed}, {label}: {problem}.")
     return _lines(found)

@@ -22,6 +22,20 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-01 — The analysis that said nothing: Markdown that wasn't wrong, gaps lost on a bar, and a report at the end
+
+**Why.** Michele's analysis of HELM 30.1 (5 questions, run `helm-20261201-111140`) "was going badly": he "could see nothing in the chat telling me if things were working or not", and wanted it undone. Reading the run's files: 4 of 5 questions failed as "Markdown as typed", and `gaps.json` was empty though both gap readers had answered.
+
+**What was wrong.**
+- The HELM questions are `format="markdown"`. /render shows `**30.1 E1 Rounding**` as typed, but Moodle turns it into bold, so the check failed correct questions. `display_check` now skips the Markdown pattern only in a field whose own source is Markdown (question text, worked solution, PRT feedback each by its own `format`); an HTML field still fails.
+- A gap reader wrote `κ(x)=|x f′(x)/f(x)|` in a `GAP | what | why | request` line. The split at every `|` cut the request short, `read_gaps` raised, and one bad line lost every gap of its scope (both scopes here). It now splits into three cells at most.
+- The skill had no rule for telling the person anything while the work ran in the background. It now opens with the steps as a list, a marker line at each step, a line whenever something comes back, failures said at once, and never a silent end while work runs (lines DRAFT for Michele).
+- Undone: both of today's runs deleted (`helm-…111140` and the morning's `stacklibrary-…064700`, on his "delete the results of each analysis"). Neither wrote outside its own folder: nothing reached a bank before `handover`/`finish`, and neither got there.
+
+**A report at the end.** Michele: "i want the end of the analysis pipeline to be a report". A new action, `report`, writes `summary`'s text as a page (`report.html` in the run; light and dark; the chat's closing question left out), and the skill's step 5 gives its link, published as a private page where the agent can. Made from `summary`'s own text so the chat and the page never disagree.
+
+**Other options.** A separate report built from the run's JSON files: a richer page, but two texts to keep in step, and the chat one is the one reviewed. The `markdown` library: only the documentation build has it; the few forms `summary` writes are converted by hand instead, with no new dependency for installed copies. For the Markdown check, dropping the pattern altogether: it still catches `**` typed into HTML, which is a real fault (GLM's loops, 11-03).
+
 ## 2026-12-01 — Sign in with GitHub showed no code, and the installers released from GitHub's machines
 
 **Why.** Michele: "make sure the github login button works during install". A check that starts the packaged app signed out and presses it found the code never shown: gh 2.102, the one the app carries, says "! One-time code (447E-F748) copied to clipboard", where older ones said "First copy your one-time code: ABCD-1234", and the app read only the old words. Then the uploads of 0.3.0 from Michele's connection crawled at 5-11 KB/s and broke off, four times for one 179 MB file.

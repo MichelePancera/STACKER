@@ -1281,7 +1281,9 @@ def read_gaps(text: str) -> tuple:
     """([{what, why, request: {topic, student, answer, level}}], what is covered), or ValueError saying what to fix."""
     gaps = []
     for line in _GAP.findall(text or ""):
-        cells = [c.strip() for c in line.split("|")]
+        # At most three cells: the request may hold a `|` of its own, an absolute value |x f'(x)/f(x)| (HELM,
+        # 2026-12-01: one such line lost every gap of its scope).
+        cells = [c.strip() for c in line.split("|", 2)]
         if len(cells) < 3:
             raise ValueError("a GAP line is `GAP | <what> | <why> | <topic>; <student>; <answer>; <level>`")
         parts = [p.strip() for p in cells[2].split(";")]
@@ -1661,6 +1663,119 @@ def summary(run: str, home: Optional[str] = None) -> str:
     return "\n".join(lines)
 
 
+# --- stage 5b: the report as a page ----------------------------------------------------------------------------
+# The analysis ends with a report the person can open, keep and pass on, not only chat text (Michele, 2026-12-01:
+# "i want the end of the analysis pipeline to be a report"). It is `summary`'s own text made into a page, so the
+# chat and the page never say different things; no Markdown library, only the few forms `summary` writes.
+
+_REPORT_CSS = """
+:root { --bg: #fbfaf8; --card: #ffffff; --text: #1f2328; --muted: #5d636b; --line: #e3e1dc; --accent: #9a3412;
+        --code: #f1efea; }
+@media (prefers-color-scheme: dark) { :root { --bg: #17181a; --card: #1f2023; --text: #e8e6e3; --muted: #a3a7ad;
+        --line: #33353a; --accent: #f0936b; --code: #2a2c30; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, -apple-system, "Segoe UI",
+       Roboto, sans-serif; }
+main { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
+header { border-bottom: 1px solid var(--line); margin-bottom: 24px; padding-bottom: 16px; }
+h1 { font-size: 1.7rem; margin: 0 0 4px; }
+.meta { color: var(--muted); font-size: .9rem; }
+.headline { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+            border-radius: 8px; padding: 14px 18px; font-size: 1.05rem; }
+h2 { font-size: 1.25rem; margin: 32px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3, h4, h5, h6 { font-size: 1.05rem; margin: 22px 0 6px; }
+.note { color: var(--muted); font-style: italic; margin: 0 0 8px; }
+ol, ul { padding-left: 1.4em; }
+li { margin: 4px 0; }
+li ul { margin: 4px 0; color: var(--muted); }
+code { background: var(--code); border-radius: 4px; padding: 1px 5px; font-size: .88em; overflow-wrap: anywhere; }
+footer { margin-top: 40px; color: var(--muted); font-size: .85rem; }
+"""
+
+
+def _inline(text: str) -> str:
+    """One line's `code`, **bold** and _italic_ as HTML, everything else escaped (code first: paths hold `_`)."""
+    import html as _html
+    codes = []
+
+    def keep(match):
+        codes.append(f"<code>{_html.escape(match.group(1))}</code>")
+        return f"\x00{len(codes) - 1}\x00"
+    text = _html.escape(re.sub(r"`([^`]+)`", keep, text), quote=False)
+    text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
+    text = re.sub(r"(?<![\w])_(.+?)_(?![\w])", r"<em>\1</em>", text)
+    return re.sub(r"\x00(\d+)\x00", lambda m: codes[int(m.group(1))], text)
+
+
+def report_page(markdown: str, title: str, meta: str) -> str:
+    """`summary`'s Markdown as a whole HTML page (its first `##` line is the page's title)."""
+    import html as _html
+    body, lists, first = [], [], True   # lists: the open list tags, outermost first
+
+    def close(depth: int = 0):
+        while len(lists) > depth:
+            body.append(f"</li></{lists.pop()}>")
+    for line in markdown.splitlines():
+        if not line.strip() or line.startswith("**Next:**"):   # blank, or the chat's question to the person
+            continue
+        heading = re.match(r"^(#{2,6}) (.*)$", line)
+        item = re.match(r"^(\d+)\. (.*)$", line) or re.match(r"^- (.*)$", line)
+        sub = re.match(r"^\s{2,}- (.*)$", line)
+        if heading:
+            close()
+            if heading.group(1) == "##":
+                continue   # the title, in the header
+            level = min(6, len(heading.group(1)))
+            body.append(f"<h{level}>{_inline(heading.group(2))}</h{level}>")
+        elif sub and lists:
+            if len(lists) < 2:
+                lists.append("ul")
+                body.append("<ul><li>" + _inline(sub.group(1)))
+            else:
+                body.append("</li><li>" + _inline(sub.group(1)))
+        elif item:
+            close(1)
+            kind = "ol" if line[0].isdigit() else "ul"
+            if lists and lists[0] != kind:
+                close()
+            if lists:
+                body.append("</li><li>" + _inline(item.group(item.lastindex)))
+            else:
+                lists.append(kind)
+                body.append(f"<{kind}><li>" + _inline(item.group(item.lastindex)))
+        else:
+            close()
+            whole_note = re.match(r"^_([^_].*)_$", line.strip())
+            css = "headline" if first else ("note" if whole_note else "")
+            text = whole_note.group(1) if whole_note and not first else line
+            body.append(f"<p class=\"{css}\">{_inline(text)}</p>" if css else f"<p>{_inline(text)}</p>")
+            first = False
+    close()
+    return ("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+            f"<title>{_html.escape(title)}</title><style>{_REPORT_CSS}</style></head><body><main>"
+            f"<header><h1>{_html.escape(title)}</h1><div class=\"meta\">{_html.escape(meta)}</div></header>\n"
+            + "\n".join(body) +
+            "\n<footer>Made by STACKER's analysis. A finding the model named but STACK didn't confirm is marked "
+            "\"not checked\".</footer></main></body></html>\n")
+
+
+def report(run: str, home: Optional[str] = None) -> str:
+    """The analysis's report as a page, report.html in the run's folder: `summary` made readable outside the chat."""
+    import datetime
+    folder, info = _load(run, home)
+    text = summary(run, home)
+    if text.startswith("Nothing checked yet"):
+        return text
+    heading = text.splitlines()[0].lstrip("# ").strip()
+    scope = ", ".join(info.get("only") or []) or "all its questions"
+    meta = f"Run {run} · {scope} · report of {datetime.datetime.now():%Y-%m-%d %H:%M}"
+    path = os.path.join(folder, "report.html")
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(report_page(text, heading, meta))
+    return f"The report: {path} (file:///{path.replace(os.sep, '/').lstrip('/')})"
+
+
 # --- stage 6: the guided fix -----------------------------------------------------------------------------------
 
 def _finding(folder: str, finding_id: str) -> dict:
@@ -1918,8 +2033,8 @@ def finish(run: str, how: str = "list", home: Optional[str] = None) -> str:
 
 # --- one step, by name: the MCP tool and the command both call this --------------------------------------------
 
-ACTIONS = ("start", "runs", "status", "check", "stop", "bank_view", "review_batches", "review_apply", "summary", "finding",
-           "working_copy", "recheck", "decide", "finish", "gaps_brief", "gaps_apply",
+ACTIONS = ("start", "runs", "status", "check", "stop", "bank_view", "review_batches", "review_apply", "summary", "report",
+           "finding", "working_copy", "recheck", "decide", "finish", "gaps_brief", "gaps_apply",
            # The bank organizer's groups (agents/review_groups.py), each group's sequence (agents/group_review.py),
            # and the fixes handed to a batch (agents/analysis_handover.py): Michele's design of 2026-12-01.
            "organize", "organize_apply", "groups", "group_review", "group_review_apply", "handover_preview", "handover")
@@ -1939,6 +2054,7 @@ def step(args: dict, client) -> str:
         "review_batches": lambda: review_batches(run, int(args.get("size") or 0), args.get("describe") or "none"),
         "review_apply": lambda: review_apply(run, client, args.get("by", ""), int(args.get("count") or 10)),
         "summary": lambda: summary(run),
+        "report": lambda: report(run),
         "finding": lambda: show_finding(run, args.get("finding", "")),
         "working_copy": lambda: working_copy(run, args.get("path", ""), bool(args.get("reset"))),
         "recheck": lambda: recheck(run, args.get("path", ""), client),

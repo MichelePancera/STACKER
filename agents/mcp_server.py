@@ -169,11 +169,11 @@ TOOLS = [
                      "organize and organize_apply (the bank organizer's groups; groups shows or takes them as text), "
                      "review_batches and review_apply (the model's reading, its answers graded on STACK), group_review and "
                      "group_review_apply (each group reviewed: a sequence in order, or a set), gaps_brief and gaps_apply, summary, "
-                     "then the guided fix: finding, working_copy, recheck, decide, finish. Also runs and status. "
+                     "report (the same as a page, report.html), then the guided fix: finding, working_copy, recheck, decide, finish. Also runs and status. "
                      "Nothing reaches a bank: `finish` gives a file of the fixed questions."),
      "inputSchema": {"type": "object", "required": ["action"], "properties": {
          "action": {"type": "string", "enum": ["start", "runs", "status", "check", "stop", "bank_view", "review_batches",
-                                               "review_apply", "summary", "finding", "working_copy", "recheck",
+                                               "review_apply", "summary", "report", "finding", "working_copy", "recheck",
                                                "decide", "finish", "gaps_brief", "gaps_apply", "organize",
                                                "organize_apply", "groups", "group_review", "group_review_apply",
                                                "handover_preview", "handover"]},

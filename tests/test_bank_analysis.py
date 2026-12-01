@@ -742,3 +742,41 @@ def test_the_reading_goes_group_by_group_each_question_once_with_its_group_s_goa
     assert batch.count("THE QUESTION (U1/q3)") == 1, "in G1 and G1.1, read once"
     assert "IN GROUP: G1 Derivatives: Differentiate polynomials\nTHE QUESTION (U1/q1)" in batch
     assert batch.index("(U1/q1)") < batch.index("(U1/q2)") < batch.index("(U1/q3)") < batch.index("(U1/q4)")
+
+
+def test_a_gap_whose_request_holds_a_bar_is_still_read():
+    # HELM (2026-12-01): `κ(x)=|x f′(x)/f(x)|` split the line at its bars and the whole scope's gaps were lost.
+    from agents.bank_analysis import read_gaps
+    gaps, _covered = read_gaps("GAP | Condition number formula | Skill only judged, never computed | Conditioning; "
+                               "derive κ(x)=|x f′(x)/f(x)| and evaluate it at a point; a number; first-year\n")
+    assert gaps[0]["what"] == "Condition number formula"
+    assert gaps[0]["request"]["student"] == "derive κ(x)=|x f′(x)/f(x)| and evaluate it at a point"
+    assert gaps[0]["request"]["level"] == "first-year"
+
+
+def test_the_analysis_ends_with_a_report_page_that_says_what_the_chat_summary_says(tmp_path, home, monkeypatch):
+    # Michele, 2026-12-01: "i want the end of the analysis pipeline to be a report".
+    run, folder = _grouped_run(tmp_path, home, monkeypatch)
+    with open(f"{folder}/group_review.json", "w", encoding="utf-8") as f:
+        json.dump({"G1": {"issues": [{"kind": "order", "positions": [2, 3], "paths": ["U1/q2", "U1/q3"],
+                                      "what": "q3 <harder> than q2", "change": "swap them"}], "ok": ""}}, f)
+    said = a.report(run, home)
+    assert said.startswith("The report: ") and "report.html" in said
+    page = open(f"{folder}/report.html", encoding="utf-8").read()
+    assert page.startswith("<!doctype html>") and "</html>" in page
+    assert "<h3>G1 Derivatives</h3>" in page or "<h4>G1 Derivatives</h4>" in page
+    assert "q3 &lt;harder&gt; than q2" in page, "the reviewers' text is escaped"
+    assert "**" not in page and "Next:" not in page, "Markdown made into HTML; the chat's question left out"
+    assert page.count("<ul>") + page.count("<ol>") == page.count("</ul>") + page.count("</ol>")
+    assert "report" in a.ACTIONS
+
+
+def test_a_report_page_keeps_underscores_in_code_and_nests_examples():
+    page = a.report_page("## B: 2 questions analysed\n\n**1 need fixing**\n\n### Fix first\n"
+                         "1. **Kind**: 1 question (F1)\n   - `Course_quiz_6_3`: wrong\n2. **Other**: 1 question (F2)\n"
+                         "\n### Worth a look\n_Not counted._\n- **X**: e.g. `a_b`: fine (F3)", "B", "meta")
+    assert "<code>Course_quiz_6_3</code>" in page and "<em>" not in page.split("Worth a look")[0]
+    assert '<p class="headline"><strong>1 need fixing</strong></p>' in page
+    assert "<ol><li><strong>Kind</strong>: 1 question (F1)<ul><li><code>Course_quiz_6_3</code>: wrong</li></ul>" \
+           "</li><li><strong>Other</strong>" in page.replace("\n", "")
+    assert '<p class="note">Not counted.</p>' in page
