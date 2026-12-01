@@ -17,7 +17,7 @@ const path = require("path");
 const { parseReadyLine, READY_PREFIX } = require("./rules");
 
 // The server program inside the installed app (step 6 puts packaging/build_server.py's folder there).
-const SERVER_EXE = "stack-authoring-server.exe";
+const SERVER_NAME = "stack-authoring-server";   // on Windows, with ".exe"
 
 // How long the server gets to print its ready line (the mockup's "didn't start": a minute).
 const READY_TIMEOUT_MS = 60_000;
@@ -48,7 +48,8 @@ function serverCommand({ isPackaged, resourcesPath, projectRoot, dataDir, env, p
   const common = ["--data-dir", dataDir, "--watch-stdin"];
   if (isPackaged) {
     const folder = path.join(resourcesPath, "server");
-    return { command: path.join(folder, SERVER_EXE), args: common, cwd: folder, readyTimeoutMs: READY_TIMEOUT_MS };
+    const program = platform === "win32" ? `${SERVER_NAME}.exe` : SERVER_NAME;
+    return { command: path.join(folder, program), args: common, cwd: folder, readyTimeoutMs: READY_TIMEOUT_MS };
   }
   if (env.STACK_DESKTOP_SERVER_EXE) {
     return { command: env.STACK_DESKTOP_SERVER_EXE, args: common, cwd: path.dirname(env.STACK_DESKTOP_SERVER_EXE),
@@ -222,5 +223,5 @@ function shellLog(dataDir) {
 
 module.exports = {
   serverCommand, startServer, stopServer, shellLog, waitInWords, StartProblem,
-  SERVER_EXE, READY_TIMEOUT_MS, DEV_READY_TIMEOUT_MS, STOP_GRACE_MS,
+  SERVER_NAME, READY_TIMEOUT_MS, DEV_READY_TIMEOUT_MS, STOP_GRACE_MS,
 };

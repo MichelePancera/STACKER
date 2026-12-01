@@ -1047,7 +1047,7 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
     @router.get("/computer/report")
     def report(allowed=Depends(read)):
         """What to paste into a bug report: versions, the STACK server, the end of the log. Never a key (the log holds none)."""
-        lines = [f"{APP_NAME} {APP_VERSION}", f"Windows: {platform.platform()}",
+        lines = [f"{APP_NAME} {APP_VERSION}", f"System: {platform.platform()}",
                  f"STACK server: {os.environ.get('STACK_API_URL', '')}",
                  f"AI keys: {', '.join(p for p, s in PROVIDERS.items() if settings.key_store.saved(s['env'])) or 'none'}",
                  f"Banks: {len(_banks_or_problem()[0])}", "", "Last lines of the log:"]

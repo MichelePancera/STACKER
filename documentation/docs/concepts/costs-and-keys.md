@@ -14,7 +14,7 @@ Free, with or without a key: writing and editing by hand, [Check with STACK](../
 
 ## AI keys
 
-[Settings › AI keys](../pages/settings.md#ai-keys) takes an **Anthropic (Claude)** key, an **xAI (Grok)** key, or both. The app checks a key with a free request, then Windows keeps it on this computer; it is never shown again. One key is enough: every assistant then runs on that provider. Colleagues on the same bank don't share keys: each person's assistants run on their own.
+[Settings › AI keys](../pages/settings.md#ai-keys) takes an **Anthropic (Claude)** key, an **xAI (Grok)** key, or both. The app checks a key with a free request, then your computer keeps it safely; it is never shown again. One key is enough: every assistant then runs on that provider. Colleagues on the same bank don't share keys: each person's assistants run on their own.
 
 ## Models and thinking effort
 

@@ -220,7 +220,10 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(async () => {
-    Menu.setApplicationMenu(null);
+    // No menu bar on Windows. A Mac needs one: without its Edit menu, Cmd+C, Cmd+V and Cmd+Q do nothing.
+    Menu.setApplicationMenu(process.platform === "darwin"
+      ? Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "windowMenu" }])
+      : null);
     const ses = session.defaultSession;
     guardSession(ses, { currentPort, downloadsFolder: app.getPath("downloads"), record, log });
     // Each launch has a new key and port; the cookies of earlier ones are useless.

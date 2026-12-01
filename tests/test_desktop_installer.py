@@ -54,7 +54,7 @@ def test_the_server_folder_goes_where_the_shell_starts_it(build):
     assert source == os.path.normpath(build_app.SERVER_FOLDER)
     server_js = _read(SHELL_SERVER_FILE)
     assert 'path.join(resourcesPath, "server")' in server_js
-    assert f'const SERVER_EXE = "{build_server.NAME}.exe";' in server_js
+    assert f'const SERVER_NAME = "{build_server.NAME}";' in server_js
 
 
 def test_installed_per_user_and_the_persons_folder_survives_uninstall(build):
@@ -110,6 +110,42 @@ def test_the_icon_holds_every_size_windows_asks_for(build):
         assert offset + length <= len(data)
         sizes.append(width or 256)
     assert {16, 32, 48, 256} <= set(sizes)
+
+
+def test_the_mac_installer_is_named_for_its_chip_and_carries_no_git(build):
+    """2026-12-01: a .dmg for each of Apple's chips; git is Apple's own, gh is carried, unpacked to be run."""
+    import fetch_tools
+
+    assert build["mac"]["identity"] is None   # no Apple account: signed ad hoc by build_app.py itself
+    assert os.path.isfile(os.path.join(PROJECT_ROOT, "desktop", build["mac"]["icon"]))
+    version = json.loads(_read(PACKAGE_FILE))["version"]
+    assert build_app._installer_name(mac=True, arch="arm64") == f"STACKER-{version}-Mac-Apple-silicon.dmg"
+    assert build_app._installer_name(mac=True, arch="x64") == f"STACKER-{version}-Mac-Intel.dmg"
+    assert build_app._installer_name(mac=False) == f"STACKER-Setup-{version}.exe"
+    assert list(fetch_tools.tools_here("darwin", "arm64")) == ["gh"]
+    assert "macOS_amd64" in fetch_tools.tools_here("darwin", "x86_64")["gh"]["url"]
+    assert list(fetch_tools.tools_here("win32")) == ["git", "gh"]
+
+
+def test_a_mac_apps_parts_are_looked_for_where_a_mac_keeps_them(tmp_path):
+    exe, fused, parts = build_app.app_layout(str(tmp_path), "STACKER", mac=True)
+    assert exe.endswith(os.path.join("Contents", "MacOS", "STACKER"))
+    assert fused.endswith(os.path.join("Electron Framework.framework", "Electron Framework"))
+    assert "Contents/Resources/server/stack-authoring-server" in parts and not any(p.endswith(".exe") for p in parts)
+    assert build_app.app_problems(str(tmp_path), mac=True) == [f"{exe} is missing"]
+
+
+def test_gh_from_a_mac_release_loses_its_wrapping_folder_and_can_be_run(tmp_path):
+    import zipfile
+    import fetch_tools
+
+    archive = tmp_path / "gh.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.writestr("gh_1_macOS_arm64/bin/gh", "x")
+        zf.writestr("gh_1_macOS_arm64/LICENSE", "y")
+    fetch_tools._unpack(str(archive), str(tmp_path / "out"))
+    assert sorted(os.listdir(tmp_path / "out")) == ["LICENSE", "bin"]
+    assert os.access(tmp_path / "out" / "bin" / "gh", os.X_OK)
 
 
 def _fake_electron(wire: bytes) -> bytes:

@@ -192,7 +192,7 @@ function AiStep({ view, onBack, onNext }: { view: SettingsView; onBack: () => vo
       ]} />
       {setup && choice !== "none" ? (
         <div className="card card--pad-l stack">
-          {saved ? <p className="row-s" role="status"><span className="ok"><Icon name="check" /></span><b>Works. Windows keeps it on this computer.</b></p> : <KeyForm provider={choice} onSaved={() => undefined} />}
+          {saved ? <p className="row-s" role="status"><span className="ok"><Icon name="check" /></span><b>Works. Your computer keeps it safely.</b></p> : <KeyForm provider={choice} onSaved={() => undefined} />}
           <dl className="kv small">
             <dt>Planner, AI author, Guide</dt><dd>{setup.main}</dd>
             <dt>Reference picker</dt><dd>{setup.small} <span className="muted">(a small, fast model is enough)</span></dd>

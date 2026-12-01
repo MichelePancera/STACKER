@@ -14,6 +14,8 @@ const WHERE = { resourcesPath: "C:\\app\\resources", projectRoot: "C:\\project",
 test("the installed app waits a minute; developing waits three (log, 2026-11-03)", () => {
   const installed = server.serverCommand({ ...WHERE, isPackaged: true, env: {} });
   assert.equal(installed.readyTimeoutMs, 60_000);
+  for (const [platform, program] of [["win32", /stack-authoring-server\.exe$/], ["darwin", /stack-authoring-server$/]])
+    assert.match(server.serverCommand({ ...WHERE, isPackaged: true, env: {}, platform }).command, program);
 
   const developing = server.serverCommand({ ...WHERE, isPackaged: false, env: {}, platform: "win32" });
   assert.equal(developing.command, "python");
