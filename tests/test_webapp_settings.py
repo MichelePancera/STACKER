@@ -221,11 +221,11 @@ def test_setup_shows_the_copy_under_way_a_failed_login_and_try_again(client, mon
     assert copying["busy"] == "copying" and "being copied" in copying["problem"]
     monkeypatch.delitem(open_bank._busy, folder)
     # The copy fails for want of a login: said in words, with what to do.
-    refused = FakeOpenBankGit(128, "fatal: could not read Username for 'https://git.idems.international': "
+    refused = FakeOpenBankGit(128, "fatal: could not read Username for 'https://github.com': "
                                    "terminal prompts disabled")
     monkeypatch.setattr(open_bank, "_runner", refused)
     failed = client.post("/api/settings/open-bank/update").json()
-    assert failed["cloned"] is False and "private" in failed["problem"] and "git ls-remote" in failed["problem"]
+    assert failed["cloned"] is False and "private there" in failed["problem"] and "Try again" in failed["problem"]
     # Try again, once signed in: copied at once, though the last try was moments ago.
     works = FakeOpenBankGit()
     monkeypatch.setattr(open_bank, "_runner", works)
