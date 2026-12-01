@@ -45,7 +45,7 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 **Other options.** Forgejo accounts for installers: IDEMS creating each one, and a second sign-in to build. A read token inside the installer: the banks public in all but name, with a credential anyone could take out. Publishing the fault reports: unverified claims about other people's questions. Keeping the history: it holds the reports. Rebuilding a public bank from Forgejo would bring them back, so don't push over GitHub (CLAUDE.md).
 
-**Left.** The CC BY-SA 4.0 licence of sent questions is still a DRAFT to confirm; so are the new words on the sharing dialog, the question's page and Reports. A person's own banks still get scores and descriptions only from developer tools (#78, #82, #83).
+**Left.** The block on sharing sees only a question the Planner started from a community one: one the AI author built from a community question it found itself isn't recorded in the log, so it is caught only at review (and not at all from a login that can write to the open bank). The script that made the public copies is `tools/publish_banks.py`. The CC BY-SA 4.0 licence of sent questions is still a DRAFT to confirm; so are the new words on the sharing dialog, the question's page and Reports. A person's own banks still get scores and descriptions only from developer tools (#78, #82, #83).
 
 ## 2026-11-30 (late) — On a Mac: run from the code, told on the install page
 
