@@ -1,18 +1,19 @@
 /*
- * The map of the app (issue #7; docs/ui_restructure.md section 2.2): what this app is and
- * where things are, built from the places' own one-line descriptions in the page list
- * (shell/pages.json), so it can't drift from the top bar again.
+ * About STACKER (issue #7; Michele, 2026-11-30): what the app is, that it can be used by chat or
+ * by hand, what is customisable, when a question goes to the open bank, and one link to the
+ * documentation. The words are in the page list (shell/pages.json, "about"). The list of the
+ * app's places it showed until then is gone: the top bar says where things are.
  *
  * When it opens by itself: once, the first time a bank page opens in this browser (or the
- * desktop app), never over Setup; the desktop's first run shows the same map on Setup's
- * Ready step instead (OverviewMap, and markOverviewSeen so it doesn't open again after).
+ * desktop app), never over Setup; the desktop's first run shows the same words on Setup's
+ * Ready step instead (AboutStacker, and markOverviewSeen so it doesn't open again after).
  * Again any time from ? in the top bar. Seen once is remembered in localStorage; with
  * storage blocked it opens once per page load, the safer side to fail on.
  */
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { Button, Dialog } from "../components/ui";
-import { bankOf, MAP_WORDS, pageAt, PLACES } from "./pages";
+import { ABOUT_WORDS, bankOf, pageAt } from "./pages";
 
 const SEEN_KEY = "overview-seen";
 let seenThisLoad = false;
@@ -22,13 +23,13 @@ export function overviewSeen(): boolean {
   try { return !!localStorage.getItem(SEEN_KEY); } catch { return false; }
 }
 
-/* The map was shown (here, or on Setup's Ready step): it won't open by itself again. */
+/* It was shown (here, or on Setup's Ready step): it won't open by itself again. */
 export function markOverviewSeen(): void {
   seenThisLoad = true;
   try { localStorage.setItem(SEEN_KEY, "1"); } catch { /* storage blocked: once per page load */ }
 }
 
-/* The map's state, for the shell: it opens by itself on the first bank page, and from ? any time. */
+/* The dialog's state, for the shell: it opens by itself on the first bank page, and from ? any time. */
 export function useOverview() {
   const { pathname } = useLocation();
   const [shown, setShown] = useState(false);
@@ -37,17 +38,6 @@ export function useOverview() {
     if (onBankPage && !overviewSeen()) { markOverviewSeen(); setShown(true); }
   }, [onBankPage]);
   return { shown, open: () => setShown(true), close: () => setShown(false) };
-}
-
-/* The map itself: the places in the bar's order, each its name and its one line. Setup's Ready step shows it too. */
-export function OverviewMap() {
-  return (
-    <dl className="overview">
-      {PLACES.map((place) => (
-        <div key={place.id}><dt>{place.label}</dt><dd>{place.description}</dd></div>
-      ))}
-    </dl>
-  );
 }
 
 /*
@@ -60,19 +50,25 @@ export function helpFor(pathname: string, search: string): string {
   return found && found.page.level !== "unlisted" ? `/help/pages/${found.page.id}/` : "/help/";
 }
 
-export function OverviewDialog({ onClose }: { onClose: () => void }) {
+/* The words and the one link: the ? dialog's body, and Setup's Ready step. */
+export function AboutStacker() {
   const { pathname, search } = useLocation();
   return (
-    <Dialog title={MAP_WORDS.title} onClose={onClose}
-      foot={<><span className="muted small grow">{MAP_WORDS.again}</span>
-        <Button kind="primary" onClick={onClose}>Got it</Button></>}>
-      <p>{MAP_WORDS.intro}</p>
-      <OverviewMap />
-      <p className="muted">{MAP_WORDS.after}</p>
-      <p className="row">
-        <a href={helpFor(pathname, search)} target="_blank" rel="noopener">{MAP_WORDS.help_page} ↗</a>
-        <a href="/help/" target="_blank" rel="noopener">{MAP_WORDS.help_all} ↗</a>
-      </p>
+    <>
+      <p>{ABOUT_WORDS.what}</p>
+      <p>{ABOUT_WORDS.how}</p>
+      <p>{ABOUT_WORDS.custom}</p>
+      <p className="muted"><b>{ABOUT_WORDS.sharing_title}.</b> {ABOUT_WORDS.sharing}</p>
+      <p><a href={helpFor(pathname, search)} target="_blank" rel="noopener">{ABOUT_WORDS.docs} ↗</a></p>
+    </>
+  );
+}
+
+export function OverviewDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <Dialog title={ABOUT_WORDS.title} onClose={onClose}
+      foot={<Button kind="primary" onClick={onClose}>Got it</Button>}>
+      <AboutStacker />
     </Dialog>
   );
 }

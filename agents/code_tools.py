@@ -104,13 +104,14 @@ CODE_TOOLS = {
     "maxima_eval": CodeTool(
         name="maxima_eval",
         title="Try Maxima on the engine",
-        what=("Lets the Maxima author try its Maxima before it replies: it writes `EVAL:` lines, and code runs "
-              "each on the local STACK engine after the question variables written so far, on a few variants, "
-              "and sends back the values or the engine's errors (an index past the end of a list, a timeout, a "
-              "call to a function that doesn't exist and stays as written), then asks again. No model, and no "
-              "round spent."),
+        what=("Lets the author try its Maxima before it replies: Small steps' Maxima author writes `EVAL:` lines, "
+              "the AI author calls `try_maxima`, and code runs each on the local STACK engine after the question "
+              "variables, on a few variants, and sends back the values or the engine's errors (an index past the "
+              "end of a list, a timeout, a call to a function that doesn't exist and stays as written). No model "
+              "of its own and no round spent; each try is one more turn of the author's call."),
         module="agents/maxima_eval.py",
-        blocks=("small_steps",),
+        # The AI author's block since 2026-11-29 (Michele: what Small steps has, as tools any pipeline may use).
+        blocks=("small_steps", "author"),
     ),
     # 2026-11-05, the bench (571 Small steps builds on GLM-5.3 Flash): 29% of the Maxima author's failures
     # were the grading tests failing on some variant, 20% draws the text author found degenerate. Small

@@ -3,7 +3,13 @@ description: What STACKER is for, what it automates and what it leaves to you, a
 ---
 # STACKER
 
-STACKER makes writing [STACK](glossary.md#stack) questions for Moodle faster and easier to manage, on your own or in a team. It keeps your questions in a [bank](glossary.md#bank) with every version, keeps track of the work people ask for in [issues](glossary.md#issues), and lets AI assistants plan, write and test questions with you.
+STACKER is a question bank management and authoring system, empowered by AI, for [STACK](glossary.md#stack) questions in Moodle, on your own or in a team. It keeps your questions in a [bank](glossary.md#bank) with every version, keeps track of the work people ask for in [issues](glossary.md#issues), and lets AI assistants plan, write and test questions with you.
+
+You can interact with the app just by chatting with the assistants, or manually, with its pages and buttons.
+
+It can host different [pipelines](pages/pipeline.md), and much of it is customisable, even in this early version.
+
+A question of yours goes to the open bank, shared by everyone who uses STACKER, only as a [community question](glossary.md#community-question). You choose that at **Add to bank**, where Private is picked, or later on [the question's page](pages/question.md). In a bank set to **Always community** ([its settings](pages/overview.md)), **Add to bank** shares without asking. A community question's new versions go there too, unless you make it private. Making a question private again doesn't remove a copy already in the open bank.
 
 It doesn't automate everything. It takes over the parts where that makes sense, such as writing STACK's XML, checking it on STACK, trying many answers and keeping versions. It stops where your choices matter: the plan, the mark each answer should get, what goes into the bank. At any moment you can step in, by hand or by telling the assistants in the chat. See [What the app does, and what you decide](concepts/you-decide.md).
 
@@ -26,7 +32,7 @@ flowchart LR
 ## Where to start
 
 - **New here?** [Install the app](start/install.md), then follow [First steps](start/first-steps.md).
-- **Wondering what a page or a button does?** Each page of the app has its own page here, under [Using the app](pages/index.md). In the app, **?** at the top right opens the map of the app, with a link to the help for the page you are on.
+- **Wondering what a page or a button does?** Each page of the app has its own page here, under [Using the app](pages/index.md). In the app, **?** at the top right opens [About STACKER](pages/index.md#about-stacker), whose **Documentation** link opens the help for the page you are on.
 - **Want to do one thing?** See [How to](tasks/write-with-ai.md): write a question with the AI or by hand, change one, get questions into Moodle, make a quiz, work with colleagues.
 - **Met a word you don't know?** See the [Glossary](glossary.md).
 

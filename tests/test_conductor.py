@@ -28,7 +28,7 @@ class _Script:
         self.outcomes = list(outcomes)
         self.calls = 0
 
-    def __call__(self, xml, client, bank_root, say=None, steps_off=()):
+    def __call__(self, xml, client, bank_root, say=None, steps_off=(), missed_before=None):
         self.calls += 1
         kind, value = self.outcomes.pop(0)
         observation = Observation(xml=xml, table="the answers tried", observed=True)

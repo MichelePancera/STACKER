@@ -50,7 +50,8 @@ To make the question's tests, the build tries answers along the routes of the ma
 
 - a number written clumsily but correctly, such as a coefficient 1 or 0 printed (`1x`) or a sign written twice (`x - -3`);
 - a way through the marking that gives marks but that no question test reaches;
-- variants left out because a mistake the marking tests for gives the same answer as another one there. At most one in five can be left out this way; more, and the build asks for the random draws to be fixed.
+- variants left out because a mistake the marking tests for gives the same answer as another one there. At most one in five can be left out this way; more, and the build asks for the random draws to be fixed;
+- a test in the marking that the right answer failed in an earlier attempt, and that the draft that passed no longer uses there. The fault may have been the right answer rather than the test, so check that the part is still marked as the plan asks.
 
 Ask in the chat to fix any of them. A text the student would see broken (a value that never printed, Maxima or LaTeX left as typed) still stops the build.
 

@@ -490,10 +490,12 @@ skill runs a sitting of STACKER's own agents, the web app's whole road (plan, bu
 review, Add to bank, the PR and the merge, and batches with their Coordinator), with your Claude Code doing every model call: the Planner and
 the Guide in your conversation, the AI author, the docs desk and the students as subagents
 (`agents/cli_sitting.py`, `agents/client_models.py`). No AI provider's API is called, so no API key is
-needed. Its `build-question` skill builds a question to a file, with no bank; `check-question` checks one.
+needed. Its `build-question` skill builds a question to a file, with no bank; `check-question` checks one;
+`analyze` reports on a bank or a set of questions, writes description files if asked, and guides the fixes.
+`analyze` also works in this repo with no plugin (`.claude/skills/analyze/`, steps as `python -m agents.bank_analysis`).
 
 For the `stacker` skill: Python, git, `gh` logged in and Docker from step 1 (not the API keys), then steps 2,
-3 and 4. For the other two, steps 2 and 4 are enough. Then, in Claude Code:
+3 and 4. For the others, steps 2 and 4 are enough. Then, in Claude Code:
 
 ```
 /plugin marketplace add <the folder you cloned STACKER into>

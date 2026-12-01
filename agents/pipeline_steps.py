@@ -197,7 +197,7 @@ _STEPS = [
     Step("stamp", "Your Moodle's STACK version",
          "The question is stamped with the STACK version of the bank's Moodle; it decides what the test cases can "
          "expect.",
-         "mends", "engine", "agents.bank_settings", "stamp_stack_version", {"author": _AUTHOR}),
+         "mends", "engine", "agents.bank_settings", "stamp_stack_version", {"author": _AUTHOR, "small_steps": _WRITER}),
     Step("answers_tried", "Answers tried",
          "The model answers, other forms of them, near misses and the named mistakes are tried on every variant. "
          "Outcomes the same on every variant become test cases; a model answer below full marks sends the draft "
@@ -206,11 +206,16 @@ _STEPS = [
          {"author": _AUTHOR, "small_steps": _MAXIMA}),
     Step("unseen_marks", "Routes no test reaches",
          "A route through a PRT that gives marks and that no test case reaches is named for the review.",
-         "warns", "engine", "agents.answer_probes", "unseen_mark_problems", {"author": _AUTHOR}),
+         "warns", "engine", "agents.answer_probes", "unseen_mark_problems", {"author": _AUTHOR, "small_steps": _WRITER}),
     Step("seeds_left_out", "Variants left out",
          "Variants where a named mistake equals another answer are left out of those students get (at most a "
          "fifth; more sends the draft back), and named for the review.",
-         "warns", "engine", "agents.seed_choice", "with_deployed_seeds", {"author": _AUTHOR}),
+         "warns", "engine", "agents.seed_choice", "with_deployed_seeds", {"author": _AUTHOR, "small_steps": _WRITER}),
+    Step("dropped_test", "A failing test dropped",
+         "A draft that passes without the answer test an earlier round's model answers failed on, in the same "
+         "PRT, is named for the review: the fault may have been the model answer, not the test.",
+         "warns", "engine", "agents.qtest_observation", "dropped_test_warnings",
+         {"author": _AUTHOR, "small_steps": _WRITER}),
     Step("engine_check", "STACK's check",
          "STACK renders the question and runs its test cases on the variants checked. Before it, text a student "
          "would see that isn't finished (TODO, lorem ipsum) or unwrapped is sent back; after it, text left "
@@ -228,7 +233,7 @@ _STEPS = [
          {"author": _AUTHOR, "small_steps": _WRITER}),
     Step("deploy_seeds", "The variants students get",
          "The variants just checked become the ones students get, each with its own note.",
-         "mends", "engine", "agents.seed_choice", "deploy_checked_seeds", {"author": _AUTHOR}),
+         "mends", "engine", "agents.seed_choice", "deploy_checked_seeds", {"author": _AUTHOR, "small_steps": _WRITER}),
     # --- After the build ---
     Step("read_back", "The draft read back as a plan",
          "Code reads the draft back as a plan (values drawn, each box, what counts as right, the scores), so the "
@@ -259,15 +264,28 @@ OUR_LOCAL_CHECKS = ["scope", "forbidden_names", "arity", "integration_constant",
 SMALL_STEPS_ALWAYS = ["scope", "forbidden_names", "arity"]
 SMALL_STEPS_FINAL = ["integration_constant", "silent_marks", "form_only", "matrix_feedback", "answers_too_early"]
 
+# THE CHECKS EVERY BUILD RUNS (Michele, 2026-11-29: "we should have a set of things we apply to every pipeline";
+# "the checks should be on by default, the rest available tools to use or not for who builds the new pipeline").
+# Whatever block writes the draft, these run on it: the local checks, the engine's part (one function,
+# authoring_loop.check_with_engine, which Small steps calls too since that day) and the record for the review.
+# A new build block's ORDER must hold them all (tests/test_pipeline_steps.py); a house rule among them can still
+# be switched off by a pipeline, as before. What is not here is a tool (agents/code_tools.py): a pipeline turns
+# it on or not.
+EVERY_BUILD = ["fix_forbidden_names", "scope", "forbidden_names", "arity", "integration_constant", "silent_marks",
+               "form_only", "matrix_feedback", "answers_too_early", "assembly", "unknown_functions", "stamp",
+               "answers_tried", "unseen_marks", "seeds_left_out", "dropped_test", "engine_check", "syntax_hints",
+               "display", "deploy_seeds", "read_back", "summary", "commit"]
+
 # Each build block's steps, in the order they run.
 ORDER = {
     "author": ["read_reply", "fix_forbidden_names", "tidy_maxima", "tidy_castext", "fields", *OUR_LOCAL_CHECKS,
                "assembly", "unknown_functions", "stamp", "answers_tried", "unseen_marks", "seeds_left_out",
-               "engine_check", "syntax_hints", "display", "deploy_seeds", "read_back", "summary", "commit"],
+               "dropped_test", "engine_check", "syntax_hints", "display", "deploy_seeds", "read_back", "summary",
+               "commit"],
     "small_steps": ["fix_forbidden_names", "tidy_maxima", *SMALL_STEPS_ALWAYS, "unknown_functions", "answers_tried",
                     "tidy_tags", "castext", "input_tags", "signs", "language", "fields", "needs",
-                    *SMALL_STEPS_FINAL, "assembly", "engine_check", "syntax_hints", "display",
-                    "read_back", "summary", "commit"],
+                    *SMALL_STEPS_FINAL, "assembly", "stamp", "unseen_marks", "seeds_left_out", "dropped_test",
+                    "engine_check", "syntax_hints", "display", "deploy_seeds", "read_back", "summary", "commit"],
 }
 
 
@@ -376,6 +394,8 @@ def _step_view(step: Step, tools: set, off: set) -> dict:
             "kind_words": KINDS[step.kind], "module": step.module, "function": step.function,
             "tool": step.tool, "on": (not step.tool or step.tool in tools) and step.name not in off,
             "switched_off": step.name in off, "can_switch_off": step.can_switch_off, "when": step.when,
+            # One of the checks every build runs, whatever pipeline (EVERY_BUILD, 2026-11-29).
+            "every_build": step.name in EVERY_BUILD,
             # The lists it checks against, ours and the person's (agents/check_lists.py, issue #66 part 3).
             "lists": check_lists.views_for(step.name),
             # Whether its code is one a person may change (agents/my_code.py, part 4).

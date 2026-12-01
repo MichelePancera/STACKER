@@ -835,8 +835,8 @@ def test_setup_s_first_question_follows_the_ai_choice():
     # Each button says which road in the address, so New question can't pick another.
     assert 'hrefFor("new_question", { bank }, { way: w })' in page
     assert verbs["write_with_ai"]["label"] and verbs["write_myself"]["label"]
-    # Ready shows the map in the ? words, and the map then doesn't open by itself again.
-    assert "<OverviewMap />" in page and "markOverviewSeen()" in page
+    # Ready shows the ? dialog's words, and the dialog then doesn't open by itself again.
+    assert "<AboutStacker />" in page and "markOverviewSeen()" in page
 
 
 def test_setup_s_alpha_tag_sits_in_the_brand_row():

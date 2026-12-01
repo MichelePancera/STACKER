@@ -16,8 +16,9 @@ WHAT IT HOLDS
   from that agent's own agent.json, so a person's change there reaches the plugin the next time this runs.
   Each fetches its own step with next_step and hands it back with submit: the step's text (17k characters
   for the Author) never passes through the main conversation.
-- The skills, copied from definitions/skills/ as they are: build-question (the conductor's loop) and
-  check-question (the build's checks, by hand); a new folder there is a new skill.
+- The skills, copied from definitions/skills/ as they are: build-question (the conductor's loop),
+  check-question (the build's checks, by hand) and analyze (a set of questions, agents/bank_analysis.py); a new
+  folder there is a new skill.
 
 The words of the skills and the subagents are Claude's, DRAFT for Michele (2026-11-25). The plugin is
 generated, never edited by hand: change definitions/ or this file and run it, and the test
@@ -135,6 +136,9 @@ To change a skill or add one: `definitions/skills/` in STACKER, then a pull requ
   build with its subagents (`stacker:docs-finder`, `stacker:docs-reader`, `stacker:author`), and the blind
   students try what passed (`stacker:breaker`, `stacker:student`). The question is written to a file.
 - Ask to check a question file: the `check-question` skill.
+- Ask to analyze a bank, part of one, a folder or a Moodle export: the `analyze` skill checks every question
+  on STACK (free), reads them with subagents if you say so, reports in the chat what could be better, then
+  guides the fixes one finding at a time. Nothing reaches the bank unless you say so at the end.
 
 Nothing here calls an AI provider's API: every model call is your Claude Code's, on your subscription.
 Batches too: one request, several questions, a Planner each (`stacker:planner`, a turn at a time) and the

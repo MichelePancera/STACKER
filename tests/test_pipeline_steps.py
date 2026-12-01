@@ -263,9 +263,10 @@ def test_a_pipeline_may_switch_off_house_rules_only(tmp_path):
     for wrong in (["engine_check"], ["scope"], ["no_such_step"], "silent_marks"):
         with pytest.raises(pipelines.PipelineProblem, match="steps_off"):
             pipelines._read("mine", _pipeline_file(tmp_path, wrong), ours=False)
-    # Small steps has no "routes no test reaches" step to switch off.
-    with pytest.raises(pipelines.PipelineProblem, match="unseen_marks"):
-        pipelines._read("mine", _pipeline_file(tmp_path, ["unseen_marks"], block="small_steps"), ours=False)
+    # Small steps runs "routes no test reaches" too since 2026-11-29 (the checks every build runs), so it may
+    # be switched off there as well; a step a block doesn't have still can't be.
+    small = pipelines._read("mine", _pipeline_file(tmp_path, ["unseen_marks"], block="small_steps"), ours=False)
+    assert small.settings["steps_off"] == ["unseen_marks"]
 
 
 def test_ours_switch_nothing_off_and_the_page_marks_a_step_that_is():
@@ -300,3 +301,13 @@ def test_only_the_ai_author_s_own_steps_reach_its_build():
     from agents.build_blocks import author_steps_off
     assert author_steps_off({"steps_off": ["silent_marks", "unseen_marks"]}) == ("silent_marks", "unseen_marks")
     assert author_steps_off({}) == ()
+
+
+def test_every_build_block_runs_the_checks_every_build_runs():
+    """Michele, 2026-11-29: "a set of things we apply to every pipeline". A block missing one of them fails here."""
+    from agents.pipeline_steps import EVERY_BUILD, ORDER, STEPS
+    for block, order in ORDER.items():
+        missing = [name for name in EVERY_BUILD if name not in order]
+        assert not missing, f"the {block} block doesn't run {missing}"
+        assert all(block in STEPS[name].at for name in EVERY_BUILD), f"a step of EVERY_BUILD has no place in {block}"
+    assert not any(STEPS[name].tool for name in EVERY_BUILD), "a tool is a pipeline's choice, not a check of every build"

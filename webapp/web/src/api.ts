@@ -485,6 +485,7 @@ export type PipelineStep = {
   tool: string; on: boolean; when: string; // the code tool that turns it on ("" when always on)
   switched_off: boolean;                  // a house rule this pipeline's file switches off ("steps_off")
   can_switch_off: boolean;                // a house rule a pipeline may switch off
+  every_build: boolean;                   // one of the checks every pipeline's builds run (EVERY_BUILD, 2026-11-29)
   lists: CheckList[];                     // the lists it checks against (agents/check_lists.py, issue #66 part 3)
   code: boolean;                          // its code is one a person may change (agents/my_code.py, part 4)
 };

@@ -47,6 +47,70 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 **Left.** The block on sharing sees only a question the Planner started from a community one: one the AI author built from a community question it found itself isn't recorded in the log, so it is caught only at review (and not at all from a login that can write to the open bank). The script that made the public copies is `tools/publish_banks.py`. The CC BY-SA 4.0 licence of sent questions is still a DRAFT to confirm; so are the new words on the sharing dialog, the question's page and Reports. A person's own banks still get scores and descriptions only from developer tools (#78, #82, #83).
 
+## 2026-11-30 (night) — Analyze: a set of questions, what could be better, then the fixes
+
+**Why.** Michele: a skill that, "given a question bank or a specified set of questions", analyzes it and reports "what could be improved". He added four things while we shaped it: everything that returns to the person goes in the chat, followed by a guided process to fix; a short line while it runs, saying what it is doing and finding; teaching suggestions; and whether a question has parts that check understanding. He named it `analyze`.
+
+**What.** `agents/bank_analysis.py`, the MCP tool `analyze` (one action a step), and the skill `definitions/skills/analyze/` (copied into the plugin). A run lives in `~/.stacker/analyze/<run>/`, never in the bank.
+- **Choose:** `start` with a bank's name (configured, the open bank, or a community bank by its short name) or a path (a bank's clone, a folder, or a Moodle export, which is split one question a file). It can be narrowed by `only` patterns and a limit.
+- **Check (free):** a few questions a call, so each call gives one progress line: the count, the real problems so far, and each new kind of finding once, with an example. The kinds are named from the community banks' 1,551 results.
+- **The whole set (code only):** near-duplicates, never randomised, no worked solution, trees that only ever give a mark, penalty and decimal separator that differ, the mix of answer boxes.
+- **The model's reading (subagents, only on the person's word):** the rubric `reviewer.md` asks for QUALITY, PROBLEMS, up to 4 TRY answers, up to 3 TEACHING suggestions (each with a quote and a rule), and UNDERSTANDING (yes/partly/no). Every TRY answer is graded on STACK on every variant before it is reported.
+- **The report:** the headline counts only real problems (feedback "bank quality = real problems"). Below it, each kind is listed once with one example: answers tried, warnings, the model's view, teaching, understanding.
+- **The guided fix:** on a copy in the run's folder, with `recheck` (said plainly when the copy is worse) and `decide`. "Not for this course" is remembered for the bank. `finish` offers:
+  - `list`: the changes made;
+  - `export`: the fixed questions, import-safe, in one file;
+  - `copy`: over the originals, uncommitted, only for files the person pointed at;
+  - `replies`: the material for a reply to each author.
+
+  A copy changed after its last recheck is held back.
+- **A configured bank is read from its main branch,** as the app reads it (`agents/question_bank.py`), not from the clone's working tree. So `copy` is refused there, and for STACKER's own copies of the open and community banks: writing would reach nothing the app reads. Only a branch and a PR would.
+- **A control for tried answers:** each question's model answers are graded alongside its tried answers. Where they fall short too, nothing is reported. Feedback is read along the whole route, on the nodes that look at the box changed.
+- **A few at a time:** `review_apply` grades a few replies a call, like `check`, so a big bank still gives progress lines.
+- **Description files, if the person wants them** (Michele, later that night: "also ask if they want to produce description files for the analyzed questions ... and if yes have it done as part of the skill"). `start` says how many questions have one. The skill asks once: none, only those without one, or all. The same subagents then write the Planner's eight sections in the same reading pass, with the describer's own agreed words. The words and their check moved to `agents/question_description.py`, byte for byte, and `tools/describe_by_hand.py` imports them from there.
+  - The code checks every description: the sections in order, and only names the question has. A failed description goes back for one more round.
+  - Descriptions wait in the run's `descriptions/` folder, laid out as the bank. `finish` with `copy` puts them beside their questions where none exists, or over the old ones when the person asked for all. `export` hands over the folder.
+- **Without the plugin** (Michele: "if not with slash analyze, how do i run the skill? (no plugin)"): `.claude/skills/analyze/` is this repo's door. It points to the one skill text in `definitions/`, and a test keeps their descriptions the same. The steps run as `python -m agents.bank_analysis <action>`, which takes the MCP tool's arguments as options; both call the same `step`.
+- **Faster** (2026-12-01, Michele: "can we make the skill way faster?"), measured on HELM's chapter 12 (25 questions, local STACK-API, 20 CPUs). 99% of the time is STACK's `/test` runs. Three changes that find the same problems:
+  - **16 at once:** 18.6 s a question at 4 at once, 8.1 s at 16, with the engine's CPU at 85%. Only on a STACK-API on this computer; on anyone else's, 2, so a shared server like Edinburgh's is never flooded.
+  - **No reruns:** STACK's own check runs the question's own tests, not again the 4 to 15 answers just tried (`_OwnTestsOnly`). The build still reruns them, because it keeps them as test cases; an analysis keeps none. `tools/check_open_bank.py` keeps the build's check exactly.
+  - **In the background:** the check runs on in a worker process, and each `check` call waits up to a minute for news. The engine no longer sits idle between the chat's calls, waiting for the slowest question.
+  - **Result:** the same 25 questions in 172 s, 6.9 s a question, 2.7× faster, with the same findings (21 clean, 2 warnings, 1 grading problem, 1 fail).
+  - **The model's reading split wider:** with no size given, the questions are split so up to 10 subagents read at once, instead of 20 a batch (8 questions had gone to one subagent alone). Same tokens, plus the rubric once more per batch.
+  - **Optional, on request:** `max_seeds` checks fewer variants, about half the time on HELM (9 variants on average; Introductory-Mathematics 25). A fault on the other variants goes unseen, so the skill only offers it on sets over 300.
+- **Shared check:** the per-question check moved here from `tools/check_open_bank.py`, which imports it, since the installed app carries `agents/`, not `tools/`. It still writes level 2 for a house-rule-only question, as the community banks' tools expect; the analysis sorts it apart.
+
+**What the trial taught (free, 8 questions of the community calculus bank).**
+- Community banks are found by their short name, because the app's copies carry a hash on the end of the name.
+- Each kind of finding shows its own message as the example, not the question's first one.
+- A tried answer is certain about what the marking does, but whether the answer was really right is the reviewer's claim. My own hand-written "right" answer had 3 decimals where the question asks for 2. So tried findings are listed apart, never counted, with the value as typed, and the person judges.
+- Two rubric lines came from this: a "right" answer respects the form the question asks for, and a number worked out from the variables is written `ev(…,simp)` (tried on the engine: it reaches the box as 1.074, not 1.07+0.004).
+
+**Other options.**
+- **Descriptions as a separate run after the analysis** (`tools/describe_by_hand.py` as it is): a second model read of every question. In one pass, the cost is the extra lines only.
+- **Registering the MCP server for this repo instead of a command** (`claude mcp add stacker -- python -m agents.mcp_server`): it changes the person's Claude Code setup. The command needs nothing.
+- **The logic in the skill's text, calling `tools/` scripts:** only Claude Code could run it, and the installed app carries no `tools/`. As a module and an MCP tool, the app can give it a page later.
+- **The bank's own `quality/` folder:** it holds the 11-28 pass, so a run there would report stale results and never see a fix.
+- **One long call with a file watcher for progress:** a step a call gives the same lines with nothing to watch.
+- **Fixing straight in the bank:** a bank's writes go through a branch and a PR, and no branch is made unasked. Copies in the run's folder keep the fixes reversible until the person says where they go.
+- **The breaker and student subagents for the common mistakes:** they need a sitting's run, not a question in a bank. The TRY lines do the same job at a few lines a question.
+
+**DRAFT for Michele:** `definitions/skills/analyze/SKILL.md` and `reviewer.md`. Every line is Claude's.
+
+**Left for later (proposed, not filed):**
+- automatic fixers for the mechanical kinds (the syntax hint, a root listed first);
+- topic coverage against a syllabus;
+- a "changed since" selector;
+- a page in the app.
+
+## 2026-11-30 (night) — About STACKER: the first popup says what the app is and when a question is shared
+
+**Why.** Michele asked to take everything out of the popup a person first sees and have instead: that STACKER is a question bank management and authoring system empowered by AI, that it can be used just by chat or manually, a disclaimer about when questions go to the community, only one link to the documentation, and (added while it was being built) that it can host different pipelines and that much is customisable even in this early version.
+
+**What.** The dialog behind **?** is now **About STACKER** (words: `shell/pages.json`'s `about`; `shell/Overview.tsx`'s `AboutStacker`). The list of places, the cost line and the "open this again" line are gone. The desktop app never shows the popup, since Setup's Ready step shows the same content and marks it seen, so Ready shows the new words too; otherwise desktop users would never see the disclaimer. The disclaimer says what the code does (`agents/question_sharing.py`, `agents/open_bank_contributions.py`, `work/AddToBank.tsx`) and uses the app's words, "open bank" and "community question": the Community banks in Settings are only read. The documentation pages say the same.
+
+**Other options.** The one link could go to the documentation's front page; it goes to the page on screen instead, because this dialog was the only way from the app to a page's help. People who already closed the old popup don't get the new one by itself (the browser remembers "seen"); showing it once more would take a new key.
+
 ## 2026-11-30 (late) — On a Mac: run from the code, told on the install page
 
 **Why.** Michele asked what a Mac installer would cost (2–4 days of work, a Mac to build on, Apple's $99 a year and notarization), whether people could run the app from the code as he does ("yes"), then: "in our installer page we should specify to mac users what to do". The page may only say what works, and two things in the Electron shell assumed Windows: `npm start` ran `python`, which a Mac doesn't have (it has `python3`), and the shell refused to open any folder not starting with a drive letter, so every "open the folder" button would fail on a Mac.
@@ -65,6 +129,14 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 **What still differs for an installed copy** (not code, so not here): the open bank and the eight community banks are private on Forgejo, and the community banks' licence is "not stated", so they are other people's questions to ask about; the app signs in to GitHub only (gh), not to Forgejo; the descriptions and scores of a person's own banks are written by developer tools (#78), so another person's own questions count as unscored.
 
+## 2026-11-30 (night) — Said once: the Planner's opening rides on the first message
+
+**Why.** Michele, after the Guide handed him a question: "had a weird interaction just now when switching to the planner". The log (two runs that night) showed the Planner greeting first ("Hello! The path suggests a question about diagonalizing a 4×4 matrix. Is that right?"), then the line "The Guide handed the question to the Planner.", then a second Planner reply asking again. Every web app sitting starts the Planner with a first message (the Guide's hand-over, a New question's description, a batch's brief), but the run host sends it only once a chat prompt opens, and the standard Planner opened with a call of its own before its first prompt, knowing only the file name. Two billed calls, the first guessing, and the 2026-11-09 bug (the Planner asking what the person had already said) back on the Guide's newer road.
+
+**What.** The run host marks a run started with a first message (`AgentRun.first_message_coming`, cleared once it is sent); the pipeline reads it (`agents/ui_bridge.py`'s `first_message_on_its_way`). Then `run_planning_session` makes no opening call: the opening message (new question, edit or resume, unchanged) goes in front of the first message, one call, as the orchestrator's opening has ridden on the person's first message in its own sittings. With no first message on its way (the dev UI, the command line's in-sitting handoff, Switch to Planner), the opening is a real call as before. The stand-in's script drops its opening reply in that case. Test: `test_a_sitting_started_with_a_first_message_makes_one_planner_call_not_two` (run host, real pipeline, the Guide's hand-over: one call, carrying the opening and the request, after the hand-over's line).
+
+**Other options.** Passing the first message to the pipeline as its `request` (the in-sitting road's way): the transcript's hand-over line and the person's own message are drawn from the first reply, so both roads would have to change. Passing "a first message is coming" as a pipeline option: every factory (the stand-in, the command line, the tests' fakes) would change signature; the run host already knows, at the one place it starts a run. Merging only for a new question: an edit handed over doubled the same way.
+
 ## 2026-11-30 (later) — None left at 3: the person's agreed plans scored too, and two gaps filed
 
 **Why.** Of the 3,375 questions the search reads, 84 had no score: the person's own questions with a plan agreed in their log, which the describer left alone (their words were written, no description). They counted as 3. Michele: "yes" to scoring them; the open bank's full descriptions (#80) "too costly for now"; the two other gaps "raise issues".
@@ -72,6 +144,57 @@ The orchestration layer (which agent runs after which, how state flows between a
 **What.** `tools/own_banks_by_hand.py dump-scores` / `apply-scores`: the score alone, in tools/score_by_hand.py's format and instructions, kept beside the descriptions on this computer; `private_entries` reads a score for a question with an agreed plan too. Sonnet scored the 84 (3 subagents). All 3,375 now carry a score. Issues: #82 (a question written by hand gets a score and a description at Add to bank), #83 (the person's banks' descriptions put into the banks, not only on one computer).
 
 **Other options.** Describing the 84 in full: their agreed plan is already the description a teacher wrote with the Planner; only the score was missing.
+
+## 2026-11-30 — The same checks for every build: what Small steps had, given to every pipeline
+
+**Why.** After the factorising question of 2026-11-29 (entry below), Michele asked how to avoid such failures with smaller models, then: "i want every thing that could be useful from small steps also here (including what we just mentioned). we should have a set of things we apply to every pipeline". His rules for it: the checks on by default; "the rest available tools to use or not for who builds the new pipeline"; no additional model calls; a test the Author drops after it failed is told to the Planner, not refused ("in that case we just notify planner").
+
+**What changed.**
+- **One list, `EVERY_BUILD`** (`agents/pipeline_steps.py`): the local checks, the engine's part and the record for the review. Every block's order must hold it (`tests/test_pipeline_steps.py`), and the Pipeline page marks each such step "every pipeline's builds run it". What isn't on it is a code tool (`agents/code_tools.py`).
+- **Small steps runs the shared engine check** (`authoring_loop.check_with_engine`) instead of its own copy, which lacked the STACK version stamp, the warnings (routes with marks no test reaches, variants left out where a named mistake equals another answer) and the leaving out itself. Its warnings now reach the review. After a pass it deploys the checked variants, as ours does (issue #60): without `choose_seeds`, nothing deployed them, and Moodle would have handed out draws nobody checked.
+- **The failure line says the cause** (`agents/qtest_observation.py`). It names only the PRTs that missed, the node as the fields number it, and the model answer as the engine typed it on that variant. It also gives STACK's own feedback, which begins with the answer test's reason. On the 2026-11-29 draft, replayed on the engine: `prt_ans2 0, ending NODE 1 false (FacForm), on the model answer ans2 = (2*x-8)*(2*x+8); STACK said: "Your answer is not factored. ... You need to take out a common factor."` Two causes of the Author's failure were missing facts: the value, and the numbering (it read `prt_ans2-2-F` as its NODE 2, since the notes count from 1 and the fields from 0).
+- **A dropped failing test is told** (step `dropped_test`): `check_with_engine` keeps, for the whole build, each (PRT, answer test) the model answers failed on; a draft that passes without that test in that PRT is a warning for the Planner.
+- **Two partly factored answers tried** (`definitions/checks/answers_tried.json`): a product's number put back into a bracket (`x*(2*x+10)`) and its leading number taken out (`25*(x^2-4/25)`). Checked on the engine: on the weakened round-3 draft `x*(2*x+10)` shows full marks on all 10 variants, in the table the Planner reads. They're table lines, not refusals, since only the plan says whether a form is asked.
+- **`maxima_eval` for the AI author too**: its `try_maxima` tool (question variables and an expression, the values on 3 variants). Off in ours, since each try is one more turn of the Author's call.
+
+**Other options, and why not.**
+- **Refusing a round that weakens the failing test:** Michele preferred telling the Planner.
+- **Small steps' model-call checks for every pipeline** (blind solver, reader of rendered variants, mistake recompute, variants designer): no additional model calls.
+- **The diagnostician:** asked whether it's useful, I said not for ours. Its job is to say whose step a failure is, which one Author doesn't need. What this Author lacked were facts code can give. It has never been measured (no diagnosis in the logs, two trial runs in the bench copy).
+- **`choose_seeds` for the AI author's block:** left in Small steps. When some draws fail, it sends them back to the Maxima author's core step, which the AI author's block doesn't have.
+- **Comparing a try only on the PRTs its box feeds:** dropped. The table that looked spoiled by a failing part comes from a failing round, which nobody reads. A passing round has every model answer at full marks.
+
+**Not measured yet.** Whether the Author acts on the clearer line: one billed rebuild of the same request, waiting for Michele's yes.
+
+## 2026-11-30 — Merged here, sent once: Add to bank talks to GitHub one time
+
+**Why.** Michele, on the ~24 s left after the night's fixes: "24s too long", then "can we do better?". The 24 s was round trips to GitHub, each ~2.2 s from here:
+- the decision's push;
+- a push of the description and mark;
+- the PR text;
+- `gh pr merge`, which GitHub often refuses for a moment right after a push, so the app waited 3 s and tried again;
+- the branch's deletion.
+
+**Checked live first** (test-stack-questions, PR #232 and issue #231, with a throwaway file removed straight after). A merge made here and pushed to main is marked MERGED by GitHub, and the "Closes #N" line closes the issue. The push also updates this copy's `origin/main`, so no fetch is needed. The merge and its push took 4 s from here.
+
+**What changed.**
+- **`merge_pr` merges here** (`_merge_by_push`, agents/question_bank.py). It works on git's objects alone (`merge-tree --write-tree`, then `commit-tree` with GitHub's own message and the closing line), touching no working folder. Then one atomic push moves main and deletes the branch: both or neither.
+  - Main moved meanwhile: the push is refused, main is fetched, and the merge is made again.
+  - The same lines changed on both: `MergeConflict`, and nothing is sent.
+  - A protected main: GitHub's merge, as before. None of Michele's four banks protects main.
+- **The PR's text** is set by a thread alongside the merge, joined before the answer.
+- **An approval's commits stay local until the merge's push:** the decision, the confirmed findings and marks, the description and the review mark. If the run stops before the merge, the draft is as it was and the person adds it again.
+- **The editor's Add to bank** goes the same way and no longer fetches after. Not merged, the edit is pushed to its draft, so "your draft is still saved" stays true on GitHub.
+- **The stand-in GitHub** notices a PR merged by a push, as GitHub does, and edits a merged PR's text.
+
+**Other options.** These were given to Michele before he chose:
+- Doing the merge on GitHub in the background and checking later: the bank would show the old version for a few seconds, and a late failure needs a "failed, add again" state on every page that shows the question.
+- Skipping the PR text update: the merged PR wouldn't show the finished question.
+- On the web app, the same code runs on the server's copy, with each person's GitHub App token for the push (the login part is the web app's own work).
+
+**Expected.** About 5 s from the click to "added", against 41 s on 11-29. Not timed in the app yet: the next Add to bank will show it.
+
+**Note.** The other session's commit c41ceaa ("Tests is not tests", pushed) took in part of the night's uncommitted push=False work in agents/question_bank.py and agents/planned_authoring.py. That code is complete on its own; the rest is in this change.
 
 ## 2026-11-30 — Better first: every question scored, the search orders by it, and a Community question goes straight in
 
@@ -109,6 +232,40 @@ The orchestration layer (which agent runs after which, how state flows between a
 **Other options.** Reading the branch case-insensitively: every read of a path would have to search the tree, and the bank would keep two spellings in its history. Lower-casing every category: renames the person's own folders. Refusing the request: the person asked for an existing folder; spelling it as it is was what they meant.
 
 **Left.** The half-made draft of that run (`question-edit/new-question-20261129_191346-c69ac2`, an empty question in `Tests/`) is on the bank: discard it from In progress, or carry on with it.
+
+## 2026-11-29 (late) — Written once: Add to bank keeps the description the Planner already wrote
+
+**Why.** Michele: "adding to bank takes long". Measured on his run of that evening (PR #230 on test-stack-questions, from the session log and the commits' times): 41 s from the click to "merged".
+- **5 s:** the decision commit.
+- **12 s:** an AI call writing the final description.
+- **12 s:** the description commit, two pushes and the PR edit.
+- **7 s:** the review mark's push and the merge.
+- **5 s:** the tidy-up.
+
+The Planner's approving call had already written that description (with its KEYWORDS). On the web app's road the button approves, so the Planner's APPROVE is set aside, and the button's decision carried no description. agents/planned_authoring.py then fell back to `describe_final_question`: a second, billed call for text it already had.
+
+**What changed.** agents/planning_session.py's review loop keeps the description of the APPROVE it sets aside, with the draft it described. Add to bank on that same draft uses it. A draft changed in between (a hand edit) gets a fresh description, as before. Two tests in tests/test_planning_session.py.
+
+**Other options.** Asking the Planner for the description earlier, or always: a prompt line, so it is co-written with Michele, and not needed when the text is already there. Making the call while the person reviews: billed even when they don't add it.
+
+**Then the pushes (Michele: "do it").** About 24 s was GitHub round trips, ~2.2 s for each push measured here.
+- `commit_progress` and `commit_review_mark` take `push=False`: committed only, on a branch that has its PR. A branch with no PR is pushed anyway, since that push opens it; a new question's name stays reserved until then.
+- `push_if_ahead` pushes only when the branch holds commits origin lacks (a local check).
+- **The AI road** (agents/planned_authoring.py): the description and the review mark are committed locally, and `push_and_open_pr` sends both in its one push. That is two pushes fewer, about 5 s.
+- **The editor road** (agents/app_service.py's add_to_bank): on a draft with its PR, the edit and the mark go in one push, one fewer. A new question is pushed with its edit, as before. With the edit in it, a failed push is a failed save ("Couldn't commit the edit"), as when the edit's own commit pushed. With the review mark alone, a failed push never stops the merge, on either road, as before.
+- Tests: the stand-in runs of both roads check what each push sent and that both commits reach main; two unit tests cover `push=False` and `push_if_ahead`.
+
+**Kept as they were.** The decision commit stays pushed: the translation pass can come between it and the description, and may wait on the person. The tidy-up after the merge (folder, branch on GitHub, ~5 s) also stays: new-question path reservations read the remote branches, so a delete done later would leave a merged question's name taken for a moment. Not measured live yet: the next Add to bank will show the new time.
+
+## 2026-11-29 (night) — Wider by hand, and seen in full: the chat's handle on the AI page, and the model answer named when it misses
+
+**Why.** Michele's test in the desktop app, a simple question (factorise a common factor, a difference of squares, a monic trinomial), showed two things.
+- **The chat's width couldn't be changed while a question was built.** The handle was there and took the drag, but the AI page's grid was the plain `qpage`, whose chat column is a fixed `--panel-w`; only `qpage--conv` reads the `--chat-w` the handle sets. The Batch page had it right. The browser test dragged the chat on the Questions page only; it now drags it on the AI page too.
+- **The build failed twice on part (b) and then passed by weakening the grading.** The model answer `(c*x-d)*(c*x+d)`, with c in 1-5 and d in 2-9, isn't fully factorised when c and d share a factor (3 draws of 10, e.g. `(2*x-8)*(2*x+8)` = `4*(x-4)*(x+4)`), so FacForm was right to refuse it. The check said only "variant 2: prt_ans2 0 (prt_ans2-2-F)"; the Author asked the docs, never saw the value, and in round 3 replaced FacForm with "the answer is a product", saying in DEVIATIONS it hadn't found the cause. That passes, and gives full marks to any equal product.
+
+**What changed.** The failure line now gives each missed variant's model answer as the engine typed it (`..., the model answer typed: ans2 = (2*x-8)*(2*x+8)`), for the inputs of the trees that missed (`agents/qtest_observation.py`). Form.md's FacForm line says a model answer from random coefficients fails on the draws that share a factor, and the two ways out (coprime draws, or `factor()` of the polynomial as the model answer, checked on the STACK-API).
+
+**Other options.** A prompt line telling the Author to read the variant's values: prompt lines are co-written with Michele, and a value code can show is better shown than asked for. A code check that FacForm's TANS is itself factored on every variant (`factorp`): more exact, but one more engine call for one test; the value in the message covers it and every other form test. Refusing a build whose DEVIATIONS say "didn't find the cause": left to Michele.
 
 ## 2026-11-29 (evening) — Said once, and short: this work's prompt lines made minimal and agreed
 
@@ -314,6 +471,16 @@ The tests: `tests/test_community_duplicates.py`, `tests/test_community_banks.py`
 **Plans and descriptions: one thing, the description holding the plan (later the same day).** Michele noticed we were using "plan" and "description" as one. In our pipeline they already are one file: the working plan while a draft exists, rewritten at approval as the question's description, the final plan's sections untagged with DESCRIPTION (what a student sees) and IMPLEMENTATION NOTES added (his decision of 2026-10-13). Michele: "the working plan becomes the description of the question when the question is approved", it "includes a working plan", "we can, if we want, fetch a plan from a description", and "ideally we want every question in the question banks to have descriptions". But the questions that came built (the open bank, the community banks) had in that file a reconstructed plan, tags on, no DESCRIPTION, no notes. Now code writes their description in the approved shape (`agents/plan_form.py`'s `to_description_text`: DESCRIPTION from the parts, their asks and boxes; the notes from the log's changes and the check's finding), and `plan_from_description` gives the plan back. The community banks were rebuilt: 1,665 descriptions. Each carries a fingerprint mark, so a build rewrites code's text whenever the rows or the log change and keeps a person's edit; before, a code-written plan froze once a fix was logged, and was then shown to the plan reader as "the plan its teacher agreed". The open bank's builder writes descriptions too, from its next rebuild (not run: nothing is committed there unasked). *Other options considered:* keeping the reconstructed plan in the file (two shapes under one name); a model writing each description (the plan reader's words already give what each part asks, and code knows the rest).
 
 **The search, and a RAG.** Michele asked how code could pick the 6 best plans, and whether a RAG should. Code's search is a RAG of the keyword kind: rarity-weighted words over the goal, kind, course, search words and part asks, plus the Maxima used and the plan's shape; the finder and the readers then read only those 6. It matches words, not meaning ("spread" doesn't find "standard deviation"). Agreed: measure before changing, on requests written as a teacher would, against today's search, embeddings alone and the two together; an embedding model run locally keeps the search free and tied to no provider.
+
+## 2026-11-27 — Equal is not alike: radicals in the Author's set recipes are compared by value
+
+**Why.** The Trieste exam unit (U13, 21 STACK questions, live in a graded quiz) marked correct answers wrong in 19 of them, nearly always the same way: a student writes a normalised vector as `sqrt(6)/6`, `sqrt(1/6)` or `sqrt(2)*sqrt(3)/...` and the PRT compares it by form (a set of columns, `setify`, `Sets`, `is(a=b)`). The first U13.04 fix used `ratsimp` with `algebraic:true` and still failed on `sqrt(2/3)`; `radcan` fixed it. Michele: "ricordiamoci di questo radcan, anche nella pipeline in qualche modo". Two lines of the Author's sheets taught the trap itself:
+- `Equivalence.md` said to wrap set elements in `ev(radcan(...),simp)` or `ratsimp(...)`. Measured on the STACK-API today: `ratsimp` misses `{sqrt(2/3)}` vs `{sqrt(6)/3}` (with `algebraic:true` too) and `{sqrt(2)*sqrt(3)}` vs `{sqrt(6)}`; `radcan` on each set misses `{1/(1+sqrt(2))}` vs `{sqrt(2)-1}`. What works is the difference: `radcan(a-b)=0` (all but a nested radical, `sqrt(3+2*sqrt(2))` vs `1+sqrt(2)`), AlgEquiv, and the numcheck block's `equal_p` (all of them).
+- `Grading_recipes.md`'s "Unordered collection" flag was `setify(listify(...))`, which compares by form. It now says so, gives a by-value flag (each element has an `equal_p` partner, both ways, so a duplicate doesn't pass: tried on a mixed, a duplicate, a missing and a wrong list), and for a set of vectors says to test the property (span, `B . ans` a permutation matrix), never `setify` of columns.
+
+**Other options.** "Use radcan" as the rule: simpler, but radcan alone misses disguised zeros (the numcheck sheet already forbids it) and, as measured, a sum in a denominator inside a set. A line in the Author's prompt: not needed, the prompt already sends numbers typed by students to the numcheck sheet and set tests to Grading_recipes, which was the wrong part; and prompt lines are co-written with Michele.
+
+**Not done yet, proposed:** the review's other-answers probe (`agents/answer_probes.py`) tries algebraic and numerical inputs only, expanded, factored and simplified; it never tries a matrix or a vector, nor a model answer with its radicals written another way, the probe that found today's bugs (`question-banks/u13-review/spot/spot.py`).
 
 ## 2026-11-27 — The community's banks: each its own repo, checked before anything goes in (#74)
 
@@ -618,7 +785,6 @@ A person's copy (`my_checks/`, or the data folder in the desktop app) is used in
 
 **Cost.** The recount's lost cases: Sonnet $0.55, Haiku about $0.07, plus the $0.11 trial; the demo's build $0.
 
-
 ## 2026-11-25 (late night, 2) — Bring your own model: STACKER whole in the CLI
 
 **Why.** Michele, on the plugin: why doesn't the CLI have most of STACKER's features, "it should be almost the same no? the model runs the code as a tool and makes decisions based on the output?", then "make the cli have as much of our stacker as possible". He was right: the conductor rebuilt the app's steps one by one for the CLI, and every feature not rebuilt yet (the Planner, the review, the bank) was missing.
@@ -695,7 +861,6 @@ A person's copy (`my_checks/`, or the data folder in the desktop app) is used in
 **Cost.** The run, $0.72 at API prices, on Michele's subscription; everything else $0 (code and the local engine).
 
 **Later the same evening: each bank's STACK version, and a clone too deep for Windows.** At Michele's word ("tutto il resto fallo tu con le tue raccomandazioni"), the two Trieste banks (Linear Algebra STACK TEST, Algebra Lineare Moodle) now say STACK 4.11.1 (`2026010500`), the version of his Moodle and of the questions exported from it; the others stay unset, since a version is never guessed. Saving the second failed, and the cause was ours: the settings save clones the bank under the temp folder, where its Moodle category names passed Windows' 260 characters ("Filename too long"); our retry took "unable to create file" for a lock and cloned again into the half-filled folder, so the error shown was "already exists". Now the admin clone takes long paths, as the registered clone already did, and only a quoted lock file counts as a retry; each with its test. The worked examples' node penalties of 0.1 stay: they are Michele's Trieste questions as they are, read by no agent, and new questions already default to 0.
-
 
 ## 2026-11-25 (afternoon) — STACKER as a Claude Code plugin, with the reference desk as steps
 

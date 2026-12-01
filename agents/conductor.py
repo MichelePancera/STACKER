@@ -601,8 +601,12 @@ def _check_round(state: dict, reply: str, client) -> Answer:
         _failed(state, problem)
         return _end_round(state, reached_stack=False)
 
+    # The (tree, answer test) earlier rounds' model answers failed on, kept in the state as pairs (it is saved
+    # as JSON between calls): a draft passing without one is a warning for the review (check_with_engine).
+    missed = {tuple(pair) for pair in state.get("missed_tests", [])}
     engine = check_with_engine(checked.xml, client, _bank_root(state["bank"]), say=_quiet,
-                               steps_off=tuple(state.get("steps_off", ())))
+                               steps_off=tuple(state.get("steps_off", ())), missed_before=missed)
+    state["missed_tests"] = sorted([list(pair) for pair in missed])
     if engine.observation.problems:
         problems = engine.observation.problems
         _failed(state, "\n".join(problems))

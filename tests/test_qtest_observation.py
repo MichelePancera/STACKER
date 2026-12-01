@@ -67,6 +67,15 @@ def test_the_build_tries_the_model_answers_the_forms_zero_and_the_authors_open_c
     assert not any("b+2*a*x" in str(a.inputs) for a in attempts(XML)), "QTEST 1 already submits it with its EXPECT"
 
 
+def test_the_build_tries_partly_factored_forms_for_the_planner_to_judge():
+    """2026-11-29: a weakened "fully factorised" test gave x*(2*x+10) full marks, and only the students saw it.
+    Two partly factored forms are tried (checked on the engine: 2*x*(x+5) gives x*(2*x+10) and 2*(x^2+5*x),
+    (5*x-2)*(5*x+2) gives 25*(x^2-4/25); anything not a product comes back as it is, a repeat left out)."""
+    tried = {a.label: a.inputs[0][1] for a in attempts(XML)}
+    assert "ev(if atom(ta1) or op(factor(ta1))" in tried["ans1: partly factored: its number put back into a bracket"]
+    assert "ans1: partly factored: its leading number taken out, the rest expanded" in tried
+
+
 def test_a_steady_outcome_becomes_a_test_case_and_a_wobbly_one_does_not():
     xml = XML.replace("</question>", "<qtest>\n  <testcase>7</testcase>\n  <testinput>\n    <name>ans1</name>\n"
                                      "    <value>CT:{#wobbly#}</value>\n  </testinput>\n</qtest>\n</question>", 1)
@@ -85,6 +94,48 @@ def test_a_model_answer_without_full_marks_is_a_problem():
     observation = observe_qtests(XML, _Engine(model_misses=True))
     assert len(observation.problems) == 1
     assert observation.problems[0].startswith("The model answers don't get full marks")
+
+
+class _UnfactoredModelEngine(_Engine):
+    """The model answer typed as the engine evaluates it on variant 2, a product with a common factor left."""
+
+    def test(self, xml):
+        reply, error = super().test(xml)
+        for case in reply["results"]["2"]["outcomes"].values():
+            if case["inputs"]["ans1"]["inputentered"] == "ta1":
+                case["inputs"]["ans1"]["inputentered"] = "(2*x-8)*(2*x+8)"
+                case["outcomes"]["prt_ans1"]["feedback"] = "Your answer is not factored. <p>You need to take out a common factor.</p>"
+        return reply, error
+
+
+def test_a_missed_model_answer_says_where_it_ended_on_what_and_why():
+    """2026-11-29, a factorising question: FacForm refused (c*x-d)*(c*x+d) where c and d share a factor. The
+    Author, shown only "prt_ans2 0 (prt_ans2-2-F)", read the note's 2 as its NODE 2 (the fields count from 0,
+    the notes from 1), never saw the value, and weakened the grading instead."""
+    problem = observe_qtests(XML, _UnfactoredModelEngine(model_misses=True)).problems[0]
+    assert ('variant 2: prt_ans1 0.5, ending NODE 0 false (AlgEquiv), on the model answer ans1 = (2*x-8)*(2*x+8); '
+            'STACK said: "Your answer is not factored. You need to take out a common factor."') in problem
+    assert "prt_ans1-1-F" not in problem, "the note is named as the fields name its node"
+
+
+def test_the_test_a_missed_model_answer_failed_on_is_recorded():
+    observation = observe_qtests(XML, _UnfactoredModelEngine(model_misses=True))
+    assert observation.missed_tests == {("prt_ans1", "AlgEquiv")}
+    assert observe_qtests(XML, _Engine()).missed_tests == set()
+
+
+def test_a_draft_that_passes_without_the_test_that_failed_is_told_to_the_planner():
+    """2026-11-29: round 3 passed by swapping FacForm for "is a product" (Michele: "we just notify planner")."""
+    from agents.authoring_loop import check_with_engine
+    from agents.qtest_observation import dropped_test_warnings
+    told = dropped_test_warnings({("prt_ans1", "FacForm")}, XML)
+    assert len(told) == 1 and "prt_ans1: an earlier round's model answers failed its FacForm node" in told[0]
+    assert dropped_test_warnings({("prt_ans1", "AlgEquiv")}, XML) == [], "the test is still there"
+    missed = {("prt_ans1", "FacForm")}
+    engine = check_with_engine(XML, _Engine(), None, missed_before=missed)
+    assert any("no longer uses FacForm in prt_ans1" in line for line in engine.warnings)
+    check_with_engine(XML, _UnfactoredModelEngine(model_misses=True), None, missed_before=missed)
+    assert missed == {("prt_ans1", "FacForm"), ("prt_ans1", "AlgEquiv")}, "each round's misses are added"
 
 
 def test_no_engine_leaves_the_draft_minus_the_cases_that_check_nothing():

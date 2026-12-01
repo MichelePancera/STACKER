@@ -33,7 +33,7 @@ BANK = "/banks/Stand-in%20bank"
 QUESTION = "algebra/sum_of_two_integers/sum_of_two_integers.xml"
 # The stand-in's issues: #1 has two sub-issues (so it can run as a batch), #4 is on its own.
 PARENT_ISSUE = 1
-# Seen once: the map of the app would open over the first bank page.
+# Seen once: About STACKER would open over the first bank page.
 QUIET_START = ("try { localStorage.setItem('overview-seen', '1'); "
                "localStorage.setItem('last-bank', 'Stand-in bank'); } catch (e) {}")
 

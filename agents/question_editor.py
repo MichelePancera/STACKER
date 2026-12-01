@@ -128,6 +128,7 @@ def propose_question_change(
     already_fetched: str = "",
     bank_root: str = None,
     ask_docs=None,
+    try_maxima=None,
 ) -> AgentResponse:
     """
     Ask Author to propose a change implementing `instruction` — a
@@ -146,10 +147,12 @@ def propose_question_change(
 
     `ask_docs` — the reference desk's answer (agents/docs_reader.py), with the
     docs_reader tool on: the Author gets ask_docs in read_reference_file's place.
+
+    `try_maxima` — (question variables, expression) -> the engine's values, with the maxima_eval tool on.
     """
     system_prompt = build_author_system_prompt(bank_root)
     user_message = author_message(topic, existing_fields, instruction, retry_feedback)
-    tools, executor = author_tools(bank_root, ask_docs)
+    tools, executor = author_tools(bank_root, ask_docs, try_maxima)
     return backend.generate(
         system_prompt=system_prompt,
         system_prompt_tail=already_fetched or None,

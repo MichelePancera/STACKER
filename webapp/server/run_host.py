@@ -349,6 +349,9 @@ class InProcessRunHost(RunHost):
             sitting.first_reply = first_reply
             sitting.first_note, sitting.first_note_lines = note, note_lines
             sitting.first_sender = first_sender
+            if first_reply is not None:
+                # Set before the run starts, so its Planner knows at once: no opening call of its own.
+                sitting.run.first_message_coming.set()
             sitting.run.start()
         if then is not None:
             threading.Thread(target=self._hand_over_then, args=(sitting, then), daemon=True).start()
@@ -359,6 +362,13 @@ class InProcessRunHost(RunHost):
     def _hand_over_first_reply(sitting: Sitting) -> None:
         """Wait for the run's first chat prompt, then send the first message to it: once, and never after the run is over."""
         run, stream = sitting.run, sitting.run.session.events
+        try:
+            InProcessRunHost._send_first_reply_when_asked(sitting, run, stream)
+        finally:
+            run.first_message_coming.clear()  # sent, refused or the run over: none on its way any more
+
+    @staticmethod
+    def _send_first_reply_when_asked(sitting: Sitting, run, stream) -> None:
         while not run.finished and not run.stopping:
             with sitting.lock:
                 if sitting.first_reply is None:

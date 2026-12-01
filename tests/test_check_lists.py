@@ -24,12 +24,16 @@ def test_ours_are_the_values_the_checks_had():
                                                      "phrases": ["lorem ipsum", "[[todo"]}
     assert set(check_lists.ours("form_only_tests")) == {"LowestTerms", "Expanded", "SigFigsStrict", "SameType",
                                                        "AddConst", "Validator"}
-    assert check_lists.answers_tried() == (
+    assert check_lists.answers_tried()[:5] == (
         ("its model answer expanded", "ev(expand({tans}), simp)"),
         ("its model answer factored", "ev(factor({tans}), simp)"),
         ("its model answer simplified", "ev(fullratsimp({tans}), simp)"),
         ("0", "0"),
         ("its model answer plus 1", "ev({tans}+1, simp)"))
+    # Two partly factored forms (2026-11-29), checked on the engine in tests/test_qtest_observation.py's own words.
+    assert [label for label, _ in check_lists.answers_tried()[5:]] == [
+        "partly factored: its number put back into a bracket",
+        "partly factored: its leading number taken out, the rest expanded"]
     alternatives = check_lists.ours("forbidden_alternatives")
     assert len(alternatives) == 14 and alternatives["printf"].startswith("use string(x) or sconcat(...)")
 

@@ -71,7 +71,8 @@ class StandInModel:
 
     def __init__(self, scenario: str = "main"):
         self.script = {}
-        for record in scripted_records(scenario):
+        # No Planner opening of its own: the sitting starts with the description on its way (2026-11-30).
+        for record in scripted_records(scenario, opening=False):
             self.script.setdefault(record["agent_label"], deque()).append(record["response"])
         self.done = []          # (call id, agent, who did it: "main" or "sub")
         self.main_steps = []    # the text of each call the main conversation was given
@@ -151,12 +152,17 @@ def test_the_whole_new_question_road_runs_in_the_cli_and_only_the_persons_decide
 def test_the_main_conversation_reads_the_planners_instructions_once(cli):
     model = StandInModel("main")
     model.until_person(_tool("start_sitting", road="new", bank=BANK_NAME, path=SAVE_PATH, description=DESCRIPTION))
-    first, second = model.main_steps[0], model.main_steps[1]
+    # One Planner call before the person's turn: the opening rode on the description (2026-11-30).
+    (first,) = model.main_steps
+    assert DESCRIPTION in first
+    model.until_person(_tool("build_it"))
+    second = model.main_steps[1]
     assert "=== YOUR INSTRUCTIONS ===" in first and "=== YOUR TOOLS ===" in first
     assert "=== YOUR INSTRUCTIONS ===" not in second
     assert re.search(r"Your instructions: the same as in call c\d+-[0-9a-f]+\.", second)
-    # The turn it already took part in isn't given again; the new message is.
-    assert "=== THE CONVERSATION SO FAR ===" not in second and DESCRIPTION in second
+    # The turn it already took part in isn't given again; the new message (Build it's) is.
+    assert "=== THE CONVERSATION SO FAR ===" not in second and DESCRIPTION not in second
+    assert "finalize_plan" in second
     # Asked in full, everything comes back.
     call_id = re.search(r"CALL (c\d+-[0-9a-f]+)", second).group(1)
     assert call_id  # the call is over by now; `step` in full is pinned on the hub (below)

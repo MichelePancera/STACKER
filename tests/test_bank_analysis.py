@@ -1,0 +1,515 @@
+"""
+agents/bank_analysis.py, the `analyze` skill's code (2026-11-30): choosing the questions, the check a few at a time
+with its progress lines, the whole set's view, the model's reading with its answers graded, the report, and the
+guided fix on copies. No engine and no model: the check and the engine are stand-ins.
+"""
+
+import json
+import re
+from types import SimpleNamespace
+
+import pytest
+
+from agents import bank_analysis as a
+from agents import mcp_server
+from agents.author_fields import FIELDS_FORMAT_EXAMPLE
+from agents.question_fields_bridge import apply_fields_to_xml
+
+XML = apply_fields_to_xml("", FIELDS_FORMAT_EXAMPLE, "Worked example")
+
+
+def _bank(root, questions):
+    """A native bank: {path: xml}."""
+    for relative, xml in questions.items():
+        leaf = relative.rsplit("/", 1)[-1]
+        folder = root / "questions" / relative
+        folder.mkdir(parents=True)
+        (folder / f"{leaf}.xml").write_text(xml, encoding="utf-8")
+    return str(root)
+
+
+def _engine(levels):
+    """check_with_engine as a stand-in: the question's level comes from a word in its file."""
+    def check(xml, client, bank_root, say=None):
+        for word, (passed, problems, warnings) in levels.items():
+            if word in xml:
+                break
+        else:
+            passed, problems, warnings = True, [], []
+        result = SimpleNamespace(passed=passed, messages=["Render failed: An Error occured"], connection_error="")
+        return SimpleNamespace(check_result=result, warnings=list(warnings),
+                               observation=SimpleNamespace(problems=list(problems)))
+    return check
+
+
+LEVELS = {
+    "BROKEN": (False, [], []),
+    "GRADING": (True, ["The model answers don't get full marks; variant 1: prt1 0 (prt1-1-F). Fix it."], []),
+    "LETTER": (True, ["ans1 accepts a letter in its cells and marks it (prt1 0 (prt1-1-F))"], []),
+    "CLUMSY": (True, [], ["Variant 1, question text: Let the engine write the term: {@a*x@} prints x"]),
+}
+
+
+@pytest.fixture
+def home(tmp_path):
+    return str(tmp_path / "runs")
+
+
+# --- choosing ------------------------------------------------------------------------------------------------
+
+def test_a_path_is_read_as_a_native_bank_a_gitsync_bank_or_loose_files(tmp_path):
+    (tmp_path / "n" / "questions").mkdir(parents=True)
+    (tmp_path / "g" / "top").mkdir(parents=True)
+    (tmp_path / "l").mkdir()
+    assert a.resolve_source(path=str(tmp_path / "n"))["layout"] == "native"
+    assert a.resolve_source(path=str(tmp_path / "g"))["layout"] == "gitsync"
+    assert a.resolve_source(path=str(tmp_path / "l"))["layout"] == "loose"
+    with pytest.raises(a.AnalyzeError):
+        a.resolve_source(path=str(tmp_path / "nowhere"))
+    with pytest.raises(a.AnalyzeError, match="Say which questions"):
+        a.resolve_source()
+
+
+def test_a_moodle_export_is_split_one_file_a_question_and_other_types_are_left_out(tmp_path):
+    export = tmp_path / "unit3.xml"
+    export.write_text('<quiz><question type="category"><category><text>$course$/U3</text></category></question>'
+                      '<question type="stack"><name><text>First one</text></name></question>'
+                      '<question type="multichoice"><name><text>MC</text></name></question>'
+                      '<question type="stack"><name><text>Second: one?</text></name></question></quiz>',
+                      encoding="utf-8")
+    found = a.loose_questions(str(export), str(tmp_path / "run"))
+    assert [q[0] for q in found] == ["unit3/001-First-one", "unit3/002-Second-one"]
+    assert "<name><text>Second: one?</text></name>" in open(found[1][1], encoding="utf-8").read()
+
+
+def test_a_community_bank_is_found_by_its_short_name(tmp_path, monkeypatch):
+    copy = tmp_path / "STACKER-bank-calculus-76e791db"
+    copy.mkdir()
+    monkeypatch.setattr("agents.community_banks.bank_dirs", lambda: [str(copy)])
+    monkeypatch.setattr("agents.question_banks.list_known_banks", lambda: [])
+    monkeypatch.setattr("agents.question_banks.resolve_bank", lambda name: (_ for _ in ()).throw(ValueError(name)))
+    found = a.resolve_source(bank="Calculus")
+    assert found["name"] == "calculus" and found["layout"] == "gitsync" and found["dir"] == str(copy)
+    with pytest.raises(a.AnalyzeError, match="Known: open bank, calculus"):
+        a.resolve_source(bank="topology")
+
+
+def test_only_takes_a_glob_or_the_start_of_a_path_in_either_case():
+    assert a._matches("Unit 3/Eigen/q1", ["unit 3"]) and a._matches("Unit 3/Eigen/q1", ["*eigen*"])
+    assert not a._matches("Unit 30/q", ["Unit 3"]), "a folder's name, not any path starting with the same letters"
+
+
+def test_start_keeps_the_chosen_questions_and_says_where_they_are(tmp_path, home):
+    bank = _bank(tmp_path / "b", {"U1/a": XML, "U1/b": XML, "U2/c": XML})
+    said = a.start(path=bank, only=["U1"], home=home)
+    run = re.search(r"Run `([^`]+)`", said).group(1)
+    assert "2 STACK questions" in said and "U1 (2)" in said
+    with pytest.raises(a.AnalyzeError, match="No STACK question"):
+        a.start(path=bank, only=["U9"], home=home)
+    assert "0 checked" in a.where_it_stands(run, home)
+
+
+# --- the check, a few at a time ---------------------------------------------------------------------------------
+
+def test_each_call_checks_a_few_and_names_each_new_kind_once(tmp_path, home, monkeypatch):
+    monkeypatch.setattr("agents.authoring_loop.check_with_engine", _engine(LEVELS))
+    bank = _bank(tmp_path / "b", {"a": XML + "<!--GRADING-->", "b": XML + "<!--GRADING-->", "c": XML + "<!--LETTER-->",
+                                  "d": XML + "<!--CLUMSY-->", "e": XML})
+    run = re.search(r"Run `([^`]+)`", a.start(path=bank, home=home)).group(1)
+    first = a.check_next(run, client=None, count=2, workers=1, home=home)
+    assert first.startswith("2/5 checked. Real problems: 2")
+    assert first.count("new: the model answer doesn't get full marks") == 1
+    assert "left" in first
+    rest = a.check_next(run, client=None, count=10, workers=1, home=home)
+    assert "the model answer doesn't get full marks" not in rest, "a kind already said isn't said again"
+    assert "house rule only 1" in rest and "warnings only 1" in rest and "Real problems: 2" in rest
+    assert rest.rstrip().endswith("then the model's reading if the person wants it.")
+    assert a.check_next(run, client=None, home=home).startswith("Done: all 5 checked.")
+
+
+def test_each_kind_shows_its_own_message_not_the_question_s_first(tmp_path, home, monkeypatch):
+    """The trial on the calculus bank (2026-11-30): a sign printed clumsily showed the untested route's message."""
+    both = (True, [], ["These routes give marks, but no test case reaches them: prt8",
+                       "Variant 1, question text: Let the engine write the term: {@a*x@} prints x"])
+    monkeypatch.setattr("agents.authoring_loop.check_with_engine", _engine({"BOTH": both}))
+    bank = _bank(tmp_path / "b", {"a": XML + "<!--BOTH-->"})
+    run = re.search(r"Run `([^`]+)`", a.start(path=bank, home=home)).group(1)
+    a.check_next(run, client=None, home=home)
+    shown = {f["kind"]: f["detail"] for f in a.findings(run, home, write=False)}
+    assert shown["a sign or coefficient printed clumsily"].startswith("Variant 1, question text")
+    assert shown["a route giving marks that no test reaches"].startswith("These routes")
+
+
+def test_kinds_are_read_from_the_engine_s_own_words():
+    assert a.kind_of("Input ans1: its syntax hint `[x1,y1]` is itself a correct answer (prt1 gives it full marks)") \
+        == "the syntax hint is itself a right answer"
+    assert a.kind_of("Seed 1: 1 test case(s) failed — ") == "its own test cases fail"
+    assert a.kind_of("something nobody has seen").startswith("other: ")
+    record = {"failed": ["Seed 1: 1 test case(s) failed — ", "  Test case 1, PRT 'prt1': got score 0"], "warnings": []}
+    assert a.kinds_of(record) == ["its own test cases fail"], "an indented detail line belongs to the line above"
+
+
+# --- the whole set ----------------------------------------------------------------------------------------------
+
+def test_the_whole_set_shows_twins_no_draw_no_solution_and_silent_trees(tmp_path, home):
+    plain = re.sub(r"<generalfeedback.*?</generalfeedback>", "<generalfeedback format=\"html\"><text></text>"
+                   "</generalfeedback>", XML, flags=re.S)
+    no_draw = re.sub(r"rand\w*\([^)]*\)", "3", XML)
+    bank = _bank(tmp_path / "b", {"a": XML, "b": XML.replace("2*a", "3*a"), "c": plain, "d": no_draw})
+    run = re.search(r"Run `([^`]+)`", a.start(path=bank, home=home)).group(1)
+    view = a.bank_view(run, home)
+    assert "near-duplicates" in view and "never randomised" in view and "`d`" in view
+    assert "no worked solution" in view and "`c`" in view
+    assert "answer boxes: algebraic" in view
+
+
+# --- the model's reading ----------------------------------------------------------------------------------------
+
+REPLY = """=== A0001
+QUALITY | 3 | marks a right form wrong
+PROBLEMS | the expanded form is refused
+TRY | ans1=b+2*a*x | right | the same, written out
+TRY | ans1=wrongish | wrong | forgot the chain rule
+TEACHING | "Correct" | name the mistake | feedback names the mistake
+UNDERSTANDING | no | ask what the slope means at x=0
+"""
+
+
+def test_a_reply_is_read_as_data_and_a_wrong_one_is_refused_with_why():
+    reading = a.read_reply(REPLY)
+    assert reading["quality"] == 3 and reading["problems"] == ["the expanded form is refused"]
+    assert reading["tries"][1] == {"answers": [("ans1", "wrongish")], "expected": "wrong", "why": "forgot the chain rule"}
+    assert reading["understanding"] == {"verdict": "no", "text": "ask what the slope means at x=0"}
+    with pytest.raises(ValueError, match="QUALITY"):
+        a.read_reply("PROBLEMS | none\nUNDERSTANDING | yes | x")
+    with pytest.raises(ValueError, match="UNDERSTANDING"):
+        a.read_reply("QUALITY | 5 | fine\nPROBLEMS | none")
+    with pytest.raises(ValueError, match="TRY"):
+        a.read_reply("QUALITY | 5 | ok\nTRY | ans1=x | maybe | ?\nUNDERSTANDING | yes | x")
+
+
+class _Engine:
+    """Grades by the value typed: the model answer and b+2*a*x get full marks unless `refuses_expanded`."""
+
+    def __init__(self, refuses_expanded=True, model_fails=False):
+        self.refuses_expanded = refuses_expanded
+        self.model_fails = model_fails
+
+    def test(self, xml):
+        results = {}
+        for seed in ("1", "2"):
+            outcomes = {}
+            for case in re.findall(r"<qtest>.*?</qtest>", xml, re.S):
+                number = re.search(r"<testcase>(\d+)</testcase>", case).group(1)
+                value = re.search(r"<value>(.*?)</value>", case, re.S).group(1)
+                value = re.sub(r"^CT:\{#(.*)#\}$", r"\1", value)  # what the student would have typed
+                right = ("ta1" in value and not self.model_fails) or ("b+2*a*x" in value and not self.refuses_expanded)
+                outcomes[number] = {
+                    "inputs": {"ans1": {"inputentered": value, "inputstatus": "Score", "errors": ""}},
+                    "outcomes": {"prt_ans1": {"score": 1.0 if right else 0.0, "penalty": 0,
+                                              "answernote": "prt_ans1-1-T" if right else "prt_ans1-1-F"}}}
+            results[seed] = {"outcomes": outcomes}
+        return {"results": results}, None
+
+
+def test_the_model_s_answers_are_graded_before_they_are_believed():
+    tries = a.read_reply(REPLY)["tries"]
+    graded = a.try_answers(XML, tries, _Engine())
+    assert graded[0]["finding"] == "a right answer is marked wrong"
+    assert "short of full marks on 2 of 2 variants" in graded[0]["outcome"]
+    assert a.try_answers(XML, tries, _Engine(refuses_expanded=False))[0]["finding"] == "", "a claim the engine refutes"
+
+
+def test_a_try_says_nothing_where_the_model_answers_fall_short_too():
+    graded = a.try_answers(XML, a.read_reply(REPLY)["tries"], _Engine(model_fails=True))
+    assert all(t["finding"] == "" and "the model answers themselves fall short" in t["outcome"] for t in graded)
+
+
+def test_no_feedback_is_read_along_the_route_on_the_nodes_that_look_at_the_box():
+    wrong = [{"answers": [("ans1", "wrongish")], "expected": "wrong", "why": "a slip"}]
+    assert a.try_answers(XML, wrong, _Engine())[0]["finding"] == "", "node 0's false branch says something"
+    silent = re.sub(r"<falsefeedback format=\"html\">\s*<text>.*?</text>", "<falsefeedback format=\"html\"><text></text>",
+                    XML, flags=re.S)
+    assert silent != XML
+    assert a.try_answers(silent, wrong, _Engine())[0]["finding"] == "a wrong answer gets no feedback"
+
+
+def _run_with_review(tmp_path, home, monkeypatch, engine_levels=None):
+    monkeypatch.setattr("agents.authoring_loop.check_with_engine", _engine(engine_levels or LEVELS))
+    bank = _bank(tmp_path / "b", {"U1/q": XML, "U1/r": XML + "<!--LETTER-->"})
+    run = re.search(r"Run `([^`]+)`", a.start(path=bank, home=home)).group(1)
+    a.check_next(run, client=None, home=home)
+    said = a.review_batches(run, size=1, home=home)
+    assert "2 questions in 2 batches" in said
+    folder = a._run_dir(run, home)
+    assert "UNDERSTANDING" in open(f"{folder}/review/instructions.md", encoding="utf-8").read()
+    (tmp_path / "runs" / run / "review" / "reply_01.md").write_text(REPLY, encoding="utf-8")
+    (tmp_path / "runs" / run / "review" / "reply_02.md").write_text("=== A0002\nQUALITY | 9 | ?", encoding="utf-8")
+    return run, bank
+
+
+def test_the_report_counts_only_real_problems_and_lists_the_rest_apart(tmp_path, home, monkeypatch):
+    run, _ = _run_with_review(tmp_path, home, monkeypatch)
+    applied = a.review_apply(run, _Engine(), by="Claude Sonnet", home=home)
+    assert "1 questions' answers graded" in applied and "1 replies to ask again" in applied
+    assert "checked: a right answer is marked wrong: 1" in applied
+    report = a.summary(run, home)
+    assert "**Real problems: 0 of 2**" in report and "house rule only 1" in report
+    assert "**Fix first (counted)**" not in report, "no question here fails a check or has a grading problem"
+    tried = report.split("**Found by trying the reviewer's answers")[1].split("\n\n")[0]
+    assert "a right answer is marked wrong: 1" in tried, "graded on STACK, but the reviewer's 'right' is its claim"
+    assert "ans1 typed as b+2*a*x" in tried and "(the reviewer: right, the same, written out)" in tried
+    assert "teaching: feedback names the mistake" in report.split("**Teaching (not counted)**")[1]
+    assert "Checks understanding" in report and "no 1" in report
+
+
+# --- the guided fix ---------------------------------------------------------------------------------------------
+
+def test_a_fix_is_made_on_a_copy_rechecked_decided_and_written_only_when_asked(tmp_path, home, monkeypatch):
+    run, bank = _run_with_review(tmp_path, home, monkeypatch)
+    a.review_apply(run, _Engine(), home=home)
+    a.summary(run, home)
+    original = open(f"{bank}/questions/U1/r/r.xml", encoding="utf-8").read()
+    copy = a.working_copy(run, "U1/r", home=home)
+    with open(copy, "w", encoding="utf-8") as f:
+        f.write(original.replace("<!--LETTER-->", ""))
+    said = a.recheck(run, "U1/r", None, home)
+    assert "was our house rules only" in said and "now clean" in said and "gone: a matrix cell takes a letter" in said
+    letter = next(f for f in a.findings(run, home, write=False) if "letter" in f["kind"])
+    assert "fixed for 1" in a.decide(run, letter["id"], "U1/r", "fixed", home=home)
+    with pytest.raises(a.AnalyzeError):
+        a.decide(run, letter["id"], "U1/r", "maybe", home=home)
+    assert open(f"{bank}/questions/U1/r/r.xml", encoding="utf-8").read() == original, "nothing written before finish"
+    assert "now clean" in a.finish(run, "list", home=home)
+    written = a.finish(run, "copy", home=home)
+    assert "NOT committed" in written
+    assert "<!--LETTER-->" not in open(f"{bank}/questions/U1/r/r.xml", encoding="utf-8").read()
+
+
+def test_a_copy_worse_than_the_original_is_said_and_held_back(tmp_path, home, monkeypatch):
+    run, bank = _run_with_review(tmp_path, home, monkeypatch)
+    copy = a.working_copy(run, "U1/q", home=home)
+    with open(copy, "a", encoding="utf-8") as f:
+        f.write("<!--BROKEN-->")
+    assert "WORSE than the original" in a.recheck(run, "U1/q", None, home)
+    assert "Held back" in a.finish(run, "copy", home=home)
+    assert "BROKEN" not in open(f"{bank}/questions/U1/q/q.xml", encoding="utf-8").read()
+    a.working_copy(run, "U1/q", reset=True, home=home)
+    assert "BROKEN" not in open(copy, encoding="utf-8").read(), "reset undoes every change"
+
+
+def test_not_for_this_course_is_remembered_for_the_bank(tmp_path, home, monkeypatch):
+    run, bank = _run_with_review(tmp_path, home, monkeypatch)
+    a.review_apply(run, _Engine(), home=home)
+    a.summary(run, home)
+    teaching = next(f for f in a.findings(run, home, write=False) if f["kind"].startswith("teaching: "))
+    a.decide(run, teaching["id"], "*", "not_for_this_course", home=home)
+    again = re.search(r"Run `([^`]+)`", a.start(path=bank, home=home)).group(1)
+    a.check_next(again, client=None, home=home)
+    a.review_batches(again, size=5, home=home)
+    (tmp_path / "runs" / again / "review" / "reply_01.md").write_text(REPLY, encoding="utf-8")
+    a.review_apply(again, _Engine(), home=home)
+    assert "teaching: feedback names the mistake" not in a.summary(again, home)
+
+
+# --- the MCP tool -----------------------------------------------------------------------------------------------
+
+def test_the_tool_is_listed_and_says_its_refusals_in_words(home, monkeypatch):
+    monkeypatch.setenv(a.HOME_ENV, home)
+    assert "analyze" in {t["name"] for t in mcp_server.TOOLS}
+    content, failed = mcp_server.call_tool("analyze", {"action": "summary", "run": "nope"}, lambda: None)
+    assert failed and "no analysis called 'nope'" in content[0]["text"]
+    content, failed = mcp_server.call_tool("analyze", {"action": "dance"}, lambda: None)
+    assert failed and "action is one of" in content[0]["text"]
+    assert mcp_server.call_tool("analyze", {"action": "runs"}, lambda: None)[0][0]["text"] == "No analysis yet."
+
+
+def test_a_configured_bank_is_read_from_its_main_branch_and_fixes_go_out_as_a_file(tmp_path, home, monkeypatch):
+    """The app reads a bank's origin/main (agents/question_bank.py), so analyze reads the same, and writing over the
+    clone's working tree would reach nothing: `copy` is refused there, `export` gives one file."""
+    monkeypatch.setattr("agents.authoring_loop.check_with_engine", _engine(LEVELS))
+    monkeypatch.setattr("agents.question_banks.resolve_bank",
+                        lambda name: SimpleNamespace(name="Algebra", path=str(tmp_path / "clone"), layout="native"))
+    monkeypatch.setattr("agents.question_bank.list_question_files", lambda *a, **k: [])
+    monkeypatch.setattr("agents.question_bank.read_all_question_files", lambda root, layout="native": {
+        "U1/q/q.xml": XML + "<!--LETTER-->", "U1/mc/mc.xml": '<quiz><question type="multichoice"></question></quiz>'})
+    said = a.start(bank="Algebra", home=home)
+    run = re.search(r"Run `([^`]+)`", said).group(1)
+    assert "1 STACK questions from Algebra" in said
+    a.check_next(run, client=None, home=home)
+    copy = a.working_copy(run, "U1/q", home=home)
+    with open(copy, encoding="utf-8") as f:
+        fixed = f.read().replace("<!--LETTER-->", "")
+    with open(copy, "w", encoding="utf-8") as f:
+        f.write(fixed)
+    a.recheck(run, "U1/q", None, home)
+    with pytest.raises(a.AnalyzeError, match="only a branch and a pull request"):
+        a.finish(run, "copy", home=home)
+    with open(copy, "a", encoding="utf-8") as f:
+        f.write(" ")
+    assert "changed since its recheck" in a.finish(run, "list", home=home)
+    assert "Held back" in a.finish(run, "export", home=home), "a copy changed after its recheck isn't sent"
+    a.recheck(run, "U1/q", None, home)
+    exported = a.finish(run, "export", home=home)
+    assert "1 fixed questions, import-safe, in one file" in exported
+    target = exported.rsplit(": ", 1)[1].strip()
+    assert '<question type="stack">' in open(target, encoding="utf-8").read()
+
+
+def test_the_answers_are_graded_a_few_replies_a_call(tmp_path, home, monkeypatch):
+    run, _ = _run_with_review(tmp_path, home, monkeypatch)
+    (tmp_path / "runs" / run / "review" / "reply_02.md").write_text(REPLY.replace("A0001", "A0002"), encoding="utf-8")
+    assert "1 replies left" in a.review_apply(run, _Engine(), count=1, home=home)
+    assert "; done." in a.review_apply(run, _Engine(), count=1, home=home)
+
+
+# --- descriptions, written by the same reading (Michele, 2026-11-30) ---------------------------------------------
+
+DESCRIPTION = """GOAL: Differentiate a quadratic.
+DESCRIPTION: The student differentiates `fx` and types it in `ans1`.
+STRUCTURE: One part.
+RANDOMIZATION: `a` and `b` are drawn.
+ANSWER TESTS: `prt_ans1` compares `ans1` with `ta1`.
+FEEDBACK: A hint on the power rule; a worked solution.
+IMPLEMENTATION NOTES: Nothing notable beyond the above.
+KEYWORDS: derivative, power rule, calculus
+"""
+
+
+def test_a_description_is_its_eight_sections_in_order_with_only_the_question_s_names():
+    from agents.question_description import description_in
+    stop = r"^(QUALITY|PROBLEMS)\s*\|"
+    text = description_in(DESCRIPTION + "QUALITY | 5 | ok\n", XML, stop)
+    assert text.startswith("GOAL:") and text.endswith("calculus") and "QUALITY" not in text
+    with pytest.raises(ValueError, match="missing: KEYWORDS"):
+        description_in(DESCRIPTION.split("KEYWORDS")[0], XML, stop)
+    with pytest.raises(ValueError, match="aren't in the question: ans9"):
+        description_in(DESCRIPTION.replace("`ans1` with", "`ans9` with"), XML, stop)
+
+
+def test_described_questions_are_counted_and_only_the_missing_ones_are_asked_for(tmp_path, home, monkeypatch):
+    monkeypatch.setattr("agents.authoring_loop.check_with_engine", _engine(LEVELS))
+    bank = _bank(tmp_path / "b", {"U1/q": XML, "U1/r": XML})
+    (tmp_path / "b" / "questions" / "U1" / "r" / "r_description.md").write_text("GOAL: old.", encoding="utf-8")
+    said = a.start(path=bank, home=home)
+    assert "1 have a description file, 1 don't" in said
+    run = re.search(r"Run `([^`]+)`", said).group(1)
+    assert "1 to describe" in a.review_batches(run, size=5, describe="missing", home=home)
+    review = tmp_path / "runs" / run / "review"
+    batch = (review / "batch_01.md").read_text(encoding="utf-8")
+    assert batch.index("DESCRIBE: yes") < batch.index("(U1/q)") and batch.count("DESCRIBE: yes") == 1
+    assert "IMPLEMENTATION NOTES:" in (review / "instructions.md").read_text(encoding="utf-8")
+    with pytest.raises(a.AnalyzeError):
+        a.review_batches(run, describe="some", home=home)
+
+
+def test_the_description_is_written_in_the_run_then_beside_its_question_only_on_copy(tmp_path, home, monkeypatch):
+    monkeypatch.setattr("agents.authoring_loop.check_with_engine", _engine(LEVELS))
+    bank = _bank(tmp_path / "b", {"U1/q": XML, "U1/r": XML})
+    (tmp_path / "b" / "questions" / "U1" / "r" / "r_description.md").write_text("GOAL: old.", encoding="utf-8")
+    run = re.search(r"Run `([^`]+)`", a.start(path=bank, home=home)).group(1)
+    a.check_next(run, client=None, home=home)
+    a.review_batches(run, size=5, describe="missing", home=home)
+    review = tmp_path / "runs" / run / "review"
+    keys = json.loads((review / "keys.json").read_text(encoding="utf-8"))
+    q_key = next(k for k, v in keys.items() if v == "U1/q")
+    r_key = next(k for k, v in keys.items() if v == "U1/r")
+    bare = REPLY.replace("=== A0001\n", "")
+    (review / "reply_01.md").write_text(f"=== {q_key}\n{bare}\n=== {r_key}\n{bare}", encoding="utf-8")
+    refused = a.review_apply(run, _Engine(), by="Claude Sonnet", home=home)
+    assert "1 replies to ask again" in refused and "its description" in (review / "retry.md").read_text(encoding="utf-8")
+    (review / "reply_01.md").write_text(f"=== {q_key}\n{DESCRIPTION}{bare}", encoding="utf-8")
+    assert "descriptions written: 1" in a.review_apply(run, _Engine(), by="Claude Sonnet", home=home)
+    written = tmp_path / "runs" / run / "descriptions" / "questions" / "U1" / "q" / "q_description.md"
+    assert written.read_text(encoding="utf-8").startswith("GOAL: Differentiate")
+    assert "Descriptions written: 1" in a.summary(run, home)
+    beside = tmp_path / "b" / "questions" / "U1" / "q" / "q_description.md"
+    assert not beside.exists(), "nothing reaches the bank before finish"
+    assert "Descriptions written beside their questions, NOT committed: 1" in a.finish(run, "copy", home=home)
+    assert beside.read_text(encoding="utf-8").startswith("GOAL: Differentiate")
+    assert (tmp_path / "b" / "questions" / "U1" / "r" / "r_description.md").read_text(encoding="utf-8") == "GOAL: old."
+
+
+# --- the command: this repo's door with no plugin -----------------------------------------------------------------
+
+def test_the_command_takes_the_tool_s_arguments_as_options(home, monkeypatch, capsys):
+    monkeypatch.setenv(a.HOME_ENV, home)
+    assert a.main(["runs"]) == 0 and "No analysis yet." in capsys.readouterr().out
+    assert a.main(["summary", "--run", "nope"]) == 1 and "no analysis called 'nope'" in capsys.readouterr().out
+
+
+def test_this_repo_s_skill_is_the_same_skill_as_the_plugin_s():
+    import os
+    def description(path):
+        with open(os.path.join(a.PROJECT_ROOT, path), encoding="utf-8") as f:
+            return re.search(r"^description: (.+)$", f.read(), re.M).group(1)
+    door = os.path.join(".claude", "skills", "analyze", "SKILL.md")
+    assert description(door) == description(os.path.join("definitions", "skills", "analyze", "SKILL.md"))
+    with open(os.path.join(a.PROJECT_ROOT, door), encoding="utf-8") as f:
+        assert "definitions/skills/analyze/SKILL.md" in f.read()
+
+
+# --- speed (2026-12-01): the same findings, faster ------------------------------------------------------------------
+
+def test_stack_s_own_check_runs_the_question_s_own_tests_not_the_answers_just_tried(tmp_path, monkeypatch):
+    own = XML.replace("</question>", "<qtest><testcase>1</testcase><expected><name>prt1</name></expected></qtest>"
+                                     "<qtest><testcase>2</testcase></qtest></question>")
+    observed = a._QTEST_BLOCK.sub("", own).replace("</question>", "<qtest><testcase>9301</testcase><expected/></qtest>"
+                                                                   "</question>")
+    seen = []
+    proxy = a._OwnTestsOnly(SimpleNamespace(check_question=seen.append, base_url="u"), own)
+    proxy.check_question(observed)
+    assert "<testcase>1</testcase>" in seen[0] and "9301" not in seen[0]
+    assert "<testcase>2</testcase>" not in seen[0], "a test with no expectation can't run in STACK"
+    assert proxy.base_url == "u", "every other call goes to the real client"
+    path = tmp_path / "q.xml"
+    path.write_text(own, encoding="utf-8")
+    used = []
+    monkeypatch.setattr("agents.authoring_loop.check_with_engine",
+                        lambda xml, client, root, say=None: used.append(client) or _engine({})(xml, client, root))
+    a.check_sorted("q", str(path), "", SimpleNamespace(check_question=None))
+    assert isinstance(used[0], a._OwnTestsOnly)
+    a.check_one("q", str(path), "", "client")
+    assert used[1] == "client", "tools/check_open_bank.py keeps the build's check exactly"
+
+
+def test_fewer_variants_keeps_the_first_seeds_or_draws_some_for_a_randomised_question():
+    seeded = XML.replace("</question>", "".join(f"<deployedseed>{n}</deployedseed>" for n in (7, 8, 9)) + "</question>")
+    assert re.findall(r"<deployedseed>(\d+)", a.cap_seeds(seeded, 2)) == ["7", "8"]
+    assert re.findall(r"<deployedseed>(\d+)", a.cap_seeds(XML, 3)) == ["1", "2", "3"], "XML draws with rand"
+    fixed = re.sub(r"<questionvariables>.*?</questionvariables>", "<questionvariables><text>a:2;</text>"
+                   "</questionvariables>", XML, flags=re.S)
+    assert a.cap_seeds(fixed, 3) == fixed
+
+
+def test_many_at_once_only_on_this_computer_s_stack_api():
+    assert 2 <= a.default_workers("http://localhost:3080") <= 16
+    assert a.default_workers("https://stack.example.ac.uk/api") == 2, "never flood a shared server"
+
+
+def test_the_check_runs_in_the_background_and_each_call_says_what_is_new(tmp_path, home, monkeypatch):
+    monkeypatch.setattr("agents.authoring_loop.check_with_engine", _engine(LEVELS))
+    bank = _bank(tmp_path / "b", {"a": XML + "<!--GRADING-->", "b": XML + "<!--LETTER-->", "c": XML})
+    run = re.search(r"Run `([^`]+)`", a.start(path=bank, max_seeds=4, home=home)).group(1)
+    started = []
+
+    def spawn(run_name, home_dir, workers):   # the worker, here in this process
+        started.append(workers)
+        a.work(run_name, None, workers, home_dir)
+        return 0
+    said = a.check(run, wait=0, workers=3, home=home, spawn=spawn)
+    assert started == [3]
+    assert said.startswith("3/3 checked. Real problems: 1") and "new: the model answer doesn't get full marks" in said
+    assert said.rstrip().endswith("then the model's reading if the person wants it.")
+    again = a.check(run, wait=0, home=home, spawn=spawn)
+    assert started == [3], "nothing left: no worker started" and "new:" not in again
+    assert json.loads(open(f"{home}/{run}/run.json", encoding="utf-8").read())["max_seeds"] == 4
+    assert a.stop(run, home) == "No check is running for this run."
+
+
+def test_with_no_size_the_reading_is_split_so_up_to_ten_subagents_read_at_once(tmp_path, home):
+    bank = _bank(tmp_path / "b", {f"q{n:02d}": XML for n in range(25)})
+    run = re.search(r"Run `([^`]+)`", a.start(path=bank, home=home)).group(1)
+    assert "25 questions in 9 batches of up to 3" in a.review_batches(run, home=home)
+    small = re.search(r"Run `([^`]+)`", a.start(path=bank, limit=8, home=home)).group(1)
+    assert "8 questions in 8 batches of up to 1" in a.review_batches(small, home=home)

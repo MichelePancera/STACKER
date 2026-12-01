@@ -113,8 +113,15 @@ def _remote_branches(bank: str) -> list:
     return [line.split("refs/heads/")[-1] for line in _git(bank, "ls-remote", "--heads", "origin").splitlines()]
 
 
-def test_main_add_to_bank_needs_the_mark_confirmed_then_merges_it(sitting_bank, tmp_path):
+def test_main_add_to_bank_needs_the_mark_confirmed_then_merges_it(sitting_bank, tmp_path, monkeypatch):
     bank, github = sitting_bank
+    # Each push of the draft's branch, by its newest commit: the approval's own commits (decision,
+    # description, review mark) never go up alone; the merge's one push sends them (Michele's Add to
+    # bank of 2026-11-29: 41 s, most of it round trips to GitHub).
+    from agents import question_bank
+    pushed_tips, real_push = [], question_bank._push_branch
+    monkeypatch.setattr(question_bank, "_push_branch", lambda branch, cwd: (
+        pushed_tips.append(_git(cwd, "log", "-1", "--format=%s", branch).strip()), real_push(branch, cwd))[-1])
     sitting = _Sitting(tmp_path)
     sitting.plan_and_build(DESCRIPTION)
 
@@ -140,7 +147,12 @@ def test_main_add_to_bank_needs_the_mark_confirmed_then_merges_it(sitting_bank, 
     # The confirmed mark was adopted: test 4 now expects the full marks it gets.
     test_4 = merged[merged.index("<testcase>4</testcase>"):]
     assert "<expectedscore>1.0000000</expectedscore>" in test_4[:test_4.index("</qtest>")]
-    assert "Planner: final description written" in _git(bank, "log", "origin/main", "--format=%s")
+    on_main = _git(bank, "log", "origin/main", "--format=%s")
+    approval = ["Planner: review decision reached", "Planner: final description written", "Reviewed: "]
+    assert all(subject in on_main for subject in approval)
+    assert not [tip for tip in pushed_tips if tip.startswith(tuple(approval))], pushed_tips
+    assert on_main.startswith("Merge pull request #"), "merged here, GitHub's own message"
+    github.notice_pushed_merges(bank)  # GitHub marks a pushed merge's PR merged on its own
     assert all(pr["state"] == "MERGED" for pr in github.prs.values())
     (ended,) = sitting.records("question_session_ended")
     assert ended["stopped_reason"] == "approved"
@@ -167,6 +179,36 @@ def test_main_add_to_bank_needs_the_mark_confirmed_then_merges_it(sitting_bank, 
         ("pipeline", "qtest_expectations_adopted"), ("planner", "final_description"),
         ("pipeline", "pr_merged"), ("pipeline", "question_session_ended"),
     ]
+
+
+def test_a_sitting_started_with_a_first_message_makes_one_planner_call_not_two(sitting_bank, tmp_path, monkeypatch):
+    # Michele's chat of 2026-11-30: started by the Guide's hand-over, the Planner opened on the file name alone
+    # ("The path suggests a question about..."), then the hand-over arrived and it answered again. Now the
+    # opening rides on the first message: one call, which reads both, after the hand-over's line.
+    from agents import planning_session
+    from webapp.server.conversations import GUIDE_HAND_OVER_NEW
+    from webapp.server.run_host import HANDED_BY_THE_GUIDE, HANDED_OVER_LINE, InProcessRunHost
+    told, real_turn = [], planning_session.plan_turn
+    monkeypatch.setattr(planning_session, "plan_turn",
+                        lambda backend, history, message, **kw: (told.append(message), real_turn(backend, history, message, **kw))[-1])
+    host = InProcessRunHost(new_session=lambda: new_session(log_path=str(tmp_path / "sitting.jsonl")))
+    sitting_id = host.create("account", "workspace", pipeline=standin_new_question_pipeline(BANK_NAME, SAVE_PATH))
+    host.start(sitting_id, first_reply=GUIDE_HAND_OVER_NEW.format(request=DESCRIPTION), first_sender=HANDED_BY_THE_GUIDE)
+    run = host.sitting(sitting_id).run
+
+    deadline = time.time() + 240
+    while not (run.awaiting and [r for r in run.records() if r["agent"] == "planner" and r["event"] == "message"]):
+        assert not run.finished, run.traceback
+        assert time.time() < deadline, "the Planner never answered"
+        time.sleep(0.02)
+
+    (call,) = told
+    assert "reserved at this path" in call and DESCRIPTION in call  # the opening and the person's words, together
+    said = [(r["event"], r["message"]) for r in run.records()
+            if r["event"] == "handed_over" or (r["agent"] == "planner" and r["event"] == "message")]
+    assert said == [("handed_over", HANDED_OVER_LINE), ("message", PLANNER_DRAFT_REPLY)]
+    assert not run.first_message_coming.is_set()  # sent: none on its way any more
+    run.stop()
 
 
 def test_keep_as_draft_leaves_the_branch_and_its_pull_request(sitting_bank, tmp_path):

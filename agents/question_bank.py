@@ -2747,6 +2747,29 @@ def commit_progress(session: EditingSession, relative_path: str, content: str, m
         session.pr_url = pr_url.strip().splitlines()[-1]
 
 
+def _branch_metadata(session: EditingSession, root: str, relative_path: str) -> str:
+    """The question's log file as the session's branch holds it ("" when it has none)."""
+    root_folder = _layout_for(session.layout).root_folder
+    md_relative = _validate_relative_path(_logs_path_for(relative_path), layout=session.layout)
+    try:
+        return _read_blob_at_rev(session.branch_name, f"{root_folder}/{md_relative}", root)
+    except RuntimeError:
+        return ""
+
+
+def _pr_body(session: EditingSession, root: str, body: str, relative_path: Optional[str]) -> str:
+    """
+    The PR's whole text: `body`, the issue-closing line from the question's
+    log, and the draft's mark that this computer's assistant is writing it
+    (agents/draft_mark.py): `gh pr edit --body` overwrites the whole text,
+    so the mark this process holds goes back in.
+    """
+    full_body = _pr_body_with_closing_line(body, _branch_metadata(session, root, relative_path)) if relative_path else body
+    from agents import draft_mark
+    kept = draft_mark.kept_line(root, session.branch_name)
+    return draft_mark.with_line(full_body, kept) if kept else full_body
+
+
 def _pr_body_with_closing_line(body: str, metadata: str) -> str:
     """
     Append "Closes #N."/"Part of #N." to `body`, derived from whatever
@@ -2797,21 +2820,9 @@ def push_and_open_pr(
     `relative_path` is needed only for this metadata read.
     """
     root = bank_root or session.bank_root
-    root_folder = _layout_for(session.layout).root_folder
     _push_branch(session.branch_name, root)
 
-    md_relative = _validate_relative_path(_logs_path_for(relative_path), layout=session.layout)
-    try:
-        metadata = _read_blob_at_rev(session.branch_name, f"{root_folder}/{md_relative}", root)
-    except RuntimeError:
-        metadata = ""
-    full_body = _pr_body_with_closing_line(body, metadata)
-    # The draft's mark that this computer's assistant is writing it (agents/draft_mark.py): `gh pr edit
-    # --body` overwrites the whole text, so the mark this process holds goes back in.
-    from agents import draft_mark
-    kept = draft_mark.kept_line(root, session.branch_name)
-    if kept:
-        full_body = draft_mark.with_line(full_body, kept)
+    full_body = _pr_body(session, root, body, relative_path)
 
     if session.pr_url is None:
         pr_url = _run(
@@ -2842,8 +2853,20 @@ _MERGE_MAX_ATTEMPTS = 3
 _MERGE_RETRY_DELAY_SECONDS = 3
 
 
-def merge_pr(session: EditingSession, bank_root: Optional[str] = None) -> None:
+def merge_pr(session: EditingSession, bank_root: Optional[str] = None, title: Optional[str] = None,
+             body: Optional[str] = None, relative_path: Optional[str] = None) -> list:
     """
+    MERGED HERE, IN ONE PUSH (since 2026-11-30; Michele's Add to bank took
+    41 s, most of it round trips to GitHub): the branch is merged into main
+    on this copy's git objects, touching no working folder
+    (_merge_by_push), and one atomic push moves main and deletes the branch
+    on origin. GitHub marks the PR merged by itself, and the merge commit
+    carries the issue-closing line (checked live on test-stack-questions,
+    PR #232 and issue #231). The commits made just before with `push=False`
+    go up in that same push. A protected main refuses it: then GitHub's own
+    merge, as below. `title`/`body` (with `relative_path`, for the closing
+    line): the PR's text, set alongside the merge, never stopping it.
+
     Merge the session's PR into main and delete its branch, both locally and
     on origin. Called exactly once, only when the outer loop
     (agents/planned_authoring.py) returns a genuine, just-given "approved"
@@ -2893,9 +2916,107 @@ def merge_pr(session: EditingSession, bank_root: Optional[str] = None) -> None:
     caller says so in the session's log.
     """
     root = bank_root or session.bank_root
-    with _bank_writes_take_turns(root):
-        _merge_open_pr(session.branch_name, root)
-        return _tidy_up_after_merge(root, session.branch_name, session.worktree_path)
+    left = []
+    text_update = _update_pr_text_alongside(session, root, title, body, relative_path, left)
+    try:
+        with _bank_writes_take_turns(root):
+            merged = _merge_by_push(session.branch_name, root, _merge_message(session, root, relative_path))
+            if merged:
+                left += _tidy_up_after_merge(root, session.branch_name, session.worktree_path, on_origin=False)
+        if not merged:
+            # Main is protected: GitHub's own merge, as before 2026-11-30.
+            push_if_ahead(session)
+            with _bank_writes_take_turns(root):
+                _merge_open_pr(session.branch_name, root)
+                left += _tidy_up_after_merge(root, session.branch_name, session.worktree_path)
+            _run(["git", "fetch", "origin", "--prune"], cwd=root)  # GitHub made the merge: see it here
+    finally:
+        if text_update is not None:
+            text_update.join()
+    return left
+
+
+class MergeConflict(RuntimeError):
+    """The draft and the bank's current version changed the same lines: nothing was merged or sent."""
+
+
+# A push to main refused because main is protected (GitHub's GH006, or a hook that says so).
+_PROTECTED_REFUSALS = ("protected branch", "GH006")
+_MERGE_PUSH_ATTEMPTS = 3
+
+
+def _merge_by_push(branch_name: str, root: str, message: str) -> bool:
+    """
+    Merge `branch_name` into origin's main on git's objects alone
+    (`merge-tree --write-tree`, then `commit-tree` with both parents), and
+    push it with the branch's deletion, atomically: both or neither. True
+    when merged; False when main is protected (the caller then asks GitHub).
+
+    Main moved since this copy last saw it (a colleague's merge): the push
+    is refused, main is fetched, and the merge made again. The same lines
+    changed on both: MergeConflict, nothing sent. The caller holds the
+    bank's write lock.
+    """
+    delete_branch = _has_ref(f"refs/remotes/origin/{branch_name}", root)
+    for attempt in range(1, _MERGE_PUSH_ATTEMPTS + 1):
+        try:
+            tree = _run(["git", "merge-tree", "--write-tree", "origin/main", branch_name], cwd=root).splitlines()[0]
+        except RuntimeError as exc:
+            raise MergeConflict("The draft and the bank's current version changed the same lines, so it can't be "
+                                f"merged as it is. Nothing was sent. ({_first_line(exc)})") from exc
+        merge = _run(["git", "commit-tree", tree, "-p", "origin/main", "-p", branch_name, "-m", message], cwd=root)
+        refs = [f"{merge}:refs/heads/main"] + ([f":refs/heads/{branch_name}"] if delete_branch else [])
+        try:
+            _run(["git", "push", "--atomic", "origin", *refs], cwd=root)
+            return True
+        except RuntimeError as exc:
+            text = str(exc)
+            if any(refusal in text for refusal in _PROTECTED_REFUSALS):
+                return False
+            if "remote ref does not exist" in text and delete_branch:
+                delete_branch = False  # gone from origin already: the merge alone
+                continue
+            if "[rejected]" not in text or attempt == _MERGE_PUSH_ATTEMPTS:
+                raise
+            _run(["git", "fetch", "origin", "main"], cwd=root)
+    return False  # not reached: the last attempt returns or raises
+
+
+def _has_ref(ref: str, root: str) -> bool:
+    return _git_succeeds(["show-ref", "--verify", "--quiet", ref], root)
+
+
+def _merge_message(session: EditingSession, root: str, relative_path: Optional[str]) -> str:
+    """GitHub's own merge message, with the issue-closing line (push_and_open_pr's) when the question's log has one."""
+    number = (session.pr_url or "").rstrip("/").rsplit("/", 1)[-1]
+    head = f"Merge pull request #{number} from {session.branch_name}" if number.isdigit() else f"Merge {session.branch_name}"
+    closing = _pr_body_with_closing_line("", _branch_metadata(session, root, relative_path)) if relative_path else ""
+    return f"{head}\n\n{closing}" if closing else head
+
+
+def _update_pr_text_alongside(session, root, title, body, relative_path, left: list):
+    """
+    The PR's title and text set by a thread running alongside the merge (two
+    round trips to GitHub at once, not one after the other), or None with
+    nothing to set. Its failure is only something left, in words.
+    """
+    if title is None and body is None:
+        return None
+    args = ["gh", "pr", "edit", session.branch_name]
+    if title is not None:
+        args += ["--title", title]
+    if body is not None:
+        args += ["--body", _pr_body(session, root, body, relative_path)]
+
+    def update():
+        try:
+            _run(args, cwd=root)
+        except RuntimeError as exc:
+            left.append(f"its pull request's text ({_first_line(exc)})")
+
+    thread = threading.Thread(target=update, name="pr-text", daemon=True)
+    thread.start()
+    return thread
 
 
 def _merge_open_pr(branch_name: str, root: str) -> None:
@@ -2915,7 +3036,7 @@ _TIDY_UP_ATTEMPTS = 3
 _TIDY_UP_DELAY_SECONDS = 1.0
 
 
-def _tidy_up_after_merge(root: str, branch_name: str, worktree_path: Optional[str]) -> list:
+def _tidy_up_after_merge(root: str, branch_name: str, worktree_path: Optional[str], on_origin: bool = True) -> list:
     """
     After a merge: the draft's folder, its branch on origin and its local
     branch removed. Never raises; returns what was left, in words. The
@@ -2937,7 +3058,8 @@ def _tidy_up_after_merge(root: str, branch_name: str, worktree_path: Optional[st
                 else:
                     time.sleep(_TIDY_UP_DELAY_SECONDS)
     try:
-        _run(["git", "push", "origin", "--delete", branch_name], cwd=root)
+        if on_origin:  # False: the merge's own push deleted it
+            _run(["git", "push", "origin", "--delete", branch_name], cwd=root)
     except RuntimeError as e:
         if "remote ref does not exist" not in str(e):
             left.append(f"its branch on GitHub ({_first_line(e)})")

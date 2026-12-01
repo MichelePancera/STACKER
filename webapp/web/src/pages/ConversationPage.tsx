@@ -219,7 +219,9 @@ export function ConversationPage() {
 
   return (
     <div className="page">
-      <div className="qpage">
+      {/* qpage--conv: the chat column takes the width its handle sets (--chat-w). The plain qpage held
+          it at --panel-w, so dragging the handle here changed nothing (Michele, 2026-11-29). */}
+      <div className={inChat ? "qpage qpage--conv" : "qpage"}>
         <div className="qmain">
           <div className="qhead-bar">
             <BackLink to={hrefFor("questions", { bank })} label="Questions" />

@@ -346,7 +346,7 @@ def editing_session_from_record(record: dict) -> Optional[EditingSession]:
 
 
 def commit_human_edit(session: EditingSession, relative_path: str, new_xml: str, change_summary: str,
-                      log: bool = True) -> None:
+                      log: bool = True, push: bool = True) -> None:
     """
     Commit `new_xml` on the session's branch as a human edit: the XML and
     one metadata entry (agent="user", carrying `change_summary`) in a
@@ -363,11 +363,14 @@ def commit_human_edit(session: EditingSession, relative_path: str, new_xml: str,
     (a session rebuilt from a log record written before the PR existed):
     commit_progress() would otherwise try to open one, and on a branch that
     already has an open PR that is a second PR and a failed `gh pr create`.
+
+    `push=False`: committed only when the branch has its PR, for Add to
+    bank's one push before the merge (commit_progress's `push`).
     """
     if session.pr_url is None:
         session.pr_url = open_pr_url_for_branch(session.branch_name, bank_root=session.bank_root)
     if not log:
-        commit_progress(session, relative_path, new_xml, f"{HUMAN_EDIT_COMMIT_PREFIX} {relative_path}")
+        commit_progress(session, relative_path, new_xml, f"{HUMAN_EDIT_COMMIT_PREFIX} {relative_path}", push=push)
         return
     _, metadata, _ = read_session_files(session, relative_path)
     metadata = append_entry(metadata, MetadataEntry(
@@ -376,7 +379,7 @@ def commit_human_edit(session: EditingSession, relative_path: str, new_xml: str,
     ))
     commit_progress(
         session, relative_path, new_xml, f"{HUMAN_EDIT_COMMIT_PREFIX} {relative_path}",
-        metadata_content=metadata,
+        metadata_content=metadata, push=push,
     )
 
 

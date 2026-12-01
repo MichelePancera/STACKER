@@ -995,7 +995,10 @@ class StandinGitHub:
                                             "body": _flag(args, "--body"), "url": url, "state": "OPEN",
                                             "author": {"login": self.ME}, "assignees": [],
                                             "createdAt": now, "updatedAt": now}
+                self._branch_commit(origin, head, real)
                 return url
+            if what[:1] == ["pr"]:
+                self._notice_pushed_merges(origin, real)
             fields = [f for f in _flag(args, "--json").split(",") if f]
             if what[:1] == ["issue"] and len(args) > 1:
                 return self._answer_issue(args, origin, fields)
@@ -1009,7 +1012,7 @@ class StandinGitHub:
                     raise RuntimeError(f'no pull requests found for branch "{branch}"')
                 if what == ["pr", "view"]:
                     return json.dumps({f: pr.get(f) for f in fields})
-                if pr["state"] != "OPEN":
+                if pr["state"] != "OPEN" and what != ["pr", "edit"]:  # GitHub edits a merged PR's text too
                     raise RuntimeError(f"Pull request #{pr['number']} is not open.")
                 if what == ["pr", "edit"]:
                     # A build round's push retitles the PR the empty stub opened (agents/question_bank.py);
@@ -1025,6 +1028,39 @@ class StandinGitHub:
                     pr["state"] = "CLOSED"
                 return ""
         raise RuntimeError(f"The stand-in GitHub doesn't do `gh {' '.join(what)}`.")
+
+    def _branch_commit(self, origin: str, branch: str, real) -> str:
+        """The branch's commit on origin ("" when origin hasn't got it), kept on its open PR as GitHub knows its head."""
+        try:
+            commit = real(["git", "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"], origin).strip()
+        except RuntimeError:
+            commit = ""
+        pr = self.prs.get((origin, branch))
+        if commit and pr is not None and pr["state"] == "OPEN":
+            pr["headCommit"] = commit
+        return commit
+
+    def notice_pushed_merges(self, cwd: str) -> None:
+        """What GitHub does within seconds of a push that merges a PR: for a test reading `prs` straight after."""
+        from agents import question_bank
+        with self._held():
+            self._notice_pushed_merges(self._origin(cwd, question_bank._run), question_bank._run)
+
+    def _notice_pushed_merges(self, origin: str, real) -> None:
+        """
+        As GitHub does: an open PR whose branch is gone from origin, and whose
+        last known commit is in main, was merged by a push (the app's merge
+        since 2026-11-30, agents/question_bank.py's _merge_by_push).
+        """
+        for (o, branch), pr in self.prs.items():
+            if o != origin or pr["state"] != "OPEN" or self._branch_commit(origin, branch, real):
+                continue
+            try:
+                real(["git", "merge-base", "--is-ancestor", pr.get("headCommit", ""), "main"], origin)
+            except RuntimeError:
+                continue
+            pr["state"] = "MERGED"
+            pr["updatedAt"] = self._now()
 
     @staticmethod
     def _merge(origin: str, branch: str, number: int, cwd: str, real) -> None:

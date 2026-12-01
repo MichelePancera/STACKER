@@ -101,7 +101,7 @@ def page(app_address):
         page.on("pageerror", lambda e: page.errors.append(str(e)))
         # A bank's question list would download from its GitHub address: answered here, empty.
         page.route("**/api/banks/*/questions", lambda route: route.fulfill(json={"questions": []}))
-        # The first-open overview ("What this app does") would cover the page: marked as seen.
+        # The first-open dialog ("About STACKER") would cover the page: marked as seen.
         page.add_init_script("try { localStorage.setItem('overview-seen', '1'); } catch (e) {}")
         page.goto(f"{app_address}/desktop/open?key={KEY}")
         yield page

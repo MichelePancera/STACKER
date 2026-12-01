@@ -5,7 +5,7 @@
  * least one bank, an AI provider or none (one key is enough, Michele 2026-10-08),
  * then Ready. Home sends a person here until Ready has been reached once.
  *
- * Ready (docs/ui_restructure.md 2.2): what was set up, the map of the app in the same words
+ * Ready (docs/ui_restructure.md 2.2): what was set up, About STACKER in the same words
  * as ? in the top bar (shell/Overview.tsx, which then doesn't open again by itself), and a
  * Next bar (next/setup.json) whose first button follows the AI choice: Write it with the AI
  * after a key was saved, else Write it myself. Before, "Make my first question" opened New
@@ -18,8 +18,8 @@ import { NextSteps } from "../components/NextSteps";
 import { AlphaTag, BrandMark, Button, EmptyState, ErrorCard, Icon } from "../components/ui";
 import { BankAdder, BanksProblem, ChoiceCards, GitHubSignIn, KeyForm, Mono, OpenBankState, PROVIDER_SETUP, reloadSettings, useDesktopSettings } from "../settings/parts";
 import { useScreen } from "../chat/useChat";
-import { markOverviewSeen, OverviewMap } from "../shell/Overview";
-import { hrefFor, lastBank, MAP_WORDS } from "../shell/pages";
+import { AboutStacker, markOverviewSeen } from "../shell/Overview";
+import { ABOUT_WORDS, hrefFor, lastBank } from "../shell/pages";
 import { APP_NAME } from "../shell/appName";
 
 /* The AI step's choice: no AI, or one provider. */
@@ -61,7 +61,7 @@ export function SetupPage() {
   const [aiChosen, setAiChosen] = useState<AiChoice | null>(null);
   useEffect(() => { document.title = `Set up · ${APP_NAME}`; }, []);
   useScreen({ page: "other" });
-  // Ready shows the map, so it won't open by itself over the first bank page as well.
+  // Ready shows About STACKER, so it won't open by itself over the first bank page as well.
   useEffect(() => { if (step === "ready") markOverviewSeen(); }, [step]);
   const go = (to: Step) => navigate(hrefFor("setup", { step: to }));
 
@@ -132,12 +132,10 @@ export function SetupPage() {
     body = (
       <>
         <h1 className="t-display">You're set up.</h1>
-        {/* The map first, then the way on: what was set up is a recap, after them. */}
-        <section className="card stack" aria-labelledby="setup-map-h">
-          <h2 className="t-h3" id="setup-map-h">{MAP_WORDS.title}</h2>
-          <p>{MAP_WORDS.intro}</p>
-          <OverviewMap />
-          <p className="muted">{MAP_WORDS.after}</p>
+        {/* About STACKER first, then the way on: what was set up is a recap, after them. */}
+        <section className="card stack" aria-labelledby="setup-about-h">
+          <h2 className="t-h3" id="setup-about-h">{ABOUT_WORDS.title}</h2>
+          <AboutStacker />
         </section>
         {bank ? <NextSteps page="setup" state={way === "ai" ? "ready_ai" : "ready_by_hand"}
           on={{ write_with_ai: write("ai"), write_myself: write("write") }} /> : null}

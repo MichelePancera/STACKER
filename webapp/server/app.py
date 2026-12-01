@@ -136,7 +136,7 @@ DEFAULT_CONVERSATIONS_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "experiments", "webapp_conversations")
 
 # The app's documentation as tools/build_docs.py builds it (issue #47): served under /help/, where the
-# ? map's "Help for this page" opens it (webapp/web/src/shell/Overview.tsx).
+# "Documentation" link in About STACKER (?) opens it (webapp/web/src/shell/Overview.tsx).
 HELP_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "documentation", "site")
 HELP_NOT_BUILT = ("<!DOCTYPE html><meta charset=utf-8><title>Help</title><p>The help pages aren't built yet. "

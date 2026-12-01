@@ -17,7 +17,7 @@ What it checks: the top bar (docs/ui_restructure.md 2.1: the places of your
 work (three since the Moodle place went, 2026-11-09), the current one marked on every page; the last bank opened, which "/" opens; the
 bank switcher keeping the place; Agents gone, Pipeline after the line; the area tabs of
 the Pipeline, one page for the back link; the run pill's Finish later asking
-once); the map of the app, once, never over Setup; the list (categories, idnumbers, tags,
+once); About STACKER, once, never over Setup; the list (categories, idnumbers, tags,
 versions, search, category filter, folding); a question (versions menu and an
 older version, the road on a bank Moodle uses and its one-time note); the
 student preview (render with maths, live validation, Check and its mark, fill
@@ -309,19 +309,21 @@ def main() -> int:
                 page.get_by_role("navigation", name="Settings sections").get_by_role("link", name="Assistants", exact=True).click()
                 expect(page).to_have_url(re.compile(r"/pipeline$"))
 
-            # --- What this app does: the map, by itself the first time on a bank page (never over
-            # Setup), then from Help ---
+            # --- About STACKER: by itself the first time on a bank page (never over Setup), then
+            # from ? ---
             def overview():
-                dialog = page.get_by_role("dialog", name="What this app does")
+                dialog = page.get_by_role("dialog", name="About STACKER")
                 page.goto(base + "/setup/github")
                 expect(page.locator("main")).to_be_visible()
                 page.wait_for_timeout(800)
                 expect(dialog).to_have_count(0)   # never over Setup (issue #7)
                 page.evaluate("localStorage.setItem('last-bank', 'Stand-in bank')")   # "/" pinned to the first bank
                 page.goto(base + "/")
-                expect(dialog).to_contain_text("Download for Moodle")
-                # The map: the places, in the bar's order, from the page list.
-                expect(dialog.locator(".overview dt")).to_have_text(["Overview", "Questions", "In progress", "Issues", "Assistants", "Settings"])
+                expect(dialog).to_contain_text("question bank management and authoring system")
+                expect(dialog).to_contain_text("only as a community question")
+                # One link, to the documentation, at the page on screen.
+                expect(dialog.get_by_role("link")).to_have_count(1)
+                expect(dialog.get_by_role("link", name="Documentation")).to_have_attribute("href", "/help/pages/overview/")
                 run.shot("overview")
                 dialog.get_by_role("button", name="Got it").click()
                 expect(dialog).to_have_count(0)
@@ -330,14 +332,14 @@ def main() -> int:
                 page.reload()
                 expect(page.get_by_role("heading", level=1)).to_have_text("Stand-in bank")
                 expect(dialog).to_have_count(0)   # once only
-                page.get_by_role("button", name="What this app does").click()
+                page.get_by_role("button", name="About STACKER").click()
                 expect(dialog).to_be_visible()
                 page.keyboard.press("Escape")
                 expect(dialog).to_have_count(0)
                 # Later checks clear localStorage: keep it seen on every page they open (the
                 # app's own frame only: the preview's sandboxed frame has no localStorage).
                 context.add_init_script("if (window === window.top) { try { localStorage.setItem('overview-seen', '1'); } catch (e) {} }")
-            run.check("first open: what this app does, once, and again from Help", overview)
+            run.check("first open: About STACKER, once, and again from ?", overview)
 
             # --- The bank's Overview: what "/" and choosing a bank open (Michele, 2026-11-09) ---
             def overview_page():
@@ -1583,6 +1585,18 @@ def main() -> int:
                 page.get_by_label("What question do you want?").fill("Expand a cube")
                 page.get_by_role("button", name="Start planning").click()
                 expect(page.get_by_role("button", name="Build it")).to_be_visible(timeout=30_000)
+                # The chat's handle works on this page too (2026-11-29: its grid held the column at a
+                # fixed width, so a drag here changed nothing).
+                col = page.locator("main .chat-host-col")
+                before = col.bounding_box()["width"]
+                grip = col.get_by_role("separator", name="Chat width").bounding_box()
+                page.mouse.move(grip["x"] + 5, grip["y"] + 200)
+                page.mouse.down()
+                page.mouse.move(grip["x"] - 150, grip["y"] + 200, steps=5)
+                page.mouse.up()
+                assert col.bounding_box()["width"] > before + 100, (before, col.bounding_box()["width"])
+                col.get_by_role("separator", name="Chat width").focus()
+                page.keyboard.press("Home")  # back to the usual width, for the checks after this one
                 first = page.url
                 page.goto(base + "/banks/Stand-in%20bank/new")
                 expect(page.get_by_text("Your other question goes on in its own chat")).to_be_visible(timeout=15_000)

@@ -337,6 +337,7 @@ def test_a_push_from_a_drafts_folder_waits_while_the_bank_is_held(bank, standin_
 def test_a_clean_merge_leaves_nothing_behind(bank, standin_github):
     session = _draft_with_pr(bank, "algebra/clean/clean.xml")
     assert question_bank.merge_pr(session) == []
+    standin_github.notice_pushed_merges(bank)  # GitHub marks a pushed merge's PR merged on its own
     assert standin_github.prs[next(k for k in standin_github.prs if k[1] == session.branch_name)]["state"] == "MERGED"
     assert not os.path.isdir(session.worktree_path)
     assert question_bank._run(["git", "branch", "--list", session.branch_name], cwd=bank) == ""
@@ -353,6 +354,7 @@ def test_a_merge_goes_through_when_the_drafts_folder_cant_be_removed(bank, stand
     monkeypatch.setattr(question_bank, "_remove_worktree", held_open)
     monkeypatch.setattr(question_bank, "_TIDY_UP_DELAY_SECONDS", 0)
     left = question_bank.merge_pr(session)
+    standin_github.notice_pushed_merges(bank)  # GitHub marks a pushed merge's PR merged on its own
     assert standin_github.prs[next(k for k in standin_github.prs if k[1] == session.branch_name)]["state"] == "MERGED"
     assert len(left) == 1 and "working folder (error: Permission denied)" in left[0]
     assert os.path.isdir(session.worktree_path)

@@ -24,6 +24,9 @@ To change a skill or add one: `definitions/skills/` in STACKER, then a pull requ
   build with its subagents (`stacker:docs-finder`, `stacker:docs-reader`, `stacker:author`), and the blind
   students try what passed (`stacker:breaker`, `stacker:student`). The question is written to a file.
 - Ask to check a question file: the `check-question` skill.
+- Ask to analyze a bank, part of one, a folder or a Moodle export: the `analyze` skill checks every question
+  on STACK (free), reads them with subagents if you say so, reports in the chat what could be better, then
+  guides the fixes one finding at a time. Nothing reaches the bank unless you say so at the end.
 
 Nothing here calls an AI provider's API: every model call is your Claude Code's, on your subscription.
 Batches too: one request, several questions, a Planner each (`stacker:planner`, a turn at a time) and the

@@ -20,6 +20,14 @@
     {
       "label": "its model answer plus 1",
       "maxima": "ev({tans}+1, simp)"
+    },
+    {
+      "label": "partly factored: its number put back into a bracket",
+      "maxima": "ev(if atom({tans}) or op(factor({tans})) # \"*\" or not numberp(first(args(factor({tans})))) then {tans} else expand(first(args(factor({tans})))*last(args(factor({tans}))))*({tans}/(first(args(factor({tans})))*last(args(factor({tans}))))), simp)"
+    },
+    {
+      "label": "partly factored: its leading number taken out, the rest expanded",
+      "maxima": "ev(if atom({tans}) or op({tans}) # \"*\" or listofvars({tans}) = [] then {tans} else coeff(expand({tans}), first(listofvars({tans})), hipow(expand({tans}), first(listofvars({tans}))))*expand({tans}/coeff(expand({tans}), first(listofvars({tans})), hipow(expand({tans}), first(listofvars({tans}))))), simp)"
     }
   ]
 }

@@ -87,7 +87,7 @@ python tools/build_docs.py          # the glossary from hints.json, then the sit
 zensical serve -f documentation/mkdocs.yml   # a live preview while you write
 ```
 
-The app's **?** shows the built site under `/help/`.
+The app's **?** links to the built site under `/help/`.
 
 ## What the tests check
 

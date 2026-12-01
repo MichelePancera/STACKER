@@ -121,10 +121,34 @@ ASK_DOCS_OFFER = ("STACK's documentation in this build: what this question needs
                   "quoted. `read_reference_file` isn't part of this build.")
 
 
-def _execute_tool(tool_name: str, tool_input: dict, bank_root: Optional[str] = None, ask_docs=None) -> str:
+# With the maxima_eval tool on (agents/maxima_eval.py, the AI author's block too since 2026-11-29): the Author
+# tries its Maxima on the local engine inside the same call, as Small steps' Maxima author writes EVAL lines.
+# On the factorising question of 2026-11-29 it would have shown `(2*x-8)*(2*x+8)` before the build did.
+# DRAFT for Michele: the description is the only text the Author reads about it.
+TRY_MAXIMA_TOOL = {
+    "name": "try_maxima",
+    "description": (
+        "Run Maxima on STACK's engine before you reply: your question variables, then an expression; you get the "
+        "expression's value on 3 variants, or the engine's error."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "question_variables": {"type": "string", "description": "The question variables to run first, as in QUESTIONVARIABLES."},
+            "expression": {"type": "string", "description": "Maxima whose value you want, e.g. [ta2, factor(q2)]."},
+        },
+        "required": ["expression"],
+    },
+}
+
+
+def _execute_tool(tool_name: str, tool_input: dict, bank_root: Optional[str] = None, ask_docs=None,
+                  try_maxima=None) -> str:
     """Called by the backend whenever the Author agent uses a tool."""
     if tool_name == "ask_docs" and ask_docs is not None:
         return ask_docs(str(tool_input.get("question", "")))
+    if tool_name == "try_maxima" and try_maxima is not None:
+        return try_maxima(str(tool_input.get("question_variables", "") or ""), str(tool_input.get("expression", "")))
     if tool_name == "read_reference_file" and ask_docs is None:
         return read_on_demand_file(tool_input["path"])
     if tool_name == "read_issue":
@@ -154,15 +178,19 @@ def _tool_executor(bank_root: Optional[str] = None):
     return functools.partial(_execute_tool, bank_root=bank_root)
 
 
-def author_tools(bank_root: Optional[str] = None, ask_docs=None) -> tuple:
+def author_tools(bank_root: Optional[str] = None, ask_docs=None, try_maxima=None) -> tuple:
     """
     (tools, executor) for one Author call: AUTHOR_TOOLS as always, or with `ask_docs` (the reference
-    desk's answer, agents/docs_reader.py) the ask_docs tool in read_reference_file's place.
+    desk's answer, agents/docs_reader.py) the ask_docs tool in read_reference_file's place; with
+    `try_maxima` (question variables, expression -> the engine's values; the maxima_eval tool) try_maxima too.
     """
-    if ask_docs is None:
+    if ask_docs is None and try_maxima is None:
         return AUTHOR_TOOLS, _tool_executor(bank_root)
-    tools = [ASK_DOCS_TOOL] + [tool for tool in AUTHOR_TOOLS if tool is not READ_REFERENCE_FILE_TOOL]
-    return tools, functools.partial(_execute_tool, bank_root=bank_root, ask_docs=ask_docs)
+    tools = list(AUTHOR_TOOLS) if ask_docs is None else (
+        [ASK_DOCS_TOOL] + [tool for tool in AUTHOR_TOOLS if tool is not READ_REFERENCE_FILE_TOOL])
+    if try_maxima is not None:
+        tools.append(TRY_MAXIMA_TOOL)
+    return tools, functools.partial(_execute_tool, bank_root=bank_root, ask_docs=ask_docs, try_maxima=try_maxima)
 
 
 def extract_fetched_paths(tool_calls_detail: Optional[list]) -> list:

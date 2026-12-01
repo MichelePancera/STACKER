@@ -154,6 +154,7 @@ from agents.question_metadata import MetadataEntry, append_entry, entries_since,
 from agents.reference_cache import ReferenceCache
 from agents.search_choices import record as record_choice
 from agents.similar_questions import SimilarQuestions, chosen_count as similar_count, parse_choice, where_from
+from agents.ui_bridge import first_message_on_its_way
 
 
 def _issue_and_materials(issue_ref: str, bank_root) -> str:
@@ -202,10 +203,9 @@ def _already_fetched(issue_context_block: str, reference_cache: ReferenceCache, 
 # What Build it sends (agents/app_service.py's build_it) and its typed synonyms: one set for both loops.
 from agents.small_planning_session import START_PHRASES, run_small_planning_session, small_planner_applies  # noqa: E402
 
-# Named so ui/app.py can show this as the first chat bubble on a brand-new
-# question, before Planner has made any real call yet (see
-# run_planning_session's own existing_content is None branch below, which
-# makes no opening agent call in that case) — same reasoning as
+# Printed at the start of a planning conversation, before Planner has made any
+# call (the opening call, or, in a web app sitting, the first message's turn
+# that carries the opening: see run_planning_session) — same reasoning as
 # agents/concierge_session.py's describe_concierge_intro().
 PLANNER_INTRO_TEXT = (
     "Describe the question you want. Planner will present a full draft plan early "
@@ -933,13 +933,24 @@ def run_planning_session(
     if user_language.strip():
         opening_message += USER_LANGUAGE_NOTE.format(language=user_language.strip())
 
-    response = _turn(opening_message)
-    # response.text already streamed live (see agents/backend.py).
-    conversation_history.append({"role": "user", "content": _kept(opening_message, response)})
-    conversation_history.append({"role": "assistant", "content": response.text})
-    ended = _ended()
-    if ended is not None:
-        return ended
+    # A first message on its way (the web app's sittings: a New question's description, the Guide's
+    # hand-over, a batch's brief): the opening rides on it, one call, as the orchestrator's does. Opening
+    # first, the Planner greeted knowing only the file name, then answered again once the message came
+    # (Michele's chat of 2026-11-30: "The path suggests a question about...", then the same question asked).
+    pending_opening = [opening_message] if first_message_on_its_way() else []
+
+    def _after_opening(message: str) -> str:
+        """`message` with the opening in front of it, on the first turn when the opening waited for one."""
+        return f"{pending_opening.pop()}\n\n{message}" if pending_opening else message
+
+    if not pending_opening:
+        response = _turn(opening_message)
+        # response.text already streamed live (see agents/backend.py).
+        conversation_history.append({"role": "user", "content": _kept(opening_message, response)})
+        conversation_history.append({"role": "assistant", "content": response.text})
+        ended = _ended()
+        if ended is not None:
+            return ended
 
     while True:
         user_message = input("You: ").strip()
@@ -984,7 +995,7 @@ def run_planning_session(
                     clean_plan, additional_languages = _finalize_plan(found_plan, "Planner: plan finalized")
                     return clean_plan, responses, additional_languages, ""
                 told = CHOSE_START_FROM.format(title=entry.title, where=where_from(entry))
-            message_for_planner = _with_branch_update(branch_change, told, plan_change)
+            message_for_planner = _after_opening(_with_branch_update(branch_change, told, plan_change))
             response = _turn(message_for_planner)
             conversation_history.append({"role": "user", "content": _kept(message_for_planner, response)})
             conversation_history.append({"role": "assistant", "content": response.text})
@@ -994,12 +1005,12 @@ def run_planning_session(
             continue
 
         if lowered in START_PHRASES:
-            finalize_request = _with_branch_update(branch_change, (
+            finalize_request = _after_opening(_with_branch_update(branch_change, (
                 "The user wants to stop discussing now and move on with whatever has "
                 "been settled so far, even if incomplete. Call finalize_plan NOW with "
                 "the complete plan, using your own best judgment (marked negotiable) "
                 "for anything not actually pinned down."
-            ), plan_change)
+            ), plan_change))
             response = _turn(finalize_request)
             conversation_history.append({"role": "user", "content": _kept(finalize_request, response)})
             conversation_history.append({"role": "assistant", "content": response.text})
@@ -1015,7 +1026,7 @@ def run_planning_session(
         # What Planner actually receives — and what the history replays to
         # it on later turns — is the user's words plus any branch and plan
         # update, so the two never disagree about what Planner was told.
-        message_for_planner = _with_branch_update(branch_change, user_message, plan_change)
+        message_for_planner = _after_opening(_with_branch_update(branch_change, user_message, plan_change))
         response = _turn(message_for_planner)
         # response.text already streamed live above — no post-hoc reprint.
         conversation_history.append({"role": "user", "content": _kept(message_for_planner, response)})
@@ -1106,13 +1117,13 @@ def run_review_conversation(
             relative_path=relative_path, xml=xml, **branch_identity(session),
         )
 
-    def _commit_outcome(body: str, message: str) -> None:
+    def _commit_outcome(body: str, message: str, push: bool = True) -> None:
         nonlocal metadata
         metadata = append_entry(metadata, MetadataEntry(
             sequence=next_sequence(metadata), agent="planner", round_label="review",
             body=body, fetched_files=_new_fetches(reference_cache, paths_before),
         ))
-        commit_progress(session, relative_path, xml, message, metadata_content=metadata)
+        commit_progress(session, relative_path, xml, message, metadata_content=metadata, push=push)
 
     # The plan file as this review knows it — see run_planning_session's own.
     known_plan = read_branch_plan(session, relative_path)
@@ -1143,6 +1154,11 @@ def run_review_conversation(
         return response
 
     button_note_shown = []  # the turns whose APPROVE was answered with APPROVE_WITH_THE_BUTTON
+    # The description the Planner wrote with an APPROVE set aside for the button, and the draft it
+    # described. Add to bank on that same draft uses it: without it, agents/planned_authoring.py
+    # made a second, billed call to write the description again (12 s of Michele's 41 s Add to bank,
+    # 2026-11-29). A draft changed since gets a fresh one.
+    withheld_description = {}
 
     def _decided(interface_decision=None):
         """
@@ -1158,6 +1174,8 @@ def run_review_conversation(
             # The web app's road: only the Add to bank button approves (agents/interface_decision.py).
             outcome.review_decision = None
             button_note_shown.append(len(responses))
+            if decision.final_description:
+                withheld_description.update(text=decision.final_description, xml=xml)
             print(f"\nPlanner: {APPROVE_WITH_THE_BUTTON}")
             emit("interface", "approve_with_the_button", APPROVE_WITH_THE_BUTTON, console=False)
             return None
@@ -1189,7 +1207,10 @@ def run_review_conversation(
             body_lines.append(f"Revised plan:\n{decision.revised_plan}")
         if decision.agent_settings_change:
             body_lines.append(f"Agent settings change: {decision.agent_settings_change}")
-        _commit_outcome("\n".join(body_lines), "Planner: review decision reached")
+        # An approval's record goes up with the merge's one push (2026-11-30): if the run stops before
+        # it, the draft is as it was and the person adds it again.
+        _commit_outcome("\n".join(body_lines), "Planner: review decision reached",
+                        push=decision.decision != "APPROVE")
         return decision
 
     def _settle_a_merge_claim(response):
@@ -1257,7 +1278,10 @@ def run_review_conversation(
                 print(f"\n[Not done: {why_not}]\n")
                 emit("interface", "decision_refused", f"Not done: {why_not}", console=False)
                 continue
-            return _decided(pressed.as_planner_decision()), responses
+            decided = pressed.as_planner_decision()
+            if decided.decision == "APPROVE" and withheld_description and withheld_description["xml"] == xml:
+                decided.final_description = withheld_description["text"]
+            return _decided(decided), responses
         message_for_planner = _with_branch_update(branch_change, user_message, plan_change)
         if held:
             message_for_planner, held = f"{held}\n\n{message_for_planner}", ""

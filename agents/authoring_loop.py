@@ -110,7 +110,8 @@ from agents.forbidden_names import fix_forbidden_names
 from agents.materials import names_line
 from agents.pipeline_steps import OUR_LOCAL_CHECKS, Draft, run_checks
 from agents.progress_log import emit
-from agents.qtest_observation import observe_qtests
+from agents.qtest_observation import dropped_test_warnings, observe_qtests
+from agents.maxima_eval import run_evals
 from agents.bank_settings import settings_for, stamp_stack_version
 from agents.seed_choice import deploy_checked_seeds
 from agents.question_fields_bridge import apply_fields_to_xml
@@ -411,7 +412,7 @@ class EngineChecked:
 
 
 def check_with_engine(candidate_xml: str, stack_api_client, bank_root: Optional[str],
-                      say: Optional[Callable] = None, steps_off=()) -> EngineChecked:
+                      say: Optional[Callable] = None, steps_off=(), missed_before: Optional[set] = None) -> EngineChecked:
     """
     The engine's part of a round: the question stamped with the STACK version
     of the bank's Moodle (the stamp decides whether the test cases written next
@@ -421,6 +422,10 @@ def check_with_engine(candidate_xml: str, stack_api_client, bank_root: Optional[
     marks; a route giving marks that no test case reaches (agents/answer_probes.py,
     live 2026-11-09), asked only for what the build could not reach itself and
     only when the engine answered; then STACK's own render and tests.
+
+    `missed_before`, one set for the whole build: the (tree, answer test) each round's model answers failed on
+    are added to it, and a draft that passes without one of those tests in that tree is a warning for the
+    Planner (qtest_observation.dropped_test_warnings; 2026-11-29).
     """
     say = say or emit
     say("stack_api", "observing", "trying the model answers, other forms and the named mistakes...")
@@ -428,6 +433,8 @@ def check_with_engine(candidate_xml: str, stack_api_client, bank_root: Optional[
     observation = observe_qtests(candidate_xml, stack_api_client)
     candidate_xml = observation.xml
     warnings = list(getattr(observation, "warnings", []) or [])
+    if missed_before is not None:
+        missed_before |= set(getattr(observation, "missed_tests", set()) or set())
     if observation.observed and not observation.problems and "unseen_marks" not in steps_off:
         # A route giving marks that no test case reaches: told, not failing the round (Michele, 2026-11-26: "non
         # sono convinto che sia necessariamente un errore"). Until then it failed the round (2026-11-09).
@@ -445,6 +452,8 @@ def check_with_engine(candidate_xml: str, stack_api_client, bank_root: Optional[
     say("stack_api", "checking", "checking the result (render + test)...")
     check_result = stack_api_client.check_question(candidate_xml)
     warnings += list(getattr(check_result, "warnings", []) or [])
+    if missed_before:
+        warnings += dropped_test_warnings(missed_before, candidate_xml)
     return EngineChecked(xml=candidate_xml, observation=observation, check_result=check_result, warnings=warnings)
 
 
@@ -521,6 +530,10 @@ def propose_and_validate_question(
     round_failures = []  # RoundFailure per failed round — see _record_failure() below
     reference_fields = existing_fields
     previous_failure_messages = None  # see module docstring's "WHY IT ALSO STOPS EARLY..."
+    missed_tests = set()  # each round's (tree, answer test) the model answers failed on: check_with_engine
+    # The maxima_eval tool, when the pipeline turns it on: the Author's try_maxima, answered by the engine.
+    try_maxima = ((lambda variables, expression: run_evals(stack_api_client, [expression], variables))
+                  if "maxima_eval" in code_tools else None)
     last_observations = []  # the last checked round's QtestObservations — see AuthoringResult
     failed_before_stack = False  # the last round never reached the STACK API
     # What the build itself changed in the Author's fields (forbidden names,
@@ -592,6 +605,7 @@ def propose_and_validate_question(
                 ),
                 bank_root=bank_root,
                 ask_docs=ask_docs,
+                try_maxima=try_maxima,
             )
             reference_cache.record(response)
             change, candidate_fields, problem = read_reply(response.text, reference_fields, round_entry_feedback)
@@ -660,7 +674,8 @@ def propose_and_validate_question(
 
         # The engine's part (check_with_engine above): the stamp, the answers tried on every variant and
         # kept as test cases, the routes no test reaches, then STACK's render and tests.
-        engine = check_with_engine(candidate_xml, stack_api_client, bank_root, steps_off=steps_off)
+        engine = check_with_engine(candidate_xml, stack_api_client, bank_root, steps_off=steps_off,
+                                   missed_before=missed_tests)
         candidate_xml, observation = engine.xml, engine.observation
         if observation.problems:
             # The model answers miss full marks on some variant, or a route

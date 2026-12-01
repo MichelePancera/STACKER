@@ -1,5 +1,5 @@
 ---
-description: "What every page of the app has in common: the top bar, the chat, the Next bar and the map of the app behind ?."
+description: "What every page of the app has in common: the top bar, the chat, the Next bar and About STACKER behind ?."
 ---
 # Every page
 
@@ -14,7 +14,7 @@ From left to right:
 - **What an assistant is doing**, while one works, with **Stop**. While it waits for you, **Finish later** instead.
 - **Chat**: shows or hides the chat.
 - **+ New question**: starts a question, by hand or with the AI.
-- After a thin line, the app itself: **?** (the map of the app) and the gear (**Settings**, where **Assistants**, how the assistants work, is under For experts). In the desktop app, when a newer version is out, a small line before them says so ("0.2.2 is out"), with **Get it**, which opens its page in your browser, and **×**, which hides it until the next version.
+- After a thin line, the app itself: **?** ([About STACKER](#about-stacker)) and the gear (**Settings**, where **Assistants**, how the assistants work, is under For experts). In the desktop app, when a newer version is out, a small line before them says so ("0.2.2 is out"), with **Get it**, which opens its page in your browser, and **×**, which hides it until the next version.
 
 Outside a bank (on Assistants or Settings), the bank's name and the three places open the last bank you used.
 
@@ -41,9 +41,9 @@ The chat is on the right of every page. It stays a narrow rail until you open it
 - The assistant sees which page is on your screen when you send your next message. It moves the screen only when you ask.
 - A conversation that has ended stays behind when you open a page about something else, and the chat starts fresh there. One still running or waiting follows you, and its head says what it is about.
 
-## The map of the app (?)
+## About STACKER
 
-**?** at the top right opens a short map of the app: what it does and where things are. In the desktop app you first see it on Setup's last step; in a browser, it opens by itself the first time you open a bank. From the map, **Help for this page** opens this documentation at the page you are on.
+**?** at the top right opens **About STACKER**. It says what the app is, that you can use it just by chatting or by hand, that it can host different [pipelines](pipeline.md) and that much of it is customisable, and when a question goes to the open bank as a [community question](../glossary.md#community-question). In the desktop app you first see it on Setup's last step; in a browser, it opens by itself the first time you open a bank. Its one link, **Documentation**, opens this documentation at the page you are on.
 
 ## Words in the app
 

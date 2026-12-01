@@ -5,7 +5,7 @@ description: "Your first half hour after Setup: find your way, try a question as
 
 Once [Setup](../pages/setup.md) is done, the app opens your bank. These steps show you around.
 
-1. **Read the map.** Setup's last step showed you the map of the app: what it does and where things are. **?** at the top right opens it again, with **Help for this page**.
+1. **Read About STACKER.** Setup's last step showed it: what the app is, and when a question goes to the open bank. **?** at the top right opens it again, with a **Documentation** link to the help for the page you are on.
 2. **Look around your bank.** [Questions](../pages/questions.md) lists the bank's questions by [category](../glossary.md#category). **Waiting for you**, at the top, shows what needs you, such as a review that is ready. An empty bank offers **Write it with the AI**, **Write it myself** and **Tell the chat what you need**.
 3. **Try a question as a student.** Open a question. Its student preview works as in Moodle: type an answer, press **Check**, and see the mark and the feedback. Try another [variant](../glossary.md#variant) to see other numbers.
 4. **Write your first question.** Press **+ New question**, then:

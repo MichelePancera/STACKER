@@ -75,7 +75,9 @@ from agents.question_bank import (
     list_question_files,
     list_question_versions,
     merge_pr,
+    is_ahead,
     open_pull_request_branches,
+    push_if_ahead,
     remote_branch_commits,
     reserved_new_question_path,
     stored_form,
@@ -215,6 +217,9 @@ class AgentRun:
         self._open_prompt: dict = {}
         # Held while a reply is checked against the open prompt and handed over (_hand_over).
         self._hand_over_lock = threading.Lock()
+        # Set by whoever starts the run with a first message to send at its first chat prompt (webapp/server/
+        # run_host.py), cleared once it is sent: the pipeline reads it (agents/ui_bridge.py's first_message_on_its_way).
+        self.first_message_coming = threading.Event()
         # Set by stop(); the run checks it and unwinds itself (agents/run_control.py).
         self._stop = threading.Event()
         # Notes to an agent while it works: a queue of their own, apart from the
@@ -286,6 +291,8 @@ class AgentRun:
         hands over as soon as the Concierge's first prompt is open (the same
         route as the "Switch to Planner" button — agents/planned_authoring.py's
         resolve_navigation), and the Planner's opening turn is a real call.
+        A run started with a first message on its way (first_message_coming)
+        has no opening call: the Planner's opening rides on that message.
         """
         if self.started:
             raise RuntimeError("this sitting's agents are already running")
@@ -477,7 +484,9 @@ class AgentRun:
         passed anything, or knowing a front end exists. Two tabs each have
         their own thread, so they can't reach each other's (cleanup review D1).
         """
-        with use_session(self.session), ui_input(self._replies, self._waiting, self._open_prompt),                 stoppable(self._stop), listening_for_notes(self.notes):
+        with use_session(self.session), \
+                ui_input(self._replies, self._waiting, self._open_prompt, self.first_message_coming), \
+                stoppable(self._stop), listening_for_notes(self.notes):
             try:
                 self.result = self._pipeline()
             except RunStopped:
@@ -1309,7 +1318,7 @@ def save_needs_a_choice(options: list, base_xml: str) -> bool:
 def commit_hand_edit(
     agents: AgentRun, record: dict, target: SaveTarget, from_record: bool, relative_path: str,
     xml: str, base_fields_text: str, new_fields_text: str, show_wait: Callable = _no_wait_note,
-    log: bool = True,
+    log: bool = True, push: bool = True,
 ) -> EditingSession:
     """
     Commit the edit on `target` (agents/human_edit.py's commit_human_edit)
@@ -1325,6 +1334,10 @@ def commit_hand_edit(
     drafts in progress under the bank's lock, held until its commit has
     pushed the branch and opened the PR, and a taken name gets "_2". The
     returned session's relative_path is the path it was saved at.
+
+    `push=False` (Add to bank): committed only on a branch that has its PR,
+    for one push with the review mark before the merge; a new question's
+    branch is pushed here still, inside its reservation.
     """
     change = describe_fields_change(base_fields_text, new_fields_text) or "(a change outside the fields view)"
     if from_record:
@@ -1336,7 +1349,7 @@ def commit_hand_edit(
     try:
         if from_record:
             with show_wait("Committing and pushing…"):
-                commit_human_edit(session, relative_path, xml, change, log=log)
+                commit_human_edit(session, relative_path, xml, change, log=log, push=push)
         else:
             bank = resolve_bank(record["bank_name"])
             reserving = is_new_question(target)
@@ -1346,7 +1359,7 @@ def commit_hand_edit(
                 with show_wait("Opening the branch…" if target.branch_name else "Creating a branch for your edit…"):
                     session = open_session_for_save(target, relative_path, bank_root=bank.path, layout=bank.layout)
                 with show_wait("Committing and pushing…"):
-                    commit_human_edit(session, relative_path, xml, change, log=log)
+                    commit_human_edit(session, relative_path, xml, change, log=log, push=push)
     except (RuntimeError, ValueError, OSError) as exc:
         raise SaveError(f"Couldn't commit the edit: {exc}") from exc
     if relative_path != requested_path:
@@ -1388,8 +1401,9 @@ def add_to_bank(
     app's /edits/add does it on the server, never trusting the page).
     """
     if edit is not None:
+        # Committed only, when its branch has a PR: pushed below with the review mark, in one go.
         session = commit_hand_edit(agents, record, target, from_record, relative_path, xml, *edit,
-                                   show_wait=show_wait, log=log)
+                                   show_wait=show_wait, log=log, push=False)
         relative_path = session.relative_path or relative_path  # a new question's may have become "_2"
     elif target.branch_name is None:
         raise SaveError("Nothing to add: this is already the current version in your bank.")
@@ -1404,20 +1418,29 @@ def add_to_bank(
                 session = open_session_for_save(target, relative_path, bank_root=bank.path, layout=bank.layout)
         except (RuntimeError, ValueError, OSError) as exc:
             raise SaveError(f"Couldn't open the draft: {exc}") from exc
+    edit_waiting = edit is not None and is_ahead(session)  # committed above, not pushed yet
     # Add to bank is the person's approval of this exact question: its review mark goes in with the
     # PR (agents/question_review.py, issue #28). A mark that can't be written never stops the merge.
     try:
-        commit_review_mark(session, relative_path, ["person"])
+        commit_review_mark(session, relative_path, ["person"], push=False)
     except (RuntimeError, ValueError, OSError) as exc:
         agents.log("pipeline", "review_mark_skipped", f"The review mark wasn't written: {exc}")
+    # The edit and the mark go up in the merge's one push (agents/question_bank.py's merge_pr, since
+    # 2026-11-30), which also brings this copy's main up to date: no fetch after it.
     try:
         with show_wait("Adding it to your bank…"):
             left = merge_pr(session)
-            fetch_bank(bank_root=session.bank_root)
         if left:
             agents.log("pipeline", "tidy_up_left", "Merged; part of the draft's tidy-up is left for later.",
                        tidy_up_errors=left)
     except (RuntimeError, ValueError, OSError) as exc:
+        # Not merged: the edit goes to its draft on GitHub, so "still saved" is true there. If that
+        # fails too, it is a failed save, as when the edit's own commit pushed.
+        if edit_waiting:
+            try:
+                push_if_ahead(session)
+            except (RuntimeError, ValueError, OSError) as push_exc:
+                raise SaveError(f"Couldn't commit the edit: {push_exc}") from push_exc
         raise MergeFailed("Couldn't add it to your bank: its draft couldn't be merged into the bank's current "
                           "version. Your draft is still saved.", committed=edit is not None, technical=str(exc)) from exc
     agents.log(

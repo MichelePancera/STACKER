@@ -652,7 +652,7 @@ def test_committing_a_branchless_edit_opens_the_branch_commits_and_logs_it(monke
                                 worktree_path=str(tmp_path / "wt"), pr_url="https://example.invalid/pr/9", layout="gitsync")
     monkeypatch.setattr(app_service, "open_session_for_save",
                         lambda target, path, bank_root, layout: opened.append((path, bank_root, layout)) or new_branch)
-    monkeypatch.setattr(app_service, "commit_human_edit", lambda s, path, xml, change, log=True: committed.append((s.branch_name, path, xml, change)))
+    monkeypatch.setattr(app_service, "commit_human_edit", lambda s, path, xml, change, log=True, push=True: committed.append((s.branch_name, path, xml, change)))
     run = AgentRun(session)
     result = commit_hand_edit(
         run, {"xml": "<base/>", "relative_path": "top/q.xml", "bank_name": "Bank"},
@@ -698,7 +698,7 @@ def test_a_checked_record_commits_in_the_banks_own_folders_and_layout(monkeypatc
     """The folders and layout a save uses come from the configuration and git, not the record."""
     _configure_record_bank(monkeypatch, tmp_path, worktree=str(tmp_path / "wt" / "."))  # git's spelling of the same folder
     committed = []
-    monkeypatch.setattr(app_service, "commit_human_edit", lambda s, path, xml, change, log=True: committed.append(s))
+    monkeypatch.setattr(app_service, "commit_human_edit", lambda s, path, xml, change, log=True, push=True: committed.append(s))
     run = AgentRun(session)
     commit_hand_edit(run, _tampered(tmp_path, layout="native"), SaveTarget(branch_name="edit/q", current_xml="<base/>"),
                      True, "top/q.xml", "<new/>", "A", "B")

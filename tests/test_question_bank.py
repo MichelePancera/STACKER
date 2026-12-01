@@ -1844,3 +1844,114 @@ def test_a_scratch_clone_allows_long_paths(monkeypatch, tmp_path):
     clone = next(args for args in calls if "clone" in args)
     assert clone[:3] == ["git", "-c", "core.longpaths=true"]
     assert ["git", "config", "core.longpaths", "true"] in calls
+
+
+# --- One push before a merge (Michele's Add to bank of 2026-11-29: 41 s, ~2-3 s a push) -----------
+
+def _on_origin(bank, branch):
+    """The branch's commit on origin, "" when origin hasn't got it."""
+    listed = _git(["ls-remote", "origin", f"refs/heads/{branch}"], cwd=bank).split()
+    return listed[0] if listed else ""
+
+
+def test_a_commit_left_local_is_pushed_by_push_if_ahead_and_only_then(bank):
+    from agents.question_bank import push_if_ahead
+    write_question(bank, "algebra/roots/roots.xml", QUESTION)
+    session = started_session(bank, "algebra/roots/roots.xml")
+    commit_progress(session, "algebra/roots/roots.xml", QUESTION.replace("<text>T</text>", "<text>T2</text>"), "local only", push=False)
+    local = _git(["rev-parse", session.branch_name], cwd=bank).strip()
+    assert _on_origin(bank, session.branch_name) != local, "push=False leaves it on this computer"
+
+    assert push_if_ahead(session) is True
+    assert _on_origin(bank, session.branch_name) == local
+    assert push_if_ahead(session) is False, "nothing left to push: no round trip"
+
+
+def test_a_branch_with_no_pr_yet_is_pushed_even_with_push_false(bank, standin_github):
+    # Its first push opens the PR, and a new question's name is reserved until then.
+    write_question(bank, "algebra/roots/roots.xml", QUESTION)
+    session, _ = start_editing_session("algebra/roots/roots.xml", bank_root=bank)
+    assert session.pr_url is None
+    commit_progress(session, "algebra/roots/roots.xml", QUESTION.replace("<text>T</text>", "<text>T3</text>"),
+                    "first commit", push=False)
+    assert session.pr_url is not None
+    assert _on_origin(bank, session.branch_name) == _git(["rev-parse", session.branch_name], cwd=bank).strip()
+
+
+# --- The merge made here, in one push (2026-11-30) ------------------------------------------------
+
+def _draft_with_pr(bank, standin_github, text="T2"):
+    """A draft with its PR on the stand-in GitHub, its last commit left local (push=False)."""
+    write_question(bank, "algebra/roots/roots.xml", QUESTION)
+    session, _ = start_editing_session("algebra/roots/roots.xml", bank_root=bank)
+    commit_progress(session, "algebra/roots/roots.xml", QUESTION.replace("<text>T</text>", "<text>T1</text>"), "first")
+    commit_progress(session, "algebra/roots/roots.xml", QUESTION.replace("<text>T</text>", f"<text>{text}</text>"),
+                    "the last one, local", push=False)
+    return session
+
+
+def _colleague_commits_on_main(bank, tmp_path, path, content):
+    """A commit to origin's main from another clone: this copy doesn't know of it yet."""
+    other = str(tmp_path / "colleague")
+    _git(["clone", "--quiet", _git(["remote", "get-url", "origin"], cwd=bank).strip(), other], cwd=str(tmp_path))
+    full = os.path.join(other, "questions", *path.split("/"))
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    with open(full, "w", encoding="utf-8") as f:
+        f.write(content)
+    _git(["add", "."], cwd=other)
+    _git(["-c", "user.email=c@example.com", "-c", "user.name=Colleague", "commit", "-qm", "colleague"], cwd=other)
+    _git(["push", "--quiet", "origin", "main"], cwd=other)
+
+
+def test_merge_pr_merges_here_and_one_push_moves_main_and_deletes_the_branch(bank, standin_github):
+    from agents.question_bank import merge_pr
+    session = _draft_with_pr(bank, standin_github)
+    assert merge_pr(session, relative_path="algebra/roots/roots.xml") == []
+    assert "<text>T2</text>" in _git(["show", "origin/main:questions/algebra/roots/roots.xml"], cwd=bank), \
+        "the local commit went up with the merge"
+    assert _on_origin(bank, session.branch_name) == "", "the branch deleted in the same push"
+    assert _git(["log", "-1", "--format=%s", "origin/main"], cwd=bank).startswith("Merge pull request #")
+    (pr,) = standin_github.prs.values()
+    assert pr["state"] == "OPEN"  # GitHub notices on its own; the stand-in at its next answer
+    standin_github.answer(["pr", "list", "--state", "open", "--json", "headRefName"], bank, _run)
+    assert pr["state"] == "MERGED"
+
+
+def test_merge_pr_when_main_moved_meanwhile_merges_again_on_the_new_main(bank, standin_github, tmp_path):
+    from agents.question_bank import merge_pr
+    session = _draft_with_pr(bank, standin_github)
+    _colleague_commits_on_main(bank, tmp_path, "algebra/other/other.xml", QUESTION)
+    merge_pr(session, relative_path="algebra/roots/roots.xml")
+    on_main = _git(["log", "--format=%s", "origin/main"], cwd=bank)
+    assert "colleague" in on_main and on_main.startswith("Merge pull request #"), "the colleague's commit is kept"
+
+
+def test_merge_pr_on_a_conflict_sends_nothing(bank, standin_github, tmp_path):
+    from agents.question_bank import MergeConflict, merge_pr
+    session = _draft_with_pr(bank, standin_github)
+    _colleague_commits_on_main(bank, tmp_path, "algebra/roots/roots.xml", QUESTION.replace("<text>T</text>", "<text>C</text>"))
+    _git(["fetch", "--quiet", "origin"], cwd=bank)
+    main_before = _git(["rev-parse", "origin/main"], cwd=bank).strip()
+    with pytest.raises(MergeConflict):
+        merge_pr(session, relative_path="algebra/roots/roots.xml")
+    _git(["fetch", "--quiet", "origin"], cwd=bank)
+    assert _git(["rev-parse", "origin/main"], cwd=bank).strip() == main_before
+    assert _on_origin(bank, session.branch_name), "the draft's branch is still on origin"
+
+
+def test_merge_pr_on_a_protected_main_asks_github_to_merge(bank, standin_github, monkeypatch):
+    from agents import question_bank
+    from agents.question_bank import merge_pr
+    session = _draft_with_pr(bank, standin_github)
+    run = question_bank._run
+
+    def protected(args, cwd):
+        if args[:3] == ["git", "push", "--atomic"]:
+            raise RuntimeError("Command failed: git push\nremote: error: GH006: Protected branch update failed")
+        return run(args, cwd)
+    monkeypatch.setattr(question_bank, "_run", protected)
+    merge_pr(session, relative_path="algebra/roots/roots.xml")
+    (pr,) = standin_github.prs.values()
+    assert pr["state"] == "MERGED", "GitHub's own merge"
+    assert "<text>T2</text>" in _git(["show", "origin/main:questions/algebra/roots/roots.xml"], cwd=bank), \
+        "the local commit was pushed first"

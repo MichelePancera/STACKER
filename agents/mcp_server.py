@@ -41,6 +41,11 @@ web app's buttons (`say`, `build_it`, `go_on`, `mark`, `judge`, `decide`,
 review mark are the app's code, unchanged. In this process no call ever
 reaches a provider's API (client_models.set_client_only).
 
+ANALYZE (2026-11-30): `analyze` takes a set of questions (a bank, part of one, a folder, a Moodle export) through
+agents/bank_analysis.py a step a call: the checks a few questions at a time (each answer a progress line for
+the chat), the whole set's view, the model's reading with its answers graded, the report, the guided fix on
+copies. The `analyze` skill drives it.
+
 THE PROTOCOL: JSON-RPC 2.0, one message per line on stdin/stdout, written by
 hand as tools/blind_browser_mcp.py does, so no new package. Other option: the
 official `mcp` Python package (one more dependency for a protocol this small).
@@ -156,6 +161,43 @@ TOOLS = [
          "question": {"type": "integer", "description": "With draft: a batch question's draft, by its number."},
          "seed": {"type": "integer", "description": "One variant, by its seed."},
          "save_as": {"type": "string", "description": "Where to write the HTML; a temporary file when left out."}}}},
+    # --- Analyze a set of questions (agents/bank_analysis.py; the `analyze` skill) ---
+    {"name": "analyze",
+     "description": ("Analyze a bank, part of one, a folder or a Moodle export, and guide the fixes. Actions, in "
+                     "order: start (choose the questions: `bank` or `path`, narrowed by `only` and `limit`), check "
+                     "(runs on in the background; call again until done; each answer is a progress line), bank_view, "
+                     "review_batches and review_apply (the model's reading, its answers graded on STACK), summary, "
+                     "then the guided fix: finding, working_copy, recheck, decide, finish. Also runs and status. "
+                     "Nothing reaches a bank: `finish` gives a file of the fixed questions."),
+     "inputSchema": {"type": "object", "required": ["action"], "properties": {
+         "action": {"type": "string", "enum": ["start", "runs", "status", "check", "stop", "bank_view", "review_batches",
+                                               "review_apply", "summary", "finding", "working_copy", "recheck",
+                                               "decide", "finish"]},
+         "run": {"type": "string", "description": "The run's name, from start (every action but start and runs)."},
+         "bank": {"type": "string", "description": "start: a bank's name (configured, 'open bank', or a community one)."},
+         "path": {"type": "string", "description": ("start: a bank's clone, a folder of .xml files or one file "
+                                                    "(a Moodle export is split). working_copy, recheck, decide: "
+                                                    "the question's path in the run ('*' with decide: all of "
+                                                    "the finding's questions).")},
+         "only": {"type": "array", "items": {"type": "string"},
+                  "description": "start: keep the questions whose path matches one of these (a glob or a folder)."},
+         "limit": {"type": "integer", "description": "start: at most this many questions."},
+         "count": {"type": "integer", "description": "review_apply: replies this call (default 10)."},
+         "wait": {"type": "integer", "description": "check: seconds to wait for news (default 60); the check goes on in the background."},
+         "workers": {"type": "integer", "description": "check: questions at once (default: up to 16 on a local STACK-API, 2 on another)."},
+         "max_seeds": {"type": "integer", "description": "start: check at most this many variants a question (default: all)."},
+         "size": {"type": "integer", "description": "review_batches: questions a batch (default: split so up to 10 subagents read at once)."},
+         "describe": {"type": "string", "enum": ["none", "missing", "all"],
+                      "description": ("review_batches: the same reading writes description files: for the questions "
+                                      "without one, for all, or none (the default).")},
+         "by": {"type": "string", "description": "review_apply: the model that wrote the replies."},
+         "finding": {"type": "string", "description": "finding, decide: its id (F1, F2...)."},
+         "choice": {"type": "string", "enum": ["fixed", "skipped", "later", "not_for_this_course"]},
+         "note": {"type": "string", "description": "decide: the person's words, kept with the decision."},
+         "reset": {"type": "boolean", "description": "working_copy: start again from the original."},
+         "how": {"type": "string", "enum": ["list", "export", "copy", "replies"],
+                 "description": ("finish: export, the fixed questions in one file; copy, over the originals, only "
+                                 "for files the person pointed at and only on their own word.")}}}},
     # --- The whole app, a sitting (agents/cli_sitting.py) ---
     {"name": "start_sitting",
      "description": ("Start a sitting of STACKER's own agents, the app's whole road, with you doing their model "
@@ -421,6 +463,15 @@ def _student_tool(name: str):
     return run_it
 
 
+def _analyze(args: dict, client) -> str:
+    """One step of an analysis (agents/bank_analysis.py's `step`, shared with its command); refusals in words."""
+    from agents import bank_analysis as a
+    try:
+        return a.step(args, client)
+    except a.AnalyzeError as problem:
+        raise ToolError(str(problem)) from problem
+
+
 def _read_reference_file(args: dict, client) -> str:
     from agents.reference_loader import read_on_demand_file
     return read_on_demand_file(args.get("path", ""))
@@ -473,6 +524,7 @@ HANDLERS: dict = {
     "next_step": _next_step,
     "submit": _submit,
     "read_reference_file": _read_reference_file,
+    "analyze": _analyze,
     **{tool["name"]: _student_tool(tool["name"]) for tool in _STUDENT_TOOLS},
     **{name: _sitting(action) for name, action in _SITTING_HANDLERS.items()},
 }

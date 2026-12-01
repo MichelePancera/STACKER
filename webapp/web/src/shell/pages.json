@@ -35,11 +35,14 @@
       "description": "Your AI keys, banks, GitHub, Moodle's import page and the Assistants (the gear)." }
   ],
 
-  "map": {
-    "title": "What this app does",
-    "intro": "STACKER helps you write STACK questions, check them on STACK and get them into Moodle, with every version kept.",
-    "after": "+ New question starts one, by hand or with the AI; Chat talks with the assistants from any page. Only messages to the AI cost money, on your own AI key.",
-    "again": "Open this again any time with ? at the top right.", "help_page": "Help for this page", "help_all": "All the help"
+  "about": {
+    "title": "About STACKER",
+    "what": "STACKER is a question bank management and authoring system, empowered by AI.",
+    "how": "You can interact with the app just by chatting, or manually.",
+    "custom": "It can host different pipelines, and much of it is customisable, even in this early version.",
+    "sharing_title": "Community questions",
+    "sharing": "A question goes to the open bank, STACKER's community bank, only as a community question. You choose that at Add to bank, where Private is picked, or later on the question's page. In a bank set to “Always community”, Add to bank shares without asking. A community question's new versions go there too, unless you make it private. Making a question private again doesn't remove a copy already in the open bank.",
+    "docs": "Documentation"
   },
 
   "areas": [

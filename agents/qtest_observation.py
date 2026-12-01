@@ -44,6 +44,7 @@ If the engine can't answer, the draft goes on as it was, minus the Author's
 cases with no expectation, which would check nothing.
 """
 
+import html
 import re
 from dataclasses import dataclass, field
 from typing import Optional
@@ -157,6 +158,9 @@ class Observation:
     # says which and why.
     drop_seeds: list = field(default_factory=list)
     warnings: list = field(default_factory=list)
+    # (tree, answer test) of each node a model answer ended on when it missed full marks: if the draft that
+    # finally passes has dropped that test from that tree, the Planner is told (dropped_test_warnings).
+    missed_tests: set = field(default_factory=set)
 
 
 # At most this share of the variants tried may be left out for a mistake that equals another answer there; more,
@@ -539,14 +543,17 @@ def _prts_answered_by_model(model) -> list:
     answers' expected outcome, so the build passed).
     """
     answered = {item.name for item in model.inputs if item.tans.strip() and item.type.strip().lower() != "notes"}
+    return [prt for prt, read in _prt_inputs(model).items() if read <= answered]
+
+
+def _prt_inputs(model) -> dict:
+    """{PRT name: the set of inputs it reads}, in its feedback variables or any node's SANS or TANS."""
     names = [item.name for item in model.inputs]
-    required = []
+    reads = {}
     for prt in model.prts:
         texts = [prt.feedback_variables] + [node.sans for node in prt.nodes] + [node.tans for node in prt.nodes]
-        read = {name for name in names if any(_reads(text, name) for text in texts)}
-        if read <= answered:
-            required.append(prt.name)
-    return required
+        reads[prt.name] = {name for name in names if any(_reads(text, name) for text in texts)}
+    return reads
 
 
 def _runtime_errors(seeds: dict) -> str:
@@ -564,6 +571,57 @@ def _shown(name: str, value: str, parsons_inputs: set, model: bool = True) -> st
     if name in parsons_inputs and value.startswith("[["):
         return "(blocks in the order of its model answer)" if model else "(blocks, as the label says)"
     return value or "(blank)"
+
+
+# How much of the engine's feedback goes with a missed model answer: the answer test's reason comes first.
+STACK_WORDS_SHOWN = 220
+
+
+def _node_names(model) -> dict:
+    """
+    {(prt, answer note): ("NODE 1 false (FacForm)", "FacForm")}: a route's note named as the fields name its node. The
+    fields count nodes from 0 and STACK's notes from 1, so "prt_ans2-2-F" is NODE 1 (2026-11-29).
+    """
+    names = {}
+    for prt in model.prts:
+        for node in prt.nodes:
+            try:
+                number = int(node.index)
+            except ValueError:
+                continue
+            for branch, word, letter in ((node.true_branch, "true", "T"), (node.false_branch, "false", "F")):
+                note = (branch.answer_note or "").strip() or f"{prt.name}-{number + 1}-{letter}"
+                label = f"NODE {number} {word}" + (f" ({node.answer_test})" if node.answer_test else "")
+                names[(prt.name, note)] = (label, node.answer_test.strip())
+    return names
+
+
+def _stack_words(case: dict, prt: str) -> str:
+    """The feedback STACK gave on this tree, as plain text, cut: the answer test's own reason leads it."""
+    from agents.stack_api_client import _as_dict
+    feedback = str((_as_dict(_as_dict(case.get("outcomes", {})).get(prt)) or {}).get("feedback", "") or "")
+    text = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", feedback))).strip()
+    return text if len(text) <= STACK_WORDS_SHOWN else text[:STACK_WORDS_SHOWN].rsplit(" ", 1)[0] + " ..."
+
+
+def _missed_line(seed, typed, prts: dict, case: dict, must_score: list, prt_inputs: dict, nodes: dict,
+                 parsons_inputs: set) -> str:
+    """One variant whose model answers miss full marks: each tree that missed, where it ended, why. '' if none."""
+    parts = []
+    for prt in must_score:
+        outcome = prts.get(prt)
+        if outcome is not None and outcome[0] == 1.0:
+            continue
+        if outcome is None:
+            parts.append(f"{prt} did not run")
+            continue
+        where = nodes.get((prt, outcome[2]), (outcome[2], ""))[0]
+        values = ", ".join(f"{name} = {_shown(name, value, parsons_inputs)}"
+                           for name, value, _, _ in typed if name in prt_inputs.get(prt, set()))
+        words = _stack_words(case, prt)
+        parts.append(f"{prt} {outcome[0]:g}, ending {where}" + (f", on the model answer {values}" if values else "")
+                     + (f'; STACK said: "{words}"' if words else ""))
+    return f"variant {seed}: " + "; ".join(parts) if parts else ""
 
 
 def _describe(prts: dict) -> str:
@@ -591,17 +649,21 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
     from agents.stack_api_client import _as_dict
     seeds = _as_dict(reply.get("results", {}))
     lines, new_cases, kept, seen_entered, problems, seen_routes = [], [], [], set(), [], set()
+    missed_tests = set()
     drop, warnings = [], []   # the variants to leave out and why (DROPPABLE_SHARE)
     numeric = set()  # the inputs whose model answer is numbers only (set when the model answers are read)
     must_score = _prts_answered_by_model(model)
+    prt_inputs = _prt_inputs(model)
+    nodes = _node_names(model)
     parsons_inputs = {item.name for item in model.inputs if item.type.strip().lower() == "parsons"}
     for number, attempt in enumerate(tried, start=_FIRST_CASE):
-        per_seed, raw = [], []
+        per_seed, raw, cases = [], [], []
         for seed_result in seeds.values():
             case = _as_dict((seed_result or {}).get("outcomes", {})).get(str(number))
             if case:
                 per_seed.append(_outcome(case))
                 raw.append(str(case))  # every note of the route, not only the last: what a hint reads
+                cases.append(case)
         if not per_seed:
             continue
         entered = tuple(e for e, _ in per_seed)
@@ -629,10 +691,22 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
             # it always has. A PRT missing from the outcome did not run: that
             # counts too (2026-10-22: a runtime error left no outcome at all,
             # and an empty outcome had passed as full marks).
-            short = [f"variant {seed}: {_describe({p: prts.get(p) for p in must_score})}"
-                     for seed, (_, prts) in zip(seeds, per_seed)
-                     if any(prts.get(p) is None or prts[p][0] != 1.0 for p in must_score)]
+            # Each variant short of full marks, said so the cause shows (a simple factorising question,
+            # 2026-11-29: FacForm refused `(c*x-d)*(c*x+d)` on the 3 variants of 10 where c and d share a
+            # factor; the Author, told only "prt_ans2 0 (prt_ans2-2-F)", read the note's 2 as its NODE 2,
+            # never saw `(2*x-8)*(2*x+8)`, and swapped FacForm for "is a product"): only the trees that
+            # missed, the node as the fields number it, the model answer as the engine typed it, and the
+            # answer test's own words ("Your answer is not factored. ... take out a common factor").
+            short = [line for seed, (typed, prts), case in zip(seeds, per_seed, cases)
+                     if (line := _missed_line(seed, typed, prts, case, must_score, prt_inputs, nodes,
+                                              parsons_inputs))]
             if invalid or short:
+                for _, prts in per_seed:
+                    for prt in must_score:
+                        outcome = prts.get(prt)
+                        test = nodes.get((prt, outcome[2]), ("", ""))[1] if outcome and outcome[0] != 1.0 else ""
+                        if test:
+                            missed_tests.add((prt, test))
                 problem = "The model answers don't get full marks"
                 problem += f": the input refuses {', '.join(invalid)}" if invalid else ""
                 problem += f"; {'; '.join(short[:3])}" if short else ""
@@ -810,4 +884,24 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
                  "(each kept as a test case when its outcome is the same on every variant). A correct answer written another way should keep its marks unless the plan "
                  "asks for that form; each mistake the plan names should end where the plan says:\n" + "\n".join(lines))
     return Observation(xml=observed_xml, table=table, observed=True, kept=kept, problems=problems, seen=seen_routes,
-                       drop_seeds=drop, warnings=warnings)
+                       drop_seeds=drop, warnings=warnings, missed_tests=missed_tests)
+
+
+def dropped_test_warnings(missed: set, xml: Optional[str]) -> list:
+    """
+    A warning for the Planner for each (tree, answer test) an earlier round's model answer failed on that the
+    draft that passed no longer uses in that tree. Told, never refused (Michele, 2026-11-29: "in that case we
+    just notify planner"): on a simple factorising question the model answer was wrong on 3 draws of 10, the
+    Author never found why, and passed by swapping FacForm for "the answer is a product", which gave
+    x*(2*x+10) full marks; only the students caught it.
+    """
+    if not missed or not xml:
+        return []
+    try:
+        model = parse_question_xml(xml)
+    except Exception:  # noqa: BLE001 - a draft that can't be read has other problems to report
+        return []
+    used = {prt.name: {node.answer_test.strip() for node in prt.nodes} for prt in model.prts}
+    return [f"{prt}: an earlier round's model answers failed its {test} node, and the draft that passed no longer "
+            f"uses {test} in {prt}. The fault may have been the model answer, not the test: check that {prt} still "
+            "grades what the plan asks." for prt, test in sorted(missed) if prt in used and test not in used[prt]]

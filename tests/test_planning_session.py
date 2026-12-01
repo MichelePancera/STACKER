@@ -592,6 +592,63 @@ def test_on_the_web_apps_road_a_typed_approval_does_not_add_to_the_bank(bank, mo
     assert any(r["event"] == "approve_with_the_button" for r in _read_log())
 
 
+def _approve_then_press_add(bank, monkeypatch, between=lambda session: None):
+    """The Planner approves with a description (set aside for the button), then the person presses Add to bank."""
+    from agents.interface_decision import InterfaceDecision, buttons_decide, format_interface_decision
+    session = _full_question_session(bank)
+    replies = iter(["Looks good.", format_interface_decision(InterfaceDecision("APPROVE"))])
+
+    def reply(prompt=""):
+        text = next(replies)
+        if text.startswith("[[interface-decision]]"):
+            between(session)
+        return text
+    monkeypatch.setattr("builtins.input", reply)
+    backend = _ToolCallingBackend([
+        ([], "Here is the draft."),
+        ([("submit_review_decision", {"decision": "APPROVE", "keep_draft": True,
+                                      "final_description": "GOAL: the description the Planner wrote"})], "Fine."),
+    ])
+    with buttons_decide():
+        decision, _ = run_review_conversation(session, FULL_PATH, backend, result_summary="All checks passed.")
+    return decision, backend
+
+
+def test_add_to_bank_keeps_the_description_the_planner_wrote_with_its_approval(bank, monkeypatch):
+    # Michele's Add to bank of 2026-11-29 took 41 s, 12 of them a second, billed call writing the
+    # description again: the button's decision had dropped the one the Planner's APPROVE carried.
+    decision, backend = _approve_then_press_add(bank, monkeypatch)
+    assert decision.decision == "APPROVE"
+    assert decision.final_description == "GOAL: the description the Planner wrote"
+    assert len(backend.calls) == 2, "no Planner call after the button"
+
+
+def test_add_to_bank_keeps_the_description_of_an_approval_in_the_reviews_opening_turn(bank, monkeypatch):
+    # The order of Michele's run (PR #230): the Planner approved as the review opened, and the button
+    # was the first thing the person sent, an hour later.
+    from agents.interface_decision import InterfaceDecision, buttons_decide, format_interface_decision
+    session = _full_question_session(bank)
+    replies = iter([format_interface_decision(InterfaceDecision("APPROVE"))])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(replies))
+    backend = _ToolCallingBackend([
+        ([("submit_review_decision", {"decision": "APPROVE", "keep_draft": True,
+                                      "final_description": "GOAL: written as the review opened"})], "Looks right."),
+    ])
+    with buttons_decide():
+        decision, _ = run_review_conversation(session, FULL_PATH, backend, result_summary="All checks passed.")
+    assert decision.decision == "APPROVE"
+    assert decision.final_description == "GOAL: written as the review opened"
+    assert len(backend.calls) == 1, "no Planner call after the button"
+
+
+def test_add_to_bank_on_a_draft_changed_since_the_planners_approval_gets_a_fresh_description(bank, monkeypatch):
+    def edit_by_hand(session):
+        commit_human_edit(session, FULL_PATH, HAND_EDITED_QUESTION, "Sections changed: QUESTIONTEXT.")
+    decision, _ = _approve_then_press_add(bank, monkeypatch, between=edit_by_hand)
+    assert decision.decision == "APPROVE"
+    assert decision.final_description == "", "the description was of the draft before the edit"
+
+
 def test_the_review_opens_its_own_tests_for_the_button_and_add_anyway_is_in_the_log(bank, monkeypatch):
     """Michele, 2026-11-02: Add to bank runs the question's own tests on this review's draft (agents/own_tests.py)."""
     from types import SimpleNamespace

@@ -2011,12 +2011,34 @@ def test_the_right_answer_wrong_on_too_many_draws_goes_to_its_grading_and_never_
                 if "fails on 26 of 40" in call["user_message"] or EXCLUDE_DRAWS in call["user_message"]]
 
 
-def test_without_choose_seeds_no_variant_is_chosen_or_deployed(monkeypatch):
+def test_small_steps_runs_the_engine_check_every_build_shares_and_hands_on_its_warnings(monkeypatch):
+    """2026-11-29 (Michele: "a set of things we apply to every pipeline"): Small steps had its own copy of the
+    engine's part, without the STACK version stamp, the warnings or the variants left out."""
+    from agents import authoring_loop
+    real, calls = authoring_loop.check_with_engine, []
+
+    def shared(xml, client, bank_root, **kwargs):
+        calls.append(kwargs.get("missed_before"))
+        engine = real(xml, client, bank_root, **kwargs)
+        engine.warnings.append("a warning from the shared check")
+        return engine
+    monkeypatch.setattr("agents.authoring_loop.check_with_engine", shared)
+    result, _ = _build(Steps())
+    assert result.succeeded and calls and all(isinstance(m, set) for m in calls), "one memory for the whole build"
+    assert "a warning from the shared check" in result.warnings
+
+
+def test_without_choose_seeds_nothing_is_chosen_and_the_checked_variants_are_deployed(monkeypatch):
+    """Since 2026-11-29, as in ours (issue #60): without the tool nothing chose the variants, nothing deployed
+    them, and Moodle would hand out draws nobody checked; now the ones the check tested go out."""
     def never(*args, **kwargs):
         raise AssertionError("choose_seeds called with the tool off")
     monkeypatch.setattr("agents.small_steps.choose_seeds", never)
+    deployed = []
+    monkeypatch.setattr("agents.seed_choice.deploy_checked_seeds",
+                        lambda xml, client: deployed.append(xml) or xml.replace("</question>", "<deployedseed>3</deployedseed></question>"))
     result, _ = _build(Steps())
-    assert result.succeeded and _seeds_of(result.final_xml) == []
+    assert result.succeeded and len(deployed) == 1 and _seeds_of(result.final_xml) == [3]
 
 
 # --- The named mistakes computed twice (the mistake_check tool, agents/mistake_check.py, 2026-11-05) -----

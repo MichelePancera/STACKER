@@ -294,10 +294,10 @@ def _retriever_runs() -> bool:
         return "docs_reader" not in pipelines.get(pipelines.DEFAULT).tools
 
 
-def _shared_until_review() -> list:
+def _shared_until_review(opening: bool = True) -> list:
     """The responses both scenarios share: planning, the first build, the first review's opening."""
     records = [
-        _entry("planner", PLANNER_OPENING, about="the opening: a new question, nothing decided"),
+        *([_entry("planner", PLANNER_OPENING, about="the opening: a new question, nothing decided")] if opening else []),
         _entry("planner", PLANNER_DRAFT_REPLY, thinking=PLANNER_DRAFT_THINKING, seconds=5,
                tool_calls=(("save_plan_draft", {"plan": PLAN}),), about="the person's description"),
         # "start" (Build it): the plan, as the finalize_plan call; no words alongside.
@@ -311,11 +311,15 @@ def _shared_until_review() -> list:
     return records if _retriever_runs() else [r for r in records if r["agent_label"] != "retriever"]
 
 
-def scripted_records(scenario: str) -> list:
-    """Every scripted response of `scenario` ("main" or "changes"), in the order the pipeline asks for them."""
+def scripted_records(scenario: str, opening: bool = True) -> list:
+    """
+    Every scripted response of `scenario` ("main" or "changes"), in the order the pipeline asks for them.
+    `opening=False`: no opening call of the Planner's own, as when the description is already on its way
+    (agents/ui_bridge.py's first_message_on_its_way: every sitting the web app starts with one).
+    """
     if scenario not in SCENARIOS:
         raise ValueError(f"scenario must be one of {SCENARIOS}, not {scenario!r}")
-    records = _shared_until_review()
+    records = _shared_until_review(opening)
     if scenario == "main":
         # Add to bank is a button (no Planner call); the description comes after it.
         records.append(_entry("planner", DESCRIPTION_MAIN, about="after Add to bank: the final description"))
@@ -341,9 +345,9 @@ def scripted_records(scenario: str) -> list:
     return records
 
 
-def scripted_cassette(scenario: str = "main") -> Cassette:
+def scripted_cassette(scenario: str = "main", opening: bool = True) -> Cassette:
     """`scenario`'s responses as a cassette, ready to replay (held in memory: replay never writes it)."""
-    return Cassette(f"<scripted sitting: {scenario}>", records=scripted_records(scenario))
+    return Cassette(f"<scripted sitting: {scenario}>", records=scripted_records(scenario, opening))
 
 
 class _ChosenByDescription(Cassette):
@@ -354,13 +358,14 @@ class _ChosenByDescription(Cassette):
     rest in at that point changes nothing already replayed.
     """
 
-    def __init__(self):
-        super().__init__("<scripted sitting: auto>", records=scripted_records("main"))
+    def __init__(self, opening: bool = True):
+        super().__init__("<scripted sitting: auto>", records=scripted_records("main", opening))
         self.scenario = None
+        self.opening = opening
 
     def choose(self, description: str) -> None:
         self.scenario = "changes" if re.search(r"\bchanges?\b", description, re.IGNORECASE) else "main"
-        self.records = scripted_records(self.scenario)
+        self.records = scripted_records(self.scenario, self.opening)
 
 
 class ScriptedPlanner(ReplayBackend):
@@ -384,10 +389,13 @@ class ScriptedPlanner(ReplayBackend):
 
 
 class _PlannerChoosingScenario(ScriptedPlanner):
-    """The Planner's replay for "auto": its first call carrying the person's words picks the scenario."""
+    """
+    The Planner's replay for "auto": its first call carrying the person's words picks the scenario (the
+    second call, after an opening of its own; the first, when the opening rode on the description).
+    """
 
     def generate(self, *args, **kwargs):
-        if self.cassette.scenario is None and kwargs.get("conversation_history"):
+        if self.cassette.scenario is None and (kwargs.get("conversation_history") or not self.cassette.opening):
             self.cassette.choose(kwargs.get("user_message", ""))
         return super().generate(*args, **kwargs)
 
@@ -397,13 +405,17 @@ def scripted_backends(scenario: str = "main", pace_seconds: float = 0.0) -> dict
     {"author", "retriever", "planner"}: replay backends sharing one scripted
     cassette (one cursor, so the global order is enforced), for
     agents/new_question.py's run_new_question. `pace_seconds` > 0 makes the
-    replay watchable (agents/replay_backend.py's ReplayBackend).
+    replay watchable (agents/replay_backend.py's ReplayBackend). Made on the
+    run's own thread, so it knows whether the Planner will open with a call
+    of its own or wait for the description (first_message_on_its_way).
     """
+    from agents.ui_bridge import first_message_on_its_way
+    opening = not first_message_on_its_way()
     if scenario == "auto":
-        cassette = _ChosenByDescription()
+        cassette = _ChosenByDescription(opening)
         planner = _PlannerChoosingScenario(cassette, pace_seconds=pace_seconds)
     else:
-        cassette = scripted_cassette(scenario)
+        cassette = scripted_cassette(scenario, opening)
         planner = ScriptedPlanner(cassette, pace_seconds=pace_seconds)
     return {
         "author": ReplayBackend(cassette, pace_seconds=pace_seconds),

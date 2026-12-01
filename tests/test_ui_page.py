@@ -129,7 +129,7 @@ def fake_bank(monkeypatch, tmp_path):
     branch = EditingSession(branch_name="human-edit/q", relative_path="algebra/q.xml", bank_root=bank.path,
                             worktree_path=str(tmp_path / "wt"), pr_url="https://example.invalid/pr/1", layout="native")
     monkeypatch.setattr(app_service, "open_session_for_save", lambda *args, **kwargs: branch)
-    monkeypatch.setattr(app_service, "commit_human_edit", lambda session, path, xml, change, log=True: commits.append((path, xml)))
+    monkeypatch.setattr(app_service, "commit_human_edit", lambda session, path, xml, change, log=True, push=True: commits.append((path, xml)))
     return commits
 
 

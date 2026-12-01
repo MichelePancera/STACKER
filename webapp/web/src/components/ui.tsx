@@ -205,6 +205,8 @@ function RoadStep({ name, state, sub, attention, line }:
 export interface MenuItem {
   text: string;
   hint?: string;
+  /* A hint too long to sit beside the text goes on its own line under it. */
+  hintBelow?: boolean;
   icon?: string;
   checked?: boolean;
   onSelect: () => void;
@@ -245,7 +247,7 @@ export function MenuButton({ id, button, items, right }:
             if ("label" in it) return <div className="menu__label eyebrow" key={i}>{it.label}</div>;
             if ("note" in it) return <div className="menu__note muted small" key={i}>{it.note}</div>;
             return (
-              <button type="button" key={i} className="menu__item"
+              <button type="button" key={i} className={it.hintBelow ? "menu__item menu__item--stacked" : "menu__item"}
                 role={it.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={it.checked}
                 onClick={() => { backToButton(); it.onSelect(); }}>
                 {it.icon ? <Icon name={it.icon} /> : null}

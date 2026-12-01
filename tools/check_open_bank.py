@@ -40,90 +40,12 @@ OUT_DIR = os.path.join(PROJECT_ROOT, "experiments", "open_bank_check")
 RESULTS = os.path.join(OUT_DIR, "results.jsonl")
 REPORT = os.path.join(OUT_DIR, "report.md")
 BANK_NAME = "the open bank"
-LEVELS = {3: "fails STACK's checks", 2: "grading problems", 1: "passes, with warnings", 0: "clean"}
-# A question whose only grading findings are our house rules, not STACK's (a matrix of numbers taking a letter in
-# a cell, costing a try for a typo): Michele's to decide for STACK's library, so the report keeps them apart
-# (between 2 and 1, so worst first still holds). A stray letter given full marks is NOT one of them: read one by
-# one (2026-11-27), 2 of the 25 were trees that never compared the answer with the right one (any fraction in
-# lowest terms got full marks), so it stays a grading problem to read.
-HOUSE_RULES = 1.5
-LEVELS[HOUSE_RULES] = "our house rules only (a matrix cell taking a letter)"
+# The levels, finding the questions and one question's check live in agents/bank_analysis.py, shared with the
+# `analyze` skill (2026-11-30); the installed app carries agents/, not tools/.
+from agents.bank_analysis import (HOUSE_RULES, LEVELS, check_one, first_finding, gitsync_questions,  # noqa: E402,F401
+                                  question_folders)
+
 _HOUSE_RULE = re.compile(r"accepts a letter in its cells")
-# A plan line where code read a draw as the right answer ("right answer 9+rand(6)").
-_ODD_PLAN = re.compile(r"right answer[^\n]*\brand\w*\(", re.I)
-
-
-def question_folders(bank_dir: str) -> list:
-    """
-    (its path, the xml file, the plan file) of every question, in a stable order: a folder under questions/, or in a
-    bank in gitsync's shape a STACK question's file under top/ (its path without .xml).
-    """
-    root = os.path.join(bank_dir, "questions")
-    if not os.path.isdir(root) and os.path.isdir(os.path.join(bank_dir, "top")):
-        return gitsync_questions(bank_dir)
-    found = []
-    for dirpath, dirs, files in os.walk(root):
-        dirs.sort()
-        leaf = os.path.basename(dirpath)
-        if f"{leaf}.xml" in files:
-            relative = os.path.relpath(dirpath, root).replace(os.sep, "/")
-            found.append((relative, os.path.join(dirpath, f"{leaf}.xml"),
-                          os.path.join(dirpath, f"{leaf}_description.md")))
-    return found
-
-
-def gitsync_questions(bank_dir: str) -> list:
-    """Every STACK question of a bank in gitsync's shape: (path under top/ without .xml, its file, its plan)."""
-    top, found = os.path.join(bank_dir, "top"), []
-    for dirpath, dirs, files in os.walk(top):
-        dirs.sort()
-        for name in sorted(files):
-            if not name.endswith(".xml") or name == "gitsync_category.xml":
-                continue
-            path = os.path.join(dirpath, name)
-            with open(path, encoding="utf-8", errors="replace") as f:
-                if '<question type="stack">' not in f.read():
-                    continue
-            relative = os.path.relpath(path, top).replace(os.sep, "/")[:-4]
-            leaf = relative.rsplit("/", 1)[-1]
-            found.append((relative, path, os.path.join(bank_dir, "stacker", *relative.split("/"), f"{leaf}_description.md")))
-    return found
-
-
-def check_one(relative: str, xml_path: str, plan_path: str, client) -> dict:
-    """One question's record: its level, what failed or warned, and how long it took."""
-    from agents.authoring_loop import check_with_engine
-    started = time.time()
-    with open(xml_path, encoding="utf-8") as f:
-        xml = f.read()
-    plan = open(plan_path, encoding="utf-8").read() if os.path.isfile(plan_path) else ""
-    record = {"path": relative, "odd_plan": bool(_ODD_PLAN.search(plan))}
-    try:
-        engine = check_with_engine(xml, client, None, say=lambda *a, **k: None)
-    except Exception as error:  # noqa: BLE001 - one question's crash is recorded; the others go on
-        record.update(level=3, failed=[f"the check crashed: {type(error).__name__}: {error}"], warnings=[])
-    else:
-        check = engine.check_result
-        if check is not None and check.connection_error:
-            record.update(level=-1, failed=[f"unchecked: {check.connection_error}"], warnings=[])
-        elif check is not None and not check.passed:
-            record.update(level=3, failed=list(check.messages), warnings=list(engine.warnings))
-        elif engine.observation.problems:
-            record.update(level=2, failed=list(engine.observation.problems), warnings=list(engine.warnings))
-        else:
-            record.update(level=1 if engine.warnings else 0, failed=[], warnings=list(engine.warnings))
-    # A root not listed first: Moodle starts there, the STACK-API at the first node listed (agents/prt_root.py), so
-    # the findings above are the API's reading of a tree Moodle reads otherwise. Named as the cause, first.
-    from agents.prt_root import misplaced_roots
-    misplaced = misplaced_roots(xml)
-    if misplaced and record["level"] >= 0:
-        record["failed"] = [
-            f"{tree}: its root is node {root}, but node {first} is listed first: Moodle starts at {root}, the STACK-API "
-            f"at {first}. List node {root} first (nothing else changes in Moodle)." for tree, root, first in misplaced
-        ] + record["failed"]
-        record["level"] = max(record["level"], 2)
-    record["seconds"] = round(time.time() - started, 1)
-    return record
 
 
 def run(bank_dir: str, workers: int, limit: int) -> None:
@@ -150,23 +72,6 @@ def run(bank_dir: str, workers: int, limit: int) -> None:
 
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         list(pool.map(one, todo))
-
-
-_SAYS_NOTHING = re.compile(r"test case\(s\) failed —\s*$")
-
-
-def first_finding(record) -> str:
-    """
-    A record's first finding on one line. When it is a seed's bare header ("Seed 3: 1 test case(s) failed — ", the
-    engine giving no message), the first failing tree's line is added: the header alone says nothing (a report of
-    nine such lines, 2026-11-27).
-    """
-    findings = [m.replace("\n", " ") for m in (record["failed"] or record["warnings"] or [""])]
-    first = findings[0]
-    if _SAYS_NOTHING.search(first):
-        tree = next((m.strip() for m in findings[1:] if ", PRT '" in m), "")
-        first = first.rstrip() + " " + tree if tree else first
-    return first
 
 
 def report() -> str:

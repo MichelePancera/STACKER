@@ -125,8 +125,8 @@ export const AREAS: AreaEntry[] = withOverlay(data.areas as AreaEntry[], OVERLAY
 export const ROADS = data.roads as Record<string, RoadStep[]>;
 export const ROAD_ENDS = data.road_ends as Record<string, string>;
 export const REDIRECTS = data.redirects as { from: string; to: string }[];
-/* The words of the ? map (Overview.tsx) and Setup's Ready step. */
-export const MAP_WORDS = data.map;
+/* The words of the ? dialog (Overview.tsx) and Setup's Ready step. */
+export const ABOUT_WORDS = data.about;
 export type RoadMade = keyof typeof data.roads;
 
 const byId = new Map(PAGES.map((p) => [p.id, p]));

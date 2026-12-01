@@ -227,6 +227,11 @@ class SmallStepsBuild:
         self.backends = backends
         self.responses = []
         self.failures = []
+        # The shared engine check's memory and its last warnings (agents/authoring_loop.py's check_with_engine,
+        # every build's since 2026-11-29): the (tree, answer test) the model answers failed on, and what passed
+        # but the Planner should look at.
+        self.missed_tests = set()
+        self.warnings = []
         self.tried = {}
         self.round = 0
         self.name_fixes = []
@@ -1450,20 +1455,26 @@ class SmallStepsBuild:
         self.seed_problems, self.seed_grading, self.seed_report = [], [], []
         if choose and is_randomised(xml):
             xml = self._choose_seeds(xml)
-        emit("stack_api", "observing", "trying the model answers, other forms and the named mistakes...")
-        observation = observe_qtests(xml, self.client)
+        # The engine check every build shares (Michele, 2026-11-29: "a set of things we apply to every
+        # pipeline"): the bank's STACK version stamped, the answers tried, variants where a named mistake
+        # equals another answer left out, the routes with marks no case reaches and a dropped failing test as
+        # warnings, then STACK's own check. Until then Small steps had its own copy without the last three.
+        from agents.authoring_loop import check_with_engine
+        engine = check_with_engine(xml, self.client, self.bank_root, steps_off=self._steps_off(),
+                                   missed_before=self.missed_tests)
+        observation = engine.observation
         if observation.problems:
             emit("stack_api", "check_failed", "FAILED: " + "; ".join(observation.problems))
             return observation.xml, list(observation.problems), [], observation.table
-        emit("stack_api", "checking", "checking the result (render + test)...")
-        check = self.client.check_question(observation.xml)
+        check = engine.check_result
+        self.warnings = list(engine.warnings)
         if check.connection_error:
             raise _Unreachable(check.connection_error)
         if not check.passed:
             emit("stack_api", "check_failed", "FAILED: " + "; ".join(check.messages))
-            return observation.xml, list(check.messages), list(check.observations), observation.table
+            return engine.xml, list(check.messages), list(check.observations), observation.table
         emit("stack_api", "check_passed", "PASSED: " + "; ".join(check.messages))
-        return observation.xml, [], list(check.observations), observation.table
+        return engine.xml, [], list(check.observations), observation.table
 
     def _seeds_on(self) -> bool:
         """The pipeline turns the choose_seeds tool on (agents/code_tools.py)."""
@@ -1929,6 +1940,11 @@ class SmallStepsBuild:
                               if unreached else "")
         if not passed:
             emit("pipeline", "stopped", f"Small steps could not produce a draft that passes the STACK API ({reason}).")
+        elif xml and not self._seeds_on():
+            # The variants just tested become the ones students get, as in ours (issue #60): without the
+            # choose_seeds tool nothing else deploys them, and Moodle would hand out draws nobody checked.
+            from agents.seed_choice import deploy_checked_seeds
+            xml = deploy_checked_seeds(xml, self.client)
         return BuildResult(
             succeeded=passed, final_xml=xml, final_fields=fields_text or None, stopped_reason=reason,
             rounds_used=self.round,
@@ -1936,7 +1952,7 @@ class SmallStepsBuild:
             responses=self.responses + (self.desk.responses if self.desk else []),
             selected_references=self.references + (self.desk.pages if self.desk else []),
             deviations="\n".join(d for d in deviations if d), round_failures=self.failures,
-            observations=observations, probes=probes,
+            observations=observations, probes=probes, warnings=list(self.warnings) if passed else [],
         )
 
 

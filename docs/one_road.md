@@ -82,8 +82,10 @@ In the app, the Guide's `start_work_on_question` goes the same way
 `conversations.guide_starter`): the Planner starts in a sitting of its own,
 added to the same conversation, so the chat carries on with it; the Planner
 reads "[From the app] The Guide handed this question to you…" and the chat
-shows one line, "The Guide handed the question to the Planner.". The Guide's
-sitting ends there. When the question is over, the person's next message
+shows one line, "The Guide handed the question to the Planner.". The Planner
+makes no opening call of its own first: its opening rides on that message, one
+call (2026-11-30; before, it greeted knowing only the file name, then answered
+again). The Guide's sitting ends there. When the question is over, the person's next message
 starts a Guide sitting that is given the conversation's earlier messages, as
 after any question. A hand-over refused (the question is someone's) goes back
 to the Guide with the reason.

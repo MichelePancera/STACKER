@@ -719,6 +719,38 @@ def test_with_the_docs_reader_the_desk_takes_the_retrievers_place_in_ours():
     assert _REVEAL in result.selected_references
 
 
+class _TryingAuthor(_ScriptedBackend):
+    """Tries its Maxima once with the try_maxima tool, then writes; the engine's answers kept in `answers`."""
+
+    def __init__(self, author_replies):
+        super().__init__([], author_replies)
+        self.answers = []
+
+    def generate(self, **kwargs):
+        if kwargs.get("agent_label") == "author" and not self.answers and kwargs["tool_executor"]:
+            self.answers.append(kwargs["tool_executor"]("try_maxima", {"question_variables": "c: rand(5)+1;",
+                                                                       "expression": "[c, (c*x-2)*(c*x+2)]"}))
+        return super().generate(**kwargs)
+
+
+def test_with_maxima_eval_the_author_can_try_its_maxima_on_the_engine(monkeypatch):
+    """2026-11-29 (Michele: Small steps' tools for any pipeline): the AI author's block has maxima_eval too."""
+    tried = []
+    monkeypatch.setattr("agents.authoring_loop.run_evals",
+                        lambda client, snippets, before: tried.append((snippets, before)) or "EVAL RESULTS: [2,(2*x-2)*(2*x+2)]")
+    author = _TryingAuthor([FIELDS_FORMAT_EXAMPLE, FIELDS_FORMAT_EXAMPLE])
+    desk = _Desk()
+    result = build_question(author, "a plan", question_title="Q", stack_api_client=_FailThenPassApi(),
+                            code_tools=("docs_reader", "maxima_eval"), docs_backends={"docs_finder": desk, "docs_reader": desk})
+    assert result.succeeded
+    assert {"try_maxima", "ask_docs"} <= {tool["name"] for tool in _author_calls(author)[0]["tools"]}
+    assert tried == [(["[c, (c*x-2)*(c*x+2)]"], "c: rand(5)+1;")] and author.answers == ["EVAL RESULTS: [2,(2*x-2)*(2*x+2)]"]
+    plain = _ScriptedBackend([], [FIELDS_FORMAT_EXAMPLE, FIELDS_FORMAT_EXAMPLE])
+    build_question(plain, "a plan", question_title="Q", stack_api_client=_FailThenPassApi(),
+                   code_tools=("docs_reader",), docs_backends={"docs_finder": desk, "docs_reader": desk})
+    assert "try_maxima" not in [tool["name"] for tool in _author_calls(plain)[0]["tools"]], "off unless turned on"
+
+
 def test_with_the_examples_reader_alone_ours_keeps_its_retriever_and_adds_pieces_of_examples(monkeypatch):
     from agents.examples_catalog import Example
     line = '[[reveal input="ans1" value="2"]]<p>[[input:ans2]]</p>[[/reveal]]'

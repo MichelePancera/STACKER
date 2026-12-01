@@ -1,5 +1,5 @@
 ---
-description: Setup, the desktop app's first run, takes you through GitHub, your banks and an optional AI key, then shows the map of the app and your first question.
+description: Setup, the desktop app's first run, takes you through GitHub, your banks and an optional AI key, then shows About STACKER and your first question.
 page: setup
 ---
 # Setup
@@ -24,7 +24,7 @@ Choose **Without AI for now**, **Anthropic (Claude)** or **xAI (Grok)**. With a 
 
 ### Ready
 
-"You're set up.", then the map of the app (the same as **?** in the top bar), the way to your first question, and **What you set up**: your GitHub name, your banks, your AI key, the open bank, the STACK server that checks your questions, and the folder of your settings and logs.
+"You're set up.", then [About STACKER](index.md#about-stacker) (the same as **?** in the top bar), the way to your first question, and **What you set up**: your GitHub name, your banks, your AI key, the open bank, the STACK server that checks your questions, and the folder of your settings and logs.
 
 The **open bank** is a shared bank of STACK questions with their plans. The Planner looks in it, and in your own banks, for questions like the one you ask for, and the AI author can use its questions as examples. The app copies it to this computer by itself, from the repository `IDEMSInternational/STACKER-open-bank`, and updates it once a day; you can change where it copies it from in [Settings › Banks](settings.md#open-bank). **Open bank** says one of:
 

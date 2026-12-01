@@ -103,6 +103,10 @@ class InputChannel:
     # {"kind": ...}: which kind of prompt is open, written BEFORE awaiting_event
     # is set, so whoever sees the run waiting can already read the kind.
     open_prompt: dict = field(default_factory=dict)
+    # Set while a first message is on its way to this run's first chat prompt
+    # (the web app's run host sends it as soon as one opens: a New question's
+    # description, the Guide's hand-over, a batch's brief). None: never.
+    first_message_coming: Optional[threading.Event] = None
 
 
 # The channel of the run the code calling input() belongs to; None outside a UI run.
@@ -152,11 +156,13 @@ def _install_dispatcher() -> None:
 @contextlib.contextmanager
 def ui_input(
     input_queue: "queue.Queue[str]", awaiting_event: threading.Event, open_prompt: Optional[dict] = None,
+    first_message_coming: Optional[threading.Event] = None,
 ) -> Iterator[InputChannel]:
     """
     Answer every input() made inside this block from `input_queue`, and set
     `awaiting_event` while one is waiting. `open_prompt`, when given, is
     the dict the dispatcher writes the open prompt's kind into ("kind").
+    `first_message_coming`: see InputChannel and first_message_on_its_way().
 
     ENTER IT ON THE PIPELINE'S OWN THREAD, like agents/session.py's
     use_session: a channel belongs to the thread (strictly, the context)
@@ -169,12 +175,26 @@ def ui_input(
     channel = InputChannel(
         input_queue=input_queue, awaiting_event=awaiting_event,
         open_prompt=open_prompt if open_prompt is not None else {},
+        first_message_coming=first_message_coming,
     )
     token = _CURRENT_CHANNEL.set(channel)
     try:
         yield channel
     finally:
         _CURRENT_CHANNEL.reset(token)
+
+
+def first_message_on_its_way() -> bool:
+    """
+    Whether a first message is on its way to the calling run's first chat
+    prompt. An agent that would open with a call of its own lets its opening
+    ride on that message instead (agents/planning_session.py): opening first,
+    it answered twice, the first time knowing only the question's file name
+    (Michele's chat of 2026-11-30). False outside a UI run.
+    """
+    channel = _CURRENT_CHANNEL.get()
+    coming = channel.first_message_coming if channel is not None else None
+    return coming is not None and coming.is_set()
 
 
 def wake(input_queue: "queue.Queue[str]") -> None:

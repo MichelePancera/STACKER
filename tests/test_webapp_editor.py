@@ -261,6 +261,31 @@ def test_on_the_standin_a_hand_edit_is_saved_as_a_draft_then_added_to_the_bank(s
     assert os.path.isdir(standin.origin)
 
 
+def test_on_the_standin_add_to_bank_on_a_draft_pushes_the_edit_and_its_mark_once(standin, monkeypatch):
+    # Michele's Add to bank of 2026-11-29 took 41 s, most of it round trips to GitHub: on a draft
+    # that has its PR, the edit and the review mark go up with the merge, in its one push (no push
+    # of the branch at all), and both reach main.
+    from agents.question_review import mark_path
+    client = standin.client
+    path = _expand_path(client)
+    sitting_id, seq = _open(client, path)
+    saved = client.post(f"/api/sittings/{sitting_id}/edits/save",
+                        json={"seq": seq, "sections": _text_edit(client, sitting_id, seq, "Expand", "Multiply out")})
+    assert saved.status_code == 200, saved.text
+    draft_seq = saved.json()["seq"]
+    pushes, real_push = [], question_bank._push_branch
+    monkeypatch.setattr(question_bank, "_push_branch", lambda branch, cwd: (pushes.append(branch), real_push(branch, cwd))[-1])
+
+    added = client.post(f"/api/sittings/{sitting_id}/edits/add",
+                        json={"seq": draft_seq, "sections": _text_edit(client, sitting_id, draft_seq, "Multiply out", "Work out")})
+
+    assert added.status_code == 200, added.text
+    assert pushes == [], "the edit and the mark go up with the merge"
+    assert "Work out" in _git(["show", f"main:questions/{path}"], standin.origin)
+    assert saved.json()["branch_name"] not in _git(["branch", "--list"], standin.origin), "deleted in the same push"
+    assert _git(["show", f"main:{mark_path(path)}"], standin.origin).strip(), "the review mark is on main"
+
+
 def _open(client, path, index=0, sitting_id=None):
     sitting_id = sitting_id or client.post("/api/sittings").json()["id"]
     seq = client.post(f"/api/sittings/{sitting_id}/preview",
