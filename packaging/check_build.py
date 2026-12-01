@@ -177,6 +177,7 @@ def check_hook(exe, git, work):
         sys.executable = real
     with open(os.path.join(repo, ".git", "hooks", "pre-commit"), "w", encoding="utf-8", newline="\n") as f:
         f.write(hook)
+    os.chmod(os.path.join(repo, ".git", "hooks", "pre-commit"), 0o755)   # as install_hook does: a Mac's git needs it
     from tests.test_moodle_import_defaults import COMPACT
 
     question = os.path.join(repo, "questions", "q", "q.xml")
