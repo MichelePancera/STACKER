@@ -281,6 +281,22 @@ def _with_quality(entries: dict, bank_dir: str) -> dict:
     return entries
 
 
+def _added_entries(bank_dir: str) -> dict:
+    """id -> PlanEntry of the open bank's questions sent in since its index was built (open_bank.added())."""
+    from agents.open_bank import added
+    known = {f.name for f in dataclass_fields(PlanEntry)}
+    entries = {}
+    for item in added(bank_dir):
+        try:
+            entry = PlanEntry(**{k: v for k, v in item["entry"].items() if k in known})
+            if item.get("quality"):
+                entry.quality = max(1, min(5, int(item["quality"])))
+        except (TypeError, ValueError):
+            continue
+        entries[entry.id] = entry
+    return entries
+
+
 def load_library(path: Optional[str] = None) -> dict:
     """
     id -> PlanEntry. With a path, that file alone ({} when it isn't there): the tools read their own files so.
@@ -300,6 +316,7 @@ def load_library(path: Optional[str] = None) -> dict:
             library.update(_with_quality(_read_index(index_path(folder))[0], folder))
         except (OSError, ValueError):   # a clone mid-pull, a broken file: the private part still serves
             pass
+        library.update(_added_entries(folder))
     for community_index in index_paths():
         try:
             entries = _with_quality(_read_index(community_index)[0],
@@ -469,9 +486,10 @@ def library_signature() -> tuple:
     plan and search a library built again only when it changed (agents/similar_questions.py).
     """
     from agents.community_banks import index_paths
-    from agents.open_bank import index_path, open_bank_dir
+    from agents.open_bank import ADDED_RELATIVE, index_path, open_bank_dir
     folder = open_bank_dir()
     index = index_path(folder) if folder else ""
+    added = os.path.join(folder, ADDED_RELATIVE) if folder else ""
 
     def modified(path: str) -> float:
         try:
@@ -481,7 +499,7 @@ def library_signature() -> tuple:
 
     community = tuple((path, modified(path)) for path in index_paths())
     # What was written for the person's own questions (tools/own_banks_by_hand.py) changes the library too.
-    return (index, modified(index), json.dumps(bank_stamps(private_banks()), sort_keys=True), community,
+    return (index, modified(index), modified(added), json.dumps(bank_stamps(private_banks()), sort_keys=True), community,
             modified(private_written_path()))
 
 

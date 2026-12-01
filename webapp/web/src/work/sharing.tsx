@@ -184,7 +184,7 @@ export function SharingToggle({ bank, path }: { bank: string; path: string }) {
           : "It was sent to the open bank from the computer of whoever made it a community question."}
           {waiting && !waiting.has_description ? " It has no description in your bank, so it goes without one." : ""}
           {waiting?.state === "sent" && waiting.pull_request
-            ? <> <a href={waiting.pull_request} target="_blank" rel="noreferrer">See it on Forgejo ↗</a></> : null}</span>
+            ? <> <a href={waiting.pull_request} target="_blank" rel="noreferrer">See it on GitHub ↗</a></> : null}</span>
       ) : null}
       {now === "community" && (waiting?.state === "not_sent" || waiting?.state === "waiting")
         ? <Button size="sm" kind="quiet" icon={waiting.state === "waiting" ? "upload" : "refresh"} onClick={again}>
@@ -203,12 +203,14 @@ export function SharingToggle({ bank, path }: { bank: string; path: string }) {
           <div className="stack">
             {next === "community" ? (
               <>
-                <p>Its question and its description go to the open bank, STACKER's shared bank of questions, where
-                  everyone's search can find it and start from it. Your bank keeps it as it is.</p>
+                <p>Its question and its description go to the open bank, STACKER's shared bank of questions on GitHub,
+                  where anyone can read it and everyone's search can find it and start from it, under the CC BY-SA 4.0
+                  licence. Your bank keeps it as it is.</p>
                 <p className="muted small">If it has no description in your bank, it goes without one.
                   The choice is saved in your bank, as you, so the people who work on it see it.
-                  It goes straight in, with your own login and its rough score, so a search puts better questions
-                  first. If your login can't add to the open bank, it goes as a pull request for its keepers.</p>
+                  It is sent under your GitHub name, with its rough score, so a search puts better questions
+                  first. It joins when a maintainer of the open bank accepts it (at once if your account can add to
+                  it).</p>
               </>
             ) : (
               <>

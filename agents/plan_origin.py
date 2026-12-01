@@ -121,6 +121,11 @@ def _leaf(path: str) -> str:
     return path.rstrip("/").rsplit("/", 1)[-1]
 
 
+def _long_path(path: str) -> str:
+    from agents.question_bank import _long_path as long_path
+    return long_path(path)
+
+
 def origin_xml_path(origin: Origin) -> str:
     """The origin question's file on this machine; "" when it can't be found."""
     if origin.kind == "bank":
@@ -140,7 +145,7 @@ def origin_xml_path(origin: Origin) -> str:
     if not folder or not origin.path:
         return ""
     candidate = os.path.join(folder, "questions", *origin.path.split("/"), f"{_leaf(origin.path)}.xml")
-    return candidate if os.path.isfile(candidate) else ""
+    return candidate if os.path.isfile(_long_path(candidate)) else ""
 
 
 def as_new_question(xml: str, title: str) -> str:
@@ -158,5 +163,5 @@ def origin_question(origin: Origin, title: str) -> str:
     path = origin_xml_path(origin)
     if not path:
         return ""
-    with open(path, encoding="utf-8", errors="replace") as f:
+    with open(_long_path(path), encoding="utf-8", errors="replace") as f:
         return as_new_question(f.read(), title)

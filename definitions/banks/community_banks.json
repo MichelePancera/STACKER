@@ -3,35 +3,35 @@
   "value": [
     {
       "name": "Stats Gold",
-      "url": "https://git.idems.international/IDEMSInternational/STACKER-bank-stats-gold.git"
+      "url": "https://github.com/IDEMSInternational/STACKER-bank-stats-gold.git"
     },
     {
       "name": "Statistics and Probability",
-      "url": "https://git.idems.international/IDEMSInternational/STACKER-bank-stats-probability.git"
+      "url": "https://github.com/IDEMSInternational/STACKER-bank-stats-probability.git"
     },
     {
       "name": "Complex numbers",
-      "url": "https://git.idems.international/IDEMSInternational/STACKER-bank-complex-numbers.git"
+      "url": "https://github.com/IDEMSInternational/STACKER-bank-complex-numbers.git"
     },
     {
       "name": "Linear algebra",
-      "url": "https://git.idems.international/IDEMSInternational/STACKER-bank-linear-algebra.git"
+      "url": "https://github.com/IDEMSInternational/STACKER-bank-linear-algebra.git"
     },
     {
       "name": "Advanced mathematics",
-      "url": "https://git.idems.international/IDEMSInternational/STACKER-bank-advanced-mathematics.git"
+      "url": "https://github.com/IDEMSInternational/STACKER-bank-advanced-mathematics.git"
     },
     {
       "name": "Basic maths",
-      "url": "https://git.idems.international/IDEMSInternational/STACKER-bank-basic-maths.git"
+      "url": "https://github.com/IDEMSInternational/STACKER-bank-basic-maths.git"
     },
     {
       "name": "Calculus",
-      "url": "https://git.idems.international/IDEMSInternational/STACKER-bank-calculus.git"
+      "url": "https://github.com/IDEMSInternational/STACKER-bank-calculus.git"
     },
     {
       "name": "Applied mathematics",
-      "url": "https://git.idems.international/IDEMSInternational/STACKER-bank-applied-mathematics.git"
+      "url": "https://github.com/IDEMSInternational/STACKER-bank-applied-mathematics.git"
     }
   ]
 }

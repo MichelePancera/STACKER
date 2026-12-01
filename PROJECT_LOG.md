@@ -22,6 +22,31 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-01 — Open to whoever installs it: the banks and the reports are public on GitHub
+
+**Why.** Michele: "i want installers of the app to have all the capabilities including accessing the community question banks and the improving part"; then "if the banks are on github and public then fine. Reporting: same as above", and "do what you need to do". An installed copy could read none of the nine banks (private on Forgejo, sign-up closed, the app signs in to GitHub only), couldn't send a community question, and its reports went to a private repo.
+
+**What was published.**
+- `IDEMSInternational/STACKER-open-bank` and the eight `STACKER-bank-<name>` on GitHub, public. GitHub is their home now: sent questions arrive there, so a Forgejo mirror would overwrite them.
+- Each is a trimmed copy of Forgejo's main in one fresh commit. Held back: the written fault reports (`quality/` keeps only each question's score and whether the check passed; the community descriptions and index plans lost their IMPLEMENTATION NOTES, where the same claims were copied; the reasons after QUALITY lines are gone), the quality reports in Markdown, and two questions carrying scanned textbook pictures (the open bank's PT-10-8, a photo of a Stewart page; applied mathematics' integral over a cube's faces). A check for word-for-word copies of the 3,576 fault claims found 6 left, short phrases describing what a question does; claims reworded in other sections would not be caught. The full copies stay on Forgejo.
+- The community banks say "licence: not stated", with a line asking authors to open an issue.
+- `MichelePancera/STACKER`, the mirror, public: reports are filed there with the person's own GitHub sign-in. Settings > Reports now says they are public.
+
+**What changed in the app.**
+- The addresses (`agents/open_bank.py`, `definitions/banks/community_banks.json`).
+- Sending: someone who can't write to the open bank sends a pull request from their own fork (`gh`, as proposed fixes do), updated by Send again. The commit carries their GitHub no-reply address, so a computer with no git name can send. Each question's index entry, example and score go in a file of their own (`index/added/`), read beside the index, so two waiting pull requests never change the same file.
+- A question whose log says it was started from a community bank's can't be made a community question.
+- Long paths: the open bank's question files pass Windows' 260 characters; they are opened with the long-path prefix. A developer's computer with long paths switched on had hidden it.
+- Version 0.3.0.
+
+**Checked.** A fresh folder with no git login copied all nine in 16 s: 2,799 questions, every file read. One real pull request from a fork, sent twice (one request), then closed (open bank #1). Not checked: an account with no access to IDEMS, and a computer without long paths or Git.
+
+**Decided with the go-ahead (Claude's recommendations).** The owner is IDEMSInternational; a maintainer accepts each sent question (anyone on the internet could otherwise put content in front of every copy's AI), which narrows "merged at once" (2026-11-26) to those who can write.
+
+**Other options.** Forgejo accounts for installers: IDEMS creating each one, and a second sign-in to build. A read token inside the installer: the banks public in all but name, with a credential anyone could take out. Publishing the fault reports: unverified claims about other people's questions. Keeping the history: it holds the reports. Rebuilding a public bank from Forgejo would bring them back, so don't push over GitHub (CLAUDE.md).
+
+**Left.** The CC BY-SA 4.0 licence of sent questions is still a DRAFT to confirm; so are the new words on the sharing dialog, the question's page and Reports. A person's own banks still get scores and descriptions only from developer tools (#78, #82, #83).
+
 ## 2026-11-30 (late) — On a Mac: run from the code, told on the install page
 
 **Why.** Michele asked what a Mac installer would cost (2–4 days of work, a Mac to build on, Apple's $99 a year and notarization), whether people could run the app from the code as he does ("yes"), then: "in our installer page we should specify to mac users what to do". The page may only say what works, and two things in the Electron shell assumed Windows: `npm start` ran `python`, which a Mac doesn't have (it has `python3`), and the shell refused to open any folder not starting with a drive letter, so every "open the folder" button would fail on a Mac.

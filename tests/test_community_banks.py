@@ -32,9 +32,9 @@ class FakeGit:
         return subprocess.CompletedProcess(command, code, "", stderr)
 
 
-def test_ours_are_the_eight_banks_on_idems_forgejo_unless_the_settings_say_otherwise():
+def test_ours_are_the_eight_public_banks_on_github_unless_the_settings_say_otherwise():
     ours = default_banks()
-    assert len(ours) == 8 and all(b["url"].startswith("https://git.idems.international/IDEMSInternational/STACKER-bank-")
+    assert len(ours) == 8 and all(b["url"].startswith("https://github.com/IDEMSInternational/STACKER-bank-")
                                   for b in ours)
     assert banks({}) == ours
     assert banks({"COMMUNITY_BANKS": "off"}) == [], "off: none (as in every test's own settings)"
@@ -59,7 +59,7 @@ def test_each_is_copied_into_a_folder_of_its_own_with_long_paths_and_named_in_it
     refresh(env, runner=FakeGit(clone=(128, "fatal: could not read Username for 'https://example.org'")), now=T0)
     [view] = status(env)
     assert not view["found"] and view["problem"].startswith("The community bank calc couldn't be copied")
-    assert "The community bank calc is private for now" in view["problem"] and "OPEN_BANK_DIR" not in view["problem"]
+    assert "The community bank calc couldn't be read from example.org" in view["problem"] and "OPEN_BANK_DIR" not in view["problem"]
     assert not os.path.exists(open_bank.managed_dir({**env, "OPEN_BANK_URL": open_bank.DEFAULT_URL}))
 
 

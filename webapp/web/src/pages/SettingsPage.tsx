@@ -446,7 +446,8 @@ function Reports({ view }: { view: SettingsView }) {
   return (
     <>
       <p className="muted prose">While they work, the assistants may find a problem every user would hit: a bug in this app, a rule
-        their shared instructions lack, or a limitation of STACK or Maxima. Reports never include anything from your banks.</p>
+        their shared instructions lack, or a limitation of STACK or Maxima. Reports are public on GitHub, under your GitHub name,
+        and never include anything from your banks.</p>
       <fieldset className="stack-s mat-scope">
         <legend className="label">Problems in this app or its assistants</legend>
         {choice("issues", "auto", r.issues, <><b>Report them automatically</b> <span className="muted small">· recommended: the chat shows each one with its link, and you can close it</span></>, () => void save("auto", r.upstream, repo))}

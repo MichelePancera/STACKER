@@ -107,10 +107,11 @@ def index_from_files(folder: Folder, questions_root: str, question: Optional[Lib
     still has it: its title, topic and licence are the library's. A seeded folder keeps the seed's id, so the
     plan reader's words written for it are still found.
     """
+    from agents.question_bank import _long_path
     from agents.question_model import parse_question_xml
     directory = os.path.join(questions_root, *folder.path.split("/"))
     leaf = leaf_name(folder.path)
-    with open(os.path.join(directory, f"{leaf}.xml"), encoding="utf-8", errors="replace") as f:
+    with open(_long_path(os.path.join(directory, f"{leaf}.xml")), encoding="utf-8", errors="replace") as f:
         xml = f.read()
     try:
         model = parse_question_xml(xml if "<quiz" in xml else f"<quiz>{xml}</quiz>")
@@ -118,10 +119,10 @@ def index_from_files(folder: Folder, questions_root: str, question: Optional[Lib
         return None
     plan = ""
     description = os.path.join(directory, f"{leaf}_description.md")
-    if os.path.isfile(description) and not folder.seed_only:
+    if os.path.isfile(_long_path(description)) and not folder.seed_only:
         # A seeded folder untouched since has the plan code wrote, already in its rows: only a plan a
         # person wrote or changed is worth searching as written.
-        with open(description, encoding="utf-8", errors="replace") as f:
+        with open(_long_path(description), encoding="utf-8", errors="replace") as f:
             plan = f.read().strip()
     licence = (question.licence if question else "") or \
         re.split(r",| by ", _log_line(folder.log, "Licence"), maxsplit=1)[0].strip().rstrip(".")

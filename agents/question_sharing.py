@@ -25,16 +25,18 @@ routes are left as they are, and a question whose choice never arrives (the page
 private, the safe side.
 
 WHAT COMMUNITY DOES. The bank's current version of the question is prepared as a contribution to the open bank
-and queued on this computer (agents/open_bank_contributions.py): import-safe XML, its description, a fresh log.
-Sending it is not built yet: it waits, and the page says so. Private takes a waiting contribution out of the
-queue; one already sent stays in the open bank (said on the page).
+(agents/open_bank_contributions.py): import-safe XML, its description, a fresh log; and sent, in the background.
+Private takes a waiting contribution out of the queue; one already sent stays in the open bank (said on the page).
+
+NOT EVERY QUESTION CAN BE. One whose log says it was started from a community bank's question (agents/plan_origin.py)
+stays private: those state no licence, and the open bank's is CC BY-SA (PROJECT_LOG.md of 2026-11-27 and 12-01).
 """
 
 import json
 from datetime import datetime, timezone
 from typing import Optional
 
-from agents import bank_settings, open_bank_contributions, question_bank
+from agents import bank_settings, open_bank_contributions, plan_origin, question_bank
 
 SHARING_FOLDER = "sharing"
 COMMUNITY, PRIVATE = "community", "private"
@@ -87,6 +89,17 @@ def view(bank_name: str, relative_path: str, bank_root: str, fetch: bool = False
             "contribution": open_bank_contributions.view_of(waiting) if waiting else None}
 
 
+def not_shareable(relative_path: str, bank_root: str, layout: str = "native") -> str:
+    """Why this question can't be a community question, in words; "" when it can."""
+    log = question_bank.read_question_metadata(relative_path, bank_root=bank_root, layout=layout)
+    for record in plan_origin._RECORD.findall(log or ""):
+        origin = plan_origin.read_origin(f"```json\n{record}\n```")
+        if origin and origin.community:
+            return ("This question was started from one in a community bank, whose licence isn't stated, so it "
+                    "can't go to the open bank. It stays private. Nothing was sent.")
+    return ""
+
+
 def set_sharing(bank_name: str, relative_path: str, choice: str, bank_root: str, layout: str = "native") -> dict:
     """
     Make the question COMMUNITY or PRIVATE: its mark written to (or taken off) the bank's main, in one commit as
@@ -105,6 +118,10 @@ def set_sharing(bank_name: str, relative_path: str, choice: str, bank_root: str,
                          "Nothing was changed.") from None
     current = read_sharing(relative_path, bank_root)
     if choice == COMMUNITY:
+        reason = not_shareable(relative_path, bank_root, layout)
+        if reason:
+            open_bank_contributions.withdraw(bank_name, relative_path)
+            raise ValueError(reason)
         if current != COMMUNITY:
             question_bank.write_repo_files_bytes({mark_path(relative_path): mark_text().encode("utf-8")},
                                                  f"Community question: {relative_path}", bank_root=bank_root)
@@ -129,6 +146,10 @@ def send_again(bank_name: str, relative_path: str, bank_root: str, layout: str =
     if read_sharing(relative_path, bank_root) != COMMUNITY:
         open_bank_contributions.withdraw(bank_name, relative_path)
         raise ValueError("It isn't a community question any more, so it wasn't sent. Nothing was changed.")
+    reason = not_shareable(relative_path, bank_root, layout)
+    if reason:
+        open_bank_contributions.withdraw(bank_name, relative_path)
+        raise ValueError(reason)
     xml = question_bank.read_question_file(relative_path, bank_root=bank_root, layout=layout)
     description = question_bank.read_question_plan(relative_path, bank_root=bank_root, layout=layout)
     open_bank_contributions.prepare(bank_name, relative_path, xml, description, quality=_quality(bank_name, relative_path))

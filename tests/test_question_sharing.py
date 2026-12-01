@@ -184,7 +184,7 @@ def test_the_routes_read_and_change_it(bank, tmp_path, monkeypatch):
 
 
 
-# --- sending it: a pull request on the open bank (git stood in) -----------------------------------------------
+# --- sending it to the open bank on GitHub (git and gh stood in) -----------------------------------------------
 
 
 class _Git:
@@ -197,9 +197,10 @@ class _Git:
     def __call__(self, command, cwd, env, timeout):
         import subprocess
         self.commands.append(command)
-        verb = next(word for word in command if word in ("clone", "fetch", "checkout", "clean", "add", "commit", "push"))
+        verb = next(word for word in command
+                    if word in ("clone", "fetch", "checkout", "clean", "add", "commit", "push", "config", "remote"))
         if verb == "push":
-            verb = "push-pr" if "HEAD:refs/for/main" in command else "push-main"
+            verb = "push-main" if command[-1] == "HEAD:main" else "push-pr"
         if verb == "clone":
             os.makedirs(os.path.join(command[-1], ".git"), exist_ok=True)
         assert env["GIT_TERMINAL_PROMPT"] == "0", "git never asks anyone"
@@ -211,14 +212,45 @@ class _Git:
         return [c for c in self.commands if "push" in c]
 
 
-PULL = "https://git.idems.international/IDEMSInternational/STACKER-open-bank/pulls/7"
+PULL = "https://github.com/IDEMSInternational/STACKER-open-bank/pull/7"
+
+
+class _Gh:
+    """A stand-in gh, signed in as "teacher" (or not at all), recording each command."""
+
+    def __init__(self, signed_in=True, waiting=()):
+        self.commands, self.signed_in, self.waiting = [], signed_in, list(waiting)
+
+    def __call__(self, args):
+        self.commands.append(args)
+        if args == ["api", "user"]:
+            if not self.signed_in:
+                raise RuntimeError("To get started with GitHub CLI, please run: gh auth login")
+            return json.dumps({"login": "teacher", "id": 42})
+        if args[:3] == ["api", "-X", "POST"] and args[3].endswith("/forks"):
+            return json.dumps({"full_name": "teacher/STACKER-open-bank"})
+        if args[0] == "api":
+            return "{}"
+        if args[:2] == ["pr", "list"]:
+            return json.dumps(self.waiting)
+        if args[:2] == ["pr", "create"]:
+            return PULL
+        raise AssertionError(args)
+
+
+@pytest.fixture
+def gh(monkeypatch):
+    from agents import reporting
+    stand_in = _Gh()
+    monkeypatch.setattr(reporting, "_gh", stand_in)
+    return stand_in
 
 
 def _sender(*parts):
     return os.path.join(open_bank_contributions.queue_dir(), "_sender", *parts)
 
 
-def test_a_community_question_goes_straight_into_the_open_bank_with_its_entry_and_its_score(bank, monkeypatch):
+def test_a_community_question_goes_straight_into_the_open_bank_with_its_entry_and_its_score(bank, monkeypatch, gh):
     """Michele, 2026-11-30: "STACKER should push straight to the community but with a score"."""
     monkeypatch.setenv("OPEN_BANK_URL", open_bank.DEFAULT_URL)   # git is stood in: no network
     _question(bank)
@@ -230,31 +262,70 @@ def test_a_community_question_goes_straight_into_the_open_bank_with_its_entry_an
     assert record["state"] == "sent" and record["pull_request"] == ""
     assert [p[-1] for p in git.pushes()] == ["HEAD:main"], "straight into main, no pull request"
     assert os.path.isfile(_sender("questions", "contributed", "algebra", "roots", "roots.xml"))
-    index = json.load(open(_sender("index", "plan_library.json"), encoding="utf-8"))
-    assert [e["path"] for e in index] == ["contributed/algebra/roots"], "its entry in the same commit"
-    review = [json.loads(line) for line in open(_sender("quality", "review.jsonl"), encoding="utf-8")]
-    assert review[0]["path"] == "contributed/algebra/roots" and review[0]["score"] == 4
+    [name] = os.listdir(_sender("index", "added"))
+    item = json.load(open(_sender("index", "added", name), encoding="utf-8"))
+    assert item["entry"]["path"] == "contributed/algebra/roots", "its entry in the same commit, in its own file"
+    assert item["quality"] == 4 and "no hint on a sign slip" not in json.dumps(item), "the score, not the faults"
+    assert not os.path.exists(_sender("index", "plan_library.json")), "no shared file for two sends to fight over"
     add = next(c for c in git.commands if "add" in c)
-    assert "index" in add and "quality" in add
+    assert f"index/added/{name}" in add
+    assert ["git", "-c", "core.longpaths=true", "config", "user.email",
+            "42+teacher@users.noreply.github.com"] in git.commands, "the commit is by their GitHub no-reply address"
+    # What was sent is what a search of another copy of the open bank reads.
+    from agents.examples_catalog import load_catalog
+    from agents.plan_library import load_library
+    monkeypatch.setenv("OPEN_BANK_DIR", _sender())
+    entry = load_library()[item["entry"]["id"]]
+    assert entry.quality == 4 and entry.path == "contributed/algebra/roots"
+    assert item["example"]["id"] in load_catalog()
+    monkeypatch.setenv("OPEN_BANK_DIR", "")
     shown = question_sharing.view("B", PATH, bank)["contribution"]
     assert shown["words"].startswith("In the open bank") and shown["quality"] == 4
 
 
-def test_a_login_that_can_t_write_to_the_open_bank_sends_a_pull_request_instead(bank, monkeypatch):
+def test_a_login_that_can_t_write_to_the_open_bank_sends_a_pull_request_from_their_fork(bank, monkeypatch, gh):
     monkeypatch.setenv("OPEN_BANK_URL", open_bank.DEFAULT_URL)
     _question(bank)
     question_sharing.set_sharing("B", PATH, COMMUNITY, bank)
-    git = _Git({"push-main": (1, "", "remote: User permission denied for writing.\nerror: failed to push some refs"),
-                "push-pr": (0, "", f"remote: Visit the existing pull request:\nremote:   {PULL}\n")})
+    git = _Git({"push-main": (1, "", "remote: Permission to IDEMSInternational/STACKER-open-bank.git denied to teacher.\n"
+                                     "fatal: unable to access: The requested URL returned error: 403")})
     record = open_bank_contributions.send("B", PATH, runner=git)
     assert record["state"] == "sent" and record["pull_request"] == PULL
-    pr = git.pushes()[-1]
-    assert "HEAD:refs/for/main" in pr and any(o.startswith("topic=") for o in pr)
-    assert any(o.startswith("title=Contributed: Roots") for o in pr)
-    assert "pull request" in question_sharing.view("B", PATH, bank)["contribution"]["words"]
+    pushed = git.pushes()[-1]
+    assert pushed[-2] == "https://github.com/teacher/STACKER-open-bank.git"
+    assert pushed[-1].startswith("HEAD:refs/heads/contribution/")
+    create = next(c for c in gh.commands if c[:2] == ["pr", "create"])
+    assert create[create.index("--head") + 1].startswith("teacher:contribution/")
+    assert "review" in question_sharing.view("B", PATH, bank)["contribution"]["words"]
+    # Sent again while it waits: the same pull request, updated by the push, none opened beside it.
+    gh.waiting = [{"url": PULL, "headRepositoryOwner": {"login": "teacher"}}]
+    gh.commands.clear()
+    assert open_bank_contributions.send("B", PATH, runner=git)["pull_request"] == PULL
+    assert not [c for c in gh.commands if c[:2] == ["pr", "create"]]
 
 
-def test_someone_else_s_push_meanwhile_is_met_by_starting_again_from_the_new_main(bank, monkeypatch):
+def test_without_a_github_sign_in_nothing_is_sent_and_it_says_to_sign_in(bank, monkeypatch, gh):
+    monkeypatch.setenv("OPEN_BANK_URL", open_bank.DEFAULT_URL)
+    gh.signed_in = False
+    _question(bank)
+    question_sharing.set_sharing("B", PATH, COMMUNITY, bank)
+    git = _Git()
+    record = open_bank_contributions.send("B", PATH, runner=git)
+    assert record["state"] == "not_sent" and "sign in to GitHub" in record["problem"] and not git.commands
+
+
+def test_another_server_gets_forgejo_s_pull_request(bank, monkeypatch):
+    monkeypatch.setenv("OPEN_BANK_URL", "https://forge.example.org/me/open-bank.git")
+    _question(bank)
+    question_sharing.set_sharing("B", PATH, COMMUNITY, bank)
+    git = _Git({"push-main": (1, "", "remote: User permission denied for writing.\nerror: failed to push some refs"),
+                "push-pr": (0, "", "remote:   https://forge.example.org/me/open-bank/pulls/3\n")})
+    record = open_bank_contributions.send("B", PATH, runner=git)
+    assert record["state"] == "sent" and record["pull_request"].endswith("/pulls/3")
+    assert "HEAD:refs/for/main" in git.pushes()[-1]
+
+
+def test_someone_else_s_push_meanwhile_is_met_by_starting_again_from_the_new_main(bank, monkeypatch, gh):
     monkeypatch.setenv("OPEN_BANK_URL", open_bank.DEFAULT_URL)
     _question(bank)
     question_sharing.set_sharing("B", PATH, COMMUNITY, bank)
@@ -265,18 +336,31 @@ def test_someone_else_s_push_meanwhile_is_met_by_starting_again_from_the_new_mai
     assert sum(1 for c in git.commands if "fetch" in c) == 2, "fetched again before the second try"
 
 
-def test_a_send_that_fails_says_why_and_can_be_sent_again(bank, monkeypatch):
+def test_a_send_that_fails_says_why_and_can_be_sent_again(bank, monkeypatch, gh):
     monkeypatch.setenv("OPEN_BANK_URL", open_bank.DEFAULT_URL)
     _question(bank)
     question_sharing.set_sharing("B", PATH, COMMUNITY, bank)
-    no_login = _Git({"push-main": (128, "", "fatal: could not read Username for 'https://git.idems.international'")})
+    no_login = _Git({"push-main": (128, "", "fatal: could not read Username for 'https://github.com'")})
     record = open_bank_contributions.send("B", PATH, runner=no_login)
-    assert record["state"] == "not_sent" and "login" in record["problem"]
+    assert record["state"] == "not_sent" and "github.com" in record["problem"]
     words = question_sharing.view("B", PATH, bank)["contribution"]["words"]
-    assert words.startswith("Not sent to the open bank yet:") and "git ls-remote" in words
+    assert words.startswith("Not sent to the open bank yet:")
     unchanged = _Git({"commit": (1, "nothing to commit, working tree clean", "")})
     assert "nothing new to send" in open_bank_contributions.send("B", PATH, runner=unchanged)["problem"]
     assert not unchanged.pushes(), "nothing pushed when nothing changed"
+
+
+def test_a_question_started_from_a_community_bank_s_stays_private(bank):
+    """Those banks state no licence, and the open bank's is CC BY-SA (2026-12-01)."""
+    from agents.plan_origin import Origin
+    origin = Origin(id="open:calculus/x", kind="open", title="A limit", source="calculus/top/x.xml", path="x",
+                    where="the community bank Calculus", plan="GOAL: a limit.", community="calculus")
+    _question(bank)
+    write_question(bank, "algebra/roots/roots_logs.md", LOG + "\n## Entry 2 — planner\n\n" + origin.body() + "\n")
+    with pytest.raises(ValueError, match="community bank"):
+        question_sharing.set_sharing("B", PATH, COMMUNITY, bank)
+    assert question_sharing.view("B", PATH, bank, fetch=True)["sharing"] == PRIVATE
+    assert open_bank_contributions.find("B", PATH) is None
 
 
 def test_send_again_reads_the_bank_first_and_never_sends_a_question_made_private(bank):

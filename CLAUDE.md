@@ -109,15 +109,19 @@ in `.env` (untracked; see `.env.example`).
     person changes Settings > Reports. It never covers a bank's issues or
     branches, and STACK's tracker stays a draft the person files.
 - **The open bank** (2026-11-26, log of that day): `IDEMSInternational/STACKER-open-bank`
-  on Forgejo, a native bank seeded from STACK's library with its indexes committed
+  public on GitHub (since 2026-12-01, log of that day; GitHub is its home, never a
+  mirror), a native bank seeded from STACK's library with its indexes committed
   (`index/`). The app clones it from `OPEN_BANK_URL` (default IDEMS's) into its own folder
   and pulls it once a day, in the background, with plain git that can't prompt;
   `OPEN_BANK_DIR`, a developer's own clone, wins and is never touched (`agents/open_bank.py`;
   tests can't reach it: `tests/conftest.py`'s `no_real_open_bank`). The Planner's
   similar questions and the Author's examples read it (`load_library()`, `load_catalog()`
   with no path), the library joined with a private index of the person's own banks built
-  locally by itself (`reference/plans/private_index.json`). Our banks' questions never go
-  into it. It is rebuilt with `tools/build_open_bank.py`; nothing is committed there unasked.
+  locally by itself (`reference/plans/private_index.json`). A question of ours goes into it
+  only when the person makes it a community question; an installed copy sends it as a pull
+  request Michele accepts. Nothing is committed there unasked. The community banks are
+  public on GitHub too, as trimmed copies (no written fault reports): never push a
+  Forgejo clone or a rebuild over them, which would publish the reports.
 - **STACK-API**: the validation service, run locally from
   `stack-api/docker-compose.yml` (README step 4). It is at
   `http://localhost:3080` unless `STACK_API_URL` in `.env` says otherwise.

@@ -8,8 +8,10 @@ the question's XML (import-safe), its plan (`<name>_description.md`, the plan as
 its log (`<name>_logs.md`, where the question came from, its licence and what was done to it). Seeded from
 STACK's question library without HELM (CC BY-NC, issue #52) by tools/build_open_bank.py; people add to it
 as they work, once that is built: a question the person makes a Community question (agents/question_sharing.py,
-2026-11-29) is prepared as a contribution and waits on their computer (agents/open_bank_contributions.py), never
-written into this copy. Only the person's Community choice sends one of their questions here; sending isn't built.
+2026-11-29) is prepared as a contribution on their computer and sent from there (agents/open_bank_contributions.py), never
+written into this copy. Only the person's Community choice sends one of their questions here. A question sent as a
+pull request, once accepted, brings its index entry in a file of its own (index/added/), so two waiting ones never
+change the same file.
 
 ITS INDEX. index/plan_library.json, committed in the repo: one plan library entry per question
 (agents/plan_library.py's PlanEntry, with `path`), so a STACKER that clones the repo has the library at once,
@@ -17,7 +19,7 @@ with nothing to build. Beside it index/examples_catalog.json, the same questions
 (agents/examples_catalog.py's Example records). The person's own banks are indexed on their machine, never
 here (agents/plan_library.py's private index).
 
-WHERE IT IS. Its address is part of STACKER: OPEN_BANK_URL, IDEMS's repo (DEFAULT_URL) when blank or unset,
+WHERE IT IS. Its address is part of STACKER: OPEN_BANK_URL, IDEMS's repo on GitHub (DEFAULT_URL) when blank or unset,
 editable in the desktop app's Settings > Banks or in .env (Michele, 2026-11-26: "shouldn't the link to the
 bank just be part of Stacker? Editable, of course."). STACKER keeps its own copy of it (a git clone) in a
 folder of its own, OPEN_BANK_HOME: the desktop app's data folder (webapp/server/desktop.py sets it), else
@@ -35,8 +37,7 @@ own settings, which is how the plan library and the examples catalog ask) and wh
 copies the bank in the background if it isn't there yet, and otherwise updates it (git pull, fast-forward
 only) at most once a day. Nothing ever waits for it: a plan made while the copy is under way plans without
 it, and status() says so. git runs with no way to ask anything (GIT_TERMINAL_PROMPT=0, standard input
-closed) and with a time limit, so it can never hang. A copy that fails says why in plain words (while the repo
-is private, a missing login is the usual reason); an update that fails, or one refused because the copy has
+closed) and with a time limit, so it can never hang. A copy that fails says why in plain words; an update that fails, or one refused because the copy has
 changes of its own, keeps the copy as it is and says so: nothing in it is ever thrown away.
 """
 
@@ -55,10 +56,12 @@ URL_ENV = "OPEN_BANK_URL"                  # where STACKER copies it from
 HOME_ENV = "OPEN_BANK_HOME"                # where STACKER keeps the copies it makes
 INDEX_RELATIVE = os.path.join("index", "plan_library.json")
 CATALOG_RELATIVE = os.path.join("index", "examples_catalog.json")
+ADDED_RELATIVE = os.path.join("index", "added")   # one file per question sent in: {"entry", "example", "quality"}
 QUESTIONS_FOLDER = "questions"
-# The open bank's repo on IDEMS's Forgejo, private for now.
+# The open bank's repo on GitHub, public since 2026-12-01 so every installed copy reads it with no login, and
+# sends to it with the GitHub sign-in the app already has (PROJECT_LOG.md of that day).
 REPO = "IDEMSInternational/STACKER-open-bank"
-DEFAULT_URL = f"https://git.idems.international/{REPO}.git"
+DEFAULT_URL = f"https://github.com/{REPO}.git"
 OFF = "off"                   # OPEN_BANK_URL=off: never copied nor updated
 
 UPDATE_EVERY = 24 * 3600      # an update at most once a day
@@ -151,6 +154,28 @@ def catalog_path(bank_dir: str) -> str:
     return os.path.join(bank_dir, CATALOG_RELATIVE)
 
 
+def added(bank_dir: str) -> list:
+    """The questions sent in since the index was built, from index/added/ (a file that can't be read is left out)."""
+    from agents.question_bank import _long_path
+    folder = os.path.join(bank_dir, ADDED_RELATIVE)
+    found = []
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return []
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        try:
+            with open(_long_path(os.path.join(folder, name)), encoding="utf-8") as f:
+                item = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(item, dict) and isinstance(item.get("entry"), dict) and item["entry"].get("id"):
+            found.append(item)
+    return found
+
+
 # --- Running git ------------------------------------------------------------------------------------
 
 GIT = ["git", "-c", "core.longpaths=true"]   # a question's folder can be deep: Windows' 260 characters
@@ -219,9 +244,8 @@ def describe(result: subprocess.CompletedProcess, url: str, folder: str, what: s
     if _LOGIN.search(text):
         own = (", or copy it yourself with git clone and name that folder in OPEN_BANK_DIR (README, step 3)"
                if what == "The open bank" else "")
-        return (f"{what} is private for now, and git on this computer has no login for {host} that can "
-                f"read it. Sign in once: in a terminal, run git ls-remote {shown} and give your {host} login "
-                f"when asked (git keeps it), {again}. If it still fails, ask for access to {_repo_path(url)}{own}.")
+        return (f"{what} couldn't be read from {host}: it is private there, or the address is wrong. Check the "
+                f"address ({shown}) and that you have access to {_repo_path(url)}{own}, {again}.")
     if _NOT_FORWARD.search(text):
         return (f"The copy at {folder} has commits of its own that aren't in {the}, so it can't be "
                 f"brought up to date by itself. Nothing in it was touched.")
@@ -278,8 +302,9 @@ def _remove(folder: str) -> None:
         function(path)
 
     try:
+        from agents.question_bank import _long_path
         if os.path.isdir(folder):
-            shutil.rmtree(folder, onexc=writable_then_again)
+            shutil.rmtree(_long_path(folder), onexc=writable_then_again)
     except OSError:
         pass   # best effort: a file held open elsewhere must not hide git's own reason for a failure
 

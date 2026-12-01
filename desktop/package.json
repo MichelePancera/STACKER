@@ -1,7 +1,7 @@
 {
   "name": "stack-authoring-desktop",
   "productName": "STACKER",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "The desktop shell: starts the local server and opens the app's window (docs/desktop_plan.md, step 5).",
   "main": "src/main.js",

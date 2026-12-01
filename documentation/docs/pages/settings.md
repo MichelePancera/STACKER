@@ -44,7 +44,7 @@ The open bank is a shared bank of STACK questions with their plans: the Planner 
 
 #### Community banks
 
-STACK banks their communities shared (statistics, calculus, linear algebra and others), checked by STACKER: only the questions that passed, one copy of each. The Planner and the AI author look in them too, beside the open bank. The app keeps a copy of each on this computer and updates it once a day. This part lists them, how many are read, and for each one "found" (and when it was last updated) or "not found" with why: while their repositories are private, git needs a login that can read them.
+STACK banks their communities shared (statistics, calculus, linear algebra and others), checked by STACKER: only the questions that passed, one copy of each. The Planner and the AI author look in them too, beside the open bank. The app keeps a copy of each on this computer and updates it once a day. This part lists them, how many are read, and for each one "found" (and when it was last updated) or "not found" with why: ours are public on GitHub and need no login.
 
 - **Update now** copies or updates them all at once.
 - **Addresses**: one bank a line, STACKER's own list unless you change it. Press **Use them** to read those; empty the box and press it to read none. **Back to STACKER's community banks** returns to the usual list.
@@ -80,7 +80,7 @@ Opens the [Assistants page](pipeline.md): every assistant as a box, its model an
 
 ### Reports
 
-What happens when the assistants find a problem every user would hit. Reports never include anything from your banks.
+What happens when the assistants find a problem every user would hit. Reports are issues on STACKER's public repository on GitHub, filed with your GitHub sign-in, so anyone can read them and see your GitHub name. They never include anything from your banks.
 
 - **Problems in this app or its assistants**: **Report them automatically** (recommended: the chat shows each with its link), **Ask me first** (the chat shows a draft with **File this issue**), or **Don't report them**.
 - **Small fixes to the assistants' instructions**: **Propose them as a pull request automatically** (recommended: a maintainer reviews it first), or **Only report them**.

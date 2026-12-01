@@ -16,8 +16,8 @@ OPEN_BANK_DIR is for the open bank.
 WHERE THEY ARE KEPT, AND KEPT UP TO DATE. As the open bank (agents/open_bank.py, whose code does it): each address
 cloned into a folder of its own under the open bank's copies folder (OPEN_BANK_HOME, else ~/.stacker/open-bank),
 in community/, with git's long paths on (a plan's path repeats its question's name, past Windows' 260 characters),
-then pulled at most once a day, in the background, with no way for git to ask anything. A bank that can't be
-copied (no login while its repo is private, no network) is simply not read: the open bank and the person's banks
+then pulled at most once a day, in the background, with no way for git to ask anything. Ours are public on GitHub
+(since 2026-12-01), so no login is needed. A bank that can't be copied (no network, a private address) is simply not read: the open bank and the person's banks
 still are, and status() says why for that one.
 """
 
@@ -157,7 +157,8 @@ def question_file(source: str, environ: Optional[dict] = None) -> str:
         return ""
     for folder in bank_dirs(environ):
         candidate = os.path.join(folder, "top", *found.group(2).split("/"))
-        if os.path.isfile(candidate):
+        from agents.question_bank import _long_path
+        if os.path.isfile(_long_path(candidate)):
             return candidate
     return ""
 

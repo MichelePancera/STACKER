@@ -569,6 +569,7 @@ def load_catalog(path: Optional[str] = None) -> dict:
     if path:
         return _read_catalog(path)
     catalog = _read_catalog(default_catalog_path())
+    catalog.update(_added_examples())
     from agents.community_banks import catalog_paths
     for extra in catalog_paths():
         try:
@@ -576,6 +577,24 @@ def load_catalog(path: Optional[str] = None) -> dict:
         except (OSError, ValueError):   # a clone mid-pull, a broken file: that bank is left out this time
             continue
     return catalog
+
+
+def _added_examples() -> dict:
+    """id -> Example of the open bank's questions sent in since its catalog was built (open_bank.added())."""
+    from agents.open_bank import added, open_bank_dir
+    folder = open_bank_dir()
+    known = {f.name for f in dataclass_fields(Example)}
+    examples = {}
+    for item in added(folder) if folder else []:
+        data = item.get("example")
+        if not isinstance(data, dict) or data.get("licence") in EXCLUDED_LICENCES:
+            continue
+        try:
+            example = Example(**{k: v for k, v in data.items() if k in known})
+        except TypeError:
+            continue
+        examples[example.id] = example
+    return examples
 
 
 def _read_catalog(path: str) -> dict:

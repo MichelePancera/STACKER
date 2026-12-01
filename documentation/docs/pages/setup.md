@@ -30,7 +30,7 @@ The **open bank** is a shared bank of STACK questions with their plans. The Plan
 
 - "Copying it to this computer…" or "Updating it…", while the app does it. It carries on by itself.
 - "found", with its folder and when it was last updated. If the last update didn't work, the reason is under it: the copy you have is still used.
-- "not found", with what is missing and how to fix it. While the repository is private, the usual reason is that git on this computer has no login for IDEMS's Forgejo: sign in once in a terminal, as the message says, or ask for access.
+- "not found", with what is missing and how to fix it. The open bank is public on GitHub, so it needs no login: the usual reason is no internet connection, or an address changed in Settings.
 
 Without it, the assistants still work, from your own banks and from scratch.
 

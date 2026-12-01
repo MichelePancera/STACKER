@@ -69,7 +69,7 @@ def _copied(env, git):
 # --- Where it comes from and where it goes ---------------------------------------------------------
 
 def test_the_address_is_idems_repo_unless_another_is_set():
-    assert DEFAULT_URL == "https://git.idems.international/IDEMSInternational/STACKER-open-bank.git"
+    assert DEFAULT_URL == "https://github.com/IDEMSInternational/STACKER-open-bank.git"
     assert open_bank_url({}) == DEFAULT_URL
     assert open_bank_url({"OPEN_BANK_URL": "  "}) == DEFAULT_URL, "blank is the default, as Settings saves it"
     assert open_bank_url({"OPEN_BANK_URL": "https://example.org/me/fork.git"}) == "https://example.org/me/fork.git"
@@ -90,7 +90,7 @@ def test_without_open_bank_dir_the_copy_lives_in_stacker_s_own_folder(env, tmp_p
 
 
 def test_a_login_in_the_address_is_never_shown_nor_names_the_folder():
-    with_login = "https://someone:secret@git.idems.international/IDEMSInternational/STACKER-open-bank.git"
+    with_login = "https://someone:secret@github.com/IDEMSInternational/STACKER-open-bank.git"
     assert open_bank.shown_url(with_login) == DEFAULT_URL
     assert folder_name(with_login) == folder_name(DEFAULT_URL)
     assert "secret" not in status({"OPEN_BANK_URL": with_login, "OPEN_BANK_HOME": "x"})["url"]
@@ -147,9 +147,9 @@ def test_a_missing_login_is_told_in_words_and_tried_again_an_hour_later(env, git
     assert not seen["cloned"] and not os.path.exists(seen["dir"])
     assert not [n for n in os.listdir(os.path.dirname(seen["dir"])) if ".copying" in n], "the half copy is removed"
     problem = seen["problem"]
-    assert "private" in problem and "git.idems.international" in problem
-    assert f"git ls-remote {DEFAULT_URL}" in problem, "what to run to sign in once"
-    assert "IDEMSInternational/STACKER-open-bank" in problem, "whom to ask for access"
+    assert "private" in problem and "from github.com" in problem
+    assert DEFAULT_URL in problem, "the address to check"
+    assert "IDEMSInternational/STACKER-open-bank" in problem, "what to have access to"
     assert refresh(env, runner=git, now=T0 + HOUR - 1) == "not due"
     assert refresh(env, runner=git, now=T0 + HOUR + 1) == "copying"
     assert git.verbs() == ["clone", "clone"]
@@ -159,8 +159,8 @@ def test_a_missing_login_is_told_in_words_and_tried_again_an_hour_later(env, git
 
 
 @pytest.mark.parametrize("stderr, words", [
-    ("fatal: repository 'https://git.idems.international/x/y.git/' not found", "private for now"),
-    ("git@host: Permission denied (publickey).", "private for now"),
+    ("fatal: repository 'https://git.idems.international/x/y.git/' not found", "it is private there"),
+    ("git@host: Permission denied (publickey).", "it is private there"),
     ("error: could not lock config file: Permission denied", "git said:"),
     ("fatal: unable to access 'https://x/': Could not resolve host: x", "couldn't be reached"),
     ("fatal: Not possible to fast-forward, aborting.", "commits of its own"),
