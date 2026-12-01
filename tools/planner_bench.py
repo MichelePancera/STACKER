@@ -913,7 +913,8 @@ def main():
               f"fidelity {record.get('fidelity', '-')}, ${record.get('cost_usd', 0):.4f}")
     with open(os.path.join(out_dir, "results.json"), "w", encoding="utf-8") as f:
         json.dump(records, f, ensure_ascii=False, indent=1, default=str)
-    print(f"Report: {os.path.relpath(write_report(records, out_dir, label), PROJECT_ROOT)}")
+    # The whole path: a path relative to the project doesn't exist when the two are on different drives.
+    print(f"Report: {write_report(records, out_dir, label)}")
 
 
 if __name__ == "__main__":

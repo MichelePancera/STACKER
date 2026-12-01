@@ -315,11 +315,15 @@ def test_change_with_the_ai_drafts_the_bank_question_itself_and_files_no_issue(s
                                                     "description": "Say why a wrong answer is wrong."})
     assert answer.status_code == 201, answer.text
     sitting = answer.json()["id"]
-    question = answer.json()["conversation"]["question"]
-    assert question["relative_path"] == path and question["change"] is True, "the page says Changing:, not New:"
 
     def said(text):
         return any(text in str(e.data.get("message", "")) for e in host.events_after(sitting, 0))
+
+    # The sitting names its question once its own thread has written its first record, which can be
+    # after the answer to the POST: wait for it (it raced on GitHub, 2026-12-01).
+    assert _until(lambda: host.state(sitting)["conversation"]["question"].get("relative_path"))
+    question = host.state(sitting)["conversation"]["question"]
+    assert question["relative_path"] == path and question["change"] is True, "the page says Changing:, not New:"
 
     assert _until(lambda: said(f"Starting an editing session for {path}")), "the bank's question, on a fresh draft"
     assert _until(lambda: said("Say why a wrong answer is wrong.")), "the change reaches the Planner first"

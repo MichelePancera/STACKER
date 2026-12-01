@@ -153,6 +153,9 @@ def test_a_run_s_searches_and_choices_are_logged_beside_it_not_in_the_app_s_log(
     results = tmp_path / "results"
     monkeypatch.setattr(bench, "RESULTS_DIR", str(results))
     monkeypatch.setattr(bench, "load_cases", lambda *a: [{"id": "T01"}])
+    # The results on another drive than the project, as on GitHub's runners (C: and D:): the last line
+    # once failed there, and only there.
+    monkeypatch.setattr(bench, "PROJECT_ROOT", "Z:\\project")
     seen = {}
 
     def one_case(case, args, index=None, teacher=None):

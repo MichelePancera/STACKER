@@ -3,7 +3,7 @@ description: Download the STACKER desktop app for Windows or a Mac, install it, 
 ---
 # Install the app
 
-STACKER is a desktop app for Windows (64-bit) and for Macs. **[Read the documentation](../index.md)** for what it does, then [First steps](first-steps.md) once it's installed.
+STACKER is a desktop app for Windows (64-bit) and for Macs (macOS 13 Ventura or later). **[Read the documentation](../index.md)** for what it does, then [First steps](first-steps.md) once it's installed.
 
 ## Download
 

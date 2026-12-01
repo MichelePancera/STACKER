@@ -22,6 +22,16 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-01 — Green here, red there: the two tests that failed only on GitHub
+
+**Why.** Michele: "look at github tests failing". Most red runs had run nothing: from at least 11-26 to 11-30, GitHub did not start the job ("recent account payments have failed or your spending limit needs to be increased"), while the mirror was private. It is public since 12-01 (the entry on public banks and reports), the jobs start again, and two tests failed there that pass here.
+
+**What changed.**
+- `tools/planner_bench.py` printed the report's path relative to the project, which Windows refuses across drives (GitHub keeps the project on D: and the temporary folder on C:). It prints the whole path. Its test now puts the project on another drive, so it fails anywhere on Windows.
+- `test_change_with_the_ai_…` read the question's path from the answer to `POST /api/new-question`. The sitting's own thread writes that record, sometimes after the answer; the page takes only the sitting's id from it. The test waits, as its neighbour does since 10-30. Reproduced both by slowing the pipeline by a second.
+
+**Other options.** Having the server wait for the first record before answering: it would delay every new question for a field the page doesn't read.
+
 ## 2026-12-01 — Two installers, one of them on a rented Mac
 
 **Why.** Michele: "i need you to build the installer: both pc and mac, then put it in the download page. update the download page taking away the mac part and publishing the installer, maybe specify that was not tested", and "in the install page also put a link to the documentation". The earlier "On a Mac" section (run from the code) goes: a download replaces it.
