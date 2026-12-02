@@ -57,17 +57,25 @@ HOW TO ANSWER (this run only). Each question is a block that starts `=== <id>`. 
 
 
 def questions(bank_dir: str) -> dict:
-    """id -> (the index's entry as a dict, the question's fields view, its XML file, its description file)."""
+    """
+    id -> (the index's entry as a dict, the question's fields view, its XML file, its description file). A community
+    bank (gitsync's shape, top/) or the open bank (a folder per question under questions/; issue #80). The open bank's
+    contributed questions are left out: each came with the description its pipeline wrote and its teacher approved.
+    """
+    from agents.bank_analysis import question_folders
     from agents.examples_catalog import _fields_view
+    from agents.open_bank_contributions import CONTRIBUTED
     from agents.question_fields_bridge import render_fields_view
     from agents.question_model import parse_question_xml
-    from tools.check_open_bank import gitsync_questions
     with open(os.path.join(bank_dir, "index", "plan_library.json"), encoding="utf-8") as f:
         index = {e["path"]: e for e in json.load(f)}
+    native = os.path.isdir(os.path.join(bank_dir, "questions"))
     found = {}
-    for relative, xml_path, plan_path in gitsync_questions(bank_dir):
+    for relative, xml_path, plan_path in question_folders(bank_dir):
         entry = index.get(relative)
         if entry is None:   # left out of the index by its check: not described until it is fixed
+            continue
+        if native and relative.startswith(CONTRIBUTED + "/"):
             continue
         with open(xml_path, encoding="utf-8", errors="replace") as f:
             model = parse_question_xml(f.read())

@@ -56,6 +56,7 @@ from agents.examples_catalog import EXCLUDED_LICENCES, example_from, library_dir
 from agents.moodle_import_defaults import make_import_safe  # noqa: E402
 from agents.open_bank import CATALOG_RELATIVE, INDEX_RELATIVE, QUESTIONS_FOLDER, folder_for, leaf_name  # noqa: E402
 from agents.plan_form import from_rows, to_description_text  # noqa: E402
+from agents.plan_search import plan_keywords  # noqa: E402
 from agents.open_bank_index import (OPEN_KIND, OPEN_LEVEL, SEED_ENTRY, Folder,  # noqa: E402,F401
                                      index_from_files, question_folders)
 from agents.plan_library import (LibraryQuestion, _entry, carry_words, library_questions,  # noqa: E402
@@ -179,7 +180,10 @@ def build(out_dir: str, words_from: str = "", source_dir: str = "") -> dict:
         elif read[0].licence in EXCLUDED_LICENCES:
             left_out.append(read[0].id)   # kept in the repo, never read by an assistant (issue #52)
         else:
-            carry(read[0])
+            if not plan_keywords(read[0].plan):
+                # A description with its own KEYWORDS (tools/describe_by_hand.py, issue #80) is the search's words:
+                # the index keeps only what code reads, never a second copy, as the community banks' does.
+                carry(read[0])
             add(*read)
         kept.append(folder.path)
 

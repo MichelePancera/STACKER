@@ -62,3 +62,46 @@ def test_a_reply_missing_a_section_or_its_score_is_refused():
     description, score, _reason, faults = describe.read_reply(
         GOOD.replace("PROBLEMS | none", "PROBLEMS | `b` can be 0; the key is wrong"), fields + " a b")
     assert score == 5 and faults == ["`b` can be 0", "the key is wrong"] and description.endswith("first-year calculus")
+
+
+def test_the_open_bank_s_questions_are_described_in_their_folders_and_a_contributed_one_is_left_as_it_came(tmp_path):
+    """The open bank is a bank of folders under questions/ (issue #80): the same dump and apply, then its own build."""
+    from tests.test_open_bank import _stack_source, build_open_bank
+    source = _stack_source(tmp_path)
+    bank = tmp_path / "STACKER-open-bank"
+    build_open_bank.build(str(bank), source_dir=source)
+    # A contributed question: it came with the description its pipeline wrote, and isn't described again.
+    seeded = bank / "questions" / "Topics" / "Calculus" / "tangent"
+    contributed = bank / "questions" / "contributed" / "calculus" / "slope"
+    contributed.mkdir(parents=True)
+    (contributed / "slope.xml").write_text((seeded / "tangent.xml").read_text(encoding="utf-8"), encoding="utf-8")
+    (contributed / "slope_description.md").write_text("GOAL: the teacher's own.\n", encoding="utf-8")
+    (contributed / "slope_logs.md").write_text("## Entry 1 — contributed from a STACKER bank\n\n- **Source:** mine.\n",
+                                               encoding="utf-8")
+    build_open_bank.build(str(bank), source_dir=source)
+
+    out = tmp_path / "describe"
+    describe.dump(str(bank), str(out), size=5)
+    assert sorted(describe.blocks((out / "batch_01.md").read_text(encoding="utf-8"))) == ["library:Topics/Calculus/tangent"]
+
+    reply = GOOD.replace("`b`", "`x0`")
+    (out / "reply_01.md").write_text(f"=== library:Topics/Calculus/tangent\n{reply}\n", encoding="utf-8")
+    describe.apply(str(bank), str(out))
+    text = (seeded / "tangent_description.md").read_text(encoding="utf-8")
+    assert text.startswith("GOAL: Differentiate a quadratic")
+    assert "## Entry 2 — description written from the question" in (seeded / "tangent_logs.md").read_text(encoding="utf-8")
+
+    # The next build keeps it as the plan, and the index carries no second copy of its words: the plan reader's
+    # words of an earlier build (in the clone's index) aren't carried any more.
+    index_path = bank / "index" / "plan_library.json"
+    earlier = json.loads(index_path.read_text(encoding="utf-8"))
+    for e in earlier:
+        e["rows"], e["words"] = e["rows"] + "\nKEYWORDS | the plan reader's old words", True
+    index_path.write_text(json.dumps(earlier), encoding="utf-8")
+    build_open_bank.build(str(bank), source_dir=source)
+    assert (seeded / "tangent_description.md").read_text(encoding="utf-8") == text
+    index = {e["id"]: e for e in json.loads((bank / "index" / "plan_library.json").read_text(encoding="utf-8"))}
+    entry = index["library:Topics/Calculus/tangent"]
+    assert entry["plan"].startswith("GOAL: Differentiate a quadratic") and entry["words"] is False
+    assert "old words" not in entry["rows"]
+    assert (contributed / "slope_description.md").read_text(encoding="utf-8") == "GOAL: the teacher's own.\n"
