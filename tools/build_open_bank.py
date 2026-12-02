@@ -165,7 +165,7 @@ def build(out_dir: str, words_from: str = "", source_dir: str = "") -> dict:
             no_example.append(entry.id)
         else:
             examples.append(example)
-        if not entry.words:
+        if not entry.words and not plan_keywords(entry.plan):   # a description's KEYWORDS are its words
             no_words.append(entry.id)
 
     def carry(entry) -> None:

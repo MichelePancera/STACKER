@@ -98,7 +98,8 @@ def test_the_open_bank_s_questions_are_described_in_their_folders_and_a_contribu
     for e in earlier:
         e["rows"], e["words"] = e["rows"] + "\nKEYWORDS | the plan reader's old words", True
     index_path.write_text(json.dumps(earlier), encoding="utf-8")
-    build_open_bank.build(str(bank), source_dir=source)
+    counts = build_open_bank.build(str(bank), source_dir=source)
+    assert "library:Topics/Calculus/tangent" not in counts["without words"], "its KEYWORDS are its words"
     assert (seeded / "tangent_description.md").read_text(encoding="utf-8") == text
     index = {e["id"]: e for e in json.loads((bank / "index" / "plan_library.json").read_text(encoding="utf-8"))}
     entry = index["library:Topics/Calculus/tangent"]
