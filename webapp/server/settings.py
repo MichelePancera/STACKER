@@ -59,7 +59,7 @@ from agents.question_banks import BankInfo
 from agents.app_name import APP_NAME
 from webapp.server.update_check import UpdateCheck
 
-APP_VERSION = "0.3.0"   # the same as desktop/package.json (a test checks)
+APP_VERSION = "0.3.1"   # the same as desktop/package.json (a test checks)
 SETTINGS_FILE = "settings.env"
 ASSISTANTS_FILE = "assistants.json"
 APP_FILE = "app.json"
@@ -1064,7 +1064,7 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
 
     @router.get("/update")
     def update(allowed=Depends(read)):
-        """Whether a newer version is on the Releases page: {"version", "newest", "url", "known"} (#57)."""
+        """Whether a newer version is on the Releases page: {"version", "newest", "url", "download", "known"} (#57)."""
         return settings.update_check.status()
 
     @router.get("/computer/report")

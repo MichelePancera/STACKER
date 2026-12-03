@@ -31,12 +31,12 @@ version), [git](https://git-scm.com/download/win) and your usual signing tool. T
 ```
 git clone https://git.idems.international/IDEMSInternational/STACKER.git C:\sign\STACKER
 cd C:\sign\STACKER
-git checkout v0.3.0
+git checkout v0.3.1
 python -m pip install -r requirements.txt -r packaging/requirements.txt
 python packaging/build_app.py --for-signing
 ```
 
-Change `v0.3.0` to the version to sign. Keep the folder short (`C:\sign\...`), because some files inside sit
+Change `v0.3.1` to the version to sign. Keep the folder short (`C:\sign\...`), because some files inside sit
 124 characters deep and Windows' usual 260-character path limit breaks longer folders. The build takes about
 5 minutes and stops with the app folder `packaging\build\app\win-unpacked`.
 

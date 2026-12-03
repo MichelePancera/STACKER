@@ -1,10 +1,11 @@
 # The installers, built and checked on GitHub's machines (2026-12-01): a .dmg for each of Apple's chips (PyInstaller
 # makes programs only for the system it runs on) and Windows' installer. Run by hand:
 #     gh workflow run installers.yml -R MichelePancera/STACKER                      # build and check only
-#     gh workflow run installers.yml -R MichelePancera/STACKER -f release=v0.3.0    # and attach them to that release
+#     gh workflow run installers.yml -R MichelePancera/STACKER --ref v0.3.1 -f release=v0.3.1   # build the tag, attach to its release
 # A release puts the three files on this mirror's GitHub release of that tag (the tag must already be on Forgejo, so
 # the mirror's next push doesn't remove it); Forgejo's release links to them (Michele's connection was too slow to
-# upload 560 MB). Not signed: a person allows each app once. Each app is started from an empty folder, signed out of
+# upload 560 MB), SHA256SUMS.txt included: the app's Update needs it. Not signed: a person allows each app once.
+# Each app is started from an empty folder, signed out of
 # GitHub, and its server, banks, STACK preview, "Sign in with GitHub" and window are checked; never by a person.
 name: Installers
 
@@ -12,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: "A tag on Forgejo (v0.3.0) to release the installers as; empty to build and check only"
+        description: "A tag on Forgejo (v0.3.1) to release the installers as; empty to build and check only"
         required: false
         default: ""
 
@@ -132,7 +133,8 @@ jobs:
         run: |
           set -euo pipefail
           ls -l out
-          sha256sum out/*
+          # The app's Update installs a file only if its SHA-256 matches this list (webapp/server/update_check.py).
+          (cd out && sha256sum STACKER* > SHA256SUMS.txt && cat SHA256SUMS.txt)
           git ls-remote --exit-code "https://github.com/${GITHUB_REPOSITORY}" "refs/tags/$TAG"
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" -R "$GITHUB_REPOSITORY" \
             --verify-tag --prerelease --title "STACKER ${TAG#v}" \

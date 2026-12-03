@@ -131,7 +131,34 @@ function isLocalPath(folder, platform) {
   return folder.startsWith("/") && !folder.startsWith("//");
 }
 
+/*
+ * Update (update.js): the only files the page may ask the shell to download and install. A STACKER release file
+ * for this system (packaging/build_app.py's names), from STACKER's own release pages (the mirror's GitHub release,
+ * where the files are kept, or Forgejo's), with a SHA-256 to check it by. Anything else is refused.
+ */
+const UPDATE_SOURCES = [
+  "https://github.com/MichelePancera/STACKER/releases/download/",
+  "https://git.idems.international/IDEMSInternational/STACKER/releases/download/",
+];
+const UPDATE_NAMES = {
+  win32: /^STACKER-Setup-\d+\.\d+\.\d+\.exe$/,
+  darwin: /^STACKER-\d+\.\d+\.\d+-Mac-(Apple-silicon|Intel)\.dmg$/,
+};
+
+function updateAllowed(download, platform) {
+  if (!download || typeof download !== "object") return false;
+  const { name, url, sha256 } = download;
+  const pattern = UPDATE_NAMES[platform];
+  if (!pattern || typeof name !== "string" || !pattern.test(name)) return false;
+  if (typeof sha256 !== "string" || !/^[0-9a-fA-F]{64}$/.test(sha256)) return false;
+  const u = parse(url);
+  if (!u || u.protocol !== "https:" || u.username || u.password || u.search || u.hash) return false;
+  const source = UPDATE_SOURCES.find((s) => u.href.startsWith(s));
+  // After the release pages' address, exactly "<tag>/<name>": v1.2.3/STACKER-Setup-1.2.3.exe.
+  return !!source && u.href.slice(source.length) === `v${name.match(/\d+\.\d+\.\d+/)[0]}/${name}`;
+}
+
 module.exports = {
   isAppUrl, isWebAddress, isStartPage, mainFrameDecision, subFrameMayGo, newWindowDecision,
-  permissionAllowed, parseReadyLine, READY_PREFIX, isLocalPath,
+  permissionAllowed, parseReadyLine, READY_PREFIX, isLocalPath, updateAllowed, UPDATE_SOURCES,
 };

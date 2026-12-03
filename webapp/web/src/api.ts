@@ -1195,8 +1195,10 @@ export const settingsApi = {
   update: () => call<UpdateView>("GET", "/api/settings/update"),
 };
 
-/* The answer of /api/settings/update: `known` false when the page couldn't be asked (offline). */
-export interface UpdateView { version: string; newest: string | null; url: string | null; known: boolean }
+/* The answer of /api/settings/update: `known` false when the page couldn't be asked (offline). `download`: this
+   computer's file in the newest release and its SHA-256, which Update installs (null: the release's page only). */
+export interface UpdateDownload { name: string; url: string; sha256: string }
+export interface UpdateView { version: string; newest: string | null; url: string | null; download: UpdateDownload | null; known: boolean }
 
 /* Wait for a background job (copying or creating a bank) to finish. */
 export async function finishedJob(id: string, everyMs = 700): Promise<Job> {
@@ -1217,6 +1219,9 @@ export interface DesktopBridge {
   pickFolder?: (startIn?: string) => Promise<string | null>;
   openFolder?: (path: string) => Promise<void>;
   openExternal?: (url: string) => Promise<void>;
+  /* Update (desktop/src/update.js): downloads, checks and installs; the app closes when it's ready. */
+  update?: (download: UpdateDownload) => Promise<string>;
+  onUpdateProgress?: (callback: (progress: { done: number; total: number }) => void) => () => void;
 }
 export const desktopBridge = (): DesktopBridge => (window as unknown as { stackDesktop?: DesktopBridge }).stackDesktop ?? {};
 

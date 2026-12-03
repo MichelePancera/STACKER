@@ -18,13 +18,15 @@
 
 "use strict";
 
+const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const { pathToFileURL } = require("url");
-const { app, dialog, ipcMain, Menu, session, shell } = require("electron");
+const { app, dialog, ipcMain, Menu, net, session, shell } = require("electron");
 const rules = require("./rules");
 const { serverCommand, startServer, stopServer, shellLog } = require("./server");
 const { createWindow, guardContents, guardSession, START_PAGE } = require("./window");
+const { downloadChecked, windowsInstallCommand } = require("./update");
 
 const APP_FOLDER_NAME = "STACK Authoring";   // webapp/server/desktop.py's APP_FOLDER_NAME
 const PROJECT_ROOT = path.resolve(__dirname, "..", "..");
@@ -58,6 +60,8 @@ let starting = false;
 let quitting = false;
 let serverDone = false; // the server has been stopped: quitting may go ahead
 let reopen = false;     // opened again while this copy was closing: start afresh once it has
+let updating = false;   // Update is downloading
+let installer = null;   // Windows: the checked installer to run once the app and its server have closed
 
 const currentPort = () => port;
 
@@ -180,6 +184,45 @@ function listenToPages() {
     openInBrowser(url);
   });
 
+  // Update (update.js): only a STACKER release file with its SHA-256 (rules.updateAllowed).
+  ipcMain.handle("desktop:update", async (event, download) => {
+    if (!sentByApp(event)) refuse("Not allowed.");
+    if (!rules.updateAllowed(download, process.platform)) refuse("That isn't a STACKER release file.");
+    if (updating || installer) refuse("The new version is already downloading.");
+    if (record) {
+      record("update", download.name);
+      return "recorded";
+    }
+    updating = true;
+    const mac = process.platform === "darwin";
+    const file = path.join(mac ? app.getPath("downloads") : path.join(app.getPath("temp"), "STACKER-update"), download.name);
+    try {
+      log(`Update: downloading ${download.name}`);
+      await downloadChecked({
+        url: download.url, sha256: download.sha256, file, fetchImpl: (url) => net.fetch(url),
+        onProgress: (done, total) => { if (!event.sender.isDestroyed()) event.sender.send("desktop:update-progress", { done, total }); },
+      });
+    } catch (problem) {
+      log(`Update: ${problem.message}`);
+      refuse(`Couldn't download the new version: ${problem.message}`);
+    } finally {
+      updating = false;
+    }
+    log(`Update: ${download.name} downloaded and checked`);
+    if (mac) {
+      const problem = await shell.openPath(file);
+      if (problem) refuse(`The new version is in Downloads, but couldn't be opened: ${problem}`);
+      await dialog.showMessageBox(win, {
+        type: "info", buttons: ["OK"], noLink: true, title: app.getName(), message: "Drag STACKER onto Applications",
+        detail: "The new version is open in a Finder window. Drag STACKER onto Applications, choose Replace, then open STACKER again. STACKER closes now.",
+      });
+    } else {
+      installer = file;
+    }
+    app.quit();
+    return "closing";
+  });
+
   ipcMain.handle("start:retry", (event) => {
     if (!sentByStartPage(event)) refuse("Not allowed.");
     void launch();
@@ -273,7 +316,12 @@ if (!app.requestSingleInstanceLock()) {
     stopping.then((how) => {
       log(how === "killed" ? "the server didn't stop in time and was ended" : `quitting (server: ${how})`);
       serverDone = true;
-      if (reopen) app.relaunch();
+      if (installer) {
+        // Update on Windows: the installer replaces this copy silently and opens it again (update.js).
+        const { command, args } = windowsInstallCommand(installer);
+        log(`Update: running the installer ${path.basename(command)}`);
+        spawn(command, args, { detached: true, stdio: "ignore" }).unref();
+      } else if (reopen) app.relaunch();
       app.quit();
     });
   });

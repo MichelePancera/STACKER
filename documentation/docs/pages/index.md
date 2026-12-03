@@ -14,7 +14,7 @@ From left to right:
 - **What an assistant is doing**, while one works, with **Stop**. While it waits for you, **Finish later** instead. A chat with the Guide or the Coordinator, which only waits for your next message, says "Chat open", with **End chat**.
 - **Chat**: shows or hides the chat.
 - **+ New question**: starts a question, by hand or with the AI.
-- After a thin line, the app itself: **?** ([About STACKER](#about-stacker)) and the gear (**Settings**, where **Assistants**, how the assistants work, is under For experts). In the desktop app, when a newer version is out, a small line before them says so ("0.2.2 is out"), with **Get it**, which opens its page in your browser, and **×**, which hides it until the next version.
+- After a thin line, the app itself: **?** ([About STACKER](#about-stacker)) and the gear (**Settings**, where **Assistants**, how the assistants work, is under For experts). In the desktop app, when a newer version is out, a small line before them says so ("0.3.2 is out"), with **Update**, which downloads and installs it (see [New versions](../start/install.md#new-versions)), and **×**, which hides it until the next version. When the release has no file for your computer, **Get it** opens its page in your browser instead.
 
 Outside a bank (on Assistants or Settings), the bank's name and the three places open the last bank you used.
 

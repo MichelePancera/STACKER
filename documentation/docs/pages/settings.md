@@ -93,7 +93,7 @@ Shown, not changed here: the [penalty](../glossary.md#penalty) for each wrong tr
 
 ### This computer
 
-The app's **Version** and the folder of your **Settings and logs**, with **Open the folder** and **Copy details for a bug report** (versions, the STACK server and the end of the log, never your keys). Below them, whether this is the newest version: "This is the newest version.", or "You have 0.2.1; 0.2.2 is out." with **Get it**, which opens that release's page in your browser. The app asks the project's public Releases page once a day and sends nothing about you; offline, the line doesn't show. New versions are downloaded and installed by hand.
+The app's **Version** and the folder of your **Settings and logs**, with **Open the folder** and **Copy details for a bug report** (versions, the STACK server and the end of the log, never your keys). Below them, whether this is the newest version: "This is the newest version.", or "You have 0.3.1; 0.3.2 is out." with **Update**, which downloads and installs it (see [New versions](../start/install.md#new-versions)), or **Get it**, which opens that release's page in your browser. The app asks the project's public Releases page once a day and sends nothing about you; offline, the line doesn't show.
 
 !!! note "You decide"
     Which STACK server checks your questions, and whether problems are reported for you, after asking, or not at all. Both can be changed here at any time.

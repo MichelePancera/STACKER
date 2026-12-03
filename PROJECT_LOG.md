@@ -212,6 +212,23 @@ Michele asked where a person's own preferences live, so that Chris can set his o
 Why the explanations aren't inside the files: text in `my_rules.md` would become a rule, an `.md` inside `my_reference/stack-docs/…` would become a page, and an empty part in `my_agents/<agent>/` switches that part off. Each README sits at its folder's top level, where nothing reads it. Checked on this computer: the Planner's, Author's, Guide's and Retriever's prompts are byte-for-byte the same, and no README shows up among the 289 reference pages.
 
 Other options considered: committing the empty files too (`my_rules.md`, `rules_order.json`, `moodles.json`). Rejected: tracked, a person's rules would show as a change to commit and could end up in the public repo. A template folder to copy (`my_preferences_template/`): rejected, a second place to keep in step, and a person would first have to know to copy it. `my_code/` still needs `MY_CODE_DIR` set before it runs from a clone, as before; its README says so.
+## 2026-12-03 — Update, from inside the app; and an install page that says what to download
+
+**Why.** Michele: "make the publication page a bit simpler. Almost all users will have new Macs or Windows, and they must know exactly what to install. Put less text in general"; then "I'd like the next installer to have the in-app option to update when new versions come out", where until now the app only said a new version was out.
+
+**What.**
+- **Version 0.3.1.** Not built or released yet: Michele has more changes to push first.
+- **The install page** (`start/install.md`) is 532 words, down from 825: one table with Windows and a Mac with an Apple chip, the Intel Mac in one line under it, then the install steps for each system, the first start, and short sections on new versions, the data folder and problems. Every step an install fails without stays (git on a Mac, Run anyway, Open Anyway).
+- **Update.** The server names this computer's file in the newest release and its SHA-256, read from the release's `SHA256SUMS.txt` (`update_check.py`). The top bar and Settings › This computer show **Update** in place of **Get it**. The shell (`desktop/src/update.js`) accepts only a STACKER release file from STACKER's own release pages (`rules.updateAllowed`). It downloads the file and keeps it only if the hash matches. On Windows it then closes, runs the installer silently (`/S --updated --force-run`) and the app opens again. On a Mac it opens the `.dmg` in the Finder for the person to drag onto Applications. The release workflow now writes `SHA256SUMS.txt`, and without it there is no **Update**, only **Get it**.
+- **Tried on this PC.** The 0.3.0 installer run with those flags over the installed 0.2.1 went into the same folder, and the app opened by itself afterwards. A first try seemed not to reopen it: a development copy (`npm start`) held the same data folder, so the reopened app handed over to it and closed, as one copy at a time requires. The whole path, from a real 0.3.1 updating to a later release, can only be tried once that release exists. On a Mac it is untried.
+
+**Other options.**
+- *electron-updater:* it is electron-builder's own updater, but it needs a `latest.yml` feed on top of what we publish, and on a Mac it requires an app signed with an Apple account. Our way uses the release we already publish plus one small file.
+- *A real self-replacing update on a Mac:* this needs an Apple Developer account ($99 a year), which is Michele's decision.
+- *Checking the download by HTTPS alone:* the SHA-256 also catches a broken or cut-off download before anything runs.
+- *Keeping the Intel Mac in the table:* almost every Mac now has an Apple chip, so the Intel version sits in one line under the table.
+
+**Tests.** `tests/test_update_check.py` (choosing the file, reading the sums, no download without a hash); `desktop/tests/update.test.js` (allowed and refused files, a download kept only when the hash matches, the Windows command).
 
 ## 2026-12-01 — Clone and play: a clone of the repo is offered the plugin
 
