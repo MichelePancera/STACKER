@@ -4,10 +4,12 @@ that day), with the written fault reports and two questions carrying scanned tex
 
     python tools/publish_banks.py prepare [repo ...]   clone, trim, check, one fresh commit (in OUT)
     python tools/publish_banks.py push [repo ...]      create the repo (private) and push: a NEW repo only
+    python tools/publish_banks.py update [repo ...] [-m message]   what prepare made, as one ordinary commit on
+                                                       GitHub's main
 
 A bank already on GitHub is never pushed over: its home is there now, people's questions arrive there, and every
-installed copy updates by fast-forward only. Change it with ordinary commits on GitHub. Making a new one public is
-done by hand, after looking at it.
+installed copy updates by fast-forward only. Change it with ordinary commits on GitHub (update, which stops if a
+file on GitHub would be lost). Making a new one public is done by hand, after looking at it.
 """
 import json
 import os
@@ -73,10 +75,30 @@ def norm(text):
     return re.sub(r"\W+", " ", text.lower()).strip()
 
 
-def trim_plan(text, community):
-    if community:
+def notes_out(name, where):
+    """Whether a description loses its IMPLEMENTATION NOTES in the public copy: where an AI's reading of the question
+    can name its faults. Every question of a community bank; the open bank's own too, since they were described the
+    same way (issue #80, 2026-12-03); not a contributed one, whose description its teacher approved. `where` is the
+    description's path in the repo or its index id."""
+    if name != "STACKER-open-bank":
+        return True
+    return not where.replace("\\", "/").startswith(("questions/contributed/", "open:contributed/"))
+
+
+def trim_plan(text, notes):
+    if notes:
         text = NOTES.sub("", text)
     return QUALITY_PROSE.sub(r"\1", text)
+
+
+def without_held(entries, held, plans):
+    """An index's entries without the held-back question at `held` (its path). The examples catalog names a library
+    question by its key in STACK's library (the file's own name, as "PT-10-8-(Given-...)"), not by its folder: the
+    plan library's entries, `plans`, which have both, give the key (left in until 2026-12-03)."""
+    def key(e):
+        return str(e.get("id", "")).split(":", 1)[-1]
+    keys = {key(e) for e in plans if e.get("path") == held}
+    return [e for e in entries if e.get("path") != held and not key(e).endswith(held) and key(e) not in keys]
 
 
 def readme(name, old):
@@ -139,14 +161,14 @@ def prepare(name):
         if relative.endswith("_description.md"):
             path = os.path.join(folder, relative)
             old = read(path)
-            new = trim_plan(old, community)
+            new = trim_plan(old, notes_out(name, relative))
             if new != old:
                 write(path, new.rstrip() + "\n")
     index = os.path.join(folder, "index", "plan_library.json")
     entries = json.loads(read(index))
     for e in entries:
         if e.get("plan"):
-            e["plan"] = trim_plan(e["plan"], community).strip()
+            e["plan"] = trim_plan(e["plan"], notes_out(name, str(e.get("id", "")))).strip()
     write(index, json.dumps(entries, ensure_ascii=False, indent=1))
     readme_path = os.path.join(folder, "README.md")
     write(readme_path, readme(name, read(readme_path).replace("\r\n", "\n")))
@@ -157,10 +179,10 @@ def prepare(name):
                 cwd=folder)
         else:
             run("git", "-c", "core.longpaths=true", "rm", "-q", "-r", "-f", "--", f"questions/{held}", cwd=folder)
+        plans = json.loads(read(index))
         for file in ("index/plan_library.json", "index/examples_catalog.json"):
             path = os.path.join(folder, file)
-            kept = [e for e in json.loads(read(path))
-                    if e.get("path") != held and not str(e.get("id", "")).endswith(held)]
+            kept = without_held(json.loads(read(path)), held, plans)
             write(path, json.dumps(kept, ensure_ascii=False, indent=1))
         for file in ("review.jsonl", "results.jsonl"):
             path = os.path.join(quality, file)
@@ -197,6 +219,39 @@ def prepare(name):
     print(f"     committed {count} files (Forgejo had {len([t for t in tracked if t])})")
 
 
+def update(name, message):
+    """A bank already on GitHub changed by one ordinary commit on its main, on top of what is there, so installed
+    copies fast-forward: the files prepare made replace theirs. Stops before committing if a file on GitHub isn't in
+    what prepare made (a question that arrived there and not on Forgejo would be lost)."""
+    folder = os.path.join(OUT, name)
+    live = os.path.join(OUT, name + "-github")
+    remove_tree(live)
+    run("git", "-c", "core.longpaths=true", "-c", "core.autocrlf=false", "clone", "--quiet",
+        f"https://github.com/{OWNER}/{name}.git", live)
+    ours = [f for f in run("git", "-c", "core.longpaths=true", "ls-files", "-z", cwd=folder).split("\0") if f]
+    theirs = [f for f in run("git", "-c", "core.longpaths=true", "ls-files", "-z", cwd=live).split("\0") if f]
+    lost = sorted(set(theirs) - set(ours))
+    if lost:
+        raise SystemExit(f"{name}: {len(lost)} files on GitHub aren't in the prepared copy, e.g. {lost[:3]}; "
+                         "bring them to Forgejo first. Nothing committed.")
+    for relative in ours:
+        target = os.path.join(live, relative)
+        os.makedirs(long(os.path.dirname(target)), exist_ok=True)
+        shutil.copyfile(long(os.path.join(folder, relative)), long(target))
+    for key, value in (("core.longpaths", "true"), ("core.autocrlf", "false")):
+        run("git", "config", key, value, cwd=live)
+    for key in ("user.email", "user.name"):
+        run("git", "config", key, run("git", "config", key, cwd=folder), cwd=live)
+    run("git", "add", "-A", cwd=live)
+    changed = run("git", "diff", "--cached", "--shortstat", cwd=live)
+    if not changed:
+        print(f"{name}: GitHub has it already")
+        return
+    run("git", "commit", "--quiet", "-m", message, cwd=live)
+    run("git", "push", "--quiet", "origin", "main", cwd=live)
+    print(f"{name}: {changed}, pushed", run("git", "rev-parse", "--short", "HEAD", cwd=live))
+
+
 def push(name):
     folder = os.path.join(OUT, name)
     about = ("STACKER's open question bank: STACK questions with their plans (CC BY-SA 4.0)"
@@ -210,7 +265,14 @@ def push(name):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    step = sys.argv[1]
-    for repo in sys.argv[2:] or REPOS:
-        (prepare if step == "prepare" else push)(repo)
+    step, args = sys.argv[1], sys.argv[2:]
+    message = "The bank as STACKER reads it, from Forgejo"
+    if "-m" in args:
+        at = args.index("-m")
+        message, args = args[at + 1], args[:at] + args[at + 2:]
+    for repo in args or REPOS:
+        if step == "update":
+            update(repo, message)
+        else:
+            (prepare if step == "prepare" else push)(repo)
         sys.stdout.flush()
