@@ -22,6 +22,14 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-04 — No keyring, no crash: the Linux build's real error
+
+**What happened.** With the build check now printing the server's whole error, GitHub's Linux build showed why it stopped at start: `keyring.errors.NoKeyringError`. That machine has no key store running (no GNOME Keyring, no KWallet), and the server reads the AI keys from it before anything else. A Linux desktop without one would have stopped the same way.
+
+**What was built.** The key store (`settings.WindowsKeyStore`) carries on when a computer has none: a key in `settings.env` is used and stays there, a key saved in Settings lasts until the app closes, and the server log says so once. Test: `test_a_computer_with_no_key_store_still_starts_and_keeps_a_key_for_the_session`. On GitHub, the Linux job's build and check steps now start an unlocked GNOME Keyring, so the build's key-store check still proves that the packaged app can save a key in a real store.
+
+**Other options.** Requiring a key store and refusing to start with a clear message: it would lock out a person whose desktop has none, for a key they can paste again. Falling back to a plain-text file (`keyrings.alt`): it would write keys to disk unasked. The app doesn't yet tell the person, on the Settings page, that their key won't be kept; worth adding when Linux ships. Linux is still not in 0.4.0.
+
 ## 2026-12-04 — Before the signatures: four of the testers' leftovers fixed, and no public release yet
 
 **What Michele asked**, reading the testers' findings: Add to bank in a batch must offer the Community or Private choice; category names must take spaces in this release; Edit by hand once; questions counted right. Then build, but don't release to the public: the Windows files are to be signed first. And the in-app Update must work, so that later versions need no new signed installer.

@@ -179,19 +179,35 @@ class WindowsKeyStore(KeyStore):
 
     SERVICE = "STACK Authoring"
 
+    # A computer with no key store at all (a Linux without GNOME Keyring or KWallet; 2026-12-04, GitHub's Linux
+    # machine: keyring's NoKeyringError stopped the server at start). The app starts anyway: a key saved
+    # then is kept until the app closes, and the server log says so once.
+    no_store_said = False
+
+    def _no_store(self, problem) -> None:
+        if not self.no_store_said:
+            print(f"settings: this computer has no key store ({type(problem).__name__}); "
+                  f"an AI key saved now is kept only until the app closes.", flush=True)
+            self.no_store_said = True
+
     def load(self, settings_path: str) -> None:
         import keyring
+        from keyring.errors import NoKeyringError
 
         drop_byte_order_mark(settings_path)
         in_file = dotenv_values(settings_path, encoding="utf-8") if os.path.exists(settings_path) else {}
         for spec in PROVIDERS.values():
             env = spec["env"]
-            if in_file.get(env):
-                keyring.set_password(self.SERVICE, env, in_file[env])
-                removed, _ = unset_key(settings_path, env, encoding="utf-8")
-                if removed is None:   # the server log; never fatal, the key is already safe in Credential Manager
-                    print(f"settings: couldn't take {env} out of {settings_path}; remove that line by hand.", flush=True)
-            key = keyring.get_password(self.SERVICE, env)
+            try:
+                if in_file.get(env):
+                    keyring.set_password(self.SERVICE, env, in_file[env])
+                    removed, _ = unset_key(settings_path, env, encoding="utf-8")
+                    if removed is None:   # the server log; never fatal, the key is already safe in Credential Manager
+                        print(f"settings: couldn't take {env} out of {settings_path}; remove that line by hand.", flush=True)
+                key = keyring.get_password(self.SERVICE, env)
+            except NoKeyringError as problem:   # no store: the file's key (if any) stays in the file
+                self._no_store(problem)
+                key = in_file.get(env)
             if key:
                 self.environ[env] = key
             else:
@@ -199,17 +215,21 @@ class WindowsKeyStore(KeyStore):
 
     def save(self, env: str, key: str) -> None:
         import keyring
+        from keyring.errors import NoKeyringError
 
-        keyring.set_password(self.SERVICE, env, key)
+        try:
+            keyring.set_password(self.SERVICE, env, key)
+        except NoKeyringError as problem:
+            self._no_store(problem)
         super().save(env, key)
 
     def delete(self, env: str) -> None:
         import keyring
-        from keyring.errors import PasswordDeleteError
+        from keyring.errors import NoKeyringError, PasswordDeleteError
 
         try:
             keyring.delete_password(self.SERVICE, env)
-        except PasswordDeleteError:
+        except (PasswordDeleteError, NoKeyringError):
             pass
         super().delete(env)
 

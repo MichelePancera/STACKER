@@ -372,6 +372,30 @@ def test_a_key_on_the_first_line_of_a_settings_env_powershell_wrote_leaves_the_f
     assert settings_env.read_text(encoding="utf-8").splitlines() == ["STACK_API_URL=http://localhost:3080"]
 
 
+def test_a_computer_with_no_key_store_still_starts_and_keeps_a_key_for_the_session(tmp_path, monkeypatch, capsys):
+    """(2026-12-04) On a Linux with no GNOME Keyring or KWallet, keyring's NoKeyringError stopped the server at start."""
+    import keyring
+    from keyring.errors import NoKeyringError
+
+    def no_store(*args):
+        raise NoKeyringError("No recommended backend was available.")
+
+    for name in ("get_password", "set_password", "delete_password"):
+        monkeypatch.setattr(keyring, name, no_store)
+    settings_env = tmp_path / "settings.env"
+    settings_env.write_text("XAI_API_KEY=file-key\n", encoding="utf-8")
+    environ = {"ANTHROPIC_API_KEY": "stale"}
+    store = WindowsKeyStore(environ)
+
+    store.load(str(settings_env))
+    assert environ == {"XAI_API_KEY": "file-key"}   # the file's key is used, and stays in the file: nowhere else to keep it
+    assert "XAI_API_KEY" in settings_env.read_text(encoding="utf-8")
+    store.save("ANTHROPIC_API_KEY", "new")
+    store.delete("XAI_API_KEY")
+    assert environ == {"ANTHROPIC_API_KEY": "new"}
+    assert capsys.readouterr().out.count("no key store") == 1   # said once in the server log
+
+
 def test_back_to_idems_sticks_when_settings_env_has_a_bom(client, tmp_path):
     """(review) write_setting(name, None) removed nothing from a file starting with a BOM."""
     settings_env = tmp_path / "data" / "settings.env"
