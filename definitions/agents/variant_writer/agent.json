@@ -1,0 +1,12 @@
+{
+  "title": "Variants writer",
+  "role": "writes a question's variants as a list, by hand or in Python, with the conditions every one meets (Small steps, with the variant_lists tool on)",
+  "order": 8,
+  "default": {"model": "claude-sonnet-5-5", "effort": "low"},
+  "xai_only": {"model": "grok-4.6", "effort": "low"},
+  "can_switch_off": false,
+  "placeholders": {},
+  "hands_to": [
+    {"to": "maxima", "what": "the variants, as a list: the names they set and the first one"}
+  ]
+}

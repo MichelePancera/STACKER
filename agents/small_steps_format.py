@@ -91,6 +91,9 @@ class Core:
     form_mistakes: set = field(default_factory=set)  # mistakes equal to the model answer in value on every draw
     # With the variants designer on: its line's number -> the Maxima that checks it on one draw (CHECKS).
     checks: dict = field(default_factory=dict)
+    # With the variant_lists tool: the variants as a list (agents/variant_rows.py's VariantRows), given to the
+    # Maxima author; the list goes before the variables only when the fields are written.
+    rows: Optional[object] = None
 
     def mistakes_of(self, name: str) -> list:
         return [m for m in self.mistakes if m.input == name]
@@ -1075,10 +1078,16 @@ def fields(core: Core, question_text: str, *, solution: str = "", prts: Optional
     """
     variables = core.variables.strip() + (f"\n{added.strip()}" if added.strip() else "")
     shown = with_numcheck(variables, "\n".join((prts or {}).values())) if prts else variables
+    rows = getattr(core, "rows", None)
+    if rows is not None:
+        # The variants as a list (the variant_lists tool): the short header the agents read becomes the list.
+        shown = rows.expand(shown)
     parts = [f"QUESTIONTEXT:\n{question_text.strip()}", f"QUESTIONVARIABLES:\n{shown}"]
     if solution.strip():
         parts.append(f"GENERALFEEDBACK:\n{solution.strip()}")
     note = question_note(variables)
+    if rows is not None:
+        note = ", ".join(part for part in (rows.note(), note) if part)
     if note:
         parts.append(f"QUESTIONNOTE:\n{note}")
     left_empty = boxes_left_empty(question_text, variables, core.answers)

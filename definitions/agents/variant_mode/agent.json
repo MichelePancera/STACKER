@@ -1,0 +1,13 @@
+{
+  "title": "Variants chooser",
+  "role": "decides how a question's variants are made: drawn in Maxima, or a list written by hand or in Python (Small steps, with the variant_lists tool on)",
+  "order": 8,
+  "default": {"model": "claude-haiku-5-5", "effort": "low"},
+  "xai_only": {"model": "grok-4.20-0309-non-reasoning", "effort": "low"},
+  "can_switch_off": false,
+  "placeholders": {},
+  "hands_to": [
+    {"to": "variant_writer", "what": "the way the variants are made: a list by hand, or in Python"},
+    {"to": "maxima", "what": "the way the variants are made, when they are Maxima's draws"}
+  ]
+}

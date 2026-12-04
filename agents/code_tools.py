@@ -154,4 +154,20 @@ CODE_TOOLS = {
         module="agents/nearest_question.py",
         blocks=("small_steps",),
     ),
+    # Michele, 2026-12-02/03: a randomised question is its deployed variants, so they can be a list made once and
+    # every one checked; an agent chooses how they are made. Small steps first; wanted for the other pipelines too
+    # (PROJECT_LOG.md, those days). Off in Small steps until measured.
+    "variant_lists": CodeTool(
+        name="variant_lists",
+        title="Variants as a list",
+        what=("The variants chooser decides how a question's variants are made: drawn in Maxima, as before, or as a "
+              "list the variants writer writes by hand or in Python (with SymPy, run in a sandbox: a Docker container "
+              "with no network or disk). The writer also states the conditions every variant meets; code computes them "
+              "on every variant and leaves out those that fail, saying which in the question and the review, and asks "
+              "the writer once whether the question needs more. The list goes into the question, one seed per "
+              "variant, every one checked; the Maxima author computes from it and draws nothing. Maxima's draws "
+              "that don't come together switch to a list. Without Docker the list is written by hand."),
+        module="agents/variant_rows.py",
+        blocks=("small_steps",),
+    ),
 }

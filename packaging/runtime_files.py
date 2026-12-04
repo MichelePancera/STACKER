@@ -41,6 +41,8 @@ NOT_BUNDLED = {
     "experiments": "records; the app moves them to the person's folder (webapp/server/log_folder.py)",
     "question_banks.json": "the person's own banks list, in their folder (desktop.py)",
     "bank_tools": "the checker the hook runs is bundled as a module of the server program (packaging/entry.py)",
+    "sandbox": ("the Docker image of the variant_lists tool's Python sandbox; installed copies use the hosted STACK "
+                "engine and have no Docker, so there the variants are written by hand (agents/python_sandbox.py)"),
     "moodle_exports": "files for Moodle; the app moves them to the person's folder (desktop.py)",
     "my_rules.md": "a developer's own rules; the app keeps the person's in their folder (desktop.py)",
     "moodles.json": "a developer's own Moodles; the app keeps the person's in their folder (desktop.py, MOODLES_FILE)",

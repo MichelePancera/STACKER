@@ -30,6 +30,7 @@ import html
 import re
 from collections import Counter
 from dataclasses import dataclass, field
+from typing import Optional
 
 from agents.maxima_eval import _statements
 from agents.small_steps_format import defined_names, randomised_names
@@ -57,6 +58,11 @@ class VariantCheck:
     counts: dict = field(default_factory=dict)   # a VARIES line's number -> Counter of its check's values
     draws: int = 0                               # the draws on which the question variables computed
     ran: bool = False                            # there was a report to read
+    broken: list = field(default_factory=list)   # the draws (1, 2, ...) on which they didn't: a row's number with rows
+    # Each computed draw on which an ALWAYS line is not true (false, or its check can't be computed there):
+    # draw number -> those lines' numbers. With rows, which rows break a stated condition (agents/variant_rows.py).
+    failed: dict = field(default_factory=dict)
+    found: bool = False                          # a report where every draw broke: no value could be computed
 
 
 def uses_the_seed(variables: str) -> bool:
@@ -64,22 +70,28 @@ def uses_the_seed(variables: str) -> bool:
     return "stack_seed" in (variables or "")
 
 
-def check_code(variables: str, checks: dict, lines: list, draws: int = CHECK_DRAWS) -> str:
+def check_code(variables: str, checks: dict, lines: list, draws: int = CHECK_DRAWS, rows: int = 0,
+               shown: Optional[list] = None) -> str:
     """
     Maxima for the engine: the question variables drawn `draws` times, and on each draw the drawn values
     and every line's check (`checks`: a line's number -> Maxima), as the one string `vc_report`.
+    With `rows` (a question whose variants are a list of rows, agents/variant_rows.py), `stack_seed` is the
+    draw's number and there are `rows` draws: draw k is row k, every row once. `shown`: the names a draw
+    shows (the randomised ones by default; a row's names with rows).
     """
     code = _COMMENT.sub(" ", variables or "")
+    if rows:
+        code, draws = re.sub(r"\bstack_seed\b", "vc_k", code), rows
     statements = [s for s in _statements(code) if s.strip()]
     names = sorted(defined_names(code))
-    shown = randomised_names(code)
+    shown = list(shown) if shown is not None else randomised_names(code)
     cells = []
     for line in lines:
         check = checks.get(line.number, "false")
         value = f"is({check})" if line.kind == "always" else f"({check})"
         cells.append(f'block([vc_e: errcatch({value})], if vc_e = [] then "{_ERROR}" else string(vc_e[1]))')
-    draw = (f"vc_draw() := block([{', '.join(names)}], {', '.join(statements)}, "
-            f"[string([{', '.join(shown)}]), {', '.join(cells)}]);")
+    values = ", ".join([f"string([{', '.join(shown)}])"] + cells)   # no lines: the drawn values alone
+    draw = f"vc_draw() := block([{', '.join(names)}], {', '.join(statements)}, [{values}]);"
     rows = (f'vc_rows: makelist(block([vc_r: errcatch(vc_draw())], if vc_r = [] then ["{_ERROR}"] else vc_r[1]), '
             f"vc_k, 1, {draws});")
     report = f'{REPORT}: simplode(map(lambda([vc_r], simplode(vc_r, "{_FIELD}")), vc_rows), "{_ROW}");'
@@ -91,19 +103,28 @@ def _cut(text: str, limit: int = SHOWN) -> str:
     return text if len(text) <= limit else text[:limit - 3] + "..."
 
 
-def read_report(rendered: str, lines: list, checks: dict, variables: str) -> VariantCheck:
+def read_report(rendered: str, lines: list, checks: dict, variables: str, shown: Optional[list] = None) -> VariantCheck:
     """The problems and counts in the engine's render of check_code; ran=False when there is nothing to read."""
     found = _REPORT.search(rendered or "")
     if not found:
         return VariantCheck()
     body = html.unescape(found.group(1)).strip().strip('"')
     rows = [row.split(_FIELD) for row in body.split(_ROW)] if body else []
-    computed = [row for row in rows if len(row) == len(lines) + 1]
+    # A draw that broke the variables is the one field vc_error, which with no lines has a computed draw's length.
+    computed = [row for row in rows if len(row) == len(lines) + 1 and row != [_ERROR]]
     if not computed:
         # No draw computed: the wrapping failed (a statement that only works at the top level), not the question.
-        return VariantCheck()
-    result = VariantCheck(ran=True, draws=len(computed))
-    names = "[" + ", ".join(randomised_names(_COMMENT.sub(" ", variables or ""))) + "]"
+        return VariantCheck(found=bool(rows) and all(row == [_ERROR] for row in rows))
+    result = VariantCheck(ran=True, draws=len(computed),
+                          broken=[number for number, row in enumerate(rows, 1)
+                                  if len(row) != len(lines) + 1 or row == [_ERROR]])
+    for number, row in enumerate(rows, 1):
+        if len(row) == len(lines) + 1 and row != [_ERROR]:
+            missed = [line.number for index, line in enumerate(lines, 1)
+                      if line.kind == "always" and row[index] != "true"]
+            if missed:
+                result.failed[number] = missed
+    names = "[" + ", ".join(shown if shown is not None else randomised_names(_COMMENT.sub(" ", variables or ""))) + "]"
     broken = len(rows) - len(computed)
     if broken:
         result.problems.append(f"On {broken} of {len(rows)} draws the question variables can't be computed: "

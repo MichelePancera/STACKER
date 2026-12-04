@@ -72,16 +72,19 @@ from agents.small_steps_format import (
     parse_grading, parse_reading, parse_solution, parse_text, parse_variants, prt_block, qtest_blocks, randomised_names,
     sections, variant_lines_block, with_meanings, CHOICE_TYPES, _ALLOWED_BLOCKS, model_value,
 )
-from agents.stack_api_client import _DEPLOYED_SEED, StackApiClient, _xml_with_seeds
+from agents.stack_api_client import _DEPLOYED_SEED, CHECK_SEEDS, StackApiClient, _xml_with_seeds
 from agents.unknown_functions import unknown_function_problems
 from agents.maxima_eval import parse_evals, run_evals, strip_evals
 from agents.seed_choice import (choose_seeds, draws_to_fix, failing_draws, fields_with_todo, is_randomised,
-                                todo_text, with_todo)
+                                todo_text, with_deployed_seeds, with_todo)
 from agents.mistake_check import RECOMPUTE_VARIANTS, disagreement_lines, disagreement_message, recompute_mistakes
 from agents.nearest_question import nearest, nearest_block
 from agents import variant_checks
+from agents import python_sandbox
+from agents.variant_rows import (VariantsProblem, conditions_code, given_problem, parse_more, parse_written,
+                                 read_conditions)
 
-AGENTS = ("variants", "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader")
+AGENTS = ("variant_mode", "variant_writer", "variants", "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader")
 # What the question's authors write. With the reference desk (agents/docs_reader.py, 2026-11-04) the documentation
 # is looked up once at the start for all of it (QUESTION_JOB), once a failed round for what went wrong, and for
 # an author's ASK line (Michele: "la ricerca all'inizio e poi una per ciclo, più le ask"; a lookup per job and
@@ -153,6 +156,38 @@ VARIANTS_ASK = ("Build the draws so that every line holds by construction: draw 
 VARIANTS_REVIEW = ("The text author read the question on a few variants and found this on the drawn values. Reply "
                    "with both sections again, changed where a line was missing or wrong (the Maxima author then "
                    "redraws), or only `KEEP: <why>` if it is chance among the few variants read.")
+# The variant_lists tool (agents/variant_rows.py; Michele, 2026-12-02/03): the variants chooser picks how the
+# variants are made, the variants writer makes them as a list (by hand or in Python), the Maxima author computes
+# from them. DRAFT for Michele: every constant below is read by a model.
+MODES = {
+    "MAXIMA": "the Maxima author draws the values in Maxima: no randomisation, or very simple draws (a from 2 to 9)",
+    "LIST": "the variants writer writes the variants by hand, as a list of values, and conditions every one meets",
+    "PYTHON": "the variants writer writes Python (with SymPy) that makes the list, and conditions every one meets: "
+              "for properties hard to find by hand, or many variants",
+}
+MODE_ASK = "Reply with two lines: `MODE: <one of {modes}>` and `WHY: <one sentence>`."
+LIST_ASK = ("Write the variants BY HAND. Reply with exactly these sections:\n"
+            "CONDITIONS:\n<one line per condition every variant meets: `Maxima on the names | what it means`; `(none)` if none>\n"
+            "NAMES:\n<one line: the names a variant sets, `a | b | M`>\n"
+            "VARIANTS:\n<one line per variant: its values in NAMES' order, each a Maxima value, `3 | -2 | matrix([1,2],[3,4])`>")
+PYTHON_ASK = ("Write the variants IN PYTHON. Reply with exactly these sections:\n"
+              "CONDITIONS:\n<one line per condition every variant meets: `Maxima on the names | what it means`; `(none)` if none>\n"
+              "PYTHON:\n<code that sets `rows`, a list of dicts, one per variant, by name: `{\"a\": 3, \"M\": sympy.Matrix(...)}`; "
+              "a value is an integer, a fraction (fractions.Fraction or sympy.Rational), True/False, a matrix or a list of "
+              "these; imports: sympy, fractions, itertools, math, random, functools, collections; code that tries random "
+              "values until it has enough is fine>")
+MORE_ASK = ("Code computed your conditions on every variant and left these out:\n{dropped}\n{left} variants are left. "
+            "If this question needs more, reply {how}; if those left are enough, reply only `KEEP`.")
+MORE_HOW = {"list": "`VARIANTS:` with only the rows to add, one per line, in the same NAMES' order",
+            "python": "`PYTHON:` with the code again"}
+REREAD_ASK = ("The text author read the question on a few variants and found this on the values:\n{found}\n"
+              "Reply with your sections again, the variants changed (the same NAMES), or only `KEEP: <why>`.")
+ROWS_GIVEN = ("THE VARIANTS ARE GIVEN: code writes them into the question, one per row, and sets these names on every "
+              "variant. QUESTIONVARIABLES draws nothing (no rand) and doesn't set these names again: compute everything "
+              "else from them.")
+# The review's notes: the rows code left out (the conditions; the engine check), the chooser's choice.
+VARIANTS_NOTE = "The variants"
+ROWS_NOTE = "The rows students get"
 EXAMPLE_PLAN_SHOWN = 1500
 # The choose_seeds tool's lines in the review: the note on the variants deployed (cut to SEEDS_NOTE_SHOWN, as a
 # bad draw's reason can be long and 30 of them a page), and the record of who checked what.
@@ -296,6 +331,8 @@ class SmallStepsBuild:
         self.systems = {
             "maxima": with_rules(agent_prompt("maxima", input_types=input_types), bank_root, can_ask=False),
             "variants": with_rules(agent_prompt("variants"), bank_root, can_ask=False),
+            "variant_mode": agent_prompt("variant_mode"),
+            "variant_writer": with_rules(agent_prompt("variant_writer"), bank_root, can_ask=False),
             "writer": with_rules(agent_prompt("writer"), bank_root, can_ask=False),
             "solver": agent_prompt("solver"),
             "diagnostician": agent_prompt("diagnostician"),
@@ -335,6 +372,13 @@ class SmallStepsBuild:
         # the engine found on many draws the last time the lines were checked (agents/variant_checks.py).
         self.variant_lines = None
         self.variant_check = None
+        # The variant_lists tool (agents/variant_rows.py): whether the sandbox can run here (asked once; None: not
+        # yet), how the variants are made (the chooser's MODES key; None: not chosen yet), the list when the writer
+        # made one (given to every core: Core.rows), and whether the build already moved on from Maxima's draws.
+        self.sandbox_ok = None
+        self.mode = None
+        self.rows = None
+        self.switched = False
 
     # --- Calling an agent --------------------------------------------------------------------------
 
@@ -650,6 +694,8 @@ class SmallStepsBuild:
         parts = [self._plan_block()] + self._job_docs("maxima core")
         if self.variant_lines:
             parts.append(f"{VARIANTS_HEADER}\n{variant_lines_block(self.variant_lines)}\n{VARIANTS_ASK}")
+        if self.rows is not None:
+            parts.append(f"{ROWS_GIVEN}\n{self.rows.header()}")
         if self.core is None and not todo:
             # The nearest library question (nearest_question tool) next to the solved examples: a starting point.
             nearest_one = nearest_block(self.nearest[0]) if self.nearest is not None else ""
@@ -689,6 +735,7 @@ class SmallStepsBuild:
                 # draws; STACK's s_assert compares two values and stops the question on a failing draw.
                 raise ReplyError("s_assert stops the question with an error on the draws it fails; it doesn't "
                                  "choose them. " + EXCLUDE_DRAWS)
+            core = self._given_rows(core)
             self._keep_fixes(tidy["fixes"])
             return core
         result = self._ask("maxima", message, parse, "maxima core")
@@ -724,6 +771,10 @@ class SmallStepsBuild:
             still = need_problems(missing, f"{base}\n{added}")
             if still:
                 raise ReplyError("Still not defined: " + " ".join(still))
+            if self.rows is not None:
+                problem = given_problem(added, self.rows)
+                if problem:
+                    raise ReplyError(problem)
             self._keep_fixes(tidy["fixes"])
             return added
         try:
@@ -1333,9 +1384,11 @@ class SmallStepsBuild:
                 return xml, problems
             return xml, unknown_function_problems(fields_text, xml, self.client)
         observed, problems, _observations, _table = self._engine_with_decimals(core, build)
-        return problems or self._mistake_collisions(observed, core) or self._variant_problems(core)
+        return (problems or self._row_problems(core) or self._mistake_collisions(observed, core)
+                or self._variant_problems(core))
 
-    def _engine_with_decimals(self, core: Core, build: Callable[[], tuple], choose: bool = False) -> tuple:
+    def _engine_with_decimals(self, core: Core, build: Callable[[], tuple], choose: bool = False,
+                              every_row: bool = False) -> tuple:
         """
         _engine_problems on what `build` gives ((xml, local problems)), and once more when an input refused
         a decimal model answer: code lets that input take decimals and checks again, with no model call
@@ -1348,7 +1401,7 @@ class SmallStepsBuild:
             xml, problems = build()
             if problems or xml is None:
                 return xml, problems, [], ""
-            result = self._engine_problems(xml, choose=choose)
+            result = self._engine_problems(xml, choose=choose, rows=core.rows, every_row=every_row)
             refused = _float_refusals(result[1]) - core.floats_ok
             # A word STACK forbids a student (`lam`) that the question's own answers use: the input allows it
             # (GLM-5.3 Flash, 2026-11-03, B17: the model answer itself invalid, three core rounds).
@@ -1387,7 +1440,9 @@ class SmallStepsBuild:
         where = {index: [] for index in range(len(pairs))}   # each pair -> the variants where the two are equal
         same = {index: [] for index in range(len(pairs))}    # ... and where they are the very same expression
         checked = 0
+        seed_of = {}   # variant number -> its seed: with a list, seed k is row k (the shared check may skip some)
         for number, seed in enumerate(_DEPLOYED_SEED.findall(question)[:COLLISION_VARIANTS] or [None], start=1):
+            seed_of[str(number)] = seed
             data, error = self.client.render(_xml_with_seeds(question, [seed]) if seed else question)
             if error is not None or not data:
                 continue
@@ -1404,6 +1459,7 @@ class SmallStepsBuild:
                 if verdicts[2 * index + 1] == "true":
                     same[index].append(str(number))
         problems = []
+        collided = {}   # with a list: row -> why (a named mistake equals another answer on it)
         for index, at in where.items():
             answer, a, b = pairs[index]
             if not at:
@@ -1422,6 +1478,17 @@ class SmallStepsBuild:
                 # (bench, 2026-11-02: B35, B41 sent back as collisions, round after round).
                 core.form_mistakes.add(a)
                 continue
+            if core.rows is not None and len(at) < checked:
+                # A list: on these rows the variant is at fault, not the Maxima, and the Maxima author can't exclude
+                # anything. They are left out, said (Michele, 2026-12-03: selection when needed, in plain sight).
+                for number in at:
+                    if seed_of.get(number):
+                        collided.setdefault(int(seed_of[number]), f"the named mistake {a} equals {b} there")
+                continue
+            if core.rows is not None:
+                problems.append(f"The named mistake {a} equals {b} on every variant checked: define {a} as what a "
+                                "student making this mistake writes, different from it. The variants are given.")
+                continue
             problems.append(f"The named mistake {a} equals {b} on variant{'s' if len(at) > 1 else ''} {', '.join(at)}: "
                             f"a student giving it would score as {'right' if b == model_value(answer) else 'that other mistake'}. "
                             f"Exclude the draws where they coincide, or define {a} so it differs on every draw. "
@@ -1432,20 +1499,28 @@ class SmallStepsBuild:
         # once there is a question text: before it, a candidate core is shown with its answer boxes alone, the
         # same on every variant, and every candidate failed here (found the night of 2026-11-03: the core
         # candidates' choice never worked in a build's first round).
-        drawn = re.search(r"\brand", core.variables) if self.text else None
-        if drawn and self.sheet is not None and combinations(self.sheet) <= 12:
+        if collided:
+            self._collided_rows(core, collided)
+        # Rows (the variant_lists tool) are all different, one per seed: alike texts mean the text hides the row.
+        drawn = (re.search(r"\brand", core.variables) or core.rows is not None) if self.text else None
+        if drawn and core.rows is None and self.sheet is not None and combinations(self.sheet) <= 12:
             drawn = None   # a handful of values the plan names (five angles, B24, loop 13): repeats are bound to come
         if drawn and len(texts) >= 5 and len(set(texts.values())) <= len(texts) - 2:
             alike = {}
             for number, text in texts.items():
                 alike.setdefault(text, []).append(number)
             repeats = "; ".join(" and ".join(group) for group in alike.values() if len(group) > 1)
+            if core.rows is not None:
+                # The rows all differ: what hides them is the question text, the text author's.
+                problems.append(f"Of {len(texts)} variants only {len(alike)} read differently (alike: variants "
+                                f"{repeats}): the question text must show the values that make each variant different.")
+                return problems
             problems.append(f"Of {len(texts)} variants only {len(alike)} differ (alike: variants {repeats}): the draws "
                             "give too few different questions. Draw each value from a wider range or more values, "
                             "keeping out the ones the plan excludes.")
         return problems
 
-    def _engine_problems(self, xml: str, choose: bool = False) -> tuple:
+    def _engine_problems(self, xml: str, choose: bool = False, rows=None, every_row: bool = False) -> tuple:
         """
         (the observed xml, blocking problems, observations, the answers-tried table) from STACK's engine.
         With `choose`, a randomised question's variants are chosen first (_choose_seeds): the observation and
@@ -1453,7 +1528,12 @@ class SmallStepsBuild:
         to a question with none), and the xml given back keeps them.
         """
         self.seed_problems, self.seed_grading, self.seed_report = [], [], []
-        if choose and is_randomised(xml):
+        if rows is not None:
+            # Variants made as rows (the variant_lists tool): seed k is row k, nothing chosen. Every row at the
+            # finished question's check, the first CHECK_SEEDS during the build (_row_problems computes the
+            # variables on all of them in one render).
+            xml = with_deployed_seeds(xml, rows.seeds() if every_row else rows.seeds()[:CHECK_SEEDS])
+        elif choose and is_randomised(xml):
             xml = self._choose_seeds(xml)
         # The engine check every build shares (Michele, 2026-11-29: "a set of things we apply to every
         # pipeline"): the bank's STACK version stamped, the answers tried, variants where a named mistake
@@ -1463,6 +1543,8 @@ class SmallStepsBuild:
         engine = check_with_engine(xml, self.client, self.bank_root, steps_off=self._steps_off(),
                                    missed_before=self.missed_tests)
         observation = engine.observation
+        if rows is not None and every_row:
+            self._rows_left_out(rows, engine.xml)
         if observation.problems:
             emit("stack_api", "check_failed", "FAILED: " + "; ".join(observation.problems))
             return observation.xml, list(observation.problems), [], observation.table
@@ -1539,6 +1621,291 @@ class SmallStepsBuild:
             emit("stack_api", "seeds_not_chosen", "; ".join(choice.problems))
         return xml
 
+    # --- The variants as a list (the variant_lists tool; agents/variant_rows.py) -------------------------
+
+    def _lists_on(self) -> bool:
+        """The pipeline turns the variant_lists tool on (with the sheet off: the sheet makes its draws itself)."""
+        return "variant_lists" in self.settings.get("tools", ()) and not self.settings.get("sheet")
+
+    def _python_ok(self) -> bool:
+        """
+        The sandbox can run the writer's Python here. Asked once a build; with no sandbox (no Docker: an installed
+        copy on the hosted engine) the list is written by hand, and the review says why, so it is never silent.
+        """
+        if self.sandbox_ok is None:
+            ok, why = python_sandbox.ready()
+            self.sandbox_ok = ok
+            if not ok:
+                emit("variant_mode", "python_off", f"Python can't run here ({why}): the variants are Maxima's or a list by hand")
+                self.notes.append(f"{VARIANTS_NOTE}: the Python sandbox couldn't run ({why}), so the variants chooser "
+                                  "was offered Maxima or a list written by hand.")
+        return self.sandbox_ok
+
+    def _modes(self) -> list:
+        return ["MAXIMA", "LIST"] + (["PYTHON"] if self._python_ok() else [])
+
+    def _choose_mode(self) -> None:
+        """
+        How the variants are made (Michele, 2026-12-03): the variants chooser reads the plan and picks Maxima's
+        draws, a list by hand, or a list made by Python; then the writer makes the list. A reply that doesn't read,
+        or a list that can't be made, leaves Maxima's draws, as before the tool, and the review says so.
+        """
+        modes = self._modes()
+        forced = str(self.settings.get("variant_mode") or "").upper()
+        if forced in modes:
+            # The bench's knob (tools/author_bench.py --settings variant_mode=list), to try one way for sure: no
+            # pipeline file sets it (agents/pipelines.py doesn't list it), so a person's builds always choose.
+            self.notes.append(f"{VARIANTS_NOTE}: {forced}, set for this run (no chooser).")
+            self.mode = forced
+            if forced != "MAXIMA" and not self._make_list(forced):
+                self.mode = "MAXIMA"
+            return
+        message = ("Choose how the variants are made.\n\n" + self._plan_block() + "\n\nTHE WAYS:\n"
+                   + "\n".join(f"- {mode}: {MODES[mode]}" for mode in modes) + "\n\n"
+                   + MODE_ASK.format(modes=", ".join(modes)))
+        emit("variant_mode", "choose", "choosing how the variants are made...")
+
+        def parse(text: str) -> tuple:
+            said = re.search(r"^\W*MODE\W*:\W*([A-Za-z]+)", text or "", re.M)
+            mode = said.group(1).upper() if said else ""
+            if mode not in modes:
+                raise ReplyError(MODE_ASK.format(modes=", ".join(modes)))
+            why = re.search(r"^\W*WHY\W*:\s*(.+)", text or "", re.M)
+            return mode, (why.group(1).strip()[:300] if why else "")
+        try:
+            mode, why = self._ask("variant_mode", message, parse, "variant mode")
+        except _StepFailed as failed:
+            self._fail("variant mode", [str(failed)])
+            mode, why = "MAXIMA", "the chooser's reply didn't read"
+        self._checked("AI", f"the variants chooser chose how the variants are made: {mode}")
+        self.notes.append(f"{VARIANTS_NOTE}: the variants chooser chose {mode} ({why or 'no reason given'}).")
+        emit("variant_mode", "chosen", f"{mode}: {why}")
+        self.mode = mode
+        if mode != "MAXIMA" and not self._make_list(mode):
+            self.mode = "MAXIMA"
+
+    def switch_to_list(self) -> bool:
+        """
+        Maxima's draws didn't come together in the core's rounds: the variants are made as a list instead (Python
+        when it can run here, else by hand), once a build, and the core starts again. False when there is nothing
+        to switch to: the tool off, the list already tried, or the list couldn't be made.
+        """
+        if not self._lists_on() or self.mode != "MAXIMA" or self.switched:
+            return False
+        self.switched = True
+        mode = "PYTHON" if self._python_ok() else "LIST"
+        emit("pipeline", "variants_switch", f"the core didn't come together with Maxima's draws: the variants are made "
+                                            f"as a list ({mode}), and the core starts again")
+        self.notes.append(f"{VARIANTS_NOTE}: the core didn't come together with Maxima's draws in "
+                          f"{self.settings['core_rounds']} rounds, so code had the variants made as a list ({mode}) "
+                          "and started the core again.")
+        if not self._make_list(mode):
+            return False
+        self.mode = mode
+        # The core and the text start again from the list: what they wrote named Maxima's draws.
+        self.core = self.checked_core = None
+        self.text, self.added, self.needs, self.code_defs = "", "", [], {}
+        for step in ("maxima core", "writer text"):   # what failed named Maxima's draws: not the list's to avoid
+            self.tried.pop(step, None)
+        return True
+
+    def _make_list(self, mode: str) -> bool:
+        """The writer's list (self.rows), its conditions computed on every row; False when it couldn't be made."""
+        try:
+            self.rows = self._write_variants(mode.lower())
+        except _StepFailed as failed:
+            self._fail("variant writer", [str(failed)])
+            self.notes.append(f"{VARIANTS_NOTE}: the variants writer's list couldn't be made ({_cut(str(failed), 300)}); "
+                              "the Maxima author drew them.")
+            self.rows = None
+        return self.rows is not None
+
+    def _write_variants(self, mode: str):
+        """
+        The variants writer's list, every condition computed on every row: the rows that fail one are left out,
+        said in the question and the review, and the writer is asked once whether the question needs more (no
+        minimum: some questions need one variant, most five to ten; Michele, 2026-12-03).
+        """
+        message = ("Write the variants.\n\n" + self._plan_block() + "\n\n" + (PYTHON_ASK if mode == "python" else LIST_ASK))
+        emit("variant_writer", "write", "writing the variants " + ("in Python..." if mode == "python" else "by hand..."))
+
+        def parse(text: str):
+            try:
+                rows = parse_written(text, mode)
+            except VariantsProblem as problem:
+                raise ReplyError(str(problem))
+            return rows, self._conditions(rows)
+        rows, failed = self._ask("variant_writer", message, parse, "variant writer")
+        self._checked("AI", f"the variants writer wrote {rows.count} variants " + ("in Python" if mode == "python" else "by hand"))
+        if not failed:
+            return rows
+        kept = rows.without(failed)
+        dropped = "\n".join(f"- {rows.shown(k)}: {why}" for k, why in sorted(failed.items()))
+        more = MORE_ASK.format(dropped=dropped, left=kept.count, how=MORE_HOW[rows.source])
+        emit("variant_writer", "more", f"{len(failed)} of {rows.count} variants failed a condition and were left out")
+
+        def parse_again(text: str):
+            try:
+                again = parse_more(text, kept)
+            except VariantsProblem as problem:
+                raise ReplyError(str(problem))
+            return None if again is None else (again, self._conditions(again))
+        try:
+            answer = self._ask("variant_writer", f"Add variants, or keep those left.\n\n{self._plan_block()}\n\n{more}",
+                               parse_again, "variant writer")
+        except _StepFailed as failed_again:
+            self._fail("variant writer", [str(failed_again)])
+            answer = None
+        if answer is not None:
+            again, failed_now = answer
+            if failed_now and len(failed_now) < again.count:
+                kept = again.without(failed_now)   # left out again, said again; no more asking
+            elif not failed_now:
+                kept = again
+        self._rows_dropped(kept)
+        return kept
+
+    def _conditions(self, rows) -> dict:
+        """
+        Every condition on every row, in one render: row number -> why it is left out ({} when all pass, or when
+        the engine can't say). A condition no row computes, or every row failing, is the writer's to change.
+        """
+        try:
+            data, error = self.client.render(check_xml(conditions_code(rows), variant_checks.REPORT, variant_checks.MARKER))
+        except Exception:  # noqa: BLE001 - no engine, or a test double without render: the core's checks say the rest
+            return {}
+        if error is not None:
+            if "timeout" in error.lower():
+                return {}
+            raise ReplyError(f"The engine couldn't read the variants: {_cut(error, 400)}")
+        check = read_conditions((data or {}).get("questionrender", ""), rows)
+        if check.problem:
+            raise ReplyError(check.problem)
+        if check.ran:
+            self._checked("code", f"the engine computed the variants' {len(rows.conditions)} conditions on all {rows.count} rows")
+        return check.failed
+
+    def _collided_rows(self, core: Core, collided: dict) -> None:
+        """
+        Rows on which a named mistake equals another answer, left out of the core being checked and of the list
+        (VariantRows.without: the question's comment says which and why). Only on the build's own core: a candidate
+        is checked before it is kept, and the finished question's check leaves such rows out anyway (_rows_left_out).
+        """
+        if core is not self.core or len(collided) >= core.rows.count:
+            return
+        kept = core.rows.without(collided)
+        emit("maxima", "rows_collided", f"{len(collided)} variants left out: a named mistake equals another answer there")
+        self.rows = core.rows = kept
+        core.variables = kept.attach(core.variables)
+        self._rows_dropped(kept)
+
+    def _rows_dropped(self, rows) -> None:
+        """The rows code left out, in the review (the question's comment says it too: VariantRows.block)."""
+        self.notes = [note for note in self.notes if not note.startswith(f"{VARIANTS_NOTE} left out")]
+        if rows.dropped:
+            self.notes.append(_cut(f"{VARIANTS_NOTE} left out by code, each with its reason: "
+                                   + "; ".join(rows.dropped) + f". {rows.count} variants are left.", SEEDS_NOTE_SHOWN))
+
+    def _reread_variants(self, value_fixes: list) -> list:
+        """
+        What the text author found on the values, put to the variants writer (the values are its): the list
+        changed (same names) and given to the core, or kept with its reason. What still goes to the Maxima author.
+        """
+        mode = self.rows.source
+        message = ("Write the variants.\n\n" + self._plan_block() + "\n\n" + (PYTHON_ASK if mode == "python" else LIST_ASK)
+                   + "\n\nYOUR VARIANTS SO FAR: " + self.rows.header().splitlines()[0]
+                   + "\n\n" + REREAD_ASK.format(found=_join(value_fixes)))
+        emit("variant_writer", "reread", "looking at its variants again, with what the text author found...")
+        names = self.rows.names
+
+        def parse(text: str):
+            keep = re.match(r"^\s*KEEP\b\s*:?\s*(.*)", text or "", re.S)
+            if keep:
+                return keep.group(1).strip()[:300] or "(no reason given)"
+            try:
+                rows = parse_written(text, mode)
+            except VariantsProblem as problem:
+                raise ReplyError(str(problem))
+            if rows.names != names:
+                raise ReplyError(f"Keep the same names, {', '.join(names)}: the question computes from them.")
+            return rows, self._conditions(rows)
+        try:
+            answer = self._ask("variant_writer", message, parse, "variant writer")
+        except _StepFailed as failed:
+            self._fail("variant writer", [str(failed)])
+            return value_fixes
+        if isinstance(answer, str):
+            self.notes.append(f"{VARIANTS_NOTE}: the text author found on the values: {_cut('; '.join(value_fixes), 400)}. "
+                              f"The variants writer kept its variants ({answer}).")
+            return []
+        rows, failed = answer
+        if failed:
+            rows = rows.without(failed)
+            self._rows_dropped(rows)
+        self.rows = rows
+        self.core.rows = rows
+        self.core.variables = rows.attach(self.core.variables)
+        self.checked_core = None
+        return []
+
+    def _given_rows(self, core: Core) -> Core:
+        """
+        The core with the list given to it (self.rows), its header first in its variables. With a list the core
+        draws nothing and leaves the list's names alone: code holds it to that (variant_rows.given_problem), as the
+        Maxima author's free retry.
+        """
+        if self.rows is None:
+            return core
+        problem = given_problem(core.variables, self.rows)
+        if problem:
+            raise ReplyError(problem)
+        core.rows = self.rows
+        core.variables = self.rows.attach(core.variables)
+        return core
+
+    def _row_problems(self, core: Core) -> list:
+        """
+        Every row in one render: the question variables computed on each (draw k is row k). The rows that
+        break them, named, for the Maxima author; [] when all compute, or when the engine can't say.
+        """
+        if core.rows is None:
+            return []
+        rows = core.rows
+        code = variant_checks.check_code(rows.expand(core.variables), {}, [], rows=rows.count, shown=rows.names)
+        try:
+            data, error = self.client.render(check_xml(code, variant_checks.REPORT, variant_checks.MARKER))
+        except Exception:  # noqa: BLE001 - no engine, or a test double without render: the core's checks say the rest
+            return []
+        if error is not None:
+            return [] if "timeout" in error.lower() else [
+                f"The engine couldn't compute the question variables on the rows: {_cut(error, 400)}"]
+        check = variant_checks.read_report((data or {}).get("questionrender", ""), [], {},
+                                           rows.expand(core.variables), shown=rows.names)
+        if not check.ran:
+            return []
+        self._checked("code", f"the engine computed the question variables on all {rows.count} rows")
+        if not check.broken:
+            return []
+        shown = "; ".join(f"row {k}: " + ", ".join(f"{n} = {v}" for n, v in zip(rows.names, rows.rows[k - 1]))
+                          for k in check.broken[:3])
+        # These rows meet every stated condition, so the Maxima is at fault, not the row: never left out here.
+        return [f"The question variables can't be computed on {len(check.broken)} of {rows.count} variants ({_cut(shown, 300)}). "
+                "The variants are given and meet their conditions: make the variables work on every one."]
+
+    def _rows_left_out(self, rows, checked_xml: str) -> None:
+        """
+        The rows the shared engine check left undeployed (on them a named mistake equals another answer:
+        agents/authoring_loop.py, check_with_engine), said in the review, as Michele asked that any leaving out
+        be explicit (2026-12-02). Whether to drop such rows at all is his open question.
+        """
+        self.notes = [note for note in self.notes if not note.startswith(ROWS_NOTE)]
+        deployed = set(_DEPLOYED_SEED.findall(checked_xml or ""))
+        left = [seed for seed in rows.seeds() if seed not in deployed]
+        if left and deployed:
+            self.notes.append(f"{ROWS_NOTE}: {len(rows.seeds()) - len(left)} of {rows.count} rows deployed; rows "
+                              f"{', '.join(left[:20])} left out by the engine check (a named mistake equals another "
+                              "answer on them).")
+
     # --- The variants designer (the block's `variants` setting; agents/variant_checks.py) ----------------
 
     def _variants_on(self) -> bool:
@@ -1586,9 +1953,14 @@ class SmallStepsBuild:
         if sorted(core.checks) != numbers:
             return [f"CHECKS has lines {', '.join(map(str, sorted(core.checks))) or 'none'}; THE VARIANTS has lines "
                     f"{', '.join(map(str, numbers))}: one CHECKS line for each, on the question variables."]
-        if variant_checks.uses_the_seed(core.variables):
+        # With rows (the variant_lists tool) the lines are checked on every row, once each; otherwise on
+        # many draws, which a question drawing through stack_seed can't give in one render.
+        rows = core.rows
+        variables = rows.expand(core.variables) if rows else core.variables
+        if rows is None and variant_checks.uses_the_seed(core.variables):
             return []
-        code = variant_checks.check_code(core.variables, core.checks, self.variant_lines)
+        code = variant_checks.check_code(variables, core.checks, self.variant_lines,
+                                         rows=rows.count if rows else 0, shown=rows.names if rows else None)
         try:
             data, error = self.client.render(check_xml(code, variant_checks.REPORT, variant_checks.MARKER))
         except Exception:  # noqa: BLE001 - no engine, or a test double without render: the core's checks say the rest
@@ -1598,7 +1970,7 @@ class SmallStepsBuild:
             return [] if "timeout" in error.lower() else [
                 f"The engine couldn't compute the CHECKS lines on the question variables: {_cut(error, 400)}"]
         check = variant_checks.read_report((data or {}).get("questionrender", ""), self.variant_lines,
-                                           core.checks, core.variables)
+                                           core.checks, variables, shown=rows.names if rows else None)
         if not check.ran:
             return []
         self.variant_check = check
@@ -1637,6 +2009,8 @@ class SmallStepsBuild:
         last_todo = {}   # agent -> what it was asked to fix last round, to see it stuck (2026-11-03)
         if self.desk is not None:
             self._prepare_docs()
+        if self._lists_on() and self.mode is None:
+            self._choose_mode()
         if self._variants_on() and self.variant_lines is None:
             try:
                 self._design_variants()
@@ -1696,6 +2070,13 @@ class SmallStepsBuild:
                 ok, fixes, needs, value_fixes = self._writer_read(observed)
             except _StepFailed as failed:
                 ok, fixes, needs, value_fixes = False, [str(failed)], [], []
+            if not ok and value_fixes and self.rows is not None:
+                # The values are the variants writer's: it changes them, or keeps them and says why.
+                before = self.rows
+                value_fixes = self._reread_variants(value_fixes)
+                if self.rows is not before and not fixes and not needs:
+                    continue   # the new list is checked from the top of the next round
+                ok = not value_fixes and not fixes and not needs
             if not ok and value_fixes and self.variant_lines:
                 # The drawn values are the designer's to judge first: it changes its lines, or keeps them when
                 # code's counts on many draws answer the reader (three variants read: two of a yes/no agree).
@@ -1718,7 +2099,8 @@ class SmallStepsBuild:
                     # the text author, who can't change them, cost whole builds).
                     self._fail("maxima core", [f"The text author's reading, on the drawn values: {fix}" for fix in value_fixes])
                     maxima_todo = [f"The text author read the question on a few variants: {fix}" for fix in value_fixes]
-                    maxima_todo.append(SHEET_EXCLUDE if self.sheet is not None else EXCLUDE_DRAWS)
+                    if self.rows is None:
+                        maxima_todo.append(SHEET_EXCLUDE if self.sheet is not None else EXCLUDE_DRAWS)
                 writer_todo = fixes
                 if needs:
                     try:
@@ -1847,7 +2229,8 @@ class SmallStepsBuild:
             last = check_round == self.settings["check_rounds"]
             # On the last round, failing draws are left out by code as a last resort (_choose_seeds).
             self.seed_last, self.seed_todo = last, ""
-            xml, problems, observations, table = self._engine_with_decimals(self.core, build, choose=self._seeds_on())
+            xml, problems, observations, table = self._engine_with_decimals(self.core, build, choose=self._seeds_on(),
+                                                                         every_row=True)
             if self.seed_todo:
                 # The todo code put in the question text goes into the fields stored with it too.
                 fields_text = fields_with_todo(fields_text, self.seed_todo)
@@ -2262,7 +2645,12 @@ def build_small_steps(
     emit("pipeline", "phase_start", "=== Build, in small steps: the Maxima author and the text author write the "
                                     "core together, then the grading, the feedback and the solution ===", header=True)
     try:
-        if build.core_phase() is None:
+        observed = build.core_phase()
+        if observed is None and build.switch_to_list():
+            # Maxima's draws didn't come together: the variants are made as a list instead, and the core starts
+            # again from them (Michele, 2026-12-03).
+            observed = build.core_phase()
+        if observed is None:
             emit("pipeline", "stopped", "Small steps: the core didn't come together in its rounds.")
             fields_text = fields(build.core, build.text) if build.core and build.text else ""
             return build._result(False, "author_failed", fields_text, None, [], ""), None

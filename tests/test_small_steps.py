@@ -64,6 +64,7 @@ class Steps:
         ("writer", "solution"): SOLUTION, ("solver", "solve"): "",
         ("diagnostician", "diagnose"): "OWNER: writer\nSTEP: solution\nFIX: show each step.",
         ("variants", "lines"): None,
+        ("variant_mode", "choose"): "MODE: MAXIMA\nWHY: simple draws.", ("variant_writer", "write"): "",
         ("author", "write"): FIELDS_FORMAT_EXAMPLE, ("retriever", "pick"): "",
         ("docs_finder", "find"): "PAGES:", ("docs_finder", "find_ask"): "PAGES:", ("docs_reader", "quote"): "NOTHING",
     }
@@ -88,6 +89,7 @@ class Steps:
         if label == "docs_finder":
             return "find_ask" if "THE REQUEST:\nTHE QUESTION:" in message else "find"
         return {"solver": "solve", "diagnostician": "diagnose", "author": "write", "retriever": "pick", "variants": "lines",
+                "variant_mode": "choose", "variant_writer": "write",
                 "docs_reader": "quote"}.get(label, "?")
 
     def generate(self, **kwargs):
