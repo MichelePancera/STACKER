@@ -30,7 +30,8 @@ function together(kind: WorkLineKind, lines: WorkLine[]): string {
   if (kind === "batch") {
     const all = (end: string) => lines.every((l) => l.text.endsWith(end));
     return all("is paused") ? `${n} batches are paused` : all("is ready to start") ? `${n} batches are ready to start`
-      : all("has plans to approve") ? `${n} batches have plans to approve` : `${n} batches need a look`;
+      : all("has plans to approve") ? `${n} batches have plans to approve`
+        : all("has questions to review") ? `${n} batches have questions to review` : `${n} batches need a look`;
   }
   return {
     conversation: `${n} questions with the AI wait for you`,

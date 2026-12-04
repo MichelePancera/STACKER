@@ -222,7 +222,9 @@ def main():
     parser.add_argument("--with-banks", action="store_true",
                         help="also wait for the open bank and the community banks to be copied from GitHub")
     args = parser.parse_args()
-    exe = os.path.join(args.app, SERVER_PROGRAM)
+    # Absolute: the hook check runs git in a temporary folder, where a relative path finds nothing (2026-12-04,
+    # the Linux job passes one).
+    exe = os.path.join(os.path.abspath(args.app), SERVER_PROGRAM)
     if not os.path.isfile(exe):
         fail(f"no {exe}: build it first (packaging/build_server.py)")
     with tempfile.TemporaryDirectory(prefix="stack-app-check-", ignore_cleanup_errors=True) as work:

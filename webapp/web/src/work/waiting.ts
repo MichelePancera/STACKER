@@ -3,7 +3,7 @@
  * Waiting box on Questions and of To do's "Waiting for you", and the In progress number in the
  * top bar. In this order:
  *   1. this tab's AI question has a plan or a review ready      -> Open it
- *   2. a batch has plans to approve, is paused, or waits to start -> Open the batch
+ *   2. a batch has plans to approve or questions to review, is paused, or waits to start -> Open the batch
  *   3. your draft isn't in the bank yet                          -> See it
  *      (holding only a plan                                     -> Carry on with the AI)
  *   4. an issue assigned to you has no open draft                -> Start working on this
@@ -105,13 +105,24 @@ export function isYours(draft: DraftItem, me: string): boolean {
 
 const quoted = (title: string) => `“${title}”`;
 
+/*
+ * What a running batch waits for, from its needs (agents/batch.py's lines): plans to approve, questions
+ * to review, or else a look. It said "has plans to approve" whatever it waited for (2026-12-04: two
+ * questions ready for review, no plan left to approve).
+ */
+function batchWaitsFor(needs: string[]): string {
+  const plans = needs.some((n) => /for your approval/.test(n));
+  const reviews = needs.some((n) => /ready for your review/.test(n));
+  return plans && !reviews ? "has plans to approve" : reviews && !plans ? "has questions to review" : "needs a look";
+}
+
 function batchLines(bank: string, batches: (BatchBrief & { needs?: string[] })[]): WorkLine[] {
   const lines: WorkLine[] = [];
   for (const b of batches) {
     if (b.state !== "running" && b.state !== "draft") continue;
     const text = b.paused ? `The batch for issue #${b.issue} is paused`
       : b.state === "draft" ? `The batch for issue #${b.issue} is ready to start`
-        : b.needs?.length ? `The batch for issue #${b.issue} has plans to approve` : "";
+        : b.needs?.length ? `The batch for issue #${b.issue} ${batchWaitsFor(b.needs)}` : "";
     if (!text) continue;
     lines.push({ id: `batch-${b.id}`, kind: "batch", text, verb: "open_batch", local: true,
       href: hrefFor("batch", { bank, number: b.issue }) });

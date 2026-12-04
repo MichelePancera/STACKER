@@ -132,12 +132,16 @@ jobs:
           node-version: "24"
       - name: Install
         run: |
-          sudo apt-get update && sudo apt-get install -y xvfb libfuse2t64
+          sudo apt-get update && sudo apt-get install -y xvfb libfuse2t64 gnome-keyring dbus-x11
           python -m pip install -r requirements.txt -r packaging/requirements.txt
+      # A Linux desktop keeps the AI keys in its key store (GNOME Keyring here); this machine has none running,
+      # so each step starts one, unlocked, for the build's key-store check (2026-12-04).
       - name: Build the app and its AppImage
-        run: python packaging/build_app.py
+        run: dbus-run-session -- bash -c 'echo -n ci | gnome-keyring-daemon --unlock --components=secrets >/dev/null && python packaging/build_app.py'
       - name: Check the app
+        shell: dbus-run-session -- bash -e {0}
         run: |
+          echo -n ci | gnome-keyring-daemon --unlock --components=secrets >/dev/null
           set -euo pipefail
           python packaging/check_build.py --app packaging/build/app/linux-unpacked/resources/server --with-banks --with-stack
           data=$(mktemp -d)
