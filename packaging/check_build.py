@@ -89,10 +89,14 @@ def check_server(exe, data, with_stack, with_banks=False):
     if not lines or not lines[0].startswith(READY_PREFIX):
         # The whole of what it printed, so a crash at start shows its cause, not only "Traceback ..." (2026-12-04:
         # the Linux build's server stopped at start on GitHub's machine and the log said no more).
-        process.kill()
+        # Read what it wrote before stopping it: killed first, a server that had just crashed left nothing to read.
         try:
             rest = process.communicate(timeout=10)[0] or ""
+        except subprocess.TimeoutExpired:   # still running, just not ready: stop it, then read the rest
+            process.kill()
+            rest = process.communicate()[0] or ""
         except Exception:  # noqa: BLE001 - nothing more to read
+            process.kill()
             rest = ""
         fail("no ready line within 90 s:\n" + "".join(lines) + rest[-4000:])
     ok(f"ready after {time.monotonic() - started:.1f} s")
