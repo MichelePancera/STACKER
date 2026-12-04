@@ -22,6 +22,14 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-01 — Your layers, labelled: the personal preference folders explain themselves
+
+Michele asked where a person's own preferences live, so that Chris can set his own layers of the onion by working with the folders. They existed only in code: `my_rules.md`, `my_agents/` and the rest appear in a clone's root the first time something is saved, and nothing in a fresh clone shows they exist. Now `MY_PREFERENCES.md` at the root lists every personal layer (file, what it is, how it behaves, how to move them all to one folder of one's own with the `MY_…` variables), and each personal folder carries a `README.md`. `.gitignore` tracks those READMEs only (`my_agents/*` plus `!my_agents/README.md`, and so on). What a person puts there stays ignored.
+
+Why the explanations aren't inside the files: text in `my_rules.md` would become a rule, an `.md` inside `my_reference/stack-docs/…` would become a page, and an empty part in `my_agents/<agent>/` switches that part off. Each README sits at its folder's top level, where nothing reads it. Checked on this computer: the Planner's, Author's, Guide's and Retriever's prompts are byte-for-byte the same, and no README shows up among the 289 reference pages.
+
+Other options considered: committing the empty files too (`my_rules.md`, `rules_order.json`, `moodles.json`). Rejected: tracked, a person's rules would show as a change to commit and could end up in the public repo. A template folder to copy (`my_preferences_template/`): rejected, a second place to keep in step, and a person would first have to know to copy it. `my_code/` still needs `MY_CODE_DIR` set before it runs from a clone, as before; its README says so.
+
 ## 2026-12-01 — Clone and play: a clone of the repo is offered the plugin
 
 Michele asked that every skill be available to anyone with a clone. The repo's own skills (`analyze`, `live-test`, `stackify-textbook`) already were, being committed under `.claude/`. The plugin's (`stacker`, `build-question`, `check-question`) needed two `/plugin` commands per person. Now the committed `.claude/settings.json` names the repo itself as a marketplace (`extraKnownMarketplaces`, a `directory` source at `.`) and turns `stacker@stacker` on (`enabledPlugins`). Whoever opens a clone in Claude Code is asked once to accept it. The plugin loads in place from the clone, so its server finds STACKER with no `STACKER_HOME`.

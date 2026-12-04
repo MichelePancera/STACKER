@@ -58,15 +58,22 @@ moodle_exports/
 # The person's private materials (agents/materials.py) when MATERIALS_DIR isn't
 # set: their own notes and books, never shared through this repo
 materials_private/
+# A person's own preferences, the personal layers of the onion (MY_PREFERENCES.md).
+# Only each folder's README.md is tracked, to explain it; what a person puts there stays theirs.
 my_rules.md
-my_agents/
+my_agents/*
+!my_agents/README.md
 # A person's own pipelines (agents/pipelines.py), like their own copies of the agents' parts
-my_pipelines/
+my_pipelines/*
+!my_pipelines/README.md
 # A person's own copies of the lists the checks know (agents/check_lists.py, issue #66)
-my_checks/
+my_checks/*
+!my_checks/README.md
 # A person's own code for a check (agents/my_code.py; set MY_CODE_DIR to try it outside the desktop app)
-my_code/
-my_reference/
+my_code/*
+!my_code/README.md
+my_reference/*
+!my_reference/README.md
 my_rules_by_bank/
 rules_order.json
 
