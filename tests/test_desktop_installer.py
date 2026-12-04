@@ -121,10 +121,36 @@ def test_the_mac_installer_is_named_for_its_chip_and_carries_no_git(build):
     version = json.loads(_read(PACKAGE_FILE))["version"]
     assert build_app._installer_name(mac=True, arch="arm64") == f"STACKER-{version}-Mac-Apple-silicon.dmg"
     assert build_app._installer_name(mac=True, arch="x64") == f"STACKER-{version}-Mac-Intel.dmg"
-    assert build_app._installer_name(mac=False) == f"STACKER-Setup-{version}.exe"
+    assert build_app._installer_name(mac=False, linux=False) == f"STACKER-Setup-{version}.exe"
     assert list(fetch_tools.tools_here("darwin", "arm64")) == ["gh"]
     assert "macOS_amd64" in fetch_tools.tools_here("darwin", "x86_64")["gh"]["url"]
     assert list(fetch_tools.tools_here("win32")) == ["git", "gh"]
+
+
+def test_linux_gets_an_appimage_and_carries_gh_only(tmp_path, build):
+    """2026-12-01: on Linux, as on a Mac, git is the system's own and gh is carried; the app is an AppImage."""
+    import tarfile
+    import fetch_tools
+
+    version = json.loads(_read(PACKAGE_FILE))["version"]
+    assert build_app._installer_name(mac=False, arch="x64", linux=True) == f"STACKER-{version}-x86_64.AppImage"
+    assert build_app._installer_name(mac=False, arch="arm64", linux=True) == f"STACKER-{version}-arm64.AppImage"
+    assert list(fetch_tools.tools_here("linux", "x86_64")) == ["gh"]
+    assert fetch_tools.tools_here("linux", "aarch64")["gh"]["url"].endswith("linux_arm64.tar.gz")
+    exe, fused, parts = build_app.app_layout(str(tmp_path), build["productName"], mac=False, linux=True)
+    assert exe == fused == os.path.join(str(tmp_path), build["linux"]["executableName"])
+    assert "resources/server/stack-authoring-server" in parts and not any("git" in p or p.endswith(".exe") for p in parts)
+
+    # gh's Linux release is a .tar.gz with a wrapping folder: unpacked like a Mac's zip
+    source = tmp_path / "src" / "gh_1_linux_amd64" / "bin"
+    source.mkdir(parents=True)
+    (source / "gh").write_text("x")
+    archive = tmp_path / "gh.tar.gz"
+    with tarfile.open(archive, "w:gz") as tf:
+        tf.add(source.parent, arcname="gh_1_linux_amd64")
+    fetch_tools._unpack(str(archive), str(tmp_path / "out"))
+    assert os.listdir(tmp_path / "out") == ["bin"]
+    assert os.access(tmp_path / "out" / "bin" / "gh", os.X_OK)
 
 
 def test_a_mac_apps_parts_are_looked_for_where_a_mac_keeps_them(tmp_path):
@@ -132,7 +158,7 @@ def test_a_mac_apps_parts_are_looked_for_where_a_mac_keeps_them(tmp_path):
     assert exe.endswith(os.path.join("Contents", "MacOS", "STACKER"))
     assert fused.endswith(os.path.join("Electron Framework.framework", "Electron Framework"))
     assert "Contents/Resources/server/stack-authoring-server" in parts and not any(p.endswith(".exe") for p in parts)
-    assert build_app.app_problems(str(tmp_path), mac=True) == [f"{exe} is missing"]
+    assert build_app.app_problems(str(tmp_path), mac=True, linux=False) == [f"{exe} is missing"]
 
 
 def test_gh_from_a_mac_release_loses_its_wrapping_folder_and_can_be_run(tmp_path):
@@ -180,14 +206,14 @@ def test_an_app_folder_is_checked_for_its_fuses_and_its_parts(tmp_path, build):
         (folder / part).parent.mkdir(parents=True, exist_ok=True)
         (folder / part).write_bytes(b"x")
     exe.write_bytes(_fake_electron(b"01001111"))
-    assert build_app.app_problems(str(folder)) == []
+    assert build_app.app_problems(str(folder), mac=False, linux=False) == []
 
     exe.write_bytes(_fake_electron(b"11011111"))        # as Electron ships: RunAsNode and --inspect on
-    assert build_app.app_problems(str(folder)) == ["the RunAsNode fuse is on", "the EnableNodeCliInspectArguments fuse is on"]
+    assert build_app.app_problems(str(folder), mac=False, linux=False) == ["the RunAsNode fuse is on", "the EnableNodeCliInspectArguments fuse is on"]
 
     exe.write_bytes(_fake_electron(b"01001111"))
     (folder / "resources/server/tools/gh/bin/gh.exe").unlink()
-    assert build_app.app_problems(str(folder)) == ["resources/server/tools/gh/bin/gh.exe is missing"]
+    assert build_app.app_problems(str(folder), mac=False, linux=False) == ["resources/server/tools/gh/bin/gh.exe is missing"]
 
     exe.unlink()
-    assert build_app.app_problems(str(folder)) == [f"{exe} is missing"]
+    assert build_app.app_problems(str(folder), mac=False, linux=False) == [f"{exe} is missing"]

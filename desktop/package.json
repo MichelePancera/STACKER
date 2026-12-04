@@ -44,6 +44,17 @@
       "identity": null,
       "category": "public.app-category.education"
     },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage"
+        }
+      ],
+      "icon": "installer/icon.png",
+      "category": "Education",
+      "executableName": "stacker",
+      "artifactName": "STACKER-${version}-${arch}.${ext}"
+    },
     "win": {
       "target": [
         {

@@ -1,5 +1,5 @@
 # The installers, built and checked on GitHub's machines (2026-12-01): a .dmg for each of Apple's chips (PyInstaller
-# makes programs only for the system it runs on) and Windows' installer. Run by hand:
+# makes programs only for the system it runs on), Windows' installer and (2026-12-04) a Linux AppImage. Run by hand:
 #     gh workflow run installers.yml -R MichelePancera/STACKER                      # build and check only
 #     gh workflow run installers.yml -R MichelePancera/STACKER --ref v0.4.0 -f release=v0.4.0   # build the tag, attach to its release
 # A release puts the three files on this mirror's GitHub release of that tag (the tag must already be on Forgejo, so
@@ -115,9 +115,55 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+  # Linux (2026-12-04): an AppImage, from a contributor's patch built and tried on Debian 13. The app is started from
+  # its folder under a virtual screen; --no-sandbox only here, as GitHub's runner can't give Chromium's sandbox
+  # helper its root rights. It never holds up the other installers: the release goes on without it if it fails.
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Install
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb libfuse2t64
+          python -m pip install -r requirements.txt -r packaging/requirements.txt
+      - name: Build the app and its AppImage
+        run: python packaging/build_app.py
+      - name: Check the app
+        run: |
+          set -euo pipefail
+          python packaging/check_build.py --app packaging/build/app/linux-unpacked/resources/server --with-banks --with-stack
+          data=$(mktemp -d)
+          xvfb-run -a packaging/build/app/linux-unpacked/stacker --no-sandbox --data-dir="$data" &
+          app=$!
+          for i in $(seq 1 90); do
+            grep -q "the server is ready" "$data/logs/shell.log" 2>/dev/null && break
+            sleep 2
+          done
+          sleep 15
+          cat "$data/logs/shell.log"
+          grep -q "the server is ready" "$data/logs/shell.log"
+          ! grep -qE "couldn't open the app|didn't start|couldn't be started|the page stopped" "$data/logs/shell.log"
+          kill -0 "$app"
+          kill "$app" || true
+          sha256sum packaging/build/app/*.AppImage
+      - uses: actions/upload-artifact@v5
+        with:
+          name: STACKER-Linux
+          path: packaging/build/app/*.AppImage
+          if-no-files-found: error
+          compression-level: 0
+
   release:
-    if: inputs.release != ''
-    needs: [mac, windows]
+    if: always() && inputs.release != '' && needs.mac.result == 'success' && needs.windows.result == 'success'
+    needs: [mac, windows, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write

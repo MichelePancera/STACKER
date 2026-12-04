@@ -18,6 +18,7 @@ import os
 import platform
 import shutil
 import sys
+import tarfile
 import urllib.request
 import zipfile
 
@@ -51,17 +52,37 @@ MAC_TOOLS = {
 }
 
 
+# On Linux, as on a Mac, only gh is carried: git is the system's own (every distribution packages it). Same
+# checksums file, read 2026-12-01.
+LINUX_TOOLS = {
+    "aarch64": {"gh": {
+        "url": "https://github.com/cli/cli/releases/download/v2.102.0/gh_2.102.0_linux_arm64.tar.gz",
+        "sha256": "7862c86c72f43df3a2d93ddde6f473285b4e2af61b494849846827e513ef6484",
+    }},
+    "x86_64": {"gh": {
+        "url": "https://github.com/cli/cli/releases/download/v2.102.0/gh_2.102.0_linux_amd64.tar.gz",
+        "sha256": "bb766f710eef8ede859c18578c72c327597cd4c8a85b06001b1f3843c6019386",
+    }},
+}
+
+
 def tools_here(system: str = sys.platform, machine: str = "") -> dict:
     """What a build on this computer carries: {name: {url, sha256}}."""
     if system == "darwin":
         return MAC_TOOLS[machine or platform.machine()]
+    if system.startswith("linux"):
+        return LINUX_TOOLS[machine or platform.machine()]
     return TOOLS
 
 
 def _unpack(archive: str, target: str) -> None:
-    """Unpack, with the folder the release wraps everything in (gh on a Mac) taken off, and its programs runnable."""
-    with zipfile.ZipFile(archive) as zf:
-        zf.extractall(target)
+    """Unpack, with the folder the release wraps everything in (gh on a Mac or Linux) taken off, and its programs runnable."""
+    if archive.endswith(".tar.gz"):   # gh on Linux
+        with tarfile.open(archive) as tf:
+            tf.extractall(target, filter="data")
+    else:
+        with zipfile.ZipFile(archive) as zf:
+            zf.extractall(target)
     inside = os.listdir(target)
     if len(inside) == 1 and os.path.isdir(os.path.join(target, inside[0], "bin")):
         wrapper = os.path.join(target, inside[0])

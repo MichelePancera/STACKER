@@ -28,6 +28,9 @@ message and a non-zero exit.
 On a Mac the same steps make STACKER.app, which is then signed "ad hoc" (no
 Apple account: macOS asks the person to allow it once) and put in a .dmg
 beside a link to Applications. Signing rounds are Windows' only.
+
+On Linux the same steps make linux-unpacked/ and an AppImage (STACKER-<version>-<arch>.AppImage),
+not signed; git is the system's own, as on a Mac (2026-12-01, first built on Debian 13).
 """
 
 import argparse
@@ -46,9 +49,11 @@ BUILD = os.path.join(HERE, "build")
 SERVER_FOLDER = os.path.join(BUILD, "dist", "stack-authoring-server")
 OUTPUT = os.path.join(BUILD, "app")
 MAC = sys.platform == "darwin"
-MAC_ARCH = "arm64" if platform.machine() == "arm64" else "x64"   # electron-builder's names
+LINUX = sys.platform.startswith("linux")
+MAC_ARCH = "arm64" if platform.machine() in ("arm64", "aarch64") else "x64"   # electron-builder's names
 # Where electron-builder leaves the app folder (a Mac's is the .app itself).
 UNPACKED = (os.path.join(OUTPUT, "mac-arm64" if MAC_ARCH == "arm64" else "mac", "STACKER.app") if MAC
+            else os.path.join(OUTPUT, "linux-arm64-unpacked" if MAC_ARCH == "arm64" else "linux-unpacked") if LINUX
             else os.path.join(OUTPUT, "win-unpacked"))
 
 # Electron's fuses: switches inside its exe that only a build can change
@@ -79,7 +84,7 @@ def read_fuses(exe_bytes: bytes) -> dict:
     return {name: wire[i:i + 1] == b"1" for i, name in enumerate(FUSE_NAMES) if i < len(wire)}
 
 
-def app_layout(folder: str, product: str, mac: bool) -> tuple:
+def app_layout(folder: str, product: str, mac: bool, linux: bool = False) -> tuple:
     """(the program, the file holding Electron's fuses, the parts the shell and the server look for)."""
     if mac:
         # A Mac's fuses are in Electron's framework, not in the app's own small program.
@@ -88,16 +93,21 @@ def app_layout(folder: str, product: str, mac: bool) -> tuple:
         return (os.path.join(folder, "Contents", "MacOS", product),
                 os.path.join(folder, "Contents", "Frameworks", "Electron Framework.framework", "Electron Framework"),
                 parts)
+    if linux:
+        # git is the system's own on Linux; the program's name is desktop/package.json's linux.executableName.
+        exe = os.path.join(folder, product.lower())
+        return exe, exe, ["resources/app.asar", "resources/server/stack-authoring-server",
+                          "resources/server/tools/gh/bin/gh"]
     exe = os.path.join(folder, f"{product}.exe")
     return exe, exe, ["resources/app.asar", "resources/server/stack-authoring-server.exe",
                       "resources/server/tools/git/cmd/git.exe", "resources/server/tools/gh/bin/gh.exe"]
 
 
-def app_problems(folder: str, mac: bool = MAC) -> list:
+def app_problems(folder: str, mac: bool = MAC, linux: bool = LINUX) -> list:
     """What is wrong with a built app folder (win-unpacked, a signed copy of it, or a .app); empty when nothing is."""
     with open(os.path.join(DESKTOP, "package.json"), encoding="utf-8") as handle:
         product = json.load(handle)["build"]["productName"]
-    exe, fused, parts = app_layout(folder, product, mac)
+    exe, fused, parts = app_layout(folder, product, mac, linux)
     if not os.path.isfile(exe):
         return [f"{exe} is missing"]
     problems = []
@@ -129,9 +139,12 @@ def _npm(*args: str) -> list:
     return [npm, *args]
 
 
-def _installer_name(mac: bool = MAC, arch: str = MAC_ARCH) -> str:
+def _installer_name(mac: bool = MAC, arch: str = MAC_ARCH, linux: bool = LINUX) -> str:
     with open(os.path.join(DESKTOP, "package.json"), encoding="utf-8") as handle:
         package = json.load(handle)
+    if linux and not mac:
+        return (package["build"]["linux"]["artifactName"].replace("${version}", package["version"])
+                .replace("${arch}", "arm64" if arch == "arm64" else "x86_64").replace("${ext}", "AppImage"))
     if mac:
         chip = "Apple-silicon" if arch == "arm64" else "Intel"
         return f"{package['build']['productName']}-{package['version']}-Mac-{chip}.dmg"
@@ -164,7 +177,8 @@ def _electron_builder(*args: str) -> None:
         _run(_npm("ci"), DESKTOP)
     # Never sign here, whatever certificates this computer holds: signing is the colleague's.
     os.environ["CSC_IDENTITY_AUTO_DISCOVERY"] = "false"
-    system = ["--mac", f"--{MAC_ARCH}"] if MAC else ["--win", "--x64"]
+    system = (["--mac", f"--{MAC_ARCH}"] if MAC else ["--linux", f"--{MAC_ARCH}"] if LINUX
+              else ["--win", "--x64"])
     _run(_npm("exec", "--", "electron-builder", *system, *args), DESKTOP)
 
 
@@ -199,8 +213,8 @@ def main() -> int:
     parser.add_argument("--allow-uncommitted", action="store_true",
                         help="build even with uncommitted or ignored files in what the app carries (a build that stays here)")
     options = parser.parse_args()
-    if MAC and (options.for_signing or options.from_signed):
-        raise SystemExit("The signing rounds are Windows' only: on a Mac, run without them.")
+    if (MAC or LINUX) and (options.for_signing or options.from_signed):
+        raise SystemExit("The signing rounds are Windows' only: on a Mac or Linux, run without them.")
 
     if MAC:
         build_everything(stop_at_folder=True, allow_uncommitted=options.allow_uncommitted)
