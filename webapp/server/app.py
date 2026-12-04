@@ -1949,7 +1949,7 @@ def _new_question_path(request: Request, workspace: Workspace, bank_name: str, c
         raise HTTPException(502, f"Couldn't read the bank: {exc}") from exc
     names = {path.replace("\\", "/").rsplit("/", 1)[-1] for path in taken}
     try:
-        return new_question.save_path_for(category, new_question.file_name_for(description, names))
+        return new_question.save_path_for(category, new_question.file_name_for(description, names, from_description=True))
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 

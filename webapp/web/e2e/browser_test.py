@@ -225,6 +225,9 @@ def frame_mark(page: Page):
 
 
 def main() -> int:
+    # A check's name can hold a character Windows' console code page can't print ("⋯"); without this the
+    # print of its "ok" line crashed the whole run and every later check was skipped (2026-12-04).
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
     ap.add_argument("--url")
     ap.add_argument("--shots")
@@ -1250,6 +1253,11 @@ def main() -> int:
                 expect(page.locator("main .plan-card > summary")).to_have_text(re.compile(r"^The plan\s*· \d+ parts?$"))
                 expect(frame(page).locator(".frame-content[data-shown] > .que")).to_be_visible(timeout=30_000)
                 run.shot("ai-review")
+                # The chat beside it followed its newest line through the build and the review, untouched (tester,
+                # 2026-12-04: a line that grew before the jump's scroll event arrived made it believe the person had
+                # scrolled up, and the Planner's review message stayed out of sight below the build card).
+                page.wait_for_function("() => { const b = document.querySelector('main .chat-host .assistant__body');"
+                                       " return !!b && b.scrollHeight - b.scrollTop - b.clientHeight < 40; }", timeout=15_000)
                 # Edit the plan once (polish A4): on the page's plan card, not again in the chat beside it.
                 expect(page.locator("main .plan-card-wrap").get_by_role("link", name="Edit the plan")).to_be_visible()
                 expect(page.locator("main .chat-host").get_by_role("link", name="Edit the plan")).to_have_count(0)
@@ -2500,6 +2508,11 @@ def main() -> int:
                 ask('{"page": "question", "bank_name": "Stand-in bank", '
                     '"relative_path": "algebra/sum_of_two_integers/sum_of_two_integers.xml"}',
                     r"/questions/algebra/sum_of_two_integers/sum_of_two_integers\.xml$")
+                # Its "Showing the question <path>" line breaks the long path inside the chat (tester, 2026-12-04:
+                # it ran past the panel's right edge, cut off).
+                showing = dock.locator(".status-line", has_text="sum_of_two_integers.xml").last
+                expect(showing).to_be_visible(timeout=20_000)
+                assert showing.evaluate("l => l.scrollWidth <= l.clientWidth + 1"), "the Showing line runs past the chat's edge"
                 ask('{"page": "back"}', r"/settings/banks$")
                 # A name the bank doesn't have: the agent hears why, the screen stays.
                 expect(dock.get_by_role("button", name="Send")).to_be_enabled(timeout=20_000)
@@ -2808,6 +2821,10 @@ def main() -> int:
                 bar.get_by_role("button", name="Move to…").click()
                 dialog = page.get_by_role("dialog", name="Move the question")
                 dialog.get_by_label("Move to").select_option(label="A new category…")
+                # Its example is one the bank takes (tester, 2026-12-04: "algebra / linear equations" was refused, a space).
+                example = dialog.get_by_label("The new category").get_attribute("placeholder")
+                dialog.get_by_label("The new category").fill(example)
+                expect(dialog.get_by_role("button", name="Move", exact=True)).to_be_enabled(timeout=15_000)
                 dialog.get_by_label("The new category").fill("moved-here")
                 dialog.get_by_role("button", name="Move", exact=True).click()
                 expect(page.get_by_text("The question was moved to moved-here.")).to_be_visible(timeout=30_000)

@@ -22,6 +22,7 @@ An issue about the whole group (goal, length, variety...) may leave its position
 Groups are read straight from run/groups.json, not through agents/review_groups.py: the file is the contract.
 """
 
+import contextvars
 import json
 import os
 import re
@@ -436,8 +437,11 @@ def group_in_app(run: str, ask=None, at_once: int = 4, home: Optional[str] = Non
         with open(_reply_of(batch), "w", encoding="utf-8", newline="\n") as f:
             f.write(text or "")
 
+    # Each call carries this chat's session, so it uses the person's model for the agent, as docs_reader and
+    # students do; a bare pool thread would see the default session and its default model (tester D, 2026-12-04).
     with ThreadPoolExecutor(max_workers=max(1, at_once)) as pool:
-        list(pool.map(one, batches))
+        for future in [pool.submit(contextvars.copy_context().run, one, batch) for batch in batches]:
+            future.result()
     said = group_apply(run, home=home)
     with open(os.path.join(out, "retry.md"), encoding="utf-8") as f:
         problems = f.read().strip()

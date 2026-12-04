@@ -33,6 +33,7 @@ WHERE A RUN LIVES: ~/.stacker/analyze/<run>/ (STACKER_ANALYZE_HOME to move it), 
 quality/ folder holds an older pass, and reading it would report stale results and never see a fix.
 """
 
+import contextvars
 import datetime
 import fnmatch
 import html
@@ -2201,8 +2202,11 @@ def read_in_app(run: str, client, describe: str = "none", ask=None, at_once: int
         with open(reply_path, "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
 
+    # Each call carries this chat's session, so it uses the person's model for the agent, as docs_reader and
+    # students do; a bare pool thread would see the default session and its default model (tester D, 2026-12-04).
     with ThreadPoolExecutor(max_workers=max(1, at_once)) as pool:
-        list(pool.map(one, batches))
+        for future in [pool.submit(contextvars.copy_context().run, one, batch) for batch in batches]:
+            future.result()
     by = _model_of(REVIEWER_AGENT)
     said = review_apply(run, client, by=by, count=10 ** 6, home=home)
     retry_path = os.path.join(out, "retry.md")

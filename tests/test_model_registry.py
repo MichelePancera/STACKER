@@ -96,6 +96,7 @@ def test_provider_mapping(model, expected_provider):
     ("claude-haiku-4-5", ()),  # takes no effort parameter at all
     ("qwen3-30b-a3b", ()),     # open Qwen3: thinking on/off only, no graded effort
     ("qwen3.5-27b", ()),       # OpenRouter lists no reasoning_effort for it
+    ("mimo-v2.6-flash", ()),   # the same (2026-12-04: it offered low/medium/high it does not have)
     ("gemma-4-12b", ()),       # a local Gemma: thinking on/off only
     ("gemma-4-e2b", ()),
 ])

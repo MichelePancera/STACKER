@@ -353,7 +353,13 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
       }
       if (!talks(e.agent)) {
         // The Author's note on what it changed (its DEVIATIONS): kept with the build.
-        if (inBuild && e.text && e.agent === "author") build!.steps.push({ key, state: "done", text: "The AI author's note", detail: e.text });
+        if (inBuild && e.text && e.agent === "author") {
+          // The note comes with the written draft, so "Attempt N · writing the draft" above it is done:
+          // left under way, a finished build still showed it with the running mark (tester D, 2026-12-04).
+          const last = build!.steps[build!.steps.length - 1];
+          if (last && last.state === "current" && last.text.includes("writing the draft")) last.state = "done";
+          build!.steps.push({ key, state: "done", text: "The AI author's note", detail: e.text });
+        }
         continue;
       }
       const thought = pendingThought && pendingThought.who === who ? pendingThought.thought : undefined;

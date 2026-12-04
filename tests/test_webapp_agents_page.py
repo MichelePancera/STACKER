@@ -61,7 +61,7 @@ def test_the_pipeline_page_shows_the_pipeline_in_use(tmp_path, bank, monkeypatch
     monkeypatch.setenv("PIPELINE", "small_steps")
     every = _client(tmp_path, bank).get("/api/agents").json()
     reply = every["pipeline"]
-    assert reply["title"] == "Small steps" and "maxima" in reply["agents"] and reply["in_use"]
+    assert reply["title"] == "Small steps (work in progress)" and "maxima" in reply["agents"] and reply["in_use"]
     assert {"from": "planner", "to": "maxima", "what": "each new round, after the review"} in reply["arrows"]
     # Small steps' Planner takes the Concierge's question, not ours' (the file's arrows_without).
     pairs = {(a["from"], a["to"]) for a in reply["arrows"]}

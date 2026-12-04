@@ -589,11 +589,13 @@ _SPECS = (
     ModelSpec(
         id="mimo-v2.6-flash",
         # MIT, 311B in all (15B active); intelligence 26.7, not on the coding
-        # index yet. OpenRouter lists no reasoning_effort for it.
+        # index yet. OpenRouter lists no reasoning_effort for it, so no effort
+        # slider and none sent, as Qwen3.5 27B above (Michele, 2026-12-04: it
+        # offered low/medium/high it doesn't have).
         display_name="MiMo V2.6 Flash (open, via OpenRouter)",
         wire_model_id="xiaomi/mimo-v2.6-flash",
         max_output_tokens=64000,
-        **_OPENROUTER,
+        **{**_OPENROUTER, "effort_levels": (), "default_effort": None},
     ),
 )
 

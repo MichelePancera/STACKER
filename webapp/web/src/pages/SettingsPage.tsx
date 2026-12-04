@@ -625,8 +625,9 @@ function Computer({ view }: { view: SettingsView }) {
         <Button icon="copy" onClick={() => void copyReport()}>Copy details for a bug report</Button>
       </div>
       {report ? <pre className="report card" aria-label="Details for a bug report">{report}</pre> : null}
+      {/* Whether a newer version is out, with Update, which downloads and installs it (since
+          0.3.1); the old "installed by hand for now" line under it contradicted that button. */}
       <VersionLine />
-      <p className="muted small">New versions are downloaded and installed by hand for now.</p>
     </>
   );
 }

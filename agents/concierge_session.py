@@ -71,7 +71,7 @@ from agents.question_banks import list_known_banks
 # Concierge's reply: it is what the user saw, and Claude's API rejects an
 # empty assistant message when the history is replayed on their return.
 HANDOFF_ACKNOWLEDGEMENT = "Starting work on {path} — over to the Planner."
-BATCH_ACKNOWLEDGEMENT = "Request #{issue} goes to the orchestrator, as a batch."
+BATCH_ACKNOWLEDGEMENT = "Issue #{issue} goes to the Coordinator, as a batch."
 GOODBYE_ACKNOWLEDGEMENT = "Done for now — see you next time."
 
 

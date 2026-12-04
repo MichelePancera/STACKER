@@ -51,7 +51,8 @@ def test_the_plan_goes_in_the_request_in_place_of_the_brief_and_the_person_appro
     assert edited.plan_version == 2 and edited.plan_by == "person"
     with pytest.raises(ValueError, match="changed since you opened it"):
         batches.save_batch_plan(batch.id, "Another.", by="person", seen_version=1)
-    with pytest.raises(ValueError, match="changed since you saw it"):
+    # Said in the page's words, never "saved by the person" (tester, 2026-12-04).
+    with pytest.raises(ValueError, match=r"changed since you saw it: it is version 2 now, yours\."):
         batches.approve_batch_plan(batch.id, 1)
     assert batches.plan_approved_now(batches.approve_batch_plan(batch.id, 2))
     assert batches.view(batch.id)["batch_plan"]["approved"] is True
@@ -140,6 +141,9 @@ def test_with_its_chat_open_the_check_is_a_turn_there(world, host, checks, talk)
     host.plan_drafted("s2")
     batches.tick(batch_id, host)
     assert host.told and host.told[0].startswith("[PLANS]") and checks == []
+    # The chat shows the plan check's line, not the final reviews' (tester, 2026-12-04: "Every question's final
+    # review is in" showed while both questions only had plans).
+    assert host.told_lines[0] == batches.PLAN_CHECK_LINE
 
 
 def test_the_person_can_switch_the_check_off_and_the_checks_are_capped(world, host, checks):

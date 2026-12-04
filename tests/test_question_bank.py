@@ -1985,3 +1985,18 @@ def test_merge_pr_on_a_protected_main_asks_github_to_merge(bank, standin_github,
     assert pr["state"] == "MERGED", "GitHub's own merge"
     assert "<text>T2</text>" in _git(["show", "origin/main:questions/algebra/roots/roots.xml"], cwd=bank), \
         "the local commit was pushed first"
+
+
+def test_every_bank_git_call_may_use_long_paths(monkeypatch):
+    """2026-12-04: a move into a deep category failed on Windows with "Filename too long" (over 260 characters)."""
+    import agents.question_bank as question_bank
+    calls = []
+
+    def fake_subprocess_run(args, cwd, stdin, capture_output, text, encoding):
+        calls.append(args)
+        return _fake_completed_process(0, stdout="ok\n")
+
+    monkeypatch.setattr(question_bank.subprocess, "run", fake_subprocess_run)
+    _run(["git", "mv", "a.xml", "b.xml"], cwd="/fake/repo")
+    assert calls[0][:5] == ["git", "-c", "core.quotepath=off", "-c", "core.longpaths=true"]
+    assert calls[0][5:] == ["mv", "a.xml", "b.xml"]

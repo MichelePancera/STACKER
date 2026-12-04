@@ -22,6 +22,37 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-04 — Four testers before 0.4.0: what a release to new people found
+
+**What Michele asked.** Before giving the installer and the video to a group of people: build the Windows installer, test every part of the app in parallel, visually and functionally, and fix what breaks, quickly. Real builds allowed, all on Haiku to keep the cost down. Version 0.4.0. Analysis and Small steps renamed "(work in progress)" so people know they are drafts.
+
+**How.** The waiting work committed first (full suite green, 4,117). The installer built locally and installed over 0.3.0. Three testers on the stand-in, one area each (batches/Analyze/quizzes; Settings/models/Setup/Pipeline/help; the everyday pages), told to skip what `browser_test.py` already checks; one tester on the installed app, a fresh data folder, every assistant on Haiku 5.5: a new question, a batch of two, a quiz download, Analyze on three questions, in Test bank. Billed: $0.48 in all.
+
+**What they found and fixed** (each with its test where a test runner exists):
+- Analyze ignored the chosen model: its reviewers' worker threads lost the person's session and ran on Sonnet (`bank_analysis.py`, `group_review.py`, `copy_context`).
+- The chat stopped following its newest line during a review, so after **Fix these and build again** the reply and the new build happened out of sight: the button looked dead (`ChatPanel.tsx`).
+- A model whose key was deleted stayed chosen with no warning; now its box is red and says which key (`assistants.tsx`).
+- Moves into a deep category failed on Windows ("Filename too long"): every bank git call now has `core.longpaths=true` (`question_bank._run`).
+- MiMo V2.6 Flash offered effort levels OpenRouter doesn't list; now none, as Qwen3.5 27B.
+- File names from a description dropped into nonsense ("differentiate_x_n_respect_x_n_are_random"); one-letter words, numbers and repeats are left out of a description's name.
+- Old words shown to people: orchestrator, request, "a xAI key"; the batch's plan check announced final reviews; finished questions offered Hand back; ended batches let their plan be edited; an empty bank's download said "the category ''"; numbered lists in the chat always restarted at 1.
+- The browser test itself crashed printing "⋯" on Windows' console code page, skipping every later check.
+- The models offered correspond to what can run: a test now pins it. With an OpenRouter key, ten open models can be chosen (Qwen, GLM, DeepSeek, gpt-oss, MiniMax, MiMo, Kimi).
+
+**Also in 0.4.0.** A contributor's patch that builds the desktop app on Linux (an AppImage), with a Linux job in `installers.yml` that never holds up the other installers; gh's pinned checksums checked against gh's own release.
+
+**Left open, for later.** Add to bank in a batch shows no Private/Community choice; category names can't hold spaces; "Edit by hand" twice after a second build; empty "Thought for N s" bubbles; Issues "Reading…" for about a minute; Setup counted 103 questions where the bank shows 96. **Agent mistakes seen on Haiku**, for Michele to co-author fixes: the Guide said "came back clean" before running anything, took 5 questions when 3 were asked, said "still running" after it ended, and "Nothing needs fixing" before listing F2-F9; the Planner claimed STACK "collects the terms" of an answer, so the binomial question accepts x^2+5x+6x+30. One test (`test_an_unreachable_api_keeps_its_own_stopped_reason`) takes about 20 minutes of a full run; not looked into.
+
+**Other options considered.** Testing only the source tree (rejected: the October bug that broke GitHub in every installed copy showed only in the packaged app); one agent per page (rejected: each re-reads the same files; four by area was enough, log 2026-10-07).
+
+## 2026-12-04 — The desktop app builds on Linux (a contributor's patch, dated 2026-12-01)
+
+**Why.** A contributor on Debian 13 asked for the desktop app on Linux. `build_app.py` knew only Windows and a Mac: anything not a Mac was taken for Windows (MinGit, `.exe` names, an NSIS installer).
+
+**What changed.** On Linux, `fetch_tools.py` carries gh's Linux release (x86_64 or arm64, a `.tar.gz`, pinned to the digests in `gh_2.102.0_checksums.txt`), and git is the system's own, as on a Mac. `build_app.py` runs electron-builder with `--linux` and checks `linux-unpacked/` like the other apps (fuses off, server and gh where the shell looks); `desktop/package.json` has a `linux` section (an AppImage, the program named `stacker`). The rest was already portable: the shell takes the person's folder from Electron (`~/.config/STACK Authoring`), and the server finds the carried gh by name. Built and started on Debian 13 (x86_64): the server ready in 1.9 s from the folder, 6.9 s from the AppImage. Not signed, and not in `installers.yml` yet.
+
+Other options considered: a `.deb` (rejected for now: an AppImage runs on any distribution without root, though it needs FUSE 2, `libfuse2t64`); carrying git too (rejected: every distribution packages it, and there is no small portable git for Linux).
+
 ## 2026-12-04 — Marked is said: the review's problems go back with one button
 
 **What Michele asked** (with a screenshot of a review: two findings marked "a real problem", the Planner in the chat asking "Shall I reject and send the fix to the Author?"). Once he has finished marking the problems, he shouldn't have to write in the chat to go on: buttons should be enough. Until now, the only way on was **Ask for changes**, which opened an empty box ("What should change?"). A No on a mark filled that box. A finding marked as a real problem filled nothing.

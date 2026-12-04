@@ -175,13 +175,20 @@ export function OnOff({ row, assistants }: { row: AssistantRow; assistants: Assi
 export function ModelPick({ row, assistants }: { row: AssistantRow; assistants: Assistants }) {
   const models = assistants.view?.models ?? [];
   const recommended = models.find((m) => m.id === row.recommended.model)?.name;
+  // The model chosen can stop being usable later: its key deleted in Settings › AI keys. Then it says so, in red,
+  // instead of looking chosen and fine until a conversation fails (tester, 2026-12-04).
+  const current = models.find((m) => m.id === row.model);
+  const currentOff = current ? assistants.unusable(current.key) : "";
   return (
     <select className="select input--sm" aria-label={`${row.name}: model`} value={row.model}
-      title={row.model !== row.recommended.model && recommended ? `Recommended: ${recommended}` : undefined}
+      aria-invalid={currentOff ? true : undefined}
+      title={currentOff ? `This model ${currentOff}: choose another, or add the key in Settings › AI keys.`
+        : row.model !== row.recommended.model && recommended ? `Recommended: ${recommended}` : undefined}
       onChange={(e) => assistants.change(row.agent, { model: e.target.value })}>
       {models.map((m) => {
-        const off = m.id !== row.model ? assistants.unusable(m.key) : "";
-        return <option key={m.id} value={m.id} disabled={!!off}>{m.name}{off ? ` (${off})` : ""}</option>;
+        const off = assistants.unusable(m.key);
+        // The chosen one stays selectable (it is the value), but says why it won't run.
+        return <option key={m.id} value={m.id} disabled={!!off && m.id !== row.model}>{m.name}{off ? ` (${off})` : ""}</option>;
       })}
     </select>
   );

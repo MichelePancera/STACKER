@@ -89,10 +89,25 @@ def run_batch(page, base):
 # Settings and Setup belong to the desktop app: outside it they only say so. Their answers are
 # faked in this browser, as the browser test fakes them (its desktop_states_faked), so nothing
 # reaches a real server's settings. What the pictures show: one AI key saved, IDEMS's STACK.
+def _providers():
+    """
+    Every AI key Settings holds, as the server lists them (webapp/server/settings.py), with Anthropic's
+    saved. Read from the server's own list: a hand-written one showed only Anthropic and xAI after
+    OpenAI and OpenRouter joined (tester, 2026-12-04).
+    """
+    sys.path.insert(0, str(ROOT))
+    from webapp.server.settings import APP_VERSION, PROVIDERS, one_key_models
+
+    listed = [{"id": pid, "name": spec["name"], "short": spec["short"], "env": spec["env"],
+               "first_run": spec["first_run"], "saved": pid == "anthropic", **one_key_models(pid)}
+              for pid, spec in PROVIDERS.items()]
+    return listed, APP_VERSION
+
+
+PROVIDERS_SHOWN, VERSION_SHOWN = _providers()
 DESKTOP_SETTINGS = {
     "setup_done": True,
-    "ai": {"providers": [{"id": "anthropic", "name": "Anthropic", "saved": True},
-                         {"id": "xai", "name": "xAI", "saved": False}], "setup": {}},
+    "ai": {"providers": PROVIDERS_SHOWN, "setup": {}},
     "github": {"login": "you-standin", "problem": None},
     "banks": [{"name": "Stand-in bank", "path": "C:\\Users\\you\\banks\\stand-in", "layout": "native", "default": True}],
     "banks_problem": None,
@@ -107,7 +122,7 @@ DESKTOP_SETTINGS = {
     "moodle": {"import_url": ""},
     "batches": {"max_runs": 3, "default_max_runs": 3},
     "reporting": {"issues": "auto", "upstream": "draft", "fixes": "auto", "repo": "", "default_repo": ""},
-    "computer": {"version": "0.1.2", "data_dir": "C:\\Users\\you\\AppData\\Roaming\\STACK Authoring",
+    "computer": {"version": VERSION_SHOWN,"data_dir": "C:\\Users\\you\\AppData\\Roaming\\STACK Authoring",
                  "logs": "C:\\Users\\you\\AppData\\Roaming\\STACK Authoring\\logs", "bank_folder": "C:\\Users\\you\\banks"},
 }
 

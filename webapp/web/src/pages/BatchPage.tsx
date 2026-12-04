@@ -147,12 +147,13 @@ export function BatchPage() {
     }, (e: ApiError) => setProblem(e.detail)).finally(() => setBusy(""));
   };
 
-  /* One action on the batch: busy while it runs, the batch as the server answers, a refusal in words. */
-  const act = (what: string, run: () => Promise<BatchView>, done?: string) => {
+  /* One action on the batch: busy while it runs, the batch as the server answers, a refusal in words.
+     Answers whether it went through, for a caller that keeps something open until it has (the plan's editor). */
+  const act = (what: string, run: () => Promise<BatchView>, done?: string): Promise<boolean> => {
     setBusy(what);
     setProblem(null);
-    run().then((b) => { setBatch(b); setNone(false); if (done) toast(done, true); },
-      (e: ApiError) => setProblem(e.detail)).finally(() => setBusy(""));
+    return run().then((b) => { setBatch(b); setNone(false); if (done) toast(done, true); return true; },
+      (e: ApiError) => { setProblem(e.detail); return false; }).finally(() => setBusy(""));
   };
 
   // The tab's chat is this batch's orchestrator: only then is it drawn in this page's column.
@@ -572,9 +573,12 @@ function QuestionRow({ bank, number, q, serverTime, ticked, busy, onTick, onHand
  */
 function BatchPlan({ bank, batch, busy, onSave, onApprove, onSources }: {
   bank: string; batch: BatchView; busy: string;
-  onSave: (text: string, version: number) => void; onApprove: (version: number) => void; onSources: (names: string[]) => void;
+  onSave: (text: string, version: number) => Promise<boolean>; onApprove: (version: number) => void; onSources: (names: string[]) => void;
 }) {
   const plan = batch.batch_plan;
+  // A batch that has ended (done, ended, abandoned): its plan is kept to read, no longer to edit or approve
+  // (tester, 2026-12-04: Edit the batch plan and Choose documents were still offered on an abandoned batch).
+  const over = batch.state === "done" || batch.state === "ended" || batch.state === "discarded";
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [picking, setPicking] = useState(false);
@@ -627,17 +631,22 @@ function BatchPlan({ bank, batch, busy, onSave, onApprove, onSources }: {
           <div className="btn-group">
             {/* Saved onto the version shown in the note when there is one: you have seen it, so yours replaces it. */}
             <Button kind="primary" disabled={!draft.trim()} reason={!draft.trim() ? "Write the plan first" : undefined}
-              loading={busy === "plan-save"} loadingLabel="Saving…" onClick={() => { onSave(draft, plan.version); setEditing(false); }}>
+              // The editor stays open until the save went through: a refusal (a newer version saved meanwhile)
+              // used to close it and lose what was typed (tester, 2026-12-04).
+              loading={busy === "plan-save"} loadingLabel="Saving…"
+              onClick={() => { onSave(draft, plan.version).then((saved) => { if (saved) setEditing(false); }); }}>
               {newer ? `Save mine over version ${plan.version}` : "Save the batch plan"}</Button>
             <Button kind="quiet" onClick={() => setEditing(false)}>Cancel</Button>
           </div>
         </div>
       ) : plan.version ? (
         <p className="batch-plan__text">{plan.text}</p>
+      ) : over ? (
+        <p className="muted small">No batch plan was written for this batch.</p>
       ) : (
         <p className="muted small">No batch plan yet: ask the Coordinator to write one, or write it yourself.</p>
       )}
-      {!editing ? (
+      {!editing && !over ? (
         <div className="btn-group">
           {plan.version && !plan.approved ? (
             <Button kind="primary" loading={busy === "plan-approve"} loadingLabel="Approving…" onClick={() => onApprove(plan.version)}>
@@ -664,7 +673,7 @@ function BatchPlan({ bank, batch, busy, onSave, onApprove, onSources }: {
               <Button kind="quiet" onClick={() => setPicking(false)}>Cancel</Button>
             </div>
           </div>
-        ) : (
+        ) : over ? null : (
           <div><Button size="sm" kind="quiet" onClick={pick}>Choose documents</Button></div>
         )}
       </div>

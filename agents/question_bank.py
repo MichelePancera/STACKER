@@ -700,9 +700,14 @@ def _run(args: list, cwd: str) -> str:
     ("questions/Proporzionalit\\303\\240/..."), so a listing filtered on
     `.endswith(".xml")` silently dropped it. Found importing the Trieste
     Moodle bank: 26 of its 392 questions were missing from the app.
+
+    AND core.longpaths=true (2026-12-04): Windows refuses a path over 260
+    characters unless git is told to use its long-path calls, so a question
+    moved into a deep category failed with "Filename too long" and was left
+    half-done on a branch. Git ignores the setting on a Mac or Linux.
     """
     if args[:1] == ["git"] and "core.quotepath=off" not in args:
-        args = ["git", "-c", "core.quotepath=off", *args[1:]]
+        args = ["git", "-c", "core.quotepath=off", "-c", "core.longpaths=true", *args[1:]]
     timeout = _LOCKED_CALL_TIMEOUT_SECONDS if _holding_reservation_lock.get() else None
     timed = {"timeout": timeout} if timeout else {}  # outside the lock, the call exactly as before
     for attempt in range(1, _GIT_RETRY_MAX_ATTEMPTS + 1):

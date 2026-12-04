@@ -181,8 +181,8 @@ COORDINATION_KEPT = 30          # the Coordinator's notes kept on the batch for 
 
 # What a Planner of the batch reads first (from the orchestrator, marked as such).
 FIRST_MESSAGE = (
-    "Request #{issue}: {title}{body}\n\n"
-    "This question is one of {count} in the batch for request #{parent} ({parent_title}); "
+    "Issue #{issue}: {title}{body}\n\n"
+    "This question is one of {count} in the batch for issue #{parent} ({parent_title}); "
     "the request's shared brief applies to every one of them."
 )
 FOLLOWS_LINE = "It follows #{issue} ({title}), whose plan is locked:\n{plan}"
@@ -780,7 +780,7 @@ def review_material(batch_id: str, host: Optional[PlannerHost] = None, brief: Op
         except Exception as problem:  # GitHub didn't answer: said, the rest still goes
             brief = f"(The request couldn't be read just now: {problem})"
     shared = "The batch plan:" if batch.plan_text.strip() else "The shared brief:"
-    parts = [f"Request #{batch.issue}: {batch.title}", f"{shared}\n" + (brief.strip() or "(none written)")]
+    parts = [f"Issue #{batch.issue}: {batch.title}", f"{shared}\n" + (brief.strip() or "(none written)")]
     for position, q in enumerate(batch.questions, start=1):
         view = _view(host, q)
         stage = stage_of(batch, position, view)[0]
@@ -810,7 +810,7 @@ Check them against the batch's plan.
 {material}
 [END OF REVIEWS]"""
 # The line the orchestrator's chat shows when the code gives it the reviews.
-CROSS_CHECK_LINE = "Every question's final review is in: the orchestrator checks them against the batch's plan."
+CROSS_CHECK_LINE = "Every question's final review is in: the Coordinator checks them against the batch's plan."
 
 
 def _deliver_cross_check(batch_id: str, host: Optional[PlannerHost]) -> None:
@@ -858,15 +858,15 @@ def cross_check_state(batch: Batch, views: dict) -> dict:
     at = batch.cross_check_at[11:16] if batch.cross_check_at else ""
     if batch.cross_check_due:
         if talk:
-            return {"state": "due", "at": "", "text": "Every question's final review is in: the orchestrator "
+            return {"state": "due", "at": "", "text": "Every question's final review is in: the Coordinator "
                     "checks them against the batch's plan next, in its chat."}
-        return {"state": "waiting", "at": "", "text": "Every question's final review is in. The orchestrator checks "
-                "them against the batch's plan once its chat is open: Talk to the orchestrator."}
+        return {"state": "waiting", "at": "", "text": "Every question's final review is in. The Coordinator checks "
+                "them against the batch's plan once its chat is open: Talk to the Coordinator."}
     if batch.cross_check_done and signature == batch.cross_check_done:
-        return {"state": "done", "at": batch.cross_check_at, "text": f"The orchestrator checked every question's "
+        return {"state": "done", "at": batch.cross_check_at, "text": f"The Coordinator checked every question's "
                 f"final review against the batch's plan at {at}: what it found is in its chat."}
     if batch.cross_check_done:
-        return {"state": "again", "at": batch.cross_check_at, "text": f"The orchestrator checked the final reviews "
+        return {"state": "again", "at": batch.cross_check_at, "text": f"The Coordinator checked the final reviews "
                 f"at {at}; a question has changed since, so it checks again once every review is final."}
     return {"state": "", "at": "", "text": ""}
 
@@ -988,7 +988,7 @@ def _issue_problems(batch: Batch, questions: list, subs: list) -> list:
             problems.append(f"Question {position}: #{q.issue} is the request itself, not a sub-issue; leave its "
                             f"issue out and one is filed.")
         elif q.issue not in open_numbers:
-            problems.append(f"Question {position}: #{q.issue} isn't an open sub-issue of request #{batch.issue} "
+            problems.append(f"Question {position}: #{q.issue} isn't an open sub-issue of issue #{batch.issue} "
                             f"(its open sub-issues: {listed}); leave its issue out and one is filed.")
         elif q.issue in claimed:
             problems.append(f"Questions {claimed[q.issue]} and {position} both name #{q.issue}.")
@@ -1151,6 +1151,12 @@ def plan_approved_now(batch: Batch) -> bool:
     return bool(batch.plan_version) and batch.plan_approved == batch.plan_version
 
 
+def _whose_plan(batch: Batch) -> str:
+    """Whose the plan's last version is, in the page's words ("yours", "the Coordinator's"): the refusals said
+    "saved by the person" and "by the coordinator" to the person (tester, 2026-12-04)."""
+    return "yours" if batch.plan_by == "person" else "the Coordinator's"
+
+
 def save_batch_plan(batch_id: str, text: str, by: str = "coordinator", seen_version: Optional[int] = None) -> Batch:
     """
     The batch plan, saved: in the request's text between PLAN_START and
@@ -1167,7 +1173,7 @@ def save_batch_plan(batch_id: str, text: str, by: str = "coordinator", seen_vers
     batch = store().load(batch_id)
     if seen_version is not None and int(seen_version) != batch.plan_version:
         raise ValueError(f"The batch plan changed since you opened it (it is version {batch.plan_version} now, "
-                         f"saved by the {batch.plan_by or 'Coordinator'}). Look at it again, then save.")
+                         f"{_whose_plan(batch)}). Look at it again, then save.")
     bank = _bank(batch.bank_name)
     body = _read_request(bank, batch.issue).get("body") or ""
     block = f"{PLAN_START}\n{PLAN_HEADING}\n\n{text}\n{PLAN_END}"
@@ -1184,7 +1190,7 @@ def save_batch_plan(batch_id: str, text: str, by: str = "coordinator", seen_vers
     def change(b: Batch) -> None:
         b.plan_text, b.plan_version, b.plan_by = text, b.plan_version + 1, by
     saved = _updated(batch_id, change)
-    emit("pipeline", "batch_plan_saved", f"The batch plan for request #{batch.issue} was saved (version "
+    emit("pipeline", "batch_plan_saved", f"The batch plan for issue #{batch.issue} was saved (version "
          f"{saved.plan_version}, by the {by}).", console=False, batch_id=batch_id, version=saved.plan_version, by=by)
     return saved
 
@@ -1195,8 +1201,8 @@ def approve_batch_plan(batch_id: str, version: int) -> Batch:
     if not batch.plan_version:
         raise ValueError("There's no batch plan to approve yet.")
     if int(version) != batch.plan_version:
-        raise ValueError(f"The batch plan changed since you saw it: it is version {batch.plan_version} now, saved "
-                         f"by the {batch.plan_by or 'Coordinator'}. Look at it again, then approve.")
+        raise ValueError(f"The batch plan changed since you saw it: it is version {batch.plan_version} now, "
+                         f"{_whose_plan(batch)}. Look at it again, then approve.")
 
     def change(b: Batch) -> None:
         b.plan_approved = int(version)
@@ -1353,7 +1359,7 @@ def plan_check_material(batch_id: str, host: Optional[PlannerHost] = None) -> st
     batch = store().load(batch_id)
     plan = batch.plan_text or "(no batch plan written)"
     approved = "approved by the person" if plan_approved_now(batch) else "not approved by the person yet"
-    parts = [f"Request #{batch.issue}: {batch.title}", f"The batch plan ({approved}):\n{plan}"]
+    parts = [f"Issue #{batch.issue}: {batch.title}", f"The batch plan ({approved}):\n{plan}"]
     if batch.sources:
         parts.append("The documents it works from: " + ", ".join(batch.sources))
     for position, q in enumerate(batch.questions, start=1):
@@ -1424,7 +1430,10 @@ def _coordinate(batch_id: str, host: Optional[PlannerHost]) -> None:
         _checking.add(batch_id)
     if talk_session(batch_id) is not None:
         try:
-            if host.tell_orchestrator(batch_id, PLAN_CHECK_TEMPLATE.format(material=plan_check_material(batch_id, host))):
+            # The chat shows the plan check's own line: without it, it showed the cross-check's ("Every
+            # question's final review is in") while the questions only had plans (tester, 2026-12-04).
+            if host.tell_orchestrator(batch_id, PLAN_CHECK_TEMPLATE.format(material=plan_check_material(batch_id, host)),
+                                      "batch_cross_check", PLAN_CHECK_LINE):
                 _checked(batch_id, due, "Checked the plans in its chat.")
         finally:
             with _checking_lock:
@@ -1940,7 +1949,7 @@ def abandon(batch_id: str, delete_drafts: bool, close_issues: bool, host: Option
                     host.stop_planner(q.sitting)
                 except Exception:  # noqa: BLE001 - gone already: the scheduler notes how it ended
                     pass
-    emit("pipeline", "batch_abandoned", f"The batch of request #{batch.issue} was abandoned.", console=False,
+    emit("pipeline", "batch_abandoned", f"The batch of issue #{batch.issue} was abandoned.", console=False,
          batch_id=batch.id)
     runner().ensure_running()
     return batch
@@ -2089,7 +2098,7 @@ def _close_request(batch: Batch) -> None:
     try:
         edit_issue(batch.issue, bank_root=_bank(batch.bank_name).path, state="CLOSED", close_reason="completed")
         batch.closed_request = True
-        emit("pipeline", "batch_done", f"Every question of request #{batch.issue} is in the bank: it is closed.",
+        emit("pipeline", "batch_done", f"Every question of issue #{batch.issue} is in the bank: it is closed.",
              console=False, batch_id=batch.id)
     except Exception:
         pass  # tried again at the next tick
@@ -2200,13 +2209,17 @@ def view(batch_id: str, host: Optional[PlannerHost] = None) -> dict:
             "follows": list(q.follows), "approved": q.approved, "can_approve": stage == PLAN_READY,
             # The plan the page shows: sent back with an approval, which holds only for that one (A13).
             "plan_version": plan_version(v),
-            "taken_over": taken_over(q, v), "problem": q.problem,
+            # Only while its conversation goes on: a question that ended (in the bank, kept, stopped) has no
+            # Planner left to steer, so no "You're talking to its Planner" and Hand back on its row (tester, 2026-12-04).
+            "taken_over": taken_over(q, v) and stage not in OUTCOMES, "problem": q.problem,
             "add_failed": q.add_failed and stage == CRASHED,
             # Why it stopped on an error, for its row's Carry on (a colleague's save first: their version).
             "ended_why": q.ended_why if stage == CRASHED else "",
             # The cross-check's suggested changes and whether they can go to its Planner now (issue #45).
-            "suggested": q.suggested, "suggestion_sent_at": q.suggestion_sent_at,
-            "why_not_send": why_not_send(q, v) if q.suggested and not q.suggestion_sent_at else "",
+            # Not once the question is in the bank: the person added it after reading the review, so a
+            # "Do not approve yet" from before showed under "In the bank" with a dead Send (tester D, 2026-12-04).
+            "suggested": q.suggested if stage != ADDED else "", "suggestion_sent_at": q.suggestion_sent_at,
+            "why_not_send": why_not_send(q, v) if q.suggested and not q.suggestion_sent_at and stage != ADDED else "",
         })
         if q.problem and q.discarded:
             needs.append(f"Question {position}: {q.problem}. Abandoning the batch again tries again.")
@@ -2298,7 +2311,7 @@ def _minutes_since(since: str, now: str) -> int:
 
 def describe(batch_view: dict) -> str:
     """The view in words, for the orchestrator (read_batch)."""
-    lines = [f"Batch for request #{batch_view['issue']} ({batch_view['title']}), {batch_view['state']}"
+    lines = [f"Batch for issue #{batch_view['issue']} ({batch_view['title']}), {batch_view['state']}"
              + (f", paused ({batch_view['paused']})" if batch_view["paused"] else "")
              + f": {batch_view['running']} running, at most {batch_view['max_runs']} at once."]
     if batch_view["category"]:

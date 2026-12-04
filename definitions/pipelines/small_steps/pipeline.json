@@ -1,5 +1,5 @@
 {
-  "title": "Small steps",
+  "title": "Small steps (work in progress)",
   "description": "The AI author's work cut into small steps, each checked by code, to find how small a model each needs: a Maxima author and a text author build the question's core together until STACK and the text author agree, then the grading, the feedback and the worked solution; code writes the inputs, the PRTs from one simple shape and the test cases. Edits to a question already in the bank, and answers it can't build yet, go to the AI author.",
   "agents": ["concierge", "orchestrator", "plan_reader", "plan_drafter", "plan_voice", "plan_router", "plan_listener", "variant_mode", "variant_writer", "variants", "docs_finder", "docs_reader", "maxima", "writer", "solver", "diagnostician", "retriever", "author", "breaker", "student", "planner", "description_keeper"],
   "plan": {

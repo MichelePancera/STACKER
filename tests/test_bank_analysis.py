@@ -675,6 +675,24 @@ def test_the_app_s_own_calls_write_the_replies_and_apply_them(tmp_path, home, mo
     assert asked == [("analysis_reviewer", True), ("gaps_reader", True)], "each agent gets its own instructions"
 
 
+def test_the_reader_s_calls_use_the_person_s_session_not_the_default(tmp_path, home, monkeypatch):
+    # Regression (tester D, 2026-12-04): the reader's calls ran in bare pool threads, so they saw the default
+    # session and billed its default model (Sonnet) while the person had chosen Haiku for every assistant.
+    from agents.session import current_session, new_session, use_session
+    monkeypatch.setattr("agents.authoring_loop.check_with_engine", _engine(LEVELS))
+    bank = _bank(tmp_path / "b", {"U1/q": XML})
+    run = re.search(r"Run `([^`]+)`", a.start(path=bank, home=home)).group(1)
+    a.check_next(run, client=None, home=home)
+    seen = []
+
+    def ask(agent, system, message):
+        seen.append(current_session().session_id)
+        return REPLY
+    with use_session(new_session(session_id="the-person", write_log_file=False)):
+        a.read_in_app(run, _Engine(), ask=ask, home=home)
+    assert seen and set(seen) == {"the-person"}
+
+
 # --- groups: gaps per group, sequences, the report by group (2026-12-01) ---------------------------------------------
 
 def _grouped_run(tmp_path, home, monkeypatch):

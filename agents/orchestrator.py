@@ -105,10 +105,11 @@ ATTACHMENTS_POSTED_NOTE = (
     "with message_planner.)"
 )
 ATTACHMENTS_NOT_POSTED_NOTE = (
-    "(From the system: what the person attached couldn't be put on request #{issue} ({problem}); it is only in "
+    "(From the system: what the person attached couldn't be put on issue #{issue} ({problem}); it is only in "
     "this conversation. Pass on what matters with message_planner or save_brief.)"
 )
-GREETING = ("I'm the orchestrator for request #{issue}. Ask me how the batch is going, what is slow or ready, "
+# Shown to the person: the app's own words, the Coordinator and the issue (tester, 2026-12-04).
+GREETING = ("I'm the Coordinator of issue #{issue}. Ask me how the batch is going, what is slow or ready, "
             "or what to change. Its questions and plans are listed on this page.")
 HANDED_BACK_NOTE = (
     "The person talked with the orchestrator about request #{issue}, run as a batch: one Planner for each "

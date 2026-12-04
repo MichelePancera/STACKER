@@ -85,6 +85,27 @@ def test_a_file_name_comes_from_the_description_and_is_unique():
     assert file_name_for("???", set()) == "new_question.xml"
 
 
+def test_a_file_name_leaves_out_the_variables_numbers_and_repeats_of_a_maths_description():
+    # Tester D, 2026-12-04, on the installed app: this description named the question
+    # "differentiate_x_n_respect_x_n_are_random", shown as its title "Differentiate x n respect x n are random".
+    description = ("Differentiate a*x^n with respect to x, where a and n are random integers "
+                   "(a from 2 to 9, n from 2 to 6). One answer box for the derivative.")
+    assert file_name_for(description, set(), from_description=True) == "differentiate_random_integers_one_answer_box.xml"
+    assert file_name_for("x + 2 = 5", set(), from_description=True) == "new_question.xml"
+    assert file_name_for("Solve 3x+1=7", set(), from_description=True) == "solve.xml"   # a word with a digit is maths, not a topic
+    # A title someone chose (a batch's sub-issue, the Concierge's name) keeps its short words.
+    assert file_name_for("Q one", set()) == "q_one.xml"
+
+
+def test_new_question_and_the_cli_name_the_question_from_its_description():
+    # The two roads where the words are a description, not a chosen title.
+    import inspect
+    from agents import cli_sitting
+    from webapp.server import app as server_app
+    assert "file_name_for(description, names, from_description=True)" in inspect.getsource(cli_sitting)
+    assert "file_name_for(description, names, from_description=True)" in inspect.getsource(server_app)
+
+
 def test_a_category_becomes_its_folders_and_a_bad_one_is_refused():
     assert save_path_for("algebra / linear", "q.xml") == "algebra/linear/q.xml"
     assert save_path_for("", "q.xml") == "q.xml"

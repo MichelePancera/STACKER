@@ -1,5 +1,5 @@
 {
-  "title": "Analysis",
+  "title": "Analysis (work in progress)",
   "description": "Starts from questions you already have (a bank, part of one, a folder or a Moodle export). The bank organizer groups them with you into groups and subgroups (units, quizzes, a course), each a sequence or a set. Every question goes through the checks a build gives a question, free, on STACK; a group reviewer for each group reviews it, passing its questions to the analysis reviewer and the group to the gaps reader, which finds what is missing; the gaps reader also looks at the whole set. A report by group, then the fixes and new questions you choose go to a batch: the Coordinator, a Planner and an author for each question, as in Ours. A question you ask for in the chat is planned and built as in Ours.",
   "agents": [
     "concierge",

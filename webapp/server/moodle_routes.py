@@ -104,6 +104,10 @@ def moodle_routes(guard: Callable, browser_for: Callable) -> APIRouter:
         else:
             category = _norm_category(body.category)
             wanted = [path for path in available if in_category(path, category, True, layout)]
+            if not wanted and not category:
+                # The whole bank asked for, and it has none: said so, not "no question in the category ''".
+                raise HTTPException(422, f"{'This draft' if body.branch else 'This bank'} has no questions yet, "
+                                         "so nothing was downloaded.")
             if not wanted:
                 raise HTTPException(422, f"There's no question in the category '{body.category}', so nothing was downloaded.")
         try:

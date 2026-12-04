@@ -265,6 +265,23 @@ def test_in_app_asks_each_batch_and_asks_once_more_for_a_group_that_didnt_read(t
     assert open(os.path.join(folder, "group_review", "retry.md"), encoding="utf-8").read() == ""
 
 
+def test_the_group_reviewer_s_calls_use_the_person_s_session_not_the_default(tmp_path, home):
+    # Regression (tester D, 2026-12-04): the calls ran in bare pool threads, saw the default session and
+    # billed its default model (Sonnet) while the person had chosen Haiku for every assistant.
+    from agents.session import current_session, new_session, use_session
+    run, folder, p = _run(tmp_path, home, {"U1/q1": XML, "U1/q2": OTHER})
+    _groups(folder, [_group("G1", [p["q1"], p["q2"]]), _group("G2", [p["q2"], p["q1"]])])
+    seen = []
+
+    def ask(agent, instructions, message):
+        seen.append(current_session().session_id)
+        gid = re.search(r"^=== (\S+)", message, re.M).group(1)
+        return f"=== {gid}\nOK | fine"
+    with use_session(new_session(session_id="the-person", write_log_file=False)):
+        s.group_in_app(run, ask=ask, at_once=2, home=home)
+    assert seen and set(seen) == {"the-person"}
+
+
 def test_a_reply_file_sits_beside_its_batch_even_in_a_folder_named_batch_(tmp_path):
     # Regression: replacing "batch_" in the whole path wrote the reply into a folder that doesn't exist.
     batch = os.path.join(str(tmp_path), "each_batch_x", "sequence", "batch_01.md")

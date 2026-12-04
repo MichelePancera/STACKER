@@ -255,7 +255,7 @@ def _road(road: str, bank: str, path: str, description: str, category: str, bran
             taken = set(browser.questions(bank)) | set(browser.open_session_branches(bank))
             names = {each.replace("\\", "/").rsplit("/", 1)[-1] for each in taken}
             try:
-                path = save_path_for(category, file_name_for(description, names))
+                path = save_path_for(category, file_name_for(description, names, from_description=True))
             except ValueError as problem:
                 raise SittingError(str(problem)) from None
         return new_question_pipeline(bank, path), description

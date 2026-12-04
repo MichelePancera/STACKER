@@ -35,7 +35,7 @@ import { forgetBankListing, planHref, useBankQuestions, useBanks } from "../bank
 import { useChat, useHostChat, useScreen } from "../chat/useChat";
 import { ChatDock } from "../chat/ChatDock";
 import { ChatAwayLine, CHAT_ID, focusChatWindow, focusWhenDrawn, useChatWindow } from "../chat/chatWindow";
-import { ChatPanel, ReviewOnPage } from "../chat/ChatPanel";
+import { ChatPanel, Prose, ReviewOnPage } from "../chat/ChatPanel";
 import { useFollowAgentNavigation } from "../shell/agentNavigation";
 import { BuildItButton, CarryOnButton, useAiReady } from "../chat/aiParts";
 import { isLive, useConversation, type ConversationData } from "../chat/conversation";
@@ -399,7 +399,8 @@ export function PlanCard({ bank, path, branch, open, saves, next, untilSaved, de
         {shown.map((s, i) => (
           <div key={i} className="plan-card__section">
             <h3 className="eyebrow">{s.label}</h3>
-            <p className="plan-card__text">{s.body}</p>
+            {/* Read as the chat's plan card reads it: "- " lines as a list, not raw dashes (tester D, 2026-12-04). */}
+            <div className="plan-card__text"><Prose text={s.body} /></div>
           </div>
         ))}
         {next ? <div className="plan-card__next">{next}</div> : null}

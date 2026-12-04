@@ -186,6 +186,8 @@
 .plan-card > summary::-webkit-details-marker { display: none; }
 .plan-card__section { display: flex; flex-direction: column; gap: 4px; }
 .plan-card__text { margin: 0; white-space: pre-wrap; }
+.plan-card__text > :first-child { margin-top: 0; }
+.plan-card__text > :last-child { margin-bottom: 0; }
 /* Folded, the card is one of the page's folds (.fold): its title, then what it holds, quieter. */
 .plan-card__count { font-weight: 400; color: var(--muted); }
 /* A question's description (2026-11-29): its first line beside the title, on one line, clear of Edit the description. */

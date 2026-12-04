@@ -6,7 +6,7 @@ page: setup
 
 Setup is what the desktop app shows the first time it opens: four steps, **GitHub**, **Your banks**, **AI (optional)** and **Ready**, marked along the top. Until you leave the Ready step with one of its buttons, opening the app brings you back here.
 
-![The Setup steps along the top, on the AI step: Without AI for now, Anthropic (Claude) and xAI (Grok) as three choices.](../assets/screens/setup.png)
+![The Setup steps along the top, on the AI step: Without AI for now, Anthropic (Claude), xAI (Grok) and OpenRouter as four choices, Anthropic chosen and its key checked.](../assets/screens/setup.png)
 
 ## What it shows
 

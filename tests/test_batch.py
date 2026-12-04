@@ -145,7 +145,7 @@ class FakeHost(batches.PlannerHost):
     def first_message_waits(self, sitting):
         """The real host: a Planner starts at a chat prompt with the batch's first message, before it has said anything."""
         view = self.views[sitting]
-        view["records"].append(_record("orchestrator_message", agent="orchestrator", message="Request #11: ..."))
+        view["records"].append(_record("orchestrator_message", agent="orchestrator", message="Issue #11: ..."))
         view["state"], view["prompt_kind"] = "waiting_for_user", "chat"
 
     def asked(self, sitting):
@@ -209,6 +209,7 @@ class FakeHost(batches.PlannerHost):
         if batches.talk_session(batch_id) is None or getattr(self, "busy", False):
             return False
         self.told.append(text)
+        self.told_lines = getattr(self, "told_lines", []) + [line]  # what the chat shows for it
         return True
 
 
@@ -292,7 +293,7 @@ def test_the_list_names_only_the_requests_own_open_sub_issues(world):
                                          {"title": "E", "issue": 11}])
     words = str(refused.value)
     assert "#10 is the request itself" in words
-    assert "#99 isn't an open sub-issue of request #10" in words and "#11 Eigenvalues of a 2x2" in words
+    assert "#99 isn't an open sub-issue of issue #10" in words and "#11 Eigenvalues of a 2x2" in words
     assert "#13 isn't an open sub-issue" in words, "a closed one"
     assert "Questions 4 and 5 both name #11" in words
     made = batches.set_questions(batch.id, [{"title": "eigenvectors "}, {"title": "A new one"}])
@@ -344,7 +345,7 @@ def test_at_most_the_limit_run_at_once_and_a_follower_waits_for_the_locked_plan(
     assert _stages(batch_id, host) == ["planning", "planning", "waiting", "queued"]
     assert [r[3] for r in world.reserved] == [True, True], "each draft closes its own sub-issue"
     first = host.started[0]
-    assert "Request #11: Q one" in first.first and "one of 4 in the batch for request #10" in first.first
+    assert "Issue #11: Q one" in first.first and "one of 4 in the batch for issue #10" in first.first
     assert first.path == "algebra/q_one.xml" and first.run_id
 
     host.plan_drafted("s1")
@@ -734,6 +735,17 @@ def test_the_persons_word_wins_over_the_orchestrators(world, host):
     assert batches.message_planner(batch_id, 1, "Change the notation.", host) == "message"
 
 
+def test_a_question_that_ended_is_no_longer_taken_over(world, host):
+    """Tester, 2026-12-04: confirming a mark and Add to bank count as writing to the Planner, so a question
+    in the bank still said "You're talking to its Planner" with a Hand back that had nothing left to hand."""
+    batch_id = _running_batch(world, host)
+    host.views["s1"]["person_commands"] = 2
+    assert batches.view(batch_id, host)["questions"][0]["taken_over"]
+    host.ended("s1", added=True)
+    batches.tick(batch_id, host)
+    assert not batches.view(batch_id, host)["questions"][0]["taken_over"]
+
+
 def test_after_resume_the_persons_first_word_to_a_restarted_planner_wins(world, host):
     """Fix session 2026-10-22 (A2): the old mark outlived the restart, so the person had to outtalk it."""
     batch_id = _running_batch(world, host)
@@ -892,12 +904,12 @@ def test_the_orchestrators_words_reach_a_planner_marked_and_the_persons_are_coun
     client = _client(tmp_path, pipeline=_waiting_pipeline(heard, go_on))
     host = client.app.state.host
     sitting = _new_sitting(client)
-    host.start(sitting, first_reply="Request #11: Eigenvalues", first_sender="orchestrator")
+    host.start(sitting, first_reply="Issue #11: Eigenvalues", first_sender="orchestrator")
     assert _until(lambda: len(heard) == 1)
-    assert heard[0] == MESSAGE_FROM.format(sender="orchestrator", text="Request #11: Eigenvalues")
+    assert heard[0] == MESSAGE_FROM.format(sender="orchestrator", text="Issue #11: Eigenvalues")
     records = host.sitting(sitting).run.records()
     assert [(r["agent"], r["message"]) for r in records if r["event"] == "orchestrator_message"] == \
-        [("orchestrator", "Request #11: Eigenvalues")]
+        [("orchestrator", "Issue #11: Eigenvalues")]
     assert not any(r["event"] == "message" and r["agent"] == "user" for r in records), "never shown as the person's"
     assert host.message_from(sitting, "orchestrator", "Use A.") == "note", "it works: a note"
     go_on.set()
@@ -1141,7 +1153,7 @@ def test_the_cross_check_leaves_out_a_discarded_question_and_waits_for_the_orche
     batches.tick(batch_id, host)
     assert host.told == [], "no chat open: nothing is given"
     shown = batches.view(batch_id, host)["cross_check"]
-    assert shown["state"] == "waiting" and "Talk to the orchestrator" in shown["text"]
+    assert shown["state"] == "waiting" and "Talk to the Coordinator" in shown["text"]
 
     talk(batch_id)
     batches.tick(batch_id, host)
@@ -1238,7 +1250,7 @@ def test_a_batch_on_the_standin_plans_waits_for_approval_and_builds_the_first_al
     listed = client.get("/api/banks/Stand-in bank/batches").json()["batches"]
     assert first["branch"] in next(b for b in listed if b["issue"] == 1)["branches"]
     records = client.app.state.host.sitting(first["sitting"]).run.records()
-    assert any(r["event"] == "orchestrator_message" and r["message"].startswith("Request #2:") for r in records)
+    assert any(r["event"] == "orchestrator_message" and r["message"].startswith("Issue #2:") for r in records)
 
     unseen = client.post(base + "/approve", json={"positions": [1]}).json()
     assert unseen["approved"] == [] and unseen["changed"] == [1], "an approval names the plan the page showed (A13)"
@@ -1390,7 +1402,7 @@ def test_an_attachment_that_cant_go_on_the_request_is_said_to_the_orchestrator(o
     monkeypatch.setattr(question_bank, "edit_issue", refuses)
     batch = batches.create("Bank", 10)
     note = orchestrator.post_attachments(batch.id, PHOTO)
-    assert "couldn't be put on request #10 (gh: HTTP 403)" in note and "only in this conversation" in note
+    assert "couldn't be put on issue #10 (gh: HTTP 403)" in note and "only in this conversation" in note
 
 
 def test_the_orchestrator_hears_that_the_attachment_went_on_the_request(on_github, monkeypatch):
@@ -1423,6 +1435,17 @@ def test_suggested_changes_are_kept_and_sent_only_when_the_person_sends_them(wor
     assert sitting == s1 and "build it again" in text and "lambda for each eigenvalue" in text  # the person's own request
     with pytest.raises(ValueError, match="Sent already"):
         batches.send_suggestion(batch_id, 1, host)
+
+
+def test_a_suggestion_is_no_longer_shown_once_its_question_is_in_the_bank(world, host):
+    # Tester D, 2026-12-04, on the installed app: Q2 was added after its rebuild passed, and its row still
+    # showed the Coordinator's "Do not approve yet" about the first draft, with a Send that could only refuse.
+    batch_id = _running_batch(world, host)
+    batches.suggest_changes(batch_id, 1, "Do not approve yet: the feedback is duplicated.")
+    host.ended("s1", added=True)
+    row = batches.view(batch_id, host)["questions"][0]
+    assert row["stage"] == "added"
+    assert row["suggested"] == "" and row["why_not_send"] == ""
 
 
 def test_the_orchestrator_keeps_changes_and_sends_them_only_when_told(world, host):

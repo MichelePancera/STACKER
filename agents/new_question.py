@@ -52,19 +52,36 @@ NO_AI_KEY = "Writing with the AI needs an AI key. Add one in Settings › AI key
 _NAME_CHARACTERS = 48
 # Words that say nothing about a question's topic, left out of its file name.
 _FILLER = {"a", "an", "the", "of", "in", "on", "to", "for", "and", "with", "that", "students", "student",
-           "question", "questions", "i", "want", "we", "need", "make", "write", "some", "who", "where"}
+           "question", "questions", "i", "want", "we", "need", "make", "write", "some", "who", "where",
+           "is", "are", "be", "by", "from", "respect"}
 
 
-def file_name_for(description: str, taken: set) -> str:
+def file_name_for(description: str, taken: set, from_description: bool = False) -> str:
     """
     A file name for the new question, from the first words of its
     description ("Students factorise a monic quadratic…" ->
     "factorise_monic_quadratic.xml"), made unique against `taken` (names
     already in the category). Letters, digits and underscores only, so it
     is a safe file and folder name on every system (_validate_save_path).
+
+    `from_description`: the words are the person's description of the
+    question (+ New question), not a title someone chose (a batch's
+    sub-issue, the Concierge's name): one-letter words and words with a digit are
+    left out too, since in a maths description they are mostly its
+    variables and ranges, and a word already used.
     """
     plain = unicodedata.normalize("NFKD", description).encode("ascii", "ignore").decode("ascii").lower()
-    words = [w for w in re.findall(r"[a-z0-9]+", plain) if w not in _FILLER]
+    # "Differentiate a*x^n with respect to x, where a and n are random integers (a from 2 to 9..."
+    # gave "differentiate_x_n_respect_x_n_are_random", the title the question then showed
+    # ("Differentiate x n respect x n are random"; tester D, 2026-12-04, on the installed app).
+    words = []
+    for w in re.findall(r"[a-z0-9]+", plain):
+        if w in _FILLER:
+            continue
+        # Any word with a digit is maths, not a topic word ("x^2-5x+6" gave "..._5x", 2026-12-04).
+        if from_description and (len(w) < 2 or any(c.isdigit() for c in w) or w in words):
+            continue
+        words.append(w)
     stem = ""
     for word in words:
         longer = f"{stem}_{word}" if stem else word

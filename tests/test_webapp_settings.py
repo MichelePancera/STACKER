@@ -115,7 +115,10 @@ def isolated(monkeypatch, tmp_path):
         monkeypatch.setattr(module, name, getattr(module, name))
     # setenv first: delenv alone records nothing for an unset name, and the
     # routes then set these straight into os.environ, past the test (review).
-    for name in ("ANTHROPIC_API_KEY", "XAI_API_KEY", "STACK_API_URL", "MOODLE_IMPORT_URL"):
+    # Every AI key Settings holds (OpenAI's and OpenRouter's were missing here after 2026-12-03:
+    # a test saving one left it in os.environ for every test after it).
+    keys = [spec["env"] for spec in settings_module.PROVIDERS.values()]
+    for name in (*keys, "STACK_API_URL", "MOODLE_IMPORT_URL"):
         monkeypatch.setenv(name, "")
         monkeypatch.delenv(name)
     monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")
@@ -821,6 +824,19 @@ def test_settings_says_where_the_moodle_link_is_used_and_a_server_without_settin
     assert '<Button kind="primary" to="/">Go to your questions</Button>' in out
 
 
+def test_this_computer_no_longer_says_new_versions_are_installed_by_hand():
+    """
+    Tester D, 2026-12-04, on the installed 0.4.0: Settings › This computer still said "New versions
+    are downloaded and installed by hand for now." under the version line, whose Update button
+    (since 0.3.1) downloads and installs them. The version line alone says what to do.
+    """
+    page = _code("pages/SettingsPage.tsx")
+    computer = page[page.index("function Computer("):]
+    computer = computer[:computer.index("\n}\n")]
+    assert "<VersionLine />" in computer
+    assert "by hand" not in computer
+
+
 def test_setup_s_first_question_follows_the_ai_choice():
     """
     The code finding of 2026-10-30 (docs/ui_restructure.md 2.4 P2): Ready's "Make my first question"
@@ -883,6 +899,58 @@ def test_every_ai_key_settings_holds_is_checked_by_a_request_only_a_working_key_
     for provider, spec in PROVIDERS.items():
         assert spec["env"] in needed, provider
     assert not PROVIDERS["openai"]["first_run"]   # until a real call with an OpenAI key has worked
+
+
+def test_the_key_buttons_say_an_xai_key():
+    """Settings › AI keys said "Add a xAI key" (tester, 2026-12-04): the article goes by the sound, "ex-A-I"."""
+    pattern = re.search(r"export function aKey.*?/(\^.*?)/i\.test", _code("settings/parts.tsx"), re.S).group(1)
+    for short, article in (("Anthropic", "an"), ("xAI", "an"), ("OpenAI", "an"), ("OpenRouter", "an"), ("GPT", "a")):
+        assert ("an" if re.match(pattern, short, re.I) else "a") == article, short
+
+
+# The keys some offered models need that Settings can't hold yet: DeepSeek's own API, the
+# self-hosted Qwen's server, a model on the person's own computer. The Pipeline's boxes show
+# those models as "coming later", never selectable (assistants.tsx, `unusable`).
+COMING_LATER_KEYS = {"DEEPSEEK_API_KEY", "QWEN_API_KEY", "LOCAL_MODEL_API_KEY"}
+
+
+def test_every_model_an_assistant_can_be_set_to_is_one_the_app_can_run(client, monkeypatch):
+    """
+    Michele, before 0.4.0: the models offered to an assistant must be what the app can run.
+    Each one has a backend, a price and the efforts the registry gives it; its key is one
+    Settings holds (and then it needs no address of the person's own), or it is "coming later".
+    With each key alone, every assistant starts on a model that key opens, at an effort the
+    model has. And an OpenRouter key opens the open models.
+    """
+    from agents import model_registry
+    from agents.pricing import estimate_cost_usd
+    from webapp.server.settings import PROVIDERS
+
+    held = {spec["env"] for spec in PROVIDERS.values()}
+    models = client.get("/api/settings/assistants").json()["models"]
+    for m in models:
+        spec = model_registry.spec(m["id"])
+        assert m["efforts"] == list(spec.effort_levels), m["id"]
+        estimate_cost_usd(m["id"], input_tokens=1000, output_tokens=100)   # raises on an unpriced model
+        assert spec.provider in (model_registry.ANTHROPIC, model_registry.OPENAI_COMPATIBLE), m["id"]
+        if m["key"] in held:
+            assert spec.provider == model_registry.ANTHROPIC or spec.default_base_url, m["id"]
+        else:
+            assert m["key"] in COMING_LATER_KEYS, m["id"]
+
+    opened = {}
+    for provider, spec in PROVIDERS.items():
+        for other in held:
+            monkeypatch.delenv(other, raising=False)
+        monkeypatch.setenv(spec["env"], "k")
+        for row in client.get("/api/settings/assistants").json()["agents"]:
+            model = next(m for m in models if m["id"] == row["model"])
+            assert model["key"] == spec["env"], (provider, row["agent"], row["model"])
+            assert not model["efforts"] or row["effort"] in model["efforts"], (provider, row["agent"], row["effort"])
+        opened[provider] = {m["id"] for m in models if m["key"] == spec["env"]}
+    # The open models, through OpenRouter (registry, "Open-weight models through OpenRouter").
+    assert {"glm-5.3", "glm-5.3-flash", "qwen3.8-27b", "qwen3.5-27b", "deepseek-v4.1-flash",
+            "gpt-oss-120b"} <= opened["openrouter"]
 
 
 def test_the_one_time_code_is_read_in_both_of_ghs_wordings():

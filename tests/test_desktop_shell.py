@@ -208,7 +208,7 @@ def test_the_window_opens_the_app_and_the_shell_keeps_it_safe(tmp_path, pages):
         key = next(c["value"] for c in page.context.cookies() if c["name"] == f"stack_desktop_key_{port}")
 
         # The pages get the three functions of the DesktopBridge, and no Node.
-        assert page.evaluate("Object.keys(window.stackDesktop).sort()") == ["openExternal", "openFolder", "pickFolder"]
+        assert page.evaluate("Object.keys(window.stackDesktop).sort()") == ["onUpdateProgress", "openExternal", "openFolder", "pickFolder", "update"]   # update + its progress since 0.4.0 (desktop/src/update.js)
         assert page.evaluate("[typeof require, typeof process, typeof module, typeof Buffer, typeof window.stackStart]") == [
             "undefined"] * 5
 

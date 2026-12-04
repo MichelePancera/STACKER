@@ -147,6 +147,18 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
     const el = body.current;
     if (el && atBottom.current) el.scrollTop = el.scrollHeight;
   }, [rows.length, live?.text, dock?.overlay, state?.state]);
+  // The person has scrolled up to read only when the transcript moved UP away from the newest line.
+  // Measuring the gap alone wasn't enough (tester, 2026-12-04): the scroll event of the jump to the
+  // bottom arrives a moment later, and if a line has grown meanwhile (a build step, "Thought for 3 s")
+  // the gap is already over 40 px, so the panel believed the person had scrolled up and stopped
+  // following: the review's last messages, and the reply that Fix these and build again sends, stayed
+  // out of sight below. A move down, or the browser pulling it back when lines shrink, never stops it.
+  const onBodyScroll = (el: HTMLDivElement) => {
+    const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+    if (gap < 40) atBottom.current = true;
+    else if (el.scrollTop < scrolledTo.current) atBottom.current = false;
+    scrolledTo.current = el.scrollTop;
+  };
   // Into its own window and back (shell/Keep.tsx), the transcript leaves one document for another,
   // and the browser starts it again at the top, with no scroll event: the panel still believed it was
   // at the bottom, so the next line jumped it there from the top (issue #62, Santiago, 2026-11). Put
@@ -202,7 +214,7 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
           ) : null}</span> : null}
       </div>
       <div className="assistant__body" ref={body} tabIndex={0} aria-label="Conversation"
-        onScroll={(e) => { const el = e.currentTarget; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; scrolledTo.current = el.scrollTop; }}>
+        onScroll={(e) => onBodyScroll(e.currentTarget)}>
         {dock?.overlay ? dock.overlay : (
           <div className="assistant__log" role="log" aria-label="Messages">
             {dock && nothingYet ? dock.empty : null}
@@ -574,7 +586,11 @@ export function Prose({ text }: { text: string }) {
           return <ul key={i}>{lines.map((l, j) => <li key={j}>{inline(l.replace(/^\s*[-*•]\s+/, ""))}</li>)}</ul>;
         }
         if (lines.length && lines.every((l) => /^\s*\d+[.)]\s+/.test(l))) {
-          return <ol key={i}>{lines.map((l, j) => <li key={j}>{inline(l.replace(/^\s*\d+[.)]\s+/, ""))}</li>)}</ol>;
+          // Numbered from its own first number: an agent often leaves a blank line between
+          // "1. …" and "2. …", which makes each item a list of its own, and every one showed
+          // as "1." (tester D, 2026-12-04, the Planner's review).
+          const start = parseInt(lines[0].trim(), 10) || 1;
+          return <ol key={i} start={start}>{lines.map((l, j) => <li key={j}>{inline(l.replace(/^\s*\d+[.)]\s+/, ""))}</li>)}</ol>;
         }
         return <p key={i}>{lines.map((l, j) => <span key={j}>{j ? <br /> : null}{inline(l.replace(/^#+\s*/, ""))}</span>)}</p>;
       })}
@@ -591,13 +607,20 @@ function inline(text: string): ReactNode[] {
   let last = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
-    if (m.index > last) out.push(...markTerms(text.slice(last, m.index), last));
+    if (m.index > last) out.push(...markTerms(unescapeMarks(text.slice(last, m.index)), last));
     const t = m[0];
-    out.push(t.startsWith("**") ? <b key={m.index}>{t.slice(2, -2)}</b> : <code key={m.index}>{t.slice(1, -1)}</code>);
+    out.push(t.startsWith("**") ? <b key={m.index}>{unescapeMarks(t.slice(2, -2))}</b> : <code key={m.index}>{t.slice(1, -1)}</code>);
     last = m.index + t.length;
   }
-  if (last < text.length) out.push(...markTerms(text.slice(last), last));
+  if (last < text.length) out.push(...markTerms(unescapeMarks(text.slice(last)), last));
   return out;
+}
+
+/* Markdown's escapes outside `code`: an agent writes "42\*x^5" so the star isn't read as italics, and
+   the backslash showed (tester D, 2026-12-04). Only \* \_ \#: a backslash before anything else stays,
+   so LaTeX's \( \) and Maxima's own backslashes are untouched. */
+function unescapeMarks(text: string): string {
+  return text.replace(/\\([*_#])/g, "$1");
 }
 
 // --- The cards ------------------------------------------------------------------------------
@@ -1015,7 +1038,7 @@ function MarkCard({ o, onMark }: { o: Observation; onMark: (v: "intended" | "bug
     return (
       <div className={["mark-card mark-card--folded", yes ? "is-yes" : "is-no"].join(" ")}>
         <p className="row-s small"><span className={yes ? "ok" : "bad"}><Icon name={yes ? "check" : "alert"} /></span>
-          <span>{answer}: {yes ? <>yes, it gets {gets}.</> : <>no, this goes back to the AI author when you ask for changes.</>}</span>
+          <span>{answer}: {yes ? <>yes, it gets {gets}.</> : <>no, this goes back to the AI author with Fix these and build again, or Ask for changes.</>}</span>
           <Button kind="quiet" size="sm" onClick={() => onMark("")}>Undo</Button></p>
         <details className="small mark-card__details">
           <summary>Details</summary>

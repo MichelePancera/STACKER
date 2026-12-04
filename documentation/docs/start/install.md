@@ -1,5 +1,5 @@
 ---
-description: Which file to download for Windows or a Mac, how to install it, where your data is, how to get a new version, and what to do if it doesn't start.
+description: Which file to download for Windows, a Mac or Linux, how to install it, where your data is, how to get a new version, and what to do if it doesn't start.
 ---
 # Install the app
 
@@ -9,11 +9,12 @@ description: Which file to download for Windows or a Mac, how to install it, whe
 |---|---|
 | **Windows** 10 or 11 | [STACKER-Setup-0.4.0.exe](https://git.idems.international/IDEMSInternational/STACKER/releases/download/v0.4.0/STACKER-Setup-0.4.0.exe) |
 | **Mac** with an Apple chip (M1 or later, macOS 13 or later) | [STACKER-0.4.0-Mac-Apple-silicon.dmg](https://git.idems.international/IDEMSInternational/STACKER/releases/download/v0.4.0/STACKER-0.4.0-Mac-Apple-silicon.dmg) |
+| **Linux** (64-bit Intel or AMD; built and tried by a contributor on Debian 13) | [STACKER-0.4.0-x86_64.AppImage](https://git.idems.international/IDEMSInternational/STACKER/releases/download/v0.4.0/STACKER-0.4.0-x86_64.AppImage) |
 
 Not sure which Mac? Apple menu › **About This Mac**: **Chip** means an Apple chip. If it says **Processor** (an older Intel Mac), download [the Intel version](https://git.idems.international/IDEMSInternational/STACKER/releases/download/v0.4.0/STACKER-0.4.0-Mac-Intel.dmg) instead.
 
-!!! warning "Not tested yet"
-    This version has passed automatic tests only. If something doesn't work, [open an issue](https://git.idems.international/IDEMSInternational/STACKER/issues).
+!!! warning "Tested only a little"
+    The Windows version was installed and used on one computer by the people who make it: questions written with the AI, a batch, a quiz downloaded. The Mac versions have passed automatic tests only, and the Linux one was built and tried by a contributor on Debian 13. If something doesn't work, [open an issue](https://git.idems.international/IDEMSInternational/STACKER/issues).
 
 ## 2. Install it
 
@@ -31,6 +32,12 @@ Not sure which Mac? Apple menu › **About This Mac**: **Chip** means an Apple c
 4. Go to **System Settings** › **Privacy & Security**, scroll down and choose **Open Anyway** next to STACKER. You do this once for each new version.
 5. If macOS says the app "is damaged", type `xattr -dr com.apple.quarantine /Applications/STACKER.app` in Terminal and open it again.
 6. If your Mac asks whether STACKER may use the Keychain, allow it: your AI keys are kept there.
+
+### Linux
+
+1. **First, git and FUSE 2**, from your distribution: on Debian 13 or Ubuntu 24.04 and later, `sudo apt install git libfuse2t64`.
+2. Make the file runnable: `chmod +x STACKER-0.4.0-x86_64.AppImage`, then open it.
+3. Your AI keys are kept in your desktop's keyring: if it asks to unlock or create one, allow it.
 
 ## 3. First start
 

@@ -132,7 +132,7 @@ def test_a_new_question_from_a_photo_alone_is_named_from_the_photo_s_text(tmp_pa
     assert response.status_code == 201, response.text
     assert _until(lambda: heard == ['[Image "es1.jpg", transcribed by AI]\nFactorise the quadratic x^2-5x+6.\n[End of image]'])
     state = client.get(f"/api/sittings/{response.json()['id']}").json()
-    assert state["conversation"]["question"]["relative_path"] == "algebra/factorise_quadratic_x_2_5x_6.xml"
+    assert state["conversation"]["question"]["relative_path"] == "algebra/factorise_quadratic.xml"
 
 
 def test_a_new_question_with_only_empty_image_texts_starts_nothing(tmp_path):

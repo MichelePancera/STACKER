@@ -136,6 +136,18 @@ def test_a_download_that_cant_be_made_is_refused_in_words(standin, body, status,
     assert answer.status_code == status and words in answer.json()["detail"], answer.text
 
 
+def test_a_bank_with_no_questions_says_so_in_plain_words(tmp_path, monkeypatch):
+    """Tester, 2026-12-04: the empty bank's Download for Moodle said "There's no question in the category ''"."""
+    monkeypatch.setattr(editor_store, "StackApiClient", editor_store.StackApiClient)
+    monkeypatch.setattr(question_bank, "_run", question_bank._run)
+    folder = tmp_path / "standin"
+    folder.mkdir()
+    client = TestClient(create_standin_app(str(folder), fixtures=True), client=ON_THIS_MACHINE)
+    answer = client.post("/api/banks/Stand-in empty bank/moodle-export", json={"category": ""})
+    assert answer.status_code == 422 and answer.json()["detail"] == \
+        "This bank has no questions yet, so nothing was downloaded.", answer.text
+
+
 def test_a_drafts_questions_download_as_the_draft_has_them(standin):
     client = standin.client
     sitting = client.post("/api/sittings").json()["id"]

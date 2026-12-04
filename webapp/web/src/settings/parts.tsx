@@ -177,9 +177,10 @@ function ExternalLinkButton({ href, children }: { href: string; children: ReactN
 
 // --- One AI key --------------------------------------------------------------------------
 
-/* "an Anthropic key", "a GPT key": the article a provider's short name takes. */
+/* "an Anthropic key", "a GPT key": the article a provider's short name takes, by its sound: "xAI" is
+   said "ex-A-I", so "an xAI key" (the page said "a xAI key" until 2026-12-04). */
 export function aKey(short: string): string {
-  return `${/^[AEIOU]/i.test(short) ? "an" : "a"} ${short} key`;
+  return `${/^([AEIOU]|xAI)/i.test(short) ? "an" : "a"} ${short} key`;
 }
 
 export function KeyForm({ provider: p, onSaved }: { provider: ProviderState; onSaved: () => void }) {

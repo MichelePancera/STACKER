@@ -26,14 +26,14 @@ The page shows no costs. The assistants' messages are billed to your AI key as u
 
 - **Write the batch plan** or **Edit the batch plan**, then **Save the batch plan**: your own edit, onto the version you opened. If the Coordinator saves while you edit and you haven't typed anything, its version shows in place of the box. If you have typed, the page says a newer version came: **Show version N instead**, or **Save mine over version N**.
 - **Approve the batch plan**: the version shown. It is also in the chat while you talk to the Coordinator: a strip above the message box with the plan folded and the same button. Either way the Coordinator is told, so you don't have to say it in the chat. An edit after it, yours or the Coordinator's, asks for your approval again. A batch with a plan starts only once it is approved.
-- **Choose documents**, then **Use these documents**: the materials the batch works from. A scanned PDF has no text to read.
+- **Choose documents**, then **Use these documents**: the materials the batch works from. A scanned PDF has no text to read. Once the batch has ended (done or abandoned), its plan and documents are only shown, no longer edited.
 - **The Coordinator checks the plans and sends the Planners its changes itself**: untick it, and its changes wait on each row for you to send.
 - **Start with N questions**: starts the batch.
 - **Approve selected** (the ticked plans) and **Approve all plans**: each approval starts that plan's build. The first approved plan builds alone, then the rest. A plan changed since the page showed it isn't approved; the page names it so you can look again.
 - **Open Q1's conversation**, or **Review Q1** at its review: the question's own page with its Planner, where you talk to it, review the draft and press **Add to bank**.
 - **Send to Q1's Planner** and **Send all suggestions**: pass the Coordinator's suggested changes on, as your request; the Planner builds the question again with them.
 - **Start now**: starts a question waiting for the plan it follows, without it.
-- **Hand back**: after you have talked to a question's Planner yourself, lets the Coordinator steer it again.
+- **Hand back**: after you have talked to a question's Planner yourself, lets the Coordinator steer it again, while the question is still being made.
 - **Carry on with the AI** (or **Carry on from their version**, when a colleague saved a newer draft): restarts a stopped question from its draft.
 - **Add to bank again**: when an add stopped on an error; the draft is safe.
 - **More › Abandon the batch…**: every Planner stops after its step. Tick **Delete their drafts** and **Close the sub-issues and issue #N as not planned** as you wish. A question already in the bank stays there.

@@ -79,7 +79,11 @@ export function useMoodleDownload(onDone?: (fileName: string) => void) {
     setProblem("");
     fetchFile(target).then(
       (file) => { setDone({ file, target }); onDone?.(file); },
-      (e) => setProblem(`${e instanceof ApiError ? e.detail : String(e)} Nothing was downloaded.`),
+      (e) => {
+        // The server's refusals already end "so nothing was downloaded": said once, not twice (tester, 2026-12-04).
+        const words = e instanceof ApiError ? e.detail : String(e);
+        setProblem(/nothing was downloaded/i.test(words) ? words : `${words} Nothing was downloaded.`);
+      },
     ).finally(() => setBusy(false));
   };
   const shown = (
