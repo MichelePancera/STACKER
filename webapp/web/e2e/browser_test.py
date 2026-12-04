@@ -600,6 +600,10 @@ def main() -> int:
                     expect(page.locator("main").get_by_text("Bad Gateway")).to_have_count(0)
                 finally:
                     page.unroute("**/api/banks/Stand-in%20bank/questions*")
+                # Leave the page first, so its last 502s have been said before the filter (2026-12-04: one landed
+                # after it in 2 runs of 3).
+                page.goto(base + "/")
+                page.wait_for_timeout(1000)   # not networkidle: the chat keeps a stream open
                 # The missing bank's own 404s, also those that land late (the chat's materials picker asks for its
                 # materials, and its answer can come after the filter above; browser run 1 of the polish, 2026-10-31).
                 run.errors[:] = [e for e in run.errors if "502" not in e and "No%20such%20bank" not in e]
@@ -2258,6 +2262,59 @@ def main() -> int:
                 row = page.locator("tr", has=page.get_by_role("link", name="We need 5 questions on eigenvalues"))
                 expect(row.get_by_role("link", name="Open the batch")).to_be_visible(timeout=15_000)
             run.check("Run as a batch from the row", run_as_batch_from_the_row)
+
+            def batch_review_asks_at_add_to_bank():
+                # The re-check of 0.4.0 (2026-12-04): a batch question's Add to bank went straight to "Checking and
+                # adding…", and once it asked, it didn't say the issue it closes (a batch's Planner hears the
+                # issue from the Coordinator, not the person). And In progress said "has plans to approve" for a
+                # batch with only reviews left. A batch of its own, made through the API (the eigenvalues one
+                # above stays unstarted for the checks after), abandoned at the end so its drafts don't linger.
+                api = base + "/api/banks/Stand-in%20bank/requests"
+                parent = page.request.post(api, data={"title": "Two to review, as a batch"}).json()["number"]
+                for title in ("Halve an even number", "Triple a small number"):
+                    page.request.post(api, data={"title": title, "parent": parent})
+                assert page.request.post(f"{api}/{parent}/batch").ok
+                try:
+                    page.goto(base + f"/banks/Stand-in%20bank/requests/{parent}/batch")
+                    page.get_by_role("button", name=re.compile(r"^Start with 2 questions")).click()
+                    # Each plan approved as it comes (the stand-in's second Planner can take a while to start).
+                    approve = page.get_by_role("button", name=re.compile(r"^Approve all plans \(\d+\)$"))
+                    reviews = page.locator("main").get_by_text("2 questions ready for your review.")
+                    deadline = time.time() + 90
+                    while not reviews.count() and time.time() < deadline:
+                        if approve.count() and approve.is_enabled():
+                            approve.click()
+                        page.wait_for_timeout(1000)
+                    expect(reviews).to_be_visible()
+                    # Only reviews left: In progress says so, not "plans to approve".
+                    page.goto(base + "/banks/Stand-in%20bank/drafts")
+                    expect(page.get_by_role("region", name="Waiting for you").locator(".work-card").filter(
+                        has_text=f"The batch for issue #{parent} ")).to_have_text(
+                        re.compile(rf"The batch for issue #{parent} has questions to review"), timeout=15_000)
+                    # A question's review: Add to bank asks who can find it, and says the issue it closes.
+                    page.goto(base + f"/banks/Stand-in%20bank/requests/{parent}/batch")
+                    page.get_by_role("link", name="Review Q1").click()
+                    add = page.locator("main").get_by_role("button", name="Add to bank").first
+                    expect(add).to_be_visible(timeout=15_000)
+                    # The stand-in's review has an answer to confirm first; its card can come after the button.
+                    confirm = page.locator("main").get_by_role("button", name=re.compile(r"^Yes: it should get"))
+                    deadline = time.time() + 15
+                    while not add.is_enabled() and time.time() < deadline:
+                        if confirm.count():
+                            confirm.first.click()
+                        page.wait_for_timeout(500)
+                    expect(add).to_be_enabled()
+                    add.click()
+                    dialog = page.get_by_role("alertdialog", name="Add this to your bank?")
+                    expect(dialog).to_contain_text("Who can find it")
+                    expect(dialog).to_contain_text("It closes issue #", timeout=15_000)
+                    run.shot("batch-review-add")
+                    dialog.get_by_role("button", name="Cancel").click()
+                    expect(dialog).to_have_count(0)
+                finally:
+                    page.request.post(f"{api}/{parent}/batch/abandon", data={"delete_drafts": True, "close_issues": True})
+            run.check("a batch with only reviews left says so; its review's Add to bank asks, and names the issue it closes",
+                      batch_review_asks_at_add_to_bank)
 
             # --- The chat with the agents on every page (issue #6, part A), on the stand-in's
             # scripted Concierge (it echoes, and says how many interface notes came in front of the message) ---

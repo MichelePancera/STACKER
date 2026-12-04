@@ -22,6 +22,18 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-04 — The release build, re-checked: two last words fixed
+
+**What was checked.** The installer built from the release commit, installed on Michele's PC over the old one, by one agent: the version and the help's install page (0.4.0, its own files); Analyze with every assistant on Haiku 5.5 (11 calls, all Haiku, analysis and group reviewers included; $0.015); a batch question's Add to bank; moves into a deep category and one with spaces. All passed except one line.
+
+**Fixed.**
+- **A batch question's Add to bank didn't say "It closes issue #N"** although its draft does. The dialog read the issue from the conversation's first message, the person's, and a batch Planner's first message is the Coordinator's. It now asks the draft whenever the conversation is on one (`ChatPanel.useIssuesItCloses`). Asking the draft list for any draft costs one cached read; the alternative, teaching `originOf` the Coordinator's first message, would have changed what the conversation page says about how a sitting began.
+- **In progress said "The batch for issue #N has plans to approve"** when only reviews were left. The card now reads the batch's needs: plans to approve, questions to review, or a look (`waiting.batchWaitsFor`).
+- New browser check: a batch made through the stand-in's API, its plans approved, In progress's wording, and the review's Add to bank dialog (Who can find it, It closes issue #). And the gateway check left a late 502 behind in 2 runs of 3: it now leaves the page before filtering.
+- `check_build.py` makes `--app` absolute: the hook check runs git in a temporary folder, where the Linux job's relative path found nothing. GitHub's Linux build had got that far: the server starts, the banks copy, and the packaged app saves a key in the GNOME Keyring (SecretService).
+
+**Left.** While Analyze runs, its progress lines in the chat are labelled "Planner".
+
 ## 2026-12-04 — No keyring, no crash: the Linux build's real error
 
 **What happened.** With the build check now printing the server's whole error, GitHub's Linux build showed why it stopped at start: `keyring.errors.NoKeyringError`. That machine has no key store running (no GNOME Keyring, no KWallet), and the server reads the AI keys from it before anything else. A Linux desktop without one would have stopped the same way.

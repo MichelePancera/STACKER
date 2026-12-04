@@ -947,17 +947,19 @@ function useReviewFolded(review: string | number): [boolean, (folded: boolean) =
  * began from an issue, read from the bank's drafts (the 5-second store To do uses).
  */
 function useIssuesItCloses(conversation: ConversationData, bank: string, branch: string): number[] {
-  const issue = useMemo(() => originOf(conversation.events).issue, [conversation.events]);
+  // Any question on a draft: the draft says which issues it closes. Not only one whose first message names
+  // an issue: a batch question's first message is the Coordinator's, and its dialog lost "It closes issue #N" (2026-12-04).
+  const onDraft = useMemo(() => originOf(conversation.events).how === "draft", [conversation.events]);
   const [closes, setCloses] = useState<number[]>([]);
   useEffect(() => {
-    if (!issue || !bank || !branch) return;
+    if (!onDraft || !bank || !branch) return;
     let live = true;
     readDrafts(bank).then(({ drafts }) => {
       const draft = drafts.find((d) => d.branch === branch);
       if (live) setCloses((draft?.requests ?? []).filter((r) => r.closes).map((r) => r.number));
     }, () => undefined);
     return () => { live = false; };
-  }, [issue, bank, branch]);
+  }, [onDraft, bank, branch]);
   return closes;
 }
 
