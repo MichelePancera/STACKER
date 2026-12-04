@@ -7,13 +7,13 @@ description: Which file to download for Windows or a Mac, how to install it, whe
 
 | Your computer | Download |
 |---|---|
-| **Windows** 10 or 11 | [STACKER-Setup-0.3.0.exe](https://git.idems.international/IDEMSInternational/STACKER/releases/download/v0.3.0/STACKER-Setup-0.3.0.exe) |
-| **Mac** with an Apple chip (M1 or later, macOS 13 or later) | [STACKER-0.3.0-Mac-Apple-silicon.dmg](https://git.idems.international/IDEMSInternational/STACKER/releases/download/v0.3.0/STACKER-0.3.0-Mac-Apple-silicon.dmg) |
+| **Windows** 10 or 11 | [STACKER-Setup-0.4.0.exe](https://git.idems.international/IDEMSInternational/STACKER/releases/download/v0.4.0/STACKER-Setup-0.4.0.exe) |
+| **Mac** with an Apple chip (M1 or later, macOS 13 or later) | [STACKER-0.4.0-Mac-Apple-silicon.dmg](https://git.idems.international/IDEMSInternational/STACKER/releases/download/v0.4.0/STACKER-0.4.0-Mac-Apple-silicon.dmg) |
 
-Not sure which Mac? Apple menu › **About This Mac**: **Chip** means an Apple chip. If it says **Processor** (an older Intel Mac), download [the Intel version](https://git.idems.international/IDEMSInternational/STACKER/releases/download/v0.3.0/STACKER-0.3.0-Mac-Intel.dmg) instead.
+Not sure which Mac? Apple menu › **About This Mac**: **Chip** means an Apple chip. If it says **Processor** (an older Intel Mac), download [the Intel version](https://git.idems.international/IDEMSInternational/STACKER/releases/download/v0.4.0/STACKER-0.4.0-Mac-Intel.dmg) instead.
 
 !!! warning "Tested only a little"
-    Version 0.3.0 has passed automatic tests only. Version 0.4.0, tested on Windows by the people who make it and with Linux added, comes out once it is signed. If something doesn't work, [open an issue](https://git.idems.international/IDEMSInternational/STACKER/issues).
+    The Windows version was installed and used on one computer by the people who make it: questions written with the AI, a batch, a quiz downloaded. The Mac versions have passed automatic tests only. If something doesn't work, [open an issue](https://git.idems.international/IDEMSInternational/STACKER/issues).
 
 ## 2. Install it
 
@@ -38,7 +38,7 @@ The app opens [Setup](../pages/setup.md). You need:
 
 - **A GitHub account** (free; you can create one during Setup). Your [banks](../glossary.md#bank) of questions are kept there.
 - **An internet connection**, for GitHub and IDEMS's [STACK](../glossary.md#stack) server, which checks your questions. Nothing else to install.
-- **An AI key**, only for the AI assistants: Anthropic or xAI (from 0.4.0 also OpenAI or OpenRouter). Everything else works without one. See [Costs and AI keys](../concepts/costs-and-keys.md).
+- **An AI key**, only for the AI assistants: Anthropic, xAI, OpenAI or OpenRouter. Everything else works without one. See [Costs and AI keys](../concepts/costs-and-keys.md).
 
 Then go on to [First steps](first-steps.md), or [read the documentation](../index.md).
 
