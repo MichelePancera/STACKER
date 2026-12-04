@@ -1,5 +1,5 @@
 /*
- * A newer version is out (issue #57), and since 0.3.1 it can be installed from here (Michele, 2026-12-03:
+ * A newer version is out (issue #57), and since 0.4.0 it can be installed from here (Michele, 2026-12-03:
  * "the option in-app to update when new versions come out").
  *
  * The desktop app's server asks the project's public Releases page once, then at most once a day

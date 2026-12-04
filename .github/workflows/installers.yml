@@ -1,7 +1,7 @@
 # The installers, built and checked on GitHub's machines (2026-12-01): a .dmg for each of Apple's chips (PyInstaller
 # makes programs only for the system it runs on) and Windows' installer. Run by hand:
 #     gh workflow run installers.yml -R MichelePancera/STACKER                      # build and check only
-#     gh workflow run installers.yml -R MichelePancera/STACKER --ref v0.3.1 -f release=v0.3.1   # build the tag, attach to its release
+#     gh workflow run installers.yml -R MichelePancera/STACKER --ref v0.4.0 -f release=v0.4.0   # build the tag, attach to its release
 # A release puts the three files on this mirror's GitHub release of that tag (the tag must already be on Forgejo, so
 # the mirror's next push doesn't remove it); Forgejo's release links to them (Michele's connection was too slow to
 # upload 560 MB), SHA256SUMS.txt included: the app's Update needs it. Not signed: a person allows each app once.
@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: "A tag on Forgejo (v0.3.1) to release the installers as; empty to build and check only"
+        description: "A tag on Forgejo (v0.4.0) to release the installers as; empty to build and check only"
         required: false
         default: ""
 

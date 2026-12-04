@@ -4,7 +4,7 @@ very easy" one, since anastom will bring updates by default in a few months.)
 
 The server asks the project's public Releases page once when first asked,
 then at most once a day, and says whether a release newer than this app is
-there, with its page. Since 0.3.1 (Michele, 2026-12-03: "the option in-app to
+there, with its page. Since 0.4.0 (Michele, 2026-12-03: "the option in-app to
 update") it also names that release's file for this computer and the file's
 SHA-256, read from the release's SHA256SUMS.txt: the desktop shell
 (desktop/src/update.js) downloads it, checks it and installs it when the

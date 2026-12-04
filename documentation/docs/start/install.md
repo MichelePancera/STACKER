@@ -7,10 +7,10 @@ description: Which file to download for Windows or a Mac, how to install it, whe
 
 | Your computer | Download |
 |---|---|
-| **Windows** 10 or 11 | [STACKER-Setup-0.3.1.exe](https://git.idems.international/IDEMSInternational/STACKER/releases/download/v0.3.1/STACKER-Setup-0.3.1.exe) |
-| **Mac** with an Apple chip (M1 or later, macOS 13 or later) | [STACKER-0.3.1-Mac-Apple-silicon.dmg](https://git.idems.international/IDEMSInternational/STACKER/releases/download/v0.3.1/STACKER-0.3.1-Mac-Apple-silicon.dmg) |
+| **Windows** 10 or 11 | [STACKER-Setup-0.4.0.exe](https://git.idems.international/IDEMSInternational/STACKER/releases/download/v0.4.0/STACKER-Setup-0.4.0.exe) |
+| **Mac** with an Apple chip (M1 or later, macOS 13 or later) | [STACKER-0.4.0-Mac-Apple-silicon.dmg](https://git.idems.international/IDEMSInternational/STACKER/releases/download/v0.4.0/STACKER-0.4.0-Mac-Apple-silicon.dmg) |
 
-Not sure which Mac? Apple menu › **About This Mac**: **Chip** means an Apple chip. If it says **Processor** (an older Intel Mac), download [the Intel version](https://git.idems.international/IDEMSInternational/STACKER/releases/download/v0.3.1/STACKER-0.3.1-Mac-Intel.dmg) instead.
+Not sure which Mac? Apple menu › **About This Mac**: **Chip** means an Apple chip. If it says **Processor** (an older Intel Mac), download [the Intel version](https://git.idems.international/IDEMSInternational/STACKER/releases/download/v0.4.0/STACKER-0.4.0-Mac-Intel.dmg) instead.
 
 !!! warning "Not tested yet"
     This version has passed automatic tests only. If something doesn't work, [open an issue](https://git.idems.international/IDEMSInternational/STACKER/issues).
@@ -49,7 +49,7 @@ When a new version is out, the top bar says so: press **Update**. The app downlo
 - **Windows:** STACKER closes, installs the new version and opens again.
 - **Mac:** the new version opens in a Finder window. Drag **STACKER** onto **Applications**, choose **Replace**, and open it again.
 
-Versions before 0.3.1 have no **Update**, only **Get it**: install the new version by hand once. You can always download it from the [Releases page](https://git.idems.international/IDEMSInternational/STACKER/releases) and install it over the old one. [Settings › This computer](../pages/settings.md#this-computer) shows your version.
+Versions before 0.4.0 have no **Update**, only **Get it**: install the new version by hand once. You can always download it from the [Releases page](https://git.idems.international/IDEMSInternational/STACKER/releases) and install it over the old one. [Settings › This computer](../pages/settings.md#this-computer) shows your version.
 
 ## Where your data is
 
