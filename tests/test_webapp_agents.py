@@ -418,3 +418,16 @@ def test_a_plan_still_a_found_questions_says_build_it_uses_that_question():
     assert conversation_state(records)["as_is_from"] == "Deg 3 factorization"
     records.append({"event": "plan_saved", "agent": "planner", "plan": plan + "\nFEEDBACK (negotiable): more"})
     assert conversation_state(records)["as_is_from"] == "", "the plan changed: the Author writes from it"
+
+
+def test_a_question_planned_on_a_draft_already_made_knows_its_bank():
+    """2026-12-04, tester on the installed app: a batch question's Add to bank asked nothing (no Community or
+    Private choice, no "it closes #N"), because its conversation never knew its bank."""
+    from webapp.server.run_host import conversation_state
+
+    records = [{"event": "draft_question", "agent": "pipeline", "bank_name": "B", "save_path": "a/a.xml",
+                "branch_name": "question-edit/x"}]
+    state = conversation_state(records)
+    assert state["question"]["bank_name"] == "B"
+    assert state["question"]["relative_path"] == "a/a.xml" and state["question"]["branch_name"] == "question-edit/x"
+    assert state["phase"] == "planning"

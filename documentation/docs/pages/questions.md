@@ -41,7 +41,7 @@ When you tick questions, a bar says how many are ticked and offers:
 
 - **Download for Moodle**: all the ticked questions in one file, with their categories. A dialog then says how to import it into Moodle (**Question bank › Import › Moodle XML**) and links to your import page, if you have set one. See [Get questions into Moodle](../tasks/get-into-moodle.md).
 - **Make a quiz from these**: opens [New quiz](new_quiz.md) with these questions already in it.
-- **Move to…**: choose another category, or **A new category…** (a slash puts one category inside another, as in "algebra / linear-equations"; letters, numbers, - and _ only, no spaces). The app checks first and lists every reason the move can't be done before you confirm. The move goes into the bank's history as one change, and each question keeps its versions.
+- **Move to…**: choose another category, or **A new category…** (a slash puts one category inside another, as in "algebra / linear equations"; letters, numbers, spaces, - and _). The app checks first and lists every reason the move can't be done before you confirm. The move goes into the bank's history as one change, and each question keeps its versions.
 - **Delete…**: removes the questions from the bank for everyone who works on it, and from downloads for Moodle. After **Delete it**, the dialog closes at once and you can carry on: the questions stay in the list, greyed, with "Deleting…", until they are gone (a closed category says "Deleting 2…" on its line). Deleting from a question's own page brings you back here, where it shows the same way.
 - **Clear**: unticks them all.
 

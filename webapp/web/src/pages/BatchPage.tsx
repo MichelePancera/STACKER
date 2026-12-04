@@ -50,15 +50,17 @@ const STAGE_TONE: Record<BatchStage, Tone> = {
 
 /*
  * Why new questions can't go in this category, or "" (the rule each question's path follows on the
- * server, agents/new_question.py save_path_for: each folder letters, numbers, _ and -). Said under
+ * server, agents/new_question.py save_path_for: each folder letters, numbers, spaces, _ and -, no space at
+ * either end; spaces since 2026-12-04, Michele). Said under
  * the box before Start, so a batch never starts with a category every question would fail on (the
  * walk round of 2026-10-30: "linear algebra" ended the batch at once, with nothing made).
  */
 function categoryProblem(category: string): string {
-  const bad = category.split("/").map((part) => part.trim()).filter(Boolean).find((part) => !/^[A-Za-z0-9_-]+$/.test(part));
+  // Each part is trimmed first, as the server does ("algebra / linear" is "algebra/linear").
+  const bad = category.split("/").map((part) => part.trim()).filter(Boolean).find((part) => !/^[\p{L}\p{N}_\- ]+$/u.test(part));
   if (!bad) return "";
-  const better = bad.replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "linear-algebra";
-  return `“${bad}” can't be a folder name: use only letters, numbers, _ and - (for example ${better}).`;
+  const better = bad.replace(/[^\p{L}\p{N}_\- ]+/gu, " ").replace(/\s+/g, " ").trim() || "linear algebra";
+  return `“${bad}” can't be a category name: use letters, numbers, spaces, _ and - (for example ${better}).`;
 }
 
 /* How long ago a step was logged, by the server's clock: "just now", "40 s ago", "3 min ago". */

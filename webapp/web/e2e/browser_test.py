@@ -1261,8 +1261,9 @@ def main() -> int:
                 # Edit the plan once (polish A4): on the page's plan card, not again in the chat beside it.
                 expect(page.locator("main .plan-card-wrap").get_by_role("link", name="Edit the plan")).to_be_visible()
                 expect(page.locator("main .chat-host").get_by_role("link", name="Edit the plan")).to_have_count(0)
-                # Edit by hand (Michele, 2026-10-28: no page ever gave the review card its button): on the card.
-                expect(page.locator(".decision-bar").get_by_role("button", name="Edit by hand")).to_be_visible()
+                # Edit by hand once on the AI page (Michele, 2026-12-04: it showed twice): the page's Next bar has
+                # it, the review card on the page doesn't.
+                expect(page.locator("main .qmain").get_by_text("Edit by hand", exact=True)).to_have_count(1)
                 # From another page, Questions says the review waits, first (docs/ui_restructure.md 2.2).
                 page.goto(base + "/banks/Stand-in%20bank/questions")
                 first = page.get_by_role("region", name="Waiting for you").locator(".work-card").first
@@ -1289,8 +1290,8 @@ def main() -> int:
                 acts = review.evaluate("r => { const bar = r.querySelector('.decision-bar').getBoundingClientRect();"
                                        " const yes = [...r.querySelectorAll('.mark-card button')].find(b => /^Yes/.test(b.textContent.trim())).getBoundingClientRect();"
                                        " const named = (n) => [...r.querySelectorAll('.decision-bar button')].filter(b => b.textContent.trim() === n).length;"
-                                       " return [yes.bottom <= bar.top + 1, ...['Edit by hand', 'Keep as a draft', 'Discard this draft'].map(named)]; }")
-                assert acts == [True, 1, 1, 1], f"Yes above the acts, and each act once: {acts}"
+                                       " return [yes.bottom <= bar.top + 1, ...['Keep as a draft', 'Discard this draft'].map(named)]; }")
+                assert acts == [True, 1, 1], f"Yes above the acts, and each act once: {acts}"
                 # The test's own words first, the STACK code under Details (the walk round, 2026-10-30).
                 expect(card).to_contain_text("A student gives the expanded form (right value, not factorised)")
                 # Michele, 2026-11-25: Hide folds the answers to confirm under one line that still counts them.
@@ -2225,10 +2226,10 @@ def main() -> int:
                 # A category no question could go in is refused before Start (the walk round, 2026-10-30: the
                 # batch started, every question failed, and it ended as "Done").
                 where = page.get_by_label("Where new questions go")
-                where.fill("linear algebra")
-                expect(page.locator("#batch-category-error")).to_contain_text("can't be a folder name")
+                where.fill("linear: algebra")
+                expect(page.locator("#batch-category-error")).to_contain_text("can't be a category name")
                 expect(start).to_be_disabled()
-                where.fill("linear-algebra")
+                where.fill("linear algebra")   # spaces are fine (Michele, 2026-12-04)
                 expect(page.locator("#batch-category-error")).to_have_count(0)
                 expect(start).to_be_enabled()
                 # The batch plan (Michele, 2026-11-26): written here, it waits for the person's approval, and Start
@@ -2812,7 +2813,7 @@ def main() -> int:
                 raise AssertionError("no question the server would move")
 
             def move_and_delete():
-                free = movable("moved-here")
+                free = movable("moved here")
                 page.goto(base + "/banks/Stand-in%20bank/questions")
                 open_categories()
                 page.get_by_role("checkbox", name=f"Tick {free['title']}", exact=True).check()
@@ -2821,17 +2822,17 @@ def main() -> int:
                 bar.get_by_role("button", name="Move to…").click()
                 dialog = page.get_by_role("dialog", name="Move the question")
                 dialog.get_by_label("Move to").select_option(label="A new category…")
-                # Its example is one the bank takes (tester, 2026-12-04: "algebra / linear equations" was refused, a space).
+                # Its example is one the bank takes; a category's name can hold spaces (Michele, 2026-12-04).
                 example = dialog.get_by_label("The new category").get_attribute("placeholder")
                 dialog.get_by_label("The new category").fill(example)
                 expect(dialog.get_by_role("button", name="Move", exact=True)).to_be_enabled(timeout=15_000)
-                dialog.get_by_label("The new category").fill("moved-here")
+                dialog.get_by_label("The new category").fill("moved here")
                 dialog.get_by_role("button", name="Move", exact=True).click()
-                expect(page.get_by_text("The question was moved to moved-here.")).to_be_visible(timeout=30_000)
+                expect(page.get_by_text("The question was moved to moved here.")).to_be_visible(timeout=30_000)
                 run.shot("bank-moved")
                 open_categories()
                 q(free["title"]).click()
-                expect(page).to_have_url(re.compile(r"/questions/moved-here/"))
+                expect(page).to_have_url(re.compile(r"/questions/moved(%20| )here/"))
                 page.get_by_role("button", name="More for this question").click()
                 page.get_by_role("menuitem", name="Delete…").click()
                 sure = page.get_by_role("alertdialog", name="Delete the question?")

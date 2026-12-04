@@ -29,7 +29,7 @@ def _git(args, cwd):
 
 def _on_main(bank, folder="questions"):
     _git(["fetch", "origin"], cwd=bank)
-    return set(_git(["ls-tree", "-r", "--name-only", "origin/main", "--", folder], cwd=bank).split())
+    return set(_git(["ls-tree", "-r", "--name-only", "origin/main", "--", folder], cwd=bank).splitlines())   # one path a line: a category can hold spaces
 
 
 def _native(bank):
@@ -80,6 +80,16 @@ def test_a_flat_question_moves_with_its_companion_files(bank, standin_github):
     files = _on_main(bank)
     assert {"questions/new/flat.xml", "questions/new/flat.md"} <= files
     assert "questions/old/flat.xml" not in files
+
+
+def test_a_move_into_a_category_with_spaces_works(bank, standin_github):
+    """Michele, 2026-12-04: category names can hold spaces, as the folders of banks imported from Moodle do."""
+    _native(bank)
+    done = bank_admin.apply_change(bank, "native", "move", [EXPAND], "algebra / linear equations")
+    assert done["merged"] and done["moved"] == {EXPAND: "algebra/linear equations/expand/expand.xml"}
+    assert "questions/algebra/linear equations/expand/expand.xml" in _on_main(bank)
+    change = bank_admin.check_change(bank, "native", "move", [SOLVE], "linear: equations")
+    assert "isn't a valid category name" in " ".join(change.refusals)
 
 
 def test_a_move_to_the_top_keeps_the_question_folder(bank, standin_github):

@@ -331,11 +331,21 @@ def _git(args: list, cwd: str) -> subprocess.CompletedProcess:
 
 
 def _count_questions(folder: str, layout: str) -> int:
-    root = os.path.join(folder, "top" if layout == "gitsync" else "questions")
-    count = 0
-    for _, _, files in os.walk(root):
-        count += sum(1 for name in files if name.endswith(".xml") and name != "gitsync_category.xml")
-    return count
+    """
+    How many questions the bank holds: the ones its Questions page lists, on the main branch as last
+    downloaded (question_bank.list_question_files, no download). Counting the .xml files on disk said 103
+    where the bank showed 96 (tester, 2026-12-04): a checked-out draft's files and other .xml files counted
+    too. A folder with no main branch yet (a new clone) is counted on disk, as before.
+    """
+    from agents import question_bank
+    try:
+        return len(question_bank.list_question_files(folder, layout=layout, fetch=False))
+    except Exception:  # noqa: BLE001 - no origin/main yet: the files on disk
+        root = os.path.join(folder, "top" if layout == "gitsync" else "questions")
+        count = 0
+        for _, _, files in os.walk(root):
+            count += sum(1 for name in files if name.endswith(".xml") and name != "gitsync_category.xml")
+        return count
 
 
 def inspect_folder(path: str, gh: Gh) -> dict:

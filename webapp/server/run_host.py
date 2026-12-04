@@ -149,6 +149,13 @@ def conversation_state(records: list) -> dict:
             phase = PLANNING
             question = {"bank_name": record.get("bank_name"), "relative_path": record.get("save_path"),
                         "branch_name": None}
+        elif event == "draft_question":
+            # A question planned on a draft already made: every batch question, and Start working on this
+            # on an issue (agents/new_question.py). Without this the conversation never knew its bank, so
+            # Add to bank asked nothing: no Community or Private choice, no "it closes #N" (tester, 2026-12-04).
+            phase = PLANNING
+            question = {"bank_name": record.get("bank_name"), "relative_path": record.get("save_path"),
+                        "branch_name": record.get("branch_name")}
         elif event == "change_question":
             # Change with the AI (agents/new_question.py, 2026-10-30): a question already in the
             # bank; `change` lets the page say "Changing: …" instead of "New: …".

@@ -205,6 +205,11 @@ class SessionLoopResult:
 
 
 _SAFE_PATH_SEGMENT = re.compile(r"^[A-Za-z0-9_-]+$")
+# A category's folder may also hold spaces and any letter ("linear equations", "U01 - Spazi Vettoriali",
+# "Proporzionalità"), as the folders of banks imported from Moodle already do (Michele, 2026-12-04: "category
+# names should be able to contain spaces"). Never a space at either end (Windows drops it), and never
+# a character a file system or Moodle's category path refuses (/ \ : * ? " < > |). The file name stays strict.
+_SAFE_FOLDER_SEGMENT = re.compile(r"[\w\- ]+")   # used with fullmatch, and no space at either end
 
 # What the Concierge is told happened while the user was away, keyed by
 # PlannedPipelineResult.stopped_reason — see describe_session_outcome().
@@ -343,10 +348,10 @@ def _validate_save_path(path: str) -> Optional[str]:
         )
     segments = normalized.split("/")
     for folder in segments[:-1]:
-        if not _SAFE_PATH_SEGMENT.match(folder):
+        if not _SAFE_FOLDER_SEGMENT.fullmatch(folder) or folder != folder.strip():
             return (
-                f"'{folder}' isn't a valid folder name — use only letters, numbers, "
-                f"underscores, and hyphens (e.g. 'linear-algebra')."
+                f"'{folder}' isn't a valid category name — use letters, numbers, spaces, "
+                f"underscores and hyphens, with no space at either end (e.g. 'linear algebra')."
             )
     filename_without_extension = segments[-1][: -len(".xml")]
     if not _SAFE_PATH_SEGMENT.match(filename_without_extension):

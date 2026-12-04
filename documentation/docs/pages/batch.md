@@ -12,7 +12,7 @@ A [batch](../glossary.md#batch) runs an issue's questions together: one Planner 
 
 - **The head**: "Issue #N · as a batch", the title, its state (**Not started**, **Running**, **Paused**, **Done**, **Ended** or **Abandoned**), how many questions, how many are in the bank, how many are at work out of the most at once, and where new questions go.
 - **Batch plan**: what every question shares (level, notation, language, style), then a row for each question, "Q1 …", with its aim and, when the batch works from documents, its pages. The Coordinator writes it with you; every Planner reads it. It says whether you approved it, and which version it is. Under it, **Documents it works from**: the [materials](materials.md) the batch is based on.
-- **Start the batch**, before it starts: starting makes a sub-issue for each question that has none, then a draft and a Planner for each. **Where new questions go** takes a [category](../glossary.md#category) of the bank, written with letters, numbers, _ and - only.
+- **Start the batch**, before it starts: starting makes a sub-issue for each question that has none, then a draft and a Planner for each. **Where new questions go** takes a [category](../glossary.md#category) of the bank, written with letters, numbers, spaces, _ and -.
 - **Strips that need you**: the app restarted (with **Resume**), a question couldn't start (with **Try again**), the first build stopped before passing (with **Build the rest anyway**), and a line on whether the Coordinator's check of the final reviews has run.
 - **Questions**, one row each:
   - "Q1." and its title, its sub-issue, whether it is a new question or changes one, and which question's plan it follows;

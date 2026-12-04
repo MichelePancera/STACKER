@@ -143,6 +143,8 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
   const atBottom = useRef(true);
   // Where the person last left the transcript: a move to another window puts it back to the top.
   const scrolledTo = useRef(0);
+  // True from a move to or from the chat's own window until it is put back where it was (the effect below).
+  const moving = useRef(false);
   useLayoutEffect(() => {
     const el = body.current;
     if (el && atBottom.current) el.scrollTop = el.scrollHeight;
@@ -154,6 +156,8 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
   // following: the review's last messages, and the reply that Fix these and build again sends, stayed
   // out of sight below. A move down, or the browser pulling it back when lines shrink, never stops it.
   const onBodyScroll = (el: HTMLDivElement) => {
+    // While it moves to another window the browser starts it at the top: that is not the person scrolling up.
+    if (moving.current) return;
     const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
     if (gap < 40) atBottom.current = true;
     else if (el.scrollTop < scrolledTo.current) atBottom.current = false;
@@ -165,12 +169,16 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
   // it back where it was: at the newest line if it was there, else where the person was reading.
   // A turn later: going into the window, this runs before the move.
   const ownWindow = useOwnWindow();
+  // The browser's own jump to the top during the move came as a scroll event at times, which read as the person
+  // scrolling up: the chat stayed at the top (seen 2026-12-04, once in three runs of the browser test).
   useEffect(() => {
+    moving.current = true;
     const t = window.setTimeout(() => {
       const el = body.current;
       if (el) el.scrollTop = atBottom.current ? el.scrollHeight : scrolledTo.current;
+      moving.current = false;
     }, 0);
-    return () => window.clearTimeout(t);
+    return () => { window.clearTimeout(t); moving.current = false; };
   }, [ownWindow]);
 
   const liveInBuild = !!live && (live.agent === "author" || live.agent === "retriever");
@@ -283,14 +291,16 @@ const ASK_FOR_CHANGES_EVENT = "stacker:ask-for-changes";
  * ReviewDecisions as the chat pinned; the chat beside it leaves them out (reviewOnPage). Ask for changes
  * puts its words in that chat's box, where the person finishes and sends them.
  */
-export function ReviewOnPage({ conversation, onEditByHand }: { conversation: ConversationData; onEditByHand?: () => void }) {
+export function ReviewOnPage({ conversation }: { conversation: ConversationData }) {
   const state = conversation.state;
   if (!state || state.conversation.phase !== "review" || !state.conversation.review) return null;
   const ask = (text?: string) => window.dispatchEvent(new CustomEvent(ASK_FOR_CHANGES_EVENT,
     { detail: { sitting: conversation.id, text: text ?? "" } }));
   return (
     <section className="card review-on-page" aria-label="The review: what needs you">
-      <ReviewDecisions conversation={conversation} state={state} onAskForChanges={ask} onEditByHand={onEditByHand} />
+      {/* No Edit by hand here: the AI page's own Next bar has it just above (Michele, 2026-12-04: "Edit by hand
+          should not appear twice"). In the chat on any other page, the card keeps it. */}
+      <ReviewDecisions conversation={conversation} state={state} onAskForChanges={ask} withEditByHand={false} />
     </section>
   );
 }
@@ -772,8 +782,9 @@ function ReviewCard({ row }: { row: Extract<Row, { kind: "review" }> }) {
 
 // --- The review's marks and buttons (pinned while the review is open) ----------------------------
 
-function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand }: {
+function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand, withEditByHand = true }: {
   conversation: ConversationData; state: SittingState; onAskForChanges: (text?: string) => void; onEditByHand?: () => void;
+  withEditByHand?: boolean;
 }) {
   const review = state.conversation.review!;
   const navigate = useNavigate();
@@ -781,7 +792,7 @@ function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand }:
   // its open draft (Michele, 2026-10-28: no page ever gave one, so after three failed rounds the
   // only way on was another round).
   const { bank_name: bank, relative_path: path } = state.conversation.question;
-  const editByHand = onEditByHand ?? (bank && path ? () => navigate(editHref(bank, path)) : undefined);
+  const editByHand = !withEditByHand ? undefined : onEditByHand ?? (bank && path ? () => navigate(editHref(bank, path)) : undefined);
   // See the draft: its page, with the preview (Michele, 2026-11-09: in the chat's own window there was
   // no way to the question being reviewed). Left out on that page itself; from the chat's own window it
   // moves the app's window there and brings that window forward (this code runs in the app's window).

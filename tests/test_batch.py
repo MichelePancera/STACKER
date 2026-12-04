@@ -314,14 +314,15 @@ def test_a_category_new_questions_cant_go_in_is_refused_before_anything_starts(w
     to make its draft, and the batch ended at once as "Done" with nothing in the bank."""
     batch = batches.create("Bank", 10)
     batches.set_questions(batch.id, [{"title": "Eigenvalues of a 2x2", "issue": 11}, {"title": "A new one"}])
-    with pytest.raises(ValueError, match="'linear algebra' isn't a valid folder name"):
-        batches.start(batch.id, category="linear algebra")
+    # Spaces are fine since 2026-12-04 (Michele): a colon is what no file system takes.
+    with pytest.raises(ValueError, match="'linear: algebra' isn't a valid category name"):
+        batches.start(batch.id, category="linear: algebra")
     assert batches.store().load(batch.id).state == batches.DRAFT and world.made_issues == [], "nothing was made"
-    with pytest.raises(ValueError, match="isn't a valid folder name"):
-        batches.set_questions(batch.id, [{"title": "A new one"}], category="linear algebra")
+    with pytest.raises(ValueError, match="isn't a valid category name"):
+        batches.set_questions(batch.id, [{"title": "A new one"}], category="linear: algebra")
     assert batches.store().load(batch.id).category == ""
-    started = batches.start(batch.id, category="linear-algebra / eigenvalues")
-    assert started.state == batches.RUNNING and started.category == "linear-algebra / eigenvalues"
+    started = batches.start(batch.id, category="linear algebra / eigenvalues")
+    assert started.state == batches.RUNNING and started.category == "linear algebra / eigenvalues"
 
 
 def test_starting_makes_the_missing_sub_issues_under_the_request(world, host):
@@ -1239,8 +1240,8 @@ def test_a_batch_on_the_standin_plans_waits_for_approval_and_builds_the_first_al
         return False
 
     # A category no question could go in is refused before anything starts (the walk round, 2026-10-30).
-    refused = client.post(base + "/start", json={"category": "linear algebra"})
-    assert refused.status_code == 422 and "isn't a valid folder name" in refused.json()["detail"]
+    refused = client.post(base + "/start", json={"category": "linear: algebra"})
+    assert refused.status_code == 422 and "isn't a valid category name" in refused.json()["detail"]
     assert client.get(base).json()["state"] == "draft"
     assert client.post(base + "/start", json={"category": "eigen"}).status_code == 200
     assert until(["plan_ready", "plan_ready"]), stages()

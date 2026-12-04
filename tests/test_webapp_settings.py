@@ -444,6 +444,21 @@ def test_a_folder_already_on_the_computer_becomes_a_bank(client, tmp_path):
     assert client.get("/api/banks").json()["banks"][0]["name"] == "Linear algebra"   # the browser sees it
 
 
+def test_a_banks_count_is_the_questions_on_its_main_branch_not_every_xml_on_disk(client, tmp_path):
+    """Tester, 2026-12-04: Setup said 103 questions where the bank's page showed 96 (a draft's files on disk)."""
+    folder = _git_repo(str(tmp_path / "counted"), "https://github.com/school/counted.git", questions=2)
+    git = lambda *args: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=folder,
+                                       check=True, capture_output=True)
+    git("add", "-A")
+    git("commit", "-q", "-m", "two questions")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")   # as if downloaded from GitHub
+    os.makedirs(os.path.join(folder, "questions", "draft"))
+    with open(os.path.join(folder, "questions", "draft", "draft.xml"), "w", encoding="utf-8") as f:
+        f.write("<quiz/>")                                   # on disk only: not a question in the bank
+    found = client.post("/api/settings/banks/inspect", json={"path": folder}).json()
+    assert found["count"] == 2
+
+
 def test_what_isnt_a_usable_bank_is_named(client, tmp_path):
     assert client.post("/api/settings/banks/inspect", json={"path": str(tmp_path / "nowhere")}).json()["state"] == "notfound"
     plain = tmp_path / "plain"

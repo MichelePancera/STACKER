@@ -22,6 +22,20 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-04 — Before the signatures: four of the testers' leftovers fixed, and no public release yet
+
+**What Michele asked**, reading the testers' findings: Add to bank in a batch must offer the Community or Private choice; category names must take spaces in this release; Edit by hand once; questions counted right. Then build, but don't release to the public: the Windows files are to be signed first. And the in-app Update must work, so that later versions need no new signed installer.
+
+**What was built.**
+- **A batch question's Add to bank asked nothing** (no Community or Private choice, no "it closes #N"): a question planned on a draft already made (every batch question, and Start working on this on an issue) writes `draft_question`, which `run_host.conversation_state` didn't read, so the conversation never knew its bank. It reads it now.
+- **Category names take spaces and any letter** (`planned_authoring._SAFE_FOLDER_SEGMENT`): letters, numbers, spaces, `_` and `-`, no space at either end. The file name stays strict. Banks imported from Moodle already had such folders ("U01 - Spazi Vettoriali e numeri complessi"); only new ones were refused. The batch page's check, the move dialog's example and hint, and the help pages say the same. The app's own file listings already read one path a line; a test helper that split on spaces was the one place that didn't.
+- **Edit by hand once** on the AI page: the page's Next bar keeps it (Michele added it there on 2026-11-25, the card's link being too hidden); the review card on that page leaves it out. In the chat on any other page the card keeps it.
+- **Setup's count** is the bank page's: the questions on main as last downloaded, not every `.xml` on disk (103 against 96: a draft's files counted).
+
+**Update without a new signature.** The app reads Forgejo's releases (drafts ignored), downloads its file only from STACKER's own release pages, checks the SHA-256 from `SHA256SUMS.txt`, and runs the installer silently. A file a program downloads itself carries no "from the internet" mark, so SmartScreen doesn't stop it: a signed 0.4.0 can update to an unsigned 0.4.1. Not proven end to end for 0.4.0 yet: the first real proof is the first release after it. A PC with Windows' Smart App Control switched on refuses unsigned programs whatever their origin; on those only signed versions would run.
+
+**Not released.** Pushed and tagged so the signer can build from `v0.4.0` (docs/desktop_signing.md); the installers built on GitHub as a check only (no release input); no release on Forgejo or GitHub.
+
 ## 2026-12-04 — Four testers before 0.4.0: what a release to new people found
 
 **What Michele asked.** Before giving the installer and the video to a group of people: build the Windows installer, test every part of the app in parallel, visually and functionally, and fix what breaks, quickly. Real builds allowed, all on Haiku to keep the cost down. Version 0.4.0. Analysis and Small steps renamed "(work in progress)" so people know they are drafts.

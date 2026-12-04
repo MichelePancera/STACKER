@@ -152,10 +152,10 @@ export function MoveDialog({ bank, paths, titles, categories, current, onClose, 
           <div className="field">
             <label className="label" htmlFor="move-new">The new category</label>
             <input id="move-new" className="input" value={typed} onChange={(e) => setTyped(e.target.value)}
-              placeholder="algebra / linear-equations" autoComplete="off" spellCheck={false} />
-            {/* The bank's folders take no spaces (agents/planned_authoring.py _validate_save_path): said before
-                it is refused (tester, 2026-12-04: the example itself, "linear equations", was refused). */}
-            <p className="hint">A slash makes a category inside another one. Letters, numbers, - and _ only: no spaces.</p>
+              placeholder="algebra / linear equations" autoComplete="off" spellCheck={false} />
+            {/* A category's name: letters, numbers, spaces, - and _ (agents/planned_authoring.py _validate_save_path;
+                spaces since 2026-12-04, Michele). */}
+            <p className="hint">A slash makes a category inside another one. Letters, numbers, spaces, - and _.</p>
           </div>
         ) : null}
         {ready ? <Refusals check={check} problem={problem} checking={checking} /> : null}

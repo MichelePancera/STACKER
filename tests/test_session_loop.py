@@ -52,7 +52,7 @@ def _fake_bank(path, layout="native"):
     ("algebra/roots.txt", "wrong extension"),
     ("algebra/../etc/passwd.xml", "traversal in a folder name"),
     ("algebra/my question.xml", "space in the filename"),
-    ("bad folder/roots.xml", "space in the folder name"),
+    ("bad: folder/roots.xml", "a colon in the folder name"),   # spaces are fine since 2026-12-04 (Michele)
     (
         "questions/linear-algebra/roots.xml",
         "redundant leading 'questions/' — live crash, 2026-07-22 (see PROJECT_LOG.md): "
