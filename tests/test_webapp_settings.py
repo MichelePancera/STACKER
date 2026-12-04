@@ -164,7 +164,7 @@ def test_a_new_person_sees_no_keys_no_banks_and_idems_stack(client, tmp_path, mo
     monkeypatch.delenv("OPEN_BANK_URL")   # the default address, as on a person's computer (tests switch it off)
     view = client.get("/api/settings").json()
     assert view["setup_done"] is False
-    assert [p["saved"] for p in view["ai"]["providers"]] == [False, False]
+    assert [p["saved"] for p in view["ai"]["providers"]] == [False, False, False, False]
     assert view["banks"] == []
     assert view["github"]["login"] == "someone"
     assert view["stack"]["is_idems"] is True
@@ -298,7 +298,7 @@ def test_a_refused_key_is_not_kept(client):
     refused = client.post("/api/settings/keys", json={"provider": "xai", "key": "typo"})
     assert refused.json()["state"] == "refused"
     assert "XAI_API_KEY" not in os.environ
-    assert client.post("/api/settings/keys", json={"provider": "openai", "key": "x"}).status_code == 422
+    assert client.post("/api/settings/keys", json={"provider": "nobody", "key": "x"}).status_code == 422
     assert client.post("/api/settings/keys", json={"provider": "xai", "key": "  "}).status_code == 422
 
 
@@ -665,7 +665,7 @@ def test_the_pipeline_chosen_on_the_pipeline_page_is_kept_in_settings_env(client
 def test_choosing_models_per_assistant_reaches_every_new_sitting(client, tmp_path):
     view = client.get("/api/settings/assistants").json()
     assert [a["agent"] for a in view["agents"]] == ["concierge", "orchestrator", "planner", "retriever", "author", "breaker", "student",
-                                                   "variants", "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader",
+                                                   "variant_mode", "variant_writer", "variants", "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader",
                                                    "plan_router", "plan_listener", "plan_drafter", "plan_voice", "plan_reader",
                                            "ben_planner", "ben_author", "ben_reviewer", "ben_enricher", "description_keeper",
                                            "analysis_reviewer", "gaps_reader", "bank_organizer", "group_reviewer"]
@@ -848,24 +848,41 @@ def test_setup_s_alpha_tag_sits_in_the_brand_row():
     assert re.search(r'<div className="row-s setup-brand">.*?<AlphaTag />\s*</div>', page)
 
 
-def test_setup_names_the_models_each_assistant_really_starts_on():
+def test_setup_names_the_models_each_assistant_really_starts_on(client):
     """
     Setup's AI step named "Claude Sonnet 5" and "Claude Haiku 4.5" after the
     defaults had moved to 5.5 (found writing the documentation, 2026-11-04).
-    The names are typed in the page, so they are held to each agent's
-    agent.json here: the Planner, the AI author and the Guide on the main
-    model, the Reference picker on the small one.
+    Since 2026-12-03 the names come from the server, worked out from the set
+    one key gives: the Planner, the AI author and the Guide on the main model,
+    the Reference picker on the small one. No page types a model's name.
     """
-    from agents import agent_registry, model_registry
-    page = _code("settings/parts.tsx")
-    agents = {agent.name: agent for agent in agent_registry.AGENTS}
-    for provider, model_of in (("anthropic", lambda a: a.model), ("xai", lambda a: a.xai_model)):
-        found = re.search(provider + r': \{ name: "[^"]+", main: "([^"]+)", small: "([^"]+)" \}', page)
-        assert found, f"PROVIDER_SETUP's {provider} entry isn't where the test reads it"
-        main, small = found.groups()
+    from agents import agent_settings, model_registry
+    from webapp.server.settings import PROVIDERS
+
+    for provider in client.get("/api/settings").json()["ai"]["providers"]:
+        chosen = agent_settings.recommended_for_keys({PROVIDERS[provider["id"]]["env"]: "set"})
         for name in ("planner", "author", "concierge"):
-            assert main == model_registry.spec(model_of(agents[name])).display_name, (provider, name)
-        assert small == model_registry.spec(model_of(agents["retriever"])).display_name, provider
+            assert provider["main"] == model_registry.spec(chosen[name].model).display_name, (provider["id"], name)
+        assert provider["small"] == model_registry.spec(chosen["retriever"].model).display_name, provider["id"]
+    for page in ("settings/parts.tsx", "pages/SetupPage.tsx", "pages/SettingsPage.tsx"):
+        assert "Sonnet" not in _code(page) and "Grok 4" not in _code(page), page
+
+
+def test_every_ai_key_settings_holds_is_checked_by_a_request_only_a_working_key_passes():
+    """
+    OpenAI and OpenRouter joined Anthropic and xAI (2026-12-03). OpenRouter's list of models
+    answers anyone, so its check asks for the key's own details instead; and each key is one
+    some model needs, so the Assistants page can tell which models a saved key opens.
+    """
+    from agents import model_registry
+    from webapp.server.settings import _KEY_CHECKS, PROVIDERS
+
+    assert set(_KEY_CHECKS) == set(PROVIDERS) == {"anthropic", "xai", "openai", "openrouter"}
+    assert _KEY_CHECKS["openrouter"][0] == "https://openrouter.ai/api/v1/key"
+    needed = {model_registry.spec(m).api_key_env or "ANTHROPIC_API_KEY" for m in model_registry.selectable_ids()}
+    for provider, spec in PROVIDERS.items():
+        assert spec["env"] in needed, provider
+    assert not PROVIDERS["openai"]["first_run"]   # until a real call with an OpenAI key has worked
 
 
 def test_the_one_time_code_is_read_in_both_of_ghs_wordings():

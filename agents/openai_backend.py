@@ -546,7 +546,9 @@ class OpenAICompatibleBackend(AgentBackend):
             """
             create_kwargs = {
                 "model": wire_model,
-                "max_tokens": max_output_tokens,
+                # "max_tokens" everywhere but OpenAI's own API, whose reasoning
+                # models want "max_completion_tokens" (the spec's output_limit_param).
+                spec.output_limit_param: max_output_tokens,
                 "messages": messages,
                 "stream": True,
                 # Ask for usage on the final chunk — OpenAI-style streaming

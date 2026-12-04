@@ -131,6 +131,66 @@ def test_a_request_can_be_commented_on_assigned_closed_and_reopened(standin):
     assert client.patch(f"{BANK}/requests/{number}", json={"state": "maybe"}).status_code == 422
 
 
+def test_an_issue_can_be_deleted_from_the_list_unless_work_hangs_on_it_or_github_refuses(standin, monkeypatch):
+    # Michele, 2026-12-03: close and delete issues from the Issues list, without opening each one.
+    from webapp.server.standin import StandinGitHub
+    client = standin.client
+    listed = _requests(client)
+    plain = listed["Sum of two integers: say why a wrong answer is wrong"]["number"]
+    parent = listed["We need 5 questions on eigenvalues"]["number"]
+
+    # Its sub-issues still open: refused, so they aren't left pointing at nothing.
+    answer = client.delete(f"{BANK}/requests/{parent}")
+    assert answer.status_code == 409 and "sub-issues still open" in answer.json()["detail"]
+
+    # Not one of the bank's admins: GitHub refuses, said in words with the way out.
+    monkeypatch.setattr(StandinGitHub, "ADMIN", False)
+    answer = client.delete(f"{BANK}/requests/{plain}")
+    assert answer.status_code == 422 and "only the bank's admins" in answer.json()["detail"]
+    assert "Close it as not planned" in answer.json()["detail"]
+    monkeypatch.setattr(StandinGitHub, "ADMIN", True)
+
+    # A draft made for it: refused (discard the draft first).
+    questions = client.get(f"{BANK}/questions").json()["questions"]
+    path = next(q["path"] for q in questions if "sum_of_two_integers" in q["path"])
+    assert client.post(f"{BANK}/requests/{plain}/start", json={"mode": "EDIT", "path": path}).status_code == 201
+    answer = client.delete(f"{BANK}/requests/{plain}")
+    assert answer.status_code == 409 and "has drafts made for it" in answer.json()["detail"]
+
+    # Nothing on it: gone, from both lists.
+    free = listed["Diagonalise a symmetric 3x3 matrix"]["number"]
+    assert client.delete(f"{BANK}/requests/{free}").status_code == 200
+    assert "Diagonalise a symmetric 3x3 matrix" not in _requests(client)
+    assert "Diagonalise a symmetric 3x3 matrix" not in _requests(client, "closed")
+
+
+def test_a_draft_can_be_discarded_from_in_progress_and_the_bank_is_untouched(standin):
+    # Michele, 2026-12-03: a draft in In progress couldn't be thrown away from there.
+    client = standin.client
+    path, branch = _draft_on_sum_of_two_integers(client, text="Work out the sum")
+    before = _git(["show", f"main:questions/{path}"], standin.origin)
+    answer = client.post(f"{BANK}/drafts/discard", json={"branch": branch})
+    assert answer.status_code == 200, answer.text
+    assert answer.json() == {"discarded": True, "left": []}
+    assert client.get(f"{BANK}/drafts").json()["drafts"] == []
+    assert branch not in _git(["branch", "--list"], standin.origin), "the branch is deleted"
+    assert _git(["show", f"main:questions/{path}"], standin.origin) == before, "the bank is as it was"
+    listed = {q["path"]: q for q in client.get(f"{BANK}/questions").json()["questions"]}
+    assert listed[path]["open_branches"] == [], "no longer shown as Draft open"
+    again = client.post(f"{BANK}/drafts/discard", json={"branch": branch})
+    assert again.status_code == 422 and "isn't open in this bank any more" in again.json()["detail"]
+
+
+def test_discarding_a_draft_is_refused_while_an_assistant_works_on_it(standin, monkeypatch):
+    client = standin.client
+    _, branch = _draft_on_sum_of_two_integers(client)
+    working = [{"state": "working", "conversation": {"question": {"branch_name": branch}}}]
+    monkeypatch.setattr(client.app.state.host, "list", lambda workspace_id: working)
+    answer = client.post(f"{BANK}/drafts/discard", json={"branch": branch})
+    assert answer.status_code == 409 and "still working on this draft" in answer.json()["detail"]
+    assert [d["branch"] for d in client.get(f"{BANK}/drafts").json()["drafts"]] == [branch], "still a draft"
+
+
 def test_assigning_someone_github_doesnt_know_fails_in_words(standin):
     number = _requests(standin.client)["Sum of two integers: say why a wrong answer is wrong"]["number"]
     answer = standin.client.patch(f"{BANK}/requests/{number}", json={"add_assignees": ["nobody-here"]})

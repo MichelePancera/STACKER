@@ -27,7 +27,7 @@
  * The title is the question's name ("Changing: …" on a change), never its file's name, and the
  * line under it says truly where it began (New question, an issue, a draft, the chat).
  */
-import { CHAT_WIDTH, ResizeHandle } from "../components/ResizeHandle";
+import { CHAT_WIDTH, ResizeHandle, SIDE_CHAT_WIDTH } from "../components/ResizeHandle";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { api, ApiError, chatApi, planApi, type EventItem, type PlanView, type Prepared, type SittingState } from "../api";
@@ -35,7 +35,8 @@ import { forgetBankListing, planHref, useBankQuestions, useBanks } from "../bank
 import { useChat, useHostChat, useScreen } from "../chat/useChat";
 import { ChatDock } from "../chat/ChatDock";
 import { ChatAwayLine, CHAT_ID, focusChatWindow, focusWhenDrawn, useChatWindow } from "../chat/chatWindow";
-import { ChatPanel } from "../chat/ChatPanel";
+import { ChatPanel, ReviewOnPage } from "../chat/ChatPanel";
+import { useFollowAgentNavigation } from "../shell/agentNavigation";
 import { BuildItButton, CarryOnButton, useAiReady } from "../chat/aiParts";
 import { isLive, useConversation, type ConversationData } from "../chat/conversation";
 import { nameFromPath, originOf, similarOf, type Origin, type SimilarSet } from "../chat/transcript";
@@ -136,6 +137,8 @@ export function ConversationPage() {
   const ours = streamed ?? (ownCaughtUp || !held ? own : held);
   const inChat = !!chat.conversation?.sittings.some((s) => s.id === sittingId) || !!streamed;
   useFollowConversation(sittingId, inChat);
+  // This conversation's show_page, when it isn't the tab's chat (the shell follows that one).
+  useFollowAgentNavigation(inChat ? null : ours ?? null);
   const state = ours?.state ?? null;
   const conv = state?.conversation;
   const path = conv?.question.relative_path ?? "";
@@ -214,14 +217,14 @@ export function ConversationPage() {
   const planShown = !!(path && branch && !added);
   // Build it, when the plan is ready: on the plan card (or in the head while there is no card).
   const buildIt = now === "plan_ready" ? (
-    <NextSteps page="conversation" state="plan_ready" on={{ build_it: ours ? <BuildItButton send={ours.send} /> : false }} />
+    <NextSteps page="conversation" state="plan_ready" on={{ build_it: ours ? <BuildItButton send={ours.send} asIsFrom={conv?.as_is_from || undefined} /> : false }} />
   ) : null;
 
   return (
     <div className="page">
       {/* qpage--conv: the chat column takes the width its handle sets (--chat-w). The plain qpage held
           it at --panel-w, so dragging the handle here changed nothing (Michele, 2026-11-29). */}
-      <div className={inChat ? "qpage qpage--conv" : "qpage"}>
+      <div className={inChat ? "qpage qpage--conv" : "qpage qpage--side"}>
         <div className="qmain">
           <div className="qhead-bar">
             <BackLink to={hrefFor("questions", { bank })} label="Questions" />
@@ -272,6 +275,9 @@ export function ConversationPage() {
               saves={(events ?? []).filter((e) => e.event === "plan_saved").length} untilSaved={origin.how === "change"} />
           ) : null}
 
+          {/* The review's answers to confirm, the students' findings and the decision, here rather than in the chat. */}
+          {ours ? <ReviewOnPage conversation={ours} /> : null}
+
           <div ref={previewRef} className="preview-anchor" />
           {looked ? (
             <PreviewPlace title={looked.title}>
@@ -294,8 +300,14 @@ export function ConversationPage() {
             </PreviewPlace>
           )}
         </div>
-        {inChat ? <HostedChat buildOnPage={!!buildIt} />
-          : ours && chat.ready ? <ChatPanel conversation={ours} buildOnPage={!!buildIt} />
+        {inChat ? <HostedChat buildOnPage={!!buildIt} reviewOnPage />
+          : ours && chat.ready ? (
+            // Its own column, with a handle of its own (--side-chat-w): the dock beside it keeps its width.
+            <div className="chat-host-col">
+              <ResizeHandle panel={SIDE_CHAT_WIDTH} />
+              <div className="chat-host"><ChatPanel conversation={ours} buildOnPage={!!buildIt} reviewOnPage /></div>
+            </div>
+          )
             : <p className="muted small" role="status"><span className="spinner" aria-hidden="true" />Connecting…</p>}
       </div>
     </div>
@@ -447,7 +459,7 @@ function usePreparedRecord(sittingId: string, seq: number | null) {
  * claimed unconditionally, the dock vanished and the Chat button focused nothing).
  * `buildOnPage`: the page shows Build it on its plan card, so the chat's foot doesn't again.
  */
-export function HostedChat({ title = "Chat · the AI author", buildOnPage }: { title?: string; buildOnPage?: boolean }) {
+export function HostedChat({ title = "Chat · the AI author", buildOnPage, reviewOnPage }: { title?: string; buildOnPage?: boolean; reviewOnPage?: boolean }) {
   useHostChat();
   // In its own window (issue #18), the column gives its room back to the page and its line floats
   // in the corner, as the dock's does (Michele, 2026-10-23: the empty column kept the chat's width,
@@ -456,7 +468,7 @@ export function HostedChat({ title = "Chat · the AI author", buildOnPage }: { t
   return (
     <div className={away ? "chat-host-col is-away" : "chat-host-col"}>
       {away ? <ChatAwayLine floating /> : <ResizeHandle panel={CHAT_WIDTH} />}
-      <Keep id={CHAT_ID} className={away ? "chat-host is-away" : "chat-host"} title={title}><ChatDock hosted buildOnPage={buildOnPage} /></Keep>
+      <Keep id={CHAT_ID} className={away ? "chat-host is-away" : "chat-host"} title={title}><ChatDock hosted buildOnPage={buildOnPage} reviewOnPage={reviewOnPage} /></Keep>
     </div>
   );
 }

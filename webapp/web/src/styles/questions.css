@@ -27,6 +27,9 @@
 
 /* A row's status (the #28 slot): a draft open on it, as a link to it, and its version count. */
 .qrow__status { display: flex; align-items: center; gap: var(--s1); flex-wrap: wrap; min-width: 0; }
+/* A question being deleted in the background (work/deleting.ts): greyed until it is gone. */
+.qrow--deleting { color: var(--muted); background: var(--sunken); }
+.qrow--deleting .qrow__title, .qrow--deleting .col-id { opacity: .6; }
 .qrow__draft { text-decoration: none; }
 .qrow__draft:hover { text-decoration: underline; }
 

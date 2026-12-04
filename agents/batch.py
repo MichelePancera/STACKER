@@ -124,6 +124,9 @@ BATCH_STATES = (DRAFT, RUNNING, DONE, ENDED, DISCARDED)
 # --- A question's stages, in plain words for the page and the orchestrator --------------------
 WAITING, QUEUED, PROBLEM = "waiting", "queued", "problem"
 PLANNING, PLAN_READY, APPROVED = "planning", "plan_ready", "approved"
+# Its Planner asked the person something before saving any plan, and waits: without this stage the row
+# said "Planning" as if it worked, and the plan never came (Michele, 2026-12-03).
+YOUR_REPLY = "your_reply"
 BUILDING, REVIEW = "building", "review"
 ADDED, KEPT, ABANDONED, STOPPED, CRASHED, INTERRUPTED = "added", "kept", "abandoned", "stopped", "crashed", "interrupted"
 OUTCOMES = (ADDED, KEPT, ABANDONED, STOPPED, CRASHED)
@@ -132,6 +135,7 @@ STAGE_WORDS = {
     QUEUED: "Not started yet",
     PROBLEM: "Couldn't start",
     PLANNING: "Planning",
+    YOUR_REPLY: "Waiting for your reply",
     PLAN_READY: "Plan ready for you",
     APPROVED: "Approved, waiting for the first build",
     BUILDING: "Building",
@@ -275,6 +279,9 @@ class Batch:
     plan_version: int = 0
     plan_by: str = ""
     plan_approved: int = 0
+    # An approval the Coordinator's open chat was busy for (tell_plan_approved): the version still to tell it
+    # at a tick (0: nothing waits). Kept only while that chat is open; the next talk reads the plan anyway.
+    plan_approval_untold: int = 0
     # The documents the batch works from (agents/materials.py names: "shared/...", "private/..."), if any.
     sources: list = field(default_factory=list)
     # The Coordinator's check of the plans while they are made: on unless the person switched it off; which
@@ -471,9 +478,10 @@ class PlannerHost:
         False when it isn't waiting for the person right now."""
         return False
 
-    def tell_orchestrator(self, batch_id: str, text: str) -> bool:
-        """The code's words to the batch's orchestrator, as a turn in its chat (the cross-check); False when
-        its chat isn't open and waiting for the person right now (then it is tried again later)."""
+    def tell_orchestrator(self, batch_id: str, text: str, event: str = "batch_cross_check", line: str = "") -> bool:
+        """The code's words to the batch's orchestrator, as a turn in its chat (the cross-check, an approval);
+        the chat shows `line` as `event`. False when its chat isn't open and waiting for the person right now
+        (then it is tried again later)."""
         return False
 
 
@@ -603,7 +611,26 @@ def stage_of(batch: Batch, position: int, view: Optional[dict]) -> tuple:
         # Approved holds only for the plan the person approved: a later save asks again.
         still_approved = q.approved and q.approved_drafts == len(drafted)
         return (APPROVED if still_approved else PLAN_READY), drafted[-1][2]
+    if waiting and _planner_spoke_last(records):
+        return YOUR_REPLY, _last_time(records, "message")
     return PLANNING, q.started_at
+
+
+def _planner_spoke_last(records: list) -> bool:
+    """
+    The conversation's newest turn is the Planner's own message: it asked the
+    person something and waits. A sitting just started also waits at a chat
+    prompt, but its newest turn is the batch's first message (the orchestrator's),
+    so it stays "Planning" until its Planner has spoken.
+    """
+    for record in reversed(records):
+        if record.get("event") == "message" and record.get("agent") == "planner":
+            return True
+        event = str(record.get("event") or "")
+        # The person's reply ("user"), or a message sent for someone (app_service.say_from: "<sender>_message").
+        if (event == "message" and record.get("agent") == "user") or event.endswith("_message"):
+            return False
+    return False
 
 
 # --- Each question's final review, and the cross-check --------------------------------------------------
@@ -1173,7 +1200,44 @@ def approve_batch_plan(batch_id: str, version: int) -> Batch:
 
     def change(b: Batch) -> None:
         b.plan_approved = int(version)
-    return _updated(batch_id, change)
+    approved = _updated(batch_id, change)
+    tell_plan_approved(batch_id)
+    return approved
+
+
+# The approval, told to the Coordinator's open chat as a turn of its own (Michele, 2026-12-03: "when i push the
+# approve button i dont want to have to tell the chat"). Only the person's button approves; this only says so.
+PLAN_APPROVED_TEMPLATE = """[BATCH PLAN APPROVED]
+From the system, not the person: the person approved version {version} of the batch plan with its button. This approves the plan only: it is not a yes to start_batch.
+[END OF BATCH PLAN APPROVED]"""
+# The line the chat shows for it.
+PLAN_APPROVED_LINE = "You approved the batch plan (version {version}): the Coordinator was told."
+
+
+def tell_plan_approved(batch_id: str, host: Optional["PlannerHost"] = None) -> None:
+    """
+    The approval of the batch plan as it is now, told to the Coordinator's chat when that chat is open:
+    at once when it waits for the person, else kept (plan_approval_untold) and told at a tick once it
+    waits. Nothing is kept with no chat open: the next talk opens with the plan and its approval (opening,
+    read_batch_plan). An edit after the approval undoes it, and drops what was still to tell.
+    """
+    host = host or planner_host()
+    try:
+        batch = store().load(batch_id)
+    except KeyError:
+        return
+    version = batch.plan_approved if plan_approved_now(batch) else 0
+    told = False
+    if version and host is not None and talk_session(batch_id) is not None:
+        told = host.tell_orchestrator(batch_id, PLAN_APPROVED_TEMPLATE.format(version=version),
+                                      "batch_plan_approved", PLAN_APPROVED_LINE.format(version=version))
+    untold = version if version and not told and talk_session(batch_id) is not None else 0
+    if untold != batch.plan_approval_untold:
+        def change(b: Batch) -> None:
+            b.plan_approval_untold = untold
+        store().update(batch_id, change)
+    if untold:
+        runner().ensure_running()  # a batch still being agreed has no scheduler running otherwise
 
 
 def set_sources(batch_id: str, names: list) -> Batch:
@@ -1276,7 +1340,7 @@ def plans_signature(batch: Batch, views: dict) -> str:
             continue
         view = views.get(q.sitting)
         stage = stage_of(batch, position, view)[0]
-        if stage == PLANNING:
+        if stage in (PLANNING, YOUR_REPLY):  # a Planner that asked has no plan yet: the check waits for it too
             return ""
         if stage == PLAN_READY:
             ready.append(f"{position}:{plan_version(view)}")
@@ -1659,14 +1723,21 @@ def tick(batch_id: str, host: Optional[PlannerHost] = None) -> None:
     approved builds (the first alone), starts the Planners there is room for,
     and closes the request once every question is in the bank. Then, outside
     the batch's lock (it reads the request on GitHub), gives the orchestrator
-    the cross-check when one is due. Called every few seconds while a batch
-    runs (BatchRunner) and after each action on it.
+    the cross-check when one is due, and the approval of the batch plan its
+    chat was busy for. Called every few seconds while a batch runs
+    (BatchRunner) and after each action on it.
     """
     host = host or planner_host()
     _step(batch_id, host)
     _keep_marks(batch_id)
     _deliver_cross_check(batch_id, host)
     _coordinate(batch_id, host)
+    try:
+        untold = store().load(batch_id).plan_approval_untold
+    except KeyError:
+        return
+    if untold:
+        tell_plan_approved(batch_id, host)  # an approval its chat was busy for
 
 
 _mark_tried: dict = {}  # (batch id, position) -> when this process last tried to mark the question's draft
@@ -2059,9 +2130,11 @@ class BatchRunner:
     def _loop(self) -> None:
         while not self._stopping.is_set():
             self._wake.clear()
-            # A batch that ended still gets its cross-check, once the orchestrator's chat is open.
+            # A batch that ended still gets its cross-check, and one still agreed the approval its chat was
+            # busy for, once the orchestrator's chat is open (and waiting).
             running = [b.id for b in store().all() if (b.state == RUNNING and b.paused != "restart")
-                       or _discard_pending(b) or (b.cross_check_due and talk_session(b.id) is not None)]
+                       or _discard_pending(b) or ((b.cross_check_due or b.plan_approval_untold)
+                                                  and talk_session(b.id) is not None)]
             if not running:
                 with self._lock:
                     # Ends only when nobody asked for a step meanwhile: a Start in that instant isn't lost.
@@ -2154,6 +2227,11 @@ def view(batch_id: str, host: Optional[PlannerHost] = None) -> dict:
                      f"so the other approved plans wait.")
     if batch.plan_version and not plan_approved_now(batch) and batch.state == DRAFT:
         needs.append("The batch plan waits for your approval before the batch starts.")
+    asking = [str(q["position"]) for q in questions if q["stage"] == YOUR_REPLY]
+    if asking:
+        needs.append(f"Question{'s' if len(asking) != 1 else ''} {', '.join(asking)}: "
+                     f"{'their Planners ask' if len(asking) != 1 else 'its Planner asks'} you something "
+                     "before writing the plan. Open the conversation to reply.")
     ready = sum(1 for q in questions if q["can_approve"])
     if ready:
         needs.append(f"{ready} plan{'s' if ready != 1 else ''} ready for your approval.")
@@ -2176,7 +2254,7 @@ def view(batch_id: str, host: Optional[PlannerHost] = None) -> dict:
         "state": batch.state, "paused": batch.paused, "category": batch.category,
         "created_at": batch.created_at, "started_at": batch.started_at,
         "max_runs": max_runs(),
-        "running": sum(1 for q in questions if q["stage"] in (PLANNING, PLAN_READY, APPROVED, BUILDING, REVIEW)),
+        "running": sum(1 for q in questions if q["stage"] in (PLANNING, YOUR_REPLY, PLAN_READY, APPROVED, BUILDING, REVIEW)),
         "trial": batch.trial, "trial_held": trial_held, "closed_request": batch.closed_request,
         "abandoned_at": batch.abandoned_at, "delete_drafts": batch.delete_drafts, "close_issues": batch.close_issues,
         "discard_pending": _discard_pending(batch),

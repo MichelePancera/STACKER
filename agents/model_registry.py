@@ -72,6 +72,29 @@ GROK_EFFORT_LEVELS = ("low", "medium", "high", "xhigh")
 # there honours, rather than rungs some models would quietly collapse.
 OPENROUTER_EFFORT_LEVELS = ("low", "medium", "high")
 
+# OpenAI's own API (added 2026-12-03). GPT-6.2 Astra and Sol accept these five
+# (developers.openai.com/api/docs/models, read that day); both refuse "none".
+# Real named states, so no translation, the same rule as Grok's.
+OPENAI_EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
+
+# Every model reached on OpenAI's own API shares these connection facts.
+_OPENAI = dict(
+    provider=OPENAI_COMPATIBLE,
+    effort_levels=OPENAI_EFFORT_LEVELS,
+    default_effort="medium",    # OpenAI's documented default on its GPT-6 pages
+    supports_cache_ttl=False,   # automatic caching, 30 minutes by default: no dial here
+    api_key_env="OPENAI_API_KEY",
+    api_key_url="https://platform.openai.com/api-keys",
+    base_url_env="OPENAI_BASE_URL",
+    default_base_url="https://api.openai.com/v1",
+    # OpenAI's reasoning models take the output budget as max_completion_tokens:
+    # its API reference calls max_tokens deprecated and not compatible with
+    # its reasoning models. Not yet tried with a real call (no OpenAI key here).
+    output_limit_param="max_completion_tokens",
+    reads_images=True,          # text and image input, on both model pages
+    max_output_tokens=64000,    # their ceiling is 128,000; 64000 matches the Claude side
+)
+
 # One gateway, one key, many open-weight models: every OpenRouter entry below
 # shares these connection facts.
 _OPENROUTER = dict(
@@ -194,6 +217,11 @@ class ModelSpec:
     # constant (all Claude models currently share 64000), to be unified here
     # the day two Claude models need different budgets.
     max_output_tokens: Optional[int] = None
+    # The name the request gives that budget: "max_tokens" for every vendor
+    # until OpenAI's own API (added 2026-12-03), whose reasoning models want
+    # "max_completion_tokens". A per-model fact, so a vendor that refuses one
+    # spelling is a one-line change here, not a branch in the backend.
+    output_limit_param: str = "max_tokens"
     # --- Images ------------------------------------------------------------
     # Whether this model accepts an image in a request. Only the image reader
     # (agents/attachments.py) sends one: plan decision 41 (Michele,
@@ -293,6 +321,22 @@ _SPECS = (
         api_key_url="https://console.x.ai",
         base_url_env="XAI_BASE_URL",
         default_base_url="https://api.x.ai/v1",
+    ),
+    # --- OpenAI's own API (added 2026-12-03) ---------------------------------
+    # Only the two GPT-6.2 models whose pages put no limit on tools through
+    # Chat Completions, the request shape this backend speaks. GPT-6.1 Terra
+    # ("Tool calling requires the Responses API") and GPT-6 Luna ("function
+    # calling only with reasoning_effort set to none") are reached through
+    # OpenRouter below instead. Prices are in agents/pricing.py.
+    ModelSpec(
+        id="gpt-6.2-sol",
+        display_name="GPT-6.2 Sol",   # OpenAI: "our go-to model for everyday work"
+        **_OPENAI,
+    ),
+    ModelSpec(
+        id="gpt-6.2-astra",
+        display_name="GPT-6.2 Astra",  # OpenAI's flagship, four times Sol's price
+        **_OPENAI,
     ),
     # The current Haiku (added 2026-10-19), a tenth of Haiku 4.5's price
     # ($0.10/$0.50 for prompts up to 100K tokens). Unlike Haiku 4.5 it takes
@@ -477,6 +521,43 @@ _SPECS = (
         # Apache-2.0. A 131K context window, so a smaller output budget than
         # the others: 64000 plus a long prompt would not fit.
         max_output_tokens=32000,
+        **_OPENROUTER,
+    ),
+    # --- OpenAI's models through OpenRouter (added 2026-12-03) ----------------
+    # One OpenRouter key reaches them, with OpenRouter's three effort levels.
+    # Ids of our own, so the direct and the OpenRouter copy of a model are two
+    # choices with two prices and two keys. Terra and Luna are only here: see
+    # the direct OpenAI entries for why.
+    ModelSpec(
+        id="gpt-6.2-sol-openrouter",
+        display_name="GPT-6.2 Sol (via OpenRouter)",
+        wire_model_id="openai/gpt-6.2-sol",
+        reads_images=True,
+        max_output_tokens=64000,
+        **_OPENROUTER,
+    ),
+    ModelSpec(
+        id="gpt-6.2-astra-openrouter",
+        display_name="GPT-6.2 Astra (via OpenRouter)",
+        wire_model_id="openai/gpt-6.2-astra",
+        reads_images=True,
+        max_output_tokens=64000,
+        **_OPENROUTER,
+    ),
+    ModelSpec(
+        id="gpt-6.1-terra-openrouter",
+        display_name="GPT-6.1 Terra (via OpenRouter)",
+        wire_model_id="openai/gpt-6.1-terra",
+        reads_images=True,
+        max_output_tokens=64000,
+        **_OPENROUTER,
+    ),
+    ModelSpec(
+        id="gpt-6-luna-openrouter",
+        display_name="GPT-6 Luna (via OpenRouter)",
+        wire_model_id="openai/gpt-6-luna",
+        reads_images=True,
+        max_output_tokens=64000,
         **_OPENROUTER,
     ),
     # --- Candidates for the Maxima author (added 2026-11-05) --------------

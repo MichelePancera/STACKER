@@ -16,14 +16,14 @@ import { useNavigate, useParams } from "react-router";
 import { settingsApi, type SettingsView } from "../api";
 import { NextSteps } from "../components/NextSteps";
 import { AlphaTag, BrandMark, Button, EmptyState, ErrorCard, Icon } from "../components/ui";
-import { BankAdder, BanksProblem, ChoiceCards, GitHubSignIn, KeyForm, Mono, OpenBankState, PROVIDER_SETUP, reloadSettings, useDesktopSettings } from "../settings/parts";
+import { BankAdder, BanksProblem, ChoiceCards, GitHubSignIn, KeyForm, Mono, OpenBankState, reloadSettings, useDesktopSettings } from "../settings/parts";
 import { useScreen } from "../chat/useChat";
 import { AboutStacker, markOverviewSeen } from "../shell/Overview";
 import { ABOUT_WORDS, hrefFor, lastBank } from "../shell/pages";
 import { APP_NAME } from "../shell/appName";
 
-/* The AI step's choice: no AI, or one provider. */
-type AiChoice = "none" | "anthropic" | "xai";
+/* The AI step's choice: no AI, or one provider's id (webapp/server/settings.py's PROVIDERS). */
+type AiChoice = string;
 
 /*
  * Which road the first question takes: with the AI only when a key is saved and the person
@@ -173,10 +173,12 @@ export function SetupPage() {
 
 // The parent's view, already loaded: a view of its own would be empty on the first render, so a saved key looked unchosen (review).
 function AiStep({ view, onBack, onNext }: { view: SettingsView; onBack: () => void; onNext: (choice: AiChoice) => void }) {
-  const already = view.ai.providers.find((p) => p.saved)?.id;
+  // The providers offered here: those the first run offers, and one whose key is already saved.
+  const offered = view.ai.providers.filter((p) => p.first_run || p.saved);
+  const already = offered.find((p) => p.saved)?.id;
   const [choice, setChoice] = useState<AiChoice>(already ?? "none");
-  const saved = choice !== "none" && view.ai.providers.some((p) => p.id === choice && p.saved);
-  const setup = choice === "none" ? null : PROVIDER_SETUP[choice];
+  const setup = offered.find((p) => p.id === choice) ?? null;
+  const saved = !!setup?.saved;
   return (
     <>
       <div className="stack-s prose">
@@ -185,12 +187,11 @@ function AiStep({ view, onBack, onNext }: { view: SettingsView; onBack: () => vo
       </div>
       <ChoiceCards label="AI provider" value={choice} onChange={setChoice} items={[
         { id: "none", title: "Without AI for now", text: "Write and edit by hand, check with STACK, add to your bank. Add a key any time in Settings." },
-        { id: "anthropic", title: "Anthropic (Claude)", text: "One Anthropic key runs every assistant." },
-        { id: "xai", title: "xAI (Grok)", text: "One xAI key runs every assistant." },
+        ...offered.map((p) => ({ id: p.id, title: p.name, text: `One ${p.short} key runs every assistant.` })),
       ]} />
-      {setup && choice !== "none" ? (
+      {setup ? (
         <div className="card card--pad-l stack">
-          {saved ? <p className="row-s" role="status"><span className="ok"><Icon name="check" /></span><b>Works. Your computer keeps it safely.</b></p> : <KeyForm provider={choice} onSaved={() => undefined} />}
+          {saved ? <p className="row-s" role="status"><span className="ok"><Icon name="check" /></span><b>Works. Your computer keeps it safely.</b></p> : <KeyForm provider={setup} onSaved={() => undefined} />}
           <dl className="kv small">
             <dt>Planner, AI author, Guide</dt><dd>{setup.main}</dd>
             <dt>Reference picker</dt><dd>{setup.small} <span className="muted">(a small, fast model is enough)</span></dd>

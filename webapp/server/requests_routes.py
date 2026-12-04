@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from agents import bank_requests, new_question, own_tests, question_bank, work
+from agents import batch as batches
 from agents.question_banks import resolve_bank
 from webapp.server.conversations import check_room_for_new_sitting, joined_by, joining_conversation
 from webapp.server.description_routes import description_checks
@@ -95,6 +96,10 @@ class DraftAssignBody(BaseModel):
     branch: str
     add: list[str] = []
     remove: list[str] = []
+
+
+class DraftDiscardBody(BaseModel):
+    branch: str
 
 
 class DraftMergeBody(BaseModel):
@@ -250,6 +255,32 @@ def requests_routes(guard: Callable, browser_for: Callable, new_question_path: C
             return {"changed": True}
 
         return read(change)
+
+    @router.delete("/api/banks/{bank_name}/requests/{number}")
+    def delete_request(bank_name: str, number: int, request: Request,
+                       allowed=Depends(guard("bank.write", "bank"))):
+        """
+        Delete an issue for good, from the Issues list (Michele, 2026-12-03). Refused, with nothing
+        changed, while work hangs on it: a batch for it, drafts made for it, or sub-issues still open
+        (deleting it would leave them pointing at nothing). GitHub itself refuses anyone but the
+        bank's admins (bank_requests.delete_request says so in words).
+        """
+        bank = resolve_bank(bank_name)
+        going = [b for b in batches.store().all()
+                 if b.bank_name == bank.name and not b.single and b.issue == number
+                 and b.state not in (batches.DISCARDED, batches.DONE)]
+        if going:
+            raise HTTPException(409, f"A batch is going for issue #{number}: abandon it from the batch's page first. "
+                                     "Nothing was deleted.")
+        issue = read(lambda: bank_requests.read_request(bank, number, drafts_of(request, allowed.workspace, bank)))
+        if issue["drafts"]:
+            raise HTTPException(409, f"Issue #{number} has drafts made for it (In progress): discard them first, or "
+                                     "close the issue instead. Nothing was deleted.")
+        if issue["sub_total"] > issue["sub_done"]:
+            raise HTTPException(409, f"Issue #{number} has sub-issues still open: close or delete them first, or "
+                                     "close this one instead. Nothing was deleted.")
+        read(lambda: bank_requests.delete_request(bank, number))
+        return {"deleted": True}
 
     @router.post("/api/banks/{bank_name}/requests/{number}/start", status_code=201)
     def start_working(bank_name: str, number: int, body: StartWorkingBody, request: Request,
@@ -466,6 +497,43 @@ def requests_routes(guard: Callable, browser_for: Callable, new_question_path: C
                                      f"with the bank's current version). It is still saved as a draft. ({exc})") from exc
         browser.forget()
         return {"merged": True, "questions": paths if "questions" in holds else [], "holds": holds, **checks}
+
+    @router.post("/api/banks/{bank_name}/drafts/discard")
+    def discard_draft(bank_name: str, body: DraftDiscardBody, request: Request,
+                      allowed=Depends(guard("bank.write", "bank"))):
+        """
+        Discard a draft, from In progress (Michele, 2026-12-03): its pull request closed unmerged and
+        its branch deleted; the bank is not touched. Refused, with nothing changed: while an assistant
+        works on it, here or on a colleague's computer; when it is a question of a batch (abandoned
+        from the batch's page, which knows its other questions). A draft carried on alone (a batch item
+        of one) is marked abandoned there too, so it isn't offered again. Answers what was left on
+        GitHub, in words ([] when it is all gone).
+        """
+        bank = resolve_bank(bank_name)
+        if sittings_on_draft(request, allowed.workspace, body.branch):
+            raise HTTPException(409, "An assistant is still working on this draft. Finish or stop that "
+                                     "conversation first. Nothing was discarded.")
+        held = work.holder(bank.name, branch=body.branch)
+        if held is not None and not held[0].single:
+            item, position = held
+            raise HTTPException(409, f"This draft is question {position} of the batch for issue #{item.issue}: "
+                                     "abandon it from the batch's page. Nothing was discarded.")
+        listed = next((d for d in read(lambda: drafts_of(request, allowed.workspace, bank))
+                       if d["branch"] == body.branch), None)
+        if listed is None:
+            raise HTTPException(422, "That draft isn't open in this bank any more. Read the list again.")
+        if listed.get("writing") and listed["writing"] != me(bank):
+            raise HTTPException(409, f"{listed['writing']}'s assistant is writing this draft (on their computer). "
+                                     f"Ask {listed['writing']} first. Nothing was discarded.")
+        if held is not None:
+            # Its item of one: marked abandoned (nothing left for it to do on GitHub: that is done here, now).
+            try:
+                batches.abandon(held[0].id, delete_drafts=False, close_issues=False, host=request.app.state.planners)
+            except ValueError:
+                pass  # already over there: nothing to mark
+        left = read(lambda: bank_requests.discard_draft(bank, body.branch))
+        browser_for(request, allowed.workspace).forget()
+        return {"discarded": True, "left": left}
 
     @router.post("/api/banks/{bank_name}/drafts/assign")
     def assign_draft(bank_name: str, body: DraftAssignBody, request: Request,

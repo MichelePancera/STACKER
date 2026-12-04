@@ -210,7 +210,8 @@ def build_tools(bank_name: str) -> list:
         {"name": "save_batch_plan", "description": "Save the batch plan: first what every question shares, then one "
                                                    "row per question headed Q1, Q2, ... (its aim, and its source "
                                                    "pages when the batch works from documents). The person sees, "
-                                                   "edits and approves it on the batch's page; every Planner reads it.",
+                                                   "edits and approves it with its button, on the batch's page or "
+                                                   "in the chat; every Planner reads it.",
          "input_schema": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}},
         {"name": "read_batch_plan", "description": "The batch plan as it is now (the person may have edited it), with "
                                                    "its version and whether the person approved it.",
@@ -304,7 +305,8 @@ def build_tool_executor(batch_id: str) -> tuple:
             if tool_name == "save_batch_plan":
                 saved = batches.save_batch_plan(batch_id, str(tool_input.get("text") or ""), by="coordinator")
                 return (f"The batch plan is saved (version {saved.plan_version}), in the request too. The person "
-                        "approves it on the batch's page before the batch starts.")
+                        "approves it with its button, on the batch's page or in the chat, before the batch "
+                        "starts; you are told when they do.")
             if tool_name == "read_batch_plan":
                 b = batches.store().load(batch_id)
                 state = "approved by the person" if batches.plan_approved_now(b) else "not approved by the person yet"

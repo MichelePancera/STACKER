@@ -17,6 +17,7 @@ import { useLocation, useNavigate } from "react-router";
 import { api, type EventItem } from "../api";
 import { bankInAddress, forgetBankListing, useBanks } from "../bankData";
 import { useChat } from "../chat/useChat";
+import type { ConversationData } from "../chat/conversation";
 import { stepsBackTo, useCameFrom } from "./backTrail";
 import { hrefFor, lastBank } from "./pages";
 
@@ -100,14 +101,19 @@ function writtenSinceLoad(event: EventItem): boolean {
   return new Date(event.timestamp).getTime() >= loadedAt + serverOffset - 1500;
 }
 
-/* Called once, in the shell: the screen follows the agents' show_page records. */
-export function useFollowAgentNavigation() {
+/*
+ * Called once, in the shell: the screen follows the agents' show_page records, of the tab's chat; and on an
+ * AI page whose conversation isn't the tab's chat (a batch question's Planner beside the Coordinator's dock),
+ * of that conversation too (`other`). Before, only the tab's chat was followed: the Planner said "I've opened
+ * it on your screen" and nothing moved (Michele's batch, 2026-12-03).
+ */
+export function useFollowAgentNavigation(other?: ConversationData | null) {
   const chat = useChat();
   const navigate = useNavigate();
   const location = useLocation();
   const from = useCameFrom();
   const { banks } = useBanks();
-  const sitting = chat.sitting;
+  const sitting = other === undefined ? chat.sitting : other;
   const handled = useRef(new Map<string, number>());
 
   const serverTime = sitting?.state?.server_time;
@@ -134,7 +140,7 @@ export function useFollowAgentNavigation() {
     }
     if (target.page === "forward") { navigate(1); return; }
     // The bank the target names, else the one on screen, else the sitting's, else the last one opened.
-    const bank = bankInAddress(location.pathname) ?? chat.sitting?.state?.conversation.question.bank_name ?? lastBank(banks);
+    const bank = bankInAddress(location.pathname) ?? sitting?.state?.conversation.question.bank_name ?? lastBank(banks);
     const address = addressFor(target, bank, id);
     if (address) navigate(address);
     // Only the newest record decides; the location and the back trail are read, not watched.

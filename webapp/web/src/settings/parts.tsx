@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useId as useReactId, useState, type ReactNode } from "react";
 import {
   ApiError, desktopBridge, finishedJob, settingsApi,
-  type FolderCheck, type GitHubLoginState, type KeyState, type OpenBankView, type SettingsView,
+  type FolderCheck, type GitHubLoginState, type KeyState, type OpenBankView, type ProviderState, type SettingsView,
 } from "../api";
 import { forgetBanks } from "../bankData";
 import { Button, ErrorCard, Icon } from "../components/ui";
@@ -177,17 +177,18 @@ function ExternalLinkButton({ href, children }: { href: string; children: ReactN
 
 // --- One AI key --------------------------------------------------------------------------
 
-export const PROVIDER_SETUP: Record<string, { name: string; main: string; small: string }> = {
-  anthropic: { name: "Anthropic", main: "Claude Sonnet 5.5", small: "Claude Haiku 5.5" },
-  xai: { name: "xAI", main: "Grok 4.6", small: "Grok 4.20 (fast, no reasoning)" },
-};
+/* "an Anthropic key", "a GPT key": the article a provider's short name takes. */
+export function aKey(short: string): string {
+  return `${/^[AEIOU]/i.test(short) ? "an" : "a"} ${short} key`;
+}
 
-export function KeyForm({ provider, onSaved }: { provider: "anthropic" | "xai"; onSaved: () => void }) {
+export function KeyForm({ provider: p, onSaved }: { provider: ProviderState; onSaved: () => void }) {
+  const provider = p.id;
   const id = useId("key");
   const [key, setKey] = useState("");
   const [state, setState] = useState<KeyState | "testing" | null>(null);
   const [detail, setDetail] = useState("");
-  const name = PROVIDER_SETUP[provider].name;
+  const name = p.short;
   const save = () => {
     setState("testing");
     settingsApi.saveKey(provider, key).then((r) => {

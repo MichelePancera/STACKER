@@ -773,6 +773,7 @@ class StandinGitHub:
     # (an instance given `me` and `people` has its own instead).
     ME = "you-standin"
     PEOPLE = ("anna-standin", "you-standin", "luca-standin")
+    ADMIN = True  # the person is one of the bank's admins (deleting an issue needs it); a test can say not
 
     def __init__(self, folder: str, shared_file: str = "", me: str = "", people: tuple = ()):
         # Only banks under the stand-in's own folder: anything else is refused, so it
@@ -913,7 +914,7 @@ class StandinGitHub:
         return [{"login": login} for login in logins if login not in removed]
 
     def _answer_issue(self, args: list, origin: str, fields: list) -> str:
-        """`gh issue <create|list|view|edit|comment|close|reopen>` on the issues kept here."""
+        """`gh issue <create|list|view|edit|comment|close|reopen|delete>` on the issues kept here."""
         what = args[1]
         if what == "create":
             parent = _flag(args, "--parent")
@@ -930,6 +931,13 @@ class StandinGitHub:
             raise RuntimeError(f"Could not resolve to an issue or pull request with the number of {number}.")
         if what == "view":
             return json.dumps(self._issue_fields(origin, issue, fields))
+        if what == "delete":
+            # GitHub lets only the repo's admins delete an issue (Issues' "⋯ › Delete", 2026-12-03).
+            if not self.ADMIN:
+                raise RuntimeError("GraphQL: you-standin does not have the correct permissions to execute "
+                                   "`DeleteIssue` (deleteIssue)")
+            del self.issues[(origin, number)]
+            return ""
         issue["updatedAt"] = self._now()
         if what == "edit":
             for key in ("title", "body"):

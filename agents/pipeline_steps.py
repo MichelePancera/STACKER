@@ -113,6 +113,27 @@ _STEPS = [
          "else, so the assistant fixes one line.",
          "mends", "mends", "agents.fields_tidy", "tidy_fields", {"author": _AUTHOR, "small_steps": _MAXIMA},
          tool="tidy_maxima", when="on a new question"),
+    Step("variant_list", "Read the list of variants",
+         "The variants writer's list is read: rows written by hand (one fixed Maxima value per name), or Python run "
+         "in a sandbox with no network or disk. A slip goes back, free, naming its row or its line.",
+         "sends_back", "reply", "agents.variant_rows", "parse_written", {"small_steps": "variant_writer"},
+         tool="variant_lists"),
+    Step("variant_conditions", "The conditions on every variant",
+         "The writer's conditions are computed on every variant in one go. A variant failing one is left out, and "
+         "the question's comment and the review say which and why; the writer is asked once whether the question "
+         "needs more. No minimum: some questions need one variant, most five to ten.",
+         "mends", "engine", "agents.variant_rows", "read_conditions", {"small_steps": "variant_writer"},
+         tool="variant_lists"),
+    Step("given_variants", "The core draws nothing",
+         "With the variants given as a list, a core that draws (rand) or sets one of their names again goes back, free.",
+         "sends_back", "reply", "agents.variant_rows", "given_problem", {"small_steps": _MAXIMA},
+         tool="variant_lists"),
+    Step("every_row", "Every variant computed",
+         "The question variables are computed on every variant of the list in one go; the ones that break them meet "
+         "their conditions, so they go back to the Maxima author by number, never left out. The finished question's "
+         "test cases then run on every variant.",
+         "sends_back", "engine", "agents.variant_checks", "check_code", {"small_steps": _MAXIMA},
+         tool="variant_lists"),
     Step("tidy_castext", "Tidy the text",
          "Adds an answer box's missing validation or feedback tag, and names a value printed after a sign when it "
          "can be negative (x - -5).",
@@ -282,7 +303,9 @@ ORDER = {
                "assembly", "unknown_functions", "stamp", "answers_tried", "unseen_marks", "seeds_left_out",
                "dropped_test", "engine_check", "syntax_hints", "display", "deploy_seeds", "read_back", "summary",
                "commit"],
-    "small_steps": ["fix_forbidden_names", "tidy_maxima", *SMALL_STEPS_ALWAYS, "unknown_functions", "answers_tried",
+    "small_steps": ["variant_list", "variant_conditions", "fix_forbidden_names", "tidy_maxima", "given_variants",
+                    *SMALL_STEPS_ALWAYS, "unknown_functions",
+                    "answers_tried", "every_row",
                     "tidy_tags", "castext", "input_tags", "signs", "language", "fields", "needs",
                     *SMALL_STEPS_FINAL, "assembly", "stamp", "unseen_marks", "seeds_left_out", "dropped_test",
                     "engine_check", "syntax_hints", "display", "deploy_seeds", "read_back", "summary", "commit"],
@@ -377,10 +400,11 @@ MOMENTS = [
            "Planner is still reviewing.",
            "waits", ("review", "review_reading_answers"), ("writer>planner", "author>planner")),
     Moment("decision", "Your decision",
-           "Add it to your bank, keep it as a draft, discard it, ask for changes in the chat, or edit it by hand. "
+           "Add it to your bank, keep it as a draft, discard it, send what you marked to be fixed, ask for changes in the "
+           "chat, or edit it by hand. "
            "Nothing goes into your bank before you choose.",
            "waits", ("review_clear", "review_fix"), ("planner>concierge",),
-           ("add_to_bank", "keep_as_draft", "ask_for_changes", "edit_by_hand")),
+           ("add_to_bank", "keep_as_draft", "fix_and_build", "ask_for_changes", "edit_by_hand")),
 ]
 
 

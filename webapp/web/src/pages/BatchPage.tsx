@@ -43,7 +43,7 @@ import { APP_NAME } from "../shell/appName";
 const POLL_MS = 2000;
 
 const STAGE_TONE: Record<BatchStage, Tone> = {
-  waiting: "", queued: "", problem: "danger", planning: "accent", plan_ready: "warning", approved: "accent",
+  waiting: "", queued: "", problem: "danger", planning: "accent", your_reply: "warning", plan_ready: "warning", approved: "accent",
   building: "accent", review: "warning", added: "success", kept: "draft", abandoned: "danger", stopped: "danger",
   crashed: "danger", interrupted: "danger",
 };
@@ -549,7 +549,9 @@ function QuestionRow({ bank, number, q, serverTime, ticked, busy, onTick, onHand
             {q.stage === "review" ? `Review Q${q.position}` : `Open Q${q.position}'s conversation`}</Button> : null}
           {q.pr_url ? <a className="small on-github" href={q.pr_url} target="_blank" rel="noreferrer" title="Its draft on GitHub">
             On GitHub ↗<span className="sr-only"> (opens GitHub)</span></a> : null}
-          {q.taken_over ? <Button size="sm" kind="quiet" loading={busy === `back${q.position}`} loadingLabel="…" onClick={onHandBack}>Hand back</Button> : null}
+          {q.taken_over ? <Button size="sm" kind="quiet" loading={busy === `back${q.position}`} loadingLabel="…" onClick={onHandBack}
+            title={`You talked to Q${q.position}'s Planner, so the Coordinator only proposes to it now. Hand it back to let the Coordinator steer it again.`}>
+            Hand back</Button> : null}
           {q.stage === "waiting" ? <Button size="sm" loading={busy === `wait${q.position}`} loadingLabel="Starting…" onClick={onStopWaiting}
             title={`Start its Planner now, without the plan of ${q.follows.map((p) => `Q${p}`).join(", ")}`}>Start now</Button> : null}
           {canCarryOn && !q.add_failed ? <Button size="sm" kind={theirs ? "primary" : "secondary"} loading={carrying}
@@ -578,9 +580,21 @@ function BatchPlan({ bank, batch, busy, onSave, onApprove, onSources }: {
   const [picking, setPicking] = useState(false);
   const [materials, setMaterials] = useState<MaterialItem[] | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
+  // The version the editor was opened on, and its text: what "untouched" means below.
+  const [openedOn, setOpenedOn] = useState({ version: 0, text: "" });
+  // A version saved while the editor is open (the Coordinator writing it as you asked, 2026-12-03): with a
+  // draft you haven't touched, the editor closes and the new version shows, with Approve (the box stayed
+  // empty under a "version 1" badge). A draft you have changed is kept, and the note below says a newer
+  // version came.
+  const liveVersion = plan?.version ?? 0;
+  useEffect(() => {
+    if (editing && liveVersion !== openedOn.version && draft === openedOn.text) setEditing(false);
+  }, [editing, liveVersion, draft, openedOn]);
   if (!plan) return null;  // an older server: no batch plan to show
   const sources = batch.sources ?? [];
-  const open = () => { setDraft(plan.text); setEditing(true); };
+  const open = () => { setDraft(plan.text); setOpenedOn({ version: plan.version, text: plan.text }); setEditing(true); };
+  // Your changed draft, with a newer version saved since you opened it.
+  const newer = editing && plan.version !== openedOn.version;
   const pick = () => {
     setPicked(sources);
     setPicking(true);
@@ -602,16 +616,24 @@ function BatchPlan({ bank, batch, busy, onSave, onApprove, onSources }: {
       {editing ? (
         <div className="stack-s">
           <label className="label" htmlFor="bplan-text">The batch plan</label>
+          {newer ? (
+            <div className="batch-plan__newer stack-s" role="status">
+              <p className="small">{plan.by === "person" ? "You saved" : "The Coordinator saved"} version {plan.version} while
+                you were editing. Saving yours replaces it.</p>
+              <div><Button size="sm" kind="secondary" onClick={open}>Show version {plan.version} instead</Button></div>
+            </div>
+          ) : null}
           <textarea id="bplan-text" className="input" rows={14} value={draft} onChange={(e) => setDraft(e.target.value)} />
           <div className="btn-group">
+            {/* Saved onto the version shown in the note when there is one: you have seen it, so yours replaces it. */}
             <Button kind="primary" disabled={!draft.trim()} reason={!draft.trim() ? "Write the plan first" : undefined}
               loading={busy === "plan-save"} loadingLabel="Saving…" onClick={() => { onSave(draft, plan.version); setEditing(false); }}>
-              Save the batch plan</Button>
+              {newer ? `Save mine over version ${plan.version}` : "Save the batch plan"}</Button>
             <Button kind="quiet" onClick={() => setEditing(false)}>Cancel</Button>
           </div>
         </div>
       ) : plan.version ? (
-        <pre className="plan-text prose small">{plan.text}</pre>
+        <p className="batch-plan__text">{plan.text}</p>
       ) : (
         <p className="muted small">No batch plan yet: ask the Coordinator to write one, or write it yourself.</p>
       )}

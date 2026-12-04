@@ -1839,6 +1839,11 @@ def _remote_heads(root: str) -> str:
     return _run(["git", "for-each-ref", "--format=%(refname) %(objectname)", "refs/remotes/origin"], cwd=root)
 
 
+def remote_heads(bank_root: Optional[str] = None) -> str:
+    """_remote_heads for a bank: what a reader compares with what it last listed (agents/app_service.py)."""
+    return _remote_heads(_resolve_bank_root(bank_root))
+
+
 def remote_branch_commits(bank_root: Optional[str] = None) -> dict:
     """
     {branch name: its latest commit} for every branch of the bank's remote,
@@ -3036,6 +3041,29 @@ _TIDY_UP_ATTEMPTS = 3
 _TIDY_UP_DELAY_SECONDS = 1.0
 
 
+def catch_up_main(bank_root: Optional[str] = None, fetch: bool = True) -> bool:
+    """
+    The clone's checked-out main brought forward to the remote's, fast-forward only (Michele, 2026-12-03:
+    the questions a batch added were merged on GitHub, but the clone stayed 34 commits behind, so the
+    Planner's search, which reads the clone's files (agents/plan_library.py), never saw them). Only when
+    the clone is on main with no change of its own to tracked files; a file of its own that the update
+    would overwrite makes git refuse, and nothing is changed. Never raises: True when it went forward
+    or already was there, False when it was left as it is.
+    """
+    try:
+        root = _resolve_bank_root(bank_root)
+        if _run(["git", "branch", "--show-current"], cwd=root).strip() != "main":
+            return False
+        if _run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=root).strip():
+            return False
+        if fetch:
+            _run(["git", "fetch", "origin", "main"], cwd=root)
+        _run(["git", "merge", "--ff-only", "origin/main"], cwd=root)
+        return True
+    except (RuntimeError, OSError):
+        return False
+
+
 def _tidy_up_after_merge(root: str, branch_name: str, worktree_path: Optional[str], on_origin: bool = True) -> list:
     """
     After a merge: the draft's folder, its branch on origin and its local
@@ -3069,6 +3097,7 @@ def _tidy_up_after_merge(root: str, branch_name: str, worktree_path: Optional[st
         except RuntimeError as e:
             if "not found" not in str(e):
                 left.append(f"its local branch ({_first_line(e)})")
+    catch_up_main(root)  # the merged question in the clone's own files too, for the search
     return left
 
 

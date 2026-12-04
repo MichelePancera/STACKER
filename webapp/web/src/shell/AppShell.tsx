@@ -234,6 +234,11 @@ function finishLaterWords(talkingTo: string): { title: string; text: string } {
   return { title: "End this chat?", text: "It stays in Past conversations." };
 }
 
+/* A chat with nothing held for the person: the Guide's or the Coordinator's (a Planner holds a plan or a draft). */
+function plainChat(state: SittingState): boolean {
+  return state.talking_to === "concierge" || state.talking_to === "orchestrator";
+}
+
 /* Who the pill names, from the sitting's talking_to. */
 const PILL_NAMES: Record<string, string> = { planner: "Planner", concierge: "Guide", orchestrator: "Coordinator" };
 
@@ -249,8 +254,11 @@ function pillWords(state: SittingState): { short: string; full: string } {
   const { phase, round } = state.conversation;
   if (state.state === "stopping") return { short: "Stopping after this step…", full: "Stopping after this step…" };
   if (state.state === "waiting_for_user") {
-    return phase === "review" ? { short: "Review ready", full: "The draft is ready for your review" }
-      : { short: "Waiting for you", full: name ? `The ${name} is waiting for you` : "The assistant is waiting for you" };
+    if (phase === "review") return { short: "Review ready", full: "The draft is ready for your review" };
+    // A chat with the Guide or the Coordinator only waits for your next message: nothing is held for you
+    // (Michele, 2026-12-03: "there is still the finish later while i approved everything", the batch done).
+    if (plainChat(state)) return { short: "Chat open", full: `The ${name ?? "assistant"}'s chat is open: it answers when you write` };
+    return { short: "Waiting for you", full: name ? `The ${name} is waiting for you` : "The assistant is waiting for you" };
   }
   // While working: the server's own status line is the full sentence (agents/run_status.py).
   const full = (state.activity || "").replace(/…$/, "");
@@ -318,7 +326,7 @@ function RunPill() {
       {state.state === "stopping" ? null : waiting ? (
         <button type="button" className="btn btn--quiet btn--sm btn--pill" onClick={() => setAsking(true)}
           title={words.text}>
-          <span>Finish later</span>
+          <span>{plainChat(state) ? "End chat" : "Finish later"}</span>
         </button>
       ) : (
         <button type="button" className="btn btn--stop btn--sm btn--pill" onClick={stop} title="Stop the assistant (Ctrl+.)">

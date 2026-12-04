@@ -14,6 +14,7 @@ import { applyToRememberedList, fallbackTitle, forgetBankListing, plural, questi
 import { verbLabel } from "../components/nextActions";
 import { Button, Dialog, ErrorCard, Icon, MenuButton, useToast, type MenuEntry } from "../components/ui";
 import { hrefFor } from "../shell/pages";
+import { dismissOutcome, startDelete, useBackground, type What } from "./deleting";
 import { OnGitHub } from "./parts";
 import { forgetBankWork } from "./workData";
 
@@ -49,8 +50,8 @@ function useCheck(bank: string, action: BankChangeAction, paths: string[], categ
   return { check: current ? state.check : null, problem: current ? state.problem : null, checking: ready && !current };
 }
 
-/* The change made, in the dialog's own words; a failure stays in the dialog. */
-function useApply(bank: string, action: BankChangeAction, paths: string[], category: string, done: (d: BankChangeDone) => void) {
+/* A move made, with the dialog open until it is; a failure stays in the dialog. (A delete runs in the background: work/deleting.ts.) */
+function useMove(bank: string, paths: string[], category: string, done: (d: BankChangeDone) => void) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<ApiError | null>(null);
@@ -58,12 +59,12 @@ function useApply(bank: string, action: BankChangeAction, paths: string[], categ
   const go = () => {
     setBusy(true);
     setProblem(null);
-    bankAdminApi.apply(bank, action, paths, category).then((d) => {
+    bankAdminApi.apply(bank, "move", paths, category).then((d) => {
       forgetBankWork(bank);
       if (!d.merged) { setWaiting(d); setBusy(false); return; }
-      applyToRememberedList(bank, action, paths, d.moved, category);
+      applyToRememberedList(bank, "move", paths, d.moved, category);
       const what = paths.length === 1 ? "The question was" : `${plural(paths.length, "question")} were`;
-      toast(action === "move" ? `${what} moved to ${category || "the top of the bank"}.` : `${what} deleted from the bank.`, true);
+      toast(`${what} moved to ${category || "the top of the bank"}.`, true);
       done(d);
     }, (e: ApiError) => { setProblem(e); setBusy(false); });
   };
@@ -91,7 +92,7 @@ function Refusals({ check, problem, checking }: { check: BankChangeCheck | null;
 }
 
 /* It was made, but GitHub didn't merge it: where it waits. */
-function Waiting({ done, onClose }: { done: BankChangeDone; onClose: () => void }) {
+export function Waiting({ done, onClose }: { done: BankChangeDone; onClose: () => void }) {
   return (
     <Dialog title="The change waits In progress" onClose={onClose} foot={<Button kind="primary" onClick={onClose}>OK</Button>}>
       <div className="stack">
@@ -99,6 +100,22 @@ function Waiting({ done, onClose }: { done: BankChangeDone; onClose: () => void 
         {done.url ? <p><a href={done.url} target="_blank" rel="noreferrer">See it on GitHub <Icon name="external" /></a></p> : null}
       </div>
     </Dialog>
+  );
+}
+
+/*
+ * The notes of background jobs (work/deleting.ts) on rows of kind `what` that didn't go through:
+ * nothing was changed, and why; or, for a question delete, where it waits. Each stays until OK.
+ */
+export function BackgroundNotes({ bank, what }: { bank: string; what: What }) {
+  const { outcomes } = useBackground(bank, what);
+  return (
+    <>
+      {outcomes.map((o) => o.waiting
+        ? <Waiting key={o.id} done={o.waiting} onClose={() => dismissOutcome(bank, o.id)} />
+        : <ErrorCard key={o.id} title={o.title} safe={o.detail}
+            actions={<Button onClick={() => dismissOutcome(bank, o.id)}>OK</Button>} />)}
+    </>
   );
 }
 
@@ -110,7 +127,7 @@ export function MoveDialog({ bank, paths, titles, categories, current, onClose, 
   const category = choice === NEW ? typed.trim() : choice;
   const ready = choice !== NEW || !!typed.trim();
   const { check, problem, checking } = useCheck(bank, "move", paths, category, ready);
-  const apply = useApply(bank, "move", paths, category, onDone);
+  const apply = useMove(bank, paths, category, onDone);
   if (apply.waiting) return <Waiting done={apply.waiting} onClose={() => onDone(apply.waiting!)} />;
   const can = ready && !!check && !check.refusals.length;
   return (
@@ -156,23 +173,28 @@ function GitHubNote() {
   );
 }
 
-export function DeleteDialog({ bank, paths, titles, onClose, onDone }: ChangeProps) {
+/*
+ * "Delete it" doesn't keep the dialog open while GitHub works (Michele, 2026-12-03): it starts the
+ * delete in the background (work/deleting.ts) and closes; the bank's list shows the questions greyed,
+ * with "Deleting…", and says there if it failed or waits. `onStarted`: the dialog has closed on a delete.
+ */
+export function DeleteDialog({ bank, paths, titles, onClose, onStarted }:
+  Omit<ChangeProps, "onDone"> & { onStarted: () => void }) {
   const { check, problem, checking } = useCheck(bank, "delete", paths, "", true);
-  const apply = useApply(bank, "delete", paths, "", onDone);
-  if (apply.waiting) return <Waiting done={apply.waiting} onClose={() => onDone(apply.waiting!)} />;
+  const toast = useToast();
   const can = !!check && !check.refusals.length;
   const one = paths.length === 1;
+  const go = () => { startDelete(bank, paths, paths.map((p) => titles?.[p] || fallbackTitle(p)), toast); onStarted(); };
   return (
     <Dialog alert title={one ? "Delete the question?" : `Delete ${plural(paths.length, "question")}?`}
-      onClose={onClose} blocking={apply.busy} foot={
+      onClose={onClose} foot={
         <>
-          <Button kind="quiet" onClick={onClose} disabled={apply.busy}>Cancel</Button>
-          <Button kind="danger" icon="trash" onClick={apply.go} loading={apply.busy} loadingLabel="Deleting on GitHub…" disabled={!can}>
+          <Button kind="quiet" onClick={onClose}>Cancel</Button>
+          <Button kind="danger" icon="trash" onClick={go} disabled={!can}>
             {one ? "Delete it" : "Delete them"}</Button>
         </>
       }>
       <div className="stack">
-        {apply.problem ? <ErrorCard title="Nothing was deleted." safe={apply.problem.detail} /> : null}
         <Questions paths={paths} titles={titles} />
         <p>{one ? "It is taken out of the bank" : "They are taken out of the bank"} for everyone working on it, and from
           downloads for Moodle.</p>
@@ -226,7 +248,9 @@ export function QuestionMenu({ bank, path, planTo, shown, draftUrl }: {
         )} />
       {dialog === "move" && item ? <MoveDialog bank={bank} paths={[path]} titles={titles} current={item.category}
         categories={[...new Set(listing!.questions.map((q) => q.category))].sort()} onClose={() => setDialog(null)} onDone={done} /> : null}
-      {dialog === "delete" && item ? <DeleteDialog bank={bank} paths={[path]} titles={titles} onClose={() => setDialog(null)} onDone={done} /> : null}
+      {/* Deleting goes back to the bank at once: the question shows there, greyed, until it is gone. */}
+      {dialog === "delete" && item ? <DeleteDialog bank={bank} paths={[path]} titles={titles} onClose={() => setDialog(null)}
+        onStarted={() => { setDialog(null); navigate(hrefFor("questions", { bank })); }} /> : null}
       {dialog === "details" ? (
         <Dialog title="Details" onClose={() => setDialog(null)} foot={<Button kind="primary" onClick={() => setDialog(null)}>Close</Button>}>
           <dl className="details-list">

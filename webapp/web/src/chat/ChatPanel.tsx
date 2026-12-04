@@ -35,6 +35,7 @@ import { useSharingAfterAdd } from "../work/sharing";
 import { OnGitHub } from "../work/parts";
 import { readDrafts } from "../work/workData";
 import { CarryOnButton, useAiReady } from "./aiParts";
+import { BatchPlanApproval } from "./BatchPlanApproval";
 import { AttachButton, AttachmentList, MaterialPicker, pasteAndDrop, useAttachments, type Attachments } from "./attachments";
 import { isLive, type ConversationData } from "./conversation";
 import { useOwnWindow } from "../shell/Keep";
@@ -89,7 +90,7 @@ export interface DockParts {
   problem?: string | null;
 }
 
-export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "composer", wide, inset, onEditByHand, buildOnPage, planOnPage }: {
+export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "composer", wide, inset, onEditByHand, buildOnPage, planOnPage, reviewOnPage }: {
   sitting: ConversationData | null;
   rows: Row[];
   who: Who;
@@ -110,6 +111,8 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
    * page's own plan card has (polish A4, 2026-10-30: the AI page showed it twice).
    */
   planOnPage?: string;
+  /* The page beside it shows the review's cards and buttons itself (ReviewOnPage): the chat doesn't pin them too. */
+  reviewOnPage?: boolean;
 }) {
   const live = sitting?.live ?? null;
   const state = sitting?.state ?? null;
@@ -121,6 +124,19 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
   const composerRef = useRef<HTMLTextAreaElement>(null);
   // Kept here, with the text, so a redraw of the foot (the sitting's state changing) keeps them.
   const attachments = useAttachments();
+  // Ask for changes pressed on the page's review (ReviewOnPage): the words go into this chat's box.
+  const sittingId = sitting?.id ?? "";
+  useEffect(() => {
+    if (!reviewOnPage) return;
+    const take = (e: Event) => {
+      const { sitting: to, text } = (e as CustomEvent<{ sitting: string; text: string }>).detail;
+      if (to !== sittingId) return;
+      if (text) setComposerText(text);
+      window.setTimeout(() => composerRef.current?.focus(), 30);
+    };
+    window.addEventListener(ASK_FOR_CHANGES_EVENT, take);
+    return () => window.removeEventListener(ASK_FOR_CHANGES_EVENT, take);
+  }, [reviewOnPage, sittingId]);
 
   // Follow the newest line, unless the person has scrolled up to read.
   const body = useRef<HTMLDivElement>(null);
@@ -205,12 +221,17 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
           </div>
         )}
       </div>
-      {review && state && sitting && !dock?.overlay ? (
+      {review && state && sitting && !dock?.overlay && !reviewOnPage ? (
         <div className="assistant__pinned" role="region" aria-label="The review: what needs you">
           <ReviewDecisions conversation={sitting} state={state}
             onAskForChanges={(text) => { if (text) setComposerText(text); window.setTimeout(() => composerRef.current?.focus(), 30); }}
             onEditByHand={onEditByHand} />
         </div>
+      ) : null}
+      {/* The Coordinator's batch plan, while it waits for the person: approved here as on the batch page. */}
+      {state?.talking_to === "orchestrator" && state.conversation.batch?.bank_name && !dock?.overlay ? (
+        <BatchPlanApproval bank={state.conversation.batch.bank_name} number={Number(state.conversation.batch.number)}
+          seen={`${rows.length}:${state.state}`} />
       ) : null}
       {dock?.overlay ? null : (
         <div className="assistant__foot">
@@ -223,12 +244,13 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
 }
 
 /* The AI author's panel for one sitting on its own (a sitting outside the tab's chat: an older address). */
-export function ChatPanel({ conversation, wide, inset, onEditByHand, buildOnPage }: {
+export function ChatPanel({ conversation, wide, inset, onEditByHand, buildOnPage, reviewOnPage }: {
   conversation: ConversationData;
   wide?: boolean;
   inset?: boolean;
   onEditByHand?: () => void;
   buildOnPage?: boolean;
+  reviewOnPage?: boolean;
 }) {
   const { events, state } = conversation;
   const bank = useParams().bank ?? "";
@@ -237,7 +259,28 @@ export function ChatPanel({ conversation, wide, inset, onEditByHand, buildOnPage
   const reply = (text: string, images: ImageText[], materials: string[]) => conversation.send({ type: "reply", text, images, materials });
   // Always beside this sitting's own AI page, whose plan card has Edit the plan.
   return <Panel sitting={conversation} rows={rows} who="planner" reply={reply} bank={bank} inputId="composer-sitting"
-    wide={wide} inset={inset} onEditByHand={onEditByHand} buildOnPage={buildOnPage} planOnPage="" />;
+    wide={wide} inset={inset} onEditByHand={onEditByHand} buildOnPage={buildOnPage} planOnPage="" reviewOnPage={reviewOnPage} />;
+}
+
+/* Ask for changes pressed on the page's review: the chat of that sitting puts the words in its box. */
+const ASK_FOR_CHANGES_EVENT = "stacker:ask-for-changes";
+
+/*
+ * The review's cards and buttons on the AI page itself, outside the chat (Michele, 2026-12-03: the students'
+ * findings, to say whether each is a real problem, were hard to read in the narrow chat). The same
+ * ReviewDecisions as the chat pinned; the chat beside it leaves them out (reviewOnPage). Ask for changes
+ * puts its words in that chat's box, where the person finishes and sends them.
+ */
+export function ReviewOnPage({ conversation, onEditByHand }: { conversation: ConversationData; onEditByHand?: () => void }) {
+  const state = conversation.state;
+  if (!state || state.conversation.phase !== "review" || !state.conversation.review) return null;
+  const ask = (text?: string) => window.dispatchEvent(new CustomEvent(ASK_FOR_CHANGES_EVENT,
+    { detail: { sitting: conversation.id, text: text ?? "" } }));
+  return (
+    <section className="card review-on-page" aria-label="The review: what needs you">
+      <ReviewDecisions conversation={conversation} state={state} onAskForChanges={ask} onEditByHand={onEditByHand} />
+    </section>
+  );
 }
 
 /* What the sitting is doing, in a few words, beside the agent's name. */
@@ -738,9 +781,9 @@ function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand }:
   const unjudged = findings.filter((f) => !f.verdict).length;
   const defects = findings.filter((f) => f.verdict === "defect").length;
   const addReason = !review.build_passed ? "It didn't pass STACK's tests: ask for changes, or keep it as a draft"
-    : bugs ? "A marking mistake can't go into the bank. Ask for changes, or say it's right after all"
+    : bugs ? "A marking mistake can't go into the bank. Send it to be fixed, or say it's right after all"
       : left ? `Confirm ${left} answer${left === 1 ? "" : "s"} first`
-        : defects ? "A student found a real problem. Ask for changes, or say it isn't one"
+        : defects ? "A student found a real problem. Send it to be fixed, or say it isn't one"
           : unjudged ? `Wait for the Planner's verdict on ${unjudged} finding${unjudged === 1 ? "" : "s"}, or give yours`
             : !waiting ? "Wait until the Planner has answered" : undefined;
   const [folded, setFolded] = useReviewFolded(review.id);
@@ -756,7 +799,23 @@ function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand }:
     setProblem(null);
     const refused = await conversation.send({ type: "mark", review: review.id, testcase: o.testcase, prt: o.prt_name, verdict });
     if (refused) setProblem(refused);
-    else if (verdict === "bug") onAskForChanges(fixText(o));
+  };
+  // What the person marked to fix, as words to the Planner: the marks they said No to and the findings
+  // standing as real problems (theirs, or the Planner's not overruled).
+  const toFix = [...obs.filter((o) => o.verdict === "bug").map(fixText),
+    ...findings.filter((f) => f.verdict === "defect").map(findingText)];
+  const fixMessage = toFix.length ? changesText(toFix) : "";
+  // Fix these and build again (Michele, 2026-12-04: "when I've finished marking the problems I shouldn't
+  // have to write in the chat to go on; buttons should be enough"). It sends the message above as the
+  // person's reply, at once: the Planner still writes the AI author's fix (a REJECT's feedback is its
+  // words, agents/interface_decision.py), so this is a reply, not a button decision. Ask for changes
+  // stays, for the person's own words, and starts from the same message.
+  const sendFixes = async () => {
+    setBusy("fix");
+    setProblem(null);
+    const refused = await conversation.send({ type: "reply", text: fixMessage, images: [], materials: [] });
+    setBusy(null);
+    if (refused) setProblem(refused);
   };
   const decide = async (decision: "keep" | "discard") => {
     setBusy(decision);
@@ -801,8 +860,13 @@ function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand }:
             <AddToBank target={{ kind: "review", sitting: conversation.id, review: review.id, send: conversation.command, bank: bank ?? undefined }}
               disabled={addReason} closes={closes} announce={false} share={bank && path ? { bank, paths: [path] } : undefined} />
           ) : null}
-          <Button kind={review.build_passed ? undefined : "primary"} onClick={() => onAskForChanges()} disabled={!waiting}>
-            {verbLabel("ask_for_changes")}</Button>
+          {toFix.length ? (
+            <Button kind="primary" onClick={sendFixes} disabled={!waiting} loading={busy === "fix"} loadingLabel="Sending…"
+              title="The Planner sends what you marked to the AI author, and a new build starts">
+              {verbLabel("fix_and_build")}</Button>
+          ) : null}
+          <Button kind={review.build_passed || toFix.length ? undefined : "primary"} onClick={() => onAskForChanges(fixMessage || undefined)}
+            disabled={!waiting}>{verbLabel("ask_for_changes")}</Button>
         </div>
         <p className="small row-s">
           <Button kind="quiet" size="sm" disabled={!waiting} loading={busy === "keep"} loadingLabel="Keeping…" onClick={() => decide("keep")}>{verbLabel("keep_as_draft")}</Button>
@@ -908,15 +972,27 @@ function asPhrase(description: string): string {
   return /^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
 }
 
+/* A student's finding the person (or the Planner) holds a real problem, in a line of the message to fix. */
+function findingText(f: Finding): string {
+  return `${f.number} (${f.student_title}): ${f.why_wrong.trim()}`;
+}
+
+/* The message Fix these and build again sends, and Ask for changes starts from: what was marked, then the ask. */
+function changesText(problems: string[]): string {
+  return ["Please fix what I marked, and build it again:", ...problems.map((p) => `- ${p}`),
+    "If you proposed a fix above, send it to the AI author."].join("\n");
+}
+
 /*
- * What a "No, fix it" puts in the reply box: the person's own message, which they can change before
- * sending. In the teacher's words: the test's description when it has one, else the answer as typed;
- * no test number or tree name (the walk round of 2026-10-30).
+ * One mark the person said No to, as a line of the message to fix (it used to go into the reply box on
+ * No; since 2026-12-04 Fix these and build again sends it, with the rest). In the teacher's words: the
+ * test's description when it has one, else the answer as typed; no test number or tree name (the walk
+ * round of 2026-10-30).
  */
 function fixText(o: Observation): string {
   const who = o.description ? `A student who gives ${asPhrase(o.description)}`
     : `A student who answers ${o.entered ? answerValues(o.entered) : "nothing"}`;
-  return `${who} should get ${marksWords(o.expected_score)}, but STACK gives ${marksWords(o.observed_score)}. Please fix the marking.`;
+  return `${who} should get ${marksWords(o.expected_score)}, but STACK gives ${marksWords(o.observed_score)}.`;
 }
 
 /*
@@ -1161,7 +1237,14 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
       {phase === "planning" && !choosing && !(buildOnPage && state!.conversation.ready_to_build) ? (
         // Building starts only from this button (or the orchestrator's press of it): it stands out
         // once the Planner says the plan is agreed and ready (2026-10-23).
-        state!.conversation.ready_to_build ? (
+        // The plan is a found question's, unchanged: Build it writes nothing, it uses that question (2026-12-03).
+        state!.conversation.as_is_from ? (
+          <div className="spread build-it build-it--ready" role="status">
+            <span className="small row-s"><Icon name="check" /><span><b>“{state!.conversation.as_is_from}”, as it is.</b> Nothing new is
+              written: STACK's checks and the students try it, then you review it.</span></span>
+            <Button kind="primary" size="sm" loading={busy} loadingLabel="Starting…" onClick={() => command({ type: "build" })}>Use it as it is</Button>
+          </div>
+        ) : state!.conversation.ready_to_build ? (
           <div className="spread build-it build-it--ready" role="status">
             <span className="small row-s"><Icon name="check" /><span><b>The plan is ready.</b> Build it when you are.</span></span>
             <Button kind="primary" size="sm" loading={busy} loadingLabel="Starting…" onClick={() => command({ type: "build" })}>Build it</Button>

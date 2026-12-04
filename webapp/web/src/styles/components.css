@@ -349,6 +349,8 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 /* ---------- Question page layout ---------- */
 .qpage { display: grid; grid-template-columns: minmax(0, 1fr) var(--panel-w); gap: var(--s4); align-items: start; }
 .qpage--conv { grid-template-columns: minmax(0, 1fr) var(--chat-w, minmax(360px, 460px)); }
+/* A conversation outside the tab's chat, in its own column: the width its own handle sets (--side-chat-w). */
+.qpage--side { grid-template-columns: minmax(0, 1fr) var(--side-chat-w, var(--panel-w)); }
 .qpage--single { grid-template-columns: minmax(0, 1fr); }
 .qmain { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
 .qhead-bar { display: flex; flex-direction: column; gap: var(--s2); }
@@ -446,6 +448,10 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 .assistant__log { display: flex; flex-direction: column; gap: var(--s3); }
 /* The pinned card (the review, a plan) gives way before the message box does: it shrinks and scrolls, so the
    foot stays inside the panel at 900 px (S2's note, 2026-10-30: Send was pushed below the panel's edge). */
+/* The batch plan waiting for approval, above the Coordinator's message box (chat/BatchPlanApproval.tsx). */
+.batch-plan-approval { padding: var(--s2) var(--s3); border-top: 1px solid var(--border); background: var(--warning-soft); flex: 0 0 auto; }
+.batch-plan-approval > details > summary { cursor: pointer; }
+.batch-plan-approval .batch-plan__text { max-height: 30vh; overflow-y: auto; margin-top: 4px; }
 .assistant__pinned { padding: var(--s2) var(--s3); max-height: 58%; overflow-y: auto; flex: 0 1 auto; min-height: 96px; border-top: 1px solid var(--border); }
 .assistant__body { min-height: 96px; }
 /* The scroll boxes hold what is positioned inside them (the build steps' screen-reader words, .sr-only):
@@ -616,6 +622,10 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 .link-btn { border: 0; background: none; padding: 0; cursor: pointer; color: var(--muted); font: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .link-btn:hover { color: var(--ink); }
 .link-btn[aria-pressed="true"] { color: var(--ink); font-weight: 700; text-decoration: none; }
+/* A row being taken away in the background (work/deleting.ts: a draft discarded, an issue closed or deleted). */
+.dtable tr.is-going td { color: var(--muted); background: var(--sunken); }
+.dtable tr.is-going td:not(:last-child) { opacity: .6; }
+.dtable tr.is-going a { pointer-events: none; }
 .dtable tr.subrow td:first-child { padding-left: calc(10px + var(--s3)); border-left: 3px solid var(--border); }
 
 /* In progress (pages/DraftsPage.tsx): what each row's symbols mean, said once above the table. */

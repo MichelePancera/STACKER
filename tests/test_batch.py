@@ -142,6 +142,23 @@ class FakeHost(batches.PlannerHost):
         view["records"].append(_record("plan_saved", plan="GOAL: draft", locked=False))
         view["state"], view["prompt_kind"] = "waiting_for_user", "chat"
 
+    def first_message_waits(self, sitting):
+        """The real host: a Planner starts at a chat prompt with the batch's first message, before it has said anything."""
+        view = self.views[sitting]
+        view["records"].append(_record("orchestrator_message", agent="orchestrator", message="Request #11: ..."))
+        view["state"], view["prompt_kind"] = "waiting_for_user", "chat"
+
+    def asked(self, sitting):
+        """It answered with a question for the person and saved no plan."""
+        view = self.views[sitting]
+        view["records"].append(_record("message", agent="planner", message="Does that match what you want?"))
+        view["state"], view["prompt_kind"] = "waiting_for_user", "chat"
+
+    def person_replied(self, sitting):
+        view = self.views[sitting]
+        view["records"].append(_record("message", agent="user", message="Yes, go on."))
+        view["state"], view["prompt_kind"] = "working", None
+
     def plan_locked(self, sitting, plan="GOAL: locked plan"):
         view = self.views[sitting]
         view["records"].append(_record("plan_saved", plan=plan, locked=True))
@@ -187,8 +204,9 @@ class FakeHost(batches.PlannerHost):
         view["state"] = "working"
         return True
 
-    def tell_orchestrator(self, batch_id, text):
-        if batches.talk_session(batch_id) is None:
+    def tell_orchestrator(self, batch_id, text, event="batch_cross_check", line=""):
+        # busy: the orchestrator's chat is open but not waiting for the person (it is taking a turn).
+        if batches.talk_session(batch_id) is None or getattr(self, "busy", False):
             return False
         self.told.append(text)
         return True
@@ -338,6 +356,28 @@ def test_at_most_the_limit_run_at_once_and_a_follower_waits_for_the_locked_plan(
     batches.tick(batch_id, host)
     assert _stages(batch_id, host)[1:3] == ["kept", "planning"]
     assert "whose plan is locked:\nGOAL: the 2x2 plan" in host.started[2].first
+
+
+def test_a_planner_that_asks_before_any_plan_waits_for_the_persons_reply_not_planning(world, host):
+    # The batch of 2026-12-03 (crash-test-bank #9): Q3's Planner answered "Does that match what you want?"
+    # without saving a plan, and its row said "Planning" for good, as if it worked; the plan never came.
+    batch_id = _running_batch(world, host)
+    host.first_message_waits("s1")
+    assert _stages(batch_id, host)[0] == "planning", "just started, its Planner hasn't spoken yet"
+    host.asked("s1")
+    host.plan_drafted("s2")
+    view = batches.view(batch_id, host)
+    assert _stages(batch_id, host) == ["your_reply", "plan_ready"]
+    assert view["questions"][0]["stage_words"] == "Waiting for your reply" and not view["questions"][0]["can_approve"]
+    assert any(n.startswith("Question 1: its Planner asks you something") for n in view["needs"]), view["needs"]
+    assert view["running"] == 2
+    batch = batches.store().load(batch_id)
+    views = {q.sitting: host.planner(q.sitting) for q in batch.questions}
+    assert batches.plans_signature(batch, views) == "", "the Coordinator's check waits for its plan too"
+    host.person_replied("s1")
+    assert _stages(batch_id, host)[0] == "planning", "the person answered: its Planner works again"
+    host.plan_drafted("s1")
+    assert _stages(batch_id, host)[0] == "plan_ready"
 
 
 def test_every_plan_waits_for_the_person_and_the_first_approved_builds_alone(world, host):

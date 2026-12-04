@@ -72,6 +72,7 @@ from agents.question_bank import (
     commit_review_mark,
     EditingSession,
     fetch_bank,
+    remote_heads,
     list_question_files,
     list_question_versions,
     merge_pr,
@@ -552,6 +553,9 @@ class BankBrowser:
     def __init__(self, show_wait: Callable = _no_wait_note):
         self._show_wait = show_wait
         self._fetched: dict = {}  # bank name -> when it was last downloaded (time.monotonic())
+        # bank name -> the remote's branches and commits as this copy saw them at its last download: what
+        # its lists were read from (see _ensure_fetched).
+        self._heads: dict = {}
         self._download = threading.Lock()  # one download at a time: two git fetches in one clone clash
         # One listing of the open drafts at a time (open_session_branches): a second page asking
         # meanwhile waits for it and reads it kept, instead of running the same git calls beside it.
@@ -590,6 +594,19 @@ class BankBrowser:
                     raise
                 changed = False  # offline for now: the copy there is still answers
             self._fetched[bank_name] = time.monotonic()
+            # Compared with what the lists were read from, not only with the moment before this download:
+            # another download in the same clone (an Add to bank's merge fetches, so does a batch) brings
+            # the change in first, this one then sees nothing new, and the bank's list stayed without the
+            # questions just added until the app restarted (Michele's batch, 2026-12-03: an empty bank,
+            # and Download all for Moodle refused a question it had just added).
+            try:
+                heads = remote_heads(bank_root=bank.path)
+            except (RuntimeError, OSError):
+                heads = None  # not readable: the download's own answer stands
+            if heads is not None:
+                seen = self._heads.get(bank_name)
+                changed = changed or (seen is not None and heads != seen)
+                self._heads[bank_name] = heads
             if changed and last is not None:
                 for listing in (self._questions, self._identities, self._details, self._histories, self._open_sessions,
                                 self._reviews):
@@ -792,7 +809,7 @@ class BankBrowser:
 
     def forget(self) -> None:
         """Forget everything listed so far: the next read downloads each bank again (the refresh button)."""
-        for listing in (self._fetched, self._questions, self._identities, self._details, self._histories,
+        for listing in (self._fetched, self._heads, self._questions, self._identities, self._details, self._histories,
                         self._open_sessions, self._reviews):
             listing.clear()
 

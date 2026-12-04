@@ -118,6 +118,9 @@ function statusLine(e: EventItem): { text: string; tone?: "ok" | "bad" } | null 
     case "batch_talk": return null;
     // The code gives the orchestrator every question's final review to check (its report follows).
     case "batch_cross_check": return { text: e.text ?? "" };
+    case "plan_origin": return null; // the Build it button says it (as_is_from)
+    // The approval of the batch plan, told to the Coordinator by the code (agents/batch.py, 2026-12-03).
+    case "batch_plan_approved": return { text: e.text ?? "", tone: "ok" };
     // The one road (issue #46): the Planner's sitting opens with the Guide's hand-over; the Guide's own record ends its part.
     case "handed_over": return { text: e.text ?? "" };
     case "handed_to_planner": return null;

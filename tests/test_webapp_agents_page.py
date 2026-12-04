@@ -23,7 +23,7 @@ def _planner(client):
 def test_the_page_lists_every_assistant_part_by_part(tmp_path, bank):
     agents = _client(tmp_path, bank).get("/api/agents").json()["agents"]
     assert [a["agent"] for a in agents] == ["concierge", "orchestrator", "planner", "retriever", "author", "breaker", "student",
-                                           "variants", "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader",
+                                           "variant_mode", "variant_writer", "variants", "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader",
                                            "plan_router", "plan_listener", "plan_drafter", "plan_voice", "plan_reader",
                                            "ben_planner", "ben_author", "ben_reviewer", "ben_enricher", "description_keeper",
                                            "analysis_reviewer", "gaps_reader", "bank_organizer", "group_reviewer"]

@@ -29,6 +29,11 @@ page: requests
   - **Open the issue**: the issue is yours and already has a draft.
   - **Run as a batch**: the issue has two or more open sub-issues. It only reads the issue from GitHub and opens [the batch's page](batch.md); nothing is created until you start it there.
   - **Start working on this**: opens the dialog that makes a draft for the issue, by hand or with the AI. See [the issue's page](request.md#start-working-on-this).
+- **⋯** (More for the issue), at the end of each row, without opening the issue:
+  - **Close: done** or **Close: not planned**: closes it at once (it can be reopened from its page). The row stays, greyed, with "Closing…", until GitHub has closed it, then moves to **Closed**.
+  - **Delete…**: deletes the issue on GitHub for everyone, with its comments; it can't be brought back. It asks you once, then the row stays, greyed, with "Deleting…", until it is gone. GitHub lets only the bank's admins delete an issue; for anyone else the page says so and suggests **Close: not planned**. It is refused while work hangs on the issue: a batch running for it, drafts made for it (discard them in [In progress](drafts.md) first), or sub-issues still open.
+
+If a close or a delete fails, the row comes back to normal and the page says why.
 
 !!! note "You decide"
     You write what an issue asks for and who it is for. Assigning someone is a visible flag on GitHub, not a lock: anyone can still open and finish the work.

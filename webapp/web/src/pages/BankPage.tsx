@@ -38,7 +38,8 @@ import { Button, EmptyState, ErrorCard, Icon, SkeletonRows, Tags } from "../comp
 import { BankDownloadMenu } from "../moodle/BankDownloadMenu";
 import { MoodleDownload } from "../moodle/MoodleDownload";
 import { BankHead } from "../work/parts";
-import { DeleteDialog, MoveDialog } from "../work/bankDialogs";
+import { BackgroundNotes, DeleteDialog, MoveDialog } from "../work/bankDialogs";
+import { useBackground } from "../work/deleting";
 import { WaitingForYou } from "../work/WaitingForYou";
 import { putFirst } from "../preview/readyQueue";
 import { useChat, useScreen } from "../chat/useChat";
@@ -75,6 +76,8 @@ function useAiCanStart(): boolean {
 export function BankPage() {
   const bank = useParams().bank ?? "";
   const { listing, error, loading, refreshing, refreshFailed, reread, retry } = useBankQuestions(bank);
+  // Questions being deleted in the background (work/deleting.ts): greyed in the list, never ticked.
+  const background = useBackground(bank, "question");
   const [params, setParams] = useSearchParams();
   const search = params.get("q") ?? "";
   const cat = params.get("cat") ?? "";
@@ -110,16 +113,19 @@ export function BankPage() {
   const cats = useMemo(() => [...new Set(all.map(categoryOf))].sort(), [all]);
   const catShown = cats.includes(cat) ? cat : "";
   // Only what is still in the list counts as ticked (a reread may have moved some away).
-  const ticked = all.filter((q) => picked.has(q.path)).map((q) => q.path);
+  const deleting = new Set(all.filter((q) => background.busyWord(q.path)).map((q) => q.path));
+  const ticked = all.filter((q) => picked.has(q.path) && !deleting.has(q.path)).map((q) => q.path);
   const titles = Object.fromEntries(all.map((q) => [q.path, q.title || fallbackTitle(q.path)]));
   // The one category every ticked question is in, if they share one: not offered as where to move them.
   const tickedFrom = new Set(all.filter((q) => picked.has(q.path)).map((q) => q.category));
   const pick = (paths: string[], on: boolean) => {
     const next = new Set(picked);
-    paths.forEach((p) => (on ? next.add(p) : next.delete(p)));
+    pickable(paths).forEach((p) => (on ? next.add(p) : next.delete(p)));
     setPicked(next);
   };
   const changed = () => { setDialog(null); setPicked(new Set()); reread(); };
+  const pickable = (paths: string[]) => paths.filter((p) => !deleting.has(p));
+  const deleteStarted = () => { setDialog(null); setPicked(new Set()); };
   const needle = search.trim().toLowerCase();
   const shown = all.filter((q) =>
     (!catShown || categoryOf(q) === catShown) &&
@@ -185,7 +191,7 @@ export function BankPage() {
     // A search or a chosen category shows its questions open: nothing found is ever hidden.
     const allOpen = !!needle || !!catShown;
     body = <QuestionList bank={bank} questions={shown} isOpen={(c) => allOpen || isOpenByHand(c)} canFold={!allOpen}
-      picked={picked} onPick={pick}
+      picked={picked} onPick={pick} deleting={deleting}
       onFold={(c) => {
         const opening = !isOpenByHand(c);
         if (opening) putFirst(bank, c);
@@ -229,7 +235,9 @@ export function BankPage() {
         ) : null}
         {dialog === "move" ? <MoveDialog bank={bank} paths={ticked} titles={titles} categories={[...new Set(all.map((q) => q.category))].sort()}
           current={tickedFrom.size === 1 ? [...tickedFrom][0] : undefined} onClose={() => setDialog(null)} onDone={changed} /> : null}
-        {dialog === "delete" ? <DeleteDialog bank={bank} paths={ticked} titles={titles} onClose={() => setDialog(null)} onDone={changed} /> : null}
+        {dialog === "delete" ? <DeleteDialog bank={bank} paths={ticked} titles={titles} onClose={() => setDialog(null)} onStarted={deleteStarted} /> : null}
+        {/* How a background delete ended, when it didn't go through: said here, where it happened. */}
+        <BackgroundNotes bank={bank} what="question" />
         {/* A search says how many it found (WCAG 4.1.3). */}
         <p className="live-status" role="status">{listing && needle ? (shown.length ? `${plural(shown.length, "question")} found.` : `No question matches ${search.trim()}.`) : ""}</p>
         {body}
@@ -245,9 +253,9 @@ function CategoryTick({ all, some, onChange, label }: { all: boolean; some: bool
   return <input ref={box} type="checkbox" className="qtick" checked={all} onChange={onChange} aria-label={label} />;
 }
 
-function QuestionList({ bank, questions, isOpen, canFold, onFold, picked, onPick }:
+function QuestionList({ bank, questions, isOpen, canFold, onFold, picked, onPick, deleting }:
   { bank: string; questions: QuestionItem[]; isOpen: (cat: string) => boolean; canFold: boolean; onFold: (cat: string) => void;
-    picked: Set<string>; onPick: (paths: string[], on: boolean) => void }) {
+    picked: Set<string>; onPick: (paths: string[], on: boolean) => void; deleting: Set<string> }) {
   const showDates = questions.some((q) => q.changed);
   // The list's columns: only those this bank has something to show in.
   const lg = ["minmax(0, 1fr)", "160px", "150px", ...(showDates ? ["110px"] : [])].join(" ");
@@ -268,9 +276,11 @@ function QuestionList({ bank, questions, isOpen, canFold, onFold, picked, onPick
       {cats.map((cat) => {
         const rows = questions.filter((q) => categoryOf(q) === cat);
         const isFolded = !isOpen(cat);
-        const allTicked = rows.every((q) => picked.has(q.path));
+        // A question being deleted can't be ticked, so the category's tick counts only the others.
+        const tickable = rows.filter((q) => !deleting.has(q.path));
+        const allTicked = tickable.length > 0 && tickable.every((q) => picked.has(q.path));
         // Some but not all ticked: the box shows a dash (the walk round of 2026-10-30), as Moodle's bank does.
-        const someTicked = !allTicked && rows.some((q) => picked.has(q.path));
+        const someTicked = !allTicked && tickable.some((q) => picked.has(q.path));
         // A closed category shows what is in it: its first two titles.
         const peek = rows.slice(0, 2).map((q) => q.title || fallbackTitle(q.path)).join(", ") + (rows.length > 2 ? ", …" : "");
         return (
@@ -282,23 +292,31 @@ function QuestionList({ bank, questions, isOpen, canFold, onFold, picked, onPick
                 <button type="button" aria-expanded={!isFolded} disabled={!canFold} onClick={() => onFold(cat)}>
                   <Icon name={isFolded ? "chev-right" : "chev-down"} />
                   <span>{cat}</span><span className="muted">· {plural(rows.length, "question")}</span>
+                  {/* Closed, its rows can't show they are being deleted: the head says it. */}
+                  {isFolded && rows.length > tickable.length
+                    ? <span className="row-s small muted"><span className="spinner" aria-hidden="true" />Deleting {rows.length - tickable.length}…</span> : null}
                   {isFolded ? <span className="qgroup__peek">{peek}</span> : null}
                 </button>
               </div>
             </div>
-            {isFolded ? null : rows.map((q) => (
-              <div className="qrow" role="row" key={q.path}>
+            {isFolded ? null : rows.map((q) => {
+              // Being deleted (work/deleting.ts): greyed, not tickable, not a link, "Deleting…" as its status.
+              const going = deleting.has(q.path);
+              const title = q.title || fallbackTitle(q.path);
+              return (
+              <div className={going ? "qrow qrow--deleting" : "qrow"} role="row" key={q.path} aria-busy={going || undefined}>
                 <div role="rowheader" className="qrow__title">
                   <span className="qrow__pick">
-                    <input type="checkbox" className="qtick" checked={picked.has(q.path)} onChange={() => onPick([q.path], !picked.has(q.path))}
-                      aria-label={`Tick ${q.title || fallbackTitle(q.path)}`} />
-                    <Link to={questionHref(bank, q.path)}>{q.title || fallbackTitle(q.path)}</Link>
+                    <input type="checkbox" className="qtick" checked={!going && picked.has(q.path)} disabled={going}
+                      onChange={() => onPick([q.path], !picked.has(q.path))} aria-label={`Tick ${title}`} />
+                    {going ? <span>{title}</span> : <Link to={questionHref(bank, q.path)}>{title}</Link>}
                   </span>
                   <Tags tags={q.tags} />
                 </div>
                 <span role="cell" className="col-meta col-id">{q.idnumber || <span className="muted">no ID number</span>}</span>
                 {/* The row's status: its review (#28, components/ReviewBadge.tsx), a draft open on it, and how many versions the bank holds. */}
                 <span role="cell" className="col-status qrow__status">
+                  {going ? <span className="row-s small"><span className="spinner" aria-hidden="true" />Deleting…</span> : <>
                   <ReviewBadge review={q.review} />
                   {q.open_branches.length ? (
                     <Link className="badge badge--draft qrow__draft" to={draftHref(bank, q.path)}
@@ -307,10 +325,12 @@ function QuestionList({ bank, questions, isOpen, canFold, onFold, picked, onPick
                   {q.version_count ? (
                     <span className="muted small" title={`${plural(q.version_count, "version")} in your bank`}>v{q.version_count}</span>
                   ) : null}
+                  </>}
                 </span>
                 {showDates ? <span role="cell" className="col-meta col-date">{shortDate(q.changed)}</span> : null}
               </div>
-            ))}
+              );
+            })}
           </div>
         );
       })}

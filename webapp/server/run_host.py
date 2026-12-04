@@ -139,6 +139,7 @@ def conversation_state(records: list) -> dict:
     """
     phase, round_number, question, review, outcome, added = "", 0, {}, None, None, False
     ready_to_build = False  # the Planner's newest plan is agreed and ready (save_plan_draft's ready_to_build)
+    origin, newest_plan = None, None  # the found question the plan started from (title, plan), the newest plan saved
     batch = None
     for index, record in enumerate(records):
         event, agent = record.get("event"), record.get("agent")
@@ -160,6 +161,9 @@ def conversation_state(records: list) -> dict:
         elif event == "plan_saved":
             # A later save (the person's own, or a draft with questions left) undoes it.
             ready_to_build = bool(record.get("ready_to_build")) and not record.get("locked")
+            newest_plan = record.get("plan") or ""
+        elif event == "plan_origin":
+            origin = (record.get("title") or "", record.get("plan") or "")
         elif event == "round_start" and record.get("max_rounds") is None:
             # A build round. The Author's attempts inside one log round_start too, with
             # their max_rounds (agents/authoring_loop.py): those are not rounds.
@@ -182,7 +186,19 @@ def conversation_state(records: list) -> dict:
             phase, outcome, review = ENDED, record.get("stopped_reason"), None
     return {"phase": phase, "round": round_number, "question": question, "review": review,
             "outcome": outcome, "added": added, "ready_to_build": ready_to_build and phase == PLANNING,
-            "batch": batch}
+            "batch": batch, "as_is_from": _as_is_from(origin, newest_plan) if phase == PLANNING else ""}
+
+
+def _as_is_from(origin, newest_plan) -> str:
+    """
+    The found question's title while the newest plan is still the one start_from saved from it: Build it then
+    uses that question as it is, writing nothing (Michele, 2026-12-03: "it should be more clear that build it in
+    this case doesn't build anything"). "" otherwise. Compared as the build compares (plan_origin.unchanged).
+    """
+    from agents.plan_origin import _sections
+    if not origin or newest_plan is None or not origin[1].strip():
+        return ""
+    return origin[0] if _sections(origin[1]) == _sections(newest_plan) else ""
 
 
 def working_since(records: list, created_at: str) -> str:

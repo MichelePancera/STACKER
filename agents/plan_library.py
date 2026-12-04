@@ -29,6 +29,7 @@ import os
 import re
 import subprocess
 import threading
+import time
 from dataclasses import asdict, dataclass, field, fields as dataclass_fields
 from typing import Callable, Iterator, Optional
 
@@ -446,6 +447,25 @@ def save_private_index(entries: list, stamps: dict, path: Optional[str] = None) 
                 {"built_from": stamps, "entries": [_saved(e) for e in entries if e.kind == "bank"]})
 
 
+# When each bank's clone was last brought forward for the search (path -> time.monotonic()), and how often.
+_caught_up: dict = {}
+CATCH_UP_EVERY = 120  # seconds
+
+
+def _catch_up(banks: list) -> None:
+    """
+    Each bank's clone brought forward to its remote's main before the index is checked (a question merged on
+    GitHub, by a batch, a colleague or another computer, is then searchable; question_bank.catch_up_main).
+    At most every CATCH_UP_EVERY seconds a bank: a download costs a second or two.
+    """
+    from agents.question_bank import catch_up_main
+    now = time.monotonic()
+    for bank in banks:
+        if now - _caught_up.get(bank.path, -CATCH_UP_EVERY) >= CATCH_UP_EVERY:
+            _caught_up[bank.path] = now
+            catch_up_main(bank.path)
+
+
 def private_library(rebuild: bool = False) -> dict:
     """
     id -> PlanEntry of the person's own banks, from the private index; built first when it is missing or a
@@ -454,6 +474,7 @@ def private_library(rebuild: bool = False) -> dict:
     """
     path = private_index_path()
     banks = private_banks()
+    _catch_up(banks)
     stamps = bank_stamps(banks)
     try:
         entries, built_from = _read_index(path)

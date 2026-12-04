@@ -208,3 +208,46 @@ def test_the_coordinator_reads_a_planners_whole_conversation_when_it_asks(world,
     whole = batches.planner_summary(batch_id, 1, host, whole=True)
     assert "The person: Keep it to integers." in whole and "You (the Coordinator): Capitals, please." in whole
     assert "The conversation:" not in batches.planner_summary(batch_id, 1, host)
+
+
+def test_approving_the_plan_tells_the_coordinators_open_chat_so_the_person_needn_t(world, host, talk):
+    # Michele, 2026-12-03: "when i push the approve button i dont want to have to tell the chat".
+    batch = batches.create("Bank", 10)
+    batches.save_batch_plan(batch.id, PLAN)
+    talk(batch.id)
+    batches.approve_batch_plan(batch.id, 1)
+    assert len(host.told) == 1 and host.told[0].startswith("[BATCH PLAN APPROVED]")
+    assert "version 1" in host.told[0] and "not a yes to start_batch" in host.told[0]
+    assert batches.store().load(batch.id).plan_approval_untold == 0
+
+
+def test_an_approval_its_chat_was_busy_for_is_told_at_a_tick_once_it_waits(world, host, talk):
+    batch = batches.create("Bank", 10)
+    batches.save_batch_plan(batch.id, PLAN)
+    talk(batch.id)
+    host.busy = True  # the Coordinator is taking a turn
+    batches.approve_batch_plan(batch.id, 1)
+    assert host.told == [] and batches.store().load(batch.id).plan_approval_untold == 1
+    batches.tick(batch.id, host)
+    assert host.told == [], "still busy: still kept"
+    host.busy = False
+    batches.tick(batch.id, host)
+    assert len(host.told) == 1 and batches.store().load(batch.id).plan_approval_untold == 0
+    batches.tick(batch.id, host)
+    assert len(host.told) == 1, "told once"
+
+
+def test_no_open_chat_keeps_nothing_and_an_edit_drops_an_approval_still_to_tell(world, host, talk):
+    batch = batches.create("Bank", 10)
+    batches.save_batch_plan(batch.id, PLAN)
+    batches.approve_batch_plan(batch.id, 1)  # no chat open: the next talk opens with the plan and its approval
+    assert host.told == [] and batches.store().load(batch.id).plan_approval_untold == 0
+    talk(batch.id)
+    host.busy = True
+    batches.save_batch_plan(batch.id, PLAN + "\nMore.", by="person", seen_version=1)
+    batches.approve_batch_plan(batch.id, 2)
+    assert batches.store().load(batch.id).plan_approval_untold == 2
+    batches.save_batch_plan(batch.id, PLAN, by="coordinator")  # undoes the approval
+    host.busy = False
+    batches.tick(batch.id, host)
+    assert host.told == [] and batches.store().load(batch.id).plan_approval_untold == 0

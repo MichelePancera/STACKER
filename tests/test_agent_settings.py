@@ -856,3 +856,31 @@ def test_a_new_session_starts_from_the_setup_its_keys_allow(monkeypatch):
     monkeypatch.delenv("XAI_API_KEY", raising=False)
     session = new_session(write_log_file=False)
     assert session.settings.get("planner").model == "claude-sonnet-5-5"
+
+
+def test_an_openai_or_openrouter_key_alone_runs_every_assistant_on_it():
+    """
+    2026-12-03: an OpenAI or an OpenRouter key alone used to get the all-Claude setup, so no
+    assistant could run. Each now gets its own set, every model on that key; Claude, then Grok,
+    then OpenAI, then OpenRouter wins when several keys are saved.
+    """
+    from agents import model_registry
+    from agents.agent_settings import (ANTHROPIC_ONLY, OPENAI_ONLY, OPENROUTER_ONLY, XAI_ONLY,
+                                       recommended_for_keys)
+
+    assert recommended_for_keys({"OPENAI_API_KEY": "o"}) is OPENAI_ONLY
+    assert recommended_for_keys({"OPENROUTER_API_KEY": "r"}) is OPENROUTER_ONLY
+    assert recommended_for_keys({"OPENAI_API_KEY": "o", "OPENROUTER_API_KEY": "r"}) is OPENAI_ONLY
+    assert recommended_for_keys({"XAI_API_KEY": "x", "OPENAI_API_KEY": "o"}) is XAI_ONLY
+    assert recommended_for_keys({"ANTHROPIC_API_KEY": "a", "OPENROUTER_API_KEY": "r"}) is ANTHROPIC_ONLY
+    for setup, provider_key in ((OPENAI_ONLY, "OPENAI_API_KEY"), (OPENROUTER_ONLY, "OPENROUTER_API_KEY")):
+        assert set(setup) == set(AGENT_NAMES)
+        for agent, setting in setup.items():
+            spec = model_registry.spec(setting.model)
+            assert spec.api_key_env == provider_key, (agent, setting.model)
+            assert not spec.effort_levels or setting.effort in spec.effort_levels, (agent, setting)
+    # The small agents get the provider's small choice; the main ones keep their tuned effort.
+    assert OPENROUTER_ONLY["retriever"].model == "glm-5.3-flash"
+    assert OPENROUTER_ONLY["planner"] == AgentSetting("gpt-6.2-sol-openrouter", "medium")
+    assert OPENAI_ONLY["retriever"] == AgentSetting("gpt-6.2-sol", "low")
+    assert OPENAI_ONLY["author"].effort == "low"

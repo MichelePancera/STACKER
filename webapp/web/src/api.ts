@@ -379,6 +379,8 @@ export interface Conversation {
   added: boolean;
   /* While planning: the Planner saved its newest plan as agreed and ready to build (the Build it button shows it). */
   ready_to_build?: boolean;
+  /* While planning: the plan is still a found question's, unchanged; Build it uses that question as it is (its title). */
+  as_is_from?: string;
   /* The batch the orchestrator last talked about in this conversation: where the run pill goes. */
   batch?: { bank_name: string; number: number } | null;
 }
@@ -942,6 +944,11 @@ export const workApi = {
     call<SittingState>("POST", `${bankPath(bank)}/requests/${n}/plan`, { branch, path, conversation_id: conversationId }),
   assignDraft: (bank: string, branch: string, add: string[], remove: string[]) =>
     call<{ changed: boolean }>("POST", `${bankPath(bank)}/drafts/assign`, { branch, add, remove }),
+  /* Discard a draft: its pull request closed unmerged, its branch deleted; `left`: what GitHub kept, in words. */
+  discardDraft: (bank: string, branch: string) =>
+    call<{ discarded: boolean; left: string[] }>("POST", `${bankPath(bank)}/drafts/discard`, { branch }),
+  /* Delete an issue for good (GitHub allows only the bank's admins). */
+  deleteRequest: (bank: string, n: number) => call<{ deleted: boolean }>("DELETE", `${bankPath(bank)}/requests/${n}`),
   /* Add a draft to the bank (the server checks it with STACK first, and refuses while an assistant works on it).
      A quiz draft too, after the quiz's own check; a draft holding only a plan is refused, in words. */
   mergeDraft: (bank: string, branch: string, anyway = false) =>
@@ -970,7 +977,7 @@ export const moodleApi = {
 
 // --- A request run as a batch (agents/batch.py; webapp/server/batch_routes.py; session 5) ---
 
-export type BatchStage = "waiting" | "queued" | "problem" | "planning" | "plan_ready" | "approved" | "building" | "review"
+export type BatchStage = "waiting" | "queued" | "problem" | "planning" | "your_reply" | "plan_ready" | "approved" | "building" | "review"
   | "added" | "kept" | "abandoned" | "stopped" | "crashed" | "interrupted";
 export interface BatchQuestionView {
   position: number; issue: number; title: string; mode: "NEW" | "EDIT"; path: string; branch: string; pr_url: string;
@@ -1074,7 +1081,12 @@ export const batchApi = {
 
 // --- The desktop app's Settings and first run (webapp/server/settings.py) -----------------
 
-export interface ProviderState { id: "anthropic" | "xai"; name: string; saved: boolean }
+/* One AI provider whose key Settings can hold (webapp/server/settings.py's PROVIDERS): `short` is its name in a
+   sentence, `env` the key's variable (the Assistants page maps a model's key to its provider by it), `first_run`
+   whether the first-run setup offers it, `main`/`small` the models one key of it gives. */
+export interface ProviderState {
+  id: string; name: string; short: string; env: string; first_run: boolean; saved: boolean; main: string; small: string;
+}
 export interface SettingsView {
   setup_done: boolean;
   ai: { providers: ProviderState[]; setup: Record<string, { model: string; effort: string }> };

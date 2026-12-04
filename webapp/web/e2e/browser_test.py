@@ -267,7 +267,7 @@ def main() -> int:
             def end_the_run():
                 """The run pill: Stop while an assistant works; while it waits for you, Finish later, which asks once."""
                 pill = page.locator(".run-pill")
-                later = pill.get_by_role("button", name="Finish later")
+                later = pill.get_by_role("button", name=re.compile(r"^(Finish later|End chat)$"))
                 stop = pill.get_by_role("button", name="Stop", exact=True)
                 expect(later.or_(stop)).to_be_visible()
                 if later.is_visible():
@@ -1266,43 +1266,44 @@ def main() -> int:
                 # The answer to confirm, asked in plain words (walk S1 #2); test and PRT names under Details.
                 card = page.locator(".mark-card")
                 expect(card).to_contain_text("Should this answer get full marks?", timeout=30_000)
-                # At 900 px the chat's foot stays inside its panel, the review's Yes / No in sight without
-                # scrolling the card (2026-10-30); the bar keeps the bank's name whole beside the run pill (polish A1).
+                # Michele, 2026-12-03: the review's cards and buttons are on the AI page itself, above the draft
+                # (ChatPanel.tsx ReviewOnPage), and the chat beside it no longer pins them. At 900 px the chat's foot
+                # still stays inside its panel; the bar keeps the bank's name whole beside the run pill (polish A1).
                 panel = page.locator("main .chat-host .assistant")
-                fits = panel.evaluate("a => { const r = a.getBoundingClientRect(); const f = a.querySelector('.assistant__foot');"
-                                      " const yes = [...a.querySelectorAll('.mark-card button')].find(b => /^Yes/.test(b.textContent.trim()));"
-                                      " const p = a.querySelector('.assistant__pinned').getBoundingClientRect();"
-                                      " const y = yes.getBoundingClientRect();"
-                                      " return [f.getBoundingClientRect().bottom <= r.bottom + 1, y.top >= p.top - 1 && y.bottom <= p.bottom + 1]; }")
-                assert fits == [True, True], f"chat foot inside the panel, Yes in sight: {fits}"
-                # The review's acts in sight too, below Yes and No, none of them cut (the walk round, 2026-10-30).
-                acts = panel.evaluate("a => { const p = a.querySelector('.assistant__pinned').getBoundingClientRect();"
-                                      " const bar = a.querySelector('.assistant__pinned .decision-bar').getBoundingClientRect();"
-                                      " const yes = [...a.querySelectorAll('.mark-card button')].find(b => /^Yes/.test(b.textContent.trim())).getBoundingClientRect();"
-                                      " const named = (n) => [...a.querySelectorAll('.decision-bar button')].find(b => b.textContent.trim() === n);"
-                                      " const inside = (n) => { const b = named(n); if (!b) return n + ': none';"
-                                      "   const r = b.getBoundingClientRect(); return r.top >= p.top - 1 && r.bottom <= p.bottom + 1 ? 'in' : n + ': cut'; };"
-                                      " return [yes.bottom <= bar.top + 1, ...['Edit by hand', 'Keep as a draft', 'Discard this draft'].map(inside)]; }")
-                assert acts == [True, "in", "in", "in"], f"Yes above the acts, and the acts inside the box: {acts}"
+                review = page.locator("main .review-on-page")
+                expect(review).to_be_visible()
+                expect(panel.locator(".assistant__pinned")).to_have_count(0)
+                expect(review.locator(".mark-card")).to_have_count(1)
+                foot_inside = panel.evaluate("a => a.querySelector('.assistant__foot').getBoundingClientRect().bottom"
+                                             " <= a.getBoundingClientRect().bottom + 1")
+                assert foot_inside, "the chat's foot runs past its panel"
+                # The review's acts below Yes and No, each there once (the walk round, 2026-10-30).
+                acts = review.evaluate("r => { const bar = r.querySelector('.decision-bar').getBoundingClientRect();"
+                                       " const yes = [...r.querySelectorAll('.mark-card button')].find(b => /^Yes/.test(b.textContent.trim())).getBoundingClientRect();"
+                                       " const named = (n) => [...r.querySelectorAll('.decision-bar button')].filter(b => b.textContent.trim() === n).length;"
+                                       " return [yes.bottom <= bar.top + 1, ...['Edit by hand', 'Keep as a draft', 'Discard this draft'].map(named)]; }")
+                assert acts == [True, 1, 1, 1], f"Yes above the acts, and each act once: {acts}"
                 # The test's own words first, the STACK code under Details (the walk round, 2026-10-30).
                 expect(card).to_contain_text("A student gives the expanded form (right value, not factorised)")
-                # Michele, 2026-11-25: the answers to confirm filled the chat. Hide folds them under one line that
-                # still counts them, and the conversation gets the panel back.
-                before = panel.evaluate("a => a.querySelector('.assistant__body').getBoundingClientRect().height")
-                pinned = panel.locator(".assistant__pinned")
+                # Michele, 2026-11-25: Hide folds the answers to confirm under one line that still counts them.
+                pinned = review
                 pinned.get_by_role("button", name="Hide the answers to confirm and the students' findings").click()
                 expect(card).to_have_count(0)
-                after = panel.evaluate("a => a.querySelector('.assistant__body').getBoundingClientRect().height")
-                assert after > before + 60, f"folding the review gave the conversation {after - before:.0f} px"
                 expect(pinned.locator(".review-fold")).to_have_text(re.compile(r"^Answers to confirm \(1 left\)\s*Show$"))
                 expect(page.get_by_text("Confirm 1 answer first")).to_be_visible()   # Add to bank still says what waits
                 pinned.get_by_role("button", name="Show", exact=True).click()
                 expect(card).to_contain_text("Should this answer get full marks?")
-                # No: the reply box in the teacher's words, no test number or tree name; nothing left to
-                # confirm, and the page says to ask for changes (it said "add it to your bank").
+                # No: nothing left to confirm, and the page says to send it to be fixed (it said "add it to your
+                # bank"). Michele, 2026-12-04: no typing needed to go on, so No no longer fills the reply box;
+                # Fix these and build again sends what was marked, and Ask for changes starts the box from it,
+                # in the teacher's words, no test number or tree name. (Fix isn't pressed: it starts a build.)
                 card.get_by_role("button", name=re.compile("^No")).click()
                 ask = page.get_by_label("Ask for changes", exact=True)
-                expect(ask).to_have_value(re.compile(r"^A student who gives the expanded form .* should get no marks"))
+                expect(ask).to_have_value("")
+                expect(review.get_by_role("button", name="Fix these and build again", exact=True)).to_be_enabled()
+                review.get_by_role("button", name="Ask for changes", exact=True).click()
+                expect(ask).to_have_value(re.compile(
+                    r"^Please fix what I marked, and build it again:\n- A student who gives the expanded form .* should get no marks"))
                 said = ask.input_value()
                 assert "prt_" not in said and "ans1=" not in said and "test 4" not in said, said
                 expect(page.get_by_text("Answers to confirm (0 left)")).to_be_visible()
@@ -1310,7 +1311,7 @@ def main() -> int:
                 # Answered, the card folds to one line so the chat keeps its room; the review offers the
                 # draft's page with its preview (Michele, 2026-11-09: the review filled the chat's window).
                 expect(card).to_have_class(re.compile(r"\bmark-card--folded\b"))
-                expect(panel.locator(".assistant__pinned").get_by_role("button", name="See the draft")).to_be_visible()
+                expect(review.get_by_role("button", name="See the draft")).to_be_visible()
                 card.get_by_role("button", name="Undo").click()
                 ask.fill("")
                 expect(page.get_by_text("Answers to confirm (1 left)")).to_be_visible()
@@ -1395,7 +1396,7 @@ def main() -> int:
                     expect(refused).to_be_visible()
                     expect(refused.get_by_role("link", name="Open it")).to_have_attribute("href", re.compile(r"/banks/Stand-in%20bank/ai/"))
                     expect(head).to_contain_text("About: ")
-                    p2.locator(".run-pill").get_by_role("button", name="Finish later").click()
+                    p2.locator(".run-pill").get_by_role("button", name=re.compile(r"^(Finish later|End chat)$")).click()
                     p2.get_by_role("dialog").get_by_role("button", name="End it").click()
                     expect(p2.locator(".run-pill")).to_have_count(0, timeout=15_000)
                 finally:
@@ -1804,9 +1805,9 @@ def main() -> int:
                 expect(page.get_by_role("heading", name="Assistants", exact=True)).to_be_visible()
                 boxes = page.locator(".pipe-node")
                 # Ours: the Guide, the Coordinator, the Planner, the Reference picker, the docs finder and reader,
-                # the AI author and the two students (definitions/pipelines/standard/pipeline.json; 7 until the
-                # docs desk joined on 2026-11-09). One line per arrow of "Who passes what".
-                expect(boxes).to_have_count(9)
+                # the AI author, the two students and the Description keeper (definitions/pipelines/standard/pipeline.json;
+                # 7 until the docs desk joined on 2026-11-09, 9 until the keeper did, 5cbb15e). One line per arrow of "Who passes what".
+                expect(boxes).to_have_count(10)
                 arrows = page.locator(".pipe-arrows li").count()
                 expect(page.locator(".pipe__line")).to_have_count(arrows)
                 expect(page.get_by_text("a draft that passes STACK", exact=True).first).to_be_visible()
@@ -1825,7 +1826,7 @@ def main() -> int:
                 # React gave up with error #185 in the desktop app (2026-11-05).
                 page.add_style_tag(content=".pipe__col { gap: 24.3px !important; } .pipe-node__role { line-height: 1.37 !important; }")
                 page.wait_for_timeout(500)
-                expect(boxes).to_have_count(9)
+                expect(boxes).to_have_count(10)
                 expect(page.locator(".pipe__line")).to_have_count(arrows)
                 # The canvas (2026-11-05): at 100% the graph runs past the right edge; Show all brings the last
                 # box in, the buttons zoom by steps, the wheel zooms and a drag moves it.
@@ -2339,7 +2340,14 @@ def main() -> int:
                 log = dock.locator(".assistant__body")
                 # How far the transcript is from its newest line, and how much of it is out of sight.
                 below = "b => [b.scrollHeight - b.clientHeight - b.scrollTop, b.scrollHeight - b.clientHeight]"
-                assert log.evaluate(below)[0] < 2, "the chat didn't follow its newest line"
+                # Within 3 s, not at the instant the line shows: the reply's rows may still be drawing (2026-12-03:
+                # measured once, it failed in three runs out of four while the chat sat at its newest line).
+                for _ in range(30):
+                    if log.evaluate(below)[0] < 2:
+                        break
+                    page.wait_for_timeout(100)
+                else:
+                    raise AssertionError(f"the chat didn't follow its newest line: {log.evaluate(below)}")
                 dock.get_by_label("Message to the Guide").fill("typed before the move")
                 page.locator("[data-kept='chat']").evaluate("n => { n.__mark = 'kept'; }")
                 with page.expect_popup() as opened:
@@ -2757,7 +2765,6 @@ def main() -> int:
                                           " return r.right <= cell.right + 1 && r.left >= cell.left - 1; }")
                 assert inside, "the refusal runs past its cell"
                 run.errors[:] = [e for e in run.errors if "status of 422" not in e]   # the refusal is the point
-                drafts_before = page.locator("tbody tr").count()
                 # The Diagonalise draft closes its issue, so Add to bank does ask, once.
                 row.get_by_role("button", name="Add to bank").click()
                 dialog = page.get_by_role("alertdialog", name="Add this to your bank?")
@@ -2767,7 +2774,9 @@ def main() -> int:
                 bar = page.locator("main#main .next-bar")
                 expect(bar).to_contain_text("“Diagonalise a symmetric 3x3 matrix” is now in your bank.", timeout=30_000)
                 expect(bar.get_by_role("button", name="Download for Moodle")).to_be_visible()
-                expect(page.locator("tbody tr")).to_have_count(drafts_before - 1, timeout=15_000)
+                # Its row goes. (Counted as "one row fewer" until 2026-12-03, which failed whenever another check's
+                # Planner made a draft meanwhile: In progress reads the list again each time it is shown.)
+                expect(row).to_have_count(0, timeout=15_000)
             run.check("in progress: a draft's page shows the draft, and Add to bank puts it in the bank after a warning", draft_stands_and_merges)
 
             # --- Managing the bank by hand (2026-10-23): tick a question, move it to a new category
@@ -2810,9 +2819,49 @@ def main() -> int:
                 page.get_by_role("menuitem", name="Delete…").click()
                 sure = page.get_by_role("alertdialog", name="Delete the question?")
                 sure.get_by_role("button", name="Delete it").click()
-                expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/questions$"), timeout=30_000)
-                expect(page.get_by_text(re.compile("deleted from the bank"))).to_be_visible(timeout=15_000)
+                # Michele, 2026-12-03: the dialog doesn't wait for GitHub; the list shows the delete (work/deleting.ts).
+                expect(sure).to_have_count(0, timeout=2_000)
+                expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/questions$"), timeout=5_000)
+                # The delete itself takes as long as before (the old dialog waited up to 30 s for it), now in the background.
+                expect(page.get_by_text(re.compile("deleted from the bank"))).to_be_visible(timeout=45_000)
             run.check("bank: a ticked question moved to a new category, then deleted from its page", move_and_delete)
+
+            # --- Issues closed and deleted from the list, without opening them (Michele, 2026-12-03). ---
+            def close_and_delete_issues_from_the_list():
+                made = {title: page.request.post(base + "/api/banks/Stand-in%20bank/requests", data={"title": title}).json()["number"]
+                        for title in ("Close me from the list", "Delete me from the list")}
+                page.goto(base + "/banks/Stand-in%20bank/requests")
+                closing = made["Close me from the list"]
+                page.get_by_role("button", name=f"More for issue #{closing}").click()
+                page.get_by_role("menuitem", name=re.compile("^Close: done")).click()
+                expect(page.get_by_text(f"Issue #{closing} closed as done.")).to_be_visible(timeout=15_000)
+                expect(page.get_by_role("link", name="Close me from the list")).to_have_count(0)
+                deleting = made["Delete me from the list"]
+                page.get_by_role("button", name=f"More for issue #{deleting}").click()
+                page.get_by_role("menuitem", name="Delete…").click()
+                sure = page.get_by_role("alertdialog", name="Delete the issue?")
+                sure.get_by_role("button", name="Delete it").click()
+                expect(sure).to_have_count(0, timeout=2_000)
+                expect(page.get_by_text(f"Issue #{deleting} was deleted.")).to_be_visible(timeout=15_000)
+                expect(page.get_by_role("link", name="Delete me from the list")).to_have_count(0)
+            run.check("issues: one closed and one deleted from the list's ⋯, the dialog closing at once",
+                      close_and_delete_issues_from_the_list)
+
+            # --- A draft discarded from In progress's ⋯ (Michele, 2026-12-03). ---
+            def discard_a_draft_from_in_progress():
+                issue = page.request.post(base + "/api/banks/Stand-in%20bank/requests", data={"title": "A draft to throw away"}).json()["number"]
+                made = page.request.post(base + f"/api/banks/Stand-in%20bank/requests/{issue}/start",
+                                         data={"mode": "NEW", "name": "Discard me"})
+                assert made.ok, made.text()
+                page.goto(base + "/banks/Stand-in%20bank/drafts")
+                page.get_by_role("button", name=re.compile(r"^More for the draft .*Discard me")).click()
+                page.get_by_role("menuitem", name="Discard…").click()
+                sure = page.get_by_role("alertdialog", name="Discard the draft?")
+                sure.get_by_role("button", name="Discard it").click()
+                expect(sure).to_have_count(0, timeout=2_000)
+                expect(page.get_by_text(re.compile("The draft was discarded"))).to_be_visible(timeout=45_000)
+                expect(page.locator("tbody tr").filter(has_text="Discard me")).to_have_count(0, timeout=15_000)
+            run.check("in progress: a draft discarded from its row's ⋯, the dialog closing at once", discard_a_draft_from_in_progress)
 
             # --- The same from the chat (issue #31): the stand-in Concierge's "bank:" calls the real
             # apply_bank_change; the chat says it, and the bank page shows it without a refresh. ---
@@ -3044,8 +3093,12 @@ def main() -> int:
                 agents = page.request.get(base + "/api/agents").json()["agents"]
                 settings = {
                     "setup_done": True,
-                    "ai": {"providers": [{"id": "anthropic", "name": "Anthropic", "saved": True},
-                                         {"id": "xai", "name": "xAI", "saved": False}], "setup": {}},
+                    "ai": {"providers": [{"id": "anthropic", "name": "Anthropic", "short": "Anthropic",
+                                          "env": "ANTHROPIC_API_KEY", "first_run": True, "saved": True,
+                                          "main": "Claude Sonnet 5.5", "small": "Claude Haiku 5.5"},
+                                         {"id": "xai", "name": "xAI", "short": "xAI", "env": "XAI_API_KEY",
+                                          "first_run": True, "saved": False, "main": "Grok 4.6",
+                                          "small": "Grok 4.20 (fast, no reasoning)"}], "setup": {}},
                     "github": {"login": "you-standin", "problem": None},
                     "banks": [{"name": "Stand-in bank", "path": "C:\\banks\\standin", "layout": "native", "default": True}],
                     "banks_problem": None,

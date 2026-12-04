@@ -250,3 +250,30 @@ def test_response_cost_usd_prices_a_response_from_every_field_it_carries():
         cache_creation_input_tokens=1_000_000, cache_ttl="1h", cache_creation_5m_input_tokens=400_000,
     )
     assert response_cost_usd(response) == pytest.approx(0.6 * 2.0 * 2.0 + 0.4 * 2.0 * 1.25)
+
+
+# === the OpenAI cache style (2026-12-03): writes at 1.25x, reads a multiple, both following the long tier ===
+
+@pytest.mark.parametrize("model", ["gpt-6.2-sol", "gpt-6.2-sol-openrouter"])
+def test_openai_prices_every_uncached_token_as_a_cache_write(model):
+    """
+    Since GPT-5.6 OpenAI bills a cache write at 1.25x the input price by default, and Chat Completions
+    is not known to report writes apart from misses: so a miss is priced as a write ($2.50, not $2.00,
+    for Sol), and an estimate never runs low.
+    """
+    # 100K tokens each, under the 272K long-prompt line.
+    assert estimate_cost_usd(model, input_tokens=100_000, output_tokens=0) == pytest.approx(0.250)
+    assert estimate_cost_usd(model, 0, 100_000) == pytest.approx(1.00)
+    assert estimate_cost_usd(model, 0, 0, cache_read_input_tokens=100_000) == pytest.approx(0.010)
+    assert estimate_cost_usd(model, 0, 0, cache_read_input_tokens=100_000, cache_ttl="nonsense") == pytest.approx(0.010)
+
+
+def test_openai_long_prompts_double_input_and_cache_and_raise_output_by_half():
+    """Above 272K input tokens every rate of the request moves: $4 in (so $5 as a write), $15 out, $0.20 cached."""
+    cost = estimate_cost_usd("gpt-6.2-sol", input_tokens=200_000, output_tokens=100_000, cache_read_input_tokens=100_000)
+    assert cost == pytest.approx(0.2 * 5.00 + 0.1 * 15.00 + 0.1 * 0.20)
+    assert estimate_cost_usd("gpt-6.2-sol", input_tokens=272_000, output_tokens=0) == pytest.approx(0.272 * 2.50)
+
+
+def test_luna_reads_its_cache_at_a_tenth_not_a_twentieth():
+    assert estimate_cost_usd("gpt-6-luna-openrouter", 0, 0, cache_read_input_tokens=100_000) == pytest.approx(0.001)

@@ -44,9 +44,11 @@ import { joinedRows, nameFromPath, talkingTo } from "./transcript";
 /* The empty chat's one line (Michele, 2026-10-30, docs/ui_restructure.md 9 Q4): what it can do, no greeting, no buttons. */
 export const EMPTY_CHAT_LINE = "Ask me to write a question, change one, make a quiz, or find something in your bank.";
 
-export function ChatDock({ hosted, onEditByHand, buildOnPage }: {
+export function ChatDock({ hosted, onEditByHand, buildOnPage, reviewOnPage }: {
   hosted?: boolean;
   onEditByHand?: () => void;
+  /* The page this chat sits on shows the review's cards itself (the AI page's ReviewOnPage). */
+  reviewOnPage?: boolean;
   /* The page this chat sits on shows Build it itself (the AI page's plan card). */
   buildOnPage?: boolean;
 }) {
@@ -195,6 +197,7 @@ export function ChatDock({ hosted, onEditByHand, buildOnPage }: {
       onEditByHand={onEditByHand}
       buildOnPage={buildOnPage}
       planOnPage={planOnPage}
+      reviewOnPage={reviewOnPage}
       dock={{
         sees: chat.conversation?.sees ?? "",
         aiReady,

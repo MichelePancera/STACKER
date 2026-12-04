@@ -382,3 +382,18 @@ def test_the_build_it_button_shows_a_plan_the_planner_says_is_ready():
     assert not conversation_state([preview, ready, by_hand])["ready_to_build"], "a later save undoes it"
     building = {"event": "round_start", "round": 1}
     assert not conversation_state([preview, ready, building])["ready_to_build"], "only while planning"
+
+
+def test_a_plan_still_a_found_questions_says_build_it_uses_that_question():
+    """Michele, 2026-12-03: "it should be more clear that build it in this case doesn't build anything"."""
+    from webapp.server.run_host import conversation_state
+
+    plan = "GOAL (non-negotiable): factor a cubic\nSTRUCTURE (non-negotiable): three parts"
+    records = [
+        {"event": "new_question", "agent": "pipeline", "bank_name": "B", "save_path": "a/a.xml"},
+        {"event": "plan_saved", "agent": "planner", "plan": plan},
+        {"event": "plan_origin", "agent": "planner", "plan": plan, "title": "Deg 3 factorization"},
+    ]
+    assert conversation_state(records)["as_is_from"] == "Deg 3 factorization"
+    records.append({"event": "plan_saved", "agent": "planner", "plan": plan + "\nFEEDBACK (negotiable): more"})
+    assert conversation_state(records)["as_is_from"] == "", "the plan changed: the Author writes from it"

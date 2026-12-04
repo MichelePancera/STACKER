@@ -429,6 +429,32 @@ def set_request_state(bank, number: int, open_it: bool, reason: str = "completed
                              close_reason=None if open_it else reason)
 
 
+# GitHub's refusal when the person isn't one of the repo's admins (only they may delete an issue).
+_NOT_ADMIN = re.compile(r"admin|permission|not authori[sz]ed|forbidden|must have", re.IGNORECASE)
+
+
+def delete_request(bank, number: int) -> None:
+    """
+    Delete a request for good (Michele, 2026-12-03: from the Issues list, without opening it).
+    GitHub lets only the repo's admins do it; anyone else is told, in words, to close it instead.
+    """
+    try:
+        _gh(bank, ["issue", "delete", str(number), "--yes"])
+    except RuntimeError as exc:
+        if _NOT_ADMIN.search(str(exc)):
+            raise ValueError(f"GitHub lets only the bank's admins delete an issue, so #{number} is still there. "
+                             "Close it as not planned instead.") from exc
+        raise
+
+
+def discard_draft(bank, branch: str) -> list:
+    """
+    Throw a draft away (Michele, 2026-12-03: from In progress): its pull request closed
+    unmerged, its branch deleted (question_bank.discard_draft). Answers what was left, in words.
+    """
+    return question_bank.discard_draft(branch, bank_root=bank.path)
+
+
 def assign_request(bank, number: int, add: list = (), remove: list = ()) -> None:
     """Add and remove assignees on a request ("@me" is the person themselves)."""
     _assign(bank, ["issue", "edit", str(number)], add, remove)

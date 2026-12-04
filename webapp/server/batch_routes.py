@@ -135,8 +135,9 @@ class RunHostPlanners(batches.PlannerHost):
             return False
         return True
 
-    def tell_orchestrator(self, batch_id: str, text: str) -> bool:
-        """The cross-check, as a turn in the orchestrator's chat: only while that chat waits for the person."""
+    def tell_orchestrator(self, batch_id: str, text: str, event: str = "batch_cross_check", line: str = "") -> bool:
+        """The code's words (the cross-check, an approval), as a turn in the orchestrator's chat: only while
+        that chat waits for the person. The chat shows `line` (the cross-check's when none is given)."""
         session = batches.talk_session(batch_id)
         if session is None:
             return False
@@ -151,7 +152,7 @@ class RunHostPlanners(batches.PlannerHost):
                     return False
                 if sitting.first_reply is not None or run.current_agent() != orchestrator.AGENT:
                     return False
-                return run.tell_from_the_code(text, "batch_cross_check", batches.CROSS_CHECK_LINE)
+                return run.tell_from_the_code(text, event, line or batches.CROSS_CHECK_LINE)
         return False
 
 

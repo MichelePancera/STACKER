@@ -62,8 +62,10 @@ export function CarryOnButton({ bank, branch, path, verb = "carry_on_with_ai", k
 }
 
 /* Build it: the AI author builds the plan the Planner and the person agreed (a typed command the server checks). */
-export function BuildItButton({ send, kind = "primary", size }: {
+export function BuildItButton({ send, kind = "primary", size, asIsFrom }: {
   send: (command: Command) => Promise<string | null>; kind?: "primary" | "secondary"; size?: "sm";
+  /* The plan is this found question's, unchanged: the button uses it as it is, and says so. */
+  asIsFrom?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -74,7 +76,8 @@ export function BuildItButton({ send, kind = "primary", size }: {
   };
   return (
     <span className="row-s">
-      <Button kind={kind} size={size} loading={busy} loadingLabel="Starting…" onClick={build}>{verbLabel("build_it")}</Button>
+      <Button kind={kind} size={size} loading={busy} loadingLabel="Starting…" onClick={build}
+        title={asIsFrom ? `Uses “${asIsFrom}” as it is: nothing new is written` : undefined}>{asIsFrom ? "Use it as it is" : verbLabel("build_it")}</Button>
       {problem ? <Refusal text={problem} /> : null}
     </span>
   );

@@ -68,16 +68,35 @@ APP_FILE = "app.json"
 # nobody relies on it. A choice in Settings, never the default.
 EDINBURGH_STACK_API_URL = "https://stack-api.maths.ed.ac.uk"
 
+# The AI keys Settings can hold. `short` is the provider's name in a sentence;
+# `first_run`, whether the first-run setup offers it as "one key runs every
+# assistant". OpenAI and OpenRouter joined on 2026-12-03; OpenAI stays out of
+# the first run until a real call with an OpenAI key has worked (none has yet:
+# PROJECT_LOG.md, that day). Which models one key gives: agents/agent_settings.py.
 PROVIDERS = {
-    "anthropic": {"env": "ANTHROPIC_API_KEY", "name": "Anthropic (Claude)"},
-    "xai": {"env": "XAI_API_KEY", "name": "xAI (Grok)"},
+    "anthropic": {"env": "ANTHROPIC_API_KEY", "name": "Anthropic (Claude)", "short": "Anthropic", "first_run": True},
+    "xai": {"env": "XAI_API_KEY", "name": "xAI (Grok)", "short": "xAI", "first_run": True},
+    "openai": {"env": "OPENAI_API_KEY", "name": "OpenAI (GPT)", "short": "OpenAI", "first_run": False},
+    "openrouter": {"env": "OPENROUTER_API_KEY", "name": "OpenRouter (many models, open ones too)", "short": "OpenRouter",
+                   "first_run": True},
 }
 
-# Asking a provider for its list of models proves a key works and costs nothing.
+# A free request that only a working key passes: the provider's list of models,
+# or for OpenRouter (whose list of models answers anyone) the key's own details.
+_BEARER = lambda key: {"Authorization": f"Bearer {key}"}  # noqa: E731
 _KEY_CHECKS = {
     "anthropic": ("https://api.anthropic.com/v1/models", lambda key: {"x-api-key": key, "anthropic-version": "2023-06-01"}),
-    "xai": ("https://api.x.ai/v1/models", lambda key: {"Authorization": f"Bearer {key}"}),
+    "xai": ("https://api.x.ai/v1/models", _BEARER),
+    "openai": ("https://api.openai.com/v1/models", _BEARER),
+    "openrouter": ("https://openrouter.ai/api/v1/key", _BEARER),
 }
+
+
+def one_key_models(provider: str) -> dict:
+    """The models one key of `provider` gives, by name: the Planner's (main) and the reference picker's (small)."""
+    chosen = agent_settings.recommended_for_keys({PROVIDERS[provider]["env"]: "set"})
+    return {"main": model_registry.spec(chosen["planner"].model).display_name,
+            "small": model_registry.spec(chosen["retriever"].model).display_name}
 
 # Each assistant's name and role, in the pipeline's order: from its agent.json
 # (agents/agent_registry.py), so a new agent appears here by being registered.
@@ -595,7 +614,9 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
         return {
             "setup_done": settings.setup_done(),
             "ai": {
-                "providers": [{"id": pid, "name": spec["name"], "saved": settings.key_store.saved(spec["env"])}
+                "providers": [{"id": pid, "name": spec["name"], "short": spec["short"], "env": spec["env"],
+                               "first_run": spec["first_run"], "saved": settings.key_store.saved(spec["env"]),
+                               **one_key_models(pid)}
                               for pid, spec in PROVIDERS.items()],
                 "setup": {agent: {"model": s.model, "effort": s.effort} for agent, s in recommended.items()},
             },

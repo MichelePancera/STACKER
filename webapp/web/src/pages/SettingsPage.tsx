@@ -18,7 +18,7 @@ import { BackLink, Button, Dialog, EmptyState, ErrorCard, Icon, useToast } from 
 import { forgetKeptRenders, PREVIEW_LANGUAGE_KEY } from "../preview/previewMemory";
 import { stackServerChanged } from "../preview/readyQueue";
 import {
-  BankAdder, BanksProblem, Field, GitHubSignIn, KeyForm, Mono, OpenBankState, OpenFolder, PROVIDER_SETUP, reloadSettings,
+  BankAdder, BanksProblem, Field, GitHubSignIn, KeyForm, Mono, OpenBankState, OpenFolder, aKey, reloadSettings,
   useDesktopSettings, useId,
 } from "../settings/parts";
 import { THEME_KEY, applyTheme, currentTheme, type Theme } from "../settings/theme";
@@ -108,17 +108,19 @@ export function SettingsPage() {
 
 function Keys({ view }: { view: SettingsView }) {
   const toast = useToast();
-  const [adding, setAdding] = useState<"anthropic" | "xai" | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
   const [testing, setTesting] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, { state: string; detail: string }>>({});
   const [deleting, setDeleting] = useState<string | null>(null);
   const saved = view.ai.providers.filter((p) => p.saved);
+  const short = (id: string) => view.ai.providers.find((p) => p.id === id)?.short ?? id;
+  const addingProvider = view.ai.providers.find((p) => p.id === adding);
   const test = (id: string) => {
     setTesting(id);
     settingsApi.testKey(id).then((r) => setResults((x) => ({ ...x, [id]: r })), (e) => setResults((x) => ({ ...x, [id]: { state: "unreachable", detail: (e as ApiError).detail } })))
       .finally(() => setTesting(null));
   };
-  const remove = (id: string) => settingsApi.deleteKey(id).then(() => { setDeleting(null); reloadSettings(); toast(`Deleted the ${PROVIDER_SETUP[id].name} key.`, true); });
+  const remove = (id: string) => settingsApi.deleteKey(id).then(() => { setDeleting(null); reloadSettings(); toast(`Deleted the ${short(id)} key.`, true); });
   return (
     <>
       {saved.length ? (
@@ -132,7 +134,7 @@ function Keys({ view }: { view: SettingsView }) {
                   {testing === p.id ? <span className="row-s small"><span className="spinner" aria-hidden="true" />Checking…</span>
                     : r?.state === "works" ? <span className="ok small"><Icon name="check" /> Works</span>
                     : r?.state === "refused" ? <span className="bad small"><Icon name="alert" /> Refused</span>
-                    : r ? <span className="small" style={{ color: "var(--warning)" }}><Icon name="alert" /> Couldn't reach {PROVIDER_SETUP[p.id].name}</span> : null}
+                    : r ? <span className="small" style={{ color: "var(--warning)" }}><Icon name="alert" /> Couldn't reach {p.short}</span> : null}
                   <Button size="sm" onClick={() => test(p.id)}>Check</Button>
                   <Button size="sm" onClick={() => setAdding(p.id)}>Replace</Button>
                   <Button size="sm" kind="quiet" icon="trash" label={`Delete the ${p.name} key`} onClick={() => setDeleting(p.id)}>Delete</Button>
@@ -145,16 +147,16 @@ function Keys({ view }: { view: SettingsView }) {
         <EmptyState title="No AI keys." text="You don't need one: writing, editing, checking with STACK and adding to the bank all work without. A key lets the Planner and the AI author help." />
       )}
       <div className="btn-group">
-        {view.ai.providers.filter((p) => !p.saved).map((p) => <Button key={p.id} icon="plus" onClick={() => setAdding(p.id)}>Add an {p.id === "xai" ? "xAI" : "Anthropic"} key</Button>)}
+        {view.ai.providers.filter((p) => !p.saved).map((p) => <Button key={p.id} icon="plus" onClick={() => setAdding(p.id)}>Add {aKey(p.short)}</Button>)}
       </div>
-      <p className="muted small">One key is enough: every assistant then runs on that provider. With both, every assistant runs on Claude; change any assistant's model on the Assistants page.</p>
-      {adding ? (
-        <Dialog title={`${view.ai.providers.find((p) => p.id === adding)?.saved ? "Replace" : "Add"} the ${PROVIDER_SETUP[adding].name} key`} onClose={() => setAdding(null)}>
-          <KeyForm provider={adding} onSaved={() => { setAdding(null); toast("Works. Saved.", true); }} />
+      <p className="muted small">One key is enough: every assistant then runs on that provider. With several, they run on the first of Anthropic, xAI, OpenAI and OpenRouter that has a key; change any assistant's model on the Assistants page.</p>
+      {addingProvider ? (
+        <Dialog title={`${addingProvider.saved ? "Replace" : "Add"} the ${addingProvider.short} key`} onClose={() => setAdding(null)}>
+          <KeyForm provider={addingProvider} onSaved={() => { setAdding(null); toast("Works. Saved.", true); }} />
         </Dialog>
       ) : null}
       {deleting ? (
-        <Dialog alert title={`Delete your ${PROVIDER_SETUP[deleting].name} key?`} onClose={() => setDeleting(null)}
+        <Dialog alert title={`Delete your ${short(deleting)} key?`} onClose={() => setDeleting(null)}
           foot={<><Button onClick={() => setDeleting(null)}>Cancel</Button><Button kind="danger" onClick={() => void remove(deleting)}>Delete key</Button></>}>
           <p>Assistants on this provider stop until you add a key or choose another model on the Assistants page. Nothing else changes.</p>
         </Dialog>

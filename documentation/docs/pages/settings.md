@@ -22,7 +22,7 @@ Outside the desktop app the page says "Settings live in the desktop app." and of
 
 The keys you have saved, each "Kept safely by this computer", with **Check** (it says **Works**, **Refused** or that it couldn't reach the provider), **Replace** and **Delete**. Deleting asks first; the assistants on that provider stop until you add a key or choose another model.
 
-**Add an Anthropic key** and **Add an xAI key** open a box where you paste the key, then **Check and save**: the app checks it with a free request, then your computer keeps it safely, and it is never shown again. One key is enough: every assistant then runs on that provider. Without any key, writing by hand, checking with STACK and adding to the bank all work. Where the AI can't start without a key, the page offers **Add an AI key**, which opens this section. See [Costs and AI keys](../concepts/costs-and-keys.md).
+**Add an Anthropic key**, **Add an xAI key**, **Add an OpenAI key** and **Add an OpenRouter key** (one key for many providers' models, open ones among them) open a box where you paste the key, then **Check and save**: the app checks it with a free request, then your computer keeps it safely, and it is never shown again. One key is enough: every assistant then runs on that provider. Without any key, writing by hand, checking with STACK and adding to the bank all work. Where the AI can't start without a key, the page offers **Add an AI key**, which opens this section. See [Costs and AI keys](../concepts/costs-and-keys.md).
 
 ### Banks
 

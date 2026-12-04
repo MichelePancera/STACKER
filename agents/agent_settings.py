@@ -245,6 +245,54 @@ XAI_ONLY = {
 }
 
 
+# OPENAI ONLY, OPENROUTER ONLY (2026-12-03). Derived, not written into each
+# agent.json: an agent whose default is a small model (Haiku) gets the
+# provider's small one, every other agent its main one, at the effort it is
+# tuned to when that model has it, else the model's own default. Which models
+# these are is a first choice, not a measured one (PROJECT_LOG.md, that day):
+# - OpenAI: GPT-6.2 Sol for every agent. OpenAI's small models can't call
+#   tools through the request shape this app speaks (agents/model_registry.py),
+#   so the small agents get Sol too, at its lowest effort.
+# - OpenRouter: GPT-6.2 Sol through OpenRouter for the main agents (the price
+#   of our default, Sonnet 5.5), GLM-5.3 Flash for the small ones (the best
+#   small open model the bench has measured, log 2026-11-05).
+_SMALL_DEFAULTS = {"claude-haiku-5-5", "claude-haiku-4-5"}
+ONE_KEY_MODELS = {
+    # provider: (main model, small model, the small model's effort or None for the agent's own)
+    "openai": ("gpt-6.2-sol", "gpt-6.2-sol", "low"),
+    "openrouter": ("gpt-6.2-sol-openrouter", "glm-5.3-flash", None),
+}
+
+
+def _one_key_set(provider: str) -> dict:
+    """Every assistant on one provider's models: see ONE_KEY_MODELS."""
+    main, small, small_effort = ONE_KEY_MODELS[provider]
+    chosen = {}
+    for agent in agent_registry.AGENTS:
+        is_small = agent.model in _SMALL_DEFAULTS
+        model = small if is_small else main
+        effort = (small_effort if is_small and small_effort else agent.effort)
+        levels = model_registry.effort_levels(model)
+        if levels and effort not in levels:
+            effort = model_registry.default_effort(model)
+        chosen[agent.name] = AgentSetting(model=model, effort=effort or agent.effort, enabled=agent.on_by_default)
+    return chosen
+
+
+OPENAI_ONLY = _one_key_set("openai")
+OPENROUTER_ONLY = _one_key_set("openrouter")
+
+# Which key's set wins when several are saved, first first: Claude, then Grok
+# (as before 2026-12-03), then OpenAI, then OpenRouter. Each entry: the key's
+# environment variable and the set it gives.
+ONE_KEY_ORDER = (
+    ("ANTHROPIC_API_KEY", ANTHROPIC_ONLY),
+    ("XAI_API_KEY", XAI_ONLY),
+    ("OPENAI_API_KEY", OPENAI_ONLY),
+    ("OPENROUTER_API_KEY", OPENROUTER_ONLY),
+)
+
+
 def _key_environment(environ=None):
     """
     Where the AI keys are read from: `environ` when given (tests), otherwise
@@ -275,17 +323,16 @@ def has_any_key(environ=None) -> bool:
 
 def recommended_for_keys(environ=None) -> dict:
     """
-    The recommended settings for the AI keys this process has: RECOMMENDED
-    with both (or neither: then no assistant runs anyway), ANTHROPIC_ONLY or
-    XAI_ONLY with one. Read from the environment, where the desktop app puts
-    the keys it holds (webapp/server/desktop.py) and .env puts a developer's.
+    The recommended settings for the AI keys this process has: the set of the
+    first saved key in ONE_KEY_ORDER (Claude's when its key is there, whatever
+    else is), or RECOMMENDED with none (then no assistant runs anyway). Read
+    from the environment, where the desktop app puts the keys it holds
+    (webapp/server/desktop.py) and .env puts a developer's.
     """
     environ = _key_environment(environ)
-    anthropic, xai = bool(environ.get("ANTHROPIC_API_KEY")), bool(environ.get("XAI_API_KEY"))
-    if anthropic and not xai:
-        return ANTHROPIC_ONLY
-    if xai and not anthropic:
-        return XAI_ONLY
+    for key_env, chosen in ONE_KEY_ORDER:
+        if environ.get(key_env):
+            return chosen
     return RECOMMENDED
 
 

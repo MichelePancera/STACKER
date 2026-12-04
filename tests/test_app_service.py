@@ -435,6 +435,30 @@ def test_a_copy_older_than_a_minute_is_downloaded_again_and_relisted_only_when_s
     assert (count("fetch"), count("questions"), count("sessions")) == (3, 2, 1), "something changed: listed afresh"
 
 
+def test_a_change_another_download_brought_in_first_is_still_relisted(bank, monkeypatch):
+    """
+    Regression (Michele's batch, 2026-12-03): an Add to bank's merge fetched the clone itself, so the
+    browser's own download then saw nothing new and kept the old list: the bank looked empty, and
+    Download all for Moodle refused a question just added.
+    """
+    clock = {"now": 1000.0}
+    monkeypatch.setattr(app_service.time, "monotonic", lambda: clock["now"])
+    monkeypatch.setattr(app_service, "fetch_bank", lambda bank_root: bank["calls"].append(("fetch", bank_root)) or False)
+    heads = {"now": "main abc"}
+    monkeypatch.setattr(app_service, "remote_heads", lambda bank_root: heads["now"])
+    browser = BankBrowser()
+    count = lambda name: sum(1 for call in bank["calls"] if call[0] == name)  # noqa: E731
+
+    browser.questions("Bank")
+    heads["now"] = "main def"  # someone else's download brought the merge in
+    clock["now"] += BankBrowser.FRESH_FOR + 1
+    browser.questions("Bank")
+    assert count("questions") == 2, "the copy moved since it was listed: listed afresh"
+    clock["now"] += BankBrowser.FRESH_FOR + 1
+    browser.questions("Bank")
+    assert count("questions") == 2, "nothing moved since: the list stands"
+
+
 def test_a_later_download_that_fails_keeps_the_copy_and_the_first_one_still_says_so(bank, monkeypatch):
     clock = {"now": 1000.0}
     monkeypatch.setattr(app_service.time, "monotonic", lambda: clock["now"])

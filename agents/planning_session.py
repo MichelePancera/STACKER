@@ -315,6 +315,24 @@ def _kept(message: str, response) -> str:
     return as_kept(message, getattr(response, "notes_read", "") or "")
 
 
+# A full plan written out in a reply: its GOAL line and its last line, ADDITIONAL LANGUAGES, which every
+# full plan restates (definitions/agents/planner/1_job.md). Both, so a passing mention of a goal isn't one.
+_PLAN_GOAL_LINE = re.compile(r"^\W*(?:GOAL|OBIETTIVO)\b[^:\n]*:", re.M)
+_PLAN_LAST_LINE = re.compile(r"^\W*ADDITIONAL LANGUAGES\b", re.M)
+# A plan shown and not saved (2026-12-03, Michele's batch: Q2's Planner wrote its plan in the chat and never
+# called save_plan_draft, so the batch page said "Planning" for six minutes and nothing told him it was
+# ready; the page, the batch and Build it see only a saved plan). Asked once, after that turn.
+UNSAVED_PLAN_NUDGE = (
+    "Your reply shows a plan, but it isn't saved: the page and the batch see only a saved plan. "
+    "Save it now with save_plan_draft, exactly as shown, and write nothing else."
+)
+
+
+def shows_a_plan(text: str) -> bool:
+    """Does this reply write out a full plan (see _PLAN_GOAL_LINE)?"""
+    return bool(_PLAN_GOAL_LINE.search(text or "") and _PLAN_LAST_LINE.search(text or ""))
+
+
 def claims_a_merge(text: str) -> bool:
     """Does this reply say a merge happened (see _MERGE_CLAIM)?"""
     return any(
@@ -718,6 +736,8 @@ def run_planning_session(
     # then whatever the Planner saves or is told about a hand edit (see
     # _resync_plan). "" while there is no plan yet.
     known_plan = read_branch_plan(session, relative_path)
+    # How many times the Planner called save_plan_draft (or start_from) in this conversation.
+    saves = {"n": 0}
 
     def _commit_outcome(body: str, message: str, recommended_files: list = None, round_label: str = "",
                         plan_content: Optional[str] = None) -> None:
@@ -755,6 +775,7 @@ def run_planning_session(
         hand the Planner its own save back as the user's edit. Refused (PlanChangedMeanwhile) when
         the user saved the plan by hand meanwhile."""
         nonlocal known_plan
+        saves["n"] += 1  # tried, refused or not: the Planner did call it (see _save_an_unsaved_plan)
         _check_plan_unchanged("save again")
         commit_plan(session, relative_path, plan, "Planner: plan draft saved")
         known_plan = plan
@@ -804,6 +825,10 @@ def run_planning_session(
         kept in the log (agents/plan_origin.py), and its question shown to the person, not committed."""
         from agents.plan_origin import ORIGIN_LABEL, origin_from_entry, origin_question
         _save_draft(plan)
+        # For the page: while the plan stays this one, Build it uses the found question as it is
+        # (agents/planned_authoring.py's _start_from_origin), and its button says so (2026-12-03).
+        emit("planner", "plan_origin", f"The plan is {entry.title}'s, from {where_from(entry)}.", console=False,
+             plan=plan, title=entry.title)
         record_choice("chosen", question=relative_path, id=entry.id, how=how)
         origin = origin_from_entry(entry, plan)
         _commit_outcome(origin.body(), "Planner: started from a similar question", round_label=ORIGIN_LABEL)
@@ -862,6 +887,19 @@ def run_planning_session(
         similar.responses.clear()
         responses.append(response)
         return response
+
+    def _save_an_unsaved_plan(response, saves_before: int) -> None:
+        """
+        A turn whose reply wrote out a full plan with no save_plan_draft call in it (see
+        UNSAVED_PLAN_NUDGE): the Planner is asked once to save it, one more turn. Nothing when the turn
+        saved, locked or abandoned.
+        """
+        if outcome.decided() or saves["n"] != saves_before or not shows_a_plan(response.text):
+            return
+        emit("planner", "unsaved_plan", "Showed a plan without saving it: asked once to save it.", console=False)
+        follow_up = _turn(UNSAVED_PLAN_NUDGE)
+        conversation_history.append({"role": "user", "content": _kept(UNSAVED_PLAN_NUDGE, follow_up)})
+        conversation_history.append({"role": "assistant", "content": follow_up.text})
 
     def _ended():
         """(return_value or None) — checked after every turn, since approval can land on any of them, the opening included."""
@@ -944,10 +982,12 @@ def run_planning_session(
         return f"{pending_opening.pop()}\n\n{message}" if pending_opening else message
 
     if not pending_opening:
+        saves_before = saves["n"]
         response = _turn(opening_message)
         # response.text already streamed live (see agents/backend.py).
         conversation_history.append({"role": "user", "content": _kept(opening_message, response)})
         conversation_history.append({"role": "assistant", "content": response.text})
+        _save_an_unsaved_plan(response, saves_before)
         ended = _ended()
         if ended is not None:
             return ended
@@ -996,9 +1036,11 @@ def run_planning_session(
                     return clean_plan, responses, additional_languages, ""
                 told = CHOSE_START_FROM.format(title=entry.title, where=where_from(entry))
             message_for_planner = _after_opening(_with_branch_update(branch_change, told, plan_change))
+            saves_before = saves["n"]
             response = _turn(message_for_planner)
             conversation_history.append({"role": "user", "content": _kept(message_for_planner, response)})
             conversation_history.append({"role": "assistant", "content": response.text})
+            _save_an_unsaved_plan(response, saves_before)
             ended = _ended()
             if ended is not None:
                 return ended
@@ -1027,10 +1069,12 @@ def run_planning_session(
         # it on later turns — is the user's words plus any branch and plan
         # update, so the two never disagree about what Planner was told.
         message_for_planner = _after_opening(_with_branch_update(branch_change, user_message, plan_change))
+        saves_before = saves["n"]
         response = _turn(message_for_planner)
         # response.text already streamed live above — no post-hoc reprint.
         conversation_history.append({"role": "user", "content": _kept(message_for_planner, response)})
         conversation_history.append({"role": "assistant", "content": response.text})
+        _save_an_unsaved_plan(response, saves_before)
         ended = _ended()
         if ended is not None:
             return ended

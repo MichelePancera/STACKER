@@ -14,7 +14,7 @@ Free, with or without a key: writing and editing by hand, [Check with STACK](../
 
 ## AI keys
 
-[Settings › AI keys](../pages/settings.md#ai-keys) takes an **Anthropic (Claude)** key, an **xAI (Grok)** key, or both. The app checks a key with a free request, then your computer keeps it safely; it is never shown again. One key is enough: every assistant then runs on that provider. Colleagues on the same bank don't share keys: each person's assistants run on their own.
+[Settings › AI keys](../pages/settings.md#ai-keys) takes an **Anthropic (Claude)**, an **xAI (Grok)**, an **OpenAI (GPT)** or an **OpenRouter** key, or several. OpenRouter is one key for many providers' models, open ones among them. The app checks a key with a free request, then your computer keeps it safely; it is never shown again. One key is enough: every assistant then runs on that provider. Colleagues on the same bank don't share keys: each person's assistants run on their own.
 
 ## Models and thinking effort
 
@@ -30,11 +30,13 @@ Each assistant has a model and a thinking effort: how much the model works an an
 | Tricky student | Claude Sonnet 5.5, medium | Grok 4.6, medium |
 | Typical student | Claude Sonnet 5.5, medium | Grok 4.6, medium |
 
-With both keys, the recommended setup is the Anthropic one. You change any assistant's model and effort in its box on the [Assistants page](../pages/pipeline.md), where you can also switch off the AI author, the two students and the Coordinator.
+With only an OpenAI key, every assistant runs on GPT-6.2 Sol (the Reference picker at low effort). With only an OpenRouter key, the assistants run on GPT-6.2 Sol through OpenRouter, and the Reference picker on GLM-5.3 Flash, an open model.
+
+With several keys, the recommended setup is that of the first one of Anthropic, xAI, OpenAI and OpenRouter you have. You change any assistant's model and effort in its box on the [Assistants page](../pages/pipeline.md), where you can also switch off the AI author, the two students and the Coordinator.
 
 !!! note "You decide"
     Which provider, which model and how much effort each assistant gets, and so what the AI costs you. The Assistants page shows "Your choice" on a box you changed, with **Back to default**.
 
 ## Prompt caching
 
-With Claude models, the provider can keep the long start of an assistant's messages, which repeats every time, so the messages after it cost less. On the Assistants page, **For all assistants** › **Prompt caching (Anthropic models only)** keeps it for **5 minutes** or **1 hour**, the default. Keeping it for an hour costs a little more each time it is kept, but it lasts through longer pauses in a conversation. Grok's models keep it by themselves, with nothing to set.
+With Claude models, the provider can keep the long start of an assistant's messages, which repeats every time, so the messages after it cost less. On the Assistants page, **For all assistants** › **Prompt caching (Anthropic models only)** keeps it for **5 minutes** or **1 hour**, the default. Keeping it for an hour costs a little more each time it is kept, but it lasts through longer pauses in a conversation. Grok's and OpenAI's models keep it by themselves, with nothing to set.

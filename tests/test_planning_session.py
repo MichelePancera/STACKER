@@ -783,6 +783,52 @@ def test_save_plan_draft_saves_the_plan_on_the_branch_and_the_conversation_carri
     assert backend.calls[1]["user_message"] == "looks right so far"
 
 
+# A full plan in a reply, as the Planner writes one: its GOAL line, then its last line.
+SHOWN_PLAN = DRAFT_PLAN + "\nADDITIONAL LANGUAGES: none"
+
+
+def test_a_reply_writing_out_a_full_plan_is_told_apart_from_talk_about_one():
+    from agents.planning_session import shows_a_plan
+
+    assert shows_a_plan("I've drafted a plan below.\n\n" + SHOWN_PLAN + "\n\nPlease confirm the GOAL.")
+    assert shows_a_plan("**GOAL (non-negotiable):** x\n**ADDITIONAL LANGUAGES:** none")
+    assert not shows_a_plan("Please confirm the GOAL and STRUCTURE first.")
+    assert not shows_a_plan(DRAFT_PLAN), "no last line: not a full plan"
+
+
+def test_a_plan_shown_without_saving_it_is_saved_after_one_nudge(bank, monkeypatch):
+    """Regression (Michele's batch, 2026-12-03): Q2's Planner wrote its plan in the chat and never called
+    save_plan_draft, so its batch page said "Planning" and nothing told him the plan was ready."""
+    from agents.planning_session import UNSAVED_PLAN_NUDGE
+
+    session, relative_path = _new_question_session(bank)
+    monkeypatch.setattr("builtins.input", lambda prompt="": "stop")
+    backend = _ToolCallingBackend([
+        ([], "I've drafted a plan below.\n\n" + SHOWN_PLAN),
+        ([("save_plan_draft", {"plan": SHOWN_PLAN})], ""),
+        ([("abandon_session", {})], "Stopping."),
+    ])
+
+    run_planning_session(session, relative_path, backend)
+
+    assert backend.calls[1]["user_message"] == UNSAVED_PLAN_NUDGE
+    assert read_branch_plan(session, relative_path) == SHOWN_PLAN
+    assert backend.calls[2]["user_message"] == "stop", "asked once: then the person's turn"
+
+
+def test_a_plan_shown_and_saved_in_the_same_turn_gets_no_nudge(bank, monkeypatch):
+    session, relative_path = _new_question_session(bank)
+    monkeypatch.setattr("builtins.input", lambda prompt="": "stop")
+    backend = _ToolCallingBackend([
+        ([("save_plan_draft", {"plan": SHOWN_PLAN})], "Here it is:\n\n" + SHOWN_PLAN),
+        ([("abandon_session", {})], "Stopping."),
+    ])
+
+    run_planning_session(session, relative_path, backend)
+
+    assert backend.calls[1]["user_message"] == "stop" and len(backend.calls) == 2
+
+
 def test_save_plan_draft_on_a_gitsync_bank_puts_the_plan_next_to_the_xml(bank, monkeypatch):
     from tests.conftest import _git
 

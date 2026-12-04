@@ -11,7 +11,7 @@ From left to right:
 
 - **The bank's name**: the [bank](../glossary.md#bank) you are working in. The name opens its [Overview](overview.md); **▾** beside it lists your banks, and choosing one opens its Overview. In the desktop app, **Add a bank** at the foot of its menu opens [Settings > Banks](settings.md#banks) ready to add one.
 - **Questions**, **In progress** and **Issues**: the three places for your work, after the bank's name. The current one is marked. Getting questions into Moodle is on Questions (**Download for Moodle**), its setup in Settings › Moodle.
-- **What an assistant is doing**, while one works, with **Stop**. While it waits for you, **Finish later** instead.
+- **What an assistant is doing**, while one works, with **Stop**. While it waits for you, **Finish later** instead. A chat with the Guide or the Coordinator, which only waits for your next message, says "Chat open", with **End chat**.
 - **Chat**: shows or hides the chat.
 - **+ New question**: starts a question, by hand or with the AI.
 - After a thin line, the app itself: **?** ([About STACKER](#about-stacker)) and the gear (**Settings**, where **Assistants**, how the assistants work, is under For experts). In the desktop app, when a newer version is out, a small line before them says so ("0.2.2 is out"), with **Get it**, which opens its page in your browser, and **×**, which hides it until the next version.

@@ -24,6 +24,9 @@ export interface PanelWidth {
 
 export const CHAT_WIDTH: PanelWidth = { cssVar: "--chat-w", key: "width-chat", min: 300, maxShare: 0.6, label: "Chat width" };
 export const PREVIEW_WIDTH: PanelWidth = { cssVar: "--preview-w", key: "width-preview", min: 300, maxShare: 0.65, label: "Preview width" };
+/* A conversation's own panel on its AI page while the tab's chat is another one (a batch question's Planner beside the
+   Coordinator's dock, Michele 2026-12-03: "the middle chat is hard to read"): a width of its own, apart from the dock's. */
+export const SIDE_CHAT_WIDTH: PanelWidth = { cssVar: "--side-chat-w", key: "width-side-chat", min: 300, maxShare: 0.5, label: "Conversation width" };
 
 const STEP = 24; // an arrow key's move, in pixels
 
@@ -47,7 +50,7 @@ function remember(panel: PanelWidth, px: number | null) {
 
 /* At start: the widths this browser remembers. */
 export function applyRememberedWidths() {
-  for (const panel of [CHAT_WIDTH, PREVIEW_WIDTH]) {
+  for (const panel of [CHAT_WIDTH, PREVIEW_WIDTH, SIDE_CHAT_WIDTH]) {
     try {
       const px = Number(localStorage.getItem(panel.key));
       if (px > 0) setWidth(panel, px);

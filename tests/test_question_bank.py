@@ -1643,6 +1643,36 @@ def test_a_branches_own_xml_commits_come_first_in_the_version_list(bank):
     assert versions[0].subject == "Author: round 1"
 
 
+def test_catch_up_main_brings_a_merge_into_the_clones_files_and_leaves_a_local_change_alone(bank, tmp_path):
+    """
+    Regression (Michele's batch, 2026-12-03): the questions merged on GitHub never reached the clone's own
+    files, which the Planner's search reads, so they were never found. A clone with a change of its own to a
+    tracked file is left as it is.
+    """
+    import os
+    import subprocess
+    from agents.question_bank import catch_up_main
+
+    write_question(bank, "algebra/roots/roots.xml", "<quiz>v1</quiz>")
+    origin = subprocess.run(
+        ["git", "remote", "get-url", "origin"], cwd=bank, capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    elsewhere = str(tmp_path / "colleague")
+    subprocess.run(["git", "clone", "-q", origin, elsewhere], check=True)
+    for args in (["config", "user.email", "c@example.com"], ["config", "user.name", "Colleague"]):
+        subprocess.run(["git", *args], cwd=elsewhere, check=True)
+    write_question(elsewhere, "algebra/new/new.xml", "<quiz>new</quiz>")
+    new_file = os.path.join(bank, "questions", "algebra", "new", "new.xml")
+
+    roots = os.path.join(bank, "questions", "algebra", "roots", "roots.xml")
+    with open(roots, "a", encoding="utf-8") as f:
+        f.write("<!-- a change of the person's own -->")
+    assert catch_up_main(bank) is False and not os.path.exists(new_file), "a local change: left as it is"
+
+    subprocess.run(["git", "checkout", "--", "."], cwd=bank, check=True)
+    assert catch_up_main(bank) is True and os.path.exists(new_file)
+
+
 def test_fetch_false_reads_the_local_copy_and_fetch_bank_brings_in_a_push_from_elsewhere(bank, tmp_path):
     """
     2026-09-29: the dev UI's navigation row downloads a bank once

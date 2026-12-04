@@ -36,7 +36,7 @@ flowchart LR
 2. The Planner agrees a [plan](../glossary.md#plan) with you: what the question asks, what varies, how it is marked.
 3. **Build it**: the AI author writes the question, and STACK checks each attempt.
 4. The two students try the draft. The Planner goes through the result with you, one plain question at a time ("Should this answer get full marks?").
-5. You decide: **Add to bank**, **Ask for changes**, or **Keep as a draft**.
+5. You decide: **Add to bank**, **Fix these and build again** (what you marked goes back to be fixed), **Ask for changes**, or **Keep as a draft**.
 
 Nothing goes into your bank unless you press **Add to bank**, or ask for it in the chat; either way, STACK checks it and runs its own tests first.
 
@@ -45,7 +45,7 @@ Nothing goes into your bank unless you press **Add to bank**, or ask for it in t
 A pipeline is a way of planning and building a question: which assistants run, and the code between them. There are three, and the [Assistants](../pages/pipeline.md) page shows each:
 
 - **Ours**, the default: everything above.
-- **Small steps**: the same road, cut into small steps each checked by code, so that each step can run on a small model. Small steps' Planner (four small assistants: the plan drafter, router, listener and voice) plans with you one question at a time; the Maxima author, the text author, the blind solver and the diagnostician build; the Variants designer can say first which draws make a fair exercise. The review stays the Planner's. A change to a question already in your bank goes to ours.
+- **Small steps**: the same road, cut into small steps each checked by code, so that each step can run on a small model. Small steps' Planner (four small assistants: the plan drafter, router, listener and voice) plans with you one question at a time; the Maxima author, the text author, the blind solver and the diagnostician build; the Variants designer can say first which draws make a fair exercise. With the variants-as-a-list tool on, the Variants chooser decides how the variants are made (drawn in Maxima, or a list) and the Variants writer writes the list, by hand or in Python, with the conditions every variant meets; code leaves out the ones that fail and says which. The review stays the Planner's. A change to a question already in your bank goes to ours.
 - **Ben system (demonstration)**: Ben Davies's toolkit inside STACKER. His planner, author, reviewer and enricher, with his own instructions and checks; STACKER's review, students and bank around them. No Moodle.
 
 In the desktop app, **Use this one** on the Assistants page chooses the pipeline your next questions use.

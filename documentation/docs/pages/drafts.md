@@ -31,6 +31,7 @@ Colleagues, downloads for Moodle and everything else that uses the bank keep get
 - **Open the batch**: for a draft that belongs to a batch. Its question carries on from the batch's page.
 - **See it in Rules**: for a draft of the bank's rules.
 - **I'm working on it** / **Stop working on it**: puts you on the draft, or takes you off it, so colleagues can see who is on it. It is a flag, not a lock.
+- **⋯ › Discard…** (More for the draft, at the end of its row): throws the draft away. Its [pull request](../glossary.md#pull-request) is closed without being added and its branch is deleted; your bank isn't changed. It asks you once (and says who else is on the draft). Then the dialog closes at once and the row stays, greyed, with "Discarding…", until it is gone. It is refused while an assistant is working on the draft, here or on a colleague's computer. A batch's draft has no **Discard…**: abandon it from [the batch's page](batch.md).
 
 A draft whose card is already under Waiting for you says "Waiting for you, above" instead of repeating that card's step.
 

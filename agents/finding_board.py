@@ -96,5 +96,5 @@ class FindingBoard:
         if broken:
             return (f"Finding{'s' if len(broken) != 1 else ''} {', '.join(broken)} "
                     f"{'are' if len(broken) != 1 else 'is'} a real problem, so it can't go into the bank as it is: "
-                    f"ask for changes, or say it isn't one.")
+                    f"send it to be fixed, or say it isn't one.")
         return ""

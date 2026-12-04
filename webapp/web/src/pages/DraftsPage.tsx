@@ -30,7 +30,9 @@ import { ApiError, workApi, type BatchBrief, type DescriptionCheckAsk, type Draf
 import { draftHref, plural, useBankQuestions } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
 import { verbLabel } from "../components/nextActions";
-import { Button, ErrorCard, Icon, SkeletonRows } from "../components/ui";
+import { Button, Dialog, ErrorCard, Icon, MenuButton, SkeletonRows, useToast } from "../components/ui";
+import { BackgroundNotes } from "../work/bankDialogs";
+import { startDiscardDraft, useBackground } from "../work/deleting";
 import { MoodleDownload } from "../moodle/MoodleDownload";
 import { useChat, useScreen } from "../chat/useChat";
 import { hrefFor } from "../shell/pages";
@@ -38,8 +40,7 @@ import { AddToBank } from "../work/AddToBank";
 import { DescriptionCheck, descriptionChecksOf } from "../work/DescriptionCheck";
 import { useCarryOnWithAI } from "../work/carryOn";
 import { OnGitHub, WorkFlag } from "../work/parts";
-import { batchOfDraft, draftConfirm, GOING, TodoHead, useBankBatches } from "../work/todo";
-import { draftTarget, holdsOf, isYours, nameFromFile, quizDraftHref, quizName, quizOf, useWaiting, type WorkLine } from "../work/waiting";
+import { batchOfDraft, draftConfirm, GOING, TodoHead, useBankBatches } from "../work/todo";import { draftTarget, holdsOf, isYours, nameFromFile, quizDraftHref, quizName, quizOf, useWaiting, type WorkLine } from "../work/waiting";
 import { WorkCard } from "../work/WorkCard";
 import { forgetBankWork, requestHref, sinceWords, useDrafts, useRequests } from "../work/workData";
 import { APP_NAME } from "../shell/appName";
@@ -96,7 +97,15 @@ export function DraftsPage() {
   // Yours first, the newest first within each (the server's order; the sort keeps it).
   // The drafts with a card in Waiting for you above: their rows don't repeat its step.
   const waitingBranches = new Set(waiting.lines.flatMap((l) => (l.branch ? [l.branch] : [])));
-  const drafts = data ? [...data.drafts].sort((a, b) => Number(isYours(b, me)) - Number(isYours(a, me))) : [];
+  // Drafts being discarded in the background (work/deleting.ts): greyed; once discarded, hidden until the list is read again.
+  const background = useBackground(bank, "draft");
+  const drafts = data ? [...data.drafts].filter((d) => !background.goneAs(d.branch))
+    .sort((a, b) => Number(isYours(b, me)) - Number(isYours(a, me))) : [];
+  const [discarding, setDiscarding] = useState<DraftItem | null>(null);
+  // The draft in a few words, for the Discard dialog and its notes.
+  const draftName = (d: DraftItem) => holdsOf(d).includes("quiz") ? `the quiz ${quizName(d.title)}`
+    : d.questions.length ? d.questions.map((p) => d.titles[p] || titleOf(p)).join(", ")
+    : draftTarget(d) ? titleOf(draftTarget(d)) : d.title || "a draft with no question yet";
 
   // The head's steps. When something waits, the first Waiting card is the page's filled step instead; and
   // nothing is said while the Waiting lines are still being read (an issue of yours may join them).
@@ -126,8 +135,10 @@ export function DraftsPage() {
               const ofBatch = batchOfDraft(allBatches, d.branch);
               // A draft with no question in it yet: the question it is for, named from its file, not the raw title.
               const target = d.questions.length ? "" : draftTarget(d);
+              // Being discarded now: greyed, its steps replaced by what is happening.
+              const busyWord = background.busyWord(d.branch);
               return (
-                <tr key={d.branch}>
+                <tr key={d.branch} className={busyWord ? "is-going" : undefined} aria-busy={busyWord ? true : undefined}>
                   <td className="wrap">
                     {isQuiz ? <div><Link to={quizDraftHref(bank, d)}><b>{quizName(d.title)}</b></Link><span className="muted small"> · quiz</span></div>
                       : d.questions.length ? d.questions.map((p) => (
@@ -144,8 +155,9 @@ export function DraftsPage() {
                   <td><WorkFlag logins={d.working} me={me} since={d.since} writing={d.writing} stage={d.stage} /></td>
                   <td>{sinceWords(d.updated)}</td>
                   <td className="todo-steps-cell">
+                    {busyWord ? <span className="row-s small"><span className="spinner" aria-hidden="true" />{busyWord}</span> : (
                     <div className="todo-steps">
-                      {ofBatch ? <Link className="btn btn--sm" to={hrefFor("batch", { bank, number: ofBatch.issue })}><span>{verbLabel("open_batch")}</span></Link>
+                      {ofBatch ?<Link className="btn btn--sm" to={hrefFor("batch", { bank, number: ofBatch.issue })}><span>{verbLabel("open_batch")}</span></Link>
                         : <DraftSteps bank={bank} draft={d} me={me} titleOf={titleOf} waitsAbove={waitingBranches.has(d.branch)}
                           onAdded={(what) => { setAdded({ bank, what }); reload(); }} />}
                       {/* Shown as working on it only because you opened it: nothing to mark. */}
@@ -154,7 +166,18 @@ export function DraftsPage() {
                           {onIt ? verbLabel("stop_working") : "I'm working on it"}
                         </Button>
                       )}
+                      {/* A batch's draft is abandoned from the batch's page, which knows its other questions. */}
+                      {/* In a "⋯", as on Issues and a question's page: the steps column stays narrow. */}
+                      {ofBatch ? null : (
+                        <MenuButton id={`draft-more-${d.number}`} right
+                          items={[{ text: verbLabel("discard_draft"), icon: "trash", onSelect: () => setDiscarding(d) }]}
+                          button={(open, toggle) => (
+                            <button type="button" className="icon-btn" aria-label={`More for the draft ${draftName(d)}`} title="Discard"
+                              onClick={toggle} aria-expanded={open} aria-haspopup="menu"><Icon name="more" /></button>
+                          )} />
+                      )}
                     </div>
+                    )}
                   </td>
                 </tr>
               );
@@ -174,6 +197,10 @@ export function DraftsPage() {
         </TodoHead>
         {justAdded ? <AddedBar bank={bank} added={justAdded} /> : null}
         {problem ? <ErrorCard title="GitHub didn't take the change." safe={problem.detail} /> : null}
+        {/* A discard that didn't go through: said here, where it happened. */}
+        <BackgroundNotes bank={bank} what="draft" />
+        {discarding ? <DiscardDraftDialog bank={bank} name={draftName(discarding)} others={draftConfirm(discarding, me).others}
+          branch={discarding.branch} onClose={() => setDiscarding(null)} /> : null}
         {waiting.lines.length ? (
           <section className="stack-s" aria-labelledby="waiting-h">
             <h2 className="eyebrow" id="waiting-h">Waiting for you</h2>
@@ -267,6 +294,33 @@ function DraftSteps({ bank, draft, me, titleOf, waitsAbove, onAdded }: {
     );
   }
   return seeIt;
+}
+
+/*
+ * Discard a draft (Michele, 2026-12-03): asked once, then done in the background (work/deleting.ts),
+ * the dialog closed at once and the row greyed with "Discarding…". The server refuses while an
+ * assistant works on it; the row's note says so.
+ */
+function DiscardDraftDialog({ bank, branch, name, others, onClose }: {
+  bank: string; branch: string; name: string; others: string[]; onClose: () => void;
+}) {
+  const toast = useToast();
+  const go = () => { startDiscardDraft(bank, branch, name, toast); onClose(); };
+  return (
+    <Dialog alert title="Discard the draft?" onClose={onClose} foot={
+      <>
+        <Button kind="quiet" onClick={onClose}>Cancel</Button>
+        <Button kind="danger" icon="trash" onClick={go}>Discard it</Button>
+      </>
+    }>
+      <div className="stack">
+        <p><b>{name}</b></p>
+        <p>Its changes are thrown away: its pull request is closed without being added, and its branch is deleted.
+          Your bank isn't changed.</p>
+        {others.length ? <p className="muted small">{others.join(", ")} {others.length === 1 ? "is" : "are"} working on it too.</p> : null}
+      </div>
+    </Dialog>
+  );
 }
 
 /* After Add to bank on a row: it is in the bank, and Download for Moodle is the next step. */

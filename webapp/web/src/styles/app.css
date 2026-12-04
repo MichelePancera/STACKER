@@ -388,6 +388,10 @@ body.is-resizing iframe { pointer-events: none; }
 /* The Coordinator's suggested changes on a batch's question row (issue #45). */
 .batch-suggested { margin-top: 6px; padding: var(--s2); background: var(--sunken); border-radius: var(--r-control); }
 .batch-suggested p { margin: 2px 0 6px; white-space: pre-wrap; }
+/* The batch plan as text (2026-12-03): the body font, its lines and blank lines kept, long rows wrapped
+   (it was a <pre>, which left rows running off the card's edge). */
+.batch-plan__text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.batch-plan__newer { padding: var(--s2); background: var(--warning-soft); border-radius: var(--r-control); }
 
 /* Whose assistant is writing a draft right now (agents/draft_mark.py; issue #39). */
 .writing-now { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); }

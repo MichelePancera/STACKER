@@ -12,11 +12,13 @@
   background:
     radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--accent) 14%, transparent) 0%, transparent 55%),
     linear-gradient(160deg, var(--accent-soft) 0%, var(--surface) 70%);
-  position: relative; overflow: hidden;
+  /* Not overflow: hidden (it cut off Download for Moodle's menu, Michele 2026-12-03): the grid below keeps to the
+     rounded corners itself, and z-index keeps an open menu above the cards that follow. */
+  position: relative; z-index: 2;
 }
 /* A quiet grid behind the name: graph paper, for a bank of mathematics. */
 .ov-head::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .35;
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .35; border-radius: inherit;
   background-image:
     linear-gradient(to right, color-mix(in srgb, var(--accent) 18%, transparent) 1px, transparent 1px),
     linear-gradient(to bottom, color-mix(in srgb, var(--accent) 18%, transparent) 1px, transparent 1px);

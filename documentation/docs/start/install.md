@@ -23,7 +23,7 @@ To see which Mac you have: the Apple menu › **About This Mac** shows **Chip** 
 - **A GitHub account.** Your [banks](../glossary.md#bank) of questions are kept on GitHub, and the app saves and shares through your account. You can create one, free, during Setup.
 - **git and GitHub's gh tool.** On Windows both come with the app. On a Mac gh comes with the app, and git is Apple's: before you install STACKER, open the Terminal, type `xcode-select --install` and choose **Install** (a few minutes; if it says the tools are already installed, you have git).
 - **An internet connection**, for GitHub and for the STACK server that checks your questions. By default that is IDEMS's STACK server, so there is nothing to install for [STACK](../glossary.md#stack).
-- **An AI key** only if you want the AI assistants: an Anthropic or an xAI key. Everything else works without one. See [Costs and AI keys](../concepts/costs-and-keys.md).
+- **An AI key** only if you want the AI assistants: an Anthropic, xAI, OpenAI or OpenRouter key. Everything else works without one. See [Costs and AI keys](../concepts/costs-and-keys.md).
 
 ## Install it on Windows
 

@@ -1,5 +1,5 @@
 ---
-description: The Writing with the AI page, a question being written with the Planner and the AI author. It covers the road Plan → Build → Review, the similar questions found in the banks, the plan card, Build it, the build, the students, the review's marks and findings, Add to bank, Ask for changes, Keep as a draft, Stop and Carry on.
+description: The Writing with the AI page, a question being written with the Planner and the AI author. It covers the road Plan → Build → Review, the similar questions found in the banks, the plan card, Build it, the build, the students, the review's marks and findings, Add to bank, Fix these and build again, Ask for changes, Keep as a draft, Stop and Carry on.
 page: conversation
 ---
 # Writing with the AI
@@ -15,7 +15,8 @@ On this page a question is written with the AI: the Planner agrees a [plan](../g
 - **A line saying where things stand**, from the table below.
 - **The plan card**, "The plan · 5 parts": open while there is no draft yet, then folded. **Edit the plan** opens [the plan](plan.md).
 - **The draft**: it appears as soon as it passes STACK's tests, as the student preview ([A question](question.md) describes it), so you can try it while the Planner reviews it.
-- **The chat**, in its own column: your conversation with the Planner, each build as a card ("Build 1", its steps and time), and the review.
+- **The review**, at its step: the answers to confirm, what the students found (say whether each is a real problem), and **Add to bank**, **Fix these and build again** (once you have marked a problem), **Ask for changes**, **Keep as a draft** and **Discard this draft**, on the page above the draft. **Fix these and build again** sends what you marked to the Planner at once, with nothing to type. **Ask for changes** puts the same words in the chat's box, for you to change and send.
+- **The chat**, in its own column: your conversation with the Planner and each build as a card ("Build 1", its steps and time). Drag its left edge to make it wider or narrower; a double-click puts it back. When the chat on the right is another assistant's (a batch's Coordinator), this conversation has a column and a width of its own.
 
 | The page says | What you do |
 |---|---|
@@ -27,7 +28,7 @@ On this page a question is written with the AI: the Planner agrees a [plan](../g
 | "The next build waits for you: say Continue in the chat beside this page." | **Continue** in the chat. |
 | "The Planner is looking at the draft…" | Wait, or try the draft. |
 | "Review ready: confirm 2 answers, then add it." | Confirm each answer (below), then **Add to bank**. Or **Edit by hand** (see [Changing the draft yourself](#changing-the-draft-yourself)). |
-| "A mark needs fixing: ask for changes in the chat beside this page, or undo your No." | **Ask for changes**, **Undo**, or **Edit by hand**. |
+| "A mark needs fixing: send it to be fixed, or undo your No." | **Fix these and build again**, **Ask for changes**, **Undo**, or **Edit by hand**. |
 
 ## Starting from a question that exists
 
@@ -62,19 +63,20 @@ When a build passes, the variants it was checked on (up to ten, each with its ow
 The review sits at the foot of the chat:
 
 - **See the draft**: opens the draft's page, with its preview. From the chat's own window, it moves the app's window there.
-- **Answers to confirm**: each test that got a different mark from the plan's. For example, "A student gives the expanded form. STACK gives it full marks; the plan expected no marks." followed by **Should this answer get full marks?** **Yes** or **No**. A No goes back to the AI author when you ask for changes. **Details** names the test and its tree.
+- **Answers to confirm**: each test that got a different mark from the plan's. For example, "A student gives the expanded form. STACK gives it full marks; the plan expected no marks." followed by **Should this answer get full marks?** **Yes** or **No**. A No goes back to the AI author with **Fix these and build again** or **Ask for changes**. **Details** names the test and its tree.
 - **What the students found**: each finding, with the student, the variant, the answers it gave, what STACK did, and the Planner's verdict. Yours overrules it: **It's a real problem** or **It isn't**.
 - Once you have answered a card, it folds to one line with **Undo**; the rest is under **Details**. The buttons below stay in sight while the cards scroll.
 - **Hide** folds every card away under one line that says how many are left, so the chat keeps its room. **Show** brings them back.
-- **Add to bank**. While it can't add, it says why: "Confirm 2 answers first", "A marking mistake can't go into the bank. Ask for changes, or say it's right after all", "A student found a real problem. Ask for changes, or say it isn't one". Before adding, STACK runs the question's own tests on every variant the check tries. If one fails, they are listed, with **Add anyway**. Each time, it also asks whether the question is a [Community question](../glossary.md#community-question) (it goes to the open bank too, with its description, so everyone's search can find it) or a [Private question](../glossary.md#private-question) (it stays in your bank), with **Private question** picked (**Community question** for a question that is one already), until the bank has a default for it ([Overview › Settings](overview.md)). The choice is made once the question is in the bank; after that the page says **Private question** or **Community question**, with the button that changes it.
-- **Ask for changes** (the chat's box, "What should change?", then **Send to the Planner**), **Keep as a draft**, **Discard this draft**, and **Edit by hand**.
+- **Add to bank**. While it can't add, it says why: "Confirm 2 answers first", "A marking mistake can't go into the bank. Send it to be fixed, or say it's right after all", "A student found a real problem. Send it to be fixed, or say it isn't one". Before adding, STACK runs the question's own tests on every variant the check tries. If one fails, they are listed, with **Add anyway**. Each time, it also asks whether the question is a [Community question](../glossary.md#community-question) (it goes to the open bank too, with its description, so everyone's search can find it) or a [Private question](../glossary.md#private-question) (it stays in your bank), with **Private question** picked (**Community question** for a question that is one already), until the bank has a default for it ([Overview › Settings](overview.md)). The choice is made once the question is in the bank; after that the page says **Private question** or **Community question**, with the button that changes it.
+- **Fix these and build again**, once you have said No to a mark or a finding stands as a real problem: it sends the Planner a message listing them, and the Planner sends its fix to the AI author for a new build. You type nothing.
+- **Ask for changes** (the chat's box, "What should change?", already holding that list when there is one, then **Send to the Planner**), **Keep as a draft**, **Discard this draft**, and **Edit by hand**.
 
 ## Changing the draft yourself
 
 Once the review is ready, **Edit by hand** (beside the line at the top, and at the foot of the review) opens the draft in [the editor](editor.md). When you're done, click **Send to the Planner**, the editor's filled button: it saves your change on the draft (not in your bank), tells the Planner, and brings you back here, where its answer comes. The Planner gets exactly what you changed and works from your version. To say more, write it in the chat. While the Planner is still looking at the draft, wait for it to finish before you edit.
 
 !!! note "You decide"
-    You agree the plan before anything is built. In the review, you confirm each answer's mark and can overrule the Planner on each finding. Then you choose: **Add to bank**, **Ask for changes**, **Keep as a draft** or **Discard this draft**.
+    You agree the plan before anything is built. In the review, you confirm each answer's mark and can overrule the Planner on each finding. Then you choose: **Add to bank**, **Fix these and build again**, **Ask for changes**, **Keep as a draft** or **Discard this draft**.
 
 You can step in at any point. Reply in the chat, edit the plan, or edit the draft by hand. **Stop** in the top bar stops the assistant while it works, and **Finish later** ends a conversation that waits for you. What was saved stays on the draft.
 

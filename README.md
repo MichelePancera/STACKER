@@ -245,6 +245,8 @@ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3080     # prints 301
 
 If port 3080 is already taken on your machine, change the host side of the port mapping in `stack-api/docker-compose.yml` (e.g. `'3081:80'`) and set `STACK_API_URL` to match in step 5.
 
+The same Docker also runs the Python sandbox of the `variant_lists` code tool (off by default), where an assistant's Python, which makes a question's variants as a list, runs with no network and no disk (`sandbox/python/`, `agents/python_sandbox.py`). Nothing to start: the app builds its image the first time a build needs it (about half a minute) and starts one short-lived container per script. Without Docker the list is written by hand instead, and the review says so.
+
 No Moodle course or category setup is needed — the API is self-contained. *(A full local Moodle instance is a separate, optional thing some people also run, purely to eyeball imported questions in a real course. Nothing in this codebase requires or talks to one.)*
 
 ### 5. Configure `.env`

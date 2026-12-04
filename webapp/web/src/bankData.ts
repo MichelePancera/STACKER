@@ -1,9 +1,9 @@
 /*
- * A bank's question list, read once and shared by the list and the question pages
- * (going from one to the other doesn't read the bank again). The server itself
- * downloads each bank once and then reads it locally (agents/app_service.py's
- * BankBrowser); "Read the bank again" forgets both, and the bank's issues and drafts
- * (work/workData.ts) with them.
+ * A bank's question list, shared by the list and the question pages, and asked of the
+ * server again each time a page shows it (see `listings` below). The server answers from
+ * its own copy of the bank, downloaded again when it is over a minute old
+ * (agents/app_service.py's BankBrowser), so asking again is cheap; "Read the bank again"
+ * makes it download now, and forgets the bank's issues and drafts (work/workData.ts) too.
  *
  * The last list read is remembered in this browser (remembered.ts), so after the app is
  * opened again the list shows at once while the bank is read in the background (Michele,
@@ -13,31 +13,38 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, type Bank, type QuestionItem, type Version } from "./api";
 import { forgetRemembered, recall, remember } from "./remembered";
 import { hrefFor } from "./shell/pages";
-import { forgetBankWork } from "./work/workData";
+import { FRESH_MS, forgetBankWork } from "./work/workData";
 
 interface Listing {
   questions: QuestionItem[];
   readAt: number; // when the list was read, for "read 2 min ago"
 }
 
-const listings = new Map<string, Promise<Listing>>();
+/*
+ * The reads out (or just answered), by bank. A page that shows the list asks the server again
+ * unless the last read is under FRESH_MS old (the parts of one page share it), keeping the old
+ * list on screen meanwhile. WHY (Michele, 2026-12-03): a batch adds its questions on the server,
+ * out of this page's sight, and the list stayed without them until the app was restarted;
+ * the drafts and issues lists had the same fault and the same fix (work/workData.ts).
+ */
+const listings = new Map<string, { answer: Promise<Listing>; at: number }>();
 const storedAs = (bank: string) => `questions:${bank}`;
 
 function listing(bank: string): Promise<Listing> {
-  let found = listings.get(bank);
-  if (!found) {
-    found = api.questions(bank).then((r) => {
-      const read = { questions: r.questions, readAt: Date.now() };
-      remember(storedAs(bank), read);
-      return read;
-    });
-    found.catch((e) => {
-      listings.delete(bank);
-      if (e instanceof ApiError && e.status === 404) forgetRemembered(storedAs(bank));
-    });
-    listings.set(bank, found);
-  }
-  return found;
+  const found = listings.get(bank);
+  if (found && Date.now() - found.at < FRESH_MS) return found.answer;
+  const answer = api.questions(bank).then((r) => {
+    const read = { questions: r.questions, readAt: Date.now() };
+    remember(storedAs(bank), read);
+    return read;
+  });
+  const entry = { answer, at: Date.now() };
+  answer.catch((e) => {
+    if (listings.get(bank) === entry) listings.delete(bank);
+    if (e instanceof ApiError && e.status === 404) forgetRemembered(storedAs(bank));
+  });
+  listings.set(bank, entry);
+  return answer;
 }
 
 /*

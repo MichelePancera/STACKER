@@ -1103,3 +1103,28 @@ def test_a_reply_that_finishes_with_error_is_retried_not_fatal(monkeypatch):
     response = backend.generate(system_prompt="SYS", user_message="hi", agent_label="maxima")
 
     assert response.text == "hello" and queue == [], "one retry, the failed reply's text discarded"
+
+
+def test_openais_own_api_gets_the_budget_as_max_completion_tokens(monkeypatch):
+    """
+    OpenAI's reasoning models take the output budget as max_completion_tokens (its API reference
+    calls max_tokens deprecated and not compatible with them): the registry's output_limit_param
+    reaches the wire, and max_tokens is not sent beside it. Every other vendor keeps max_tokens.
+    """
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    backend = OpenAICompatibleBackend(model="gpt-6.2-sol", effort="medium")
+    captured = _capture_create_kwargs(monkeypatch, backend, _one_plain_reply())
+    backend.generate(system_prompt="SYS", user_message="q", agent_label="author")
+    assert captured["max_completion_tokens"] == 64000
+    assert "max_tokens" not in captured
+    assert captured["reasoning_effort"] == "medium"
+    assert captured["model"] == "gpt-6.2-sol"
+
+
+def test_openais_models_through_openrouter_keep_max_tokens_and_the_openrouter_name(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    backend = OpenAICompatibleBackend(model="gpt-6.2-sol-openrouter", effort="high")
+    captured = _capture_create_kwargs(monkeypatch, backend, _one_plain_reply())
+    backend.generate(system_prompt="SYS", user_message="q", agent_label="author")
+    assert captured["max_tokens"] == 64000
+    assert captured["model"] == "openai/gpt-6.2-sol"

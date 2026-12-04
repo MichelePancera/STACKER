@@ -16,7 +16,7 @@ A [batch](../glossary.md#batch) runs an issue's questions together: one Planner 
 - **Strips that need you**: the app restarted (with **Resume**), a question couldn't start (with **Try again**), the first build stopped before passing (with **Build the rest anyway**), and a line on whether the Coordinator's check of the final reviews has run.
 - **Questions**, one row each:
   - "Q1." and its title, its sub-issue, whether it is a new question or changes one, and which question's plan it follows;
-  - its stage, such as "Planning", "Plan ready for you", "Building", "Ready for your review", "In the bank" or "Stopped", with how long it has been there and what its Planner is doing now;
+  - its stage, such as "Planning", "Waiting for your reply" (its Planner asked you something before writing the plan: open its conversation to answer), "Plan ready for you", "Building", "Ready for your review", "In the bank" or "Stopped", with how long it has been there and what its Planner is doing now;
   - **The Coordinator suggests**, when its check of the reviews proposes a change for that question.
 - **The Coordinator**: what it does, with **Talk to the Coordinator**, or its chat in the column beside the list. It agrees the list and the batch plan with you, steers the Planners and answers "how is it going". Once every running Planner's plan is ready, it checks them against the batch plan and each other, and sends a Planner a change itself where they don't fit: at most two per question, and never to a Planner you are talking to (that one waits for you to send). Under it, how many checks it has made, and what it did. It can also press a question's **Build it** itself, when you ask or when the plan fits the batch plan and the plans it follows. With the Coordinator switched off on the [Assistants](pipeline.md) page, you run the batch from this page by hand.
 
@@ -24,8 +24,8 @@ The page shows no costs. The assistants' messages are billed to your AI key as u
 
 ## Buttons
 
-- **Write the batch plan** or **Edit the batch plan**, then **Save the batch plan**: your own edit, onto the version you opened. If the Coordinator saved meanwhile, the page says so: look again, then save.
-- **Approve the batch plan**: the version shown. An edit after it, yours or the Coordinator's, asks for your approval again. A batch with a plan starts only once it is approved.
+- **Write the batch plan** or **Edit the batch plan**, then **Save the batch plan**: your own edit, onto the version you opened. If the Coordinator saves while you edit and you haven't typed anything, its version shows in place of the box. If you have typed, the page says a newer version came: **Show version N instead**, or **Save mine over version N**.
+- **Approve the batch plan**: the version shown. It is also in the chat while you talk to the Coordinator: a strip above the message box with the plan folded and the same button. Either way the Coordinator is told, so you don't have to say it in the chat. An edit after it, yours or the Coordinator's, asks for your approval again. A batch with a plan starts only once it is approved.
 - **Choose documents**, then **Use these documents**: the materials the batch works from. A scanned PDF has no text to read.
 - **The Coordinator checks the plans and sends the Planners its changes itself**: untick it, and its changes wait on each row for you to send.
 - **Start with N questions**: starts the batch.

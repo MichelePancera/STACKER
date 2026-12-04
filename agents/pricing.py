@@ -39,6 +39,15 @@ CACHE_STYLE_BY_MODEL below):
   ignores cache_ttl entirely and prices any cache read at the vendor's fixed
   hit rate rather than a multiple of the input price.
 
+- OpenAI style (added 2026-12-03, OpenAI's own GPT-6 models and their
+  OpenRouter copies): caching is automatic, but since GPT-5.6 a cache WRITE
+  costs 1.25x the uncached input price at the default 30-minute lifetime, and
+  a READ is a multiple of the input price (0.05x, 0.1x on GPT-6 Luna). Chat
+  Completions usage is not known to report writes apart from misses, so every
+  uncached input token is priced as a write: the dearest it can be, so an
+  estimate never runs low. Being multiples, these follow the long-prompt tier
+  (LONG_PROMPT_PRICES) on their own.
+
 - Regular, uncached input tokens cost the normal input price under both.
 
 Keeping the style here (rather than importing agents/model_registry.py's
@@ -90,6 +99,15 @@ PRICE_PER_MILLION_TOKENS = {
     # Listed 2026-10-27. Moonshot is its only host there, at two prices:
     # this one and $4/$20; which requests get the dearer one is unverified.
     "kimi-k3.1-pro": (2.00, 10.00),
+    # OpenAI (developers.openai.com/api/docs/pricing, 2026-12-03, standard
+    # tier, prompts up to 272K tokens; above, LONG_PROMPT_PRICES). OpenRouter
+    # lists the same prices for its copies, read from its /models that day.
+    "gpt-6.2-sol": (2.00, 10.00),
+    "gpt-6.2-astra": (8.00, 40.00),
+    "gpt-6.2-sol-openrouter": (2.00, 10.00),
+    "gpt-6.2-astra-openrouter": (8.00, 40.00),
+    "gpt-6.1-terra-openrouter": (1.00, 5.00),
+    "gpt-6-luna-openrouter": (0.10, 0.50),
 }
 
 # Models whose price goes up when one request's prompt is long:
@@ -101,6 +119,15 @@ PRICE_PER_MILLION_TOKENS = {
 # corpus in one request. Grok's 200K tier is left out (see the docstring).
 LONG_PROMPT_PRICES = {
     "claude-haiku-5-5": (100_000, (0.50, 2.50)),
+    # OpenAI's GPT-6 models, its pricing page 2026-12-03: above 272K input
+    # tokens, input and cache rates double and output is 1.5x, for the whole
+    # request. Cache prices follow, being multiples (OPENAI_CACHE_STYLE).
+    "gpt-6.2-sol": (272_000, (4.00, 15.00)),
+    "gpt-6.2-astra": (272_000, (16.00, 60.00)),
+    "gpt-6.2-sol-openrouter": (272_000, (4.00, 15.00)),
+    "gpt-6.2-astra-openrouter": (272_000, (16.00, 60.00)),
+    "gpt-6.1-terra-openrouter": (272_000, (2.00, 7.50)),
+    "gpt-6-luna-openrouter": (272_000, (0.20, 0.75)),
 }
 
 # The two cache-pricing styles (see the module docstring). A model priced
@@ -109,6 +136,7 @@ LONG_PROMPT_PRICES = {
 # DEEPSEEK_CACHE_HIT_PRICE_PER_MILLION and ignores the TTL.
 ANTHROPIC_CACHE_STYLE = "anthropic"
 DEEPSEEK_CACHE_STYLE = "deepseek"
+OPENAI_CACHE_STYLE = "openai"
 
 CACHE_STYLE_BY_MODEL = {
     "claude-sonnet-5": ANTHROPIC_CACHE_STYLE,
@@ -140,6 +168,28 @@ CACHE_STYLE_BY_MODEL = {
     "deepseek-v4-flash-0731": DEEPSEEK_CACHE_STYLE,
     "minimax-m3.1-flash": DEEPSEEK_CACHE_STYLE,
     "mimo-v2.6-flash": DEEPSEEK_CACHE_STYLE,
+}
+CACHE_STYLE_BY_MODEL.update({
+    "gpt-6.2-sol": OPENAI_CACHE_STYLE,
+    "gpt-6.2-astra": OPENAI_CACHE_STYLE,
+    "gpt-6.2-sol-openrouter": OPENAI_CACHE_STYLE,
+    "gpt-6.2-astra-openrouter": OPENAI_CACHE_STYLE,
+    "gpt-6.1-terra-openrouter": OPENAI_CACHE_STYLE,
+    "gpt-6-luna-openrouter": OPENAI_CACHE_STYLE,
+})
+
+# OpenAI style (see the module docstring): a write is 1.25x the uncached input
+# price (the default 30-minute lifetime), a read this multiple of it. Pricing
+# page, 2026-12-03: $0.10 cached on $2.00 (Sol), $0.40 on $8.00 (Astra), $0.05
+# on $1.00 (Terra), $0.01 on $0.10 (Luna).
+OPENAI_CACHE_WRITE_MULTIPLIER = 1.25
+OPENAI_CACHE_READ_MULTIPLIER_BY_MODEL = {
+    "gpt-6.2-sol": 0.05,
+    "gpt-6.2-astra": 0.05,
+    "gpt-6.2-sol-openrouter": 0.05,
+    "gpt-6.2-astra-openrouter": 0.05,
+    "gpt-6.1-terra-openrouter": 0.05,
+    "gpt-6-luna-openrouter": 0.10,
 }
 
 # Keyed on the same "5m"/"1h" strings as agents/agent_settings.py's
@@ -227,7 +277,11 @@ def estimate_cost_usd(
         threshold, long_prices = LONG_PROMPT_PRICES[model]
         if input_tokens + cache_creation_input_tokens + cache_read_input_tokens > threshold:
             input_price, output_price = long_prices
-    regular_input_cost = (input_tokens / 1_000_000) * input_price
+    regular_input_price = input_price
+    if CACHE_STYLE_BY_MODEL[model] == OPENAI_CACHE_STYLE:
+        # Every uncached token priced as a cache write: see the module docstring.
+        regular_input_price = input_price * OPENAI_CACHE_WRITE_MULTIPLIER
+    regular_input_cost = (input_tokens / 1_000_000) * regular_input_price
     output_cost = (output_tokens / 1_000_000) * output_price
     cache_cost = _cache_cost_usd(
         model, input_price, cache_creation_input_tokens, cache_read_input_tokens, cache_ttl,
@@ -292,6 +346,14 @@ def _cache_cost_usd(
         read_multiplier = CACHE_READ_MULTIPLIER_BY_MODEL.get(model, CACHE_READ_MULTIPLIER)
         read_cost = (cache_read_input_tokens / 1_000_000) * input_price * read_multiplier
         return write_cost + read_cost
+
+    if style == OPENAI_CACHE_STYLE:
+        # A read is a multiple of the input price (so it follows the long-prompt
+        # tier); writes are reported as misses and priced with them, but a
+        # write counted apart is priced as one all the same.
+        read_multiplier = OPENAI_CACHE_READ_MULTIPLIER_BY_MODEL[model]
+        return ((cache_creation_input_tokens / 1_000_000) * input_price * OPENAI_CACHE_WRITE_MULTIPLIER
+                + (cache_read_input_tokens / 1_000_000) * input_price * read_multiplier)
 
     # DeepSeek style: no write premium (caching is automatic, cache_creation
     # is always 0 for these), and a read is a flat hit-rate, not a multiple of

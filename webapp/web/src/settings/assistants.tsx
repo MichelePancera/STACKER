@@ -15,7 +15,7 @@ import { useCallback, useEffect, useState } from "react";
 import { settingsApi, type ApiError, type AssistantRow, type AssistantsView, type SettingsView } from "../api";
 import { Button, Icon, useToast } from "../components/ui";
 import { useChat } from "../chat/useChat";
-import { reloadSettings, useDesktopSettings, useId } from "./parts";
+import { aKey, reloadSettings, useDesktopSettings, useId } from "./parts";
 
 /* What a save sends: the models and efforts that differ from the recommended, and every switch. */
 export function saveBody(view: AssistantsView) {
@@ -49,11 +49,12 @@ export function useAssistants() {
   useEffect(() => { if (changedFromChat && desktop.available) load(); }, [changedFromChat, desktop.available, load]);
 
   /* Why a model can't be picked here ("needs an xAI key"); "" when it can. */
-  const saved = new Set(desktop.view?.ai.providers.filter((p) => p.saved).map((p) => p.id) ?? []);
+  /* A model's key maps to its provider by the key's variable; a key Settings can't hold yet (DeepSeek's own,
+     a self-hosted or local model's address) is "coming later". */
   const unusable = (key: string) => {
-    const provider = key === "ANTHROPIC_API_KEY" ? "anthropic" : key === "XAI_API_KEY" ? "xai" : "";
+    const provider = desktop.view?.ai.providers.find((p) => p.env === key);
     if (!provider) return "coming later";
-    return saved.has(provider) ? "" : `needs ${provider === "xai" ? "an xAI" : "an Anthropic"} key`;
+    return provider.saved ? "" : `needs ${aKey(provider.short)}`;
   };
 
   /* Change one assistant and save at once; a model without the effort chosen takes its first. */

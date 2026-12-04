@@ -16,7 +16,7 @@
   "_review_edit": "Edit by hand in the review's states, the Planner waiting for you (Michele, 2026-11-25: after the first build there was no way to change the draft yourself but the chat card's last link). The save goes on the draft's branch; the Planner hears what changed with your next message (agents/planning_session.py, BRANCH UPDATE). Not while it is still reviewing: a save then could cross its turn.",
   "review": { "ends": false, "say": "Review ready: confirm {left}, then add it.", "actions": ["edit_by_hand"] },
   "review_clear": { "ends": false, "say": "Review ready: add it to your bank, or ask for changes.", "actions": ["edit_by_hand"] },
-  "review_fix": { "ends": false, "say": "A mark needs fixing: ask for changes in the chat beside this page, or undo your No.", "actions": ["edit_by_hand"] },
+  "review_fix": { "ends": false, "say": "A mark needs fixing: send it to be fixed, or undo your No.", "actions": ["edit_by_hand"] },
   "finishing": { "ends": false, "say": "Finishing: the Planner records your decision…" },
 
   "added": { "ends": true, "say": "“{name}” is in your bank.", "primary": "download_for_moodle",
