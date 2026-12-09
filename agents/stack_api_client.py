@@ -396,6 +396,44 @@ def _xml_with_seeds(xml: str, seeds: list) -> str:
 TEST_CALLS_AT_ONCE = 4
 TEST_TIMEOUT_SECONDS = 60
 
+# A FAILED TEST RUN (2026-12-09, the complex-roots question of batch #31;
+# PROJECT_LOG of that day). An input with a validator (or feedback:) option
+# makes STACK run the question variables again, with simplification off,
+# every time it validates an answer (inputbase.class.php). A redraw loop
+# `while mod(B^2+k^2,4*A)#0 do ...` never ends there, so /test hung: STACK's
+# generic "An Error occured while processing the question", or no answer in
+# 60 s, which this client reported as "Could not reach" and the build stopped
+# as an infrastructure problem. The Author, the Planner and the cross-check
+# rewrote the validator four times; its code was never the fault. So: a test
+# run that times out right after a render that answered is the question's,
+# not the server's, and any failed test run of a question with validators is
+# tried once more without them (one seed) to say which side the fault is on.
+NO_ANSWER_IN_TIME = "no answer within"
+VALIDATOR_HANG_HINT = (
+    "The tests ran once the inputs' validator (and feedback:) options were taken out, so the failure comes "
+    "with them. With a validator, STACK runs the question variables again, with simplification off, each "
+    "time it checks an answer: a redraw loop (while ... do) whose condition needs simplified numbers never "
+    "ends there; write its condition as is(ev(..., simp)) or build the values without a loop. With no such "
+    "loop, the validator's own code is failing."
+)
+TEST_TIMEOUT_HINT = (
+    "STACK showed the question a moment ago but didn't finish its tests in time, so the cause is most likely "
+    "in the question: a loop that never ends, or slow feedback variables. If nothing in it is slow, the STACK "
+    "server may be overloaded."
+)
+_INPUT_BLOCK = re.compile(r"<input>.*?</input>", re.S)
+_INPUT_OPTIONS = re.compile(r"(<options>)(.*?)(</options>)", re.S)
+_VALIDATOR_OPTION = re.compile(r"^\s*(validator|feedback)\s*:", re.I)
+
+
+def without_validators(xml: str) -> str:
+    """The question with every input's validator: and feedback: options removed; the other options stay."""
+    def strip_options(match):
+        kept = [item for item in match.group(2).split(",") if not _VALIDATOR_OPTION.match(item)]
+        return match.group(1) + ",".join(kept).strip() + match.group(3)
+
+    return _INPUT_BLOCK.sub(lambda block: _INPUT_OPTIONS.sub(strip_options, block.group(0)), xml)
+
 
 def _seed_groups(xml: str) -> list:
     """The deployed seeds, one per group (see ONE SEED PER CALL above); one group when there is at most one seed."""
@@ -587,8 +625,14 @@ class StackApiClient:
         to know "this didn't work and here's why", not which layer failed.
         """
         url = f"{self.base_url}/{route}"
+        seconds = max(timeout or 0, self.timeout_seconds)
         try:
-            response = requests.post(url, json=body, timeout=max(timeout or 0, self.timeout_seconds))
+            response = requests.post(url, json=body, timeout=seconds)
+        except requests.exceptions.ReadTimeout as e:
+            # Connected, but no answer in time. Still "Could not reach" for every
+            # caller that counts it as unreachable; check_question tells it apart
+            # by NO_ANSWER_IN_TIME (see _test_run_failed).
+            return None, f"Could not reach the STACK API at {url}: {NO_ANSWER_IN_TIME} {seconds} s ({e})"
         except requests.exceptions.RequestException as e:
             return None, f"Could not reach the STACK API at {url}: {e}"
 
@@ -662,6 +706,39 @@ class StackApiClient:
                     passed.add((str(seed), testcase))
         return passed
 
+    def _test_run_failed(self, xml: str, test_error: str, render_data: dict) -> StackApiCheckResult:
+        """
+        The result when /test itself failed (see A FAILED TEST RUN above).
+        Unreachable stays a connection error; a timeout, or an error STACK
+        answered, is the question's, with what the validator-free re-run shows.
+        """
+        timed_out = NO_ANSWER_IN_TIME in test_error
+        if "Could not reach" in test_error and not timed_out:
+            return StackApiCheckResult(passed=False, messages=[f"Test run failed: {test_error}"],
+                                       render_response=render_data, connection_error=test_error)
+        messages = [f"Test run failed: {test_error}"]
+        if self._passes_without_validators(xml):
+            messages.append(VALIDATOR_HANG_HINT)
+        elif timed_out:
+            messages.append(TEST_TIMEOUT_HINT)
+        return StackApiCheckResult(passed=False, messages=messages, render_response=render_data)
+
+    def _passes_without_validators(self, xml: str) -> bool:
+        """
+        True when the question has a validator (or feedback:) option and its
+        tests run, on its first seed, once those options are taken out: the
+        validators are the side the failure is on. One /test call, made only
+        after a failed test run.
+        """
+        stripped = without_validators(xml)
+        if stripped == xml:
+            return False
+        first_seed = _DEPLOYED_SEED.findall(stripped)[:1]
+        if first_seed:
+            stripped = _xml_with_seeds(stripped, first_seed)
+        _, error = self._post("test", {"questionDefinition": stripped}, timeout=TEST_TIMEOUT_SECONDS)
+        return error is None
+
     def check_question(self, xml: str) -> StackApiCheckResult:
         """
         Run both checks on a draft and summarize the result. Stops after
@@ -710,12 +787,7 @@ class StackApiClient:
 
         test_data, test_error = self.test(xml)
         if test_error is not None:
-            return StackApiCheckResult(
-                passed=False,
-                messages=[f"Test run failed: {test_error}"],
-                render_response=render_data,
-                connection_error=test_error if "Could not reach" in test_error else None,
-            )
+            return self._test_run_failed(xml, test_error, render_data)
 
         # FAIL CLOSED WHEN THE TESTS DID NOT ACTUALLY RUN (added 2026-07-26).
         # The loop below reports success by finding no failures — but "no

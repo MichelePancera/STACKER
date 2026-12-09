@@ -911,3 +911,92 @@ def test_stack_s_own_parsons_script_is_not_leftover_castext():
               'either a JSON of the form {#stackjson_stringify(steps)#}, where steps ...");}</script>')
     assert _find_leftover_castext({"block 1 drawn in its own frame": script}) == []
     assert _find_leftover_castext({"block 1 drawn in its own frame": script + "<p>{@a@}</p>"})
+
+
+# A FAILED TEST RUN (2026-12-09, the complex-roots question of batch #31): a
+# validator made STACK re-run a redraw loop with simplification off, /test hung,
+# and the build stopped as "couldn't reach STACK".
+
+_HUNG_QUESTION = ('<quiz><question type="stack"><questionvariables><text>A: 1+rand(4);</text></questionvariables>'
+                  '<input><name>ans1</name><options>validator:validate_ci,checkvars:3</options></input>'
+                  '<input><name>ans2</name><options>feedback:fb_ci</options></input>'
+                  '<qtest><testcase>1</testcase></qtest></question></quiz>')
+
+
+def _client_whose_test_fails(monkeypatch, fails_with, stripped_fails=False):
+    """A client whose /render answers and whose /test fails as `fails_with` says ("timeout", "refused" or
+    "engine"), unless the question has no validator left (then it passes, or not, by `stripped_fails`).
+    Returns the client and the /test bodies it was sent."""
+    import requests as real_requests
+    client = StackApiClient(base_url="http://fake-stack-api")
+    sent = []
+
+    def fake_post(url, json, timeout):
+        if url.endswith("/render"):
+            return _FakeResponse({"questionrender": "<p>ok</p>", "questionsamplesolutiontext": ""})
+        body = json["questionDefinition"]
+        sent.append(body)
+        if "validator:" not in body and "feedback:" not in body and not stripped_fails:
+            return _FakeResponse({"results": {}})
+        if fails_with == "timeout":
+            raise real_requests.exceptions.ReadTimeout("Read timed out. (read timeout=60)")
+        if fails_with == "refused":
+            raise real_requests.exceptions.ConnectionError("Connection refused")
+        return _FakeResponse({"message": "An Error occured while processing the question"}, status_code=500)
+
+    monkeypatch.setattr("agents.stack_api_client.requests.post", fake_post)
+    return client, sent
+
+
+def test_a_test_run_hung_by_a_validator_goes_back_to_the_author(monkeypatch):
+    client, sent = _client_whose_test_fails(monkeypatch, "timeout")
+    result = client.check_question(_HUNG_QUESTION)
+    assert result.passed is False
+    assert result.connection_error is None, "a timeout after a render that answered is the question's"
+    assert result.messages[1] == stack_api_client.VALIDATOR_HANG_HINT
+    retry = sent[-1]
+    assert "validator:" not in retry and "feedback:" not in retry and "checkvars:3" in retry
+    assert len(re.findall("<deployedseed>", retry)) == 1, "the re-run is one seed, not all ten"
+
+
+def test_stack_s_generic_error_on_a_validator_question_gets_the_same_hint(monkeypatch):
+    client, _ = _client_whose_test_fails(monkeypatch, "engine")
+    result = client.check_question(_HUNG_QUESTION)
+    assert result.connection_error is None
+    assert "An Error occured" in result.messages[0]
+    assert result.messages[1] == stack_api_client.VALIDATOR_HANG_HINT
+
+
+def test_a_timeout_with_no_validator_still_says_look_at_the_question(monkeypatch):
+    client, sent = _client_whose_test_fails(monkeypatch, "timeout", stripped_fails=True)
+    question = _HUNG_QUESTION.replace("validator:validate_ci,", "").replace("feedback:fb_ci", "")
+    result = client.check_question(question)
+    assert result.connection_error is None
+    assert result.messages[1] == stack_api_client.TEST_TIMEOUT_HINT
+    assert all("validator:" not in body for body in sent)
+
+
+def test_a_test_run_that_fails_with_validators_out_too_names_no_cause(monkeypatch):
+    client, _ = _client_whose_test_fails(monkeypatch, "engine", stripped_fails=True)
+    result = client.check_question(_HUNG_QUESTION)
+    assert result.connection_error is None
+    assert len(result.messages) == 1
+
+
+def test_a_refused_connection_is_still_unreachable(monkeypatch):
+    client, sent = _client_whose_test_fails(monkeypatch, "refused")
+    result = client.check_question(_HUNG_QUESTION)
+    assert result.connection_error and "Could not reach" in result.connection_error
+    assert all("validator:" in body for body in sent), "no diagnosis re-run when the server can't be reached"
+
+
+def test_a_timeout_still_reads_could_not_reach_for_the_other_callers(monkeypatch):
+    client, _ = _client_whose_test_fails(monkeypatch, "timeout")
+    _, error = client._post("test", {"questionDefinition": _HUNG_QUESTION})
+    assert error.startswith("Could not reach") and stack_api_client.NO_ANSWER_IN_TIME in error
+
+
+def test_without_validators_keeps_the_other_options():
+    stripped = stack_api_client.without_validators(_HUNG_QUESTION)
+    assert "<options>checkvars:3</options>" in stripped and "<options></options>" in stripped
+    assert "rand(4)" in stripped

@@ -52,7 +52,10 @@ WHY IT STOPS EARLY ON A CONNECTION FAILURE:
 Unchanged from before: if the STACK API itself can't be reached at all,
 that's an infrastructure problem, not something a better draft will fix —
 retrying would just spend money on Author calls that have no chance of
-passing.
+passing. A test run that times out right after the render answered is not
+one (2026-12-09): STACK was reached, and the question made it hang; the
+Author gets it back with a hint (agents/stack_api_client.py, "A FAILED
+TEST RUN").
 
 WHY IT ALSO STOPS EARLY ON THE SAME ERROR TWICE IN A ROW (2026-07-19):
 Found live in a real session (dot_product_and_angle, 2026-07-18): a STACK-API

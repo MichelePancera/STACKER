@@ -25,6 +25,7 @@ Then in the input's extra options: `validator:validate_listlength`.
 ## Rules that bite
 1. **No reference to the input name** inside the function (you can't reference an input in the question variables at all).
 2. Runs **always with `simp:false`**, regardless of question settings.
+   **So do the question variables:** with a validator (or `feedback:`) on an input, STACK runs them again with `simp:false` each time it checks an answer. A redraw loop whose condition needs simplified numbers, e.g. `while mod(B^2+k^2,4*A)#0 do ...`, never ends there and every test fails with STACK's generic error or a timeout. Write the condition as `is(ev(mod(B^2+k^2,4*A),simp)#0)`, or build the values without a loop.
 3. Runs **after** built-in validation and only if otherwise valid — so you can assume Maxima can already evaluate the expression (no missing `*`, no mismatched brackets). You **cannot** replace core validation.
 4. The student still can't use any question-variable name.
 5. One input only — no cross-input validation.

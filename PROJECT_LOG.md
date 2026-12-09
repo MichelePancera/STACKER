@@ -22,6 +22,21 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-09 — A loop that never ends was taken for a server that never answers
+
+**What happened.** In batch #31 (quadratic equations, Santiago Test), the hard question asks for both complex roots. Its first build passed. The Planner sent it back to make the inputs refuse letters other than i, and the Author added a validator. From then on every test run failed: "the validator threw internal Maxima errors", then STACK's generic "An Error occured while processing the question", then no answer in 60 s. The build stopped as "an infrastructure problem". The Author, the Planner and the batch's cross-check rewrote the validator four times.
+
+**The cause.** With a validator (or `feedback:`) on an input, STACK runs the whole question variables again, with simplification off, every time it checks an answer (`stack/input/inputbase.class.php`). The question picked its numbers with `while mod(B^2+k^2,4*A)#0 ... do`, and with simplification off that condition never turns false. Checked on Michele's STACK-API: as written, one variant got no answer in 79 s. A validator that accepts everything, with the loop kept, still hung. With the validator removed, or the loop removed, all 9 tests passed in 10 s. With the condition written `is(ev(mod(B^2+k^2,4*A),simp)#0)`, they passed in 4-7 s. The validator's code was never the fault.
+
+**What changed (Michele chose 1, 3 and 4 of four proposals).**
+- `CAS/Validator.md` says it under "Rules that bite", with the fix.
+- A `/test` that times out after the render answered is the question's, not the server's: the Author gets it back with a hint, and the build goes on. A timeout still reads "Could not reach" for every other caller (`NO_ANSWER_IN_TIME` tells it apart), so seed choice, Small steps and the Maxima evaluator are unchanged.
+- When `/test` fails (STACK's error or a timeout) on a question with a validator or `feedback:` option, the check runs `/test` once more, on one seed, with those options taken out (`without_validators`). If that runs, the Author is told the failure comes with the validators, and why. One extra call, only on a failed run.
+
+**Not chosen.** A rule in the Author's prompt (Michele: no). Telling the server's overload from a slow question for sure would need a second timed call on a trivial question; not built. With no validator, a timeout is still sent back as the question's, with a line saying the server may be overloaded.
+
+**Seen, not fixed.** Two of the build's test cases had no expected result (the sign slip equals the right answer when B = 0), and no case reached the "right value, not written as a+bi" route the Planner asked for. Question 1's single failure at 15:21 may have come from these hung requests on the shared server; not checked.
+
 ## 2026-12-04 — The release build, re-checked: two last words fixed
 
 **What was checked.** The installer built from the release commit, installed on Michele's PC over the old one, by one agent: the version and the help's install page (0.4.0, its own files); Analyze with every assistant on Haiku 5.5 (11 calls, all Haiku, analysis and group reviewers included; $0.015); a batch question's Add to bank; moves into a deep category and one with spaces. All passed except one line.
