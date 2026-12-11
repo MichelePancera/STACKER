@@ -185,5 +185,5 @@ which the desktop app will use:
 7. **Is it fine for this use** (EU, Belgium; no student data is ever sent:
    questions and test answers only)?
 8. **The web app is still the goal.** The desktop app comes first; the
-   hosting questions (README, "The web app: what hosting it will need") still
+   hosting questions (`docs/webapp/hosting.md`) still
    stand for later.

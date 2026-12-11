@@ -22,6 +22,20 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-11 — The README says what STACKER is
+
+**Why.** It still opened with "a multi-agent authoring loop" and "a vehicle for Michele to learn how multi-agent systems work", and the repo's short description called STACKER "a pipeline of AI assistants". Michele: it must fit what STACKER really is, from the code and from the article being written about it.
+
+**What changed.**
+- The opening is for a lecturer who may not use STACK yet: an application for managing banks of STACK questions and for writing, testing and improving them; the person decides, the AI is optional. Then what it does, the ideas behind it, where to start, and a part for developers.
+- The older sections follow the code again: the providers and recommended models (one key is enough), how to run it (the app first; the terminal pipeline and the Streamlit page as developers' tools), how a question is built (the docs finder and readers, the students, the batch, several pipelines), how the AI author gets its references, what a gitsync bank refuses. Open work points to the issues, not to `TODO.md`.
+- "What hosting it will need", written for IDEMS, sat between the description and the setup. It is now `docs/webapp/hosting.md`, linked from "Where it is going".
+- `CLAUDE.md`'s first sentence says the same as the README, and `.env.example` no longer says the open bank is private on Forgejo.
+
+**Where the article's draft and the app differ, the README follows the app:** no Moodle sync of STACKER's own, questions shared only if the person chooses, no "open source" (there is no licence), no cost in the opening.
+
+**Other options.** Changing only the first paragraph: the sections below would have contradicted it. Moving the whole setup out of the README too: code comments and messages in the app name its steps ("README step 4"), so the steps keep their place and numbers. A screenshot: the documentation's still show the app's old name.
+
 ## 2026-12-09 — A loop that never ends was taken for a server that never answers
 
 **What happened.** In batch #31 (quadratic equations, Santiago Test), the hard question asks for both complex roots. Its first build passed. The Planner sent it back to make the inputs refuse letters other than i, and the Author added a validator. From then on every test run failed: "the validator threw internal Maxima errors", then STACK's generic "An Error occured while processing the question", then no answer in 60 s. The build stopped as "an infrastructure problem". The Author, the Planner and the batch's cross-check rewrote the validator four times.

@@ -1,7 +1,8 @@
 # CLAUDE.md — STACKER
 
-A pipeline of AI agents that takes mathematics content and produces
-validated STACK questions in Moodle XML format. Originally built by
+An application for managing banks of STACK questions for Moodle, and for
+writing, testing and improving them, by hand or with AI assistants; the
+person decides. Originally built by
 Michele Pancera (`michele.pancera@idems.international`).
 
 This file holds the rules for working here. The reasons behind them are

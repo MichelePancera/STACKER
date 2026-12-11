@@ -1,87 +1,73 @@
 # STACKER
 
-The code lives on IDEMS's Forgejo: <https://git.idems.international/IDEMSInternational/STACKER>.
-[github.com/MichelePancera/STACKER](https://github.com/MichelePancera/STACKER) is a mirror of it:
-the tests run there, and the problems the app reports arrive there as issues. Every change is made
-on Forgejo. (STACKER is a working name.)
+STACKER is an application for managing banks of [STACK](https://stack-assessment.org/) questions for Moodle, and for writing, testing and improving those questions, on your own or with colleagues. AI assistants can help at every step, and you decide: what a question asks, how it marks, what feedback it gives, and what goes into your bank.
 
-A question-bank management system for STACK (Moodle math question type) questions, built around a multi-agent authoring loop (Concierge/Planner/Retriever/Author). This is also a vehicle for Michele to learn how multi-agent systems work, so it's being built incrementally, with small, disposable experiments before anything becomes "the real pipeline."
+STACK marks mathematics answers with a computer algebra system, gives each student their own version of a question, and can respond to the mistake they made. Writing a question that does this well takes time and expertise. STACKER is there to make it quicker, for people who know STACK and for people who don't yet.
 
-For the full history of decisions and the reasoning behind them, see [`PROJECT_LOG.md`](PROJECT_LOG.md) (earlier months in [`log/`](log/)). For a visual overview of the current architecture and where it's headed, see [`docs/architecture.html`](docs/architecture.html). What's left to do is in [`TODO.md`](TODO.md), and the rules for changing the code (tests, the bank's import-safe XML, no Moodle connection) are in [`CLAUDE.md`](CLAUDE.md).
+(STACKER is a working name.)
 
-## The web app: what hosting it will need (for IDEMS)
+## What it does
 
-*Written 2026-10-07 for IDEMS, who will run the servers. The full plan is [`docs/webapp_plan.md`](docs/webapp_plan.md) (§5 architecture, §7 data, §8 hosting); the technical detail is [`docs/webapp/tech_plan.md`](docs/webapp/tech_plan.md) §10.*
+- **Keeps your questions in a bank.** A bank is a git repository: every version is kept, drafts stay apart until you add them, and colleagues share the work through issues. You don't need to know git to use it.
+- **Plans before it writes.** You say what you want in your own words. The Planner looks for similar questions to start from, then agrees a plan with you: what the question asks, what varies between students, how each answer is marked, which mistakes get their own feedback.
+- **Tests what it writes.** The AI author writes the question from the plan. STACK's own engine and STACKER's checks run on every attempt, and what fails goes back to be fixed. Two simulated students then try the question without seeing how it is built, and you review the result with the Planner.
+- **Works on sets of questions too.** A batch plans and builds several questions together, and questions can be grouped into quizzes.
+- **Hands over ordinary STACK questions.** You download a file that Moodle imports. The questions work in Moodle with or without STACKER.
+- **Shares questions, if you want.** The Planner also looks for similar questions in an open bank, which began with STACK's own question library. A question of yours goes there only if you choose to share it.
 
-**What it is.** An IDEMS web service where maths authors write, check and manage STACK questions, by hand or with AI agents, or a mix. Their questions live in a **bank**, a git repository on the author's own GitHub (Forgejo later). No AI key is needed to start; opening or previewing anything never bills or writes anything.
+The AI is optional. Browsing a bank, previewing a question as a student, editing by hand, checking with STACK and downloading for Moodle all work without it and cost nothing.
 
-**Where it stands.** It runs on Michele's machine only, for one user: browse a bank, student preview, edit by hand, check with STACK, add to the bank, download for Moodle, and the agents (plan, build, review). There is no login, no database and no hosted deployment yet. Nothing below is built for hosting yet; it is what the code is being shaped for, so the choices are cheap to make now.
+## The ideas behind it
 
-**What runs (phase 2: a few invited authors).**
+- **The person decides, the AI assists.** The work stops where judgment matters: the plan, a mark that differs from the plan, adding to the bank.
+- **What code can check is not left to the AI.** This makes the questions more reliable, and lets smaller, cheaper models do more of the work.
+- **No single AI company.** Each assistant has its own model, from any of several providers, including open models.
+- **Open to change from inside.** You can change the assistants' instructions, the reference pages they read, the rules and the code of many of the checks in the app itself. The sequence of steps, the *pipeline*, is replaceable too: STACKER comes with several, and you can add your own. The aim is for everything to be editable this way.
+- **It learns from use.** When an assistant meets a fault, or a lesson its instructions lack, it reports it to the project and can propose a small fix, which a maintainer reviews. Reports are public and include nothing from your banks. You can turn this off.
 
-```
- Browser: React pages + a STACK preview box (separate address, no app cookies)
-    ▼  HTTPS requests + a live event feed (numbered events, reconnect resumes)
- FastAPI server (Python, webapp/server/) ──▶ STACK-API (STACK_API_URL)
-    │ agent conversations as background     ──▶ GitHub (each author's own access)
-    │ jobs, threads inside this one process ──▶ AI providers (each author's own key)
-    ▼                                       ──▶ Moodle (optional, later; fixed outgoing IP)
- Postgres · bank working copies on disk · uploaded files (storage bucket)
-```
+## Where to start
 
-| Piece | Requirement |
-|-------|-------------|
-| **Web server** | One FastAPI process, **one worker**: agent conversations run as threads inside it and hold state in memory. Separate run workers come later, at about 5 conversations at once or a second machine (estimate). A crash ends every live conversation, so deploys go at a quiet hour. |
-| **Pages** | Static files built by Vite (`webapp/web/`, Node.js 20+ to build). Served by anything; no Node at runtime. |
-| **STACK-API** | The validator/preview engine, Docker (`stack-api/docker-compose.yml`). **Intel/AMD only**: its images are built for nothing else (measured). ~225 MB idle. Could be IDEMS's existing Cloud Run instance instead, if it can take build traffic (each build makes several checks) and stay awake (it took 5.8 s on a cold call). |
-| **Database** | Postgres in the EU, encrypted at rest, restore to any minute preferred. Arrives in phase 1 (local Docker first); every table carries a workspace column from the first migration. |
-| **Disk** | Each author's working copy of each bank: 1-5 MB fresh, ~10 MB active (measured). 1,000 authors × 3 banks ≈ 30 GB before idle copies are evicted (bank copies after 60 days idle, work folders after 14). |
-| **Memory** | Server ~95 MB, each git command 8-28 MB for under 2 s, each open conversation 10-20 MB (estimate), the planned virus scanner for uploads 3-4 GB (the biggest). 10 users fit easily on 8 GB; 100 fit tightly with the scanner on the same machine. A load test comes before inviting anyone: concurrent conversations aren't measured yet. |
-| **Uploads** | A private storage bucket (authors' course material the agents can search; phase 3). |
-| **Outbound network** | GitHub API and git over HTTPS; the AI providers the authors pick (xAI, Anthropic, DeepSeek, OpenRouter, more later); the STACK-API. For the optional Moodle sync: **one fixed outgoing IP, kept across rebuilds**, because Moodle admins will allow only that address; https only, internal addresses refused. |
-| **Moodle sync (optional, later)** | The server runs Moodle's `qbank_gitsync` CLI scripts (PHP) as a sealed package under its own OS account, one sync at a time, with each author's own Moodle token. Not every bank uses it: banks also feed PreTeXt textbooks. |
-| **Location** | Everything in the EU (GDPR; no student data is ever stored). |
+| You want to | Go to |
+|---|---|
+| Use STACKER | [Install the app](https://idemsinternational.pages.idems.international/STACKER/start/install/) (Windows or Mac), then [First steps](https://idemsinternational.pages.idems.international/STACKER/start/first-steps/) |
+| Know what a page or a button does | [The documentation](https://idemsinternational.pages.idems.international/STACKER/) |
+| Use it from Claude Code, with your own subscription | [From your own Claude Code](#from-your-own-claude-code-your-subscription) |
+| Run it from the code, or work on it | [Setup](#setup-running-this-yourself-from-scratch) |
 
-**Secrets.** Authors' AI keys, GitHub access and Moodle tokens are stored encrypted in Postgres, and encrypted a second time with a **master key kept outside the database and its backups**; never sent back to the browser, never in logs. On the server the fallback to a local `.env` is switched off: the server refuses to start next to one, and stops rather than guess whose key to use. Error reports go out without request bodies.
+STACKER is at an early stage and changes often. If something doesn't work, [open an issue](https://git.idems.international/IDEMSInternational/STACKER/issues).
 
-**Users kept apart.** Everything belongs to a workspace (at first, one per author). One permission check on the server guards every route, and a test fails any route that skips it. The browser never sends file paths, only ids the server checks. Automated tests log in as user A and try to reach user B's things.
+## For developers
 
-**Login.** GitHub through a GitHub App at launch; the account model already treats GitHub as one linked identity, so an institution's login or e-mail can be added later without a rewrite. Sessions last 7 days idle, 30 at most.
+The code lives on IDEMS's Forgejo: <https://git.idems.international/IDEMSInternational/STACKER>. [github.com/MichelePancera/STACKER](https://github.com/MichelePancera/STACKER) is a mirror of it: the tests run there, and the problems the app reports arrive there as issues. Every change is made on Forgejo.
 
-**Operations wanted.** Deploys only of versions whose tests passed (Claude Code gets a limited account, never the deploy one); error reports (Sentry EU or self-hosted, to decide); an uptime check; an encrypted nightly backup elsewhere plus a restore drill; alerts to Michele's e-mail. Expected effort once hosted: about half a day to a day a week (estimate).
+- [`docs/pipeline/`](docs/pipeline/): how the pipeline, the server and the app work today, read from the code. [`docs/architecture.html`](docs/architecture.html) shows how the pieces fit together.
+- [`PROJECT_LOG.md`](PROJECT_LOG.md): every decision and the reasoning behind it (earlier months in [`log/`](log/)).
+- [Issues](https://git.idems.international/IDEMSInternational/STACKER/issues): what's left to do.
+- [`CLAUDE.md`](CLAUDE.md): the rules for changing the code (tests, the bank's import-safe XML, no Moodle connection).
 
-**Questions for IDEMS** (plan §8.1):
-1. Which cloud, and can we have a managed EU Postgres with point-in-time restore?
-2. The STACK server: which STACK version, how much test traffic it can take, and can it stay awake?
-3. A fixed outgoing IP for Moodle traffic, kept across rebuilds?
-4. Error reports: Sentry EU (account data in the US) or self-hosted?
-5. Where the restore drill runs, and who holds the master key's offline copy (rec: Michele and IDEMS)?
-6. How deploys are gated on passing tests, and what limited access Claude Code gets.
+## Setup: running this yourself from scratch
 
-**A desktop app first (2026-10-08).** Before hosting, the same pages and server are being packaged as a Windows app (Electron) that uses IDEMS's STACK server; the web app stays the goal. Plan and the questions for IDEMS about the STACK server: [`docs/desktop_plan.md`](docs/desktop_plan.md).
+This section is for running STACKER from its code. To just use it, [install the app](https://idemsinternational.pages.idems.international/STACKER/start/install/) instead: it needs no Python or Docker.
 
-**To try it now** (one machine, no hosting): see step 7 below, "The web app"; `python -m webapp.server.standin --port 8000` runs it with a made-up bank and no keys, Docker or GitHub.
-
-## Setup — running this yourself from scratch
-
-This section is for anyone setting the pipeline up on their own machine, from nothing. There are four separate things to set up: this repo's Python code, a question-bank git repo (where questions actually get read and written), a running STACK-API instance (the validator), and API credentials. None of them are optional — the pipeline touches all four on a normal run.
+There are four separate things to set up: this repo's Python code, a question-bank git repo (where questions actually get read and written), a running STACK-API instance (the validator), and API credentials. A run with the AI assistants uses all four; working by hand needs no API credentials.
 
 Step 3 covers both cases: joining an existing bank as a collaborator (the normal case if you're working alongside others on the same question set), or creating your own separate one (if you want full independence).
 
 Each collaborator uses **their own** AI-provider API keys (step 5, `.env`, gitignored, never shared or committed) — sharing a question bank doesn't mean sharing billing.
 
-> **Not tied to Anthropic.** The agents are model-agnostic (see *Design principles* below): each agent's model is its own setting, changeable in the UI dropdown or with `/model`. Today the pipeline can run on four hosted providers, or on an open model on your own server:
+> **Not tied to one AI company.** Each assistant's model is its own setting: on the **Assistants** page of the desktop app, or with `/model` in the terminal pipeline. One key is enough: every assistant then runs on that provider. With several, the recommended models are those of the first one you have, in the order of this table.
 >
 > | Provider | Models | Key in `.env` |
 > |----------|--------|---------------|
-> | **xAI** | Grok 4.6 — the current default for Concierge, Planner and Author | `XAI_API_KEY` |
-> | **Anthropic** | Claude (Haiku, Sonnet, Opus) — the default for the Retriever | `ANTHROPIC_API_KEY` |
-> | **DeepSeek** | DeepSeek V4 Pro | `DEEPSEEK_API_KEY` (optional) |
+> | **Anthropic** | Claude: Sonnet 5.5 for most assistants, Haiku 5.5 for the small jobs; Opus to choose | `ANTHROPIC_API_KEY` |
+> | **xAI** | Grok 4.6, and Grok 4.20 (no reasoning) for the small jobs | `XAI_API_KEY` |
+> | **OpenAI** | GPT-6.2 Sol; GPT-6.2 Astra to choose | `OPENAI_API_KEY` |
+> | **OpenRouter** (hosted) | GPT-6.2 Sol, with GLM-5.3 Flash for the Reference picker; many others to choose, open models among them. See [Open models through OpenRouter](#open-models-through-openrouter) | `OPENROUTER_API_KEY` |
+> | **DeepSeek** | DeepSeek V4 Pro, only if you choose it for an assistant | `DEEPSEEK_API_KEY` |
 > | **Your own server** (open weights) | Qwen3 30B-A3B, Apache-2.0, see [Running the open Qwen model](#running-the-open-qwen-model) | `QWEN_BASE_URL` (no key needed) |
 > | **Your own computer** (open weights) | Gemma 4 E2B and Gemma 4 12B, Apache-2.0, see [Small models on your own computer](#small-models-on-your-own-computer) | `LOCAL_MODEL_BASE_URL` (no key needed) |
-> | **OpenRouter** (hosted) | Open weights: Qwen3.8 27B, Qwen3.5 27B, GLM-5.3, DeepSeek V4.1 Flash, gpt-oss-120b. Also Kimi K3.1 Pro. See [Open models through OpenRouter](#open-models-through-openrouter) | `OPENROUTER_API_KEY` (optional) |
 >
-> More providers are planned. Any OpenAI-compatible API is the easiest to add (`agents/openai_backend.py`). With the default settings you need an xAI key **and** an Anthropic key. You only need the key for each provider you actually use.
+> The list in the code is `agents/model_registry.py`; each assistant's recommended model is in its `definitions/agents/<agent>/agent.json`. Any OpenAI-compatible API is the easiest to add (`agents/openai_backend.py`).
 
 Budget about 20 minutes, most of which is Docker pulling images.
 
@@ -95,7 +81,7 @@ Install these first — the pipeline shells out to all of them, so it can't work
 | **git** | Every question read/write is a real git operation. | `git --version` |
 | **[GitHub CLI (`gh`)](https://cli.github.com/)** | Opens, updates and merges the PRs the pipeline works through. | `gh --version` |
 | **Docker Desktop** (or any Docker engine) | Runs the STACK-API validation service. | `docker ps` |
-| **API keys for the AI providers you'll use**, billing enabled (defaults: xAI + Anthropic; see the table above) | Every run makes real, billed API calls. | [console.x.ai](https://console.x.ai), [console.anthropic.com](https://console.anthropic.com/), [platform.deepseek.com](https://platform.deepseek.com) |
+| **An AI provider's API key**, billing enabled (one is enough; see the table above). Not needed to work by hand | Every message to an assistant is a real, billed API call. | [console.anthropic.com](https://console.anthropic.com/), [console.x.ai](https://console.x.ai), [platform.openai.com](https://platform.openai.com/api-keys), [openrouter.ai](https://openrouter.ai/keys) |
 
 Then authenticate `gh` against your own GitHub account:
 
@@ -106,7 +92,7 @@ gh auth status     # should show your account, with no warnings
 
 All git/GitHub operations in this codebase shell out to `git`/`gh` directly (see `agents/question_bank.py`) rather than using a Python library — deliberately, so every operation is one you could also run by hand. That does mean both tools genuinely have to be installed and authenticated; there's no fallback path.
 
-> **On cost:** every pipeline run makes real, billed API calls to whichever providers your agents are set to, and there is no mock, dry-run or offline mode for a full run. Measured in October 2026, one question end to end cost **about $0.50 on the default models**, and roughly $0.75–2.50 with Claude Sonnet in their place. The number of Author↔STACK-API build rounds drives most of the variation. Each run's cost is written to your local `experiments/pipeline_usage_log.csv`. Set a spend limit on your API key before your first run if that matters to you.
+> **On cost:** every message to an assistant is billed by the provider it runs on. To try the pages without any of that, use the stand-in server (step 7). Measured in October 2026, one question end to end cost about $0.50 with Grok and roughly $0.75–2.50 with Claude Sonnet; the models and the pipeline have changed since, so take it as an order of magnitude. The number of build rounds drives most of the variation. Each run's cost is written to your local `experiments/pipeline_usage_log.csv`. Set a spend limit on your API key before your first run if that matters to you.
 
 ### 2. Clone this repo and install Python dependencies
 
@@ -190,13 +176,13 @@ Worth knowing about this option specifically:
 
 - **Actually syncing with Moodle stays entirely gitsync's own job.** This pipeline reads and commits questions to the repo like any other bank — branches, PRs, the same review flow — but never runs gitsync's own `importrepotomoodle.php`/`exportrepofrommoodle.php` scripts itself. You still run those yourself, the same way you already do, to move real changes to and from Moodle.
 - **A gitsync question is never auto-reorganized.** The folder-per-question tidying this pipeline does for its own convention (moving an older, flat question into its own folder the first time it's edited) is switched off entirely for a gitsync bank — moving a file would leave gitsync's own manifest pointing at the wrong place.
-- **Deleting or renaming an existing gitsync-tracked question is refused.** Same reason as above — do that through gitsync/Moodle directly, not through this pipeline.
+- **Moving or renaming a gitsync-tracked question is refused**, for the same reason. Deleting one works: Moodle keeps it until your next gitsync sync, which offers to delete it there.
 
 #### Either way
 
 Note the clone's full local path (`pwd`, or `Get-Location` on PowerShell) — you'll need it in step 5.
 
-**Want more than one bank?** Repeat step 3 for each one, note every local path, then list them all in `question_banks.json` (step 5 covers this) — Concierge reads from and works in every bank you list, by name, and every action it takes on a bank names one of them. A single, ordinary-layout bank needs nothing beyond `QUESTION_BANK_ROOT` in step 5; `question_banks.json` is needed once there's more than one bank, or the one bank is a gitsync bank (Option C above).
+**Want more than one bank?** Repeat step 3 for each one, note every local path, then list them all in `question_banks.json` (step 5 covers this) — the Guide reads from and works in every bank you list, by name, and every action it takes on a bank names one of them. A single, ordinary-layout bank needs nothing beyond `QUESTION_BANK_ROOT` in step 5; `question_banks.json` is needed once there's more than one bank, or the one bank is a gitsync bank (Option C above).
 
 Two hard requirements any bank must satisfy, worth knowing whether you joined one or made your own:
 
@@ -209,9 +195,9 @@ Private or public is entirely your call; the pipeline doesn't care.
 
 Worth knowing before you point real work at it — same behavior regardless of whether the bank is shared or yours alone. On a normal session it: creates a `question-edit/...` branch, commits to that branch and pushes it, opens a PR, updates that PR as the work progresses, and then — **only** at the moment a user personally approves the result in that same session — merges the PR into `main` and deletes the branch. If a session is abandoned instead, the PR is closed unmerged.
 
-That's the normal authoring flow (Planner → Retriever → Author). It never pushes to `main` directly there — the single merge into `main` is the one deliberate, user-gated exception, and it's reversible through GitHub's own history — see the docstring at the top of `agents/question_bank.py` for the full reasoning. On a shared bank, this means two collaborators' sessions are just two ordinary parallel branches/PRs — nothing pipeline-side coordinates between them beyond what GitHub itself already does.
+That's the normal authoring flow (plan, build, review). It never pushes to `main` directly there — the single merge into `main` is the one deliberate, user-gated exception, and it's reversible through GitHub's own history — see the docstring at the top of `agents/question_bank.py` for the full reasoning. On a shared bank, this means two collaborators' sessions are just two ordinary parallel branches/PRs — nothing pipeline-side coordinates between them beyond what GitHub itself already does.
 
-**Separately, Concierge itself has full admin power over a bank's repo** (2026-07-23) — it can read, write, or delete any file in it, and create, delete, or merge branches straight into `main`, no PR, on top of the flow above. This is real, immediate power with no code-level gate behind it: the only thing standing between a user's message and Concierge actually doing one of these is its own read of whether that message is an explicit, current request for that exact action (see `agents/concierge.py`'s "Full repo admin power" prompt section, and PROJECT_LOG.md for the full reasoning behind not adding a stricter check).
+**Separately, the Guide has full admin power over a bank's repo**: it can read, write or delete any file in it, and create, delete or merge branches straight into `main`, with no PR, on top of the flow above. Its instructions (`definitions/agents/concierge/1_job.md`, "Full repo admin power") let it do so only when your current message explicitly asks for that exact thing. Before it merges a branch, code runs the checks of **Add to bank** on each question the branch changes. The rest has no check in code, so it rests on the assistant reading your message rightly.
 
 #### The open bank (every STACKER reads it)
 
@@ -264,12 +250,10 @@ Then fill in the values:
 
 | Variable | What to put |
 |----------|-------------|
-| `XAI_API_KEY` | Your own key from [console.x.ai](https://console.x.ai). Needed with the default settings (Concierge, Planner and Author run on Grok). You can skip it if you switch all three to another provider. |
-| `ANTHROPIC_API_KEY` | Your own key from [console.anthropic.com](https://console.anthropic.com/). Needed with the default settings (the Retriever runs on Claude Haiku), and for any agent you switch to a Claude model. |
+| `ANTHROPIC_API_KEY`, `XAI_API_KEY`, `OPENAI_API_KEY` or `OPENROUTER_API_KEY` | Your own key, from [console.anthropic.com](https://console.anthropic.com/), [console.x.ai](https://console.x.ai), [platform.openai.com](https://platform.openai.com/api-keys) or [openrouter.ai/keys](https://openrouter.ai/keys). One is enough for every assistant; more than one lets you mix models. None is needed to work by hand. |
 | `DEEPSEEK_API_KEY` | **Optional.** Only needed if you switch an agent to a DeepSeek model. Key from [platform.deepseek.com](https://platform.deepseek.com). |
 | `QWEN_BASE_URL`, `QWEN_API_KEY`, `QWEN_MODEL_NAME` | **Optional.** Only for the open, self-hosted Qwen model. See [Running the open Qwen model](#running-the-open-qwen-model). |
 | `LOCAL_MODEL_BASE_URL`, `LOCAL_MODEL_API_KEY`, `GEMMA_4_E2B_MODEL_NAME`, `GEMMA_4_12B_MODEL_NAME` | **Optional.** Only for the small models that run on your own computer. See [Small models on your own computer](#small-models-on-your-own-computer). |
-| `OPENROUTER_API_KEY` | **Optional.** Only for the open models reached through OpenRouter. Key from [openrouter.ai/keys](https://openrouter.ai/keys). See [Open models through OpenRouter](#open-models-through-openrouter). |
 | `STACK_API_URL` | Leave **blank** unless you changed the port in step 4 — blank means the default `http://localhost:3080`. |
 | `QUESTION_BANK_ROOT` | The **local filesystem path** to your bank clone from step 3 — not a URL. An absolute path is safest (e.g. `/home/you/my-stack-questions` or `C:\Users\you\my-stack-questions`); a relative one is resolved from wherever you launch Python, so it only works if you always run from this repo's root. Only needed if you're working with a single bank — see `question_banks.json` below if you have more than one. |
 | `OPEN_BANK_URL` | **Optional.** Where the app copies the open bank from (step 3). Blank means IDEMS's repo, `https://github.com/IDEMSInternational/STACKER-open-bank.git`. A different address gets a copy of its own; `off` means it is never copied. |
@@ -333,7 +317,7 @@ You can pick any model in the dropdown even without its key. The UI then shows a
 ]
 ```
 
-This is what Concierge reads to know the full list — it's gitignored too, same reasoning as `.env` (every path in it is local and machine-specific). If this file doesn't exist, the pipeline falls back to treating `QUESTION_BANK_ROOT` alone as a single, ordinary-layout bank, so a plain one-bank setup needs nothing here at all — but a single **gitsync** bank still needs this file, since `"layout": "gitsync"` has nowhere else to go. `"layout"` defaults to this project's own convention when left out, so every existing entry (and every bank from Option A/B above) needs no change.
+This is what the Guide reads to know the full list — it's gitignored too, same reasoning as `.env` (every path in it is local and machine-specific). If this file doesn't exist, the pipeline falls back to treating `QUESTION_BANK_ROOT` alone as a single, ordinary-layout bank, so a plain one-bank setup needs nothing here at all — but a single **gitsync** bank still needs this file, since `"layout": "gitsync"` has nowhere else to go. `"layout"` defaults to this project's own convention when left out, so every existing entry (and every bank from Option A/B above) needs no change.
 
 ### 6. Check your setup before the first run
 
@@ -397,48 +381,39 @@ Day to day, after changing code, run only the tests your change can affect: `pyt
 
 ### 7. Run it
 
-The preferred way is now the web app, started from PowerShell: see [Running it from Windows PowerShell](#running-it-from-windows-powershell) below.
-
-```
-python run_planned_experiment.py
-```
-
-This starts an interactive terminal session: Concierge (decide new-vs-edit question) → Planner (agree a plan with you) → Retriever/Author/STACK-API build loop (automatic) → Planner review (you approve or ask for changes) → merge or abandon → back to the Concierge, which is where you start *and* where you land afterwards. One sitting can cover as many questions as you like; it ends when you tell the Concierge you're done.
-
-There's also a chat UI over the same pipeline:
-
-```
-streamlit run ui/app.py
-```
-
-The page opens straight into the workspace, with no agent running and nothing billed: pick a bank and a question at the top, and turn on **💬 Agent chat**, **✏️ Edit by hand** and **👁 Live preview** as you like. The editor has one box or form per section of the question (the same sections the Author writes), with **Validate** (the STACK-API check a build round runs), **Save locally** (a Moodle-importable file) and **Save as commit** (a `Human edit:` commit on the question's open session branch, or a new branch with its PR). The chat panel starts with a choice: **Start with Concierge** (free until your first message) or **Start with Planner** on the picked question (its opening reply is a billed call). While you talk to the Planner, **⬅ Save & tell Planner** commits your edit and tells it which fields you changed (it also gets the full diff); before any agent runs, the same button reads **⬅ Save & start Planner**. The boxes are read-only while the Author builds, and saving otherwise waits until it's your turn to reply, when the branch is free.
-
-This is a throwaway UI — built to test and prove out functionality as the pipeline develops, not a polished or supported front end. Expect it to change shape (or be replaced) as the project's real interface needs become clearer.
-
-**The web app** (`docs/webapp_plan.md`, being built: so far you can browse a bank, try any version of a question as a student, edit by hand, check with STACK, add to the bank, download for Moodle, and write a new question with the agents). Two parts, each in its own terminal. The server (`webapp/server/`) is an API over the same pipeline; its interactive API docs are at `http://localhost:8000/api/docs`. On this machine there is no login: one built-in account and workspace, and the server answers this machine only.
+STACKER's app has two parts, each in its own terminal, started from the repo root. The server (`webapp/server/`) is an API over the pipeline; its interactive API docs are at `http://localhost:8000/api/docs`:
 
 ```
 python -m uvicorn webapp.server.app:create_app --factory --port 8000
 ```
 
-Run it with one worker (the default): sittings live in the server's own process. Like the dev UI, nothing is billed until a sitting is started and sent a message. The student preview needs the STACK-API (step 4).
-
-The pages (`webapp/web/`, React + TypeScript built with Vite; needs Node.js 20 or later). The first time, `npm install` in that folder; then:
+The pages (`webapp/web/`, React + TypeScript built with Vite) need Node.js 20 or later:
 
 ```
 cd webapp/web
+npm install        # the first time only
 npm run dev
 ```
 
-and open `http://127.0.0.1:5173`. Keep it on this machine: `npm run dev -- --host` would let other computers on your network reach the pages and, through them, the server. The pages ask the server on port 8000 (`WEBAPP_API=http://127.0.0.1:<port>` points them elsewhere). To try them with no bank, STACK-API or Docker, run the stand-in server instead of the real one: `python -m webapp.server.standin --port 8000` (a small made-up bank, a fake STACK-API and a stand-in GitHub, so Save draft and Add to bank work on that made-up bank; all deleted when you stop it with Ctrl+C). On the stand-in, **+ New question → Write it with the AI author** plays a scripted conversation through the real pipeline (plan, Build it, a build, a review with one mark to confirm, Add to bank): no model is called and nothing is billed. On the real server the same button starts the real Planner, which is billed. The browser test, `python webapp/web/e2e/browser_test.py`, starts both on its own ports; `python webapp/web/tools/contrast_check.py` checks the colours in both themes.
+Then open `http://127.0.0.1:5173`. Nothing is billed until you send a message to an assistant. The student preview needs the STACK-API (step 4).
 
-**Desktop mode** (the server the desktop app will start, `docs/desktop_plan.md`): `python -m webapp.server.desktop` serves the built pages (`npm run build` in `webapp/web` first) and the API on a free port, with settings, banks list and logs in `%APPDATA%\STACK Authoring` (`settings.env`, `question_banks.json`, `logs\`) instead of this folder's `.env`, and IDEMS's STACK server unless `settings.env` names another. To build the server the desktop app carries (no Python, git or gh needed on the computer that runs it): `python packaging/fetch_tools.py` once, `npm run build` in `webapp/web`, then `python packaging/build_server.py` (needs `pip install -r packaging/requirements.txt`; it refuses while anything it would carry is uncommitted or gitignored, such as your own banks' descriptions in `reference/plans/`, so build from a clean checkout); `python packaging/check_build.py --with-stack` checks the result. It prints one line, `STACK_DESKTOP_READY {"port": ..., "open": "..."}`: open that address in a browser to use it by hand. The API answers only a window opened through that address. The whole app, installer included, is one command on the system it is for: `python packaging/build_app.py` (Windows' installer, a Mac's `.dmg`, or on Linux the folder `packaging/build/app/linux-unpacked/` and an AppImage, which needs FUSE 2 to run: `libfuse2t64` on Debian 13 and Ubuntu 24.04+; git is the system's own, as on a Mac).
+- **One worker.** Run the server with the default single worker: conversations live in its own process.
+- **This computer only.** There is no login, so keep it on this machine: `npm run dev -- --host` would let other computers on your network reach the pages and, through them, the server.
+- **Another port.** The pages ask the server on port 8000; `WEBAPP_API=http://127.0.0.1:<port>` points them elsewhere.
 
-#### Running it from Windows PowerShell
+**To try it with no bank, key, Docker or GitHub** (step 2 is enough), start the stand-in server instead of the real one:
 
-**This is now the preferred way to run the app**: the web app, started from PowerShell. The terminal pipeline and the Streamlit dev UI above still work, as developers' tools.
+```
+python -m webapp.server.standin --port 8000
+```
 
-The same steps as above, typed into PowerShell from the repo root (`cd C:\path\to\STACKER`). Steps 1–6 must be done first.
+It has a small made-up bank, a fake STACK-API and a stand-in GitHub, all deleted when you stop it with Ctrl+C. Writing a question with the AI there plays a scripted conversation through the real pipeline: no model is called and nothing is billed.
+
+Two checks of the pages: `python webapp/web/e2e/browser_test.py`, the browser test, starts both parts on its own ports; `python webapp/web/tools/contrast_check.py` checks the colours in both themes.
+
+#### On Windows PowerShell
+
+The same steps, typed into PowerShell from the repo root (`cd C:\path\to\STACKER`). Steps 1–6 must be done first.
 
 Once per computer: Windows refuses to run downloaded scripts by default, and both the virtual environment's `Activate.ps1` and `npm` are such scripts ("running scripts is disabled on this system"). Allow them for your own user:
 
@@ -481,9 +456,20 @@ $env:WEBAPP_API = "http://127.0.0.1:8001"
 npm run dev
 ```
 
-The terminal pipeline and the dev UI work the same way: activate the environment, then `python run_planned_experiment.py` or `streamlit run ui/app.py`.
+#### The desktop app, from the code
 
-Other entry points, once the above works: `scripts/run_experiment.py` exercises the Author agent in isolation, cold (the `scripts/` folder holds one-off, billed experiments like this one); `run_live_test.py` is the same full pipeline driven by an external process instead of a person typing at the terminal (see that file's own docstring, and `.claude/commands/live-test.md`, for how Claude Code uses it). Both `run_planned_experiment.py` and `run_live_test.py` accept `--record <cassette>` to save a whole sitting's model responses for later free replay (see `agents/replay_backend.py`).
+The desktop app starts its own server (`docs/desktop_plan.md`): `python -m webapp.server.desktop` serves the built pages (`npm run build` in `webapp/web` first) and the API on a free port, with settings, banks list and logs in `%APPDATA%\STACK Authoring` (`settings.env`, `question_banks.json`, `logs\`) instead of this folder's `.env`, and IDEMS's STACK server unless `settings.env` names another. To build the server the desktop app carries (no Python, git or gh needed on the computer that runs it): `python packaging/fetch_tools.py` once, `npm run build` in `webapp/web`, then `python packaging/build_server.py` (needs `pip install -r packaging/requirements.txt`; it refuses while anything it would carry is uncommitted or gitignored, such as your own banks' descriptions in `reference/plans/`, so build from a clean checkout); `python packaging/check_build.py --with-stack` checks the result. It prints one line, `STACK_DESKTOP_READY {"port": ..., "open": "..."}`: open that address in a browser to use it by hand. The API answers only a window opened through that address. The whole app, installer included, is one command on the system it is for: `python packaging/build_app.py` (Windows' installer, a Mac's `.dmg`, or on Linux the folder `packaging/build/app/linux-unpacked/` and an AppImage, which needs FUSE 2 to run: `libfuse2t64` on Debian 13 and Ubuntu 24.04+; git is the system's own, as on a Mac).
+
+#### Developers' tools
+
+Older ways into the same pipeline, kept for development:
+
+- `python run_planned_experiment.py`: the whole pipeline in the terminal.
+- `streamlit run ui/app.py`: a plain test interface, with the chat, an editor and a preview.
+- `run_live_test.py`: the same pipeline driven by another process instead of a person typing (see its docstring, and `.claude/commands/live-test.md` for how Claude Code uses it).
+- `scripts/`: one-off, billed experiments; `scripts/run_experiment.py` runs the AI author on its own.
+
+`run_planned_experiment.py` and `run_live_test.py` accept `--record <cassette>`, which saves a whole sitting's model responses to replay later for free (see `agents/replay_backend.py`).
 
 ### From your own Claude Code (your subscription)
 
@@ -514,48 +500,57 @@ folder, run `python tools/build_plugin.py`, and open a pull request.
 
 ### Getting a question into Moodle
 
-Ask the Concierge ("push the parallel-lines question to Moodle"), or press **⬇ Save locally** in the chat UI's "Edit by hand" panel. Either one writes the question to `moodle_exports/` as a Moodle-importable file and tells you where to upload it — linking straight to your import page if you set `MOODLE_IMPORT_URL`.
+Press **Download for Moodle** on a question, a category or the whole bank, or ask the Guide ("export the parallel-lines question for Moodle"). Either gives you a file Moodle can import, and a link to your own import page if you set its address (Settings › Moodle, or `MOODLE_IMPORT_URL`).
 
 **The upload itself is yours to do**, and that's deliberate rather than an unfinished edge: Moodle has no web service for importing questions, so the only ways to automate the final click are installing a third-party plugin on your Moodle or driving its import form with a headless browser — both of which would put real Moodle credentials in `.env` and break when Moodle changes. See `agents/moodle_export.py` for the full reasoning.
 
-## Scope
+## How it works
 
-**The system today** is a question-bank *management* assistant, not just a question generator. A **Concierge** agent is the entry point to every session: bank navigation (what exists, what's unfinished, what's in a specific question), shaping and filing the GitHub issue the work belongs to ("more questions like this", "fold in this feedback"; a broad issue can have sub-issues, each closed by its own PR), and reserving the branches that will close it. Everything it decides travels as a **typed tool call**: `create_or_use_issue`, `edit_issue`, `start_work_on_question`, `finish_session`. The write itself happens in the orchestration layer, which those tools call back into. Its `bank_name` argument is an enum of the real configured banks, so a wrong or truncated bank name can't be expressed. Once it lands a session on a branch, three things happen in order:
+A question goes through the same steps whichever way you start it: **request, plan, build, review, bank**. [`docs/pipeline/pipeline_map.md`](docs/pipeline/pipeline_map.md) describes each one in detail, from the code.
 
-1. **Planner** talks the plan through with the user, and owns every gate around the build — approve, reject with feedback, pause, abandon.
-2. **Retriever** (`agents/retriever.py`) reads that plan and picks which STACK cheat-sheets this particular question's constructs need. It selects paths only; a deterministic step pastes those sheets, verbatim, in front of the Author. On a build failure it runs again, this time seeing the fields that failed and the engine's own complaint, and re-picks for THAT failure.
-3. **Author** writes the whole question — content fields, every input's PRT, and the qtest cases proving them — and iterates against the real STACK/Maxima engine until it passes or a bounded number of attempts runs out (`agents/retrieved_authoring.py`, `agents/authoring_loop.py`).
+The assistants, with the names the app shows and the names the code uses (`definitions/agents/<name>/`):
 
-There is no separate reviewing agent: the critic is the Planner together with the user, in the review conversation that follows every build, plus the UI preview for anything visual. (A Reviewer agent existed until 2026-07-31; `PROJECT_LOG.md`, "Retired the Reviewer; the Author owns the whole question", has the reasoning.)
+| Assistant | In the code | What it does |
+|---|---|---|
+| **Guide** | `concierge` | Finds your way around the banks, files issues when you ask, and hands the work on. |
+| **Coordinator** | `orchestrator` | Runs a batch: one Planner for each question, and checks the plans against each other. |
+| **Planner** | `planner` | Agrees the plan with you, and reviews every build with you. |
+| **Docs finder**, **Docs reader** | `docs_finder`, `docs_reader` | Find and quote the lines of STACK's documentation and the solved examples that a question needs. |
+| **AI author** | `author` | Writes the whole question: text, variables, inputs, marking and question tests. |
+| **Tricky student**, **Typical student** | `breaker`, `student` | Try the question as a student sees it, without seeing how it is built. |
 
-**Where git sits.** The build phase works in memory: it takes the question's fields and returns new ones, and `agents/planned_authoring.py` reads the branch before a build and commits the result after it (via `agents/session_draft.py`). In Michele's words, **the log is a trace, not a transport.** Resumability lives at the session level: the branch, the PR, the plan and the metadata log all survive the process.
+**The build.** The AI author writes, then code checks: first STACKER's own checks on what it wrote, then STACK's engine, which renders the question, tries answers and runs the question tests on several variants. A failure goes back to the AI author with the reason, up to three rounds. The build works in memory; the draft's branch is read before it and written after it.
 
-Every question has three files: the `.xml` (the single source of truth — the fields the Author reads are rendered from it on demand), an append-only `.md` metadata log (`agents/question_metadata.py`) recording what happened behind every change, and a current-state plan (`agents/question_plan.py`, rewritten by the Planner from the finished result right before merge).
+**The review.** There is no reviewing agent: the Planner and the person review together, with the students' findings, the answers tried and the preview in front of them. Nothing goes into the bank unless the person presses **Add to bank** or asks for it in the chat.
 
-**On repo hosts.** The pipeline drives GitHub today, but nothing in an agent's own prompt assumes it: Concierge talks about issues, branches and review requests, which GitLab and Forgejo/Codeberg have too, and `agents/question_bank.py` is the single module that knows which host's CLI is actually being run. The one concept without a clean equivalent everywhere is parent/child issues, so that's the piece to revisit first if this ever moves host.
+**Pipelines.** The steps above are `standard`, the default. Others are in `definitions/pipelines/`, and your own go in `my_pipelines/`; `PIPELINE` in `.env`, or the Assistants page, chooses the one in use. A pipeline is a file that names its assistants, how it plans and builds, and which checks and tools it turns on (`agents/pipelines.py`).
 
-**Long-term direction:** a web app where each person logs in with GitHub, brings their own API keys, and can upload course material for the agents to search (decided 2026-10-01; the steps are in `TODO.md`), hosted by IDEMS; what hosting it needs is in [The web app: what hosting it will need](#the-web-app-what-hosting-it-will-need-for-ian). The current Streamlit UI stays as the developers' tool until then.
+**What the bank keeps.** Each question has its `.xml`, the only source of truth; its description, which is the plan brought up to date when the question goes in; and a log of what happened and why. The log is a record: nothing depends on it to pass work along.
+
+**Repo hosts.** Banks are on GitHub today. The assistants speak of issues, branches and review requests, which GitLab and Forgejo have too, and `agents/question_bank.py` is where most of the host's own commands are.
+
+**Where it is going.** The aim is that everything in the app can be seen and edited in the app, the pipeline first. A web version hosted by IDEMS is planned, so that nothing needs installing: [what hosting it will need](docs/webapp/hosting.md). Open work is in the [issues](https://git.idems.international/IDEMSInternational/STACKER/issues).
 
 ## Design principles
 
 **1. Model-agnostic.** This system should be able to swap which AI company/model powers its agents (Claude, GPT, an open model, etc.) without rewriting every agent. In practice: every agent talks to the general `AgentBackend` interface (`agents/backend.py`), never to a provider's SDK directly. Whenever a choice risks working only with one provider (a provider-specific feature, a convenience API), that gets flagged explicitly and decided deliberately — not assumed.
 
-**2. Modular enough to retrofit an orchestration tool later.** Michele's team (IDEMS) is likely to move toward a dedicated multi-agent orchestration tool (e.g. LangGraph) at some point. This project currently hand-rolls its own orchestration (plain Python — see `PROJECT_LOG.md`'s "why not LangGraph" entry, 2026-07-02, and its 2026-07-30 revisit, which is the current reasoning), but that choice should be *replaceable*, not load-bearing everywhere. Concretely: the layer that decides which agent runs after which, how state/results flow between agents, and where human-approval gates sit, must stay in its own clearly bounded module — separate from individual agents' logic, the model backend, and the UI — so that layer specifically (and only that layer) can be swapped out for an orchestration tool later without touching the rest of the codebase.
+**2. Modular enough to retrofit an orchestration tool later.** IDEMS may move toward a dedicated multi-agent orchestration tool (e.g. LangGraph) at some point. This project currently hand-rolls its own orchestration (plain Python — see `PROJECT_LOG.md`'s "why not LangGraph" entry, 2026-07-02, and its 2026-07-30 revisit, which is the current reasoning), but that choice should be *replaceable*, not load-bearing everywhere. Concretely: the layer that decides which agent runs after which, how state/results flow between agents, and where human-approval gates sit, must stay in its own clearly bounded module — separate from individual agents' logic, the model backend, and the UI — so that layer specifically (and only that layer) can be swapped out for an orchestration tool later without touching the rest of the codebase.
 
 *Note: not every loop in this codebase is "orchestration" in this sense. A single agent making a tool call mid-task (e.g. fetching an on-demand reference doc) is internal to that one agent's call and lives in the model backend, not in the orchestration layer — it isn't what an orchestration tool like LangGraph would replace.*
 
-## How the Author agent gets its reference material
+## How the AI author gets its reference material
 
-Three layers, each answering a different question. See `reference/stack-docs/` and `reference/examples/`.
+It reads only what the question needs, chosen again after each failure.
 
-1. **Cheat-sheets** (`reference/stack-docs/cheat-sheets/`, ~60 of them) — one per STACK construct, distilling its practical rules and above all its *silent-failure gotchas*. The Retriever picks the few this question needs and a deterministic step pastes them, verbatim, in front of the Author. The Planner can suggest sheets too, since it knows what the question is pedagogically *for*; the Retriever still decides. Selecting none is a valid answer.
-2. **On-demand docs** (`reference/stack-docs/on-demand/`, the full STACK documentation) — fetched one file at a time with the `read_reference_file(path)` tool, by both Author and Planner. A short menu of paths, listing what a cheat-sheet doesn't already cover, is in the Author's system prompt; the Planner reads the same menu on request (`read_reference_file("menu")`). The rest is reachable by exact path without being advertised.
-3. **Nothing always-injected.** There used to be a `core/` layer sent whole on every call. It was retired on 2026-07-31: fourteen of its seventeen documents already existed as cheat-sheets at the identical path, so it was an older generation of the same idea running alongside its replacement, costing ~14,000 tokens per call to duplicate material the Retriever was already choosing between. See `PROJECT_LOG.md`, "Retired the always-injected reference block".
+1. **Sheets** (`reference/stack-docs/cheat-sheets/`): one per STACK topic, with its practical rules and above all the mistakes STACK doesn't report. In the default pipeline the docs finder names sheets from their index, docs readers copy out the lines that matter, and code keeps only lines that are really there. In a pipeline without the `docs_reader` tool, the Reference picker (`retriever`) chooses whole sheets instead. The Planner can suggest sheets either way.
+2. **Solved examples**, from the open bank: quoted in the same way, or proposed whole as a starting point.
+3. **STACK's full documentation** (`reference/stack-docs/on-demand/`): read one page at a time, by the Planner, and by the AI author in pipelines without `docs_reader`.
 
 ## ⚠️ Known limitation: prompt caching works differently per provider
 
-Large, stable blocks sit at the front of every prompt (the Retriever's whole cheat-sheet corpus, each agent's system prompt). They stay affordable only because providers bill a repeated prompt prefix at a cheaper cached rate. How that works is provider-specific, so it is not part of the model-agnostic `AgentBackend` interface (`agents/backend.py`). A deliberate, flagged trade-off (`PROJECT_LOG.md`, "Reference documentation strategy", 2026-07-03):
+Large, stable blocks sit at the front of every prompt (each assistant's instructions, the reference material). They stay affordable only because providers bill a repeated prompt prefix at a cheaper cached rate. How that works is provider-specific, so it is not part of the model-agnostic `AgentBackend` interface (`agents/backend.py`). A deliberate, flagged trade-off (`PROJECT_LOG.md`, "Reference documentation strategy", 2026-07-03):
 
 - **Anthropic (Claude):** caching only happens where the request marks it (`cache_control`). `agents/backend.py` places those markers, and `/cache 1h` or `/cache 5m` chooses how long an entry lives.
-- **xAI (Grok) and DeepSeek:** caching is automatic, with nothing to mark and no lifetime to choose, so the `/cache` dial does nothing for them. xAI's cache lives on individual servers, so every Grok call carries an `x-grok-conv-id` header (declared in `agents/model_registry.py`) to keep an agent on the server that holds its entries (`PROJECT_LOG.md`, "Grok's caching explored", 2026-09-03).
-- **Any other provider, including the OpenRouter models:** check how it caches before assuming the cost profile carries over, and read `experiments/pipeline_usage_journal.csv` after a first sitting.
+- **xAI (Grok), OpenAI and DeepSeek:** caching is automatic, with nothing to mark and no lifetime to choose, so the `/cache` dial does nothing for them. xAI's cache lives on individual servers, so every Grok call carries an `x-grok-conv-id` header (declared in `agents/model_registry.py`) to keep an agent on the server that holds its entries (`PROJECT_LOG.md`, "Grok's caching explored", 2026-09-03).
+- **Any other provider, including the models through OpenRouter:** check how it caches before assuming the cost profile carries over, and read `experiments/pipeline_usage_journal.csv` after a first sitting.
