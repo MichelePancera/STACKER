@@ -92,7 +92,7 @@ gh auth status     # should show your account, with no warnings
 
 All git/GitHub operations in this codebase shell out to `git`/`gh` directly (see `agents/question_bank.py`) rather than using a Python library — deliberately, so every operation is one you could also run by hand. That does mean both tools genuinely have to be installed and authenticated; there's no fallback path.
 
-> **On cost:** every message to an assistant is billed by the provider it runs on. To try the pages without any of that, use the stand-in server (step 7). Measured in October 2026, one question end to end cost about $0.50 with Grok and roughly $0.75–2.50 with Claude Sonnet; the models and the pipeline have changed since, so take it as an order of magnitude. The number of build rounds drives most of the variation. Each run's cost is written to your local `experiments/pipeline_usage_log.csv`. Set a spend limit on your API key before your first run if that matters to you.
+> **On cost:** every message to an assistant is billed by the provider it runs on. To try the pages without any of that, use the stand-in server (step 7). Measured in November 2026, one question from plan to first review (the build, the checks and the two simulated students included) cost about 3–5 cents with every assistant on Claude Haiku 5.5, and about 28 cents with Claude Sonnet 5.5 as Planner and author (only three questions measured). Fixing and building again after the review adds to it, so take it as an order of magnitude. Each run's cost is written to your local `experiments/pipeline_usage_log.csv`. Set a spend limit on your API key before your first run if that matters to you.
 
 ### 2. Clone this repo and install Python dependencies
 
