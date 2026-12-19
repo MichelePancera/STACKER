@@ -22,6 +22,16 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-19 — The help gets a second home: GitHub Pages
+
+**Why.** IDEMS's pages server stopped answering (a timeout on ports 80 and 443, from two networks, while Forgejo works), so the public help was gone, just as Michele needed its link for an application. The automatic publishing there had also never worked: the `PAGES_TOKEN` secret was never set, so only copies sent by hand went online.
+
+**What changed.** The GitHub mirror's Documentation workflow, which already built the help on every push, now publishes it too: https://michelepancera.github.io/STACKER/. It needs no secret. The README's links point there. Forgejo's workflow stays, for a second copy when the server is back and the secret is set.
+
+**Other options.** Michele's own site, michelepancera.com: it can link to the help, but hosting it there means another publishing step to keep up. A `gh-pages` branch: the push mirror could delete a branch that exists only on GitHub. Waiting for IDEMS's server: no date, and the application can't wait.
+
+**Still open.** IDEMS's pages server, and `PAGES_TOKEN`.
+
 ## 2026-12-11 — The README says what STACKER is
 
 **Why.** It still opened with "a multi-agent authoring loop" and "a vehicle for Michele to learn how multi-agent systems work", and the repo's short description called STACKER "a pipeline of AI assistants". Michele: it must fit what STACKER really is, from the code and from the article being written about it.

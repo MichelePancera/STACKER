@@ -29,8 +29,8 @@ The AI is optional. Browsing a bank, previewing a question as a student, editing
 
 | You want to | Go to |
 |---|---|
-| Use STACKER | [Install the app](https://idemsinternational.pages.idems.international/STACKER/start/install/) (Windows or Mac), then [First steps](https://idemsinternational.pages.idems.international/STACKER/start/first-steps/) |
-| Know what a page or a button does | [The documentation](https://idemsinternational.pages.idems.international/STACKER/) |
+| Use STACKER | [Install the app](https://michelepancera.github.io/STACKER/start/install/) (Windows or Mac), then [First steps](https://michelepancera.github.io/STACKER/start/first-steps/) |
+| Know what a page or a button does | [The documentation](https://michelepancera.github.io/STACKER/) |
 | Use it from Claude Code, with your own subscription | [From your own Claude Code](#from-your-own-claude-code-your-subscription) |
 | Run it from the code, or work on it | [Setup](#setup-running-this-yourself-from-scratch) |
 
@@ -47,7 +47,7 @@ The code lives on IDEMS's Forgejo: <https://git.idems.international/IDEMSInterna
 
 ## Setup: running this yourself from scratch
 
-This section is for running STACKER from its code. To just use it, [install the app](https://idemsinternational.pages.idems.international/STACKER/start/install/) instead: it needs no Python or Docker.
+This section is for running STACKER from its code. To just use it, [install the app](https://michelepancera.github.io/STACKER/start/install/) instead: it needs no Python or Docker.
 
 There are four separate things to set up: this repo's Python code, a question-bank git repo (where questions actually get read and written), a running STACK-API instance (the validator), and API credentials. A run with the AI assistants uses all four; working by hand needs no API credentials.
 

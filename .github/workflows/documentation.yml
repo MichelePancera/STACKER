@@ -2,10 +2,11 @@
 # push to master: Zensical's strict build stops on a broken link, a page missing from the menu
 # or a glossary behind hints.json. The built site is kept as the run's artifact, to look at.
 #
-# Not published from here: Forgejo publishes it on every push to master
-# (.forgejo/workflows/documentation.yml), at
-# https://idemsinternational.pages.idems.international/STACKER/. The app also serves it under
-# /help/ (webapp/server/app.py).
+# On master it is then published with GitHub Pages at https://michelepancera.github.io/STACKER/
+# Pages takes the site from this run, not from a gh-pages branch: the push mirror from Forgejo
+# could delete a branch that exists only here. Forgejo's own workflow
+# (.forgejo/workflows/documentation.yml) sends a second copy to IDEMS's pages server. The app
+# also serves it under /help/ (webapp/server/app.py).
 name: Documentation
 
 on:
@@ -33,3 +34,23 @@ jobs:
         with:
           name: help-site
           path: documentation/site/
+      - name: Pack the site for GitHub Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: documentation/site/
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
