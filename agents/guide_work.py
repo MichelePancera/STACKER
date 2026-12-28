@@ -348,7 +348,7 @@ def put_back(tool_input: dict, bank) -> str:
         return (f"Done: '{path}' is as the bank has it ({which}), so there is nothing to add: say so in a line. Its draft "
                 f"'{branch}' holds nothing new; discard_draft throws it away if they want it gone.\n\nWhat changed:\n{changed}")
     _show(path, branch, xml, bank)
-    return (f"Done: '{path}' is back ({which}), on its draft '{branch}', NOT in the bank, and on the user's "
+    return (f"Done: '{path}' is back ({which}), on its draft (branch_name '{branch}', for your tools, never for the user), NOT in the bank, and on the user's "
             f"screen. Say so in a line, and that they can add it to the bank.\n\nWhat changed:\n{changed}")
 
 
@@ -510,7 +510,9 @@ def _slips(result) -> list:
 # "make the numbers smaller, change nothing else" came back with feedback, a label and six tests (blind test, 2026-12-28).
 ONLY_THAT = ("Change the question as asked, and nothing else. Every part the request doesn't touch stays word for word as it "
              "is: add no feedback, label, option, comment or question test, even one the house rules would want. Only what the "
-             "change itself makes wrong follows it (a test's answer, a worked solution's numbers).")
+             "change itself makes wrong follows it (a test's answer, a worked solution's numbers). A hint asked for goes in a "
+             "`[[hint title=\"Hint\"]]...[[/hint]]` block, which the student opens, its title in the question's language; it says how to "
+             "start, never the answer or a part of it, unless they gave its words or its place.")
 
 
 MEND = "Put the question right: whatever stops it from working or from marking fairly. Keep the rest as its author wrote it."
@@ -560,7 +562,7 @@ def _saved(path: str, branch: str, xml: str, result, bank, changed: str = "") ->
     from agents.review_checks import show_question
     _show(path, branch, xml, bank)
     failing = _failing_tests(result)
-    parts = [f"Done: '{path}' is a draft on '{branch}', NOT in the bank. Checked: STACK builds it"
+    parts = [f"Done: '{path}' is a draft (branch_name '{branch}', for your tools, never for the user), NOT in the bank. Checked: STACK builds it"
              + (". " if failing else ", and its own question tests (the right answer, other ways to write it, usual mistakes) end where they say. ")
              + "It is on the user's screen now, to try. Say in two or three lines what you made or changed, naming any choice you "
              "made for them; then that they can add it to the bank (merge_branch_to_main, when they say so), ask for "

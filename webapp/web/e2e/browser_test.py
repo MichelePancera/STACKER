@@ -346,8 +346,13 @@ def main() -> int:
                 expect(page.get_by_role("form", name="What would you like to do?")).to_be_visible()
                 page.wait_for_timeout(800)
                 expect(first).to_have_count(0)
-                # Anywhere else in a bank, the first time, a window does; About STACKER is one click away.
+                # On the questions, the first time, a window does (never over one question, opened from a link);
+                # About STACKER is one click away.
                 page.evaluate("localStorage.removeItem('overview-seen')")
+                page.goto(base + "/banks/Stand-in%20bank/questions/algebra/expand_a_square/expand_a_square.xml")
+                expect(page.get_by_role("heading", level=1)).to_have_text("Expand a square")
+                page.wait_for_timeout(800)
+                expect(first).to_have_count(0)
                 page.goto(base + "/banks/Stand-in%20bank/questions")
                 expect(first.get_by_role("link", name=re.compile("^Make a question"))).to_have_attribute("href", re.compile(r"/new$"))
                 expect(first.get_by_role("link", name=re.compile("^Make several together"))).to_have_attribute(

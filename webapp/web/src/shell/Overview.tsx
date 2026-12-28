@@ -39,7 +39,8 @@ export function useOverview() {
   const aiReady = useAiReady();
   const page = pageAt(pathname, search)?.page.id;
   useEffect(() => {
-    if (bankOf(pathname) === null || overviewSeen() || aiReady === null) return;
+    // Only over a bank's front pages: a link to one question or draft says already what the person came for (2026-12-28).
+    if (bankOf(pathname) === null || !["overview", "questions"].includes(page ?? "") || overviewSeen() || aiReady === null) return;
     markOverviewSeen();
     // The bank's Overview asks it itself once there is an AI key (components/AskBox.tsx): a window over it
     // asked the same thing twice, and three blind testers of four were put out by it (2026-12-28).
