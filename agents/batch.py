@@ -184,6 +184,9 @@ SOURCES_LINE = ("\n\nThe batch works from these documents: {names}. Read this qu
 # automated unless the user intervenes"), capped as every loop with nobody in it is (2026-11-01).
 AUTO_CHANGES_PER_QUESTION = 2   # the Coordinator's changes sent to one Planner by itself; then they wait for the person
 PLAN_CHECKS_PER_QUESTION = 2    # the batch's automatic checks, at most this many times its questions
+MAX_BUILDS_ALONE = 4            # and never more builds than this without the person: the students always find something
+AUTO_ANSWERS_PER_QUESTION = 1   # one that goes on by itself: "you decide" to a Planner that asks all the same, then it waits
+YOU_DECIDE = "You decide what is still open, say what you assumed, and write the plan."  # BatchPage.tsx's You decide too
 AUTO_FIXES_PER_QUESTION = 2     # a batch that goes on by itself: fixes of what the students found, then the person decides
 COORDINATION_KEPT = 30          # the Coordinator's notes kept on the batch for its page
 
@@ -246,10 +249,12 @@ class BatchQuestion:
     mark_at: str = ""
     # Why its conversation stopped on an error, in the words the person reads (a colleague's save first, ...).
     ended_why: str = ""
+    named: bool = False            # one on its own: `title` is the name its Planner gave it, not the start of the request
     # How many changes the Coordinator sent this question's Planner by itself, checking the plans (send_changes).
     auto_changes: int = 0
     # A batch that goes on by itself: how many times what the students found was sent to be fixed (_fix_found).
     auto_fixes: int = 0
+    auto_answers: int = 0          # and how many times its Planner's question was answered "you decide" (_step)
     # Add all that passed (add_passed): "" | "asked" (its turn comes) | "sent" (its merge is under way), and why
     # it didn't go in, when it was refused.
     adding: str = ""
@@ -490,6 +495,10 @@ class PlannerHost:
     def fix_found(self, sitting_id: str, text: str) -> bool:
         """What the students found, to its Planner at the review, sent by the batch; False when it isn't waiting there."""
         raise NotImplementedError
+
+    def answer_alone(self, sitting_id: str, text: str) -> bool:
+        """The code's answer to a Planner that asked something in a question that goes on by itself; False when it isn't waiting."""
+        return False
 
     def add_to_bank(self, sitting_id: str) -> str:
         """The person's Add to bank for the review open now: "" when it is on its way, else why it can't."""
@@ -1683,6 +1692,13 @@ def _fix_message(findings: list) -> str:
 SEND_IT_BACK = "Yes, send it back with the change you propose, keeping the draft, and build it again."
 
 
+def something_to_fix(review: dict) -> bool:
+    """A passed draft, its findings all judged, whose students found a real problem or whose Planner would change it."""
+    findings = review.get("findings") or []
+    return (bool(review.get("build_passed")) and all(f.get("verdict") for f in findings)
+            and (any(f.get("verdict") == "defect" for f in findings) or review.get("planner_says") == planner_verdict.OBJECTS))
+
+
 def _fix_found(batch: Batch, position: int, view: Optional[dict], host: PlannerHost) -> bool:
     """
     A batch that goes on by itself: a build that passed, but whose students found real problems (the Planner's
@@ -1691,11 +1707,9 @@ def _fix_found(batch: Batch, position: int, view: Optional[dict], host: PlannerH
     """
     q = batch.question(position)
     review = ((view or {}).get("conversation") or {}).get("review") or {}
-    findings = review.get("findings") or []
-    defects = [f for f in findings if f.get("verdict") == "defect"]
-    objects = review.get("planner_says") == planner_verdict.OBJECTS
-    if (not batch.go_on or q.outcome or q.adding or not (defects or objects) or q.auto_fixes >= AUTO_FIXES_PER_QUESTION
-            or not review.get("build_passed") or not all(f.get("verdict") for f in findings)
+    defects = [f for f in review.get("findings") or [] if f.get("verdict") == "defect"]
+    if (not batch.go_on or q.outcome or q.adding or not something_to_fix(review) or q.auto_fixes >= AUTO_FIXES_PER_QUESTION
+            or int(review.get("round") or 1) >= MAX_BUILDS_ALONE
             or view.get("state") != "waiting_for_user" or taken_over(q, view)):
         return False
     if not host.fix_found(q.sitting, _fix_message(defects) if defects else SEND_IT_BACK):
@@ -1814,16 +1828,24 @@ def title_of_draft(branch: str) -> str:
     """
     What the batch calls the question on `branch` ("Vertex of y = x^2 + bx + c"), for the question's own name:
     named from its file it read "Vertex y x 2 bx c" in the bank and in Moodle (the walk of 2026-12-28).
-    "" for a question on its own: its title there is the start of the person's request, not a name.
+    One on its own has the name its Planner gave it; "" before: its title there is the start of the request.
     """
     if not branch:
         return ""
     for batch in store().all():
-        if not batch.single:
-            for q in batch.questions:
-                if q.branch == branch and not q.discarded:
-                    return " ".join(q.title.split())
+        for q in batch.questions:
+            if q.branch == branch and not q.discarded and (q.named or not batch.single):
+                return " ".join(q.title.split())
     return ""
+
+
+def goes_on_alone() -> bool:
+    """Whether the question run the calling code belongs to (agents/run_context.py) goes on by itself (go_on)."""
+    from agents.run_context import current_run
+    run = current_run()
+    if run is None or not run.run_id:
+        return False
+    return any(q.run_id == run.run_id and not q.outcome for b in store().all() if b.go_on for q in b.questions)
 
 
 def _first_message(batch: Batch, q: BatchQuestion, body: str) -> str:
@@ -2035,6 +2057,9 @@ def _step(batch_id: str, host: Optional[PlannerHost]) -> None:
                 q.branch = made.get("branch_name") or ""
                 q.path = made.get("relative_path") or q.path
             q.locked_plan = locked_plan_in(view.get("records") or []) or q.locked_plan
+            called = (view.get("conversation") or {}).get("name")
+            if batch.single and q.mode == "NEW" and called:
+                q.title, q.named = called, True
             note_review(batch, position, view)
             if view.get("state") in _ENDED_HOST_STATES:
                 q.outcome, q.ended_at = _outcome(view), _now()
@@ -2054,9 +2079,16 @@ def _step(batch_id: str, host: Optional[PlannerHost]) -> None:
                 q.build_sent = q.approved = False  # Build it didn't lock the plan: asked again
                 _drop_a_trial_that_never_built(batch)  # if it was the first build, it never ran (A1)
             if batch.go_on and not q.outcome and q.sitting:
+                if (q.auto_answers < AUTO_ANSWERS_PER_QUESTION
+                        and stage_of(batch, position, views.get(q.sitting))[0] == YOUR_REPLY
+                        and not taken_over(q, views.get(q.sitting)) and host.answer_alone(q.sitting, YOU_DECIDE)):
+                    q.auto_answers += 1
+                    batches.save(batch)
+                    continue
                 if _fix_found(batch, position, views.get(q.sitting), host):
                     batches.save(batch)  # sent: kept at once
-                if not q.build_sent and stage_of(batch, position, views.get(q.sitting))[0] == PLAN_READY:
+                if not q.build_sent and stage_of(batch, position, views.get(q.sitting))[0] == PLAN_READY \
+                        and not (batch.single and taken_over(q, views.get(q.sitting))):  # they talk about it: theirs to build
                     q.approved, q.approved_by = True, "batch"
                     q.approved_drafts = plan_version(views.get(q.sitting))
                     # Settled: nobody is asked about it any more, so what follows it starts now, not after its build.

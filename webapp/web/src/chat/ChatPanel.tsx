@@ -804,7 +804,8 @@ function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand, w
   const away = !!useChatWindow();
   const draftPage = bank && path ? draftHref(bank, path) : null;
   const onDraftPage = !!draftPage && !away && location.pathname + location.search === draftPage;
-  const seeDraft = draftPage && !onDraftPage ? () => { navigate(draftPage); if (away) window.focus(); } : undefined;
+  // Nor on the AI page, which shows it just below.
+  const seeDraft = draftPage && !onDraftPage && withEditByHand ? () => { navigate(draftPage); if (away) window.focus(); } : undefined;
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"discard" | null>(null);
@@ -824,7 +825,9 @@ function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand, w
         : defects ? "A student found a real problem. Send it to be fixed, or say it isn't one"
           : unjudged ? `Wait for the Planner's verdict on ${unjudged} finding${unjudged === 1 ? "" : "s"}, or give yours`
             : !waiting ? "Wait until the Planner has answered" : undefined;
-  const [folded, setFolded] = useReviewFolded(review.id);
+  // Nothing in them for the person (every finding judged, none a problem): one line, so the question comes first.
+  const settled = !left && !bugs && !defects && !unjudged;
+  const [folded, setFolded] = useReviewFolded(review.id, settled);
   const hideButton = <Button kind="quiet" size="sm" expanded onClick={() => setFolded(true)}
     label="Hide the answers to confirm and the students' findings">Hide</Button>;
   const judge = async (f: Finding, verdict: FindingVerdict) => {
@@ -884,8 +887,10 @@ function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand, w
           reason says what is left. */}
       {folded && (obs.length || findings.length) ? (
         <div className="review-fold row-s">
-          <span className="eyebrow">{[obs.length ? `Answers to confirm (${left} left)` : "",
-            findings.length ? `What the students found (${unjudged} without a verdict)` : ""].filter(Boolean).join(" · ")}</span>
+          {settled ? <span className="small muted">{[obs.length ? `${obs.length} answer${obs.length === 1 ? "" : "s"} confirmed` : "",
+            findings.length ? `The practice students tried it: ${findings.length} remark${findings.length === 1 ? "" : "s"}, none a real problem` : ""]
+            .filter(Boolean).join(" · ")}.</span> : <span className="eyebrow">{[obs.length ? `Answers to confirm (${left} left)` : "",
+            findings.length ? `What the students found (${unjudged} without a verdict)` : ""].filter(Boolean).join(" · ")}</span>}
           <Button kind="quiet" size="sm" expanded={false} onClick={() => setFolded(false)}>Show</Button>
         </div>
       ) : null}
@@ -894,7 +899,7 @@ function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand, w
       ) : null}
       {folded ? null : obs.map((o) => <MarkCard key={`${o.testcase}|${o.prt_name}`} o={o} onMark={(v) => mark(o, v)} />)}
       {!folded && findings.length ? (
-        <div className="review-fold row-s"><h2 className="eyebrow">What the students found ({unjudged} without a verdict)</h2>
+        <div className="review-fold row-s"><h2 className="eyebrow">What the practice students found{unjudged ? ` (${unjudged} still to judge)` : ""}</h2>
           {obs.length ? null : hideButton}</div>
       ) : null}
       {folded ? null : findings.map((f) => <FindingCard key={f.number} f={f} onJudge={(v) => judge(f, v)} />)}
@@ -943,11 +948,11 @@ function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand, w
 /*
  * Whether a review's cards are folded away: per review, and the same for every panel drawing it
  * (the chat beside a page, the AI author's page, the chat's own window), so moving the chat
- * keeps it. Only for this tab's run: a review opened again later starts unfolded.
+ * keeps it. Only for this tab's run. `atFirst`: folded until the person says otherwise.
  */
-const foldedReviews = new Set<string | number>();
+const foldedReviews = new Map<string | number, boolean>();
 const foldListeners = new Set<() => void>();
-function useReviewFolded(review: string | number): [boolean, (folded: boolean) => void] {
+function useReviewFolded(review: string | number, atFirst: boolean): [boolean, (folded: boolean) => void] {
   const [, redraw] = useState(0);
   useEffect(() => {
     const listener = () => redraw((n) => n + 1);
@@ -955,10 +960,10 @@ function useReviewFolded(review: string | number): [boolean, (folded: boolean) =
     return () => { foldListeners.delete(listener); };
   }, []);
   const set = (folded: boolean) => {
-    if (folded) foldedReviews.add(review); else foldedReviews.delete(review);
+    foldedReviews.set(review, folded);
     foldListeners.forEach((l) => l());
   };
-  return [foldedReviews.has(review), set];
+  return [foldedReviews.get(review) ?? atFirst, set];
 }
 
 /*

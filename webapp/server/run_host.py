@@ -50,7 +50,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
-from agents import own_tests, planner_verdict
+from agents import batch as batches, own_tests, planner_verdict
 from agents.agent_notes import NOTE_RECIPIENTS
 from agents.app_service import AgentRun, ReplyRefused, new_user_session, selection_note
 from agents.display_projection import live_thinking_for_browser
@@ -136,7 +136,13 @@ def conversation_state(records: list) -> dict:
     session's stopped_reason once it ended) and `added` (it went into the
     bank). `batch`: the batch the orchestrator last talked about here (its
     bank and issue), so the run pill can open its page (Michele, 2026-10-28).
+    `name`: what the Planner calls a new question. `goes_on`: the person asked for
+    the finished question; `on_its_own`: while it plans, what it waits for is the
+    app's own next step (agents/batch.py's scheduler builds the plan, or answers one
+    question), not the person, until they write to it; at its review, the fix the
+    scheduler is about to send.
     """
+    name, goes_on, person_said, answered, fixes = "", False, 0, 0, 0
     phase, round_number, question, review, outcome, added = "", 0, {}, None, None, False
     ready_to_build = False  # the Planner's newest plan is agreed and ready (save_plan_draft's ready_to_build)
     origin, newest_plan = None, None  # the found question the plan started from (title, plan), the newest plan saved
@@ -165,7 +171,14 @@ def conversation_state(records: list) -> dict:
         elif event == "question_preview" and agent == "planner":
             phase = PLANNING
             question.update(relative_path=record.get("relative_path"), branch_name=record.get("branch_name"))
+        elif event == "goes_on":
+            goes_on, person_said, answered, fixes = True, 0, 0, 0
+        elif event == "batch_went_on":
+            answered, fixes = answered + (phase == PLANNING), fixes + (phase == REVIEW)
+        elif event == "message" and agent == "user":
+            person_said += 1
         elif event == "plan_saved":
+            name = record.get("name") or name
             # A later save (the person's own, or a draft with questions left) undoes it.
             ready_to_build = bool(record.get("ready_to_build")) and not record.get("locked")
             newest_plan = record.get("plan") or ""
@@ -197,6 +210,12 @@ def conversation_state(records: list) -> dict:
             phase, outcome, review = ENDED, record.get("stopped_reason"), None
     return {"phase": phase, "round": round_number, "question": question, "review": review,
             "outcome": outcome, "added": added, "ready_to_build": ready_to_build and phase == PLANNING,
+            "name": name, "goes_on": goes_on,
+            # The first message is the request itself.
+            "on_its_own": goes_on and person_said <= 1 and (
+                (newest_plan is not None or not answered) if phase == PLANNING else
+                phase == REVIEW and fixes < batches.AUTO_FIXES_PER_QUESTION and review is not None
+                and int(review.get("round") or 1) < batches.MAX_BUILDS_ALONE and batches.something_to_fix(review)),
             "batch": batch, "as_is_from": _as_is_from(origin, newest_plan) if phase == PLANNING else ""}
 
 

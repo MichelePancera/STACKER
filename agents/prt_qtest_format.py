@@ -1090,6 +1090,36 @@ def prt_score_problems(spec: PrtSpec) -> list:
     return problems
 
 
+def drop_repeated_hints(spec: PrtSpec) -> None:
+    """
+    A hint written on a branch that goes on, and again on a later node of the same route, is shown once for each:
+    "Not quite: ..." three times over (the walk of 2026-12-28; the practice students sent the draft back for it).
+    Only the last on the route keeps it: the one before says it nowhere else.
+    """
+    by_name = {node.name: node for node in spec.nodes}
+
+    def later(name, text, seen) -> bool:
+        """Every way on from node `name` shows `text`, or a hint of its own, before the tree ends."""
+        node = by_name.get(name)
+        if node is None or name in seen:
+            return False
+        told = [_plain(node.truefeedback), _plain(node.falsefeedback)]
+        if text not in told:
+            return False
+        return all(own or later(nxt, text, seen | {name})
+                   for own, nxt in zip(told, (node.truenext, node.falsenext)))
+
+    for node in spec.nodes:
+        for branch, nxt in (("truefeedback", node.truenext), ("falsefeedback", node.falsenext)):
+            text = _plain(getattr(node, branch))
+            if text and nxt is not None and later(nxt, text, {node.name}):
+                setattr(node, branch, "")
+
+
+def _plain(text: str) -> str:
+    return " ".join(re.sub(r"<[^>]+>", " ", text or "").split())
+
+
 def _node_test(node: PrtNodeSpec) -> str:
     """'node 0: Diff(ans2, ta2; options x)', the node's answer test as STACK runs it."""
     options = f"; options {node.testoptions}" if node.testoptions else ""
@@ -1138,7 +1168,7 @@ def inputs_graded_by(prt_spec_text: str, tests) -> set:
 def expand_prt_qtest_spec(
     prt_spec_text: str, qtest_spec_text: str, notes_only: bool = False,
     question_penalty: str = ENGINE_DEFAULT_PENALTY, check_build_rules: bool = True,
-    question_variables: str = "",
+    question_variables: str = "", once_a_hint: bool = False,
 ) -> tuple:
     """
     Turn the Author's compact PRT/QTEST spec text into real STACK XML — the one place this happens,
@@ -1163,6 +1193,9 @@ def expand_prt_qtest_spec(
     agents/question_views.py's "can this PRT be represented?" round-trip,
     which asks about the format, not validity. An imported question whose
     NumRelative has no options must stay editable.
+
+    `once_a_hint`: a new question's repeated hints are dropped (drop_repeated_hints); never in a
+    question somebody already wrote.
 
     Splits each argument with iter_top_level_blocks(), filtered to only
     "PRT"/"QTEST" respectively — NOT the plain iter_labeled_blocks() — for
@@ -1194,6 +1227,8 @@ def expand_prt_qtest_spec(
             problems += prt_score_problems(spec)
             if problems:
                 raise ValueError("\n".join(problems))
+        if once_a_hint:
+            drop_repeated_hints(spec)
         prt_specs.append(spec)
         prt_xmls.append(build_prt_xml(spec))
 

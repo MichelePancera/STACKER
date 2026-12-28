@@ -367,9 +367,10 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
       const thought = pendingThought && pendingThought.who === who ? pendingThought.thought : undefined;
       if (thought) pendingThought = null;
       flushThought();
-      const split = e.agent === "planner" ? planInMessage(e.text ?? "") : null;
+      const words = e.agent === "planner" ? inPlainWords(e.text ?? "") : e.text ?? "";
+      const split = e.agent === "planner" ? planInMessage(words) : null;
       rows.push(split ? { kind: "agent", key, who, text: split.before, thought, plan: split.sections, after: split.after }
-        : { kind: "agent", key, who, text: e.text ?? "", thought });
+        : { kind: "agent", key, who, text: words, thought });
       continue;
     }
     if (e.event === "tool_call") {
@@ -447,7 +448,28 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
       build.steps.push({ key: `${build.key}-next`, state: "current", text: "Getting the next step ready" });
     }
   }
-  return rows;
+  return oneThoughtATurn(rows);
+}
+
+/* The closing line code reads at a review (agents/planner_verdict.py), as a person would say it. */
+function inPlainWords(text: string): string {
+  return text.replace(/\n*[*_`]*suggested decision:?[*_`\s]*(approve|reject|yours)\b[*_`.]*\s*$/i, (_all, said: string) => (
+    { approve: "\n\n**I'd add it to your bank.**", reject: "\n\n**I'd change it first.**" }[said.toLowerCase()] ?? ""));
+}
+
+/* A Planner that looks things up before it answers thinks several times: one fold, not a column of empty ones. */
+function oneThoughtATurn(rows: Row[]): Row[] {
+  const out: Row[] = [];
+  const joined = (a: Thought, b: Thought): Thought => ({
+    seconds: a.seconds === null && b.seconds === null ? null : (a.seconds ?? 0) + (b.seconds ?? 0),
+    text: [a.text, b.text].filter((t) => t.trim()).join("\n\n") });
+  for (const row of rows) {
+    const last = out[out.length - 1];
+    if (last?.kind === "thinking" && (row.kind === "thinking" || row.kind === "agent") && row.who === last.who) {
+      out[out.length - 1] = { ...row, key: last.key, thought: row.thought ? joined(last.thought, row.thought) : last.thought } as Row;
+    } else out.push(row);
+  }
+  return out;
 }
 
 /*

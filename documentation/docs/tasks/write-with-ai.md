@@ -1,29 +1,30 @@
 ---
-description: How to write a question with the AI, step by step. You describe it, agree a plan with the Planner, Build it, review the draft and its marks, then Add to bank, and you can step in by hand at any point.
+description: How to write a question with the AI, step by step. You describe it, click Make the question, try what comes back, then Add to bank. You can agree the plan first, and step in by hand at any point.
 ---
 # Write a question with the AI
 
-The Planner agrees a [plan](../glossary.md#plan) with you, the AI author builds the question in STACK, and the two students and the Planner review it with you. You need an AI key. Only the messages to the AI cost money.
+You describe the question; the app plans it, writes it, tests it with STACK and lets two practice students try it. You need an AI key. Only the messages to the AI cost money.
 
 ```mermaid
 flowchart LR
-  Plan --> Build --> Review --> Bank[In your bank]
-  Review -- Ask for changes --> Build
+  Describe --> Made[Written and tested] --> Try[You try it] --> Bank[In your bank]
+  Try -- Ask for changes --> Made
 ```
 
-1. **Start.** Click **+ New question** in the top bar and choose **Write it with the AI author** ([New question](../pages/new_question.md)). You can also click **Write it with the AI** on an empty bank, or ask for the question in the chat.
-2. **Describe it.** Write it as you would to a colleague. You can attach a photo of a paper exercise, or a file from [Your materials](../pages/materials.md). Choose its **Category**, then click **Start planning**. The app makes a [draft](../glossary.md#draft) and opens [Writing with the AI](../pages/conversation.md).
-3. **Agree the plan.** The Planner asks what's unclear. Answer in the chat beside the page. When the page says "The plan is ready", read the plan card. To change the plan, reply in the chat, or use **Edit the plan** to change it by hand ([A plan](../pages/plan.md)).
-4. **Build it.** Click **Build it** on the plan card. The AI author writes the question, and STACK checks every attempt. You can leave the page while it builds, or send a note to the AI author or the Planner.
-5. **Review.** Once the draft passes STACK, the Tricky student and the Typical student try it blind. Then the Planner reviews it with you:
+1. **Start.** Click **+ New question** in the top bar and choose **With the AI** ([New question](../pages/new_question.md)). You can also click **Write it with the AI** on an empty bank, or ask for the question in the chat.
+2. **Describe it.** Write it as you would to a colleague. You can attach a photo of a paper exercise, or a file from [Your materials](../pages/materials.md). Choose where it goes in your bank.
+3. **Make the question.** The app makes a [draft](../glossary.md#draft), opens [Writing with the AI](../pages/conversation.md) and works by itself, usually for 3 to 10 minutes. It decides what you left out and says so in the plan. What the practice students find wrong it fixes, at most twice. You can leave the page.
+    - Rather agree the plan before anything is written? Click **Show me the plan first**. The Planner asks what's unclear. Answer in the chat beside the page. When the page says "The plan is ready", read the plan card. To change the plan, reply in the chat, or use **Edit the plan** to change it by hand ([A plan](../pages/plan.md)). Then click **Build it**.
+    - While it is being written you can send a note to the AI author or the Planner. If you write to the Planner before that, the plan is yours again: it waits for your **Build it**.
+4. **Review.** The Tricky student and the Typical student have tried it blind, and the Planner says what it thinks:
     - for each answer whose mark differs from the plan's, answer **Should this answer get full marks?** with **Yes** or **No**;
     - for each thing the students found, accept the Planner's verdict or overrule it with **It's a real problem** or **It isn't**;
     - try the draft yourself in the preview.
-6. **Decide.** Choose **Add to bank**, **Ask for changes** (another build), **Keep as a draft** or **Discard this draft**.
-7. **Into Moodle.** After **Add to bank**, the Next bar offers **Download for Moodle** ([Get questions into Moodle](get-into-moodle.md)).
+5. **Decide.** Choose **Add to bank**, **Ask for changes** (another build), **Keep as a draft** or **Discard this draft**.
+6. **Into Moodle.** After **Add to bank**, the Next bar offers **Download for Moodle** ([Get questions into Moodle](get-into-moodle.md)).
 
 !!! note "You decide"
-    Three steps are yours: agreeing the plan, each mark in the review, and whether the draft goes in. **Add anyway** puts a question in even though its own tests fail. Only you can choose it.
+    Two things are always yours: each mark in the review, and whether the question goes in. The plan is yours too when you ask to see it first. **Add anyway** puts a question in even though its own tests fail. Only you can choose it.
 
 ## What the app checks for you
 

@@ -6,13 +6,15 @@
  *
  * - Write it myself: a blank form shaped like Moodle's (the editor, /new/write). Nothing
  *   is saved until Save draft; no AI key needed, nothing charged.
- * - Write it with the AI author: the description and the category, then Start planning,
- *   which makes the draft in your bank and goes straight to the Planner (no Concierge
- *   turn). The Planner's turns are the first thing billed.
+ * - With the AI: the description and the category, then Make the question: the draft is made in
+ *   your bank, planned, built and tried by the practice students with nobody asked anything, and
+ *   its page shows the finished question (go_on, agents/batch.py). Show me the plan first agrees
+ *   the plan with the Planner before anything is written. Michele, 2026-12-28: a question described
+ *   in full opened on "is that the right topic?".
  * - Several together (?way=several; Michele, 2026-12-28: a newcomer started five questions one by one, each
  *   with its own chat): the description of the set becomes an issue, run as a batch, and the Coordinator
  *   opens beside it to agree the list. No question is written before Start there.
- * - Change with the AI (?change=): what should change, then Start planning: a fresh draft of
+ * - Change with the AI (?change=): what should change, then Make the change: a fresh draft of
  *   that question, no issue filed (POST /api/new-question's change_path). Only with the AI.
  *
  * The category starts as the last one used for a new question in this bank, else the top
@@ -99,12 +101,13 @@ export function NewQuestionPage() {
   const guideWaits = chatLive && chatState!.state === "waiting_for_user" && talkingTo(chatState) === "concierge";
   const chatWith = NAMES[talkingTo(chatState)] ?? "assistant";
 
-  const startPlanning = () => {
+  /* `goOn`: straight to the finished question; false: the plan is agreed first. */
+  const startWriting = (goOn: boolean) => {
     setBusy(true);
     setFailure(null);
     // The new sitting joins the tab's chat (made now, free, if there is none yet).
     chat.forNewWork().then((conversationId) => api.newQuestion(bank, changePath ? "" : category, description, attachments.images,
-      attachments.materials, conversationId, changePath))
+      attachments.materials, conversationId, changePath, goOn))
       .then((s) => {
         if (!changePath) rememberNewCategory(bank, category);
         chat.adopt(s.id);
@@ -179,13 +182,13 @@ export function NewQuestionPage() {
       {steps}
       {changePath ? null : (
         <div className="choice-cards" role="radiogroup" aria-label="How do you want to write it?">
-          <RoadCard id="ai" current={road} onPick={setPicked} title="Write it with the AI author"
-            text={aiReady === false ? "Needs an AI key, which isn't set up here yet. The Planner asks what's unclear, shows you a plan, and the AI author builds it when you say so."
-              : "Describe it in your own words. The Planner asks what's unclear, shows you a plan, and the AI author builds it when you say so."} />
+          <RoadCard id="ai" current={road} onPick={setPicked} title="With the AI"
+            text={aiReady === false ? "Needs an AI key, which isn't set up here yet. Describe it; the AI writes and tests it."
+              : "Describe it in your own words; the AI writes and tests it."} />
           <RoadCard id="several" current={road} onPick={setPicked} title="Several together"
-            text="Describe the set, or attach an exercise sheet. You agree the list, then they are all made at once and followed on one page." />
+            text="Describe a set, or attach an exercise sheet. You agree the list first." />
           <RoadCard id="write" current={road} onPick={setPicked} title="Write it myself"
-            text="A blank form shaped like Moodle's. Live preview and STACK checks as you go. No AI key needed, nothing charged." />
+            text="A form like Moodle's, with a live preview. Nothing charged." />
         </div>
       )}
       <section className="card card--pad-l stack-l" aria-label={withAI ? (changePath ? "What should change" : "Describe it") : "Start from"}>
@@ -193,11 +196,11 @@ export function NewQuestionPage() {
           <div className="field">
             <label className="label" htmlFor="describe">{changePath ? "What should change?" : road === "several" ? "Which questions do you want?" : "What question do you want?"}</label>
             <p className="hint">{changePath
-              ? "Say it the way you'd tell a colleague. The Planner reads the question as it is in your bank, asks about anything unclear, and plans the change before anything is written."
+              ? "Say it the way you'd tell a colleague."
               : road === "several" ? "The topic, how many, the level, and anything they should share. A list, a sheet of exercises or a photo of one works too."
-              : "Write it the way you'd explain it to a colleague, or attach a photo of a paper exercise. The Planner asks about anything unclear before anything is written."}</p>
+              : "Say it the way you'd tell a colleague, or attach a photo of a paper exercise. What you leave out, the AI decides and tells you."}</p>
             <div onDragOver={dropZone.onDragOver} onDrop={dropZone.onDrop}>
-              <textarea id="describe" className="textarea" rows={5} value={description} onChange={(e) => setDescription(e.target.value)}
+              <textarea id="describe" className="textarea" rows={4} value={description} onChange={(e) => setDescription(e.target.value)}
                 onPaste={dropZone.onPaste} placeholder={changePath ? "For example: the expanded form shouldn't get the mark; it must be factorised."
                   : road === "several" ? "For example: five questions on parabolas for first-year students: vertex, factorising, number of solutions, a graph and a word problem. Short feedback."
                   : "For example: students factorise a monic quadratic with two random whole-number roots…"} />
@@ -214,12 +217,11 @@ export function NewQuestionPage() {
         )}
         {changePath || road === "several" ? null : (
           <div className="field">
-            <label className="label" htmlFor="new-cat">Category</label>
+            <label className="label" htmlFor="new-cat">Where it goes in your bank</label>
             <select id="new-cat" className="select" value={category} onChange={(e) => setCategory(e.target.value)}>
               <option value="">The top of the bank (no category)</option>
               {categories.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            <p className="hint">Where it goes in your bank.</p>
           </div>
         )}
       </section>
@@ -233,17 +235,21 @@ export function NewQuestionPage() {
             <p className="muted small" role={busy ? "status" : undefined}>
               {busy ? (changePath ? "Starting: a draft of the question is made, then the Planner reads what should change."
                 : road === "several" ? "Starting: the set gets its page, then the Coordinator reads your description."
-                : "Starting: the draft is made, then the Planner reads your description.")
+                : "Starting: its draft is made first.")
                 : road === "several" ? "This makes an issue for the set in your bank, and the Coordinator proposes the list. No question is written until you start them. The Coordinator's replies are the first thing charged."
-                : changePath ? "Starting makes a draft of this question; your bank keeps its version until you add the draft. The Planner's replies are the first thing charged."
-                  : "Starting makes a draft; it goes into your bank when you add it. The Planner's replies are the first thing charged."}
+                : changePath ? "Usually ready to try in 3 to 10 minutes, charged to your AI key. Your bank keeps its version until you add the new one."
+                  : "Usually ready to try in 3 to 10 minutes, charged to your AI key. It goes into your bank only when you add it."}
             </p>
             {chatLine ? <p className="small" role="note">{chatLine}</p> : null}
           </div>
           {/* Without a key the hand road is the filled one; the AI road's button stays, off, with the reason beside it. */}
-          <Button kind={aiReady === false && !changePath ? "secondary" : "primary"} disabled={!!startWhy} reason={startWhy}
-            loading={busy} loadingLabel="Starting…" onClick={road === "several" ? startSeveral : startPlanning}>
-            {road === "several" ? "Agree the list" : "Start planning"}</Button>
+          <div className="row-s">
+            {road === "several" || startWhy || busy ? null
+              : <Button onClick={() => startWriting(false)} title="The Planner shows you its plan, and asks what is unclear, before anything is written">Show me the plan first</Button>}
+            <Button kind={aiReady === false && !changePath ? "secondary" : "primary"} disabled={!!startWhy} reason={startWhy}
+              loading={busy} loadingLabel="Starting…" onClick={road === "several" ? startSeveral : () => startWriting(true)}>
+              {road === "several" ? "Agree the list" : changePath ? "Make the change" : "Make the question"}</Button>
+          </div>
         </div>
       ) : (
         <div className="spread">

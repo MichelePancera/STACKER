@@ -811,3 +811,18 @@ def test_a_recipe_keeping_its_zeros_is_sent_as_written():
     assert "<value>dispdp(ta, 2)</value>" in qtests
     assert "<value>ta_s</value>" in qtests
     assert "<value>CT:{#ta+1#}</value>" in qtests, "every other recipe is still evaluated as before"
+
+
+def test_a_hint_repeated_along_a_route_is_shown_once_and_never_lost():
+    """Found by the practice students, 2026-12-28: "Not quite" three times over, once for each failed node."""
+    from agents.prt_qtest_format import drop_repeated_hints, parse_prt_spec
+    body = ("NODE 0:\nTANS: ta1\nTRUESCORE: 1\nFALSENEXT: 1\nFALSEFEEDBACK: <p>Not quite.</p>\n"
+            "NODE 1:\nTANS: w1\nTRUESCORE: 0\nTRUEFEEDBACK: {own}\nFALSENEXT: 2\nFALSEFEEDBACK: Not quite.\n"
+            "NODE 2:\nTANS: w2\nTRUESCORE: 0\nTRUEFEEDBACK: Divide first.\nFALSESCORE: 0\nFALSEFEEDBACK: Not quite.\n")
+    spec = parse_prt_spec("prt_ans1", body.replace("{own}", "Mind the sign."))
+    drop_repeated_hints(spec)
+    assert [n.falsefeedback.strip() for n in spec.nodes] == ["", "", "Not quite."]
+    # Node 1's own mistake says nothing: node 0's words are all that student reads there, so they stay.
+    spec = parse_prt_spec("prt_ans1", body.replace("TRUEFEEDBACK: {own}\n", ""))
+    drop_repeated_hints(spec)
+    assert [bool(n.falsefeedback.strip()) for n in spec.nodes] == [True, False, True]

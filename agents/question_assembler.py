@@ -266,7 +266,7 @@ def assemble_xml(fields: AuthorFields, question_title: str, penalty: Optional[st
         parts.append(_input_block(input_spec, graded_as_float=input_spec.name in graded_as_float))
     prt_xml, qtest_xml = expand_prt_qtest_spec(
         fields.prt_spec, fields.qtest_spec, question_penalty=effective_question_penalty(penalty),
-        question_variables=fields.question_variables,
+        question_variables=fields.question_variables, once_a_hint=True,
     )
     if prt_xml.strip():
         parts.append(prt_xml)

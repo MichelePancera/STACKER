@@ -1230,9 +1230,9 @@ def main() -> int:
             def ai_road():
                 page.goto(base + "/banks/Stand-in%20bank/questions")
                 page.get_by_role("link", name="New question").click()
-                expect(page.get_by_role("radio", name=re.compile("Write it with the AI author"))).to_have_attribute("aria-checked", "true")
+                expect(page.get_by_role("radio", name=re.compile("With the AI"))).to_have_attribute("aria-checked", "true")
                 page.get_by_label("What question do you want?").fill("Students factorise a monic quadratic with two whole-number roots")
-                page.get_by_role("button", name="Start planning").click()
+                page.get_by_role("button", name="Show me the plan first").click()
                 expect(page).to_have_url(re.compile(r"/ai/[0-9a-f]+$"))
                 made["ai_url"] = page.url
                 expect(page.locator(".msg--you").last).to_contain_text("factorise a monic quadratic")
@@ -1396,7 +1396,7 @@ def main() -> int:
                     expect(p2.locator(".chat-past")).to_have_count(0)
                     p2.goto(base + "/banks/Stand-in%20bank/new")
                     p2.get_by_label("What question do you want?").fill("Expand a square")
-                    p2.get_by_role("button", name="Start planning").click()
+                    p2.get_by_role("button", name="Show me the plan first").click()
                     expect(p2.get_by_text("The Planner asked you something. Answer in the chat beside this page.")).to_be_visible(timeout=30_000)
                     # Regression (2026-10-31): coming from the rail, the dock and this column both asked for the
                     # chat at once, and it ended parked off screen; the column must hold it.
@@ -1552,7 +1552,7 @@ def main() -> int:
                 # A question with no draft open (the check above added its draft); this one leaves a draft on it.
                 page.goto(base + "/banks/Stand-in%20bank/new?change=calculus/parabola_crossing/parabola_crossing.xml")
                 page.get_by_label("What should change?").fill("Ask for both crossing points.")
-                page.get_by_role("button", name="Start planning").click()
+                page.get_by_role("button", name="Show me the plan first").click()
                 expect(page.get_by_role("heading", level=1)).to_contain_text("Changing: ", timeout=15_000)
                 expect(page.locator(".qtitle-row")).to_contain_text("Changing a question in your bank")
                 expect(page.locator(".preview-frame__bar .badge")).to_have_text("In your bank: the draft starts from it", timeout=15_000)
@@ -1564,7 +1564,7 @@ def main() -> int:
             def ai_stop():
                 page.goto(base + "/banks/Stand-in%20bank/new")
                 page.get_by_label("What question do you want?").fill("Expand a square")
-                page.get_by_role("button", name="Start planning").click()
+                page.get_by_role("button", name="Show me the plan first").click()
                 expect(page.get_by_role("button", name="Build it")).to_be_visible(timeout=30_000)
                 conversation = page.url
                 page.goto(base + "/banks/Stand-in%20bank/questions")
@@ -1615,7 +1615,7 @@ def main() -> int:
                 # with the AI): the second gets a chat of its own, and the first goes on in the top bar's list.
                 page.goto(base + "/banks/Stand-in%20bank/new")
                 page.get_by_label("What question do you want?").fill("Expand a cube")
-                page.get_by_role("button", name="Start planning").click()
+                page.get_by_role("button", name="Show me the plan first").click()
                 expect(page.get_by_role("button", name="Build it")).to_be_visible(timeout=30_000)
                 # The chat's handle works on this page too (2026-11-29: its grid held the column at a
                 # fixed width, so a drag here changed nothing).
@@ -1633,7 +1633,7 @@ def main() -> int:
                 page.goto(base + "/banks/Stand-in%20bank/new")
                 expect(page.get_by_text("Your other question goes on in its own chat")).to_be_visible(timeout=15_000)
                 page.get_by_label("What question do you want?").fill("Factorise a difference of two squares")
-                page.get_by_role("button", name="Start planning").click()
+                page.get_by_role("button", name="Show me the plan first").click()
                 expect(page).not_to_have_url(first)
                 expect(page).to_have_url(re.compile(r"/ai/[0-9a-f]+$"))
                 second = page.url
@@ -1667,7 +1667,7 @@ def main() -> int:
                 expect(text).to_have_value(re.compile("Esercizio 1"))
                 text.fill("Esercizio 1. Calcola l'integrale di x^2 tra 0 e 1.")
                 run.shot("photo-attached")
-                page.get_by_role("button", name="Start planning").click()
+                page.get_by_role("button", name="Show me the plan first").click()
                 expect(page).to_have_url(re.compile(r"/ai/[0-9a-f]+$"))
                 you = page.locator(".msg--you").last
                 expect(you).to_contain_text('[Image "esercizio.png", transcribed by AI]')
@@ -1708,7 +1708,7 @@ def main() -> int:
                 expect(shared).to_have_count(0, timeout=30_000)
                 page.get_by_role("link", name="Make a question from this").first.click()
                 expect(page.locator(".chip--file", has_text="appunti.md")).to_be_visible()
-                page.get_by_role("button", name="Start planning").click()
+                page.get_by_role("button", name="Show me the plan first").click()
                 expect(page.locator(".msg--you").last).to_contain_text('[Material "private/appunti.md": read it with read_material]', timeout=15_000)
                 expect(page.get_by_role("button", name=re.compile("Attach from your materials"))).to_be_visible(timeout=30_000)
                 end_the_run()
@@ -2802,7 +2802,7 @@ def main() -> int:
             def plan_follows_the_planner():
                 page.goto(base + "/banks/Stand-in%20bank/new?way=ai")   # earlier checks picked Write it myself, which is remembered
                 page.get_by_label("What question do you want?").fill("Students factorise a monic quadratic with two whole-number roots")
-                page.get_by_role("button", name="Start planning").click()
+                page.get_by_role("button", name="Show me the plan first").click()
                 expect(page).to_have_url(re.compile(r"/ai/[0-9a-f]+$"))
                 expect(page.get_by_role("button", name="Build it")).to_be_visible(timeout=30_000)
                 expect(page.get_by_text("The Planner saved the plan.")).to_be_visible()  # its save_plan_draft

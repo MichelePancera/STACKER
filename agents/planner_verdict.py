@@ -9,6 +9,9 @@ real marking fault. In 47 reviews of passed drafts read that day, more than
 half ended by asking for a change. The Planner has no field for its opinion
 (its decision tool acts, it doesn't advise), so its closing words are read.
 
+Since that day its instructions ask for one closing line, "Suggested decision: APPROVE", REJECT or YOURS: when it
+is there it is the answer, and the words are read only without it.
+
 CAREFUL ON PURPOSE: only a clear yes is FINE, only a clear no is OBJECTS;
 anything else is UNSURE, and the person reads it. Never enough to add a
 question: that is always the person's own press.
@@ -32,6 +35,9 @@ _YES = re.compile(
     r"|\bnothing (?:left|here|that should|to fix|blocks?)\b|\b(?:suggested decision|recommendation):?\W*approve\b",
     re.IGNORECASE)
 
+_LINE = re.compile(r"suggested decision:?[\W_]*(approve|reject|yours)\b", re.IGNORECASE)
+_SAID = {"approve": FINE, "reject": OBJECTS, "yours": UNSURE}
+
 # A yes with a reason not to: "Approving would merge a second copy. ... otherwise pause or abandon."
 _DOUBT = re.compile(r"\bsecond copy\b|\babandon\b|\bduplicate of\b", re.IGNORECASE)
 
@@ -39,6 +45,9 @@ _DOUBT = re.compile(r"\bsecond copy\b|\babandon\b|\bduplicate of\b", re.IGNORECA
 def says(message: str) -> str:
     """FINE, OBJECTS or UNSURE: what the closing words of a Planner's review message say about adding the question."""
     closing = message.strip()[-_CLOSING:]
+    line = _LINE.findall(closing[-160:])
+    if line and not _DOUBT.search(closing):
+        return _SAID[line[-1].lower()]
     if _NO.search(closing):
         return OBJECTS
     return FINE if _YES.search(closing) and not _DOUBT.search(closing) else UNSURE

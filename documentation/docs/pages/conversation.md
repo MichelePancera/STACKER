@@ -4,13 +4,13 @@ page: conversation
 ---
 # Writing with the AI
 
-On this page a question is written with the AI: the Planner agrees a [plan](../glossary.md#plan) with you, the AI author builds it, and you review it together. **Start planning** on [New question](new_question.md) opens it, as do **Carry on with the AI** and **Build it with the AI**. When you ask for a question in the chat, the chat says "Writing a new question with the Planner" and offers **Open its page**, which opens this page.
+On this page a question is written with the AI: the Planner agrees a [plan](../glossary.md#plan) with you, the AI author builds it, and you review it together. When you click **Make the question** on [New question](new_question.md), the app does all of that by itself and stops at the finished question, for you to try. **Show me the plan first** stops at the plan instead. Both open this page, as do **Carry on with the AI** and **Build it with the AI**. When you ask for a question in the chat, the chat says "Writing a new question with the Planner" and offers **Open its page**, which opens this page.
 
 ![Writing with the AI: the road Plan → Build → Review → In your bank, the plan card and the draft's preview, with the chat in its column on the right.](../assets/screens/conversation.png)
 
 ## What it shows
 
-- **The head**: the question's name ("New question" until it has one, "Changing: …" for a change), "Draft · not in your bank yet", and where it began ("From New question", "For issue #12", "In the batch for issue #12", ...).
+- **The head**: the question's name ("New question" until the Planner gives it one, "Changing: …" for a change), "Draft · not in your bank yet", and where it began ("From New question", "For issue #12", "In the batch for issue #12", ...).
 - **The road**: Plan → Build → Review → In your bank, with the current step marked. In a bank linked to Moodle it ends at In Moodle.
 - **A line saying where things stand**, from the table below.
 - **The plan card**, "The plan · 5 parts": open while there is no draft yet, then folded. **Edit the plan** opens [the plan](plan.md).
@@ -21,18 +21,28 @@ On this page a question is written with the AI: the Planner agrees a [plan](../g
 | The page says | What you do |
 |---|---|
 | "The Planner is reading your description…" | Wait. |
+| "Making your question: …" | Wait, or leave: it carries on by itself. It usually takes 3 to 10 minutes. To take it over, write in the chat. |
+| "Written, and it passes STACK's tests. Practice students are trying it: you can too, below." | Try the draft, or wait. |
+| "It works, but the review found something to put right: writing a better version." | Wait, or try the version on the page. |
+| "This version doesn't pass STACK's tests yet: the Planner is looking at why." | Wait. |
 | "The Planner asked you something. Answer in the chat beside this page." | Answer in the chat. The cursor is already there. Once a draft exists, **Edit by hand** is offered too. |
 | "The Planner found similar questions. Look at them, then choose." | **Start from this**, **Build it as it is** or **None of these** (see [Starting from a question that exists](#starting-from-a-question-that-exists)). |
 | "The plan is ready. Reply in the chat to change it." | **Build it**, on the plan card. |
-| "The AI author is writing it. You can leave; it carries on." | Nothing, or send a note (below). |
+| "It is being written and tested. You can leave; it carries on." | Nothing, or send a note (below). |
 | "The next build waits for you: say Continue in the chat beside this page." | **Continue** in the chat. |
-| "The Planner is looking at the draft…" | Wait, or try the draft. |
-| "Review ready: confirm 2 answers, then add it." | Confirm each answer (below), then **Add to bank**. Or **Edit by hand** (see [Changing the draft yourself](#changing-the-draft-yourself)). |
+| "Almost ready: confirm 2 answers, then add it." | Confirm each answer (below), then **Add to bank**. Or **Edit by hand** (see [Changing the draft yourself](#changing-the-draft-yourself)). |
+| "Ready. Try it below, then add it to your bank or say what to change." | Try it, then **Add to bank** or **Ask for changes**. |
 | "A mark needs fixing: send it to be fixed, or undo your No." | **Fix these and build again**, **Ask for changes**, **Undo**, or **Edit by hand**. |
+
+## When it makes the question by itself
+
+After **Make the question** or **Make the change**, the Planner writes the plan without asking you what you left open, and the plan goes straight to the AI author. It looks for no similar questions. When the review finds a real fault, the question goes back to be fixed, up to four versions in all, and you see each one on the page as soon as it passes STACK's tests. Then it waits for you. Nothing goes into your bank until you click **Add to bank**.
+
+If the Planner can't go on without you, it asks once more and waits. As soon as you write in the chat, the question is yours to steer: it stops at the plan and at each review, as with **Show me the plan first**.
 
 ## Starting from a question that exists
 
-Before its first draft, the Planner looks for similar questions, in the open bank (STACK's own question library, shared by every STACKER), the community banks and your own banks. It looks with your request put in a few lines: the topic, what the student does, the kind of answer. When your request leaves out something the search needs, such as which area of maths a proof is in, it asks you that first. When you change what you're asking for, it looks again. When it finds some, they show on this page as cards, one per question, and the page says "The Planner found similar questions. Look at them, then choose." Each card says where the question comes from, why it fits and how it differs from what you asked. **Its plan** opens its plan, and **See the question** shows it in the preview, as students see it (**Back to the draft** puts your draft back). Then choose:
+With **Show me the plan first**, the Planner looks, before its first draft, for similar questions, in the open bank (STACK's own question library, shared by every STACKER), the community banks and your own banks. It looks with your request put in a few lines: the topic, what the student does, the kind of answer. When your request leaves out something the search needs, such as which area of maths a proof is in, it asks you that first. When you change what you're asking for, it looks again. When it finds some, they show on this page as cards, one per question, and the page says "The Planner found similar questions. Look at them, then choose." Each card says where the question comes from, why it fits and how it differs from what you asked. **Its plan** opens its plan, and **See the question** shows it in the preview, as students see it (**Back to the draft** puts your draft back). Then choose:
 
 - **Start from this**: its plan becomes your draft, and you change it with the Planner. The AI author then starts from that question and changes what the plan changed.
 - **Build it as it is**: you take its plan and its question. It is built with every check, the AI author fixing only what a check finds, and the students try it. In the review, add it as it is, or change the question with **Ask for changes** or **Edit by hand**. The plan stays.
@@ -66,7 +76,7 @@ A question of a [batch](batch.md) has the way back to the batch at the top ("All
 
 The review sits at the foot of the chat:
 
-- **See the draft**: opens the draft's page, with its preview. From the chat's own window, it moves the app's window there.
+- **See the draft**, when the draft isn't on the page beside the chat: opens its page, with its preview. From the chat's own window, it moves the app's window there.
 - **Answers to confirm**: each test that got a different mark from the plan's. For example, "A student gives the expanded form. STACK gives it full marks; the plan expected no marks." followed by **Should this answer get full marks?** **Yes** or **No**. A No goes back to the AI author with **Fix these and build again** or **Ask for changes**. **Details** names the test and its tree.
 - **What the students found**: each finding, with the student, the variant, the answers it gave, what STACK did, and the Planner's verdict. Yours overrules it: **It's a real problem** or **It isn't**.
 - Once you have answered a card, it folds to one line with **Undo**; the rest is under **Details**. The buttons below stay in sight while the cards scroll.

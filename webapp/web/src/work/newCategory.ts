@@ -4,7 +4,7 @@
  * start at the top, so someone writing a unit's questions picked its category again each time.
  *
  * Remembered in this browser, per bank, when a new question is started with it, on either road:
- * + New question's Start planning (the draft is made with it) and Open the form, and the issue's
+ * + New question's Make the question (the draft is made with it) and Open the form, and the issue's
  * Start working on it (the draft is made with it). "" is the top of the bank, remembered too:
  * the last choice is the default, whichever it was. A remembered category the bank no longer
  * has (moved, emptied) gives the top again.

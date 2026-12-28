@@ -386,7 +386,7 @@ class AgentRun:
         """
         if by == "batch":  # a batch the person let go on by itself (agents/batch.py's go_on)
             return self._hand_over("start", ("pipeline", "batch_went_on",
-                                             "The plan is ready: it builds now, as you asked for this batch."))
+                                             "The plan is ready: it builds now, as you asked."))
         if by == "orchestrator":
             return self._hand_over("start", ("orchestrator", "message", "Build it (pressed by the orchestrator)."))
         return self._hand_over("start", ("user", "message", "Build it."))

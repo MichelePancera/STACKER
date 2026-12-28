@@ -118,7 +118,15 @@ class RunHostPlanners(batches.PlannerHost):
                 return False
             return run.build_it(by)
 
+    def answer_alone(self, sitting_id: str, text: str) -> bool:
+        return self._tell_alone(sitting_id, text, PLANNING, "It settles that itself, as you asked for the finished question.")
+
     def fix_found(self, sitting_id: str, text: str) -> bool:
+        return self._tell_alone(sitting_id, text, "review",
+                                "What the students found goes back to be fixed, as you asked for the finished question.")
+
+    def _tell_alone(self, sitting_id: str, text: str, phase: str, line: str) -> bool:
+        """The code's words to a Planner waiting in `phase`, where nobody is asked (go_on); the chat shows `line`."""
         host = self.state.host
         try:
             sitting = host.sitting(sitting_id)
@@ -128,10 +136,9 @@ class RunHostPlanners(batches.PlannerHost):
             run = sitting.run
             if host.state(sitting_id)["state"] != WAITING_FOR_USER or run.prompt_kind != CHAT_PROMPT:
                 return False
-            if conversation_state(run.records())["phase"] != "review":
+            if sitting.first_reply is not None or conversation_state(run.records())["phase"] != phase:
                 return False
-            return run.tell_from_the_code(text, "batch_went_on",
-                                          "What the students found goes back to be fixed, as you asked for this batch.")
+            return run.tell_from_the_code(text, "batch_went_on", line)
 
     def add_to_bank(self, sitting_id: str) -> str:
         """The review's own Add to bank, with every check it makes (run_host's _decide)."""

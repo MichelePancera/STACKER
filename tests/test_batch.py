@@ -132,6 +132,11 @@ class FakeHost(batches.PlannerHost):
         view["state"] = "working"
         return True
 
+    def answer_alone(self, sitting_id, text):
+        self.answered = getattr(self, "answered", []) + [(sitting_id, text)]
+        self.views[sitting_id].update(state="working", prompt_kind=None)
+        return True
+
     def stop_planner(self, sitting_id):
         """Asked to stop: it ends only when a test says so (ended), as a real one finishes its step first."""
         self.stopped = getattr(self, "stopped", []) + [sitting_id]
@@ -1710,3 +1715,13 @@ def test_the_coordinator_opens_with_the_list_only_when_the_batch_has_no_question
     batches.store().update(batch.id, lambda b: b.questions.clear())
     orchestrator.orchestrator_pipeline(batch.id, lambda: None)()
     assert opened == [False, True]
+
+
+def test_after_enough_builds_by_itself_a_question_waits_for_the_person(world, host):
+    batch_id = _running_batch(world, host)
+    host.plan_locked("s1")
+    host.review_said("s1", "One real problem.", findings=[DEFECT])
+    host.views["s1"]["conversation"]["review"]["round"] = batches.MAX_BUILDS_ALONE
+    batches.set_go_on(batch_id, True)
+    batches.tick(batch_id, host)
+    assert not hasattr(host, "fixed")

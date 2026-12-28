@@ -22,6 +22,23 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-28 — Ask once, get the question: "Make the question"
+
+**Why.** A newcomer with one question had to talk before anything was written. On Haiku, "Solve a x + b = c" got two messages ("is that the right topic?", then similar questions to choose from) and no question. Michele: the experience "has many frictions, above all for a novice".
+
+**What changed.**
+- *"Make the question" goes straight to a finished draft.* The Planner settles what is open, the plan builds, the students try it, and a real fault goes back to be fixed. The same request had a first working version after 75 seconds and the finished one after about 5 minutes, with no question asked. "Show me the plan first" is the old road, beside it.
+- *It uses the batch's own scheduler*, with a batch of one. Another option was a second, shorter pipeline: two roads to keep in step, and the short one would lack the checks.
+- *It stops for the person* as soon as they write in the chat, when its Planner asks a second time, or after four builds. The practice students always find something, so without a limit it never ended.
+- *The Planner names the question.* It was named from the first words of the request.
+- *The finished page shows the question first.* The review's details came before it. Cards with nothing left to decide are folded.
+- *The same hint is shown once.* An answer failing three checks printed it three times (`drop_repeated_hints`).
+
+**The assistants' instructions, now in use** (Michele: "you have great freedom in changing things"; a commit of their own, easy to undo).
+- *Planner, talking*: never ask again what was already said. Its first message told it "nothing is decided, confirm the name", which is where "is that the right topic?" came from.
+- *Planner, reviewing*: a fault goes back at once, a wish holds nothing up, and it ends with its decision. On ten drafts with known faults, twice each, on Haiku: it sent the faulty ones back by itself where it used to ask, passed the clean ones except twice, and cost $0.18 instead of $0.31. Both exceptions named real display faults ("x--1").
+- *Author*: a point is typed (x, y); a hint uses the variant's own numbers.
+
 ## 2026-12-28 — The first round: a batch you can follow, and a clear first step
 
 **Why.** Two blind testers used the app before any change. One made four questions and got there, answering the same questions four times. The other, an exacting author, spent 100 clicks on a batch and signed none of its five questions. Michele had said it too: batches took too many clicks, and their conversations were messy to look at and to talk in.

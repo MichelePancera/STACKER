@@ -49,6 +49,7 @@ class Start:
     sender: str = "person"         # who the first message is from: "person", or "orchestrator"
     change: bool = False           # Change with the AI: a fresh draft on a question already in the bank
     owner: tuple = ()              # (account id, workspace id); () for the app's own
+    go_on: bool = False            # the person asked for the finished question: no stop at the plan (batch.go_on)
     replacing: str = ""            # the sitting this one replaces in its conversation (stopped by joining it)
     before_start: Optional[Callable[[str], None]] = None  # given the sitting's id before its first message
 
@@ -170,12 +171,14 @@ def _start(start: Start, host, store, marked: bool) -> Started:
                 item.paused = ""  # its only conversation was the one lost
             if item.state == batches.ENDED:
                 item.state = batches.RUNNING
+            if item.single:
+                item.go_on = start.go_on
         else:
             q = batches.BatchQuestion(title=start.title or _name_of(start.path), issue=start.issue,
                                       mode=start.mode, path=start.path, branch=start.branch)
             item = batches.Batch(id=uuid.uuid4().hex[:12], bank_name=start.bank_name, issue=start.issue,
                                  title=q.title, created_at=batches._now(), state=batches.RUNNING,
-                                 started_at=batches._now(), single=True, questions=[q])
+                                 started_at=batches._now(), single=True, go_on=start.go_on, questions=[q])
             position = 1
         q.run_id = q.run_id or uuid.uuid4().hex[:12]
         q.started_at, q.person_mark = batches._now(), 0

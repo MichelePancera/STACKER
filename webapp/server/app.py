@@ -417,6 +417,9 @@ class NewQuestionBody(BaseModel):
     materials: list[str] = []
     conversation_id: Optional[str] = None
     change_path: Optional[str] = None
+    # Make the question / Make the change: straight to the finished draft (agents/batch.py's go_on); not given,
+    # the plan is agreed first.
+    go_on: bool = False
 
 
 class BlankBody(BaseModel):
@@ -1276,7 +1279,7 @@ def create_app(
         with joining_conversation(request, allowed.account, body.conversation_id) as conversation:
             # The one road (agents/work.py, issue #46): an item of one, followed by the batch's scheduler.
             started = work.start_question(work.Start(
-                body.bank_name, save_path, message, mode="EDIT" if change else "NEW", change=change,
+                body.bank_name, save_path, message, mode="EDIT" if change else "NEW", change=change, go_on=body.go_on,
                 title=name_source[:80], owner=(allowed.account.id, allowed.workspace.id),
                 before_start=joined_by(request, conversation, name_source)), host=request.app.state.planners)
         return request.app.state.host.state(started.sitting)

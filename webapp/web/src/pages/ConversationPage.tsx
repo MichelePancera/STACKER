@@ -77,15 +77,18 @@ function stateOf(state: SittingState | null, events: EventItem[], added: boolean
   }
   if (state.first_reply_pending) return "starting";
   const waiting = state.state === "waiting_for_user";
+  const alone = !!conv.goes_on;
   if (waiting && state.prompt_kind === "build_pause") return "build_pause";
   switch (conv.phase) {
-    case "building": return "building";
+    case "building": return !alone ? "building" : conv.round > 1 ? "making_fix" : "making_build";
     case "review":
+      if (conv.on_its_own) return "making_fix"; // about to be sent, in a few seconds
       // The answers to confirm are on the card as soon as the review opens, while the Planner is
       // still writing its review; they can be confirmed already (the server takes a mark then), only
       // Add to bank waits for the Planner's turn to end (polish of 2026-10-30: the page said only
       // "looking at the draft" beside a card asking for an answer).
-      if (!waiting) return (conv.review?.observations ?? []).some((o) => !o.verdict) ? "review_reading_answers" : "review_reading";
+      if (!waiting) return (conv.review?.observations ?? []).some((o) => !o.verdict) ? "review_reading_answers"
+        : conv.review?.build_passed === false ? "review_failed" : "review_reading";
       // One rule with the chat's card (ChatPanel's ReviewDecisions): an answer without a verdict is
       // left to confirm; a "No" asks for changes (the walk round of 2026-10-30: after No the page
       // said "add it to your bank" while Add to bank refused).
@@ -95,6 +98,7 @@ function stateOf(state: SittingState | null, events: EventItem[], added: boolean
       return conv.review?.planner_says === "objects" ? "review_objects" : "review_clear";
     case "finishing": return "finishing";
     case "planning":
+      if (alone && !waiting) return "making_plan";
       if (!waiting) return events.some((e) => e.event === "message" && e.agent === "planner") ? "planner_thinking" : "planner_reading";
       // Similar questions on the page wait for a choice: that comes first, even over a ready plan.
       if (similar && !similar.settled) return "similar_choice";
@@ -193,7 +197,7 @@ export function ConversationPage() {
   const inBank = listing?.questions.find((q) => q.path === path) ?? null;
   const changing = !added && (!!conv?.question?.change || origin.how === "change"
     || (origin.how === "draft" && !!inBank));
-  const name = preview.prepared?.title || inBank?.title || "";
+  const name = preview.prepared?.title || inBank?.title || conv?.name || "";
   const named = name || (path ? nameFromPath(path) : "");
   // In a batch, the title it was asked for under, from the start: "Q3. How many real solutions" (2026-12-28:
   // the page said "New question" while planning, then a name made from the file's).
@@ -229,6 +233,11 @@ export function ConversationPage() {
   const buildIt = now === "plan_ready" ? (
     <NextSteps page="conversation" state="plan_ready" on={{ build_it: ours ? <BuildItButton send={ours.send} asIsFrom={conv?.as_is_from || undefined} /> : false }} />
   ) : null;
+
+  const planCard = planShown ? (
+            <PlanCard bank={bank} path={path} branch={branch!} open={draftSeq === null || !!buildIt} next={buildIt}
+              saves={(events ?? []).filter((e) => e.event === "plan_saved").length} untilSaved={origin.how === "change"} />
+          ) : null;
 
   return (
     <div className="page">
@@ -282,10 +291,8 @@ export function ConversationPage() {
               backLabel={previewSeq === null ? "Hide it" : "Back to the draft"} />
           ) : null}
 
-          {planShown ? (
-            <PlanCard bank={bank} path={path} branch={branch!} open={draftSeq === null || !!buildIt} next={buildIt}
-              saves={(events ?? []).filter((e) => e.event === "plan_saved").length} untilSaved={origin.how === "change"} />
-          ) : null}
+          {/* The plan leads while it is what there is to read; once the question is there, the question does. */}
+          {draftSeq === null ? planCard : null}
 
           {/* The review's answers to confirm, the students' findings and the decision, here rather than in the chat. */}
           {ours ? <ReviewOnPage conversation={ours} /> : null}
@@ -311,6 +318,7 @@ export function ConversationPage() {
                     : { text: "Draft · not in your bank yet", draft: true }} />
             </PreviewPlace>
           )}
+          {draftSeq === null ? null : planCard}
         </div>
         {inChat ? <HostedChat buildOnPage={!!buildIt} reviewOnPage />
           : ours && chat.ready ? (

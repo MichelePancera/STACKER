@@ -152,3 +152,67 @@ def test_after_a_restart_an_item_of_one_ends_stopped_and_carry_on_starts_it_agai
                                 host=batches.planner_host())
     assert again.batch_id == first.batch_id
     assert batches.store().load(first.batch_id).state == batches.RUNNING
+
+
+# --- Make the question: straight to the finished draft (Michele, 2026-12-28) --------------------------
+
+
+def test_make_the_question_builds_its_plan_and_answers_its_planner_once_without_the_person(world, host):
+    started = work.start_question(_start(go_on=True), host=host)
+    host.asked(started.sitting)
+    batches.tick(started.batch_id, host)
+    batches.tick(started.batch_id, host)
+    assert host.answered == [(started.sitting, batches.YOU_DECIDE)]
+    host.asked(started.sitting)
+    batches.tick(started.batch_id, host)
+    assert len(host.answered) == 1, "asked again all the same: it waits for the person"
+    host.plan_drafted(started.sitting)
+    batches.tick(started.batch_id, host)
+    assert host.built == [started.sitting]
+
+
+def test_once_the_person_writes_to_it_the_plan_is_theirs_to_build(world, host):
+    started = work.start_question(_start(go_on=True), host=host)
+    host.views[started.sitting]["person_commands"] = 1
+    host.plan_drafted(started.sitting)
+    batches.tick(started.batch_id, host)
+    assert host.built == []
+
+
+def test_a_question_on_its_own_takes_the_name_its_planner_gives_it(world, host):
+    started = work.start_question(_start(title="students solve ax+b=c with small random"), host=host)
+    host.views[started.sitting]["conversation"].update(question={"relative_path": "a.xml", "branch_name": "question-edit/a"})
+    batches.tick(started.batch_id, host)
+    assert batches.title_of_draft("question-edit/a") == "", "the start of the request is not a name"
+    host.views[started.sitting]["conversation"]["name"] = "Solve ax + b = c"
+    batches.tick(started.batch_id, host)
+    assert batches.title_of_draft("question-edit/a") == "Solve ax + b = c"
+
+
+def test_while_it_goes_on_by_itself_nothing_says_it_waits_for_the_person():
+    from webapp.server.run_host import conversation_state
+    said = {"event": "message", "agent": "user", "message": "A question on ax+b=c"}
+    records = [{"event": "question_preview", "agent": "planner", "relative_path": "a.xml", "branch_name": "b"},
+               {"event": "goes_on", "agent": "pipeline"}, said]
+    asked = {"event": "message", "agent": "planner", "message": "Which level?"}
+    state = lambda more: conversation_state(records + more)["on_its_own"]
+    assert state([asked]), "the app answers it"
+    assert not state([asked, {"event": "batch_went_on", "agent": "pipeline"}, asked]), "asked again: the person answers"
+    assert not state([asked, said]), "the person writes to it: it is theirs"
+    assert not conversation_state(records[:1] + [said, asked])["on_its_own"], "Show me the plan first"
+
+
+def test_between_its_builds_nothing_says_it_waits_for_the_person_until_the_last():
+    from webapp.server.run_host import conversation_state
+    def state(says, build=1):
+        return conversation_state([
+            {"event": "question_preview", "agent": "planner", "relative_path": "a.xml", "branch_name": "b"},
+            {"event": "goes_on", "agent": "pipeline"},
+            {"event": "message", "agent": "user", "message": "A question on ax+b=c"},
+            {"event": "review_ready", "agent": "pipeline", "round": build, "build_passed": True, "relative_path": "a.xml",
+             "observations": [], "findings": []},
+            {"event": "message", "agent": "planner", "message": says}])["on_its_own"]
+    assert state("The hint is wrong.\n\nSuggested decision: REJECT"), "it goes back to be fixed by itself"
+    assert not state("All good.\n\nSuggested decision: APPROVE")
+    assert not state("The hint is wrong.\n\nSuggested decision: REJECT", build=batches.MAX_BUILDS_ALONE), \
+        "enough builds: the person decides"

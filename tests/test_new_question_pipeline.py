@@ -203,7 +203,9 @@ def test_a_sitting_started_with_a_first_message_makes_one_planner_call_not_two(s
         time.sleep(0.02)
 
     (call,) = told
-    assert "reserved at this path" in call and DESCRIPTION in call  # the opening and the person's words, together
+    assert "to be saved as" in call and DESCRIPTION in call  # the opening and the person's words, together
+    # What was asked is there: never "ask what the question should do", nor "confirm the name" (Michele, 2026-12-28).
+    assert "Nothing is asked yet" not in call and "confirm" not in call.split(DESCRIPTION)[0]
     said = [(r["event"], r["message"]) for r in run.records()
             if r["event"] == "handed_over" or (r["agent"] == "planner" and r["event"] == "message")]
     assert said == [("handed_over", HANDED_OVER_LINE), ("message", PLANNER_DRAFT_REPLY)]

@@ -381,6 +381,12 @@ export interface Conversation {
   added: boolean;
   /* While planning: the Planner saved its newest plan as agreed and ready to build (the Build it button shows it). */
   ready_to_build?: boolean;
+  /* What the Planner calls a new question ("" before it has a name). */
+  name?: string;
+  /* The person asked for the finished question: nothing waits for them before the review. */
+  goes_on?: boolean;
+  /* While it plans: it waits for the app's own next step, not for the person (chat/conversation.tsx reads it as working). */
+  on_its_own?: boolean;
   /* While planning: the plan is still a found question's, unchanged; Build it uses that question as it is (its title). */
   as_is_from?: string;
   /* The batch the orchestrator last talked about in this conversation: where the run pill goes. */
@@ -622,9 +628,9 @@ export const api = {
      `changePath`: Change with the AI, a fresh draft on this question already in the bank (no issue
      filed). The server refuses without an AI key (422, in words). */
   newQuestion: (bank: string, category: string, description: string, images: ImageText[] = [], materials: string[] = [],
-    conversationId: string | null = null, changePath: string | null = null) =>
+    conversationId: string | null = null, changePath: string | null = null, goOn = false) =>
     call<SittingState>("POST", "/api/new-question", { bank_name: bank, category, description, images, materials,
-      conversation_id: conversationId, ...(changePath ? { change_path: changePath } : {}) }),
+      conversation_id: conversationId, go_on: goOn, ...(changePath ? { change_path: changePath } : {}) }),
   /* The rules: every layer; save the person's own; save the bank's (a commit to its main), from the text opened. */
   rules: (bank: string) => call<RulesLayers>("GET", `/api/banks/${encodeURIComponent(bank)}/rules`),
   saveMyRules: (bank: string, text: string, openedAs: string, forBank = "") =>

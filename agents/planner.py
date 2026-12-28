@@ -114,14 +114,10 @@ question, non-negotiable as always.
 
 
 NEW_QUESTION_CONTEXT_TEMPLATE = """\
-A new question, reserved at this path in the bank, agreed with the user in
-an earlier conversation with a different assistant:
-
-{relative_path}
-
-Nothing else is decided. Greet the user and ask what the question should
-do. The name is a first guess at the topic: confirm it, don't run with it.
+A new question, to be saved as {relative_path} (a working name: don't mention it).
 """
+# With nothing asked yet, neither before nor in a first message on its way.
+NOTHING_ASKED_NOTE = "\n\nNothing is asked yet: greet the user and ask what the question should do."
 
 
 def _current_description_block(current_description: str) -> str:
@@ -657,6 +653,8 @@ PLANNING_SIGNAL_TOOLS = [
             "type": "object",
             "properties": {
                 "plan": {"type": "string"},
+                "name": {"type": "string", "description": (
+                    "A new question's name in the bank, a few plain words: Solve ax + b = c. Not in a batch.")},
                 "edits": {"type": "array", "description": (
                     "Replacements in the saved draft, in order: each old_string copied exactly and found once. "
                     "Instead of `plan`."),
@@ -922,12 +920,11 @@ def build_planning_signal_executor(
                 return "Error: save_plan_draft needs the whole plan as its `plan` argument, or `edits` to the saved draft."
             if save_draft is None:
                 return "Error: the plan can't be saved from here; carry on with the conversation."
-            ready = tool_input.get("ready_to_build") is True
+            said = {"ready": True} if tool_input.get("ready_to_build") is True else {}
+            if str(tool_input.get("name") or "").strip():
+                said["name"] = " ".join(str(tool_input["name"]).split())[:80]
             try:
-                if ready:
-                    save_draft(plan, ready=True)
-                else:
-                    save_draft(plan)
+                save_draft(plan, **said)
             except PlanChangedMeanwhile as error:
                 return f"Not saved. {error}"
             except (RuntimeError, OSError, ValueError) as error:

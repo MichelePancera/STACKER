@@ -111,7 +111,9 @@ export function useConversation(id: string | null): ConversationData | null {
   const send = useCallback(async (c: Command) => (await command(c))?.detail ?? null, [command]);
 
   const events = owned.id === id ? owned.events : NO_EVENTS;
-  const ownState = state && state.id === id ? state : null;
+  // It goes on by itself (Make the question): what waits is the app's own next step, a few seconds, never the person.
+  const ownState = useMemo(() => (!state || state.id !== id ? null
+    : state.conversation.on_its_own && state.state === "waiting_for_user" ? { ...state, state: "working" as const } : state), [state, id]);
   return useMemo(() => (id ? { id, events, live, state: ownState, trouble, send, command } : null),
     [id, events, live, ownState, trouble, send, command]);
 }

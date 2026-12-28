@@ -132,7 +132,7 @@ from typing import Optional
 from agents.agent_notes import as_kept
 from agents.backend import AgentBackend
 from agents.planner import (
-    EDITING_SESSION_CONTEXT_TEMPLATE, NEW_QUESTION_CONTEXT_TEMPLATE,
+    EDITING_SESSION_CONTEXT_TEMPLATE, NEW_QUESTION_CONTEXT_TEMPLATE, NOTHING_ASKED_NOTE,
     ParsedPlannerDecision, PlanChangedMeanwhile, REVIEW_RESULT_INSTRUCTIONS_TEMPLATE,
     _current_description_block, _reconstructed_description_instructions,
     build_planning_signal_executor, build_review_signal_executor, plan_turn,
@@ -154,6 +154,7 @@ from agents.question_metadata import MetadataEntry, append_entry, entries_since,
 from agents.reference_cache import ReferenceCache
 from agents.search_choices import record as record_choice
 from agents.similar_questions import SimilarQuestions, chosen_count as similar_count, parse_choice, where_from
+from agents.batch import goes_on_alone
 from agents.ui_bridge import first_message_on_its_way
 
 
@@ -272,6 +273,13 @@ USER_LANGUAGE_NOTE ="\n\nThe user writes in {language}: reply in {language}."
 # DRAFT wording for Michele (2026-11-09).
 USER_REQUEST_NOTE = ("\n\nWhat the user asked for, in their own words:\n{request}\n"
                      "Start from this; ask only about what it leaves open.")
+# The person asked for the finished question, or a batch that goes on by itself (agents/batch.py's go_on):
+# nobody is there to answer. Michele, 2026-12-28: described in full, a question still opened on "is that the
+# right topic?".
+GO_ON_NOTE = ("\n\nThe user asked for the finished question, not for a plan to agree. Settle everything yourself, say in "
+              "the plan what you assumed, and save it in this reply with save_plan_draft and ready_to_build. Ask "
+              "nothing and don't use show_similar: take what helps from what similar_questions finds. In the chat, "
+              "one or two lines on what you are making.")
 ABANDONED_ACKNOWLEDGEMENT = "Abandoned — nothing further happens on this question."
 REVIEW_DECISION_ACKNOWLEDGEMENTS = {
     "APPROVE": "Approved — merging it now.",
@@ -518,7 +526,7 @@ def _bank_name_for(bank_root: str) -> str:
 
 def emit_plan_saved(
     session: EditingSession, relative_path: str, plan: str, locked: bool, agent: str = "planner",
-    ready_to_build: bool = False,
+    ready_to_build: bool = False, name: str = "",
 ) -> None:
     """
     The `plan_saved` record, emitted every time the plan file is written on
@@ -528,13 +536,14 @@ def emit_plan_saved(
     revised plan, False for a draft or a hand save. The web app's plan page
     follows these records to reload, and its chat shows one quiet line.
     `ready_to_build`: the Planner saved it as agreed and ready, and the Build
-    it button says so (2026-10-23); only a draft can be.
+    it button says so (2026-10-23); only a draft can be. `name`: what the Planner
+    calls a new question, for the page and the question itself (agents/batch.py).
     """
     emit(
         agent, "plan_saved", PLAN_SAVED_MESSAGES.get(agent, "The plan was saved."),
         bank_name=_bank_name_for(session.bank_root), relative_path=relative_path,
         branch_name=session.branch_name, plan=plan, locked=locked,
-        ready_to_build=bool(ready_to_build and not locked),
+        ready_to_build=bool(ready_to_build and not locked), **({"name": name} if name else {}),
     )
 
 
@@ -736,6 +745,9 @@ def run_planning_session(
     # then whatever the Planner saves or is told about a hand edit (see
     # _resync_plan). "" while there is no plan yet.
     known_plan = read_branch_plan(session, relative_path)
+    alone = goes_on_alone()
+    if alone:
+        emit("pipeline", "goes_on", "You'll be shown the finished question: the plan isn't stopped at.", console=False)
     # How many times the Planner called save_plan_draft (or start_from) in this conversation.
     saves = {"n": 0}
 
@@ -769,7 +781,7 @@ def run_planning_session(
         known_plan = on_branch
         raise PlanChangedMeanwhile(PLAN_CHANGED_MEANWHILE.format(again=again, change=change))
 
-    def _save_draft(plan: str, ready: bool = False) -> None:
+    def _save_draft(plan: str, ready: bool = False, name: str = "") -> None:
         """save_plan_draft's effect (agents/planner.py): the plan file on the branch, one commit,
         and the record the page follows. Remembered as known, so the next turn's resync doesn't
         hand the Planner its own save back as the user's edit. Refused (PlanChangedMeanwhile) when
@@ -779,7 +791,7 @@ def run_planning_session(
         _check_plan_unchanged("save again")
         commit_plan(session, relative_path, plan, "Planner: plan draft saved")
         known_plan = plan
-        emit_plan_saved(session, relative_path, plan, locked=False, ready_to_build=ready)
+        emit_plan_saved(session, relative_path, plan, locked=False, ready_to_build=ready, name=name)
 
     def _finalize_plan(raw_text: str, message: str) -> tuple:
         """
@@ -838,14 +850,14 @@ def run_planning_session(
             emit("planner", "question_preview", f"Preview: {entry.title}, from {origin.where}.", console=False,
                  relative_path=relative_path, xml=shown, **branch_identity(session))
 
-    def _planner_saves(plan: str, ready: bool = False) -> None:
+    def _planner_saves(plan: str, ready: bool = False, name: str = "") -> None:
         """
         save_plan_draft's effect, and, on a draft clearly taken from a plan a reader proposed whole though the
         Planner wrote it out by hand (SimilarQuestions.close_to; the open bank test, 2026-11-26: "adapted from
         Int_exp_1", no start_from), where it came from kept by code: the author then starts from that question,
         with what the plan changed (agents/planned_authoring.py). Once a conversation.
         """
-        _save_draft(plan, ready)
+        _save_draft(plan, ready, name)
         if origin_kept["done"]:
             return
         entry = similar.close_to(plan)
@@ -870,7 +882,8 @@ def run_planning_session(
 
     signal_executor, outcome = build_planning_signal_executor(
         save_draft=_planner_saves, before_lock=lambda: _check_plan_unchanged("call finalize_plan again"),
-        similar=similar, start_from=_start_from, saved_plan=lambda: known_plan, show_similar=_show_similar,
+        similar=similar, start_from=_start_from, saved_plan=lambda: known_plan,
+        show_similar=None if alone else _show_similar,  # nobody is there to choose
     )
 
     def _turn(message):
@@ -970,12 +983,16 @@ def run_planning_session(
         opening_message += USER_REQUEST_NOTE.format(request=request.strip())
     if user_language.strip():
         opening_message += USER_LANGUAGE_NOTE.format(language=user_language.strip())
+    if alone:
+        opening_message += GO_ON_NOTE
 
     # A first message on its way (the web app's sittings: a New question's description, the Guide's
     # hand-over, a batch's brief): the opening rides on it, one call, as the orchestrator's does. Opening
     # first, the Planner greeted knowing only the file name, then answered again once the message came
     # (Michele's chat of 2026-11-30: "The path suggests a question about...", then the same question asked).
     pending_opening = [opening_message] if first_message_on_its_way() else []
+    if not pending_opening and existing_content is None and not (request.strip() or locked_plan or session_plan):
+        opening_message += NOTHING_ASKED_NOTE
 
     def _after_opening(message: str) -> str:
         """`message` with the opening in front of it, on the first turn when the opening waited for one."""

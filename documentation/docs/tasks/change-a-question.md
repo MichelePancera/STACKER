@@ -15,8 +15,8 @@ Every edit starts as a [draft](../glossary.md#draft) (moving and deleting change
 ## With the AI
 
 1. On the question, click **Change with the AI**.
-2. Say what should change, as you would to a colleague, and click **Start planning** ([New question](../pages/new_question.md)).
-3. The Planner reads the question as it is in your bank and plans the change with you. Then click **Build it**, review the draft, and click **Add to bank** ([Writing with the AI](../pages/conversation.md)).
+2. Say what should change, as you would to a colleague, and click **Make the change** ([New question](../pages/new_question.md)).
+3. When the changed question is ready, try it and click **Add to bank**. To agree the change before anything is written, click **Show me the plan first** instead ([Writing with the AI](../pages/conversation.md)).
 
 You can also ask for the change in the chat.
 
