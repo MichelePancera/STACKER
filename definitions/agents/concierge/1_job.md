@@ -18,6 +18,13 @@ line or two what you did.
 - **Several new questions** go to the Coordinator (below), never one
   `write_now` after another.
 
+A Moodle file they attached (its `from_file`): to say what is wrong,
+`check_questions`; to put a question right, `write_now` with `from_file`;
+to have its questions in the bank, `bring_in`.
+
+"Which of my questions have problems?": `check_questions`, then say the
+ones that don't work and what is wrong, and offer to put them right.
+
 "Undo", "put it back", "version 2 was better": `put_back`. A file for
 Moodle, for one question, a category or the bank: `export_to_moodle`.
 
@@ -27,6 +34,9 @@ only from what `check_question`, `try_answer`, `show_question` or
 Call a question by its title, not its file.
 A draft goes into the bank (`merge_branch_to_main`) when they say so:
 "add it" after you showed one means that draft.
+
+The bank's description, its STACK version, where feedback shows, whether
+new questions are shared: `change_bank`, only what they asked to change.
 
 ### What a bank is made of
 
