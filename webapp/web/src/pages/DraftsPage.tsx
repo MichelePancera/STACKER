@@ -41,7 +41,7 @@ import { useCarryOnWithAI } from "../work/carryOn";
 import { OnGitHub, WorkFlag } from "../work/parts";
 import { batchOfDraft, draftConfirm, GOING, TodoHead, useBankWorkHere } from "../work/todo";
 import { STAGE_TONE } from "../work/batchParts";
-import { draftTarget, holdsOf, isYours, nameFromFile, quizDraftHref, quizName, quizOf, useWaiting, type WorkLine } from "../work/waiting";
+import { draftTarget, holdsOf, isYours, nameFromFile, quizDraftHref, quizName, quizOf, sameAsBank, useWaiting, type WorkLine } from "../work/waiting";
 import { WorkCard } from "../work/WorkCard";
 import { forgetBankWork, requestHref, sinceWords, useDrafts, useRequests } from "../work/workData";
 import { APP_NAME } from "../shell/appName";
@@ -115,7 +115,7 @@ export function DraftsPage() {
   // The draft in a few words, for the Discard dialog and its notes.
   const draftName = (d: DraftItem) => holdsOf(d).includes("quiz") ? `the quiz ${quizName(d.title)}`
     : d.questions.length ? d.questions.map((p) => d.titles[p] || titleOf(p)).join(", ")
-    : draftTarget(d) ? titleOf(draftTarget(d)) : d.title || "a draft with no question yet";
+    : draftTarget(d) || sameAsBank(d) ? titleOf(draftTarget(d) || sameAsBank(d)) : d.title || "a draft with no question yet";
 
   // The head's steps. When something waits, the first Waiting card is the page's filled step instead; and
   // nothing is said while the Waiting lines are still being read (an issue of yours may join them).
@@ -139,6 +139,7 @@ export function DraftsPage() {
     const at = here[d.branch];  // its conversation on this computer, if one goes on
     // A draft with no question in it yet: the question it is for, named from its file, not the raw title.
     const target = d.questions.length ? "" : draftTarget(d);
+    const same = sameAsBank(d);
     // Being discarded now: greyed, its steps replaced by what is happening.
     const busyWord = background.busyWord(d.branch);
     return (
@@ -148,7 +149,8 @@ export function DraftsPage() {
             : d.questions.length ? d.questions.map((p) => (
               <div key={p}><Link to={draftHref(bank, p)}><b>{d.titles[p] || titleOf(p)}</b></Link>{inBank(p) ? null : <span className="muted small"> · new question</span>}</div>
             )) : target ? <div><b>{titleOf(target)}</b><span className="muted small"> · new question, not written yet</span></div>
-              : <span className="muted">{d.title || "No question changed yet"}</span>}
+              : same ? <div><b>{titleOf(same)}</b><span className="muted small"> · the same as in your bank</span></div>
+                : <span className="muted">{d.title || "No question changed yet"}</span>}
           {ofBatch ? <div className="muted small">In the batch for <Link to={hrefFor("batch", { bank, number: ofBatch.issue })}>issue #{ofBatch.issue}</Link></div> : null}
           <OnGitHub url={d.url} number={d.number} />
         </td>
@@ -175,7 +177,7 @@ export function DraftsPage() {
             )}
             {/* A batch's draft is abandoned from the batch's page, which knows its other questions. */}
             {/* In a "⋯", as on Issues and a question's page: the steps column stays narrow. */}
-            {ofBatch ? null : (
+            {ofBatch ? null : same ? <Button size="sm" icon="trash" onClick={() => setDiscarding(d)}>{verbLabel("discard_draft")}</Button> : (
               <MenuButton id={`draft-more-${d.number}`} right
                 items={[{ text: verbLabel("discard_draft"), icon: "trash", onSelect: () => setDiscarding(d) }]}
                 button={(open, toggle) => (

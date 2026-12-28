@@ -1,5 +1,5 @@
 ---
-description: Settings, in the desktop app, holds your AI keys, banks, GitHub sign-in, your Moodles' import pages, display and language, the STACK server, reports, the question defaults and this computer's details, and opens the Assistants page.
+description: Settings holds the theme, the text size and the language of previews and, in the desktop app, your AI keys, banks, GitHub sign-in, your Moodles' import pages, the STACK server, reports, the question defaults and this computer's details, and opens the Assistants page.
 page: settings
 ---
 # Settings
@@ -14,7 +14,7 @@ Settings holds what the desktop app keeps for you: your AI keys, your banks, you
 - **The section you chose**, beside it. Every setting saves when you change it, except the few with their own **Save** or **Use it**.
 - **Assistants** opens the [Assistants page](pipeline.md), where each assistant's model and switch are; the gear stays lit there.
 
-Outside the desktop app the page says "Settings live in the desktop app." and offers **Go to your questions**; **Assistants** in the menu still opens the Assistants page. If your settings can't be read, **Try again**.
+Outside the desktop app the page opens on **Display**. **Display**, **Language** and **Assistants** work as described here; the other sections say "These settings live in the desktop app." and offer **Go to your questions**. If your settings can't be read, **Try again**.
 
 ## Basics
 
@@ -62,7 +62,7 @@ Signed in, it shows your GitHub name, and **Sign out on this computer** (git and
 
 ### Display
 
-**Theme**: **System**, **Light** or **Dark**. **Enter in the chat**: **Sends** or **New line**; Ctrl+Enter always sends.
+**Theme**: **System**, **Light** or **Dark**. **Text size**: **Normal**, **Large** or **Larger**, for the whole app. **Enter in the chat**: **Sends** or **New line**; Ctrl+Enter always sends.
 
 ### Language
 

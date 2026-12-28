@@ -24,10 +24,6 @@ The round's first page to read. Worst for a newcomer first. Delete a line when i
 
 ## Ben Davies's pipeline against his own instructions (read 2026-12-28, not fixed)
 
-- **When STACK is down it goes on, and pays for it.** His rule: "pause and say so". Ours sends the refused connection
-  back to his author as a failed check, up to three times. Seen in a real run.
-- **A question that used its three rounds to pass the checks can't be revised.** His kit gives the reviewer up to two
-  revisions of their own; ours counts them with the author's three (`agents/ben_pipeline.py`, `build_ben`).
 - To check: several questions at once share his one `project/` folder; his kit runs one agent at a time.
 - Never yet done: a whole question through it, in the app. T13.
 

@@ -53,6 +53,7 @@ def kit(tmp_path, monkeypatch):
     monkeypatch.setattr(ben_kit, "KIT_COMMIT", head[:7])
     monkeypatch.setattr(ben_pipeline, "emit", lambda *a, **k: None)
     monkeypatch.setattr(ben_pipeline, "_stack_version", lambda bank_root: "")
+    monkeypatch.setattr(ben_pipeline, "stack_down", lambda: "")
     return root
 
 
@@ -135,13 +136,36 @@ def test_a_failing_draft_goes_back_to_his_author_then_his_reviewer_approves_it(k
     assert "Ben's reviewer (PASS)" in result.deviations and author.systems[0].startswith("HIS AUTHOR TEXT")
 
 
-def test_a_revise_goes_back_to_the_author_and_two_reviews_are_the_cap(kit):
-    author = Role(writes(GOOD), writes(GOOD.replace("Q", "Q2")))
-    reviewer = Role(says("Outcome: REVISE, 1 issue\n- name it"), says("Outcome: REVISE, 1 issue\n- still"))
+def test_a_revise_goes_back_to_the_author_and_two_revisions_are_the_cap(kit):
+    author = Role(writes(GOOD), writes(GOOD.replace("Q", "Q2")), writes(GOOD.replace("Q", "Q3")))
+    reviewer = Role(says("Outcome: REVISE, 1 issue\n- name it"), *[says("Outcome: REVISE, 1 issue\n- still")] * 2)
     result = ben_pipeline.build_ben("PLAN", question_title="Q1", backends={"author": author, "reviewer": reviewer},
                                     enricher=False)
     assert "The reviewer returned REVISE" in author.messages[1] and "- name it" in author.messages[1]
-    assert not result.succeeded and len(reviewer.messages) == 2   # then the person decides
+    assert not result.succeeded and len(reviewer.messages) == 3   # then the person decides
+
+
+def test_a_draft_that_took_three_rounds_to_pass_can_still_be_revised(kit):
+    """Regression, 2026-12-28: the reviewer's revisions were counted with the author's three rounds."""
+    author = Role(writes("BROKEN"), writes("BROKEN"), writes(GOOD), writes("BROKEN"), writes(GOOD))
+    reviewer = Role(says("Outcome: REVISE, 1 issue\n- name it"), says("Outcome: PASS"))
+    result = ben_pipeline.build_ben("PLAN", question_title="Q1", backends={"author": author, "reviewer": reviewer},
+                                    enricher=False)
+    assert result.succeeded and result.rounds_used == 5
+    assert "round 1 of 3" in author.messages[4]
+
+
+def test_with_stack_down_it_pauses_and_says_so_instead_of_paying_for_another_round(kit, monkeypatch):
+    """Regression, 2026-12-28: a refused connection went back to his author as a failed check, three times."""
+    states = iter(["", "STACK didn't answer"])
+    monkeypatch.setattr(ben_pipeline, "stack_down", lambda: next(states))
+    author = Role(writes("BROKEN"))
+    result = ben_pipeline.build_ben("PLAN", question_title="Q1", backends={"author": author}, enricher=False)
+    assert result.stopped_reason == "api_unreachable" and len(author.messages) == 1
+    assert "BROKEN" in result.final_xml and "didn't answer" in result.round_failures[-1].text
+    monkeypatch.setattr(ben_pipeline, "stack_down", lambda: "STACK didn't answer")
+    assert ben_pipeline.build_ben("PLAN", question_title="Q1", backends={"author": author}).stopped_reason == "api_unreachable"
+    assert len(author.messages) == 1   # nothing written before anything can check it
 
 
 def test_an_escalation_stops_for_the_person(kit):

@@ -858,8 +858,8 @@ def test_settings_says_where_the_moodle_link_is_used_and_a_server_without_settin
     page = _code("pages/SettingsPage.tsx")
     moodle = page[page.index("function Moodle("):page.index("function Display(")]
     assert "Where these links are used" in moodle and "Download for Moodle" in moodle and 'hrefFor("questions"' in moodle
-    # The developer's server and the stand-in: "Settings live in the desktop app.", then a way on.
-    out = page[page.index('"Settings live in the desktop app."'):page.index("else if (!view)")]
+    # The developer's server and the stand-in: "These settings live in the desktop app.", then a way on.
+    out = page[page.index('"These settings live in the desktop app."'):page.index("else if (!view)")]
     assert '<Button kind="primary" to="/">Go to your questions</Button>' in out
 
 

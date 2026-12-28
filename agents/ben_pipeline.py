@@ -17,7 +17,8 @@ BUILD (the build block "ben", build_ben):
   the author said it passed"); a failure goes straight back to the author. His validation gets 3 rounds.
   test-question.sh (a real Moodle import) is not run: no Moodle here.
 - Step 6, his reviewer, with the draft, the plan and the author's hand-off; Step 7, a REVISE goes back to
-  the author, two rounds at most; ESCALATE stops, for the person.
+  the author, two times at most, each a new author with three rounds of its own; ESCALATE stops, for the person.
+- STACK not answering stops it too, before anybody is paid for a round nothing can check ("pause and say so").
 - His enricher, a separate command in his kit, runs on the approved file when switched on (Settings), and
   is validated again; a file it breaks is not kept.
 Then the question goes to STACKER's review as any build's does: the preview, the students, the bank.
@@ -212,6 +213,27 @@ def gate(relative: str) -> tuple:
     return passed, "\n\n".join(lines)
 
 
+def stack_down() -> str:
+    """
+    Why his checks can't reach STACK, "" when they can: any answer at all counts. His rule is "pause and say
+    so"; a refused connection went back to his author as a failed check, three paid rounds (seen 2026-12-28).
+    """
+    from agents.stack_api_client import StackApiClient
+    client = StackApiClient()
+    return "" if client.is_reachable(timeout_seconds=20) else f"STACK didn't answer at {client.base_url}."
+
+
+def _paused(why: str, draft: str, rounds: int, responses: list, failures: list, notes: list):
+    from agents.authoring_loop import RoundFailure
+    from agents.retrieved_authoring import BuildResult
+    emit("stack_api", "unreachable", f"UNREACHABLE: {why}")
+    xml = ben_kit.read_project_file(draft)
+    return BuildResult(
+        succeeded=False, final_xml=xml, final_fields=_fields(xml), stopped_reason="api_unreachable", rounds_used=rounds,
+        responses=responses, deviations="\n\n".join(notes),
+        round_failures=[*failures, RoundFailure(round_number=rounds, text=f"UNREACHABLE: {why}")])
+
+
 def _outcome(report: str) -> str:
     found = _OUTCOME.findall(report or "")
     return found[-1].upper() if found else ""
@@ -242,13 +264,17 @@ def build_ben(plan: str, *, question_title: str, settings: Optional[dict] = None
         os.remove(stale)   # an approved file of an earlier run isn't this run's approval
     responses, failures, notes = [], [], []
     message = AUTHOR_TASK.format(id=qid, existing=EXISTING if existing_xml.strip() else "")
-    rounds = reviews = 0
+    rounds = revisions = 0
     passed, outcome, handoff = False, "", ""
 
+    why = stack_down()  # before the author is paid for a draft nothing can check
+    if why:
+        return _paused(why, draft, 0, responses, failures, notes)
     while True:
-        # Steps 4 and 5: the author, then code's own validation; a failure straight back, up to the cap.
+        # Steps 4 and 5: the author, then code's own validation; a failure straight back, up to the cap. A
+        # revision is a new author in his kit, with rounds of its own.
         passed = False
-        while rounds < settings["author_rounds"]:
+        for attempt in range(1, settings["author_rounds"] + 1):
             rounds += 1
             response = run_role("author", message, backends)
             responses.append(response)
@@ -259,20 +285,23 @@ def build_ben(plan: str, *, question_title: str, settings: Optional[dict] = None
                 passed, report = gate(draft)
             if passed:
                 break
+            why = stack_down()
+            if why:
+                return _paused(why, draft, rounds, responses, failures, notes)
             failures.append(RoundFailure(round_number=rounds, text=report))
-            message = GATE_FAILED.format(id=qid, round=rounds, rounds=settings["author_rounds"], report=report)
+            message = GATE_FAILED.format(id=qid, round=attempt, rounds=settings["author_rounds"], report=report)
         notes.append(f"Ben's author, hand-off (round {rounds}):\n{handoff}")
         if not passed:
             outcome = "FAILED"
             break
-        # Steps 6 and 7: the reviewer; REVISE back to the author, two rounds at most.
-        reviews += 1
+        # Steps 6 and 7: the reviewer; REVISE back to the author, two revisions at most, then the person.
         review = run_role("reviewer", REVIEW_TASK.format(id=qid, handoff=handoff), backends)
         responses.append(review)
         outcome = _outcome(review.text)
         notes.append(f"Ben's reviewer ({outcome or 'no outcome given'}):\n{review.text.strip()}")
-        if outcome != "REVISE" or reviews >= settings["review_rounds"] or rounds >= settings["author_rounds"]:
+        if outcome != "REVISE" or revisions >= settings["review_rounds"]:
             break
+        revisions += 1
         message = REVISE.format(report=review.text.strip())
 
     final = ben_kit.read_project_file(approved) if outcome == "PASS" else None

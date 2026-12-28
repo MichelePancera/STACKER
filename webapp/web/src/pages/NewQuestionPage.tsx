@@ -253,7 +253,7 @@ export function NewQuestionPage() {
         <div className="spread">
           <div className="stack-s">
             <p className="muted small" role={busy ? "status" : undefined}>
-              {busy ? (changePath ? "Starting: a draft of the question is made, then the Planner reads what should change."
+              {busy ? (changePath ? "Starting…"
                 : road === "several" ? "Starting: the set gets its page, then the Coordinator reads your description."
                 : "Starting: its draft is made first.")
                 : road === "several" ? "This makes an issue for the set in your bank, and the Coordinator proposes the list. No question is written until you start them. The Coordinator's replies are the first thing charged."
@@ -264,12 +264,12 @@ export function NewQuestionPage() {
           </div>
           {/* Without a key the hand road is the filled one; the AI road's button stays, off, with the reason beside it. */}
           <div className="row-s">
-            {road === "several" || startWhy || busy ? null
+            {road === "several" || busy ? null
               : <>
-                <Button onClick={() => startWriting(false)} title="The Planner shows you its plan, and asks what is unclear, before anything is written">Show me the plan first</Button>
+                <Button disabled={!!startWhy} onClick={() => startWriting(false)} title="The Planner shows you its plan, and asks what is unclear, before anything is written">Show me the plan first</Button>
                 {changePath
-                  ? <Button onClick={() => startWriting(true)} title="Planned, then tried by practice students and reviewed: 3 to 10 minutes">Change and test it</Button>
-                  : <Button onClick={() => { void startQuick(); }} title="Written at once and checked by STACK; no practice students">Quick, in a minute</Button>}
+                  ? <Button disabled={!!startWhy} onClick={() => startWriting(true)} title="Planned, then tried by practice students and reviewed: 3 to 10 minutes">Change and test it</Button>
+                  : <Button disabled={!!startWhy} onClick={() => { void startQuick(); }} title="Written at once and checked by STACK; no practice students">Quick, in a minute</Button>}
               </>}
             <Button kind={aiReady === false && !changePath ? "secondary" : "primary"} disabled={!!startWhy} reason={startWhy}
               loading={busy} loadingLabel="Starting…" onClick={road === "several" ? startSeveral : changePath ? () => { void startQuick(); } : () => startWriting(true)}>

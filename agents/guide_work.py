@@ -333,8 +333,20 @@ def put_back(tool_input: dict, bank) -> str:
         raise ValueError("relative_path is needed.")
     branch, which, changed, xml = _back_to(path, _place_to_change(path, tool_input, bank), int(tool_input.get("version") or 0), bank)
     _show(path, branch, xml, bank)
+    if _bank_holds(path, xml, bank):
+        return (f"Done: '{path}' is as the bank has it ({which}), so there is nothing to add: say so in a line.\n\n"
+                f"What changed:\n{changed}")
     return (f"Done: '{path}' is back ({which}), on its draft '{branch}', NOT in the bank, and on the user's "
             f"screen. Say so in a line, and that they can add it to the bank.\n\nWhat changed:\n{changed}")
+
+
+def _bank_holds(path: str, xml: str, bank) -> bool:
+    """Whether the bank's own version is this one: "add it to the bank" was said of a draft no different (2026-12-28)."""
+    from agents.question_bank import read_question_file
+    try:
+        return read_question_file(path, bank_root=bank.path, layout=bank.layout).strip() == xml.strip()
+    except ValueError:  # not in the bank yet
+        return False
 
 
 def restore(path: str, version: int, bank) -> str:

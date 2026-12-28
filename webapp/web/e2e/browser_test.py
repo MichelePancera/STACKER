@@ -746,7 +746,7 @@ def main() -> int:
 
             # --- A question on a bank Moodle uses: the road, and its note shown once ---
             def road():
-                page.evaluate("localStorage.clear()")
+                page.evaluate("localStorage.clear(); localStorage.setItem('overview-seen', '1')")
                 pick("Area of a square")
                 expect(page.get_by_role("list", name="Where this question is")).to_contain_text("In your bank")
                 expect(page.get_by_role("list", name="Where this question is")).to_contain_text("In Moodle")
@@ -1709,7 +1709,7 @@ def main() -> int:
             # text when attached, the text checked and corrected, only the text sent. ---
             def photo_road():
                 page.goto(base + "/banks/Stand-in%20bank/new")
-                page.locator('input[type="file"][accept="image/*"]').set_input_files(
+                page.locator('input[type="file"][accept^="image/*"]').set_input_files(
                     {"name": "esercizio.png", "mimeType": "image/png", "buffer": tiny_png()})
                 chip = page.locator(".chip--file", has_text="esercizio.png")
                 expect(chip).to_be_visible()
@@ -3230,7 +3230,7 @@ def main() -> int:
 
             def settings_outside_the_desktop_app():
                 page.goto(base + "/settings/moodle")
-                expect(page.get_by_role("heading", name="Settings live in the desktop app.")).to_be_visible()
+                expect(page.get_by_role("heading", name="These settings live in the desktop app.")).to_be_visible()
                 nav = page.get_by_role("navigation", name="Settings sections")
                 expect(nav.get_by_role("group")).to_have_count(3)
                 expect(nav.get_by_role("group", name="Basics").get_by_role("link")).to_have_text(["AI keys", "Banks", "GitHub", "Moodle"])
@@ -3241,6 +3241,18 @@ def main() -> int:
                 expect(nav.get_by_role("link", name="Assistants")).to_have_attribute("href", "/pipeline")
                 expect(page.get_by_text("Every setting saves when you change it.")).to_have_count(0)
                 run.shot("settings-web")
+                # The look is the browser's own to keep, so it works here too (2026-12-28).
+                page.goto(base + "/settings")
+                expect(page.get_by_role("heading", name="Display", level=1)).to_be_visible()
+                sizes = page.get_by_role("group", name="Text size")
+                sizes.get_by_role("button", name="Larger", exact=True).click()
+                assert page.evaluate("getComputedStyle(document.documentElement).fontSize") == "20px"
+                page.reload()
+                expect(sizes.get_by_role("button", name="Larger", exact=True)).to_have_attribute("aria-pressed", "true")
+                assert page.evaluate("getComputedStyle(document.documentElement).fontSize") == "20px", "the size was forgotten"
+                run.shot("settings-larger-text")
+                sizes.get_by_role("button", name="Normal", exact=True).click()
+                page.goto(base + "/settings/moodle")
                 page.get_by_role("link", name="Go to your questions").click()
                 expect(page).to_have_url(re.compile(r"/banks/[^/]+$"))
             run.check("settings: outside the desktop app, three groups and a way out", settings_outside_the_desktop_app)

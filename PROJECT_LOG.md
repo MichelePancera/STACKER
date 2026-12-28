@@ -36,7 +36,11 @@ The orchestration layer (which agent runs after which, how state flows between a
 - *Formulas are drawn in the chat* (Temml, MIT, to MathML). KaTeX was the other option: larger, with fonts of its own.
 - *A batch in which nobody asked for plans no longer asks to approve one* when its questions are already in the bank.
 
-**Left as it is.** Text size and dark mode work only in the desktop app, and the app is in English only: both came up once.
+- *Theme, text size and the preview's language work in a browser too.* They were on a page that said "Settings live in the desktop app".
+
+- *Ben Davies's pipeline stops when STACK doesn't answer*, before his author is paid, as his own instructions say. And a question that took its three rounds to pass can still be revised: his kit gives a revision to a new author, with rounds of its own.
+
+**Left as it is.** The app itself is in English only: it came up once.
 
 ## 2026-12-28 — The Guide does it itself, and can go online
 

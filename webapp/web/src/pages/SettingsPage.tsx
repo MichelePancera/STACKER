@@ -21,7 +21,7 @@ import {
   BankAdder, BanksProblem, Field, GitHubSignIn, KeyForm, Mono, OpenBankState, OpenFolder, aKey, reloadSettings,
   useDesktopSettings, useId,
 } from "../settings/parts";
-import { THEME_KEY, applyTheme, currentTheme, type Theme } from "../settings/theme";
+import { TEXT_SIZES, THEME_KEY, applyTheme, chooseTextSize, currentTextSize, currentTheme, type Theme } from "../settings/theme";
 import { useScreen } from "../chat/useChat";
 import { enterSends, rememberEnterSends } from "../chat/enterKey";
 import { hrefFor, useLastBank } from "../shell/pages";
@@ -56,26 +56,28 @@ const ELSEWHERE: Partial<Record<Section, string>> = { assistants: hrefFor("pipel
 
 export function SettingsPage() {
   const params = useParams();
-  const section = (SECTIONS.some(([id]) => id === params.section) ? params.section : "keys") as Section;
-  const title = SECTIONS.find(([id]) => id === section)![1];
   const { view, available, error } = useDesktopSettings();
+  // Kept in the browser, so there wherever the app runs; the rest is the desktop app's.
+  const anywhere: Partial<Record<Section, ReactNode>> = { display: <Display />, language: <Language /> };
+  const section = (SECTIONS.some(([id]) => id === params.section) ? params.section : available === false ? "display" : "keys") as Section;
+  const title = SECTIONS.find(([id]) => id === section)![1];
   useEffect(() => { document.title = `${title} · Settings · ${APP_NAME}`; }, [title]);
   useScreen({ page: "settings" });
 
   let content: ReactNode;
-  if (error) content = <ErrorCard title="We couldn't read your settings." safe="Nothing was changed." actions={<Button onClick={reloadSettings}>Try again</Button>} details={error.detail} />;
+  if (anywhere[section]) content = anywhere[section];
+  else if (error) content = <ErrorCard title="We couldn't read your settings." safe="Nothing was changed." actions={<Button onClick={reloadSettings}>Try again</Button>} details={error.detail} />;
   // A server that isn't the desktop app (a developer's, the stand-in) has nothing to set here: say
   // where its settings come from, and give a way on (docs/ui_restructure.md 8.10).
-  else if (available === false) content = <EmptyState title="Settings live in the desktop app."
+  else if (available === false) content = <EmptyState title="These settings live in the desktop app."
     text={<>This server runs from a developer's .env: its keys, banks and STACK server come from that file, and the desktop
       app keeps its settings in your own folder. The assistants' models are shown on the <Link to={hrefFor("pipeline")}>Assistants page</Link>.</>}
     actions={<Button kind="primary" to="/">Go to your questions</Button>} />;
   else if (!view) content = <p className="row-s muted" role="status"><span className="spinner" aria-hidden="true" />Opening…</p>;
   else content = {
     keys: <Keys view={view} />, assistants: null, defaults: <Defaults />, banks: <Banks view={view} />,
-    stack: <Stack view={view} />, github: <GitHub view={view} />, reports: <Reports view={view} />, moodle: <Moodle view={view} />, display: <Display />,
-    language: <Language />, internet: <Internet view={view} />, computer: <Computer view={view} />,
-  }[section];
+    stack: <Stack view={view} />, github: <GitHub view={view} />, reports: <Reports view={view} />, moodle: <Moodle view={view} />, internet: <Internet view={view} />, computer: <Computer view={view} />,
+  }[section as Exclude<Section, "display" | "language">];
 
   return (
     <div className="page">
@@ -602,6 +604,7 @@ function Moodle({ view }: { view: SettingsView }) {
 function Display() {
   const [theme, setTheme] = useState<Theme>(currentTheme());
   const choose = (t: Theme) => { setTheme(t); applyTheme(t); try { localStorage.setItem(THEME_KEY, t); } catch { /* kept for this window only */ } };
+  const [size, setSize] = useState(currentTextSize());
   const [sends, setSends] = useState(enterSends());
   const chooseEnter = (s: boolean) => { setSends(s); rememberEnterSends(s); };
   return (
@@ -610,6 +613,13 @@ function Display() {
         <div className="seg" role="group" aria-label="Theme">
           {(["system", "light", "dark"] as Theme[]).map((t) => (
             <button key={t} type="button" aria-pressed={theme === t} onClick={() => choose(t)}>{t[0].toUpperCase() + t.slice(1)}</button>
+          ))}
+        </div>
+      </div>
+      <div className="set-row"><b>Text size</b>
+        <div className="seg" role="group" aria-label="Text size">
+          {TEXT_SIZES.map(([value, name]) => (
+            <button key={value} type="button" aria-pressed={size === value} onClick={() => { setSize(value); chooseTextSize(value); }}>{name}</button>
           ))}
         </div>
       </div>

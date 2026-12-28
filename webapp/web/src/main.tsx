@@ -18,10 +18,11 @@ import "./styles/road.css";
 import "./styles/todo.css";
 import "./styles/moodle.css";
 import { App } from "./App";
-import { applyTheme } from "./settings/theme";
+import { applyTextSize, applyTheme } from "./settings/theme";
 import { applyRememberedWidths } from "./components/ResizeHandle";
 
 applyTheme();
+applyTextSize();
 applyRememberedWidths(); // the chat's and the preview's widths, as this browser last left them
 
 createRoot(document.getElementById("root")!).render(

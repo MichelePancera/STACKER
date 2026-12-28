@@ -142,7 +142,9 @@ def test_put_back_undoes_the_last_change_then_the_one_before(world):
     guide_work.execute("write_now", {**call, "request": "use 3+3"}, world.bank)
     assert "3+3" in now()
     assert guide_work.execute("put_back", call, world.bank).startswith("Done:") and "2+2" in now()
-    assert guide_work.execute("put_back", call, world.bank).startswith("Done:") and "1+1" in now()
+    said = guide_work.execute("put_back", call, world.bank)
+    assert said.startswith("Done:") and "1+1" in now()
+    assert "nothing to add" in said   # it is the bank's own version again: never "add it" (2026-12-28)
     assert "no earlier version" in guide_work.execute("put_back", call, world.bank)
     assert "has 1 version" in guide_work.execute("put_back", {**call, "version": 4}, world.bank)
 

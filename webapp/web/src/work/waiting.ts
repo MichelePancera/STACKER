@@ -86,6 +86,11 @@ export function draftTarget(d: DraftItem): string {
   return /^New question: (\S+\.xml)$/i.exec(d.title.trim())?.[1] ?? "";
 }
 
+/* The question a draft was a change to, when it holds nothing the bank hasn't (put back as it was): "" otherwise. */
+export function sameAsBank(d: DraftItem): string {
+  return d.questions.length || holdsOf(d).length ? "" : /^Question: (\S+\.xml)$/i.exec(d.title.trim())?.[1] ?? "";
+}
+
 /*
  * A question with no name yet, called by its file in words ("diagonalise_symmetric_3x3_matrix.xml"
  * -> "Diagonalise symmetric 3x3 matrix"): a new question's draft has none until it is written,

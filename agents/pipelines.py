@@ -469,7 +469,7 @@ BLOCK_WORDS = {
             (None, "Code runs the same checks again, as his coordinator does; a failure goes back to his author, "
                    "at most {author_rounds} rounds."),
             (None, "Ben's reviewer goes through his checklist, fixes small things itself, and sends the rest back "
-                   "(REVISE, at most {review_rounds} reviews) or approves it."),
+                   "(REVISE, at most {review_rounds} times) or approves it."),
             (None, "With Ben's enricher on, it improves the approved question's feedback; a file it breaks is not kept."),
             (None, "No Moodle here: the approved question goes to your review and your bank, and Moodle's import file."),
         ],
