@@ -22,6 +22,29 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-28 — Seven skills to make STACKER better, and a home for its evals
+
+**Why.** Michele wants to improve the whole app, again and again, without writing the instructions each time: simpler code, no crashes, intuitive for someone new, few clicks, fast. And a way to see whether it is getting better: how long a task takes, how many clicks, how much people look around and think, what annoys them.
+
+**What.**
+- *Seven skills* in `.claude/skills/`: `improve-stacker` runs a round (measure, choose three problems, fix, measure again, report) and calls `walk-the-app`, `cut-the-clicks`, `break-the-app`, `tidy-the-repo`, `tend-the-issues` and `check-the-questions`. One page they share, `ground_rules.md`, says what the app should be and what may be done without asking.
+- *`evals/`*: 16 objectives in a teacher's words, the record of every run (`eval_runs.jsonl`), a page with a search box (`scoreboard.html`), and `next.md`, what to work on next. `tools/evals.py run T01` starts the test server, sends one blind tester and records the result. The 22 blind runs of October and November are in it as the starting point.
+- *The test server on Haiku* (`teamstand --ai haiku`): it could only run on Grok.
+- *The testers report more*: what made them stop and think, what annoyed them, and scores for clear, pleasant and professional.
+- *More kinds of testers* (Michele: "we should probably have more personas"): someone in a hurry, someone afraid to break things, a head of department, someone who writes in French, someone who doubts the AI, someone working on other people's questions, and an exacting author who lives with a batch for five visits, reads every conversation, disagrees and edits by hand (T08). New objectives: exercises from a PDF whose answer sheet is wrong (T15), a test from what the bank already has (T16).
+
+**Decided by Michele.** One approval of a batch's plan may start every build, with "Add all that passed" at the end (not built yet). Tested fixes may be committed and pushed, and the issues they fix closed; removing features, releasing, real banks and prompts in use still need his yes. $5 of API money a round, on Haiku. Order: walk and measure, then clicks and crashes, then the tidy-up, then the projects. The assistants may go online, asking the first time. A pipeline kept in someone else's repo should be usable one day, not now. A quick road is wanted (#79): one agent, the question on screen in seconds like an ordinary AI chat, the checks after it.
+
+**Other options.** One big skill: too long to follow, and the parts are useful alone. Skills for the projects (internet, the pipeline editor, the quick road): they are designed once, with Michele, not repeated. Evals in the private `STACKER-bench`: less easy to find; the record holds no private data, only invented testers. A pass or fail for each run: it would hide what matters, where people got lost.
+
+**A mistake found on the way.** `tools/author_bench.py --dry-run` with Ben's pipeline was not free: that pipeline builds with its own real models. It cost $0.36 on Sonnet, without Michele's go. It now refuses any pipeline it has no scripted agents for, with a regression test.
+
+**A bug the test suite found by being slow.** When a person's own step code never ends, the app gave up on it after its time limit but left it running at full speed until the app was closed. It is now stopped (`agents/my_code.py`). The other way, a separate process for each check, is safer still but adds a start-up wait to every one; it can come with the pipeline editor.
+
+**Checked.** The full suite: 4,161 passed, 1 skipped.
+
+**Not checked yet.** `tools/evals.py run` from end to end, with a real tester: the first round, next.
+
 ## 2026-12-19 — The help gets a second home: GitHub Pages
 
 **Why.** IDEMS's pages server stopped answering (a timeout on ports 80 and 443, from two networks, while Forgejo works), so the public help was gone, just as Michele needed its link for an application. The automatic publishing there had also never worked: the `PAGES_TOKEN` secret was never set, so only copies sent by hand went online.

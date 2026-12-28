@@ -3,6 +3,9 @@
 import json
 import os
 import subprocess
+import sys
+
+import pytest
 
 import tools.author_bench as bench
 
@@ -396,3 +399,12 @@ def test_a_numbered_answer_keeps_its_sentences():
     assert reply == ("Points print as (x, y) with one comma. In the circle case use three different quarter-turn "
                      "rotations. Keep the line case as it is.")
     assert dropped == []
+
+
+def test_a_dry_run_refuses_a_pipeline_it_has_no_scripted_agents_for(monkeypatch, capsys):
+    """2026-12-28: a "free" dry run of ben_demo built with its real models and cost $0.36."""
+    monkeypatch.setattr(sys, "argv", ["author_bench.py", "--dry-run", "--pipeline", "ben_demo"])
+    monkeypatch.setattr(bench, "_run_case_safely", lambda *args: pytest.fail("a build started"))
+    with pytest.raises(SystemExit):
+        bench.main()
+    assert "billed" in capsys.readouterr().err

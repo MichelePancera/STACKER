@@ -313,6 +313,17 @@ def test_the_xai_key_and_stack_address_may_come_from_the_project_env_file_and_no
         teamstand.team_environment("ben", {"ANTHROPIC_API_KEY": "sk-ant"}, project_env={})
 
 
+def test_on_haiku_only_the_anthropic_key_stays_and_every_assistant_is_on_haiku(monkeypatch):
+    environ = {"XAI_API_KEY": "xai", "OPENROUTER_API_KEY": "o"}
+    teamstand.team_environment("ana", environ, project_env={"ANTHROPIC_API_KEY": "sk-ant"}, ai="haiku")
+    assert environ["ANTHROPIC_API_KEY"] == "sk-ant" and not {"XAI_API_KEY", "OPENROUTER_API_KEY"} & set(environ)
+    from agents.agent_settings import RECOMMENDED
+    for name, setting in list(RECOMMENDED.items()):
+        monkeypatch.setitem(RECOMMENDED, name, setting)     # put back after the test
+    teamstand.every_assistant_on_haiku()
+    assert {setting.model for setting in recommended_for_keys(environ).values()} == {teamstand.HAIKU}
+
+
 def test_the_costs_are_each_persons_journal_added_up(team):
     folder, _, _ = team
     logs = os.path.join(folder, "people", "ana", "logs")

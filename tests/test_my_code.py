@@ -144,3 +144,21 @@ def test_the_page_reads_saves_and_puts_ours_back_only_where_code_may_run(tmp_pat
     assert steps["silent_marks"]["code"] and not steps["engine_check"]["code"]
     my_code._cache.clear()
     os.environ.pop("MY_CODE_DIR", None)
+
+
+def test_a_check_that_never_ends_is_stopped_not_left_running(monkeypatch):
+    """2026-12-28: refused after its seconds, its loop went on at full speed until the app was closed."""
+    import threading
+    import time
+    monkeypatch.setattr(my_code, "SECONDS_A_DRAFT", 0.2)
+    before = set(threading.enumerate())
+
+    def forever():
+        while True:
+            pass
+    with pytest.raises(my_code.CodeRefused, match="took longer"):
+        my_code._within_time(forever)
+    deadline = time.time() + 5
+    while set(threading.enumerate()) - before and time.time() < deadline:
+        time.sleep(0.05)
+    assert not set(threading.enumerate()) - before

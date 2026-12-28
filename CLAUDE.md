@@ -24,6 +24,12 @@ in the log; each rule names the entry.
   Read it before mapping the code again; update it when the pipeline changes.
 - `docs/live_test_checklist.md`: what each live test should run, check and
   record.
+- `evals/`: whether the app is getting better: objectives given to people who
+  have never seen it, every run's numbers, and `next.md`, what to work on next.
+  `evals/scoreboard.html` shows it all with a search box; `evals/README.md` explains.
+- `.claude/skills/`: how to improve the app, one skill a job. `improve-stacker`
+  runs a round and calls the others; its `ground_rules.md` says what the app
+  should be and what may be done without asking.
 - `definitions/pipelines/`: the pipelines, ours (`standard`, the default, and
   `small_steps`); a person's own in `my_pipelines/`. The one in use is
   `PIPELINE` (`agents/pipelines.py`). Changing ours is changing `standard`.

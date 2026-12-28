@@ -94,6 +94,9 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CASES_PATH = os.path.join(PROJECT_ROOT, "tools", "author_bench", "cases.json")
 RESULTS_DIR = os.path.join(PROJECT_ROOT, "experiments", "author_bench")
 USER_PROMPT_PATH = os.path.join(PROJECT_ROOT, "tools", "author_bench", "simulated_user.md")
+# The build blocks --dry-run has scripted agents for. Any other block builds its own real backends, whatever
+# it is passed: on 2026-12-28 a "free" dry run of ben_demo made Sonnet calls for $0.36.
+SCRIPTED_BLOCKS = ("author", "small_steps")
 USER_LABEL = "simulated_user"   # the simulated teacher's cost, apart from the build's agents
 # Characters of the draft the teacher reads (the name is from when it read the bank's original question,
 # until Michele's word that a simulated teacher must not see it, 2026-11-05): a longer draft is cut, and the
@@ -711,6 +714,9 @@ def main():
     unknown = sorted(set(args.step_models_map) - set(STEP_AGENTS))
     if unknown:
         parser.error(f"--step-models: no Small steps agent called {', '.join(unknown)} (they are {', '.join(STEP_AGENTS)})")
+    if args.dry_run and args.pipeline_spec.block not in SCRIPTED_BLOCKS:
+        parser.error(f"--dry-run has no scripted agents for the {args.pipeline_spec.block} block "
+                     f"({args.pipeline}), so its real models would run and be billed: leave --dry-run out to run it for real")
     args.models = _models_asked(args.models, args.pipeline_spec.block, args.dry_run)
 
     with open(args.cases_file, encoding="utf-8") as f:

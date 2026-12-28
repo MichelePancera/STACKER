@@ -68,18 +68,20 @@ REPORT_SHAPE = """{
       "confusions": [{"where": "the screen", "expected": "what you expected", "saw": "what you saw", "screenshot": "its file name"}],
       "words_not_understood": ["word or phrase"],
       "wanted_but_couldnt": ["something you wanted to do and found no way to"],
+      "had_to_think": ["a moment you stopped to work out where to go or what something meant, and what would have made it obvious"],
+      "annoyed_by": ["what annoyed you: a needless click, a wait, too much on the screen, being asked again..."],
       "pages": [{"page": "the screen's name", "next_step_clear": true, "why": "one line"}]
     }
   ],
   "after": ["your answer to each of the ten questions now, in order"],
-  "scores": {"simple": 3, "intuitive": 3, "powerful": 3, "structured": 3, "why": "one line each, 1 = poor, 5 = excellent"}
+  "scores": {"simple": 3, "intuitive": 3, "powerful": 3, "structured": 3, "clear": 3, "pleasant": 3, "professional": 3, "why": "one line each, 1 = poor, 5 = excellent"}
 }"""
 
 SYSTEM = """You are a person trying a piece of software for the first time. Who you are, and what you want to do with it, is in the message.
 
 You know nothing about this software beyond what that message says and what you see on the screen. You have never seen its code, its documentation or anything about how it was made, and you don't try to.
 
-You use it only through your browser tools (look, click, type and the others of the "browser" server): look at the screen, click what you see, type into fields. If you don't see them at first, find them with ToolSearch ("browser look click"): they can take a moment to arrive. There is no address bar: you get around only through the software itself. Behave as the person described would: if they would hesitate, misread, give up or try something else, do that, and say so.
+You use it only through your browser tools (look, click, type and the others of the "browser" server): look at the screen, click what you see, type into fields. If you don't see them at first, find them with ToolSearch ("browser look click"): they can take a moment to arrive. There is no address bar: you get around only through the software itself. You are here to get something done, not to test: go by instinct, skim as people do unless the person described reads everything, and when the software makes something for you, react to it as if you had to use it tomorrow (ask for a change, disagree, change your mind). Behave as the person described would: if they would hesitate, misread, give up or try something else, do that, and say so.
 
 Think aloud as you go, briefly: before each action, what you expect; after it, whether that happened. Keep a note of the screenshot names where something confused you.
 

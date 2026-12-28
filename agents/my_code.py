@@ -25,6 +25,7 @@ AN ASSISTANT'S CHANGE IS A PROPOSAL. An assistant writes it at <MY_CODE_DIR>/pro
 the Assistants page, which puts it through the same gate.
 """
 
+import ctypes
 import importlib.util
 import json
 import os
@@ -118,7 +119,7 @@ def _call(step: str, function: Callable, sample: dict) -> list:
 
 
 def _within_time(run: Callable) -> list:
-    """`run()`'s answer, or CodeRefused when it takes longer than SECONDS_A_DRAFT (the thread is left to end)."""
+    """`run()`'s answer, or CodeRefused when it takes longer than SECONDS_A_DRAFT (its thread is then ended)."""
     answer: dict = {}
 
     def target():
@@ -130,6 +131,10 @@ def _within_time(run: Callable) -> list:
     thread.start()
     thread.join(SECONDS_A_DRAFT)
     if thread.is_alive():
+        # Given up on, a loop that never ends would go on at full speed until the app closes (found 2026-12-28:
+        # the test suite's own endless loop held one worker's processor for the rest of the run). Python raises
+        # this in the thread at its next step; code waiting inside a C call, or catching everything, is not reached.
+        ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(thread.ident), ctypes.py_object(SystemExit))
         raise CodeRefused(f"it took longer than {SECONDS_A_DRAFT} seconds on a draft")
     if "error" in answer:
         error = answer["error"]

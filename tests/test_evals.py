@@ -1,0 +1,66 @@
+"""The app's evals (tools/evals.py, evals/): the objectives read well, the numbers are counted right. No tester runs."""
+import json
+import os
+
+import tools.evals as evals
+
+
+def _look(title):
+    return {"tool": "look", "at": 0, "said": f'This is the screen now.\nWindow 0: "{title}". | - link'}
+
+
+def test_every_objective_can_be_given_to_its_tester_and_tells_them_nothing_of_the_check():
+    found = evals.tasks()
+    assert len(found) >= 14
+    for task in found.values():
+        told = evals.persona(task)          # fails when the persona's file or its "Who you are" is missing
+        assert evals.visits(task)[0] in told and task["check"] not in told and int(task["par"]) > 0
+        assert task["file"].startswith(task["id"])
+
+
+def test_an_objective_of_several_visits_gives_each_one_its_part_and_the_notes_so_far():
+    task = evals.tasks()["T08"]
+    parts = evals.visits(task)[1:]
+    assert len(parts) == len(task["gaps"].split(",")) == 5
+    second = evals.visit_message(task, 2, ["I asked for five"], ["Where?"])
+    assert parts[1] in second and "- Visit 1: I asked for five" in second and '{"note"' in second
+    assert parts[0] not in second and parts[2] not in second, "a visit doesn't know the others"
+    last = evals.visit_message(task, 5, ["a"] * 4, ["Where?"])
+    assert "the report, over ALL your visits" in last and "1. Where?" in last and task["check"] not in last
+
+
+def test_clicks_looks_and_coming_back_to_a_page_are_counted():
+    rows = [_look("Questions"), {"tool": "click", "said": 'Window 0: "Issues".'}, {"tool": "type", "said": 'Window 0: "Issues".'},
+            {"tool": "press", "said": 'Window 0: "Questions".'}]
+    assert evals.measure(rows) == {"actions": 4, "clicks": 2, "looks": 1, "detours": 1}
+
+
+def test_a_persons_rounds_make_one_line_with_the_servers_errors(tmp_path):
+    for number, start in ((1, 0), (2, 1000)):
+        folder = tmp_path / f"round{number}"
+        folder.mkdir()
+        rows = [{"tool": "click", "at": start, "said": ""}, {"tool": "click", "at": start + 60, "said": ""}]
+        (folder / "actions.jsonl").write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+        (folder / "raw.json").write_text('{"total_cost_usd": 1.5}', encoding="utf-8")
+    (tmp_path / "round2" / "report.json").write_text(json.dumps({"use_cases": [
+        {"done": "yes", "wrong_turns": 2, "annoyed_by": ["asked twice"]}, {"done": "no", "wrong_turns": 1}],
+        "scores": {"clear": 4, "why": "words"}}), encoding="utf-8")
+    log = tmp_path / "server.log"
+    log.write_text('INFO: "GET /a HTTP/1.1" 502 Bad Gateway\nINFO: "GET /b HTTP/1.1" 200 OK\n', encoding="utf-8")
+    line = evals.record(str(tmp_path), "T01", logs=[str(log)])
+    assert (line["done"], line["minutes"], line["clicks"], line["wrong_turns"], line["app_errors"], line["tester_usd"]) == \
+        ("partly", 2.0, 4, 3, 1, 3.0)
+    assert line["scores"] == {"clear": 4} and line["said"]["annoyed_by"] == ["asked twice"]
+
+
+def test_the_page_shows_a_testers_words_as_text_never_as_code(tmp_path, monkeypatch):
+    monkeypatch.setattr(evals, "results", lambda: [{
+        "date": "2026-12-28 10:00", "task": "T01", "done": "yes", "minutes": 1, "clicks": 3, "looks": 1, "detours": 0,
+        "wrong_turns": 0, "app_errors": None, "scores": {}, "said": {"annoyed_by": ["<script>x</script>"]},
+        "how_it_went": "", "run": "a/b"}])
+    monkeypatch.setattr(evals, "tasks", lambda: {})
+    monkeypatch.setattr(evals, "EVALS", str(tmp_path))
+    with open(evals.write_page(), encoding="utf-8") as f:
+        text = f.read()
+    assert "&lt;script&gt;x" in text and "<script>x" not in text
+    assert os.path.basename(evals.RESULTS) == "eval_runs.jsonl"

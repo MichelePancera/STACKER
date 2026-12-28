@@ -14,7 +14,8 @@ server stops: it is the record of the test.
 
 WHAT IS REAL, AND WHY (what the testers are there to try):
 - THE AI: every assistant, the two students and the reading of images, on
-  Grok only. This process keeps XAI_API_KEY and drops every other provider's
+  Grok only, or with --ai haiku on Claude Haiku only (the evals, 2026-12-28;
+  what follows is then the same with Anthropic's key). This process keeps XAI_API_KEY and drops every other provider's
   key, so agents/agent_settings.py's XAI_ONLY applies (Grok costs less,
   Michele 2026-10-31). The key comes from the shell, else from this
   project's .env (that one name only). No key: the server refuses to start.
@@ -81,6 +82,11 @@ TEAM_BANKS = {"native": ("Department bank", "department"), "gitsync": ("Geometry
 # xAI key and address, and the STACK-API's address. Nothing else: the same file holds the
 # Anthropic key, and with it the assistants would not all be on Grok.
 FROM_PROJECT_ENV = ("XAI_API_KEY", "XAI_BASE_URL", "STACK_API_URL")
+
+# --ai: which one provider's key the server keeps. "haiku" (2026-12-28, for the evals: a tenth of the price of
+# the models before it) puts every assistant on HAIKU, whatever its recommended model.
+AI_KEYS = {"grok": "XAI_API_KEY", "haiku": "ANTHROPIC_API_KEY"}
+HAIKU = "claude-haiku-5-5"
 
 # A GitHub login: letters, digits and single hyphens inside, at most 39. It names the
 # person's folder too, so nothing else gets through.
@@ -224,28 +230,42 @@ def provider_key_names() -> set:
     return ({"ANTHROPIC_API_KEY"} | names) - {None, ""}
 
 
-def team_environment(login: str, environ=None, project_env=None) -> None:
+def every_assistant_on_haiku() -> None:
+    """This process's recommended settings, all on HAIKU (in place: every reader holds the same dict)."""
+    from dataclasses import replace
+
+    from agents import model_registry
+    from agents.agent_settings import RECOMMENDED
+    levels = model_registry.effort_levels(HAIKU)
+    for name, setting in list(RECOMMENDED.items()):
+        effort = setting.effort if not levels or setting.effort in levels else model_registry.default_effort(HAIKU)
+        RECOMMENDED[name] = replace(setting, model=HAIKU, effort=effort or setting.effort)
+
+
+def team_environment(login: str, environ=None, project_env=None, ai: str = "grok") -> None:
     """
-    Make the environment (this process's by default) a team member's: XAI_API_KEY and no
-    other provider's key, so every assistant runs on Grok; STACK_API_URL set; GITHUB_LOGIN
-    their login (the account's GitHub identity); no Moodle import page. `project_env`: this
-    project's .env by default, from which only FROM_PROJECT_ENV is taken.
+    Make the environment (this process's by default) a team member's: the key of `ai`
+    (AI_KEYS) and no other provider's, so every assistant runs on it; STACK_API_URL set;
+    GITHUB_LOGIN their login (the account's GitHub identity); no Moodle import page.
+    `project_env`: this project's .env by default, from which only FROM_PROJECT_ENV and
+    that key are taken.
     """
+    key = AI_KEYS[ai]
     environ = os.environ if environ is None else environ
     if project_env is None:
         path = os.path.join(_PROJECT_ROOT, ".env")
         project_env = dotenv_values(path, encoding="utf-8-sig") if os.path.exists(path) else {}
-    for name in FROM_PROJECT_ENV:
+    for name in (*FROM_PROJECT_ENV, key):
         if not environ.get(name) and project_env.get(name):
             environ[name] = project_env[name]
     # Every agent module calls load_dotenv() when it needs a value: switched off (python-dotenv's
     # own switch, as the desktop app does), or the Anthropic key in .env would come back.
     environ["PYTHON_DOTENV_DISABLED"] = "1"
-    for name in provider_key_names() - {"XAI_API_KEY"}:
+    for name in provider_key_names() - {key}:
         environ.pop(name, None)
-    if not environ.get("XAI_API_KEY"):
-        raise TeamStandRefused("No XAI_API_KEY, in the shell or in this project's .env: the team stand-in runs "
-                               "every assistant on Grok and needs that key (no other provider's is used).")
+    if not environ.get(key):
+        raise TeamStandRefused(f"No {key}, in the shell or in this project's .env: the team stand-in runs "
+                               f"every assistant on {ai.capitalize()} and needs that key (no other provider's is used).")
     if not environ.get("STACK_API_URL"):
         environ["STACK_API_URL"] = DEFAULT_STACK_API_URL
     environ["GITHUB_LOGIN"] = login
@@ -267,7 +287,7 @@ def _one_server_each(team: str, login: str) -> None:
         raise TeamStandRefused(f"{login} already has a server running on this team: one each.") from None
 
 
-def create_team_app(team: str, login: str, people=(), pages_dir: str = ""):
+def create_team_app(team: str, login: str, people=(), pages_dir: str = "", ai: str = "grok"):
     """
     `login`'s server on the team at `team` (made first, with `people`, if new): the real app
     (create_app's own pipelines, assistants, students, transcription and STACK-API) over the
@@ -286,7 +306,9 @@ def create_team_app(team: str, login: str, people=(), pages_dir: str = ""):
     team = os.path.abspath(team)
     if not _LOGIN.match(login or ""):
         raise TeamStandRefused(f"'{login}' isn't a login: letters, digits and hyphens only, at most 39.")
-    team_environment(login)
+    team_environment(login, ai=ai)
+    if ai == "haiku":
+        every_assistant_on_haiku()
     record = open_team(team, people)
     if login not in record["people"]:
         raise TeamStandRefused(f"'{login}' isn't on this team ({', '.join(record['people'])}).")
@@ -354,6 +376,7 @@ def main(argv=None) -> None:
     parser.add_argument("--port", type=int, default=8991)
     parser.add_argument("--pages", default="",
                         help="the built pages to serve (webapp/web/dist by default; the API alone without them)")
+    parser.add_argument("--ai", choices=sorted(AI_KEYS), default="grok", help="the one AI every assistant runs on (billed)")
     parser.add_argument("--costs", action="store_true", help="print what the AI has cost each person, and stop")
     args = parser.parse_args(argv)
 
@@ -366,7 +389,7 @@ def main(argv=None) -> None:
             return
         if not args.user:
             raise TeamStandRefused("Say whose server this is: --user <login>.")
-        app = create_team_app(args.team, args.user, people=parse_people(args.people), pages_dir=args.pages)
+        app = create_team_app(args.team, args.user, people=parse_people(args.people), pages_dir=args.pages, ai=args.ai)
     except TeamStandRefused as refused:
         raise SystemExit(f"Team stand-in: {refused}") from None
 
@@ -385,7 +408,7 @@ def main(argv=None) -> None:
         print(f"API only, at {address}/api (no built pages: `npm run build` in webapp/web, or Vite with "
               f"WEBAPP_API={address}).")
     stack = os.environ["STACK_API_URL"]
-    print(f"Real: the AI on Grok only (XAI_API_KEY, billed), the STACK-API at {stack}"
+    print(f"Real: the AI on {args.ai.capitalize()} only ({AI_KEYS[args.ai]}, billed), the STACK-API at {stack}"
           + ("." if StackApiClient().is_reachable(timeout_seconds=2) else ", WHICH DOESN'T ANSWER: start it first."))
     print(f"Faked: GitHub, shared by the team ({os.path.join(team, GITHUB_FILE)}); reports to the project, "
           "never filed.")

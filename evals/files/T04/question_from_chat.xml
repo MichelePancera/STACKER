@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<quiz>
+<!-- question: 1  -->
+  <question type="stack">
+    <name>
+      <text>Expand a product</text>
+    </name>
+    <questiontext format="moodle_auto_format">
+      <text><![CDATA[<p>Expand \({@p@}\).</p><p>[[input:ans1]]</p>]]></text>
+    </questiontext>
+    <questionvariables>
+      <text>a:rand(5)+2;
+b:rand(4)+1;
+p:(x+a)*(x-b);
+ta1:expand((x+a)*(x-b);</text>
+    </questionvariables>
+    <input>
+      <name>ans1</name>
+      <type>algebraic</type>
+      <tans>ta1</tans>
+    </input>
+    <prt>
+      <name>prt1</name>
+      <node>
+        <name>0</name>
+        <answertest>AlgEquiv</answertest>
+        <sans>ans1</sans>
+        <tans>ta1</tans>
+        <trueanswernote>prt1-1-T</trueanswernote>
+        <falseanswernote>prt1-1-F</falseanswernote>
+      </node>
+    </prt>
+  </question>
+
+</quiz>
