@@ -732,12 +732,12 @@ function BatchPlan({ bank, batch, busy, onSave, onApprove, onSources }: {
     if (materials === null) api.materials(bank).then((r) => setMaterials(r.materials), () => setMaterials([]));
   };
   return (
-    <details className="fold fold--boxed fold--surface batch-plan" open={editing || (!!plan.version && !plan.approved && batch.state !== "draft") || undefined}>
+    <details className="fold fold--boxed fold--surface batch-plan" open={editing || (!!plan.asks_approval && batch.state !== "draft") || undefined}>
       <summary>
         <span id="bplan-h">What the questions share</span>
         {plan.version ? (
-          <Badge tone={plan.approved ? "success" : "warning"}>
-            {plan.approved ? "Approved" : "Waits for your approval"} · version {plan.version}, {plan.by === "person" ? "yours" : "the Coordinator's"}
+          <Badge tone={plan.approved ? "success" : plan.asks_approval ? "warning" : ""}>
+            {plan.approved ? "Approved · " : plan.asks_approval ? "Waits for your approval · " : ""}version {plan.version}, {plan.by === "person" ? "yours" : "the Coordinator's"}
           </Badge>
         ) : <span className="fold__sum">nothing written yet</span>}
       </summary>
@@ -775,7 +775,7 @@ function BatchPlan({ bank, batch, busy, onSave, onApprove, onSources }: {
       )}
       {!editing && !over ? (
         <div className="btn-group">
-          {plan.version && !plan.approved ? (
+          {plan.asks_approval ? (
             <Button kind="primary" loading={busy === "plan-approve"} loadingLabel="Approving…" onClick={() => onApprove(plan.version)}>
               Approve the batch plan</Button>
           ) : null}

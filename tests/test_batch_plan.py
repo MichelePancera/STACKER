@@ -59,6 +59,18 @@ def test_the_plan_goes_in_the_request_in_place_of_the_brief_and_the_person_appro
     batches.start(batch.id)  # approved as it is now: it starts
     # An edit after the approval undoes it, as for a question's plan.
     assert not batches.plan_approved_now(batches.save_batch_plan(batch.id, PLAN, by="coordinator"))
+    assert batches.view(batch.id)["batch_plan"]["asks_approval"] is True
+
+
+def test_a_batch_that_goes_on_by_itself_never_asks_to_approve_the_plan_its_coordinator_writes(world):
+    """Two of three questions were in the bank and the page still asked it (2026-12-28)."""
+    batch = batches.create("Bank", 10)
+    batches.start(batch.id, go_on=True)
+    batches.save_batch_plan(batch.id, PLAN, by="coordinator")
+    assert batches.view(batch.id)["batch_plan"]["asks_approval"] is False
+    assert not any("batch plan" in need for need in batches.view(batch.id)["needs"])
+    batches.set_go_on(batch.id, False)  # they take the reins again: the plan waits for them
+    assert batches.view(batch.id)["batch_plan"]["asks_approval"] is True
 
 
 def test_every_planner_starts_with_the_shared_part_its_own_row_and_the_documents(world, host, monkeypatch):

@@ -9,6 +9,7 @@ The **Overview** is a [bank](../glossary.md#bank)'s main page. The bank's name a
 ## What it shows
 
 - **The bank's name**, its layout ("one folder per question", or "Moodle gitsync layout" for a bank [linked to Moodle](../glossary.md#linked-to-moodle)), when it started, how many people changed it this year, and **On GitHub ↗**.
+- **What would you like to do?**, once you have an AI key: write what you want in your own words and press **Ask**. It opens the chat beside the page with your words as the first message, and the [Guide](../concepts/assistants.md) does it: writes a question, finds one, checks one, or answers. The examples under the box fill it in; nothing is sent until you press **Ask**.
 - **Four figures**: how many questions (and in how many [categories](../glossary.md#category)), how many [versions](../glossary.md#version) in all, how many questions have a [draft](../glossary.md#draft) open (with **See In progress**), and how many changes reached the bank this year.
 - **About this bank**: the bank's description. It is the bank's README file, the same one GitHub shows on the bank's page, so everyone who opens the bank sees the same description. A long one is folded: **Show all** unfolds it.
 - **Questions by category**: a bar for each top category, the most questions first. Pointing at a bar lists its subcategories. A bar opens [the bank's questions](questions.md) with that category shown.

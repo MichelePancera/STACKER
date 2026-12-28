@@ -413,6 +413,25 @@ def main() -> int:
                 expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/questions$"))
             run.check("overview: figures, categories, a year of activity, a description saved as the README", overview_page)
 
+            # --- What would you like to do?: the Overview's box is the chat's first message (2026-12-28) ---
+            def ask_box():
+                page.goto(base + "/banks/Stand-in%20bank")
+                box = page.get_by_role("form", name="What would you like to do?")
+                expect(box.get_by_role("button", name="Ask")).to_be_disabled()
+                box.get_by_role("button", name=re.compile("^What is in this bank")).click()
+                expect(box.get_by_role("textbox")).to_have_value("What is in this bank, and what is missing?")
+                box.get_by_role("button", name="Ask").click()
+                dock = page.locator(".chat-dock")
+                expect(dock).to_contain_text("What is in this bank, and what is missing?", timeout=15_000)
+                expect(box.get_by_role("textbox")).to_have_value("")
+                run.shot("ask-box")
+                # A Guide that only waits for the next message, its panel in sight: no pill over the page.
+                expect(dock).to_contain_text("Waiting for you", timeout=30_000)
+                expect(page.locator(".run-pill")).to_have_count(0)
+                page.get_by_role("button", name="New chat").click()
+                expect(page.locator(".also-at-work")).to_have_count(0)
+            run.check("overview: what you type in its box is the chat's first message; an idle chat shows no pill", ask_box)
+
             # --- The bank's list ---
             def list_page():
                 page.goto(base + "/banks/Stand-in%20bank/questions")
@@ -457,9 +476,9 @@ def main() -> int:
                 page.get_by_label("Search questions").fill("TS.DEMO.CAL")
                 expect(page.locator(".qrow")).to_have_count(3)
                 page.get_by_label("Search questions").fill("")
-                page.get_by_label("Where it goes in your bank").select_option("calculus / derivatives")
+                page.get_by_label("Category").select_option("calculus / derivatives")
                 expect(page.locator(".qrow")).to_have_count(1)
-                page.get_by_label("Where it goes in your bank").select_option("")
+                page.get_by_label("Category").select_option("")
                 page.get_by_label("Search questions").fill("no such thing")
                 expect(page.get_by_text("No question matches “no such thing”.")).to_be_visible()
                 page.get_by_role("button", name="Clear search").click()
@@ -2610,7 +2629,7 @@ def main() -> int:
                     r"/questions/algebra/sum_of_two_integers/sum_of_two_integers\.xml$")
                 # Its "Showing the question <path>" line breaks the long path inside the chat (tester, 2026-12-04:
                 # it ran past the panel's right edge, cut off).
-                showing = dock.locator(".status-line", has_text="sum_of_two_integers.xml").last
+                showing = dock.locator(".status-line", has_text="“sum of two integers”").last
                 expect(showing).to_be_visible(timeout=20_000)
                 assert showing.evaluate("l => l.scrollWidth <= l.clientWidth + 1"), "the Showing line runs past the chat's edge"
                 ask('{"page": "back"}', r"/settings/banks$")
@@ -3107,7 +3126,7 @@ def main() -> int:
                 under = sum(q_["category"] == "calculus" or q_["category"].startswith("calculus /") for q_ in qs)
                 page.get_by_role("button", name="Random questions").click()
                 rnd = page.get_by_role("group", name="Add random questions")
-                rnd.get_by_label("Where it goes in your bank").select_option("calculus")
+                rnd.get_by_label("Category").select_option("calculus")
                 rnd.get_by_role("button", name="Add", exact=True).click()
                 slot = page.locator(".quiz-slot").last
                 expect(slot.get_by_text(re.compile(rf"^{direct} questions? to draw from"))).to_be_visible()
@@ -3183,7 +3202,7 @@ def main() -> int:
                 nav = page.get_by_role("navigation", name="Settings sections")
                 expect(nav.get_by_role("group")).to_have_count(3)
                 expect(nav.get_by_role("group", name="Basics").get_by_role("link")).to_have_text(["AI keys", "Banks", "GitHub", "Moodle"])
-                expect(nav.get_by_role("group", name="Yours").get_by_role("link")).to_have_text(["Display", "Language"])
+                expect(nav.get_by_role("group", name="Yours").get_by_role("link")).to_have_text(["Display", "Language", "Internet"])
                 expect(nav.get_by_role("group", name="For experts").get_by_role("link")).to_have_text(   # the design's order (question 12)
                     ["Assistants", "STACK", "Reports", "Question defaults", "This computer"])
                 # Assistants left the top bar for this menu (2026-11-11): it links to the page itself.

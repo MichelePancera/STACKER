@@ -306,6 +306,9 @@ function RunPill() {
     return () => wins.forEach((w) => w.removeEventListener("keydown", onKey));
   });
   if (!conversation || !state || !live) return null;
+  // A chat that only waits for your next message, with its panel in sight, needs no second notice up
+  // here ("Chat open · End chat" sat over every page after one question to the Guide, 2026-12-28).
+  if (waiting && plainChat(state) && chat.panelOpen && !chat.railed) return null;
   const { short, full } = pillWords(state);
   const dot = state.state === "stopping" ? "pulse--idle" : waiting ? "pulse--wait" : "pulse--live";
   const work = workPageOf(conversation.id, state);
@@ -347,6 +350,11 @@ function RunPill() {
   );
 }
 
+/* A chat left with no work in it, only waiting for a next message: not "at work" (it is in Past conversations). */
+function idleChat(now: NonNullable<ChatConversationItem["now"]>): boolean {
+  return now.state === "waiting_for_user" && (!now.phase || now.phase === "ended");
+}
+
 /* Everything else at work, beside the run pill (issue #38): a question started while another was
    with the AI gets its own conversation, and the one left goes on here, with Open and Stop, so
    nothing runs (and bills) out of sight. Read every few seconds from the conversation list. */
@@ -359,7 +367,7 @@ function AlsoAtWork() {
   useEffect(() => {
     let live = true;
     const read = () => chatApi.list().then(({ conversations }) => {
-      if (live) setOthers(conversations.filter((c) => c.now && c.id !== mine));
+      if (live) setOthers(conversations.filter((c) => c.now && c.id !== mine && !idleChat(c.now)));
     }, () => undefined);
     read();
     const timer = window.setInterval(read, 5000);

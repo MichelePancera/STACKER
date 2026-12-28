@@ -1038,7 +1038,9 @@ export interface BatchView {
   scheduler_problem: { text: string; at: string };
   /* The batch plan (agents/batch.py, 2026-11-26): what every question shares, then a row each ("Q1 ...").
      Approved holds only for the version approved; optional only so an older server is still read. */
-  batch_plan?: { text: string; version: number; by: string; approved: boolean; approved_version: number };
+  batch_plan?: { text: string; version: number; by: string; approved: boolean; approved_version: number;
+    /* It waits for the person: not in a batch that goes on by itself, nor once it is over (agents/batch.py). */
+    asks_approval: boolean };
   /* The documents the batch works from, by their names in the materials. */
   sources?: string[];
   /* The Coordinator's check of the plans while they are made, and the changes it sends by itself: on unless switched off. */

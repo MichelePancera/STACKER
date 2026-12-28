@@ -151,3 +151,15 @@
 .ov-recent li:first-child .ov-recent__dot { background: var(--accent); }
 .ov-recent__what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ov-recent__who { grid-column: 2; }
+
+/* --- What would you like to do? (components/AskBox.tsx) ---------------------------------------- */
+.ask-box { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s4) var(--s5); }
+.ask-box__row { display: flex; align-items: stretch; gap: var(--s2); }
+.ask-box__row .textarea { flex: 1; min-height: 0; resize: vertical; }
+.ask-box__examples { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
+.ask-box__example {
+  border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--ink);
+  padding: 2px var(--s3); font: inherit; cursor: pointer; text-align: left;
+}
+.ask-box__example:hover { border-color: var(--accent); color: var(--accent-ink); }
+.ask-box__problem { color: var(--danger); }

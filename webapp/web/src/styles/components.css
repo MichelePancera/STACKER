@@ -478,7 +478,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 .msg__name { display: flex; align-items: baseline; gap: var(--s1); flex-wrap: wrap; font-weight: 700; font-size: var(--fs-small); }
 .msg__role { font-weight: 400; color: var(--muted); }
 .msg__text { overflow-wrap: anywhere; max-width: 72ch; }
-.msg__text p + p, .msg__text p + ol, .msg__text ol + p { margin-top: var(--s1); }
+.msg__text p + p, .msg__text p + ol, .msg__text ol + p, .msg__text ul + p { margin-top: var(--s2); }
 .msg--you { justify-content: flex-end; }
 .msg--you .msg__main { align-items: flex-end; flex: 0 1 auto; max-width: 88%; }
 .msg--you .msg__bubble { background: var(--accent-soft); border-radius: 12px 12px 4px 12px; padding: var(--s1) var(--s2); }

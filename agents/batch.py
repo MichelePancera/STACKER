@@ -1188,6 +1188,18 @@ def plan_approved_now(batch: Batch) -> bool:
     return bool(batch.plan_version) and batch.plan_approved == batch.plan_version
 
 
+def plan_asks_approval(batch: Batch) -> bool:
+    """
+    Whether the batch plan waits for the person. Not in a batch that goes on by itself: they said yes to
+    the whole of it when it started, and its page still asked "Approve the batch plan" with two of the
+    three questions already in the bank (2026-12-28). Nor once the batch is over. A batch not started yet
+    always asks: start() refuses one whose plan isn't approved.
+    """
+    if not batch.plan_version or plan_approved_now(batch):
+        return False
+    return batch.state == DRAFT or (batch.state == RUNNING and not batch.go_on)
+
+
 def _whose_plan(batch: Batch) -> str:
     """Whose the plan's last version is, in the page's words ("yours", "the Coordinator's"): the refusals said
     "saved by the person" and "by the coordinator" to the person (tester, 2026-12-04)."""
@@ -1395,7 +1407,9 @@ def plan_check_material(batch_id: str, host: Optional[PlannerHost] = None) -> st
     host = host or planner_host()
     batch = store().load(batch_id)
     plan = batch.plan_text or "(no batch plan written)"
-    approved = "approved by the person" if plan_approved_now(batch) else "not approved by the person yet"
+    approved = ("approved by the person" if plan_approved_now(batch) else
+                "not approved by the person yet" if plan_asks_approval(batch) else
+                "the batch goes on by itself: no approval is asked")
     parts = [f"Issue #{batch.issue}: {batch.title}", f"The batch plan ({approved}):\n{plan}"]
     if batch.sources:
         parts.append("The documents it works from: " + ", ".join(batch.sources))
@@ -2491,7 +2505,7 @@ def view(batch_id: str, host: Optional[PlannerHost] = None) -> dict:
                      if trial_stage == REVIEW else
                      f"The first approved question ended before a passing build ({STAGE_WORDS[trial_stage].lower()}), "
                      f"so the other approved plans wait.")
-    if batch.plan_version and not plan_approved_now(batch) and batch.state == DRAFT:
+    if plan_asks_approval(batch) and batch.state == DRAFT:
         needs.append("The batch plan waits for your approval before the batch starts.")
     asking = [str(q["position"]) for q in questions if q["stage"] == YOUR_REPLY]
     if asking:
@@ -2528,7 +2542,8 @@ def view(batch_id: str, host: Optional[PlannerHost] = None) -> dict:
         "cross_check": cross_check_state(batch, views),
         # The batch plan, its documents and the Coordinator's check of the plans (Michele, 2026-11-26).
         "batch_plan": {"text": batch.plan_text, "version": batch.plan_version, "by": batch.plan_by,
-                       "approved": plan_approved_now(batch), "approved_version": batch.plan_approved},
+                       "approved": plan_approved_now(batch), "approved_version": batch.plan_approved,
+                       "asks_approval": plan_asks_approval(batch)},
         "sources": list(batch.sources),
         "auto_coordinate": batch.auto_coordinate,
         "go_on": batch.go_on,

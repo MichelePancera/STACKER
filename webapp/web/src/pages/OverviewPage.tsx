@@ -7,6 +7,7 @@
  *   - the head: the bank's name, its layout, since when it exists, how many people work on it, its
  *     page on GitHub; its ways out (next/overview.json): See the questions, Download for Moodle,
  *     Quizzes, Your materials; on an empty bank, the two roads to a first question instead;
+ *   - with an AI key, the box to say what you want (components/AskBox.tsx): the chat's first message;
  *   - four figures: questions, versions, drafts open, changes this year;
  *   - About this bank: the description, the bank's README.md (so GitHub shows the same one), read
  *     as Markdown (components/Markdown.tsx), edited in place and saved as one commit to main
@@ -29,6 +30,7 @@ import { Link, useParams } from "react-router";
 import { api, ApiError, type BankActivity, type BankOverview, type BankSettings, type BankSettingsView,
   type FeedbackPlacement, type QuestionItem, type SharingDefault } from "../api";
 import { categoryOf, NO_CATEGORY, plural, shortDate, useBankQuestions, useBanks } from "../bankData";
+import { AskBox } from "../components/AskBox";
 import { Markdown } from "../components/Markdown";
 import { NextSteps } from "../components/NextSteps";
 import { Button, ErrorCard, Icon, SkeletonRows, useToast } from "../components/ui";
@@ -117,6 +119,8 @@ export function OverviewPage() {
         <ErrorCard title="We couldn't read this bank's questions." safe="Nothing was changed."
           actions={<Button onClick={retryList}>Try again</Button>} details={listError.detail} />
       ) : null}
+
+      {aiReady ? <AskBox /> : null}
 
       <Figures questions={questions} activity={activity} loading={loading} bank={bank} />
 

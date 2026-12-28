@@ -27,7 +27,7 @@ export function BatchPlanApproval({ bank, number, seen }: {
     return () => { gone = true; };
   }, [bank, number, seen]);
 
-  if (!plan?.version || plan.approved) return null;
+  if (!plan?.asks_approval) return null;
   const approve = () => {
     setBusy(true);
     setProblem(null);
