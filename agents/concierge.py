@@ -1151,6 +1151,14 @@ def _required(tool_input: dict, key: str):
     return value
 
 
+def _with_the_banks_path(tool_input: dict, bank: BankInfo) -> dict:
+    """The tool's input with the question's path as the bank writes it (question_bank.path_as_the_bank_has_it)."""
+    from agents.question_bank import path_as_the_bank_has_it
+    if not isinstance(tool_input.get("relative_path"), str):
+        return tool_input
+    return {**tool_input, "relative_path": path_as_the_bank_has_it(tool_input["relative_path"], bank.path, bank.layout)}
+
+
 def _resolved_bank(tool_input: dict) -> BankInfo:
     """
     Every bank-scoped tool's first step: turn `bank_name` into a real
@@ -1302,7 +1310,8 @@ def build_tool_executor(
 
         if tool_name in guide_work.TOOL_NAMES:  # agents/guide_work.py: what the Guide does with a question itself
             try:
-                return guide_work.execute(tool_name, tool_input, _resolved_bank(tool_input))
+                bank = _resolved_bank(tool_input)
+                return guide_work.execute(tool_name, _with_the_banks_path(tool_input, bank), bank)
             except ValueError as e:
                 return f"Error: {e}"
 
@@ -1321,6 +1330,7 @@ def build_tool_executor(
         except ValueError as e:
             return f"Error: {e}"
         bank_root = bank.path
+        tool_input = _with_the_banks_path(tool_input, bank)
 
         try:
             if tool_name == "survey_bank":

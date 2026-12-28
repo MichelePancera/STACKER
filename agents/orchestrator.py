@@ -307,12 +307,17 @@ def build_tool_executor(batch_id: str) -> tuple:
                         + batches.describe(batches.view(batch_id)))
             if tool_name == "save_batch_plan":
                 saved = batches.save_batch_plan(batch_id, str(tool_input.get("text") or ""), by="coordinator")
+                if saved.state == batches.RUNNING and not batches.plan_asks_approval(saved):
+                    return (f"The batch plan is saved (version {saved.plan_version}). The batch is already going on by "
+                            "itself, so nobody approves it: don't ask. Questions planned before now don't read it: "
+                            "send_changes to those that need something from it.")
                 return (f"The batch plan is saved (version {saved.plan_version}), in the request too. The person "
                         "approves it with its button, on the batch's page or in the chat, before the batch "
                         "starts; you are told when they do.")
             if tool_name == "read_batch_plan":
                 b = batches.store().load(batch_id)
-                state = "approved by the person" if batches.plan_approved_now(b) else "not approved by the person yet"
+                state = ("approved by the person" if batches.plan_approved_now(b) else
+                         "not approved by the person yet" if batches.plan_asks_approval(b) else "needs no approval")
                 return (f"Version {b.plan_version}, saved by the {b.plan_by or 'Coordinator'}, {state}:\n{b.plan_text}"
                         if b.plan_version else "No batch plan yet: write one with save_batch_plan.")
             if tool_name == "set_sources":
@@ -493,6 +498,7 @@ def run_orchestrator_session(batch_id: str, backend: AgentBackend, open_with_a_t
     # While the talk is open, the code can give it the cross-check as a turn (agents/batch.py's THE CROSS-CHECK).
     session = current_session()
     batches.talk_opened(batch_id, session)
+    _, told = batches.news_for_the_coordinator(batch, ())
     try:
         pending_opening = None
         if open_with_a_turn:
@@ -514,10 +520,16 @@ def run_orchestrator_session(batch_id: str, backend: AgentBackend, open_with_a_t
             note = post_attachments(batch_id, message)
             if note:
                 message = f"{message}\n\n{note}"
+            batch = batches.store().load(batch_id)
+            news, told = batches.news_for_the_coordinator(batch, told)
+            if news:
+                message = f"{news}\n\n{message}"
             if pending_opening:
                 message = FIRST_MESSAGE_TEMPLATE.format(opening=opening(batch_id, user_language), message=message)
                 pending_opening = None
             turn(message)
+            # What it did itself in this turn (start_batch) it knows from its own tool.
+            _, told = batches.news_for_the_coordinator(batches.store().load(batch_id), told)
             if outcome.back:
                 return OrchestratorResult(responses, history)
     finally:

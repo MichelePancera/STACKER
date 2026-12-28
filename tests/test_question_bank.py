@@ -20,7 +20,7 @@ from agents.question_bank import (
     _migrate_flat_question_to_folder, _pr_body_with_closing_line, _run, _safe_questions_filesystem_path, _slugify,
     _validate_relative_path, _worktree_dir_for, _worktrees_to_prune, commit_progress, create_repo_branch,
     delete_branch, delete_repo_branch, delete_repo_file, list_question_files, list_repo_files,
-    fetch_bank, prune_stale_worktrees, question_file_exists, read_all_question_files, read_question_file,
+    fetch_bank, path_as_the_bank_has_it, prune_stale_worktrees, question_file_exists, read_all_question_files, read_question_file,
     read_repo_file, read_session_files,
     reserve_editing_session_for_edit, resume_editing_session, session_baseline_sequence, start_editing_session,
     verify_bank_layout, write_repo_file,
@@ -401,6 +401,15 @@ def test_reading_a_missing_question_raises_rather_than_returning_empty(bank):
     """
     with pytest.raises(ValueError):
         read_question_file("nope/missing.xml", bank_root=bank)
+
+
+def test_a_question_named_loosely_is_found_by_the_banks_own_path(bank):
+    write_question(bank, "algebra/roots/roots.xml", QUESTION)
+    for given in ("algebra/roots/roots", "algebra/roots", "questions/algebra/roots/roots.xml", "/algebra/roots/roots.xml",
+                  "algebra\\roots\\roots.xml", "algebra/roots/roots.xml"):
+        assert path_as_the_bank_has_it(given, bank_root=bank) == "algebra/roots/roots.xml", given
+    for given in ("", "algebra", "algebra/other", "algebra/roots/other.xml"):  # nothing fits: left for the caller to refuse
+        assert path_as_the_bank_has_it(given, bank_root=bank) == given
 
 
 def test_question_file_exists_distinguishes_present_from_absent(bank):

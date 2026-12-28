@@ -87,7 +87,7 @@ def world(monkeypatch):
     monkeypatch.setattr(question_bank, "merge_branch_to_main", w.merge)
     monkeypatch.setattr(question_bank, "discard_draft", w.discard)
     monkeypatch.setattr(question_bank, "view_issue", lambda number, bank_root=None: {"branches": [], "title": f"#{number}"})
-    monkeypatch.setattr(question_bank, "list_question_files", lambda bank_root=None, layout="native": [])
+    monkeypatch.setattr(question_bank, "list_question_files", lambda bank_root=None, layout="native", fetch=True: ["algebra/old.xml"])
     monkeypatch.setattr(question_bank, "question_file_exists",
                         lambda path, bank_root=None, layout="native": path == "algebra/old.xml")
     from agents import planned_authoring
@@ -1535,7 +1535,52 @@ def _going_on(world, host):
     return batch.id
 
 
-def test_a_batch_that_goes_on_by_itself_builds_each_plan_once_ready_the_first_alone(world, host):
+def test_a_small_batch_that_goes_on_by_itself_builds_every_plan_as_soon_as_it_is_ready(world, host):
+    """Blind tester, 2026-12-28: three short questions waited for the first one's whole build."""
+    batch_id = _going_on(world, host)
+    host.plan_drafted("s1")
+    host.plan_drafted("s2")
+    batches.tick(batch_id, host)
+    assert host.built == ["s1", "s2"] and not batches.store().load(batch_id).trial
+
+
+def test_a_question_to_change_is_found_by_a_path_without_its_xml(world):
+    """Blind tester, 2026-12-28: "the bank has no question at ..." of one that was there."""
+    batch = batches.create("Bank", 10)
+    batches.set_questions(batch.id, [{"title": "Old", "mode": "EDIT", "path": "algebra/old"}])
+    assert batches.store().load(batch.id).questions[0].path == "algebra/old.xml"
+
+
+def test_the_coordinator_is_told_what_was_pressed_on_the_page_once(on_github, monkeypatch, host):
+    """Blind tester, 2026-12-28: it asked whether to start a batch that was already building."""
+    from agents.navigation_request import NavigationRequest, format_navigation_request
+    batch = batches.create("Bank", 10)
+    script = _ScriptedOrchestrator([])
+
+    def typed():
+        yield "How many questions?"
+        batches.start(batch.id, go_on=True)
+        yield "How is it going?"
+        yield "And now?"
+        yield format_navigation_request(NavigationRequest("Bank", "", "concierge"))
+    lines = typed()
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(lines))
+    orchestrator.run_orchestrator_session(batch.id, script, open_with_a_turn=False)
+    first, second, third = script.messages
+    assert "has started" not in first and "has started" in second and "ask for none" in second
+    assert second.endswith("How is it going?") and third == "And now?"
+
+
+def test_a_plan_saved_in_a_batch_that_goes_on_by_itself_asks_nobody(world, host):
+    batch_id = _going_on(world, host)
+    execute, _ = orchestrator.build_tool_executor(batch_id)
+    said = execute("save_batch_plan", {"text": "Shared: x is the variable."})
+    assert "nobody approves it" in said and "send_changes" in said
+    assert "needs no approval" in execute("read_batch_plan", {})
+
+
+def test_a_larger_batch_that_goes_on_by_itself_builds_the_first_alone(world, host, monkeypatch):
+    monkeypatch.setattr(batches, "SMALL_BATCH", 1)
     batch_id = _going_on(world, host)
     host.plan_drafted("s1")
     host.plan_drafted("s2")

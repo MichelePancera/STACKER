@@ -869,6 +869,32 @@ def list_question_files(bank_root: Optional[str] = None, layout: str = "native",
     return _list_xml_files_on_ref("origin/main", root, layout=layout)
 
 
+def path_as_the_bank_has_it(given: str, bank_root: Optional[str] = None, layout: str = "native") -> str:
+    """
+    The bank's own path of the question an agent named loosely: without
+    ".xml", by its folder alone, or with "questions/" in front. A small model
+    wrote "calculus/derivatives/derivative_of_a_polynomial" for a question that
+    was there, was told there was none, and the person was asked to find it
+    (blind tester, 2026-12-28). One question that fits is taken; none or
+    several leave the path as given, for the caller's own refusal.
+    """
+    def loose(path: str) -> str:
+        path = path.strip().replace("\\", "/").strip("/")
+        path = path.removeprefix(_layout_for(layout).root_folder + "/")
+        return path[:-4] if path.lower().endswith(".xml") else path
+
+    given = str(given or "").strip()
+    try:
+        files = list_question_files(bank_root=bank_root, layout=layout, fetch=False) if given else []
+    except (RuntimeError, ValueError, OSError):
+        return given
+    if given in files:
+        return given
+    wanted = loose(given)
+    fits = [f for f in files if loose(f) == wanted] or [f for f in files if loose(f).rpartition("/")[0] == wanted]
+    return fits[0] if wanted and len(fits) == 1 else given
+
+
 def read_all_question_files(bank_root: Optional[str] = None, layout: str = "native") -> dict:
     """
     {relative path: XML} for every question on the local copy of the remote

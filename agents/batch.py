@@ -40,7 +40,8 @@ THE RULES THE CODE KEEPS (Michele's decisions, 2026-10-22):
 - An approval is for the plan the person saw: the page sends each plan's
   version (how many times its conversation saved a plan) and approve()
   refuses one that changed since (fix session of 2026-10-22, A13).
-- The first approved plan builds alone. The others wait until its build
+- In a batch of more than SMALL_BATCH questions, or one whose plans the person
+  approves, the first approved plan builds alone. The others wait until its build
   reaches its review having passed STACK's checks; if it didn't pass, they wait
   for the person (release()). The trial-run lesson of 2026-10-13. A first
   build that never ran (its Planner answered Build it without locking the
@@ -184,6 +185,7 @@ SOURCES_LINE = ("\n\nThe batch works from these documents: {names}. Read this qu
 # automated unless the user intervenes"), capped as every loop with nobody in it is (2026-11-01).
 AUTO_CHANGES_PER_QUESTION = 2   # the Coordinator's changes sent to one Planner by itself; then they wait for the person
 PLAN_CHECKS_PER_QUESTION = 2    # the batch's automatic checks, at most this many times its questions
+SMALL_BATCH = 6                 # that goes on by itself: every plan builds as soon as it is ready, none waits for the first
 MAX_BUILDS_ALONE = 4            # and never more builds than this without the person: the students always find something
 AUTO_ANSWERS_PER_QUESTION = 1   # one that goes on by itself: "you decide" to a Planner that asks all the same, then it waits
 YOU_DECIDE = "You decide what is still open, say what you assumed, and write the plan."  # BatchPage.tsx's You decide too
@@ -971,7 +973,8 @@ def set_questions(batch_id: str, questions: list, category: Optional[str] = None
         if mode not in ("NEW", "EDIT"):
             problems.append(f"Question {position}: a question is NEW or EDIT, not {mode!r}.")
         if mode == "EDIT":
-            from agents.question_bank import question_file_exists
+            from agents.question_bank import path_as_the_bank_has_it, question_file_exists
+            path = path_as_the_bank_has_it(path, bank_root=bank.path, layout=bank.layout)
             if not path:
                 problems.append(f"Question {position}: an EDIT names the question's path.")
             elif not question_file_exists(path, bank_root=bank.path, layout=bank.layout):
@@ -1186,6 +1189,28 @@ def plan_sources(row: str) -> list:
 def plan_approved_now(batch: Batch) -> bool:
     """The person approved the batch plan as it is now (an edit since undoes it, as for a question's plan)."""
     return bool(batch.plan_version) and batch.plan_approved == batch.plan_version
+
+
+def news_for_the_coordinator(batch: Batch, told: tuple) -> tuple:
+    """
+    (what to tell the Coordinator before the person's next message, or "", and what it now knows). Start, Pause
+    and "go on by itself" are pressed on the page, not in its conversation: it asked "shall I start?" of a batch
+    already building, and then for a yes nothing waited for (blind tester, 2026-12-28).
+    """
+    now = (batch.state, bool(batch.paused), batch.go_on)
+    if now == told:
+        return "", now
+    if batch.state == RUNNING and batch.paused:
+        said = "The batch is paused now: nothing new starts until the person presses Resume on its page."
+    elif batch.state == RUNNING:
+        said = "The batch has started: its questions are being planned and built. " + (
+            "It goes on by itself: no plan waits for a yes, so ask for none." if batch.go_on else
+            "Each plan waits for the person's Build it.")
+    elif batch.state == DRAFT:
+        return "", now
+    else:
+        said = "The batch is over."
+    return f"({said} Told by the app, not by the person; read_batch has how each question is going.)", now
 
 
 def plan_asks_approval(batch: Batch) -> bool:
@@ -2118,7 +2143,8 @@ def _step(batch_id: str, host: Optional[PlannerHost]) -> None:
                 continue
             if host.approve_plan(q.sitting, by=q.approved_by or "person"):
                 q.build_sent = True
-                batch.trial = batch.trial or position
+                if not (batch.go_on and len(batch.questions) <= SMALL_BATCH):
+                    batch.trial = batch.trial or position
                 batches.save(batch)  # sent: kept at once, so a failure further on can't send it twice
 
         # A follower of a question that ended without a locked plan can't start: said, not waited for forever.
