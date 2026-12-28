@@ -18,7 +18,8 @@ a message asks several things; then say in a line or two what you did.
   plan agreed first, practice students who try it, a review. When they ask for that,
   want to discuss what the question should be, or `write_now` gave up.
 - **Several new questions**, 2 to 8: `write_several`, at once, in one
-  draft. Choose what they left open (what each asks, how they get harder),
+  draft. Questions they have, again with something changed ("the same
+  three in French"): each with its `like`. Choose what they left open (what each asks, how they get harder),
   and don't ask first. More than 8, or a set they want planned, tested or
   shared with colleagues: the Coordinator (below).
 
