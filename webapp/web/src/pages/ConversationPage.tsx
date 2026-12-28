@@ -44,6 +44,8 @@ import { SimilarQuestions } from "../chat/SimilarQuestions";
 import { NextSteps } from "../components/NextSteps";
 import { useDrafts } from "../work/workData";
 import { useBankBatches } from "../work/todo";
+import { titleWords } from "../work/batchParts";
+import { BatchSwitcher, useBatchView } from "../work/BatchSwitcher";
 import { BackLink, Badge, Button, ErrorCard, Road, type RoadEnd } from "../components/ui";
 import { MoodleDownload } from "../moodle/MoodleDownload";
 import { SharingToggle } from "../work/sharing";
@@ -88,7 +90,9 @@ function stateOf(state: SittingState | null, events: EventItem[], added: boolean
       // left to confirm; a "No" asks for changes (the walk round of 2026-10-30: after No the page
       // said "add it to your bank" while Add to bank refused).
       if ((conv.review?.observations ?? []).some((o) => !o.verdict)) return "review";
-      return (conv.review?.observations ?? []).some((o) => o.verdict === "bug") ? "review_fix" : "review_clear";
+      if ((conv.review?.observations ?? []).some((o) => o.verdict === "bug")) return "review_fix";
+      // Its Planner would change something first: never "add it to your bank" beside "Suggested decision: REJECT" (2026-12-28).
+      return conv.review?.planner_says === "objects" ? "review_objects" : "review_clear";
     case "finishing": return "finishing";
     case "planning":
       if (!waiting) return events.some((e) => e.event === "message" && e.agent === "planner") ? "planner_thinking" : "planner_reading";
@@ -151,7 +155,10 @@ export function ConversationPage() {
   // its draft" until the first message came): the batch whose draft this is, else the draft's issue.
   const drafts = useDrafts(bank);
   const batches = useBankBatches(bank);
-  const ofBatch = branch ? batches?.find((b) => (b.branches ?? []).includes(branch)) : undefined;
+  const ofBatch = batches?.find((b) => (b.sittings ?? []).includes(sittingId) || (!!branch && (b.branches ?? []).includes(branch)));
+  // The batch itself, for this question's place in it (Q3) and the way to the others.
+  const batch = useBatchView(bank, ofBatch?.issue);
+  const inBatch = batch?.questions.find((q) => q.sitting === sittingId || (!!branch && q.branch === branch));
   const draftIssue = branch ? drafts.data?.drafts.find((d) => d.branch === branch)?.requests[0]?.number : undefined;
   const origin = useMemo(() => (ofBatch ? { ...told, issue: undefined, batch: ofBatch.issue }
     : { ...told, issue: told.issue ?? draftIssue }), [told, ofBatch, draftIssue]);
@@ -188,7 +195,10 @@ export function ConversationPage() {
     || (origin.how === "draft" && !!inBank));
   const name = preview.prepared?.title || inBank?.title || "";
   const named = name || (path ? nameFromPath(path) : "");
-  const heading = changing ? `Changing: ${named}` : added ? named : name || "New question";
+  // In a batch, the title it was asked for under, from the start: "Q3. How many real solutions" (2026-12-28:
+  // the page said "New question" while planning, then a name made from the file's).
+  const heading = inBatch ? `Q${inBatch.position}. ${titleWords(inBatch.title)}`
+    : changing ? `Changing: ${named}` : added ? named : name || "New question";
 
   useScreen({ page: "ai", bank_name: bank, relative_path: path || undefined, title: name || undefined });
   useEffect(() => { document.title = `${heading} · ${APP_NAME}`; }, [heading]);
@@ -227,7 +237,9 @@ export function ConversationPage() {
       <div className={inChat ? "qpage qpage--conv" : "qpage qpage--side"}>
         <div className="qmain">
           <div className="qhead-bar">
-            <BackLink to={hrefFor("questions", { bank })} label="Questions" />
+            {ofBatch ? <BackLink to={hrefFor("batch", { bank, number: ofBatch.issue })} label={`All of “${ofBatch.title}”`} />
+              : <BackLink to={hrefFor("questions", { bank })} label="Questions" />}
+            {batch && inBatch ? <BatchSwitcher bank={bank} batch={batch} position={inBatch.position} /> : null}
             <div className="qtitle-row">
               <div className="page-head__title">
                 <h1 className="t-h1">{heading}</h1>

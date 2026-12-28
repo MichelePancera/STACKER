@@ -38,6 +38,7 @@ import { useScreen } from "../chat/useChat";
 import { useDesktopSettings } from "../settings/parts";
 import { hrefFor, lastBank } from "../shell/pages";
 import { APP_NAME } from "../shell/appName";
+import { useDrafts } from "../work/workData";
 
 /* The overview as last read in each bank, kept while the app runs: coming back shows it at once. */
 const kept = new Map<string, BankOverview>();
@@ -143,7 +144,9 @@ function Figures({ questions, activity, loading, bank }:
   { questions: QuestionItem[]; activity: BankActivity | null; loading: boolean; bank: string }) {
   const cats = new Set(questions.map(categoryOf)).size;
   const versions = questions.reduce((n, q) => n + (q.version_count ?? 0), 0);
-  const drafts = questions.filter((q) => q.open_branches.length).length;
+  // Every open draft, a new question's too (it said 0 with five of them being written, 2026-12-28).
+  const open = useDrafts(bank).data?.drafts.length;
+  const drafts = open ?? questions.filter((q) => q.open_branches.length).length;
   const changes = activity ? Object.values(activity.days).reduce((a, b) => a + b, 0) : null;
   const last = activity?.recent[0]?.date;
   const dash = loading ? "…" : "0";

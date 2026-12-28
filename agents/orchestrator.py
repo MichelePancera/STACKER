@@ -578,11 +578,16 @@ def hand_over(handoff: BatchHandoff) -> tuple:
 
 
 def orchestrator_pipeline(batch_id: str, backend_factory: Optional[Callable] = None) -> Callable:
-    """What a sitting started from the batch's page runs: the talk alone, ending the sitting when it ends."""
+    """
+    What a sitting started from the batch's page runs: the talk alone, ending the sitting when it ends. A batch
+    with no questions yet opens with a turn: the request says what is wanted, and the list is the next thing
+    (New question's Several together, 2026-12-28: it greeted, and waited to be told what it had been given).
+    """
 
     def pipeline():
         batch = batches.store().load(batch_id)
         with use_run(f"batch #{batch.issue}", run_id=batch.orchestrator_run):
-            return run_orchestrator_session(batch_id, (backend_factory or make_backend)(), open_with_a_turn=False)
+            return run_orchestrator_session(batch_id, (backend_factory or make_backend)(),
+                                            open_with_a_turn=batch.state == batches.DRAFT and not batch.questions)
 
     return pipeline

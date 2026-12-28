@@ -22,6 +22,39 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-28 — The first round: a batch you can follow, and a clear first step
+
+**Why.** Two blind testers used the app before any change. One made four questions and got there, answering the same questions four times. The other, an exacting author, spent 100 clicks on a batch and signed none of its five questions. Michele had said it too: batches took too many clicks, and their conversations were messy to look at and to talk in.
+
+**What changed in a batch.**
+- *One choice at the start*: "Make them all, and show me the finished questions", or "Show me each plan first". With the first, each plan builds as soon as it is ready, and what the practice students find is sent back to be fixed, at most twice.
+- *One box says whose turn it is*, with its one button, or that nothing waits and you can leave.
+- *A Planner's question is answered on the batch's page*, or with "You decide". It took a visit to each conversation.
+- *"Add all that passed"* puts in every question with nothing left to decide, one merge at a time.
+- *One chat at a time* on a question's page, with Q1, Q2, … at the top to go from one to the next.
+- *A question its Planner would change no longer counts as passed.* One gave full marks to an area of 0; its Planner had written "send it back", and the page said "add it". Code now reads how the review ends (`agents/planner_verdict.py`; checked on 48 real reviews). It offers "Make the Planner's change".
+- *Closing the app keeps the finished questions.* After a restart, five finished questions started over and asked what they were. Now they stay as drafts to add, and say how their review stood.
+- *Real names*: "Vertex of y = x^2 + bx + c", where the bank said "Vertex y x 2 bx c".
+
+**What changed around it.**
+- *New question has "Several together"*: describe the set, get the list, press Start. The Coordinator opens with the list; it used to greet and wait.
+- *The first screen asks "What do you want to do?"*, four choices. It was five paragraphs about the app, now behind **?**.
+- *In progress has one row for each draft*, saying where it stands. A draft was both a card and a row, and every row said "Your assistant is writing it", even one waiting for you. A batch's drafts are folded under the batch.
+
+**Two faults found while testing.**
+- *Two questions that had just passed stopped on an error*: on a loaded computer, git failed to read a file without saying why. The app now tries such a read again, as it already did when git said the folder was busy.
+- *The chat's own window hid its newest line* when its fonts arrived after it opened.
+
+**Other options.**
+- *Always going on by itself, with no choice*: some people want to read each plan, and it is their money.
+- *Asking the Planner for a formal verdict* instead of reading its last lines: more reliable, but it changes its instructions, which need Michele's yes. It is proposed.
+- *Reopening a review as it was after a restart*: the best answer, but a large change; keeping the draft loses nothing.
+- *Sending "Several together" through the Guide*: one more agent and two more turns before the list.
+
+**Not done, and why.** In `evals/next.md`. The main one: Planners still open by asking "is this the right topic?" inside a batch that already said so. That is in their instructions, so it waits for Michele.
+
+**Checked.** The full suite: 4,193 passed, 1 skipped. The browser test: every check passed, the last ones after a fix. A batch of three questions on Haiku, by hand: from "Several together" to one question in the bank in about 12 minutes; the other two met the git fault above.
+
 ## 2026-12-28 — Seven skills to make STACKER better, and a home for its evals
 
 **Why.** Michele wants to improve the whole app, again and again, without writing the instructions each time: simpler code, no crashes, intuitive for someone new, few clicks, fast. And a way to see whether it is getting better: how long a task takes, how many clicks, how much people look around and think, what annoys them.

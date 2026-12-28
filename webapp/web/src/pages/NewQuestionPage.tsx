@@ -1,7 +1,7 @@
 /*
  * + New question: two roads, both first-class (plan 3.3; mockup screens/ai.js, "new").
  *
- *   /banks/<bank>/new                  pick a road (?way=ai or ?way=write picks it for you)
+ *   /banks/<bank>/new                  pick a road (?way=ai, ?way=several or ?way=write picks it for you)
  *   /banks/<bank>/new?change=<path>    Change with the AI: the same road, for a question in the bank
  *
  * - Write it myself: a blank form shaped like Moodle's (the editor, /new/write). Nothing
@@ -9,6 +9,9 @@
  * - Write it with the AI author: the description and the category, then Start planning,
  *   which makes the draft in your bank and goes straight to the Planner (no Concierge
  *   turn). The Planner's turns are the first thing billed.
+ * - Several together (?way=several; Michele, 2026-12-28: a newcomer started five questions one by one, each
+ *   with its own chat): the description of the set becomes an issue, run as a batch, and the Coordinator
+ *   opens beside it to agree the list. No question is written before Start there.
  * - Change with the AI (?change=): what should change, then Start planning: a fresh draft of
  *   that question, no issue filed (POST /api/new-question's change_path). Only with the AI.
  *
@@ -30,7 +33,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
-import { api, ApiError } from "../api";
+import { api, ApiError, batchApi, workApi } from "../api";
 import { editHref, useBankQuestions } from "../bankData";
 import { useAiReady } from "../chat/aiParts";
 import { AttachButton, AttachmentList, MaterialPicker, pasteAndDrop, useAttachments } from "../chat/attachments";
@@ -42,9 +45,10 @@ import { BackLink, Button, ErrorCard } from "../components/ui";
 import { useDesktopSettings } from "../settings/parts";
 import { hrefFor } from "../shell/pages";
 import { lastNewCategory, rememberNewCategory } from "../work/newCategory";
+import { forgetBankWork } from "../work/workData";
 import { APP_NAME } from "../shell/appName";
 
-type RoadChoice = "ai" | "write";
+type RoadChoice = "ai" | "several" | "write";
 
 const NAMES: Record<string, string> = { planner: "Planner", concierge: "Guide", orchestrator: "Coordinator" };
 
@@ -66,8 +70,8 @@ export function NewQuestionPage() {
   const changePath = search.get("change");
   const changing = changePath ? listing?.questions.find((q) => q.path === changePath) ?? null : null;
   const asked = search.get("way");
-  const [picked, setPickedNow] = useState<RoadChoice | null>(asked === "ai" || asked === "write" ? asked : null);
-  const setPicked = (choice: RoadChoice) => { setPickedNow(choice); localStorage.setItem(LAST_ROAD, choice); };
+  const [picked, setPickedNow] = useState<RoadChoice | null>(asked === "ai" || asked === "several" || asked === "write" ? asked : null);
+  const setPicked = (choice: RoadChoice) => { setPickedNow(choice); localStorage.setItem(LAST_ROAD, choice === "several" ? "ai" : choice); };
   const remembered = localStorage.getItem(LAST_ROAD);
   // Until the person picks: the AI road with a key, by hand without one (and while it isn't known yet, the AI).
   const road: RoadChoice = changePath ? "ai" : picked ?? (aiReady === false || remembered === "write" ? "write" : "ai");
@@ -107,6 +111,28 @@ export function NewQuestionPage() {
         navigate(hrefFor("conversation", { bank, sitting: s.id }));
       }, (e) => { setFailure(e instanceof ApiError ? e : new ApiError(0, String(e))); setBusy(false); });
   };
+  const startSeveral = async () => {
+    setBusy(true);
+    setFailure(null);
+    // The issue holds the set as it was described; the Coordinator reads it when it opens (agents/orchestrator.py).
+    const words = description.trim();
+    const read = attachments.images.map((image) => image.text.trim()).filter(Boolean);
+    let number: number;
+    try {
+      ({ number } = await workApi.newRequest(bank, setTitle(words || read[0] || attachments.materials[0] || ""),
+        [words, ...read, attachments.materials.length ? `From: ${attachments.materials.join(", ")}` : ""].filter(Boolean).join("\n\n")));
+      await batchApi.make(bank, number);
+    } catch (e) {
+      setFailure(e instanceof ApiError ? e : new ApiError(0, String(e)));
+      setBusy(false);
+      return;
+    }
+    forgetBankWork(bank);
+    // From here the batch's page says what is wrong and offers it again (Choose documents, Talk to the Coordinator).
+    if (attachments.materials.length) await batchApi.setSources(bank, number, attachments.materials).catch(() => undefined);
+    await chat.forNewWork().then((id) => batchApi.talk(bank, number, id)).then((st) => chat.adopt(st.id)).catch(() => undefined);
+    navigate(hrefFor("batch", { bank, number }));
+  };
   const openForm = () => {
     rememberNewCategory(bank, category);
     const q = new URLSearchParams();
@@ -117,7 +143,7 @@ export function NewQuestionPage() {
   const startWhy = aiReady === false ? (changePath ? "Changing it with the AI needs an AI key" : "Writing with the AI needs an AI key")
     : attachments.reading ? "Wait until the image is read"
         : !description.trim() && !attachments.images.length && !attachments.materials.length
-          ? (changePath ? "Say what should change first" : "Describe the question first, or attach a photo of the exercise") : undefined;
+          ? (changePath ? "Say what should change first" : road === "several" ? "Describe the questions first, or attach the exercises" : "Describe the question first, or attach a photo of the exercise") : undefined;
 
   // The steps in the head: your materials; without a key, where to add one (on the desktop).
   const head = changePath ? (aiReady === false ? "change_no_key" : "change") : aiReady === false ? "no_key" : "choose";
@@ -141,6 +167,7 @@ export function NewQuestionPage() {
     );
   }
 
+  const withAI = road !== "write";
   return (
     <div className="page page--narrow stack-l">
       <BackLink to={changePath ? hrefFor("question", { bank, path: changePath }) : hrefFor("questions", { bank })}
@@ -152,23 +179,27 @@ export function NewQuestionPage() {
       {steps}
       {changePath ? null : (
         <div className="choice-cards" role="radiogroup" aria-label="How do you want to write it?">
-          <RoadCard id="write" current={road} onPick={setPicked} title="Write it myself"
-            text="A blank form shaped like Moodle's. Live preview and STACK checks as you go. No AI key needed, nothing charged." />
           <RoadCard id="ai" current={road} onPick={setPicked} title="Write it with the AI author"
             text={aiReady === false ? "Needs an AI key, which isn't set up here yet. The Planner asks what's unclear, shows you a plan, and the AI author builds it when you say so."
               : "Describe it in your own words. The Planner asks what's unclear, shows you a plan, and the AI author builds it when you say so."} />
+          <RoadCard id="several" current={road} onPick={setPicked} title="Several together"
+            text="Describe the set, or attach an exercise sheet. You agree the list, then they are all made at once and followed on one page." />
+          <RoadCard id="write" current={road} onPick={setPicked} title="Write it myself"
+            text="A blank form shaped like Moodle's. Live preview and STACK checks as you go. No AI key needed, nothing charged." />
         </div>
       )}
-      <section className="card card--pad-l stack-l" aria-label={road === "ai" ? (changePath ? "What should change" : "Describe it") : "Start from"}>
-        {road === "ai" ? (
+      <section className="card card--pad-l stack-l" aria-label={withAI ? (changePath ? "What should change" : "Describe it") : "Start from"}>
+        {withAI ? (
           <div className="field">
-            <label className="label" htmlFor="describe">{changePath ? "What should change?" : "What question do you want?"}</label>
+            <label className="label" htmlFor="describe">{changePath ? "What should change?" : road === "several" ? "Which questions do you want?" : "What question do you want?"}</label>
             <p className="hint">{changePath
               ? "Say it the way you'd tell a colleague. The Planner reads the question as it is in your bank, asks about anything unclear, and plans the change before anything is written."
+              : road === "several" ? "The topic, how many, the level, and anything they should share. A list, a sheet of exercises or a photo of one works too."
               : "Write it the way you'd explain it to a colleague, or attach a photo of a paper exercise. The Planner asks about anything unclear before anything is written."}</p>
             <div onDragOver={dropZone.onDragOver} onDrop={dropZone.onDrop}>
               <textarea id="describe" className="textarea" rows={5} value={description} onChange={(e) => setDescription(e.target.value)}
                 onPaste={dropZone.onPaste} placeholder={changePath ? "For example: the expanded form shouldn't get the mark; it must be factorised."
+                  : road === "several" ? "For example: five questions on parabolas for first-year students: vertex, factorising, number of solutions, a graph and a word problem. Short feedback."
                   : "For example: students factorise a monic quadratic with two random whole-number roots…"} />
             </div>
             <div className="row-s"><AttachButton attachments={attachments} disabled={busy} /><MaterialPicker bank={bank} attachments={attachments} /><span className="small muted">Attach a photo or screenshot, or paste or drop one in the box.</span></div>
@@ -181,7 +212,7 @@ export function NewQuestionPage() {
             <input id="new-name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Factorise a monic quadratic" />
           </div>
         )}
-        {changePath ? null : (
+        {changePath || road === "several" ? null : (
           <div className="field">
             <label className="label" htmlFor="new-cat">Category</label>
             <select id="new-cat" className="select" value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -196,12 +227,14 @@ export function NewQuestionPage() {
         <ErrorCard title={changePath ? "We couldn't start the change." : "We couldn't start the new question."}
           safe={<>{failure.detail} {/nothing was (started|created)/i.test(failure.detail) ? "" : "Nothing was created and nothing was charged. "}What you wrote is still here.</>} />
       ) : null}
-      {road === "ai" ? (
+      {withAI ? (
         <div className="spread">
           <div className="stack-s">
             <p className="muted small" role={busy ? "status" : undefined}>
               {busy ? (changePath ? "Starting: a draft of the question is made, then the Planner reads what should change."
+                : road === "several" ? "Starting: the set gets its page, then the Coordinator reads your description."
                 : "Starting: the draft is made, then the Planner reads your description.")
+                : road === "several" ? "This makes an issue for the set in your bank, and the Coordinator proposes the list. No question is written until you start them. The Coordinator's replies are the first thing charged."
                 : changePath ? "Starting makes a draft of this question; your bank keeps its version until you add the draft. The Planner's replies are the first thing charged."
                   : "Starting makes a draft; it goes into your bank when you add it. The Planner's replies are the first thing charged."}
             </p>
@@ -209,7 +242,8 @@ export function NewQuestionPage() {
           </div>
           {/* Without a key the hand road is the filled one; the AI road's button stays, off, with the reason beside it. */}
           <Button kind={aiReady === false && !changePath ? "secondary" : "primary"} disabled={!!startWhy} reason={startWhy}
-            loading={busy} loadingLabel="Starting…" onClick={startPlanning}>Start planning</Button>
+            loading={busy} loadingLabel="Starting…" onClick={road === "several" ? startSeveral : startPlanning}>
+            {road === "several" ? "Agree the list" : "Start planning"}</Button>
         </div>
       ) : (
         <div className="spread">
@@ -221,11 +255,22 @@ export function NewQuestionPage() {
   );
 }
 
+/* The cards, in the order they are drawn. */
+const ROADS: RoadChoice[] = ["ai", "several", "write"];
+
+/* A set's title, from how it was described: its first sentence, cut at a word ("Five questions on parabolas…"). */
+function setTitle(text: string): string {
+  const first = text.split(/[\n:;.!?]/).map((s) => s.trim()).find(Boolean) ?? "Several questions";
+  if (first.length <= 70) return first;
+  return `${first.slice(0, 70).replace(/\s+\S*$/, "")}…`;
+}
+
 function RoadCard({ id, current, onPick, title, text }: { id: RoadChoice; current: RoadChoice; onPick: (r: RoadChoice) => void; title: string; text: string }) {
   const on = id === current;
+  const step = (by: number) => onPick(ROADS[(ROADS.indexOf(id) + by + ROADS.length) % ROADS.length]);
   return (
     <button type="button" className="choice" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} onClick={() => onPick(id)}
-      onKeyDown={(e) => { if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) { e.preventDefault(); onPick(id === "ai" ? "write" : "ai"); } }}>
+      onKeyDown={(e) => { if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) { e.preventDefault(); step(e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1); } }}>
       <span className="choice__title"><span className="radio-dot" aria-hidden="true" />{title}</span>
       <span className="muted small">{text}</span>
     </button>

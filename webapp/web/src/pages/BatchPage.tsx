@@ -4,12 +4,16 @@
  *
  *   /banks/<bank>/requests/<n>/batch
  *
+ * The page answers "what now?" first (Michele, 2026-12-28; the walk and the blind testers of that day):
+ * one line with what waits for you and its button (NextForYou), then the questions, each with what can be
+ * settled there (an answer its Planner needs, its plan and Build it), then, folded, the shared plan and More.
+ *
  * What it shows, all read from the server's code, never from an agent's memory: each question's
  * stage, how long it has been there, what its Planner is doing right now, and a way into its
  * Planner conversation; what waits for the person. No costs and no spending cap (Michele,
  * 2026-10-23 and 2026-11-01). What it does: start the batch (the person's yes to its sub-issues
- * and drafts), approve plans (ticked ones, or all: plans only, never adding to the bank, which
- * stays in each question's own conversation), resume after a restart, hand a Planner back to the
+ * and drafts, and whether it goes on by itself), build plans (one, or all
+ * ready), answer a Planner, add all that passed, resume after a restart, hand a Planner back to the
  * orchestrator, send the Coordinator's suggested changes to the Planners. The chat
  * beside it is the tab's chat while it is this batch's orchestrator; another conversation (a
  * question's Planner waiting at its review) stays in the shell's dock, where Chat hides it (the
@@ -18,35 +22,32 @@
  * Every state is drawn: no batch yet, not started (the list to agree), running, paused by a
  * restart, the first build held, done, ended with questions not in the bank.
  * Its next steps (next/batch.json; docs/ui_restructure.md 4.2, 8.8): one filled button per
- * state, on the page while it is agreed, runs or is paused (Start with N questions, Approve
- * all plans, Resume); a Next bar once it ends: done, Download all for Moodle
+ * state, on the page while it is agreed, runs or is paused (Start with N questions, Build all plans
+ * or Add all that passed, Resume); a Next bar once it ends: done, Download all for Moodle
  * and Make a quiz from these.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
-import { ApiError, api, batchApi, type BatchQuestionView, type BatchStage, type BatchView, type MaterialItem } from "../api";
-import { useBankQuestions } from "../bankData";
+import { ApiError, api, batchApi, type BatchQuestionView, type BatchView, type MaterialItem } from "../api";
+import { draftHref, useBankQuestions } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
 import { verbLabel } from "../components/nextActions";
-import { BackLink, Badge, Button, Dialog, EmptyState, ErrorCard, Icon, SkeletonRows, useToast, type Tone } from "../components/ui";
+import { BackLink, Badge, Button, Dialog, EmptyState, ErrorCard, Icon, SkeletonRows, useToast } from "../components/ui";
+import { Prose } from "../chat/ChatPanel";
 import { MoodleDownload } from "../moodle/MoodleDownload";
 import { useChat, useScreen } from "../chat/useChat";
 import { AddToBank } from "../work/AddToBank";
 import { useCarryOnWithAI } from "../work/carryOn";
 import { newQuizHref } from "../work/todo";
 import { forgetBankWork, requestHref } from "../work/workData";
-import { HostedChat } from "./ConversationPage";
+import { batchProgress, STAGE_TONE, titleWords } from "../work/batchParts";
+import { HostedChat, PlanCard } from "./ConversationPage";
 import { APP_NAME } from "../shell/appName";
+import { hrefFor } from "../shell/pages";
 
 // How often the page reads the batch again while it runs: often enough that each row's "now" line
 // follows its Planner step by step (Michele, 2026-10-23: "live updates, pretty frequent").
 const POLL_MS = 2000;
-
-const STAGE_TONE: Record<BatchStage, Tone> = {
-  waiting: "", queued: "", problem: "danger", planning: "accent", your_reply: "warning", plan_ready: "warning", approved: "accent",
-  building: "accent", review: "warning", added: "success", kept: "draft", abandoned: "danger", stopped: "danger",
-  crashed: "danger", interrupted: "danger",
-};
 
 /*
  * Why new questions can't go in this category, or "" (the rule each question's path follows on the
@@ -94,7 +95,8 @@ export function BatchPage() {
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
-  const [ticked, setTicked] = useState<number[]>([]);
+  // Before it starts: whether it goes on by itself once started (agents/batch.py's go_on).
+  const [goOn, setGoOn] = useState(true);
   const [category, setCategory] = useState("");
   // The bank's categories, offered in the "Where new questions go" box.
   const { listing } = useBankQuestions(bank);
@@ -126,11 +128,8 @@ export function BatchPage() {
   useEffect(() => { document.title = `Batch · ${batch?.title ?? `Issue #${number}`} · ${APP_NAME}`; }, [batch?.title, number]);
   useScreen({ page: "batch", bank_name: bank, request_number: number, title: batch?.title });
 
-  // A tick kept only while it can still be approved.
-  const ready = useMemo(() => (batch?.questions ?? []).filter((q) => q.can_approve).map((q) => q.position), [batch]);
   // The cross-check's suggestions that can go to their Planners now (issue #45).
   const sendable = (batch?.questions ?? []).filter((q) => q.suggested && !q.suggestion_sent_at && !q.why_not_send).length;
-  const chosen = ticked.filter((p) => ready.includes(p));
   // Each ready plan as this page shows it: an approval holds only for that version, so a plan saved
   // after the page last read the batch is named back, never approved unseen.
   const versions = useMemo(() => Object.fromEntries((batch?.questions ?? []).filter((q) => q.can_approve)
@@ -141,11 +140,11 @@ export function BatchPage() {
     batchApi.approve(bank, number, positions, versions).then((b) => {
       setBatch(b);
       setNone(false);
-      if (b.approved.length) toast(`Approved ${b.approved.length}.`, true);
+      if (b.approved.length) toast(b.approved.length === 1 ? "Its build starts." : `${b.approved.length} plans go to be built.`, true);
       if (b.changed.length) {
         setProblem(`${b.changed.map((p) => `Q${p}`).join(", ")}: the plan changed since this page showed it, so it `
-          + "wasn't approved. Look at it again, then approve it.");
-      } else if (!b.approved.length) setProblem("Nothing was approved: no plan is ready now.");
+          + "isn't being built. Look at it again, then press Build it.");
+      } else if (!b.approved.length) setProblem("Nothing was started: no plan is ready now.");
     }, (e: ApiError) => setProblem(e.detail)).finally(() => setBusy(""));
   };
 
@@ -209,28 +208,48 @@ export function BatchPage() {
           onRelease={() => act("release", () => batchApi.release(bank, number), "The other approved plans build now.")} />
         {batch.scheduler_problem?.text ? (
           <div className="flag-strip" role="alert">
-            <Icon name="alert" /><span><b>The batch's scheduler hit a problem</b>
+            <Icon name="alert" /><span><b>The batch hit a problem</b>
               {batch.scheduler_problem.at ? ` at ${batch.scheduler_problem.at.slice(11, 16)}` : ""}: {batch.scheduler_problem.text.replace(/\.$/, "")}.
               It tries again every few seconds; nothing already made is lost.</span>
           </div>
         ) : null}
-        {batch.cross_check?.text ? (
-          <div className="flag-strip flag-strip--quiet" role="status">
-            <Icon name={batch.cross_check.state === "done" ? "check" : "info"} /><span>{batch.cross_check.text}</span>
-          </div>
-        ) : null}
         {problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{problem}</span></p> : null}
 
-        <BatchPlan bank={bank} batch={batch} busy={busy}
-          onSave={(text, version) => act("plan-save", () => batchApi.savePlan(bank, number, text, version), "The batch plan is saved.")}
-          onApprove={(version) => act("plan-approve", () => batchApi.approvePlan(bank, number, version), "The batch plan is approved.")}
-          onSources={(names) => act("sources", () => batchApi.setSources(bank, number, names), "The batch's documents are set.")} />
+        {batch.state === "running" && !batch.paused ? (
+          <NextForYou batch={batch} busy={busy} onBuildAll={() => approvePlans("all", "all")}
+            onAddPassed={() => act("add-passed", () => batchApi.addPassed(bank, number), "They go into your bank one after the other.")}
+            onLetThemDecide={(positions) => act("decide-all", async () => {
+              // One after the other: each answer is its own message to its own Planner; one that stopped waiting meanwhile is skipped.
+              for (const p of positions) await batchApi.answer(bank, number, p, YOU_DECIDE).catch(() => undefined);
+              return batchApi.get(bank, number);
+            }, "The Planners decide, and say what they assumed.")}
+            onGoOn={() => act("go-on", () => batchApi.setGoOn(bank, number, true), "Each question builds as soon as its plan is ready.")} />
+        ) : null}
 
-        {batch.state === "draft" ? (
+        {batch.state === "draft" && (batch.questions.length || !batch.orchestrator_on) ? (
           <section className="card card--pad-l stack" aria-labelledby="start-h">
             <h2 className="t-h3" id="start-h">Start the batch</h2>
-            <p className="hint prose">Starting it makes a sub-issue for each question that has none, then a draft and a
-              Planner for each, at most {batch.max_runs} at once. Agree the list first, here or with the Coordinator.</p>
+            <fieldset className="choice-list">
+              <legend className="sr-only">How far it goes by itself</legend>
+              <label className="check">
+                <input type="radio" name="go-on" checked={goOn} onChange={() => setGoOn(true)} />
+                <span><b>Make them all, and show me the finished questions</b>
+                  <span className="muted small"> Each one is built as soon as its plan is ready, tried by practice students, and
+                    mended. Nothing goes into your bank until you say so.</span></span>
+              </label>
+              <label className="check">
+                <input type="radio" name="go-on" checked={!goOn} onChange={() => setGoOn(false)} />
+                <span><b>Show me each plan first</b>
+                  <span className="muted small"> Nothing is built until you have read its plan and pressed Build it.</span></span>
+              </label>
+            </fieldset>
+            {/* The one approval: the shared plan, read here, and started with the same press. */}
+            {planWaits ? (
+              <details className="fold fold--boxed" open>
+                <summary>What the questions share</summary>
+                <div className="fold__body"><p className="batch-plan__text">{batch.batch_plan!.text}</p></div>
+              </details>
+            ) : null}
             <div className="field" style={{ maxWidth: 420 }}>
               <label className="label" htmlFor="batch-category">Where new questions go <span className="muted small">(a category of the bank)</span></label>
               <input id="batch-category" className="input" value={category} placeholder={batch.category || "e.g. linear-algebra/eigenvalues"}
@@ -242,76 +261,67 @@ export function BatchPage() {
             </div>
             <div>
               <Button kind="primary" icon="send" loading={busy === "start"} loadingLabel="Starting…"
-                disabled={!batch.questions.length || !!categoryWrong || planWaits}
+                disabled={!batch.questions.length || !!categoryWrong}
                 reason={!batch.questions.length ? "Add sub-issues to the issue first, or ask the Coordinator to propose them."
-                  : categoryWrong ? "Fix where new questions go first"
-                    : planWaits ? "Approve the batch plan first" : undefined}
-                onClick={() => act("start", () => batchApi.start(bank, number, category || batch.category),
-                  "Started: the drafts and Planners start in a moment.")}>
-                Start with {batch.questions.length} question{batch.questions.length === 1 ? "" : "s"}</Button>
+                  : categoryWrong ? "Fix where new questions go first" : undefined}
+                onClick={() => act("start", async () => {
+                  if (planWaits) await batchApi.approvePlan(bank, number, batch.batch_plan!.version);
+                  return batchApi.start(bank, number, category || batch.category, goOn);
+                }, "Started: the first plans are on their way.")}>
+                {planWaits ? "Approve this and start" : "Start"} with {batch.questions.length} question{batch.questions.length === 1 ? "" : "s"}</Button>
             </div>
+            <p className="hint prose">Each question gets an issue of its own and a draft in your bank's repository, at most {batch.max_runs} at once.</p>
           </section>
         ) : null}
 
         <section className="stack-s" aria-labelledby="questions-h">
           <div className="spread">
             <h2 className="t-h3" id="questions-h">Questions</h2>
-            {batch.state === "running" ? (
-              <div className="btn-group">
-                {sendable > 1 ? (
-                  <Button size="sm" kind="secondary" loading={busy === "send-all"} loadingLabel="Sending…"
-                    onClick={() => act("send-all", () => batchApi.sendSuggestions(bank, number),
-                      "Sent: each Planner builds its question again with the changes.")}>
-                    Send all suggestions ({sendable})</Button>
-                ) : null}
-                <Button size="sm" disabled={!chosen.length} loading={busy === "approve"} loadingLabel="Approving…"
-                  onClick={() => approvePlans("approve", chosen)}>
-                  Approve selected{chosen.length ? ` (${chosen.length})` : ""}</Button>
-                <Button size="sm" kind={batch.paused || batch.trial_held ? "secondary" : "primary"} disabled={!ready.length}
-                  loading={busy === "all"} loadingLabel="Approving…" onClick={() => approvePlans("all", "all")}>
-                  Approve all plans{ready.length ? ` (${ready.length})` : ""}</Button>
-              </div>
+            {batch.state === "running" && sendable > 1 ? (
+              <Button size="sm" kind="secondary" loading={busy === "send-all"} loadingLabel="Sending…"
+                onClick={() => act("send-all", () => batchApi.sendSuggestions(bank, number),
+                  "Sent: each Planner builds its question again with the changes.")}>
+                Send all suggestions ({sendable})</Button>
             ) : null}
           </div>
-          {batch.state === "running" ? (
-            <p className="hint">Approving a plan starts its build; the first one builds alone, then the rest. Adding a
-              question to your bank stays in its own conversation, after its review.</p>
-          ) : null}
           {batch.questions.length ? (
-            <div className="table-wrap">
-              <table className="dtable batch-table">
-                <caption className="sr-only">The batch's questions</caption>
-                <thead>
-                  <tr>
-                    <th scope="col"><span className="sr-only">Select</span></th>
-                    <th scope="col">Question</th><th scope="col">Stage</th>
-                    <th scope="col"><span className="sr-only">Open</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {batch.questions.map((q) => (
-                    <QuestionRow key={q.position} bank={bank} number={number} q={q} serverTime={batch.server_time}
-                      ticked={ticked.includes(q.position)} busy={busy}
-                      onTick={(on) => setTicked((t) => (on ? [...t, q.position] : t.filter((p) => p !== q.position)))}
-                      onHandBack={() => act(`back${q.position}`, () => batchApi.handBack(bank, number, q.position),
-                        "Handed back to the Coordinator.")}
-                      onStopWaiting={() => act(`wait${q.position}`, () => batchApi.stopWaiting(bank, number, q.position),
-                        "It starts now, without waiting.")}
-                      onSend={() => act(`send${q.position}`, () => batchApi.sendSuggestions(bank, number, [q.position]),
-                        "Sent: its Planner builds it again with these changes.")}
-                      onAdded={(b) => { setBatch(b); setNone(false); }} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
+            <ol className="bq-list" aria-label="The batch's questions">
+              {batch.questions.map((q) => (
+                <QuestionRow key={q.position} bank={bank} number={number} q={q} serverTime={batch.server_time} busy={busy}
+                  started={batch.state !== "draft"} running={batch.state === "running" && !batch.paused}
+                  onBuild={() => approvePlans(`build${q.position}`, [q.position])}
+                  onAnswer={(text) => act(`answer${q.position}`, () => batchApi.answer(bank, number, q.position, text), `Q${q.position}'s Planner has your answer.`)}
+                  onHandBack={() => act(`back${q.position}`, () => batchApi.handBack(bank, number, q.position),
+                    "Handed back to the Coordinator.")}
+                  onStopWaiting={() => act(`wait${q.position}`, () => batchApi.stopWaiting(bank, number, q.position),
+                    "It starts now, without waiting.")}
+                  onSend={() => act(`send${q.position}`, () => batchApi.sendSuggestions(bank, number, [q.position]),
+                    "Sent: its Planner builds it again with these changes.")}
+                  onAdded={(b) => { setBatch(b); setNone(false); }} onKeptAdded={read} />
+              ))}
+            </ol>
+          ) : talkingHere ? (
             <EmptyState title="No questions yet."
-              text="The questions are the issue's sub-issues. Add them on the issue's page, or ask the Coordinator to propose a list." />
+              text="The Coordinator proposes the list in the chat beside this. Change what you like there; then start them all here." />
+          ) : (
+            <EmptyState title="No questions yet." actions={batch.orchestrator_on ? (
+              <Button kind="primary" icon="chat" loading={busy === "talk"} loadingLabel="Opening…" onClick={talk}>Propose the list</Button>) : undefined}
+              text="The Coordinator reads the issue and proposes them, or you add them as sub-issues on the issue's page." />
           )}
+          {batch.cross_check?.text ? (
+            <p className="row-s muted small" role="status">
+              <Icon name={batch.cross_check.state === "done" ? "check" : "info"} /><span>{batch.cross_check.text}</span></p>
+          ) : null}
         </section>
 
-        <section className="card stack-s" aria-labelledby="orch-h">
-          <h2 className="t-h3" id="orch-h">The Coordinator</h2>
+        <BatchPlan bank={bank} batch={batch} busy={busy}
+          onSave={(text, version) => act("plan-save", () => batchApi.savePlan(bank, number, text, version), "The batch plan is saved.")}
+          onApprove={(version) => act("plan-approve", () => batchApi.approvePlan(bank, number, version), "The batch plan is approved.")}
+          onSources={(names) => act("sources", () => batchApi.setSources(bank, number, names), "The batch's documents are set.")} />
+
+        <details className="fold fold--boxed fold--surface">
+          <summary>The Coordinator <span className="fold__sum">keeps the questions in step</span></summary>
+          <div className="fold__body stack-s">
           {!batch.orchestrator_on ? (
             <p className="muted small">The Coordinator is switched off (its box on the Assistants page): this page runs the batch by hand.</p>
           ) : talkingHere ? (
@@ -328,7 +338,16 @@ export function BatchPage() {
               onSwitch={(on) => act("coordination", () => batchApi.setCoordination(bank, number, on),
                 on ? "The Coordinator checks the plans again." : "The Coordinator's own changes are off.")} />
           ) : null}
-        </section>
+          {batch.state === "running" ? (
+            <label className="check">
+              <input type="checkbox" checked={!!batch.go_on} disabled={busy === "go-on"}
+                onChange={(e) => act("go-on", () => batchApi.setGoOn(bank, number, e.target.checked),
+                  e.target.checked ? "Each question builds as soon as its plan is ready." : "Each plan waits for you now.")} />
+              <span>Build each question as soon as its plan is ready, and mend what the practice students find</span>
+            </label>
+          ) : null}
+          </div>
+        </details>
 
         <Abandon batch={batch} busy={busy === "abandon"}
           onAbandon={(drafts, issues) => act("abandon", () => batchApi.abandon(bank, number, drafts, issues),
@@ -414,7 +433,7 @@ function BatchHead({ batch }: { batch: BatchView }) {
       : batch.state === "running" ? <Badge tone="accent">Running</Badge>
         : batch.state === "done" ? <Badge tone="success">Done</Badge>
           : batch.state === "discarded" ? <Badge tone="draft">Abandoned</Badge> : <Badge tone="draft">Ended</Badge>;
-  const added = batch.questions.filter((q) => q.stage === "added").length;
+  const { words, share } = batchProgress(batch.questions);
   return (
     <div className="stack-s">
       <div className="page-head">
@@ -423,14 +442,73 @@ function BatchHead({ batch }: { batch: BatchView }) {
           <h1 className="t-h1">{batch.title}</h1>
           <p className="row-s">{state}
             <span className="muted small">
-              {batch.questions.length} question{batch.questions.length === 1 ? "" : "s"} · {added} in the bank
-              {batch.state === "running" ? ` · ${batch.running} at work, at most ${batch.max_runs} at once` : ""}
+              {batch.questions.length} question{batch.questions.length === 1 ? "" : "s"}
+              {batch.state === "draft" ? "" : ` · ${words}`}
               {batch.category ? ` · new questions in ${batch.category}` : ""}
             </span>
           </p>
+          {batch.state === "running" ? (
+            <div className="batch-bar" role="img" aria-label={words}>
+              {share.map((part, i) => <span key={i} className={`batch-bar__part batch-bar__part--${part}`} />)}
+            </div>
+          ) : null}
         </div>
       </div>
     </div>
+  );
+}
+
+/*
+ * What waits for the person, in one line, with the one button it needs. Nothing waiting says so, and that
+ * they can leave: a tester stared at "building" for minutes, not knowing whether anything was theirs to do.
+ */
+function NextForYou({ batch, busy, onBuildAll, onAddPassed, onGoOn, onLetThemDecide }: {
+  batch: BatchView; busy: string; onBuildAll: () => void; onAddPassed: () => void; onGoOn: () => void;
+  onLetThemDecide: (positions: number[]) => void;
+}) {
+  const at = (pick: (q: BatchQuestionView) => boolean) => batch.questions.filter(pick);
+  const asking = at((q) => !!q.asks);
+  const plans = at((q) => q.can_approve);
+  const pass = at((q) => !!q.can_add);
+  const decide = at((q) => q.stage === "review" && !q.can_add && !q.doing && !q.adding);
+  const kept = at((q) => q.stage === "kept");
+  const broken = at((q) => q.stage === "crashed" || q.stage === "stopped");
+  const names = (list: BatchQuestionView[]) => list.map((q) => `Q${q.position}`).join(", ");
+  const lines = [
+    asking.length ? `${names(asking)} ask${asking.length === 1 ? "s" : ""} you something: answer below.` : "",
+    plans.length ? `${plans.length === 1 ? "One plan is" : `${plans.length} plans are`} ready to read (${names(plans)}).` : "",
+    decide.length ? `${names(decide)} need${decide.length === 1 ? "s" : ""} your decision: open ${decide.length === 1 ? "it" : "them"} to see why.` : "",
+    pass.length ? `${names(pass)} passed: try ${pass.length === 1 ? "it" : "them"}, then add ${pass.length === 1 ? "it" : "them"}.` : "",
+    kept.length ? `${names(kept)} ${kept.length === 1 ? "is a draft" : "are drafts"}, not in your bank yet: see ${kept.length === 1 ? "it" : "them"}, then add or carry on.` : "",
+    // Said here, or the box says nothing waits while two questions stay stopped (the walk of 2026-12-28).
+    broken.length ? `${names(broken)} stopped: ${broken.length === 1 ? "its draft is" : "their drafts are"} safe, carry on with the AI below.` : "",
+  ].filter(Boolean);
+  const nothing = !lines.length;
+  return (
+    <section className={nothing ? "next-you next-you--quiet" : "next-you"} aria-label="What waits for you">
+      <div className="next-you__say" aria-live="polite">
+        <span className="eyebrow">{nothing ? "Nothing waits for you" : "Your turn"}</span>
+        {nothing ? <p>The questions are being made. You can leave this page; it carries on.</p> : lines.map((l) => <p key={l}>{l}</p>)}
+      </div>
+      <div className="btn-group">
+        {asking.length > 1 ? (
+          <Button kind={plans.length || pass.length ? "secondary" : "primary"} loading={busy === "decide-all"} loadingLabel="Sending…"
+            title="Each Planner settles what is open and says what it assumed" onClick={() => onLetThemDecide(asking.map((q) => q.position))}>
+            Let them all decide</Button>
+        ) : null}
+        {plans.length ? (
+          <>
+            <Button kind="primary" loading={busy === "all"} loadingLabel="Starting…" onClick={onBuildAll}>
+              {plans.length === 1 ? "Build it" : `Build all ${plans.length} plans`}</Button>
+            {batch.go_on ? null : <Button kind="quiet" size="sm" loading={busy === "go-on"} loadingLabel="…" onClick={onGoOn}>Don't ask me again</Button>}
+          </>
+        ) : null}
+        {pass.length ? (
+          <Button kind={plans.length ? "secondary" : "primary"} icon="check" loading={busy === "add-passed"} loadingLabel="Adding…"
+            onClick={onAddPassed}>Add all that passed ({pass.length})</Button>
+        ) : null}
+      </div>
+    </section>
   );
 }
 
@@ -459,8 +537,8 @@ function Needs({ batch, busy, onResume, onRelease }: {
   batch: BatchView; busy: string; onResume: () => void; onRelease: () => void;
 }) {
   if (!batch.needs.length) return null;
-  // The lines with no action of their own (plans ready, reviews waiting, problems), in one quiet strip.
-  const quiet = batch.needs.filter((n) => !n.startsWith("The first")
+  // The lines with no action of their own, once it no longer runs (while it runs, NextForYou says what waits).
+  const quiet = (batch.state === "running" || batch.state === "draft" ? [] : batch.needs).filter((n) => !n.startsWith("The first")
     && !n.startsWith("The app restarted") && !n.startsWith("Question "));
   return (
     <div className="stack-s" aria-label="Waiting for you">
@@ -491,12 +569,12 @@ function Needs({ batch, busy, onResume, onRelease }: {
   );
 }
 
-function QuestionRow({ bank, number, q, serverTime, ticked, busy, onTick, onHandBack, onStopWaiting, onSend, onAdded }: {
-  bank: string; number: number; q: BatchQuestionView; serverTime: string; ticked: boolean; busy: string;
-  onTick: (on: boolean) => void; onHandBack: () => void; onStopWaiting: () => void; onSend: () => void;
-  onAdded: (batch: BatchView) => void;
+function QuestionRow({ bank, number, q, serverTime, busy, started, running, onBuild, onAnswer, onHandBack, onStopWaiting, onSend, onAdded, onKeptAdded }: {
+  bank: string; number: number; q: BatchQuestionView; serverTime: string; busy: string; started: boolean; running: boolean;
+  onBuild: () => void; onAnswer: (text: string) => Promise<boolean>;
+  onHandBack: () => void; onStopWaiting: () => void; onSend: () => void; onAdded: (batch: BatchView) => void;
+  onKeptAdded: () => void;
 }) {
-  const bankPath = `/banks/${encodeURIComponent(bank)}`;
   // A question whose conversation stopped (a colleague saved the draft first, or an error) carries on in one
   // click, in this batch, from the draft as it is now (team run 3: Q6 stayed stopped for two rounds).
   const carryOn = useCarryOnWithAI();
@@ -509,61 +587,108 @@ function QuestionRow({ bank, number, q, serverTime, ticked, busy, onTick, onHand
     setCarryProblem(null);
     carryOn(bank, q.branch, q.path).then((refused) => { setCarrying(false); setCarryProblem(refused); });
   };
+  const page = q.sitting ? hrefFor("conversation", { bank, sitting: q.sitting }) : "";
+  const yours = !!q.asks || q.can_approve || q.stage === "kept" || !!q.can_add || (q.stage === "review" && !q.doing && !q.adding);
   return (
-    <tr className={q.can_approve ? "is-ready" : undefined}>
-      <td>{q.can_approve ? (
-        <input type="checkbox" checked={ticked} aria-label={`Select the plan of question ${q.position}`} onChange={(e) => onTick(e.target.checked)} />
-      ) : null}</td>
-      <td className="wrap">
-        <div><b>Q{q.position}. {q.title}</b></div>
-        <div className="muted small row-s">
-          {q.issue ? <Link to={requestHref(bank, q.issue)}>#{q.issue}</Link> : <span>sub-issue made when the batch starts</span>}
-          <span>· {q.mode === "EDIT" ? `changes ${q.path}` : "a new question"}</span>
-          {q.follows.length ? <span>· follows {q.follows.map((p) => `Q${p}`).join(", ")}</span> : null}
-        </div>
-        {q.problem ? <div className="field-error small"><Icon name="alert" /><span>{q.problem}</span></div> : null}
-        {q.taken_over ? <div className="small muted">You're talking to its Planner: the Coordinator only suggests to it.</div> : null}
-        {q.add_failed ? <div className="field-error small"><Icon name="alert" /><span>Add to bank stopped on an error before the merge. The draft is safe.</span></div> : null}
-        {q.ended_why && !q.add_failed ? <div className="small muted">{q.ended_why}</div> : null}
-        {carryProblem ? <div className="field-error small" role="alert"><Icon name="alert" /><span>{carryProblem}</span></div> : null}
-        {q.suggested ? (
-          // The Coordinator's cross-check (issue #45): what it suggests, sent by you with one click.
-          <div className="batch-suggested small">
-            <div className="eyebrow">The Coordinator suggests</div>
-            <p>{q.suggested}</p>
-            {q.suggestion_sent_at ? <span className="muted">Sent to its Planner at {q.suggestion_sent_at.slice(11, 16)}.</span> : (
-              <Button size="sm" kind="secondary" loading={busy === `send${q.position}`} loadingLabel="Sending…"
-                disabled={!!q.why_not_send} reason={q.why_not_send || undefined} onClick={onSend}>Send to Q{q.position}'s Planner</Button>
-            )}
-          </div>
-        ) : null}
-      </td>
-      <td>
-        <Badge tone={STAGE_TONE[q.stage]}>{q.stage_words}</Badge>
-        {q.since ? <div className="muted small">{forHowLong(q.since, serverTime)}</div> : null}
-        {q.doing ? (
-          <div className="row-s small batch-doing" aria-live="polite"><span className="pulse pulse--live" aria-hidden="true" />
-            <span>{q.doing}{q.doing_since ? <span className="muted"> · {agoWords(q.doing_since, serverTime)}</span> : null}</span></div>
-        ) : null}
-      </td>
-      <td>
-        <div className="btn-group">
-          {q.sitting ? <Button size="sm" to={`${bankPath}/ai/${encodeURIComponent(q.sitting)}`}>
-            {q.stage === "review" ? `Review Q${q.position}` : `Open Q${q.position}'s conversation`}</Button> : null}
-          {q.pr_url ? <a className="small on-github" href={q.pr_url} target="_blank" rel="noreferrer" title="Its draft on GitHub">
+    <li className={yours ? "bq bq--yours" : "bq"}>
+      <div className="bq__main">
+        <h3 className="bq__title">{page ? <Link to={page}>Q{q.position}. {titleWords(q.title)}</Link> : <>Q{q.position}. {titleWords(q.title)}</>}</h3>
+        <p className="muted small row-s">
+          {q.issue ? <Link to={requestHref(bank, q.issue)}>Issue #{q.issue}</Link> : null}
+          {q.pr_url ? <a className="on-github" href={q.pr_url} target="_blank" rel="noreferrer" title="Its draft on GitHub">
             On GitHub ↗<span className="sr-only"> (opens GitHub)</span></a> : null}
-          {q.taken_over ? <Button size="sm" kind="quiet" loading={busy === `back${q.position}`} loadingLabel="…" onClick={onHandBack}
-            title={`You talked to Q${q.position}'s Planner, so the Coordinator only proposes to it now. Hand it back to let the Coordinator steer it again.`}>
-            Hand back</Button> : null}
-          {q.stage === "waiting" ? <Button size="sm" loading={busy === `wait${q.position}`} loadingLabel="Starting…" onClick={onStopWaiting}
+          {q.mode === "EDIT" ? <span>Changes {q.path}</span> : null}
+          {q.follows.length ? <span>Follows {q.follows.map((p) => `Q${p}`).join(", ")}</span> : null}
+        </p>
+        {q.doing ? (
+          <p className="row-s small batch-doing" aria-live="polite"><span className="pulse pulse--live" aria-hidden="true" />
+            <span>{q.doing}{q.doing_since ? <span className="muted"> · {agoWords(q.doing_since, serverTime)}</span> : null}</span></p>
+        ) : null}
+        {q.stage === "review" && q.why_not_add && !q.doing ? <p className="small">{q.why_not_add}</p> : null}
+        {q.adding === "asked" ? <p className="small muted">Goes into your bank after the one before it.</p> : null}
+        {q.add_refused ? <p className="field-error small" role="alert"><Icon name="alert" /><span>It didn't go into your bank: {q.add_refused}</span></p> : null}
+        {q.problem ? <p className="field-error small"><Icon name="alert" /><span>{q.problem}</span></p> : null}
+        {q.add_failed ? <p className="field-error small"><Icon name="alert" /><span>Add to bank stopped on an error before the merge. The draft is safe.</span></p> : null}
+        {q.ended_why && !q.add_failed ? <p className="small muted">{q.ended_why}</p> : null}
+        {carryProblem ? <p className="field-error small" role="alert"><Icon name="alert" /><span>{carryProblem}</span></p> : null}
+        {q.taken_over && started ? (
+          <p className="small muted row-s"><span>You're talking to its Planner, so the Coordinator only suggests.</span>
+            <Button size="sm" kind="quiet" loading={busy === `back${q.position}`} loadingLabel="…" onClick={onHandBack}
+              title={`Let the Coordinator steer Q${q.position} again`}>Hand back</Button></p>
+        ) : null}
+      </div>
+      <div className="bq__side">
+        {started ? (
+          <span className="row-s">{q.since ? <span className="muted small">{forHowLong(q.since, serverTime)}</span> : null}
+            <Badge tone={q.stage === "review" && (q.doing || q.adding) ? "accent" : STAGE_TONE[q.stage]}>{q.stage_words}</Badge></span>
+        ) : null}
+        <div className="btn-group">
+          {q.can_approve ? <Button size="sm" loading={busy === `build${q.position}`} loadingLabel="Starting…"
+            label={`Build Q${q.position}`} onClick={onBuild}>{verbLabel("build_it")}</Button> : null}
+          {running && q.stage === "waiting" ? <Button size="sm" kind="quiet" loading={busy === `wait${q.position}`} loadingLabel="Starting…" onClick={onStopWaiting}
             title={`Start its Planner now, without the plan of ${q.follows.map((p) => `Q${p}`).join(", ")}`}>Start now</Button> : null}
           {canCarryOn && !q.add_failed ? <Button size="sm" kind={theirs ? "primary" : "secondary"} loading={carrying}
             loadingLabel="Starting…" onClick={carry}>{theirs ? "Carry on from their version" : verbLabel("carry_on_with_ai")}</Button> : null}
+          {/* A finished draft whose conversation is over: read it and add it from here. */}
+          {q.stage === "kept" && q.path && q.branch ? (
+            <>
+              <Button size="sm" kind="secondary" to={draftHref(bank, q.path)}>{verbLabel("see_it")}</Button>
+              <AddToBank target={{ kind: "draft", bank, branch: q.branch }} titles={[titleWords(q.title)]} share={{ bank, paths: [q.path] }}
+                kind="secondary" size="sm" onDone={onKeptAdded} />
+            </>
+          ) : null}
           {q.add_failed ? <AddToBank target={{ kind: "batch", bank, n: number, position: q.position }} label="Add to bank again"
             kind="secondary" size="sm" onDone={(result) => { if (result.kind === "batch") onAdded(result.batch); }} /> : null}
+          {page ? <Button size="sm" kind={q.stage === "review" && !q.doing ? "secondary" : "quiet"} to={page}>
+            {q.stage === "review" && !q.doing ? `Review Q${q.position}` : `Open Q${q.position}`}</Button> : null}
         </div>
-      </td>
-    </tr>
+      </div>
+      {q.asks || q.can_approve || q.suggested ? (
+        <div className="bq__wide">
+          {q.asks ? <Asks key={q.asks} q={q} busy={busy === `answer${q.position}`} onAnswer={onAnswer} /> : null}
+          {q.can_approve && q.path && q.branch ? (
+            <PlanCard bank={bank} path={q.path} branch={q.branch} open={false} saves={q.plan_version} />
+          ) : null}
+          {q.suggested ? (
+            // The Coordinator's cross-check (issue #45): what it suggests, sent by you with one click.
+            <div className="batch-suggested small">
+              <div className="eyebrow">The Coordinator suggests</div>
+              <p>{q.suggested}</p>
+              {q.suggestion_sent_at ? <span className="muted">Sent to its Planner at {q.suggestion_sent_at.slice(11, 16)}.</span> : (
+                <Button size="sm" kind="secondary" loading={busy === `send${q.position}`} loadingLabel="Sending…"
+                  disabled={!!q.why_not_send} reason={q.why_not_send || undefined} onClick={onSend}>Send to Q{q.position}'s Planner</Button>
+              )}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+/* What the You decide button answers for the person. */
+const YOU_DECIDE = "You decide what is still open, say what you assumed, and write the plan.";
+
+/*
+ * What a question's Planner asks before it writes its plan, answered here: a tester went into each question's
+ * conversation in turn and came back, four times (2026-12-28). What was typed stays until it is sent.
+ */
+function Asks({ q, busy, onAnswer }: { q: BatchQuestionView; busy: boolean; onAnswer: (text: string) => Promise<boolean> }) {
+  const [text, setText] = useState("");
+  const id = `answer-${q.position}`;
+  return (
+    <div className="bq__asks">
+      <div className="bq__asked"><Prose text={q.asks ?? ""} /></div>
+      <label className="sr-only" htmlFor={id}>Your answer to Q{q.position}'s Planner</label>
+      <textarea id={id} className="textarea" rows={2} value={text} disabled={busy} placeholder="Your answer…"
+        onChange={(e) => setText(e.target.value)} />
+      <div className="btn-group">
+        <Button size="sm" kind="primary" icon="send" disabled={!text.trim()} loading={busy} loadingLabel="Sending…"
+          onClick={() => { onAnswer(text); }}>Send</Button>
+        <Button size="sm" kind="quiet" disabled={busy} onClick={() => { onAnswer(YOU_DECIDE); }}
+          title="Its Planner settles what is open and says what it assumed">You decide</Button>
+      </div>
+    </div>
   );
 }
 
@@ -607,18 +732,18 @@ function BatchPlan({ bank, batch, busy, onSave, onApprove, onSources }: {
     if (materials === null) api.materials(bank).then((r) => setMaterials(r.materials), () => setMaterials([]));
   };
   return (
-    <section className="card stack-s" aria-labelledby="bplan-h">
-      <div className="spread">
-        <h2 className="t-h3" id="bplan-h">Batch plan</h2>
+    <details className="fold fold--boxed fold--surface batch-plan" open={editing || (!!plan.version && !plan.approved && batch.state !== "draft") || undefined}>
+      <summary>
+        <span id="bplan-h">What the questions share</span>
         {plan.version ? (
           <Badge tone={plan.approved ? "success" : "warning"}>
             {plan.approved ? "Approved" : "Waits for your approval"} · version {plan.version}, {plan.by === "person" ? "yours" : "the Coordinator's"}
           </Badge>
-        ) : null}
-      </div>
-      <p className="muted small">What every question shares, then a row for each (Q1, Q2, …) with its aim and, when the batch
-        works from documents, its pages. Every Planner reads it. The Coordinator writes it with you; you can edit it, and you
-        approve it before the batch starts.</p>
+        ) : <span className="fold__sum">nothing written yet</span>}
+      </summary>
+      <div className="fold__body stack-s">
+      <p className="muted small">The batch plan: level, notation and style for all of them, then a row for each question (Q1, Q2, …).
+        Every Planner reads it. The Coordinator writes it with you, or you do.</p>
       {editing ? (
         <div className="stack-s">
           <label className="label" htmlFor="bplan-text">The batch plan</label>
@@ -679,7 +804,8 @@ function BatchPlan({ bank, batch, busy, onSave, onApprove, onSources }: {
           <div><Button size="sm" kind="quiet" onClick={pick}>Choose documents</Button></div>
         )}
       </div>
-    </section>
+      </div>
+    </details>
   );
 }
 

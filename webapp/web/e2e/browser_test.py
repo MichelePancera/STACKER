@@ -1,6 +1,9 @@
 """Browser test of the web app's first screens, at desktop width (1440 x 900).
 
-    python webapp/web/e2e/browser_test.py [--shots DIR] [--axe] [--url http://127.0.0.1:5173]
+    python webapp/web/e2e/browser_test.py [--shots DIR] [--axe] [--url http://127.0.0.1:5173] [--only REGEX]
+
+--only runs the checks whose name matches, and the first open, which the rest need: a minute, to look
+into one failure. A check can lean on one before it, so the whole run is the one that counts.
 
 Without --url it starts its own stand-in server (webapp/server/standin.py: a
 stand-in bank and a fake STACK-API, no Docker, no network, nothing billed) and
@@ -67,6 +70,7 @@ import subprocess
 import sys
 import struct
 import time
+import traceback
 import zlib
 from pathlib import Path
 
@@ -153,12 +157,15 @@ class Run:
 
     def __init__(self, page: Page, shots):
         self.page, self.shots, self.failures, self.errors = page, shots, [], []
+        self.only = None  # --only: the checks to run
         page.on("pageerror", lambda e: self.errors.append(f"page error: {e}"))
         # A resource that failed to load is named by its address, so a check can tell an expected one from the rest.
         page.on("console", lambda m: self.errors.append(f"console: {m.text}" + (f" ({m.location.get('url', '')})" if "Failed to load resource" in m.text else ""))
                 if m.type == "error" and "favicon" not in m.text else None)
 
     def check(self, name: str, fn) -> None:
+        if self.only and not self.only.search(name) and not name.startswith("first open"):
+            return
         self.errors.clear()
         try:
             fn()
@@ -166,7 +173,9 @@ class Run:
             lines = str(e).splitlines()
             # Playwright's first line says what failed; its call log says which locator ("waiting for ...").
             waited = next((line.strip() for line in lines if "waiting for" in line), "")
-            self.failures.append(f"{name}: {lines[0][:300]}" + (f" ({waited[:200]})" if waited else ""))
+            # The line of the check it stopped at: some of Playwright's messages don't say what was waited for.
+            at = [f.lineno for f in traceback.extract_tb(e.__traceback__) if f.filename.endswith("browser_test.py")]
+            self.failures.append(f"{name}: line {at[-1] if at else '?'}: {lines[0][:300]}" + (f" ({waited[:200]})" if waited else ""))
             self.shot(f"FAILED-{re.sub(r'[^a-z0-9]+', '-', name.lower())[:40]}")
         over = self.page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
         if over > 1:
@@ -232,6 +241,7 @@ def main() -> int:
     ap.add_argument("--url")
     ap.add_argument("--shots")
     ap.add_argument("--axe", action="store_true")
+    ap.add_argument("--only", type=re.compile)
     args = ap.parse_args()
     shots = Path(args.shots) if args.shots else None
     if shots:
@@ -250,6 +260,7 @@ def main() -> int:
             page = context.new_page()
             expect.set_options(timeout=15_000)
             run = Run(page, shots)
+            run.only = args.only
             q = lambda title: page.get_by_role("link", name=title, exact=True)  # noqa: E731
             # What one check makes and a later one reads: the AI road's page (ai_url).
             made = {}
@@ -315,13 +326,20 @@ def main() -> int:
             # --- About STACKER: by itself the first time on a bank page (never over Setup), then
             # from ? ---
             def overview():
+                first = page.get_by_role("dialog", name="What do you want to do?")
                 dialog = page.get_by_role("dialog", name="About STACKER")
                 page.goto(base + "/setup/github")
                 expect(page.locator("main")).to_be_visible()
                 page.wait_for_timeout(800)
-                expect(dialog).to_have_count(0)   # never over Setup (issue #7)
+                expect(first).to_have_count(0)   # never over Setup (issue #7)
                 page.evaluate("localStorage.setItem('last-bank', 'Stand-in bank')")   # "/" pinned to the first bank
                 page.goto(base + "/")
+                # The first time it asks what you want to do (2026-12-28); About STACKER is one click away.
+                expect(first.get_by_role("link", name=re.compile("^Make a question"))).to_have_attribute("href", re.compile(r"/new$"))
+                expect(first.get_by_role("link", name=re.compile("^Make several together"))).to_have_attribute(
+                    "href", re.compile(r"/new\?way=several$"))
+                run.shot("first-open")
+                first.get_by_role("button", name="About STACKER").click()
                 expect(dialog).to_contain_text("question bank management and authoring system")
                 expect(dialog).to_contain_text("only as a community question")
                 # One link, to the documentation, at the page on screen.
@@ -334,7 +352,7 @@ def main() -> int:
                 assert page.evaluate("document.activeElement.tagName") == "H1", page.evaluate("document.activeElement.outerHTML.slice(0, 80)")
                 page.reload()
                 expect(page.get_by_role("heading", level=1)).to_have_text("Stand-in bank")
-                expect(dialog).to_have_count(0)   # once only
+                expect(first).to_have_count(0)   # once only
                 page.get_by_role("button", name="About STACKER").click()
                 expect(dialog).to_be_visible()
                 page.keyboard.press("Escape")
@@ -1271,7 +1289,7 @@ def main() -> int:
                 # From another page, Questions says the review waits, first (docs/ui_restructure.md 2.2).
                 page.goto(base + "/banks/Stand-in%20bank/questions")
                 first = page.get_by_role("region", name="Waiting for you").locator(".work-card").first
-                expect(first).to_contain_text("Your question with the AI is ready for your review", timeout=20_000)
+                expect(first).to_contain_text(re.compile("“.+” is ready for your review"), timeout=20_000)
                 expect(first.get_by_role("link", name="Open it")).to_have_attribute(
                     "href", re.compile(re.escape(made["ai_url"][len(base):]) + "$"))
                 page.go_back()
@@ -2236,16 +2254,22 @@ def main() -> int:
                 where.fill("linear algebra")   # spaces are fine (Michele, 2026-12-04)
                 expect(page.locator("#batch-category-error")).to_have_count(0)
                 expect(start).to_be_enabled()
-                # The batch plan (Michele, 2026-11-26): written here, it waits for the person's approval, and Start
-                # with it; approved, Start goes again. An edit asks for the approval again.
+                # The batch plan (Michele, 2026-11-26), folded under the questions: written here, it waits for the
+                # person's approval, which is the same press as Start (Michele, 2026-12-28: two approvals in a row
+                # looked alike). Approving it on its own still works.
+                plan_card = page.locator("details.batch-plan")
+                plan_card.locator("summary").first.click()
                 page.get_by_role("button", name="Write the batch plan").click()
                 page.get_by_label("The batch plan").fill("Level: first year.\n\nQ1 Eigenvalues\nAim: integer eigenvalues.\n\n"
                                                          "Q2 Eigenvectors\nAim: one for each eigenvalue.")
                 page.get_by_role("button", name="Save the batch plan").click()
-                plan_card = page.locator("section", has=page.locator("#bplan-h"))
                 expect(plan_card).to_contain_text("Waits for your approval", timeout=15_000)
                 expect(plan_card).to_contain_text("Q2 Eigenvectors")
-                expect(start).to_be_disabled()
+                both = page.get_by_role("button", name="Approve this and start with 2 questions")
+                expect(both).to_be_enabled()
+                expect(page.locator("section", has=page.locator("#start-h"))).to_contain_text("Q2 Eigenvectors")
+                if not page.get_by_role("button", name="Approve the batch plan").is_visible():
+                    plan_card.locator("summary").first.click()
                 page.get_by_role("button", name="Approve the batch plan").click()
                 expect(plan_card).to_contain_text("Approved", timeout=15_000)
                 expect(start).to_be_enabled()
@@ -2276,16 +2300,13 @@ def main() -> int:
                 assert page.request.post(f"{api}/{parent}/batch").ok
                 try:
                     page.goto(base + f"/banks/Stand-in%20bank/requests/{parent}/batch")
+                    # It goes on by itself unless asked not to (Michele, 2026-12-28): no plan to approve, no Build it.
+                    expect(page.get_by_role("radio", name=re.compile("^Make them all"))).to_be_checked()
                     page.get_by_role("button", name=re.compile(r"^Start with 2 questions")).click()
-                    # Each plan approved as it comes (the stand-in's second Planner can take a while to start).
-                    approve = page.get_by_role("button", name=re.compile(r"^Approve all plans \(\d+\)$"))
-                    reviews = page.locator("main").get_by_text("2 questions ready for your review.")
-                    deadline = time.time() + 90
-                    while not reviews.count() and time.time() < deadline:
-                        if approve.count() and approve.is_enabled():
-                            approve.click()
-                        page.wait_for_timeout(1000)
-                    expect(reviews).to_be_visible()
+                    reviews = page.get_by_role("link", name=re.compile(r"^Review Q[12]$"))
+                    expect(reviews).to_have_count(2, timeout=120_000)
+                    expect(page.get_by_role("region", name="What waits for you")).to_contain_text("Q1, Q2")
+                    run.shot("batch-reviews")
                     # Only reviews left: In progress says so, not "plans to approve".
                     page.goto(base + "/banks/Stand-in%20bank/drafts")
                     expect(page.get_by_role("region", name="Waiting for you").locator(".work-card").filter(
@@ -2315,6 +2336,26 @@ def main() -> int:
                     page.request.post(f"{api}/{parent}/batch/abandon", data={"delete_drafts": True, "close_issues": True})
             run.check("a batch with only reviews left says so; its review's Add to bank asks, and names the issue it closes",
                       batch_review_asks_at_add_to_bank)
+
+            def several_together_opens_a_batch():
+                # New question's Several together (2026-12-28): the set described once becomes an issue run as a
+                # batch, with the Coordinator beside it to agree the list; no question is made yet.
+                page.goto(base + "/banks/Stand-in%20bank/new")
+                page.get_by_role("radio", name=re.compile("^Several together")).click()
+                go = page.get_by_role("button", name="Agree the list")
+                expect(go).to_be_disabled()
+                page.get_by_label("Which questions do you want?").fill("Two questions on circles: the radius, and the centre.")
+                run.shot("new-several")
+                go.click()
+                expect(page).to_have_url(re.compile(r"/requests/\d+/batch$"), timeout=30_000)
+                expect(page.get_by_role("heading", level=1)).to_have_text("Two questions on circles")
+                expect(page.locator("main .chat-host")).to_be_visible(timeout=15_000)
+                run.shot("batch-several")
+                number = re.search(r"/requests/(\d+)/batch", page.url).group(1)
+                end_the_run()
+                page.request.post(f"{base}/api/banks/Stand-in%20bank/requests/{number}/batch/abandon",
+                                  data={"delete_drafts": True, "close_issues": True})
+            run.check("New question: Several together opens a batch with the Coordinator", several_together_opens_a_batch)
 
             # --- The chat with the agents on every page (issue #6, part A), on the stand-in's
             # scripted Concierge (it echoes, and says how many interface notes came in front of the message) ---
@@ -2805,11 +2846,10 @@ def main() -> int:
                 # The draft start_by_hand saved a question into (the AI author's is still an empty stub).
                 page.goto(base + "/banks/Stand-in%20bank/drafts")
                 row = page.locator("tbody tr", has_text="Diagonalise")
-                # Yours, so its card is in Waiting for you: the row says so instead of a second See it (design question 9).
-                expect(row).to_contain_text("Waiting for you, above", timeout=15_000)
-                expect(row.get_by_role("link", name="See it")).to_have_count(0)
-                page.get_by_role("region", name="Waiting for you").locator(".work-card", has_text="Diagonalise").get_by_role(
-                    "link", name="See it").click()
+                # Yours, so it is a row with its own step, once (2026-12-28): no card above says it again.
+                expect(row.get_by_role("link", name="See it")).to_be_visible(timeout=15_000)
+                expect(page.locator(".work-card", has_text="Diagonalise")).to_have_count(0)
+                row.get_by_role("link", name="See it").click()
                 expect(page).to_have_url(re.compile(r"\?v=draft$"))
                 expect(page.locator(".preview-frame__bar .badge")).to_have_text("Draft · not in your bank yet", timeout=15_000)
                 # A hand draft: Add to bank on its page, and its road (Write by hand done, Check now).
@@ -3264,9 +3304,9 @@ def main() -> int:
             def quiz_draft_added_from_in_progress():
                 page.goto(base + "/banks/Stand-in%20bank/drafts")
                 row = page.locator("tbody tr", has_text="Algebra warm-up")
-                # Its name opens the quiz; Open the quiz isn't repeated beside its card's Finish it above (design question 9).
+                # Its name opens the quiz, and so does its row's Open the quiz; no card above repeats it.
                 expect(row.get_by_role("link", name="Algebra warm-up")).to_have_attribute("href", re.compile(r"/quizzes/algebra-warm-up$"), timeout=15_000)
-                expect(row).to_contain_text("Waiting for you, above")
+                expect(row.get_by_role("link", name="Open the quiz")).to_be_visible()
                 expect(row).not_to_contain_text("Quiz:")   # its name, without the draft's "Quiz: " prefix
                 row.get_by_role("button", name="Add to bank").click()
                 bar = page.locator("main#main .next-bar")

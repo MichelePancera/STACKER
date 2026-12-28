@@ -263,7 +263,7 @@ def test_the_review_offers_edit_by_hand_on_the_page_but_not_while_the_planner_wo
     could cross its turn.
     """
     states = _next_files()["conversation"]
-    for waiting in ("planning_your_turn", "review", "review_clear", "review_fix"):
+    for waiting in ("planning_your_turn", "review", "review_clear", "review_objects", "review_fix"):
         assert "edit_by_hand" in states[waiting].get("actions", []), waiting
     for working in ("building", "review_reading", "review_reading_answers", "finishing"):
         assert "edit_by_hand" not in states[working].get("actions", []), working

@@ -43,7 +43,7 @@ The chat is on the right of every page. It stays a narrow rail until you open it
 
 ## About STACKER
 
-**?** at the top right opens **About STACKER**. It says what the app is, that you can use it just by chatting or by hand, that it can host different [pipelines](pipeline.md) and that much of it is customisable, and when a question goes to the open bank as a [community question](../glossary.md#community-question). In the desktop app you first see it on Setup's last step; in a browser, it opens by itself the first time you open a bank. Its one link, **Documentation**, opens this documentation at the page you are on.
+**?** at the top right opens **About STACKER**. It says what the app is, that you can use it just by chatting or by hand, that it can host different [pipelines](pipeline.md) and that much of it is customisable, and when a question goes to the open bank as a [community question](../glossary.md#community-question). In the desktop app you first see it on Setup's last step; in a browser, the first time you open a bank, **What do you want to do?** opens instead, with the ways to start: **Make a question**, **Make several together**, **See the questions in the bank** and **Just ask** (the chat). **About STACKER** is one click from there. Its one link, **Documentation**, opens this documentation at the page you are on.
 
 ## Words in the app
 

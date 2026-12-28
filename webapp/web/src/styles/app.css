@@ -216,11 +216,43 @@
 .similar-fold > .similar { padding: 0 var(--s3) var(--s3); }
 .similar-fold > summary { font-weight: 400; }
 
-/* A request run as a batch (pages/BatchPage.tsx, session 5): the spending against its cap, and the rows whose plan waits for you. */
+/* A request run as a batch (pages/BatchPage.tsx): how far it has come, what waits for you, its questions. */
+.batch-bar { display: flex; gap: 3px; margin-top: var(--s1); max-width: 420px; }
+.batch-bar__part { flex: 1; height: 6px; border-radius: var(--r-pill); }
+.batch-bar__part--bank { background: var(--success); }
+.batch-bar__part--yours { background: var(--warning); }
+.batch-bar__part--making { background: var(--accent); }
+.batch-bar__part--waiting { background: var(--border-strong); }
+.batch-bar__part--stopped { background: var(--danger); }
+.next-you { display: flex; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); flex-wrap: wrap;
+  padding: var(--s3) var(--s4); border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent); border-radius: var(--r-card); background: var(--warning-soft); }
+.next-you--quiet { background: var(--surface); border-color: var(--border); }
+.next-you__say { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 300px; }
+.choice-list { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.bq-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface); overflow: hidden; }
+.bq { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1) var(--s3); padding: var(--s3); border-top: 1px solid var(--border); border-left: 3px solid transparent; }
+.bq:first-child { border-top: 0; }
+.bq--yours { border-left-color: var(--warning); }
+.bq__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s1); }
+.bq__title { font-size: var(--fs-body); line-height: var(--lh-body); }
+.bq__title a { color: var(--ink); text-decoration: none; }
+.bq__title a:hover { color: var(--accent-ink); text-decoration: underline; }
+.bq__side { display: flex; flex-direction: column; align-items: flex-end; gap: var(--s1); max-width: 340px; }
+.bq__wide { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
+.bq__side .btn-group { justify-content: flex-end; }
+.bq__asks { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2); border-radius: var(--r-control); background: var(--sunken); }
+.bq__asked { max-height: 220px; overflow-y: auto; }
+/* The batch's questions in a row, on each one's page (work/BatchSwitcher.tsx). */
+.batch-switch { display: flex; gap: 4px; }
+.batch-switch__item { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--border);
+  border-radius: var(--r-control); background: var(--surface); color: var(--ink); text-decoration: none; font-size: var(--fs-small); }
+.batch-switch__item[aria-current] { flex-grow: 2; border-color: var(--accent); background: var(--accent-soft); }
+a.batch-switch__item:hover { border-color: var(--accent); }
+.batch-switch__item.is-off { color: var(--muted); }
+.batch-switch__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.batch-switch__dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
 /* A question's "now" line under its stage: what its Planner is doing, read every 2 s. */
-.batch-doing { margin-top: 4px; align-items: baseline; max-width: 36ch; }
-.batch-table tr.is-ready td { background: var(--warning-soft); }
-.batch-table td { vertical-align: middle; }
+.batch-doing { align-items: baseline; }
 
 /* Moving and deleting questions by hand (pages/BankPage.tsx, work/bankDialogs.tsx, 2026-10-23): a row's tick,
    the bar over the ticked ones, the dialog's list and its refusals. */

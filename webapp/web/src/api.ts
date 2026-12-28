@@ -344,6 +344,8 @@ export interface Review {
   /* The translations' review, after the question itself was approved. */
   translation: boolean;
   build_passed: boolean;
+  /* What its Planner says of adding it, read from its closing words (agents/planner_verdict.py); "" before it spoke. */
+  planner_says?: "" | "fine" | "objects" | "unsure";
   observations: Observation[];
   /* What the students found (agents/students.py), with the Planner's verdict and the person's. */
   findings: Finding[];
@@ -1001,6 +1003,11 @@ export interface BatchQuestionView {
   why_not_send: string;
   /* Why its conversation stopped on an error, in the person's words ("" unless it did): a colleague saved first, ... */
   ended_why: string;
+  /* What the person can settle from the batch's page (agents/batch.py's _for_the_page): what its Planner asks;
+     whether it can go into the bank as it is, and what is left to decide; its place in Add all that passed. */
+  asks?: string;
+  can_add?: boolean; why_not_add?: string;
+  adding?: "" | "asked" | "sent"; add_refused?: string;
 }
 export interface BatchView {
   id: string; bank_name: string; issue: number; title: string;
@@ -1026,6 +1033,8 @@ export interface BatchView {
   sources?: string[];
   /* The Coordinator's check of the plans while they are made, and the changes it sends by itself: on unless switched off. */
   auto_coordinate?: boolean;
+  /* The person let it go on by itself: each plan builds once ready, and what the students find is fixed. */
+  go_on?: boolean;
   /* What the Coordinator did by itself, newest last. */
   coordination?: { at: string; text: string }[];
   plan_check?: { due: boolean; checks: number; most: number };
@@ -1038,14 +1047,27 @@ export interface BatchBrief {
   id: string; issue: number; title: string; state: BatchView["state"]; paused: BatchView["paused"]; questions: number;
   /* Its questions' drafts (their branches); optional only so an older server is still read. */
   branches?: string[];
+  /* Its questions' conversations, for the switcher on their pages. */
+  sittings?: string[];
 }
+
+/* A draft's conversation on this computer: where it stands, in the batch page's words, and what it does now. */
+export interface AtWorkHere { sitting: string; stage: BatchStage; stage_words: string; doing: string }
 
 export const batchApi = {
   /* The bank's batches: the way back to one from the In progress tab. */
-  list: (bank: string) => call<{ batches: BatchBrief[] }>("GET", `/api/banks/${encodeURIComponent(bank)}/batches`),
+  list: (bank: string) => call<{ batches: BatchBrief[]; here?: Record<string, AtWorkHere> }>("GET", `/api/banks/${encodeURIComponent(bank)}/batches`),
   get: (bank: string, n: number) => call<BatchView>("GET", batchPath(bank, n)),
   make: (bank: string, n: number) => call<BatchView>("POST", batchPath(bank, n)),
-  start: (bank: string, n: number, category: string) => call<BatchView>("POST", `${batchPath(bank, n)}/start`, { category }),
+  start: (bank: string, n: number, category: string, goOn: boolean) =>
+    call<BatchView>("POST", `${batchPath(bank, n)}/start`, { category, go_on: goOn }),
+  /* It goes on by itself, or each plan waits for the person again. */
+  setGoOn: (bank: string, n: number, on: boolean) => call<BatchView>("POST", `${batchPath(bank, n)}/go-on`, { on }),
+  /* The person's answer to what a question's Planner asked before writing its plan. */
+  answer: (bank: string, n: number, position: number, text: string) =>
+    call<BatchView>("POST", `${batchPath(bank, n)}/answer`, { position, text }),
+  /* Every question with nothing left to decide goes into the bank, one after the other. */
+  addPassed: (bank: string, n: number) => call<BatchView>("POST", `${batchPath(bank, n)}/add-passed`),
   /* `versions`: each plan's plan_version as this page shows it; a plan changed since is named back in `changed`. */
   approve: (bank: string, n: number, positions: number[] | "all", versions: Record<number, number>) =>
     call<BatchView & { approved: number[]; not_ready: number[]; changed: number[] }>("POST", `${batchPath(bank, n)}/approve`,

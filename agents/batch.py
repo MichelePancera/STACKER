@@ -31,6 +31,12 @@ THE RULES THE CODE KEEPS (Michele's decisions, 2026-10-22):
 - Every plan waits for the person's approval (decision 9): approve(), from the
   batch's page, one, several or all. Never adding to the bank: that stays the
   person's, in the question's own conversation.
+- Unless the person said the batch may go on by itself (go_on, chosen when it starts or on its page;
+  Michele, 2026-12-28: one approval may start every build). Then each plan builds as soon as it is ready,
+  and a build whose students found real problems is fixed and built again, at most
+  AUTO_FIXES_PER_QUESTION times; what is left then waits for the person. The first build still goes alone.
+- Adding to the bank is always the person's: in the question's own conversation, or for every question
+  that passed at once (add_passed), one after the other. A question with anything left to decide stays.
 - An approval is for the plan the person saw: the page sends each plan's
   version (how many times its conversation saved a plan) and approve()
   refuses one that changed since (fix session of 2026-10-22, A13).
@@ -106,6 +112,7 @@ import uuid
 from dataclasses import asdict, dataclass, field
 from typing import Callable, Optional
 
+from agents import planner_verdict
 from agents.progress_log import emit
 
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -137,7 +144,7 @@ STAGE_WORDS = {
     PLANNING: "Planning",
     YOUR_REPLY: "Waiting for your reply",
     PLAN_READY: "Plan ready for you",
-    APPROVED: "Approved, waiting for the first build",
+    APPROVED: "Builds after the first one",
     BUILDING: "Building",
     REVIEW: "Ready for your review",
     ADDED: "In the bank",
@@ -177,6 +184,7 @@ SOURCES_LINE = ("\n\nThe batch works from these documents: {names}. Read this qu
 # automated unless the user intervenes"), capped as every loop with nobody in it is (2026-11-01).
 AUTO_CHANGES_PER_QUESTION = 2   # the Coordinator's changes sent to one Planner by itself; then they wait for the person
 PLAN_CHECKS_PER_QUESTION = 2    # the batch's automatic checks, at most this many times its questions
+AUTO_FIXES_PER_QUESTION = 2     # a batch that goes on by itself: fixes of what the students found, then the person decides
 COORDINATION_KEPT = 30          # the Coordinator's notes kept on the batch for its page
 
 # What a Planner of the batch reads first (from the orchestrator, marked as such).
@@ -238,6 +246,12 @@ class BatchQuestion:
     ended_why: str = ""
     # How many changes the Coordinator sent this question's Planner by itself, checking the plans (send_changes).
     auto_changes: int = 0
+    # A batch that goes on by itself: how many times what the students found was sent to be fixed (_fix_found).
+    auto_fixes: int = 0
+    # Add all that passed (add_passed): "" | "asked" (its turn comes) | "sent" (its merge is under way), and why
+    # it didn't go in, when it was refused.
+    adding: str = ""
+    add_refused: str = ""
 
 
 @dataclass
@@ -287,6 +301,8 @@ class Batch:
     # The Coordinator's check of the plans while they are made: on unless the person switched it off; which
     # set of plans waits for it, which one it last checked, how many times it ran, and what it did.
     auto_coordinate: bool = True
+    # The person let it go on by itself: each plan builds once ready, what the students find is fixed (module docstring).
+    go_on: bool = False
     plan_check_due: str = ""
     plan_check_done: str = ""
     plan_checks: int = 0
@@ -467,6 +483,14 @@ class PlannerHost:
 
     def approve_plan(self, sitting_id: str, by: str = "person") -> bool:
         """Build it, for a Planner waiting while it plans; False when it isn't waiting right now. `by`: who pressed it."""
+        raise NotImplementedError
+
+    def fix_found(self, sitting_id: str, text: str) -> bool:
+        """What the students found, to its Planner at the review, sent by the batch; False when it isn't waiting there."""
+        raise NotImplementedError
+
+    def add_to_bank(self, sitting_id: str) -> str:
+        """The person's Add to bank for the review open now: "" when it is on its way, else why it can't."""
         raise NotImplementedError
 
     def stop_planner(self, sitting_id: str) -> None:
@@ -1031,10 +1055,10 @@ def _has_cycle(questions: list) -> bool:
     return any(visit(p) for p in range(1, len(questions) + 1))
 
 
-def start(batch_id: str, category: Optional[str] = None) -> Batch:
+def start(batch_id: str, category: Optional[str] = None, go_on: Optional[bool] = None) -> Batch:
     """
     Start the batch: the person said yes (decision: starting the batch is
-    asking for its sub-issues and drafts). Makes the sub-issue of every
+    asking for its sub-issues and drafts; `go_on`: it then goes on by itself, None: as it is set). Makes the sub-issue of every
     question that has none (after taking an open one of the same title),
     under the request. The drafts and the Planners are the scheduler thread's
     (tick(), as the limits allow): the caller wakes it (runner().ensure_running())
@@ -1070,6 +1094,8 @@ def start(batch_id: str, category: Optional[str] = None) -> Batch:
             b.state, b.started_at = RUNNING, _now()
             if category is not None:
                 b.category = category.strip().strip("/")
+            if go_on is not None:
+                b.go_on = bool(go_on)
         batches.update(batch_id, change)
     emit("pipeline", "batch_started", f"Batch #{batch.issue} started: {len(batch.questions)} questions.",
          console=False, batch_id=batch_id)
@@ -1533,6 +1559,149 @@ def press_build_it(batch_id: str, position: int, host: Optional[PlannerHost] = N
             + ("it is building." if after == BUILDING else "it builds once the first build has passed STACK's checks."))
 
 
+def set_go_on(batch_id: str, on: bool) -> Batch:
+    """The person lets the batch go on by itself, or wants each plan first again. A build under way isn't stopped."""
+    return _updated(batch_id, lambda b: setattr(b, "go_on", bool(on)))
+
+
+def answer(batch_id: str, position: int, text: str, host: Optional[PlannerHost] = None) -> Batch:
+    """
+    The person answers, from the batch's page, what a question's Planner asked before writing its plan. An
+    answer is not taking the question over: the Coordinator may go on steering its Planner.
+    """
+    host = host or planner_host()
+    batch = store().load(batch_id)
+    q = batch.question(position)
+    if not text.strip():
+        raise ValueError("Write an answer first.")
+    if host is None or stage_of(batch, position, _view(host, q))[0] != YOUR_REPLY:
+        raise ValueError(f"Q{position}'s Planner isn't waiting for an answer now.")
+    held = taken_over(q, _view(host, q))
+    if not host.tell_as_person(q.sitting, text.strip()):
+        raise ValueError(f"Q{position}'s Planner isn't waiting for an answer now.")
+    if not held:
+        hand_back(batch_id, position, host)
+    return store().load(batch_id)
+
+
+def why_not_add(view: Optional[dict]) -> str:
+    """
+    Why a question isn't one that simply passed, in the person's words; "" when nothing is left to decide: STACK's
+    tests, the students' findings, the marks to confirm, and its Planner's own opinion (agents/planner_verdict.py).
+    """
+    review = ((view or {}).get("conversation") or {}).get("review")
+    if not review:
+        return "It isn't built yet."
+    if not review.get("build_passed"):
+        return "It didn't pass STACK's tests."
+    marks = [o.get("verdict") for o in review.get("observations") or []]
+    found = [f.get("verdict") for f in review.get("findings") or []]
+    if "bug" in marks or "defect" in found:
+        return "It has something to fix."
+    if review.get("planner_says") == planner_verdict.OBJECTS and view.get("state") == "waiting_for_user":
+        return "Its Planner would change something first: read its review."
+    if view.get("state") != "waiting_for_user" or not all(found):
+        return "Its Planner is still reviewing it."
+    left = sum(1 for verdict in marks if not verdict)
+    if left:
+        return f"{left} answer{'s' if left != 1 else ''} to confirm."
+    return "" if review.get("planner_says") == planner_verdict.FINE else "Its Planner left the decision to you: read its review."
+
+
+def add_passed(batch_id: str, host: Optional[PlannerHost] = None) -> Batch:
+    """
+    Add all that passed: every question at its review with nothing left to decide goes into the bank, one after
+    the other (each is a merge into the same bank). The rest stay as they are, for the person.
+    """
+    host = host or planner_host()
+    batch = store().load(batch_id)
+    ready = [p for p, q in enumerate(batch.questions, start=1)
+             if stage_of(batch, p, _view(host, q))[0] == REVIEW and not why_not_add(_view(host, q))]
+    if not ready:
+        raise ValueError("No question is ready to go into the bank now.")
+
+    def change(b: Batch) -> None:
+        for p in ready:
+            if not b.question(p).adding:
+                b.question(p).adding, b.question(p).add_refused = "asked", ""
+    _updated(batch_id, change)
+    _add_next(batch_id, host)
+    return store().load(batch_id)
+
+
+def _add_next(batch_id: str, host: Optional[PlannerHost]) -> None:
+    """
+    The next question of Add all that passed, once the one before is in (or stopped). Outside the batch's lock:
+    its own tests run once more before the merge. A refusal is kept on the question, and the next one goes.
+    """
+    chosen: list = []
+
+    def choose(b: Batch) -> None:
+        for q in b.questions:
+            if q.adding == "sent" and (q.outcome or not _adding_now(_view(host, q))):
+                q.adding = ""
+        if any(q.adding == "sent" for q in b.questions):
+            return
+        for q in b.questions:
+            if q.adding == "asked":
+                q.adding = "" if q.outcome else "sent"
+                if q.adding:
+                    chosen.append((b.questions.index(q) + 1, q.sitting))
+                    return
+    if host is None:
+        return
+    try:
+        if not any(q.adding for q in store().load(batch_id).questions):
+            return
+        store().update(batch_id, choose)
+    except KeyError:
+        return
+    for position, sitting in chosen:
+        refused = why_not_add(host.planner(sitting)) or host.add_to_bank(sitting)
+        if refused:
+            def refuse(b: Batch, p=position, why=refused) -> None:
+                b.question(p).adding, b.question(p).add_refused = "", why
+            store().update(batch_id, refuse)
+
+
+def _adding_now(view: Optional[dict]) -> bool:
+    """Its Add to bank is on its way: working on it, not back at the review waiting for the person."""
+    return bool(view) and view.get("state") == "working"
+
+
+def _fix_message(findings: list) -> str:
+    """What the page's Fix these and build again sends (webapp/web/src/chat/ChatPanel.tsx's changesText)."""
+    return "\n".join(["Please fix what I marked, and build it again:",
+                      *(f"- {f.get('number')} ({f.get('student_title')}): {str(f.get('why_wrong') or '').strip()}"
+                        for f in findings),
+                      "If you proposed a fix above, send it to the AI author."])
+
+
+# What the page's Send it back sends when the Planner itself wants a change (ChatPanel.tsx's SEND_IT_BACK).
+SEND_IT_BACK = "Yes, send it back with the change you propose, keeping the draft, and build it again."
+
+
+def _fix_found(batch: Batch, position: int, view: Optional[dict], host: PlannerHost) -> bool:
+    """
+    A batch that goes on by itself: a build that passed, but whose students found real problems (the Planner's
+    verdict) or whose Planner would change something first, goes back to be fixed, as the person's button would send it, at most AUTO_FIXES_PER_QUESTION times,
+    and never in a question the person is talking about.
+    """
+    q = batch.question(position)
+    review = ((view or {}).get("conversation") or {}).get("review") or {}
+    findings = review.get("findings") or []
+    defects = [f for f in findings if f.get("verdict") == "defect"]
+    objects = review.get("planner_says") == planner_verdict.OBJECTS
+    if (not batch.go_on or q.outcome or q.adding or not (defects or objects) or q.auto_fixes >= AUTO_FIXES_PER_QUESTION
+            or not review.get("build_passed") or not all(f.get("verdict") for f in findings)
+            or view.get("state") != "waiting_for_user" or taken_over(q, view)):
+        return False
+    if not host.fix_found(q.sitting, _fix_message(defects) if defects else SEND_IT_BACK):
+        return False
+    q.auto_fixes += 1
+    return True
+
+
 def release(batch_id: str) -> None:
     """The person lets the approved plans build although the first build didn't pass STACK's checks."""
     store().update(batch_id, lambda b: setattr(b, "trial_released", True))
@@ -1583,17 +1752,35 @@ def resume(batch_id: str) -> Batch:
     starts again on its draft at the next tick (its plan file is still on it;
     an approval is asked again, as the Planner opens again). A question that
     couldn't start is tried again (also from the page's Try again).
+
+    One whose last build had passed is not started again: its draft is made and tested, and a new Planner read
+    it as a stranger and asked the person to confirm what it is (five finished questions at once, 2026-12-28).
+    It is kept as a draft, to add or to carry on with, and says how its review stood.
     """
     def change(b: Batch) -> None:
         b.paused = ""
         for q in b.questions:
             if q.sitting and not q.outcome and _view(planner_host(), q) is None:
+                if q.branch and q.review.get("build_passed"):
+                    q.outcome, q.ended_at, q.adding = KEPT, _now(), ""
+                    q.ended_why = _how_its_review_stood(q.review)
+                    continue
                 q.sitting, q.approved, q.build_sent = "", False, False
             q.problem = ""  # tried again
         _drop_a_trial_that_never_built(b)
         if b.state == ENDED and any(not q.outcome for q in b.questions):
             b.state = RUNNING
     return _updated(batch_id, change)
+
+
+def _how_its_review_stood(review: dict) -> str:
+    """For a question the restart found at its review: what is known of it, for its row."""
+    if any(f.get("verdict") == "defect" for f in review.get("findings") or []) or \
+            any(o.get("verdict") == "bug" for o in review.get("observations") or []):
+        return "It passed STACK's tests; its review had found something to fix when the app closed."
+    if planner_verdict.says(str(review.get("said") or "")) == planner_verdict.OBJECTS:
+        return "It passed STACK's tests; its Planner wanted a change first when the app closed."
+    return "It passed STACK's tests, and waited for your review when the app closed."
 
 
 def _drop_a_trial_that_never_built(batch: Batch) -> None:
@@ -1619,6 +1806,22 @@ def _view(host: Optional[PlannerHost], q: BatchQuestion) -> Optional[dict]:
 
 
 # --- The scheduler ----------------------------------------------------------------------------------
+
+
+def title_of_draft(branch: str) -> str:
+    """
+    What the batch calls the question on `branch` ("Vertex of y = x^2 + bx + c"), for the question's own name:
+    named from its file it read "Vertex y x 2 bx c" in the bank and in Moodle (the walk of 2026-12-28).
+    "" for a question on its own: its title there is the start of the person's request, not a name.
+    """
+    if not branch:
+        return ""
+    for batch in store().all():
+        if not batch.single:
+            for q in batch.questions:
+                if q.branch == branch and not q.discarded:
+                    return " ".join(q.title.split())
+    return ""
 
 
 def _first_message(batch: Batch, q: BatchQuestion, body: str) -> str:
@@ -1739,6 +1942,7 @@ def tick(batch_id: str, host: Optional[PlannerHost] = None) -> None:
     host = host or planner_host()
     _step(batch_id, host)
     _keep_marks(batch_id)
+    _add_next(batch_id, host)
     _deliver_cross_check(batch_id, host)
     _coordinate(batch_id, host)
     try:
@@ -1824,8 +2028,7 @@ def _step(batch_id: str, host: Optional[PlannerHost]) -> None:
                 made = (view.get("conversation") or {}).get("question") or {}
                 q.branch = made.get("branch_name") or ""
                 q.path = made.get("relative_path") or q.path
-            if not q.locked_plan:
-                q.locked_plan = locked_plan_in(view.get("records") or [])
+            q.locked_plan = locked_plan_in(view.get("records") or []) or q.locked_plan
             note_review(batch, position, view)
             if view.get("state") in _ENDED_HOST_STATES:
                 q.outcome, q.ended_at = _outcome(view), _now()
@@ -1844,6 +2047,14 @@ def _step(batch_id: str, host: Optional[PlannerHost]) -> None:
             if q.build_sent and not q.outcome and stage_of(batch, position, views.get(q.sitting))[0] == PLAN_READY:
                 q.build_sent = q.approved = False  # Build it didn't lock the plan: asked again
                 _drop_a_trial_that_never_built(batch)  # if it was the first build, it never ran (A1)
+            if batch.go_on and not q.outcome and q.sitting:
+                if _fix_found(batch, position, views.get(q.sitting), host):
+                    batches.save(batch)  # sent: kept at once
+                if not q.build_sent and stage_of(batch, position, views.get(q.sitting))[0] == PLAN_READY:
+                    q.approved, q.approved_by = True, "batch"
+                    q.approved_drafts = plan_version(views.get(q.sitting))
+                    # Settled: nobody is asked about it any more, so what follows it starts now, not after its build.
+                    q.locked_plan = q.locked_plan or _plans((views.get(q.sitting) or {}).get("records") or [])[-1][0]
             if not q.approved or q.build_sent or q.outcome:
                 continue
             if batch.trial and batch.trial != position and not batch.trial_released:
@@ -2201,11 +2412,14 @@ def view(batch_id: str, host: Optional[PlannerHost] = None) -> dict:
         if q.sitting and not q.outcome:
             views[q.sitting] = v
         stage, at = stage_of(batch, position, v)
+        if stage == PLAN_READY and batch.go_on and not batch.paused and batch.state == RUNNING:
+            stage = APPROVED  # nobody is asked: the scheduler's next step takes it (_step)
         questions.append({
             "position": position, "issue": q.issue, "title": q.title, "mode": q.mode, "path": q.path,
             "branch": q.branch, "pr_url": q.pr_url, "sitting": q.sitting if v is not None else "",
             "stage": stage, "stage_words": STAGE_WORDS[stage], "since": at,
             **_doing(v),
+            **_for_the_page(batch, position, v, stage),
             "follows": list(q.follows), "approved": q.approved, "can_approve": stage == PLAN_READY,
             # The plan the page shows: sent back with an approval, which holds only for that one (A13).
             "plan_version": plan_version(v),
@@ -2214,7 +2428,7 @@ def view(batch_id: str, host: Optional[PlannerHost] = None) -> dict:
             "taken_over": taken_over(q, v) and stage not in OUTCOMES, "problem": q.problem,
             "add_failed": q.add_failed and stage == CRASHED,
             # Why it stopped on an error, for its row's Carry on (a colleague's save first: their version).
-            "ended_why": q.ended_why if stage == CRASHED else "",
+            "ended_why": q.ended_why if stage in (CRASHED, KEPT) else "",
             # The cross-check's suggested changes and whether they can go to its Planner now (issue #45).
             # Not once the question is in the bank: the person added it after reading the review, so a
             # "Do not approve yet" from before showed under "In the bank" with a dead Send (tester D, 2026-12-04).
@@ -2248,7 +2462,7 @@ def view(batch_id: str, host: Optional[PlannerHost] = None) -> dict:
     ready = sum(1 for q in questions if q["can_approve"])
     if ready:
         needs.append(f"{ready} plan{'s' if ready != 1 else ''} ready for your approval.")
-    reviews = sum(1 for q in questions if q["stage"] == REVIEW)
+    reviews = sum(1 for q in questions if q["stage"] == REVIEW and not q["doing"])
     if reviews:
         needs.append(f"{reviews} question{'s' if reviews != 1 else ''} ready for your review.")
     if batch.state == DISCARDED:
@@ -2278,12 +2492,59 @@ def view(batch_id: str, host: Optional[PlannerHost] = None) -> dict:
                        "approved": plan_approved_now(batch), "approved_version": batch.plan_approved},
         "sources": list(batch.sources),
         "auto_coordinate": batch.auto_coordinate,
+        "go_on": batch.go_on,
         "coordination": list(batch.coordination[-10:]),
         "plan_check": {"due": bool(batch.plan_check_due), "checks": batch.plan_checks,
                        "most": PLAN_CHECKS_PER_QUESTION * len(batch.questions)},
         # The scheduler's last step that failed (A7): it tries again every few seconds.
         "scheduler_problem": {"text": batch.scheduler_problem, "at": batch.scheduler_problem_at},
     }
+
+
+def _for_the_page(batch: Batch, position: int, view: Optional[dict], stage: str) -> dict:
+    """
+    What the person can settle from the batch's page without opening the question: what its Planner asks
+    (`asks`), whether it can go into the bank and what is left to decide (`can_add`, `why_not_add`).
+    """
+    q = batch.question(position)
+    asks = ""
+    if stage == YOUR_REPLY:
+        asks = next((str(r.get("message") or "") for r in reversed(view.get("records") or [])
+                     if r.get("event") == "message" and r.get("agent") == "planner"), "")
+    why = why_not_add(view) if stage == REVIEW else ""
+    words = {}
+    if stage == REVIEW and view.get("state") == "working":
+        words = {"stage_words": "Going into the bank" if q.adding == "sent" else "The Planner is reviewing it"}
+    elif stage == REVIEW and ("to fix" in why or "would change" in why):
+        words = {"stage_words": "Something to fix"}
+    return {**words, "asks": asks[:_SAID_LIMIT], "can_add": stage == REVIEW and not why and not q.adding,
+            "why_not_add": why, "adding": q.adding, "add_refused": q.add_refused if stage == REVIEW else "",
+            "auto_fixes": q.auto_fixes}
+
+
+def at_work_here(bank_name: str, host: Optional[PlannerHost] = None) -> dict:
+    """
+    {draft branch: its conversation on this computer}: which sitting, its stage in the batch page's words and
+    what it is doing now, for each question whose conversation goes on, in a batch or on its own. In progress
+    said "Your assistant is writing it" of every draft, also one waiting at its review (2026-12-28).
+    """
+    host = host or planner_host()
+    found = {}
+    for batch in store().all():
+        if batch.bank_name != bank_name or batch.state == DISCARDED:
+            continue
+        for position, q in enumerate(batch.questions, start=1):
+            v = _view(host, q) if q.branch and not q.outcome else None
+            if v is None:
+                continue
+            stage, _since = stage_of(batch, position, v)
+            if stage in OUTCOMES:
+                continue
+            if stage == PLAN_READY and batch.go_on and not batch.paused and batch.state == RUNNING:
+                stage = APPROVED  # as view() says it
+            found[q.branch] = {"sitting": q.sitting, "stage": stage, "stage_words": STAGE_WORDS[stage],
+                               "doing": _doing(v)["doing"]}
+    return found
 
 
 def _doing(view: Optional[dict]) -> dict:

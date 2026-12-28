@@ -661,6 +661,23 @@ def _is_transient_git_error(stderr: str) -> bool:
     return any(marker in lowered for marker in _TRANSIENT_GIT_ERROR_MARKERS)
 
 
+# Windows couldn't start the program at all (STATUS_DLL_INIT_FAILED, no room left on a busy desktop): it did nothing.
+_NEVER_STARTED = 0xC0000142
+# Reads that always say why they fail; one that fails without a word was cut short, and can be asked again.
+_PLAIN_READS = {"cat-file", "ls-tree"}
+
+
+def _was_cut_short(args: list, returncode: int, stderr: str) -> bool:
+    """
+    Whether a command failed without doing its job for a reason of the computer's, not git's, so trying again is
+    right. On a loaded computer `git cat-file` failed with no message at all, and two questions of a batch that had
+    just passed stopped on an error (the walk of 2026-12-28). Never a write that may have done part of its work.
+    """
+    if returncode in (_NEVER_STARTED, _NEVER_STARTED - (1 << 32)):
+        return True
+    return not stderr and any(arg in _PLAIN_READS for arg in args)
+
+
 def _run(args: list, cwd: str) -> str:
     """
     Run a git/gh command, raising a clear RuntimeError (with the command's
@@ -719,8 +736,9 @@ def _run(args: list, cwd: str) -> str:
         if result.returncode == 0:
             return result.stdout.strip()
         stderr = result.stderr.strip()
-        if attempt == _GIT_RETRY_MAX_ATTEMPTS or not _is_transient_git_error(stderr):
-            raise RuntimeError(f"Command failed: {' '.join(args)}\n{stderr}")
+        if attempt == _GIT_RETRY_MAX_ATTEMPTS or not (_is_transient_git_error(stderr)
+                                                      or _was_cut_short(args, result.returncode, stderr)):
+            raise RuntimeError(f"Command failed: {' '.join(args)}\n{stderr or f'(no message, exit code {result.returncode})'}")
         delay = min(_GIT_RETRY_MAX_DELAY_SECONDS, _GIT_RETRY_BASE_DELAY_SECONDS * (2 ** (attempt - 1)))
         time.sleep(delay)
 

@@ -42,7 +42,15 @@
     "custom": "It can host different pipelines, and much of it is customisable, even in this early version.",
     "sharing_title": "Community questions",
     "sharing": "A question goes to the open bank, STACKER's community bank, only as a community question. You choose that at Add to bank, where Private is picked, or later on the question's page. In a bank set to “Always community”, Add to bank shares without asking. A community question's new versions go there too, unless you make it private. Making a question private again doesn't remove a copy already in the open bank.",
-    "docs": "Documentation"
+    "docs": "Documentation",
+    "first": {
+      "title": "What do you want to do?",
+      "one": "Make a question", "one_says": "Describe it and the AI writes and tests it, or write it yourself.",
+      "several": "Make several together", "several_says": "A set on one topic, or a sheet of exercises.",
+      "browse": "See the questions in the bank", "browse_says": "Read, try, change or download them for Moodle.",
+      "ask": "Just ask", "ask_says": "Say it in the chat, in your own words.",
+      "look": "Look around first"
+    }
   },
 
   "areas": [

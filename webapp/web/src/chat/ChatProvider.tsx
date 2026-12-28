@@ -114,6 +114,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [adopted, setAdopted] = useState<string | null>(null);
   const [panelOpen, setOpen] = useState(rememberedOpen);
   const [openInFull, setOpenInFull] = useState(rememberedOpenInFull);
+  // The conversation page (its address) where the person opened the tab's chat in full beside that page's own.
+  const [openBeside, setOpenBeside] = useState("");
   const [openOnEditor, setOpenOnEditor] = useState(rememberedOpenOnEditor);
   const [saidFrom, setSaidFrom] = useState(rememberedSaidFrom);
   const [hosts, setHosts] = useState(0);
@@ -365,12 +367,19 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   // The rail: on every page but those where the conversation is the work, unless the person opened the
   // chat in full (on the editor, there; elsewhere, in this sitting of the app).
   const pageId = pageAt(pathname, search)?.page.id ?? "";
-  const railHere = !FULL_PAGES.has(pageId);
-  const railed = railHere && !(EDITOR_PAGES.has(pageId) ? openOnEditor : openInFull);
+  // A question's page that shows a conversation of its own (a batch's question): the tab's chat is a second
+  // one, so it starts as the rail there too, each time (Michele, 2026-12-28: two chats side by side, each with
+  // a Send). A page that shows the tab's own chat takes it into its column.
+  const hostedByPage = hosts > 0;
+  const besideAnother = pageId === "conversation" && !hostedByPage;
+  const railHere = !FULL_PAGES.has(pageId) || besideAnother;
+  const railed = railHere && !(besideAnother ? openBeside === pathname : EDITOR_PAGES.has(pageId) ? openOnEditor : openInFull);
   // For the page on screen when it is called (whereRef: compose runs after a move too).
   const setRailed = useCallback((next: boolean) => {
     const { pathname: now, search: query } = whereRef.current;
-    if (EDITOR_PAGES.has(pageAt(now, query)?.page.id ?? "")) {
+    const at = pageAt(now, query)?.page.id ?? "";
+    if (at === "conversation") setOpenBeside(next ? "" : now);
+    else if (EDITOR_PAGES.has(at)) {
       setOpenOnEditor(!next);
       try { localStorage.setItem(EDITOR_OPEN_KEY, next ? "0" : "1"); } catch { /* fine: not remembered */ }
     } else {
@@ -383,7 +392,6 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     return () => setHosts((n) => n - 1);
   }, []);
   // A page hosting the chat shows it already; otherwise the panel opens (in full, on the editor). The dock does the rest.
-  const hostedByPage = hosts > 0;
   const waitsForYou = sittingState?.state === "waiting_for_user";
   const compose = useCallback((to: ComposeTo = "this page") => {
     // A page's own "talk about this" never lands in a conversation about something else (walk
@@ -398,7 +406,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       if (!live) startNew();
     }
     if (!hostedByPage) setPanelOpen(true);
-    if (!FULL_PAGES.has(pageAt(now, query)?.page.id ?? "")) setRailed(false);
+    if (!hostedByPage && !["plan", "batch"].includes(pageAt(now, query)?.page.id ?? "")) setRailed(false);
     setComposeAsked((n) => n + 1);
     return null;
   }, [hostedByPage, setPanelOpen, setRailed, conversation, subject, live, waitsForYou, startNew]);

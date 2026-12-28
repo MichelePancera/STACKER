@@ -19,7 +19,11 @@ going per request), all through guard():
   GET   ""            the batch as its page shows it (agents/batch.py's view); 404 when there is none
   POST  ""            make it from the request and its sub-requests (writes nothing on GitHub)
   POST  /start        start it: the sub-issues still missing; the drafts and Planners follow on the
-                      scheduler's thread, so the request returns at once (A5)
+                      scheduler's thread, so the request returns at once (A5). {go_on}: whether each
+                      question builds as soon as its plan is ready (agents/batch.py's go_on)
+  POST  /go-on        {on}: the same choice, while it runs
+  POST  /answer       {position, text}: the person answers a question's Planner from the batch's page
+  POST  /add-passed   every question that passed goes into the bank, one merge at a time
   POST  /approve      {positions} or {all: true}, with {versions}: the person approves plans
                       (decision 9), each only if it is still the version the page showed (A13)
   POST  /release      the approved plans build although the first build didn't pass
@@ -31,7 +35,8 @@ going per request), all through guard():
   POST  /abandon      {delete_drafts, close_issues}: the person abandons the batch: every Planner
                       stops; the drafts and issues go as asked, on the scheduler's thread
   POST  /talk         {conversation_id}: a sitting with the orchestrator, in the chat
-  GET   /api/banks/{bank}/batches   the bank's batches, for the requests' list
+  GET   /api/banks/{bank}/batches   the bank's batches, for the requests' list, and `here`: where each draft
+                                    with a conversation on this computer stands, for In progress
 
 WHETHER THE ORCHESTRATOR IS ON (orchestrator_switched_on): in the desktop app the
 person's Assistants choices are saved in assistants.json and applied to each new
@@ -50,7 +55,7 @@ from agents import orchestrator
 from agents.run_context import use_run
 from webapp.server import foundations
 from webapp.server.conversations import add_sitting, joining_conversation
-from webapp.server.run_host import (CHAT_PROMPT, HANDED_BY_THE_GUIDE, PLANNING, REPLY, STOP, WAITING_FOR_USER,
+from webapp.server.run_host import (CHAT_PROMPT, DECIDE, HANDED_BY_THE_GUIDE, PLANNING, REPLY, STOP, WAITING_FOR_USER,
                                     CommandRefused, conversation_state)
 
 
@@ -113,6 +118,35 @@ class RunHostPlanners(batches.PlannerHost):
                 return False
             return run.build_it(by)
 
+    def fix_found(self, sitting_id: str, text: str) -> bool:
+        host = self.state.host
+        try:
+            sitting = host.sitting(sitting_id)
+        except KeyError:
+            return False
+        with sitting.lock:
+            run = sitting.run
+            if host.state(sitting_id)["state"] != WAITING_FOR_USER or run.prompt_kind != CHAT_PROMPT:
+                return False
+            if conversation_state(run.records())["phase"] != "review":
+                return False
+            return run.tell_from_the_code(text, "batch_went_on",
+                                          "What the students found goes back to be fixed, as you asked for this batch.")
+
+    def add_to_bank(self, sitting_id: str) -> str:
+        """The review's own Add to bank, with every check it makes (run_host's _decide)."""
+        host = self.state.host
+        try:
+            review = conversation_state(host.sitting(sitting_id).run.records())["review"]
+            if review is None:
+                return "Its review isn't open now."
+            host.command(sitting_id, DECIDE, {"review": review["id"], "decision": "add"}, f"add-{uuid.uuid4().hex}")
+        except KeyError:
+            return "Its conversation isn't running any more."
+        except CommandRefused as refused:
+            return str(refused)
+        return ""
+
     def stop_planner(self, sitting_id: str) -> None:
         """The person's Stop, sent for them when they abandon the batch."""
         try:
@@ -162,6 +196,12 @@ class PositionsBody(BaseModel):
 
 class StartBody(BaseModel):
     category: Optional[str] = None
+    go_on: Optional[bool] = None  # it goes on by itself (agents/batch.py); not given: each plan waits, as set
+
+
+class AnswerBody(BaseModel):
+    position: int
+    text: str
 
 
 class ApproveBody(BaseModel):
@@ -244,8 +284,12 @@ def batch_routes(guard: Callable) -> APIRouter:
         # `branches`: its questions' drafts, so To do can say a draft is the batch's (and leave its
         # Planner to the batch) instead of offering to start a second one on it (the walk round of 2026-10-30).
         return {"batches": [{"id": b.id, "issue": b.issue, "title": b.title, "state": b.state, "paused": b.paused,
-                             "questions": len(b.questions), "branches": [q.branch for q in b.questions if q.branch]}
-                            for b in listed]}
+                             "questions": len(b.questions), "branches": [q.branch for q in b.questions if q.branch],
+                             # Its questions' conversations: a question's page knows its batch before its draft is made.
+                             "sittings": [q.sitting for q in b.questions if q.sitting]}
+                            for b in listed],
+                # The drafts with a conversation going on here, in a batch or on its own, for In progress.
+                "here": batches.at_work_here(bank_name)}
 
     @router.get(base)
     def batch_view(bank_name: str, number: int, request: Request, allowed=Depends(read)):
@@ -270,7 +314,7 @@ def batch_routes(guard: Callable) -> APIRouter:
         """
         batch = found(bank_name, number)
         try:
-            batches.start(batch.id, category=body.category)
+            batches.start(batch.id, category=body.category, go_on=body.go_on)
         except (ValueError, RuntimeError) as problem:
             raise words(problem) from problem
         batches.runner().ensure_running()
@@ -289,6 +333,33 @@ def batch_routes(guard: Callable) -> APIRouter:
         done = batches.approve(batch.id, None if body.all else body.positions, versions=body.versions)
         return {**acted(request, batch.id), "approved": done["approved"], "not_ready": done["not_ready"],
                 "changed": done["changed"]}
+
+    @router.post(base + "/go-on")
+    def go_on(bank_name: str, number: int, body: SwitchBody, request: Request, allowed=Depends(write)):
+        """Each plan builds as soon as it is ready, or waits for the person again."""
+        batch = found(bank_name, number)
+        batches.set_go_on(batch.id, body.on)
+        return acted(request, batch.id)
+
+    @router.post(base + "/answer")
+    def answer(bank_name: str, number: int, body: AnswerBody, request: Request, allowed=Depends(write)):
+        """The person's answer to what a question's Planner asked, from the batch's page."""
+        batch = found(bank_name, number)
+        try:
+            batches.answer(batch.id, body.position, body.text)
+        except ValueError as problem:
+            raise words(problem) from problem
+        return acted(request, batch.id)
+
+    @router.post(base + "/add-passed")
+    def add_passed(bank_name: str, number: int, request: Request, allowed=Depends(write)):
+        """Add all that passed: every question with nothing left to decide, one after the other."""
+        batch = found(bank_name, number)
+        try:
+            batches.add_passed(batch.id)
+        except (ValueError, RuntimeError) as problem:
+            raise words(problem) from problem
+        return acted(request, batch.id)
 
     @router.post(base + "/release")
     def release(bank_name: str, number: int, request: Request, allowed=Depends(write)):

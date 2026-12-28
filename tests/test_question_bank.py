@@ -2000,3 +2000,29 @@ def test_every_bank_git_call_may_use_long_paths(monkeypatch):
     _run(["git", "mv", "a.xml", "b.xml"], cwd="/fake/repo")
     assert calls[0][:5] == ["git", "-c", "core.quotepath=off", "-c", "core.longpaths=true"]
     assert calls[0][5:] == ["mv", "a.xml", "b.xml"]
+
+
+@pytest.mark.parametrize("args, returncode, stderr, tried", [
+    (["git", "cat-file", "blob", "abc"], 1, "", 2),                      # a read cut short, without a word
+    (["git", "commit", "-m", "x"], 0xC0000142, "", 2),                   # never started: it did nothing
+    (["git", "commit", "-m", "x"], 1, "", 1),                            # a write may have done part of its work
+    (["git", "cat-file", "blob", "abc"], 128, "fatal: Not a valid object name abc", 1),
+])
+def test_a_git_command_cut_short_by_a_busy_computer_is_tried_again(monkeypatch, args, returncode, stderr, tried):
+    """Two finished questions stopped on an error: git had failed to read a file, saying nothing (2026-12-28)."""
+    from types import SimpleNamespace
+
+    from agents import question_bank
+    calls = []
+
+    def run(command, **_):
+        calls.append(command)
+        return SimpleNamespace(returncode=returncode if len(calls) == 1 else 0, stdout="<quiz/>", stderr=stderr)
+    monkeypatch.setattr(question_bank.subprocess, "run", run)
+    monkeypatch.setattr(question_bank.time, "sleep", lambda _s: None)
+    if tried == 2:
+        assert question_bank._run(args, cwd=".") == "<quiz/>"
+    else:
+        with pytest.raises(RuntimeError, match="Not a valid" if stderr else "exit code 1"):
+            question_bank._run(args, cwd=".")
+    assert len(calls) == tried

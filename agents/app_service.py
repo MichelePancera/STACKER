@@ -384,6 +384,9 @@ class AgentRun:
         transcript says what was pressed, and by whom when it was the
         orchestrator (2026-10-23: it can press it). False when no prompt is open.
         """
+        if by == "batch":  # a batch the person let go on by itself (agents/batch.py's go_on)
+            return self._hand_over("start", ("pipeline", "batch_went_on",
+                                             "The plan is ready: it builds now, as you asked for this batch."))
         if by == "orchestrator":
             return self._hand_over("start", ("orchestrator", "message", "Build it (pressed by the orchestrator)."))
         return self._hand_over("start", ("user", "message", "Build it."))

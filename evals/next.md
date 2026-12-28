@@ -2,13 +2,24 @@
 
 The round's first page to read. Worst for a newcomer first. Delete a line when it is measured as fixed.
 
+## Waits for Michele's yes: the assistants' instructions (drafts in `rounds/2026-12-28.md`)
+
+- In a batch, a Planner asks "is this the right topic?" of a question the batch already describes.
+- A Planner that finds a fault asks whether to fix it, instead of fixing it.
+- Nobody can change or remove "Correct answer, well done.": the AI author has no field for it, and the Planner promises it.
+- A point typed as (x, y) is refused: the author makes the answer a list, [x, y].
+- A question made on its own is named from the first words of its description.
+
+## Seen in the first round, not fixed
+
+- No way back to an earlier version of a draft ("put it back as it was").
+- When a Planner decides to give a question up, the page asks only whether to delete the draft: there is no "no, go on".
+- No idea of how long a build takes.
+- Words not understood: Planner, Coordinator, sub-issue, PRT, node, "Form only", "Silent marks".
+- After a restart, a finished question is a draft to add, but its review can't be opened again.
+
 ## Reported by people
 
-- **A question's conversation inside a batch is messy**: how it looks, and how you talk with the assistants
-  there (Michele, 2026-12-28). T08: an exacting author who comes back five times, goes into every
-  conversation, edits by hand, and changes their mind.
-- **Too many clicks**, above all in batches (Michele, 2026-12-28). T07. Agreed: one approval of the batch plan
-  starts every build, and the end offers "Add all that passed".
 - **A question's options (matrix brackets...) can't be changed through the AI** (an IDEMS colleague, #85).
 
 ## Ben Davies's pipeline against his own instructions (read 2026-12-28, not fixed)

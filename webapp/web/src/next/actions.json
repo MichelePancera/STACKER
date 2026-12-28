@@ -32,6 +32,7 @@
     "keep_as_draft": { "label": "Keep as a draft" },
     "ask_for_changes": { "label": "Ask for changes" },
     "fix_and_build": { "label": "Fix these and build again" },
+    "make_its_change": { "label": "Make the Planner's change" },
     "send_to_planner": { "label": "Send to the Planner", "icon": "chat" },
     "carry_on_with_ai": { "label": "Carry on with the AI", "icon": "chat" },
     "plan_with_ai": { "label": "Plan it with the AI", "icon": "chat" },

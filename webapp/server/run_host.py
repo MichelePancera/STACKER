@@ -50,7 +50,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
-from agents import own_tests
+from agents import own_tests, planner_verdict
 from agents.agent_notes import NOTE_RECIPIENTS
 from agents.app_service import AgentRun, ReplyRefused, new_user_session, selection_note
 from agents.display_projection import live_thinking_for_browser
@@ -182,7 +182,11 @@ def conversation_state(records: list) -> dict:
             review = {"id": index, "round": record.get("round"), "translation": bool(record.get("translation")),
                       "build_passed": bool(record.get("build_passed")),
                       "observations": [dict(o) for o in record.get("observations") or []],
-                      "findings": [dict(f) for f in record.get("findings") or []]}
+                      "findings": [dict(f) for f in record.get("findings") or []],
+                      # What its Planner says of adding it, from its newest words here ("" before it spoke).
+                      "planner_says": ""}
+        elif event == "message" and agent == "planner" and review is not None and phase == REVIEW:
+            review["planner_says"] = planner_verdict.says(str(record.get("message") or ""))
         elif event == "review_decision" and agent == "interface":
             phase = FINISHING
         elif event == "pr_merged":

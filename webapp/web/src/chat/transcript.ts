@@ -121,6 +121,8 @@ function statusLine(e: EventItem): { text: string; tone?: "ok" | "bad" } | null 
     case "plan_origin": return null; // the Build it button says it (as_is_from)
     // The approval of the batch plan, told to the Coordinator by the code (agents/batch.py, 2026-12-03).
     case "batch_plan_approved": return { text: e.text ?? "", tone: "ok" };
+    // A batch the person let go on by itself (agents/batch.py's go_on): it builds the plan, or sends a fix.
+    case "batch_went_on": return { text: e.text ?? "" };
     // The one road (issue #46): the Planner's sitting opens with the Guide's hand-over; the Guide's own record ends its part.
     case "handed_over": return { text: e.text ?? "" };
     case "handed_to_planner": return null;

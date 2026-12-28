@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import anthropic
 import pytest
 
-from agents import agent_registry, batch as batches, orchestrator, pipeline_usage_log, question_bank
+from agents import agent_registry, batch as batches, orchestrator, pipeline_usage_log, planner_verdict, question_bank
 from agents.agent_notes import NoteBox, as_kept, listening_for_notes
 from agents.app_service import MESSAGE_FROM
 from agents.backend import AgentResponse, AnthropicBackend, stopped_usage
@@ -187,7 +187,8 @@ class FakeHost(batches.PlannerHost):
                                        findings=findings or []))
         view["records"].append(_record("message", agent="planner", message=text))
         view["conversation"].update(phase="review", review={"build_passed": True, "observations": [],
-                                                            "findings": [dict(f) for f in findings or []]})
+                                                            "findings": [dict(f) for f in findings or []],
+                                                            "planner_says": planner_verdict.says(text)})
         view["state"], view["prompt_kind"] = ("working", None) if still_writing else ("waiting_for_user", "chat")
 
     def new_round(self, sitting, round=2):
@@ -203,6 +204,21 @@ class FakeHost(batches.PlannerHost):
         self.said = getattr(self, "said", []) + [(sitting_id, text)]
         view["state"] = "working"
         return True
+
+    def fix_found(self, sitting_id, text):
+        view = self.views[sitting_id]
+        if view["state"] != "waiting_for_user" or view["conversation"]["phase"] != "review":
+            return False
+        self.fixed = getattr(self, "fixed", []) + [(sitting_id, text)]
+        view["state"] = "working"
+        return True
+
+    def add_to_bank(self, sitting_id):
+        refusal = getattr(self, "refusals", {}).get(sitting_id, "")
+        if not refusal:
+            self.adding = getattr(self, "adding", []) + [sitting_id]
+            self.views[sitting_id]["state"] = "working"
+        return refusal
 
     def tell_orchestrator(self, batch_id, text, event="batch_cross_check", line=""):
         # busy: the orchestrator's chat is open but not waiting for the person (it is taking a turn).
@@ -1485,3 +1501,198 @@ def test_the_coordinator_puts_people_on_a_question_its_sub_issue_and_its_draft(w
     assert execute("assign_question", {"question": 1, "people": ["ben"]}).startswith("Question 1 (#11) is now ben's")
     assert done == [("issue", 11, ["ben"]), ("draft", q1.branch, ["ben"])]
     assert execute("assign_question", {"question": 1, "people": []}).startswith("Error: Name who")
+
+
+# --- A batch that goes on by itself, and Add all that passed (Michele, 2026-12-28) --------------------
+
+
+DEFECT = {"number": "F1", "student_title": "Typical student", "why_wrong": "The hint is about something else.", "verdict": "defect"}
+
+
+def _going_on(world, host):
+    batch = batches.create("Bank", 10)
+    batches.start(batch.id, go_on=True)
+    batches.tick(batch.id, host)
+    return batch.id
+
+
+def test_a_batch_that_goes_on_by_itself_builds_each_plan_once_ready_the_first_alone(world, host):
+    batch_id = _going_on(world, host)
+    host.plan_drafted("s1")
+    host.plan_drafted("s2")
+    batches.tick(batch_id, host)
+    assert host.built == ["s1"] and host.pressed_by == [("s1", "batch")], "the first build still goes alone"
+    assert _stages(batch_id, host)[1] == "approved", "a plan nobody is asked about is never shown as waiting for the person"
+    host.plan_locked("s1")
+    host.reviewed("s1")
+    batches.tick(batch_id, host)
+    assert host.built == ["s1", "s2"]
+
+
+def test_a_question_that_follows_another_starts_once_that_plan_is_settled_when_the_batch_goes_on(world, host):
+    batch = batches.create("Bank", 10)
+    batches.set_questions(batch.id, [{"title": "Eigenvalues of a 2x2", "issue": 11},
+                                     {"title": "Eigenvectors", "issue": 12, "follows": [1]}], category="algebra")
+    batches.start(batch.id, go_on=True)
+    batches.tick(batch.id, host)
+    assert len(host.started) == 1
+    host.plan_drafted("s1")
+    batches.tick(batch.id, host)
+    assert len(host.started) == 2 and "GOAL: draft" in host.started[1].first
+
+
+def test_without_it_every_plan_waits_for_the_person_and_the_switch_can_be_turned_on_later(world, host):
+    batch_id = _running_batch(world, host)
+    host.plan_drafted("s1")
+    batches.tick(batch_id, host)
+    assert host.built == [] and _stages(batch_id, host)[0] == "plan_ready"
+    batches.set_go_on(batch_id, True)
+    batches.tick(batch_id, host)
+    assert host.built == ["s1"]
+
+
+def test_what_the_students_found_is_sent_to_be_fixed_twice_then_waits_for_the_person(world, host):
+    batch_id = _going_on(world, host)
+    host.plan_locked("s1")
+    for round_number in (1, 2, 3):
+        host.review_said("s1", "One real problem.", round=round_number, findings=[DEFECT])
+        batches.tick(batch_id, host)
+        batches.tick(batch_id, host)
+    assert len(host.fixed) == batches.AUTO_FIXES_PER_QUESTION == 2
+    assert "F1 (Typical student): The hint is about something else." in host.fixed[0][1]
+    shown = batches.view(batch_id, host)["questions"][0]
+    assert (shown["stage_words"], shown["can_add"], shown["why_not_add"]) == ("Something to fix", False, "It has something to fix.")
+
+
+def test_a_passed_draft_its_planner_would_change_first_is_never_added_with_the_rest(world, host):
+    """Found walking the app (2026-12-28): full marks for an area of 0, "Suggested decision: REJECT", and Add offered."""
+    batch_id = _running_batch(world, host)
+    host.plan_locked("s1")
+    host.review_said("s1", "The follow-through gives full marks for 0. Suggested decision: REJECT and keep the draft.")
+    batches.tick(batch_id, host)
+    shown = batches.view(batch_id, host)["questions"][0]
+    assert (shown["can_add"], shown["stage_words"]) == (False, "Something to fix")
+    with pytest.raises(ValueError, match="No question is ready"):
+        batches.add_passed(batch_id, host)
+    batches.set_go_on(batch_id, True)
+    batches.tick(batch_id, host)
+    assert host.fixed == [("s1", batches.SEND_IT_BACK)]
+
+
+def test_nothing_is_sent_to_be_fixed_unasked_or_in_a_question_the_person_is_talking_about(world, host):
+    batch_id = _running_batch(world, host)
+    host.plan_locked("s1")
+    host.review_said("s1", "One real problem.", findings=[DEFECT])
+    batches.tick(batch_id, host)
+    batches.set_go_on(batch_id, True)
+    host.views["s1"]["person_commands"] = 1
+    batches.tick(batch_id, host)
+    assert not hasattr(host, "fixed")
+
+
+def test_an_answer_from_the_batchs_page_reaches_the_planner_and_is_not_taking_it_over(world, host):
+    batch_id = _running_batch(world, host)
+    host.asked("s1")
+    assert batches.view(batch_id, host)["questions"][0]["asks"] == "Does that match what you want?"
+    said = host.tell_as_person
+    host.tell_as_person = lambda sitting, text: said(sitting, text) and not host.views[sitting].update(person_commands=1)
+    batches.answer(batch_id, 1, " Yes, whole numbers. ", host)
+    assert host.said == [("s1", "Yes, whole numbers.")]
+    assert batches.view(batch_id, host)["questions"][0]["taken_over"] is False
+    with pytest.raises(ValueError, match="isn't waiting"):
+        batches.answer(batch_id, 1, "Again", host)
+
+
+def test_add_all_that_passed_adds_one_after_the_other_and_leaves_what_has_something_to_decide(world, host):
+    world.requests[10]["sub_requests"].append({"number": 14, "title": "Diagonalise", "state": "OPEN"})
+    world.requests[14] = {"title": "Diagonalise", "body": ""}
+    batch_id = _running_batch(world, host)
+    for sitting, findings in (("s1", []), ("s2", [DEFECT]), ("s3", [])):
+        host.plan_locked(sitting)
+        host.review_said(sitting, "I would merge this.", findings=findings)
+    batches.tick(batch_id, host)
+    assert [q["can_add"] for q in batches.view(batch_id, host)["questions"]] == [True, False, True]
+    batches.add_passed(batch_id, host)
+    batches.tick(batch_id, host)
+    assert host.adding == ["s1"], "one merge at a time"
+    assert batches.view(batch_id, host)["questions"][0]["stage_words"] == "Going into the bank"
+    host.ended("s1")
+    batches.tick(batch_id, host)
+    batches.tick(batch_id, host)
+    assert host.adding == ["s1", "s3"]
+    host.ended("s3")
+    batches.tick(batch_id, host)
+    assert _stages(batch_id, host) == ["added", "review", "added"]
+
+
+def test_a_refused_add_is_said_on_its_question_and_the_next_one_goes(world, host):
+    batch_id = _running_batch(world, host)
+    for sitting in ("s1", "s2"):
+        host.plan_locked(sitting)
+        host.review_said(sitting, "I would merge this.")
+    batches.tick(batch_id, host)
+    host.refusals = {"s1": "STACK isn't answering."}
+    batches.add_passed(batch_id, host)
+    batches.tick(batch_id, host)
+    assert host.adding == ["s2"]
+    assert batches.view(batch_id, host)["questions"][0]["add_refused"] == "STACK isn't answering."
+
+
+def test_a_restart_keeps_a_question_whose_build_had_passed_instead_of_starting_it_again(world, host):
+    """The walk of 2026-12-28: five finished questions came back asking the person to confirm what they were."""
+    batch_id = _running_batch(world, host)
+    host.plan_drafted("s1")
+    batches.approve(batch_id, [1], host)
+    host.plan_locked("s1")
+    host.reviewed("s1")
+    batches.tick(batch_id, host)
+    batches.use_planner_host(FakeHost())
+    after = batches.planner_host()
+    batches.resume(batch_id)
+    batches.tick(batch_id, after)
+    first, second = batches.view(batch_id, after)["questions"][:2]
+    assert first["stage"] == "kept" and "passed STACK's tests" in first["ended_why"] and first["branch"]
+    assert second["stage"] == "planning" and len(after.started) == 1, "only the unfinished one starts again"
+
+
+def test_a_batchs_question_is_named_by_its_title_not_its_file(world, host):
+    """"Vertex of y = x^2 + bx + c" was called "Vertex y x 2 bx c" in the bank (the walk of 2026-12-28)."""
+    from types import SimpleNamespace
+
+    from agents.planned_authoring import _question_name
+    batch_id = _running_batch(world, host)
+
+    def rename(b):
+        b.question(1).title = "Zeros of  y < x^2 & more"
+    batches.store().update(batch_id, rename)
+    branch = batches.store().load(batch_id).question(1).branch
+    path = "algebra/zeros_y_x_2/zeros_y_x_2.xml"
+    assert _question_name(SimpleNamespace(branch_name=branch), path) == "Zeros of y &lt; x^2 &amp; more"
+    assert _question_name(SimpleNamespace(branch_name="question-edit/another"), path) == "Zeros y x 2"
+    batches.store().update(batch_id, lambda b: setattr(b, "single", True))
+    assert batches.title_of_draft(branch) == "", "on its own, its title is the person's request, not a name"
+
+
+def test_in_progress_reads_where_each_draft_with_a_conversation_here_stands(world, host):
+    batch_id = _running_batch(world, host)
+    host.plan_drafted("s1")
+    batch = batches.store().load(batch_id)
+    here = batches.at_work_here("Bank", host)
+    assert here[batch.question(1).branch]["stage"] == "plan_ready" and here[batch.question(1).branch]["sitting"] == "s1"
+    assert here[batch.question(2).branch]["stage_words"] == batches.STAGE_WORDS["planning"]
+    host.ended("s1", added=False, outcome="kept")
+    batches.tick(batch_id, host)
+    assert batch.question(1).branch not in batches.at_work_here("Bank", host), "no conversation left on it"
+    assert batches.at_work_here("Another bank", host) == {}
+
+
+def test_the_coordinator_opens_with_the_list_only_when_the_batch_has_no_questions_yet(world, monkeypatch):
+    """New question's Several together (2026-12-28): it greeted, and waited to be told what it had been given."""
+    opened = []
+    monkeypatch.setattr(orchestrator, "run_orchestrator_session",
+                        lambda batch_id, backend, open_with_a_turn: opened.append(open_with_a_turn))
+    batch = batches.create("Bank", 10)
+    orchestrator.orchestrator_pipeline(batch.id, lambda: None)()
+    batches.store().update(batch.id, lambda b: b.questions.clear())
+    orchestrator.orchestrator_pipeline(batch.id, lambda: None)()
+    assert opened == [False, True]

@@ -18,7 +18,7 @@
  * conversation, which the run pill already shows.
  */
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { batchApi, type BatchBrief, type DraftHolds, type DraftItem, type RequestItem } from "../api";
+import { batchApi, type AtWorkHere, type BatchBrief, type DraftHolds, type DraftItem, type RequestItem } from "../api";
 import { fallbackTitle } from "../bankData";
 import { isLive } from "../chat/conversation";
 import { useChat } from "../chat/useChat";
@@ -105,6 +105,11 @@ export function isYours(draft: DraftItem, me: string): boolean {
 
 const quoted = (title: string) => `“${title}”`;
 
+/* What a draft's conversation waits for, by its stage (agents/batch.py's); a stage not here waits for nothing. */
+const WAITS_IN_ITS_CHAT: Record<string, string> = {
+  review: "is ready for your review", plan_ready: "has its plan ready to build", your_reply: "has a question for you",
+};
+
 /*
  * What a running batch waits for, from its needs (agents/batch.py's lines): plans to approve, questions
  * to review, or else a look. It said "has plans to approve" whatever it waited for (2026-12-04: two
@@ -135,7 +140,8 @@ function batchLines(bank: string, batches: (BatchBrief & { needs?: string[] })[]
  * batch's: the batch's line covers those, and "Carry on with the AI" on one would start a second
  * Planner on a draft the batch's Planner holds (the walk round of 2026-10-30).
  */
-function draftLines(bank: string, drafts: DraftItem[], me: string, skipBranches: Set<string>): { questions: WorkLine[]; quizzes: WorkLine[] } {
+function draftLines(bank: string, drafts: DraftItem[], me: string, skipBranches: Set<string>,
+  here: Record<string, AtWorkHere>): { questions: WorkLine[]; quizzes: WorkLine[] } {
   const questions: WorkLine[] = [];
   const quizzes: WorkLine[] = [];
   for (const d of drafts) {
@@ -145,6 +151,17 @@ function draftLines(bank: string, drafts: DraftItem[], me: string, skipBranches:
     // The question's name on the draft, else its file in words (the draft's own title is "New question: <file>").
     const name = path ? d.titles[path] || nameFromFile(path) : d.title;
     const common = { url: d.url, number: d.number, local: false, branch: d.branch };
+    // A conversation on it, here: it waits for you only when it does, and its step is that conversation, not a
+    // second Planner (a tester was refused "Carry on with the AI" on a draft their own chat held, 2026-12-28).
+    const at = here[d.branch];
+    if (at) {
+      const says = WAITS_IN_ITS_CHAT[at.stage];
+      if (says && !at.doing) {
+        questions.push({ ...common, id: `draft-${d.branch}`, kind: "draft", verb: "open_it", text: `${quoted(name)} ${says}`,
+          href: hrefFor("conversation", { bank, sitting: at.sitting }) });
+      }
+      continue;
+    }
     if (holds.includes("quiz")) {
       quizzes.push({ ...common, id: `quiz-${d.branch}`, kind: "quiz_draft", verb: "finish_it",
         text: `Quiz ${quoted(quizName(d.title))} is a draft, not in your bank yet`, href: quizDraftHref(bank, d) });
@@ -208,17 +225,18 @@ export function useWaiting(bank: string): { lines: WorkLine[]; loading: boolean 
   const chat = useChat();
   const drafts = useDrafts(bank);
   const requests = useRequests(bank);
-  const [batches, setBatches] = useState<{ bank: string; list: (BatchBrief & { needs?: string[] })[] }>({ bank: "", list: [] });
+  const [batches, setBatches] = useState<{ bank: string; list: (BatchBrief & { needs?: string[] })[]; here: Record<string, AtWorkHere> }>(
+    { bank: "", list: [], here: {} });
 
   // The batch files are on this computer: read once per bank, and the running ones' needs with them.
   useEffect(() => {
     let live = true;
-    batchApi.list(bank).then(async ({ batches: list }) => {
+    batchApi.list(bank).then(async ({ batches: list, here = {} }) => {
       const withNeeds = await Promise.all(list.map((b) => (b.state === "running" && !b.paused
         ? batchApi.get(bank, b.issue).then((full) => ({ ...b, needs: full.needs }), () => b)
         : Promise.resolve(b))));
-      if (live) setBatches({ bank, list: withNeeds });
-    }, () => { if (live) setBatches({ bank, list: [] }); });
+      if (live) setBatches({ bank, list: withNeeds, here });
+    }, () => { if (live) setBatches({ bank, list: [], here: {} }); });
     return () => { live = false; };
   }, [bank]);
 
@@ -230,25 +248,29 @@ export function useWaiting(bank: string): { lines: WorkLine[]; loading: boolean 
   const ready = conversation && (conversation.phase === "review" && state!.state === "waiting_for_user" ? "review"
     : conversation.phase === "planning" && conversation.ready_to_build ? "plan" : null);
 
+  const ownPath = conversation?.question.relative_path ?? "";
+  const ownDraft = drafts.data?.drafts.find((d) => d.branch === conversation?.question.branch_name);
+  const ownName = ownPath ? ownDraft?.titles[ownPath] || nameFromFile(ownPath) : "";
   const me = drafts.data?.me || requests.data?.me || "";
   const lines = useMemo(() => {
     const out: WorkLine[] = [];
     if (ready && sittingId) {
       out.push({ id: `conversation-${sittingId}`, kind: "conversation", verb: "open_it", local: true, thisTab: true,
-        text: ready === "review" ? "Your question with the AI is ready for your review" : "Your question with the AI has its plan ready to build",
-        href: hrefFor("conversation", { bank, sitting: sittingId }) });
+        // By its name: "Your question with the AI" said not which one, above rows that all had theirs (2026-12-28).
+        text: `${ownName ? quoted(ownName) : "Your question with the AI"} ${WAITS_IN_ITS_CHAT[ready === "review" ? "review" : "plan_ready"]}`,
+        branch: conversation?.question.branch_name ?? undefined, href: hrefFor("conversation", { bank, sitting: sittingId }) });
     }
     if (batches.bank === bank) out.push(...batchLines(bank, batches.list));
     const skip = new Set<string>(batches.bank === bank ? batches.list.filter((b) => b.state === "running" || b.state === "draft")
       .flatMap((b) => b.branches ?? []) : []);
     const ownBranch = conversation?.question.branch_name ?? null;
     if (ownBranch) skip.add(ownBranch);
-    const fromDrafts = drafts.data ? draftLines(bank, drafts.data.drafts, me, skip) : { questions: [], quizzes: [] };
+    const fromDrafts = drafts.data ? draftLines(bank, drafts.data.drafts, me, skip, batches.bank === bank ? batches.here : {}) : { questions: [], quizzes: [] };
     out.push(...fromDrafts.questions);
     if (requests.data) out.push(...issueLines(bank, requests.data.requests, me));
     out.push(...fromDrafts.quizzes);
     return out;
-  }, [bank, ready, sittingId, batches, drafts.data, requests.data, me, conversation?.question.branch_name]);
+  }, [bank, ready, sittingId, batches, drafts.data, requests.data, me, conversation?.question.branch_name, ownName]);
 
   const loading = !(drafts.data || drafts.error) || !(requests.data || requests.error);
   useEffect(() => { if (!loading) keepLines(bank, lines); }, [bank, lines, loading]);

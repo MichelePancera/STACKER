@@ -173,12 +173,16 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
   // scrolling up: the chat stayed at the top (seen 2026-12-04, once in three runs of the browser test).
   useEffect(() => {
     moving.current = true;
+    let gone = false;
     const t = window.setTimeout(() => {
       const el = body.current;
       if (el) el.scrollTop = atBottom.current ? el.scrollHeight : scrolledTo.current;
       moving.current = false;
+      // The other window loads its own fonts, and the text can grow by a line after this: the newest one
+      // was then just out of sight (2026-12-28).
+      el?.ownerDocument.fonts?.ready.then(() => { if (!gone && atBottom.current) el.scrollTop = el.scrollHeight; });
     }, 0);
-    return () => { window.clearTimeout(t); moving.current = false; };
+    return () => { gone = true; window.clearTimeout(t); moving.current = false; };
   }, [ownWindow]);
 
   const liveInBuild = !!live && (live.agent === "author" || live.agent === "retriever");
@@ -851,6 +855,15 @@ function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand, w
     setBusy(null);
     if (refused) setProblem(refused);
   };
+  // The Planner itself would change something first: one press agrees, instead of typing yes in the chat.
+  const plannerObjects = review.planner_says === "objects" && !toFix.length && review.build_passed;
+  const makeItsChange = async () => {
+    setBusy("change");
+    setProblem(null);
+    const refused = await conversation.send({ type: "reply", text: SEND_IT_BACK, images: [], materials: [] });
+    setBusy(null);
+    if (refused) setProblem(refused);
+  };
   const decide = async (decision: "keep" | "discard") => {
     setBusy(decision);
     setProblem(null);
@@ -888,10 +901,16 @@ function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand, w
       <div className="decision-bar">
         {/* The review is the decision: Add to bank asks again only when it has something to say (it closes an issue). */}
         <div className="btn-group">
+          {plannerObjects ? (
+            <Button kind="primary" onClick={makeItsChange} disabled={!waiting} loading={busy === "change"} loadingLabel="Sending…"
+              title="The Planner sends the change it proposes to the AI author, and a new build starts">
+              {verbLabel("make_its_change")}</Button>
+          ) : null}
           {/* A build that didn't pass can't go in: no Add to bank beside it, and asking for changes is the
               way on (team run 2, 2026-11-01: the two side by side read as a contradiction). */}
           {review.build_passed ? (
             <AddToBank target={{ kind: "review", sitting: conversation.id, review: review.id, send: conversation.command, bank: bank ?? undefined }}
+              kind={plannerObjects ? "secondary" : undefined}
               disabled={addReason} closes={closes} announce={false} share={bank && path ? { bank, paths: [path] } : undefined} />
           ) : null}
           {toFix.length ? (
@@ -1012,6 +1031,9 @@ function asPhrase(description: string): string {
 function findingText(f: Finding): string {
   return `${f.number} (${f.student_title}): ${f.why_wrong.trim()}`;
 }
+
+/* What Make the Planner's change sends (agents/batch.py's SEND_IT_BACK, the same words). */
+const SEND_IT_BACK = "Yes, send it back with the change you propose, keeping the draft, and build it again.";
 
 /* The message Fix these and build again sends, and Ask for changes starts from: what was marked, then the ask. */
 function changesText(problems: string[]): string {
@@ -1147,6 +1169,9 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
   // Similar questions wait for the person's choice on the question's page (chat/SimilarQuestions.tsx):
   // no Build it beside them, one decision at a time (it comes back after the choice).
   const events = sitting?.events;
+  // A plan to build: one saved here, or the draft opened with its own. Before that, no Build it (2026-12-28:
+  // it stood under the Planner's first question, with nothing written yet).
+  const hasPlan = useMemo(() => (events ?? []).some((e) => e.event === "plan_saved" || e.event === "question_preview"), [events]);
   const choosing = useMemo(() => { const set = similarOf(events ?? []); return !!set && !set.settled; }, [events]);
   // Stop is the run pill's while this is the tab's conversation (docs/ui_restructure.md 2.5; the walk
   // round of 2026-10-30 found two Stops); in its own window the chat keeps its own, away from the bar.
@@ -1285,7 +1310,7 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
             <span className="small row-s"><Icon name="check" /><span><b>The plan is ready.</b> Build it when you are.</span></span>
             <Button kind="primary" size="sm" loading={busy} loadingLabel="Starting…" onClick={() => command({ type: "build" })}>Build it</Button>
           </div>
-        ) : (
+        ) : !hasPlan ? null : (
           <div className="spread build-it build-it--quiet">
             <span className="small muted">Happy with the plan? The AI author builds it.</span>
             <Button kind="secondary" size="sm" loading={busy} loadingLabel="Starting…" onClick={() => command({ type: "build" })}>Build it</Button>

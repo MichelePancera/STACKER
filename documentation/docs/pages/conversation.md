@@ -58,6 +58,10 @@ Ask in the chat to fix any of them. A text the student would see broken (a value
 
 When a build passes, the variants it was checked on (up to ten, each with its own [question note](../glossary.md#question-note)) become the question's [deployed variants](../glossary.md#deployed-variants), so students only get variants that were tested. A question that already has deployed variants, one exported from Moodle say, keeps its own, and every check runs its question tests on each of them. After a build that passes, the Tricky student and the Typical student try the draft blind, as students would, for about a minute each. The Tricky student looks for answers it marks wrongly. The Typical student makes the usual mistakes and judges the feedback.
 
+## In a batch
+
+A question of a [batch](batch.md) has the way back to the batch at the top ("All of “…”") and a button for each of its questions, **Q1**, **Q2**, and so on, coloured by where each stands. Go from one to the next without leaving the page.
+
 ## The review
 
 The review sits at the foot of the chat:
@@ -69,6 +73,7 @@ The review sits at the foot of the chat:
 - **Hide** folds every card away under one line that says how many are left, so the chat keeps its room. **Show** brings them back.
 - **Add to bank**. While it can't add, it says why: "Confirm 2 answers first", "A marking mistake can't go into the bank. Send it to be fixed, or say it's right after all", "A student found a real problem. Send it to be fixed, or say it isn't one". Before adding, STACK runs the question's own tests on every variant the check tries. If one fails, they are listed, with **Add anyway**. Each time, it also asks whether the question is a [Community question](../glossary.md#community-question) (it goes to the open bank too, with its description, so everyone's search can find it) or a [Private question](../glossary.md#private-question) (it stays in your bank), with **Private question** picked (**Community question** for a question that is one already), until the bank has a default for it ([Overview › Settings](overview.md)). The choice is made once the question is in the bank; after that the page says **Private question** or **Community question**, with the button that changes it.
 - **Fix these and build again**, once you have said No to a mark or a finding stands as a real problem: it sends the Planner a message listing them, and the Planner sends its fix to the AI author for a new build. You type nothing.
+- **Make the Planner's change**, when the Planner ends its review by proposing one: it says yes for you, and the AI author builds the question again with that change. **Add to bank** stays beside it, for when you disagree.
 - **Ask for changes** (the chat's box, "What should change?", already holding that list when there is one, then **Send to the Planner**), **Keep as a draft**, **Discard this draft**, and **Edit by hand**.
 
 ## Changing the draft yourself

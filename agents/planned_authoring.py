@@ -81,6 +81,7 @@ knows about wiring the whole session together.
 """
 
 import functools
+import html
 import json
 import os
 import re
@@ -697,7 +698,7 @@ def _start_from_origin(session: EditingSession, relative_path: str, metadata: st
     origin = latest_origin(entries_since(metadata, session_baseline_sequence(session, relative_path)))
     if origin is None:
         return {}
-    xml = origin_question(origin, derive_question_title(relative_path))
+    xml = origin_question(origin, _question_name(session, relative_path))
     if not xml.strip():
         emit("pipeline", "origin_missing",
              f"The plan was started from {origin.title} ({origin.where}), but its question isn't here: "
@@ -1367,6 +1368,17 @@ def _question_session(
         )
 
 
+def _question_name(session: EditingSession, relative_path: str) -> str:
+    """
+    A new question's own name, as the XML's <name> holds it (escaped: assemble_xml writes it as given):
+    its batch's title for it, else its file in words. A question that has a name keeps it
+    (agents/question_fields_bridge.py's apply_fields_to_xml).
+    """
+    from agents.batch import title_of_draft
+    title = title_of_draft(getattr(session, "branch_name", ""))
+    return html.escape(title, quote=False) if title else derive_question_title(relative_path)
+
+
 def _pr_title(session: EditingSession, relative_path: str) -> str:
     """
     "New question" until the question is on main, "Edit" after. Not from
@@ -1493,7 +1505,7 @@ def _plan_build_and_review(
             if round_number == 1 and block == "author" and not branch_fields.strip() else {}
         build_result = build_call(
             author_backend, plan_text,
-            question_title=derive_question_title(relative_path),
+            question_title=_question_name(session, relative_path),
             existing_fields=start.get("existing_fields", branch_fields),
             existing_xml=start.get("existing_xml", branch_xml),
             instruction=feedback_to_author or None,
