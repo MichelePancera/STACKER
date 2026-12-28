@@ -36,7 +36,7 @@ On this page a question is written with the AI: the Planner agrees a [plan](../g
 
 ## When it makes the question by itself
 
-After **Make the question** or **Make the change**, the Planner writes the plan without asking you what you left open, and the plan goes straight to the AI author. It looks for no similar questions. When the review finds a real fault, the question goes back to be fixed, up to four versions in all, and you see each one on the page as soon as it passes STACK's tests. Then it waits for you. Nothing goes into your bank until you click **Add to bank**.
+After **Make the question** or **Change and test it**, the Planner writes the plan without asking you what you left open, and the plan goes straight to the AI author. It looks for no similar questions. When the review finds a real fault, the question goes back to be fixed, up to four versions in all, and you see each one on the page as soon as it passes STACK's tests. Then it waits for you. Nothing goes into your bank until you click **Add to bank**.
 
 If the Planner can't go on without you, it asks once more and waits. As soon as you write in the chat, the question is yours to steer: it stops at the plan and at each review, as with **Show me the plan first**.
 

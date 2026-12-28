@@ -159,6 +159,7 @@ export function useFollowAgentNavigation(other?: ConversationData | null) {
  * added from the chat beside Questions, the new question stayed out of the list (blind trial,
  * 2026-10-31).
  */
+export const BANK_CHANGED = "stacker:bank-changed";
 export function useFollowBankChanges() {
   const chat = useChat();
   const sitting = chat.sitting;
@@ -173,7 +174,11 @@ export function useFollowBankChanges() {
     const ownBank = sitting.state?.conversation.question.bank_name ?? "";
     const bankOf = (e: typeof fresh[number]) => e.event === "pr_merged" ? ownBank : String(e.details?.bank_name ?? "");
     for (const bank of new Set(fresh.map(bankOf).filter(Boolean))) {
-      api.refresh(bank).catch(() => undefined).finally(() => { forgetBankListing(bank); forgetBankWork(bank); });
+      api.refresh(bank).catch(() => undefined).finally(() => {
+        forgetBankListing(bank);
+        forgetBankWork(bank);
+        window.dispatchEvent(new CustomEvent(BANK_CHANGED, { detail: bank }));  // the Overview reads its settings and description again
+      });
     }
   }, [sitting?.id, sitting?.events]);
 }

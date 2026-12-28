@@ -160,6 +160,21 @@ def _being_added(records: list) -> bool:
     return False
 
 
+def _guide_writing(records: list) -> str:
+    """
+    While the Guide has a question written itself (agents/guide_work.py): its own words, never "Author is writing
+    the draft (build round 1 of 3)", which said nothing of how long to a teacher in a hurry (blind test, 2026-12-28).
+    "" otherwise.
+    """
+    for record in reversed(records):
+        event, agent = record.get("event"), record.get("agent")
+        if event == "guide_working":
+            return f"{(record.get('message') or '').rstrip('…. ')} (usually about a minute in all)…"
+        if agent == "user" or (agent == "concierge" and event in ("message", "question_preview", "tool_call")):
+            return ""
+    return ""
+
+
 def activity_line(records: list, live_agent: Optional[str] = None) -> str:
     """
     The status line while an agent is working: who, doing what, and which
@@ -167,6 +182,9 @@ def activity_line(records: list, live_agent: Optional[str] = None) -> str:
     who is streaming thinking right now (agents/live_thinking.py), if
     anyone, which is the surest sign of who is working.
     """
+    writing = _guide_writing(records)
+    if writing:
+        return writing
     name = AGENT_NAMES.get(live_agent or "")
     if _being_added(records):
         # After Add to bank the Planner writes the description kept with the question (team run 3: "thinking"

@@ -345,6 +345,28 @@ def test_a_category_or_the_whole_bank_is_offered_for_moodle_as_one_download(bank
     assert execute("export_to_moodle", {"bank_name": name, "category": "geometry"}).startswith("Error:")
 
 
+def test_two_questions_for_moodle_are_one_file_and_a_draft_can_be_one_too(bank, monkeypatch):
+    """Regression, 2026-12-28: a blind tester who asked for two questions got two buttons, two files."""
+    import agents.concierge as concierge
+
+    write_question(bank, "algebra/a/a.xml", QUESTION)
+    write_question(bank, "calculus/b/b.xml", QUESTION)
+    name = _configure_native_bank(bank)
+    execute, _ = build_tool_executor()
+    both = ["algebra/a/a.xml", "calculus/b/b.xml"]
+    execute("export_to_moodle", {"bank_name": name, "relative_paths": both})
+    files = [r for r in current_session().events.records_from() if r["event"] == "moodle_file"]
+    assert [r["paths"] for r in files] == [both]
+    assert "algebra/no/no.xml" in execute("export_to_moodle", {"bank_name": name, "relative_paths": ["algebra/no/no.xml"]})
+
+    monkeypatch.setattr(concierge, "read_question_file_on_branch", lambda path, branch, **where: QUESTION)
+    monkeypatch.setattr(concierge, "export_for_moodle", lambda path, xml: object())
+    monkeypatch.setattr(concierge, "describe_export", lambda export: "described")
+    execute("export_to_moodle", {"bank_name": name, "relative_path": "algebra/new/new.xml", "branch_name": "edit/new"})
+    last = [r for r in current_session().events.records_from() if r["event"] == "moodle_file"][-1]
+    assert last["branch"] == "edit/new"
+
+
 # --------------------------------------------------------------------------
 # The Guide's merge: a road into the bank like Add to bank (agents/own_tests.py)
 # --------------------------------------------------------------------------

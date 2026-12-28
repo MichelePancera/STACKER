@@ -3426,12 +3426,27 @@ def write_repo_files_bytes(files: dict, message: str, bank_root: Optional[str] =
     the bank's shared materials only: the person asked for each file to be
     shared, in the app, at that moment.
     """
+    _commit_files({_validate_relative_path(path): data for path, data in files.items()}, message, _resolve_bank_root(bank_root))
+
+
+def write_question_files(files: dict, message: str, bank_root: Optional[str] = None, layout: str = "native") -> None:
+    """
+    Add several questions ({path relative to the questions' folder: XML}) in ONE commit pushed straight to main, as the
+    person, each in the form the bank stores (stored_form). For questions the person brings in from a file and asked,
+    at that moment, to have in the bank (agents/bring_in.py); anything an assistant writes goes through a draft.
+    """
     root = _resolve_bank_root(bank_root)
+    folder = _layout_for(layout).root_folder
+    _commit_files({f"{folder}/{_validate_relative_path(path, layout=layout)}": stored_form(xml, root).encode("utf-8")
+                   for path, xml in files.items()}, message, root)
+
+
+def _commit_files(files: dict, message: str, root: str) -> None:
+    """{whole-repo path, already validated: bytes} in one commit pushed to main."""
     scratch_path = _scratch_clone(root)
     try:
         _commit_as_the_person(scratch_path)
-        for relative_path, data in files.items():
-            safe_relative = _validate_relative_path(relative_path)
+        for safe_relative, data in files.items():
             full_path = _safe_repo_filesystem_path(safe_relative, scratch_path)
             os.makedirs(os.path.dirname(_long_path(full_path)), exist_ok=True)
             with open(_long_path(full_path), "wb") as f:

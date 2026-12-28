@@ -22,6 +22,22 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-28 — One box to ask in, a file from Moodle, and maths you can read
+
+**Why.** Four blind testers on Haiku, after the Guide learned to write by itself. One finished. One gave up after 35 seconds, with the question about to appear and a line saying "Author is writing the draft (build round 1 of 3)". One had a Moodle file from an AI chat, and the app had no way to take it. One wanted two questions for Moodle and got two files. Three of the four met a window over the first screen and closed it, or were confused by it.
+
+**What changed.**
+- *The bank's front page asks "What would you like to do?"*, in one box, when an AI key is there. The window that asked the same over it no longer opens there. Another option was to improve the window; two things asking one question was the fault.
+- *Bring in from Moodle* (`agents/bring_in.py`), on Questions and in the chat. It lists what the file holds, has STACK check each question, and adds them as one change. Attaching the file in the chat sends only its name to the assistant: the XML would fill its memory and cost money on every message. The code reads it. A bare `&`, the usual fault of a file from an AI chat, is put right; a DOCTYPE is refused.
+- *"Make the change" is now the Guide's road*, 24 seconds in the try where the Planner's took minutes. The old one is beside it, "Change and test it". New question has "Quick, in a minute" beside "Make the question", which stays the filled button: there the practice students are worth the wait.
+- *Restore this version*, on an older version's page. It took the editor and Add to bank.
+- *The Guide checks many questions at once* and changes the bank's settings and description.
+- *A draft with a slip a student would see goes back to its author once* ("1x^2", after "smaller numbers"). A second answer that is worse than the first is thrown away.
+- *Formulas are drawn in the chat* (Temml, MIT, to MathML). KaTeX was the other option: larger, with fonts of its own.
+- *A batch in which nobody asked for plans no longer asks to approve one* when its questions are already in the bank.
+
+**Left as it is.** Text size and dark mode work only in the desktop app, and the app is in English only: both came up once.
+
 ## 2026-12-28 — The Guide does it itself, and can go online
 
 **Why.** Michele: find all the app does or should do, "what the agents do in the chats, what they could do", and raise it. The Guide could show a question and hand everything else over. It couldn't say whether a question works, what mark an answer gets, or change one word of it. No assistant could read a web page.

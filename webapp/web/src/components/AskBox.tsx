@@ -7,8 +7,10 @@
  * explains. The examples only fill the box; nothing is sent, or billed, before Ask.
  */
 import { useRef, useState } from "react";
+import { Link } from "react-router";
 import { useCompose } from "../chat/chatWindow";
 import { useChat } from "../chat/useChat";
+import { ABOUT_WORDS, hrefFor } from "../shell/pages";
 import { Button } from "./ui";
 
 const EXAMPLES = [
@@ -17,7 +19,7 @@ const EXAMPLES = [
   "What is in this bank, and what is missing?",
 ];
 
-export function AskBox() {
+export function AskBox({ bank }: { bank: string }) {
   const chat = useChat();
   const compose = useCompose();
   const [text, setText] = useState("");
@@ -58,6 +60,8 @@ export function AskBox() {
             onClick={() => { setText(example); box.current?.focus(); }}>{example}</button>
         ))}
       </div>
+      <p className="small muted">Or on a page of its own: <Link to={hrefFor("new_question", { bank })}>{ABOUT_WORDS.first.one}</Link>
+        {" · "}<Link to={hrefFor("new_question", { bank }, { way: "several" })}>{ABOUT_WORDS.first.several}</Link></p>
       {problem ? <p className="ask-box__problem small" role="alert">{problem}</p> : null}
     </form>
   );

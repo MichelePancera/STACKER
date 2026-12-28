@@ -1,0 +1,86 @@
+"""
+Bringing questions in from a Moodle XML file, the routes (2026-12-28). The work is agents/bring_in.py's.
+
+    POST /api/banks/{bank}/bring-in/read    {xml}
+        What the file holds: {"questions": [{number, name, kind, category, problem}]}. Changes nothing.
+        422, in words, for a file that can't be read.
+    POST /api/banks/{bank}/bring-in/check   {xml, numbers}
+        STACK's word on those questions: {"checked": [{number, works, words}]}. The page asks for a few at a
+        time, so a long file shows its results as they come. Free; changes nothing.
+    POST /api/banks/{bank}/bring-in/add     {xml, numbers, category}
+        Those questions into the bank, one commit on main as the person; `category` null keeps the file's own.
+        {"paths": {number: path}}. 422 in words, 502 when git refused.
+
+The file travels with each call and nothing of it is kept here. Every write is a button the person pressed
+(standing rule, 2026-09-29).
+"""
+
+from typing import Callable, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel
+
+from agents import bring_in, guide_work
+from agents.question_banks import resolve_bank
+
+MOST_CHECKED_AT_ONCE = 5
+
+
+class FileBody(BaseModel):
+    xml: str
+
+
+class ChosenBody(FileBody):
+    numbers: list[int]
+
+
+class AddBody(ChosenBody):
+    category: Optional[str] = None
+
+
+def bring_in_routes(guard: Callable, browser_of: Callable) -> APIRouter:
+    router = APIRouter()
+
+    def bank_of(bank_name: str):
+        try:
+            return resolve_bank(bank_name)
+        except (RuntimeError, ValueError) as exc:
+            raise HTTPException(404, f"There is no bank called '{bank_name}'.") from exc
+
+    def found_in(xml: str) -> list:
+        try:
+            return bring_in.found_in(xml)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @router.post("/api/banks/{bank_name}/bring-in/read")
+    def read(bank_name: str, body: FileBody, allowed=Depends(guard("bank.read", "bank"))):
+        return {"questions": [{"number": q.number, "name": q.name, "kind": q.kind, "category": q.category, "problem": q.problem}
+                              for q in found_in(body.xml)]}
+
+    @router.post("/api/banks/{bank_name}/bring-in/check")
+    def check(bank_name: str, body: ChosenBody, allowed=Depends(guard("bank.read", "bank"))):
+        chosen = [q for q in found_in(body.xml) if q.number in body.numbers and not q.problem][:MOST_CHECKED_AT_ONCE]
+        client, checked = guide_work._client(), []
+        for q in chosen:
+            words = guide_work.check(q.xml, client)
+            checked.append({"number": q.number, "works": words.startswith("It works"), "words": words})
+        return {"checked": checked}
+
+    @router.post("/api/banks/{bank_name}/bring-in/add")
+    def add(bank_name: str, body: AddBody, request: Request, allowed=Depends(guard("bank.write", "bank"))):
+        bank = bank_of(bank_name)
+        chosen = [q for q in found_in(body.xml) if q.number in body.numbers]
+        try:
+            paths = bring_in.add(chosen, bank, body.category)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(502, "GitHub didn't take the questions, so nothing was added. Check your connection and "
+                                     f"that you can work on this bank, then try again. ({exc})") from exc
+        browser = browser_of(request, allowed.workspace)
+        if hasattr(browser, "forget"):
+            browser.forget()
+        return {"paths": {str(number): path for number, path in paths.items()}}
+
+    return router

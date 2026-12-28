@@ -7,6 +7,9 @@
  * with the message, so every agent stays text-only and any model can run them
  * (agents/attachments.py). The image itself stays in this browser.
  *
+ * A Moodle XML file (.xml) goes with the message as it is (2026-12-28): the server holds it and
+ * tells the assistant its name and the questions in it (agents/bring_in.py).
+ *
  * A message can also point to the person's materials (From materials, the book beside the
  * paperclip; agents/materials.py): the assistant then reads that file itself.
  *
@@ -74,6 +77,11 @@ function nameFor(file: File, count: number): string {
   return file.name;
 }
 
+/* A question or an export from Moodle: its file name says so (browsers give .xml several types). */
+export function isMoodleFile(file: { name: string }): boolean {
+  return file.name.toLowerCase().endsWith(".xml");
+}
+
 /* The images on the message being written: add, read, correct, remove. */
 export function useAttachments(initialMaterials: string[] = []) {
   const [items, setItems] = useState<Attachment[]>([]);
@@ -92,10 +100,16 @@ export function useAttachments(initialMaterials: string[] = []) {
       const id = nextId.current++;
       const name = nameFor(file, id);
       const isImage = file.type.startsWith("image/");
+      if (isMoodleFile(file)) {
+        setItems((all) => [...all, { id, name, thumb: "", text: "", state: "reading" }]);
+        file.text().then((text) => update(id, { state: "ready", text }),
+          () => update(id, { state: "failed", problem: "This file couldn't be read." }));
+        continue;
+      }
       setItems((all) => [...all, {
         id, name, thumb: isImage ? URL.createObjectURL(file) : "", text: "",
         state: isImage ? "reading" : "failed",
-        problem: isImage ? undefined : "Only images can be attached for now. To use a document, add it to your materials.",
+        problem: isImage ? undefined : "Images and Moodle XML files can be attached. To use a document, add it to your materials.",
       }]);
       if (!isImage) continue;
       prepared(file)
@@ -137,7 +151,7 @@ export function pasteAndDrop(attachments: Attachments) {
   const filesOf = (list: FileList | null) => Array.from(list ?? []);
   return {
     onPaste: (e: ClipboardEvent) => {
-      const files = filesOf(e.clipboardData.files).filter((f) => f.type.startsWith("image/"));
+      const files = filesOf(e.clipboardData.files).filter((f) => f.type.startsWith("image/") || isMoodleFile(f));
       if (!files.length) return;
       e.preventDefault();
       attachments.add(files);
@@ -155,10 +169,10 @@ export function pasteAndDrop(attachments: Attachments) {
 /* The paperclip: opens the file picker. */
 export function AttachButton({ attachments, disabled }: { attachments: Attachments; disabled?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
-  const label = "Attach an image: a photo of an exercise or a screenshot. You can also paste or drop one here.";
+  const label = "Attach an image (a photo of an exercise, a screenshot) or a Moodle XML file. You can also paste or drop one here.";
   return (
     <>
-      <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-hidden="true" multiple accept="image/*"
+      <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-hidden="true" multiple accept="image/*,.xml"
         onChange={(e) => { attachments.add(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       <button type="button" className="btn btn--quiet btn--sm btn--icon" aria-label={label} title={label} disabled={disabled}
         onClick={() => input.current?.click()}>
@@ -220,7 +234,7 @@ export function AttachmentList({ attachments }: { attachments: Attachments }) {
         ))}
         {attachments.items.map((a) => (
           <span key={a.id} className={["chip", "chip--file", a.state === "failed" && "chip--failed"].filter(Boolean).join(" ")}
-            title={a.state === "ready" ? `The text read from ${a.name} goes with your next message` : a.name}>
+            title={isMoodleFile(a) ? "The assistant can check it, put it right or add its questions to your bank" : a.state === "ready" ? `The text read from ${a.name} goes with your next message` : a.name}>
             {a.thumb ? <img className="chip__thumb" src={a.thumb} alt="" /> : <Icon name="file" />}
             <span className="chip__text">{a.name}</span>
             <span className="muted small" role={a.state === "reading" ? "status" : undefined}>
@@ -234,7 +248,7 @@ export function AttachmentList({ attachments }: { attachments: Attachments }) {
       </div>
       {attachments.items.map((a) => a.state === "failed" ? (
         <p key={a.id} className="field-error" role="alert"><Icon name="alert" /><span><b>{a.name}:</b> {a.problem}</span></p>
-      ) : a.state === "ready" ? (
+      ) : a.state === "ready" && !isMoodleFile(a) ? (
         <details key={a.id} className="thinking attachments__text">
           <summary>What the assistant reads from {a.name} (check it)</summary>
           <label className="sr-only" htmlFor={`image-text-${a.id}`}>The text read from {a.name}</label>

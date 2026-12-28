@@ -36,6 +36,7 @@ import { OnGitHub } from "../work/parts";
 import { readDrafts } from "../work/workData";
 import { CarryOnButton, useAiReady } from "./aiParts";
 import { BatchPlanApproval } from "./BatchPlanApproval";
+import { Maths } from "../components/Maths";
 import { AttachButton, AttachmentList, MaterialPicker, pasteAndDrop, useAttachments, type Attachments } from "./attachments";
 import { isLive, type ConversationData } from "./conversation";
 import { useOwnWindow } from "../shell/Keep";
@@ -361,7 +362,7 @@ function RowView({ row, state, now, live, bank, withSteps, planOnPage, reply }: 
       return (
         <div className="status-line rule-notice"><Icon name="download" /><span>{row.text}</span>
           <span className="rule-notice__actions"><MoodleDownload size="sm" target={row.paths
-            ? { kind: "questions", bank: row.bank, paths: row.paths } : { kind: "questions", bank: row.bank, category: row.category }} /></span>
+            ? { kind: "questions", bank: row.bank, paths: row.paths, ...(row.branch ? { branch: row.branch } : {}) } : { kind: "questions", bank: row.bank, category: row.category }} /></span>
         </div>
       );
     case "web":
@@ -627,7 +628,7 @@ export function Monogram({ who }: { who: Who | "you" }) {
 }
 
 /*
- * An agent's words: paragraphs, "- " and "1. " lists, **bold** and `code`, nothing
+ * An agent's words: paragraphs, "- " and "1. " lists, **bold**, `code` and \(maths\), nothing
  * else. Built as elements, never as HTML, so an agent's text can't put markup on the page.
  */
 export function Prose({ text }: { text: string }) {
@@ -671,13 +672,15 @@ function inline(text: string): ReactNode[] {
   const out: ReactNode[] = [];
   // \x60 is the backquote: written so, the file's backquotes all pair up as template strings, which
   // the word check (tests/test_page_registry.py) relies on to tell words on screen from code.
-  const re = /(\*\*[^*]+\*\*|\x60[^\x60]+\x60)/g;
+  // Maths before bold: a * inside a formula is no mark.
+  const re = /(\\\(.+?\\\)|\\\[.+?\\\]|\$\$.+?\$\$|\*\*(?:[^*]|\\\(.+?\\\))+\*\*|\x60[^\x60]+\x60)/g;
   let last = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(...markTerms(unescapeMarks(text.slice(last, m.index)), last));
     const t = m[0];
-    out.push(t.startsWith("**") ? <b key={m.index}>{inline(t.slice(2, -2))}</b> : <code key={m.index}>{t.slice(1, -1)}</code>);
+    if (/^(\\[([]|\$\$)/.test(t)) out.push(<Maths key={m.index} tex={t.slice(2, -2)} display={!t.startsWith("\\(")} />);
+    else out.push(t.startsWith("**") ? <b key={m.index}>{inline(t.slice(2, -2))}</b> : <code key={m.index}>{t.slice(1, -1)}</code>);
     last = m.index + t.length;
   }
   if (last < text.length) out.push(...markTerms(unescapeMarks(text.slice(last)), last));

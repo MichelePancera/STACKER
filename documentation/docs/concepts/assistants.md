@@ -36,8 +36,11 @@ The shortest way to a question is to ask for it in the chat, in your own words a
 
 - **It writes or changes the question at once**, usually in under two minutes: the AI author writes it, STACK checks it and runs its question tests, and it opens on your screen as a [draft](../glossary.md#draft).
 - **It can tell you how a question behaves**: "does this one work?", "what mark does (x+1)^2 get?". It asks STACK, for free.
+- **It checks many at once**: "which questions of algebra don't work?". It lists the ones with something wrong.
+- **It takes a Moodle file**: attach the XML and say "does this work?" or "put these in my bank".
+- **It changes your bank's settings and description**, such as the feedback every question gives.
 - **"Put it back"** undoes its last change, or goes back to an earlier version.
-- **"Give me algebra for Moodle"** puts a **Download for Moodle** button in the chat, for a question, a category or the whole bank.
+- **"Give me algebra for Moodle"** puts a **Download for Moodle** button in the chat, for a question, several, a draft, a category or the whole bank, always in one file.
 - **"Add it"** puts the draft in your bank, after the same check as **Add to bank**.
 - **It can go online**: read a page you name, or search the web. It asks you the first time ([Settings › Internet](../pages/settings.md#internet)); so do the Planner and the Coordinator.
 

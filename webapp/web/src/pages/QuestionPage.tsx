@@ -29,6 +29,7 @@
  * Under the title, the issues the question belongs to and who else is working on its draft
  * (work/QuestionWork.tsx, issue #5).
  */
+import { forgetBankWork } from "../work/workData";
 import { ReviewBadge } from "../components/ReviewBadge";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
@@ -198,6 +199,18 @@ export function QuestionPage() {
       (e) => toast(e instanceof ApiError ? e.detail : String(e), false),
     );
   };
+  const restore = () => {
+    if (!shown) return;
+    api.restore(bank, path, shown.number).then(
+      () => {
+        forgetBankWork(bank);
+        reread();
+        toast(`Version ${shown.number} is back, as a draft. Add it to your bank when you're happy with it.`, true);
+        navigate(`${questionHref(bank, path)}?v=draft`);
+      },
+      (e) => toast(e instanceof ApiError ? e.detail : String(e), false),
+    );
+  };
   const steps = added ? (
     <NextSteps page="question" state="added" vars={{ name: title }} params={{ bank, path }} on={{ download_for_moodle: download }} />
   ) : view === "bank" && shown ? (
@@ -207,7 +220,7 @@ export function QuestionPage() {
           on={{ edit, change_with_ai: hrefFor("new_question", { bank }, { change: path }), download_for_moodle: download,
                 mark_reviewed: item && item.review?.state !== "reviewed" ? markReviewed : false }} />
   ) : view === "old" ? (
-    <NextSteps page="question" state="old_version" params={{ bank, path }} on={{ edit }} />
+    <NextSteps page="question" state="old_version" params={{ bank, path }} on={{ edit, restore_version: restore }} />
   ) : view === "draft" && draftBranch ? (
     <NextSteps page="question" state="draft" params={{ bank, path }}
       on={{

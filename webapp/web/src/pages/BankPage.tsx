@@ -44,6 +44,7 @@ import { WaitingForYou } from "../work/WaitingForYou";
 import { putFirst } from "../preview/readyQueue";
 import { useChat, useScreen } from "../chat/useChat";
 import { useCompose } from "../chat/chatWindow";
+import { BringInButton } from "../work/BringIn";
 import { useAiReady } from "../chat/aiParts";
 import { hrefFor, lastBank } from "../shell/pages";
 import { useDesktopSettings } from "../settings/parts";
@@ -201,8 +202,11 @@ export function BankPage() {
 
   return (
     <div className="page">
-      <BankHead bank={bank} tab="questions" extra={all.length ? (
-        <BankDownloadMenu bank={bank} questions={all} gitsync={banks?.find((b) => b.name === bank)?.layout === "gitsync"} />
+      <BankHead bank={bank} tab="questions" extra={listing ? (
+        <>
+          <BringInButton bank={bank} categories={[...new Set(all.map((q) => q.category))].sort()} />
+          {all.length ? <BankDownloadMenu bank={bank} questions={all} gitsync={banks?.find((b) => b.name === bank)?.layout === "gitsync"} /> : null}
+        </>
       ) : null} />
       <div className="stack">
         {/* One filled button on the page: the ticked questions' bar or the start card's, else the first waiting line's. */}

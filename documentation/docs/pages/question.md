@@ -28,12 +28,13 @@ What the head offers depends on what you are looking at:
 | You are looking at | It says | Buttons |
 |---|---|---|
 | The bank's version | | **Edit** (filled), **Change with the AI**, **Download for Moodle**, **Mark as reviewed** (while it isn't) |
-| An older version | | **Edit**, which opens that version in [the editor](editor.md) |
+| An older version | | **Restore this version** (filled), **Edit**, which opens that version in [the editor](editor.md) |
 | The bank's version, with a draft open | "A draft of this question is open." | **See the draft**, **Download for Moodle** |
 | The draft | "Draft · not in your bank yet" | **Add to bank** (filled), **Carry on with the AI**, **Edit** |
 | A draft with only its plan | "Only the plan so far: the question isn't written yet." | **Carry on with the AI** (filled), **Write it myself** (**Edit** for a question already in the bank), **Its plan** |
 | A draft with nothing written | "Nothing is written on this draft yet." | **Write it myself** (or **Edit**), **Carry on with the AI** |
 
+- **Restore this version** puts the older version shown on a draft, as it was. The bank changes only when you press **Add to bank**.
 - **Edit** opens the version shown in [the editor](editor.md).
 - **Change with the AI** opens [New question](new_question.md), set up to change this question.
 - **Carry on with the AI** starts the Planner on the draft and opens [Writing with the AI](conversation.md). It needs an AI key. If it can't start, it says why beside the button. While an assistant is already on the draft, for example in a batch, the button is **Open it** and goes to that conversation.

@@ -15,6 +15,7 @@
 
     "edit": { "label": "Edit", "icon": "edit", "to": "editor" },
     "edit_by_hand": { "label": "Edit by hand", "icon": "edit", "to": "editor" },
+    "restore_version": { "label": "Restore this version", "icon": "undo" },
     "change_with_ai": { "label": "Change with the AI", "icon": "chat" },
     "its_plan": { "label": "Its plan", "icon": "plan", "to": "plan" },
     "see_draft": { "label": "See the draft", "to": "question", "query": { "v": "draft" } },

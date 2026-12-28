@@ -38,6 +38,7 @@ import { BankDownloadMenu } from "../moodle/BankDownloadMenu";
 import { useAiReady } from "../chat/aiParts";
 import { useScreen } from "../chat/useChat";
 import { useDesktopSettings } from "../settings/parts";
+import { BANK_CHANGED } from "../shell/agentNavigation";
 import { hrefFor, lastBank } from "../shell/pages";
 import { APP_NAME } from "../shell/appName";
 import { useDrafts } from "../work/workData";
@@ -69,6 +70,16 @@ export function OverviewPage() {
   const bank = useParams().bank ?? "";
   const { listing, error: listError, loading, retry: retryList } = useBankQuestions(bank);
   const overview = useOverview(bank);
+  // An assistant changed the bank's settings or description (agents/guide_work.py's change_bank): read them again.
+  const [reads, setReads] = useState(0);
+  const { retry } = overview;
+  const readAgain = useRef(retry);
+  useEffect(() => { readAgain.current = retry; });
+  useEffect(() => {
+    const changed = (e: Event) => { if ((e as CustomEvent).detail === bank) { readAgain.current(); setReads((n) => n + 1); } };
+    window.addEventListener(BANK_CHANGED, changed);
+    return () => window.removeEventListener(BANK_CHANGED, changed);
+  }, [bank]);
   const { banks } = useBanks();
   const aiReady = useAiReady() === true;
   const gitsync = banks?.find((b) => b.name === bank)?.layout === "gitsync";
@@ -110,7 +121,7 @@ export function OverviewPage() {
           </p>
         </div>
         {listing ? (
-          <NextSteps page="overview" state={empty ? (aiReady ? "empty_with_ai" : "empty") : "at_rest"} params={{ bank }}
+          <NextSteps page="overview" state={empty ? (aiReady ? "empty_with_ai" : "empty") : aiReady ? "at_rest_with_ai" : "at_rest"} params={{ bank }}
             on={{ download_for_moodle: questions.length ? <BankDownloadMenu bank={bank} questions={questions} gitsync={gitsync} /> : false }} />
         ) : null}
       </header>
@@ -120,7 +131,7 @@ export function OverviewPage() {
           actions={<Button onClick={retryList}>Try again</Button>} details={listError.detail} />
       ) : null}
 
-      {aiReady ? <AskBox /> : null}
+      {aiReady && !empty ? <AskBox bank={bank} /> : null}
 
       <Figures questions={questions} activity={activity} loading={loading} bank={bank} />
 
@@ -128,7 +139,7 @@ export function OverviewPage() {
         <About bank={bank} overview={overview} />
         <div className="ov-column">
           <Categories bank={bank} questions={questions} loading={loading} />
-          <Settings bank={bank} />
+          <Settings key={reads} bank={bank} />
         </div>
       </div>
 

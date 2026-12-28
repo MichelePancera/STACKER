@@ -1,5 +1,5 @@
 ---
-description: The bank's questions page, what Questions in the top bar opens. It covers Download for Moodle, Waiting for you, the list by category, search, ticking questions to download, quiz, move or delete them, and the empty bank's start card.
+description: The bank's questions page, what Questions in the top bar opens. It covers Bring in from Moodle, Download for Moodle, Waiting for you, the list by category, search, ticking questions to download, quiz, move or delete them, and the empty bank's start card.
 page: questions
 ---
 # The bank's questions
@@ -13,6 +13,7 @@ This page lists every question in your [bank](../glossary.md#bank). **Questions*
 - **The bank's name**, with on the right:
     - **Your materials** ([Your materials](materials.md));
     - **Quizzes** ([Quizzes](quizzes.md));
+    - **Bring in from Moodle**: questions from a Moodle XML file, into this bank ([below](#bring-in-from-moodle));
     - **Download for Moodle**, a menu: **All questions** first, then each [category](../glossary.md#category) with its count (its subcategories included), and **Open your import page ↗** once it is set in [Settings](settings.md) › Moodle (in the desktop app, **Set your import page** until then); with several Moodles, each one's import page by its name. Choosing one downloads one file; a dialog then says how to import it. In a bank [linked to Moodle](../glossary.md#linked-to-moodle), the menu says its questions reach your course through gitsync's own tool, so a download is for another course.
 - **Waiting for you**, only when something waits for you. It shows at most two lines, then **See all n in In progress →** for the rest. A line can say:
     - the question this tab's chat is writing with the AI is ready for your review, or its plan is ready to build (**Open it**);
@@ -49,6 +50,15 @@ Moving and deleting change the bank on GitHub for everyone, so they can take a f
 
 !!! note "You decide"
     **Move to…** and **Delete…** change the bank at once, for everyone, with no draft first. Each dialog shows what will change and waits for you to confirm.
+
+### Bring in from Moodle
+
+For a file Moodle exported, or one an AI chat or a colleague gave you. Choose the **Moodle XML file**: the dialog lists its questions, and says which ones aren't STACK questions and stay out. STACK checks each of them, for free.
+
+- **Add** puts the ticked ones in your bank as one change, in the category you choose. If you leave the category alone, each keeps the one the file gives it.
+- For a question that doesn't pass, the dialog shows what STACK says, with **Put it right with the AI**: the Guide mends it and shows it to you as a draft.
+
+You can also attach the file in the chat and say what you want done with it.
 
 ## Next
 

@@ -79,7 +79,7 @@ from pydantic import BaseModel
 from agents import (agent_registry, agent_settings, attachments, bank_settings, definitions, editor_store, materials, new_question,
                     own_tests, question_banks, reference_files, reporting, rules)
 from agents import batch as batches
-from agents import guide_work, work
+from agents import bring_in, guide_work, work
 from agents import description_keeper
 from agents import pipelines
 from agents import orchestrator
@@ -119,6 +119,7 @@ from webapp.server.foundations import LOCAL_ACCOUNT_ID, Account, Directory, Thin
 from webapp.server.plan_routes import plan_routes
 from webapp.server.description_routes import description_checks, description_routes
 from webapp.server.bank_admin_routes import bank_admin_routes
+from webapp.server.bring_in_routes import bring_in_routes
 from webapp.server.moodle_routes import moodle_routes
 from webapp.server.overview_routes import overview_routes
 from webapp.server.sharing_routes import sharing_routes
@@ -267,6 +268,12 @@ class ReviewBody(BaseModel):
     """Mark as reviewed (#28): the question, and the version count the page showed."""
     path: str
     seen_versions: Optional[int] = None
+
+
+class RestoreBody(BaseModel):
+    """Restore this version: the question, and the version's number as its page shows it (1 is the first)."""
+    path: str
+    version: int
 
 
 class NavigationBody(BaseModel):
@@ -490,6 +497,12 @@ def _with_images(text: str, images: list) -> str:
         raise HTTPException(422, f"At most {MAX_IMAGES_PER_MESSAGE} images on one message.")
     blocks = []
     for image in images:
+        if image.name.lower().endswith(".xml"):  # a Moodle file: held here, a line about it goes (agents/bring_in.py)
+            try:
+                blocks.append(bring_in.keep(attachments.display_name(image.name), image.text))
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from exc
+            continue
         if len(image.text) > MAX_IMAGE_TEXT_CHARS:
             raise HTTPException(422, f"The text of {attachments.display_name(image.name)} is too long for one message.")
         if image.text.strip():
@@ -1650,6 +1663,20 @@ def create_app(
         _browser(request, allowed.workspace).forget()  # the list reads the new mark
         return {"review": done}
 
+    @app.post("/api/banks/{bank_name}/restore")
+    def restore(bank_name: str, body: RestoreBody, allowed: Allowed = Depends(guard("bank.write", "bank"))):
+        """
+        Restore this version, on an older version's page (2026-12-28; a blind tester asked for it): the question's
+        draft, made when there is none, holds that version again; the bank keeps its own until Add to bank. The same
+        work as the Guide's put_back. 409 in words (several drafts, an assistant at work on it, nothing to change).
+        """
+        try:
+            return {"branch": guide_work.restore(body.path, body.version, resolve_bank(bank_name))}
+        except ValueError as exc:
+            raise HTTPException(409, f"Nothing was restored: {exc}") from exc
+        except RuntimeError as exc:
+            raise HTTPException(502, f"GitHub didn't take the draft, so nothing was restored. ({exc})") from exc
+
     @app.post("/api/banks/{bank_name}/refresh")
     def refresh(bank_name: str, request: Request, allowed: Allowed = Depends(guard("bank.read", "bank"))):
         """Forget what was listed: the next read downloads the banks again (the refresh button)."""
@@ -1852,6 +1879,7 @@ def create_app(
     app.include_router(plan_routes(guard, _browser))
     app.include_router(description_routes(guard))  # after a hand edit is added: its description, checked
     app.include_router(bank_admin_routes(guard, _browser))  # moving and deleting questions by hand
+    app.include_router(bring_in_routes(guard, _browser))  # questions from a Moodle file (agents/bring_in.py)
 
     # --- requests and drafts: the bank's GitHub issues and pull requests (webapp/server/requests_routes.py) ---
 

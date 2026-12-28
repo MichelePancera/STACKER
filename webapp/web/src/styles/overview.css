@@ -163,3 +163,11 @@
 }
 .ask-box__example:hover { border-color: var(--accent); color: var(--accent-ink); }
 .ask-box__problem { color: var(--danger); }
+
+/* --- Bring in from Moodle (work/BringIn.tsx) --------------------------------------------------- */
+.bring-in { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow: auto; border: 1px solid var(--border); border-radius: var(--r-card); }
+.bring-in > li { padding: var(--s2) var(--s3); }
+.bring-in > li + li { border-top: 1px solid var(--border); }
+.bring-in__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.bring-in__problem { padding-left: var(--s5); display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s1) var(--s3); }
+.bring-in__words { white-space: pre-line; overflow-wrap: anywhere; }

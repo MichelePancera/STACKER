@@ -40,6 +40,17 @@ def test_a_tool_call_is_said_in_words():
     assert activity_line(records) == "Guide is looking through the bank…"
 
 
+def test_while_the_guide_has_a_question_written_the_line_says_how_long_not_a_round():
+    """Regression, 2026-12-28: "Author is writing the draft (build round 1 of 3)" said nothing to a teacher in a hurry."""
+    records = [_record("user", "message", "a question on fractions"),
+               _record("concierge", "guide_working", "Writing the question…"),
+               _record("author", "tool_call", "read_reference_file({...})", tool_name="read_reference_file")]
+    line = activity_line(records)
+    assert line.startswith("Writing the question (usually about a minute") and "round" not in line
+    records.append(_record("concierge", "message", "Here it is."))
+    assert "about a minute" not in activity_line(records)
+
+
 def test_an_unknown_tool_still_gets_a_line():
     records = [_record("planner", "tool_call", "new_tool()", tool_name="new_tool")]
     assert activity_line(records) == "Planner is using new_tool…"

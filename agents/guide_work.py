@@ -10,6 +10,10 @@ one word of it.
   as a draft and shown; it reaches the bank only when the person says so.
 - put_back: a question as it was before the last change, or as an earlier version of the bank. No AI call.
 - check_question, try_answer, show_question: STACK's word on a question, instead of a guess. No AI call.
+- check_questions: the same for a category or the whole bank ("which of my questions have problems?"). No AI call.
+- bring_in: questions of a Moodle file the person attached, into the bank (agents/bring_in.py); write_now and
+  check_questions read that file too. No AI call.
+- change_bank: the bank's description and settings, what its Overview page saves. No AI call.
 
 WHY THE AUTHOR WRITES AND NOT THE GUIDE: the fields format, the house rules and the checks are the Author's; a second
 writer would need them all in the Guide's instructions, on every message of every chat, and would drift from them.
@@ -26,7 +30,10 @@ from agents.progress_log import emit
 
 WRITE_NOW, CHECK_QUESTION = "write_now", "check_question"
 PUT_BACK = "put_back"
-TOOL_NAMES = frozenset({WRITE_NOW, CHECK_QUESTION, PUT_BACK, "try_answer", "show_question"})
+CHECK_QUESTIONS, CHANGE_BANK, BRING_IN = "check_questions", "change_bank", "bring_in"
+TOOL_NAMES = frozenset({WRITE_NOW, CHECK_QUESTION, PUT_BACK, CHECK_QUESTIONS, CHANGE_BANK, BRING_IN, "try_answer", "show_question"})
+CHECKS_AT_ONCE = 3       # STACK runs on the person's own computer, which they are using
+CHECKS_PER_CALL = 60     # about a minute; the rest is said, and checked by calling again
 MAX_CALLS = 3  # the Author's rounds: the first, then two on what the checks found
 
 # Why a draft can't be written on now ("" when it can): an assistant is at work on it. Set by the server.
@@ -46,12 +53,15 @@ def tools(bank: dict, question_path: dict, user_language: dict) -> list:
     """The four tools; `bank` and `question_path` are the Guide's own schema pieces (agents/concierge.py)."""
     draft = {"type": "string", "description": "An open draft's branch, to look at the draft instead of the bank's version."}
     on = {"bank_name": bank, "relative_path": question_path, "branch_name": draft}
+    from_file = {"type": "string", "description": "A Moodle file the user attached: the from_file its line gives."}
+    number = {"type": "integer", "description": "With from_file: which of its questions (its number in that line)."}
     seed = {"type": "integer", "description": "Which random variant (optional)."}
     return [
         {"name": WRITE_NOW,
          "description": "Write a new question, or change one, at once: one AI call, checked by STACK, saved as a draft "
                         "and shown to the user in about a minute. Nothing goes into the bank. For a change give "
-                        "relative_path; for a new question, category and name.",
+                        "relative_path; for a new question, category and name; to put right a question of an attached file, "
+                        "from_file, category and what is wrong.",
          "input_schema": {"type": "object", "required": ["bank_name", "request"], "properties": {
              "bank_name": bank,
              "request": {"type": "string", "description": "All the user asked, in their words, with what the "
@@ -59,6 +69,8 @@ def tools(bank: dict, question_path: dict, user_language: dict) -> list:
              "relative_path": question_path, "branch_name": draft,
              "category": {"type": "string", "description": "For a new question: an existing category, as the bank writes it."},
              "name": {"type": "string", "description": "For a new question: a short title a teacher would give it."},
+             "from_file": {**from_file, "description": from_file["description"] + " The question starts from that one and is put right as asked."},
+             "number": number,
              "user_language": user_language}}},
         {"name": PUT_BACK,
          "description": "Undo: put a question back as it was before the last change to it, or as one of the bank's "
@@ -71,6 +83,32 @@ def tools(bank: dict, question_path: dict, user_language: dict) -> list:
          "description": "Whether a question works: STACK builds it and runs its question tests on several variants. "
                         "Free, no AI. Use it before saying a question is right or wrong.",
          "input_schema": {"type": "object", "properties": on, "required": ["bank_name", "relative_path"]}},
+        {"name": CHECK_QUESTIONS,
+         "description": "Which questions of a category, or of the whole bank, have problems: STACK builds each and runs "
+                        f"its question tests. Free, no AI; about a minute for {CHECKS_PER_CALL}, the most one call checks.",
+         "input_schema": {"type": "object", "required": ["bank_name"], "properties": {
+             "bank_name": bank,
+             "category": {"type": "string", "description": "A category as the bank writes it, its subcategories "
+                          "included. Leave out for the whole bank."},
+             "from_file": {**from_file, "description": from_file["description"] + " Its questions are checked, not the bank's."},
+             "start_at": {"type": "integer", "description": "Which question to start at, when the last call said more are left."}}}},
+        {"name": BRING_IN,
+         "description": "Add questions of a Moodle file the user attached to the bank, straight away, as they are. Only when "
+                        "they asked for them in the bank. One that doesn't work: check_questions, then write_now with from_file.",
+         "input_schema": {"type": "object", "required": ["bank_name", "from_file"], "properties": {
+             "bank_name": bank, "from_file": from_file,
+             "numbers": {"type": "array", "items": {"type": "integer"}, "description": "Which of its questions; leave out for all the STACK ones."},
+             "category": {"type": "string", "description": "Where they go; leave out to keep the file's own categories."}}}},
+        {"name": CHANGE_BANK,
+         "description": "The bank's own description and settings, the same for everyone who uses it: read them (give only "
+                        "bank_name), or change what the user asked to change. Saved straight away in the bank.",
+         "input_schema": {"type": "object", "required": ["bank_name"], "properties": {
+             "bank_name": bank,
+             "description": {"type": "string", "description": "The whole new description, in Markdown."},
+             "stack_version": {"type": "string", "description": "The STACK release on the Moodle its questions go to, such as 4.11.1."},
+             "feedback": {"type": "string", "enum": ["next_to_each_answer", "all_after_the_question"]},
+             "new_questions": {"type": "string", "enum": ["ask", "private", "community"],
+                               "description": "What Add to bank does: ask each time, or always private or community."}}}},
         {"name": "try_answer",
          "description": "What mark and feedback branch STACK gives to a student's answer. Free. Use it before stating "
                         "how a question marks something.",
@@ -141,6 +179,12 @@ def execute(tool_name: str, tool_input: dict, bank) -> str:
             return write_now(tool_input, bank)
         if tool_name == PUT_BACK:
             return put_back(tool_input, bank)
+        if tool_name == CHECK_QUESTIONS:
+            return check_questions(tool_input, bank)
+        if tool_name == BRING_IN:
+            return bring_in(tool_input, bank)
+        if tool_name == CHANGE_BANK:
+            return change_bank(tool_input, bank)
         xml, where = _question(tool_input, bank)
         if tool_name == CHECK_QUESTION:
             return f"({where}) " + check(xml, _client())
@@ -148,6 +192,97 @@ def execute(tool_name: str, tool_input: dict, bank) -> str:
         return f"({where}) " + run_review_check(tool_name, tool_input, lambda: xml, _client())
     except (ValueError, RuntimeError, OSError) as problem:
         return f"Error: {problem}"
+
+
+def check_questions(tool_input: dict, bank) -> str:
+    """STACK's word on every question of a category or the bank: only the ones with a problem are listed."""
+    from concurrent.futures import ThreadPoolExecutor
+    from agents import bring_in as moodle_file
+    from agents.question_bank import read_all_question_files
+    from agents.quiz import in_category
+    category = str(tool_input.get("category") or "").strip()
+    if tool_input.get("from_file"):
+        every = {f"{q.number}. {q.name}": q.xml for q in moodle_file.found_in(moodle_file.kept(tool_input["from_file"])) if not q.problem}
+        if not every:
+            return "The file holds no STACK question: any other type stays in Moodle."
+    else:
+        every = {path: xml for path, xml in sorted(read_all_question_files(bank_root=bank.path, layout=bank.layout).items())
+                 if not category or in_category(path, category, True, bank.layout)}
+    if not every:
+        return f"Error: no questions in '{category}'. survey_bank lists the categories." if category else "The bank has no questions yet."
+    start = max(1, int(tool_input.get("start_at") or 1))
+    now = list(every.items())[start - 1:start - 1 + CHECKS_PER_CALL]
+    if not now:
+        return f"Error: there are only {len(every)} questions."
+    emit("concierge", "guide_working", f"Checking {len(now)} question{'s' if len(now) != 1 else ''} with STACK…")
+    client = _client()
+
+    def one(xml: str) -> str:
+        try:
+            return check(xml, client)
+        except Exception as problem:  # one broken file never ends the round for the others
+            return f"It couldn't be checked: {problem}"
+    with ThreadPoolExecutor(CHECKS_AT_ONCE) as pool:
+        said = list(pool.map(one, (xml for _, xml in now)))
+    bad = [(path, words) for (path, _), words in zip(now, said) if not words.startswith("It works")]
+    lines = [f"Checked {len(now)} of {len(every)} questions: {len(now) - len(bad)} work, {len(bad)} don't."]
+    lines += [f"\n{path}\n{words}" for path, words in bad]
+    if start - 1 + len(now) < len(every):
+        lines.append(f"\nNot checked yet: {len(every) - (start - 1 + len(now))}. Go on with start_at {start + len(now)}.")
+    return "\n".join(lines)
+
+
+def bring_in(tool_input: dict, bank) -> str:
+    """The attached file's questions into the bank (agents/bring_in.py), and the first of them on screen."""
+    from agents import bring_in as moodle_file
+    from agents.show_page_tool import execute_show_page
+    found = moodle_file.found_in(moodle_file.kept(str(tool_input.get("from_file") or "")))
+    numbers = tool_input.get("numbers")
+    chosen = [q for q in found if (q.number in numbers if numbers else not q.problem)]
+    paths = moodle_file.add(chosen, bank, tool_input.get("category"))
+    many = f"{len(paths)} question{'s' if len(paths) != 1 else ''}"
+    emit("concierge", "bank_changed", f"{many} from your file: in your bank.", bank_name=bank.name, merged=True)
+    if len(paths) == 1:
+        execute_show_page({"page": "question", "bank_name": bank.name, "relative_path": next(iter(paths.values()))}, "concierge")
+    left = [f"{q.number}. {q.name}: {q.problem or 'not chosen'}" for q in found if q.number not in paths]
+    return (f"Added {many} to the bank, as they were in the file (not checked):\n" + "\n".join(paths.values())
+            + ("\nLeft out:\n" + "\n".join(left) if left else ""))
+
+
+def change_bank(tool_input: dict, bank) -> str:
+    """The bank's description (its README) and settings, read or changed: what the Overview page saves, by the same code."""
+    from agents import bank_overview, bank_settings
+    settings = bank_settings.read_settings(bank.path, fetch=True, strict=True)
+    wanted = dict(settings)
+    release = str(tool_input.get("stack_version") or "").strip()
+    if release:
+        number = dict(bank_settings.STACK_RELEASES).get(release.lower().removeprefix("stack").strip(), release)
+        wanted["stack_version"] = number
+    if tool_input.get("feedback"):
+        wanted["feedback_placement"] = {"next_to_each_answer": "inline", "all_after_the_question": "end"}[tool_input["feedback"]]
+    if tool_input.get("new_questions"):
+        wanted["sharing"] = tool_input["new_questions"]
+    done = []
+    if wanted != settings:
+        try:
+            settings = bank_settings.save_settings(wanted, bank.path, settings)
+        except bank_settings.SettingsChanged as problem:
+            raise ValueError(str(problem)) from None
+        done.append("settings")
+    if str(tool_input.get("description") or "").strip():
+        old = bank_overview.read_description(bank.path, fetch=True)
+        try:
+            bank_overview.save_description(tool_input["description"], bank.path, old)
+        except bank_overview.DescriptionChanged as problem:
+            raise ValueError(str(problem)) from None
+        done.append("description")
+    if done:
+        emit("concierge", "bank_changed", f"The bank's {' and '.join(done)}: saved.", bank_name=bank.name, merged=True)
+    version = settings["stack_version"]
+    return (f"{'Saved: the ' + ' and '.join(done) + '. ' if done else ''}Now: STACK version "
+            f"{(bank_settings.release_name(version) or version) if version else 'not set'}; feedback "
+            f"{'next to each answer' if settings['feedback_placement'] == 'inline' else 'all after the question'}; new questions: "
+            f"{settings['sharing']}.\nDescription:\n{bank_overview.read_description(bank.path) or '(none)'}")
 
 
 @contextlib.contextmanager
@@ -193,15 +328,28 @@ _PUT_BACK_TO = "Put back as it was at "
 
 
 def put_back(tool_input: dict, bank) -> str:
-    from agents.human_edit import describe_fields_change, fields_text_from_xml, open_session_for_save
-    from agents.question_bank import commit_progress, list_question_versions, read_version_xml
     path = str(tool_input.get("relative_path") or "").strip()
     if not path:
         raise ValueError("relative_path is needed.")
-    place = _place_to_change(path, tool_input, bank)
+    branch, which, changed, xml = _back_to(path, _place_to_change(path, tool_input, bank), int(tool_input.get("version") or 0), bank)
+    _show(path, branch, xml, bank)
+    return (f"Done: '{path}' is back ({which}), on its draft '{branch}', NOT in the bank, and on the user's "
+            f"screen. Say so in a line, and that they can add it to the bank.\n\nWhat changed:\n{changed}")
+
+
+def restore(path: str, version: int, bank) -> str:
+    """Restore this version, the question's page (no assistant): the draft's branch. ValueError in words."""
+    branch = _back_to(path, _place_to_change(path, {}, bank), version, bank)[0]
+    _saved_in(bank.name)
+    return branch
+
+
+def _back_to(path: str, place, wanted: int, bank) -> tuple:
+    """(the draft's branch, which version it is, what changed, its XML): the draft holds that version again."""
+    from agents.human_edit import describe_fields_change, fields_text_from_xml, open_session_for_save
+    from agents.question_bank import commit_progress, list_question_versions, read_version_xml
     versions = list_question_versions(path, bank_root=bank.path, branch_name=place.branch_name, layout=bank.layout, fetch=False)
     in_bank = [v for v in versions if v.ref_label == "main"][::-1]
-    wanted = int(tool_input.get("version") or 0)
     if wanted:
         if not 0 < wanted <= len(in_bank):
             raise ValueError(f"the bank has {len(in_bank)} version(s) of it.")
@@ -222,9 +370,7 @@ def put_back(tool_input: dict, bank) -> str:
         raise ValueError(f"it is the same as {which} already.")
     session = open_session_for_save(place, path, bank_root=bank.path, layout=bank.layout)
     commit_progress(session, path, xml, f"{_PUT_BACK_TO}{found.commit[:12]}")
-    _show(path, session.branch_name, xml, bank)
-    return (f"Done: '{path}' is back ({which}), on its draft '{session.branch_name}', NOT in the bank, and on the user's "
-            f"screen. Say so in a line, and that they can add it to the bank.\n\nWhat changed:\n{changed}")
+    return session.branch_name, which, changed, xml
 
 
 def write_now(tool_input: dict, bank) -> str:
@@ -235,13 +381,17 @@ def write_now(tool_input: dict, bank) -> str:
     language = str(tool_input.get("user_language") or "").strip()
     if path:
         return _change(request, path, _place_to_change(path, tool_input, bank), bank)
-    name = str(tool_input.get("name") or "").strip()
+    name, theirs = str(tool_input.get("name") or "").strip(), ""
+    if tool_input.get("from_file"):
+        from agents.bring_in import one_of
+        question = one_of(str(tool_input["from_file"]), tool_input.get("number"))
+        name, theirs = name or question.name, question.xml
     if not name:
         raise ValueError("a new question needs a name, a short title.")
     if "_" in name and " " not in name:
         name = name.replace("_", " ")  # a file's name given for a title
     name = name[0].upper() + name[1:]
-    return _new(request, name, str(tool_input.get("category") or "").strip(), language, bank)
+    return _new(request, name, str(tool_input.get("category") or "").strip(), language, bank, theirs)
 
 
 def _failing_tests(result) -> list:
@@ -254,19 +404,31 @@ def _written(request: str, bank, title: str, old_xml: str = ""):
     """
     The Author's question. In a build, a test that got another mark than it says is left for the review to settle;
     here there is no review, so the Author gets it back once. The first live tries gave full marks to a wrong sum
-    of fractions, and it came out only at "add it" (2026-12-28).
+    of fractions, and it came out only at "add it" (2026-12-28). So does a slip students would see ("1x^2", "+ -3"),
+    which a build only tells the reviewer: the Guide used to find it and start a second change by itself.
     """
     result = _by_the_author(request, bank, title, old_xml)
-    failing = _failing_tests(result) if result.succeeded else []
-    if failing:
-        again = _by_the_author(
-            f"{request}\n\nThe question is written, but some of its own tests end with another mark than they say:\n"
-            + "\n".join(f"- {line}" for line in failing), bank, title, result.final_xml,
-            "Put right each test listed. Work out by hand what that answer deserves on every variant: if the marking is "
-            "wrong, change the marking; if the test's answer or expected mark is wrong, change the test. Change nothing else.")
-        if again.succeeded and len(_failing_tests(again)) < len(failing):
+    failing, slips = (_failing_tests(result), _slips(result)) if result.succeeded else ([], [])
+    if failing or slips:
+        lines, how = [], []
+        if failing:
+            lines += ["Some of its own tests end with another mark than they say:"] + [f"- {line}" for line in failing]
+            how.append("Put right each test listed. Work out by hand what that answer deserves on every variant: if the marking is "
+                       "wrong, change the marking; if the test's answer or expected mark is wrong, change the test.")
+        if slips:
+            lines += ["Some variants are written as no teacher would:"] + [f"- {line}" for line in slips]
+            how.append("Put right how each expression listed is shown, on every variant.")
+        again = _by_the_author(f"{request}\n\nThe question is written, but:\n" + "\n".join(lines), bank, title, result.final_xml,
+                               " ".join(how + ["Change nothing else."]))
+        # Never a worse one: tests first, then what is shown.
+        if again.succeeded and (len(_failing_tests(again)), len(_slips(again))) < (len(failing), len(slips)):
             return again
     return result
+
+
+def _slips(result) -> list:
+    """What the display check only tells ("1x", "+ -3"), from the build's warnings."""
+    return [line for line in (result.warnings or []) if line.startswith("Variant ")]
 
 
 def _by_the_author(request: str, bank, title: str, old_xml: str = "", instruction: str = ""):
@@ -345,16 +507,20 @@ def _change(request: str, path: str, place, bank) -> str:
     return _saved(path, session.branch_name, result.final_xml, result, bank, changed)
 
 
-def _new(request: str, name: str, category: str, language: str, bank) -> str:
+def _new(request: str, name: str, category: str, language: str, bank, theirs: str = "") -> str:
+    """A new question's draft; `theirs`: the XML it starts from, a question of the person's own file."""
     from agents.human_edit import SaveTarget, open_session_for_save
     from agents.new_question import file_name_for, save_path_for
     from agents.question_bank import commit_progress, reserved_new_question_path
     from agents.question_settings import apply_settings
     wanted = save_path_for(category, file_name_for(name, set()))
-    if language:
+    if theirs:
+        request += ("\n\nIt is the person's own question, from a file that may not work: keep what it asks and how it marks, and "
+                    "put right everything that stops it (its STACK syntax, what is missing from it).\nSTACK says of it: " + check(theirs, _client()))
+    elif language:
         request += f"\n\nWrite everything the student reads in the language the request asks for, else in {language}."
-    with _saying_so("Writing the question…"):
-        result = _written(request, bank, name)
+    with _saying_so("Putting your question right…" if theirs else "Writing the question…"):
+        result = _written(request, bank, name, theirs)
     if not result.succeeded:
         return _not_written(result)
     xml = apply_settings(result.final_xml, f"NAME: {' '.join(name.split())}")

@@ -145,3 +145,65 @@ def test_put_back_undoes_the_last_change_then_the_one_before(world):
     assert guide_work.execute("put_back", call, world.bank).startswith("Done:") and "1+1" in now()
     assert "no earlier version" in guide_work.execute("put_back", call, world.bank)
     assert "has 1 version" in guide_work.execute("put_back", {**call, "version": 4}, world.bank)
+
+
+def test_a_whole_category_is_checked_and_only_the_faulty_questions_are_listed(world, monkeypatch):
+    write_question(world.bank.path, "algebra/good/good.xml", QUESTION_XML)
+    write_question(world.bank.path, "algebra/bad/bad.xml", QUESTION_XML.replace("1+1", "9+9"))
+    write_question(world.bank.path, "calculus/limit/limit.xml", QUESTION_XML)
+
+    class Fussy(Stack):
+        def check_question(self, xml):
+            bad = "9+9" in xml
+            return SimpleNamespace(passed=not bad, messages=["ta1 is not defined"], connection_error=None, observations=[],
+                                   test_response=None)
+    monkeypatch.setattr(guide_work, "_client", Fussy)
+    reply = guide_work.execute("check_questions", {"category": "algebra"}, world.bank)
+    assert reply.startswith("Checked 2 of 2 questions: 1 work, 1 don't.")
+    assert "algebra/bad/bad.xml" in reply and "ta1 is not defined" in reply
+    assert "good.xml" not in reply and "limit" not in reply
+    assert "Checked 3 of 3" in guide_work.execute("check_questions", {}, world.bank)
+    monkeypatch.setattr(guide_work, "CHECKS_PER_CALL", 2)
+    assert "Not checked yet: 1. Go on with start_at 3." in guide_work.execute("check_questions", {}, world.bank)
+    assert "Checked 1 of 3" in guide_work.execute("check_questions", {"start_at": 3}, world.bank)
+    assert guide_work.execute("check_questions", {"category": "geometry"}, world.bank).startswith("Error: no questions in")
+
+
+def test_the_banks_settings_and_description_change_only_where_asked(world):
+    _in_the_bank(world)
+    assert guide_work.execute("change_bank", {}, world.bank).startswith("Now: STACK version not set")
+    assert not world.said, "reading changes nothing"
+    reply = guide_work.execute("change_bank", {"stack_version": "4.11.1", "description": "For the first year."}, world.bank)
+    assert reply.startswith("Saved: the settings and description. Now: STACK version 4.11.1; feedback next to each answer; "
+                            "new questions: ask.") and "For the first year." in reply
+    assert [event for event, _, _ in world.said] == ["bank_changed"]
+    assert guide_work.execute("change_bank", {"stack_version": "banana"}, world.bank).startswith("Error:")
+
+
+def test_restore_this_version_puts_it_on_the_draft_and_leaves_the_bank_alone(world):
+    _in_the_bank(world)
+    write_question(world.bank.path, RELATIVE_PATH, QUESTION_XML.replace("1+1", "5+5"))
+    branch = guide_work.restore(RELATIVE_PATH, 1, world.bank)
+    place = guide_work._places(RELATIVE_PATH, "", world.bank)[0]
+    assert place.branch_name == branch and "1+1" in place.current_xml
+    assert "5+5" in read_question_file(RELATIVE_PATH, bank_root=world.bank.path)
+    with pytest.raises(ValueError, match="2 version"):
+        guide_work.restore(RELATIVE_PATH, 9, world.bank)
+
+
+def test_a_slip_students_would_see_goes_back_once_and_a_worse_answer_is_not_kept(world, monkeypatch):
+    slip = "Variant 2: a coefficient of one: 1x^2"
+    answers = []
+
+    def author(request, bank_info, title, old_xml="", instruction=""):
+        warnings = answers.pop(0)
+        return SimpleNamespace(succeeded=True, final_xml=f"{len(answers)}", warnings=warnings, observations=[], stopped_reason="", last_feedback="")
+    monkeypatch.setattr(guide_work, "_by_the_author", author)
+    monkeypatch.setattr(guide_work, "_failing_tests", lambda result: [])
+    answers[:] = [[slip], []]
+    assert guide_work._written("x", world.bank, "T").warnings == [] and not answers
+    answers[:] = [[slip], [slip, slip]]
+    assert guide_work._written("x", world.bank, "T").warnings == [slip] and not answers
+    answers[:] = [["A route no test reaches"], []]
+    guide_work._written("x", world.bank, "T")
+    assert answers == [[]], "a warning for the reviewer alone starts no second go"

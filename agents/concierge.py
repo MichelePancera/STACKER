@@ -462,12 +462,15 @@ def build_concierge_tools() -> list:
         },
         {
             "name": "export_to_moodle",
-            "description": "Give the user a file for Moodle: one question, a category or the whole bank. The chat shows "
-                           "a Download for Moodle button. The upload into Moodle is the user's to do.",
+            "description": "Give the user a file for Moodle: one question, several, a category or the whole bank, always one file. "
+                           "A draft too, with its branch_name. The chat shows a Download for Moodle button. The upload into Moodle is the user's to do.",
             "input_schema": {
                 "type": "object",
                 "properties": {
                     "bank_name": bank, "relative_path": question_path,
+                    "relative_paths": {"type": "array", "items": {"type": "string"},
+                                       "description": "Instead of relative_path: several questions, in one file."},
+                    "branch_name": {"type": "string", "description": "With relative_path: a draft, by its branch."},
                     "category": {"type": "string", "description": "Instead of relative_path: a category as the bank "
                                  "writes it, its subcategories included; \"\" for every question."},
                 },
@@ -1018,7 +1021,18 @@ def _category_to_moodle(category: str, bank: BankInfo) -> str:
             "line; nothing is in Moodle until they upload it.")
 
 
-def _export_to_moodle(relative_path: str, bank: BankInfo) -> str:
+def _several_to_moodle(paths: list, bank: BankInfo) -> str:
+    """The questions named, in one file: two were two buttons (a blind tester, 2026-12-28)."""
+    there = set(list_question_files(bank_root=bank.path, layout=bank.layout))
+    missing = [p for p in paths if p not in there]
+    if missing:
+        return f"Error: not in the bank: {', '.join(missing)}. survey_bank lists its questions."
+    emit("concierge", "moodle_file", f"{len(paths)} question{'s' if len(paths) != 1 else ''}, for Moodle", bank_name=bank.name, paths=paths)
+    return ("One Download for Moodle button for all of them is in the chat, and says how to import the file. Tell the user in "
+            "a line; nothing is in Moodle until they upload it.")
+
+
+def _export_to_moodle(relative_path: str, bank: BankInfo, branch: str = "") -> str:
     """
     Prepare a question for Moodle import (see agents/moodle_export.py for
     why this hands off rather than pushes) and tell Concierge what to pass
@@ -1026,15 +1040,16 @@ def _export_to_moodle(relative_path: str, bank: BankInfo) -> str:
     ways to reach this feature can't drift into telling different stories.
     """
     try:
-        xml = read_question_file(relative_path, bank_root=bank.path, layout=bank.layout)
+        xml = (read_question_file_on_branch(relative_path, branch, bank_root=bank.path, layout=bank.layout) if branch
+               else read_question_file(relative_path, bank_root=bank.path, layout=bank.layout))
     except ValueError as e:
-        return f"Error: {e}"
+        return f"Error: {e} For a draft, give its branch_name."
     try:
         export = export_for_moodle(relative_path, xml)
     except ValueError as e:
         return f"Error: {e}"
     emit("concierge", "moodle_file", f"“{derive_question_title(relative_path)}”, for Moodle", bank_name=bank.name,
-         paths=[relative_path])
+         paths=[relative_path], branch=branch)
     return (
         f"'{relative_path}' is ready to import: a Download for Moodle button is in the chat, and says how. "
         f"{describe_export(export)} In the app, tell the user in a line to press the button; outside it, pass on the "
@@ -1337,8 +1352,11 @@ def build_tool_executor(
                                          tool_input.get("branch_name") or "")
 
             if tool_name == "export_to_moodle":
+                several = [p for p in (tool_input.get("relative_paths") or []) if isinstance(p, str) and p.strip()]
+                if several:
+                    return _several_to_moodle(several, bank)
                 if tool_input.get("relative_path") or tool_input.get("category") is None:
-                    return _export_to_moodle(_required(tool_input, "relative_path"), bank)
+                    return _export_to_moodle(_required(tool_input, "relative_path"), bank, str(tool_input.get("branch_name") or ""))
                 return _category_to_moodle(str(tool_input["category"]), bank)
 
             if tool_name == "create_or_use_issue":

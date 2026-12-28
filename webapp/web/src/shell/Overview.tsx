@@ -5,13 +5,14 @@
  * app's places it showed until then is gone: the top bar says where things are.
  *
  * What opens by itself, once, the first time a bank page opens in this browser (or the
- * desktop app), never over Setup, is shorter: what do you want to do (FirstOpen, 2026-12-28); the desktop's first run shows the same words on Setup's
+ * desktop app), never over Setup nor over the Overview's own box, is shorter: what do you want to do (FirstOpen, 2026-12-28); the desktop's first run shows the same words on Setup's
  * Ready step instead (AboutStacker, and markOverviewSeen so it doesn't open again after).
  * Again any time from ? in the top bar. Seen once is remembered in localStorage; with
  * storage blocked it opens once per page load, the safer side to fail on.
  */
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
+import { useAiReady } from "../chat/aiParts";
 import { useChat } from "../chat/useChat";
 import { Button, Dialog } from "../components/ui";
 import { ABOUT_WORDS, bankOf, hrefFor, pageAt } from "./pages";
@@ -34,10 +35,16 @@ export function markOverviewSeen(): void {
 export function useOverview() {
   const { pathname } = useLocation();
   const [shown, setShown] = useState<"" | "first" | "about">("");
-  const onBankPage = bankOf(pathname) !== null;
+  const { search } = useLocation();
+  const aiReady = useAiReady();
+  const page = pageAt(pathname, search)?.page.id;
   useEffect(() => {
-    if (onBankPage && !overviewSeen()) { markOverviewSeen(); setShown("first"); }
-  }, [onBankPage]);
+    if (bankOf(pathname) === null || overviewSeen() || aiReady === null) return;
+    markOverviewSeen();
+    // The bank's Overview asks it itself once there is an AI key (components/AskBox.tsx): a window over it
+    // asked the same thing twice, and three blind testers of four were put out by it (2026-12-28).
+    if (!(aiReady && page === "overview")) setShown("first");
+  }, [pathname, page, aiReady]);
   return { shown, open: () => setShown("about"), close: () => setShown("") };
 }
 

@@ -283,7 +283,15 @@ def main() -> int:
                 pill = page.locator(".run-pill")
                 later = pill.get_by_role("button", name=re.compile(r"^(Finish later|End chat)$"))
                 stop = pill.get_by_role("button", name="Stop", exact=True)
-                expect(later.or_(stop)).to_be_visible()
+                idle = page.locator(".assistant").get_by_text("Waiting for you", exact=True).first
+                expect(later.or_(stop).or_(idle).first).to_be_visible()
+                page.wait_for_timeout(500)
+                if not pill.count():
+                    # A Guide or Coordinator that only waits, its panel in sight, has no pill (2026-12-28): ended on the server.
+                    for item in page.request.get(base + "/api/conversations").json()["conversations"]:
+                        if item.get("now"):
+                            page.request.post(f"{base}/api/sittings/{item['now']['sitting']}/commands", data={"type": "stop", "client_id": "test"})
+                    return
                 if later.is_visible():
                     later.click()
                     page.get_by_role("dialog").get_by_role("button", name="End it").click()
@@ -334,7 +342,13 @@ def main() -> int:
                 expect(first).to_have_count(0)   # never over Setup (issue #7)
                 page.evaluate("localStorage.setItem('last-bank', 'Stand-in bank')")   # "/" pinned to the first bank
                 page.goto(base + "/")
-                # The first time it asks what you want to do (2026-12-28); About STACKER is one click away.
+                # The Overview's own box asks it (2026-12-28): no window over it, also the first time.
+                expect(page.get_by_role("form", name="What would you like to do?")).to_be_visible()
+                page.wait_for_timeout(800)
+                expect(first).to_have_count(0)
+                # Anywhere else in a bank, the first time, a window does; About STACKER is one click away.
+                page.evaluate("localStorage.removeItem('overview-seen')")
+                page.goto(base + "/banks/Stand-in%20bank/questions")
                 expect(first.get_by_role("link", name=re.compile("^Make a question"))).to_have_attribute("href", re.compile(r"/new$"))
                 expect(first.get_by_role("link", name=re.compile("^Make several together"))).to_have_attribute(
                     "href", re.compile(r"/new\?way=several$"))
@@ -344,7 +358,7 @@ def main() -> int:
                 expect(dialog).to_contain_text("only as a community question")
                 # One link, to the documentation, at the page on screen.
                 expect(dialog.get_by_role("link")).to_have_count(1)
-                expect(dialog.get_by_role("link", name="Documentation")).to_have_attribute("href", "/help/pages/overview/")
+                expect(dialog.get_by_role("link", name="Documentation")).to_have_attribute("href", "/help/pages/questions/")
                 run.shot("overview")
                 dialog.get_by_role("button", name="Got it").click()
                 expect(dialog).to_have_count(0)
@@ -412,6 +426,24 @@ def main() -> int:
                 page.get_by_role("link", name="See the questions").click()
                 expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/questions$"))
             run.check("overview: figures, categories, a year of activity, a description saved as the README", overview_page)
+
+            # --- Bring in from Moodle: a file's questions into the bank (2026-12-28; agents/bring_in.py) ---
+            def bring_in():
+                page.goto(base + "/banks/Stand-in%20bank/questions")
+                page.get_by_role("button", name="Bring in from Moodle").click()
+                dialog = page.get_by_role("dialog", name="Bring in from Moodle")
+                expect(dialog.get_by_role("button", name="Add")).to_be_disabled()
+                choose = dialog.get_by_label("The Moodle XML file")
+                choose.set_input_files({"name": "notes.xml", "mimeType": "text/xml", "buffer": b"<notes/>"})
+                expect(dialog).to_contain_text("This isn't a Moodle XML file with questions in it.")
+                run.errors[:] = [e for e in run.errors if "status of 422" not in e]   # the refusal is the point
+                choose.set_input_files(os.path.join(REPO, "evals", "files", "T04", "question_from_chat.xml"))
+                expect(dialog.get_by_role("list", name="Questions in the file")).to_contain_text("Expand a product")
+                expect(dialog.get_by_role("button", name="Add 1 question")).to_be_enabled()
+                run.shot("bring-in")
+                dialog.get_by_role("button", name="Cancel").click()
+                expect(dialog).to_have_count(0)
+            run.check("Bring in from Moodle: a file's questions listed, one that holds none refused in words", bring_in)
 
             # --- What would you like to do?: the Overview's box is the chat's first message (2026-12-28) ---
             def ask_box():

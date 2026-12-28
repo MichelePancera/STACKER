@@ -615,6 +615,9 @@ export const api = {
   /* Mark as reviewed (#28): the bank's current version, as the page showed it (its version count). */
   markReviewed: (bank: string, path: string, seenVersions: number | null) =>
     call<{ review: QuestionReview }>("POST", `/api/banks/${encodeURIComponent(bank)}/review`, { path, seen_versions: seenVersions }),
+  /* An older version of a question, back on its draft (Restore this version). */
+  restore: (bank: string, path: string, version: number) =>
+    call<{ branch: string }>("POST", `/api/banks/${encodeURIComponent(bank)}/restore`, { path, version }),
   /* Questions got ready before they are opened, a few at a time (preview/readyQueue.ts); no paths: only stack_local. */
   ready: (bank: string, paths: string[], language: string | null) =>
     call<{ stack_local: boolean; stack_failed?: boolean; questions: Record<string, ReadyQuestion> }>(
@@ -983,6 +986,16 @@ export const moodleApi = {
   view: () => call<MoodleView>("GET", "/api/moodle"),
   /* One Moodle XML file, every question in its import-safe form, the categories kept. Answers the file's name. */
   exportQuestions: (bank: string, what: MoodleExport) => download(`${bankPath(bank)}/moodle-export`, what),
+};
+
+/* Questions from a Moodle XML file into the bank (webapp/server/bring_in_routes.py). */
+export interface FileQuestion { number: number; name: string; kind: string; category: string; problem: string }
+export const bringInApi = {
+  read: (bank: string, xml: string) => call<{ questions: FileQuestion[] }>("POST", `${bankPath(bank)}/bring-in/read`, { xml }),
+  check: (bank: string, xml: string, numbers: number[]) =>
+    call<{ checked: { number: number; works: boolean; words: string }[] }>("POST", `${bankPath(bank)}/bring-in/check`, { xml, numbers }),
+  add: (bank: string, xml: string, numbers: number[], category: string | null) =>
+    call<{ paths: Record<string, string> }>("POST", `${bankPath(bank)}/bring-in/add`, { xml, numbers, category }),
 };
 
 // --- A request run as a batch (agents/batch.py; webapp/server/batch_routes.py; session 5) ---

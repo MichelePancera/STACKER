@@ -41,6 +41,7 @@ import { useAiReady } from "../chat/aiParts";
 import { AttachButton, AttachmentList, MaterialPicker, pasteAndDrop, useAttachments } from "../chat/attachments";
 import { isLive } from "../chat/conversation";
 import { nameFromPath, talkingTo } from "../chat/transcript";
+import { useCompose } from "../chat/chatWindow";
 import { useChat, useScreen } from "../chat/useChat";
 import { NextSteps } from "../components/NextSteps";
 import { BackLink, Button, ErrorCard } from "../components/ui";
@@ -65,6 +66,7 @@ export function NewQuestionPage() {
   // The new sitting joins the tab's chat. While the chat's assistant is still working the server
   // refuses, in words (shown below); one waiting for you is stopped, and the new one follows it.
   const chat = useChat();
+  const compose = useCompose();
   useScreen({ page: "new", bank_name: bank });
   const aiReady = useAiReady();
   const desktop = useDesktopSettings().available === true;
@@ -113,6 +115,24 @@ export function NewQuestionPage() {
         chat.adopt(s.id);
         navigate(hrefFor("conversation", { bank, sitting: s.id }));
       }, (e) => { setFailure(e instanceof ApiError ? e : new ApiError(0, String(e))); setBusy(false); });
+  };
+  /* At once: the Guide writes or changes it itself in about a minute, checked by STACK, with no practice
+     students (agents/guide_work.py). Its page opens by itself when the draft is there. */
+  const startQuick = async () => {
+    setBusy(true);
+    setFailure(null);
+    const words = description.trim();
+    const title = changing?.title || (changePath ? nameFromPath(changePath) : "");
+    const said = changePath ? `Change “${title}” now (${changePath}): ${words}`
+      : `Write this question now${category ? `, in the category “${category}”` : ""}: ${words}`;
+    await chat.forNewWork();
+    if (chatLive && talkingTo(chatState) !== "concierge") chat.startNew();
+    const refused = await chat.send(said, attachments.images, attachments.materials);
+    setBusy(false);
+    if (refused) { setFailure(new ApiError(0, refused)); return; }
+    if (!changePath) rememberNewCategory(bank, category);
+    navigate(changePath ? hrefFor("question", { bank, path: changePath }) : hrefFor("questions", { bank }));
+    compose("its conversation");
   };
   const startSeveral = async () => {
     setBusy(true);
@@ -237,17 +257,22 @@ export function NewQuestionPage() {
                 : road === "several" ? "Starting: the set gets its page, then the Coordinator reads your description."
                 : "Starting: its draft is made first.")
                 : road === "several" ? "This makes an issue for the set in your bank, and the Coordinator proposes the list. No question is written until you start them. The Coordinator's replies are the first thing charged."
-                : changePath ? "Usually ready to try in 3 to 10 minutes, charged to your AI key. Your bank keeps its version until you add the new one."
-                  : "Usually ready to try in 3 to 10 minutes, charged to your AI key. It goes into your bank only when you add it."}
+                : changePath ? "Make the change: about a minute, checked by STACK. Change and test it: 3 to 10 minutes, tried by practice students too. Your bank keeps its version until you add the new one."
+                  : "Make the question: 3 to 10 minutes, tried by practice students. Quick: about a minute, checked by STACK only. It goes into your bank only when you add it."}
             </p>
             {chatLine ? <p className="small" role="note">{chatLine}</p> : null}
           </div>
           {/* Without a key the hand road is the filled one; the AI road's button stays, off, with the reason beside it. */}
           <div className="row-s">
             {road === "several" || startWhy || busy ? null
-              : <Button onClick={() => startWriting(false)} title="The Planner shows you its plan, and asks what is unclear, before anything is written">Show me the plan first</Button>}
+              : <>
+                <Button onClick={() => startWriting(false)} title="The Planner shows you its plan, and asks what is unclear, before anything is written">Show me the plan first</Button>
+                {changePath
+                  ? <Button onClick={() => startWriting(true)} title="Planned, then tried by practice students and reviewed: 3 to 10 minutes">Change and test it</Button>
+                  : <Button onClick={() => { void startQuick(); }} title="Written at once and checked by STACK; no practice students">Quick, in a minute</Button>}
+              </>}
             <Button kind={aiReady === false && !changePath ? "secondary" : "primary"} disabled={!!startWhy} reason={startWhy}
-              loading={busy} loadingLabel="Starting…" onClick={road === "several" ? startSeveral : () => startWriting(true)}>
+              loading={busy} loadingLabel="Starting…" onClick={road === "several" ? startSeveral : changePath ? () => { void startQuick(); } : () => startWriting(true)}>
               {road === "several" ? "Agree the list" : changePath ? "Make the change" : "Make the question"}</Button>
           </div>
         </div>
