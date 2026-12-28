@@ -22,6 +22,16 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-28 — The app opens where it was
+
+**Why.** Michele opened the desktop app that evening and it took ages, on a strong computer. Timed on a copy of the app's own data: 7 seconds for the server, 5 more for the questions (GitHub is asked first), 18 for the drafts.
+
+**What changed.**
+- *Each launch opens on the port of the last one* (`bind_usual_port`, a `port` file in the person's folder). The window remembers by address, port included, and every launch took a new port: so the remembered lists of 2026-11-09, the last bank and "About STACKER was seen" were forgotten each time. If the port is taken, another is used. The other option was to keep what is remembered on the server: more code, for what the window does already. The pages now say "ask again if I changed" (`no-cache`), which a new port used to hide.
+- *Drafts are read eight at a time* (`at_once`, `agents/question_bank.py`): the time went in starting git, five to eight times for each of 35 drafts. Only reads of the local copy, never downloads or writes.
+
+**Measured after.** The front page is full one second after the server is ready, from the second opening on; the drafts take 7 seconds, in the background. Left: about 5 seconds of loading Python, a third of it the AI companies' libraries.
+
 ## 2026-12-28 — Four questions in two minutes
 
 **Why.** Batches stayed the weakest place all day: every blind tester who asked for four questions left before one was ready. "Four questions on derivatives, getting harder" became an issue, a list to agree, and for each question a plan, a build, students and a review. That is right for a set worth planning, and far too much for four exercises for tomorrow.

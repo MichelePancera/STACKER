@@ -80,6 +80,7 @@ import tempfile
 import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
@@ -1923,6 +1924,23 @@ def open_pull_request_branches(bank_root: Optional[str] = None) -> list:
     root = _resolve_bank_root(bank_root)
     raw = _run(["gh", "pr", "list", "--state", "open", "--limit", _PR_LIST_LIMIT, "--json", "headRefName,title,url"], cwd=root)
     return [pr["headRefName"] for pr in (json.loads(raw) if raw else [])]
+
+
+READS_AT_ONCE = 8
+
+
+def at_once(work, items: list) -> list:
+    """
+    [work(item), ...], several at a time: for reads of the local copy, a git process each. One after another, a
+    bank with 35 open drafts took 18 s to list at the app's first opening (2026-12-28), nearly all of it waiting for
+    Windows to start git. Never for a download or anything that writes: two of those in one clone clash.
+    """
+    items = list(items)
+    if len(items) < 2:
+        return [work(item) for item in items]
+    with ThreadPoolExecutor(max_workers=READS_AT_ONCE) as pool:
+        # Each with this thread's context: whose GitHub login it is travels there.
+        return [done.result() for done in [pool.submit(contextvars.copy_context().run, work, item) for item in items]]
 
 
 @dataclass

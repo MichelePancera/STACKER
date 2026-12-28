@@ -336,6 +336,10 @@ def create_desktop_app(data_dir: str, key: str, port: int, pages_dir: str = DEFA
         response = await call_next(request)
         if request.url.path.startswith("/mathjax/"):
             response.headers["Access-Control-Allow-Origin"] = "*"
+        elif not request.url.path.startswith(("/api", "/assets/")):
+            # The address is the same at each launch (bind_usual_port): after an update the window must ask
+            # whether its pages changed. /assets/ names change with their content.
+            response.headers.setdefault("Cache-Control", "no-cache")
         return response
 
     # Outermost: a request must name this machine (a web page that renamed
@@ -364,17 +368,50 @@ def create_desktop_app(data_dir: str, key: str, port: int, pages_dir: str = DEFA
     return app
 
 
-def bind_free_port() -> socket.socket:
+PORT_FILE = "port"   # in the person's folder: the port their app was opened on last
+
+
+def bind_usual_port(data_dir: str) -> socket.socket:
+    """
+    The port of the last launch if it is still free, else a new one, kept for the next.
+
+    WHY (Michele, 2026-12-28: "it takes ages to open"): the window keeps what it remembers by address, port
+    included. With a new port at each launch every list, the last bank and "About STACKER was seen" were
+    forgotten, so each opening read the bank from GitHub again before showing anything.
+    """
+    path = os.path.join(data_dir, PORT_FILE)
+    try:
+        with open(path, encoding="ascii") as f:
+            usual = int(f.read().strip())
+        if 1024 <= usual <= 65535:
+            return bind_free_port(usual)
+    except (OSError, ValueError):
+        pass   # never written, not a number, or taken by another program just now
+    sock = bind_free_port()
+    try:
+        os.makedirs(data_dir, exist_ok=True)
+        with open(path, "w", encoding="ascii") as f:
+            f.write(str(sock.getsockname()[1]))
+    except OSError:
+        pass   # opens all the same; the next launch takes another
+    return sock
+
+
+def bind_free_port(port: int = 0) -> socket.socket:
     """
     A socket on this machine only (127.0.0.1), on a port the system picks
-    free. Bound here and handed to the server, so no other program can take
+    free (or on `port`; OSError when it is taken). Bound here and handed to the server, so no other program can take
     the port between choosing and listening. On Windows it is also
     exclusive: another program can't bind the same port beside it.
     """
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-    sock.bind(("127.0.0.1", 0))
+    try:
+        sock.bind(("127.0.0.1", port))
+    except OSError:
+        sock.close()
+        raise
     return sock
 
 
@@ -462,7 +499,7 @@ def main(argv: Optional[list] = None) -> None:
     key_store = WindowsKeyStore()
     key_store.load(os.path.join(data_dir, SETTINGS_FILE))
     key = secrets.token_urlsafe(32)
-    sock = bind_free_port()
+    sock = bind_usual_port(data_dir)
     port = sock.getsockname()[1]
     app = create_desktop_app(data_dir, key, port, pages_dir=args.pages, key_store=key_store)
 

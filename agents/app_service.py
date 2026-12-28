@@ -71,6 +71,7 @@ from agents.question_bank import (
     _layout_for,
     commit_review_mark,
     EditingSession,
+    at_once,
     fetch_bank,
     remote_heads,
     list_question_files,
@@ -724,8 +725,9 @@ class BankBrowser:
                 # The open-PR list still asks the host (one call per bank); the rest is local.
                 branches = open_pull_request_branches(bank_root=bank.path)
                 commits = remote_branch_commits(bank_root=bank.path) if branches else {}
-                for branch in branches:
-                    for path in self._questions_on_branch(bank, branch, commits):
+                changed = at_once(lambda branch: self._questions_on_branch(bank, branch, commits), branches)
+                for branch, paths in zip(branches, changed):
+                    for path in paths:
                         by_question.setdefault(path, []).append(branch)
                 self._open_sessions[bank_name] = by_question
             return self._open_sessions[bank_name]

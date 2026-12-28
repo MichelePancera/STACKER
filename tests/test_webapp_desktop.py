@@ -327,6 +327,27 @@ def test_a_free_port_on_this_machine_only():
         sock.close()
 
 
+def test_each_launch_opens_on_the_port_of_the_last_one(tmp_path):
+    """The window remembers by address: a new port each time forgot every list (Michele, 2026-12-28)."""
+    first = desktop.bind_usual_port(str(tmp_path))
+    port = first.getsockname()[1]
+    beside = desktop.bind_usual_port(str(tmp_path))     # taken: another, and it opens all the same
+    assert beside.getsockname()[1] != port
+    beside.close()
+    first.close()
+    (tmp_path / desktop.PORT_FILE).write_text(str(port), encoding="ascii")
+    again = desktop.bind_usual_port(str(tmp_path))
+    assert again.getsockname()[1] == port
+    again.close()
+    (tmp_path / desktop.PORT_FILE).write_text("nonsense", encoding="ascii")
+    desktop.bind_usual_port(str(tmp_path)).close()
+
+
+def test_the_pages_are_asked_again_after_an_update_and_the_named_files_are_not(client):
+    assert client.get("/").headers["cache-control"] == "no-cache"
+    assert "cache-control" not in client.get("/assets/app.js").headers
+
+
 def test_the_server_stops_when_the_desktop_shell_goes_away():
     server = SimpleNamespace(should_exit=False)
     desktop.exit_when_stream_closes(server, io.StringIO("anything\n"))

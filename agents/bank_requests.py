@@ -160,11 +160,12 @@ def list_drafts(bank, questions_by_branch: dict) -> list:
     prs = open_prs(bank)
     with _reading_lock(bank.path):
         commits = question_bank.remote_branch_commits(bank.path) if prs else {}
-        drafts = []
-        for pr in prs:
+
+        def read(pr: dict) -> dict:
             draft = draft_from_pr(pr, questions_by_branch.get(pr.get("headRefName", ""), []))
             draft.update(_draft_details(bank, draft["branch"], draft["questions"], commits))
-            drafts.append(draft)
+            return draft
+        drafts = question_bank.at_once(read, prs)
     return sorted(drafts, key=lambda d: d["since"], reverse=True)
 
 
