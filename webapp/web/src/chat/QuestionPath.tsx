@@ -1,8 +1,8 @@
 /*
  * A question's file named in an assistant's message ("algebra/expand_a_square"), shown as the question: its
  * title, a link to its page. Testers read file names in replies and didn't know what they were (2026-12-28);
- * the assistants are told to use titles, and small models forget. Only a path of the chat's bank becomes a
- * link; anything else stays as it was written.
+ * the assistants are told to use titles, and small models forget. A title in bold or in quotes is a link too
+ * (QuestionTitle). Only what names a question of the chat's bank becomes a link; the rest stays as it was written.
  */
 import { createContext, useContext, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -19,6 +19,21 @@ function key(path: string): string {
   const parts = path.replace(/^questions\//, "").replace(/\.xml$/, "").split("/");
   if (parts.length > 1 && parts[parts.length - 1] === parts[parts.length - 2]) parts.pop();
   return parts.join("/").toLowerCase();
+}
+
+/* A title as assistants write one: "Expand a square" in either kind of quotes. */
+export const QUOTED = /["“]([^"“”]{3,90})["”]/;
+
+export function QuestionTitle({ title, children }: { title: string; children: ReactNode }) {
+  const bank = useContext(MessagesBank);
+  return bank ? <Titled bank={bank} title={title}>{children}</Titled> : <>{children}</>;
+}
+
+function Titled({ bank, title, children }: { bank: string; title: string; children: ReactNode }) {
+  const { listing } = useBankQuestions(bank);
+  const name = title.trim().replace(/[:.,]$/, "").toLowerCase();
+  const named = listing?.questions.filter((q) => q.title.toLowerCase() === name) ?? [];
+  return named.length === 1 ? <Link to={questionHref(bank, named[0].path)}>{children}</Link> : <>{children}</>;   // two of one name: which?
 }
 
 export function QuestionPath({ path, line, children }: { path: string; line: string; children: ReactNode }) {

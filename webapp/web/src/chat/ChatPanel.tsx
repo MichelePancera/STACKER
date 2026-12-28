@@ -39,7 +39,7 @@ import { BatchPlanApproval } from "./BatchPlanApproval";
 import { Maths } from "../components/Maths";
 import { AttachButton, AttachmentList, MaterialPicker, pasteAndDrop, useAttachments, type Attachments } from "./attachments";
 import { isLive, type ConversationData } from "./conversation";
-import { MessagesBank, PATH_IN_TEXT, QuestionPath } from "./QuestionPath";
+import { MessagesBank, PATH_IN_TEXT, QUOTED, QuestionPath, QuestionTitle } from "./QuestionPath";
 import { useOwnWindow } from "../shell/Keep";
 import { useChatWindow } from "./chatWindow";
 import { useChat } from "./useChat";
@@ -715,7 +715,7 @@ function inline(text: string, line = text): ReactNode[] {
     if (m.index > last) out.push(...plain(text.slice(last, m.index), last, line));
     const t = m[0];
     if (/^(\\[([]|\$\$)/.test(t)) out.push(<Maths key={m.index} tex={t.slice(2, -2)} display={!t.startsWith("\\(")} />);
-    else if (t.startsWith("**")) out.push(<b key={m.index}>{inline(t.slice(2, -2), line)}</b>);
+    else if (t.startsWith("**")) out.push(<b key={m.index}><QuestionTitle title={t.slice(2, -2)}>{inline(t.slice(2, -2), line)}</QuestionTitle></b>);
     else {
       const code = t.slice(1, -1);
       const drawn = <code>{code}</code>;
@@ -728,8 +728,15 @@ function inline(text: string, line = text): ReactNode[] {
   return out;
 }
 
-/* The words between the marks: a question's file is shown as the question (QuestionPath.tsx). */
+/* The words between the marks: a question's file is shown as the question, its title in quotes is a link (QuestionPath.tsx). */
 function plain(text: string, at: number, line: string): ReactNode[] {
+  const quoted = QUOTED.exec(text);
+  if (quoted) {
+    const end = quoted.index + quoted[0].length;
+    return [...plain(text.slice(0, quoted.index), at, line),
+      <QuestionTitle key={`title-${at + quoted.index}`} title={quoted[1]}>{quoted[0]}</QuestionTitle>,
+      ...plain(text.slice(end), at + end, line)];
+  }
   const out: ReactNode[] = [];
   let rest = text;
   for (let m = PATH_IN_TEXT.exec(rest); m; m = PATH_IN_TEXT.exec(rest)) {
