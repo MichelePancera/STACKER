@@ -8,6 +8,7 @@ one word of it.
   the build's own free checks and STACK, with at most two more calls to repair what they find. No plan to agree, no
   practice students, no review: that is the full road (start_new_question), one sentence away. What passes is saved
   as a draft and shown; it reaches the bank only when the person says so.
+- put_back: a question as it was before the last change, or as an earlier version of the bank. No AI call.
 - check_question, try_answer, show_question: STACK's word on a question, instead of a guess. No AI call.
 
 WHY THE AUTHOR WRITES AND NOT THE GUIDE: the fields format, the house rules and the checks are the Author's; a second
@@ -24,7 +25,8 @@ from typing import Callable, Optional
 from agents.progress_log import emit
 
 WRITE_NOW, CHECK_QUESTION = "write_now", "check_question"
-TOOL_NAMES = frozenset({WRITE_NOW, CHECK_QUESTION, "try_answer", "show_question"})
+PUT_BACK = "put_back"
+TOOL_NAMES = frozenset({WRITE_NOW, CHECK_QUESTION, PUT_BACK, "try_answer", "show_question"})
 MAX_CALLS = 3  # the Author's rounds: the first, then two on what the checks found
 
 # Why a draft can't be written on now ("" when it can): an assistant is at work on it. Set by the server.
@@ -58,6 +60,13 @@ def tools(bank: dict, question_path: dict, user_language: dict) -> list:
              "category": {"type": "string", "description": "For a new question: an existing category, as the bank writes it."},
              "name": {"type": "string", "description": "For a new question: a short title a teacher would give it."},
              "user_language": user_language}}},
+        {"name": PUT_BACK,
+         "description": "Undo: put a question back as it was before the last change to it, or as one of the bank's "
+                        "earlier versions. Saved as a draft and shown; nothing goes into the bank. Free.",
+         "input_schema": {"type": "object", "required": ["bank_name", "relative_path"], "properties": {
+             "bank_name": bank, "relative_path": question_path, "branch_name": draft,
+             "version": {"type": "integer", "description": "The bank's version to go back to, as the question's page "
+                         "numbers them (1 is the first). Leave out for the one before the last change."}}}},
         {"name": CHECK_QUESTION,
          "description": "Whether a question works: STACK builds it and runs its question tests on several variants. "
                         "Free, no AI. Use it before saying a question is right or wrong.",
@@ -130,6 +139,8 @@ def execute(tool_name: str, tool_input: dict, bank) -> str:
     try:
         if tool_name == WRITE_NOW:
             return write_now(tool_input, bank)
+        if tool_name == PUT_BACK:
+            return put_back(tool_input, bank)
         xml, where = _question(tool_input, bank)
         if tool_name == CHECK_QUESTION:
             return f"({where}) " + check(xml, _client())
@@ -163,6 +174,59 @@ def _saying_so(what: str):
         done.set()
 
 
+def _place_to_change(path: str, tool_input: dict, bank):
+    """The one place where the question is written now and may be changed. ValueError, for the Guide, otherwise."""
+    places = _places(path, str(tool_input.get("branch_name") or "").strip(), bank)
+    if len(places) > 1:
+        raise ValueError("it has several drafts (" + ", ".join(p.branch_name for p in places) + "): ask the user "
+                         "which one, then call again with its branch_name.")
+    place = places[0]
+    if not place.current_xml.strip():
+        raise ValueError(f"'{path}' isn't in this bank, or is still empty. For a new question give category and name.")
+    refused = _busy(place.branch_name)
+    if refused:
+        raise ValueError(refused)
+    return place
+
+
+_PUT_BACK_TO = "Put back as it was at "
+
+
+def put_back(tool_input: dict, bank) -> str:
+    from agents.human_edit import describe_fields_change, fields_text_from_xml, open_session_for_save
+    from agents.question_bank import commit_progress, list_question_versions, read_version_xml
+    path = str(tool_input.get("relative_path") or "").strip()
+    if not path:
+        raise ValueError("relative_path is needed.")
+    place = _place_to_change(path, tool_input, bank)
+    versions = list_question_versions(path, bank_root=bank.path, branch_name=place.branch_name, layout=bank.layout, fetch=False)
+    in_bank = [v for v in versions if v.ref_label == "main"][::-1]
+    wanted = int(tool_input.get("version") or 0)
+    if wanted:
+        if not 0 < wanted <= len(in_bank):
+            raise ValueError(f"the bank has {len(in_bank)} version(s) of it.")
+        found, which = in_bank[wanted - 1], f"version {wanted} of the bank"
+    else:
+        # Undo after undo goes further back, instead of returning to what was just undone.
+        at = versions[0].subject.partition(_PUT_BACK_TO)[2][:12] if versions else ""
+        start = next((i for i, v in enumerate(versions) if at and v.commit.startswith(at)), 0)
+        found = next((v for v in versions[start + 1:]
+                      if read_version_xml(v, path, bank_root=bank.path, layout=bank.layout).strip() not in ("", place.current_xml.strip())),
+                     None)
+        if found is None:
+            raise ValueError("there is no earlier version of it to go back to.")
+        which = "as it was before the last change"
+    xml = read_version_xml(found, path, bank_root=bank.path, layout=bank.layout)
+    changed = describe_fields_change(fields_text_from_xml(place.current_xml), fields_text_from_xml(xml))
+    if not changed:
+        raise ValueError(f"it is the same as {which} already.")
+    session = open_session_for_save(place, path, bank_root=bank.path, layout=bank.layout)
+    commit_progress(session, path, xml, f"{_PUT_BACK_TO}{found.commit[:12]}")
+    _show(path, session.branch_name, xml, bank)
+    return (f"Done: '{path}' is back ({which}), on its draft '{session.branch_name}', NOT in the bank, and on the user's "
+            f"screen. Say so in a line, and that they can add it to the bank.\n\nWhat changed:\n{changed}")
+
+
 def write_now(tool_input: dict, bank) -> str:
     request = str(tool_input.get("request") or "").strip()
     if not request:
@@ -170,17 +234,7 @@ def write_now(tool_input: dict, bank) -> str:
     path = str(tool_input.get("relative_path") or "").strip()
     language = str(tool_input.get("user_language") or "").strip()
     if path:
-        places = _places(path, str(tool_input.get("branch_name") or "").strip(), bank)
-        if len(places) > 1:
-            raise ValueError("it has several drafts (" + ", ".join(p.branch_name for p in places) + "): ask the user "
-                             "which one, then call again with its branch_name.")
-        place = places[0]
-        if not place.current_xml.strip():
-            raise ValueError(f"'{path}' isn't in this bank, or is still empty. For a new question give category and name.")
-        refused = _busy(place.branch_name)
-        if refused:
-            raise ValueError(refused)
-        return _change(request, path, place, bank)
+        return _change(request, path, _place_to_change(path, tool_input, bank), bank)
     name = str(tool_input.get("name") or "").strip()
     if not name:
         raise ValueError("a new question needs a name, a short title.")
@@ -244,14 +298,19 @@ def _not_written(result) -> str:
             + (result.last_feedback or "")[:1500])
 
 
-def _saved(path: str, branch: str, xml: str, result, bank, changed: str = "") -> str:
-    from agents.review_checks import show_question
+def _show(path: str, branch: str, xml: str, bank) -> None:
+    """The draft on the person's screen, and in the lists that name it."""
     from agents.show_page_tool import execute_show_page
     _saved_in(bank.name)
     emit("concierge", "question_preview", f"Preview: {path}, on its draft.", relative_path=path, xml=xml,
          bank_name=bank.name, branch_name=branch)
     execute_show_page({"page": "question", "bank_name": bank.name, "relative_path": path, "draft": True},
                       "concierge")
+
+
+def _saved(path: str, branch: str, xml: str, result, bank, changed: str = "") -> str:
+    from agents.review_checks import show_question
+    _show(path, branch, xml, bank)
     failing = _failing_tests(result)
     parts = [f"Done: '{path}' is a draft on '{branch}', NOT in the bank. Checked: STACK builds it"
              + (". " if failing else ", and its own question tests end where they say; no other answer was tried. ")

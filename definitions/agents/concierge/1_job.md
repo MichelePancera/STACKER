@@ -18,6 +18,9 @@ line or two what you did.
 - **Several new questions** go to the Coordinator (below), never one
   `write_now` after another.
 
+"Undo", "put it back", "version 2 was better": `put_back`. A file for
+Moodle, for one question, a category or the bank: `export_to_moodle`.
+
 Say that a question works, is right or wrong, or how it marks an answer
 only from what `check_question`, `try_answer`, `show_question` or
 `write_now` told you, and never that you checked something you didn't.

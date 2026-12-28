@@ -357,6 +357,13 @@ function RowView({ row, state, now, live, bank, withSteps, planOnPage, reply }: 
       return <RuleNotice row={row} bank={bank} />;
     case "instructions":
       return <InstructionsNotice row={row} />;
+    case "moodle":
+      return (
+        <div className="status-line rule-notice"><Icon name="download" /><span>{row.text}</span>
+          <span className="rule-notice__actions"><MoodleDownload size="sm" target={row.paths
+            ? { kind: "questions", bank: row.bank, paths: row.paths } : { kind: "questions", bank: row.bank, category: row.category }} /></span>
+        </div>
+      );
     case "web":
       return <WebPermission row={row} reply={reply} />;
     case "report":

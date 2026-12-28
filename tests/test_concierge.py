@@ -25,6 +25,7 @@ from agents.concierge import (
     build_concierge_tools, build_tool_executor,
 )
 from agents.question_banks import list_known_banks
+from agents.session import current_session
 from tests.conftest import write_gitsync_question, write_question
 
 QUESTION = "<quiz><question type='stack'><name><text>T</text></name></question></quiz>"
@@ -329,6 +330,19 @@ def test_export_to_moodle_reads_a_gitsync_questions_real_content(monkeypatch, ba
 
     assert captured["xml"] == QUESTION
     assert not result.startswith("Error:")
+    # And the chat gets a Download for Moodle button for it (2026-12-28: it was a path on the server).
+    record = [r for r in current_session().events.records_from() if r["event"] == "moodle_file"][-1]
+    assert record["paths"] == ["Modelling/q.xml"]
+
+
+def test_a_category_or_the_whole_bank_is_offered_for_moodle_as_one_download(bank):
+    write_question(bank, "algebra/a/a.xml", QUESTION)
+    write_question(bank, "calculus/b/b.xml", QUESTION)
+    name = _configure_native_bank(bank)
+    execute, _ = build_tool_executor()
+    assert "1 question of “algebra”" in execute("export_to_moodle", {"bank_name": name, "category": "algebra"})
+    assert "All 2 questions" in execute("export_to_moodle", {"bank_name": name, "category": ""})
+    assert execute("export_to_moodle", {"bank_name": name, "category": "geometry"}).startswith("Error:")
 
 
 # --------------------------------------------------------------------------

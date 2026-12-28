@@ -89,7 +89,7 @@ from agents.materials import MATERIAL_TOOL_NAMES, READ_MATERIAL_TOOL, SEARCH_MAT
 from agents.moodle_export import describe_export, export_for_moodle, import_pages_words
 from agents.progress_log import emit
 from agents.question_bank import (
-    branch_exists_on_origin, create_repo_branch, fetch_bank, delete_repo_branch, delete_repo_file, list_open_issues, list_question_files,
+    branch_exists_on_origin, create_repo_branch, fetch_bank, delete_repo_branch, delete_repo_file, list_open_issues, list_question_files, derive_question_title,
     list_repo_files, list_unfinished_sessions, merge_branch_to_main, prune_stale_worktrees, read_question_file,
     read_question_file_at_commit, read_question_file_on_branch, questions_changed_on_branch, read_question_metadata, read_question_plan, read_repo_file, view_issue,
     write_repo_file,
@@ -460,11 +460,20 @@ def build_concierge_tools() -> list:
                 "required": ["bank_name", "relative_path"],
             },
         },
-        on_question(
-            "export_to_moodle",
-            "Write a question out as a Moodle-importable file; returns where it was saved and where "
-            "to upload it. The upload is the user's to do.",
-        ),
+        {
+            "name": "export_to_moodle",
+            "description": "Give the user a file for Moodle: one question, a category or the whole bank. The chat shows "
+                           "a Download for Moodle button. The upload into Moodle is the user's to do.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "bank_name": bank, "relative_path": question_path,
+                    "category": {"type": "string", "description": "Instead of relative_path: a category as the bank "
+                                 "writes it, its subcategories included; \"\" for every question."},
+                },
+                "required": ["bank_name"],
+            },
+        },
         {
             "name": "view_issue",
             "description": (
@@ -994,7 +1003,22 @@ def _preview_question(relative_path: str, bank_root: str, layout: str, bank_name
     return reply
 
 
-def _export_to_moodle(relative_path: str, bank_root: str, layout: str) -> str:
+def _category_to_moodle(category: str, bank: BankInfo) -> str:
+    """A category's questions (every question for ""), as the chat's Download for Moodle button; the server makes the file."""
+    from agents.quiz import in_category
+    paths = [p for p in list_question_files(bank_root=bank.path, layout=bank.layout)
+             if in_category(p, category, True, bank.layout)]
+    if not paths:
+        return (f"Error: there is no question in the category '{category}'. survey_bank lists the categories." if category
+                else "Error: this bank has no questions yet.")
+    number = f"{len(paths)} question{'' if len(paths) == 1 else 's'}"
+    what = f"{number} of “{category}”" if category else f"All {number} of the bank" if len(paths) > 1 else "The bank's question"
+    emit("concierge", "moodle_file", f"{what}, for Moodle", bank_name=bank.name, category=category)
+    return (f"{what}: a Download for Moodle button is in the chat, and says how to import the file. Tell the user in a "
+            "line; nothing is in Moodle until they upload it.")
+
+
+def _export_to_moodle(relative_path: str, bank: BankInfo) -> str:
     """
     Prepare a question for Moodle import (see agents/moodle_export.py for
     why this hands off rather than pushes) and tell Concierge what to pass
@@ -1002,17 +1026,19 @@ def _export_to_moodle(relative_path: str, bank_root: str, layout: str) -> str:
     ways to reach this feature can't drift into telling different stories.
     """
     try:
-        xml = read_question_file(relative_path, bank_root=bank_root, layout=layout)
+        xml = read_question_file(relative_path, bank_root=bank.path, layout=bank.layout)
     except ValueError as e:
         return f"Error: {e}"
     try:
         export = export_for_moodle(relative_path, xml)
     except ValueError as e:
         return f"Error: {e}"
+    emit("concierge", "moodle_file", f"“{derive_question_title(relative_path)}”, for Moodle", bank_name=bank.name,
+         paths=[relative_path])
     return (
-        f"'{relative_path}' is ready to import. {describe_export(export)} Pass this on to the "
-        f"user, including the file path and the link — and be clear that the upload is theirs "
-        f"to do; the question is NOT in Moodle yet."
+        f"'{relative_path}' is ready to import: a Download for Moodle button is in the chat, and says how. "
+        f"{describe_export(export)} In the app, tell the user in a line to press the button; outside it, pass on the "
+        f"path and the link. The upload is theirs to do; the question is NOT in Moodle yet."
     )
 
 
@@ -1311,7 +1337,9 @@ def build_tool_executor(
                                          tool_input.get("branch_name") or "")
 
             if tool_name == "export_to_moodle":
-                return _export_to_moodle(_required(tool_input, "relative_path"), bank_root, bank.layout)
+                if tool_input.get("relative_path") or tool_input.get("category") is None:
+                    return _export_to_moodle(_required(tool_input, "relative_path"), bank)
+                return _category_to_moodle(str(tool_input["category"]), bank)
 
             if tool_name == "create_or_use_issue":
                 if execute_issue_action is None:

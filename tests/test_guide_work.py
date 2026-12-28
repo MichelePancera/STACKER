@@ -129,3 +129,19 @@ def test_a_test_of_its_own_that_ends_elsewhere_goes_back_once_and_is_said_when_i
     monkeypatch.setattr("agents.question_bank.commit_progress", lambda *a, **k: None)
     reply = guide_work.execute("write_now", call, world.bank)
     assert "NOT right yet" in reply and "a wrong sum" in reply and "end where they say" not in reply
+
+
+def test_put_back_undoes_the_last_change_then_the_one_before(world):
+    _in_the_bank(world)
+    call = {"relative_path": RELATIVE_PATH}
+    now = lambda: guide_work._places(RELATIVE_PATH, "", world.bank)[0].current_xml  # noqa: E731
+    assert "no earlier version" in guide_work.execute("put_back", call, world.bank)
+    guide_work.execute("write_now", {**call, "request": "use 2+2"}, world.bank)
+    guide_work._by_the_author = lambda request, bank, title, old_xml="", instruction="": SimpleNamespace(
+        succeeded=True, final_xml=old_xml.replace("2+2", "3+3"), warnings=[], observations=[])
+    guide_work.execute("write_now", {**call, "request": "use 3+3"}, world.bank)
+    assert "3+3" in now()
+    assert guide_work.execute("put_back", call, world.bank).startswith("Done:") and "2+2" in now()
+    assert guide_work.execute("put_back", call, world.bank).startswith("Done:") and "1+1" in now()
+    assert "no earlier version" in guide_work.execute("put_back", call, world.bank)
+    assert "has 1 version" in guide_work.execute("put_back", {**call, "version": 4}, world.bank)

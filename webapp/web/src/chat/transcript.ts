@@ -43,6 +43,8 @@ export type Row =
   | { kind: "instructions"; key: string; text: string; target: string; path: string; agent: string; before: string; after: string }
   /* A trivial fix to the assistants' instructions, opened as a pull request for a maintainer (agents/reporting.py). */
   | { kind: "fix"; key: string; url: string; title: string }
+  /* The Guide made something ready for Moodle: its Download button (agents/concierge.py's export_to_moodle). */
+  | { kind: "moodle"; key: string; text: string; bank: string; paths: string[] | null; category: string }
   /* An assistant asked to go online (agents/web_access.py): what it would look up. */
   | { kind: "web"; key: string; wanted: string; search: boolean; answered: boolean }
   /* A problem reported to the project (agents/reporting.py): filed (its link) or drafted (to file). */
@@ -414,6 +416,13 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
       flushThought();
       const d = e.details ?? {};
       rows.push({ kind: "fix", key, url: String(d.url ?? ""), title: String(d.title ?? "") });
+      continue;
+    }
+    if (e.event === "moodle_file") {
+      flushThought();
+      const d = e.details ?? {};
+      rows.push({ kind: "moodle", key, text: e.text ?? "", bank: String(d.bank_name ?? ""),
+        paths: Array.isArray(d.paths) ? d.paths.map(String) : null, category: String(d.category ?? "") });
       continue;
     }
     if (e.event === "web_permission") {
