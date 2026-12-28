@@ -85,7 +85,11 @@ class Browser:
         self.notes: list[str] = []   # things that happened by themselves since the last answer
         self.pw = sync_playwright().start()
         self.browser = self.pw.chromium.launch(channel="chrome")
-        self.context = self.browser.new_context(viewport=VIEWPORT, accept_downloads=True)
+        # A person coming back has the same browser: what the last visit left in it (a dialog seen once) is still
+        # there. Without this every visit met the first-open dialog, and called it an annoyance (2026-12-28).
+        self.kept = kept_browser(out)
+        self.context = self.browser.new_context(viewport=VIEWPORT, accept_downloads=True,
+                                                storage_state=self.kept if self.kept and os.path.exists(self.kept) else None)
         self.context.route("**/*", self._only_the_app)
         # Every window, the first too, comes through _new_window (the event fires for it as well).
         self.pages: list = []
@@ -158,6 +162,9 @@ class Browser:
             # algebra") swallowed a click meant for the Category field (the team run, the same night).
             folds = frame.locator("summary").filter(has=frame.get_by_text(text, exact=True))
             tries += [] if role else [folds, frame.get_by_text(text, exact=True), frame.get_by_text(text)]
+            # A thing with exactly these words before one that only holds them: "Save" pressed "All back to
+            # last save", and the tester reported that the app had lost their edit (2026-12-28).
+            tries = [frame.get_by_role(r, name=text, exact=True) for r in ([role] if role else ROLES)] + tries
             for locator in tries:
                 found, many = self._first_visible(locator, nth)
                 if found is not None:
@@ -351,6 +358,12 @@ class Browser:
         return [{"type": "text", "text": f"There is no tool called {name}."}]
 
 
+def kept_browser(out: str) -> str:
+    """The file that keeps one tester's browser between visits (<their folder>/round<n>); "" for a single visit."""
+    out = os.path.abspath(out)
+    return os.path.join(os.path.dirname(out), "browser.json") if os.path.basename(out).startswith("round") else ""
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-url", required=True)
@@ -394,6 +407,11 @@ def main() -> int:
             log.write(json.dumps({"at": round(started, 2), "seconds": round(time.time() - started, 2), "tool": name,
                                   "args": arguments, "said": said, "failed": failed}, ensure_ascii=False) + "\n")
             log.flush()
+            if browser is not None and browser.kept:   # after each step: the visit can be cut at any moment
+                try:
+                    browser.context.storage_state(path=browser.kept)
+                except Exception:  # noqa: BLE001 - the visit goes on; the next one starts as new
+                    pass
             send({"jsonrpc": "2.0", "id": ident, "result": {"content": content, "isError": failed}})
         elif method == "ping":
             send({"jsonrpc": "2.0", "id": ident, "result": {}})

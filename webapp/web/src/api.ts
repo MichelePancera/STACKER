@@ -1000,6 +1000,8 @@ export interface BatchQuestionView {
   /* The Coordinator's cross-check: what it suggests changing, when it was sent, and why it can't go now ("" when it can). Issue #45. */
   suggested: string;
   suggestion_sent_at: string;
+  /* Sent before its Planner started: its first message ends with it. */
+  starts_with_suggestion?: boolean;
   why_not_send: string;
   /* Why its conversation stopped on an error, in the person's words ("" unless it did): a colleague saved first, ... */
   ended_why: string;

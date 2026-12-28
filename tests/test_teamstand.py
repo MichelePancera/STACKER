@@ -324,6 +324,13 @@ def test_on_haiku_only_the_anthropic_key_stays_and_every_assistant_is_on_haiku(m
     assert {setting.model for setting in recommended_for_keys(environ).values()} == {teamstand.HAIKU}
 
 
+def test_on_the_recommended_models_the_same_key_stays_and_no_assistant_is_moved():
+    environ = {"XAI_API_KEY": "xai"}
+    teamstand.team_environment("ana", environ, project_env={"ANTHROPIC_API_KEY": "sk-ant"}, ai="recommended")
+    assert environ["ANTHROPIC_API_KEY"] == "sk-ant" and "XAI_API_KEY" not in environ
+    assert len({setting.model for setting in recommended_for_keys(environ).values()}) > 1
+
+
 def test_the_costs_are_each_persons_journal_added_up(team):
     folder, _, _ = team
     logs = os.path.join(folder, "people", "ana", "logs")

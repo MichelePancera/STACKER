@@ -240,6 +240,8 @@ class BatchQuestion:
     suggested: str = ""
     suggested_at: str = ""
     suggestion_sent_at: str = ""
+    # Changes the person sent before its Planner had started (send_suggestion): its first message ends with them.
+    asked_before_start: str = ""
     # When this computer last set the draft's mark on GitHub (agents/draft_mark.py), "" while it holds none.
     mark_at: str = ""
     # Why its conversation stopped on an error, in the words the person reads (a colleague's save first, ...).
@@ -1838,6 +1840,8 @@ def _first_message(batch: Batch, q: BatchQuestion, body: str) -> str:
     for p in q.follows:
         dep = batch.question(p)
         text += "\n\n" + FOLLOWS_LINE.format(issue=dep.issue, title=dep.title, plan=dep.locked_plan.strip())
+    if q.asked_before_start:
+        text += ASKED_BEFORE_START.format(changes=q.asked_before_start)
     return text
 
 
@@ -1877,6 +1881,8 @@ def _start_question(batch: Batch, position: int, host: PlannerHost) -> None:
         q.problem = f"Its draft couldn't be made: {problem}"
         return
     if _take_over_single(batch, q, host):
+        if q.asked_before_start:  # that conversation began without them: offered on its row again
+            q.asked_before_start = q.suggestion_sent_at = ""
         return
     # A colleague's assistant writing this draft on another computer (agents/draft_mark.py): said on the
     # row, and tried again at Resume (Try again), as any start that couldn't go.
@@ -2433,6 +2439,7 @@ def view(batch_id: str, host: Optional[PlannerHost] = None) -> dict:
             # Not once the question is in the bank: the person added it after reading the review, so a
             # "Do not approve yet" from before showed under "In the bank" with a dead Send (tester D, 2026-12-04).
             "suggested": q.suggested if stage != ADDED else "", "suggestion_sent_at": q.suggestion_sent_at,
+            "starts_with_suggestion": bool(q.asked_before_start) and _not_started(q),
             "why_not_send": why_not_send(q, v) if q.suggested and not q.suggestion_sent_at and stage != ADDED else "",
         })
         if q.problem and q.discarded:
@@ -2675,6 +2682,9 @@ def assign_question(batch_id: str, position: int, people: list) -> str:
     return f"Question {position} (#{q.issue}) is now {', '.join(people)}'s."
 
 
+ASKED_BEFORE_START = ("\n\nBefore you started, the person asked for this change; where it differs from the above, "
+                      "it holds:\n{changes}")
+
 SUGGESTION_MESSAGE = "Please make these changes, found by the batch's cross-check, and build it again:\n{changes}"
 
 
@@ -2694,12 +2704,19 @@ def suggest_changes(batch_id: str, position: int, changes: str) -> Batch:
     return _updated(batch_id, change)
 
 
+def _not_started(q: BatchQuestion) -> bool:
+    """Its Planner hasn't begun: it waits for a plan it follows, or for its turn."""
+    return not q.sitting and not q.outcome
+
+
 def why_not_send(q: BatchQuestion, view: Optional[dict]) -> str:
     """Why the suggestion can't go to its Planner now, in words; "" when it can."""
     if not q.suggested:
         return "Nothing is suggested for it."
     if q.suggestion_sent_at:
         return "Sent already."
+    if _not_started(q):
+        return ""
     if view is None or view.get("state") in _ENDED_HOST_STATES:
         return "Its conversation is over: carry on with the AI on its draft, then ask for these changes."
     if view.get("state") != "waiting_for_user":
@@ -2711,13 +2728,23 @@ def send_suggestion(batch_id: str, position: int, host: Optional[PlannerHost] = 
     """
     Send a question's suggested changes to its Planner as the person's own
     request (they pressed Send, or asked the orchestrator to): a new build round
-    with them. ValueError in words when it can't go now.
+    with them. For a question that hasn't started, they are kept for its Planner's
+    first message (a tester's Q4, waiting for Q1's plan, was refused with "its
+    conversation is over", 2026-12-28). ValueError in words when it can't go now.
     """
     host = host or planner_host()
     q = store().load(batch_id).question(position)
     why = why_not_send(q, _view(host, q))
     if why:
         raise ValueError(f"Question {position}: {why}")
+    if _not_started(q):
+        def keep(b: Batch) -> None:
+            waiting = b.question(position)
+            if not _not_started(waiting):
+                raise ValueError(f"Question {position}: its Planner started just now; try again when it waits.")
+            waiting.asked_before_start, waiting.suggestion_sent_at = waiting.suggested, _now()
+        _updated(batch_id, keep)
+        return f"Question {position}'s Planner starts with these changes."
     if not host.tell_as_person(q.sitting, SUGGESTION_MESSAGE.format(changes=q.suggested)):
         raise ValueError(f"Question {position}: its Planner stopped waiting just now; try again when it waits.")
 

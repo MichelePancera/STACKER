@@ -654,7 +654,7 @@ function QuestionRow({ bank, number, q, serverTime, busy, started, running, onBu
             <div className="batch-suggested small">
               <div className="eyebrow">The Coordinator suggests</div>
               <p>{q.suggested}</p>
-              {q.suggestion_sent_at ? <span className="muted">Sent to its Planner at {q.suggestion_sent_at.slice(11, 16)}.</span> : (
+              {q.suggestion_sent_at ? <span className="muted">{q.starts_with_suggestion ? "Its Planner will start with this." : `Sent to its Planner at ${q.suggestion_sent_at.slice(11, 16)}.`}</span> : (
                 <Button size="sm" kind="secondary" loading={busy === `send${q.position}`} loadingLabel="Sending…"
                   disabled={!!q.why_not_send} reason={q.why_not_send || undefined} onClick={onSend}>Send to Q{q.position}'s Planner</Button>
               )}

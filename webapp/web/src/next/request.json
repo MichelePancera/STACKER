@@ -4,6 +4,7 @@
   "not_started": { "ends": false, "primary": "start_working" },
   "not_started_batch": { "ends": false, "say": "It has {subs} open sub-issues: a batch gives each its own Planner, followed on one page.", "primary": "run_as_batch", "actions": ["start_working"] },
   "batch": { "ends": false, "say": "It runs as a batch.", "primary": "open_batch" },
+  "in_batch": { "ends": false, "say": "It is one of a batch's questions.", "primary": "open_batch", "actions": ["see_draft"] },
   "started": { "ends": false, "say": "A draft for it is open, not in your bank yet.", "primary": "see_draft", "actions": ["start_working"] },
   "added": { "ends": true, "say": "{what} now in your bank.", "primary": "download_for_moodle", "actions": ["open_in_bank"] }
 }

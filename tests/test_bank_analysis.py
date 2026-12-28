@@ -5,7 +5,9 @@ guided fix on copies. No engine and no model: the check and the engine are stand
 """
 
 import json
+import os
 import re
+import subprocess
 from types import SimpleNamespace
 
 import pytest
@@ -488,6 +490,18 @@ def test_fewer_variants_keeps_the_first_seeds_or_draws_some_for_a_randomised_que
 def test_many_at_once_only_on_this_computer_s_stack_api():
     assert 2 <= a.default_workers("http://localhost:3080") <= 16
     assert a.default_workers("https://stack.example.ac.uk/api") == 2, "never flood a shared server"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="console windows are Windows' own")
+def test_the_background_check_opens_no_window_and_neither_do_its_commands(tmp_path, home, monkeypatch):
+    # DETACHED_PROCESS cancels CREATE_NO_WINDOW: every git the worker ran would open a terminal (380 of them on
+    # Michele's desktop from a test server started that way, 2026-12-28).
+    run = re.search(r"Run `([^`]+)`", a.start(path=_bank(tmp_path / "b", {"a": XML}), home=home)).group(1)
+    seen = {}
+    monkeypatch.setattr(subprocess, "Popen", lambda command, **k: seen.update(k) or SimpleNamespace(pid=1))
+    a._spawn_worker(run, home, 1)
+    assert seen["creationflags"] & subprocess.CREATE_NO_WINDOW
+    assert not seen["creationflags"] & subprocess.DETACHED_PROCESS
 
 
 def test_the_check_runs_in_the_background_and_each_call_says_what_is_new(tmp_path, home, monkeypatch):

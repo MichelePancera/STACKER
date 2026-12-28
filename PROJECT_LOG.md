@@ -45,6 +45,16 @@ The orchestration layer (which agent runs after which, how state flows between a
 - *Two questions that had just passed stopped on an error*: on a loaded computer, git failed to read a file without saying why. The app now tries such a read again, as it already did when git said the folder was busy.
 - *The chat's own window hid its newest line* when its fonts arrived after it opened.
 
+**Then the two testers came back**, and met two dead ends, now open:
+- *A change for a question that hadn't started couldn't be sent*: the button was grey and pointed to a draft that didn't exist. The change is now kept, and the question's Planner starts with it.
+- *The issue of a batch's question offered to start it again by hand.* It now says it is one of a batch's questions and opens the batch.
+- *"Carry on with the AI" on a draft with a live conversation* now reads **Open it**, and opens that one.
+
+**What the testing itself got wrong.**
+- *A "lost" edit was the tester's tool*: asked for "Save", it pressed "All back to last save". It now tries the exact name first. It also forgot the browser between visits, so the welcome came back each time.
+- *A test server opened 380 terminal windows on Michele's desktop.* It was started with `DETACHED_PROCESS`, which cancels `CREATE_NO_WINDOW`, so every git command opened one. The analysis of a bank started from a chat had the same flag; it is removed, with a test. The app itself runs that analysis another way.
+- *`teamstand --ai recommended`* is new: each assistant on its recommended model, for the one closing check of a round.
+
 **Other options.**
 - *Always going on by itself, with no choice*: some people want to read each plan, and it is their money.
 - *Asking the Planner for a formal verdict* instead of reading its last lines: more reliable, but it changes its instructions, which need Michele's yes. It is proposed.

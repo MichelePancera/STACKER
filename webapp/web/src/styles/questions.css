@@ -34,7 +34,6 @@
 .qrow__draft:hover { text-decoration: underline; }
 
 /* The question page: Carry on with the AI and its refusal, like Add to bank's. */
-.carry-on { display: inline-flex; align-items: center; gap: var(--s1); flex-wrap: wrap; }
 .qhead-bar > .next-head .btn-group { flex-wrap: wrap; }
 
 /* A question's Details (its "..." menu): the file, the ID number, the category, the version shown. */

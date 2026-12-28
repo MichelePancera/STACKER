@@ -14,8 +14,9 @@ server stops: it is the record of the test.
 
 WHAT IS REAL, AND WHY (what the testers are there to try):
 - THE AI: every assistant, the two students and the reading of images, on
-  Grok only, or with --ai haiku on Claude Haiku only (the evals, 2026-12-28;
-  what follows is then the same with Anthropic's key). This process keeps XAI_API_KEY and drops every other provider's
+  Grok only, or with --ai haiku on Claude Haiku only (the evals, 2026-12-28), or
+  with --ai recommended on each one's recommended Claude model (dearer; what
+  follows is then the same with Anthropic's key). This process keeps XAI_API_KEY and drops every other provider's
   key, so agents/agent_settings.py's XAI_ONLY applies (Grok costs less,
   Michele 2026-10-31). The key comes from the shell, else from this
   project's .env (that one name only). No key: the server refuses to start.
@@ -85,7 +86,8 @@ FROM_PROJECT_ENV = ("XAI_API_KEY", "XAI_BASE_URL", "STACK_API_URL")
 
 # --ai: which one provider's key the server keeps. "haiku" (2026-12-28, for the evals: a tenth of the price of
 # the models before it) puts every assistant on HAIKU, whatever its recommended model.
-AI_KEYS = {"grok": "XAI_API_KEY", "haiku": "ANTHROPIC_API_KEY"}
+# "recommended" leaves each on its own, all Claude: the check that closes a round (skill improve-stacker).
+AI_KEYS = {"grok": "XAI_API_KEY", "haiku": "ANTHROPIC_API_KEY", "recommended": "ANTHROPIC_API_KEY"}
 HAIKU = "claude-haiku-5-5"
 
 # A GitHub login: letters, digits and single hyphens inside, at most 39. It names the
@@ -408,7 +410,7 @@ def main(argv=None) -> None:
         print(f"API only, at {address}/api (no built pages: `npm run build` in webapp/web, or Vite with "
               f"WEBAPP_API={address}).")
     stack = os.environ["STACK_API_URL"]
-    print(f"Real: the AI on {args.ai.capitalize()} only ({AI_KEYS[args.ai]}, billed), the STACK-API at {stack}"
+    print(f"Real: the AI on {"each assistant's recommended model" if args.ai == "recommended" else args.ai.capitalize() + " only"} ({AI_KEYS[args.ai]}, billed), the STACK-API at {stack}"
           + ("." if StackApiClient().is_reachable(timeout_seconds=2) else ", WHICH DOESN'T ANSWER: start it first."))
     print(f"Faked: GitHub, shared by the team ({os.path.join(team, GITHUB_FILE)}); reports to the project, "
           "never filed.")

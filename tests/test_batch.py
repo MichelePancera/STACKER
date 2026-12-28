@@ -1454,6 +1454,20 @@ def test_suggested_changes_are_kept_and_sent_only_when_the_person_sends_them(wor
         batches.send_suggestion(batch_id, 1, host)
 
 
+def test_changes_sent_to_a_question_that_waits_its_turn_reach_its_planner_when_it_starts(world, host):
+    """The exacting tester, 2026-12-28: Q4 waited for Q1's plan, and Send said "Its conversation is over"."""
+    batch_id = _running_batch(world, host, [{"title": "A", "issue": 11}, {"title": "B", "issue": 12, "follows": [1]}])
+    batches.suggest_changes(batch_id, 2, "Ask where the parabola meets the y-axis instead.")
+    assert batches.view(batch_id, host)["questions"][1]["why_not_send"] == ""
+    assert "starts with these changes" in batches.send_suggestion(batch_id, 2, host)
+    row = batches.view(batch_id, host)["questions"][1]
+    assert row["starts_with_suggestion"] and not getattr(host, "said", [])
+    batches.stop_waiting(batch_id, 2)
+    batches.tick(batch_id, host)
+    assert "the person asked for this change" in host.started[1].first and "meets the y-axis" in host.started[1].first
+    assert not batches.view(batch_id, host)["questions"][1]["starts_with_suggestion"]
+
+
 def test_a_suggestion_is_no_longer_shown_once_its_question_is_in_the_bank(world, host):
     # Tester D, 2026-12-04, on the installed app: Q2 was added after its rebuild passed, and its row still
     # showed the Coordinator's "Do not approve yet" about the first draft, with a Send that could only refuse.

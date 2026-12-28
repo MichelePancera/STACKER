@@ -36,7 +36,6 @@ import { api, ApiError, type DescriptionCheckAsk, type Prepared, type Version } 
 import { categoryOf, draftHref, editHref, fallbackTitle, planHref, versionWords, questionHref, recallVersions, rememberVersions,
   shortDate, useBankQuestions, useBanks } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
-import { verbLabel } from "../components/nextActions";
 import { BackLink, Badge, Button, ErrorCard, Icon, MenuButton, Road, Tags, type RoadEnd, useToast } from "../components/ui";
 import { MoodleDownload } from "../moodle/MoodleDownload";
 import { useSitting } from "../sitting";
@@ -49,7 +48,7 @@ import { hrefFor, pageById, type RoadMade, nameThisAddress } from "../shell/page
 import { AddToBank } from "../work/AddToBank";
 import { DescriptionCheck, descriptionChecksOf } from "../work/DescriptionCheck";
 import { SharingToggle } from "../work/sharing";
-import { useCarryOnWithAI } from "../work/carryOn";
+import { CarryOnButton } from "../chat/aiParts";
 import { QuestionWork } from "../work/QuestionWork";
 import { holdsOf } from "../work/waiting";
 import { personName, useDrafts } from "../work/workData";
@@ -167,7 +166,7 @@ export function QuestionPage() {
   const draftName = draftItem?.titles[path] || item?.title || "";
   // A draft with nothing written yet (only a plan, or nothing at all): the AI carries on, or you write it.
   const unwrittenSteps = (branch: string) => ({
-    carry_on_with_ai: <CarryOnWithAI bank={bank} branch={branch} path={path} />,
+    carry_on_with_ai: <CarryOnButton bank={bank} branch={branch} path={path} />,
     // A new question: the blank form fills in the draft's own question. One already in the bank: the editor.
     write_myself: item ? false as const : hrefFor("blank_question", { bank }, { draft: path, name: draftName }),
     edit: item ? editHref(bank, path) : false as const,
@@ -204,7 +203,7 @@ export function QuestionPage() {
             setVersionsRound((r) => r + 1);
             navigate(questionHref(bank, path), { replace: true });
           }} />,
-        carry_on_with_ai: <CarryOnWithAI bank={bank} branch={draftBranch} path={path} />,
+        carry_on_with_ai: <CarryOnButton bank={bank} branch={draftBranch} path={path} />,
         edit,
       }} />
   ) : view === "plan_only" && draftBranch ? (
@@ -315,28 +314,6 @@ function roadOf(holds: string[]): { made: RoadMade; current: string } {
   const written = holds.includes("questions");
   if (holds.includes("plan")) return { made: "ai", current: written ? "review" : "build" };
   return { made: "hand", current: written ? "check" : "write" };
-}
-
-/*
- * Carry on with the AI: a Planner on the draft (POST drafts/continue, work/carryOn.ts), its page
- * opened. Its refusal (no AI key, an assistant already on it) is said beside it, in the server's words.
- */
-function CarryOnWithAI({ bank, branch, path, kind = "secondary", size }:
-  { bank: string; branch: string; path: string; kind?: "primary" | "secondary"; size?: "sm" }) {
-  const carryOn = useCarryOnWithAI();
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState("");
-  const start = () => {
-    setBusy(true);
-    setProblem("");
-    carryOn(bank, branch, path).then((refused) => { if (refused) setProblem(refused); }).finally(() => setBusy(false));
-  };
-  return (
-    <span className="carry-on">
-      <Button kind={kind} size={size} icon="chat" loading={busy} loadingLabel="Starting…" onClick={start}>{verbLabel("carry_on_with_ai")}</Button>
-      {problem ? <span className="field-error small" role="alert"><Icon name="alert" /><span>{problem}</span></span> : null}
-    </span>
-  );
 }
 
 /*

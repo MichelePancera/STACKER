@@ -14,7 +14,9 @@ import type { Command } from "../api";
 import { verbLabel } from "../components/nextActions";
 import { Button, Icon } from "../components/ui";
 import { useDesktopSettings } from "../settings/parts";
+import { hrefFor } from "../shell/pages";
 import { useCarryOnWithAI } from "../work/carryOn";
+import { useBankWorkHere } from "../work/todo";
 import { useChat } from "./useChat";
 
 /* Whether some AI key is set up: true, false, or null while it isn't known yet. A key saved in the
@@ -43,6 +45,8 @@ export function CarryOnButton({ bank, branch, path, verb = "carry_on_with_ai", k
   kind?: "primary" | "secondary"; size?: "sm";
 }) {
   const carryOn = useCarryOnWithAI();
+  // Its conversation goes on already (a batch's question, another tab): the way there, not a refusal (2026-12-28).
+  const at = useBankWorkHere(bank).here[branch];
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const start = () => {
@@ -53,6 +57,7 @@ export function CarryOnButton({ bank, branch, path, verb = "carry_on_with_ai", k
       if (refused) { setProblem(refused); setBusy(false); }
     });
   };
+  if (at) return <Button kind={kind} size={size} icon="chat" to={hrefFor("conversation", { bank, sitting: at.sitting })}>{verbLabel("open_it")}</Button>;
   return (
     <span className="row-s">
       <Button kind={kind} size={size} icon="chat" loading={busy} loadingLabel="Starting…" onClick={start}>{verbLabel(verb)}</Button>

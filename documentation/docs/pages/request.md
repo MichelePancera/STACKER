@@ -11,7 +11,7 @@ An issue's page holds everything about one piece of asked-for work. Open it from
 ## What it shows
 
 - **The head**: the title; "Issue #N", who opened it and when, the parent it is part of, and **On GitHub ↗**; then **Assign**, **Close…** and, for a batch that has ended, **Open the batch**.
-- **Its next step**, by where it stands: **Start working on this**; or, with two or more open sub-issues, **Run as a batch** beside it; **Open the batch** while one runs; **See the draft** once a draft is open.
+- **Its next step**, by where it stands: **Start working on this**; or, with two or more open sub-issues, **Run as a batch** beside it; **Open the batch** while one runs, on the batch's own issue and on each of its questions; **See the draft** once a draft is open.
 - **Who is on it**: you, with **Stop working on it**; a colleague, with **Ask … on GitHub** (their name in it) and **Continue anyway**; or "Nobody is working on this yet." A closed issue shows how it was closed, with **Reopen**.
 - **What's needed**: the issue's text, with **Edit**.
 - **Sub-issues**: each part with **Done** or **Open**, how many are done, and **Add a sub-issue**. Split a big issue into one sub-issue per question, so several people can work on it.

@@ -678,7 +678,8 @@ def _spawn_worker(run: str, home: Optional[str], workers: int) -> int:
         env[HOME_ENV] = home
     flags = 0
     if os.name == "nt":
-        flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
+        # Never DETACHED_PROCESS: it cancels CREATE_NO_WINDOW, and each command the worker runs opens a terminal.
+        flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
     with open(os.path.join(folder, "worker.log"), "a", encoding="utf-8") as log:
         process = subprocess.Popen([sys.executable, "-m", "agents.bank_analysis", "work", "--run", run,
                                     "--workers", str(workers)], cwd=PROJECT_ROOT, env=env, stdin=subprocess.DEVNULL,

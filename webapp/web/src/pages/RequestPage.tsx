@@ -117,6 +117,8 @@ export function RequestPage() {
   const failed = (what: string) => problem?.what === what
     ? <ErrorCard title="GitHub didn't take the change." safe={problem.error.detail} /> : null;
   const batch = goingBatchOf(batches, number);
+  // A question of a going batch: its Planner is started there, never a second one from here (2026-12-28).
+  const inBatch = !batch && request.parent ? goingBatchOf(batches, request.parent.number) : undefined;
   const anyBatch = batches?.some((b) => b.issue === number) ?? false;
   const justAdded = added?.number === number ? added.what : null;
 
@@ -124,7 +126,7 @@ export function RequestPage() {
   // and nobody has started (the soft flag below has its own two ways: ask them, or continue anyway).
   const firstDraft = request.drafts[0];
   const headState = !open || justAdded ? null
-    : batch ? "batch"
+    : batch ? "batch" : inBatch ? "in_batch"
       : firstDraft ? "started"
         : others.length && !mine ? null
           : openSubIssues(request) >= 2 ? "not_started_batch" : "not_started";
@@ -199,7 +201,8 @@ export function RequestPage() {
           </div>
         </div>
         {headState ? (
-          <NextSteps page="request" state={headState} vars={{ subs: openSubIssues(request) }} params={{ bank, number }}
+          <NextSteps page="request" state={headState} vars={{ subs: openSubIssues(request) }}
+            params={{ bank, number: inBatch ? inBatch.issue : number }}
             on={{
               start_working: () => setDialog("start"),
               run_as_batch: () => asBatch.run(number),
