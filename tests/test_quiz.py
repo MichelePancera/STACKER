@@ -424,6 +424,7 @@ def test_the_concierge_makes_reads_lists_and_exports_a_quiz(bank, standin_github
         {"question": "algebra/q1/q1.xml"}, {"category": "algebra", "randomcount": 2}],
         "settings": {"preferredbehaviour": "adaptive"}})
     assert "is made on the draft quiz-edit/week-3" in made and "github.invalid" in made
+    assert "on the user's screen now" in made   # made, and the page stayed where it was (2026-12-28)
     assert "week-3: \"Week 3\" (open draft #" in execute("list_quizzes", {"bank_name": "Algebra"})
 
     read = execute("read_quiz", {"bank_name": "Algebra", "quiz": "week-3"})

@@ -54,6 +54,7 @@ The orchestration layer (which agent runs after which, how state flows between a
 - *A file put right shows what changed*, as a change does.
 - *File names in replies.* A question named by its file, its title in bold or in quotes is a link to it, drawn by the app (`chat/QuestionPath.tsx`): the instructions ask for titles, and a small model forgets.
 - *"Add a hint" wrote one always in sight that gave a term of the answer.* It is now STACK's own Hint button, and says how to start.
+- *A quiz made in the chat didn't show.* It opens on the screen, as a question does.
 - *A link to one question opened under "What do you want to do?"*: that window is only for a bank's front pages.
 
 **Left as it is.** The app itself is in English only: it came up twice.

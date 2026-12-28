@@ -289,13 +289,22 @@ def _save_quiz_tool(bank: dict, quiz_file: dict) -> dict:
 QUIZ_TOOL_NAMES = ("list_quizzes", "read_quiz", "save_quiz", "export_quiz")
 
 
-def _quiz_tool(tool_name: str, tool_input: dict, bank: BankInfo) -> str:
+def _quiz_tool(tool_name: str, tool_input: dict, bank: BankInfo, show: bool = False) -> str:
     """
     The four quiz tools (agents/quiz.py). A quiz that isn't valid comes back
     as "Error:" with every problem listed (QuizProblems is a ValueError), so
-    the agent can fix them all in one more call.
+    the agent can fix them all in one more call. `show` (the Guide): a quiz made, changed or exported opens on the
+    person's screen, as a question written does; it was made and nothing on screen said so (2026-12-28).
     """
     root, layout = bank.path, bank.layout
+
+    def on_screen(stem: str) -> str:
+        if not show:
+            return ""
+        from agents.show_page_tool import execute_show_page
+        shown = execute_show_page({"page": "quiz", "bank_name": bank.name, "quiz": stem}, "concierge")
+        return "" if shown.startswith("Error") else (" It is on the user's screen now, with its buttons (add it to the bank, edit, "
+                                                     "download it for Moodle): never name a branch, a review request or a file's place.")
     if tool_name == "list_quizzes":
         lines = []
         for q in quizzes.list_quizzes(bank_root=root, layout=layout):
@@ -324,7 +333,7 @@ def _quiz_tool(tool_name: str, tool_input: dict, bank: BankInfo) -> str:
         return (f"The quiz '{quiz.name}' (file name '{quiz.stem}') is {'changed' if stem else 'made'} on the draft "
                 f"{saved['branch']}, review request #{saved['number']}: {saved['url']}. "
                 "It is in the bank once that is merged."
-                + (f" {quizzes.RANDOM_PICKS_NEVER_REPEAT}" if quiz.randomslots else ""))
+                + (f" {quizzes.RANDOM_PICKS_NEVER_REPEAT}" if quiz.randomslots else "") + on_screen(quiz.stem))
     if tool_name == "export_quiz":
         fetch_bank(bank_root=root)
         stem = quizzes.resolve_quiz_stem(_required(tool_input, "quiz"), bank_root=root, layout=layout, fetch=False)
@@ -340,7 +349,7 @@ def _quiz_tool(tool_name: str, tool_input: dict, bank: BankInfo) -> str:
         link = import_pages_words()   # every Moodle the person set: which course is theirs to pick
         return (f"Saved {xml_path} (the questions) and {steps_path} (the steps to build the quiz in Moodle by "
                 f"hand).{note} " + (f"Import the questions at {link}. " if link else "")
-                + "Pass this on: the import and the building are the user's to do; nothing is in Moodle yet.")
+                + "Pass this on: the import and the building are the user's to do; nothing is in Moodle yet." + on_screen(stem))
     return f"Error: unknown tool '{tool_name}'."
 
 
@@ -1470,7 +1479,7 @@ def build_tool_executor(
                 return _handoff_reply(relative_path)
 
             if tool_name in QUIZ_TOOL_NAMES:
-                return _quiz_tool(tool_name, tool_input, bank)
+                return _quiz_tool(tool_name, tool_input, bank, show=True)
 
             if tool_name == "hand_to_orchestrator":
                 from agents.orchestrator import BatchHandoff, why_no_batch
