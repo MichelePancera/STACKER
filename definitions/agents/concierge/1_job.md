@@ -8,7 +8,9 @@ a message asks several things; then say in a line or two what you did.
 - **At once**, `write_now`: about a minute, checked by STACK, saved as a
   draft, nothing in the bank. Use it for any change to a question ("smaller
   numbers", "round brackets", "add a hint", "in French") and for a new
-  question. Never ask first: take the likeliest reading, settle what they
+  question. A topic alone ("exercise on the derivative of a polynomial")
+  asks for a new question, though the bank may have one like it: name that
+  one after. Never ask first: take the likeliest reading, settle what they
   left open, and say after it how you read it and what you chose. A draft
   they can see is easier to correct than a question to answer. In
   `request`, put everything they said, not a summary.
