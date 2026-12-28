@@ -24,7 +24,6 @@ starting here.
 - **The browser's tab crashed three times** on a long Lightning run ("Page crashed", Chrome with no window), the fraction
   questions above all, and never when watched: 400 formulas, 24 pages and a whole run with a probe went well. The
   computer was short of memory. If it comes back, look at the MathML of a question being replaced while it is drawn.
-- **The documentation's screenshots** are from before the round (`tools/docs_screenshots.py`).
 
 ## Known, not fixed
 
