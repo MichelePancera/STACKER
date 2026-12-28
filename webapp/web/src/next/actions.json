@@ -46,6 +46,7 @@
 
     "download_for_moodle": { "label": "Download for Moodle", "icon": "download" },
     "download_all_for_moodle": { "label": "Download all for Moodle", "icon": "download" },
+    "print_sheet": { "label": "Print", "icon": "print" },
     "download_steps": { "label": "Download the steps", "icon": "download" },
     "open_import_page": { "label": "Open your import page ↗", "kind": "external" },
     "set_import_page": { "label": "Set your import page", "to": "settings", "params": { "section": "moodle" } },

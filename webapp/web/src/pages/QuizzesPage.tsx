@@ -26,6 +26,7 @@ import { NextSteps } from "../components/NextSteps";
 import { BackLink, Badge, Button, ErrorCard, Icon, SkeletonRows } from "../components/ui";
 import { useScreen } from "../chat/useChat";
 import { forgetJustSaved, wasJustSaved } from "../moodle/justSaved";
+import { PrintSheet } from "../moodle/PrintSheet";
 import { MoodleDownload } from "../moodle/MoodleDownload";
 import { hrefFor, pageById } from "../shell/pages";
 import { AddToBank } from "../work/AddToBank";
@@ -139,6 +140,7 @@ export function QuizPage() {
                 onDone={() => { setEnding({ kind: "added", stem }); load(); }} />
             ) : false,
             download_for_moodle: <MoodleDownload target={{ kind: "quiz", bank, quiz: stem }} />,
+            print_sheet: shown.slots.some((s) => s.kind === "question") ? <PrintSheet target={{ bank, quiz: stem }} /> : false,
           }} />
 
           {shown.problems.length ? (

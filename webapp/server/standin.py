@@ -601,6 +601,17 @@ def standin_conversation():
             answer = execute_rule_tool("remember_rule", {"where": "mine", "rule": rule, "asked": True}, None, "concierge")
             emit("concierge", "message", "Saved to your rules." if answer.startswith("Saved") else answer, console=False)
             continue
+        if text.strip().lower().startswith("tried:"):
+            # What the practice students found after a question written at once (agents/guide_work.py's try_afterwards).
+            where = {"relative_path": "algebra/expand_a_square/expand_a_square.xml", "bank_name": "Stand-in bank", "branch_name": ""}
+            emit("concierge", "students_trying", "Practice students are trying it now.", console=False, **where)
+            found = [{"number": "F1", "student_title": "Tricky student", "variant": 2, "about": "marking", "answers": {"ans1": "x^2+4*x+4"},
+                      "what_happened": "Marked 0.", "why_wrong": "It is right."},
+                     {"number": "F2", "student_title": "Typical student", "variant": 1, "about": "feedback", "answers": {},
+                      "what_happened": "A long hint.", "why_wrong": "It says the same thing twice."}]
+            emit("concierge", "students_tried", "The practice students tried it and doubt some of the marking.", console=False, findings=found, **where)
+            emit("concierge", "message", "Have a look.", console=False)
+            continue
         if text.strip().lower().startswith("instructions:"):
             # As a model would call edit_instructions (agents/instructions_tool.py):
             # "instructions: <part path> | <text now there> | <new text>", on the person's own copy.

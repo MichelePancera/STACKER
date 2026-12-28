@@ -291,6 +291,22 @@ def test_a_hand_save_shows_on_the_chat_sitting_on_that_draft(standin):
     host.command(sitting_id, "stop", {}, "end")
 
 
+def test_a_hand_save_reaches_a_batchs_planner_of_another_conversation(standin):
+    """The Coordinator reads the plan from there: it told the Planner to keep the hint the person had just replaced."""
+    client = standin.client
+    view = _get(client, NATIVE, DERIVATIVE)
+    branch = _put(client, NATIVE, DERIVATIVE, None, view["base"], _edited(view, "What changes", lambda b: b + " a")).json()["branch"]
+    host, sitting_id = _sitting_on(standin, branch, DERIVATIVE)
+    host.start(sitting_id)
+    assert _until(lambda: host.state(sitting_id)["state"] == "waiting_for_user")
+    now = _get(client, NATIVE, DERIVATIVE)
+    saved = _put(client, NATIVE, DERIVATIVE, branch, now["base"], _edited(now, "What changes", lambda b: b + " b")).json()
+    assert saved["planner_sees"] is False, "it isn't the chat beside the page"
+    (record,) = [r for r in host.sitting(sitting_id).run.records() if r.get("event") == "plan_saved"]
+    assert record["plan"] == saved["plan"]
+    host.command(sitting_id, "stop", {}, "end")
+
+
 def test_a_save_while_an_agent_works_on_the_draft_is_refused(standin):
     client = standin.client
     view = _get(client, NATIVE, DERIVATIVE)

@@ -4,7 +4,7 @@
   "in_bank": {
     "ends": false,
     "primary": "download_for_moodle",
-    "actions": ["edit"]
+    "actions": ["edit", "print_sheet"]
   },
 
   "_draft": "A quiz only in a draft (GET /quizzes/<quiz>'s on_main is false): the page shows the draft's version.",
@@ -12,7 +12,7 @@
     "ends": false,
     "say": "Draft · not in your bank yet.",
     "primary": "add_to_bank",
-    "actions": ["edit", "download_for_moodle"]
+    "actions": ["edit", "download_for_moodle", "print_sheet"]
   },
 
   "_changed_draft": "A quiz in the bank with changes in a draft (on_main true): the page shows the draft's version; the bank still has the one before.",
@@ -20,7 +20,7 @@
     "ends": false,
     "say": "Changes in a draft · your bank still has the version before them.",
     "primary": "add_to_bank",
-    "actions": ["edit", "download_for_moodle"]
+    "actions": ["edit", "download_for_moodle", "print_sheet"]
   },
 
   "_saved": "Just saved in the quiz editor (it opens this page after Make the quiz or Save the change).",
@@ -28,7 +28,7 @@
     "ends": true,
     "say": "“{name}” is saved as a draft, not in your bank yet.",
     "primary": "add_to_bank",
-    "actions": ["edit", "download_for_moodle"]
+    "actions": ["edit", "download_for_moodle", "print_sheet"]
   },
 
   "_changes_saved": "The same, on a quiz the bank already has.",
@@ -36,14 +36,14 @@
     "ends": true,
     "say": "Your changes to “{name}” are saved in a draft, not in your bank yet.",
     "primary": "add_to_bank",
-    "actions": ["edit", "download_for_moodle"]
+    "actions": ["edit", "download_for_moodle", "print_sheet"]
   },
 
   "added": {
     "ends": true,
     "say": "“{name}” is in your bank.",
     "primary": "download_for_moodle",
-    "actions": ["edit"]
+    "actions": ["edit", "print_sheet"]
   },
 
   "_problems": "The quiz's check found something that keeps it from being built in Moodle (listed under the head): neither Add to bank nor the download would work, so the editor is the way on.",

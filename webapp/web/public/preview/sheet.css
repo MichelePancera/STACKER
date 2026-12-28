@@ -1,0 +1,31 @@
+/* A sheet of questions on paper (webapp/server/sheet_routes.py): black on white, one column. */
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; padding: 24px; max-width: 190mm; background: #fff; color: #000; font: 12pt/1.5 "IBM Plex Sans", system-ui, "Segoe UI", sans-serif; }
+header { margin-bottom: 20px; }
+h1 { margin: 0 0 12px; font-size: 17pt; line-height: 1.25; }
+h2 { margin: 0 0 12px; font-size: 14pt; }
+h1:focus { outline: 1px dashed #999; outline-offset: 4px; }
+.who { margin: 0; display: flex; gap: 8px; align-items: end; }
+.who span { flex: 3; border-bottom: 1px solid #000; }
+.who span + span, .who span:last-child { flex: 1; }
+.question { display: flex; gap: 10px; margin: 0 0 22px; break-inside: avoid; }
+.question > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.question p { margin: 0 0 8px; }
+.question img, .question svg { max-width: 100%; height: auto; }
+.question table { border-collapse: collapse; }
+.number { flex: none; min-width: 1.6em; }
+.left-out { color: #555; font-style: italic; }
+.line { display: inline-block; min-width: 3.5em; border-bottom: 1px solid #000; height: 1.5em; vertical-align: baseline; }
+.lines { display: block; }
+.lines i { display: block; height: 2em; border-bottom: 1px solid #999; }
+.cell { display: inline-block; width: 3.2em; height: 1.9em; border: 1px solid #000; margin: 2px; }
+.options { display: block; margin: 4px 0; padding: 0; list-style: none; }
+.options li::before { content: "☐"; margin-right: 8px; }
+.answers { display: none; }
+.with-answers .answers { display: block; break-before: page; }
+.answers .name { font-weight: 600; margin: 0; }
+.answers ul { margin: 0 0 8px; padding-left: 18px; }
+@media screen { .with-answers .answers { border-top: 1px dashed #999; padding-top: 20px; margin-top: 32px; } }
+@page { margin: 18mm 15mm; }
+@media print { body { padding: 0; max-width: none; } }

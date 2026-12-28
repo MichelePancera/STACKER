@@ -90,10 +90,11 @@ def test_the_guide_checks_an_attached_file_and_brings_it_in(bank, monkeypatch, s
     # Put right: the Author starts from the file's question, told what STACK says of it.
     asked = []
 
-    def author(request, bank_info, title, old_xml="", instruction="", only_that=False):
+    def author(request, bank_info, title, old_xml="", instruction="", only_that=False, calls=3):
         asked.append((request, title, old_xml))
         return SimpleNamespace(succeeded=True, final_xml=old_xml, warnings=[], observations=[], stopped_reason="", last_feedback="")
     monkeypatch.setattr(guide_work, "_by_the_author", author)
+    monkeypatch.setattr(guide_work, "_aside", lambda work: None)   # no practice students here
     reply = guide_work.execute("write_now", {"from_file": file_id, "number": 1, "category": "algebra", "request": "Moodle refuses it"}, info)
     assert reply.startswith("Done:") and "NOT in the bank" in reply
     assert asked[0][1] == "Sum of two" and "<question" in asked[0][2] and "STACK says of it" in asked[0][0]

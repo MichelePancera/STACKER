@@ -257,6 +257,12 @@ export function BatchPage() {
                 aria-describedby={categoryWrong ? "batch-category-error" : undefined}
                 onChange={(e) => setCategory(e.target.value)} />
               <datalist id="batch-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
+              {/* Said, not only offered while typing: three testers thought they had to invent one (2026-12-28). */}
+              {categories.length ? (
+                <div className="row-s" role="group" aria-label="Categories in your bank"><span className="muted small">In your bank:</span>
+                  {categories.slice(0, 8).map((c) => <Button key={c} size="sm" kind="quiet" onClick={() => setCategory(c)}>{c}</Button>)}
+                </div>
+              ) : null}
               {categoryWrong ? <p className="field-error" id="batch-category-error"><Icon name="alert" /><span>{categoryWrong}</span></p> : null}
             </div>
             <div>
@@ -270,7 +276,8 @@ export function BatchPage() {
                 }, "Started: the first plans are on their way.")}>
                 {planWaits ? "Approve this and start" : "Start"} with {batch.questions.length} question{batch.questions.length === 1 ? "" : "s"}</Button>
             </div>
-            <p className="hint prose">Each question gets an issue of its own and a draft in your bank's repository, at most {batch.max_runs} at once.</p>
+            <p className="hint prose">Each question gets an issue of its own and a draft in your bank's repository, at most {batch.max_runs} at once.
+              {goOn && batch.questions.length ? ` Finished in about ${howLong(batch)}; you can leave the page.` : ""}</p>
           </section>
         ) : null}
 
@@ -427,6 +434,13 @@ function Abandon({ batch, busy, onAbandon }: { batch: BatchView; busy: boolean; 
   );
 }
 
+/* How long a batch that goes on by itself takes, from 3 to 10 minutes a question (a long one builds its first alone). */
+function howLong(batch: BatchView): string {
+  const n = batch.questions.length;
+  const turns = Math.ceil(n / Math.max(1, batch.max_runs)) + (n > 6 ? 1 : 0);
+  return `${3 * turns} to ${10 * turns} minutes`;
+}
+
 function BatchHead({ batch }: { batch: BatchView }) {
   const state = batch.paused ? <Badge tone="danger">Paused</Badge>
     : batch.state === "draft" ? <Badge>Not started</Badge>
@@ -488,7 +502,7 @@ function NextForYou({ batch, busy, onBuildAll, onAddPassed, onGoOn, onLetThemDec
     <section className={nothing ? "next-you next-you--quiet" : "next-you"} aria-label="What waits for you">
       <div className="next-you__say" aria-live="polite">
         <span className="eyebrow">{nothing ? "Nothing waits for you" : "Your turn"}</span>
-        {nothing ? <p>The questions are being made. You can leave this page; it carries on.</p> : lines.map((l) => <p key={l}>{l}</p>)}
+        {nothing ? <p>The questions are being made, 3 to 10 minutes each, {batch.max_runs} at once. You can leave this page; it carries on.</p> : lines.map((l) => <p key={l}>{l}</p>)}
       </div>
       <div className="btn-group">
         {asking.length > 1 ? (
@@ -647,7 +661,8 @@ function QuestionRow({ bank, number, q, serverTime, busy, started, running, onBu
         <div className="bq__wide">
           {q.asks ? <Asks key={q.asks} q={q} busy={busy === `answer${q.position}`} onAnswer={onAnswer} /> : null}
           {q.can_approve && q.path && q.branch ? (
-            <PlanCard bank={bank} path={q.path} branch={q.branch} open={false} saves={q.plan_version} />
+            // Unfolded: it waits to be read, on this page (tester, 2026-12-28: a click for each plan, above it "Build all").
+            <PlanCard bank={bank} path={q.path} branch={q.branch} open saves={q.plan_version} />
           ) : null}
           {q.suggested ? (
             // The Coordinator's cross-check (issue #45): what it suggests, sent by you with one click.
@@ -775,7 +790,8 @@ function BatchPlan({ bank, batch, busy, onSave, onApprove, onSources }: {
       )}
       {!editing && !over ? (
         <div className="btn-group">
-          {plan.asks_approval ? (
+          {/* Before the start there is one approval, the start itself (tester, 2026-12-28: two buttons for one thing). */}
+          {plan.asks_approval && !(batch.state === "draft" && batch.questions.length) ? (
             <Button kind="primary" loading={busy === "plan-approve"} loadingLabel="Approving…" onClick={() => onApprove(plan.version)}>
               Approve the batch plan</Button>
           ) : null}

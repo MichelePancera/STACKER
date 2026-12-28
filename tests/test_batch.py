@@ -1571,6 +1571,19 @@ def test_the_coordinator_is_told_what_was_pressed_on_the_page_once(on_github, mo
     assert second.endswith("How is it going?") and third == "And now?"
 
 
+def test_a_change_the_person_asks_for_is_sent_whatever_was_sent_before(world, host):
+    """Blind tester, 2026-12-28: they asked in the chat, and it was "kept for you to send"."""
+    batch_id = _going_on(world, host)
+    host.plan_drafted("s1")
+    batches.store().update(batch_id, lambda b: setattr(b.question(1), "auto_changes", batches.AUTO_CHANGES_PER_QUESTION))
+    batches.use_planner_host(host)
+    execute, outcome = orchestrator.build_tool_executor(batch_id)
+    assert execute("send_changes", {"question": 1, "changes": "Drag one point."}).startswith("Not sent")
+    outcome.person_asked = True
+    assert execute("send_changes", {"question": 1, "changes": "Drag one point."}).startswith("Sent")
+    assert batches.store().load(batch_id).question(1).auto_changes == batches.AUTO_CHANGES_PER_QUESTION, "not one of its own"
+
+
 def test_a_plan_saved_in_a_batch_that_goes_on_by_itself_asks_nobody(world, host):
     batch_id = _going_on(world, host)
     execute, _ = orchestrator.build_tool_executor(batch_id)

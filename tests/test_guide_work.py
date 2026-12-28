@@ -30,12 +30,14 @@ def world(bank, monkeypatch, standin_github):
     monkeypatch.setattr(guide_work, "emit", lambda agent, event, text, **details: said.append((event, text, details)))
     monkeypatch.setattr("agents.show_page_tool.execute_show_page", lambda target, agent: said.append(("page", target, {})))
 
-    def author(request, bank_info, title, old_xml="", instruction="", only_that=False):
+    def author(request, bank_info, title, old_xml="", instruction="", only_that=False, calls=3):
         asked.append((request, old_xml))
         return SimpleNamespace(succeeded=world.passes, final_xml=(old_xml or QUESTION_XML).replace("1+1", "2+2"),
                                warnings=[], observations=[], stopped_reason="exhausted_rounds", last_feedback="ta1 is not defined")
     world = SimpleNamespace(bank=BankInfo(name="Bank", path=bank, layout="native"), said=said, asked=asked, passes=True)
     monkeypatch.setattr(guide_work, "_by_the_author", author)
+    monkeypatch.setattr(guide_work, "_aside", lambda work: work())   # the practice students, here and now
+    monkeypatch.setattr("agents.students.build_backends", dict)
     guide_work.use_draft_guard(lambda branch: "")
     return world
 
@@ -117,7 +119,7 @@ def test_a_test_of_its_own_that_ends_elsewhere_goes_back_once_and_is_said_when_i
     wrong = SimpleNamespace(testcase="4", description="a wrong sum", invalid=False, expected_score=0, observed_score=1)
     asked, left = [], [[wrong], []]
 
-    def author(request, bank, title, old_xml="", instruction="", only_that=False):
+    def author(request, bank, title, old_xml="", instruction="", only_that=False, calls=3):
         asked.append(request)
         return SimpleNamespace(succeeded=True, final_xml=old_xml.replace("1+1", "2+2"), warnings=[], observations=left.pop(0))
     monkeypatch.setattr(guide_work, "_by_the_author", author)
@@ -217,7 +219,7 @@ def test_a_slip_students_would_see_goes_back_once_and_a_worse_answer_is_not_kept
     slip = "Variant 2: a coefficient of one: 1x^2"
     answers = []
 
-    def author(request, bank_info, title, old_xml="", instruction="", only_that=False):
+    def author(request, bank_info, title, old_xml="", instruction="", only_that=False, calls=3):
         warnings = answers.pop(0)
         return SimpleNamespace(succeeded=True, final_xml=f"{len(answers)}", warnings=warnings, observations=[], stopped_reason="", last_feedback="")
     monkeypatch.setattr(guide_work, "_by_the_author", author)
@@ -234,13 +236,13 @@ def test_a_slip_students_would_see_goes_back_once_and_a_worse_answer_is_not_kept
 def test_a_question_that_takes_its_own_expression_back_goes_to_the_author_once(world, monkeypatch):
     # "Expand (x+4)(x-2)" gave full marks to (x+4)(x-2), twice "put right" (blind test, 2026-12-28).
     prt = "<prt><name>p</name></prt>"
-    loose, asked = {"new": "p", "mended": ""}, []
+    loose, asked = {"new": ["p"], "mended": []}, []
 
-    def author(request, bank_info, title, old_xml="", instruction="", only_that=False):
+    def author(request, bank_info, title, old_xml="", instruction="", only_that=False, calls=3):
         asked.append((request, instruction))
         return SimpleNamespace(succeeded=True, final_xml=xmls.pop(0), warnings=[], observations=[], stopped_reason="", last_feedback="")
     monkeypatch.setattr(guide_work, "_by_the_author", author)
-    monkeypatch.setattr("agents.qtest_observation.as_shown_with_full_marks", lambda xml, client: loose.get(xml, "p"))
+    monkeypatch.setattr("agents.qtest_observation.as_shown_with_full_marks", lambda xml, client: loose.get(xml, ["p"]))
     xmls = ["new", "mended"]
     assert guide_work._written("x", world.bank, "T").final_xml == "mended"
     assert "typed back unchanged" in asked[1][0] and "Expanded" in asked[1][1]
@@ -250,7 +252,7 @@ def test_a_question_that_takes_its_own_expression_back_goes_to_the_author_once(w
     guide_work._written("smaller numbers", world.bank, "T", prt + "a", only_that=True)
     assert len(asked) == 1
     xmls = [prt + prt, prt + prt]
-    assert guide_work._written("fix the marking", world.bank, "T", prt, only_that=True).as_shown == "p" and len(asked) == 3
+    assert guide_work._written("fix the marking", world.bank, "T", prt, only_that=True).as_shown == ["p"] and len(asked) == 3
 
 
 def test_a_question_put_right_from_a_file_shows_what_changed(world, monkeypatch):
@@ -260,3 +262,59 @@ def test_a_question_put_right_from_a_file_shows_what_changed(world, monkeypatch)
     changed = [details for event, _, details in world.said if event == "guide_changed"]
     assert changed and "2+2" in changed[0]["changed"]
     assert "What changed" in reply  # the Guide said the marking was as before, and it wasn't
+
+
+def _tried(world, monkeypatch, findings, silent=()):
+    monkeypatch.setattr("agents.students.run_students", lambda xml, client, backends: (findings, [], list(silent)))
+    reply = guide_work.execute("write_now", {"category": "algebra", "name": "Add two", "request": "add"}, world.bank)
+    return reply, [(text, details) for event, text, details in world.said if event == "students_tried"]
+
+
+def test_a_new_question_is_tried_by_the_students_after_it_is_on_the_screen(world, monkeypatch):
+    """Michele, 2026-12-28: the answer in seconds, then the checks. What they found is for the person to judge."""
+    from agents.students import StudentFinding
+    reply, [(text, details)] = _tried(world, monkeypatch, [StudentFinding("F1", "breaker", "It got 0.", "It is right.", answers={"ans1": "4"}, about="marking")])
+    events = [event for event, *_ in world.said]
+    assert events.index("page") < events.index("students_trying") < events.index("students_tried")
+    assert "doubt some of the marking" in text and "you decide" in text
+    assert details["findings"][0]["what_happened"] == "It got 0." and details["relative_path"] == "algebra/add_two.xml"
+    assert "don't announce a result" in reply
+
+
+def test_students_that_found_nothing_and_students_that_never_finished_are_not_the_same(world, monkeypatch):
+    from agents.students import StudentFinding
+    assert "found nothing wrong" in _tried(world, monkeypatch, [])[1][0][0]
+    world.said.clear()
+    assert "no fault in the marking" in _tried(world, monkeypatch, [StudentFinding("F1", "student", "A hint", "It is long", about="feedback")])[1][0][0]
+    world.said.clear()
+    assert "couldn't finish" in _tried(world, monkeypatch, [], ["- it stopped"])[1][0][0]
+
+
+def test_no_students_for_a_change_or_when_they_are_switched_off(world, monkeypatch):
+    _in_the_bank(world)
+    guide_work.execute("write_now", {"relative_path": RELATIVE_PATH, "request": "use 2+2"}, world.bank)
+    monkeypatch.setattr("agents.students.students_on", list)
+    reply, tried = _tried(world, monkeypatch, [])
+    assert not tried and "start_work_on_question" in reply
+
+
+def test_the_same_answer_from_both_students_is_said_once(world, monkeypatch):
+    from agents.students import StudentFinding
+    same = [StudentFinding(f"F{n}", who, "Full marks.", "Not reduced.", answers={"ans1": "14/72"}, about="marking")
+            for n, who in enumerate(("breaker", "student"), start=1)]
+    assert len(_tried(world, monkeypatch, same)[1][0][1]["findings"]) == 1
+
+
+def test_a_repair_that_only_takes_the_failing_test_out_is_not_kept(world, monkeypatch):
+    # "The right value, but not reduced" failed, the author deleted it, and 14/72 got full marks (live try, 2026-12-28).
+    test, built = "<qtest><description>not reduced</description></qtest>", "<qtest><description>0 (tried by the build)</description></qtest>"
+    monkeypatch.setattr(guide_work, "_failing_tests", lambda result: ["not reduced"] if test in result.final_xml and "good" not in result.final_xml else [])
+    monkeypatch.setattr(guide_work, "_loose", lambda *args: [])
+
+    def author(request, bank_info, title, old_xml="", instruction="", only_that=False, calls=3):
+        return SimpleNamespace(succeeded=True, final_xml=xmls.pop(0), warnings=[], observations=[], stopped_reason="", last_feedback="")
+    monkeypatch.setattr(guide_work, "_by_the_author", author)
+    xmls = [test, built]
+    assert guide_work._written("x", world.bank, "T").final_xml == test, "its failing test is said, not hidden"
+    xmls = [test, "good" + test]
+    assert guide_work._written("x", world.bank, "T").final_xml.startswith("good")

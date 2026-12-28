@@ -82,3 +82,15 @@ def test_a_reply_can_point_to_a_material_and_an_unknown_one_is_refused(tmp_path,
                     materials=["private/note.md"]).status_code == 200
     assert _until(lambda: heard == [
         'Make a question from exercise 2\n\n[Material "private/note.md": read it with read_material]'])
+
+
+def test_a_file_attached_in_the_chat_keeps_another_of_the_same_name(tmp_path, bank):
+    """The paperclip adds a document to the materials (2026-12-28): last week's "sheet.txt" must not be written over."""
+    client = _client(tmp_path, bank)
+
+    def attach(data):
+        return client.post("/api/banks/Bank/materials", json={
+            "filename": "sheet.txt", "data": base64.b64encode(data).decode(), "scope": "private", "keep": True}).json()["name"]
+    assert attach(b"Week one") == "private/sheet.txt"
+    assert attach(b"Week two") == "private/sheet 2.txt"
+    assert attach(b"Week one") == "private/sheet.txt", "the same file again is the same material"

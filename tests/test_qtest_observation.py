@@ -821,7 +821,29 @@ ta1:expand(p);</text></questionvariables>
                         "outcomes": {"prt1": {"score": score, "penalty": 0}}}
             assert sent.count("<qtest>") == 2
             return {"results": {"1": {"outcomes": {"9301": case("x^2+2*x-8", 1), "9302": case(self.typed, self.score)}}}}, None
-    assert as_shown_with_full_marks(xml, Engine(1)) == "p"
-    assert as_shown_with_full_marks(xml, Engine(0)) == ""
-    assert as_shown_with_full_marks(xml, Engine(1, "x^2+2*x-8")) == ""      # what is shown is the answer itself there
-    assert as_shown_with_full_marks(xml.replace("{@p@}", "{@ta1@}"), None) == ""
+    assert as_shown_with_full_marks(xml, Engine(1)) == ["p"]
+    assert as_shown_with_full_marks(xml, Engine(0)) == []
+    assert as_shown_with_full_marks(xml, Engine(1, "x^2+2*x-8")) == []      # what is shown is the answer itself there
+    assert as_shown_with_full_marks(xml.replace("{@p@}", "{@ta1@}"), None) == []
+
+
+def test_a_sum_of_fractions_shown_in_pieces_and_an_unreduced_answer_are_tried():
+    # Live try, 2026-12-28: "lowest terms" gave full marks to 1/9+1/12 and to 14/72, and the check saw neither.
+    from agents.qtest_observation import UNREDUCED, _fractions_shown, as_shown_with_full_marks
+    shown = r"\(\frac{{@a@}}{{@b@}} + \frac{{@c@}}{{@d@}}\)"
+    assert _fractions_shown(shown) == ["((a)/(b))+((c)/(d))"]
+    xml = f"""<quiz><question type="stack"><name><text>S</text></name>
+<questiontext format="html"><text><![CDATA[<p>{shown} in lowest terms. [[input:ans1]] [[validation:ans1]]</p>]]></text></questiontext>
+<questionvariables><text>a:1; b:9; c:1; d:12; ta1:7/36;</text></questionvariables>
+<input><name>ans1</name><type>algebraic</type><tans>ta1</tans></input>
+<prt><name>prt1</name><value>1</value><node><name>0</name><answertest>AlgEquiv</answertest><sans>ans1</sans><tans>ta1</tans></node></prt>
+</question></quiz>"""
+
+    class Engine:
+        def test(self, sent):
+            number = 9300 + sent.count("<qtest>")   # the last one tried is the fraction not reduced
+            assert "CT:({#ev(2*num(ev(ta1, simp)), simp)#})/({#ev(2*denom(ev(ta1, simp)), simp)#})" in sent
+            def case(typed, score):
+                return {"inputs": {"ans1": {"inputentered": typed, "inputstatus": "score"}}, "outcomes": {"prt1": {"score": score, "penalty": 0}}}
+            return {"results": {"1": {"outcomes": {"9301": case("7/36", 1), str(number): case("(14)/(72)", 1)}}}}, None
+    assert as_shown_with_full_marks(xml, Engine()) == [UNREDUCED]

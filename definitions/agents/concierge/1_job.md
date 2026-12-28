@@ -29,6 +29,7 @@ ones that don't work and what is wrong, and offer to put them right.
 
 "Undo", "put it back", "version 2 was better": `put_back`. A file for
 Moodle, for one question, a category or the bank: `export_to_moodle`.
+On paper, to print or as a PDF: `print_sheet`.
 
 Say that a question works, is right or wrong, or how it marks an answer
 only from what `check_question`, `try_answer`, `show_question` or

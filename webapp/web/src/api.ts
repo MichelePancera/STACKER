@@ -697,8 +697,9 @@ export const api = {
       : call<QuizSaved>("POST", `/api/banks/${encodeURIComponent(bank)}/quizzes`, quiz),
   /* The person's materials for this bank: its shared ones, then their private ones. */
   materials: (bank: string) => call<{ materials: MaterialItem[] }>("GET", `/api/banks/${encodeURIComponent(bank)}/materials`),
-  addMaterial: (bank: string, filename: string, data: string, scope: "shared" | "private") =>
-    call<{ name: string }>("POST", `/api/banks/${encodeURIComponent(bank)}/materials`, { filename, data, scope }),
+  /* `keep`: another file of the same name stays, and this one takes a number (the chat's paperclip). */
+  addMaterial: (bank: string, filename: string, data: string, scope: "shared" | "private", keep = false) =>
+    call<{ name: string }>("POST", `/api/banks/${encodeURIComponent(bank)}/materials`, { filename, data, scope, keep }),
   removeMaterial: (bank: string, name: string) =>
     call<{ removed: string }>("DELETE", `/api/banks/${encodeURIComponent(bank)}/materials?name=${encodeURIComponent(name)}`),
   materialText: (bank: string, name: string) =>

@@ -4,7 +4,7 @@ page: materials
 ---
 # Your materials
 
-[Your materials](../glossary.md#your-materials) are the notes, exercise sheets and textbook pages you teach from. The assistants can read them when they write questions: ask "make a question from exercise 3 of chapter 9", or pick a file with the book button beside the chat's message box. **Your materials** at the top of [the bank's questions](questions.md) opens this page. So do **Add materials…** and **Manage materials…** in the book button's menu.
+[Your materials](../glossary.md#your-materials) are the notes, exercise sheets and textbook pages you teach from. The assistants can read them when they write questions: ask "make a question from exercise 3 of chapter 9", or pick a file with the book button beside the chat's message box. A PDF, Word or text file attached with the paperclip is added here by itself, for you only. **Your materials** at the top of [the bank's questions](questions.md) opens this page. So do **Add materials…** and **Manage materials…** in the book button's menu.
 
 ![Your materials: who sees the files you add, Add files, and the list of files, each with Show text and Make a question from this.](../assets/screens/materials.png)
 

@@ -1370,13 +1370,16 @@ AUTO_CHANGES_MESSAGE = ("Checking the batch's plans against the batch plan and e
                         "{changes}\nThen save the plan again: the person sees it and approves it.")
 
 
-def send_changes(batch_id: str, position: int, changes: str, host: Optional[PlannerHost] = None) -> str:
+def send_changes(batch_id: str, position: int, changes: str, host: Optional[PlannerHost] = None,
+                 asked: bool = False) -> str:
     """
     The Coordinator's change to one question's plan, sent to its Planner by
     itself (marked as the Coordinator's): a message when it waits, a note when
     it works. Kept for the person to send instead when the person is talking to
     that Planner, switched the automatic changes off, or the Coordinator already
-    sent it AUTO_CHANGES_PER_QUESTION. Answers what happened, in words.
+    sent it AUTO_CHANGES_PER_QUESTION. `asked`: the person just asked for it in the chat, so it goes
+    whatever was sent before, and isn't counted: "Not sent: kept for you to send" answered a person who
+    had asked twice (blind tester, 2026-12-28). Answers what happened, in words.
     """
     host = host or planner_host()
     changes = str(changes or "").strip()
@@ -1386,14 +1389,16 @@ def send_changes(batch_id: str, position: int, changes: str, host: Optional[Plan
     q = batch.question(position)
     v = _view(host, q)
     why = ""
-    if not batch.auto_coordinate:
+    if v is None or v.get("state") in _ENDED_HOST_STATES:
+        why = "its Planner isn't running"
+    elif asked:
+        pass
+    elif not batch.auto_coordinate:
         why = "the person switched the Coordinator's own changes off"
     elif taken_over(q, v):
         why = "the person is talking to its Planner"
     elif q.auto_changes >= AUTO_CHANGES_PER_QUESTION:
         why = f"it already sent its Planner {AUTO_CHANGES_PER_QUESTION} changes by itself"
-    elif v is None or v.get("state") in _ENDED_HOST_STATES:
-        why = "its Planner isn't running"
     if why:
         suggest_changes(batch_id, position, changes)
         note_coordination(batch_id, f"Q{position}: kept for you to send ({why}): {changes}")
@@ -1401,7 +1406,7 @@ def send_changes(batch_id: str, position: int, changes: str, host: Optional[Plan
     how = host.send(q.sitting, AUTO_CHANGES_MESSAGE.format(changes=changes))
 
     def change(b: Batch) -> None:
-        b.question(position).auto_changes += 1
+        b.question(position).auto_changes += 0 if asked else 1
     store().update(batch_id, change)
     note_coordination(batch_id, f"Q{position}: sent to its Planner: {changes}")
     return ("Sent to its Planner: it changes its plan, and the person sees it." if how == "message"

@@ -70,6 +70,7 @@ _TOOL_DOINGS = {
     "create_or_use_issue": "filing the issue on GitHub (a draft for each question takes a few seconds more)",
     "start_work_on_question": "opening a session on the question",
     "export_to_moodle": "preparing the Moodle file",
+    "print_sheet": "preparing the sheet",
     "list_quizzes": "looking through the quizzes",
     "read_quiz": "reading a quiz",
     "save_quiz": "saving the quiz as a draft",

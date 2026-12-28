@@ -65,6 +65,7 @@ ITS INSTRUCTIONS: definitions/agents/orchestrator/ (1_job, 2_how_this_app_works:
 decision 10, the app described in its own prompt). DRAFT, 2026-10-22.
 """
 
+import re
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
@@ -134,9 +135,10 @@ class BatchHandoff:
 
 @dataclass
 class OrchestratorOutcome:
-    """What a turn's tools decided: the talk is over (back_to_concierge)."""
+    """What a turn's tools decided: the talk is over (back_to_concierge). `person_asked`: this turn answers the person."""
 
     back: bool = False
+    person_asked: bool = False
 
     def decided(self) -> bool:
         return self.back
@@ -325,7 +327,7 @@ def build_tool_executor(batch_id: str) -> tuple:
                 return "The batch works from: " + (", ".join(saved.sources) or "no document now") + "."
             if tool_name == "send_changes":
                 return batches.send_changes(batch_id, int(tool_input.get("question") or 0),
-                                            str(tool_input.get("changes") or ""))
+                                            str(tool_input.get("changes") or ""), asked=outcome.person_asked)
             if tool_name == "message_planner":
                 how = batches.message_planner(batch_id, int(tool_input.get("question") or 0), str(tool_input.get("text") or ""))
                 return ("Sent: the Planner answers in its own conversation." if how == "message"
@@ -513,6 +515,7 @@ def run_orchestrator_session(batch_id: str, backend: AgentBackend, open_with_a_t
             message = input("You: ").strip()
             if not message:
                 continue
+            said = message
             request = parse_navigation_request(message)
             if request is not None:
                 return OrchestratorResult(responses, history, navigation=request)
@@ -527,6 +530,8 @@ def run_orchestrator_session(batch_id: str, backend: AgentBackend, open_with_a_t
             if pending_opening:
                 message = FIRST_MESSAGE_TEMPLATE.format(opening=opening(batch_id, user_language), message=message)
                 pending_opening = None
+            # The code's own messages start with a mark ([PLANS], [REVIEWS]): in those turns nobody asked for anything.
+            outcome.person_asked = not re.match(r"\[[A-Z ]+\]", said)
             turn(message)
             # What it did itself in this turn (start_batch) it knows from its own tool.
             _, told = batches.news_for_the_coordinator(batches.store().load(batch_id), told)

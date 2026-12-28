@@ -393,7 +393,8 @@ changed:
 # THE SAME WAY"). Wording approved by Michele (compact).
 PLAN_UPDATE_TEMPLATE = (
     "[PLAN UPDATE: the user edited the plan by hand:\n{diff}\n"
-    "This is now the plan; keep their changes unless asked.]"
+    "This is now the plan; keep their changes word for word unless they ask otherwise, even if a message "
+    "sent to you quotes the plan before them.]"
 )
 
 

@@ -641,6 +641,22 @@ def main() -> int:
                 expect(dialog).to_contain_text("Question bank › Import › Moodle XML")
                 dialog.locator(".dialog__foot").get_by_role("button", name="Close").click()
                 expect(dialog).to_have_count(0)
+                # On paper (2026-12-28): the boxes are lines, the title is the person's, the answers come when asked.
+                bar.get_by_role("button", name="Print").click()
+                sheet = page.frame_locator("iframe[title='The sheet']")
+                expect(page.get_by_role("button", name="Print or save as PDF")).to_be_enabled(timeout=20_000)
+                expect(sheet.locator("main .question")).to_have_count(3)
+                expect(sheet.locator("main .line")).to_have_count(3)
+                expect(sheet.locator("input")).to_have_count(0)
+                expect(sheet.locator(".answers")).to_be_hidden()
+                page.get_by_label("With the answers").check()
+                expect(sheet.locator(".answers")).to_be_visible()
+                sheet.locator("h1").fill("Friday")
+                page.get_by_role("button", name="Other numbers").click()
+                expect(page.get_by_role("button", name="Print or save as PDF")).to_be_enabled(timeout=20_000)
+                expect(sheet.locator("h1")).to_have_text("Friday")
+                run.shot("sheet")
+                page.get_by_role("dialog", name="On paper").get_by_role("button", name="Close").click()
                 # The ticks live in the page's history entry, which a reload (or a goto to the same address) keeps: clear them.
                 page.locator(".bulk-bar").get_by_role("button", name="Clear").click()
                 expect(bar).to_have_count(0)
@@ -662,6 +678,9 @@ def main() -> int:
                 page.go_back()
                 bar = page.get_by_role("region", name="Ticked questions")
                 expect(bar).to_contain_text("2 questions ticked")
+                # A quiz made from them keeps the order they were ticked in, not the list's (tester, 2026-12-28).
+                href = bar.get_by_role("link", name="Make a quiz from these").get_attribute("href")
+                assert href.index("solve_a_linear") < href.index("expand_a_square"), href
                 page.locator(".bulk-bar").get_by_role("button", name="Clear").click()
                 expect(bar).to_have_count(0)
             run.check("ticked questions: a partly ticked category shows it, and the ticks survive a look at one question",
@@ -1740,10 +1759,20 @@ def main() -> int:
                 expect(you).to_contain_text('[Image "esercizio.png", transcribed by AI]')
                 expect(you).to_contain_text("Calcola l'integrale di x^2")
                 expect(page.get_by_role("button", name="Build it")).to_be_visible(timeout=30_000)
-                expect(page.get_by_role("button", name=re.compile("Attach an image"))).to_be_visible()
+                expect(page.get_by_role("button", name=re.compile("Attach a photo"))).to_be_visible()
                 end_the_run()
                 expect(page.locator(".run-pill")).to_have_count(0, timeout=15_000)
             run.check("photo road: an image on New question is read, corrected and sent as text", photo_road)
+
+            def lightning_road():
+                """2026-12-28: the fast way is one click on New question: the Guide gets the description and writes at once."""
+                page.goto(base + "/banks/Stand-in%20bank/new?way=ai")
+                page.get_by_label("What question do you want?").fill("Expand a square, small numbers")
+                run.shot("new-lightning")
+                page.get_by_role("button", name="Lightning: about a minute").click()
+                expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/questions"), timeout=15_000)
+                expect(page.locator(".chat-dock .msg--you").last).to_contain_text(re.compile(r"Write this question now.*Expand a square, small numbers"), timeout=15_000)
+            run.check("New question: Lightning sends the description to the Guide, to be written at once", lightning_road)
 
             # --- Materials: add (private, then shared with the bank as a commit), read the text,
             # search, make a question from one, remove (agents/materials.py). ---
@@ -2323,7 +2352,7 @@ def main() -> int:
                 expect(start).to_be_enabled()
                 # The batch plan (Michele, 2026-11-26), folded under the questions: written here, it waits for the
                 # person's approval, which is the same press as Start (Michele, 2026-12-28: two approvals in a row
-                # looked alike). Approving it on its own still works.
+                # looked alike), so before the start the plan's own card has no approve button.
                 plan_card = page.locator("details.batch-plan")
                 plan_card.locator("summary").first.click()
                 page.get_by_role("button", name="Write the batch plan").click()
@@ -2335,11 +2364,7 @@ def main() -> int:
                 both = page.get_by_role("button", name="Approve this and start with 2 questions")
                 expect(both).to_be_enabled()
                 expect(page.locator("section", has=page.locator("#start-h"))).to_contain_text("Q2 Eigenvectors")
-                if not page.get_by_role("button", name="Approve the batch plan").is_visible():
-                    plan_card.locator("summary").first.click()
-                page.get_by_role("button", name="Approve the batch plan").click()
-                expect(plan_card).to_contain_text("Approved", timeout=15_000)
-                expect(start).to_be_enabled()
+                expect(plan_card.get_by_role("button", name="Approve the batch plan")).to_have_count(0)
                 run.shot("batch-plan")
                 # Abandon is folded under More, not a red section (docs/ui_restructure.md 5).
                 abandon = page.get_by_role("button", name="Abandon the batch…")
@@ -2490,6 +2515,39 @@ def main() -> int:
                 expect(dock.get_by_label("Message to the Guide")).to_be_focused()   # sent with the button too (issue #61)
                 run.shot("chat-question")
             run.check("chat: the panel survives a page change, Sees: follows the page, the note goes with the message", chat_follows_the_pages)
+
+            def chat_draws_a_table_and_takes_a_document():
+                """2026-12-28: a report's table was bars and dashes; an attached PDF was refused in a line nobody read."""
+                dock = page.locator(".chat-dock")
+                dock.locator("input[type=file]").set_input_files({"name": "notes.txt", "mimeType": "text/plain", "buffer": b"Exercise 1: expand (x+2)^2."})
+                expect(dock.locator(".chip--file", has_text="notes.txt")).to_be_visible(timeout=10_000)
+                expect(dock.locator(".field-error")).to_have_count(0)
+                box = dock.get_by_label("Message to the Guide")
+                box.fill("Look:\n\n| Question | $x^2$ |\n|---|---|\n| One | costs $5 and $6 |\n\nThat is all.")
+                box.press("Enter")
+                table = dock.locator(".msg:not(.msg--you) table").last
+                expect(table.locator("tbody td")).to_have_text(["One", "costs $5 and $6"], timeout=15_000)
+                expect(table.locator("thead math")).to_have_count(1, timeout=10_000)
+            run.check("chat: a table and $maths$ are drawn, and an attached document joins the materials", chat_draws_a_table_and_takes_a_document)
+
+            def chat_students_after_lightning():
+                """2026-12-28: a question written at once is tried afterwards; doubts on the marking show, ticked, the rest is folded."""
+                dock = page.locator(".chat-dock")
+                box = dock.get_by_label("Message to the Guide")
+                box.fill("tried:")
+                box.press("Enter")
+                found = dock.get_by_role("group", name="What the practice students found")
+                expect(found).to_have_count(1, timeout=15_000)   # one row, not one for "trying" and one for "tried"
+                expect(dock.get_by_text("are trying it now")).to_have_count(0)
+                expect(found.locator("input[type=checkbox]")).to_have_count(2)
+                expect(found.get_by_role("checkbox").first).to_be_checked()
+                expect(found.get_by_text("It says the same thing twice.")).to_be_hidden()
+                run.shot("chat-students-tried")
+                found.get_by_role("button", name="Put right what is ticked").click()
+                expect(dock.locator(".msg--you").last).to_contain_text("x^2+4*x+4", timeout=15_000)
+                expect(dock.locator(".msg--you").last).not_to_contain_text("same thing twice")
+                expect(found.get_by_role("button", name="Put right what is ticked")).to_have_count(0)
+            run.check("chat: what the practice students found after Lightning, sent back with one click", chat_students_after_lightning)
 
             def chat_hide_and_show():
                 full = page.locator(".chat-dock:not(.chat-dock--rail)")
@@ -2937,6 +2995,7 @@ def main() -> int:
                 with page.expect_download() as got:
                     page.locator("main").get_by_role("button", name="Download for Moodle").click()
                 assert got.value.suggested_filename.endswith(".xml"), got.value.suggested_filename
+                expect(page.get_by_role("dialog", name=re.compile("^Downloaded"))).to_be_visible()   # it opens after the file
                 page.keyboard.press("Escape")
                 page.locator("main").get_by_role("button", name="Discard…").click()
                 sure = page.get_by_role("alertdialog", name="Discard the draft?")

@@ -488,6 +488,21 @@ def build_concierge_tools() -> list:
             },
         },
         {
+            "name": "print_sheet",
+            "description": "Questions on paper, for a class without computers: the chat shows a Print button, whose sheet prints or saves as "
+                           "a PDF, with lines to write on and, if wanted, the answers on a page of their own.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "bank_name": bank,
+                    "relative_paths": {"type": "array", "items": {"type": "string"}, "description": "The questions, in order."},
+                    "quiz": {"type": "string", "description": "Instead of relative_paths: a quiz, by its name or file name."},
+                    "branch_name": {"type": "string", "description": "With relative_paths: a draft, by its branch."},
+                },
+                "required": ["bank_name"],
+            },
+        },
+        {
             "name": "view_issue",
             "description": (
                 "One issue's title, body, comments, state, parent, sub-issues — and the branches already "
@@ -1043,6 +1058,27 @@ def _several_to_moodle(paths: list, bank: BankInfo) -> str:
             "a line; nothing is in Moodle until they upload it.")
 
 
+def _print_sheet(tool_input: dict, bank: BankInfo) -> str:
+    """A Print button in the chat (webapp/server/sheet_routes.py draws the sheet when it is pressed)."""
+    from agents.question_bank import path_as_the_bank_has_it
+    branch = str(tool_input.get("branch_name") or "").strip()
+    if tool_input.get("quiz"):
+        stem = quizzes.resolve_quiz_stem(str(tool_input["quiz"]), bank_root=bank.path, layout=bank.layout)
+        quiz, _ = quizzes.read_quiz(stem, bank_root=bank.path, layout=bank.layout, fetch=False)
+        what, details = f"The quiz “{quiz.name}”", {"quiz": stem, "paths": []}
+    else:
+        paths = [path_as_the_bank_has_it(p, bank.path, bank.layout) for p in tool_input.get("relative_paths") or [] if isinstance(p, str) and p.strip()]
+        if not paths:
+            return "Error: name the questions (relative_paths) or a quiz."
+        missing = [] if branch else [p for p in paths if p not in set(list_question_files(bank_root=bank.path, layout=bank.layout))]
+        if missing:
+            return f"Error: not in the bank: {', '.join(missing)}. survey_bank lists its questions; a draft needs its branch_name."
+        what, details = f"{len(paths)} question{'s' if len(paths) != 1 else ''}", {"paths": paths, "branch": branch}
+    emit("concierge", "sheet_ready", f"{what}, on paper", bank_name=bank.name, **details)
+    return ("A Print button is in the chat: it opens the sheet, with “Other numbers” for another version, a tick for the answers, "
+            "and printing or saving as a PDF. Say so in a line; don't write the questions out.")
+
+
 def _export_to_moodle(relative_path: str, bank: BankInfo, branch: str = "") -> str:
     """
     Prepare a question for Moodle import (see agents/moodle_export.py for
@@ -1373,6 +1409,9 @@ def build_tool_executor(
             if tool_name == "preview_question":
                 return _preview_question(_required(tool_input, "relative_path"), bank_root, bank.layout, bank.name,
                                          tool_input.get("branch_name") or "")
+
+            if tool_name == "print_sheet":
+                return _print_sheet(tool_input, bank)
 
             if tool_name == "export_to_moodle":
                 several = [p for p in (tool_input.get("relative_paths") or []) if isinstance(p, str) and p.strip()]

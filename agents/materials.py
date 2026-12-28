@@ -447,12 +447,27 @@ def clean_filename(filename: str) -> str:
     return name[:150]
 
 
+def _a_free_name(name: str, data: bytes) -> str:
+    """`name`, or "name 2.pdf", ... when a private material with other contents has it already."""
+    stem, suffix = os.path.splitext(name)
+    for number in range(1, 1000):
+        candidate = name if number == 1 else f"{stem} {number}{suffix}"
+        path = os.path.join(private_dir(), candidate)
+        if not os.path.exists(path):
+            return candidate
+        with open(path, "rb") as f:
+            if f.read() == data:
+                return candidate
+    return name
+
+
 def add_material(data: bytes, filename: str, scope: str, bank_root: Optional[str],
-                 transcribe: Optional[Callable] = None) -> Material:
+                 transcribe: Optional[Callable] = None, keep: bool = False) -> Material:
     """
     Add a material and answer it. An image is read into text first (one
     billed call, `transcribe`: agents/attachments.py's reader by default), and
-    the text is kept beside it. A file of the same name is replaced. A shared
+    the text is kept beside it. A file of the same name is replaced; with
+    `keep` a different one stays, and this one is "sheet 2.pdf" (private only). A shared
     one is committed to the bank's main straight away (see the module
     docstring); MaterialRefused for a file that can't be a material.
     """
@@ -461,6 +476,8 @@ def add_material(data: bytes, filename: str, scope: str, bank_root: Optional[str
     name = clean_filename(filename)
     if not data:
         raise MaterialRefused("The file is empty.")
+    if keep and scope == PRIVATE:
+        name = _a_free_name(name, data)
     if len(data) > MAX_MATERIAL_BYTES:
         raise MaterialRefused(f"The file is too big ({len(data) / 1_000_000:.0f} MB; at most {MAX_MATERIAL_BYTES // 1_000_000} MB).")
     files = {name: data}

@@ -492,40 +492,65 @@ def _outcome(case_outcome: dict) -> tuple:
 _SHOWN_VALUE = re.compile(r"\{@\s*([^@]+?)\s*@\}")
 
 
-def as_shown_with_full_marks(xml: str, client) -> str:
+# Fractions written in pieces, "\frac{{@a@}}{{@b@}} + \frac{{@c@}}{{@d@}}": a sum of fractions was shown so, and typed back
+# it got full marks where lowest terms were asked (live try, 2026-12-28).
+_FRACTION = r"\\[dt]?frac\{\s*\{@\s*([^@]+?)\s*@\}\s*\}\s*\{\s*\{@\s*([^@]+?)\s*@\}\s*\}"
+_FRACTIONS = re.compile(rf"{_FRACTION}(?:\s*(?:[-+]|\\cdot|\\times|\\div)\s*{_FRACTION})*")
+_LOWEST_TERMS = re.compile(r"lowest terms|simplest form|fully simplified|minimi termini|irr[eé]ductible|irreducible|gekürzt", re.I)
+UNREDUCED = "a fraction not in lowest terms"
+
+
+def _fractions_shown(text: str) -> list:
+    """Each fraction, or sum, difference, product or quotient of fractions, the text shows in pieces, as Maxima."""
+    found = []
+    for run in _FRACTIONS.finditer(text):
+        pieces = re.sub(_FRACTION, lambda m: f"(({m.group(1)})/({m.group(2)}))", run.group(0))
+        found.append(re.sub(r"\s+", "", pieces.replace("\\cdot", "*").replace("\\times", "*").replace("\\div", "/")))
+    return found
+
+
+def as_shown_with_full_marks(xml: str, client) -> list:
     """
-    "p" when the expression the question shows, typed back unchanged, gets full marks on some variant although it
-    isn't how the model answer is written; "" otherwise, or when nothing can be tried. An "Expand (x+4)(x-2)" put right
+    ["p"] when the expression the question shows, typed back unchanged, gets full marks on some variant although it
+    isn't how the model answer is written; [] otherwise, or when nothing can be tried. An "Expand (x+4)(x-2)" put right
     from a person's file gave full marks to (x+4)(x-2), its own tests all passing (blind test, 2026-12-28).
+    UNREDUCED too when it asks for lowest terms and takes the right fraction with top and bottom doubled.
     Only questions with one box for a formula or a number: elsewhere what is shown for which box can't be told.
     """
     try:
         model = parse_question_xml(xml)
         if len(model.inputs) != 1 or model.inputs[0].type.strip().lower() not in ("algebraic", "numerical") or not model.prts:
-            return ""
+            return []
         item, variables = model.inputs[0], model.question_variables.content if model.question_variables else ""
         text = model.question_text.content if model.question_text else ""
-        shown = [e for e in dict.fromkeys(m.split(",")[0] if "simp" in m else m for m in _SHOWN_VALUE.findall(text))
+        whole = _fractions_shown(text)
+        shown = [e for e in dict.fromkeys(whole + [m.split(",")[0] if "simp" in m else m for m in _SHOWN_VALUE.findall(text)])
                  if e != item.tans.strip()][:4]
-        if not shown:
-            return ""
+        lowest = bool(_LOWEST_TERMS.search(text)) and bool(item.tans.strip())
+        if not shown and not lowest:
+            return []
         tried = [Attempt("the model answers", [(item.name, _model_answer_typed(item, variables))], "model")]
         tried += [Attempt(e, [(item.name, e)], "probe") for e in shown]
+        if lowest:
+            # Top and bottom worked out one by one: STACK would reduce the whole.
+            top, bottom = (f"({{#ev(2*{part}(ev({item.tans.strip()}, simp)), simp)#}})" for part in ("num", "denom"))
+            tried.append(Attempt(UNREDUCED, [(item.name, f"CT:{top}/{bottom}")], "probe"))
         reply, error = client.test(_observation_xml(xml, tried, [prt.name for prt in model.prts], display_variables(variables),
                                                     _as_written(model)))
         if error is not None or not reply or reply.get("isupgradeerror"):
-            return ""
+            return []
         from agents.stack_api_client import _as_dict
+        found = {}   # everything wrong at once: told of one, the author mended one (live try, 2026-12-28)
         for seed_result in _as_dict(reply.get("results", {})).values():
             cases = _as_dict((seed_result or {}).get("outcomes", {}))
             right, _ = _outcome(_as_dict(cases.get(str(_FIRST_CASE))))
             for number, attempt in enumerate(tried[1:], start=_FIRST_CASE + 1):
                 typed, prts = _outcome(_as_dict(cases.get(str(number))))
                 if typed and prts and typed != right and all(got and got[0] >= 1 for got in prts.values()):
-                    return attempt.label
+                    found.setdefault(UNREDUCED if attempt.label == UNREDUCED else "shown", attempt.label)
+        return list(found.values())
     except Exception:  # noqa: BLE001 - one more look, never what stops a question
-        return ""
-    return ""
+        return []
 
 
 # THE WHOLE ROUTE IN EACH OBSERVED TEST (2026-11-24, from Ben Davies's kit; Michele: "fai test su percorso

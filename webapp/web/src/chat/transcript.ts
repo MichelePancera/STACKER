@@ -31,6 +31,11 @@ export interface BuildNote { key: string; number: number; to: "author" | "planne
   /* Who sent it: the person, or the orchestrator of a batch (session 5). */
   by: "person" | "orchestrator" }
 
+/* One remark of a practice student (agents/students.py's as_records). */
+export interface TriedFinding { number: string; student_title: string; variant: number; about: string; answers: Record<string, string>; what_happened: string; why_wrong: string }
+/* How the message that sends their remarks back begins: a row whose remarks were sent has no button any more. */
+export const PUT_RIGHT = "Put right what the practice students found";
+
 export type Row =
   | { kind: "you"; key: string; text: string }
   /* `plan` and `after`: a plan written inside the message, shown as a short card, and the words after it. */
@@ -44,9 +49,11 @@ export type Row =
   /* A trivial fix to the assistants' instructions, opened as a pull request for a maintainer (agents/reporting.py). */
   | { kind: "fix"; key: string; url: string; title: string }
   /* The Guide made something ready for Moodle: its Download button (agents/concierge.py's export_to_moodle). */
+  | { kind: "sheet"; key: string; text: string; bank: string; paths: string[]; quiz: string; branch: string }
   | { kind: "moodle"; key: string; text: string; bank: string; paths: string[] | null; category: string; branch: string }
   /* What the Guide changed in a question, line by line, folded (agents/guide_work.py). */
   | { kind: "changed"; key: string; text: string; lines: string[] }
+  | { kind: "tried"; key: string; text: string; title: string; findings: TriedFinding[]; sent: boolean }
   /* An assistant asked to go online (agents/web_access.py): what it would look up. */
   | { kind: "web"; key: string; wanted: string; search: boolean; answered: boolean }
   /* A problem reported to the project (agents/reporting.py): filed (its link) or drafted (to file). */
@@ -421,6 +428,13 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
       rows.push({ kind: "fix", key, url: String(d.url ?? ""), title: String(d.title ?? "") });
       continue;
     }
+    if (e.event === "sheet_ready") {
+      flushThought();
+      const d = e.details ?? {};
+      rows.push({ kind: "sheet", key, text: e.text ?? "", bank: String(d.bank_name ?? ""),
+        paths: Array.isArray(d.paths) ? d.paths.map(String) : [], quiz: String(d.quiz ?? ""), branch: String(d.branch ?? "") });
+      continue;
+    }
     if (e.event === "moodle_file") {
       flushThought();
       const d = e.details ?? {};
@@ -431,6 +445,20 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
     if (e.event === "guide_changed") {
       flushThought();
       rows.push({ kind: "changed", key, text: e.text ?? "", lines: String(e.details?.changed ?? "").split("\n") });
+      continue;
+    }
+    // The practice students on a question already on the screen (agents/guide_work.py's try_afterwards): one line,
+    // which what they found takes the place of.
+    if (e.event === "students_trying" || e.event === "students_tried") {
+      const d = e.details ?? {};
+      const path = String(d.relative_path ?? "");
+      if (e.event === "students_tried") {
+        const at = rows.findIndex((r) => r.kind === "tried" && r.key === `tried-${path}`);
+        if (at >= 0) rows.splice(at, 1);
+      } else flushThought();
+      const findings = Array.isArray(d.findings) ? d.findings as TriedFinding[] : [];
+      rows.push({ kind: "tried", key: e.event === "students_tried" ? key : `tried-${path}`, text: e.text ?? "", title: nameFromPath(path), findings,
+        sent: events.some((o) => o.seq > e.seq && o.agent === "user" && o.event === "message" && (o.text ?? "").startsWith(PUT_RIGHT)) });
       continue;
     }
     if (e.event === "web_permission") {

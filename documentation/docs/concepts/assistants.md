@@ -45,10 +45,12 @@ The shortest way to a question is to ask for it in the chat, in your own words a
 - **"Bigger text", "dark"** change how the app looks for you.
 - **"Put it back"** undoes its last change, or goes back to an earlier version.
 - **"Give me algebra for Moodle"** puts a **Download for Moodle** button in the chat, for a question, several, a draft, a category or the whole bank, always in one file.
+- **"I need these on paper"** puts a **Print** button in the chat: a sheet to print or save as a PDF, with the answers on a page of their own if you want them.
+- **"Is the bank any good? I need a report"** gives you one, with a **Copy** button that keeps its tables for an email or a document.
 - **"Add it"** puts the draft in your bank, after the same check as **Add to bank**.
 - **It can go online**: read a page you name, or search the web. It asks you the first time ([Settings › Internet](../pages/settings.md#internet)); so do the Planner and the Coordinator.
 
-A question made this way has not been tried by the practice students. When it matters, ask the Guide to plan it, or use **+ New question**: that is the road below.
+A new question made this way is on your screen before the practice students have tried it. They try it then, in about a minute, while you look, and one line in the chat says what they found. Doubts about the marking are listed; smaller remarks, about the feedback or the display, are folded. Tick the ones you agree with and click **Put right what is ticked**: nobody has checked them, and they can be wrong. A question you only changed is not tried again. For a plan first and a review, use **+ New question**, then **Make the question**: that is the road below.
 
 ## A question's road
 

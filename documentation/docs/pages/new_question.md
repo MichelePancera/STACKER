@@ -17,14 +17,14 @@ This page starts a question, or several together, by hand or with the AI. **+ Ne
     - **Write it myself**: "A form like Moodle's, with a live preview. Nothing charged."
 
     The way picked at first is the one the link asked for. Otherwise it is by hand when no AI key is set up, and else the way you picked last time.
-- **With the AI**: the box "What question do you want?". Say it as you would to a colleague: what you leave out, the AI decides and tells you. Beside it, attach a photo or screenshot of an exercise (or paste or drop one in the box), or pick a file from [Your materials](materials.md). An image is read into text, which you can correct: only that text goes to the assistant.
+- **With the AI**: the box "What question do you want?". Say it as you would to a colleague: what you leave out, the AI decides and tells you. Beside it, attach a photo or screenshot of an exercise, or a PDF, Word or text file (or paste or drop one in the box), or pick a file from [Your materials](materials.md). An image is read into text, which you can correct: only that text goes to the assistant. A document joins your materials, for you only, and the assistant reads it there.
 - **By hand**: **Question name**, which is optional and can be changed later.
 - **Where it goes in your bank**: its category ([category](../glossary.md#category)). It starts at the one you last used for a new question in this bank, or **The top of the bank (no category)**.
 - **A line about the chat**, when something is going on in it: "Starting here ends your chat with the Guide." or "Your other question goes on in its own chat (it's in the top bar); this one starts in a new chat."
 
 ## Buttons
 
-- **Quick, in a minute** (with the AI): the Guide has it written at once, STACK checks it, and it opens as a [draft](../glossary.md#draft), usually in under two minutes. No plan and no practice students.
+- **Lightning: about a minute** (with the AI): the Guide has it written at once, STACK checks it, and it opens as a [draft](../glossary.md#draft), usually in under two minutes, with no plan to agree. While you look at it, the practice students try it, and the chat shows what they found.
 - **Make the question** (with the AI): makes a [draft](../glossary.md#draft), then writes and tests the question without asking you anything. [Writing with the AI](conversation.md) opens and shows the finished question, usually in 3 to 10 minutes; you can leave meanwhile. The question goes into your bank only when you add it.
 - **Put it right** (with a Moodle `.xml` file attached, instead of the buttons above): STACK checks the question in the file, the AI puts right what stops it, and it opens as a draft.
 - **Show me the plan first** (with the AI): the Planner asks what is unclear and shows you its [plan](../glossary.md#plan). Nothing is written until you click **Build it**.

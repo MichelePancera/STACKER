@@ -19,6 +19,8 @@ import { ROAD_ENDS, ROADS, type RoadMade } from "../shell/pages";
 const ICON_PATHS: Record<string, string> = {
   // From the mockup's set, for the first run and Settings (desktop step 3).
   user: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>',
+  print: '<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="1.5"/><path d="M7 14h10v6H7z"/>',
+  bolt: '<path d="M13 3L5.5 13.5H11L10 21l7.5-10.5H12z"/>',
   copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V5.5a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3"/>',
   file: '<path d="M7 3.5h7l4.5 4.5v12.5H7z"/><path d="M14 3.5V8h4.5"/>',
   book: '<path d="M4.5 5.5c2.5-1 5-1 7.5.5v13c-2.5-1.5-5-1.5-7.5-.5zM19.5 5.5c-2.5-1-5-1-7.5.5v13c2.5-1.5 5-1.5 7.5-.5z"/>',
@@ -327,8 +329,8 @@ export function BackLink({ to, label }: { to: string; label: string }) {
 /* A modal dialog (mockup C.dialog): focus moves into it and back to where it came from;
    Escape and the × close it unless `blocking` (a save in flight can't be walked away from).
    Focus is read from its own document (the chat's own window has one of its own). */
-export function Dialog({ title, children, foot, onClose, blocking, alert }:
-  { title: string; children: ReactNode; foot?: ReactNode; onClose: () => void; blocking?: boolean; alert?: boolean }) {
+export function Dialog({ title, children, foot, onClose, blocking, alert, wide }:
+  { title: string; children: ReactNode; foot?: ReactNode; onClose: () => void; blocking?: boolean; alert?: boolean; wide?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const doc = box.current?.ownerDocument ?? document;
@@ -357,7 +359,7 @@ export function Dialog({ title, children, foot, onClose, blocking, alert }:
   };
   return (
     <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget && !blocking) onClose(); }}>
-      <div className="dialog" role={alert ? "alertdialog" : "dialog"} aria-modal="true" aria-labelledby="dlg-title" ref={box} onKeyDown={onKey}>
+      <div className={wide ? "dialog dialog--wide" : "dialog"} role={alert ? "alertdialog" : "dialog"} aria-modal="true" aria-labelledby="dlg-title" ref={box} onKeyDown={onKey}>
         <div className="dialog__head">
           <h2 className="t-h2" id="dlg-title">{title}</h2>
           {blocking ? null : <IconButton icon="x" label="Close" onClick={onClose} />}

@@ -37,6 +37,7 @@ import { readDrafts } from "../work/workData";
 import { CarryOnButton, useAiReady } from "./aiParts";
 import { BatchPlanApproval } from "./BatchPlanApproval";
 import { Maths } from "../components/Maths";
+import { PrintSheet } from "../moodle/PrintSheet";
 import { AttachButton, AttachmentList, MaterialPicker, pasteAndDrop, useAttachments, type Attachments } from "./attachments";
 import { isLive, type ConversationData } from "./conversation";
 import { MessagesBank, PATH_IN_TEXT, QUOTED, QuestionPath, QuestionTitle } from "./QuestionPath";
@@ -45,7 +46,8 @@ import { useChatWindow } from "./chatWindow";
 import { useChat } from "./useChat";
 import { enterSends, isSendKey } from "./enterKey";
 import {
-  clock, duration, nameFromPath, originOf, rowsOf, similarOf, type QuestionEnding, type Row, type Step, type Thought, type Who,
+  clock, duration, nameFromPath, originOf, PUT_RIGHT, rowsOf, similarOf, type QuestionEnding, type Row, type Step, type Thought,
+  type TriedFinding, type Who,
 } from "./transcript";
 
 export const NAMES: Record<Who, string> = { planner: "Planner", concierge: "Guide", author: "AI author", retriever: "Reference picker",
@@ -125,7 +127,7 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
   const [composerText, setComposerText] = useState("");
   const composerRef = useRef<HTMLTextAreaElement>(null);
   // Kept here, with the text, so a redraw of the foot (the sitting's state changing) keeps them.
-  const attachments = useAttachments();
+  const attachments = useAttachments([], bank);
   // Ask for changes pressed on the page's review (ReviewOnPage): the words go into this chat's box.
   const sittingId = sitting?.id ?? "";
   useEffect(() => {
@@ -349,6 +351,7 @@ function RowView({ row, state, now, live, bank, withSteps, planOnPage, reply }: 
             {row.text ? <div className="msg__text"><Prose text={row.text} /></div> : null}
             {row.plan?.length ? <PlanInMessage sections={row.plan} /> : null}
             {row.after ? <div className="msg__text"><Prose text={row.after} /></div> : null}
+            {(row.text + (row.after ?? "")).length > 400 ? <CopyMessage text={[row.text, row.after].filter(Boolean).join("\n\n")} /> : null}
           </div>
         </div></MessagesBank.Provider>
       );
@@ -367,8 +370,18 @@ function RowView({ row, state, now, live, bank, withSteps, planOnPage, reply }: 
             ? { kind: "questions", bank: row.bank, paths: row.paths, ...(row.branch ? { branch: row.branch } : {}) } : { kind: "questions", bank: row.bank, category: row.category }} /></span>
         </div>
       );
+    case "sheet":
+      return (
+        <div className="status-line rule-notice"><Icon name="print" /><span>{row.text}</span>
+          <span className="rule-notice__actions"><PrintSheet size="sm" target={row.quiz ? { bank: row.bank, quiz: row.quiz }
+            : { bank: row.bank, paths: row.paths, ...(row.branch ? { branch: row.branch } : {}) }} /></span>
+        </div>
+      );
     case "changed":
       return <WhatChanged lines={row.lines} title={row.text} />;
+    case "tried":
+      return row.findings.length ? <StudentsTried row={row} reply={reply} />
+        : <p className="status-line"><Icon name={/found nothing/.test(row.text) ? "check" : "info"} /><span>{row.text}</span></p>;
     case "web":
       return <WebPermission row={row} reply={reply} />;
     case "report":
@@ -522,6 +535,52 @@ function InstructionsNotice({ row }: { row: Extract<Row, { kind: "instructions" 
 }
 
 /*
+ * What the practice students found in a question already on the screen: the person ticks what is right, and the Guide
+ * mends it. Doubts about the marking are in sight and ticked; the rest (long, often fussy: the first live try had four
+ * for a sound question) is folded and unticked.
+ */
+function StudentsTried({ row, reply }: { row: Extract<Row, { kind: "tried" }>; reply: (text: string, images: ImageText[], materials: string[]) => Promise<string | null> }) {
+  const marking = row.findings.filter((f) => f.about === "marking");
+  const small = row.findings.filter((f) => f.about !== "marking");
+  const [ticked, setTicked] = useState<string[]>(() => marking.map((f) => f.number));
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const typed = (f: TriedFinding) => {
+    const answers = Object.entries(f.answers ?? {}).map(([k, v]) => `${k} = ${v}`).join(", ");
+    return answers ? `Typed ${answers} (variant ${f.variant}). ` : "";
+  };
+  const send = async () => {
+    setBusy(true);
+    setProblem(null);
+    const chosen = row.findings.filter((f) => ticked.includes(f.number));
+    const refused = await reply(`${PUT_RIGHT} in “${row.title}”:\n${chosen.map((f) => `- ${typed(f)}${f.what_happened} ${f.why_wrong}`).join("\n")}`, [], []);
+    setBusy(false);
+    if (refused) setProblem(refused);
+  };
+  const line = (f: TriedFinding) => (
+    <label className="check small" key={f.number}>
+      <input type="checkbox" checked={ticked.includes(f.number)} disabled={row.sent || busy}
+        onChange={() => setTicked((all) => (all.includes(f.number) ? all.filter((n) => n !== f.number) : [...all, f.number]))} />
+      <span>{typed(f) ? <b>{typed(f)}</b> : null}{f.about === "marking" ? `${f.what_happened} ` : ""}{f.why_wrong}</span>
+    </label>
+  );
+  return (
+    <div className="stack-s" role="group" aria-label="What the practice students found">
+      <p className="status-line"><Icon name={marking.length ? "info" : "check"} /><span>{row.text}</span></p>
+      {marking.map(line)}
+      {small.length ? (
+        <details className="thinking"><summary>{small.length} smaller remark{small.length === 1 ? "" : "s"}</summary>
+          <div className="stack-s">{small.map(line)}</div></details>
+      ) : null}
+      {row.sent || !ticked.length ? null : (
+        <div><Button size="sm" kind="secondary" loading={busy} loadingLabel="Sending…" onClick={() => { void send(); }}>Put right what is ticked</Button></div>
+      )}
+      {problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{problem}</span></p> : null}
+    </div>
+  );
+}
+
+/*
  * An assistant would like to go online (agents/web_access.py): asked once, answered with a button. Allow is
  * remembered (Settings > Internet); where the setting can't be written, the yes holds for this conversation.
  */
@@ -663,14 +722,16 @@ export function Monogram({ who }: { who: Who | "you" }) {
 }
 
 /*
- * An agent's words: paragraphs, "- " and "1. " lists, **bold**, `code` and \(maths\), nothing
- * else. Built as elements, never as HTML, so an agent's text can't put markup on the page.
+ * An agent's words: paragraphs, "- " and "1. " lists, tables, headings, **bold**, `code` and \(maths\) (or
+ * $maths$), nothing else. Built as elements, never as HTML, so an agent's text can't put markup on the page.
  */
 export function Prose({ text }: { text: string }) {
   // HTML comments are hidden, as GitHub hides them (the batch brief's markers showed raw on the issue's page).
   // A list may follow its sentence with no blank line between, as assistants often write it: each run of
   // bullets, numbers or plain lines is a block of its own.
-  const kind = (l: string) => /^\s*[-*•]\s+/.test(l) ? "-" : /^\s*\d+[.)]\s+/.test(l) ? "1" : "";
+  // "## Words" and "| a | b |" too: a report's table came out as bars and dashes (blind tester, 2026-12-28).
+  const kind = (l: string) => /^\s*[-*•]\s+/.test(l) ? "-" : /^\s*\d+[.)]\s+/.test(l) ? "1" : /^\s*\|.*\|\s*$/.test(l) ? "|"
+    : /^#{1,6}\s/.test(l) ? l : "";
   const blocks = text.replace(/\r/g, "").replace(/<!--[\s\S]*?-->/g, "").trim().split(/\n{2,}/).flatMap((block) => {
     const runs: string[][] = [];
     for (const line of block.split("\n").filter((l) => l.trim() !== "")) {
@@ -696,10 +757,46 @@ export function Prose({ text }: { text: string }) {
           const start = parseInt(lines[0].trim(), 10) || 1;
           return <ol key={i} start={start}>{lines.map((l, j) => <li key={j}>{inline(l.replace(/^\s*\d+[.)]\s+/, ""))}</li>)}</ol>;
         }
+        if (lines.length > 1 && lines.every((l) => kind(l) === "|") && cells(lines[1]).every((c) => /^:?-+:?$/.test(c))) {
+          return (
+            <div key={i} className="table-wrap"><table className="dtable">
+              <thead><tr>{cells(lines[0]).map((c, j) => <th key={j}>{inline(c)}</th>)}</tr></thead>
+              <tbody>{lines.slice(2).map((l, r) => <tr key={r}>{cells(l).map((c, j) => <td key={j}>{inline(c)}</td>)}</tr>)}</tbody>
+            </table></div>
+          );
+        }
+        if (lines.length === 1 && /^#{1,6}\s/.test(lines[0])) return <p key={i}><b>{inline(lines[0].replace(/^#+\s*/, "").replace(/\*\*/g, ""))}</b></p>;
+        if (lines.length === 1 && /^\s*(-{3,}|\*{3,})\s*$/.test(lines[0])) return <hr key={i} />;
         return <p key={i}>{lines.map((l, j) => <span key={j}>{j ? <br /> : null}{inline(l.replace(/^#+\s*/, ""))}</span>)}</p>;
       })}
     </>
   );
+}
+
+/* The cells of one line of a table: "| a | b |" -> a, b (a bar written \| or inside maths is no edge). */
+function cells(line: string): string[] {
+  const kept: string[] = [];
+  const held = line.trim().replace(/\\\(.+?\\\)|\$[^$]+\$|\\\|/g, (m) => `\u0000${kept.push(m === "\\|" ? "|" : m) - 1}\u0000`);
+  return held.replace(/^\||\|$/g, "").split("|").map((c) => c.trim().replace(/\u0000(\d+)\u0000/g, (_, n) => kept[Number(n)]));
+}
+
+/* A long reply taken elsewhere (an email, a document): drawn as it is here, tables included, or its plain text. */
+function CopyMessage({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const place = useRef<HTMLDivElement>(null);
+  const copy = async () => {
+    const drawn = [...(place.current?.parentElement?.querySelectorAll(":scope > .msg__text") ?? [])].map((el) => el.innerHTML).join("");
+    try {
+      await navigator.clipboard.write([new ClipboardItem({
+        "text/html": new Blob([drawn], { type: "text/html" }), "text/plain": new Blob([text], { type: "text/plain" }),
+      })]);
+    } catch {
+      await navigator.clipboard?.writeText(text).catch(() => undefined);
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  };
+  return <div ref={place}><Button size="sm" kind="quiet" icon={copied ? "check" : "copy"} onClick={() => void copy()}>{copied ? "Copied" : "Copy"}</Button></div>;
 }
 
 /* A line of a message: **bold**, `code`, and STACK's words with their hover line (shell/WordHints.tsx). */
@@ -708,13 +805,15 @@ function inline(text: string, line = text): ReactNode[] {
   // \x60 is the backquote: written so, the file's backquotes all pair up as template strings, which
   // the word check (tests/test_page_registry.py) relies on to tell words on screen from code.
   // Maths before bold: a * inside a formula is no mark.
-  const re = /(\\\(.+?\\\)|\\\[.+?\\\]|\$\$.+?\$\$|\*\*(?:[^*]|\\\(.+?\\\))+\*\*|\x60[^\x60]+\x60)/g;
+  // $x^2$ too, by the usual rule: no space inside the dollars and no digit after them, so "$5 and $6" stays money.
+  const re = /(\\\(.+?\\\)|\\\[.+?\\\]|\$\$.+?\$\$|\$(?=[^\s$])[^$\n]*?[^\s$\\]\$(?!\d)|\$[^\s$\d]\$|\*\*(?:[^*]|\\\(.+?\\\))+\*\*|\x60[^\x60]+\x60)/g;
   let last = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(...plain(text.slice(last, m.index), last, line));
     const t = m[0];
     if (/^(\\[([]|\$\$)/.test(t)) out.push(<Maths key={m.index} tex={t.slice(2, -2)} display={!t.startsWith("\\(")} />);
+    else if (t.startsWith("$")) out.push(<Maths key={m.index} tex={t.slice(1, -1)} />);
     else if (t.startsWith("**")) out.push(<b key={m.index}><QuestionTitle title={t.slice(2, -2)}>{inline(t.slice(2, -2), line)}</QuestionTitle></b>);
     else {
       const code = t.slice(1, -1);
@@ -1289,6 +1388,7 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
 }) {
   const state = sitting?.state ?? null;
   const [problem, setProblem] = useState<string | null>(null);
+  const [queued, setQueued] = useState(false);   // sent too early: it goes when it can (WhenReady)
   const [busy, setBusy] = useState(false);
   // Similar questions wait for the person's choice on the question's page (chat/SimilarQuestions.tsx):
   // no Build it beside them, one decision at a time (it comes back after the choice).
@@ -1409,8 +1509,11 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
   const review = phase === "review";
   const name = NAMES[who];
   const submit = () => {
-    if (sendWhy) return;
-    if (attachments.reading) { setProblem("An image is still being read. Send when it says Read."); return; }
+    // Enter a moment too early did nothing, and said nothing (2026-12-28): the message goes when it can. Not to a
+    // Planner at work: what it brings back (a draft to review) may change what you want to say.
+    if (sendWhy) { if (who === "concierge" && text.trim()) setQueued(true); return; }
+    if (attachments.reading) { setQueued(true); return; }
+    setQueued(false);
     if (!text.trim() && !attachments.images.length && !attachments.materials.length) { setProblem("Type a message first. Nothing was sent."); return; }
     cursorWanted.current = true;
     run(() => reply(text, attachments.images, attachments.materials), () => { setText(""); attachments.clear(); });
@@ -1449,9 +1552,11 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
         <textarea id={inputId} ref={composerRef} className="textarea" rows={3} value={text} disabled={busy}
           placeholder={review ? "What should change?" : phase === "planning" ? `Reply to the ${name}…` : `Message to the ${name}…`}
           aria-invalid={problem === "Type a message first. Nothing was sent." || undefined}
-          onChange={(e) => { setText(e.target.value); if (problem) setProblem(null); }} onPaste={dropZone.onPaste}
+          onChange={(e) => { setText(e.target.value); setQueued(false); if (problem) setProblem(null); }} onPaste={dropZone.onPaste}
           onKeyDown={(e) => { if (isSendKey(e)) { e.preventDefault(); submit(); } }} />
       </div>
+      {queued ? <WhenReady ready={!sendWhy && !attachments.reading} go={submit}
+        why={attachments.reading ? "It goes as soon as the file is read." : "It goes as soon as the answer is here."} /> : null}
       {error}
       <div className="composer__row">
         <span className="composer__tools"><AttachButton attachments={attachments} disabled={busy} /><MaterialPicker bank={bank} attachments={attachments} /><span className="small muted">{enterSends() ? "Enter sends, Shift+Enter new line" : "Ctrl+Enter sends"}</span></span>
@@ -1462,6 +1567,14 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
       </div>
     </div>
   );
+}
+
+/* A message sent a moment too early: said under the box, and sent once `ready`. Typing on takes it back. */
+function WhenReady({ ready, go, why }: { ready: boolean; go: () => void; why: string }) {
+  const now = useRef(go);
+  useEffect(() => { now.current = go; });
+  useEffect(() => { if (ready) now.current(); }, [ready]);
+  return <p className="row-s small muted" role="status"><span className="pulse pulse--live" aria-hidden="true" />{why}</p>;
 }
 
 /* While a build runs: a note to the AI author (read at its next step) or to the Planner (read with the review). */

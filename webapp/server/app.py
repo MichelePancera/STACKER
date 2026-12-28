@@ -121,6 +121,7 @@ from webapp.server.description_routes import description_checks, description_rou
 from webapp.server.bank_admin_routes import bank_admin_routes
 from webapp.server.bring_in_routes import bring_in_routes
 from webapp.server.moodle_routes import moodle_routes
+from webapp.server.sheet_routes import sheet_routes
 from webapp.server.overview_routes import overview_routes
 from webapp.server.sharing_routes import sharing_routes
 from webapp.server.requests_routes import requests_routes
@@ -373,6 +374,7 @@ class MaterialBody(BaseModel):
     filename: str
     data: str
     scope: str = "private"
+    keep: bool = False   # another file of the same name stays, and this one takes a number
 
 
 class CommandBody(BaseModel):
@@ -804,7 +806,7 @@ def create_app(
         root = request.app.state.bank_root(bank_name)
         try:
             with use_session(new_session(write_log_file=False)):
-                material = materials.add_material(data, body.filename, body.scope, root, transcribe=request.app.state.transcribe)
+                material = materials.add_material(data, body.filename, body.scope, root, transcribe=request.app.state.transcribe, keep=body.keep)
         except Exception as error:
             raise _material_problem(error) from error
         return {"name": material.name, "scope": material.scope, "filename": material.filename, "size": material.size}
@@ -1888,6 +1890,10 @@ def create_app(
     # --- Moodle: questions downloaded for import, and the import page (webapp/server/moodle_routes.py) ---
 
     app.include_router(moodle_routes(guard, _browser))
+
+    # --- questions on paper (webapp/server/sheet_routes.py) ---
+
+    app.include_router(sheet_routes(guard, _browser))
 
     # --- a bank's Overview: its description, activity and people (webapp/server/overview_routes.py) ---
 

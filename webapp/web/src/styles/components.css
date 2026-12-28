@@ -647,3 +647,6 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 .sharing-choice { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
 .sharing-choice legend { margin-bottom: 6px; padding: 0; }
 .sharing-line { margin-top: 6px; flex-wrap: wrap; }
+/* A table in a message: its words wrap to the chat's width. */
+.msg__text .table-wrap { margin: var(--s1) 0; }
+.msg__text .dtable th, .msg__text .dtable td { white-space: normal; padding: 6px 8px; vertical-align: top; overflow-wrap: break-word; }

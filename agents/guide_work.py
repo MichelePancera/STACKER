@@ -5,8 +5,10 @@ question and hand everything else over: it couldn't say whether a question works
 one word of it.
 
 - write_now: a new question, or a change to one, by ONE call to the AI author (its instructions, its model), then
-  the build's own free checks and STACK, with at most two more calls to repair what they find. No plan to agree, no
-  practice students, no review: that is the full road (start_new_question), one sentence away. What passes is saved
+  the build's own free checks and STACK, with at most two more calls to repair what they find. No plan to agree and
+  no review: that is the full road (start_new_question), one sentence away. A NEW question is tried by the practice
+  students once it is on the screen, in the background (try_afterwards; Michele, 2026-12-28: "answer in seconds, then
+  checks"): nobody waits for them, and nobody is told anything but what they found. What passes is saved
   as a draft and shown; it reaches the bank only when the person says so.
 - put_back: a question as it was before the last change, or as an earlier version of the bank. No AI call.
 - check_question, try_answer, show_question: STACK's word on a question, instead of a guess. No AI call.
@@ -22,12 +24,14 @@ WHAT NEVER HAPPENS HERE: nothing is saved that STACK doesn't pass, and nothing g
 """
 
 import contextlib
+import dataclasses
 import re
 import threading
 from types import SimpleNamespace
 from typing import Callable, Optional
 
 from agents.progress_log import emit
+from agents.qtest_observation import UNREDUCED
 
 WRITE_NOW, CHECK_QUESTION = "write_now", "check_question"
 PUT_BACK = "put_back"
@@ -37,6 +41,7 @@ TOOL_NAMES = frozenset({WRITE_NOW, CHECK_QUESTION, PUT_BACK, DISCARD_DRAFT, CHEC
 CHECKS_AT_ONCE = 3       # STACK runs on the person's own computer, which they are using
 CHECKS_PER_CALL = 60     # about a minute; the rest is said, and checked by calling again
 MAX_CALLS = 3  # the Author's rounds: the first, then two on what the checks found
+MENDING_CALLS = 2  # of the one go more on what the build lets pass: somebody is waiting
 
 # Why a draft can't be written on now ("" when it can): an assistant is at work on it. Set by the server.
 _busy: Callable[[Optional[str]], str] = lambda branch: ""
@@ -457,26 +462,33 @@ def _written(request: str, bank, title: str, old_xml: str = "", only_that: bool 
     which a build only tells the reviewer: the Guide used to find it and start a second change by itself.
     """
     result = _by_the_author(request, bank, title, old_xml, only_that=only_that)
-    failing, slips, loose = (_failing_tests(result), _slips(result), _loose(result, old_xml, only_that)) if result.succeeded else ([], [], "")
+    failing, slips, loose = (_failing_tests(result), _slips(result), _loose(result, old_xml, only_that)) if result.succeeded else ([], [], [])
     if failing or slips or loose:
         lines, how = [], []
         if failing:
             lines += ["Some of its own tests end with another mark than they say:"] + [f"- {line}" for line in failing]
             how.append("Put right each test listed. Work out by hand what that answer deserves on every variant: if the marking is "
-                       "wrong, change the marking; if the test's answer or expected mark is wrong, change the test.")
+                       "wrong, change the marking; if the test's answer or expected mark is wrong, change the test. Never delete a test.")
         if loose:
-            lines += [f"The expression it shows, `{loose}`, typed back unchanged gets full marks on some variant."]
-            how.append(CLOSE_IT)
+            lines += [f"{_loose_words(one)} gets full marks on some variant." for one in loose]
+            how += [REDUCE_IT if one == UNREDUCED else CLOSE_IT for one in loose]
         if slips:
             lines += ["Some variants are written as no teacher would:"] + [f"- {line}" for line in slips]
             how.append("Put right how each expression listed is shown, on every variant.")
         again = _by_the_author(f"{request}\n\nThe question is written, but:\n" + "\n".join(lines), bank, title, result.final_xml,
-                               " ".join(how + ["Change nothing else."]), only_that)
-        # Never a worse one: tests first, then the way round the question, then what is shown.
-        if again.succeeded and ((len(_failing_tests(again)), bool(_loose(again, old_xml, only_that)), len(_slips(again)))
-                                < (len(failing), bool(loose), len(slips))):
+                               " ".join(how + ["Change nothing else."]), only_that, calls=MENDING_CALLS)
+        # Never a worse one: tests first, then the way round the question, then what is shown. A failing test taken out
+        # mends nothing: "the right value, but not reduced" went so, and 14/72 got full marks (live try, 2026-12-28).
+        if again.succeeded and _own_tests(again.final_xml) >= _own_tests(result.final_xml) and ((len(_failing_tests(again)), len(_loose(again, old_xml, only_that)), len(_slips(again)))
+                                < (len(failing), len(loose), len(slips))):
             return again
     return result
+
+
+def _own_tests(xml: str) -> int:
+    """How many question tests its author wrote (the build adds its own, and says so in their names)."""
+    from agents.qtest_observation import BY_THE_BUILD
+    return sum(BY_THE_BUILD not in test for test in re.findall(r"<qtest>.*?</qtest>", xml or "", re.S))
 
 
 CLOSE_IT = ("If the question asks to change the form of that expression (expand, factorise, simplify, work out), typing it back "
@@ -485,14 +497,23 @@ CLOSE_IT = ("If the question asks to change the form of that expression (expand,
             "expansion or simplification is always true and catches nothing. If it asks for no such thing, leave the marking as it is.")
 
 
-def _loose(result, old_xml: str, only_that: bool) -> str:
+REDUCE_IT = ("The question asks for lowest terms: mark the right value not reduced down in a node of its own, with a hint and a "
+             "question test that types such a fraction. Use STACK's answer test LowestTerms on the answer itself: with the tree's "
+             "simplification on, a gcd of its num and denom is taken after STACK has reduced it, and catches nothing.")
+
+
+def _loose_words(loose: str) -> str:
+    return "The right value as a fraction not in lowest terms" if loose == UNREDUCED else f"The expression it shows, `{loose}`, typed back unchanged"
+
+
+def _loose(result, old_xml: str, only_that: bool) -> list:
     """
-    The expression the question gives, when typing it back gets full marks (agents/qtest_observation.py); "" otherwise.
+    The expression the question gives, when typing it back gets full marks, and UNREDUCED (agents/qtest_observation.py).
     A small change answers for it only when it touched the marking: "smaller numbers" is not asked to mend that.
     """
     from agents.qtest_observation import as_shown_with_full_marks
     if only_that and _marking(result.final_xml) == _marking(old_xml):
-        return ""
+        return []
     if getattr(result, "as_shown", None) is None:
         result.as_shown = as_shown_with_full_marks(result.final_xml, _client())
     return result.as_shown
@@ -518,7 +539,62 @@ ONLY_THAT = ("Change the question as asked, and nothing else. Every part the req
 MEND = "Put the question right: whatever stops it from working or from marking fairly. Keep the rest as its author wrote it."
 
 
-def _by_the_author(request: str, bank, title: str, old_xml: str = "", instruction: str = "", only_that: bool = False):
+def try_afterwards(path: str, branch: str, xml: str, bank) -> bool:
+    """
+    The practice students on a question already on the person's screen; whether they were started (Settings can
+    switch them off). They work in a session of their own, so the chat's status line, thinking and Stop stay the
+    Guide's; the chat gets one line when they start and one when they are done, and what they cost.
+    """
+    from agents import students
+    from agents.event_stream import COST, EventStream
+    from agents.run_context import use_run
+    from agents.session import current_session, use_session
+    if not students.students_on():
+        return False
+    here = current_session()
+    aside = dataclasses.replace(here, events=EventStream(), log_path=None)
+    where = {"bank_name": bank.name, "relative_path": path, "branch_name": branch}
+
+    def work():
+        findings, silent = [], ["they could not be started"]
+        with use_session(aside), use_run(path), contextlib.suppress(Exception):  # advice: the question is there without it
+            findings, _, silent = students.run_students(xml, _client(), students.build_backends())
+            findings = _once_each(findings)
+        for event in aside.events.events_after(0):
+            if event.kind == COST:
+                here.events.add(COST, **event.data)
+        with use_session(here):
+            emit("concierge", "students_tried", _what_they_found(findings, silent), findings=students.as_records(findings), **where)
+    emit("concierge", "students_trying", "Practice students are trying it now. What they find shows here; you don't have to wait.", **where)
+    _aside(work)
+    return True
+
+
+def _once_each(findings: list) -> list:
+    """Both students often type the same wrong answer: the first one's words are enough."""
+    seen = {}
+    for finding in findings:
+        key = (finding.about, finding.variant, tuple(sorted(finding.answers.items()))) if finding.answers else id(finding)
+        seen.setdefault(key, finding)
+    return list(seen.values())
+
+
+def _aside(work: Callable[[], None]) -> None:
+    threading.Thread(target=work, name="students-after", daemon=True).start()
+
+
+def _what_they_found(findings: list, silent: list) -> str:
+    if any(finding.about == "marking" for finding in findings):
+        return "The practice students tried it and doubt some of the marking. They can be wrong: you decide."
+    if findings:
+        return "The practice students tried it and found no fault in the marking."
+    if silent:
+        return "The practice students couldn't finish trying it, so that says nothing about the question."
+    return "The practice students tried it and found nothing wrong."
+
+
+def _by_the_author(request: str, bank, title: str, old_xml: str = "", instruction: str = "", only_that: bool = False,
+                   calls: int = MAX_CALLS):
     """One go of the build's own loop (agents/authoring_loop.py), checks and repairs included."""
     from agents.agent_settings import live_settings
     from agents.api_keys import missing_key_message
@@ -533,10 +609,11 @@ def _by_the_author(request: str, bank, title: str, old_xml: str = "", instructio
                    "Write the question asked for. There is no plan: settle what is left open as a good teacher would. "
                    "Nobody tries it as a student before the teacher sees it, so mark what the question asks to DO: "
                    "where it asks to simplify, factorise, expand or solve, the expression it gives, typed back, gets no "
-                   "full marks (a node of its own, with its hint and a question test).")
+                   "full marks (a node of its own, with its hint and a question test). Lowest terms: the answer test LowestTerms on "
+                   "the answer itself, never a gcd of its num and denom, which STACK has already reduced.")
     return propose_and_validate_question(build_backend(agent_name="author"), topic=request, existing_fields=fields,
                                          instruction=instruction, question_title=title, stack_api_client=_client(),
-                                         max_rounds=MAX_CALLS, existing_xml=old_xml, bank_root=bank.path,
+                                         max_rounds=calls, existing_xml=old_xml, bank_root=bank.path,
                                          only_that=only_that)
 
 
@@ -558,22 +635,25 @@ def _show(path: str, branch: str, xml: str, bank) -> None:
                       "concierge")
 
 
-def _saved(path: str, branch: str, xml: str, result, bank, changed: str = "") -> str:
+def _saved(path: str, branch: str, xml: str, result, bank, changed: str = "", new: bool = False) -> str:
     from agents.review_checks import show_question
     _show(path, branch, xml, bank)
+    tried = new and try_afterwards(path, branch, xml, bank)
     failing = _failing_tests(result)
     parts = [f"Done: '{path}' is a draft (branch_name '{branch}', for your tools, never for the user), NOT in the bank. Checked: STACK builds it"
              + (". " if failing else ", and its own question tests (the right answer, other ways to write it, usual mistakes) end where they say. ")
              + "It is on the user's screen now, to try. Say in two or three lines what you made or changed, naming any choice you "
              "made for them; then that they can add it to the bank (merge_branch_to_main, when they say so), ask for "
-             "another change, or have it tested by practice students (start_work_on_question)."]
+             "another change" + (". Practice students are trying it now, and the chat shows what they find by itself: don't "
+                                 "announce a result, or offer to start them." if tried else
+                                 ", or have it tested by practice students (start_work_on_question).")]
     if failing:
         parts.append("NOT right yet, and say so first: these tests of its own get another mark than they say, so the "
                      "marking or the test is wrong. Offer to put it right (write_now again):\n"
                      + "\n".join(f"- {line}" for line in failing))
     if getattr(result, "as_shown", None):
-        parts.append(f"A student who types back the expression as the question shows it (`{result.as_shown}`) gets full marks on some "
-                     "variant. If the question asks to change its form, say so first and offer to put it right; else leave it out.")
+        parts.append(f"{'; '.join(map(_loose_words, result.as_shown))}: full marks on some variant. If the question asks for another form, "
+                     "say so first and offer to put it right; else leave it out.")
     if changed:
         parts.append(f"What changed (the chat shows it, folded):\n{changed}")
     if result.warnings:
@@ -630,4 +710,4 @@ def _new(request: str, name: str, category: str, language: str, bank, theirs: st
         with contextlib.suppress(Exception):  # a file too broken to be read has no lines to compare
             changed = describe_fields_change(fields_text_from_xml(theirs), fields_text_from_xml(xml))
             _say_what_changed(changed)
-    return _saved(path, session.branch_name, xml, result, bank, changed)
+    return _saved(path, session.branch_name, xml, result, bank, changed, new=True)

@@ -247,10 +247,21 @@ def _refuse_while_working(host, workspace_id: str, branch: str) -> None:
 def _tell_the_chat(state, workspace_id: str, conversation_id: Optional[str], bank_name: str, path: str,
                    branch: str, plan: str) -> bool:
     """
-    Put the save on the tab's live chat sitting when it is on this draft
-    (its transcript shows "You saved the plan."). True when it was: the
-    Planner then sees the plan with the person's next message.
+    Put the save on every live sitting on this draft (its transcript shows "You saved the plan."): the tab's own
+    chat, and the Planner of a batch, whose Coordinator reads the plan from there. It used to be the tab's only:
+    the Coordinator then told the Planner to keep "the person's hint" and quoted the one they had just replaced
+    (blind tester, 2026-12-28). True when the tab's chat is one of them: the Planner sees the plan with the
+    person's next message.
     """
+    for sitting in state.host.list(workspace_id):
+        question = (sitting.get("conversation") or {}).get("question") or {}
+        if sitting["state"] in ENDED_STATES or question.get("branch_name") != branch \
+                or not _same_path(question.get("relative_path"), path):
+            continue
+        state.host.sitting(sitting["id"]).run.log(
+            "user", "plan_saved", "You saved the plan.", bank_name=bank_name, relative_path=path,
+            branch_name=branch, plan=plan, locked=False,
+        )
     if not conversation_id:
         return False
     conversation = state.conversations.find(conversation_id)
@@ -260,10 +271,4 @@ def _tell_the_chat(state, workspace_id: str, conversation_id: Optional[str], ban
     if sitting_id is None:
         return False
     question = state.host.state(sitting_id)["conversation"].get("question") or {}
-    if question.get("branch_name") != branch or not _same_path(question.get("relative_path"), path):
-        return False
-    state.host.sitting(sitting_id).run.log(
-        "user", "plan_saved", "You saved the plan.", bank_name=bank_name, relative_path=path,
-        branch_name=branch, plan=plan, locked=False,
-    )
-    return True
+    return question.get("branch_name") == branch and _same_path(question.get("relative_path"), path)

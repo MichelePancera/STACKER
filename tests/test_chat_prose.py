@@ -36,9 +36,13 @@ def test_markdown_escapes_outside_code_lose_their_backslash_and_nothing_else_doe
     assert r"/\\([*_#])/g" in unescape
     inline = _function(source, "inline")
     # Plain text and bold are unescaped, `code` is shown exactly as written.
-    assert "markTerms(unescapeMarks(text.slice(last, m.index))" in inline
-    assert "<b key={m.index}>{inline(t.slice(2, -2))}</b>" in inline
-    assert "<code key={m.index}>{t.slice(1, -1)}</code>" in inline
+    # Since 2026-12-28 the words between the marks go through plain(), which also makes questions links.
+    plain = _function(source, "plain")
+    assert "...plain(text.slice(last, m.index)" in inline and "...plain(text.slice(last)" in inline
+    assert plain.count("markTerms(unescapeMarks(") == plain.count("markTerms(") == 2, "no words reach the page unescaped"
+    assert "{inline(t.slice(2, -2), line)}" in inline
+    assert "const code = t.slice(1, -1);" in inline and "<code key={m.index}>{code}</code>" in inline
+    assert "unescapeMarks" not in inline
 
 
 def test_a_long_word_in_the_chat_s_plan_rows_breaks_instead_of_widening_the_chat():

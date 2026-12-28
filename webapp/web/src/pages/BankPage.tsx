@@ -36,6 +36,7 @@ import { Freshness } from "../components/Freshness";
 import { NextSteps } from "../components/NextSteps";
 import { Button, EmptyState, ErrorCard, Icon, SkeletonRows, Tags } from "../components/ui";
 import { BankDownloadMenu } from "../moodle/BankDownloadMenu";
+import { PrintSheet } from "../moodle/PrintSheet";
 import { MoodleDownload } from "../moodle/MoodleDownload";
 import { BankHead } from "../work/parts";
 import { BackgroundNotes, DeleteDialog, MoveDialog } from "../work/bankDialogs";
@@ -115,7 +116,9 @@ export function BankPage() {
   const catShown = cats.includes(cat) ? cat : "";
   // Only what is still in the list counts as ticked (a reread may have moved some away).
   const deleting = new Set(all.filter((q) => background.busyWord(q.path)).map((q) => q.path));
-  const ticked = all.filter((q) => picked.has(q.path) && !deleting.has(q.path)).map((q) => q.path);
+  // In the order they were ticked: a quiz made from them, or a printed sheet, keeps it (tester, 2026-12-28).
+  const here = new Set(all.map((q) => q.path));
+  const ticked = [...picked].filter((path) => here.has(path) && !deleting.has(path));
   const titles = Object.fromEntries(all.map((q) => [q.path, q.title || fallbackTitle(q.path)]));
   // The one category every ticked question is in, if they share one: not offered as where to move them.
   const tickedFrom = new Set(all.filter((q) => picked.has(q.path)).map((q) => q.category));
@@ -229,6 +232,7 @@ export function BankPage() {
             <NextSteps page="questions" state="ticked" vars={{ ticked: plural(ticked.length, "question") }} params={{ bank }}
               on={{
                 download_for_moodle: <MoodleDownload target={{ kind: "questions", bank, paths: ticked }} />,
+                print_sheet: <PrintSheet size="sm" target={{ bank, paths: ticked }} />,
                 // The quiz editor starts with them in it: their paths, comma-separated, in one ?questions=.
                 make_quiz: hrefFor("new_quiz", { bank }, { questions: ticked.join(",") }),
                 move_to: () => setDialog("move"),

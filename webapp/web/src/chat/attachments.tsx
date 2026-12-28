@@ -13,6 +13,10 @@
  * A message can also point to the person's materials (From materials, the book beside the
  * paperclip; agents/materials.py): the assistant then reads that file itself.
  *
+ * A document (PDF, Word, text) attached here goes into the person's materials, private to them, and the
+ * message points to it (2026-12-28): it was refused with a line telling them to add it there first, and a
+ * tester's exercise sheet twice never reached the assistant.
+ *
  * Big photos are shrunk here first: the server takes PNG or JPEG up to 3.75 MB, and the
  * desktop app carries no image library to do it there. Drawing on a canvas also applies a
  * phone photo's rotation, which a model reading the raw file might not.
@@ -82,8 +86,11 @@ export function isMoodleFile(file: { name: string }): boolean {
   return file.name.toLowerCase().endsWith(".xml");
 }
 
-/* The images on the message being written: add, read, correct, remove. */
-export function useAttachments(initialMaterials: string[] = []) {
+/* A document the materials take (agents/materials.py's ALLOWED_SUFFIXES, images apart). */
+const isDocument = (file: { name: string }) => /\.(pdf|docx|txt|md|tex)$/i.test(file.name);
+
+/* The files on the message being written: add, read, correct, remove. `bank`: whose materials a document joins. */
+export function useAttachments(initialMaterials: string[] = [], bank = "") {
   const [items, setItems] = useState<Attachment[]>([]);
   // The materials the message points to, by name ("shared/cap3.pdf").
   const [materials, setMaterials] = useState<string[]>(initialMaterials);
@@ -106,10 +113,18 @@ export function useAttachments(initialMaterials: string[] = []) {
           () => update(id, { state: "failed", problem: "This file couldn't be read." }));
         continue;
       }
+      if (isDocument(file) && bank) {
+        setItems((all) => [...all, { id, name, thumb: "", text: "", state: "reading" }]);
+        base64Of(file).then((data) => api.addMaterial(bank, name, data, "private", true)).then((added) => {
+          setItems((all) => all.filter((a) => a.id !== id));
+          setMaterials((all) => all.includes(added.name) ? all : [...all, added.name]);
+        }, (e: unknown) => update(id, { state: "failed", problem: e instanceof ApiError ? e.detail : "This file couldn't be read." }));
+        continue;
+      }
       setItems((all) => [...all, {
         id, name, thumb: isImage ? URL.createObjectURL(file) : "", text: "",
         state: isImage ? "reading" : "failed",
-        problem: isImage ? undefined : "Images and Moodle XML files can be attached. To use a document, add it to your materials.",
+        problem: isImage ? undefined : "Images, PDF, Word and text files, and Moodle XML files can be attached.",
       }]);
       if (!isImage) continue;
       prepared(file)
@@ -120,7 +135,7 @@ export function useAttachments(initialMaterials: string[] = []) {
             problem: e instanceof ApiError ? e.detail : "This image couldn't be opened. Try a PNG or JPEG copy of it.",
           }));
     }
-  }, [update]);
+  }, [update, bank]);
 
   const remove = useCallback((id: number) => {
     setItems((all) => {
@@ -146,12 +161,12 @@ export function useAttachments(initialMaterials: string[] = []) {
 
 export type Attachments = ReturnType<typeof useAttachments>;
 
-/* Paste and drop on a box: images only; anything else (text) pastes as usual. */
+/* Paste and drop on a box: files the box takes; anything else (text) pastes as usual. */
 export function pasteAndDrop(attachments: Attachments) {
   const filesOf = (list: FileList | null) => Array.from(list ?? []);
   return {
     onPaste: (e: ClipboardEvent) => {
-      const files = filesOf(e.clipboardData.files).filter((f) => f.type.startsWith("image/") || isMoodleFile(f));
+      const files = filesOf(e.clipboardData.files).filter((f) => f.type.startsWith("image/") || isMoodleFile(f) || isDocument(f));
       if (!files.length) return;
       e.preventDefault();
       attachments.add(files);
@@ -169,10 +184,10 @@ export function pasteAndDrop(attachments: Attachments) {
 /* The paperclip: opens the file picker. */
 export function AttachButton({ attachments, disabled }: { attachments: Attachments; disabled?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
-  const label = "Attach an image (a photo of an exercise, a screenshot) or a Moodle XML file. You can also paste or drop one here.";
+  const label = "Attach a photo of an exercise, a screenshot, a PDF or Word file, or a Moodle XML file. You can also paste or drop one here.";
   return (
     <>
-      <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-hidden="true" multiple accept="image/*,.xml"
+      <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-hidden="true" multiple accept="image/*,.xml,.pdf,.docx,.txt,.md,.tex"
         onChange={(e) => { attachments.add(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       <button type="button" className="btn btn--quiet btn--sm btn--icon" aria-label={label} title={label} disabled={disabled}
         onClick={() => input.current?.click()}>
