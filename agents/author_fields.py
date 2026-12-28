@@ -54,6 +54,7 @@ from dataclasses import dataclass, field
 
 from agents.definitions import default_part_text
 from agents.moodle_import_defaults import INPUT_DEFAULTS
+from agents.question_settings import parse_settings
 from agents.text_sections import iter_top_level_blocks
 
 # The worked example the Author reads, kept as its own part of the Author's
@@ -124,6 +125,7 @@ class AuthorFields:
     qtest_spec: str = ""
     deviations: str = ""
     penalty: str = ""  # the question's own penalty; "" = keep what it has (0 for a new question)
+    settings: str = ""  # the question-wide settings to set (agents/question_settings.py); what it leaves out stays
 
 
 _KNOWN_SINGLE_LABELS = {
@@ -132,6 +134,7 @@ _KNOWN_SINGLE_LABELS = {
     "GENERALFEEDBACK": "general_feedback",
     "QUESTIONNOTE": "question_note",
     "PENALTY": "penalty",
+    "SETTINGS": "settings",
 }
 
 _OPTION_LINE = re.compile(r"^([A-Z][A-Z0-9_]*):\s*(.*)$")
@@ -144,7 +147,7 @@ _OPTION_LINE = re.compile(r"^([A-Z][A-Z0-9_]*):\s*(.*)$")
 # agents/text_sections.py's iter_top_level_blocks() for why plain,
 # keyword-agnostic splitting would mistake a nested 'NODE 0:' for a sibling
 # of QUESTIONTEXT/PRT/QTEST/... and split that PRT's body apart mid-way.
-_TOP_LEVEL_KEYWORDS = {"QUESTIONTEXT", "QUESTIONVARIABLES", "GENERALFEEDBACK", "QUESTIONNOTE", "PENALTY", "INPUT", "PRT", "QTEST", "DEVIATIONS"}
+_TOP_LEVEL_KEYWORDS = {"QUESTIONTEXT", "QUESTIONVARIABLES", "GENERALFEEDBACK", "QUESTIONNOTE", "PENALTY", "SETTINGS", "INPUT", "PRT", "QTEST", "DEVIATIONS"}
 
 
 # The input elements STACK reads (its own export's list), plus the
@@ -252,7 +255,7 @@ def parse_author_fields(text: str, known_keys_only: bool = True) -> AuthorFields
         else:
             raise ValueError(
                 f"Unrecognized section header '{label}:' — expected one of QUESTIONTEXT, "
-                f"QUESTIONVARIABLES, GENERALFEEDBACK, QUESTIONNOTE, PENALTY, INPUT <name>, PRT <name>, "
+                f"QUESTIONVARIABLES, GENERALFEEDBACK, QUESTIONNOTE, PENALTY, SETTINGS, INPUT <name>, PRT <name>, "
                 f"QTEST <n>, or DEVIATIONS."
             )
 
@@ -264,6 +267,8 @@ def parse_author_fields(text: str, known_keys_only: bool = True) -> AuthorFields
         raise ValueError(f"Response is missing required section(s): {', '.join(missing_required)}.")
     if not inputs_by_name:
         raise ValueError("Response has no INPUT section — every question needs at least one input.")
+    if known_keys_only:
+        parse_settings(values.get("settings", ""))  # an unknown setting is said now, not by STACK refusing the question
 
     return AuthorFields(
         question_text=values.get("question_text", ""),
@@ -275,6 +280,7 @@ def parse_author_fields(text: str, known_keys_only: bool = True) -> AuthorFields
         qtest_spec="\n\n".join(qtest_parts),
         deviations=deviations,
         penalty=values.get("penalty", "").strip(),
+        settings=values.get("settings", "").strip(),
     )
 
 
@@ -292,6 +298,8 @@ def format_author_fields(fields: AuthorFields) -> str:
     ]
     if fields.penalty:
         lines += ["PENALTY:", fields.penalty, ""]
+    if fields.settings:
+        lines += ["SETTINGS:", fields.settings, ""]
     for input_spec in fields.inputs:
         lines.append(f"INPUT {input_spec.name}:")
         lines.append(f"TYPE: {input_spec.type}")

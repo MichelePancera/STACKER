@@ -210,8 +210,10 @@ export interface Section {
 }
 
 export interface ReadOnlyItem { key: string; label: string; value: string | null }
+export interface OptionItem extends ReadOnlyItem { default: string; choices: [string, string][] }
 
-/* What the editor shows read-only for now (webapp/server/editor.py, question_settings). */
+/* The question's own settings as the file has them (webapp/server/editor.py, question_settings). The options,
+   the standard feedback, the name and the default mark are changed through the SETTINGS section. */
 export interface QuestionSettings {
   name: string;
   idnumber: string;
@@ -221,7 +223,7 @@ export interface QuestionSettings {
   specificfeedback: string | null;
   questiondescription: string | null;
   tags: string[];
-  options: ReadOnlyItem[];
+  options: OptionItem[];
   standard_feedback: ReadOnlyItem[];
   hints: string[];
   deployed_seeds: string[];

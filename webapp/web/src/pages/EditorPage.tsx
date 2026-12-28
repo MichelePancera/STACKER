@@ -23,9 +23,9 @@
  * INPUT/QTEST forms are the server's (webapp/server/editor.py). Nothing is saved, sent or
  * billed until Save draft or Add to bank, and no AI runs here.
  *
- * READ-ONLY FOR NOW: the name, ID number, default mark, specific feedback, description,
- * options, penalty, tags and deployed variants are shown as the file has them; the edit
- * goes through the fields view, which doesn't carry them yet.
+ * READ-ONLY FOR NOW: the ID number, specific feedback, description, tags and deployed
+ * variants are shown as the file has them; the edit goes through the fields view, which
+ * doesn't carry them yet.
  *
  * The address names the question and the version opened (?v=3), as the question page's.
  */
@@ -41,6 +41,7 @@ import { editReducer, isChanged, nameIn, sectionsOf, type Box, type EditAction }
 import { EditorSection } from "../editor/EditorSection";
 import { formChangesSettled } from "../editor/forms";
 import { CodeBox, CommitInput, Field, ReadOnly } from "../editor/fields";
+import { OptionsForm, SettingField, settingsEdit } from "../editor/SettingsForm";
 import { InputSection, QuestionTests } from "../editor/KeyedSection";
 import { PrtSection } from "../editor/PrtSection";
 import { formWords, hasQuestionText, undefinedAnswers } from "../editor/words";
@@ -510,7 +511,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       : preview.for === key && preview.prepared ? <span className="build-chip build-chip--ok"><Icon name="check" />STACK accepts it</span>
         : <span className="build-chip build-chip--busy">Building…</span>;
 
-  const known = new Set(["QUESTIONVARIABLES", "QUESTIONTEXT", "GENERALFEEDBACK", "QUESTIONNOTE", "PENALTY"]);
+  const known = new Set(["QUESTIONVARIABLES", "QUESTIONTEXT", "GENERALFEEDBACK", "QUESTIONNOTE", "PENALTY", "SETTINGS"]);
   const others = boxes.filter((b) => !known.has(b.label) && !nameIn(b.label, "INPUT") && !nameIn(b.label, "PRT") && !nameIn(b.label, "QTEST"));
   const typeInto = (label: string) => (body: string) => dispatch({ type: "type", label, body });
   const leave = (label: string) => (before: string) => dispatch({ type: "record", label, before });
@@ -539,7 +540,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
     return n ? `${n} line${n === 1 ? "" : "s"}` : "empty";
   };
   const readOnlyNote = <p className="readonly-note">Shown as the file has it. Changing it here comes in a later step.</p>;
-  const options = settings.options;
+  const settingsNow = settingsEdit(box("SETTINGS"), dispatch);
 
   return (
     <div className="page editor-page">
@@ -586,11 +587,10 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             {sec("general", "General", "name, category, default mark", [item ? categoryOf(item) : "", settings.name || "no name"].filter(Boolean).join(" · "), <>
               <div className="grid-form">
                 <ReadOnly plain label="Category" value={item ? categoryOf(item) : ""} />
-                <ReadOnly plain label="Question name" value={settings.name} />
-                <ReadOnly label="Default mark" value={settings.defaultmark} />
+                <SettingField label="Question name" name="name" value={settings.name} edit={settingsNow} />
+                <SettingField label="Default mark" name="defaultgrade" value={String(Number(settings.defaultmark ?? "1") || 1)} edit={settingsNow} />
                 <ReadOnly label="ID number" value={settings.idnumber} />
               </div>
-              {readOnlyNote}
             </>)}
             {sec("vars", "Question variables", "random values and calculations, in Maxima", lines("QUESTIONVARIABLES"), <>
               {textBox("QUESTIONVARIABLES", "Question variables")}
@@ -626,11 +626,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
                   questionPenalty={settings.penalty || "0"} />, [b.label]);
             })}
             {sec("options", "Options", "question-wide settings and the standard feedback",
-              options.every((o) => o.value === null) ? "STACK's defaults" : "as the file sets them", <>
-                <div className="grid-form">{options.map((o) => <ReadOnly key={o.key} label={o.label} value={o.value} />)}</div>
-                {settings.standard_feedback.map((o) => <ReadOnly key={o.key} label={o.label} value={o.value} />)}
-                {readOnlyNote}
-              </>)}
+              settings.options.every((o) => (settingsNow.get(o.key) ?? o.value ?? o.default) === o.default) ? "STACK's defaults" : "some set for this question",
+              <OptionsForm settings={settings} edit={settingsNow} />, ["SETTINGS"])}
             {sec("tries", "Multiple tries", "penalty and hints", `Penalty ${settings.penalty}`, <>
               <Field label="Penalty for each incorrect try"
                 hint={settings.penalty_declared || box("PENALTY") ? "Its question tests follow it." : `Not set in the file: STACK charges ${settings.penalty}.`}>

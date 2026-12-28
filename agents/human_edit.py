@@ -90,7 +90,7 @@ _RAW_XML_DIFF_CAP = 4000
 
 
 # Sections an empty box deletes — see fields_text_from_sections.
-_DELETABLE_SECTIONS = {"PRT", "QTEST"}
+_DELETABLE_SECTIONS = {"PRT", "QTEST", "SETTINGS"}  # emptied SETTINGS: nothing to set
 
 
 @dataclass
@@ -204,6 +204,7 @@ _FRIENDLY_SINGLE_LABELS = {
     "QUESTIONVARIABLES": "question variables",
     "GENERALFEEDBACK": "general feedback",
     "QUESTIONNOTE": "question note",
+    "SETTINGS": "options",
 }
 
 

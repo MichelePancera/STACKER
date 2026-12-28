@@ -50,6 +50,7 @@ from agents.definitions import agent_prompt
 from agents.issue_context import READ_ISSUE_TOOL, execute_read_issue_tool
 from agents.materials import MATERIAL_TOOL_NAMES, READ_MATERIAL_TOOL, SEARCH_MATERIALS_TOOL, execute_material_tool
 from agents.moodle_import_defaults import INPUT_DEFAULTS
+from agents.question_settings import settings_for_the_author
 from agents.reference_loader import MENU_PATH, read_on_demand_file
 from agents.rules import with_rules
 
@@ -74,6 +75,7 @@ def build_author_system_prompt(bank_root: Optional[str] = None) -> str:
     return with_rules(agent_prompt(
         "author",
         # The keys agents/author_fields.py accepts, so the two can't drift apart.
+        question_settings=settings_for_the_author(),
         input_option_keys=", ".join(f"`{key.upper()}:`" for key, _ in INPUT_DEFAULTS),
     ), bank_root, can_ask=False)
 

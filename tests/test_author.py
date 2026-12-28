@@ -30,9 +30,11 @@ def test_the_prompt_stays_short():
     (the live test's +4 marked wrong; DRAFT for Michele, log of that night),
     and to 13,550 on 2026-11-24 for three lines from the comparison with
     Ben Davies's kit (a single number in a numerical box, "Give an example
-    of...", no box after a bound; DRAFT for Michele, log of that day).
+    of...", no box after a bound; DRAFT for Michele, log of that day),
+    and to 14,450 on 2026-12-28 for a point's answer, a hint's own numbers
+    and the question-wide settings (issue #85).
     """
-    assert len(build_author_system_prompt()) < 13550
+    assert len(build_author_system_prompt()) < 14450
 
 
 def test_the_documentation_menu_is_a_lookup_not_inlined():

@@ -20,11 +20,12 @@ THE ROUTES (POST, JSON):
 Both answer 422 with plain words when the text doesn't read as that kind of
 section; the page then shows the plain text box so it can be repaired.
 
-ALSO HERE: question_settings(), what the editor shows read-only for now
-(the name, ID number, default mark, penalty, specific feedback, tags,
-options, deployed variants): the fields view the edit goes through doesn't
-carry them yet, and a second, XML-shaped write path would be its own source
-of data-loss bugs (agents/human_edit.py's module docstring).
+ALSO HERE: question_settings(), the question's own settings as the file has
+them. The name, default mark, penalty, options and standard feedback are
+changed through the fields view (its SETTINGS section,
+agents/question_settings.py). The ID number, specific feedback, tags and
+deployed variants are shown read-only: the fields view doesn't carry them, and
+a second, XML-shaped write path would be its own source of data-loss bugs.
 """
 
 from typing import Callable, Optional
@@ -36,6 +37,7 @@ from pydantic import BaseModel, Field
 from agents.keyed_form import keyed_form
 from agents.prt_form import prt_form
 from agents.prt_qtest_format import effective_question_penalty
+from agents.question_settings import NONE, OPTIONS, STANDARD_FEEDBACK
 
 # A section's text is a few KB; this is generous and stops a runaway body.
 _MAX_BODY = 200_000
@@ -76,23 +78,6 @@ def form_routes(guard: Callable) -> APIRouter:
 
 
 # --- What the editor shows read-only ---------------------------------------------------
-
-# The question-wide options, in the order Moodle's form shows them ("Options"),
-# with Moodle's labels (read from its saved edit page, STACK 4.11, 2026-09-29).
-OPTIONS = [
-    ("questionsimplify", "Question-level simplify"), ("assumepositive", "Assume positive"),
-    ("assumereal", "Assume real"), ("decimals", "Decimal separator"),
-    ("scientificnotation", "Scientific notation"), ("multiplicationsign", "Multiplication sign"),
-    ("sqrtsign", "Surd for square root"), ("complexno", "Meaning and display of sqrt(-1)"),
-    ("inversetrig", "Inverse trigonometric functions"), ("logicsymbol", "Logic symbols"),
-    ("matrixparens", "Default shape of matrix parentheses"),
-]
-STANDARD_FEEDBACK = [
-    ("prtcorrect", "Standard feedback for correct"),
-    ("prtpartiallycorrect", "Standard feedback for partially correct"),
-    ("prtincorrect", "Standard feedback for incorrect"),
-]
-
 
 def _question(xml: str):
     try:
@@ -135,7 +120,10 @@ def question_settings(xml: str) -> dict:
         "specificfeedback": text("specificfeedback"),
         "questiondescription": text("questiondescription"),
         "tags": [t.findtext("text", "") for t in question.findall("tags/tag")],
-        "options": [{"key": key, "label": label, "value": text(key)} for key, label in OPTIONS],
+        # `value`: as written (None: left out); `default`, `choices`: what the form offers. Changed as the
+        # SETTINGS section (agents/question_settings.py).
+        "options": [{"key": key, "label": label, "value": NONE if key == "matrixparens" and text(key) == "" else text(key),
+                     "default": default, "choices": choices} for key, label, default, choices in OPTIONS],
         "standard_feedback": [{"key": key, "label": label, "value": text(key)} for key, label in STANDARD_FEEDBACK],
         "hints": [h.findtext("text", "") for h in question.findall("hint")],
         "deployed_seeds": [s.text.strip() for s in question.findall("deployedseed") if (s.text or "").strip()],

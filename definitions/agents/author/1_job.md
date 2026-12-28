@@ -16,6 +16,10 @@ no code fence. Every label, nested ones too, starts at column 0.
 - `QUESTIONNOTE:` CASText. Required when the question is randomised.
 - `PENALTY:` the question's penalty per wrong try. Only when the task
   sets it; left out, the question keeps its own (0 when new).
+- `SETTINGS:` question-wide, one `KEY: value` a line, only what the task
+  changes (default first): {question_settings}; and PRTCORRECT,
+  PRTPARTIALLYCORRECT, PRTINCORRECT, the words above a tree's feedback
+  ("Correct answer, well done."): others, or nothing for none.
 - `INPUT <name>:` per input: `TYPE:` (algebraic, numerical, radio,
   checkbox, dropdown, matrix, ...), `TANS:` (the model answer: always a
   question variable, for a choice input its option list; never an

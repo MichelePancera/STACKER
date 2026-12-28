@@ -48,6 +48,7 @@ from xml.etree import ElementTree
 
 from agents.author_fields import AuthorFields, InputSpec
 from agents.answer_tests import FLOAT_ANSWER_TESTS
+from agents.question_settings import apply_settings
 from agents.prt_qtest_format import (
     NEW_QUESTION_PENALTY, effective_question_penalty, expand_prt_qtest_spec, inputs_graded_by,
 )
@@ -275,7 +276,7 @@ def assemble_xml(fields: AuthorFields, question_title: str, penalty: Optional[st
     parts.append("</question>")
     parts.append("</quiz>")
 
-    return ensure_cdata_wrapped("\n".join(parts))
+    return apply_settings(ensure_cdata_wrapped("\n".join(parts)), fields.settings)
 
 
 def check_well_formed(xml: str) -> Optional[str]:

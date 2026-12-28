@@ -24,7 +24,9 @@ The editor is where you change a question by hand, in a form laid out like Moodl
     - **Potential response tree: prt1**, one for each tree, covered below;
     - **Multiple tries**: the [penalty](../glossary.md#penalty) for each wrong try;
     - **Question tests**, covered below;
-    - **General**, **Specific feedback**, **Question description**, **Options**, **Tags** and **Deployed variants**: shown as the file has them, and not changed here.
+    - **General**: the question's name and its default mark;
+    - **Options**: settings for the whole question, such as the shape of matrix brackets, the multiplication sign and the decimal separator, and the words students see after a try, such as "Correct answer, well done.";
+    - the **ID number**, **Specific feedback**, **Question description**, **Tags** and **Deployed variants**: shown as the file has them, and not changed here.
 - **The preview**, "Preview · follows your edits": the question as a student sees it, built from the form as it stands. When your edit doesn't build, it shows your last edit that did, and why.
 
 ### A potential response tree

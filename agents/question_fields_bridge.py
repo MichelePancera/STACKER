@@ -57,6 +57,7 @@ from agents.prt_qtest_format import (
 )
 from agents.question_assembler import assemble_xml, ensure_cdata_wrapped
 from agents.question_model import _STRUCTURAL_QUESTION_CHILDREN, QuestionModel, parse_question_xml
+from agents.question_settings import apply_settings, settings_text
 from agents.question_views import (
     prt_spec_is_faithful,
     render_prt_spec,
@@ -150,6 +151,7 @@ def render_fields_view(model: QuestionModel, answertests: Optional[dict] = None)
         prt_spec="\n\n".join(prt_parts),
         qtest_spec="\n\n".join(qtest_parts),
         penalty=model.option("penalty") or "",
+        settings=settings_text(model.option),
     )
     return format_author_fields(fields)
 
@@ -237,7 +239,7 @@ def _regenerate_preserving_options(old_xml: str, new_fields: AuthorFields, quest
     old_penalty = old_model.option("penalty")  # None when the question has no <penalty>
     # assemble_xml writes the name as given: the old name, read de-escaped, is escaped again.
     name = html.escape(old_model.title, quote=False) if old_model.title.strip() else question_title
-    fresh = assemble_xml(new_fields, name, penalty=new_fields.penalty or old_penalty)
+    fresh = assemble_xml(replace(new_fields, settings=""), name, penalty=new_fields.penalty or old_penalty)
     options_xml = _extract_option_elements(old_xml)
     if not options_xml:
         return fresh
@@ -387,6 +389,7 @@ def apply_fields_to_xml(old_xml: str, new_fields_text: str, question_title: str)
     question_penalty = effective_question_penalty(old_model.option("penalty"))
 
     try:
-        return _graft_fields_into_xml(old_xml, old_fields, new_fields, question_penalty)
+        xml = _graft_fields_into_xml(old_xml, old_fields, new_fields, question_penalty)
     except ValueError:
-        return _regenerate_preserving_options(old_xml, new_fields, question_title)
+        xml = _regenerate_preserving_options(old_xml, new_fields, question_title)
+    return apply_settings(xml, new_fields.settings)  # last, on whichever road wrote it; what it leaves out stays
