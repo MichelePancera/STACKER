@@ -32,9 +32,10 @@ def test_the_prompt_stays_short():
     Ben Davies's kit (a single number in a numerical box, "Give an example
     of...", no box after a bound; DRAFT for Michele, log of that day),
     and to 14,450 on 2026-12-28 for a point's answer, a hint's own numbers
-    and the question-wide settings (issue #85).
+    and the question-wide settings (issue #85); to 14,850 the same day for a choice input's
+    option list and an interval, two kinds of question that failed whole for want of a line.
     """
-    assert len(build_author_system_prompt()) < 14450
+    assert len(build_author_system_prompt()) < 14850
 
 
 def test_the_documentation_menu_is_a_lookup_not_inlined():
