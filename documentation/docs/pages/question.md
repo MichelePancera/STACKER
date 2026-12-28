@@ -48,6 +48,8 @@ What the head offers depends on what you are looking at:
 
 On a draft, **Download for Moodle** gives the draft itself, so you can try it in Moodle before it is in your bank, and **Discard…** throws the draft away after asking you once: a question already in your bank stays as it is there.
 
+When the draft holds several questions written together, a row under the buttons names them: click one, or **Next**. **Add all 4 to bank**, **Download for Moodle** and **Print** take them all; **Discard…** leaves out only the one you are looking at.
+
 After **Add to bank**, a Next bar says "Done. “…” is in your bank." with **Download for Moodle** and a way back to where you came from.
 
 Changed by hand and it has a description? Under the Next bar, one small AI call checks whether the description (its [plan](../glossary.md#plan), once it is in the bank) still fits your changes ("Checking whether its description still fits your changes…"). If a few words should change, it shows them, now and after, with **Apply** and **Leave it**. Nothing changes unless you press **Apply**, which is one change to your bank, made as you. Otherwise it says "Its description still fits your changes." With no AI key set up, it says the description wasn't checked. It runs only here, when the question goes in, never on **Save draft**.

@@ -428,3 +428,15 @@ def test_a_typed_input_inserts_stars_for_implied_multiplication_unless_the_autho
         InputSpec(name="ans1", type="algebraic", tans="3*n+2", options={"insertstars": "0"})), "the Author's choice wins"
     assert "insertstars" not in _input_block(InputSpec(name="ans1", type="numerical", tans="7.5"))
     assert "insertstars" not in _input_block(InputSpec(name="ans1", type="checkbox", tans="[1]"))
+
+
+def test_correct_is_said_once_unless_the_question_chose_its_own_words():
+    """Blind testers, 2026-12-28: "Correct answer, well done." and, right under it, "Correct."."""
+    def told(words, settings="", style=""):
+        fields = _minimal_fields(settings=settings, prt_spec=f"PRT prt1:\n{style}NODE 0:\nSANS: ans1\nTANS: ta1\nTRUEFEEDBACK: {words}")
+        return assemble_xml(fields, question_title="q")
+    for words in ("<p>Correct.</p>", "<p>Correct, well done!</p>", "That's right."):
+        assert words not in told(words), words
+    assert "Correct: the slope is 3." in told("<p>Correct: the slope is 3.</p>")
+    assert "<p>Correct.</p>" in told("<p>Correct.</p>", settings="PRTCORRECT:")
+    assert "<p>Correct.</p>" in told("<p>Correct.</p>", style="FEEDBACKSTYLE: 0\n")

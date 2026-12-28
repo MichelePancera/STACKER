@@ -121,7 +121,7 @@ export function DraftsPage() {
   // The head's steps. When something waits, the first Waiting card is the page's filled step instead; and
   // nothing is said while the Waiting lines are still being read (an issue of yours may join them).
   const headState = waiting.lines.length || justAdded || waiting.loading ? null
-    : data && !drafts.length ? "empty" : data ? "nothing_for_you" : null;
+    : data && !drafts.length ? (batches.length ? "batch_going" : "empty") : data ? "nothing_for_you" : null;
 
   const table = (rows: DraftItem[], caption: string) => (
     <div className="table-wrap">
@@ -201,7 +201,7 @@ export function DraftsPage() {
     body = <><p className="row-s muted" role="status"><span className="spinner" aria-hidden="true" />Reading the drafts from GitHub…</p><SkeletonRows n={3} /></>;
   } else if (!drafts.length) {
     // With nothing waiting either, the head says it ("Nothing in progress…").
-    body = !waiting.lines.length ? null : <p className="muted small">No drafts. A draft appears here when anyone saves an edit or starts working on an issue.</p>;
+    body = !waiting.lines.length || batches.length ? null : <p className="muted small">No drafts. A draft appears here when anyone saves an edit or starts working on an issue.</p>;
   } else {
     body = ownDrafts.length ? table(ownDrafts, "Drafts in progress in this bank") : null;
   }

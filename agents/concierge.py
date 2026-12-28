@@ -495,9 +495,9 @@ def build_concierge_tools() -> list:
                 "type": "object",
                 "properties": {
                     "bank_name": bank,
-                    "relative_paths": {"type": "array", "items": {"type": "string"}, "description": "The questions, in order."},
+                    "relative_paths": {"type": "array", "items": {"type": "string"}, "description": "The questions, in order; one not in the bank yet is printed from its draft."},
                     "quiz": {"type": "string", "description": "Instead of relative_paths: a quiz, by its name or file name."},
-                    "branch_name": {"type": "string", "description": "With relative_paths: a draft, by its branch."},
+                    "branch_name": {"type": "string", "description": "With relative_paths: only this draft's versions, by its branch."},
                 },
                 "required": ["bank_name"],
             },
@@ -1070,9 +1070,10 @@ def _print_sheet(tool_input: dict, bank: BankInfo) -> str:
         paths = [path_as_the_bank_has_it(p, bank.path, bank.layout) for p in tool_input.get("relative_paths") or [] if isinstance(p, str) and p.strip()]
         if not paths:
             return "Error: name the questions (relative_paths) or a quiz."
-        missing = [] if branch else [p for p in paths if p not in set(list_question_files(bank_root=bank.path, layout=bank.layout))]
+        in_bank = set(list_question_files(bank_root=bank.path, layout=bank.layout))
+        missing = [] if branch else [p for p in paths if p not in in_bank and not guide_work.has_a_draft(p, bank)]
         if missing:
-            return f"Error: not in the bank: {', '.join(missing)}. survey_bank lists its questions; a draft needs its branch_name."
+            return f"Error: not in the bank, nor a draft: {', '.join(missing)}. survey_bank lists its questions."
         what, details = f"{len(paths)} question{'s' if len(paths) != 1 else ''}", {"paths": paths, "branch": branch}
     emit("concierge", "sheet_ready", f"{what}, on paper", bank_name=bank.name, **details)
     return ("A Print button is in the chat: it opens the sheet, with “Other numbers” for another version, a tick for the answers, "

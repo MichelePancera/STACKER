@@ -959,8 +959,9 @@ export const workApi = {
   assignDraft: (bank: string, branch: string, add: string[], remove: string[]) =>
     call<{ changed: boolean }>("POST", `${bankPath(bank)}/drafts/assign`, { branch, add, remove }),
   /* Discard a draft: its pull request closed unmerged, its branch deleted; `left`: what GitHub kept, in words. */
-  discardDraft: (bank: string, branch: string) =>
-    call<{ discarded: boolean; left: string[] }>("POST", `${bankPath(bank)}/drafts/discard`, { branch }),
+  /* `path`: only that question of a draft that holds several. */
+  discardDraft: (bank: string, branch: string, path = "") =>
+    call<{ discarded: boolean; left: string[] }>("POST", `${bankPath(bank)}/drafts/discard`, { branch, path }),
   /* Delete an issue for good (GitHub allows only the bank's admins). */
   deleteRequest: (bank: string, n: number) => call<{ deleted: boolean }>("DELETE", `${bankPath(bank)}/requests/${n}`),
   /* Add a draft to the bank (the server checks it with STACK first, and refuses while an assistant works on it).

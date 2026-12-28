@@ -13,7 +13,7 @@ This page starts a question, or several together, by hand or with the AI. **+ Ne
 - **The head**: without an AI key, the page says "Writing with the AI needs an AI key." and, in the desktop app, offers **Add an AI key**.
 - **Three ways to start**:
     - **With the AI**: "Describe it in your own words; the AI writes and tests it."
-    - **Several together**: "Describe a set, or attach an exercise sheet. You agree the list first." See [Run a batch](../tasks/run-a-batch.md).
+    - **Several together**: "Describe a set, or attach an exercise sheet: at once, or with a list you agree first." See [Run a batch](../tasks/run-a-batch.md).
     - **Write it myself**: "A form like Moodle's, with a live preview. Nothing charged."
 
     The way picked at first is the one the link asked for. Otherwise it is by hand when no AI key is set up, and else the way you picked last time.
@@ -29,7 +29,8 @@ This page starts a question, or several together, by hand or with the AI. **+ Ne
 - **Put it right** (with a Moodle `.xml` file attached, instead of the buttons above): STACK checks the question in the file, the AI puts right what stops it, and it opens as a draft.
 - **Show me the plan first** (with the AI): the Planner asks what is unclear and shows you its [plan](../glossary.md#plan). Nothing is written until you click **Build it**.
 - While either can't start, it says why: "Describe the question first, or attach a photo of the exercise", "Wait until the image is read", or "Writing with the AI needs an AI key".
-- **Agree the list** (several together): makes an [issue](requests.md) for the set in your bank and opens [its batch's page](batch.md), where the Coordinator proposes the list. No question is written until you start them there.
+- **Lightning: two or three minutes** (several together): the Guide has up to 8 questions written at once, into one draft. The first one ready opens; the others join it in a row above it, where you go from one to the next, and **Add all 4 to bank** adds them together.
+- **Agree the list first** (several together): for a longer set, or one you want planned, tested and reviewed. It makes an [issue](requests.md) for the set in your bank and opens [its batch's page](batch.md), where the Coordinator proposes the list. No question is written until you start them there.
 - **Open the form** (by hand): opens [the blank form](blank_question.md). Nothing is saved until you press **Save draft** there.
 
 !!! note "You decide"

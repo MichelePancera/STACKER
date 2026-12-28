@@ -11,6 +11,7 @@
  *   its page shows the finished question (go_on, agents/batch.py). Show me the plan first agrees
  *   the plan with the Planner before anything is written. Michele, 2026-12-28: a question described
  *   in full opened on "is that the right topic?".
+ * - Several together, Lightning: the Guide writes them all at once into one draft (agents/several_now.py).
  * - Several together (?way=several; Michele, 2026-12-28: a newcomer started five questions one by one, each
  *   with its own chat): the description of the set becomes an issue, run as a batch, and the Coordinator
  *   opens beside it to agree the list. No question is written before Start there.
@@ -36,6 +37,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { api, ApiError, batchApi, workApi } from "../api";
+import { markOverviewSeen } from "../shell/Overview";
 import { editHref, useBankQuestions } from "../bankData";
 import { BringInButton } from "../work/BringIn";
 import { useAiReady } from "../chat/aiParts";
@@ -123,12 +125,14 @@ export function NewQuestionPage() {
   /* At once: the Guide writes or changes it itself in about a minute, checked by STACK, with no practice
      students (agents/guide_work.py). Its page opens by itself when the draft is there. */
   const startQuick = async () => {
+    markOverviewSeen();  // it opened over the question being written, on the way through Questions (live try, 2026-12-28)
     setBusy(true);
     setFailure(null);
     const words = description.trim();
     const title = changing?.title || (changePath ? nameFromPath(changePath) : "");
     const said = changePath ? `Change “${title}” now (${changePath}): ${words}`
       : moodleFile ? `Check the question in this file and put it right${category ? `, in the category “${category}”` : ""}.${words ? ` ${words}` : ""}`
+      : road === "several" ? `Write these questions now, all together: ${words}`
       : `Write this question now${category ? `, in the category “${category}”` : ""}: ${words}`;
     await chat.forNewWork();
     if (chatLive && talkingTo(chatState) !== "concierge") chat.startNew();
@@ -211,7 +215,7 @@ export function NewQuestionPage() {
             text={aiReady === false ? "Needs an AI key, which isn't set up here yet. Describe it; the AI writes and tests it."
               : "Describe it in your own words; the AI writes and tests it."} />
           <RoadCard id="several" current={road} onPick={setPicked} title="Several together"
-            text="Describe a set, or attach an exercise sheet. You agree the list first." />
+            text="Describe a set, or attach an exercise sheet: at once, or with a list you agree first." />
           <RoadCard id="write" current={road} onPick={setPicked} title="Write it myself"
             text="A form like Moodle's, with a live preview. Nothing charged." />
         </div>
@@ -262,7 +266,7 @@ export function NewQuestionPage() {
               {busy ? (changePath ? "Starting…"
                 : road === "several" ? "Starting: the set gets its page, then the Coordinator reads your description."
                 : "Starting: its draft is made first.")
-                : road === "several" ? "This makes an issue for the set in your bank, and the Coordinator proposes the list. No question is written until you start them. The Coordinator's replies are the first thing charged."
+                : road === "several" ? "Lightning: up to 8 questions in two or three minutes, in one draft, checked by STACK; practice students try them while you look. Agree the list first: the Coordinator proposes it, then each question is planned, tried and mended; it makes an issue for the set in your bank."
                 : moodleFile ? "STACK checks the question in the file, and the AI puts right what stops it: about a minute. It goes into your bank only when you add it."
                 : changePath ? "Make the change: about a minute, checked by STACK. Change and test it: 3 to 10 minutes, tried by practice students too. Your bank keeps its version until you add the new one."
                   : "Lightning: about a minute, checked by STACK; practice students try it while you look. Make the question: 3 to 10 minutes, planned, tried and mended before you see it. It goes into your bank only when you add it."}
@@ -271,7 +275,8 @@ export function NewQuestionPage() {
           </div>
           {/* Without a key the hand road is the filled one; the AI road's button stays, off, with the reason beside it. */}
           <div className="row-s">
-            {road === "several" || busy || moodleFile ? null
+            {busy || moodleFile ? null
+              : road === "several" ? <Button disabled={!!startWhy} onClick={() => { void startSeveral(); }} title="The Coordinator proposes the list; once you agree, each question is planned, tried by practice students and reviewed">Agree the list first</Button>
               : <>
                 <Button kind="quiet" disabled={!!startWhy} onClick={() => startWriting(false)} title="The Planner shows you its plan, and asks what is unclear, before anything is written">Show me the plan first</Button>
                 {changePath
@@ -279,8 +284,10 @@ export function NewQuestionPage() {
                   : <Button icon="bolt" disabled={!!startWhy} onClick={() => { void startQuick(); }} title="One assistant writes it at once and STACK checks it; the practice students try it afterwards">Lightning: about a minute</Button>}
               </>}
             <Button kind={aiReady === false && !changePath ? "secondary" : "primary"} disabled={!!startWhy} reason={startWhy}
-              loading={busy} loadingLabel="Starting…" onClick={road === "several" ? startSeveral : changePath || moodleFile ? () => { void startQuick(); } : () => startWriting(true)}>
-              {road === "several" ? "Agree the list" : changePath ? "Make the change" : moodleFile ? "Put it right" : "Make the question"}</Button>
+              loading={busy} loadingLabel="Starting…" icon={road === "several" ? "bolt" : undefined}
+              title={road === "several" ? "One assistant writes them all at once and STACK checks them; the practice students try them afterwards" : undefined}
+              onClick={road === "several" || changePath || moodleFile ? () => { void startQuick(); } : () => startWriting(true)}>
+              {road === "several" ? "Lightning: two or three minutes" : changePath ? "Make the change" : moodleFile ? "Put it right" : "Make the question"}</Button>
           </div>
         </div>
       ) : (

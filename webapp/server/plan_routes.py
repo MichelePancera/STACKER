@@ -34,6 +34,7 @@ the person's next message (agents/planning_session.py), never from here.
 Nothing here calls a model.
 """
 
+import contextlib
 import hashlib
 from typing import Callable, Optional
 
@@ -131,7 +132,10 @@ def plan_routes(guard: Callable, browser_of: Callable) -> APIRouter:
         """
         try:
             if branch:
-                question_bank.fetch_bank(bank_root=bank.path)
+                # A download that crosses another (questions being written into this draft, 2026-12-28) is no
+                # reason to show no plan: this computer's copy answers.
+                with contextlib.suppress(RuntimeError):
+                    question_bank.fetch_bank(bank_root=bank.path)
             return question_bank.read_plan_at(bank.path, bank.layout, path, branch)
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(502, f"Couldn't read the plan: {exc}") from exc

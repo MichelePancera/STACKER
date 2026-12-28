@@ -218,6 +218,28 @@ def _input_block(input_spec: InputSpec, graded_as_float: bool = False) -> str:
     return "\n".join(lines)
 
 
+_TRUE_FEEDBACK = re.compile(r"(<truefeedback\b[^>]*>\s*<text>)(.*?)(</text>)", re.S)
+_ONLY_CORRECT = re.compile(r"(?:(?:that(?:'s| is) |yes, |your answer is )?(?:correct|right)(?: answer)?|(?:very )?well done|good(?: job)?)", re.I)
+
+
+def _said_once(xml: str, settings: str, trees: str) -> str:
+    """
+    A branch's "Correct." taken away where STACK already says it: a tree's own words, "Correct answer, well
+    done.", stand right above, and the student read both (four blind testers, 2026-12-28). A question whose
+    settings give PRTCORRECT chose its words, nothing included, and a tree with a FEEDBACKSTYLE of its own may
+    show none: both are left as written.
+    """
+    if re.search(r"^\s*PRTCORRECT\s*:", settings or "", re.M) or "FEEDBACKSTYLE" in (trees or ""):
+        return xml
+
+    def once(match):
+        words = re.sub(r"<!\[CDATA\[|\]\]>|<[^>]+>|&nbsp;", " ", match.group(2))
+        sentences = [s.strip() for s in re.split(r"[.!,]", words) if s.strip()]
+        only = sentences and all(_ONLY_CORRECT.fullmatch(s) for s in sentences)
+        return f"{match.group(1)}{match.group(3)}" if only else match.group(0)
+    return _TRUE_FEEDBACK.sub(once, xml)
+
+
 def assemble_xml(fields: AuthorFields, question_title: str, penalty: Optional[str] = NEW_QUESTION_PENALTY) -> str:
     """
     Build a complete, minimal STACK question XML document from `fields` —
@@ -276,7 +298,7 @@ def assemble_xml(fields: AuthorFields, question_title: str, penalty: Optional[st
     parts.append("</question>")
     parts.append("</quiz>")
 
-    return apply_settings(ensure_cdata_wrapped("\n".join(parts)), fields.settings)
+    return apply_settings(_said_once(ensure_cdata_wrapped("\n".join(parts)), fields.settings, fields.prt_spec), fields.settings)
 
 
 def check_well_formed(xml: str) -> Optional[str]:

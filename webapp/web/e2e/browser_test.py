@@ -1774,6 +1774,24 @@ def main() -> int:
                 expect(page.locator(".chat-dock .msg--you").last).to_contain_text(re.compile(r"Write this question now.*Expand a square, small numbers"), timeout=15_000)
             run.check("New question: Lightning sends the description to the Guide, to be written at once", lightning_road)
 
+            def a_set_in_one_draft():
+                """2026-12-28: questions written together are one draft: gone through, one left out, printed and added together."""
+                page.locator(".chat-dock textarea").fill("set: Circle radius, Circle centre, Circle area")
+                page.keyboard.press("Enter")
+                expect(page).to_have_url(re.compile(r"/questions/algebra/circle_.*v=draft"), timeout=60_000)
+                expect(page.locator(".chat-dock")).to_contain_text("(3 of 3)", timeout=60_000)
+                row = page.get_by_role("navigation", name="Written together")
+                expect(row.get_by_role("link")).to_have_count(2, timeout=30_000)
+                expect(page.get_by_role("button", name="Add all 3 to bank")).to_be_visible()
+                expect(row.get_by_role("button", name="Print")).to_be_visible()
+                run.shot("written-together")
+                row.get_by_role("link").first.click()
+                page.get_by_role("button", name="Discard…").click()
+                page.get_by_role("alertdialog").get_by_role("button", name="Leave it out").click()
+                expect(page.get_by_role("button", name="Add all 2 to bank")).to_be_visible(timeout=60_000)
+                expect(row.get_by_role("link")).to_have_count(1)
+            run.check("a set written together: one draft, gone through, one question left out", a_set_in_one_draft)
+
             # --- Materials: add (private, then shared with the bank as a commit), read the text,
             # search, make a question from one, remove (agents/materials.py). ---
             def materials_road():
@@ -2434,7 +2452,8 @@ def main() -> int:
                 # batch, with the Coordinator beside it to agree the list; no question is made yet.
                 page.goto(base + "/banks/Stand-in%20bank/new")
                 page.get_by_role("radio", name=re.compile("^Several together")).click()
-                go = page.get_by_role("button", name="Agree the list")
+                go = page.get_by_role("button", name="Agree the list first")
+                expect(page.get_by_role("button", name=re.compile("^Lightning"))).to_be_disabled()
                 expect(go).to_be_disabled()
                 page.get_by_label("Which questions do you want?").fill("Two questions on circles: the radius, and the centre.")
                 run.shot("new-several")

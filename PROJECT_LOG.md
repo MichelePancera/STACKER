@@ -22,6 +22,27 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-28 — Four questions in two minutes
+
+**Why.** Batches stayed the weakest place all day: every blind tester who asked for four questions left before one was ready. "Four questions on derivatives, getting harder" became an issue, a list to agree, and for each question a plan, a build, students and a review. That is right for a set worth planning, and far too much for four exercises for tomorrow.
+
+**What changed.**
+- *The Guide writes up to 8 new questions at once* (`write_several`, `agents/several_now.py`): Lightning for each, four at a time. In the live try on Haiku the first opened after 35 seconds, all four were ready after 119, and the practice students were done with them after 154. No issue is made, and no plan is asked for.
+- *They are one draft.* The question's page names them in a row, with **Next**; **Add all 4 to bank**, **Download for Moodle** and **Print** take them all; **Discard…** leaves out only the one on the screen. The other option was a draft each: four merges of half a minute, and four rows on In progress for one request.
+- *On New question, Several together, Lightning is the filled button* and "Agree the list first" is beside it. For one question it is still the other way round: there the long road is worth its minutes more often, and nobody left in the middle of it.
+- *Each author writes alone*, told what the others ask, and in a session of its own: four assistants thinking at once in one chat can't be read. A line says when each is ready.
+- *A sheet prints drafts too*, several together. A tester had three translations in three drafts, and the only way to one sheet was to put them all in the bank.
+
+**From trying Lightning on six kinds of question.**
+- *"Tick all" questions always failed.* The author gave a plain list as the options and was told only "prt_ans1 did not run". The check now says how the options are written, and the author's instructions do too. Tried again: they come out.
+- *An interval was marked as text*, with a bracket too many in the right answer, so every right answer scored 0. Only the practice students saw it. An interval taken as text no longer passes; the author is told to use STACK's own intervals, which compare by value.
+- *"Correct answer, well done." and "Correct." one under the other*, seen by four testers. The code now drops the second (`_said_once`, `agents/question_assembler.py`), unless the question chose its own words. Telling the author was the other option; it had been told.
+- *"The top of the bank" became a folder called Top.*
+- *In progress said "Nothing in progress" over a batch being made.*
+- *The welcome window opened over the questions being written.*
+
+**Known.** The questions of a set are listed by name, not in the order they were asked for. The author's instructions may now be 14,850 characters long, 400 more, for the two kinds of question above.
+
 ## 2026-12-28 — One box to ask in, a file from Moodle, and maths you can read
 
 **Why.** Four blind testers on Haiku, after the Guide learned to write by itself. One finished. One gave up after 35 seconds, with the question about to appear and a line saying "Author is writing the draft (build round 1 of 3)". One had a Moodle file from an AI chat, and the app had no way to take it. One wanted two questions for Moodle and got two files. Three of the four met a window over the first screen and closed it, or were confused by it.

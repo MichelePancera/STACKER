@@ -95,3 +95,23 @@ def test_the_guide_puts_a_print_button_in_the_chat(bank):
     row = [r for r in current_session().events.records_from() if r["event"] == "sheet_ready"][-1]
     assert row["paths"] == [LIMIT]
     assert execute("print_sheet", {"bank_name": name, "relative_paths": ["nope"]}).startswith("Error: not in the bank")
+
+
+def test_new_questions_print_together_each_from_its_own_draft(sheet, bank, standin_github, monkeypatch):
+    """Blind test, 2026-12-28: three translations, three drafts, and no sheet in common unless they went into the bank."""
+    from agents.human_edit import SaveTarget, open_session_for_save
+    from agents.question_bank import commit_progress
+    drafts = {}
+    for path, xml in (("algebra/one.xml", BILINGUAL_XML), ("algebra/two.xml", PLOT_XML)):
+        session = open_session_for_save(SaveTarget(branch_name=None, current_xml=""), path, bank_root=bank, layout="native")
+        commit_progress(session, path, xml, "a draft")
+        drafts[path] = [session.branch_name]
+    assert len({b for branches in drafts.values() for b in branches}) == 2
+    monkeypatch.setattr(FakeBrowser, "open_session_branches", lambda self, bank_name: drafts)
+    page = sheet({"q": [*drafts, LIMIT]}).text
+    assert page.count('<b class="number">3.</b>') == 2 and "isn't written yet" not in page
+
+    name = _configure_native_bank(bank)
+    execute, _ = build_tool_executor()
+    said = execute("print_sheet", {"bank_name": name, "relative_paths": list(drafts)})
+    assert "Print button" in said, said

@@ -22,7 +22,7 @@ flowchart LR
 
 | Assistant | What it does |
 |---|---|
-| **Guide** | Does what you ask in the chat: finds, checks and shows questions, writes or changes one [at once](#ask-the-guide), files [issues](../glossary.md#issues). It hands a question to plan to the Planner, and several to the Coordinator. |
+| **Guide** | Does what you ask in the chat: finds, checks and shows questions, writes or changes one [at once](#ask-the-guide), or up to 8 new ones together, files [issues](../glossary.md#issues). It hands a question to plan to the Planner, and a set to plan to the Coordinator. |
 | **Coordinator** | Runs an issue with several questions as a [batch](../glossary.md#batch): one Planner for each. |
 | **Planner** | Plans a question with you, has it built, and reviews every draft with you. |
 | **Reference picker** | Chooses the [reference sheets](../glossary.md#reference-sheet) of STACK documentation the AI author reads. |
@@ -45,7 +45,7 @@ The shortest way to a question is to ask for it in the chat, in your own words a
 - **"Bigger text", "dark"** change how the app looks for you.
 - **"Put it back"** undoes its last change, or goes back to an earlier version.
 - **"Give me algebra for Moodle"** puts a **Download for Moodle** button in the chat, for a question, several, a draft, a category or the whole bank, always in one file.
-- **"I need these on paper"** puts a **Print** button in the chat: a sheet to print or save as a PDF, with the answers on a page of their own if you want them.
+- **"I need these on paper"** puts a **Print** button in the chat: a sheet to print or save as a PDF, with the answers on a page of their own if you want them. Questions still in draft can be on it too.
 - **"Is the bank any good? I need a report"** gives you one, with a **Copy** button that keeps its tables for an email or a document.
 - **"Add it"** puts the draft in your bank, after the same check as **Add to bank**.
 - **It can go online**: read a page you name, or search the web. It asks you the first time ([Settings › Internet](../pages/settings.md#internet)); so do the Planner and the Coordinator.

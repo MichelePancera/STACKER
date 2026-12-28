@@ -262,6 +262,34 @@ def test_an_outcome_with_no_prt_at_all_is_not_full_marks():
     assert "The engine reported: This question generated the following errors at runtime." in observation.problems[0]
 
 
+def test_a_choice_input_whose_tree_never_ran_is_told_how_its_options_are_written():
+    """Live try, 2026-12-28: a "tick all" question with a plain list as TANS was never told what was wrong with it."""
+    asked = XML.replace("<type>algebraic</type>", "<type>checkbox</type>", 1)
+    assert asked != XML
+    problem = observe_qtests(asked, _SilentEngine()).problems[0]
+    assert "ans1 is a checkbox input: its TANS is a list with one [value, true or false]" in problem
+    assert "checkbox input" not in observe_qtests(XML, _SilentEngine()).problems[0]
+
+
+class _TextEngine(_Engine):
+    def test(self, xml):
+        reply, error = super().test(xml)
+        for seed in reply["results"].values():
+            for case in seed["outcomes"].values():
+                case["inputs"]["ans1"]["inputentered"] = self.typed
+        return reply, error
+
+
+def test_an_interval_taken_as_text_is_refused_and_plain_words_are_not():
+    """Live try, 2026-12-28: "(-inf, 6])" as text matched itself, and every right answer scored 0."""
+    asked, engine = XML.replace("<type>algebraic</type>", "<type>string</type>", 1), _TextEngine()
+    engine.typed = "(-inf, 6])"
+    assert any("ans1 takes an interval as text" in p for p in observe_qtests(asked, engine).problems)
+    assert not any("as text" in p for p in observe_qtests(XML, engine).problems), "an algebraic input reads it itself"
+    engine.typed = "pseudorandom, uniform"
+    assert not any("as text" in p for p in observe_qtests(asked, engine).problems)
+
+
 class _OneSeedBroken(_Engine):
     """The variables divide by zero on one deployed seed only (a community bank's life table, 2026-11-27)."""
 

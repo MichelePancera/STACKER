@@ -47,6 +47,7 @@ _TOOL_DOINGS = {
     "show_page": "opening a page for you",
     "change_display": "changing how the app looks",
     "write_now": "writing the question",
+    "write_several": "writing the questions",
     "put_back": "putting the question back as it was",
     "discard_draft": "throwing the draft away",
     "check_question": "checking the question with STACK",

@@ -189,6 +189,18 @@ def _model_recipe(item) -> str:
 _TYPED_BLANK = 'if is(({tans}) = "") then EMPTYANSWER else {tans}'
 _BLANK_HINT = (' A box the model answer leaves blank reaches the PRT as EMPTYANSWER, never as "": write that '
                "model answer as EMPTYANSWER, compare the box with EMPTYANSWER, and give the input allowempty.")
+# A "tick all" question (live try, 2026-12-28) had a plain list of functions as its TANS: STACK knew no right option,
+# and the Author, told only "prt_ans1 did not run", swapped two wrong lists back and forth until its rounds ended.
+_CHOICE_HINT = (" {name} is a {type} input: its TANS is a list with one [value, true or false] for each option, "
+                "[[x^2,true],[x^3,false]], and not a list of values. mcq_correct(...) of that list gives the right values; "
+                "a checkbox answer reaches the PRT as a list of the ticked values, a radio or dropdown answer as one value.")
+CHOICE_TYPES = {"checkbox", "radio", "dropdown"}
+# An interval typed as text, "(-inf, 6])" (live try, 2026-12-28): the model answer had one bracket too many, matched
+# itself, and every right answer scored 0. As a real interval STACK reads it, refuses a malformed one and marks its value.
+_INTERVAL_AS_TEXT = re.compile(r'^"?\s*[\[(][^,]+,[^,]+[\])]+\s*"?$')
+_INTERVAL_HINT = ("{name} takes an interval as text, {value}: a space or a bracket more marks a right answer wrong. Make it an "
+                  "algebraic input whose model answer is a real interval, oo(a,b), oc(a,b), co(a,b) or cc(a,b) (o open, c "
+                  "closed, inf and -inf), compared with AlgEquiv, and tell the student to type it so.")
 
 
 # A model answer written as a calculation (`int(p,v)+c`), not a variable, typed simplified when the question
@@ -750,6 +762,10 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
         outcomes = [prts for _, prts in per_seed]
         stable = all(o == outcomes[0] for o in outcomes)
         if attempt.kind == "model":
+            text_inputs = {item.name for item in model.inputs if item.type.strip().lower() == "string"}
+            as_text = {name: value for name, value, _, _ in per_seed[0][0]
+                       if name in text_inputs and _INTERVAL_AS_TEXT.match(value)}
+            problems += [_INTERVAL_HINT.format(name=name, value=value) for name, value in as_text.items()]
             # Full marks on every variant from each PRT whose inputs all have a
             # model answer (not one reading a notes box), or the round fails, as
             # it always has. A PRT missing from the outcome did not run: that
@@ -787,6 +803,11 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
                 if any(name in typed_blank and value in ("", "EMPTYANSWER")
                        for seed_entered in entered for name, value, _, _ in seed_entered):
                     problem += _BLANK_HINT
+                silent = set().union(*(prt_inputs.get(prt, set()) for _, prts in per_seed for prt in must_score
+                                       if prts.get(prt) is None))
+                problem += "".join(_CHOICE_HINT.format(name=item.name, type=item.type.strip().lower())
+                                   for item in model.inputs
+                                   if item.name in silent and item.type.strip().lower() in CHOICE_TYPES)
                 if any(code in "".join(raw) for code in ("ATNumSigFigs_WrongDigits", "ATNumDecPlaces_Wrong_DPs")):
                     # 2026-10-22 bench: significantfigures(x,3) is 2.1 for 2.10, which has 2 figures.
                     problem += (" A model answer that must keep its trailing zeros: give the input a variable "

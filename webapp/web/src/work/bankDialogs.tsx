@@ -223,21 +223,23 @@ export function DeleteDialog({ bank, paths, titles, onClose, onStarted }:
  * the dialog closed at once and the row greyed with "Discarding…". The server refuses while an
  * assistant works on it; the row's note says so.
  */
-export function DiscardDraftDialog({ bank, branch, name, others = [], onClose, onStarted }: {
-  bank: string; branch: string; name: string; others?: string[]; onClose: () => void; onStarted?: () => void;
+/* `onlyPath`: this question alone leaves a draft that holds several. */
+export function DiscardDraftDialog({ bank, branch, name, others = [], onlyPath = "", onClose, onStarted }: {
+  bank: string; branch: string; name: string; others?: string[]; onlyPath?: string; onClose: () => void; onStarted?: () => void;
 }) {
   const toast = useToast();
-  const go = () => { startDiscardDraft(bank, branch, name, toast); onClose(); onStarted?.(); };
+  const go = () => { startDiscardDraft(bank, branch, name, toast, onlyPath); onClose(); onStarted?.(); };
   return (
-    <Dialog alert title="Discard the draft?" onClose={onClose} foot={
+    <Dialog alert title={onlyPath ? "Leave this question out?" : "Discard the draft?"} onClose={onClose} foot={
       <>
         <Button kind="quiet" onClick={onClose}>Cancel</Button>
-        <Button kind="danger" icon="trash" onClick={go}>Discard it</Button>
+        <Button kind="danger" icon="trash" onClick={go}>{onlyPath ? "Leave it out" : "Discard it"}</Button>
       </>
     }>
       <div className="stack">
         <p><b>{name}</b></p>
-        <p>What was changed in this draft is thrown away. Your bank isn't touched: a question already in it stays as it is there.</p>
+        <p>{onlyPath ? "This question is thrown away. The others stay in the draft."
+          : "What was changed in this draft is thrown away. Your bank isn't touched: a question already in it stays as it is there."}</p>
         {others.length ? <p className="muted small">{others.join(", ")} {others.length === 1 ? "is" : "are"} working on it too.</p> : null}
       </div>
     </Dialog>

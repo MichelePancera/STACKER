@@ -78,6 +78,14 @@ def test_a_new_question_gets_its_name_and_a_free_path(world):
     assert list_question_files(world.bank.path) == [RELATIVE_PATH], "the bank is as it was"
 
 
+def test_the_top_of_the_bank_is_no_category_and_not_a_folder(world):
+    """Live try, 2026-12-28: "Top", the pages' own words for no category, became a folder."""
+    _in_the_bank(world)
+    for number, words in enumerate(("Top", "The top of the bank (no category)")):
+        reply = guide_work.execute("write_now", {"category": words, "name": f"Add {number}", "request": "add"}, world.bank)
+        assert f"'add_{number}.xml' is a draft" in reply
+
+
 def test_what_doesnt_pass_is_not_saved_and_the_guide_hears_why(world):
     _in_the_bank(world)
     world.passes = False

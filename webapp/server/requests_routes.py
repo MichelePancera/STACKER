@@ -19,7 +19,7 @@ from typing import Callable, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from agents import bank_requests, new_question, own_tests, question_bank, work
+from agents import bank_requests, new_question, own_tests, question_bank, several_now, work
 from agents import batch as batches
 from agents.question_banks import resolve_bank
 from webapp.server.conversations import check_room_for_new_sitting, joined_by, joining_conversation
@@ -100,6 +100,7 @@ class DraftAssignBody(BaseModel):
 
 class DraftDiscardBody(BaseModel):
     branch: str
+    path: str = ""  # one new question of a draft that holds several: only that one is left out (agents/several_now.py)
 
 
 class DraftMergeBody(BaseModel):
@@ -531,6 +532,13 @@ def requests_routes(guard: Callable, browser_for: Callable, new_question_path: C
                 batches.abandon(held[0].id, delete_drafts=False, close_issues=False, host=request.app.state.planners)
             except ValueError:
                 pass  # already over there: nothing to mark
+        if body.path:
+            try:
+                several_now.take_out(body.branch, body.path, bank)
+            except ValueError as exc:
+                raise HTTPException(422, f"Nothing was discarded: {exc}") from exc
+            browser_for(request, allowed.workspace).forget()
+            return {"discarded": True, "left": []}
         left = read(lambda: bank_requests.discard_draft(bank, body.branch))
         browser_for(request, allowed.workspace).forget()
         return {"discarded": True, "left": left}

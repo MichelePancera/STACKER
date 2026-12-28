@@ -10,6 +10,7 @@ one word of it.
   students once it is on the screen, in the background (try_afterwards; Michele, 2026-12-28: "answer in seconds, then
   checks"): nobody waits for them, and nobody is told anything but what they found. What passes is saved
   as a draft and shown; it reaches the bank only when the person says so.
+- write_several (agents/several_now.py): write_now for up to eight new questions at once, in one draft.
 - put_back: a question as it was before the last change, or as an earlier version of the bank. No AI call.
 - check_question, try_answer, show_question: STACK's word on a question, instead of a guess. No AI call.
 - check_questions: the same for a category or the whole bank ("which of my questions have problems?"). No AI call.
@@ -30,6 +31,7 @@ import threading
 from types import SimpleNamespace
 from typing import Callable, Optional
 
+from agents import several_now
 from agents.progress_log import emit
 from agents.qtest_observation import UNREDUCED
 
@@ -37,7 +39,8 @@ WRITE_NOW, CHECK_QUESTION = "write_now", "check_question"
 PUT_BACK = "put_back"
 DISCARD_DRAFT = "discard_draft"
 CHECK_QUESTIONS, CHANGE_BANK, BRING_IN = "check_questions", "change_bank", "bring_in"
-TOOL_NAMES = frozenset({WRITE_NOW, CHECK_QUESTION, PUT_BACK, DISCARD_DRAFT, CHECK_QUESTIONS, CHANGE_BANK, BRING_IN, "try_answer", "show_question"})
+TOOL_NAMES = frozenset({WRITE_NOW, CHECK_QUESTION, PUT_BACK, DISCARD_DRAFT, CHECK_QUESTIONS, CHANGE_BANK, BRING_IN, several_now.WRITE_SEVERAL,
+                        "try_answer", "show_question"})
 CHECKS_AT_ONCE = 3       # STACK runs on the person's own computer, which they are using
 CHECKS_PER_CALL = 60     # about a minute; the rest is said, and checked by calling again
 MAX_CALLS = 3  # the Author's rounds: the first, then two on what the checks found
@@ -79,6 +82,7 @@ def tools(bank: dict, question_path: dict, user_language: dict) -> list:
              "from_file": {**from_file, "description": from_file["description"] + " The question starts from that one and is put right as asked."},
              "number": number,
              "user_language": user_language}}},
+        several_now.tool(bank, user_language),
         {"name": PUT_BACK,
          "description": "Undo: put a question back as it was before the last change to it, or as one of the bank's "
                         "earlier versions. Saved as a draft and shown; nothing goes into the bank. Free.",
@@ -87,7 +91,8 @@ def tools(bank: dict, question_path: dict, user_language: dict) -> list:
              "version": {"type": "integer", "description": "The bank's version to go back to, as the question's page "
                          "numbers them (1 is the first). Leave out for the one before the last change."}}}},
         {"name": DISCARD_DRAFT,
-         "description": "Throw a question's draft away for good: the bank keeps its own version. Only when the user asks for that.",
+         "description": "Throw a question's draft away for good: the bank keeps its own version. Only when the user asks for that. "
+                        "On a draft that holds several new questions, only this one is left out.",
          "input_schema": {"type": "object", "properties": on, "required": ["bank_name", "relative_path"]}},
         {"name": CHECK_QUESTION,
          "description": "Whether a question works: STACK builds it and runs its question tests on several variants. "
@@ -150,6 +155,12 @@ def _places(relative_path: str, branch_name: str, bank) -> list:
     return places
 
 
+def has_a_draft(relative_path: str, bank) -> bool:
+    with contextlib.suppress(ValueError, RuntimeError):
+        return any(place.branch_name and place.current_xml.strip() for place in _places(relative_path, "", bank))
+    return False
+
+
 def _question(tool_input: dict, bank) -> tuple:
     """(the question's XML, where it is in words). ValueError, for the Guide to read, when there is none."""
     path = str(tool_input.get("relative_path") or "").strip()
@@ -187,6 +198,8 @@ def execute(tool_name: str, tool_input: dict, bank) -> str:
     try:
         if tool_name == WRITE_NOW:
             return write_now(tool_input, bank)
+        if tool_name == several_now.WRITE_SEVERAL:
+            return several_now.write_several(tool_input, bank)
         if tool_name == PUT_BACK:
             return put_back(tool_input, bank)
         if tool_name == DISCARD_DRAFT:
@@ -372,7 +385,7 @@ def _bank_holds(path: str, xml: str, bank) -> bool:
 def discard_draft(tool_input: dict, bank) -> str:
     """The draft thrown away, as Discard on In progress does it (agents/bank_requests.py)."""
     from agents.bank_requests import discard_draft as throw_away
-    from agents.question_bank import derive_question_title, list_question_files
+    from agents.question_bank import derive_question_title, list_question_files, questions_changed_on_branch
     from agents.show_page_tool import execute_show_page
     path = str(tool_input.get("relative_path") or "").strip()
     if not path:
@@ -380,6 +393,12 @@ def discard_draft(tool_input: dict, bank) -> str:
     place = _place_to_change(path, tool_input, bank)
     if not place.branch_name:
         raise ValueError(f"'{path}' has no draft: what the user sees is the bank's version.")
+    others = [one for one in questions_changed_on_branch(place.branch_name, bank_root=bank.path, layout=bank.layout) if one != path]
+    if others:
+        several_now.take_out(place.branch_name, path, bank)
+        emit("concierge", "bank_changed", f"“{derive_question_title(path)}” was left out of the draft.", bank_name=bank.name)
+        execute_show_page({"page": "question", "bank_name": bank.name, "relative_path": others[0], "draft": True}, "concierge")
+        return f"Done: it is left out. Still on the draft, none in the bank: {', '.join(others)}."
     left = throw_away(bank, place.branch_name)
     in_bank = path in list_question_files(bank_root=bank.path, layout=bank.layout)
     emit("concierge", "bank_changed", f"The draft of “{derive_question_title(path)}” was discarded. Your bank wasn't changed.",
@@ -427,6 +446,23 @@ def _back_to(path: str, place, wanted: int, bank) -> tuple:
     return session.branch_name, which, changed, xml
 
 
+_NO_CATEGORY = {"top", "the top", "top of the bank", "the top of the bank", "none", "no category", "uncategorised", "uncategorized"}
+
+
+def _category(asked, bank) -> str:
+    """
+    The category as asked; "" for the pages' own words for no category, "The top of the bank (no category)", unless
+    the bank has one so named: a question went into a new folder, Top/ (live try, 2026-12-28).
+    """
+    from agents.question_bank import list_question_files
+    category = str(asked or "").strip()
+    plain = re.sub(r"\s*\(no category\)$", "", category, flags=re.IGNORECASE).strip().lower()
+    if plain in _NO_CATEGORY and not any(path.lower().startswith(f"{plain}/") for path in
+                                         list_question_files(bank_root=bank.path, layout=bank.layout)):
+        return ""
+    return category
+
+
 def write_now(tool_input: dict, bank) -> str:
     request = str(tool_input.get("request") or "").strip()
     if not request:
@@ -445,7 +481,7 @@ def write_now(tool_input: dict, bank) -> str:
     if "_" in name and " " not in name:
         name = name.replace("_", " ")  # a file's name given for a title
     name = name[0].upper() + name[1:]
-    return _new(request, name, str(tool_input.get("category") or "").strip(), language, bank, theirs)
+    return _new(request, name, _category(tool_input.get("category"), bank), language, bank, theirs)
 
 
 def _failing_tests(result) -> list:
@@ -539,10 +575,10 @@ ONLY_THAT = ("Change the question as asked, and nothing else. Every part the req
 MEND = "Put the question right: whatever stops it from working or from marking fairly. Keep the rest as its author wrote it."
 
 
-def try_afterwards(path: str, branch: str, xml: str, bank) -> bool:
+def try_afterwards(written: list, branch: str, bank) -> bool:
     """
-    The practice students on a question already on the person's screen; whether they were started (Settings can
-    switch them off). They work in a session of their own, so the chat's status line, thinking and Stop stay the
+    The practice students on questions already on the person's screen, [(path, XML, its name, "" when it is the only
+    one)], one after the other; whether they were started (Settings can switch them off). They work in a session of their own, so the chat's status line, thinking and Stop stay the
     Guide's; the chat gets one line when they start and one when they are done, and what they cost.
     """
     from agents import students
@@ -552,10 +588,10 @@ def try_afterwards(path: str, branch: str, xml: str, bank) -> bool:
     if not students.students_on():
         return False
     here = current_session()
-    aside = dataclasses.replace(here, events=EventStream(), log_path=None)
-    where = {"bank_name": bank.name, "relative_path": path, "branch_name": branch}
 
-    def work():
+
+    def try_one(path: str, xml: str, name: str):
+        aside = dataclasses.replace(here, events=EventStream(), log_path=None)
         findings, silent = [], ["they could not be started"]
         with use_session(aside), use_run(path), contextlib.suppress(Exception):  # advice: the question is there without it
             findings, _, silent = students.run_students(xml, _client(), students.build_backends())
@@ -564,9 +600,11 @@ def try_afterwards(path: str, branch: str, xml: str, bank) -> bool:
             if event.kind == COST:
                 here.events.add(COST, **event.data)
         with use_session(here):
-            emit("concierge", "students_tried", _what_they_found(findings, silent), findings=students.as_records(findings), **where)
-    emit("concierge", "students_trying", "Practice students are trying it now. What they find shows here; you don't have to wait.", **where)
-    _aside(work)
+            emit("concierge", "students_tried", (f"“{name}”: " if name else "") + _what_they_found(findings, silent),
+                 findings=students.as_records(findings), bank_name=bank.name, relative_path=path, branch_name=branch)
+    emit("concierge", "students_trying", f"Practice students are trying {'them' if len(written) > 1 else 'it'} now. What they find shows "
+         "here; you don't have to wait.", bank_name=bank.name, relative_path=written[0][0], branch_name=branch)
+    _aside(lambda: [try_one(*one) for one in written])
     return True
 
 
@@ -638,7 +676,7 @@ def _show(path: str, branch: str, xml: str, bank) -> None:
 def _saved(path: str, branch: str, xml: str, result, bank, changed: str = "", new: bool = False) -> str:
     from agents.review_checks import show_question
     _show(path, branch, xml, bank)
-    tried = new and try_afterwards(path, branch, xml, bank)
+    tried = new and try_afterwards([(path, xml, "")], branch, bank)
     failing = _failing_tests(result)
     parts = [f"Done: '{path}' is a draft (branch_name '{branch}', for your tools, never for the user), NOT in the bank. Checked: STACK builds it"
              + (". " if failing else ", and its own question tests (the right answer, other ways to write it, usual mistakes) end where they say. ")

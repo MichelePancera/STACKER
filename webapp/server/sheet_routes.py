@@ -45,7 +45,7 @@ _PAGE = """<!doctype html>
 <body{shows_answers}>
 <header><h1 contenteditable="plaintext-only" spellcheck="false" title="Click to change the title">{title}</h1><p class="who">Name <span></span> Date <span></span></p></header>
 <main>{questions}</main>
-<section class="answers"><h2>Answers</h2>{answers}</section>
+<section class="answers"><p class="new-page">On a new page when printed</p><h2>Answers</h2>{answers}</section>
 <script src="/preview/sheet.js"></script>
 </body>
 </html>
@@ -122,6 +122,13 @@ def sheet_routes(guard: Callable, browser_for: Callable) -> APIRouter:
             if len(paths) > MOST_QUESTIONS:
                 raise HTTPException(422, f"A sheet holds up to {MOST_QUESTIONS} questions: {len(paths)} were asked for.")
             questions = _read_questions(root, layout, ref, paths)
+            if ref == "origin/main" and not asked.get("quiz"):
+                # A question not in the bank yet is printed from its draft: three new ones are three drafts, and
+                # had no sheet in common (blind test, 2026-12-28).
+                drafts = browser.open_session_branches(bank_name)
+                for path in paths:
+                    if not questions[path].strip() and drafts.get(path):
+                        questions[path] = _read_questions(root, layout, f"origin/{drafts[path][0]}", [path])[path]
         except _NotADraft as exc:
             raise HTTPException(422, f"{exc}.") from exc
         except ValueError as exc:

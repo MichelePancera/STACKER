@@ -32,13 +32,14 @@
 import { forgetBankWork } from "../work/workData";
 import { ReviewBadge } from "../components/ReviewBadge";
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, ApiError, type DescriptionCheckAsk, type Prepared, type Version } from "../api";
 import { categoryOf, draftHref, editHref, fallbackTitle, planHref, versionWords, questionHref, recallVersions, rememberVersions,
   shortDate, useBankQuestions, useBanks } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
 import { BackLink, Badge, Button, ErrorCard, Icon, MenuButton, Road, Tags, type RoadEnd, useToast } from "../components/ui";
 import { MoodleDownload } from "../moodle/MoodleDownload";
+import { PrintSheet } from "../moodle/PrintSheet";
 import { useSitting } from "../sitting";
 import { handOverPreview, keepFirstRender, openedBefore, preferredPreviewLanguage, previewKey,
   questionPreviewKey, rememberOpened, versionIdOf } from "../preview/previewMemory";
@@ -132,6 +133,11 @@ export function QuestionPage() {
   else if (draftItem && !written) view = holds.includes("plan") ? "plan_only" : "nothing_yet";
   else view = shown?.draft ? "draft" : "bank";   // the draft is gone (added meanwhile): the bank's version
   const draftBranch = draftItem?.branch ?? (shown?.draft ? shown.ref_label : null);
+  // Questions written together (agents/several_now.py): one draft holds them, read one after the other and added at once.
+  const set = onDraft && draftItem && draftItem.questions.length > 1 && !holds.includes("quiz") ? draftItem.questions : [];
+  const nameInSet = (p: string) => draftItem?.titles[p] || fallbackTitle(p);
+  const nextInSet = set[set.indexOf(path) + 1] ?? set[0] ?? "";  // round and round: the first one ready opens, wherever it stands
+  const newInSet = set.length > 1 && !listing?.questions.some((q) => q.path === path);
   const me = drafts.data?.me ?? "";
 
   // Only a version with a question in it is previewed (never a draft's empty stub).
@@ -225,8 +231,9 @@ export function QuestionPage() {
   ) : view === "draft" && draftBranch ? (
     <NextSteps page="question" state="draft" params={{ bank, path }}
       on={{
-        add_to_bank: <AddToBank target={{ kind: "draft", bank, branch: draftBranch }} titles={[title]} announce={false}
-          share={{ bank, paths: [path] }}
+        add_to_bank: <AddToBank target={{ kind: "draft", bank, branch: draftBranch }} titles={set.length ? set.map(nameInSet) : [title]} announce={set.length > 1}
+          label={set.length ? `Add all ${set.length} to bank` : undefined}
+          share={{ bank, paths: set.length ? set : [path] }}
           closes={draftItem?.requests.filter((r) => r.closes).map((r) => r.number) ?? []}
           others={draftItem ? draftItem.working.filter((login) => login !== me).map((login) => personName(login, me)) : []}
           onDone={(result) => {
@@ -238,7 +245,7 @@ export function QuestionPage() {
         carry_on_with_ai: <CarryOnButton bank={bank} branch={draftBranch} path={path} />,
         edit,
         // The draft's own file, before it is in the bank: a teacher in a hurry wants it in Moodle now (blind test, 2026-12-28).
-        download_for_moodle: <MoodleDownload target={{ kind: "questions", bank, paths: [path], branch: draftBranch }} />,
+        download_for_moodle: <MoodleDownload target={{ kind: "questions", bank, paths: set.length ? set : [path], branch: draftBranch }} />,
         discard_draft: () => setDiscarding(true),
       }} />
   ) : view === "plan_only" && draftBranch ? (
@@ -289,11 +296,20 @@ export function QuestionPage() {
                 <QuestionMenu bank={bank} path={path} planTo={planHref(bank, path, onDraft ? draftBranch : null)}
                   shown={shown ? { words: shown.draft ? "The draft, not in your bank yet" : `Version ${shown.number}${isLatest ? ", the current one" : ""}`, commit: shown.commit } : null}
                   draftUrl={onDraft ? draftItem?.url : undefined} draftBranch={view === "draft" ? null : draftItem?.branch} />
-                {discarding && draftBranch ? <DiscardDraftDialog bank={bank} branch={draftBranch} name={title} onClose={() => setDiscarding(false)}
-                  onStarted={() => navigate(item ? questionHref(bank, path) : hrefFor("questions", { bank }))} /> : null}
+                {discarding && draftBranch ? <DiscardDraftDialog bank={bank} branch={draftBranch} name={title} onlyPath={newInSet ? path : ""} onClose={() => setDiscarding(false)}
+                  onStarted={() => navigate(newInSet ? draftHref(bank, nextInSet) : item ? questionHref(bank, path) : hrefFor("questions", { bank }))} /> : null}
               </div>
             </div>
             {steps}
+            {set.length && draftBranch ? (
+              <nav className="row-s" aria-label="Written together">
+                <span className="small muted">{set.length} written together:</span>
+                {set.map((p) => p === path ? <b key={p} className="small" aria-current="page">{nameInSet(p)}</b>
+                  : <Link key={p} className="small" to={draftHref(bank, p)}>{nameInSet(p)}</Link>)}
+                <Button size="sm" onClick={() => navigate(draftHref(bank, nextInSet))}>Next</Button>
+                <PrintSheet target={{ bank, paths: set, branch: draftBranch }} kind="quiet" size="sm" />
+              </nav>
+            ) : null}
             {added ? <DescriptionCheck bank={bank} checks={descriptionChecks} onApplied={() => setDescriptionRound((r) => r + 1)} /> : null}
             {draftRoad ? (
               <div className="road-row"><Road current={draftRoad.current} made={draftRoad.made} end={end} /></div>

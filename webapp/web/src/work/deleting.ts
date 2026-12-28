@@ -118,12 +118,13 @@ export function startDelete(bank: string, paths: string[], titles: string[], say
 }
 
 /* Discard a draft: its pull request closed unmerged, its branch deleted; the bank isn't touched. */
-export function startDiscardDraft(bank: string, branch: string, title: string, say: Say): void {
+/* `path`: only this question of a draft that holds several; the draft stays, with the others. */
+export function startDiscardDraft(bank: string, branch: string, title: string, say: Say, path = ""): void {
   runInBackground({
-    bank, what: "draft", ids: [branch], word: "Discarding…", say,
+    bank, what: "draft", ids: path ? [] : [branch], word: "Discarding…", say,
     failed: `Nothing was discarded: ${named([title], "draft")}.`,
-    work: () => workApi.discardDraft(bank, branch).then((r): Result => ({
-      said: r.left.length ? `The draft was discarded, but GitHub kept: ${r.left.join("; ")}.` : "The draft was discarded. Your bank wasn't changed.",
+    work: () => workApi.discardDraft(bank, branch, path).then((r): Result => ({
+      said: path ? `“${title}” was left out. The others are still in the draft.` : r.left.length ? `The draft was discarded, but GitHub kept: ${r.left.join("; ")}.` : "The draft was discarded. Your bank wasn't changed.",
     })),
     // Its "Draft open" mark on the bank's list goes too.
     after: () => { forgetBankWork(bank); forgetBankListing(bank); },

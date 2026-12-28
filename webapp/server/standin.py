@@ -612,6 +612,19 @@ def standin_conversation():
             emit("concierge", "students_tried", "The practice students tried it and doubt some of the marking.", console=False, findings=found, **where)
             emit("concierge", "message", "Have a look.", console=False)
             continue
+        if text.strip().lower().startswith("set:"):
+            # Questions written together (agents/several_now.py), "set: name, name": the author's answer is a question of the bank.
+            from types import SimpleNamespace
+            from agents import guide_work
+            from agents.question_bank import read_question_file
+            from agents.question_banks import resolve_bank
+            bank = resolve_bank("Stand-in bank")
+            ready = read_question_file("algebra/expand_a_square/expand_a_square.xml", bank_root=bank.path)
+            guide_work._by_the_author = lambda *_, **__: SimpleNamespace(succeeded=True, final_xml=ready, warnings=[], observations=[], as_shown=[])
+            names = [name.strip() for name in text.strip()[len("set:"):].split(",")]
+            answer = guide_work.execute("write_several", {"category": "algebra", "questions": [{"name": n, "request": n} for n in names]}, bank)
+            emit("concierge", "message", answer.split(":")[0] + ".", console=False)
+            continue
         if text.strip().lower().startswith("instructions:"):
             # As a model would call edit_instructions (agents/instructions_tool.py):
             # "instructions: <part path> | <text now there> | <new text>", on the person's own copy.

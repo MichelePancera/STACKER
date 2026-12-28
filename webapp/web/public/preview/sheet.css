@@ -26,6 +26,7 @@ h1:focus { outline: 1px dashed #999; outline-offset: 4px; }
 .with-answers .answers { display: block; break-before: page; }
 .answers .name { font-weight: 600; margin: 0; }
 .answers ul { margin: 0 0 8px; padding-left: 18px; }
+.new-page { font-size: 12px; color: #666; margin: -12px 0 12px; }
 @media screen { .with-answers .answers { border-top: 1px dashed #999; padding-top: 20px; margin-top: 32px; } }
 @page { margin: 18mm 15mm; }
-@media print { body { padding: 0; max-width: none; } }
+@media print { .new-page { display: none; } body { padding: 0; max-width: none; } }
