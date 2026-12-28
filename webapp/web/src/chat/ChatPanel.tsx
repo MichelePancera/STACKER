@@ -39,6 +39,7 @@ import { BatchPlanApproval } from "./BatchPlanApproval";
 import { Maths } from "../components/Maths";
 import { AttachButton, AttachmentList, MaterialPicker, pasteAndDrop, useAttachments, type Attachments } from "./attachments";
 import { isLive, type ConversationData } from "./conversation";
+import { MessagesBank, PATH_IN_TEXT, QuestionPath } from "./QuestionPath";
 import { useOwnWindow } from "../shell/Keep";
 import { useChatWindow } from "./chatWindow";
 import { useChat } from "./useChat";
@@ -341,7 +342,7 @@ function RowView({ row, state, now, live, bank, withSteps, planOnPage, reply }: 
       return <div className="msg msg--you"><div className="msg__main"><div className="msg__bubble msg__text"><Prose text={row.text} /></div></div><Monogram who="you" /></div>;
     case "agent":
       return (
-        <div className="msg"><Monogram who={row.who} />
+        <MessagesBank.Provider value={bank ?? ""}><div className="msg"><Monogram who={row.who} />
           <div className="msg__main">
             <div className="msg__name" title={`${NAMES[row.who]}: ${ROLES[row.who]}`}>{NAMES[row.who]} <span className="ai-tag" title="Written by an AI model">AI</span></div>
             {row.thought ? <ThoughtFold thought={row.thought} /> : null}
@@ -349,7 +350,7 @@ function RowView({ row, state, now, live, bank, withSteps, planOnPage, reply }: 
             {row.plan?.length ? <PlanInMessage sections={row.plan} /> : null}
             {row.after ? <div className="msg__text"><Prose text={row.after} /></div> : null}
           </div>
-        </div>
+        </div></MessagesBank.Provider>
       );
     case "thinking":
       return <div className="msg"><Monogram who={row.who} /><div className="msg__main"><div className="msg__name">{NAMES[row.who]} <span className="ai-tag">AI</span></div><ThoughtFold thought={row.thought} /></div></div>;
@@ -702,7 +703,7 @@ export function Prose({ text }: { text: string }) {
 }
 
 /* A line of a message: **bold**, `code`, and STACK's words with their hover line (shell/WordHints.tsx). */
-function inline(text: string): ReactNode[] {
+function inline(text: string, line = text): ReactNode[] {
   const out: ReactNode[] = [];
   // \x60 is the backquote: written so, the file's backquotes all pair up as template strings, which
   // the word check (tests/test_page_registry.py) relies on to tell words on screen from code.
@@ -711,13 +712,33 @@ function inline(text: string): ReactNode[] {
   let last = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
-    if (m.index > last) out.push(...markTerms(unescapeMarks(text.slice(last, m.index)), last));
+    if (m.index > last) out.push(...plain(text.slice(last, m.index), last, line));
     const t = m[0];
     if (/^(\\[([]|\$\$)/.test(t)) out.push(<Maths key={m.index} tex={t.slice(2, -2)} display={!t.startsWith("\\(")} />);
-    else out.push(t.startsWith("**") ? <b key={m.index}>{inline(t.slice(2, -2))}</b> : <code key={m.index}>{t.slice(1, -1)}</code>);
+    else if (t.startsWith("**")) out.push(<b key={m.index}>{inline(t.slice(2, -2), line)}</b>);
+    else {
+      const code = t.slice(1, -1);
+      const drawn = <code>{code}</code>;
+      out.push(PATH_IN_TEXT.exec(code)?.[0] === code ? <QuestionPath key={m.index} path={code} line={line}>{drawn}</QuestionPath>
+        : <code key={m.index}>{code}</code>);
+    }
     last = m.index + t.length;
   }
-  if (last < text.length) out.push(...markTerms(unescapeMarks(text.slice(last)), last));
+  if (last < text.length) out.push(...plain(text.slice(last), last, line));
+  return out;
+}
+
+/* The words between the marks: a question's file is shown as the question (QuestionPath.tsx). */
+function plain(text: string, at: number, line: string): ReactNode[] {
+  const out: ReactNode[] = [];
+  let rest = text;
+  for (let m = PATH_IN_TEXT.exec(rest); m; m = PATH_IN_TEXT.exec(rest)) {
+    const from = at + text.length - rest.length;
+    if (m.index) out.push(...markTerms(unescapeMarks(rest.slice(0, m.index)), from));
+    out.push(<QuestionPath key={`path-${from + m.index}`} path={m[0]} line={line}>{m[0]}</QuestionPath>);
+    rest = rest.slice(m.index + m[0].length);
+  }
+  if (rest) out.push(...markTerms(unescapeMarks(rest), at + text.length - rest.length));
   return out;
 }
 

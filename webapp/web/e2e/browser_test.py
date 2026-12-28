@@ -2435,6 +2435,13 @@ def main() -> int:
                 dock.locator(".assistant__head").get_by_role("button", name="New chat").click()
                 expect(dock.get_by_text("Ask me to write a question, change one, make a quiz, or find something in your bank.")).to_be_visible()
                 box = dock.get_by_label("Message to the Guide")
+                # A question's file in a reply reads as the question, a link to it; a fraction stays one (2026-12-28).
+                box.fill("Is algebra/expand_a_square worth 1/2 or `algebra/nothing_here`?")
+                box.press("Enter")
+                said = dock.locator(".msg:not(.msg--you)", has_text="You said: Is")
+                expect(said.get_by_role("link", name="Open Expand a square")).to_have_attribute(
+                    "href", re.compile(r"/questions/algebra/expand_a_square/expand_a_square\.xml$"), timeout=15_000)
+                expect(said).to_contain_text("Is Expand a square worth 1/2 or algebra/nothing_here?")
                 # Shift+Enter is a new line; Enter sends (Michele, 2026-10-13, chat/enterKey.ts).
                 box.fill("Which questions")
                 box.press("Shift+Enter")
