@@ -55,7 +55,7 @@ import { holdsOf } from "../work/waiting";
 import { personName, useDrafts } from "../work/workData";
 import { findDraft } from "../work/todo";
 import { PlanCard } from "./ConversationPage";
-import { QuestionMenu } from "../work/bankDialogs";
+import { DiscardDraftDialog, QuestionMenu } from "../work/bankDialogs";
 import { useScreen } from "../chat/useChat";
 import { APP_NAME } from "../shell/appName";
 
@@ -151,6 +151,7 @@ export function QuestionPage() {
   useScreen({ page: "question", bank_name: bank, relative_path: path, title, version: versionWords(shown) });
 
   // Its draft went into the bank from here: a Next bar until the person goes elsewhere.
+  const [discarding, setDiscarding] = useState(false);
   const [addedFor, setAddedFor] = useState("");
   const added = addedFor === `${bank}|${path}` && view === "bank";
   // Changed by hand, its description is checked once it is in (work/DescriptionCheck.tsx); Apply reads it again.
@@ -236,6 +237,9 @@ export function QuestionPage() {
           }} />,
         carry_on_with_ai: <CarryOnButton bank={bank} branch={draftBranch} path={path} />,
         edit,
+        // The draft's own file, before it is in the bank: a teacher in a hurry wants it in Moodle now (blind test, 2026-12-28).
+        download_for_moodle: <MoodleDownload target={{ kind: "questions", bank, paths: [path], branch: draftBranch }} />,
+        discard_draft: () => setDiscarding(true),
       }} />
   ) : view === "plan_only" && draftBranch ? (
     <NextSteps page="question" state="draft_plan_only" params={{ bank, path }} on={unwrittenSteps(draftBranch)} />
@@ -284,7 +288,9 @@ export function QuestionPage() {
                 ) : null}
                 <QuestionMenu bank={bank} path={path} planTo={planHref(bank, path, onDraft ? draftBranch : null)}
                   shown={shown ? { words: shown.draft ? "The draft, not in your bank yet" : `Version ${shown.number}${isLatest ? ", the current one" : ""}`, commit: shown.commit } : null}
-                  draftUrl={onDraft ? draftItem?.url : undefined} draftBranch={draftItem?.branch} />
+                  draftUrl={onDraft ? draftItem?.url : undefined} draftBranch={view === "draft" ? null : draftItem?.branch} />
+                {discarding && draftBranch ? <DiscardDraftDialog bank={bank} branch={draftBranch} name={title} onClose={() => setDiscarding(false)}
+                  onStarted={() => navigate(item ? questionHref(bank, path) : hrefFor("questions", { bank }))} /> : null}
               </div>
             </div>
             {steps}

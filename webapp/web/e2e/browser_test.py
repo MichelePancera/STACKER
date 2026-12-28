@@ -2919,6 +2919,15 @@ def main() -> int:
                 expect(page.get_by_role("list", name="Where this question is")).to_contain_text("Check with STACK")
                 expect(page.locator("main .btn--primary:visible")).to_have_count(1)
                 run.shot("draft-stands")
+                # The draft's own Moodle file, and Discard beside it, asked about once (2026-12-28).
+                with page.expect_download() as got:
+                    page.locator("main").get_by_role("button", name="Download for Moodle").click()
+                assert got.value.suggested_filename.endswith(".xml"), got.value.suggested_filename
+                page.keyboard.press("Escape")
+                page.locator("main").get_by_role("button", name="Discard…").click()
+                sure = page.get_by_role("alertdialog", name="Discard the draft?")
+                expect(sure).not_to_contain_text("branch")
+                sure.get_by_role("button", name="Cancel").click()
                 page.goto(base + "/banks/Stand-in%20bank/drafts")
                 row = page.locator("tbody tr", has_text="Diagonalise")
                 expect(row).to_have_count(1, timeout=15_000)

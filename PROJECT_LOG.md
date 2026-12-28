@@ -46,7 +46,14 @@ The orchestration layer (which agent runs after which, how state flows between a
 - *A Moodle file attached on New question went to the Planner*, which can't open it and planned another question. It goes to the Guide, with one button, "Put it right".
 - *"What changed" is a line in the chat to open*; "Discard the draft…" is on the question's page and in the Guide's hands; the Guide changes the text's size itself.
 
-**Left as it is.** The app itself is in English only: it came up once.
+**And once more: three finished, in about a minute, and one "partly".** What the four had stopped at:
+- *A repaired "Expand (x-4)(x+2)" gave full marks to (x-4)(x+2)*, and still did after a second repair: the AI had compared the answer with its own expansion, always true, and all the question's tests passed. The expression a question shows is now typed back to STACK on every variant (`as_shown_with_full_marks`, `agents/qtest_observation.py`); full marks sends the question to its author once, with the name of STACK's own test for that form. The rule was in the instructions already, and wasn't enough. Making it a failing check of every build was the other option: some questions show an expression that is a fair answer, and only a reader can tell.
+- *"Exercise on the derivative of a polynomial" got a question back*, "a new one or a change?". A topic alone now asks for a new question.
+- *A draft had no file for Moodle and no visible way out*: **Download for Moodle** and **Discard…** are on its page.
+- *"The Planner is reviewing it"* showed after the Guide's own work, with no Planner there.
+- *A file put right shows what changed*, as a change does.
+
+**Left as it is.** The app itself is in English only: it came up twice.
 
 ## 2026-12-28 — The Guide does it itself, and can go online
 

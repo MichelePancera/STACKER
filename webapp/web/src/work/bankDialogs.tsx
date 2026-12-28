@@ -237,8 +237,7 @@ export function DiscardDraftDialog({ bank, branch, name, others = [], onClose, o
     }>
       <div className="stack">
         <p><b>{name}</b></p>
-        <p>Its changes are thrown away: its pull request is closed without being added, and its branch is deleted.
-          Your bank isn't changed.</p>
+        <p>What was changed in this draft is thrown away. Your bank isn't touched: a question already in it stays as it is there.</p>
         {others.length ? <p className="muted small">{others.join(", ")} {others.length === 1 ? "is" : "are"} working on it too.</p> : null}
       </div>
     </Dialog>

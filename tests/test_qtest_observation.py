@@ -798,3 +798,30 @@ def test_a_follow_through_through_two_feedback_variables_is_typed_with_both_writ
     found = {a.label: a for a in attempts(xml)}
     typed = dict(found["ans2 consistent with a wrong ans1 (ans1 = m1)"].inputs)["ans2"]
     assert typed == "ev(((m1)*1)+1, simp)", typed
+
+
+def test_the_expression_shown_typed_back_for_full_marks_is_seen():
+    # Blind test, 2026-12-28: "Expand (x+4)(x-2)" took (x+4)(x-2), and all its own tests passed.
+    from agents.qtest_observation import as_shown_with_full_marks
+    xml = """<quiz><question type="stack"><name><text>E</text></name>
+<questiontext format="html"><text><![CDATA[<p>Expand {@p@}. [[input:ans1]] [[validation:ans1]]</p>]]></text></questiontext>
+<questionvariables><text>p:(x+4)*(x-2);
+ta1:expand(p);</text></questionvariables>
+<input><name>ans1</name><type>algebraic</type><tans>ta1</tans></input>
+<prt><name>prt1</name><value>1</value><node><name>0</name><answertest>AlgEquiv</answertest><sans>ans1</sans><tans>ta1</tans></node></prt>
+</question></quiz>"""
+
+    class Engine:
+        def __init__(self, score, typed="(x+4)*(x-2)"):
+            self.score, self.typed = score, typed
+
+        def test(self, sent):
+            def case(typed, score):
+                return {"inputs": {"ans1": {"inputentered": typed, "inputstatus": "score"}},
+                        "outcomes": {"prt1": {"score": score, "penalty": 0}}}
+            assert sent.count("<qtest>") == 2
+            return {"results": {"1": {"outcomes": {"9301": case("x^2+2*x-8", 1), "9302": case(self.typed, self.score)}}}}, None
+    assert as_shown_with_full_marks(xml, Engine(1)) == "p"
+    assert as_shown_with_full_marks(xml, Engine(0)) == ""
+    assert as_shown_with_full_marks(xml, Engine(1, "x^2+2*x-8")) == ""      # what is shown is the answer itself there
+    assert as_shown_with_full_marks(xml.replace("{@p@}", "{@ta1@}"), None) == ""

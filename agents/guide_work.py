@@ -22,6 +22,7 @@ WHAT NEVER HAPPENS HERE: nothing is saved that STACK doesn't pass, and nothing g
 """
 
 import contextlib
+import re
 import threading
 from types import SimpleNamespace
 from typing import Callable, Optional
@@ -456,22 +457,49 @@ def _written(request: str, bank, title: str, old_xml: str = "", only_that: bool 
     which a build only tells the reviewer: the Guide used to find it and start a second change by itself.
     """
     result = _by_the_author(request, bank, title, old_xml, only_that=only_that)
-    failing, slips = (_failing_tests(result), _slips(result)) if result.succeeded else ([], [])
-    if failing or slips:
+    failing, slips, loose = (_failing_tests(result), _slips(result), _loose(result, old_xml, only_that)) if result.succeeded else ([], [], "")
+    if failing or slips or loose:
         lines, how = [], []
         if failing:
             lines += ["Some of its own tests end with another mark than they say:"] + [f"- {line}" for line in failing]
             how.append("Put right each test listed. Work out by hand what that answer deserves on every variant: if the marking is "
                        "wrong, change the marking; if the test's answer or expected mark is wrong, change the test.")
+        if loose:
+            lines += [f"The expression it shows, `{loose}`, typed back unchanged gets full marks on some variant."]
+            how.append(CLOSE_IT)
         if slips:
             lines += ["Some variants are written as no teacher would:"] + [f"- {line}" for line in slips]
             how.append("Put right how each expression listed is shown, on every variant.")
         again = _by_the_author(f"{request}\n\nThe question is written, but:\n" + "\n".join(lines), bank, title, result.final_xml,
                                " ".join(how + ["Change nothing else."]), only_that)
-        # Never a worse one: tests first, then what is shown.
-        if again.succeeded and (len(_failing_tests(again)), len(_slips(again))) < (len(failing), len(slips)):
+        # Never a worse one: tests first, then the way round the question, then what is shown.
+        if again.succeeded and ((len(_failing_tests(again)), bool(_loose(again, old_xml, only_that)), len(_slips(again)))
+                                < (len(failing), bool(loose), len(slips))):
             return again
     return result
+
+
+CLOSE_IT = ("If the question asks to change the form of that expression (expand, factorise, simplify, work out), typing it back "
+            "is no answer: mark it down in a node of its own, with a hint and a question test, using STACK's answer test for "
+            "that form (Expanded, FacForm, LowestTerms, EqualComAss against the model answer). Comparing the answer with its own "
+            "expansion or simplification is always true and catches nothing. If it asks for no such thing, leave the marking as it is.")
+
+
+def _loose(result, old_xml: str, only_that: bool) -> str:
+    """
+    The expression the question gives, when typing it back gets full marks (agents/qtest_observation.py); "" otherwise.
+    A small change answers for it only when it touched the marking: "smaller numbers" is not asked to mend that.
+    """
+    from agents.qtest_observation import as_shown_with_full_marks
+    if only_that and _marking(result.final_xml) == _marking(old_xml):
+        return ""
+    if getattr(result, "as_shown", None) is None:
+        result.as_shown = as_shown_with_full_marks(result.final_xml, _client())
+    return result.as_shown
+
+
+def _marking(xml: str) -> str:
+    return "".join("".join(re.findall(r"<prt>.*?</prt>", xml or "", re.S)).split())
 
 
 def _slips(result) -> list:
@@ -533,7 +561,7 @@ def _saved(path: str, branch: str, xml: str, result, bank, changed: str = "") ->
     _show(path, branch, xml, bank)
     failing = _failing_tests(result)
     parts = [f"Done: '{path}' is a draft on '{branch}', NOT in the bank. Checked: STACK builds it"
-             + (". " if failing else ", and its own question tests end where they say; no other answer was tried. ")
+             + (". " if failing else ", and its own question tests (the right answer, other ways to write it, usual mistakes) end where they say. ")
              + "It is on the user's screen now, to try. Say in two or three lines what you made or changed, naming any choice you "
              "made for them; then that they can add it to the bank (merge_branch_to_main, when they say so), ask for "
              "another change, or have it tested by practice students (start_work_on_question)."]
@@ -541,6 +569,9 @@ def _saved(path: str, branch: str, xml: str, result, bank, changed: str = "") ->
         parts.append("NOT right yet, and say so first: these tests of its own get another mark than they say, so the "
                      "marking or the test is wrong. Offer to put it right (write_now again):\n"
                      + "\n".join(f"- {line}" for line in failing))
+    if getattr(result, "as_shown", None):
+        parts.append(f"A student who types back the expression as the question shows it (`{result.as_shown}`) gets full marks on some "
+                     "variant. If the question asks to change its form, say so first and offer to put it right; else leave it out.")
     if changed:
         parts.append(f"What changed (the chat shows it, folded):\n{changed}")
     if result.warnings:
@@ -573,7 +604,7 @@ def _say_what_changed(changed: str) -> None:
 
 def _new(request: str, name: str, category: str, language: str, bank, theirs: str = "") -> str:
     """A new question's draft; `theirs`: the XML it starts from, a question of the person's own file."""
-    from agents.human_edit import SaveTarget, open_session_for_save
+    from agents.human_edit import SaveTarget, describe_fields_change, fields_text_from_xml, open_session_for_save
     from agents.new_question import file_name_for, save_path_for
     from agents.question_bank import commit_progress, reserved_new_question_path
     from agents.question_settings import apply_settings
@@ -592,4 +623,9 @@ def _new(request: str, name: str, category: str, language: str, bank, theirs: st
         session = open_session_for_save(SaveTarget(branch_name=None, current_xml=""), path, bank_root=bank.path,
                                         layout=bank.layout)
         commit_progress(session, path, xml, f"Written from the chat: {name[:100]}")
-    return _saved(path, session.branch_name, xml, result, bank)
+    changed = ""
+    if theirs:  # their own question put right: the original beside the new one, line by line (blind test, 2026-12-28)
+        with contextlib.suppress(Exception):  # a file too broken to be read has no lines to compare
+            changed = describe_fields_change(fields_text_from_xml(theirs), fields_text_from_xml(xml))
+            _say_what_changed(changed)
+    return _saved(path, session.branch_name, xml, result, bank, changed)

@@ -229,3 +229,34 @@ def test_a_slip_students_would_see_goes_back_once_and_a_worse_answer_is_not_kept
     answers[:] = [["A route no test reaches"], []]
     guide_work._written("x", world.bank, "T")
     assert answers == [[]], "a warning for the reviewer alone starts no second go"
+
+
+def test_a_question_that_takes_its_own_expression_back_goes_to_the_author_once(world, monkeypatch):
+    # "Expand (x+4)(x-2)" gave full marks to (x+4)(x-2), twice "put right" (blind test, 2026-12-28).
+    prt = "<prt><name>p</name></prt>"
+    loose, asked = {"new": "p", "mended": ""}, []
+
+    def author(request, bank_info, title, old_xml="", instruction="", only_that=False):
+        asked.append((request, instruction))
+        return SimpleNamespace(succeeded=True, final_xml=xmls.pop(0), warnings=[], observations=[], stopped_reason="", last_feedback="")
+    monkeypatch.setattr(guide_work, "_by_the_author", author)
+    monkeypatch.setattr("agents.qtest_observation.as_shown_with_full_marks", lambda xml, client: loose.get(xml, "p"))
+    xmls = ["new", "mended"]
+    assert guide_work._written("x", world.bank, "T").final_xml == "mended"
+    assert "typed back unchanged" in asked[1][0] and "Expanded" in asked[1][1]
+    # A small change that leaves the marking alone doesn't answer for it; one that touches it does.
+    asked.clear()
+    xmls = [prt + "b"]
+    guide_work._written("smaller numbers", world.bank, "T", prt + "a", only_that=True)
+    assert len(asked) == 1
+    xmls = [prt + prt, prt + prt]
+    assert guide_work._written("fix the marking", world.bank, "T", prt, only_that=True).as_shown == "p" and len(asked) == 3
+
+
+def test_a_question_put_right_from_a_file_shows_what_changed(world, monkeypatch):
+    monkeypatch.setattr("agents.bring_in.one_of", lambda key, number: SimpleNamespace(name="Theirs", xml=QUESTION_XML))
+    monkeypatch.setattr(guide_work, "check", lambda xml, client: "broken")
+    reply = guide_work.execute("write_now", {"from_file": "k", "request": "put it right", "category": "algebra"}, world.bank)
+    changed = [details for event, _, details in world.said if event == "guide_changed"]
+    assert changed and "2+2" in changed[0]["changed"]
+    assert "What changed" in reply  # the Guide said the marking was as before, and it wasn't

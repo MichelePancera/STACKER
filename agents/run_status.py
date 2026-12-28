@@ -128,7 +128,7 @@ def _build_round(records: list) -> Optional[str]:
     a build.
     """
     for record in reversed(records):
-        if record.get("event") == "message" and record.get("agent") in _CONVERSATIONAL:
+        if record.get("agent") in _CONVERSATIONAL and record.get("event") in ("message", "tool_call", "question_preview"):
             return None
         if record.get("event") == "round_start":
             number, total = record.get("round"), record.get("max_rounds")
@@ -182,7 +182,9 @@ def _guide_writing(records: list) -> str:
         event, agent = record.get("event"), record.get("agent")
         if event == "guide_working":
             return f"{(record.get('message') or '').rstrip('…. ')} (usually about a minute in all)…"
-        if agent == "user" or (agent == "concierge" and event in ("message", "question_preview", "tool_call")):
+        if agent == "concierge" and event in ("question_preview", "guide_changed"):
+            return "The question is on the page; the Guide is telling you what it did…"
+        if agent == "user" or (agent == "concierge" and event in ("message", "tool_call")):
             return ""
     return ""
 

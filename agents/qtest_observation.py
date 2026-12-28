@@ -489,6 +489,45 @@ def _outcome(case_outcome: dict) -> tuple:
     return entered, prts
 
 
+_SHOWN_VALUE = re.compile(r"\{@\s*([^@]+?)\s*@\}")
+
+
+def as_shown_with_full_marks(xml: str, client) -> str:
+    """
+    "p" when the expression the question shows, typed back unchanged, gets full marks on some variant although it
+    isn't how the model answer is written; "" otherwise, or when nothing can be tried. An "Expand (x+4)(x-2)" put right
+    from a person's file gave full marks to (x+4)(x-2), its own tests all passing (blind test, 2026-12-28).
+    Only questions with one box for a formula or a number: elsewhere what is shown for which box can't be told.
+    """
+    try:
+        model = parse_question_xml(xml)
+        if len(model.inputs) != 1 or model.inputs[0].type.strip().lower() not in ("algebraic", "numerical") or not model.prts:
+            return ""
+        item, variables = model.inputs[0], model.question_variables.content if model.question_variables else ""
+        text = model.question_text.content if model.question_text else ""
+        shown = [e for e in dict.fromkeys(m.split(",")[0] if "simp" in m else m for m in _SHOWN_VALUE.findall(text))
+                 if e != item.tans.strip()][:4]
+        if not shown:
+            return ""
+        tried = [Attempt("the model answers", [(item.name, _model_answer_typed(item, variables))], "model")]
+        tried += [Attempt(e, [(item.name, e)], "probe") for e in shown]
+        reply, error = client.test(_observation_xml(xml, tried, [prt.name for prt in model.prts], display_variables(variables),
+                                                    _as_written(model)))
+        if error is not None or not reply or reply.get("isupgradeerror"):
+            return ""
+        from agents.stack_api_client import _as_dict
+        for seed_result in _as_dict(reply.get("results", {})).values():
+            cases = _as_dict((seed_result or {}).get("outcomes", {}))
+            right, _ = _outcome(_as_dict(cases.get(str(_FIRST_CASE))))
+            for number, attempt in enumerate(tried[1:], start=_FIRST_CASE + 1):
+                typed, prts = _outcome(_as_dict(cases.get(str(number))))
+                if typed and prts and typed != right and all(got and got[0] >= 1 for got in prts.values()):
+                    return attempt.label
+    except Exception:  # noqa: BLE001 - one more look, never what stops a question
+        return ""
+    return ""
+
+
 # THE WHOLE ROUTE IN EACH OBSERVED TEST (2026-11-24, from Ben Davies's kit; Michele: "fai test su percorso
 # completo"). STACK 4.13 and later compare an expected route ("prt1-1-F | prt1-2-T") note by note, so a
 # test also sees an answer reach the right end by the wrong road. Only the tree's own node notes are
