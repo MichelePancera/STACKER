@@ -41,7 +41,14 @@ The orchestration layer (which agent runs after which, how state flows between a
 - *In progress said "Nothing in progress" over a batch being made.*
 - *The welcome window opened over the questions being written.*
 
-**Known.** The questions of a set are listed by name, not in the order they were asked for. The author's instructions may now be 14,850 characters long, 400 more, for the two kinds of question above.
+**From the evening's testers** (four, on Haiku; four together went through for the first time).
+- *A set keeps the order it was asked in*, and once it is in the bank **Download all 4 for Moodle** takes them all; the tester got one file with one question.
+- *"The same three in French" translates those three.* It wrote three others. Each question of a set can start from one in the bank (`like`), with only the change asked for. The sheet's own words ("Name", "Answers") follow the questions' language: a short table in the code, seven languages, English for the rest.
+- *Any way of working can be chosen in the browser*, **Use this one** on Assistants. It was only in the desktop app, and a server needed its `.env` changed. The choice is a line in `my_pipelines/in_use.txt`, which wins over `.env`. Ben Davies's kit is fetched when his way is first chosen; it used to need a command. It is one choice for the whole server, as `.env` was.
+- *The practice students no longer report an answer refused before it is marked* (a decimal, a missing `*`): it costs the student nothing.
+- *One fraction in lowest terms is marked by code when the author gets it wrong* (`agents/fraction_nodes.py`). Haiku asked the same test twice, or used LowestTerms alone, which passes 1/7+1/5, and our own instructions had told it to. The instructions and the sheet now say two tests, SingleFrac then LowestTerms; and the code puts them in, with the author's own hint, keeping the result only if every test passes. Sending it back to the author was the other option: it costs twenty seconds and it often wrote the same again. Four fraction questions then took 56 seconds, where three had taken 87.
+
+**Known.** `(9-7)/63` still counts as one fraction in lowest terms. The author's instructions may now be 14,850 characters long, 400 more, for the two kinds of question above.
 
 ## 2026-12-28 — One box to ask in, a file from Moodle, and maths you can read
 

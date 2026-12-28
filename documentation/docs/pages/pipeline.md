@@ -58,7 +58,7 @@ The jobs: the **Guide** answers in the chat and hands work on; the **Coordinator
 ## Buttons
 
 - A pipeline's tab: shows its boxes, arrows and how it works.
-- **Use this one**, in the desktop app, under a pipeline that isn't in use: from then on, the questions you start are planned and built with it. Outside the desktop app, the server's settings file chooses (`PIPELINE`).
+- **Use this one**, under a pipeline that isn't in use: from then on, the questions you start are planned and built with it (**Make the question** and **Show me the plan first**; Lightning is always the Guide's).
 - A **mark** on a box or an arrow: opens its side panel; **Close**, or Escape, shuts it.
 - **Change it**, under a list: the list in plain lines, one entry a line. **Save as yours** keeps your copy, used on this computer from the next check; a list that isn't in the right shape is not saved, and the panel says what is wrong. **Back to ours** deletes your copy. You can also ask the Guide in the chat to change a list; it shows the change with **Undo**.
 - **Change the code**, under **Its code**, in the desktop app: the check's code in a box. **Save as yours** keeps your copy only if it loads and answers on every sample draft in a few seconds; then it says where yours finds something different from ours on those drafts. Your copy runs instead of ours on this computer; if it stops on a draft during a build, ours checks that draft and the progress says so, and the Planner is told which checks ran as your code. **Back to ours** deletes your copy.

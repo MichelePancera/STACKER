@@ -11,14 +11,15 @@ import { verbLabel } from "../components/nextActions";
 import { Button, Dialog, ErrorCard } from "../components/ui";
 import { preferredPreviewLanguage } from "../preview/previewMemory";
 
-export type SheetTarget = { bank: string; title?: string; branch?: string } & ({ paths: string[] } | { quiz: string });
+export type SheetTarget = { bank: string; title?: string; branch?: string; language?: string } & ({ paths: string[] } | { quiz: string });
 
 function addressOf(target: SheetTarget, variant: number): string {
   const q = new URLSearchParams();
   if ("quiz" in target) q.set("quiz", target.quiz); else target.paths.forEach((p) => q.append("q", p));
   if (target.branch) q.set("branch", target.branch);
   if (target.title) q.set("title", target.title);
-  const language = preferredPreviewLanguage();
+  if (target.language) q.set("sheet_language", target.language);
+  const language = target.language || preferredPreviewLanguage();
   if (language) q.set("language", language);
   q.set("variant", String(variant));
   return `/api/banks/${encodeURIComponent(target.bank)}/sheet?${q}`;

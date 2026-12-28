@@ -9,6 +9,8 @@ bank with one click.
 - Each is written in a session of its own, so the chat isn't four assistants talking at once; what they cost, and the
   chat's Stop, stay the chat's.
 - One that doesn't pass STACK's checks is left out and named; the others are saved.
+- `like`: a copy of a question with one thing changed. "The same three in French" gave three other questions (blind test,
+  2026-12-28); a copy is a small change (ONLY_THAT), so the mathematics stays, and it takes seconds.
 - The practice students try them all afterwards, as after write_now.
 
 WHY ONE DRAFT AND NOT ONE EACH: they were asked for together. Adding four drafts is four merges of half a minute, and
@@ -31,7 +33,7 @@ AT_ONCE = 4  # the wait is the AI's, not this computer's: STACK's checks are a f
 def tool(bank: dict, user_language: dict) -> dict:
     return {
         "name": WRITE_SEVERAL,
-        "description": f"Write 2 to {MOST_TOGETHER} new questions at once, as write_now does each: checked by STACK, together in ONE "
+        "description": f"Write 1 to {MOST_TOGETHER} new questions at once, as write_now does each: checked by STACK, together in ONE "
                        "draft, shown to the user, in one to three minutes. Nothing goes into the bank.",
         "input_schema": {"type": "object", "required": ["bank_name", "questions"], "properties": {
             "bank_name": bank,
@@ -40,12 +42,14 @@ def tool(bank: dict, user_language: dict) -> dict:
                        "everything the user said of the set, in their words."},
             "questions": {"type": "array", "items": {"type": "object", "required": ["name", "request"], "properties": {
                 "name": {"type": "string", "description": "A short title a teacher would give it."},
-                "request": {"type": "string", "description": "What this one asks, and how it differs from the others."}}}},
+                "request": {"type": "string", "description": "What this one asks, and how it differs from the others."},
+                "like": {"type": "string", "description": "The relative_path of a question to start from, when they want it again with "
+                         "something changed (in French, with fractions): a copy, with only what `request` says changed. The original stays."}}}},
             "user_language": user_language}}}
 
 
 def _asked(tool_input: dict) -> list:
-    """[(name, request)], each name once."""
+    """[(name, request, the question it starts from, "" for none)], each name once."""
     asked, names = [], set()
     for one in tool_input.get("questions") or []:
         name, request = (str((one or {}).get(key) or "").strip().replace("_", " ") for key in ("name", "request"))
@@ -54,7 +58,7 @@ def _asked(tool_input: dict) -> list:
         while name.lower() in names:
             name += " again"
         names.add(name.lower())
-        asked.append((name[0].upper() + name[1:], request))
+        asked.append((name[0].upper() + name[1:], request, str(one.get("like") or "").strip()))
     if not asked:
         raise ValueError("questions is needed: a name and a request for each.")
     if len(asked) > MOST_TOGETHER:
@@ -73,13 +77,16 @@ def write_several(tool_input: dict, bank) -> str:
     from agents.session import current_session, use_session
     asked = _asked(tool_input)
     category = guide_work._category(tool_input.get("category"), bank)
-    for name, _ in asked:
+    models = {like: guide_work._question({"relative_path": like}, bank)[0] for _, _, like in asked if like}
+    for name, _, _ in asked:
         save_path_for(category, file_name_for(name, set()))  # a category that can't be a folder is said before anything is paid
     shared, language = str(tool_input.get("shared") or "").strip(), str(tool_input.get("user_language") or "").strip()
     here, lock, saved, left_out, draft = current_session(), threading.Lock(), {}, {}, []
 
-    def words(name: str, request: str) -> str:
-        others = "; ".join(f"{other}: {what}" for other, what in asked if other != name)
+    def words(name: str, request: str, like: str) -> str:
+        if like:  # a copy: only what was asked changes, and the others have nothing to say about it
+            return "\n\n".join(part for part in (request, shared) if part)
+        others = "; ".join(f"{other}: {what}" for other, what, _ in asked if other != name)
         return "\n\n".join(part for part in (
             request, shared and f"For the whole set: {shared}",
             others and f"It is one of a set, each written on its own. Don't repeat the others, and use their notation: {others}",
@@ -101,13 +108,15 @@ def write_several(tool_input: dict, bank) -> str:
             if first:
                 guide_work._show(path, session.branch_name, xml, bank)
             guide_work._saved_in(bank.name)
-            emit("concierge", "bank_changed", f"“{name}” is ready, as a draft ({len(saved)} of {len(asked)}).", bank_name=bank.name)
+            # `set`: the questions in the order they were asked for, which the question's page goes through them in.
+            emit("concierge", "bank_changed", f"“{name}” is ready, as a draft ({len(saved)} of {len(asked)}).", bank_name=bank.name,
+                 set=[saved[one][0] for one, _, _ in asked if one in saved])
 
-    def one(name: str, request: str) -> None:
+    def one(name: str, request: str, like: str) -> None:
         aside = dataclasses.replace(here, events=EventStream(), log_path=None)
         try:
             with use_session(aside):
-                result = guide_work._written(words(name, request), bank, name)
+                result = guide_work._written(words(name, request, like), bank, name, models.get(like, ""), only_that=bool(like))
         except (ValueError, RuntimeError, OSError) as problem:
             left_out[name] = str(problem)
             return
@@ -124,7 +133,7 @@ def write_several(tool_input: dict, bank) -> str:
     emit("concierge", "guide_working", f"Writing {len(asked)} questions. The first one ready opens here.")
     with ThreadPoolExecutor(AT_ONCE, thread_name_prefix="several") as pool:
         # Each in a copy of this context: the session, and the Stop button's.
-        waiting = [pool.submit(contextvars.copy_context().run, one, name, request) for name, request in asked]
+        waiting = [pool.submit(contextvars.copy_context().run, one, *which) for which in asked]
         for done in waiting:
             done.result()
     return _in_words(asked, saved, left_out, draft[0].branch_name if draft else "", bank)
@@ -135,13 +144,13 @@ def _in_words(asked: list, saved: dict, left_out: dict, branch: str, bank) -> st
     from agents.review_checks import show_question
     if not saved:
         return "Error: none could be written, and nothing was saved. The first problem:\n" + next(iter(left_out.values()))[:1200]
-    tried = guide_work.try_afterwards([(saved[name][0], saved[name][1], name) for name, _ in asked if name in saved], branch, bank)
+    tried = guide_work.try_afterwards([(saved[name][0], saved[name][1], name) for name, _, _ in asked if name in saved], branch, bank)
     parts = [f"Done: {len(saved)} of {len(asked)} questions, in one draft (branch_name '{branch}', for your tools, never for the user), NOT in "
              "the bank. STACK builds each, and its own question tests end where they say unless told below. The first is on the user's "
              "screen, with the others in a row above it and one button that adds them all. Say in a few lines what the set holds and "
              "any choice you made; one can be changed (write_now with its relative_path) or left out (discard_draft)."
              + (" Practice students are trying them now, and the chat shows what they find by itself: don't announce a result." if tried else "")]
-    for name, _ in asked:
+    for name, _, _ in asked:
         if name not in saved:
             parts.append(f"“{name}”: NOT written. {left_out.get(name, '')[:500]}")
             continue

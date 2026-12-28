@@ -43,13 +43,20 @@ _PAGE = """<!doctype html>
 <script src="/mathjax/MathJax.js?config=TeX-MML-AM_CHTML"></script>
 </head>
 <body{shows_answers}>
-<header><h1 contenteditable="plaintext-only" spellcheck="false" title="Click to change the title">{title}</h1><p class="who">Name <span></span> Date <span></span></p></header>
+<header><h1 contenteditable="plaintext-only" spellcheck="false" title="Click to change the title">{title}</h1><p class="who">{name} <span></span> {date} <span></span></p></header>
 <main>{questions}</main>
-<section class="answers"><p class="new-page">On a new page when printed</p><h2>Answers</h2>{answers}</section>
+<section class="answers"><p class="new-page">On a new page when printed</p><h2>{answers_title}</h2>{answers}</section>
 <script src="/preview/sheet.js"></script>
 </body>
 </html>
 """
+
+
+# The sheet's own words (blind test, 2026-12-28: "Name" and "Date" over French questions). Others read English.
+_WORDS = {"en": ("Exercises", "Name", "Date", "Answers"), "fr": ("Exercices", "Nom", "Date", "Réponses"),
+          "it": ("Esercizi", "Nome", "Data", "Risposte"), "de": ("Aufgaben", "Name", "Datum", "Lösungen"),
+          "es": ("Ejercicios", "Nombre", "Fecha", "Respuestas"), "pt": ("Exercícios", "Nome", "Data", "Respostas"),
+          "nl": ("Oefeningen", "Naam", "Datum", "Antwoorden")}
 
 
 def _with_assets(text: str, reply: dict) -> str:
@@ -97,7 +104,8 @@ def sheet_routes(guard: Callable, browser_for: Callable) -> APIRouter:
     @router.get("/api/banks/{bank_name}/sheet")
     def sheet(bank_name: str, request: Request, allowed=Depends(guard("bank.read", "bank"))):
         """
-        ?q=<path> (repeated) or ?quiz=<its file name>; &branch= a draft; &title=; &language=;
+        ?q=<path> (repeated) or ?quiz=<its file name>; &branch= a draft; &title=; &language= the version to show of a question in several;
+        &sheet_language= the language the questions are in, for the sheet's own words;
         &variant= 1, 2, ...: each question's variant of that number, going round; &answers=1.
         """
         from_this_machine(request)
@@ -172,7 +180,10 @@ def sheet_routes(guard: Callable, browser_for: Callable) -> APIRouter:
         if left_out:
             shown.append(f'<section class="question left-out"><p>{left_out} random question{"s" if left_out != 1 else ""} of this quiz '
                          "not on this sheet: Moodle picks them for each student.</p></section>")
-        page = _PAGE.format(title=html.escape(title or "Exercises"), language=html.escape(drawn[0][1] or "en"),
+        # What the questions are written in: said by who asked for the sheet, else the version shown of a question in several.
+        written_in = asked.get("sheet_language") or drawn[0][1] or "en"
+        exercises, name, date, answers_title = _WORDS.get(written_in[:2].lower(), _WORDS["en"])
+        page = _PAGE.format(title=html.escape(title or exercises), language=html.escape(written_in), name=name, date=date, answers_title=answers_title,
                             shows_answers=' class="with-answers"' if asked.get("answers") else "",
                             questions="".join(shown), answers="".join(answers))
         return HTMLResponse(page, headers={"Content-Security-Policy": POLICY, "Cache-Control": "no-store"})

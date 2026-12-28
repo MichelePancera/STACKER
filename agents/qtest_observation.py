@@ -512,6 +512,10 @@ _LOWEST_TERMS = re.compile(r"lowest terms|simplest form|fully simplified|minimi 
 UNREDUCED = "a fraction not in lowest terms"
 
 
+def asks_lowest_terms(xml: str) -> bool:
+    return any(map(_LOWEST_TERMS.search, re.findall(r"<questiontext\b.*?</questiontext>", xml or "", re.S)))
+
+
 def _fractions_shown(text: str) -> list:
     """Each fraction, or sum, difference, product or quotient of fractions, the text shows in pieces, as Maxima."""
     found = []

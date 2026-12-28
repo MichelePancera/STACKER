@@ -385,8 +385,34 @@ def get(name: str) -> Pipeline:
     raise PipelineProblem(f"There's no pipeline called {name!r} (there are: {', '.join(there)}).")
 
 
+# The pipeline picked on the Assistants page of an app used in a browser (2026-12-28), beside the person's own ones: such
+# an app has no settings.env, and its .env is a developer's. A blind tester sent to find Ben Davies's way of working
+# found it, described and with no button to use it. The desktop app keeps the choice in settings.env, as before.
+IN_USE_FILE = "in_use.txt"
+
+
 def chosen_name() -> str:
-    return (os.environ.get(CHOSEN_ENV) or "").strip() or DEFAULT
+    try:
+        with open(os.path.join(my_pipelines_dir(), IN_USE_FILE), encoding="utf-8") as file:
+            picked = file.read().strip()
+    except OSError:
+        picked = ""
+    return picked or (os.environ.get(CHOSEN_ENV) or "").strip() or DEFAULT
+
+
+def choose(name: str) -> str:
+    """Use this one, in a browser: the pipeline kept as the one in use. PipelineProblem when it can't be used here."""
+    pipeline = get(name)
+    if pipeline.block == "ben":
+        # His kit is a public repository of his own, never copied into ours: fetched at its fixed commit the first time.
+        from agents.ben_kit import fetch_kit, kit_problem
+        problem = kit_problem() and fetch_kit()
+        if problem:
+            raise PipelineProblem(problem)
+    os.makedirs(my_pipelines_dir(), exist_ok=True)
+    with open(os.path.join(my_pipelines_dir(), IN_USE_FILE), "w", encoding="utf-8") as file:
+        file.write(pipeline.name + "\n")
+    return chosen_name()
 
 
 def chosen() -> Pipeline:

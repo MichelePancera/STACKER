@@ -115,3 +115,10 @@ def test_new_questions_print_together_each_from_its_own_draft(sheet, bank, stand
     execute, _ = build_tool_executor()
     said = execute("print_sheet", {"bank_name": name, "relative_paths": list(drafts)})
     assert "Print button" in said, said
+
+
+def test_the_sheets_own_words_follow_its_questions(sheet):
+    """Blind test, 2026-12-28: "Name" and "Date" over questions in French."""
+    page = sheet({"q": LIMIT, "sheet_language": "fr"}).text
+    assert "Nom <span>" in page and "<h2>Réponses</h2>" in page and "<title>Exercices</title>" in page
+    assert "Name <span>" in sheet({"q": LIMIT, "sheet_language": "sw"}).text, "a language it has no words for reads English"

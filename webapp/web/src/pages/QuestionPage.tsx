@@ -57,7 +57,7 @@ import { personName, useDrafts } from "../work/workData";
 import { findDraft } from "../work/todo";
 import { PlanCard } from "./ConversationPage";
 import { DiscardDraftDialog, QuestionMenu } from "../work/bankDialogs";
-import { useScreen } from "../chat/useChat";
+import { useChat, useScreen } from "../chat/useChat";
 import { APP_NAME } from "../shell/appName";
 
 /* What the page is showing: the bank's version (current or older), a draft in one of its shapes, or a draft still being looked up. */
@@ -71,6 +71,7 @@ export function QuestionPage() {
   const navigate = useNavigate();
   const { listing, reread } = useBankQuestions(bank);
   const toast = useToast();
+  const chat = useChat();
   const { banks } = useBanks();
   const drafts = useDrafts(bank);
   const item = listing?.questions.find((q) => q.path === path) ?? null;
@@ -134,7 +135,7 @@ export function QuestionPage() {
   else view = shown?.draft ? "draft" : "bank";   // the draft is gone (added meanwhile): the bank's version
   const draftBranch = draftItem?.branch ?? (shown?.draft ? shown.ref_label : null);
   // Questions written together (agents/several_now.py): one draft holds them, read one after the other and added at once.
-  const set = onDraft && draftItem && draftItem.questions.length > 1 && !holds.includes("quiz") ? draftItem.questions : [];
+  const set = onDraft && draftItem && draftItem.questions.length > 1 && !holds.includes("quiz") ? inOrder(draftItem.questions, chat.sitting?.events ?? []) : [];
   const nameInSet = (p: string) => draftItem?.titles[p] || fallbackTitle(p);
   const nextInSet = set[set.indexOf(path) + 1] ?? set[0] ?? "";  // round and round: the first one ready opens, wherever it stands
   const newInSet = set.length > 1 && !listing?.questions.some((q) => q.path === path);
@@ -159,6 +160,8 @@ export function QuestionPage() {
   // Its draft went into the bank from here: a Next bar until the person goes elsewhere.
   const [discarding, setDiscarding] = useState(false);
   const [addedFor, setAddedFor] = useState("");
+  // The questions that went in with it, for Download for Moodle: a tester added four and was given one (2026-12-28).
+  const [addedSet, setAddedSet] = useState<string[]>([]);
   const added = addedFor === `${bank}|${path}` && view === "bank";
   // Changed by hand, its description is checked once it is in (work/DescriptionCheck.tsx); Apply reads it again.
   const [descriptionChecks, setDescriptionChecks] = useState<DescriptionCheckAsk[]>([]);
@@ -219,7 +222,8 @@ export function QuestionPage() {
     );
   };
   const steps = added ? (
-    <NextSteps page="question" state="added" vars={{ name: title }} params={{ bank, path }} on={{ download_for_moodle: download }} />
+    <NextSteps page="question" state={addedSet.length ? "added_set" : "added"} vars={{ name: title, count: `${addedSet.length} questions` }} params={{ bank, path }}
+      on={{ download_for_moodle: addedSet.length ? <MoodleDownload target={{ kind: "questions", bank, paths: addedSet }} label={`Download all ${addedSet.length} for Moodle`} /> : download }} />
   ) : view === "bank" && shown ? (
     item?.open_branches.length
       ? <NextSteps page="question" state="draft_open" params={{ bank, path }} on={{ download_for_moodle: download }} />
@@ -239,6 +243,7 @@ export function QuestionPage() {
           onDone={(result) => {
             setDescriptionChecks(descriptionChecksOf(result).filter((c) => c.path === path));
             setAddedFor(`${bank}|${path}`);
+            setAddedSet(set);
             setVersionsRound((r) => r + 1);
             navigate(questionHref(bank, path), { replace: true });
           }} />,
@@ -456,4 +461,12 @@ function usePreparedVersion(bank: string, path: string, version: Version | null)
       prepareAgain();
     },
   };
+}
+
+/* A set's questions as they were asked for ("getting harder"), from the chat that wrote them; without it, by name. */
+function inOrder(questions: string[], events: { event?: string | null; details?: Record<string, unknown> | null }[]): string[] {
+  const told = events.findLast((e) => e.event === "bank_changed" && Array.isArray(e.details?.set) && e.details.set.some((p) => questions.includes(String(p))));
+  const asked = ((told?.details?.set ?? []) as unknown[]).map(String);
+  const place = (p: string) => (asked.includes(p) ? asked.indexOf(p) : asked.length);
+  return [...questions].sort((a, b) => place(a) - place(b));
 }

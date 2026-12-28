@@ -1243,6 +1243,8 @@ export const settingsApi = {
   setBatches: (maxRuns: number) => call<{ max_runs: number }>("PUT", "/api/settings/batches", { max_runs: maxRuns }),
   /* The Pipeline page's Use this one (2026-11-09): the pipeline new conversations use. */
   setPipeline: (name: string) => call<{ name: string }>("PUT", "/api/settings/pipeline", { name }),
+  /* The same in a browser, which has no settings.env (2026-12-28). */
+  usePipeline: (name: string) => call<{ name: string }>("PUT", "/api/pipeline", { name }),
   setupDone: () => call<{ setup_done: boolean }>("POST", "/api/settings/setup/done"),
   report: () => call<{ text: string }>("GET", "/api/settings/computer/report"),
   /* Is a newer version on the Releases page? (#57; webapp/server/update_check.py) */

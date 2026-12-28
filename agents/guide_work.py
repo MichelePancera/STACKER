@@ -498,6 +498,8 @@ def _written(request: str, bank, title: str, old_xml: str = "", only_that: bool 
     which a build only tells the reviewer: the Guide used to find it and start a second change by itself.
     """
     result = _by_the_author(request, bank, title, old_xml, only_that=only_that)
+    if result.succeeded and not (only_that and _marking(result.final_xml) == _marking(old_xml)):
+        _reduced_by_code(result)
     failing, slips, loose = (_failing_tests(result), _slips(result), _loose(result, old_xml, only_that)) if result.succeeded else ([], [], [])
     if failing or slips or loose:
         lines, how = [], []
@@ -521,6 +523,19 @@ def _written(request: str, bank, title: str, old_xml: str = "", only_that: bool 
     return result
 
 
+def _reduced_by_code(result) -> None:
+    """"One fraction in lowest terms" marked by STACK's two tests, without another call (agents/fraction_nodes.py); kept if it marks no worse and every test passes."""
+    from agents import own_tests
+    from agents.fraction_nodes import one_reduced_fraction
+    from agents.qtest_observation import asks_lowest_terms, as_shown_with_full_marks
+    mended = one_reduced_fraction(result.final_xml)
+    if mended == result.final_xml or not asks_lowest_terms(mended) or own_tests.failing(mended, _client()) != []:
+        return
+    left = as_shown_with_full_marks(mended, _client())
+    if len(left) <= len(_loose(result, "", False)):    # 5/2+5/12 passed too, and only a student tried it
+        result.final_xml, result.as_shown, result.observations = mended, left, []
+
+
 def _own_tests(xml: str) -> int:
     """How many question tests its author wrote (the build adds its own, and says so in their names)."""
     from agents.qtest_observation import BY_THE_BUILD
@@ -529,7 +544,8 @@ def _own_tests(xml: str) -> int:
 
 CLOSE_IT = ("If the question asks to change the form of that expression (expand, factorise, simplify, work out), typing it back "
             "is no answer: mark it down in a node of its own, with a hint and a question test, using STACK's answer test for "
-            "that form (Expanded, FacForm, LowestTerms, EqualComAss against the model answer). Comparing the answer with its own "
+            "that form (Expanded, FacForm, EqualComAss against the model answer). For one fraction in lowest terms it takes two "
+            "nodes, SingleFrac against the model answer and then LowestTerms: LowestTerms alone passes 1/7+1/5. Comparing the answer with its own "
             "expansion or simplification is always true and catches nothing. If it asks for no such thing, leave the marking as it is.")
 
 
@@ -647,8 +663,8 @@ def _by_the_author(request: str, bank, title: str, old_xml: str = "", instructio
                    "Write the question asked for. There is no plan: settle what is left open as a good teacher would. "
                    "Nobody tries it as a student before the teacher sees it, so mark what the question asks to DO: "
                    "where it asks to simplify, factorise, expand or solve, the expression it gives, typed back, gets no "
-                   "full marks (a node of its own, with its hint and a question test). Lowest terms: the answer test LowestTerms on "
-                   "the answer itself, never a gcd of its num and denom, which STACK has already reduced.")
+                   "full marks (a node of its own, with its hint and a question test). One fraction in lowest terms: two nodes, SingleFrac "
+                   "against the model answer and then LowestTerms (alone it passes 1/7+1/5), both on the answer itself, never a gcd of its num and denom, which STACK has already reduced.")
     return propose_and_validate_question(build_backend(agent_name="author"), topic=request, existing_fields=fields,
                                          instruction=instruction, question_title=title, stack_api_client=_client(),
                                          max_rounds=calls, existing_xml=old_xml, bank_root=bank.path,

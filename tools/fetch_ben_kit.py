@@ -11,18 +11,12 @@ is GPL v3; deleting that folder and definitions/pipelines/ben_demo/ removes the 
 """
 
 import os
-import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from agents.ben_kit import KIT_COMMIT, KIT_URL, kit_dir, kit_problem  # noqa: E402
-
-
-def _git(*args, cwd=None) -> str:
-    return subprocess.run(["git", "-c", "core.longpaths=true", *args], cwd=cwd, check=True,
-                          capture_output=True, text=True).stdout.strip()
+from agents.ben_kit import KIT_COMMIT, fetch_kit, kit_dir, kit_problem  # noqa: E402
 
 
 def main(argv) -> int:
@@ -31,13 +25,7 @@ def main(argv) -> int:
         problem = kit_problem()
         print(problem or f"Ben's kit is at {folder}, commit {KIT_COMMIT}.")
         return 1 if problem else 0
-    if not os.path.isdir(os.path.join(folder, ".git")):
-        os.makedirs(os.path.dirname(folder), exist_ok=True)
-        _git("clone", KIT_URL, folder)
-    else:
-        _git("fetch", "origin", cwd=folder)
-    _git("checkout", "--detach", KIT_COMMIT, cwd=folder)
-    problem = kit_problem()
+    problem = fetch_kit()
     print(problem or f"Ben's kit is at {folder}, commit {KIT_COMMIT}.")
     return 1 if problem else 0
 

@@ -312,6 +312,10 @@ class TranscribeBody(BaseModel):
     data: str
 
 
+class PipelineChoice(BaseModel):
+    name: str
+
+
 class RulesBody(BaseModel):
     """A layer of rules as the person saves it; for a bank's, also the text they opened (agents/rules.py)."""
 
@@ -1002,6 +1006,15 @@ def create_app(
         found, problem = every_pipeline(in_use["name"])
         return {"agents": [agent_view(agent) for agent in AGENT_ROLES], "pipeline": in_use,
                 "pipelines": found, "pipelines_problem": problem}
+
+    @app.put("/api/pipeline")
+    def use_pipeline(body: PipelineChoice, request: Request, allowed: Allowed = Depends(guard("account.read", "workspace"))):
+        """Use this one, where there is no settings.env (the desktop app's is PUT /api/settings/pipeline)."""
+        from_this_machine(request)
+        try:
+            return {"name": pipelines.choose(body.name)}
+        except pipelines.PipelineProblem as problem:
+            raise HTTPException(422, str(problem)) from None
 
     @app.put("/api/agents/{agent}/part")
     def save_agent_part(agent: str, path: str, body: RulesBody, request: Request,

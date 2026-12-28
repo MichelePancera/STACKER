@@ -48,7 +48,7 @@ What the head offers depends on what you are looking at:
 
 On a draft, **Download for Moodle** gives the draft itself, so you can try it in Moodle before it is in your bank, and **Discard…** throws the draft away after asking you once: a question already in your bank stays as it is there.
 
-When the draft holds several questions written together, a row under the buttons names them: click one, or **Next**. **Add all 4 to bank**, **Download for Moodle** and **Print** take them all; **Discard…** leaves out only the one you are looking at.
+When the draft holds several questions written together, a row under the buttons names them: click one, or **Next**. **Add all 4 to bank**, **Download for Moodle** and **Print** take them all; **Discard…** leaves out only the one you are looking at. They keep the order you asked for them in. Once they are in the bank, **Download all 4 for Moodle** gives them as one file.
 
 After **Add to bank**, a Next bar says "Done. “…” is in your bank." with **Download for Moodle** and a way back to where you came from.
 

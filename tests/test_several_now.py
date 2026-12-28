@@ -77,3 +77,25 @@ def test_one_of_the_set_is_left_out_and_the_others_stay(three, monkeypatch):
     several_now.take_out(branch, "algebra/sum_three.xml", three.bank)
     with pytest.raises(ValueError, match="the only question"):
         several_now.take_out(branch, "algebra/sum_one.xml", three.bank)
+
+
+def test_the_same_questions_again_with_something_changed_start_from_them(three):
+    """Blind test, 2026-12-28: "the same three in French" came back as three other questions."""
+    three.write(shared="in French", questions=[{"name": "Somme", "request": "translate it", "like": "nope.xml"}])
+    assert three.asked == [], "one that isn't there is said before anything is paid"
+    from tests.test_guide_work import QUESTION_XML, RELATIVE_PATH
+    seen = []
+    write = guide_work._by_the_author
+    guide_work._by_the_author = lambda request, bank, title, old_xml="", instruction="", only_that=False, calls=3: (
+        seen.append((request, old_xml, only_that)), write(request, bank, title))[1]
+    reply = three.write(shared="in French", questions=[{"name": "Somme", "request": "translate it", "like": RELATIVE_PATH}])
+    assert "Done: 1 of 1" in reply, reply
+    request, old_xml, only_that = seen[0]
+    assert only_that and "1+1" in old_xml and request == "translate it\n\nin French"
+    assert QUESTION_XML and "1+1" in guide_work._question({"relative_path": RELATIVE_PATH}, three.bank)[0], "the original stays"
+
+
+def test_the_page_hears_the_order_they_were_asked_in(three):
+    three.write()
+    last = [d["set"] for e, _, d in three.said if e == "bank_changed"][-1]
+    assert last == ["algebra/sum_one.xml", "algebra/sum_two.xml", "algebra/sum_three.xml"]

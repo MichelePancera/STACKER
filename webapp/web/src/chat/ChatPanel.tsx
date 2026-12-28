@@ -373,8 +373,8 @@ function RowView({ row, state, now, live, bank, withSteps, planOnPage, reply }: 
     case "sheet":
       return (
         <div className="status-line rule-notice"><Icon name="print" /><span>{row.text}</span>
-          <span className="rule-notice__actions"><PrintSheet size="sm" target={row.quiz ? { bank: row.bank, quiz: row.quiz }
-            : { bank: row.bank, paths: row.paths, ...(row.branch ? { branch: row.branch } : {}) }} /></span>
+          <span className="rule-notice__actions"><PrintSheet size="sm" target={{ bank: row.bank, title: row.title, language: row.language, branch: row.branch,
+            ...(row.quiz ? { quiz: row.quiz } : { paths: row.paths }) }} /></span>
         </div>
       );
     case "changed":

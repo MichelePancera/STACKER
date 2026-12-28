@@ -9,5 +9,6 @@
   "draft_plan_only": { "ends": false, "say": "Only the plan so far: the question isn't written yet.", "primary": "carry_on_with_ai", "actions": ["write_myself", "edit", "its_plan"] },
   "draft_empty": { "ends": false, "say": "Nothing is written on this draft yet.", "primary": "write_myself", "actions": ["edit", "carry_on_with_ai"] },
 
+  "added_set": { "ends": true, "say": "{count} are in your bank.", "primary": "download_for_moodle", "actions": ["back_to_origin"] },
   "added": { "ends": true, "say": "“{name}” is in your bank.", "primary": "download_for_moodle", "actions": ["back_to_origin"] }
 }

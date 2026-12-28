@@ -66,6 +66,25 @@ def kit_problem() -> str:
     return ""
 
 
+def fetch_kit() -> str:
+    """Clone his kit, or move the clone there is to its fixed commit; why it couldn't be done, "" when it is there."""
+    folder = kit_dir()
+
+    def git(*args, cwd=None):
+        subprocess.run(["git", "-c", "core.longpaths=true", *args], cwd=cwd, check=True, capture_output=True, text=True,
+                       stdin=subprocess.DEVNULL, timeout=300, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    try:
+        if not os.path.isdir(os.path.join(folder, ".git")):
+            os.makedirs(os.path.dirname(folder), exist_ok=True)
+            git("clone", KIT_URL, folder)
+        else:
+            git("fetch", "origin", cwd=folder)
+        git("checkout", "--detach", KIT_COMMIT, cwd=folder)
+    except (OSError, subprocess.SubprocessError):
+        return "Ben Davies's toolkit couldn't be downloaded from GitHub. Check the connection and try again."
+    return kit_problem()
+
+
 def role(name: str) -> tuple:
     """(description, instructions) of one of his roles, from .claude/agents/textbook-<name>.md as it is."""
     if name not in ROLES:

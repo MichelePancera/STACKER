@@ -49,7 +49,7 @@ export type Row =
   /* A trivial fix to the assistants' instructions, opened as a pull request for a maintainer (agents/reporting.py). */
   | { kind: "fix"; key: string; url: string; title: string }
   /* The Guide made something ready for Moodle: its Download button (agents/concierge.py's export_to_moodle). */
-  | { kind: "sheet"; key: string; text: string; bank: string; paths: string[]; quiz: string; branch: string }
+  | { kind: "sheet"; key: string; text: string; bank: string; paths: string[]; quiz: string; branch: string; title: string; language: string }
   | { kind: "moodle"; key: string; text: string; bank: string; paths: string[] | null; category: string; branch: string }
   /* What the Guide changed in a question, line by line, folded (agents/guide_work.py). */
   | { kind: "changed"; key: string; text: string; lines: string[] }
@@ -432,7 +432,8 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
       flushThought();
       const d = e.details ?? {};
       rows.push({ kind: "sheet", key, text: e.text ?? "", bank: String(d.bank_name ?? ""),
-        paths: Array.isArray(d.paths) ? d.paths.map(String) : [], quiz: String(d.quiz ?? ""), branch: String(d.branch ?? "") });
+        paths: Array.isArray(d.paths) ? d.paths.map(String) : [], quiz: String(d.quiz ?? ""), branch: String(d.branch ?? ""),
+        title: String(d.title ?? ""), language: String(d.language ?? "") });
       continue;
     }
     if (e.event === "moodle_file") {

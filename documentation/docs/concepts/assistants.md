@@ -70,7 +70,7 @@ A pipeline is a way of planning and building a question: which assistants run, a
 - **Small steps**: the same road, cut into small steps each checked by code, so that each step can run on a small model. Small steps' Planner (four small assistants: the plan drafter, router, listener and voice) plans with you one question at a time; the Maxima author, the text author, the blind solver and the diagnostician build; the Variants designer can say first which draws make a fair exercise. With the variants-as-a-list tool on, the Variants chooser decides how the variants are made (drawn in Maxima, or a list) and the Variants writer writes the list, by hand or in Python, with the conditions every variant meets; code leaves out the ones that fail and says which. The review stays the Planner's. A change to a question already in your bank goes to ours.
 - **Ben system (demonstration)**: Ben Davies's toolkit inside STACKER. His planner, author, reviewer and enricher, with his own instructions and checks; STACKER's review, students and bank around them. No Moodle.
 
-In the desktop app, **Use this one** on the Assistants page chooses the pipeline your next questions use.
+**Use this one** on the Assistants page chooses the pipeline your next questions use.
 
 ## Changing what they do
 

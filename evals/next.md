@@ -4,23 +4,36 @@ The round's first page to read. Worst for a newcomer first. Delete a line when i
 
 ## Where the first big round stopped (2026-12-28)
 
-What was done and why: `PROJECT_LOG.md`, the entries of that day. The version before it all: the tag
-`prima-del-grande-giro`, on Michele's computer. To go on: run `improve-stacker`, starting here.
+What was done and why: `PROJECT_LOG.md`, the entries of that day; every run's numbers: `rounds/2026-12-28.md`. The
+version before it all: the tag `prima-del-grande-giro`, on Michele's computer. To go on: run `improve-stacker`,
+starting here.
 
-- The four quick objectives (T02, T03, T04, T10) are the ones to measure again after any change to the chat.
-- Not measured since the change: a batch by a blind tester (T07, T08) with "Make them all".
-- Never done: a whole question through Ben Davies's pipeline, in the app (T13).
-- The rest of the objectives were never run: T01, T05, T06, T11, T12, T14, T15, T16.
-- The closing check on the recommended models (`teamstand --ai recommended`): everything was tried on Haiku only.
-- The documentation's screenshots are from before the round (`tools/docs_screenshots.py`).
+- **The exacting author's batch (T08) is the weakest place**: 2 out of 5 for simple, intuitive and clear, all day. The
+  same plan is printed several times, three assistants have a say, and the words "Issue", "Planner" and "Hand back"
+  are not understood. What to try: one list of questions with one state each, one place to answer, the plans folded.
+- **Ben Davies's way (T13)** can be chosen in the browser since the evening's testers, and one question on completing
+  the square was planned and built with it from the browser; no tester has tried it again. His planner takes two
+  to three minutes and its plan is long.
+- **An unworked fraction such as (9-7)/63** gets full marks where lowest terms are asked.
+- **A review can go back to Build by itself**, and the raw thinking text is read as an error (T11).
+- **Lightning that has to mend takes twice as long** (80 to 120 seconds against 40). To try: show the question as soon
+  as STACK builds it, and mend it while the person looks.
+- **Never run**: T12, a pipeline of one's own.
+- **The closing check on the recommended models** (`teamstand --ai recommended`): everything was tried on Haiku only.
+- **The browser's tab crashed three times** on a long Lightning run ("Page crashed", Chrome with no window), the fraction
+  questions above all, and never when watched: 400 formulas, 24 pages and a whole run with a probe went well. The
+  computer was short of memory. If it comes back, look at the MathML of a question being replaced while it is drawn.
+- **The documentation's screenshots** are from before the round (`tools/docs_screenshots.py`).
 
 ## Known, not fixed
 
 - When a Planner decides to give a question up, the page asks only whether to delete the draft: there is no "no, go on".
-- Words not understood: Planner, Coordinator, sub-issue, PRT, node, "Form only", "Silent marks".
+- "Add to bank" takes about 30 seconds; the quiz form is long.
+- Words not understood: Planner, Coordinator, Issue, sub-issue, PRT, node, "Form only", "Silent marks".
 - After a restart, a finished question is a draft to add, but its review can't be opened again.
-- The multiplication sign is a dot in school algebra, where it is usually left out.
-- The app is in English only.
+- The multiplication sign is a dot in school algebra ("4·x"), where it is usually left out: Michele's choice to make,
+  for a bank or for everybody.
+- The app is in English only. "Everything in French" translates the questions, not the app.
 - Ben Davies's pipeline: several questions at once share his one `project/` folder; his kit runs one agent at a time.
 
 ## Said by testers in November, not checked since
@@ -33,5 +46,5 @@ What was done and why: `PROJECT_LOG.md`, the entries of that day. The version be
 ## Projects: designed with Michele first, one at a time
 
 1. Pipelines a person makes: copy ours, add agents, arrows and checks, try, use. T12.
-2. Bring your own bank: any repo, or Moodle itself (#86; a Moodle file comes in since 2026-12-28). T06.
+2. Bring your own bank: any repo, or Moodle itself (#86; a Moodle file comes in since 2026-12-28).
 3. Later, not now: point at a repo that holds a pipeline and use it. Ben Davies's (T13) is the first example.

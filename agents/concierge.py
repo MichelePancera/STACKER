@@ -498,6 +498,8 @@ def build_concierge_tools() -> list:
                     "relative_paths": {"type": "array", "items": {"type": "string"}, "description": "The questions, in order; one not in the bank yet is printed from its draft."},
                     "quiz": {"type": "string", "description": "Instead of relative_paths: a quiz, by its name or file name."},
                     "branch_name": {"type": "string", "description": "With relative_paths: only this draft's versions, by its branch."},
+                    "title": {"type": "string", "description": "The sheet's title, in the language of its questions."},
+                    "language": {"type": "string", "description": "The questions' language as a code (en, fr, it...): the sheet's own words follow it."},
                 },
                 "required": ["bank_name"],
             },
@@ -1075,7 +1077,8 @@ def _print_sheet(tool_input: dict, bank: BankInfo) -> str:
         if missing:
             return f"Error: not in the bank, nor a draft: {', '.join(missing)}. survey_bank lists its questions."
         what, details = f"{len(paths)} question{'s' if len(paths) != 1 else ''}", {"paths": paths, "branch": branch}
-    emit("concierge", "sheet_ready", f"{what}, on paper", bank_name=bank.name, **details)
+    emit("concierge", "sheet_ready", f"{what}, on paper", bank_name=bank.name, **details,
+         title=str(tool_input.get("title") or "").strip()[:120], language=str(tool_input.get("language") or "").strip().lower()[:2])
     return ("A Print button is in the chat: it opens the sheet, with “Other numbers” for another version, a tick for the answers, "
             "and printing or saving as a PDF. Say so in a line; don't write the questions out.")
 

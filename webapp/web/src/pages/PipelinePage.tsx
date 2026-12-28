@@ -117,11 +117,11 @@ export function PipelinePage() {
     setOpened(null);
     setParams(name === inUse?.name ? {} : { view: name }, { replace: true });
   };
-  // Use this one: new questions plan and build with it (the desktop app keeps it in settings.env).
+  // Use this one: new questions plan and build with it (the desktop app keeps it in settings.env, a browser's server in my_pipelines/in_use.txt).
   const use = (name: string) => {
     setChoosing(true);
     setChooseProblem("");
-    settingsApi.setPipeline(name).then(() => {
+    (assistants.available ? settingsApi.setPipeline : settingsApi.usePipeline)(name).then(() => {
       setChoosing(false);
       setParams({}, { replace: true });
       load();
@@ -187,13 +187,11 @@ export function PipelinePage() {
               <p className="muted small">In use: questions you start from now on are planned and built with it.</p>
             ) : (
               <div className="row-s">
-                {assistants.available ? (
+                {assistants.available === null || assistants.available === undefined ? null : (
                   <Button size="sm" kind="primary" loading={choosing} loadingLabel="Saving…" onClick={() => use(shown.name)}>
                     Use this one</Button>
-                ) : null}
-                <span className="muted small">{assistants.available
-                  ? <>Not in use: new questions use {inUse.title}.</>
-                  : <>Not in use: this server uses {inUse.title}, which PIPELINE in its .env file chooses.</>}</span>
+                )}
+                <span className="muted small">Not in use: new questions use {inUse.title}.</span>
               </div>
             )}
             {chooseProblem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{chooseProblem}</span></p> : null}

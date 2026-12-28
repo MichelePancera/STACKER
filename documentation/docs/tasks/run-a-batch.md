@@ -4,7 +4,7 @@ description: "How to run an issue with several questions as a batch: sub-issues,
 # Run a batch
 
 !!! tip "Up to 8 questions, in a hurry?"
-    On **+ New question**, **Several together**, press **Lightning: two or three minutes**, or ask the Guide in the chat ("four questions on derivatives, getting harder"). They come together in one draft, checked by STACK, with no list or plan to agree and no issue. A batch, below, plans, tries and reviews each one.
+    On **+ New question**, **Several together**, press **Lightning: two or three minutes**, or ask the Guide in the chat ("four questions on derivatives, getting harder"). They come together in one draft, checked by STACK, with no list or plan to agree and no issue. Then "the same three in French" makes translated copies. A batch, below, plans, tries and reviews each one.
 
 A [batch](../glossary.md#batch) runs an issue's questions together: one Planner for each sub-issue, a few at a time, with the Coordinator keeping them in step and checking the final reviews against each other.
 
