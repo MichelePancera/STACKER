@@ -19,7 +19,8 @@ starting here.
 - **Lightning that has to mend takes twice as long** (80 to 120 seconds against 40). To try: show the question as soon
   as STACK builds it, and mend it while the person looks.
 - **Never run**: T12, a pipeline of one's own.
-- **The closing check on the recommended models** (`teamstand --ai recommended`): everything was tried on Haiku only.
+- **The closing check on the recommended models** (`teamstand --ai recommended`) was one set of three by Lightning: 41
+  seconds, $0.31, all three working. The long road and a batch were tried on Haiku only.
 - **The browser's tab crashed three times** on a long Lightning run ("Page crashed", Chrome with no window), the fraction
   questions above all, and never when watched: 400 formulas, 24 pages and a whole run with a probe went well. The
   computer was short of memory. If it comes back, look at the MathML of a question being replaced while it is drawn.

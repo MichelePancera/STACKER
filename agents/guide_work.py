@@ -663,7 +663,8 @@ def _by_the_author(request: str, bank, title: str, old_xml: str = "", instructio
                    "Write the question asked for. There is no plan: settle what is left open as a good teacher would. "
                    "Nobody tries it as a student before the teacher sees it, so mark what the question asks to DO: "
                    "where it asks to simplify, factorise, expand or solve, the expression it gives, typed back, gets no "
-                   "full marks (a node of its own, with its hint and a question test). One fraction in lowest terms: two nodes, SingleFrac "
+                   "full marks (a node of its own, with its hint and a question test). Expanded and collected: EqualComAss against the model "
+                   "answer (Expanded alone passes 3x-30x). One fraction in lowest terms: two nodes, SingleFrac "
                    "against the model answer and then LowestTerms (alone it passes 1/7+1/5), both on the answer itself, never a gcd of its num and denom, which STACK has already reduced.")
     return propose_and_validate_question(build_backend(agent_name="author"), topic=request, existing_fields=fields,
                                          instruction=instruction, question_title=title, stack_api_client=_client(),

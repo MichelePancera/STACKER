@@ -51,6 +51,8 @@ The orchestration layer (which agent runs after which, how state flows between a
 - *Tried once more by two testers.* The three in French went through. Ben Davies's way was chosen, and then nothing on New question said so: a line names it now. The chat's sheets say their title, since two "Print" buttons, English and French, looked the same; "with the solutions" ticks the answers.
 - *One question on completing the square by Ben Davies's way*, all in the browser, on Haiku: a plan in about three minutes, built, checked and changed by his reviewer, ready for the bank about four minutes later. Two faults seen and mended: our words for where the question comes from made a senseless sentence in his kit, and an answer box's empty feedback broke the formula over two lines in the preview (never in Moodle).
 
+- *"Expand and collect" passed 5x²+3x-30x-18*, on the recommended models too: STACK's Expanded only looks for brackets. Tried against the engine: EqualComAss with the model answer refuses it and takes the terms in any order. The sheet and the author's instructions say so.
+
 **Known.** `(9-7)/63` still counts as one fraction in lowest terms. The author's instructions may now be 14,850 characters long, 400 more, for the two kinds of question above.
 
 ## 2026-12-28 — One box to ask in, a file from Moodle, and maths you can read
