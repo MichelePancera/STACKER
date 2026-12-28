@@ -45,6 +45,8 @@ export type Row =
   | { kind: "fix"; key: string; url: string; title: string }
   /* The Guide made something ready for Moodle: its Download button (agents/concierge.py's export_to_moodle). */
   | { kind: "moodle"; key: string; text: string; bank: string; paths: string[] | null; category: string; branch: string }
+  /* What the Guide changed in a question, line by line, folded (agents/guide_work.py). */
+  | { kind: "changed"; key: string; text: string; lines: string[] }
   /* An assistant asked to go online (agents/web_access.py): what it would look up. */
   | { kind: "web"; key: string; wanted: string; search: boolean; answered: boolean }
   /* A problem reported to the project (agents/reporting.py): filed (its link) or drafted (to file). */
@@ -94,6 +96,7 @@ function statusLine(e: EventItem): { text: string; tone?: "ok" | "bad" } | null 
     case "selection_note": return null;
     case "navigation": return null;
     case "show_page": return { text: e.text ?? "" }; // the screen moved: say where (agents/show_page_tool.py)
+    case "display_changed": return { text: e.text ?? "", tone: "ok" }; // agents/show_page_tool.py
     case "guide_working": return { text: e.text ?? "" }; // the Guide writes a question itself (agents/guide_work.py)
     case "phase_start": return null;
     case "pr_updated": case "pr_closed": case "branch_kept": return null;
@@ -423,6 +426,11 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
       const d = e.details ?? {};
       rows.push({ kind: "moodle", key, text: e.text ?? "", bank: String(d.bank_name ?? ""),
         paths: Array.isArray(d.paths) ? d.paths.map(String) : null, category: String(d.category ?? ""), branch: String(d.branch ?? "") });
+      continue;
+    }
+    if (e.event === "guide_changed") {
+      flushThought();
+      rows.push({ kind: "changed", key, text: e.text ?? "", lines: String(e.details?.changed ?? "").split("\n") });
       continue;
     }
     if (e.event === "web_permission") {

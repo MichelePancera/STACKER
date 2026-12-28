@@ -26,6 +26,7 @@ This page starts a question, or several together, by hand or with the AI. **+ Ne
 
 - **Quick, in a minute** (with the AI): the Guide has it written at once, STACK checks it, and it opens as a [draft](../glossary.md#draft), usually in under two minutes. No plan and no practice students.
 - **Make the question** (with the AI): makes a [draft](../glossary.md#draft), then writes and tests the question without asking you anything. [Writing with the AI](conversation.md) opens and shows the finished question, usually in 3 to 10 minutes; you can leave meanwhile. The question goes into your bank only when you add it.
+- **Put it right** (with a Moodle `.xml` file attached, instead of the buttons above): STACK checks the question in the file, the AI puts right what stops it, and it opens as a draft.
 - **Show me the plan first** (with the AI): the Planner asks what is unclear and shows you its [plan](../glossary.md#plan). Nothing is written until you click **Build it**.
 - While either can't start, it says why: "Describe the question first, or attach a photo of the exercise", "Wait until the image is read", or "Writing with the AI needs an AI key".
 - **Agree the list** (several together): makes an [issue](requests.md) for the set in your bank and opens [its batch's page](batch.md), where the Coordinator proposes the list. No question is written until you start them there.

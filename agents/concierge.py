@@ -79,7 +79,8 @@ from agents.backend import AgentBackend, AgentResponse
 from agents.definitions import agent_prompt
 from agents.reporting import REPORT_PROBLEM, REPORT_PROBLEM_TOOL, execute_report_tool
 from agents.instructions_tool import EDIT_INSTRUCTIONS, edit_instructions_tool, execute_edit_instructions
-from agents.show_page_tool import SHOW_PAGE, execute_show_page, show_page_tool
+from agents.show_page_tool import (CHANGE_DISPLAY, SHOW_PAGE, change_display_tool, execute_change_display, execute_show_page,
+                                   show_page_tool)
 from agents.app_docs import READ_APP_DOCS, READ_APP_DOCS_TOOL, execute as execute_read_app_docs
 from agents import analysis_chat, guide_work, web_access
 from agents.assistant_switch import SWITCH_ASSISTANT, execute_switch_assistant, switch_assistant_tool
@@ -719,6 +720,7 @@ def build_concierge_tools() -> list:
         remember_rule_tool(bank_property=bank),
         read_rules_tool(bank_property=bank),
         edit_instructions_tool(),  # agents/instructions_tool.py: the person's own copy of a part or a page
+        change_display_tool(),
         show_page_tool(bank_property=bank),  # agents/show_page_tool.py: moves the screen, changes nothing
         READ_APP_DOCS_TOOL,  # agents/app_docs.py: the app's own documentation, read when asked about the app
         switch_assistant_tool(),  # agents/assistant_switch.py: Settings > Assistants' on/off, at the person's request
@@ -1273,6 +1275,8 @@ def build_tool_executor(
         if tool_name == REPORT_PROBLEM:  # belongs to no bank (agents/reporting.py)
             return execute_report_tool(tool_input, "concierge")
 
+        if tool_name == CHANGE_DISPLAY:
+            return execute_change_display(tool_input, "concierge")
         if tool_name == SHOW_PAGE:  # agents/show_page_tool.py: checks its own bank name, if any
             return execute_show_page(tool_input, "concierge")
         if tool_name == READ_APP_DOCS:  # agents/app_docs.py: no bank

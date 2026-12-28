@@ -90,7 +90,7 @@ def test_the_guide_checks_an_attached_file_and_brings_it_in(bank, monkeypatch, s
     # Put right: the Author starts from the file's question, told what STACK says of it.
     asked = []
 
-    def author(request, bank_info, title, old_xml="", instruction=""):
+    def author(request, bank_info, title, old_xml="", instruction="", only_that=False):
         asked.append((request, title, old_xml))
         return SimpleNamespace(succeeded=True, final_xml=old_xml, warnings=[], observations=[], stopped_reason="", last_feedback="")
     monkeypatch.setattr(guide_work, "_by_the_author", author)

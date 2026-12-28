@@ -236,9 +236,10 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
                 planOnPage={pagePlan !== null && row.key.startsWith(pagePlan)}
                 live={row.kind === "build" && row.steps.some((s) => s.state === "current") && liveInBuild ? live : null} />
             ))}
-            {(live && !liveInBuild) || (!live && turnRunning) ? (
+            {live?.agent === "question" ? <QuestionSoFar text={live.text} activity={state?.activity ?? ""} />
+              : (live && !liveInBuild) || (!live && turnRunning) || (liveInBuild && turnRunning) ? (
               <div className="msg"><Monogram who={thinker} />
-                <div className="msg__main"><LiveThinking who={thinker} text={live?.text ?? ""} seconds={thinkingSeconds}
+                <div className="msg__main"><LiveThinking who={thinker} text={live?.text ?? ""} said={liveInBuild} seconds={thinkingSeconds}
                   activity={state?.activity ?? ""} /></div></div>
             ) : null}
             {trouble ? <p className="status-line status-line--bad" role="status"><Icon name="alert" /><span>{trouble}</span></p> : null}
@@ -365,6 +366,8 @@ function RowView({ row, state, now, live, bank, withSteps, planOnPage, reply }: 
             ? { kind: "questions", bank: row.bank, paths: row.paths, ...(row.branch ? { branch: row.branch } : {}) } : { kind: "questions", bank: row.bank, category: row.category }} /></span>
         </div>
       );
+    case "changed":
+      return <WhatChanged lines={row.lines} title={row.text} />;
     case "web":
       return <WebPermission row={row} reply={reply} />;
     case "report":
@@ -602,13 +605,15 @@ function ThoughtFold({ thought }: { thought: Thought }) {
  * it says so (some models send their thinking only as a short summary at the end).
  * `seconds`: elapsed time, when known.
  */
-function LiveThinking({ who, text, seconds = null, activity = "" }: { who: Who; text: string; seconds?: number | null; activity?: string }) {
+function LiveThinking({ who, text, seconds = null, activity = "", said = false }: {
+  who: Who; text: string; seconds?: number | null; activity?: string; said?: boolean;   // said: the activity names the work, not the thinker
+}) {
   const [open, setOpen] = useState(false);
   const lines = text.split("\n").filter((l) => l.trim());
   // What the run is doing when no thinking streams (a tool on GitHub can take a minute): the
   // sitting's own status line, e.g. "Concierge is filing the issue on GitHub…" (2026-10-23: a
   // 67-second tool looked stuck behind "is thinking"). Its thinking, when it streams, says more.
-  const label = !lines.length && activity && !activity.includes("is thinking") ? activity : `${NAMES[who]} is thinking…`;
+  const label = (said || !lines.length) && activity && !activity.includes("is thinking") ? activity : `${NAMES[who]} is thinking…`;
   return (
     <div>
       <div className="thinking-live__label"><span className="pulse pulse--live" aria-hidden="true" />{label}
@@ -619,6 +624,35 @@ function LiveThinking({ who, text, seconds = null, activity = "" }: { who: Who; 
         : open ? <div className="thinking__text thinking-live__all" aria-live="off">{text.trim()}</div>
         : <div className="thinking-live" aria-live="off">{lines.slice(-8).map((l, i) => <div key={i}>{l}</div>)}</div>}
     </div>
+  );
+}
+
+/* The question the Guide is having written, as its author writes it: something to read after a few seconds
+   instead of a minute's wait (agents/live_thinking.py's showing_the_question; blind test, 2026-12-28). */
+function QuestionSoFar({ text, activity }: { text: string; activity: string }) {
+  return (
+    <section className="card-kind card-kind--live" aria-label="The question so far">
+      <div className="card-kind__head"><b className="small">The question so far</b>
+        <span className="small muted row-s"><span className="pulse pulse--live" aria-hidden="true" />{activity || "Writing…"}</span></div>
+      <div className="card-kind__body" aria-live="off">
+        {text.split("\n").map((line, i) => <p key={i}>{inline(line)}</p>)}
+        {text.includes("\\square") ? <p className="small muted">STACK puts its values where the boxes □ are.</p> : null}
+      </div>
+    </section>
+  );
+}
+
+/* A change to a question, folded: what was there and what is there now, a line each. */
+function WhatChanged({ lines, title }: { lines: string[]; title: string }) {
+  return (
+    <details className="thinking what-changed">
+      <summary>{title}</summary>
+      <div className="thinking__text">
+        {lines.slice(1).filter((l) => l.trim() && !/^(---|\+\+\+|@@)/.test(l)).map((l, i) =>
+          <div key={i} className={l.startsWith("+") ? "is-new" : l.startsWith("-") ? "is-old" : undefined}>
+            {l.startsWith("+") ? <><span className="sr-only">Now: </span>{l}</> : l.startsWith("-") ? <><span className="sr-only">Before: </span>{l}</> : l}</div>)}
+      </div>
+    </details>
   );
 }
 

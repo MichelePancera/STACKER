@@ -30,8 +30,9 @@ from agents.progress_log import emit
 
 WRITE_NOW, CHECK_QUESTION = "write_now", "check_question"
 PUT_BACK = "put_back"
+DISCARD_DRAFT = "discard_draft"
 CHECK_QUESTIONS, CHANGE_BANK, BRING_IN = "check_questions", "change_bank", "bring_in"
-TOOL_NAMES = frozenset({WRITE_NOW, CHECK_QUESTION, PUT_BACK, CHECK_QUESTIONS, CHANGE_BANK, BRING_IN, "try_answer", "show_question"})
+TOOL_NAMES = frozenset({WRITE_NOW, CHECK_QUESTION, PUT_BACK, DISCARD_DRAFT, CHECK_QUESTIONS, CHANGE_BANK, BRING_IN, "try_answer", "show_question"})
 CHECKS_AT_ONCE = 3       # STACK runs on the person's own computer, which they are using
 CHECKS_PER_CALL = 60     # about a minute; the rest is said, and checked by calling again
 MAX_CALLS = 3  # the Author's rounds: the first, then two on what the checks found
@@ -79,6 +80,9 @@ def tools(bank: dict, question_path: dict, user_language: dict) -> list:
              "bank_name": bank, "relative_path": question_path, "branch_name": draft,
              "version": {"type": "integer", "description": "The bank's version to go back to, as the question's page "
                          "numbers them (1 is the first). Leave out for the one before the last change."}}}},
+        {"name": DISCARD_DRAFT,
+         "description": "Throw a question's draft away for good: the bank keeps its own version. Only when the user asks for that.",
+         "input_schema": {"type": "object", "properties": on, "required": ["bank_name", "relative_path"]}},
         {"name": CHECK_QUESTION,
          "description": "Whether a question works: STACK builds it and runs its question tests on several variants. "
                         "Free, no AI. Use it before saying a question is right or wrong.",
@@ -179,6 +183,8 @@ def execute(tool_name: str, tool_input: dict, bank) -> str:
             return write_now(tool_input, bank)
         if tool_name == PUT_BACK:
             return put_back(tool_input, bank)
+        if tool_name == DISCARD_DRAFT:
+            return discard_draft(tool_input, bank)
         if tool_name == CHECK_QUESTIONS:
             return check_questions(tool_input, bank)
         if tool_name == BRING_IN:
@@ -303,8 +309,10 @@ def _saying_so(what: str):
         with use_session(session):
             still()
     threading.Thread(target=in_session, daemon=True).start()
+    from agents.live_thinking import showing_the_question
     try:
-        yield
+        with showing_the_question():
+            yield
     finally:
         done.set()
 
@@ -332,21 +340,49 @@ def put_back(tool_input: dict, bank) -> str:
     if not path:
         raise ValueError("relative_path is needed.")
     branch, which, changed, xml = _back_to(path, _place_to_change(path, tool_input, bank), int(tool_input.get("version") or 0), bank)
-    _show(path, branch, xml, bank)
     if _bank_holds(path, xml, bank):
-        return (f"Done: '{path}' is as the bank has it ({which}), so there is nothing to add: say so in a line.\n\n"
-                f"What changed:\n{changed}")
+        from agents.show_page_tool import execute_show_page
+        _saved_in(bank.name)
+        execute_show_page({"page": "question", "bank_name": bank.name, "relative_path": path}, "concierge")
+        return (f"Done: '{path}' is as the bank has it ({which}), so there is nothing to add: say so in a line. Its draft "
+                f"'{branch}' holds nothing new; discard_draft throws it away if they want it gone.\n\nWhat changed:\n{changed}")
+    _show(path, branch, xml, bank)
     return (f"Done: '{path}' is back ({which}), on its draft '{branch}', NOT in the bank, and on the user's "
             f"screen. Say so in a line, and that they can add it to the bank.\n\nWhat changed:\n{changed}")
 
 
 def _bank_holds(path: str, xml: str, bank) -> bool:
     """Whether the bank's own version is this one: "add it to the bank" was said of a draft no different (2026-12-28)."""
+    from agents.human_edit import describe_fields_change, fields_text_from_xml
     from agents.question_bank import read_question_file
     try:
-        return read_question_file(path, bank_root=bank.path, layout=bank.layout).strip() == xml.strip()
+        theirs = read_question_file(path, bank_root=bank.path, layout=bank.layout)
+        # By its fields: a draft is saved with every element written out, the bank's own file may not be.
+        return theirs.strip() == xml.strip() or not describe_fields_change(fields_text_from_xml(theirs), fields_text_from_xml(xml))
     except ValueError:  # not in the bank yet
         return False
+
+
+def discard_draft(tool_input: dict, bank) -> str:
+    """The draft thrown away, as Discard on In progress does it (agents/bank_requests.py)."""
+    from agents.bank_requests import discard_draft as throw_away
+    from agents.question_bank import derive_question_title, list_question_files
+    from agents.show_page_tool import execute_show_page
+    path = str(tool_input.get("relative_path") or "").strip()
+    if not path:
+        raise ValueError("relative_path is needed.")
+    place = _place_to_change(path, tool_input, bank)
+    if not place.branch_name:
+        raise ValueError(f"'{path}' has no draft: what the user sees is the bank's version.")
+    left = throw_away(bank, place.branch_name)
+    in_bank = path in list_question_files(bank_root=bank.path, layout=bank.layout)
+    emit("concierge", "bank_changed", f"The draft of “{derive_question_title(path)}” was discarded. Your bank wasn't changed.",
+         bank_name=bank.name)
+    execute_show_page({"page": "question", "bank_name": bank.name, "relative_path": path} if in_bank
+                      else {"page": "questions", "bank_name": bank.name}, "concierge")
+    return ("Done: the draft is gone; the bank keeps its own version, on the user's screen now." if in_bank else
+            "Done: the draft is gone. The question was not in the bank, so nothing of it is left.") + (
+            f" Left on GitHub: {'; '.join(left)}." if left else "")
 
 
 def restore(path: str, version: int, bank) -> str:
@@ -412,14 +448,14 @@ def _failing_tests(result) -> list:
     return own_tests.in_words(SimpleNamespace(passed=True, observations=result.observations))
 
 
-def _written(request: str, bank, title: str, old_xml: str = ""):
+def _written(request: str, bank, title: str, old_xml: str = "", only_that: bool = False):
     """
     The Author's question. In a build, a test that got another mark than it says is left for the review to settle;
     here there is no review, so the Author gets it back once. The first live tries gave full marks to a wrong sum
     of fractions, and it came out only at "add it" (2026-12-28). So does a slip students would see ("1x^2", "+ -3"),
     which a build only tells the reviewer: the Guide used to find it and start a second change by itself.
     """
-    result = _by_the_author(request, bank, title, old_xml)
+    result = _by_the_author(request, bank, title, old_xml, only_that=only_that)
     failing, slips = (_failing_tests(result), _slips(result)) if result.succeeded else ([], [])
     if failing or slips:
         lines, how = [], []
@@ -431,7 +467,7 @@ def _written(request: str, bank, title: str, old_xml: str = ""):
             lines += ["Some variants are written as no teacher would:"] + [f"- {line}" for line in slips]
             how.append("Put right how each expression listed is shown, on every variant.")
         again = _by_the_author(f"{request}\n\nThe question is written, but:\n" + "\n".join(lines), bank, title, result.final_xml,
-                               " ".join(how + ["Change nothing else."]))
+                               " ".join(how + ["Change nothing else."]), only_that)
         # Never a worse one: tests first, then what is shown.
         if again.succeeded and (len(_failing_tests(again)), len(_slips(again))) < (len(failing), len(slips)):
             return again
@@ -443,7 +479,16 @@ def _slips(result) -> list:
     return [line for line in (result.warnings or []) if line.startswith("Variant ")]
 
 
-def _by_the_author(request: str, bank, title: str, old_xml: str = "", instruction: str = ""):
+# "make the numbers smaller, change nothing else" came back with feedback, a label and six tests (blind test, 2026-12-28).
+ONLY_THAT = ("Change the question as asked, and nothing else. Every part the request doesn't touch stays word for word as it "
+             "is: add no feedback, label, option, comment or question test, even one the house rules would want. Only what the "
+             "change itself makes wrong follows it (a test's answer, a worked solution's numbers).")
+
+
+MEND = "Put the question right: whatever stops it from working or from marking fairly. Keep the rest as its author wrote it."
+
+
+def _by_the_author(request: str, bank, title: str, old_xml: str = "", instruction: str = "", only_that: bool = False):
     """One go of the build's own loop (agents/authoring_loop.py), checks and repairs included."""
     from agents.agent_settings import live_settings
     from agents.api_keys import missing_key_message
@@ -454,14 +499,15 @@ def _by_the_author(request: str, bank, title: str, old_xml: str = "", instructio
     if missing:
         raise ValueError(missing)
     fields = fields_text_from_xml(old_xml)
-    instruction = instruction or ("Change the question as asked, and nothing else." if old_xml else
+    instruction = instruction or (ONLY_THAT if only_that else MEND if old_xml else
                    "Write the question asked for. There is no plan: settle what is left open as a good teacher would. "
                    "Nobody tries it as a student before the teacher sees it, so mark what the question asks to DO: "
                    "where it asks to simplify, factorise, expand or solve, the expression it gives, typed back, gets no "
                    "full marks (a node of its own, with its hint and a question test).")
     return propose_and_validate_question(build_backend(agent_name="author"), topic=request, existing_fields=fields,
                                          instruction=instruction, question_title=title, stack_api_client=_client(),
-                                         max_rounds=MAX_CALLS, existing_xml=old_xml, bank_root=bank.path)
+                                         max_rounds=MAX_CALLS, existing_xml=old_xml, bank_root=bank.path,
+                                         only_that=only_that)
 
 
 def _not_written(result) -> str:
@@ -496,7 +542,7 @@ def _saved(path: str, branch: str, xml: str, result, bank, changed: str = "") ->
                      "marking or the test is wrong. Offer to put it right (write_now again):\n"
                      + "\n".join(f"- {line}" for line in failing))
     if changed:
-        parts.append(f"What changed:\n{changed}")
+        parts.append(f"What changed (the chat shows it, folded):\n{changed}")
     if result.warnings:
         parts.append("Worth a look:\n" + "\n".join(f"- {w}" for w in result.warnings[:4]))
     with contextlib.suppress(Exception):  # only to describe it: the question is saved already
@@ -508,7 +554,7 @@ def _change(request: str, path: str, place, bank) -> str:
     from agents.human_edit import describe_fields_change, fields_text_from_xml, open_session_for_save
     from agents.question_bank import commit_progress, derive_question_title
     with _saying_so("Changing the question…"):
-        result = _written(request, bank, derive_question_title(path), place.current_xml)
+        result = _written(request, bank, derive_question_title(path), place.current_xml, only_that=True)
     if not result.succeeded:
         return _not_written(result)
     changed = describe_fields_change(fields_text_from_xml(place.current_xml), fields_text_from_xml(result.final_xml))
@@ -516,7 +562,13 @@ def _change(request: str, path: str, place, bank) -> str:
         return "Error: the AI author changed nothing. Say more exactly in `request` what should be different."
     session = open_session_for_save(place, path, bank_root=bank.path, layout=bank.layout)
     commit_progress(session, path, result.final_xml, f"Changed from the chat: {request[:120]}")
+    _say_what_changed(changed)
     return _saved(path, session.branch_name, result.final_xml, result, bank, changed)
+
+
+def _say_what_changed(changed: str) -> None:
+    """The change, line by line, folded in the chat: testers wanted to see it, not to be told (2026-12-28)."""
+    emit("concierge", "guide_changed", "What changed", console=False, changed=changed[:8000])
 
 
 def _new(request: str, name: str, category: str, language: str, bank, theirs: str = "") -> str:

@@ -492,6 +492,8 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 .thinking-live__label { display: flex; align-items: center; gap: 6px; font-size: var(--fs-small); color: var(--muted); margin-bottom: 4px; }
 .thinking-live__toggle { margin-left: auto; }
 .thinking-live__all { margin-top: 0; max-height: 50vh; overflow: auto; }
+.what-changed .is-new { background: var(--success-soft); }
+.what-changed .is-old { background: var(--danger-soft); }
 .card-kind { border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface); }
 .card-kind__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s1); padding: var(--s1) var(--s2) var(--s1) var(--s3); border-bottom: 1px solid var(--border); background: var(--sunken); border-radius: var(--r-card) var(--r-card) 0 0; flex-wrap: wrap; }
 .card-kind__body { padding: var(--s3); display: flex; flex-direction: column; gap: var(--s2); }

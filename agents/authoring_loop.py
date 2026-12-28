@@ -100,6 +100,8 @@ what they mean (see agents/retrieved_authoring.py's "WHY THIS IS ITS OWN
 MODULE").
 """
 
+import html
+import re
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
@@ -113,7 +115,7 @@ from agents.forbidden_names import fix_forbidden_names
 from agents.materials import names_line
 from agents.pipeline_steps import OUR_LOCAL_CHECKS, Draft, run_checks
 from agents.progress_log import emit
-from agents.qtest_observation import dropped_test_warnings, observe_qtests
+from agents.qtest_observation import BY_THE_BUILD, dropped_test_warnings, observe_qtests
 from agents.maxima_eval import run_evals
 from agents.bank_settings import settings_for, stamp_stack_version
 from agents.seed_choice import deploy_checked_seeds
@@ -460,6 +462,16 @@ def check_with_engine(candidate_xml: str, stack_api_client, bank_root: Optional[
     return EngineChecked(xml=candidate_xml, observation=observation, check_result=check_result, warnings=warnings)
 
 
+def without_the_builds_tests(xml: str, existing_xml: str) -> str:
+    """The question without the test cases the build added by itself, by their descriptions; those there before stay."""
+    def kept(case) -> str:
+        described = re.search(r"<description>(.*?)</description>", case.group(0), re.S)
+        words = html.unescape(described.group(1).replace("<![CDATA[", "").replace("]]>", "")).strip() if described else ""
+        own = words == "The model answers" or words.endswith(BY_THE_BUILD)
+        return "" if own and words not in html.unescape(existing_xml) else case.group(0)
+    return re.sub(r"\s*<qtest>.*?</qtest>", kept, xml, flags=re.S)
+
+
 def propose_and_validate_question(
     backend: AgentBackend,
     topic: str,
@@ -477,8 +489,13 @@ def propose_and_validate_question(
     code_tools: tuple = (),
     ask_docs: Optional[Callable[[str], str]] = None,
     steps_off: tuple = (),
+    only_that: bool = False,
 ) -> AuthoringResult:
     """
+    `only_that`: a small change to a question already there ("smaller numbers, nothing else"). What the
+    question lacked before the change is not held against it, and the build's own tests aren't kept in it: a
+    one-line edit came back with feedback, a label and six tests, all asked for by the checks (2026-12-28).
+
     Propose a change implementing `instruction` against `existing_fields`
     (empty for a brand-new question), apply it if it's a diff, assemble the
     result into XML, and check that against the STACK API — retrying up to
@@ -628,6 +645,10 @@ def propose_and_validate_question(
             checked = check_fields(candidate_fields, existing_fields, topic, existing_xml, question_title,
                                    stack_api_client, code_tools, steps_off=steps_off)
             candidate_fields, xml, problems = checked.fields, checked.xml, checked.problems
+            if only_that and problems:
+                there_before = set(local_checks(existing_fields, existing_fields, topic, existing_xml, question_title,
+                                                stack_api_client, steps_off)[1])
+                problems = [p for p in problems if p not in there_before]
             for note in checked.name_fixes + [f"Code tidied the fields: {fix}" for fix in checked.tidied]:
                 if note not in name_fixes:
                     name_fixes.append(note)
@@ -712,6 +733,8 @@ def propose_and_validate_question(
 
         if check_result.passed:
             emit("stack_api", "check_passed", f"PASSED: {'; '.join(check_result.messages)}")
+            if only_that:
+                candidate_xml = without_the_builds_tests(candidate_xml, existing_xml)
             # The variants just tested become the ones students get (issue #60, agents/seed_choice.py).
             candidate_xml = deploy_checked_seeds(candidate_xml, stack_api_client)
             return AuthoringResult(

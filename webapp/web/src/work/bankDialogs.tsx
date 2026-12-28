@@ -14,7 +14,7 @@ import { applyToRememberedList, fallbackTitle, forgetBankListing, plural, questi
 import { verbLabel } from "../components/nextActions";
 import { Button, Dialog, ErrorCard, Icon, MenuButton, useToast, type MenuEntry } from "../components/ui";
 import { hrefFor } from "../shell/pages";
-import { dismissOutcome, startDelete, useBackground, type What } from "./deleting";
+import { dismissOutcome, startDelete, startDiscardDraft, useBackground, type What } from "./deleting";
 import { OnGitHub } from "./parts";
 import { forgetBankWork } from "./workData";
 
@@ -218,12 +218,39 @@ export function DeleteDialog({ bank, paths, titles, onClose, onStarted }:
  * the draft's own page on GitHub, when the page shows a draft. Details (docs/ui_restructure.md 2.4 P4
  * and 5: the file path, the ID number, On GitHub) were missing from the menu (the walk round of 2026-10-30).
  */
-export function QuestionMenu({ bank, path, planTo, shown, draftUrl }: {
-  bank: string; path: string; planTo: string; shown?: { words: string; commit: string } | null; draftUrl?: string;
+/*
+ * Discard a draft (Michele, 2026-12-03): asked once, then done in the background (work/deleting.ts),
+ * the dialog closed at once and the row greyed with "Discarding…". The server refuses while an
+ * assistant works on it; the row's note says so.
+ */
+export function DiscardDraftDialog({ bank, branch, name, others = [], onClose, onStarted }: {
+  bank: string; branch: string; name: string; others?: string[]; onClose: () => void; onStarted?: () => void;
+}) {
+  const toast = useToast();
+  const go = () => { startDiscardDraft(bank, branch, name, toast); onClose(); onStarted?.(); };
+  return (
+    <Dialog alert title="Discard the draft?" onClose={onClose} foot={
+      <>
+        <Button kind="quiet" onClick={onClose}>Cancel</Button>
+        <Button kind="danger" icon="trash" onClick={go}>Discard it</Button>
+      </>
+    }>
+      <div className="stack">
+        <p><b>{name}</b></p>
+        <p>Its changes are thrown away: its pull request is closed without being added, and its branch is deleted.
+          Your bank isn't changed.</p>
+        {others.length ? <p className="muted small">{others.join(", ")} {others.length === 1 ? "is" : "are"} working on it too.</p> : null}
+      </div>
+    </Dialog>
+  );
+}
+
+export function QuestionMenu({ bank, path, planTo, shown, draftUrl, draftBranch }: {
+  bank: string; path: string; planTo: string; shown?: { words: string; commit: string } | null; draftUrl?: string; draftBranch?: string | null;
 }) {
   const navigate = useNavigate();
   const { listing } = useBankQuestions(bank);
-  const [dialog, setDialog] = useState<"move" | "delete" | "details" | null>(null);
+  const [dialog, setDialog] = useState<"move" | "delete" | "details" | "discard" | null>(null);
   const item = listing?.questions.find((q) => q.path === path);
   const titles = { [path]: item?.title || fallbackTitle(path) };
   const done = (d: BankChangeDone) => {
@@ -234,6 +261,7 @@ export function QuestionMenu({ bank, path, planTo, shown, draftUrl }: {
   };
   const items: MenuEntry[] = [{ text: verbLabel("its_plan"), icon: "plan", onSelect: () => navigate(planTo) },
     { text: "Details", icon: "info", onSelect: () => setDialog("details") }];
+  if (draftBranch) items.push({ text: "Discard the draft…", icon: "undo", onSelect: () => setDialog("discard") });
   // Moving and deleting are for a question in the bank (a new question's draft isn't there yet).
   if (item) {
     items.push("sep",
@@ -253,6 +281,8 @@ export function QuestionMenu({ bank, path, planTo, shown, draftUrl }: {
       {/* Deleting goes back to the bank at once: the question shows there, greyed, until it is gone. */}
       {dialog === "delete" && item ? <DeleteDialog bank={bank} paths={[path]} titles={titles} onClose={() => setDialog(null)}
         onStarted={() => { setDialog(null); navigate(hrefFor("questions", { bank })); }} /> : null}
+      {dialog === "discard" && draftBranch ? <DiscardDraftDialog bank={bank} branch={draftBranch} name={titles[path]} onClose={() => setDialog(null)}
+        onStarted={() => navigate(item ? questionHref(bank, path) : hrefFor("questions", { bank }))} /> : null}
       {dialog === "details" ? (
         <Dialog title="Details" onClose={() => setDialog(null)} foot={<Button kind="primary" onClick={() => setDialog(null)}>Close</Button>}>
           <dl className="details-list">

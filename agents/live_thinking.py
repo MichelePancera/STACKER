@@ -35,6 +35,9 @@ so the UI swaps the live bubble for the logged one instead of briefly
 showing both.
 """
 
+import contextlib
+import html
+import re
 import time
 import weakref
 
@@ -58,11 +61,66 @@ def update_live_thinking(agent: str, thinking_so_far: str) -> None:
     makes that cheap.
     """
     stream = current_session().events
+    if stream in _questions and _questions[stream]:
+        return  # the question itself is on show (showing_the_question)
     now = time.monotonic()
     if now - _last_write_times.get(stream, 0.0) < _MIN_SECONDS_BETWEEN_WRITES:
         return
     _last_write_times[stream] = now
     stream.set_live_thinking(agent, thinking_so_far)
+
+
+# The question being written, per stream, while the Guide has one written at once: "" until its text begins.
+_questions = weakref.WeakKeyDictionary()
+QUESTION = "question"  # the "agent" of a live piece that is the question's own text, not anybody's thinking
+_QUESTION_TEXT = re.compile(r"^QUESTIONTEXT:[ \t]*\n(.*?)(?=^[A-Z][A-Z ]*(?: \w+)?:|\Z)", re.S | re.M)
+
+
+@contextlib.contextmanager
+def showing_the_question():
+    """
+    While this is open, the text of the question the Author writes is on show as it comes: it is the first
+    thing it writes, a few seconds in, and a blind tester in a hurry gave up at 35 seconds of "Writing the
+    question…" with nothing to read (2026-12-28). Read from the Author's streamed answer by update_live_answer.
+    """
+    stream = current_session().events
+    _questions[stream] = ""
+    try:
+        yield
+    finally:
+        _questions.pop(stream, None)
+        stream.clear_live_thinking()
+
+
+def update_live_answer(answer_so_far: str) -> None:
+    """The answer a call has streamed so far (the backends call it for each piece): shown only inside showing_the_question."""
+    stream = current_session().events
+    if stream not in _questions:
+        return
+    text = question_so_far(answer_so_far)
+    if len(text) <= len(_questions[stream]):
+        return  # nothing new; and a repair's text, starting again, doesn't take the first one's away
+    _questions[stream] = text
+    stream.set_live_thinking(QUESTION, text)
+
+
+def question_so_far(answer: str) -> str:
+    """The question's text in an Author's answer, as words and formulas: a box where STACK will put a random value."""
+    found = _QUESTION_TEXT.search(answer)
+    if found is None:
+        return ""
+    text = re.sub(r"\{[@#].*?[@#]\}", r"\\square ", found.group(1), flags=re.S)
+    text = re.sub(r"\n[A-Z]+[A-Z ]*\Z", "", text)  # the next field's label, half written
+    text = re.sub(r"\{[@#][^}]*\Z|<[^>]*\Z|\[\[[^\]]*\]?\Z", "", text)  # a piece cut in the middle
+    text = re.sub(r"\[\[input:\w+\]\]", " ____ ", text)
+    text = re.sub(r"\[\[[^\]]*\]\]", "", text)
+    text = re.sub(r"</(p|div|li|h\d|tr)>|<br\s*/?>", "\n", text)
+    text = html.unescape(re.sub(r"<[^>]+>", "", text))
+    if text.count("\\(") > text.count("\\)"):
+        text = text[:text.rindex("\\(")]
+    if text.count("\\[") > text.count("\\]"):
+        text = text[:text.rindex("\\[")]
+    return "\n".join(line.strip() for line in text.splitlines() if line.strip())
 
 
 def clear_live_thinking() -> None:
@@ -75,6 +133,8 @@ def clear_live_thinking() -> None:
     logged one).
     """
     stream = current_session().events
+    if _questions.get(stream):
+        return  # its text stays on show while STACK checks it, until showing_the_question ends
     stream.clear_live_thinking()
     # Forget the throttle stamp so the next call's very first token shows
     # immediately instead of waiting out a stale half-second window.

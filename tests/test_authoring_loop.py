@@ -767,3 +767,34 @@ def test_the_engine_check_tells_what_passed_with_imperfections_and_leaves_out_co
     assert engine.warnings == ["ans1 = m1 ... variant 7 ... left out", "prt1: a route no test case reaches",
                                "Variant 3, question text: a coefficient 0 or ±1 printed: `1x`."]
     assert "<deployedseed>7</deployedseed>" not in checked["xml"] and "<deployedseed>6</deployedseed>" in checked["xml"]
+
+
+def test_a_small_change_is_not_made_to_mend_what_the_question_lacked_before():
+    """
+    Regression, 2026-12-28: "make the numbers smaller, change nothing else" on a question with no tests and no
+    hint came back with feedback, a label and six tests. The Author's one-line edit was right; the checks refused it.
+    """
+    from agents.author_fields import FIELDS_FORMAT_EXAMPLE
+    from agents.authoring_loop import without_the_builds_tests
+    from agents.question_fields_bridge import apply_fields_to_xml
+    bare = FIELDS_FORMAT_EXAMPLE[:FIELDS_FORMAT_EXAMPLE.index("QTEST 1:")].rstrip() + "\n"
+    line = next(l for l in bare.splitlines() if l.startswith("a: "))
+    edit = json.dumps([{"old_string": line, "new_string": "a: 2;"}])
+
+    def change(only_that):
+        calls = []
+        backend = type("FakeBackend", (), {"generate": lambda self, **kwargs: (
+            calls.append(1) or FakeResponse(text=edit, agent_label="author"))})()
+        result = propose_and_validate_question(
+            backend, "smaller numbers", bare, "only that", "Sample", stack_api_client=_RecordingStackApiClient(),
+            existing_xml=apply_fields_to_xml("", bare, "Sample"), only_that=only_that, max_rounds=1)
+        return result, len(calls)
+
+    result, calls = change(True)
+    assert result.succeeded and calls == 1 and "a: 2;" in result.final_xml
+    assert not change(False)[0].succeeded   # a build still asks for its tests
+
+    built = "<q><qtest><description>The model answers</description></qtest><qtest><description>Mine</description></qtest>" \
+            "<qtest><description>ans1: 0 (tried by the build)</description></qtest></q>"
+    assert without_the_builds_tests(built, "") == "<q><qtest><description>Mine</description></qtest></q>"
+    assert without_the_builds_tests(built, built) == built   # those it had before stay

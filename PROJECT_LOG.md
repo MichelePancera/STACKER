@@ -40,6 +40,12 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 - *Ben Davies's pipeline stops when STACK doesn't answer*, before his author is paid, as his own instructions say. And a question that took its three rounds to pass can still be revised: his kit gives a revision to a new author, with rounds of its own.
 
+**Then the same four testers came back** (one "no", three "partly"), and each had stopped at something exact.
+- *"Smaller numbers, nothing else" came back with feedback, a label and six tests.* The AI's first answer had been right, one line; the build's own checks refused it, because the question had no tests and no hint before. A small change is now judged only on what it changes (`only_that` in `agents/authoring_loop.py`). It takes 7 seconds instead of about a minute. Another option was to mend the question on the way: useful, but not what was asked, and the person has to find out what else moved.
+- *A minute of "Writing the question…" with nothing to read.* The question's text now shows as it is written, 15 to 23 seconds in, and before that the author's thinking. A box stands where STACK will put a random value. Showing an unchecked draft on the page was the other option: it could be wrong, and tried.
+- *A Moodle file attached on New question went to the Planner*, which can't open it and planned another question. It goes to the Guide, with one button, "Put it right".
+- *"What changed" is a line in the chat to open*; "Discard the draft…" is on the question's page and in the Guide's hands; the Guide changes the text's size itself.
+
 **Left as it is.** The app itself is in English only: it came up once.
 
 ## 2026-12-28 — The Guide does it itself, and can go online

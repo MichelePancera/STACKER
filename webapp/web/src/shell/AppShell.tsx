@@ -57,7 +57,7 @@ import { WordHints } from "./WordHints";
 import { NewVersion } from "./NewVersion";
 import { useRecordBackTrail } from "./backTrail";
 import { useScrollToTopOnNewPage } from "./scrollReset";
-import { useFollowAgentNavigation, useFollowBankChanges } from "./agentNavigation";
+import { useFollowAgentNavigation, useFollowBankChanges, useFollowDisplayChanges } from "./agentNavigation";
 import { ShellAreaTabs } from "./AreaTabs";
 import {
   ABOUT_WORDS, hrefFor, lastBank, navFor, pageAt, PLACES, placeLabel, rememberBank, useLastBank,
@@ -182,6 +182,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useRecordBackTrail(); // where every page's back link goes (issue #23)
   useScrollToTopOnNewPage(); // a page opened starts at its top, not as far down as the last one was
   useFollowAgentNavigation(); // the screen follows an agent's show_page (issue #6)
+  useFollowDisplayChanges();
   useFollowBankChanges(); // and the bank list an assistant's move or delete (issue #31)
   // The bank's questions got ready for the preview while nothing else is asked (preview/readyQueue.ts).
   const readyFor = bank ?? lastBank(banks);

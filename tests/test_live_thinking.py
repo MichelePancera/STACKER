@@ -74,3 +74,24 @@ def test_two_sessions_have_their_own_thinking_and_their_own_throttle(tmp_path):
         update_live_thinking("planner", "bob's thought")  # inside alice's 0.5s window: must still land
     assert read_live_thinking(alice) == ("author", "alice's thought")
     assert read_live_thinking(bob) == ("planner", "bob's thought")
+
+
+def test_the_question_can_be_read_while_it_is_written():
+    """2026-12-28: a blind tester gave up at 35 seconds of "Writing the question…" with nothing to read."""
+    from agents.live_thinking import (clear_live_thinking, question_so_far, read_live_thinking, showing_the_question, update_live_answer,
+                                      update_live_thinking)
+    answer = "QUESTIONTEXT:\n<p>Differentiate \\(f(x) = {@fx@}\\) &amp; simplify.</p>\n[[input:ans1]] [[validation:ans1]]\n\nQUESTIONVARIABLES:\na: 1;"
+    update_live_answer(answer)
+    assert read_live_thinking() is None   # only while the Guide asked for it
+    with showing_the_question():
+        update_live_answer("QUESTIONTEXT:\n<p>Differentiate \\(f(x) = {@f")
+        assert read_live_thinking() == ("question", "Differentiate")   # half a formula waits
+        assert question_so_far("QUESTIONTEXT:\n<p>Two</p>\n\nQUESTI") == "Two"   # the next label, half written
+        update_live_answer(answer)
+        whole = ("question", "Differentiate \\(f(x) = \\square \\) & simplify.\n____")
+        assert read_live_thinking() == whole
+        clear_live_thinking()                       # the call is over: it stays while STACK checks it
+        update_live_thinking("author", "hmm")       # and a repair's thinking doesn't take its place
+        update_live_answer("QUESTIONTEXT:\n<p>Diff")
+        assert read_live_thinking() == whole
+    assert read_live_thinking() is None

@@ -427,6 +427,16 @@ def main() -> int:
                 expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/questions$"))
             run.check("overview: figures, categories, a year of activity, a description saved as the README", overview_page)
 
+            # --- A Moodle file on New question is put right by the Guide, never read as a wish (2026-12-28) ---
+            def mend_a_file():
+                page.goto(base + "/banks/Stand-in%20bank/new?way=ai")
+                page.locator('input[type="file"][accept^="image/*"]').set_input_files(
+                    os.path.join(REPO, "evals", "files", "T04", "question_from_chat.xml"))
+                expect(page.get_by_role("button", name="Put it right")).to_be_enabled()
+                expect(page.get_by_role("button", name="Show me the plan first")).to_have_count(0)
+                run.shot("new-question-moodle-file")
+            run.check("New question: a Moodle file is put right, by one button", mend_a_file)
+
             # --- Bring in from Moodle: a file's questions into the bank (2026-12-28; agents/bring_in.py) ---
             def bring_in():
                 page.goto(base + "/banks/Stand-in%20bank/questions")

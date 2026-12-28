@@ -284,7 +284,7 @@ export function QuestionPage() {
                 ) : null}
                 <QuestionMenu bank={bank} path={path} planTo={planHref(bank, path, onDraft ? draftBranch : null)}
                   shown={shown ? { words: shown.draft ? "The draft, not in your bank yet" : `Version ${shown.number}${isLatest ? ", the current one" : ""}`, commit: shown.commit } : null}
-                  draftUrl={onDraft ? draftItem?.url : undefined} />
+                  draftUrl={onDraft ? draftItem?.url : undefined} draftBranch={draftItem?.branch} />
               </div>
             </div>
             {steps}

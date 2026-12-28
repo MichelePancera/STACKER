@@ -29,9 +29,10 @@ import { ApiError, workApi, type AtWorkHere, type BatchBrief, type DescriptionCh
 import { draftHref, plural, useBankQuestions } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
 import { verbLabel } from "../components/nextActions";
-import { Badge, Button, Dialog, ErrorCard, Icon, MenuButton, SkeletonRows, useToast } from "../components/ui";
+import { Badge, Button, ErrorCard, Icon, MenuButton, SkeletonRows } from "../components/ui";
 import { BackgroundNotes } from "../work/bankDialogs";
-import { startDiscardDraft, useBackground } from "../work/deleting";
+import { DiscardDraftDialog } from "../work/bankDialogs";
+import { useBackground } from "../work/deleting";
 import { MoodleDownload } from "../moodle/MoodleDownload";
 import { useChat, useScreen } from "../chat/useChat";
 import { hrefFor } from "../shell/pages";
@@ -330,33 +331,6 @@ function DraftSteps({ bank, draft, me, titleOf, at, filled, onAdded }: {
     );
   }
   return seeIt;
-}
-
-/*
- * Discard a draft (Michele, 2026-12-03): asked once, then done in the background (work/deleting.ts),
- * the dialog closed at once and the row greyed with "Discarding…". The server refuses while an
- * assistant works on it; the row's note says so.
- */
-function DiscardDraftDialog({ bank, branch, name, others, onClose }: {
-  bank: string; branch: string; name: string; others: string[]; onClose: () => void;
-}) {
-  const toast = useToast();
-  const go = () => { startDiscardDraft(bank, branch, name, toast); onClose(); };
-  return (
-    <Dialog alert title="Discard the draft?" onClose={onClose} foot={
-      <>
-        <Button kind="quiet" onClick={onClose}>Cancel</Button>
-        <Button kind="danger" icon="trash" onClick={go}>Discard it</Button>
-      </>
-    }>
-      <div className="stack">
-        <p><b>{name}</b></p>
-        <p>Its changes are thrown away: its pull request is closed without being added, and its branch is deleted.
-          Your bank isn't changed.</p>
-        {others.length ? <p className="muted small">{others.join(", ")} {others.length === 1 ? "is" : "are"} working on it too.</p> : null}
-      </div>
-    </Dialog>
-  );
 }
 
 /* After Add to bank on a row: it is in the bank, and Download for Moodle is the next step. */

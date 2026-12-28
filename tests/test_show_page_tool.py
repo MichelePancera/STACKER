@@ -199,3 +199,15 @@ def test_the_quiz_addresses_are_the_app_s_routes():
     # The routes are the data router's children since the walk round of 2026-10-30 (shell/leaveGuard.ts needs one).
     assert "...ROUTES," in routes and "createBrowserRouter(" in routes
     assert all(f"  {page_id}: <" in routes for page_id in ("quizzes", "quiz", "quiz_editor", "new_quiz"))
+
+
+def test_the_guide_changes_the_text_size_itself():
+    """2026-12-28: asked for a more comfortable screen, it could only open the page of settings."""
+    from agents.session import current_session
+    from agents.show_page_tool import TEXT_SIZES, execute_change_display
+    assert execute_change_display({"text_size": "large"}, "concierge").startswith("Done")
+    record = [r for r in current_session().events.records_from() if r["event"] == "display_changed"][-1]
+    assert record["text_size"] == TEXT_SIZES["large"] and record["theme"] == ""
+    assert execute_change_display({}, "concierge").startswith("Error")
+    page = open("webapp/web/src/settings/theme.ts", encoding="utf-8").read()
+    assert all(f'"{size}"' in page for size in TEXT_SIZES.values())

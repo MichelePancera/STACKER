@@ -64,6 +64,34 @@ PAGES = {
     "back": "the page before, as the back link at the top of the page",
     "forward": "the page after, as the browser's forward",
 }
+CHANGE_DISPLAY = "change_display"
+THEMES = ("system", "light", "dark")
+TEXT_SIZES = {"normal": "100", "large": "112.5", "larger": "125"}  # webapp/web/src/settings/theme.ts's
+
+
+def change_display_tool() -> dict:
+    return {
+        "name": CHANGE_DISPLAY,
+        "description": "Change how the app looks on the person's screen, when they ask: bigger text, dark or light. At once, "
+                       "for them only.",
+        "input_schema": {"type": "object", "properties": {
+            "text_size": {"type": "string", "enum": list(TEXT_SIZES)},
+            "theme": {"type": "string", "enum": list(THEMES), "description": "system: as their computer is set."}}},
+    }
+
+
+def execute_change_display(tool_input: dict, agent_name: str) -> str:
+    """The record the page follows (shell/agentNavigation.ts). The look is the browser's own to keep."""
+    from agents.progress_log import emit
+    size, theme = tool_input.get("text_size"), tool_input.get("theme")
+    if (size and size not in TEXT_SIZES) or (theme and theme not in THEMES) or not (size or theme):
+        return f"Error: give text_size ({', '.join(TEXT_SIZES)}) or theme ({', '.join(THEMES)})."
+    said = "; ".join([f"text size: {size}"] * bool(size) + [f"theme: {theme}"] * bool(theme))
+    emit(agent_name, "display_changed", said[0].upper() + said[1:], console=False,
+         text_size=TEXT_SIZES.get(size, ""), theme=theme or "")
+    return f"Done, on their screen now ({said}). They can change it again in Settings > Display. Say so in a few words."
+
+
 QUESTION_PAGES = ("question", "editor", "plan")
 # webapp/web/src/pages/SettingsPage.tsx's SECTIONS (the test checks they agree).
 SETTINGS_SECTIONS = ("keys", "assistants", "defaults", "banks", "stack", "github", "reports", "moodle", "display",

@@ -18,6 +18,7 @@ import { api, type EventItem } from "../api";
 import { bankInAddress, forgetBankListing, useBanks } from "../bankData";
 import { useChat } from "../chat/useChat";
 import type { ConversationData } from "../chat/conversation";
+import { TEXT_SIZES, THEME_KEY, applyTheme, chooseTextSize, type Theme } from "../settings/theme";
 import { stepsBackTo, useCameFrom } from "./backTrail";
 import { hrefFor, lastBank } from "./pages";
 import { forgetBankWork } from "../work/workData";
@@ -149,6 +150,26 @@ export function useFollowAgentNavigation(other?: ConversationData | null) {
     if (target.draft && bank) forgetBankWork(target.bank_name || bank);
     // Only the newest record decides; the location and the back trail are read, not watched.
   }, [sitting?.id, sitting?.events, serverTime]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/* Called once, in the shell: the look an assistant was asked for (agents/show_page_tool.py's change_display). */
+export function useFollowDisplayChanges() {
+  const { sitting } = useChat();
+  const done = useRef(new Set<string>());
+  useEffect(() => {
+    if (!sitting?.id || serverOffset == null) return;
+    for (const e of sitting.events) {
+      const id = `${sitting.id}:${e.seq}`;
+      if (e.event !== "display_changed" || done.current.has(id) || !writtenSinceLoad(e)) continue;
+      done.current.add(id);
+      const size = String(e.details?.text_size ?? ""), theme = String(e.details?.theme ?? "");
+      if (TEXT_SIZES.some(([known]) => known === size)) chooseTextSize(size);
+      if (theme) {
+        applyTheme(theme as Theme);
+        try { localStorage.setItem(THEME_KEY, theme); } catch { /* this window only */ }
+      }
+    }
+  }, [sitting?.id, sitting?.events, sitting?.state?.server_time]);
 }
 
 /*

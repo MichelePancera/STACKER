@@ -30,7 +30,7 @@ def world(bank, monkeypatch, standin_github):
     monkeypatch.setattr(guide_work, "emit", lambda agent, event, text, **details: said.append((event, text, details)))
     monkeypatch.setattr("agents.show_page_tool.execute_show_page", lambda target, agent: said.append(("page", target, {})))
 
-    def author(request, bank_info, title, old_xml="", instruction=""):
+    def author(request, bank_info, title, old_xml="", instruction="", only_that=False):
         asked.append((request, old_xml))
         return SimpleNamespace(succeeded=world.passes, final_xml=(old_xml or QUESTION_XML).replace("1+1", "2+2"),
                                warnings=[], observations=[], stopped_reason="exhausted_rounds", last_feedback="ta1 is not defined")
@@ -58,7 +58,7 @@ def test_the_next_change_goes_on_the_same_draft(world):
     _in_the_bank(world)
     guide_work.execute("write_now", {"relative_path": RELATIVE_PATH, "request": "use 2+2"}, world.bank)
     first = guide_work._places(RELATIVE_PATH, "", world.bank)
-    guide_work._by_the_author = lambda request, bank, title, old_xml="", instruction="": SimpleNamespace(
+    guide_work._by_the_author = lambda request, bank, title, old_xml="", instruction="", only_that=False: SimpleNamespace(
         succeeded=True, final_xml=old_xml.replace("2+2", "3+3"), warnings=[], observations=[])
     guide_work.execute("write_now", {"relative_path": RELATIVE_PATH, "request": "use 3+3"}, world.bank)
     again = guide_work._places(RELATIVE_PATH, "", world.bank)
@@ -117,7 +117,7 @@ def test_a_test_of_its_own_that_ends_elsewhere_goes_back_once_and_is_said_when_i
     wrong = SimpleNamespace(testcase="4", description="a wrong sum", invalid=False, expected_score=0, observed_score=1)
     asked, left = [], [[wrong], []]
 
-    def author(request, bank, title, old_xml="", instruction=""):
+    def author(request, bank, title, old_xml="", instruction="", only_that=False):
         asked.append(request)
         return SimpleNamespace(succeeded=True, final_xml=old_xml.replace("1+1", "2+2"), warnings=[], observations=left.pop(0))
     monkeypatch.setattr(guide_work, "_by_the_author", author)
@@ -137,7 +137,7 @@ def test_put_back_undoes_the_last_change_then_the_one_before(world):
     now = lambda: guide_work._places(RELATIVE_PATH, "", world.bank)[0].current_xml  # noqa: E731
     assert "no earlier version" in guide_work.execute("put_back", call, world.bank)
     guide_work.execute("write_now", {**call, "request": "use 2+2"}, world.bank)
-    guide_work._by_the_author = lambda request, bank, title, old_xml="", instruction="": SimpleNamespace(
+    guide_work._by_the_author = lambda request, bank, title, old_xml="", instruction="", only_that=False: SimpleNamespace(
         succeeded=True, final_xml=old_xml.replace("2+2", "3+3"), warnings=[], observations=[])
     guide_work.execute("write_now", {**call, "request": "use 3+3"}, world.bank)
     assert "3+3" in now()
@@ -147,6 +147,26 @@ def test_put_back_undoes_the_last_change_then_the_one_before(world):
     assert "nothing to add" in said   # it is the bank's own version again: never "add it" (2026-12-28)
     assert "no earlier version" in guide_work.execute("put_back", call, world.bank)
     assert "has 1 version" in guide_work.execute("put_back", {**call, "version": 4}, world.bank)
+
+
+def test_a_draft_is_thrown_away_only_as_a_draft(world, monkeypatch):
+    """2026-12-28: "throw this draft away" put the old version on the draft, and the page still said Draft."""
+    _in_the_bank(world)
+    call = {"relative_path": RELATIVE_PATH}
+    assert "has no draft" in guide_work.execute("discard_draft", call, world.bank)
+    guide_work.execute("write_now", {**call, "request": "use 2+2"}, world.bank)
+    gone = []
+    monkeypatch.setattr("agents.bank_requests.discard_draft", lambda bank, branch: gone.append(branch) or [])
+    assert guide_work.execute("discard_draft", call, world.bank).startswith("Done: the draft is gone; the bank keeps")
+    assert len(gone) == 1
+    assert "1+1" in read_question_file(RELATIVE_PATH, bank_root=world.bank.path)
+
+
+def test_a_change_is_shown_line_by_line_in_the_chat(world):
+    _in_the_bank(world)
+    guide_work.execute("write_now", {"relative_path": RELATIVE_PATH, "request": "use 2+2"}, world.bank)
+    shown = [details for event, _text, details in world.said if event == "guide_changed"]
+    assert len(shown) == 1 and "2+2" in shown[0]["changed"]
 
 
 def test_a_whole_category_is_checked_and_only_the_faulty_questions_are_listed(world, monkeypatch):
@@ -197,7 +217,7 @@ def test_a_slip_students_would_see_goes_back_once_and_a_worse_answer_is_not_kept
     slip = "Variant 2: a coefficient of one: 1x^2"
     answers = []
 
-    def author(request, bank_info, title, old_xml="", instruction=""):
+    def author(request, bank_info, title, old_xml="", instruction="", only_that=False):
         warnings = answers.pop(0)
         return SimpleNamespace(succeeded=True, final_xml=f"{len(answers)}", warnings=warnings, observations=[], stopped_reason="", last_feedback="")
     monkeypatch.setattr(guide_work, "_by_the_author", author)

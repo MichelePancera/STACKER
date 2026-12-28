@@ -38,7 +38,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router";
 import { api, ApiError, batchApi, workApi } from "../api";
 import { editHref, useBankQuestions } from "../bankData";
 import { useAiReady } from "../chat/aiParts";
-import { AttachButton, AttachmentList, MaterialPicker, pasteAndDrop, useAttachments } from "../chat/attachments";
+import { AttachButton, AttachmentList, isMoodleFile, MaterialPicker, pasteAndDrop, useAttachments } from "../chat/attachments";
 import { isLive } from "../chat/conversation";
 import { nameFromPath, talkingTo } from "../chat/transcript";
 import { useCompose } from "../chat/chatWindow";
@@ -88,6 +88,9 @@ export function NewQuestionPage() {
   const fromMaterial = search.get("material");
   const attachments = useAttachments(fromMaterial ? [fromMaterial] : []);
   const dropZone = pasteAndDrop(attachments);
+  // A question written elsewhere is the Guide's to put right (agents/guide_work.py): the Planner can't open the
+  // file, and made up another question (blind test, 2026-12-28).
+  const moodleFile = !changePath && road === "ai" && attachments.images.some(isMoodleFile);
   const title = changePath ? "Change with the AI" : "New question";
   useEffect(() => { document.title = `${title} · ${APP_NAME}`; }, [title]);
 
@@ -124,6 +127,7 @@ export function NewQuestionPage() {
     const words = description.trim();
     const title = changing?.title || (changePath ? nameFromPath(changePath) : "");
     const said = changePath ? `Change “${title}” now (${changePath}): ${words}`
+      : moodleFile ? `Check the question in this file and put it right${category ? `, in the category “${category}”` : ""}.${words ? ` ${words}` : ""}`
       : `Write this question now${category ? `, in the category “${category}”` : ""}: ${words}`;
     await chat.forNewWork();
     if (chatLive && talkingTo(chatState) !== "concierge") chat.startNew();
@@ -218,14 +222,14 @@ export function NewQuestionPage() {
             <p className="hint">{changePath
               ? "Say it the way you'd tell a colleague."
               : road === "several" ? "The topic, how many, the level, and anything they should share. A list, a sheet of exercises or a photo of one works too."
-              : "Say it the way you'd tell a colleague, or attach a photo of a paper exercise. What you leave out, the AI decides and tells you."}</p>
+              : "Say it the way you'd tell a colleague, or attach a photo of a paper exercise, or a question from Moodle or an AI chat (.xml). What you leave out, the AI decides and tells you."}</p>
             <div onDragOver={dropZone.onDragOver} onDrop={dropZone.onDrop}>
               <textarea id="describe" className="textarea" rows={4} value={description} onChange={(e) => setDescription(e.target.value)}
                 onPaste={dropZone.onPaste} placeholder={changePath ? "For example: the expanded form shouldn't get the mark; it must be factorised."
                   : road === "several" ? "For example: five questions on parabolas for first-year students: vertex, factorising, number of solutions, a graph and a word problem. Short feedback."
                   : "For example: students factorise a monic quadratic with two random whole-number roots…"} />
             </div>
-            <div className="row-s"><AttachButton attachments={attachments} disabled={busy} /><MaterialPicker bank={bank} attachments={attachments} /><span className="small muted">Attach a photo or screenshot, or paste or drop one in the box.</span></div>
+            <div className="row-s"><AttachButton attachments={attachments} disabled={busy} /><MaterialPicker bank={bank} attachments={attachments} /><span className="small muted">Attach a photo, a screenshot or a Moodle .xml file, or drop one in the box.</span></div>
             <AttachmentList attachments={attachments} />
           </div>
         ) : (
@@ -257,6 +261,7 @@ export function NewQuestionPage() {
                 : road === "several" ? "Starting: the set gets its page, then the Coordinator reads your description."
                 : "Starting: its draft is made first.")
                 : road === "several" ? "This makes an issue for the set in your bank, and the Coordinator proposes the list. No question is written until you start them. The Coordinator's replies are the first thing charged."
+                : moodleFile ? "STACK checks the question in the file, and the AI puts right what stops it: about a minute. It goes into your bank only when you add it."
                 : changePath ? "Make the change: about a minute, checked by STACK. Change and test it: 3 to 10 minutes, tried by practice students too. Your bank keeps its version until you add the new one."
                   : "Make the question: 3 to 10 minutes, tried by practice students. Quick: about a minute, checked by STACK only. It goes into your bank only when you add it."}
             </p>
@@ -264,7 +269,7 @@ export function NewQuestionPage() {
           </div>
           {/* Without a key the hand road is the filled one; the AI road's button stays, off, with the reason beside it. */}
           <div className="row-s">
-            {road === "several" || busy ? null
+            {road === "several" || busy || moodleFile ? null
               : <>
                 <Button disabled={!!startWhy} onClick={() => startWriting(false)} title="The Planner shows you its plan, and asks what is unclear, before anything is written">Show me the plan first</Button>
                 {changePath
@@ -272,8 +277,8 @@ export function NewQuestionPage() {
                   : <Button disabled={!!startWhy} onClick={() => { void startQuick(); }} title="Written at once and checked by STACK; no practice students">Quick, in a minute</Button>}
               </>}
             <Button kind={aiReady === false && !changePath ? "secondary" : "primary"} disabled={!!startWhy} reason={startWhy}
-              loading={busy} loadingLabel="Starting…" onClick={road === "several" ? startSeveral : changePath ? () => { void startQuick(); } : () => startWriting(true)}>
-              {road === "several" ? "Agree the list" : changePath ? "Make the change" : "Make the question"}</Button>
+              loading={busy} loadingLabel="Starting…" onClick={road === "several" ? startSeveral : changePath || moodleFile ? () => { void startQuick(); } : () => startWriting(true)}>
+              {road === "several" ? "Agree the list" : changePath ? "Make the change" : moodleFile ? "Put it right" : "Make the question"}</Button>
           </div>
         </div>
       ) : (

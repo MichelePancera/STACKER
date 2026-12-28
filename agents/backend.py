@@ -34,7 +34,7 @@ import httpx
 from agents import model_registry
 from agents.agent_notes import take_notes
 from agents.agent_settings import live_settings, require_known_agent
-from agents.live_thinking import clear_live_thinking, update_live_thinking
+from agents.live_thinking import clear_live_thinking, update_live_answer, update_live_thinking
 from agents.progress_log import emit
 from agents.run_control import RunStopped, check_stop, sleep_unless_stopped
 from agents.session import current_session
@@ -995,7 +995,7 @@ class AnthropicBackend(AgentBackend):
             # whether or not we've also iterated its events ourselves.
             def attempt():
                 current_block_type = None
-                thinking_parts = []
+                thinking_parts, answer_parts = [], []
                 # When the thinking began and ended, for the "Thought for N s" a
                 # front end shows once it folds (web app phase 1 step 3).
                 thinking_began = thinking_ended = None
@@ -1043,6 +1043,8 @@ class AnthropicBackend(AgentBackend):
                                 update_live_thinking(agent_label, "".join(thinking_parts))
                             elif event.delta.type == "text_delta":
                                 print(event.delta.text, end="", flush=True)
+                                answer_parts.append(event.delta.text)
+                                update_live_answer("".join(answer_parts))
                         elif event.type == "content_block_stop":
                             if current_block_type == "thinking":
                                 print(_RESET, end="", flush=True)

@@ -62,7 +62,7 @@ from agents import model_registry
 from agents import api_keys
 from agents.agent_notes import take_notes
 from agents.agent_settings import live_settings, require_known_agent
-from agents.live_thinking import clear_live_thinking, update_live_thinking
+from agents.live_thinking import clear_live_thinking, update_live_answer, update_live_thinking
 from agents.backend import (
     DECLINED_AT_LIMIT,
     LAST_ROUND_NOTE,
@@ -628,6 +628,7 @@ class OpenAICompatibleBackend(AgentBackend):
                             printing_answer = True
                         print(delta.content, end="", flush=True)
                         text_parts.append(delta.content)
+                        update_live_answer("".join(text_parts))
 
                     if delta.tool_calls:
                         _accumulate_tool_call_deltas(streamed_tool_calls, delta.tool_calls)

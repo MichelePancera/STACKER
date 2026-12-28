@@ -39,6 +39,10 @@ The shortest way to a question is to ask for it in the chat, in your own words a
 - **It checks many at once**: "which questions of algebra don't work?". It lists the ones with something wrong.
 - **It takes a Moodle file**: attach the XML and say "does this work?" or "put these in my bank".
 - **It changes your bank's settings and description**, such as the feedback every question gives.
+- **You see it happen.** The question's text shows in the chat while it is being written, and after a change **What changed** opens the old and new lines.
+- **A small change stays small**: "smaller numbers" changes the numbers and nothing else.
+- **"Throw the draft away"** deletes it; the bank keeps its version.
+- **"Bigger text", "dark"** change how the app looks for you.
 - **"Put it back"** undoes its last change, or goes back to an earlier version.
 - **"Give me algebra for Moodle"** puts a **Download for Moodle** button in the chat, for a question, several, a draft, a category or the whole bank, always in one file.
 - **"Add it"** puts the draft in your bank, after the same check as **Add to bank**.
