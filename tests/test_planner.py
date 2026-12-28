@@ -995,7 +995,7 @@ def test_the_planner_drafts_the_plan_early_and_refines_it():
     prompt = _sys()
     assert "Present a first full draft early: in your first reply" in prompt
     assert "When enough is settled" not in prompt
-    assert "in the first draft, say what you assumed about them and confirm those first" in prompt
+    assert "in the first draft, say what you assumed about them; confirm only what the request leaves open" in prompt
     assert "don't assume them from the opening message" not in prompt
 
 

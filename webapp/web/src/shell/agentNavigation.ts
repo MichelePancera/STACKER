@@ -20,6 +20,7 @@ import { useChat } from "../chat/useChat";
 import type { ConversationData } from "../chat/conversation";
 import { stepsBackTo, useCameFrom } from "./backTrail";
 import { hrefFor, lastBank } from "./pages";
+import { forgetBankWork } from "../work/workData";
 
 export interface PageTarget {
   page: string;
@@ -27,6 +28,7 @@ export interface PageTarget {
   relative_path?: string;
   version?: number;
   branch_name?: string;
+  draft?: boolean;
   number?: number;
   search?: string;
   closed?: boolean;
@@ -51,8 +53,8 @@ export function addressFor(target: PageTarget, bank: string | null, sitting: str
   switch (target.page) {
     case "overview": return b ? hrefFor("overview", { bank: b }) : null;
     case "questions": return b ? hrefFor("questions", { bank: b }, { q: target.search }) : null;
-    case "question": return b && path ? hrefFor("question", { bank: b, path }, { v: target.version }) : null;
-    case "editor": return b && path ? hrefFor("editor", { bank: b, path }, { v: target.version }) : null;
+    case "question": return b && path ? hrefFor("question", { bank: b, path }, { v: target.draft ? "draft" : target.version }) : null;
+    case "editor": return b && path ? hrefFor("editor", { bank: b, path }, { v: target.draft ? "draft" : target.version }) : null;
     case "plan": return b && path ? hrefFor("plan", { bank: b, path }, { branch: target.branch_name }) : null;
     case "new_question": return b ? hrefFor("new_question", { bank: b }) : null;
     case "blank_question": return b ? hrefFor("blank_question", { bank: b }) : null;
@@ -143,6 +145,8 @@ export function useFollowAgentNavigation(other?: ConversationData | null) {
     const bank = bankInAddress(location.pathname) ?? sitting?.state?.conversation.question.bank_name ?? lastBank(banks);
     const address = addressFor(target, bank, id);
     if (address) navigate(address);
+    // A draft just written or changed, perhaps the one on screen already: the same address moves nothing, so it is read again.
+    if (target.draft && bank) forgetBankWork(target.bank_name || bank);
     // Only the newest record decides; the location and the back trail are read, not watched.
   }, [sitting?.id, sitting?.events, serverTime]); // eslint-disable-line react-hooks/exhaustive-deps
 }
@@ -151,7 +155,7 @@ export function useFollowAgentNavigation(other?: ConversationData | null) {
  * Called once, in the shell: when an assistant moved or deleted questions (the Concierge's
  * apply_bank_change, issue #31: a `bank_changed` record), or a draft went into the bank (the
  * Planner's merge after Add to bank: `pr_merged`), the bank is read again, on the server and on
- * this page, so the list shows the change without Read the bank again. Here, not on the AI page:
+ * this page, so the list, its drafts and the question on screen show the change without Read the bank again. Here, not on the AI page:
  * added from the chat beside Questions, the new question stayed out of the list (blind trial,
  * 2026-10-31).
  */
@@ -169,7 +173,7 @@ export function useFollowBankChanges() {
     const ownBank = sitting.state?.conversation.question.bank_name ?? "";
     const bankOf = (e: typeof fresh[number]) => e.event === "pr_merged" ? ownBank : String(e.details?.bank_name ?? "");
     for (const bank of new Set(fresh.map(bankOf).filter(Boolean))) {
-      api.refresh(bank).catch(() => undefined).finally(() => forgetBankListing(bank));
+      api.refresh(bank).catch(() => undefined).finally(() => { forgetBankListing(bank); forgetBankWork(bank); });
     }
   }, [sitting?.id, sitting?.events]);
 }

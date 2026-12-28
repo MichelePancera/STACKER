@@ -49,6 +49,7 @@ from agents.reporting import REPORT_PROBLEM, REPORT_PROBLEM_TOOL, execute_report
 from agents.instructions_tool import EDIT_INSTRUCTIONS, edit_instructions_tool, execute_edit_instructions
 from agents.show_page_tool import SHOW_PAGE, execute_show_page, show_page_tool
 from agents.app_docs import READ_APP_DOCS, READ_APP_DOCS_TOOL, execute as execute_read_app_docs
+from agents import web_access
 from agents.rules import REMEMBER_RULE, execute_rule_tool, remember_rule_tool, with_rules
 from agents.session import current_session
 from agents.own_tests import REFUSAL as OWN_TESTS_REFUSAL
@@ -797,7 +798,8 @@ REVIEW_SIGNAL_TOOLS = [
 # from their notes or exercise sheets, or change one to match them.
 PLANNER_TOOLS = (
     [READ_REFERENCE_FILE_TOOL, READ_ISSUE_TOOL, READ_MATERIAL_TOOL, SEARCH_MATERIALS_TOOL, remember_rule_tool(),
-     edit_instructions_tool(), show_page_tool(), READ_APP_DOCS_TOOL, REPORT_PROBLEM_TOOL]
+     edit_instructions_tool(), show_page_tool(), READ_APP_DOCS_TOOL, REPORT_PROBLEM_TOOL,
+     *web_access.TOOLS]
     # Similar questions from the plan library (agents/similar_questions.py, 2026-11-05): run by the planning
     # conversation, which holds what was found; a review refuses it.
     + [SIMILAR_QUESTIONS_TOOL, START_FROM_TOOL, SHOW_SIMILAR_TOOL]
@@ -837,6 +839,8 @@ def _planner_executor(bank_root: Optional[str], signal_executor: Optional[Callab
             return execute_show_page(tool_input, "planner")
         if tool_name == READ_APP_DOCS:  # agents/app_docs.py: the app's own documentation
             return execute_read_app_docs(tool_input)
+        if tool_name in web_access.TOOL_NAMES:  # agents/web_access.py
+            return web_access.execute(tool_name, tool_input, "planner")
         return base_executor(tool_name, tool_input)
 
     return executor

@@ -43,6 +43,8 @@ export type Row =
   | { kind: "instructions"; key: string; text: string; target: string; path: string; agent: string; before: string; after: string }
   /* A trivial fix to the assistants' instructions, opened as a pull request for a maintainer (agents/reporting.py). */
   | { kind: "fix"; key: string; url: string; title: string }
+  /* An assistant asked to go online (agents/web_access.py): what it would look up. */
+  | { kind: "web"; key: string; wanted: string; search: boolean; answered: boolean }
   /* A problem reported to the project (agents/reporting.py): filed (its link) or drafted (to file). */
   | { kind: "report"; key: string; filed: boolean; repo: string; title: string; body: string; number: number;
       url: string; upstream: boolean; commented: boolean }
@@ -87,9 +89,10 @@ function statusLine(e: EventItem): { text: string; tone?: "ok" | "bad" } | null 
     case "question_preview": return null; // the preview shows it
     case "draft_ready": return null; // the review card and the preview show it
     // The note itself is written for the agent; the person reads what it was about on the "Sees:" line.
-    case "selection_note": return { text: "The assistant was told what's on your screen." };
+    case "selection_note": return null;
     case "navigation": return null;
     case "show_page": return { text: e.text ?? "" }; // the screen moved: say where (agents/show_page_tool.py)
+    case "guide_working": return { text: e.text ?? "" }; // the Guide writes a question itself (agents/guide_work.py)
     case "phase_start": return null;
     case "pr_updated": case "pr_closed": case "branch_kept": return null;
     case "pr_merged": return { text: "Added to your bank.", tone: "ok" };
@@ -331,6 +334,7 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
         if (last) last.thought = thought;
         continue;
       }
+      if (!talks(e.agent)) continue; // the AI author at work for the Guide (agents/guide_work.py): the Guide says what it did
       flushThought();
       pendingThought = { who, thought, key };
       continue;
@@ -410,6 +414,13 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
       flushThought();
       const d = e.details ?? {};
       rows.push({ kind: "fix", key, url: String(d.url ?? ""), title: String(d.title ?? "") });
+      continue;
+    }
+    if (e.event === "web_permission") {
+      flushThought();
+      const d = e.details ?? {};
+      const later = events.some((o) => o.seq > e.seq && o.agent === "user" && o.event === "message");
+      rows.push({ kind: "web", key, wanted: String(d.wanted ?? ""), search: !!d.search, answered: later });
       continue;
     }
     if (e.event === "report_filed" || e.event === "report_drafted") {

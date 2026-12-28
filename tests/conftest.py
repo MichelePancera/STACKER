@@ -140,7 +140,7 @@ def no_real_reports(monkeypatch):
     """
     from agents import reporting
 
-    for name in ("REPORT_ISSUES", "REPORT_UPSTREAM", "REPORT_FIXES", "REPORT_REPO"):
+    for name in ("WEB_ACCESS", "REPORT_ISSUES", "REPORT_UPSTREAM", "REPORT_FIXES", "REPORT_REPO"):
         monkeypatch.setenv(name, "")
         monkeypatch.delenv(name)
 

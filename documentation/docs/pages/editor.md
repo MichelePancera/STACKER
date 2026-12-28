@@ -15,7 +15,7 @@ The editor is where you change a question by hand, in a form laid out like Moodl
     - the title, and a badge such as "Editing version 3, the current one", "Your edit · not saved yet" or "Draft · not in your bank yet";
     - how many sections you changed, with **All back to last save**;
     - on the right, **STACK accepts it** or **Doesn't build**.
-- **The road**, once you change something: Write by hand → Check with STACK → In your bank.
+- **The road**, once you change something: Write → Check with STACK → In your bank.
 - **The form**, in Moodle's order. Each section is folded and shows a summary, and each has its own **Undo** and **Back to last save**. A dot marks a section you changed but haven't saved. The sections:
     - **Question variables**: Maxima code that picks each student's numbers and works out the answers ([Question variables](https://docs.stack-assessment.org/en/Authoring/Variables/));
     - **Question text**: typing `[[input:ans2]]` adds an answer box ans2 below, and `[[feedback:prt2]]` adds a tree ([CASText](https://docs.stack-assessment.org/en/Authoring/CASText/));

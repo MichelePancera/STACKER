@@ -53,7 +53,7 @@ from dotenv import dotenv_values, set_key, unset_key
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from agents import (agent_registry, agent_settings, batch, community_banks, model_registry, moodle_sites, open_bank, pipelines,
+from agents import (agent_registry, agent_settings, batch, community_banks, model_registry, moodle_sites, open_bank, pipelines, web_access,
                     question_banks, reporting)
 from agents.question_banks import BankInfo
 from agents.app_name import APP_NAME
@@ -593,6 +593,12 @@ class PipelineBody(BaseModel):
     name: str
 
 
+class WebBody(BaseModel):
+    """Settings > Internet (agents/web_access.py): "ask", "on" or "off"."""
+
+    mode: str
+
+
 class ReportingBody(BaseModel):
     """Settings > Reports (agents/reporting.py): what the assistants do with a problem every user would hit."""
 
@@ -666,6 +672,7 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
             "community_banks": community_view(),
             "moodle": {"import_url": moodle_sites.first_import_url() or "", "moodles": moodle_sites.list_moodles()},
             "batches": {"max_runs": batch.max_runs(), "default_max_runs": batch.DEFAULT_MAX_RUNS},
+            "web": {"mode": web_access.mode(), "search": web_access.search_provider()},
             "reporting": {"issues": reporting.issue_mode(), "upstream": reporting.upstream_mode(), "fixes": reporting.fix_mode(),
                           "repo": reporting.main_repo(), "default_repo": reporting.MAIN_REPO},
             "computer": {"version": APP_VERSION, "data_dir": settings.data_dir,
@@ -1070,6 +1077,14 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
             raise HTTPException(422, str(refused)) from None
         settings.write_setting(moodle_sites.OLD_SETTING, None)
         return {"moodles": saved}
+
+    @router.put("/web")
+    def set_web(body: WebBody, allowed=Depends(write)):
+        """Settings > Internet, and the chat's card: whether the assistants may go online."""
+        if body.mode not in web_access.MODES:
+            raise HTTPException(422, "Choose one of the options shown.")
+        settings.write_setting(web_access.SETTING, None if body.mode == "ask" else body.mode)
+        return {"mode": web_access.mode()}
 
     @router.put("/reporting")
     def set_reporting(body: ReportingBody, allowed=Depends(write)):

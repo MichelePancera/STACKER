@@ -101,6 +101,24 @@ export function QuestionPage() {
   const shown = list?.find((v) => v.number === asked) ?? list?.find((v) => v.latest) ?? list?.[0] ?? null;
   const isLatest = !!shown?.latest;
 
+  // Its draft changed while it is on screen (the Guide wrote on it): its versions are read again.
+  useEffect(() => {
+    const changed = (e: Event) => { if ((e as CustomEvent).detail === bank) setVersionsRound((r) => r + 1); };
+    window.addEventListener("bank-work-changed", changed);
+    return () => window.removeEventListener("bank-work-changed", changed);
+  }, [bank]);
+  // Opened on a draft made a moment ago: the lists read before it was made don't have it yet, so they are
+  // read again, a few times. The page stood at "Preparing the question…" for good.
+  const looks = useRef({ for: "", times: 0 });
+  const missing = wantsDraft && readNow && !versionsError && !shown?.draft;
+  const readDraftsAgain = drafts.reload;
+  useEffect(() => {
+    if (looks.current.for !== bank + path) looks.current = { for: bank + path, times: 0 };
+    if (!missing || looks.current.times >= 5) return;
+    const timer = window.setTimeout(() => { looks.current.times += 1; setVersionsRound((r) => r + 1); readDraftsAgain(); }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [missing, versionsRound, readDraftsAgain, bank, path]);
+
   // The draft this page is about, from the bank's drafts list: what it holds decides what is shown.
   const onDraft = wantsDraft || !!shown?.draft;
   const draftsKnown = !!(drafts.data || drafts.error);

@@ -62,7 +62,7 @@ def test_what_the_assistant_hears_names_the_place_too():
     assert _described("agents", {}) == "Assistants › Instructions"
     assert _described("rules", {"bank_name": "B"}) == "Assistants › Rules of the bank 'B'"
     # Pages that show one thing keep their own words.
-    assert _described("question", {"bank_name": "B", "relative_path": "a/q.xml"}) == "the question a/q.xml of the bank 'B'"
+    assert _described("question", {"bank_name": "B", "relative_path": "a/q.xml"}) == "the question “q” of the bank 'B'"
 
 
 def _entries(value) -> list:

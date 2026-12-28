@@ -37,7 +37,7 @@ def test_markdown_escapes_outside_code_lose_their_backslash_and_nothing_else_doe
     inline = _function(source, "inline")
     # Plain text and bold are unescaped, `code` is shown exactly as written.
     assert "markTerms(unescapeMarks(text.slice(last, m.index))" in inline
-    assert "<b key={m.index}>{unescapeMarks(t.slice(2, -2))}</b>" in inline
+    assert "<b key={m.index}>{inline(t.slice(2, -2))}</b>" in inline
     assert "<code key={m.index}>{t.slice(1, -1)}</code>" in inline
 
 

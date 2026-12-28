@@ -393,6 +393,9 @@ def _notes(tested: str, seeds: list, client) -> dict:
     so two variants still differ only when what the student reads differs. A seed STACK can't render gets
     (None, why); an unreachable API raises _CannotTest.
     """
+    written = re.search(r"<questionnote\b[^>]*>\s*<text>(.*?)</text>", tested, re.S)
+    has_note = bool(written and re.sub(r"<!\[CDATA\[|\]\]>", "", written.group(1)).strip())
+
     def render(seed):
         return seed, client.render(with_deployed_seeds(tested, [seed]))
 
@@ -404,7 +407,8 @@ def _notes(tested: str, seeds: list, client) -> dict:
                     raise _CannotTest(f"The variants could not be shown: {error}")
                 found[seed] = (None, f"STACK couldn't show this variant: {_cut(error or 'no reply')}")
                 continue
-            note = _plain(data.get("questionnote", ""))
+            # An empty note comes back as STACK's own sentence asking for one, the same for every seed.
+            note = _plain(data.get("questionnote", "")) if has_note else ""
             found[seed] = (note or "text: " + _plain(data.get("questionrender", "")), note)
     return found
 

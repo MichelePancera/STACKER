@@ -1,0 +1,131 @@
+"""What the Guide does with a question itself (agents/guide_work.py, issue #79): write or change one, check it, try an answer."""
+from types import SimpleNamespace
+
+import pytest
+
+from agents import guide_work
+from agents.question_bank import list_question_files, read_question_file
+from agents.question_banks import BankInfo
+from agents.question_settings import read_setting
+from tests.conftest import write_question
+from tests.test_session_draft import QUESTION_XML, RELATIVE_PATH
+
+
+class Stack:
+    """STACK that passes everything, unless told what to say."""
+    says: list = []
+
+    def check_question(self, xml):
+        return SimpleNamespace(passed=not self.says, messages=self.says or ["ok"], connection_error=None, observations=[],
+                               test_response=None)
+
+    def render(self, xml):
+        return {"questionrender": "<p>What is 2+2?</p>", "questionsamplesolutiontext": "", "questioninputs": {}}, None
+
+
+@pytest.fixture
+def world(bank, monkeypatch, standin_github):
+    said, asked = [], []
+    monkeypatch.setattr(guide_work, "_client", Stack)
+    monkeypatch.setattr(guide_work, "emit", lambda agent, event, text, **details: said.append((event, text, details)))
+    monkeypatch.setattr("agents.show_page_tool.execute_show_page", lambda target, agent: said.append(("page", target, {})))
+
+    def author(request, bank_info, title, old_xml="", instruction=""):
+        asked.append((request, old_xml))
+        return SimpleNamespace(succeeded=world.passes, final_xml=(old_xml or QUESTION_XML).replace("1+1", "2+2"),
+                               warnings=[], observations=[], stopped_reason="exhausted_rounds", last_feedback="ta1 is not defined")
+    world = SimpleNamespace(bank=BankInfo(name="Bank", path=bank, layout="native"), said=said, asked=asked, passes=True)
+    monkeypatch.setattr(guide_work, "_by_the_author", author)
+    guide_work.use_draft_guard(lambda branch: "")
+    return world
+
+
+def _in_the_bank(world):
+    write_question(world.bank.path, RELATIVE_PATH, QUESTION_XML)
+
+
+def test_a_change_is_saved_as_a_draft_shown_and_never_in_the_bank(world):
+    _in_the_bank(world)
+    reply = guide_work.execute("write_now", {"relative_path": RELATIVE_PATH, "request": "use 2+2"}, world.bank)
+    assert reply.startswith("Done:") and "NOT in the bank" in reply and "What changed" in reply
+    assert "1+1" in read_question_file(RELATIVE_PATH, bank_root=world.bank.path)
+    place = guide_work._places(RELATIVE_PATH, "", world.bank)[0]
+    assert place.branch_name and "2+2" in place.current_xml
+    assert ("page", {"page": "question", "bank_name": "Bank", "relative_path": RELATIVE_PATH, "draft": True}, {}) in world.said
+
+
+def test_the_next_change_goes_on_the_same_draft(world):
+    _in_the_bank(world)
+    guide_work.execute("write_now", {"relative_path": RELATIVE_PATH, "request": "use 2+2"}, world.bank)
+    first = guide_work._places(RELATIVE_PATH, "", world.bank)
+    guide_work._by_the_author = lambda request, bank, title, old_xml="", instruction="": SimpleNamespace(
+        succeeded=True, final_xml=old_xml.replace("2+2", "3+3"), warnings=[], observations=[])
+    guide_work.execute("write_now", {"relative_path": RELATIVE_PATH, "request": "use 3+3"}, world.bank)
+    again = guide_work._places(RELATIVE_PATH, "", world.bank)
+    assert [p.branch_name for p in again] == [p.branch_name for p in first] and "3+3" in again[0].current_xml
+
+
+def test_a_new_question_gets_its_name_and_a_free_path(world):
+    _in_the_bank(world)
+    reply = guide_work.execute("write_now", {"category": "algebra", "name": "Add two numbers", "request": "add",
+                                             "user_language": "Italian"}, world.bank)
+    assert "'algebra/add_two_numbers.xml' is a draft" in reply
+    assert "else in Italian" in world.asked[0][0]
+    place = guide_work._places("algebra/add_two_numbers.xml", "", world.bank)[0]
+    assert read_setting(place.current_xml, "name") == "Add two numbers"
+    assert list_question_files(world.bank.path) == [RELATIVE_PATH], "the bank is as it was"
+
+
+def test_what_doesnt_pass_is_not_saved_and_the_guide_hears_why(world):
+    _in_the_bank(world)
+    world.passes = False
+    reply = guide_work.execute("write_now", {"relative_path": RELATIVE_PATH, "request": "use 2+2"}, world.bank)
+    assert reply.startswith("Error:") and "nothing was saved" in reply and "ta1 is not defined" in reply
+    assert guide_work._places(RELATIVE_PATH, "", world.bank)[0].branch_name is None
+
+
+def test_a_draft_an_assistant_is_working_on_is_left_alone(world):
+    _in_the_bank(world)
+    guide_work.use_draft_guard(lambda branch: "The AI is working on this draft right now.")
+    try:
+        reply = guide_work.execute("write_now", {"relative_path": RELATIVE_PATH, "request": "x"}, world.bank)
+    finally:
+        guide_work.use_draft_guard(lambda branch: "")
+    assert "working on this draft" in reply and not world.asked
+
+
+def test_checking_says_what_stack_says_of_the_banks_version_or_the_draft(world, monkeypatch):
+    _in_the_bank(world)
+    assert guide_work.execute("check_question", {"relative_path": RELATIVE_PATH}, world.bank).startswith("(in the bank) It works")
+    monkeypatch.setattr(Stack, "says", ["The answer note is missing"])
+    said = guide_work.execute("check_question", {"relative_path": RELATIVE_PATH}, world.bank)
+    assert "does NOT pass" in said and "answer note is missing" in said
+    assert "isn't in this bank" in guide_work.execute("check_question", {"relative_path": "nope/nope.xml"}, world.bank)
+
+
+def test_the_guide_has_the_four_tools_and_its_instructions_say_when():
+    from agents.concierge import build_concierge_system_prompt, build_concierge_tools
+    names = {t["name"] for t in build_concierge_tools()}
+    assert guide_work.TOOL_NAMES <= names
+    prompt = build_concierge_system_prompt()
+    assert "`write_now`" in prompt and "check_question" in prompt and "never design, write" not in prompt
+
+
+def test_a_test_of_its_own_that_ends_elsewhere_goes_back_once_and_is_said_when_it_stays(world, monkeypatch):
+    # Live, 2026-12-28: a wrong sum of fractions got full marks, "checked by STACK", until "add it".
+    _in_the_bank(world)
+    wrong = SimpleNamespace(testcase="4", description="a wrong sum", invalid=False, expected_score=0, observed_score=1)
+    asked, left = [], [[wrong], []]
+
+    def author(request, bank, title, old_xml="", instruction=""):
+        asked.append(request)
+        return SimpleNamespace(succeeded=True, final_xml=old_xml.replace("1+1", "2+2"), warnings=[], observations=left.pop(0))
+    monkeypatch.setattr(guide_work, "_by_the_author", author)
+    call = {"relative_path": RELATIVE_PATH, "request": "use 2+2"}
+    assert "end where they say" in guide_work.execute("write_now", call, world.bank)
+    assert len(asked) == 2 and "a wrong sum" in asked[1]
+    left += [[wrong], [wrong]]
+    monkeypatch.setattr("agents.human_edit.describe_fields_change", lambda before, after: "something")
+    monkeypatch.setattr("agents.question_bank.commit_progress", lambda *a, **k: None)
+    reply = guide_work.execute("write_now", call, world.bank)
+    assert "NOT right yet" in reply and "a wrong sum" in reply and "end where they say" not in reply

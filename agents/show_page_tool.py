@@ -37,7 +37,7 @@ PAGES = {
     "questions": "a bank's Questions page: its list of questions, and Download for Moodle for all or one category "
                  "(search: words to search for)",
     "question": "one question under Questions, with its preview (relative_path; version: Moodle's number, "
-                "else the current one)",
+                "draft: its draft, else the current one)",
     "editor": "one question under Questions, in the hand editor (relative_path; version)",
     "plan": "one question's plan, under Questions (relative_path; branch_name: its draft)",
     "new_question": "+ New question, under Questions: write it by hand or with the AI author",
@@ -67,7 +67,7 @@ PAGES = {
 QUESTION_PAGES = ("question", "editor", "plan")
 # webapp/web/src/pages/SettingsPage.tsx's SECTIONS (the test checks they agree).
 SETTINGS_SECTIONS = ("keys", "assistants", "defaults", "banks", "stack", "github", "reports", "moodle", "display",
-                     "language", "computer")
+                     "language", "internet", "computer")
 RULE_LAYERS = ("mine", "bank")
 
 
@@ -88,6 +88,7 @@ def show_page_tool(bank_property: Optional[dict] = None) -> dict:
                 "relative_path": {"type": "string", "description": "The question's path, as the bank lists it."},
                 "quiz": {"type": "string", "description": "The quiz's name or file name, as list_quizzes gives it."},
                 "version": {"type": "integer"},
+                "draft": {"type": "boolean", "description": "question, editor: its draft, not the bank's version."},
                 "branch_name": {"type": "string"},
                 "number": {"type": "integer", "description": "The issue's number."},
                 "search": {"type": "string"},
@@ -117,7 +118,8 @@ def _described(page: str, target: dict) -> str:
     bank = f" of the bank '{target['bank_name']}'" if target.get("bank_name") else ""
     if page in QUESTION_PAGES:
         what = {"question": "the question", "editor": "the hand editor on", "plan": "the plan of"}[page]
-        return f"{what} {target['relative_path']}" + bank
+        name = target["relative_path"].rsplit("/", 1)[-1].removesuffix(".xml").replace("_", " ")
+        return f"{'the draft of ' if target.get('draft') else ''}{what} “{name}”" + bank
     if page == "quiz":
         return f"the quiz '{target['quiz']}'" + bank
     if page == "quiz_editor":
@@ -172,6 +174,8 @@ def execute_show_page(tool_input: dict, agent_name: str) -> str:
             target["branch_name"] = str(tool_input["branch_name"])
         if page in ("question", "editor") and isinstance(tool_input.get("version"), int) and tool_input["version"] > 0:
             target["version"] = tool_input["version"]
+        elif page in ("question", "editor") and tool_input.get("draft") is True:
+            target["draft"] = True
     elif page in ("quiz", "quiz_editor"):
         given = str(tool_input.get("quiz") or "").strip()
         if page == "quiz" and not given:

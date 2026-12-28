@@ -10,7 +10,7 @@ Settings holds what the desktop app keeps for you: your AI keys, your banks, you
 
 ## What it shows
 
-- **The menu**, in three groups: **Basics** (AI keys, Banks, GitHub, Moodle), **Yours** (Display, Language) and **For experts** (Assistants, STACK, Reports, Question defaults, This computer).
+- **The menu**, in three groups: **Basics** (AI keys, Banks, GitHub, Moodle), **Yours** (Display, Language, Internet) and **For experts** (Assistants, STACK, Reports, Question defaults, This computer).
 - **The section you chose**, beside it. Every setting saves when you change it, except the few with their own **Save** or **Use it**.
 - **Assistants** opens the [Assistants page](pipeline.md), where each assistant's model and switch are; the gear stays lit there.
 
@@ -77,6 +77,16 @@ Opens the [Assistants page](pipeline.md): every assistant as a box, its model an
 ### STACK
 
 **Check questions with**: **IDEMS's STACK server** (recommended, nothing to install), **Edinburgh's STACK server** (the University of Edinburgh's demo server, small on purpose: for trying things out, not to rely on), or **My own STACK server**, with its **Address** and **Use it**. **Check it answers** says how fast it answered. Only the question and test answers go to the STACK server, never student data. While it doesn't answer, checking, the student preview and builds wait; writing and editing by hand still work.
+
+### Internet
+
+Whether the Guide, the Planner and the Coordinator may go online: read a page you name (a syllabus, an exercise sheet, STACK's documentation) and search the web.
+
+- **Ask me the first time** (the default): the chat shows a card with **Allow** and **Not now**. **Allow** changes this setting to **Yes**.
+- **Yes**: when it helps with what you asked.
+- **No**: they say so, and go on without.
+
+Reading a page is free. A search costs about 1 cent on your Anthropic key, or about 2 on your OpenRouter key; with neither, they can still read a page you name. They are told never to put anything from your banks in a search, and they can't read addresses on your computer or its network.
 
 ### Reports
 

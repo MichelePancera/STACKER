@@ -5,6 +5,8 @@ description: How to write a question with the AI, step by step. You describe it,
 
 You describe the question; the app plans it, writes it, tests it with STACK and lets two practice students try it. You need an AI key. Only the messages to the AI cost money.
 
+In a hurry? Ask for it in the chat: the Guide writes it at once and STACK checks it, without a plan or practice students ([Ask the Guide](../concepts/assistants.md#ask-the-guide)).
+
 ```mermaid
 flowchart LR
   Describe --> Made[Written and tested] --> Try[You try it] --> Bank[In your bank]

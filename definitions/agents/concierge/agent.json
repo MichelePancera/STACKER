@@ -1,6 +1,6 @@
 {
   "title": "Guide",
-  "role": "finds your way around the bank",
+  "role": "does what you ask with your banks, or starts who does",
   "order": 1,
   "default": {"model": "claude-sonnet-5-5", "effort": "low"},
   "xai_only": {"model": "grok-4.6", "effort": "low"},

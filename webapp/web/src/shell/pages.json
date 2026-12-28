@@ -59,7 +59,7 @@
 
   "roads": {
     "ai": [{ "id": "plan", "label": "Plan" }, { "id": "build", "label": "Build" }, { "id": "review", "label": "Review" }],
-    "hand": [{ "id": "write", "label": "Write by hand" }, { "id": "check", "label": "Check with STACK" }],
+    "hand": [{ "id": "write", "label": "Write" }, { "id": "check", "label": "Check with STACK" }],
     "quick": [{ "id": "change", "label": "Quick change" }, { "id": "check", "label": "Check with STACK" }],
     "bank": []
   },

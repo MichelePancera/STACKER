@@ -79,7 +79,7 @@ from pydantic import BaseModel
 from agents import (agent_registry, agent_settings, attachments, bank_settings, definitions, editor_store, materials, new_question,
                     own_tests, question_banks, reference_files, reporting, rules)
 from agents import batch as batches
-from agents import work
+from agents import guide_work, work
 from agents import description_keeper
 from agents import pipelines
 from agents import orchestrator
@@ -599,6 +599,12 @@ def create_app(
     """
     app = FastAPI(title="STACK question authoring", docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.state.host = host or InProcessRunHost()
+    # A change the Guide makes itself (agents/guide_work.py) waits for a conversation at work on that draft; a
+    # conversation with the Guide holds no draft, it only looks at them.
+    guide_work.use_draft_guard(lambda branch: hand_edit_refused(
+        [s for s in app.state.host.list(foundations.LOCAL_WORKSPACE_ID) if s["talking_to"] != "concierge"], branch),
+        saved_in=lambda bank: [browser.forget_open_sessions(bank) for browser in list(app.state.browsers.values())
+                               if hasattr(browser, "forget_open_sessions")])
     app.state.directory = directory or foundations.local_directory()
     app.state.new_browser = new_browser
     app.state.browsers = {}
@@ -1647,7 +1653,10 @@ def create_app(
     @app.post("/api/banks/{bank_name}/refresh")
     def refresh(bank_name: str, request: Request, allowed: Allowed = Depends(guard("bank.read", "bank"))):
         """Forget what was listed: the next read downloads the banks again (the refresh button)."""
-        _browser(request, allowed.workspace).forget()
+        browser = _browser(request, allowed.workspace)
+        browser.forget()
+        if hasattr(browser, "forget_open_sessions"):  # its drafts too: one just added is no draft any more
+            browser.forget_open_sessions(bank_name)
         return {"refreshed": True}
 
     @app.post("/api/banks/{bank_name}/ready", dependencies=[Depends(from_this_machine)])

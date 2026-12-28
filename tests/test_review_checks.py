@@ -103,3 +103,10 @@ def test_the_text_view_keeps_a_less_than_sign_that_starts_no_tag():
     assert _as_text(r"<p>\( 1 & x\ge 0 \\ -1 & x<0 \end{cases} \)</p><p>Next.</p>") == (
         "\\( 1 & x\\ge 0 \\\\ -1 & x<0 \\end{cases} \\)\nNext.")
     assert _as_text("<!-- a note --><b>bold</b> text") == "bold text"
+
+
+def test_an_expression_inserted_in_a_group_reads_as_one_group():
+    # "\frac{ 1 }{ {x+1} }" was read as a broken fraction by a small model, which told the teacher so.
+    from agents.review_checks import _as_text
+    assert _as_text(r"\(\frac{ {1} }{ {x+1} }\)") == r"\(\frac{ 1 }{x+1}\)"
+    assert _as_text(r"\({{a}+b}\)") == r"\({a+b}\)"

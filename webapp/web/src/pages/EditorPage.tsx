@@ -3,7 +3,7 @@
  * sections in Moodle's order, each folded with a summary; the question tests folded
  * together; Undo and Back to last save on every box; the student preview beside it,
  * built from the edit as it stands (not saved anywhere); Check with STACK; Save draft;
- * Add to bank; Download for Moodle. Its road: Write by hand → Check with STACK → In your
+ * Add to bank; Download for Moodle. Its road: Write → Check with STACK → In your
  * bank (→ In Moodle, for a bank Moodle's gitsync plugin manages).
  *
  * WHAT'S NEXT (docs/ui_restructure.md 4.2 and 8.7): the page's states are in next/editor.json.

@@ -70,6 +70,7 @@ Unlike Planner/Author, Concierge has no STACK/Maxima authoring to do — its
 tools are about navigating a question bank, not looking up documentation.
 """
 
+import contextlib
 import json
 from dataclasses import dataclass, field
 from typing import Callable, Optional
@@ -80,7 +81,7 @@ from agents.reporting import REPORT_PROBLEM, REPORT_PROBLEM_TOOL, execute_report
 from agents.instructions_tool import EDIT_INSTRUCTIONS, edit_instructions_tool, execute_edit_instructions
 from agents.show_page_tool import SHOW_PAGE, execute_show_page, show_page_tool
 from agents.app_docs import READ_APP_DOCS, READ_APP_DOCS_TOOL, execute as execute_read_app_docs
-from agents import analysis_chat
+from agents import analysis_chat, guide_work, web_access
 from agents.assistant_switch import SWITCH_ASSISTANT, execute_switch_assistant, switch_assistant_tool
 from agents.rules import RULE_TOOL_NAMES, execute_rule_tool, read_rules_tool, remember_rule_tool, with_rules
 from agents.issue_context import readable_text
@@ -442,6 +443,7 @@ def build_concierge_tools() -> list:
         on_question("read_question_description", "A question's current description. Empty if none is recorded yet."),
         on_question("read_question_file", "A question's raw STACK XML."),
         on_question("read_question_metadata", "A question's append-only history log."),
+        *guide_work.tools(bank, question_path, user_language),
         {
             "name": "preview_question",
             "description": (
@@ -708,6 +710,7 @@ def build_concierge_tools() -> list:
         show_page_tool(bank_property=bank),  # agents/show_page_tool.py: moves the screen, changes nothing
         READ_APP_DOCS_TOOL,  # agents/app_docs.py: the app's own documentation, read when asked about the app
         switch_assistant_tool(),  # agents/assistant_switch.py: Settings > Assistants' on/off, at the person's request
+        *web_access.TOOLS,  # agents/web_access.py: a web page, a web search, once the person allows it
         REPORT_PROBLEM_TOOL,  # agents/reporting.py: a problem every user would hit, to the project
         # The Analysis pipeline in the chat (agents/analysis_chat.py, 2026-12-01): only while it is the one in use.
         *([analysis_chat.tool(bank)] if analysis_chat.in_use() else []),
@@ -1240,6 +1243,15 @@ def build_tool_executor(
         if tool_name == EDIT_INSTRUCTIONS:  # agents/instructions_tool.py: the person's own copy, no bank
             return execute_edit_instructions(tool_input, "concierge")
 
+        if tool_name in web_access.TOOL_NAMES:
+            return web_access.execute(tool_name, tool_input, "concierge")
+
+        if tool_name in guide_work.TOOL_NAMES:  # agents/guide_work.py: what the Guide does with a question itself
+            try:
+                return guide_work.execute(tool_name, tool_input, _resolved_bank(tool_input))
+            except ValueError as e:
+                return f"Error: {e}"
+
         if tool_name in RULE_TOOL_NAMES:
             # My rules in every bank belong to no bank; a bank's rules and my rules for one bank resolve it.
             if tool_input.get("where") not in ("bank", "mine_bank"):
@@ -1469,7 +1481,14 @@ def build_tool_executor(
                                                       editor_store.StackApiClient())
                     if refusal:
                         return refusal
+                merged = []
+                with contextlib.suppress(ValueError, RuntimeError, OSError):  # only to show it afterwards
+                    merged = _questions_to_merge(branch_name, bank)
                 merge_branch_to_main(branch_name, bank_root=bank_root)
+                # The bank's lists are read again, and the question shows as it now is in the bank.
+                emit("concierge", "bank_changed", "Added to your bank.", bank_name=bank.name, merged=True)
+                if len(merged) == 1:
+                    execute_show_page({"page": "question", "bank_name": bank.name, "relative_path": merged[0][0]}, "concierge")
                 # A batch's draft merged here: its batch notices, and closes its request if it was the last.
                 from agents.batch import notice_merge_of
                 notice_merge_of(bank.name, branch_name)

@@ -22,7 +22,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { markTerms } from "../shell/WordHints";
-import { api, ApiError, type Finding, type FindingVerdict, type ImageText, type Observation, type SittingState } from "../api";
+import { api, ApiError, settingsApi, type Finding, type FindingVerdict, type ImageText, type Observation, type SittingState } from "../api";
 import { Button, Dialog, Icon } from "../components/ui";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { draftHref, editHref, planHref, useBankQuestions } from "../bankData";
@@ -52,7 +52,7 @@ export const NAMES: Record<Who, string> = { planner: "Planner", concierge: "Guid
    in the words on screen (the orchestrator's says "issue" there for "request"). */
 const ROLES: Record<Who, string> = {
   planner: "plans a question with you and reviews every draft",
-  concierge: "finds your way around the bank",
+  concierge: "does what you ask, or starts who does",
   author: "writes the drafts",
   retriever: "chooses the STACK reference sheets the AI author reads",
   orchestrator: "runs an issue with several questions as a batch",
@@ -231,7 +231,7 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
           <div className="assistant__log" role="log" aria-label="Messages">
             {dock && nothingYet ? dock.empty : null}
             {rows.map((row) => (
-              <RowView key={row.key} row={row} state={state} now={now + offset} bank={bank} withSteps={row.key === ending}
+              <RowView key={row.key} row={row} state={state} now={now + offset} bank={bank} withSteps={row.key === ending} reply={reply}
                 planOnPage={pagePlan !== null && row.key.startsWith(pagePlan)}
                 live={row.kind === "build" && row.steps.some((s) => s.state === "current") && liveInBuild ? live : null} />
             ))}
@@ -325,12 +325,14 @@ function stateWords(s: SittingState | null): string {
 
 // --- One row of the conversation ----------------------------------------------------------
 
-function RowView({ row, state, now, live, bank, withSteps, planOnPage }: {
+function RowView({ row, state, now, live, bank, withSteps, planOnPage, reply }: {
   row: Row; state: SittingState | null; now: number; live: { agent: string; text: string } | null; bank?: string;
   /* This ending is the conversation's last: its next steps follow it. */
   withSteps?: boolean;
   /* The page beside shows this plan's card, with its Edit the plan. */
   planOnPage?: boolean;
+  /* Sends a message as the person: a card's buttons answer with it. */
+  reply: (text: string, images: ImageText[], materials: string[]) => Promise<string | null>;
 }) {
   switch (row.kind) {
     case "you":
@@ -355,6 +357,8 @@ function RowView({ row, state, now, live, bank, withSteps, planOnPage }: {
       return <RuleNotice row={row} bank={bank} />;
     case "instructions":
       return <InstructionsNotice row={row} />;
+    case "web":
+      return <WebPermission row={row} reply={reply} />;
     case "report":
       return <ReportNotice row={row} />;
     case "fix": {
@@ -506,6 +510,36 @@ function InstructionsNotice({ row }: { row: Extract<Row, { kind: "instructions" 
 }
 
 /*
+ * An assistant would like to go online (agents/web_access.py): asked once, answered with a button. Allow is
+ * remembered (Settings > Internet); where the setting can't be written, the yes holds for this conversation.
+ */
+function WebPermission({ row, reply }: { row: Extract<Row, { kind: "web" }>; reply: (text: string, images: ImageText[], materials: string[]) => Promise<string | null> }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const answer = async (yes: boolean) => {
+    setBusy(true);
+    setProblem(null);
+    if (yes) await settingsApi.setWeb("on").catch(() => undefined);
+    const refused = await reply(yes ? "Yes, you can go online." : "No, go on without the internet.", [], []);
+    setBusy(false);
+    if (refused) setProblem(refused);
+  };
+  const what = row.search ? `search the web for “${row.wanted}”` : `read ${row.wanted}`;
+  if (row.answered) return <p className="status-line"><Icon name="info" /><span>Asked to {what}</span></p>;
+  return (
+    <div className="card web-permission stack-s" role="group" aria-label="May the assistants go online?">
+      <p><b>May the assistants go online?</b> This one would {what}. They are told never to send anything from your banks.</p>
+      <div className="row-s">
+        <Button size="sm" kind="primary" loading={busy} loadingLabel="One moment…" onClick={() => answer(true)}>Allow</Button>
+        <Button size="sm" kind="quiet" disabled={busy} onClick={() => answer(false)}>Not now</Button>
+        <span className="muted small">You can change this in Settings › Internet.</span>
+      </div>
+      {problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{problem}</span></p> : null}
+    </div>
+  );
+}
+
+/*
  * A problem an assistant reported to the project (agents/reporting.py; issue #13 milestone 3).
  * Filed: its number and link, and Close it. Drafted (Settings > Reports, "Ask me first"): the
  * text, and File this issue. A STACK report is always the person's to file: Open on STACK's
@@ -547,7 +581,7 @@ function ReportNotice({ row }: { row: Extract<Row, { kind: "report" }> }) {
 function ThoughtFold({ thought }: { thought: Thought }) {
   return (
     <details className="thinking">
-      <summary>{thought.seconds !== null ? `Thought for ${duration(thought.seconds)}` : "Thought it over"}</summary>
+      <summary>{thought.seconds ? `Thought for ${duration(thought.seconds)}` : "Thought it over"}</summary>
       <div className="thinking__text">{thought.text}</div>
     </details>
   );
@@ -591,7 +625,20 @@ export function Monogram({ who }: { who: Who | "you" }) {
  */
 export function Prose({ text }: { text: string }) {
   // HTML comments are hidden, as GitHub hides them (the batch brief's markers showed raw on the issue's page).
-  const blocks = text.replace(/\r/g, "").replace(/<!--[\s\S]*?-->/g, "").trim().split(/\n{2,}/);
+  // A list may follow its sentence with no blank line between, as assistants often write it: each run of
+  // bullets, numbers or plain lines is a block of its own.
+  const kind = (l: string) => /^\s*[-*•]\s+/.test(l) ? "-" : /^\s*\d+[.)]\s+/.test(l) ? "1" : "";
+  const blocks = text.replace(/\r/g, "").replace(/<!--[\s\S]*?-->/g, "").trim().split(/\n{2,}/).flatMap((block) => {
+    const runs: string[][] = [];
+    for (const line of block.split("\n").filter((l) => l.trim() !== "")) {
+      const last = runs[runs.length - 1];
+      // An indented line under a bullet goes on with it.
+      if (last && (kind(line) === kind(last[0]))) last.push(line);
+      else if (last && kind(last[0]) && !kind(line) && /^\s/.test(line)) last[last.length - 1] += ` ${line.trim()}`;
+      else runs.push([line]);
+    }
+    return runs.map((lines) => lines.join("\n"));
+  });
   return (
     <>
       {blocks.map((block, i) => {
@@ -623,7 +670,7 @@ function inline(text: string): ReactNode[] {
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(...markTerms(unescapeMarks(text.slice(last, m.index)), last));
     const t = m[0];
-    out.push(t.startsWith("**") ? <b key={m.index}>{unescapeMarks(t.slice(2, -2))}</b> : <code key={m.index}>{t.slice(1, -1)}</code>);
+    out.push(t.startsWith("**") ? <b key={m.index}>{inline(t.slice(2, -2))}</b> : <code key={m.index}>{t.slice(1, -1)}</code>);
     last = m.index + t.length;
   }
   if (last < text.length) out.push(...markTerms(unescapeMarks(text.slice(last)), last));

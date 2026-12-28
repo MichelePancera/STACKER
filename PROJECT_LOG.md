@@ -22,6 +22,31 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-28 — The Guide does it itself, and can go online
+
+**Why.** Michele: find all the app does or should do, "what the agents do in the chats, what they could do", and raise it. The Guide could show a question and hand everything else over. It couldn't say whether a question works, what mark an answer gets, or change one word of it. No assistant could read a web page.
+
+**The Guide writes and changes a question at once (issue #79, `agents/guide_work.py`).** One call to the AI author, the build's own checks and STACK, at most two repairs, then a draft on the screen. On Haiku: 40 to 45 seconds, in the language of the request. `check_question`, `try_answer` and `show_question` give it STACK's word for free.
+- *The AI author writes, not the Guide.* The fields format and the house rules are the Author's; a second writer would need them on every message of every chat, and would drift.
+- *It never asks first.* It asked "smaller numbers in what sense?" before a change that takes a minute to undo. It now takes the likeliest reading and says what it chose.
+- *Nothing goes into the bank* until the person says so, and STACK has to pass it.
+- *A question whose own tests fail goes back to its author once*, and the Guide says so if it stays. The first live tries gave full marks to a wrong sum of fractions, and it came out only at "add it". Afterwards, four different requests on Haiku passed first time, in 26 to 44 seconds, for $0.013 in all.
+- *Left out*: the practice students. The person is told, and the planned road is one sentence away.
+
+**Going online (`agents/web_access.py`)**, for the Guide, the Planner and the Coordinator. The first use draws a card with **Allow**; Settings > Internet changes it. The code checks that the person has written since they were asked, so an assistant can't answer for them.
+- *Reading a page is our own code*: free, any model. It refuses addresses on this computer or its network, at each redirect too. An address with a query opens only if the person, a page or a search gave it, so an assistant can't be talked into sending a bank's words away in one.
+- *Searching goes through a key the person has* (Anthropic, else OpenRouter): 1.3 cents and 15 seconds, measured on Anthropic's; OpenRouter's is not tried yet. A search service of our own would be one more thing to sign up for. This is provider-specific, so it says when there is no such key, and reading still works.
+- *The agents that write and check stay offline*: they have their reference pages.
+
+**A question's settings (issue #85, `agents/question_settings.py`).** Round brackets for matrices, the multiplication sign and STACK's other options, by the AI author and in the editor's Options. They were carried from the file and nobody could change them.
+
+**Bugs found on the way.**
+- A question with no note, only variants, was cut to one variant when tried.
+- A random question with no deployed variants showed only one.
+- The text of a question handed to the assistants wrote `{ {x+1} }`, which Haiku reported to the teacher as a broken fraction.
+- After "add it" in the chat, the page went on showing the draft.
+- A list right after its sentence showed as plain lines in the chat.
+
 ## 2026-12-28 — Ask once, get the question: "Make the question"
 
 **Why.** A newcomer with one question had to talk before anything was written. On Haiku, "Solve a x + b = c" got two messages ("is that the right topic?", then similar questions to choose from) and no question. Michele: the experience "has many frictions, above all for a novice".

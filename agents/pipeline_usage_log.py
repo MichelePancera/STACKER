@@ -184,6 +184,12 @@ def journal_call(response):
         return None
 
 
+def record_cost(response, cost_usd: float) -> None:
+    """One row for a billed call that isn't an assistant's own turn (a web search: agents/web_access.py)."""
+    _append_journal_row(response.agent_label, response.model, response.input_tokens, response.output_tokens, 0, 0,
+                        cost_usd, response.duration_seconds)
+
+
 def journal_failed_call(error, duration_seconds: float):
     """
     Append one row for a call that RAISED after being billed — an

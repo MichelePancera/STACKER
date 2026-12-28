@@ -12,7 +12,7 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { ApiError, settingsApi, type CommunityBanksView, type MoodleSite, type OpenBankView, type SettingsView } from "../api";
+import { ApiError, settingsApi, type CommunityBanksView, type MoodleSite, type OpenBankView, type SettingsView, type WebMode } from "../api";
 import { useBanks } from "../bankData";
 import { BackLink, Button, Dialog, EmptyState, ErrorCard, Icon, useToast } from "../components/ui";
 import { forgetKeptRenders, PREVIEW_LANGUAGE_KEY } from "../preview/previewMemory";
@@ -33,7 +33,7 @@ import { VersionLine } from "../shell/NewVersion";
 const SECTIONS = [
   ["keys", "AI keys", "basics"], ["assistants", "Assistants", "experts"], ["defaults", "Question defaults", "experts"],
   ["banks", "Banks", "basics"], ["stack", "STACK", "experts"], ["github", "GitHub", "basics"], ["reports", "Reports", "experts"],
-  ["moodle", "Moodle", "basics"], ["display", "Display", "yours"], ["language", "Language", "yours"],
+  ["moodle", "Moodle", "basics"], ["display", "Display", "yours"], ["language", "Language", "yours"], ["internet", "Internet", "yours"],
   ["computer", "This computer", "experts"],
 ] as const;
 type Section = (typeof SECTIONS)[number][0];
@@ -43,7 +43,7 @@ type Group = (typeof SECTIONS)[number][2];
    Assistants, then STACK, Reports, Question defaults, This computer, as the design lists them (docs/ui_restructure.md
    2.4 P19; Michele's design question 12, 2026-10-30: it showed SECTIONS' old order). Assistants leads it since it
    left the top bar for this menu (Michele, 2026-11-11). */
-const MENU_ORDER: readonly Section[] = ["keys", "banks", "github", "moodle", "display", "language",
+const MENU_ORDER: readonly Section[] = ["keys", "banks", "github", "moodle", "display", "language", "internet",
   "assistants", "stack", "reports", "defaults", "computer"];
 
 /* The menu's groups, in their order: a newcomer sees the four basics first. */
@@ -74,7 +74,7 @@ export function SettingsPage() {
   else content = {
     keys: <Keys view={view} />, assistants: null, defaults: <Defaults />, banks: <Banks view={view} />,
     stack: <Stack view={view} />, github: <GitHub view={view} />, reports: <Reports view={view} />, moodle: <Moodle view={view} />, display: <Display />,
-    language: <Language />, computer: <Computer view={view} />,
+    language: <Language />, internet: <Internet view={view} />, computer: <Computer view={view} />,
   }[section];
 
   return (
@@ -422,6 +422,42 @@ function GitHub({ view }: { view: SettingsView }) {
 }
 
 // --- Moodle --------------------------------------------------------------------------------
+
+/*
+ * Whether the assistants in the chats may read web pages and search (agents/web_access.py). Asked the first time
+ * by default (Michele, 2026-12-28): the chat's card writes the same setting.
+ */
+function Internet({ view }: { view: SettingsView }) {
+  const toast = useToast();
+  const [mode, setMode] = useState(view.web.mode);
+  const [problem, setProblem] = useState<string | null>(null);
+  const pick = (next: WebMode) => {
+    const before = mode;
+    setMode(next);
+    settingsApi.setWeb(next).then(() => { setProblem(null); reloadSettings(); toast("Saved.", true); },
+      (e) => { setMode(before); setProblem((e as ApiError).detail); });
+  };
+  const choice = (value: WebMode, label: string, hint: string) => (
+    <label className="check"><input type="radio" name="web" checked={mode === value} onChange={() => pick(value)} />
+      <span><b>{label}</b> <span className="muted small">· {hint}</span></span></label>
+  );
+  return (
+    <>
+      <p className="muted prose">The Guide, the Planner and the Coordinator can read a web page you name (a syllabus, an exercise
+        sheet, STACK's documentation) and search the web for you. They are told never to put anything from your banks in a search.</p>
+      <fieldset className="stack-s mat-scope">
+        <legend className="label">May they go online?</legend>
+        {choice("ask", "Ask me the first time", "the chat shows a card with Allow")}
+        {choice("on", "Yes", "when it helps with what you asked")}
+        {choice("off", "No", "they say so, and go on without")}
+      </fieldset>
+      {problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{problem}</span></p> : null}
+      <p className="muted small prose">Reading a page is free. {view.web.search
+        ? `A search costs about ${view.web.search === "anthropic" ? "1 cent" : "2 cents"}, on your ${view.web.search === "anthropic" ? "Anthropic" : "OpenRouter"} key.`
+        : "Searching needs an Anthropic or an OpenRouter key (AI keys); without one they can still read a page you name."}</p>
+    </>
+  );
+}
 
 /*
  * Reports (agents/reporting.py, issue #13 milestone 3): what the assistants do with a problem every

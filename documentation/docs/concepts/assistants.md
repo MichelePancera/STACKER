@@ -22,13 +22,24 @@ flowchart LR
 
 | Assistant | What it does |
 |---|---|
-| **Guide** | Finds your way around the bank, answers in the chat, files [issues](../glossary.md#issues), and hands a question to the Planner or several to the Coordinator. |
+| **Guide** | Does what you ask in the chat: finds, checks and shows questions, writes or changes one [at once](#ask-the-guide), files [issues](../glossary.md#issues). It hands a question to plan to the Planner, and several to the Coordinator. |
 | **Coordinator** | Runs an issue with several questions as a [batch](../glossary.md#batch): one Planner for each. |
 | **Planner** | Plans a question with you, has it built, and reviews every draft with you. |
 | **Reference picker** | Chooses the [reference sheets](../glossary.md#reference-sheet) of STACK documentation the AI author reads. |
 | **AI author** | Writes the draft from the plan. STACK checks every attempt. |
 | **Tricky student** | Tries each draft that passes STACK as a student would, looking for answers it marks wrongly. |
 | **Typical student** | Makes the usual mistakes on each draft that passes STACK, and judges the feedback. |
+
+## Ask the Guide
+
+The shortest way to a question is to ask for it in the chat, in your own words and your own language: "a question on simplifying an algebraic fraction, for 15-year-olds", or, with a question open, "smaller numbers", "round brackets", "add a hint for a wrong sign".
+
+- **It writes or changes the question at once**, usually in under two minutes: the AI author writes it, STACK checks it and runs its question tests, and it opens on your screen as a [draft](../glossary.md#draft).
+- **It can tell you how a question behaves**: "does this one work?", "what mark does (x+1)^2 get?". It asks STACK, for free.
+- **"Add it"** puts the draft in your bank, after the same check as **Add to bank**.
+- **It can go online**: read a page you name, or search the web. It asks you the first time ([Settings › Internet](../pages/settings.md#internet)); so do the Planner and the Coordinator.
+
+A question made this way has not been tried by the practice students. When it matters, ask the Guide to plan it, or use **+ New question**: that is the road below.
 
 ## A question's road
 

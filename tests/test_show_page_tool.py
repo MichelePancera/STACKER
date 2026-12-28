@@ -65,7 +65,7 @@ def test_a_question_page_moves_the_screen_with_its_target(named_bank, records):
     answer = execute_show_page({"page": "question", "bank_name": "main bank", "relative_path": "algebra/q/q.xml",
                                 "version": 2}, "concierge")
 
-    assert answer.startswith("The person's screen now shows the question algebra/q/q.xml")
+    assert answer.startswith("The person's screen now shows the question “q”")
     assert _targets(records) == [{"page": "question", "bank_name": "Main Bank", "relative_path": "algebra/q/q.xml",
                                   "version": 2}]
 

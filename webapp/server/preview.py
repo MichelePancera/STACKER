@@ -84,7 +84,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from agents.preview_service import deployed_seeds, prepared_preview_xml, question_languages, question_title
-from agents.stack_api_client import StackApiClient, ensure_deployed_seed
+from agents.stack_api_client import StackApiClient, with_check_seeds
 from webapp.server.foundations import Thing
 
 # --- Talking to the STACK-API ------------------------------------------------------
@@ -411,9 +411,11 @@ def prepared_answer(memory: PreviewMemory, xml: str) -> dict:
     """Check the question and keep it: what /prepare answers, its id, seeds, languages and title. 422 when it can't be previewed."""
     _check_previewable(xml)
     preview_id = hashlib.sha256(xml.encode("utf-8")).hexdigest()
+    # Numbers drawn but no variant deployed: the ones the checks run on, so the page can show how it varies.
+    xml = with_check_seeds(xml)
     with memory.lock:
         memory.questions.put(preview_id, xml)
-    return {"preview_id": preview_id, "seeds": deployed_seeds(ensure_deployed_seed(xml)),
+    return {"preview_id": preview_id, "seeds": deployed_seeds(xml),
             "languages": question_languages(xml), "title": question_title(xml)}
 
 
@@ -581,7 +583,7 @@ def preview_routes(guard: Callable, require: Callable, question_record: Callable
         """
         memory = _memory(request, allowed.workspace.id)
         xml = _kept_question(memory, body.preview_id)
-        seed = body.seed if body.seed is not None else deployed_seeds(ensure_deployed_seed(xml))[0]
+        seed = body.seed if body.seed is not None else deployed_seeds(xml)[0]
         stack_body = _stack_body(xml, seed, body.language, body.answers)
         stack_api = request.app.state.stack_api
         if body.answers:

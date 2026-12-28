@@ -840,7 +840,7 @@ def test_settings_shows_its_sections_in_three_groups_basics_first():
     for section, group in sections:
         groups.setdefault(group, []).append(section)
     assert groups["basics"] == ["keys", "banks", "github", "moodle"]
-    assert groups["yours"] == ["display", "language"]
+    assert groups["yours"] == ["display", "language", "internet"]
     assert set(groups) == {"basics", "yours", "experts"}
     order = page[page.index("const GROUPS"):page.index(";", page.index("const GROUPS"))]
     assert re.findall(r'"(basics|yours|experts)"', order) == ["basics", "yours", "experts"]

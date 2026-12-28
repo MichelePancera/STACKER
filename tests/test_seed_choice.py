@@ -352,3 +352,20 @@ def test_deployed_seeds_a_fixed_question_or_an_unreachable_engine_leave_the_ques
         def render(self, xml):
             return None, "Could not reach the STACK API at http://localhost:3080"
     assert deploy_checked_seeds(QUESTION, Unreachable()) == QUESTION
+
+
+def test_a_question_with_no_note_keeps_every_variant_that_reads_differently():
+    """2026-12-28: STACK answers an empty note with its own sentence asking for one, the same on every seed, so a
+    change to a question without a note left it with one variant: every student got the same numbers."""
+    import re
+    from agents.seed_choice import deploy_checked_seeds
+    no_note = re.sub(r"(<questionnote[^>]*>\s*<text>).*?(</text>)", r"\1\2", QUESTION, flags=re.S)
+    assert no_note != QUESTION
+
+    class Asking(FakeStack):
+        def render(self, xml):
+            data, error = super().render(xml)
+            seed = int(_DEPLOYED_SEED.findall(xml)[0])
+            return {**data, "questionnote": "The question note is empty. Please add one.",
+                    "questionrender": f"<p>Solve x + {seed % 5} = 0</p>"}, error
+    assert _DEPLOYED_SEED.findall(deploy_checked_seeds(no_note, Asking())) == ["1", "2", "3", "4", "5"]

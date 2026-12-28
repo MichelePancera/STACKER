@@ -81,6 +81,7 @@ from agents.run_context import use_run
 from agents.session import current_session
 from agents.show_page_tool import SHOW_PAGE, execute_show_page, show_page_tool
 from agents.app_docs import READ_APP_DOCS, READ_APP_DOCS_TOOL, execute as execute_read_app_docs
+from agents import web_access
 
 AGENT = "orchestrator"
 MAX_TOOL_ROUNDS = 12
@@ -276,6 +277,7 @@ def build_tools(bank_name: str) -> list:
         switch_assistant_tool(),
         show_page_tool(bank_property=bank),  # agents/show_page_tool.py: moves the screen, changes nothing
         READ_APP_DOCS_TOOL,  # agents/app_docs.py: the app's own documentation
+        *web_access.TOOLS,  # agents/web_access.py
         {"name": "back_to_concierge", "description": "The talk about the batch is over; it goes on by itself.",
          "input_schema": {"type": "object", "properties": {}}},
     ]
@@ -357,6 +359,8 @@ def build_tool_executor(batch_id: str) -> tuple:
                 return execute_show_page(tool_input, AGENT)
             if tool_name == READ_APP_DOCS:  # agents/app_docs.py
                 return execute_read_app_docs(tool_input)
+            if tool_name in web_access.TOOL_NAMES:
+                return web_access.execute(tool_name, tool_input, AGENT)
             if tool_name == "back_to_concierge":
                 outcome.back = True
                 return "The talk is over; the batch goes on by itself. Say so in a line."

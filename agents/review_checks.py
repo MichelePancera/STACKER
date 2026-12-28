@@ -183,6 +183,7 @@ MATHS_NOTE = "(Maths is shown as LaTeX source, as the page writes it before disp
 _MATHS_SPAN = re.compile(r"\\\(.*?\\\)|\\\[.*?\\\]", re.S)
 # A plain value in braces: a number or one letter.
 _BRACED_VALUE = re.compile(r"\{\s*(-?\d+(?:\.\d+)?|-?[A-Za-z])\s*\}")
+_DOUBLED_GROUP = re.compile(r"\{\s*\{([^{}]*)\}\s*\}")
 # Before a brace that is part of the maths, not around a value: x^{2}, a_{1}, \frac{1}{2}, \sqrt{3}.
 _GROUPING_BEFORE = re.compile(r"(?:[\^_}\]]|\\[A-Za-z]+)\s*$")
 
@@ -199,7 +200,10 @@ def _without_value_braces(maths: str) -> str:
         if _GROUPING_BEFORE.search(maths[:match.start()]):
             return match.group(0)
         return match.group(1)
-    return _BRACED_VALUE.sub(unbrace, maths)
+    maths = _BRACED_VALUE.sub(unbrace, maths)
+    # \\frac{ {x+1} }{ {x+2} }, an expression inserted in a group: the inner braces alone say nothing, and Haiku
+    # read them as a broken fraction and told the teacher so (2026-12-28).
+    return _DOUBLED_GROUP.sub(r"{\1}", maths)
 
 
 def _as_text(rendered: str) -> str:

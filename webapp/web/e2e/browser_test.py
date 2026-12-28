@@ -457,9 +457,9 @@ def main() -> int:
                 page.get_by_label("Search questions").fill("TS.DEMO.CAL")
                 expect(page.locator(".qrow")).to_have_count(3)
                 page.get_by_label("Search questions").fill("")
-                page.get_by_label("Category").select_option("calculus / derivatives")
+                page.get_by_label("Where it goes in your bank").select_option("calculus / derivatives")
                 expect(page.locator(".qrow")).to_have_count(1)
-                page.get_by_label("Category").select_option("")
+                page.get_by_label("Where it goes in your bank").select_option("")
                 page.get_by_label("Search questions").fill("no such thing")
                 expect(page.get_by_text("No question matches “no such thing”.")).to_be_visible()
                 page.get_by_role("button", name="Clear search").click()
@@ -1035,7 +1035,7 @@ def main() -> int:
                 text.fill(text.input_value().replace("Expand", "Multiply out"))
                 expect(frame(page).locator(".frame-content[data-shown] > .que")).to_contain_text("Multiply out")
                 expect(page.locator(".editor-head .badge")).to_have_text("Your edit · not saved yet")
-                expect(page.get_by_role("list", name="Where this question is")).to_contain_text("Write by hand")
+                expect(page.get_by_role("list", name="Where this question is")).to_contain_text("Write")
                 text.press("Tab")  # leaving the box records one undo step
                 page.locator("#sec-text").get_by_role("button", name=re.compile("^Undo")).click()
                 expect(text).to_have_value(re.compile("Expand"))
@@ -1339,10 +1339,10 @@ def main() -> int:
                 assert "prt_" not in said and "ans1=" not in said and "test 4" not in said, said
                 expect(page.get_by_text("Answers to confirm (0 left)")).to_be_visible()
                 expect(page.locator("main").get_by_text("A mark needs fixing")).to_be_visible()
-                # Answered, the card folds to one line so the chat keeps its room; the review offers the
-                # draft's page with its preview (Michele, 2026-11-09: the review filled the chat's window).
+                # Answered, the card folds to one line so the chat keeps its room. No See the draft here: this
+                # page shows the draft just below (2026-12-28); from the chat's own window the review offers it.
                 expect(card).to_have_class(re.compile(r"\bmark-card--folded\b"))
-                expect(review.get_by_role("button", name="See the draft")).to_be_visible()
+                expect(review.get_by_role("button", name="See the draft")).to_have_count(0)
                 card.get_by_role("button", name="Undo").click()
                 ask.fill("")
                 expect(page.get_by_text("Answers to confirm (1 left)")).to_be_visible()
@@ -1353,6 +1353,7 @@ def main() -> int:
                 # list then shows the question without Read the bank again (blind trial, 2026-10-31: it didn't).
                 name = page.locator("main h1").inner_text().strip()
                 places().get_by_role("link", name="Questions").click()
+                expect(page.locator(".chat-rail, .chat-dock").first).to_be_visible(timeout=15_000)  # drawn, then opened if folded
                 if page.locator(".chat-rail").is_visible():
                     page.locator(".chat-rail").click()
                 page.locator(".chat-dock").get_by_role("button", name="Add to bank", exact=True).click()
@@ -2016,11 +2017,11 @@ def main() -> int:
                 # A new question starts in the category of the last one started in this bank (walk V37), not at the top.
                 page.goto(base + "/banks/Stand-in%20bank/new")
                 page.get_by_role("radio", name=re.compile("Write it myself")).click()
-                page.get_by_label("Category").select_option("algebra")
+                page.get_by_label("Where it goes in your bank").select_option("algebra")
                 page.get_by_role("button", name="Open the form").click()
                 expect(page.locator(".editor-head .badge")).to_have_text("New · not saved yet", timeout=15_000)
                 page.goto(base + "/banks/Stand-in%20bank/new")
-                expect(page.get_by_label("Category")).to_have_value("algebra", timeout=15_000)
+                expect(page.get_by_label("Where it goes in your bank")).to_have_value("algebra", timeout=15_000)
                 # The road picked last time is picked again (Michele, 2026-10-31).
                 expect(page.get_by_role("radio", name=re.compile("Write it myself"))).to_have_attribute("aria-checked", "true")
                 page.evaluate("localStorage.removeItem('stack-authoring.new-category.Stand-in bank')")   # the later checks start at the top
@@ -3106,7 +3107,7 @@ def main() -> int:
                 under = sum(q_["category"] == "calculus" or q_["category"].startswith("calculus /") for q_ in qs)
                 page.get_by_role("button", name="Random questions").click()
                 rnd = page.get_by_role("group", name="Add random questions")
-                rnd.get_by_label("Category").select_option("calculus")
+                rnd.get_by_label("Where it goes in your bank").select_option("calculus")
                 rnd.get_by_role("button", name="Add", exact=True).click()
                 slot = page.locator(".quiz-slot").last
                 expect(slot.get_by_text(re.compile(rf"^{direct} questions? to draw from"))).to_be_visible()

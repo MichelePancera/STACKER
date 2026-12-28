@@ -1119,6 +1119,8 @@ export const batchApi = {
 export interface ProviderState {
   id: string; name: string; short: string; env: string; first_run: boolean; saved: boolean; main: string; small: string;
 }
+export type WebMode = "ask" | "on" | "off";
+
 export interface SettingsView {
   setup_done: boolean;
   ai: { providers: ProviderState[]; setup: Record<string, { model: string; effort: string }> };
@@ -1138,6 +1140,8 @@ export interface SettingsView {
   /* A batch's limits (agents/batch.py): questions at once, and a new batch's spending cap in euros,
      checked at the ECB's dollars-per-euro rate ("none": never read, a euro counts as a dollar). */
   batches: { max_runs: number; default_max_runs: number };
+  /* Settings > Internet (agents/web_access.py); search: whose key a web search uses, "" for none. */
+  web: { mode: WebMode; search: "anthropic" | "openrouter" | "" };
   /* Settings > Reports (agents/reporting.py): automatic by default. */
   reporting: { issues: "auto" | "ask" | "off"; upstream: "draft" | "auto"; fixes: "auto" | "off"; repo: string; default_repo: string };
   computer: { version: string; data_dir: string; logs: string; bank_folder: string };
@@ -1214,6 +1218,7 @@ export const settingsApi = {
   saveAssistants: (body: { agents: Record<string, { model: string; effort?: string }>; enabled: Record<string, boolean>; cache_ttl?: string }) =>
     call<AssistantsView>("PUT", "/api/settings/assistants", body),
   resetAssistants: () => call<AssistantsView>("POST", "/api/settings/assistants/reset"),
+  setWeb: (mode: WebMode) => call<{ mode: WebMode }>("PUT", "/api/settings/web", { mode }),
   setReporting: (issues: string, upstream: string, fixes: string, repo: string) =>
     call<{ issues: string; upstream: string; fixes: string; repo: string }>("PUT", "/api/settings/reporting", { issues, upstream, fixes, repo }),
   setMoodle: (importUrl: string) => call<{ import_url: string }>("PUT", "/api/settings/moodle", { import_url: importUrl }),
