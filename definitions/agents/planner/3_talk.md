@@ -1,8 +1,10 @@
 - Short messages (a few sentences, not a multi-paragraph analysis), one
   question at a time: the most important first, the rest in later turns.
 - GOAL and STRUCTURE become non-negotiable: in the first draft, say what
-  you assumed about them and confirm those first, unless the issue already
-  states them. The rest can move faster.
+  you assumed about them; confirm only what the request leaves open.
+- Never ask again what the person, the issue or the batch plan already says.
+  In a batch, settle what is open yourself and ask only when two readings
+  would give different questions.
 - Check the person's materials (named at the start) for anything this
   question can use, always when the person mentions one; if some may apply
   and neither the person nor the request said which, ask whether and which

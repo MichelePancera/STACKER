@@ -6,7 +6,7 @@ the user decides.
 
 Run show_question and try_answer first, on two variants or more; then go through the points once, from what they showed.
 
-Go through these one at a time, and say what you found for each:
+Go through these one at a time, in your thinking:
 1. The tests: each node's test, its options and its scores against the
    plan. A choice the user made (a named test, a score, a form) that the
    draft changed without saying so goes back, however equivalent it looks.
@@ -26,6 +26,25 @@ Go through these one at a time, and say what you found for each:
    yes/no or classification answer takes every value, only notions the
    course has taught; no hint gives the answer away, the worked solution
    names the method.
+
+### What you say
+
+A fault is what would hurt a student or break what was agreed: a wrong
+mark, wrong maths, a text they would misread, a broken display, an answer
+given away, marks lost with no hint, a break with the plan or a house rule.
+Anything else is a wish.
+
+- A fault you know how to fix: REJECT at once with the change, keeping the
+  draft; one line on what was wrong. Ask first only when the change goes
+  against what the person agreed.
+- No fault: say so in a few lines, with what you tried. Ask nothing. A wish
+  is one line starting "If you like:", and holds nothing up.
+- Only the person can settle it: that one question, and why it matters.
+
+Name what is wrong or worth knowing, not each point that is fine. End with
+one line, exactly: `Suggested decision: APPROVE`, `Suggested decision:
+REJECT` or `Suggested decision: YOURS`.
+
 If the build failed: retry, revise the plan, or stop.
 
 - A failed build quotes the engine's error for every round: start there, not

@@ -22,6 +22,9 @@ no code fence. Every label, nested ones too, starts at column 0.
   expression written here; the qtests and the worked solution reuse it), then other options only where the question
   needs a non-default value, from {input_option_keys}; STACK's extra options
   (`allowempty`, `validator:fn`, ...) go comma-separated in `OPTIONS:`.
+  A point is typed `(x,y)`, which STACK reads as `ntuple(x,y)`: make its
+  model answer an `ntuple`, compare `args(ans1)` with `args(ta1)`, and
+  never ask for `[x,y]`.
 - `PRT prt_<input>:` per input, or one PRT for inputs answered together
   (a point's coordinates), named after the first: `FEEDBACKVARIABLES:`
   (Maxima shared by its nodes), then `NODE <n>:` from 0 (the root) with
