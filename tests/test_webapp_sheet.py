@@ -93,7 +93,9 @@ def test_the_guide_puts_a_print_button_in_the_chat(bank):
     said = execute("print_sheet", {"bank_name": name, "relative_paths": ["calculus/limit"]})
     assert "Print button" in said, said
     row = [r for r in current_session().events.records_from() if r["event"] == "sheet_ready"][-1]
-    assert row["paths"] == [LIMIT]
+    assert row["paths"] == [LIMIT] and row["answers"] is False
+    assert "ticked already" in execute("print_sheet", {"bank_name": name, "relative_paths": ["calculus/limit"], "answers": True})
+    assert [r for r in current_session().events.records_from() if r["event"] == "sheet_ready"][-1]["answers"] is True
     assert execute("print_sheet", {"bank_name": name, "relative_paths": ["nope"]}).startswith("Error: not in the bank")
 
 

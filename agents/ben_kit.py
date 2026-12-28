@@ -133,8 +133,9 @@ Each question comes from the teacher's own words in `project/sources/<id>.md`.
 
 Locale: the teacher's; write in the language they write in.
 
-Citation for each question's provenance note (its `questiondescription`
-field), used verbatim: `Written with STACKER from a teacher's request, {year}`
+Provenance note for each question (its `questiondescription` field), used
+verbatim, in place of the style guide's sentences about a book: `This question
+is based on a teacher's request. Written with STACKER, {year}.`
 
 STACK version stamp for each question's `stackversion` field:
 `{stack_version}`.

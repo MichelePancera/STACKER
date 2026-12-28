@@ -48,6 +48,9 @@ The orchestration layer (which agent runs after which, how state flows between a
 - *The practice students no longer report an answer refused before it is marked* (a decimal, a missing `*`): it costs the student nothing.
 - *One fraction in lowest terms is marked by code when the author gets it wrong* (`agents/fraction_nodes.py`). Haiku asked the same test twice, or used LowestTerms alone, which passes 1/7+1/5, and our own instructions had told it to. The instructions and the sheet now say two tests, SingleFrac then LowestTerms; and the code puts them in, with the author's own hint, keeping the result only if every test passes. Sending it back to the author was the other option: it costs twenty seconds and it often wrote the same again. Four fraction questions then took 56 seconds, where three had taken 87.
 
+- *Tried once more by two testers.* The three in French went through. Ben Davies's way was chosen, and then nothing on New question said so: a line names it now. The chat's sheets say their title, since two "Print" buttons, English and French, looked the same; "with the solutions" ticks the answers.
+- *One question on completing the square by Ben Davies's way*, all in the browser, on Haiku: a plan in about three minutes, built, checked and changed by his reviewer, ready for the bank about four minutes later. Two faults seen and mended: our words for where the question comes from made a senseless sentence in his kit, and an answer box's empty feedback broke the formula over two lines in the preview (never in Moodle).
+
 **Known.** `(9-7)/63` still counts as one fraction in lowest terms. The author's instructions may now be 14,850 characters long, 400 more, for the two kinds of question above.
 
 ## 2026-12-28 — One box to ask in, a file from Moodle, and maths you can read

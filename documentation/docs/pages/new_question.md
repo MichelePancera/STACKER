@@ -30,6 +30,7 @@ This page starts a question, or several together, by hand or with the AI. **+ Ne
 - **Show me the plan first** (with the AI): the Planner asks what is unclear and shows you its [plan](../glossary.md#plan). Nothing is written until you click **Build it**.
 - While either can't start, it says why: "Describe the question first, or attach a photo of the exercise", "Wait until the image is read", or "Writing with the AI needs an AI key".
 - **Lightning: two or three minutes** (several together): the Guide has up to 8 questions written at once, into one draft. The first one ready opens; the others join it in a row above it, where you go from one to the next, and **Add all 4 to bank** adds them together.
+- A line names the [way of working](pipeline.md) in use when it isn't ours. Lightning is always the Guide's.
 - **Agree the list first** (several together): for a longer set, or one you want planned, tested and reviewed. It makes an [issue](requests.md) for the set in your bank and opens [its batch's page](batch.md), where the Coordinator proposes the list. No question is written until you start them there.
 - **Open the form** (by hand): opens [the blank form](blank_question.md). Nothing is saved until you press **Save draft** there.
 

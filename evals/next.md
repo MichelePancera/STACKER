@@ -12,8 +12,8 @@ starting here.
   same plan is printed several times, three assistants have a say, and the words "Issue", "Planner" and "Hand back"
   are not understood. What to try: one list of questions with one state each, one place to answer, the plans folded.
 - **Ben Davies's way (T13)** can be chosen in the browser since the evening's testers, and one question on completing
-  the square was planned and built with it from the browser; no tester has tried it again. His planner takes two
-  to three minutes and its plan is long.
+  the square was planned and built with it from the browser. The tester chose it and left while his planner was thinking, with no
+  word on how long it takes: two to three minutes, and the plan is long.
 - **An unworked fraction such as (9-7)/63** gets full marks where lowest terms are asked.
 - **A review can go back to Build by itself**, and the raw thinking text is read as an error (T11).
 - **Lightning that has to mend takes twice as long** (80 to 120 seconds against 40). To try: show the question as soon

@@ -11,7 +11,7 @@ import { verbLabel } from "../components/nextActions";
 import { Button, Dialog, ErrorCard } from "../components/ui";
 import { preferredPreviewLanguage } from "../preview/previewMemory";
 
-export type SheetTarget = { bank: string; title?: string; branch?: string; language?: string } & ({ paths: string[] } | { quiz: string });
+export type SheetTarget = { bank: string; title?: string; branch?: string; language?: string; answers?: boolean } & ({ paths: string[] } | { quiz: string });
 
 function addressOf(target: SheetTarget, variant: number): string {
   const q = new URLSearchParams();
@@ -39,7 +39,7 @@ export function PrintSheet({ target, kind = "secondary", size }: { target: Sheet
 
 function SheetDialog({ target, onClose }: { target: SheetTarget; onClose: () => void }) {
   const [variant, setVariant] = useState(1);
-  const [answers, setAnswers] = useState(false);
+  const [answers, setAnswers] = useState(!!target.answers);
   const [sheet, setSheet] = useState<{ address: string; failure?: string } | null>(null);
   const [drawn, setDrawn] = useState("");
   // The title as the person rewrote it on the sheet, kept when the numbers change.

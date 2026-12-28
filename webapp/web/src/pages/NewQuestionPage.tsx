@@ -35,7 +35,7 @@
  * in one line); one whose assistant is still working must be stopped or waited for first.
  */
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, ApiError, batchApi, workApi } from "../api";
 import { markOverviewSeen } from "../shell/Overview";
 import { editHref, useBankQuestions } from "../bankData";
@@ -87,6 +87,9 @@ export function NewQuestionPage() {
   const [pickedCategory, setCategory] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<ApiError | null>(null);
+  // Another way of working than ours is named where it will be used: a tester who had just chosen Ben Davies's saw no sign of it here (2026-12-28).
+  const [way, setWay] = useState("");
+  useEffect(() => { api.agents().then((a) => setWay(a.pipeline.name === "standard" ? "" : a.pipeline.title), () => undefined); }, []);
   // "Make a question from this" on the Materials page arrives with ?material=<name>.
   const fromMaterial = search.get("material");
   const attachments = useAttachments(fromMaterial ? [fromMaterial] : [], bank);
@@ -271,6 +274,7 @@ export function NewQuestionPage() {
                 : changePath ? "Make the change: about a minute, checked by STACK. Change and test it: 3 to 10 minutes, tried by practice students too. Your bank keeps its version until you add the new one."
                   : "Lightning: about a minute, checked by STACK; practice students try it while you look. Make the question: 3 to 10 minutes, planned, tried and mended before you see it. It goes into your bank only when you add it."}
             </p>
+            {way && !moodleFile ? <p className="small" role="note">Planned and written with <b>{way}</b>, except by Lightning{changePath ? " or Make the change" : ""}. <Link to={hrefFor("pipeline")}>Another way of working</Link></p> : null}
             {chatLine ? <p className="small" role="note">{chatLine}</p> : null}
           </div>
           {/* Without a key the hand road is the filled one; the AI road's button stays, off, with the reason beside it. */}

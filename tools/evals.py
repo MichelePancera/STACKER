@@ -270,7 +270,9 @@ def run(task: dict, out: str, port: int, ai: str, model: str, app: str = REPO) -
     command = [sys.executable, "-m", "webapp.server.teamstand", "--team", team, "--people", "robin", "--user", "robin",
                "--port", str(port), "--ai", ai]
     with open(log, "w", encoding="utf-8") as f:
-        server = subprocess.Popen(command, cwd=app, env=server_environment(ai), stdout=f, stderr=subprocess.STDOUT)
+        server = subprocess.Popen(command, cwd=app, stdout=f,
+                                  # the way of working a tester picks is that tester's, not the next one's
+                                  env={**server_environment(ai), "MY_PIPELINES_DIR": os.path.join(folder, "my_pipelines")}, stderr=subprocess.STDOUT)
     files = os.path.join(EVALS, "files", task["id"])     # what this tester has on their computer, if anything
     address = f"http://127.0.0.1:{port}"
     try:
