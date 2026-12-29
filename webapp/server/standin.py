@@ -787,6 +787,9 @@ def _isolate(folder: str, banks: list):
     os.environ["MY_CODE_DIR"] = os.path.join(folder, "my_code")
     os.environ["MY_REFERENCE_DIR"] = os.path.join(folder, "my_reference")
     os.environ["ISSUE_IMAGES_DIR"] = os.path.join(folder, "issue_images")
+    # The index of the person's own banks (agents/plan_library.py): else a run from a checkout leaves
+    # reference/plans/private_index.json there, which then stops a build of the app (2026-12-29).
+    os.environ["PRIVATE_PLAN_INDEX"] = os.path.join(folder, "private_plan_index.json")
     # The open bank (agents/open_bank.py): never copied or updated from here, as no real bank is reached
     # (OPEN_BANK_URL=off, and git refuses besides); any copy would go in the stand-in's folder.
     from agents import open_bank
