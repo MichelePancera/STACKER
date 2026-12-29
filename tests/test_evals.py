@@ -29,6 +29,15 @@ def test_an_objective_of_several_visits_gives_each_one_its_part_and_the_notes_so
     assert "the report, over ALL your visits" in last and "1. Where?" in last and task["check"] not in last
 
 
+def test_a_set_being_written_is_waited_for_between_two_visits(monkeypatch):
+    answers = {"/api/sittings": {"sittings": []}, "/api/banks": {"banks": [{"name": "Algebra 1"}]}, "/api/banks/Algebra%201/sets": {"sets": [{"running": True}]}}
+    monkeypatch.syspath_prepend(evals.HERE)   # as main() does
+    monkeypatch.setattr(evals, "_get", lambda url: answers[url.removeprefix("http://app")])
+    assert evals.at_work("http://app")
+    answers["/api/banks/Algebra%201/sets"] = {"sets": [{"running": False}]}
+    assert not evals.at_work("http://app")
+
+
 def test_clicks_looks_and_coming_back_to_a_page_are_counted():
     rows = [_look("Questions"), {"tool": "click", "said": 'Window 0: "Issues".'}, {"tool": "type", "said": 'Window 0: "Issues".'},
             {"tool": "press", "said": 'Window 0: "Questions".'}]

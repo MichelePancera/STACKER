@@ -301,6 +301,15 @@ def test_changes_for_several_questions_in_one_block_go_each_to_its_own():
     assert s.read_reply("=== CHANGE 2, 3\n1. make it shorter\n2. add a hint\n")["do"] == [("change", [2, 3], "1. make it shorter\n2. add a hint")]
 
 
+def test_labels_said_on_one_line_are_not_left_on_the_card(made):
+    run, _ = _begun(made)
+    s._change(run, lambda state: state["questions"][0].update(versions=[], now=0, state=s.FAILED))
+    made.answers.append("SAY: Again.\n=== CHANGE 1\nWrite it again, as it failed. NAME: Sum of two. ASKS: The student adds two numbers.\n")
+    s.say(run, made.bank, "write the first one again", "")
+    q = _ended(run)["questions"][0]
+    assert (q["name"], q["asks"]) == ("Sum of two", "The student adds two numbers.") and q["versions"]
+
+
 def test_a_question_can_be_put_first():
     assert s.read_reply("=== ADD\nNAME: A\nAFTER: 0\nASKS: b\n")["do"][0][1]["after"] == s.FIRST
     assert s.read_reply("=== ADD\nNAME: A\nAFTER: first\nASKS: b\n")["do"][0][1]["after"] == s.FIRST

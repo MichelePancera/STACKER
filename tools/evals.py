@@ -36,6 +36,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -211,15 +212,27 @@ def _wait_for(url: str, server, log: str, seconds: int = 90) -> None:
         raise SystemExit("The app didn't start:\n" + f.read()[-1500:])
 
 
+def _get(url: str) -> dict:
+    with urllib.request.urlopen(url, timeout=10) as answer:
+        return json.load(answer)
+
+
+def at_work(address: str) -> bool:
+    """Whether an assistant works on anything: a conversation, a build, or a set of questions. Sets were left out until
+    2026-12-29, so a tester "days later" came back after seconds and reported questions stuck for days (T08)."""
+    import blind_team
+    if any(s.get("state") in blind_team.BUSY or s.get("build_running") for s in _get(address + "/api/sittings").get("sittings", [])):
+        return True
+    banks = [bank["name"] for bank in _get(address + "/api/banks")["banks"]]
+    return any(one["running"] for bank in banks for one in _get(f"{address}/api/banks/{urllib.parse.quote(bank, safe='')}/sets")["sets"])
+
+
 def _wait_until_idle(address: str, most: float) -> None:
     """The time between two visits: until no assistant is at work, at most `most` minutes; 0 comes back at once."""
-    import blind_team
     until = time.time() + most * 60
     while time.time() < until:
         time.sleep(20)
-        with urllib.request.urlopen(address + "/api/sittings", timeout=10) as answer:
-            sittings = json.load(answer).get("sittings", [])
-        if not any(s.get("state") in blind_team.BUSY or s.get("build_running") for s in sittings):
+        if not at_work(address):
             return
 
 

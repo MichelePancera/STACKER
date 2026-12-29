@@ -488,7 +488,7 @@ def _plain_name(name: str) -> str:
     """A question's name as a page shows it: no LaTeX, and x² rather than x^2, which looks unfinished to a mathematician."""
     name = re.sub(r"\\[()]|\$", "", name)
     name = re.sub(r"\^\{?([0-9])\}?(?![0-9])", lambda power: "⁰¹²³⁴⁵⁶⁷⁸⁹"[int(power.group(1))], name)
-    return " ".join(name.split())[:90]
+    return " ".join(name.split())[:90].rstrip(" .")
 
 
 _NUMBERED = re.compile(r"^[ \t]*\**(?:question[ \t]+)?(\d+)\**[.):][ \t]*(?=\**NAME\**:)", re.M | re.I)
@@ -515,7 +515,8 @@ def read_reply(answer: str) -> dict:
         found["say"] = answer.strip()
     for mark, after in zip(marks, marks[1:] + [None]):
         kind, rest = mark.group(1).lower(), mark.group(2)
-        body = answer[mark.end():after.start() if after else len(answer)].strip()
+        # Its labels on one line, "Write it again. NAME: .. ASKS: ..", were left whole on the card (T08, 2026-12-29).
+        body = re.sub(r"(?<=[^\d\s][.;:!?]) +(?=(?:NAME|ASKS|AFTER):)", "\n", answer[mark.end():after.start() if after else len(answer)].strip())
         numbers = [int(n) for n in re.findall(r"\d+", rest)]
         if kind == "add":
             said = _fields(body)

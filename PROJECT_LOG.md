@@ -22,6 +22,16 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29: The tester who came back days later, after a few seconds
+
+T08 reported questions "being written for days", twice. They were not stuck: Haiku took 80 to 95 seconds on each, and the test's own pause
+between two visits waited for conversations and builds but not for sets of questions, so "days later" was seconds. It waits for sets now. The
+earlier T08 results since sets exist are harsher on waiting than a real week would be. Raising the pause to a fixed number of minutes was the other
+option: slower for every run, and still a guess.
+
+That run also showed the set's settings at work ("4x + 1"; a slip in (a) not counted again in (b)), and one real fault: a description the
+AI wrote on one line, "Write it again. NAME: .. ASKS: ..", stood whole on the card. The code reads the labels there too.
+
 ## 2026-12-29: Said once, done everywhere: the settings of a whole set
 
 The exacting tester (T08, on Haiku) asked at every visit for no "well done" and for 9x without a dot, and never got either. "Everywhere" was sent
