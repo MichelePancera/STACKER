@@ -6,24 +6,25 @@
  * change, made on GitHub, in Moodle through gitsync or by an agent outside a review, clears it.
  * Shown only, never blocking (Michele, 2026-11-11).
  *
- *   Reviewed               the version in the bank is the one approved (who and when on hover)
+ *   Reviewed by …          the version in the bank is the one approved, and by whom (when, on hover): "Reviewed" alone
+ *                          left a careful person wondering who had looked at what they had just added (2026-12-29)
  *   Changed since review   approved once, changed since
  *   Never reviewed         no approval kept (every question from before 2026-11-11)
  */
 import type { QuestionReview } from "../api";
 import { shortDate } from "../bankData";
 
+const whose = (review: QuestionReview) => review.by.map((who) => (who === "planner" ? "the AI" : "a person")).join(" and ");
+
 function whoReviewed(review: QuestionReview): string {
-  const names = review.by.map((who) => (who === "planner" ? "the Planner" : "a person"));
-  const when = review.when ? `, ${shortDate(review.when)}` : "";
-  return names.length ? `${names.join(" and ")}${when}` : `${when.slice(2)}`;
+  return [whose(review), review.when ? shortDate(review.when) : ""].filter(Boolean).join(", ");
 }
 
 export function ReviewBadge({ review }: { review?: QuestionReview }) {
   if (!review) return null;
   if (review.state === "reviewed") {
     return (
-      <span className="badge badge--success" title={`This version was reviewed: ${whoReviewed(review)}.`}>Reviewed</span>
+      <span className="badge badge--success" title={`This version was reviewed: ${whoReviewed(review)}.`}>{whose(review) ? `Reviewed by ${whose(review)}` : "Reviewed"}</span>
     );
   }
   if (review.state === "changed") {

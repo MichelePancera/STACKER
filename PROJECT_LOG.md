@@ -41,6 +41,7 @@ nothing answered "are they all right?".
 - **Bringing in from Moodle no longer starts the AI.** The box was ticked, and the AI's part came with it: a cost
   nobody had asked for. STACK's check stays ticked, since it is free; the AI is one press away on the page that opens.
 - A private question says who sees it: the people who work on the bank.
+- **"Reviewed" says by whom**: by the AI, or by a person. A tester who added a question by hand wondered who had checked it.
 - **One entrance less on the Overview**: with an AI key, See the questions leaves the row, since Questions is in the bar
   right above it. The four modes stay as Michele asked: all in sight.
 
