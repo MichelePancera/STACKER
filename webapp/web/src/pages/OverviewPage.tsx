@@ -136,8 +136,6 @@ export function OverviewPage() {
 
       {!questions.length ? null : aiReady ? <AskBox bank={bank} questions={questions} /> : keyless ? <CheckBox bank={bank} questions={questions} /> : null}
 
-      <Figures questions={questions} activity={activity} loading={loading} bank={bank} />
-
       <div className="ov-grid">
         <About bank={bank} overview={overview} />
         <div className="ov-column">
@@ -146,12 +144,20 @@ export function OverviewPage() {
         </div>
       </div>
 
-      <Activity activity={activity} problem={overview.error} onRetry={overview.retry} />
-
-      <div className="ov-grid ov-grid--even">
-        <Recent activity={activity} />
-        <People activity={activity} />
-      </div>
+      {/* Folded since 2026-12-29: two judges of simplicity met figures, a year's chart and people before anything they had come for. */}
+      <details className="card card--pad-l ov-history">
+        <summary className="ov-settings__summary"><h2 className="t-h2">This bank so far</h2> <span className="small muted">{[plural(questions.length, "question", "questions"),
+          activity ? `${plural(Object.values(activity.days).reduce((a, b) => a + b, 0), "change", "changes")} this year` : "",
+          activity?.recent[0] ? `latest ${shortDate(activity.recent[0].date)}` : ""].filter(Boolean).join(" · ")}</span></summary>
+        <div className="ov-history__body">
+          <Figures questions={questions} activity={activity} loading={loading} bank={bank} />
+          <Activity activity={activity} problem={overview.error} onRetry={overview.retry} />
+          <div className="ov-grid ov-grid--even">
+            <Recent activity={activity} />
+            <People activity={activity} />
+          </div>
+        </div>
+      </details>
     </div>
   );
 }

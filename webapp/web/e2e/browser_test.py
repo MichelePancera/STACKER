@@ -397,6 +397,8 @@ def main() -> int:
                 # The bank's name in the top bar is the Overview's way in, marked here (not a fourth place: 2026-11-09).
                 expect(page.locator(".bank-switch--home")).to_have_attribute("aria-current", "page")
                 expect(places().get_by_role("link")).to_have_count(3)
+                # Its figures, its year and its people are folded, their sum said on the fold (2026-12-29).
+                page.get_by_role("heading", name="This bank so far").click()
                 figures = page.get_by_role("region", name="This bank in figures")
                 expect(figures).to_contain_text("Questions")
                 expect(figures.locator(".ov-figure__value").first).to_have_text("6")
@@ -2246,7 +2248,8 @@ def main() -> int:
                 page.goto(base + "/banks/Stand-in%20bank/new")
                 page.get_by_role("radio", name=re.compile("Write it myself")).click()
                 page.get_by_label("Question name").fill("Double a number")
-                page.get_by_role("button", name="Open the form").click()
+                page.keyboard.press("Tab")
+                expect(page.get_by_role("heading", level=1)).to_have_text("Double a number", timeout=15_000)
                 expect(page.locator(".editor-head .badge")).to_have_text("New · not saved yet", timeout=15_000)
                 page.get_by_role("radio", name="All the fields").click()
                 expect(page.locator("#sec-in-ans1")).to_be_visible()
@@ -2273,12 +2276,12 @@ def main() -> int:
             def short_form_road():
                 # The short form (2026-12-29): a text and its right answer are a question, with no AI and no Maxima.
                 page.goto(base + "/banks/Stand-in%20bank/new?way=write")
-                page.get_by_label("Question name").fill("Double it")
-                page.get_by_role("button", name="Open the form").click()
                 add = page.get_by_role("button", name="Add to bank", exact=True)
                 expect(page.get_by_role("radio", name="Short form")).to_have_attribute("aria-checked", "true", timeout=15_000)
                 expect(add).to_be_disabled()
                 page.get_by_label("What the student reads").fill("Double {a}.")
+                page.keyboard.press("Tab")
+                expect(page.get_by_role("heading", level=1)).to_have_text("Double a", timeout=15_000)   # named by its text
                 expect(page.get_by_text("Write the right answer.")).to_be_visible(timeout=15_000)
                 # Left before it makes a question: it can't be a draft yet, so only staying and leaving are offered.
                 page.get_by_role("link", name="Done editing").click()
@@ -2292,21 +2295,24 @@ def main() -> int:
                 confirm_add_private(page)
                 # Added: the question's page as students see it, with its Next bar, not the short form still "not saved" (2026-12-29).
                 expect(page).to_have_url(re.compile(r"/questions/"), timeout=30_000)
-                expect(page.locator("main#main .next-bar")).to_contain_text("“Double it” is in your bank.", timeout=30_000)
+                expect(page.locator("main#main .next-bar")).to_contain_text("“Double a” is in your bank.", timeout=30_000)
                 expect(page.get_by_role("link", name="Write another")).to_be_visible()
             run.check("the short form: a text and its right answer become a question in the bank", short_form_road)
 
             def new_category_remembered():
                 # A new question starts in the category of the last one started in this bank (walk V37), not at the top.
-                page.goto(base + "/banks/Stand-in%20bank/new")
-                page.get_by_role("radio", name=re.compile("Write it myself")).click()
+                page.goto(base + "/banks/Stand-in%20bank/new?way=write")
                 page.get_by_label("Where it goes in your bank").select_option("algebra")
-                page.get_by_role("button", name="Open the form").click()
-                expect(page.locator(".editor-head .badge")).to_have_text("New · not saved yet", timeout=15_000)
+                expect(page).to_have_url(re.compile("cat=algebra"))
+                # The road picked last time is picked again (Michele, 2026-10-31): the form itself, with the other roads above it.
                 page.goto(base + "/banks/Stand-in%20bank/new")
                 expect(page.get_by_label("Where it goes in your bank")).to_have_value("algebra", timeout=15_000)
-                # The road picked last time is picked again (Michele, 2026-10-31).
-                expect(page.get_by_role("radio", name=re.compile("Write it myself"))).to_have_attribute("aria-checked", "true")
+                expect(page.get_by_role("radio", name="Write it myself")).to_have_attribute("aria-checked", "true")
+                page.get_by_role("radio", name="One question").click()
+                expect(page.get_by_label("What question do you want?")).to_be_visible(timeout=15_000)
+                expect(page.get_by_label("Where it goes in your bank")).to_have_value("algebra")
+                page.goto(base + "/banks/Stand-in%20bank/new")
+                expect(page.get_by_label("What question do you want?")).to_be_visible(timeout=15_000)
                 page.evaluate("localStorage.removeItem('stack-authoring.new-category.Stand-in bank')")   # the later checks start at the top
             run.check("new question: the category starts as the last one used in this bank", new_category_remembered)
 
@@ -2314,7 +2320,8 @@ def main() -> int:
                 page.goto(base + "/banks/Stand-in%20bank/new")
                 page.get_by_role("radio", name=re.compile("Write it myself")).click()
                 page.get_by_label("Question name").fill("Triple a number")
-                page.get_by_role("button", name="Open the form").click()
+                page.keyboard.press("Tab")
+                expect(page.get_by_role("heading", level=1)).to_have_text("Triple a number", timeout=15_000)
                 expect(page.locator(".editor-head .badge")).to_have_text("New · not saved yet", timeout=15_000)
                 page.get_by_role("radio", name="All the fields").click()
                 # No build chip on a form nobody has touched (polish A5): a green "Builds" read as approval of an
@@ -2374,7 +2381,7 @@ def main() -> int:
                 expect(bar.get_by_role("button", name="Download for Moodle")).to_be_visible()
                 run.shot("hand-added")
                 page.get_by_role("link", name="Done editing").click()
-                expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/new(\?|$)"))
+                expect(page).to_have_url(re.compile(r"/questions/"))
                 run.errors[:] = [e for e in run.errors if "422" not in e]  # the TAns-less build is refused on purpose
             run.check("blank form opens calm; an empty question can't be added", blank_form_calm)
 
@@ -2383,7 +2390,8 @@ def main() -> int:
                 page.goto(base + "/banks/Stand-in%20bank/new")
                 page.get_by_role("radio", name=re.compile("Write it myself")).click()
                 page.get_by_label("Question name").fill("Halve a number")
-                page.get_by_role("button", name="Open the form").click()
+                page.keyboard.press("Tab")
+                expect(page.get_by_role("heading", level=1)).to_have_text("Halve a number", timeout=15_000)
                 expect(page.locator(".editor-head .badge")).to_have_text("New · not saved yet", timeout=15_000)
                 page.get_by_role("radio", name="All the fields").click()
                 text = page.get_by_role("textbox", name="Question text", exact=True)
@@ -2391,7 +2399,7 @@ def main() -> int:
                 text.press("Tab")
                 page.get_by_role("link", name="Done editing").click()
                 page.get_by_role("dialog").get_by_role("button", name="Save draft").click()
-                expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/new(\?|$)"), timeout=30_000)
+                expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/questions(\?|$)"), timeout=30_000)
                 expect(page.get_by_role("dialog")).to_have_count(0)
             run.check("editor: Done editing › Save draft on a new question saves it and leaves", blank_leave_saves)
 

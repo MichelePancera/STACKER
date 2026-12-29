@@ -36,10 +36,11 @@
  * in one line); one whose assistant is still working must be stopped or waited for first.
  */
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, ApiError, batchApi, workApi } from "../api";
 import { markOverviewSeen } from "../shell/Overview";
 import { editHref, useBankQuestions } from "../bankData";
+import { LAST_ROAD, NewRoads, ROADS, type RoadChoice } from "../components/NewRoads";
 import { BringInButton } from "../work/BringIn";
 import { useAiReady } from "../chat/aiParts";
 import { AttachButton, AttachmentList, isMoodleFile, MaterialPicker, pasteAndDrop, useAttachments } from "../chat/attachments";
@@ -57,12 +58,7 @@ import { lastNewCategory, rememberNewCategory } from "../work/newCategory";
 import { forgetBankWork } from "../work/workData";
 import { APP_NAME } from "../shell/appName";
 
-type RoadChoice = "ai" | "several" | "document" | "write";
-
 const NAMES: Record<string, string> = { planner: "Planner", concierge: "Guide", orchestrator: "Coordinator" };
-
-/* The road this browser picked last time on + New question: it is picked again on the next visit. */
-const LAST_ROAD = "stack-authoring.new-question-road";
 
 export function NewQuestionPage() {
   const bank = useParams().bank ?? "";
@@ -80,13 +76,11 @@ export function NewQuestionPage() {
   const changePath = search.get("change");
   const changing = changePath ? listing?.questions.find((q) => q.path === changePath) ?? null : null;
   const asked = search.get("way");
-  const [picked, setPickedNow] = useState<RoadChoice | null>(ROADS.find((r) => r === asked) ?? null);
-  const setPicked = (choice: RoadChoice) => { setPickedNow(choice); localStorage.setItem(LAST_ROAD, choice === "write" ? choice : "ai"); };
+  const [picked, setPicked] = useState<RoadChoice | null>(ROADS.find((r) => r.id === asked)?.id ?? null);
   const remembered = localStorage.getItem(LAST_ROAD);
   // Until the person picks: the AI road with a key, by hand without one (and while it isn't known yet, the AI).
   const road: RoadChoice = changePath ? "ai" : picked ?? (aiReady === false || remembered === "write" ? "write" : "ai");
   const [description, setDescription] = useState(search.get("describe") ?? ""); // the words of a question to plan, from the chat
-  const [name, setName] = useState("");
   const [pickedCategory, setCategory] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<ApiError | null>(null);
@@ -178,13 +172,6 @@ export function NewQuestionPage() {
     else if (road === "several") void startSeveral();
     else startWriting(!planFirst);
   };
-  const openForm = () => {
-    rememberNewCategory(bank, category);
-    const q = new URLSearchParams();
-    if (category) q.set("cat", category);
-    if (name.trim()) q.set("name", name.trim());
-    navigate(`${hrefFor("blank_question", { bank })}${q.size ? `?${q}` : ""}`);
-  };
   const startWhy = aiReady === false ? (changePath ? "Changing it with the AI needs an AI key" : "Writing with the AI needs an AI key")
     : attachments.reading ? "Wait until the image is read"
         : !description.trim() && !attachments.images.length && !attachments.materials.length
@@ -213,6 +200,11 @@ export function NewQuestionPage() {
   }
 
   const withAI = road !== "write";
+  if (!withAI) {
+    // Write it myself is the form itself, on the category used last (once the bank's list says it still has it).
+    if (!listing) return <div className="page"><p className="row-s muted" role="status"><span className="spinner" aria-hidden="true" />Opening the form…</p></div>;
+    return <Navigate replace to={hrefFor("blank_question", { bank }, { cat: category || undefined })} />;
+  }
   return (
     <div className="page page--narrow stack-l">
       <BackLink to={changePath ? hrefFor("question", { bank, path: changePath }) : hrefFor("questions", { bank })}
@@ -224,12 +216,7 @@ export function NewQuestionPage() {
       {steps}
       {changePath ? null : (
         <div className="spread">
-          <div className="modes__row" role="radiogroup" aria-label="What do you want to do?">
-            <Road id="ai" current={road} onPick={setPicked}>One question</Road>
-            <Road id="several" current={road} onPick={setPicked}>Several together</Road>
-            <Road id="document" current={road} onPick={setPicked}>From a document</Road>
-            <Road id="write" current={road} onPick={setPicked}>Write it myself</Road>
-          </div>
+          <NewRoads bank={bank} current={road} onPick={setPicked} />
           <BringInButton bank={bank} size="sm" categories={categories} />
         </div>
       )}
@@ -251,13 +238,7 @@ export function NewQuestionPage() {
             <div className="row-s"><AttachButton attachments={attachments} disabled={busy} /><MaterialPicker bank={bank} attachments={attachments} /><span className="small muted">Attach a photo, a PDF or Word file, or a Moodle .xml file, or drop one in the box.</span></div>
             <AttachmentList attachments={attachments} />
           </div>
-        ) : (
-          <div className="field">
-            <label className="label" htmlFor="new-name">Question name</label>
-            <p className="hint">Its name in your bank and in Moodle. Optional: you can change it later.</p>
-            <input id="new-name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Factorise a monic quadratic" />
-          </div>
-        )}
+        ) : null}
         {changePath || road === "several" ? null : (
           <div className="field">
             <label className="label" htmlFor="new-cat">Where it goes in your bank</label>
@@ -297,34 +278,15 @@ export function NewQuestionPage() {
             loading={busy} loadingLabel="Starting…" icon={atOnce && !moodleFile ? "bolt" : undefined} onClick={start}>
             {moodleFile ? "Put it right" : changePath ? "Make the change" : road === "several" ? "Make the questions" : "Make the question"}</Button>
         </div>
-      ) : (
-        <div className="spread">
-          <p className="muted small">Nothing is saved until you press Save draft in the form.</p>
-          <Button kind="primary" onClick={openForm}>Open the form</Button>
-        </div>
-      )}
+      ) : null}
       </>}
     </div>
   );
 }
-
-/* The choices, in the order they are drawn. */
-const ROADS: RoadChoice[] = ["ai", "several", "document", "write"];
 
 /* A set's title, from how it was described: its first sentence, cut at a word ("Five questions on parabolas…"). */
 function setTitle(text: string): string {
   const first = text.split(/[\n:;.!?]/).map((s) => s.trim()).find(Boolean) ?? "Several questions";
   if (first.length <= 70) return first;
   return `${first.slice(0, 70).replace(/\s+\S*$/, "")}…`;
-}
-
-function Road({ id, current, onPick, children }: { id: RoadChoice; current: RoadChoice; onPick: (r: RoadChoice) => void; children: string }) {
-  const on = id === current;
-  const step = (by: number) => onPick(ROADS[(ROADS.indexOf(id) + by + ROADS.length) % ROADS.length]);
-  return (
-    <button type="button" className="mode" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} onClick={() => onPick(id)}
-      onKeyDown={(e) => { if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) { e.preventDefault(); step(e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1); } }}>
-      {children}
-    </button>
-  );
 }

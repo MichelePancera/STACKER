@@ -44,6 +44,9 @@ import { CodeBox, CommitInput, Field, ReadOnly } from "../editor/fields";
 import { OptionsForm, SettingField, settingsEdit } from "../editor/SettingsForm";
 import { InputSection, QuestionTests } from "../editor/KeyedSection";
 import { PrtSection } from "../editor/PrtSection";
+import { NameAndPlace, nameFrom } from "../editor/NameAndPlace";
+import { NewRoads } from "../components/NewRoads";
+import { rememberNewCategory } from "../work/newCategory";
 import { EMPTY_FORM, hasWords, ShortForm, type ShortFormState } from "../editor/ShortForm";
 import { formWords, hasQuestionText, undefinedAnswers } from "../editor/words";
 import { MoodleDownload } from "../moodle/MoodleDownload";
@@ -94,7 +97,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   // A blank question's path is the server's choice, from its category and name.
   const [blankPath, setBlankPath] = useState("");
   const path = blank ? blankPath : params["*"] ?? "";
-  const [search] = useSearchParams();
+  const [search, setSearch] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
@@ -178,6 +181,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       api.blank(sitting.id, bank, search.get("cat") ?? "", search.get("name") ?? "", search.get("draft") ?? "")
         .then((r) => { setBlankPath(r.relative_path); return load(r.seq); })
         .then((fields) => {
+          // Named or placed after writing began: what was written goes on, in the question of its new name.
+          if (refill.current) { dispatch({ type: "fill", sections: refill.current }); refill.current = null; }
           const first = (kind: string) => fields.sections.map((s) => nameIn(s.label, kind)).find(Boolean);
           const input = first("INPUT"), prt = first("PRT");
           setOpen((all) => ({ ...all, vars: true, text: true, ...(input ? { [`in-${input}`]: true } : {}), ...(prt ? { [`prt-${prt}`]: true } : {}) }));
@@ -188,7 +193,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
     api.previewVersion(sitting.id, bank, path, opened.index).then((r) => load(r.seq)).catch((e) => setLoadError(e));
     // `which` names what was asked for; it is checked above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opened, sitting.id, bank, path, load]);
+  }, [opened, sitting.id, bank, path, load, search]);
 
   // The short form, on a blank question: what the person wrote in it, and the question it makes.
   const [shortPicked, setShort] = useState(true);
@@ -202,6 +207,17 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
     dispatch({ type: "fill", sections: made.sections });
     filled.current = JSON.stringify(sectionsOf(boxesNow.current));
   }, [dispatch]);
+  // A new question's name and category are in its address, and a change of either makes its file's path again.
+  const refill = useRef<Section[] | null>(null);
+  const named = useRef(!!search.get("name"));   // by the person: until then its text names it
+  const place = (change: { name?: string; cat?: string }) => {
+    const next = new URLSearchParams(search);
+    for (const [k, v] of Object.entries(change)) { if (v) next.set(k, v); else next.delete(k); }
+    if (next.toString() === search.toString()) return;
+    refill.current = boxesNow.current.some(isChanged) ? sectionsOf(boxesNow.current).map((s) => (
+      s.label === "SETTINGS" && change.name !== undefined ? { ...s, body: s.body.replace(/^name:.*\n?/m, "") } : s)) : null;
+    setSearch(next, { replace: true });
+  };
   const shortNow = useRef(false);
   shortNow.current = short && hasWords(shortForm);
 
@@ -609,6 +625,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
 
       <div className={previewShown ? "editor" : "editor editor--solo"}>
         <div className="editor__form">
+          {blank && !search.get("draft") ? <div className="short-form__which"><NewRoads bank={bank} current="write" /></div> : null}
           {blank ? (
             <div className="row-s short-form__which" role="radiogroup" aria-label="Which form">
               <button type="button" className="mode" role="radio" aria-checked={short} disabled={!short && key !== filled.current && dirty}
@@ -618,10 +635,11 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
               <span className="muted small">{short ? "No AI: STACK makes the question as you write." : "As in Moodle's own form."}</span>
             </div>
           ) : null}
-          {short ? <ShortForm value={shortForm} onChange={setShortForm} onMade={onMade} /> : <div className="ed-sections">
+          {short ? <ShortForm value={shortForm} onChange={setShortForm} onMade={onMade}
+            onTextLeft={(text) => { if (!named.current && !search.get("draft")) place({ name: nameFrom(text) }); }} /> : <div className="ed-sections">
             {sec("general", "General", "name, category, default mark", [item ? categoryOf(item) : "", settings.name || "no name"].filter(Boolean).join(" · "), <>
               <div className="grid-form">
-                <ReadOnly plain label="Category" value={item ? categoryOf(item) : ""} />
+                <ReadOnly plain label="Category" value={item ? categoryOf(item) : search.get("cat") ?? ""} />
                 <SettingField label="Question name" name="name" value={settings.name} edit={settingsNow} />
                 <SettingField label="Default mark" name="defaultgrade" value={String(Number(settings.defaultmark ?? "1") || 1)} edit={settingsNow} />
                 <ReadOnly label="ID number" value={settings.idnumber} />
@@ -689,6 +707,10 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             {others.map((b) => sec(`other-${b.label}`, b.label, "a section this form doesn't know", "",
               <CodeBox value={b.body} onType={typeInto(b.label)} onLeave={leave(b.label)} label={b.label} />, [b.label]))}
           </div>}
+          {blank && !search.get("draft") ? (
+            <NameAndPlace name={search.get("name") ?? ""} category={search.get("cat") ?? ""} questions={listing?.questions ?? []}
+              onName={(name) => { named.current = !!name; place({ name }); }} onCategory={(cat) => { rememberNewCategory(bank, cat); place({ cat }); }} />
+          ) : null}
         </div>
         {previewShown ? (
           <div className="editor__side">

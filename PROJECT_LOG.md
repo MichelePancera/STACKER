@@ -22,6 +22,14 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 — One page for two steps, and the bank's history folded
+
+**Why.** A judge of simplicity wrote a question by hand in a minute and a half and still counted "two steps for what could be one": a page asked the name and the category, then **Open the form**. And the Overview showed "many panels no one needs to do one task". Another tester had said the same the night before.
+
+**What.** Write it myself is the form itself, with the four choices of New question above it, so changing one's mind is a click. The name comes from the text and the category is the one used last; both stand at the foot, to change. On the Overview, the four figures, the year's activity, the latest changes and the people are under one fold, "This bank so far", whose line says the sum.
+
+**Other ways considered.** The name first, on the same page: it asks for a decision before the person has written anything. Taking the figures away: they are liked by whoever runs a bank with others, and a fold costs them one click.
+
 ## 2026-12-29 — Small steps is one form now
 
 **Why.** Small steps cut the author's work into many calls. On Haiku that was 20 to 79 calls, three minutes and $0.043 a question, and 11 of 17 plans passed. Most failures were between the steps: one assistant not knowing what another had named. Michele asked for it to need as small a model as possible, and allowed rethinking it whole.

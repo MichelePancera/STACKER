@@ -32,8 +32,8 @@ const CHECKS: { id: string; label: string; number?: string; near?: boolean }[] =
 /* What the form gives the page: the question's sections when it reads, or why not yet. */
 export interface ShortFormState { sections: Section[] | null; waits: string }
 
-export function ShortForm({ value, onChange, onMade }: {
-  value: ShortFormData; onChange: (f: ShortFormData) => void; onMade: (s: ShortFormState) => void;
+export function ShortForm({ value, onChange, onMade, onTextLeft }: {
+  value: ShortFormData; onChange: (f: ShortFormData) => void; onMade: (s: ShortFormState) => void; onTextLeft?: (text: string) => void;
 }) {
   const [names, setNames] = useState<string[]>([]);
   const [problems, setProblems] = useState<ShortProblem[]>([]);
@@ -86,11 +86,11 @@ export function ShortForm({ value, onChange, onMade }: {
       <section className="card stack-s">
         <label className="label" htmlFor="sf-text">What the student reads</label>
         <textarea id="sf-text" ref={text} className="textarea" rows={3} autoFocus value={value.text} placeholder={"Solve {a}x + {b} = {c}."}
-          onChange={(e) => set({ text: e.target.value })} aria-describedby="sf-text-hint" />
+          onChange={(e) => set({ text: e.target.value })} onBlur={() => onTextLeft?.(value.text)} aria-describedby="sf-text-hint" />
         <div className="row-s">
           {/* Once there is one, the hint is enough: two testers who had typed {n} pressed it to define n, and got a stray {a}. */}
           {changing.length ? null : <Button size="sm" icon="plus" onClick={addNumber}>Insert a number that changes</Button>}
-          <span className="hint" id="sf-text-hint">Write {changing.length ? "another" : "one"} as <code>{changing.includes("a") ? "{b}" : "{a}"}</code>. Maths is found by itself; <code>$…$</code> says where it is.</span>
+          <span className="hint" id="sf-text-hint">{changing.length ? "Another number that changes:" : "To give each student other numbers, write"} <code>{changing.includes("a") ? "{b}" : "{a}"}</code>{changing.length ? "" : " in place of one"}. Maths is found by itself; <code>$…$</code> says where it is.</span>
         </div>
         <Why problems={why("text")} />
         {changing.length ? (

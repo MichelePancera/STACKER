@@ -147,6 +147,7 @@
 .plan-saved .icon { width: 16px; height: 16px; }
 
 /* The short form of a new question (editor/ShortForm.tsx). */
+.short-form__where { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); margin-top: var(--s4); }
 .short-form__which { margin-bottom: var(--s3); }
 .short-form h2.label { font-size: inherit; margin: 0; }
 .short-form__numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s2); }

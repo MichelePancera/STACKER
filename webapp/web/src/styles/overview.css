@@ -172,6 +172,7 @@
 .bring-in__problem { padding-left: var(--s5); display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s1) var(--s3); }
 .bring-in__words { white-space: pre-line; overflow-wrap: anywhere; }
 
+.ov-history__body { display: flex; flex-direction: column; gap: var(--s4); margin-top: var(--s4); }
 .ov-settings__summary { cursor: pointer; }
 .ov-settings__summary > * { display: inline; margin-right: var(--s2); }
 .ov-settings details[open] > summary { margin-bottom: var(--s4); }

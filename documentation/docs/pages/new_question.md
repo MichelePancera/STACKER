@@ -1,5 +1,5 @@
 ---
-description: "The + New question page. You say what question you want, or several together, pick how it should work (Lightning, Deep, Small steps) and press Make the question; or write it yourself in a blank form. The same page, opened from Change with the AI, changes a question."
+description: "The + New question page. You say what question you want, or several together, pick how it should work (Lightning, Deep, Small steps) and press Make the question; or write it yourself, from a text and its right answer. The same page, opened from Change with the AI, changes a question."
 page: new_question
 ---
 # New question
@@ -20,7 +20,6 @@ This page starts a question, or several together, with the AI or by hand. **+ Ne
     - **More…**: Finest (the best question the app can make, slower and dearer), Ben Davies's way, and [pipelines](pipeline.md) of your own.
 - **Show me the plan first, and wait for me** (Deep and Small steps): ticked, the Planner asks what is unclear and shows you its [plan](../glossary.md#plan), and nothing is written until you press **Build it**. Unticked, it goes on by itself to the finished question.
 - **From a document**: a file dropped in, or one of your materials. **What should it make?** is empty for the exercises in it, or says what you want instead; **Pages** says which, for a long one.
-- **Question name** (Write it myself): optional, and can be changed later.
 - **A line about the chat**, when something is going on in it: "Starting here ends your chat with the Guide." or "Your other question goes on in its own chat (it's in the top bar); this one starts in a new chat."
 
 ## Buttons
@@ -29,7 +28,7 @@ This page starts a question, or several together, with the AI or by hand. **+ Ne
 - **Make the questions** (Several together): with Lightning, up to 8 questions in one draft: the first one ready opens, the others join it in a row above it, and **Add all 4 to bank** adds them together. With Deep, it makes an [issue](requests.md) for the set and opens [its batch's page](batch.md), where the Coordinator proposes the list; no question is written until you start them there.
 - **Find the questions** (From a document): lists [the questions the document can give](document.md), for you to choose from. Nothing is written before that.
 - **Put it right** (with a Moodle `.xml` file attached): STACK checks the question in the file, the AI puts right what stops it, and it opens as a draft.
-- **Open the form** (Write it myself): opens [the form](blank_question.md). Nothing is saved until you press **Save draft** there.
+- **Write it myself** opens [the form](blank_question.md) at once, with the same four choices above it. Nothing is saved until you press **Save draft** or **Add to bank** there.
 - While a button can't start, it says why: "Describe the question first, or attach a photo of the exercise", "Wait until the image is read", or "Writing with the AI needs an AI key".
 
 !!! note "You decide"

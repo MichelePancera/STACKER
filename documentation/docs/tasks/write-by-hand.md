@@ -5,7 +5,7 @@ description: How to write a question by hand, step by step. You open the short f
 
 You write the question yourself, in a short form or in one laid out like Moodle's, with the student preview beside it. No AI key is needed, and nothing is charged.
 
-1. **Start.** Click **+ New question** in the top bar and choose **Write it myself** ([New question](../pages/new_question.md)). Give it a **Question name** if you like, choose its **Category**, and click **Open the form**.
+1. **Start.** Click **+ New question** in the top bar and choose **Write it myself** ([New question](../pages/new_question.md)). The form opens at once; its name and its category are at the foot, already filled in, to change if you like.
 2. **Write the question.** In the [short form](../pages/blank_question.md#the-short-form):
     - **What the student reads**: `Solve {a}x + {b} = {c}.` A name in braces is a number that changes from student to student.
     - **The right answer**: `({c}-{b})/{a}`.

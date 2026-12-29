@@ -4,7 +4,7 @@ page: blank_question
 ---
 # A new question, by hand
 
-You reach this page from **+ New question** › **Write it myself** › **Open the form**, or from **Write it myself** on a draft with nothing written in it. It has two forms, and no AI in either:
+You reach this page from **+ New question** › **Write it myself**, from **write a question yourself** on the [Overview](overview.md), or from **Write it myself** on a draft with nothing written in it. It has two forms, and no AI in either:
 
 - **Short form**: you write the text and the right answer, and the question is made as you type.
 - **All the fields**: [the editor](editor.md), laid out like Moodle's own form, for what the short form can't say.
@@ -24,6 +24,7 @@ You reach this page from **+ New question** › **Write it myself** › **Open t
 - **A usual mistake**: the answer a student reaches by it, and what you tell them. Every other wrong answer gets **What any other wrong answer is told**.
 - **Another answer**: a second box, with its own right answer.
 - **Worked solution**: optional. Without one, students are shown the right answer.
+- **Question name** and **Where it goes in your bank**, at the foot: the name comes from the text unless you write one, and the [category](../glossary.md#category) is the one you used last. All the fields has them too.
 
 STACK works the answers out for the numbers as you write, and the [preview](editor.md) follows. The line at the bottom says how many versions there are: up to ten, each with its own numbers. What doesn't work is said beside its box, for example a mistake that is the right answer for some numbers.
 
