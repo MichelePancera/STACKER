@@ -4,7 +4,7 @@ page: batch
 ---
 # A batch
 
-A [batch](../glossary.md#batch) runs an issue's questions together: one Planner for each question, a few at a time, followed on one page, with the Coordinator keeping them in step. Start one from [New question](new_question.md) with **Several together**, or open it with **Run as a batch** or **Open the batch** on [Issues](requests.md) or [an issue's page](request.md), from **Batches** on [In progress](drafts.md), or when the Guide hands an issue to the Coordinator in the chat.
+A [batch](../glossary.md#batch) runs an issue's questions together: one Planner for each question, a few at a time, followed on one page, with the Coordinator keeping them in step. It is for a set shared out among colleagues, or built with Small steps or a pipeline of your own; several questions for yourself are quicker [on one page](set.md). Open it with **Run as a batch** or **Open the batch** on [Issues](requests.md) or [an issue's page](request.md), from **Batches** on [In progress](drafts.md), or when the Guide hands an issue to the Coordinator in the chat.
 
 ![A batch not started yet: the Start the batch card with Where new questions go and Start with 2 questions, then each question's row marked Not started yet, and the Coordinator's card.](../assets/screens/batch.png)
 

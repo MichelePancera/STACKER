@@ -1065,6 +1065,8 @@ def _screen_where(screen: dict) -> str:
         return f"In progress in bank '{bank}': its drafts, work not in the bank yet"
     if page == "document":
         return f"the questions found in one of the person's documents, for bank '{bank}'"
+    if page == "set":
+        return f"a set of questions being made together in bank '{bank}'"
     if page == "analysis":
         return f"an analysis of bank '{bank}': what is wrong and missing in its questions"
     if page == "materials":
@@ -1131,6 +1133,8 @@ def screen_seen(screen: Optional[dict]) -> str:
         return f"Drafts in {bank}"
     if page == "document":
         return f"Questions from a document, for {bank}"
+    if page == "set":
+        return f"A set of questions in {bank}"
     if page == "analysis":
         return f"Analysis of {bank}"
     if page == "materials":

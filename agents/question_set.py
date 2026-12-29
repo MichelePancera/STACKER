@@ -1,0 +1,725 @@
+"""
+A set of questions made together, on one page (Michele, 2026-12-29: "migliora i batch più che puoi"). A batch used to be
+an issue, a list agreed with the Coordinator, and a Planner, a plan and a review for each question: testers met three
+assistants, the same plan several times, and no way back. Here the teacher says what they want once; one small call lists
+the questions; each is written at once, a few side by side, all in ONE draft (agents/one_draft.py). Then ONE box takes
+anything they say, of one question or of all. The batch of an issue (agents/batch.py) stays for work shared with colleagues.
+
+CONTRACT. A run is a folder with run.json and every version of every question.
+- begin(bank, wish, category, deep) -> the run's name: the list, then the writing. `deep`: the list waits for the teacher,
+  and practice students try each question, whose marking is put right once if they doubt it. begin_with(...): the list is known already.
+- say(run, bank, words, about): the box. The `set_editor` agent answers in one call (read_reply); this code does what it says.
+- write(run, bank): what is listed or failed. try_them(run, bank, id), mend(run, bank, id): the practice students, and
+  what they found put right. stop(run): what is being written is finished, nothing else starts.
+- leave_out(run, bank, id, out), order(run, ids), describe(run, id, name, asks), back_to(run, bank, id, n): the teacher's own hands, no AI.
+- added(run): its draft went into the bank. question(run, bank, id, n) -> its XML. A change made by hand in the editor becomes a version here before anything touches it.
+- view(run): what the page draws, at any moment. listing(bank): the sets of a bank, newest first.
+"""
+
+import contextlib
+import contextvars
+import json
+import os
+import re
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from typing import Callable, Optional
+
+from agents.whole_files import read_whole, replace_whole
+
+AGENT = "set_editor"
+HOME_ENV = "STACKER_SETS_HOME"
+AT_ONCE = 4             # as agents/written_list.py: the wait is the AI's, not this computer's
+WRITTEN_UNASKED = 12    # a longer list waits for the teacher: nobody wants 40 questions, or their cost, by one sentence
+MOST = 60
+USUAL_SECONDS = 45      # one question, until this set has times of its own
+LISTED, WAITING, WRITING, TRYING, READY, FAILED = "listed", "waiting", "writing", "trying", "ready", "failed"
+AT_WORK = (WAITING, WRITING, TRYING)
+
+_lock = threading.RLock()
+_works: dict = {}
+
+
+class SetError(ValueError):
+    """What can't be done with this set, in words for the person."""
+
+
+# --- the run's own folder ----------------------------------------------------------------------------------------
+
+def home() -> str:
+    return (os.environ.get(HOME_ENV) or "").strip() or os.path.join(os.path.expanduser("~"), ".stacker", "sets")
+
+
+def _folder(run: str) -> str:
+    folder = os.path.join(home(), run)
+    if not re.fullmatch(r"[\w-]+", run) or not os.path.isfile(os.path.join(folder, "run.json")):
+        raise SetError("There's no such set of questions.")
+    return folder
+
+
+def _read(run: str) -> dict:
+    return json.loads(read_whole(os.path.join(_folder(run), "run.json")))
+
+
+def _write_file(path: str, text: str) -> None:
+    with open(path + ".new", "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    replace_whole(path + ".new", path)
+
+
+def _change(run: str, change: Callable[[dict], None]) -> dict:
+    with _lock:
+        state = _read(run)
+        change(state)
+        _write_file(os.path.join(_folder(run), "run.json"), json.dumps(state, ensure_ascii=False, indent=1))
+        return state
+
+
+def _of(state: dict, question: str) -> dict:
+    found = next((q for q in state["questions"] if q["id"] == question), None)
+    if found is None:
+        raise SetError("That question isn't in the set any more.")
+    return found
+
+
+def _put(run: str, question: str, **said) -> None:
+    _change(run, lambda state: _of(state, question).update(said))
+
+
+def of_bank(run: str, bank: str) -> bool:
+    return _read(run)["bank"] == bank
+
+
+# --- the versions of a question ----------------------------------------------------------------------------------
+
+def _version_file(run: str, question: str, n: int) -> str:
+    return os.path.join(_folder(run), f"{question}.{n}.xml")
+
+
+def _xml(run: str, q: dict, n: int = 0) -> str:
+    if not q["versions"] or not 0 <= n <= len(q["versions"]):
+        raise SetError("It isn't written yet.")
+    return read_whole(_version_file(run, q["id"], n or q["now"]))
+
+
+def _text(xml: str) -> str:
+    """The question as a student reads it on one variant, for its card; "" when STACK can't say."""
+    from agents import guide_work
+    from agents.review_checks import _as_text
+    with contextlib.suppress(Exception):   # only to read the set at a glance
+        data, error = guide_work._client().render(xml)
+        if error is None:
+            return _read_at_a_glance(_as_text((data or {}).get("questionrender", "")))[:1200]
+    return ""
+
+
+def _read_at_a_glance(text: str) -> str:
+    """The rendered text for a card: a blank for each answer box, no tags, no braces STACK put round a whole value."""
+    text = re.sub(r"\[\[\s*input:[^\]]*\]\]", "____", text)
+    text = re.sub(r"\[\[\s*(?:validation|feedback):[^\]]*\]\]", "", text)
+    text = re.sub(r"(?<![\w}^_\\])\{([^{}]*)\}", r"\1", text)
+    return re.sub(r"[ \t]{2,}", " ", re.sub(r"\n\s*\n\s*", "\n", text)).strip()
+
+
+def _add_version(run: str, question: str, xml: str, what: str, changed: str = "", **said) -> None:
+    text = _text(xml)
+
+    def add(state: dict) -> None:
+        q = _of(state, question)
+        n = len(q["versions"]) + 1
+        _write_file(_version_file(run, question, n), xml)
+        q["versions"].append({"n": n, "what": what, "changed": changed[:8000], "text": text, "at": datetime.now().isoformat(timespec="seconds")})
+        q.update({"now": n, **said})
+    _change(run, add)
+
+
+def _changed(old: str, new: str) -> str:
+    from agents.human_edit import describe_fields_change, fields_text_from_xml
+    return describe_fields_change(fields_text_from_xml(old), fields_text_from_xml(new))
+
+
+def _place(run: str, q: dict, bank, fetch: bool = True):
+    """Where the question is written now: this set's draft, else the bank or another draft of it. None: nowhere any more."""
+    from agents import guide_work
+    from agents.human_edit import SaveTarget, _xml_at_ref
+    from agents.question_bank import questions_changed_on_branch
+    if not q["file"]:
+        return None
+    mine = _read(run)["branch"]
+    if mine:   # nearly always here: one branch asked for, not every draft of the bank
+        with contextlib.suppress(RuntimeError, ValueError, OSError):
+            if q["file"] in questions_changed_on_branch(mine, bank_root=bank.path, layout=bank.layout, fetch=fetch):
+                return SaveTarget(branch_name=mine, current_xml=_xml_at_ref(f"origin/{mine}", q["file"], bank.path, bank.layout))
+    return next((p for p in guide_work._places(q["file"], "", bank) if p.current_xml.strip()), None)
+
+
+def _by_hand(run: str, question: str, bank) -> dict:
+    """The question, once what was changed by hand in its draft is a version like the others."""
+    q = _of(_read(run), question)
+    place = _place(run, q, bank) if q["versions"] and not q["out"] else None
+    if place:
+        old = _xml(run, q)
+        if place.current_xml.strip() != old.strip():
+            changed = _changed(old, place.current_xml)
+            if changed:
+                _add_version(run, question, place.current_xml, "Changed by hand", changed)
+                q = _of(_read(run), question)
+    return q
+
+
+# --- what goes on in a run ---------------------------------------------------------------------------------------
+
+class _Work:
+    """The threads of one run, and what is known only while they work."""
+
+    def __init__(self):
+        self.pool = ThreadPoolExecutor(AT_ONCE, thread_name_prefix="set")
+        self.talking = ThreadPoolExecutor(1, thread_name_prefix="set-say")   # what the teacher says is heard at once, and in order
+        self.busy, self.stopping, self.draft = 0, threading.Event(), None
+        self.saving = threading.RLock()
+        self.questions: dict = {}   # id -> its lock: two changes to one question follow each other
+        self.doing: dict = {}       # id -> {"said", "look"} while it is written
+
+
+def _work(run: str) -> _Work:
+    with _lock:
+        return _works.setdefault(run, _Work())
+
+
+def alive(run: str) -> bool:
+    return run in _works and _works[run].busy > 0
+
+
+def stop(run: str) -> None:
+    work = _work(_folder(run) and run)
+    with _lock:
+        work.stopping.set()
+        work.stopping = threading.Event()   # for what is asked after this
+
+
+def _start(run: str, act: Callable, *args, talking: bool = False) -> None:
+    from agents.run_context import use_run
+    work = _work(run)
+    with _lock:
+        if not work.busy:
+            work.draft = None   # the last one may be in the bank, or discarded, by now
+        work.busy += 1
+        stopping = work.stopping
+
+    def go() -> None:
+        try:
+            with use_run("question set", run_id=run):
+                act(run, *args, stopping)
+        finally:
+            with _lock:
+                work.busy -= 1
+    (work.talking if talking else work.pool).submit(contextvars.copy_context().run, go)
+
+
+@contextlib.contextmanager
+def _seen_working(run: str, question: str):
+    """What goes on in a question while it is written, for its card: a line in plain words, and its text as soon as STACK can draw it."""
+    import dataclasses
+    from agents.event_stream import EventStream
+    from agents.session import current_session, use_session
+    from agents.written_list import in_words
+    doing = _work(run).doing.setdefault(question, {"said": "", "look": ""})
+
+    class Heard(EventStream):
+        def add_record(self, record: dict):
+            if in_words(record):
+                doing["said"] = in_words(record)
+            if record.get("event") == "first_look":
+                doing["look"] = str(record.get("text") or record.get("message") or "")
+            return super().add_record(record)
+    try:
+        with use_session(dataclasses.replace(current_session(), events=Heard(), log_path=None)):
+            yield doing
+    finally:
+        _work(run).doing.pop(question, None)
+
+
+def _on(run: str, question: str, bank, act: Callable, stopping: threading.Event) -> None:
+    """One job on one question. A problem is said on its card, and a question already written stays as it was."""
+    from agents.run_status import reason_in_words
+    work = _work(run)
+    with _lock:
+        turn = work.questions.setdefault(question, threading.Lock())
+    with turn:
+        def settled(said: str) -> None:
+            def put(state: dict) -> None:
+                q = _of(state, question)
+                q.update(state=READY if q["versions"] else FAILED, said=said)
+            _change(run, put)
+        if stopping.is_set():
+            settled("" if _of(_read(run), question)["versions"] else "Not started: you pressed Stop.")
+            return
+        _put(run, question, state=WRITING, said="")
+        started = time.monotonic()
+        try:
+            with _seen_working(run, question) as doing:
+                act(run, question, bank, doing)
+            _put(run, question, state=READY, seconds=round(time.monotonic() - started))
+        except Exception as problem:  # noqa: BLE001 - said on its card; the others go on
+            settled(reason_in_words(problem))
+
+
+def _queue(run: str, bank, questions: list, act: Callable) -> None:
+    def waiting(state: dict) -> None:
+        for q in state["questions"]:
+            if q["id"] in questions and q["state"] not in AT_WORK:
+                q.update(state=WAITING, said="")
+    _change(run, waiting)
+    for question in questions:
+        _start(run, _on, question, bank, act)
+
+
+# --- writing and changing one question ---------------------------------------------------------------------------
+
+def _saved(run: str, bank, q: dict, xml: str, message: str) -> tuple:
+    """The question in the set's one draft: (its file, its XML as the bank keeps it, which is the version's)."""
+    from agents.one_draft import OneDraft
+    work = _work(run)
+    with work.saving:
+        state = _read(run)
+        if work.draft is None or not work.busy:   # with nothing going on, the last one may be in the bank by now
+            work.draft = OneDraft(bank, state["branch"])
+        place = _place(run, q, bank)
+        if place:
+            path, branch = q["file"], work.draft.change(q["file"], xml, message, place)
+        else:
+            path, branch = work.draft.save(q["name"], state["category"], xml, message)
+        _change(run, lambda now: now.update(branch=branch))
+        kept = _place(run, {**q, "file": path}, bank, fetch=False)
+        return path, kept.current_xml if kept else xml
+
+
+def _notes(result) -> list:
+    """What a teacher should look at in a question that passed: it is said on its card, never hidden."""
+    from agents import guide_work
+    return ([f"Look at its marking: {line}" for line in guide_work._failing_tests(result)]
+            + [f"{guide_work._loose_words(one)} gets full marks on some variant" for one in getattr(result, "as_shown", None) or []])
+
+
+def _request(state: dict, q: dict) -> str:
+    others = "; ".join(f"{o['name']}: {o['asks']}" for o in state["questions"] if o["id"] != q["id"] and not o["out"])
+    return "\n\n".join(filter(None, [
+        q["asks"], state["shared"] and f"For the whole set: {state['shared']}",
+        others and f"It is one of a set, each written on its own. Don't repeat the others, and use their notation: {others}",
+        state["language"] and f"Write everything the student reads in {state['language']}, whatever language the examples you are given are in."]))
+
+
+def _write_one(run: str, question: str, bank, doing: dict) -> None:
+    from agents import close_by, guide_work
+    from agents.live_thinking import showing_the_question
+    state = _read(run)
+    q = _of(state, question)
+    if q["versions"]:
+        return
+    old = guide_work._question({"relative_path": q["like"]}, bank)[0] if q["like"] else ""
+    request = "\n\n".join(filter(None, [q["asks"], state["shared"]])) if old else _request(state, q)
+    doing["said"] = "Reading what is close to it in your banks"
+    near = "" if old else close_by.look(q["name"], lambda *_, **__: None)
+    with showing_the_question():
+        result = guide_work._written("\n\n".join(filter(None, [request, near])), bank, q["name"], old, only_that=bool(old))
+    if not result.succeeded:
+        raise ValueError("STACK isn't answering, so it couldn't be checked. Try again when it does." if result.stopped_reason == "api_unreachable" else
+                         "It didn't pass STACK's checks after three tries. Try again, or say it another way. The last problem: "
+                         + " ".join((result.last_feedback or "").split())[:300])
+    path, xml = _saved(run, bank, {**q, "file": ""}, result.final_xml, f"{state['name']}: {q['name']}")
+    _add_version(run, question, xml, "Written", file=path, notes=_notes(result), findings=[], tried=False)
+    if state["deep"]:
+        _try_one(run, question, bank, doing)
+        if any(f["about"] == "marking" for f in _of(_read(run), question)["findings"]):
+            with contextlib.suppress(ValueError):   # they can be wrong too: it stays as it was, with what they said
+                _mend_one(run, question, bank, doing)
+
+
+def _changer(words: str, what: str) -> Callable:
+    def act(run: str, question: str, bank, _doing: dict) -> None:
+        from agents import guide_work
+        q = _by_hand(run, question, bank)
+        old = _xml(run, q)
+        result = guide_work._written(words, bank, q["name"], old, only_that=True)
+        if not result.succeeded:
+            raise ValueError("That change didn't pass STACK's checks, so the question is as it was. Say it another way, or change it by hand.")
+        changed = _changed(old, result.final_xml)
+        if not changed:
+            raise ValueError("Nothing was changed: say more exactly what should be different.")
+        path, xml = _saved(run, bank, q, result.final_xml, f"{q['name']}: {what}")
+        _add_version(run, question, xml, what, changed, file=path, notes=_notes(result), findings=[], tried=False)
+    return act
+
+
+def _try_one(run: str, question: str, bank, doing: dict) -> None:
+    from agents import guide_work, students
+    q = _by_hand(run, question, bank)
+    _put(run, question, state=TRYING)
+    doing["said"] = "Practice students are trying it"
+    findings, _, silent = students.run_students(_xml(run, q), guide_work._client(), students.build_backends())
+    if silent and not findings:
+        raise ValueError("The practice students couldn't finish trying it, so that says nothing about the question.")
+    _put(run, question, findings=students.as_records(guide_work._once_each(findings)), tried=True)
+
+
+def _mend_one(run: str, question: str, bank, doing: dict) -> None:
+    findings = _of(_read(run), question)["findings"]
+    if not findings:
+        raise ValueError("The practice students found nothing to put right.")
+    doing["said"] = "Putting right what the practice students found"
+    _put(run, question, state=WRITING)
+    said = "\n".join(f"- {f['what_happened']} {f['why_wrong']}" + (f" Typed: {json.dumps(f['answers'], ensure_ascii=False)}; STACK: {f['engine'][:300]}"
+                                                                    if f["answers"] else "") for f in findings)
+    _changer("Practice students tried the question and reported this. They can be wrong: work out what each answer deserves, "
+             "put right what is really wrong, and leave the rest as it is.\n" + said, "Put right after the practice students")(run, question, bank, doing)
+    _put(run, question, tried=True)
+
+
+# --- the one box -------------------------------------------------------------------------------------------------
+
+_BLOCK = re.compile(r"^=+ *(ADD|CHANGE|REMOVE|ORDER)\b[ \t]*(.*?)[ \t=]*$", re.M)
+_FIELD = re.compile(r"^\**(SAY|NAME|SHARED|LANGUAGE|ASKS|AFTER)\**:\**[ \t]*", re.M)
+
+
+def _fields(text: str) -> dict:
+    marks, said = list(_FIELD.finditer(text)), {}
+    for mark, after in zip(marks, marks[1:] + [None]):
+        said.setdefault(mark.group(1).lower(), text[mark.end():after.start() if after else len(text)].strip())
+    return said
+
+
+def read_reply(answer: str) -> dict:
+    """{say, name, shared, language, do: [("add", {name, asks, after}) | ("change", which, words) | ("remove", [n]) | ("order", [n])]}; `which`: [n], or "all"."""
+    marks = list(_BLOCK.finditer(answer))
+    found = {"say": "", "name": "", "shared": "", "language": "", **_fields(answer[:marks[0].start()] if marks else answer), "do": []}
+    if not marks and not found["say"]:
+        found["say"] = answer.strip()
+    for mark, after in zip(marks, marks[1:] + [None]):
+        kind, rest = mark.group(1).lower(), mark.group(2)
+        body = answer[mark.end():after.start() if after else len(answer)].strip()
+        numbers = [int(n) for n in re.findall(r"\d+", rest)]
+        if kind == "add":
+            said = _fields(body)
+            if said.get("name") and said.get("asks"):
+                near = re.search(r"\d+", said.get("after", "") or rest)
+                found["do"].append(("add", {"name": " ".join(re.sub(r"\\[()]|\$", "", said["name"]).split())[:90], "asks": said["asks"],
+                                            "after": int(near.group()) if near else 0}))
+        elif kind == "change" and body:
+            found["do"].append(("change", "all" if re.search(r"\ball\b", rest, re.I) else numbers, body))
+        elif kind in ("remove", "order") and numbers:
+            found["do"].append((kind, numbers))
+    return found
+
+
+def ask(message: str) -> str:
+    """One call to the set's assistant. SetError, before anything is billed, with no key."""
+    from agents.agent_settings import live_settings
+    from agents.api_keys import missing_key_message
+    from agents.backend_router import build_backend
+    from agents.definitions import agent_prompt
+    missing = missing_key_message(live_settings().get(AGENT).model)
+    if missing:
+        raise SetError(missing)
+    reply = build_backend(agent_name=AGENT).generate(system_prompt=agent_prompt(AGENT), user_message=message, agent_label=AGENT,
+                                                     strip_code_fence=False)
+    return getattr(reply, "text", "") or ""
+
+
+def _in_set(state: dict) -> list:
+    """The questions the teacher sees numbered, in their order."""
+    return [q for q in state["questions"] if not q["out"]]
+
+
+def _message(run: str, words: str, about: str, at: int) -> str:
+    """The set as it is now, what was said before, and what the teacher says."""
+    from agents.first_look import text_and_variables
+    from agents.human_edit import fields_text_from_xml
+    state, lines = _read(run), []
+    questions = _in_set(state)
+    if questions:
+        lines += [f"THE SET: {state['name']}", state["shared"] and f"Shared: {state['shared']}", state["language"] and f"Language: {state['language']}"]
+    else:
+        lines.append("THE SET: no questions yet.")
+    for n, q in enumerate(questions, start=1):
+        lines.append(f"{n}. {q['name']}: {q['asks']}" + ("" if q["versions"] else " (not written yet)"))
+        if not q["versions"]:
+            continue
+        fields = fields_text_from_xml(_xml(run, q))
+        if q["id"] == about:
+            lines.append(f"Question {n} as it is written, whole:\n{fields[:9000]}")
+        elif not about:
+            found = text_and_variables(fields, whole=True)
+            lines.append(f"   Its text: {' '.join((found[0] if found else '').split())[:500]}")
+    before = [t for t in state["talk"][:at] if t["answer"]][-4:]
+    if before:
+        lines.append("SAID BEFORE:\n" + "\n".join(f"Teacher: {t['you'][:500]}\nYou: {t['answer'][:500]}" for t in before))
+    number = next((n for n, q in enumerate(questions, start=1) if q["id"] == about), 0)
+    lines.append(f"THE TEACHER SAYS{f', of question {number}' if number else ''}:\n{words}")
+    return "\n".join(line for line in lines if line)
+
+
+def _new(name: str, asks: str, like: str = "") -> dict:
+    return {"id": "", "name": name[:1].upper() + name[1:], "asks": asks, "like": like, "out": False, "state": LISTED, "said": "", "file": "",
+            "now": 0, "in_bank": 0, "versions": [], "notes": [], "findings": [], "tried": False, "seconds": 0}
+
+
+def _added(state: dict, new: dict, at: Optional[int] = None) -> str:
+    if len(state["questions"]) >= MOST:
+        raise SetError(f"A set holds up to {MOST} questions. Start another one for the rest.")
+    state["made"] += 1
+    new["id"] = f"q{state['made']}"
+    state["questions"].insert(len(state["questions"]) if at is None else at, new)
+    return new["id"]
+
+
+def _hear(run: str, bank, words: str, about: str, at: int, stopping: threading.Event) -> None:
+    from agents.live_thinking import hearing_the_answer
+    from agents.run_status import reason_in_words
+    first = not _read(run)["questions"]
+    shown = [0.0]
+
+    def answered(**said) -> None:
+        _change(run, lambda state: state["talk"][at].update(said))
+
+    def heard(answer: str) -> None:   # the first list shows as it is written
+        if first and time.monotonic() - shown[0] > 0.6:
+            shown[0] = time.monotonic()
+            _work(run).doing["list"] = [q["name"] for kind, *rest in read_reply(answer[:max(0, answer.rfind("==="))])["do"] if kind == "add" for q in rest]
+    try:
+        with hearing_the_answer(heard):
+            reply = read_reply(ask(_message(run, words, about, at)))
+        if stopping.is_set():
+            answered(state="failed", answer="Stopped: nothing was changed.")
+            return
+        if first and not any(kind == "add" for kind, *_ in reply["do"]):
+            raise SetError(reply["say"] or "The AI listed no questions. Say it another way: the topic, how many, the level.")
+        couldnt = _do(run, bank, reply, words, first)
+        answered(state="done", answer=" ".join([reply["say"], *couldnt]).strip())
+    except Exception as problem:  # noqa: BLE001 - said under what they asked; the set stays as it was
+        answered(state="failed", answer=reason_in_words(problem))
+    finally:
+        _work(run).doing.pop("list", None)
+
+
+def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
+    """What the assistant said, done; what couldn't be, in words. Its numbers are those of the list it was given."""
+    numbered = [q["id"] for q in _in_set(_read(run))]
+
+    def ids(numbers) -> list:
+        return numbered if numbers == "all" else [numbered[n - 1] for n in dict.fromkeys(numbers) if 0 < n <= len(numbered)]
+    new, changes, couldnt = [], {}, []
+
+    def settle(state: dict) -> None:
+        if first and reply["name"]:
+            state["name"] = " ".join(reply["name"].split())[:80]
+        for key in ("shared", "language"):
+            if reply[key]:
+                state[key] = " ".join(reply[key].split())[:1500 if key == "shared" else 30]
+        for kind, *rest in reply["do"]:
+            if kind == "add":
+                after = ids([rest[0]["after"]])
+                at = next((i + 1 for i, q in enumerate(state["questions"]) if after and q["id"] == after[0]), None)
+                new.append(_added(state, _new(rest[0]["name"], rest[0]["asks"]), at))
+            elif kind == "order":
+                _ordered(state, ids(rest[0]))
+            elif kind == "change":
+                for question in ids(rest[0]):
+                    q = _of(state, question)
+                    if q["versions"] or q["state"] in AT_WORK:
+                        changes[question] = "\n".join(filter(None, [changes.get(question), rest[1]]))
+                    else:   # not written yet: it is written as it was changed
+                        q["asks"] = f"{q['asks']}\n{rest[1]}"
+                        if q["state"] == FAILED:
+                            new.append(question)
+    state = _change(run, settle)
+    for kind, *rest in reply["do"]:
+        if kind == "remove":
+            for question in ids(rest[0]):
+                try:
+                    leave_out(run, bank, question, True)
+                except (ValueError, RuntimeError, OSError) as problem:
+                    couldnt.append(f"“{_of(state, question)['name']}” is still there: {problem}")
+    what = " ".join(words.split())
+    for question, change in changes.items():
+        _queue(run, bank, [question], _changer(change, what if len(what) <= 90 else what[:88].rsplit(" ", 1)[0] + "…"))
+    held = first and (state["deep"] or len(new) > WRITTEN_UNASKED)
+    if new and not held:
+        _queue(run, bank, new, _write_one)
+    return couldnt
+
+
+# --- what the page asks ------------------------------------------------------------------------------------------
+
+def _begun(bank, name: str, category: str, deep: bool, **more) -> str:
+    from agents.new_question import save_path_for
+    from agents.materials import _folded
+    save_path_for(category, "a.xml")   # ValueError in words, before anything is paid
+    stem = re.sub(r"[^a-z0-9]+", "-", _folded(name))[:40].strip("-") or "set"
+    run = f"{stem}-{datetime.now():%Y%m%d-%H%M%S-%f}"[:-3]
+    os.makedirs(os.path.join(home(), run))
+    state = {"bank": bank.name, "name": name, "shared": "", "language": "", "category": category, "deep": deep, "branch": "", "made": 0,
+             "created": datetime.now().isoformat(timespec="seconds"), "questions": [], "talk": [], **more}
+    _write_file(os.path.join(home(), run, "run.json"), json.dumps(state, ensure_ascii=False, indent=1))
+    return run
+
+
+def begin(bank, wish: str, category: str = "", deep: bool = False) -> str:
+    wish = wish.strip()
+    if not wish:
+        raise SetError("Say which questions you want first.")
+    first = next((s.strip() for s in re.split(r"[\n:;.!?]", wish) if s.strip()), "Several questions")
+    run = _begun(bank, first if len(first) <= 60 else first[:60].rsplit(" ", 1)[0] + "…", category, deep)
+    say(run, bank, wish)
+    return run
+
+
+def begin_with(bank, name: str, questions: list, shared: str = "", language: str = "", category: str = "", deep: bool = False) -> str:
+    """The list is known: `questions` [(name, what it asks, the question it starts from or "")]."""
+    run = _begun(bank, name, category, deep, shared=shared, language=language)
+    new = []
+    _change(run, lambda state: new.extend(_added(state, _new(*one)) for one in questions))
+    if not deep:
+        _queue(run, bank, new, _write_one)
+    return run
+
+
+def say(run: str, bank, words: str, about: str = "") -> None:
+    words = words.strip()
+    if not words:
+        raise SetError("Say what you want first.")
+    if about:
+        _of(_read(run), about)
+    state = _change(run, lambda now: now["talk"].append({"you": words, "about": about, "answer": "", "state": "thinking"}))
+    _start(run, _hear, bank, words, about, len(state["talk"]) - 1, talking=True)
+
+
+def write(run: str, bank) -> None:
+    left = [q["id"] for q in _in_set(_read(run)) if not q["versions"] and q["state"] not in (AT_WORK if alive(run) else ())]
+    if not left:
+        raise SetError("They are all written, or being written.")
+    _queue(run, bank, left, _write_one)
+
+
+def _written_ids(run: str, question: str) -> list:
+    found = [q["id"] for q in _in_set(_read(run)) if q["versions"] and question in ("*", q["id"])]
+    if not found:
+        raise SetError("It isn't written yet.")
+    return found
+
+
+def try_them(run: str, bank, question: str = "*") -> None:
+    from agents import students
+    if not students.students_on():
+        raise SetError("The practice students are switched off (Assistants).")
+    _queue(run, bank, [q for q in _written_ids(run, question) if question != "*" or not _of(_read(run), q)["tried"]], _try_one)
+
+
+def mend(run: str, bank, question: str) -> None:
+    _queue(run, bank, _written_ids(run, question), _mend_one)
+
+
+def _ordered(state: dict, first: list) -> None:
+    place = {question: n for n, question in enumerate(first)}
+    state["questions"].sort(key=lambda q: place.get(q["id"], len(place)))
+
+
+def order(run: str, ids: list) -> None:
+    _change(run, lambda state: _ordered(state, ids))
+
+
+def describe(run: str, question: str, name: Optional[str] = None, asks: Optional[str] = None) -> None:
+    """The teacher's own words on a line of the list, before it is written."""
+    def change(state: dict) -> None:
+        q = _of(state, question)
+        if q["versions"] or q["state"] in AT_WORK and alive(run):
+            raise SetError("It is written already: say below what to change in it.")
+        q.update({k: v.strip() for k, v in (("name", name), ("asks", asks)) if v and v.strip()})
+    _change(run, change)
+
+
+def leave_out(run: str, bank, question: str, out: bool) -> None:
+    """Out of the set and of its draft, or back in, as it was."""
+    from agents import several_now
+    q = _by_hand(run, question, bank)
+    if q["state"] in AT_WORK and alive(run):
+        raise SetError("It is being written: wait for it, or press Stop first.")
+    if q["out"] == out:
+        return
+    said: dict = {"out": out}
+    if q["versions"]:
+        with _work(run).saving:
+            branch = _read(run)["branch"]
+            place = _place(run, q, bank)
+            if out and place and place.branch_name == branch:
+                held = [o for o in _in_set(_read(run)) if o["file"] and o["id"] != question]
+                if held:
+                    several_now.take_out(branch, q["file"], bank)
+                else:   # the last one: its draft goes with it, and this set keeps what it was
+                    from agents.bank_requests import discard_draft
+                    discard_draft(bank, branch)
+                _work(run).draft = None
+            elif not out and not place:
+                said["file"], _ = _saved(run, bank, {**q, "file": ""}, _xml(run, q), f"Back in the set: {q['name']}")
+    _put(run, question, **said)
+
+
+def back_to(run: str, bank, question: str, n: int) -> None:
+    q = _by_hand(run, question, bank)
+    if q["state"] in AT_WORK and alive(run):
+        raise SetError("It is being changed: wait for it first.")
+    if n == q["now"]:
+        return
+    xml = _xml(run, q, n)
+    path, _ = _saved(run, bank, q, xml, f"{q['name']}: put back as version {n}")
+    _put(run, question, now=n, file=path, findings=[], tried=False, notes=[], said="")
+
+
+def added(run: str) -> None:
+    """The draft went into the bank: each question there as it is now."""
+    def change(state: dict) -> None:
+        for q in _in_set(state):
+            q["in_bank"] = q["now"]
+    _change(run, change)
+
+
+def question(run: str, bank, name: str, n: int = 0) -> str:
+    return _xml(run, _by_hand(run, name, bank), n)
+
+
+# --- what the page shows -----------------------------------------------------------------------------------------
+
+def view(run: str) -> dict:
+    from agents.analysis_run import cost
+    going = alive(run)   # asked before the file is read: see analysis_run.view
+    state, doing = _read(run), dict(_work(run).doing) if going else {}
+    shown = []
+    for q in state["questions"]:
+        if q["state"] in AT_WORK and not going:
+            q.update(state=READY if q["versions"] else FAILED, said="It was stopped before it was done.")
+        now = doing.get(q["id"]) or {}
+        shown.append({**q, "said": now.get("said", "") if q["state"] in AT_WORK else q["said"], "look": now.get("look", "") if q["state"] in AT_WORK else "",
+                      "text": q["versions"][q["now"] - 1].get("text", "") if q["versions"] else ""})
+    for talk in state["talk"]:
+        if talk["state"] == "thinking" and not going:
+            talk.update(state="failed", answer="It was stopped before it was done. Say it again.")
+    times = [q["seconds"] for q in state["questions"] if q["seconds"]]
+    left = sum(q["state"] in AT_WORK for q in shown)
+    each = sum(times) / len(times) if times else USUAL_SECONDS * (2 if state["deep"] else 1)
+    return {**{k: state[k] for k in ("bank", "name", "shared", "category", "deep", "branch", "created", "talk")}, "run": run, "running": going,
+            "questions": shown, "listing": doing.get("list") or [], "wait_s": round(each * -(-left // AT_ONCE)), "cost_usd": cost(run)}
+
+
+def listing(bank: str) -> list:
+    found = []
+    for run in os.listdir(home()) if os.path.isdir(home()) else []:
+        try:
+            state = _read(run)
+        except (SetError, OSError, ValueError):
+            continue
+        if state["bank"] == bank:
+            inside = _in_set(state)
+            found.append({"run": run, "name": state["name"], "created": state["created"], "branch": state["branch"], "running": alive(run),
+                          "questions": len(inside), "ready": sum(bool(q["versions"]) for q in inside)})
+    return sorted(found, key=lambda r: r["created"], reverse=True)

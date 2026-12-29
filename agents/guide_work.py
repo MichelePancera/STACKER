@@ -10,7 +10,7 @@ one word of it.
   students once it is on the screen, in the background (try_afterwards; Michele, 2026-12-28: "answer in seconds, then
   checks"): nobody waits for them, and nobody is told anything but what they found. What passes is saved
   as a draft and shown; it reaches the bank only when the person says so.
-- write_several (agents/several_now.py): write_now for up to eight new questions at once, in one draft.
+- write_several, change_set (agents/several_now.py): a set of new questions, made on its own page (agents/question_set.py).
 - put_back: a question as it was before the last change, or as an earlier version of the bank. No AI call.
 - check_question, try_answer, show_question: STACK's word on a question, instead of a guess. No AI call.
 - check_questions: the same for a category or the whole bank ("which of my questions have problems?"). No AI call.
@@ -43,9 +43,10 @@ PUT_BACK = "put_back"
 DISCARD_DRAFT = "discard_draft"
 CHECK_QUESTIONS, CHANGE_BANK, BRING_IN = "check_questions", "change_bank", "bring_in"
 QUESTIONS_FROM = "questions_from"
-TOOL_NAMES = frozenset({WRITE_NOW, CHECK_QUESTION, PUT_BACK, DISCARD_DRAFT, CHECK_QUESTIONS, CHANGE_BANK, BRING_IN, QUESTIONS_FROM, several_now.WRITE_SEVERAL,
+TOOL_NAMES = frozenset({WRITE_NOW, CHECK_QUESTION, PUT_BACK, DISCARD_DRAFT, CHECK_QUESTIONS, CHANGE_BANK, BRING_IN, QUESTIONS_FROM, several_now.WRITE_SEVERAL, several_now.CHANGE_SET,
                         "try_answer", "show_question"})
-AT_ONCE = frozenset({WRITE_NOW, several_now.WRITE_SEVERAL})  # write with no plan: not offered where one is wanted (agents/modes.py)
+AT_ONCE = frozenset({WRITE_NOW})  # writes with no plan: not offered where one is wanted (agents/modes.py)
+SETS = frozenset({several_now.WRITE_SEVERAL, several_now.CHANGE_SET})   # not offered where the pipeline builds in its own way
 CHECKS_AT_ONCE = 3       # STACK runs on the person's own computer, which they are using
 CHECKS_PER_CALL = 60     # about a minute; the rest is said, and checked by calling again
 MAX_CALLS = 3  # the Author's rounds: the first, then two on what the checks found
@@ -87,7 +88,7 @@ def tools(bank: dict, question_path: dict, user_language: dict) -> list:
              "from_file": {**from_file, "description": from_file["description"] + " The question starts from that one and is put right as asked."},
              "number": number,
              "user_language": user_language}}},
-        several_now.tool(bank, user_language),
+        *several_now.tools(bank, user_language),
         {"name": PUT_BACK,
          "description": "Undo: put a question back as it was before the last change to it, or as one of the bank's "
                         "earlier versions. Saved as a draft and shown; nothing goes into the bank. Free.",
@@ -226,6 +227,8 @@ def execute(tool_name: str, tool_input: dict, bank) -> str:
             return write_now(tool_input, bank)
         if tool_name == several_now.WRITE_SEVERAL:
             return several_now.write_several(tool_input, bank)
+        if tool_name == several_now.CHANGE_SET:
+            return several_now.change_set(tool_input, bank)
         if tool_name == PUT_BACK:
             return put_back(tool_input, bank)
         if tool_name == DISCARD_DRAFT:

@@ -14,12 +14,13 @@ travels with the work: a batch keeps it (agents/batch.py's Batch.pipeline), so a
 is planned and built the way it was asked for.
 """
 
+from typing import Optional
+
 LIGHTNING = "lightning"
 
 NOTES = {
     "build": ("[Interface note: the person picked {title} for this: a new question or a change is planned before it is "
-              "written. One: start_new_question or start_work_on_question. Several: an issue, handed to the "
-              "Coordinator. Anything else, do or answer as usual.]"),
+              "written. One: start_new_question or start_work_on_question. Several: {several}. Anything else, do or answer as usual.]"),
     "analysis": "[Interface note: the person picked Analyze: look at the questions they name as a set, with `analyze`.]",
 }
 
@@ -64,6 +65,14 @@ def plans_first() -> bool:
         return False
 
 
+def sets_too(mode: Optional[str] = None) -> bool:
+    """Whether several questions are made as a set (agents/question_set.py) in this mode, the picked one when not given: Lightning, and Deep, which
+    shows the list first. Another pipeline builds a question in its own way, so its several go to the Coordinator."""
+    from agents import pipelines
+    mode = picked_pipeline() if mode is None else mode
+    return mode in ("", LIGHTNING, pipelines.DEFAULT) or known(mode) and pipelines.get(mode).kind == "analysis"
+
+
 def note(mode: str) -> str:
     """What the Guide is told with a message sent in this mode; "" when there is nothing to say."""
     from agents import pipelines
@@ -73,4 +82,5 @@ def note(mode: str) -> str:
         pipeline = pipelines.get(mode)
     except pipelines.PipelineProblem:
         return ""
-    return NOTES["analysis" if pipeline.kind == "analysis" else "build"].format(title=pipeline.title)
+    several = "write_several, whose list waits for their yes" if sets_too(mode) else "an issue, handed to the Coordinator"
+    return NOTES["analysis" if pipeline.kind == "analysis" else "build"].format(title=pipeline.title, several=several)

@@ -216,3 +216,15 @@ def test_a_choice_with_no_else_never_prints_false():
     assert plain_markup(nested)[0].count("[[else]]") == 2
     for fine in ('[[if test="a"]]A[[/if]]', '[[if test="a"]]A[[elif test="b"]]B[[else]]C[[/if]]', "no tags", "[[/if]]"):
         assert plain_markup(fine) == (fine, [])
+
+
+def test_maths_between_dollars_goes_in_stacks_own_brackets_and_money_stays():
+    r"""`$h(t)=-{@a@}t^2$` breaks in pieces round the value (a set written by Haiku, 2026-12-29)."""
+    from agents.castext_tidy import dollar_maths, math_comparisons
+    text, fixes = math_comparisons("<p>A ball: $h(t)=-{@a@}t^2+{@b@}t$ with $t<3$.</p>$$x^2$$ $\\(5\\)$")
+    assert text == r"<p>A ball: \(h(t)=-{@a@}t^2+{@b@}t\) with \(t\lt 3\).</p>\[x^2\] \(5\)"
+    assert len(fixes) == 2
+    assert math_comparisons(text) == (text, [])
+    for fine in ("a pen is $5 and a book $7", "$5-$7", r"\(\$5\) and \(\$7\)", "<p>$5</p><p>7$</p>",
+                 "[[jsxgraph]]var a = `$x$`;[[/jsxgraph]]", ""):
+        assert dollar_maths(fine) == (fine, []), fine

@@ -1873,23 +1873,75 @@ def main() -> int:
                 expect(page.get_by_text("Read before:")).to_be_visible(timeout=15_000)
             run.check("From a document: its exercises are listed, and the ticked ones made in one draft", from_a_document)
 
-            def a_set_in_one_draft():
-                """2026-12-28: questions written together are one draft: gone through, one left out, printed and added together."""
+            def a_set_on_one_page():
+                """2026-12-29: several questions on one page: written at once, tried in place, changed from one box, undone, ordered, added together."""
+                page.goto(base + "/banks/Stand-in%20bank/new")
+                page.get_by_role("radio", name=re.compile("^Several together")).click()
+                page.get_by_role("radio", name="Lightning").click()
+                go = page.get_by_role("button", name="Make the questions")
+                expect(go).to_be_disabled()
+                page.get_by_label("Which questions do you want?").fill("Three questions on squares.")
+                run.shot("new-several")
+                go.click()
+                expect(page).to_have_url(re.compile(r"/sets/squares|/sets/three"), timeout=30_000)
+                cards = page.get_by_role("list", name="The questions").locator(".set-one")
+                expect(cards).to_have_count(3, timeout=30_000)
+                expect(page.get_by_role("button", name="Add all 3 to bank")).to_be_enabled(timeout=60_000)
+                expect(page.get_by_role("heading", level=1)).to_have_text("Squares")
+                cards.nth(0).get_by_role("button", name="Try Expand a square").click()
+                frame = page.frame_locator(".set-opened iframe")
+                expect(frame.locator("input").first).to_be_visible(timeout=30_000)   # it opens in place, to be tried
+                run.axe("set")
+                cards.nth(0).get_by_role("button", name="Close Expand a square").click()
+                run.shot("set")
+                box = page.locator("#set-say")
+                cards.nth(1).get_by_role("button", name=re.compile("^Try Factorise")).click()
+                expect(page.locator(".set-about")).to_contain_text("Question 2")
+                box.fill("smaller numbers")
+                page.keyboard.press("Enter")
+                expect(cards.nth(1).get_by_text("2 versions, this is the last")).to_be_visible(timeout=30_000)
+                expect(cards.nth(0).get_by_text("2 versions")).to_have_count(0)
+                expect(page.get_by_role("log")).to_contain_text("Changed.")
+                cards.nth(1).get_by_text("2 versions").click()
+                run.shot("set-versions")
+                cards.nth(1).get_by_role("button", name="Go back to version 1").click()
+                expect(cards.nth(1).get_by_text("this is number 1")).to_be_visible(timeout=30_000)
+                cards.nth(2).get_by_role("button", name=re.compile("^More for")).click()
+                page.get_by_role("menuitem", name="Move up").click()
+                expect(cards.nth(1)).to_contain_text("Solve an equation")
+                cards.nth(2).get_by_role("button", name=re.compile("^More for")).click()
+                page.get_by_role("menuitem", name="Leave it out").click()
+                expect(page.get_by_role("button", name="Add all 2 to bank")).to_be_visible(timeout=60_000)
+                page.get_by_text("Left out (1)").click()
+                page.get_by_role("button", name="Put it back").click()
+                expect(page.get_by_role("button", name="Add all 3 to bank")).to_be_visible(timeout=60_000)
+                address = page.url
+                page.goto(base + "/banks/Stand-in%20bank/drafts")
+                expect(page.get_by_role("link", name="Squares")).to_be_visible(timeout=30_000)
+                page.goto(address)
+                page.get_by_role("button", name="Add all 3 to bank").click(timeout=30_000)
+                page.get_by_role("alertdialog").get_by_role("button", name="Add all 3 to bank").click()
+                expect(page.get_by_role("link", name="Make a quiz of them")).to_be_visible(timeout=60_000)
+                expect(page.get_by_role("button", name="Download all for Moodle")).to_be_visible()
+                run.shot("set-added")
+            run.check("a set of questions: one page from the wish to the bank", a_set_on_one_page)
+
+            def a_set_asked_in_the_chat():
+                """The Guide opens the same page (agents/several_now.py); its draft is gone through on the question's page too."""
+                page.goto(base + "/banks/Stand-in%20bank/questions")
+                if not page.locator(".chat-dock textarea").is_visible():
+                    page.get_by_role("banner").get_by_role("button", name="Chat").click()
                 page.locator(".chat-dock textarea").fill("set: Circle radius, Circle centre, Circle area")
                 page.keyboard.press("Enter")
-                expect(page).to_have_url(re.compile(r"/questions/algebra/circle_.*v=draft"), timeout=60_000)
-                expect(page.locator(".chat-dock")).to_contain_text("(3 of 3)", timeout=60_000)
+                expect(page).to_have_url(re.compile(r"/sets/asked-in-the-chat"), timeout=60_000)
+                expect(page.get_by_role("button", name="Add all 3 to bank")).to_be_enabled(timeout=60_000)
+                page.goto(base + "/banks/Stand-in%20bank/questions/algebra/circle_radius.xml?v=draft")
                 row = page.get_by_role("navigation", name="Written together")
                 expect(row.get_by_role("link")).to_have_count(2, timeout=30_000)
-                expect(page.get_by_role("button", name="Add all 3 to bank")).to_be_visible()
-                expect(row.get_by_role("button", name="Print")).to_be_visible()
-                run.shot("written-together")
-                row.get_by_role("link").first.click()
                 page.get_by_role("button", name="Discard…").click()
                 page.get_by_role("alertdialog").get_by_role("button", name="Leave it out").click()
                 expect(page.get_by_role("button", name="Add all 2 to bank")).to_be_visible(timeout=60_000)
-                expect(row.get_by_role("link")).to_have_count(1)
-            run.check("a set written together: one draft, gone through, one question left out", a_set_in_one_draft)
+            run.check("a set asked for in the chat opens its page, and is one draft", a_set_asked_in_the_chat)
 
             # --- Materials: add (private, then shared with the bank as a commit), read the text,
             # search, make a question from one, remove (agents/materials.py). ---
@@ -2051,8 +2103,8 @@ def main() -> int:
                 # Ours: the Guide, the Coordinator, the Planner, the Reference picker, the docs finder and reader,
                 # the AI author, the two students and the Description keeper (definitions/pipelines/standard/pipeline.json;
                 # 7 until the docs desk joined on 2026-11-09, 9 until the keeper did, 5cbb15e). One line per arrow of "Who passes what".
-                # 11 since the document reader (2026-12-29).
-                expect(boxes).to_have_count(11)
+                # 11 since the document reader, 12 since the set assistant (2026-12-29).
+                expect(boxes).to_have_count(12)
                 arrows = page.locator(".pipe-arrows li").count()
                 expect(page.locator(".pipe__line")).to_have_count(arrows)
                 expect(page.get_by_text("a draft that passes STACK", exact=True).first).to_be_visible()
@@ -2074,7 +2126,7 @@ def main() -> int:
                 # React gave up with error #185 in the desktop app (2026-11-05).
                 page.add_style_tag(content=".pipe__col { gap: 24.3px !important; } .pipe-node__role { line-height: 1.37 !important; }")
                 page.wait_for_timeout(500)
-                expect(boxes).to_have_count(11)
+                expect(boxes).to_have_count(12)
                 expect(page.locator(".pipe__line")).to_have_count(arrows)
                 # The canvas (2026-11-05): at 100% the graph runs past the right edge; Show all brings the last
                 # box in, the buttons zoom by steps, the wheel zooms and a drag moves it.
@@ -2665,15 +2717,14 @@ def main() -> int:
                       batch_review_asks_at_add_to_bank)
 
             def several_together_opens_a_batch():
-                # New question's Several together (2026-12-28): the set described once becomes an issue run as a
+                # New question's Several together, with a pipeline that builds its own way: an issue run as a
                 # batch, with the Coordinator beside it to agree the list; no question is made yet.
                 page.goto(base + "/banks/Stand-in%20bank/new")
                 page.get_by_role("radio", name=re.compile("^Several together")).click()
-                page.get_by_role("radio", name="Deep").click()
+                page.get_by_role("radio", name="Small steps").click()
                 go = page.get_by_role("button", name="Make the questions")
                 expect(go).to_be_disabled()
                 page.get_by_label("Which questions do you want?").fill("Two questions on circles: the radius, and the centre.")
-                run.shot("new-several")
                 go.click()
                 expect(page).to_have_url(re.compile(r"/requests/\d+/batch$"), timeout=30_000)
                 expect(page.get_by_role("heading", level=1)).to_have_text("Two questions on circles")

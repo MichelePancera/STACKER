@@ -49,6 +49,7 @@ nav:
           - pages/new_question.md
           - pages/blank_question.md
           - pages/conversation.md
+          - pages/set.md
           - pages/document.md
           - pages/analysis.md
           - pages/materials.md

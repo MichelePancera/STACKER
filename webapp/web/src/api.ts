@@ -855,7 +855,7 @@ export type HistoryEvent = EventItem & { sitting: string };
 
 /* What is on screen, as the page tells the server (free: nothing goes to an agent until the next message). */
 export type ScreenPage = "home" | "overview" | "bank" | "question" | "editor" | "plan" | "ai" | "new" | "requests" | "request" | "drafts"
-  | "materials" | "document" | "analysis" | "rules" | "agents" | "pipeline" | "settings" | "quizzes" | "quiz" | "batch" | "other";
+  | "materials" | "document" | "set" | "analysis" | "rules" | "agents" | "pipeline" | "settings" | "quizzes" | "quiz" | "batch" | "other";
 export interface Screen {
   page: ScreenPage;
   bank_name?: string;
@@ -959,6 +959,40 @@ export const documentApi = {
   settle: (bank: string, run: string, changes: { vary?: boolean; category?: string }) => call<DocumentView>("POST", `${documentsPath(bank, run)}/settle`, changes),
   make: (bank: string, run: string) => call<DocumentView>("POST", `${documentsPath(bank, run)}/make`),
   makeStop: (bank: string, run: string) => call<DocumentView>("POST", `${documentsPath(bank, run)}/make-stop`),
+};
+
+// --- A set of questions made together (webapp/server/set_routes.py) ------------------------
+export interface SetFinding { number: string; student_title: string; about: string; answers: Record<string, string>; what_happened: string; why_wrong: string }
+export interface SetQuestion {
+  id: string; name: string; asks: string; out: boolean; file: string; now: number; in_bank: number; tried: boolean;
+  state: "listed" | "waiting" | "writing" | "trying" | "ready" | "failed"; said: string; look: string; text: string;   // look: while it is written; text: as a student reads it
+  versions: { n: number; what: string; changed: string; at: string }[]; notes: string[]; findings: SetFinding[];
+}
+export interface SetView {
+  run: string; bank: string; name: string; shared: string; category: string; deep: boolean; branch: string; created: string; running: boolean;
+  questions: SetQuestion[]; talk: { you: string; about: string; answer: string; state: "thinking" | "done" | "failed" }[];
+  listing: string[]; wait_s: number; cost_usd: number;
+}
+export interface SetRow { run: string; name: string; created: string; branch: string; running: boolean; questions: number; ready: number }
+
+const setsPath = (bank: string, run = "") => `/api/banks/${encodeURIComponent(bank)}/sets${run ? `/${encodeURIComponent(run)}` : ""}`;
+
+export const setApi = {
+  list: (bank: string) => call<{ sets: SetRow[] }>("GET", setsPath(bank)),
+  begin: (bank: string, wish: string, category: string, deep: boolean) => call<SetView>("POST", setsPath(bank), { wish, category, deep }),
+  view: (bank: string, run: string) => call<SetView>("GET", setsPath(bank, run)),
+  question: (bank: string, run: string, id: string, n: number) => call<{ xml: string }>("GET", `${setsPath(bank, run)}/question?id=${encodeURIComponent(id)}&n=${n}`),
+  /* The one box; `about`: a question's id, "" for all of them. */
+  say: (bank: string, run: string, words: string, about: string) => call<SetView>("POST", `${setsPath(bank, run)}/say`, { words, about }),
+  write: (bank: string, run: string) => call<SetView>("POST", `${setsPath(bank, run)}/write`),
+  stop: (bank: string, run: string) => call<SetView>("POST", `${setsPath(bank, run)}/stop`),
+  tryThem: (bank: string, run: string, id: string) => call<SetView>("POST", `${setsPath(bank, run)}/try`, { id }),
+  mend: (bank: string, run: string, id: string) => call<SetView>("POST", `${setsPath(bank, run)}/mend`, { id }),
+  out: (bank: string, run: string, id: string, out: boolean) => call<SetView>("POST", `${setsPath(bank, run)}/out`, { id, out }),
+  order: (bank: string, run: string, ids: string[]) => call<SetView>("POST", `${setsPath(bank, run)}/order`, { ids }),
+  describe: (bank: string, run: string, id: string, name: string, asks: string) => call<SetView>("POST", `${setsPath(bank, run)}/describe`, { id, name, asks }),
+  back: (bank: string, run: string, id: string, n: number) => call<SetView>("POST", `${setsPath(bank, run)}/back`, { id, n }),
+  added: (bank: string, run: string) => call<SetView>("POST", `${setsPath(bank, run)}/added`),
 };
 
 // --- Requests and drafts: the bank's GitHub issues and pull requests (issue #5) -----------

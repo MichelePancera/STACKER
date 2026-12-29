@@ -1,0 +1,21 @@
+{
+  "title": "Set assistant",
+  "role": "lists the questions of a set, and passes on what you want changed in one or in all",
+  "order": 30,
+  "default": {
+    "model": "claude-haiku-5-5",
+    "effort": "medium"
+  },
+  "xai_only": {
+    "model": "grok-4.6",
+    "effort": "medium"
+  },
+  "can_switch_off": false,
+  "placeholders": {},
+  "hands_to": [
+    {
+      "to": "author",
+      "what": "each question of the set: what it asks, or what should change in it"
+    }
+  ]
+}

@@ -67,6 +67,7 @@ export function addressFor(target: PageTarget, bank: string | null, sitting: str
     case "drafts": return b ? hrefFor("drafts", { bank: b }) : null;
     case "materials": return b ? hrefFor("materials", { bank: b }) : null;
     case "document": return b && target.run ? hrefFor("document", { bank: b, run: target.run }) : null;
+    case "set": return b && target.run ? hrefFor("set", { bank: b, run: target.run }) : null;
     case "analysis": return b && target.run ? hrefFor("analysis", { bank: b, run: target.run }) : null;
     case "quizzes": return b ? hrefFor("quizzes", { bank: b }) : null;
     case "quiz": return b && target.quiz_stem ? hrefFor("quiz", { bank: b, quiz: target.quiz_stem }) : null;

@@ -3,7 +3,8 @@ Several questions written side by side, saved one at a time in ONE draft: they w
 the other, and are added to the bank with one click. Used by the questions made from a document (agents/document_run.py).
 
 CONTRACT. OneDraft(bank, branch="") ; save(title, category, xml, message) -> (the question's file in the bank, the
-draft's branch); `branch`: the draft of an earlier press, gone on with while it is open. Safe from several threads.
+draft's branch); `branch`: the draft of an earlier press, gone on with while it is open. change(path, xml, message, place) -> the branch: a question there
+is already, saved where it is written now (`place`), or in this draft when that is the bank. Safe from several threads.
 """
 
 import dataclasses
@@ -36,3 +37,17 @@ class OneDraft:
             self._session = session   # it knows its pull request now
             guide_work._saved_in(bank.name)
             return path, session.branch_name
+
+    def change(self, path: str, xml: str, message: str, place) -> str:
+        from agents import guide_work
+        from agents.human_edit import open_session_for_save
+        from agents.question_bank import commit_progress
+        bank = self.bank
+        with self._saving:
+            session = (dataclasses.replace(self._session, relative_path=path) if self._session and not place.branch_name else
+                       open_session_for_save(place, path, bank_root=bank.path, layout=bank.layout))
+            commit_progress(session, path, xml, message[:140])
+            if not place.branch_name:
+                self._session = session
+            guide_work._saved_in(bank.name)
+            return session.branch_name

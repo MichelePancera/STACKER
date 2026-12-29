@@ -25,7 +25,7 @@
  */
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { ApiError, workApi, type AtWorkHere, type BatchBrief, type DescriptionCheckAsk, type DraftItem } from "../api";
+import { ApiError, setApi, workApi, type AtWorkHere, type BatchBrief, type DescriptionCheckAsk, type DraftItem, type SetRow } from "../api";
 import { draftHref, plural, useBankQuestions } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
 import { verbLabel } from "../components/nextActions";
@@ -66,6 +66,9 @@ export function DraftsPage() {
   const waiting = useWaiting(bank);
   const { batches: allBatches, here } = useBankWorkHere(bank, HERE_EVERY_MS);
   const batches = (allBatches ?? []).filter((b) => GOING.has(b.state));
+  // The sets of questions made together (pages/SetPage.tsx): their draft leads back to their page, and one with no draft yet has a line.
+  const [sets, setSets] = useState<SetRow[]>([]);
+  useEffect(() => { setApi.list(bank).then((r) => setSets(r.sets), () => setSets([])); }, [bank]);
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState<ApiError | null>(null);
   // What was just added, for the Next bar; kept with its bank, so another bank's page doesn't show it.
@@ -118,10 +121,11 @@ export function DraftsPage() {
     : d.questions.length ? d.questions.map((p) => d.titles[p] || titleOf(p)).join(", ")
     : draftTarget(d) || sameAsBank(d) ? titleOf(draftTarget(d) || sameAsBank(d)) : d.title || "a draft with no question yet";
 
+  const openSets = sets.filter((s) => s.running || (!s.ready && s.questions > 0)).slice(0, 5);
   // The head's steps. When something waits, the first Waiting card is the page's filled step instead; and
   // nothing is said while the Waiting lines are still being read (an issue of yours may join them).
   const headState = waiting.lines.length || justAdded || waiting.loading ? null
-    : data && !drafts.length ? (batches.length ? "batch_going" : "empty") : data ? "nothing_for_you" : null;
+    : data && !drafts.length ? (batches.length || openSets.length ? "batch_going" : "empty") : data ? "nothing_for_you" : null;
 
   const table = (rows: DraftItem[], caption: string) => (
     <div className="table-wrap">
@@ -137,6 +141,7 @@ export function DraftsPage() {
     const isQuiz = holdsOf(d).includes("quiz");
     // A batch's draft: its Planner is the batch's, so its step is the batch's page (the walk round of 2026-10-30).
     const ofBatch = batchOfDraft(allBatches, d.branch);
+    const ofSet = sets.find((s) => s.branch && s.branch === d.branch);
     const at = here[d.branch];  // its conversation on this computer, if one goes on
     // A draft with no question in it yet: the question it is for, named from its file, not the raw title.
     const target = d.questions.length ? "" : draftTarget(d);
@@ -153,6 +158,7 @@ export function DraftsPage() {
               : same ? <div><b>{titleOf(same)}</b><span className="muted small"> · the same as in your bank</span></div>
                 : <span className="muted">{d.title || "No question changed yet"}</span>}
           {ofBatch ? <div className="muted small">In the batch for <Link to={hrefFor("batch", { bank, number: ofBatch.issue })}>issue #{ofBatch.issue}</Link></div> : null}
+          {ofSet ? <div className="muted small">Made together: <Link to={hrefFor("set", { bank, run: ofSet.run })}>{ofSet.name}</Link></div> : null}
           <OnGitHub url={d.url} number={d.number} />
         </td>
         <td className="wrap">{d.requests.length
@@ -168,6 +174,7 @@ export function DraftsPage() {
           {busyWord ? <span className="row-s small"><span className="spinner" aria-hidden="true" />{busyWord}</span> : (
           <div className="todo-steps">
             {ofBatch ?<Link className="btn btn--sm" to={hrefFor("batch", { bank, number: ofBatch.issue })}><span>{verbLabel("open_batch")}</span></Link>
+              : ofSet ? <Button size="sm" kind={first && waitingFor.has(d.branch) && !cards.length && !justAdded ? "primary" : "secondary"} to={hrefFor("set", { bank, run: ofSet.run })}>{verbLabel("open_it")}</Button>
               : <DraftSteps bank={bank} draft={d} me={me} titleOf={titleOf} at={at} filled={first && waitingFor.has(d.branch) && !cards.length && !justAdded}
                 onAdded={(what) => { setAdded({ bank, what }); reload(); }} />}
             {/* Shown as working on it only because you opened it: nothing to mark. */}
@@ -247,6 +254,15 @@ export function DraftsPage() {
                   </details>
                 ) : null}
               </div>
+            ))}
+          </section>
+        ) : null}
+        {openSets.length ? (
+          <section className="card stack-s" aria-label="Questions made together">
+            <h2 className="eyebrow">Questions made together</h2>
+            {openSets.map((s) => (
+              <p key={s.run} className="row-s"><Icon name="layout" /><Link to={hrefFor("set", { bank, run: s.run })}><b>{s.name}</b></Link>
+                <span className="muted small">{s.running ? `${s.ready} of ${s.questions} written` : "the list is ready, nothing written yet"}</span></p>
             ))}
           </section>
         ) : null}

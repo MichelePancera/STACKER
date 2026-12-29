@@ -128,6 +128,16 @@ def document(page, base):
     page.locator(".doc-more").wait_for(timeout=30_000)
 
 
+def question_set(page, base):
+    """Several together: three questions written, the first one open to be tried."""
+    page.goto(base + BANK + "/new?way=several")
+    page.get_by_label("Which questions do you want?").fill("Three questions on squares, easier first.")
+    page.get_by_role("button", name="Make the questions").click()
+    page.get_by_role("button", name="Add all 3 to bank").wait_for(timeout=60_000)
+    page.get_by_role("button", name=re.compile("^Try ")).nth(1).click()
+    page.frame_locator(".set-opened iframe").locator("input").first.wait_for(timeout=30_000)
+
+
 def _providers():
     """
     Every AI key Settings holds, as the server lists them (webapp/server/settings.py), with Anthropic's
@@ -240,6 +250,7 @@ SHOTS = [
     ("setup", None, desktop_setup),
     ("analysis", None, analysis),
     ("document", None, document),
+    ("set", None, question_set),
     ("batch", None, run_batch),
     ("conversation", None, start_ai_question),
 ]

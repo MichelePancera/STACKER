@@ -29,6 +29,7 @@ import { OverviewPage } from "./pages/OverviewPage";
 import { ConversationPage } from "./pages/ConversationPage";
 import { AnalysisPage } from "./pages/AnalysisPage";
 import { DocumentPage } from "./pages/DocumentPage";
+import { SetPage } from "./pages/SetPage";
 import { MaterialsPage } from "./pages/MaterialsPage";
 import { QuizPage, QuizzesPage } from "./pages/QuizzesPage";
 import { QuizEditorPage } from "./pages/QuizEditor";
@@ -96,6 +97,7 @@ const VIEWS: Record<string, ReactElement> = {
   conversation: <ConversationPage />,
   materials: <MaterialsPage />,
   document: <DocumentPage />,
+  set: <SetPage />,
   analysis: <AnalysisPage />,
   drafts: <DraftsPage />,
   requests: <RequestsPage />,

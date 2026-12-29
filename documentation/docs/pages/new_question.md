@@ -25,7 +25,8 @@ This page starts a question, or several together, with the AI or by hand. **+ Ne
 ## Buttons
 
 - **Make the question**: starts it, the way you picked. With Lightning the chat shows [the work as it goes](../concepts/assistants.md#ask-the-guide), and the question opens as a [draft](../glossary.md#draft). With Deep, [Writing with the AI](conversation.md) opens.
-- **Make the questions** (Several together): with Lightning, up to 8 questions in one draft: the first one ready opens, the others join it in a row above it, and **Add all 4 to bank** adds them together. With Deep, it makes an [issue](requests.md) for the set and opens [its batch's page](batch.md), where the Coordinator proposes the list; no question is written until you start them there.
+- **Make the questions** (Several together): opens [one page](set.md) where they are written side by side, and where you try them, change them and add them together. With Lightning the writing starts at once; with Deep you see the list first. Small steps, and a pipeline of your own, make an [issue](requests.md) for the set and open [its batch's page](batch.md) instead.
+- **Made before** (Several together): the sets you made last, to go back to.
 - **Find the questions** (From a document): lists [the questions the document can give](document.md), for you to choose from. Nothing is written before that.
 - **Put it right** (with a Moodle `.xml` file attached): STACK checks the question in the file, the AI puts right what stops it, and it opens as a draft.
 - **Write it myself** opens [the form](blank_question.md) at once, with the same four choices above it. Nothing is saved until you press **Save draft** or **Add to bank** there.
@@ -41,7 +42,7 @@ Opened from **Change with the AI**, the page names the question and asks "What s
 ## Next
 
 - With the AI: [Writing with the AI](conversation.md).
-- Several together: [the batch's page](batch.md).
+- Several together: [their page](set.md).
 - By hand: [the blank form](blank_question.md).
 
 ## See also

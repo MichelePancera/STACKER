@@ -39,13 +39,14 @@ def test_the_one_in_use_stays_what_no_pick_works_with(monkeypatch):
 
 
 def test_only_the_ways_that_plan_first_take_the_guide_its_writing_at_once():
-    at_once = {"write_now", "write_several"}
+    at_once, sets = {"write_now"}, {"write_several", "change_set"}
     for mode in ("", modes.LIGHTNING, "analysis"):
         with _in(mode):
-            assert at_once <= _tools()
+            assert at_once | sets <= _tools()
     for mode in ("standard", "small_steps", "finest"):
         with _in(mode):
             found = _tools()
+            assert (sets <= found) == (mode == "standard"), "Deep lists a set first; another pipeline builds its own way"
             assert not at_once & found and {"start_new_question", "start_work_on_question", "check_question"} <= found
 
 
@@ -58,5 +59,6 @@ def test_analyze_gives_the_guide_the_analysis_and_only_then():
 
 def test_what_the_guide_is_told_and_what_is_no_way_of_working():
     assert modes.note("") == modes.note(modes.LIGHTNING) == modes.note("no such") == ""
+    assert "whose list waits" in modes.note("standard") and "Coordinator" in modes.note("small_steps")
     assert "picked Deep" in modes.note("standard") and "`analyze`" in modes.note("analysis")
     assert modes.known("") and modes.known("small_steps") and not modes.known("no such")

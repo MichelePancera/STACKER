@@ -134,6 +134,7 @@ from webapp.server.run_host import (ENDED_STATES, CommandRefused, InProcessRunHo
                                     hand_edit_refused)
 from webapp.server.analysis_routes import analysis_routes
 from webapp.server.document_routes import document_routes
+from webapp.server.set_routes import set_routes
 from webapp.server.pipeline_routes import pipeline_routes
 from webapp.server.batch_routes import RunHostPlanners, batch_routes, notice_batches_after_a_restart
 
@@ -1911,6 +1912,7 @@ def create_app(
     app.include_router(form_routes(guard))
     app.include_router(batch_routes(guard))
     app.include_router(document_routes(guard))  # questions made from a document (agents/document_run.py)
+    app.include_router(set_routes(guard))  # a set of questions made together (agents/question_set.py)
     app.include_router(pipeline_routes(guard))  # a person's own pipelines (agents/my_pipelines.py)
     app.include_router(analysis_routes(guard))  # a bank's questions looked at as a set (agents/analysis_run.py)
 

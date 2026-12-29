@@ -20,7 +20,7 @@ export const LIGHTNING = "lightning";
 export const ANALYZE = "analysis";
 
 export const MODES: Mode[] = [
-  { id: LIGHTNING, name: "Lightning", short: "at once", says: "At once: it writes, changes or answers, and STACK checks it. About a minute, up to 8 questions together." },
+  { id: LIGHTNING, name: "Lightning", short: "at once", says: "At once: it writes, changes or answers, and STACK checks it. About a minute, or several questions side by side." },
   { id: "standard", name: "Deep", short: "with care", says: "The same with more care: a plan, practice students who try it, a review. 3 to 10 minutes." },
   { id: "small_steps", name: "Small steps", short: "small models", says: "Like Deep, for small, cheap models: they fill in one short form, and code writes the question from it. New." },
   { id: ANALYZE, name: "Analyze", short: "check questions", says: "Checks a group of questions: a report on what is wrong and what is missing, then the fixes you choose." },

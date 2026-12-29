@@ -67,7 +67,7 @@ EARLIER_MESSAGES_ON = True
 TITLE_CHARS = 60
 # The pages a Screen can name (the contract's list); anything else is refused.
 SCREEN_PAGES = ("home", "overview", "bank", "question", "editor", "plan", "ai", "new", "requests", "request", "drafts",
-                "materials", "document", "rules", "agents", "pipeline", "settings", "quizzes", "quiz", "batch", "analysis", "other")
+                "materials", "document", "set", "rules", "agents", "pipeline", "settings", "quizzes", "quiz", "batch", "analysis", "other")
 NO_KEY = "No AI key is set up. Add one in Settings → AI keys."
 
 # Ids that may become a folder name: ours are 12 hex characters; this only keeps "..\" and the like out.

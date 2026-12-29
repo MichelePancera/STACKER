@@ -410,6 +410,7 @@ Since 2026-10-22 (session 3) each agent is registered once, by its folder: `defi
 | Group reviewer | Haiku 5.5, medium | 1_job (a group of questions read in order; draft 2026-12-01) | no |
 | Marking judge | Sonnet 5.5, medium | 1_job (a second opinion on each mark the analysis reviewer calls unfair, app only; 2026-12-29) | leave it out of the pipeline |
 | Document reader | Haiku 5.5, medium | 1_job (lists the questions a teacher's document can give, 3 pages a call, the PDF's own pages to a Claude model; `agents/document_run.py`, 2026-12-29) | no switch: it runs only when a document is given |
+| Set assistant | Haiku 5.5, medium | 1_job (lists the questions of a set from one sentence, then turns what the person says in its one box into changes to one, some or all; `agents/question_set.py`, 2026-12-29) | no switch: it runs only for a set |
 | Examiner | Sonnet 5.5, medium (Opus 5.6, low, in Finest) | 1_job (writes a question's exam without seeing how it marks; Finest, draft 2026-12-29) | no |
 | Your own readers | Sonnet 5.5, medium | 1_job, filled with the person's own words (`{looks_for}`): one run for each reader in a pipeline of theirs (`readers` in its file, at most 4), blind and beside the students (`agents/students.py`, 2026-12-29); it reports as they do, under its own name. A Finest build's exam takes the students' place, not theirs. Not in the skill's build (`agents/conductor.py`) yet | no switch: remove the reader |
 

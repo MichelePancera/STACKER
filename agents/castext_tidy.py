@@ -665,10 +665,43 @@ _MATH_SPAN = re.compile(r"\\\((.*?)\\\)|\\\[(.*?)\\\]", re.S)
 _COMPARISON = {"<=": r"\le ", ">=": r"\ge ", "<": r"\lt ", ">": r"\gt "}
 
 
+# `$h(t)=-{@a@}t^2$`: STACK puts a value outside \( \) in maths of its own, so the formula breaks in pieces
+# (a Lightning set on Haiku, 2026-12-29). Pandoc's rule tells a formula from money: no space inside either
+# dollar, no digit after the last one, so `$5 and $7` and `$5-$7` stay as written.
+_DOUBLE_DOLLARS = re.compile(r"(?<!\\)\$\$((?:(?!\$|\n\s*\n).)+?)(?<!\\)\$\$", re.S)
+_DOLLARS = re.compile(r"(?<![\\$])\$(?![\s$])((?:(?!(?<!\\)\$|</?(?:p|li|td|div|script)\b|\n\s*\n).)+?)(?<![\s\\])\$(?![\d$])", re.S)
+_CODE_BLOCK = re.compile(r"(\[\[\s*(jsxgraph|geogebra|parsons|javascript)\b.*?\[\[\s*/\s*\2\s*\]\]|<(script|pre|code)\b.*?</\3>)", re.S | re.I)
+
+
+def dollar_maths(text: str) -> tuple:
+    r"""(text, fixes): `$...$` written \(...\) and `$$...$$` written \[...\], outside code; money is left alone."""
+    count = 0
+
+    def written(opening: str, closing: str):
+        def one(match: re.Match) -> str:
+            nonlocal count
+            count += 1
+            inside = match.group(1).strip()
+            already = re.fullmatch(r"\\[(\[](.*)\\[)\]]", inside, re.S)
+            return opening + (already.group(1) if already else inside) + closing
+        return one
+
+    out, at = [], 0
+    for block in list(_CODE_BLOCK.finditer(text or "")) + [None]:
+        outside = (text or "")[at:block.start() if block else len(text or "")]
+        if "$" in outside:
+            outside = _DOLLARS.sub(written("\\(", "\\)"), _DOUBLE_DOLLARS.sub(written("\\[", "\\]"), outside))
+        out.append(outside)
+        if block:
+            out.append(block.group(0))
+            at = block.end()
+    return "".join(out), ([r"maths written between dollars put in \( \), which STACK reads"] if count else [])
+
+
 def math_comparisons(text: str) -> tuple:
     r"""
     (text, fixes): `<`, `>`, `<=` and `>=` inside \( \) or \[ \] written as \lt, \gt, \le and \ge,
-    which MathJax reads. A browser takes a bare `<` for the start of an HTML tag and drops what
+    which MathJax reads; and maths between dollars put in \( \) first (dollar_maths). A browser takes a bare `<` for the start of an HTML tag and drops what
     follows, so `-\pi < \theta` shows as `-\pi`. Outside maths nothing changes: there `<` is HTML.
     """
     count = 0
@@ -680,6 +713,7 @@ def math_comparisons(text: str) -> tuple:
         count += mended != body
         return mended
 
-    text = _MATH_SPAN.sub(mend, text or "")
-    return text, ([f"`<` or `>` inside maths written for MathJax ({count} span{'s' if count > 1 else ''})"]
-                  if count else [])
+    text, dollars = dollar_maths(text)
+    text = _MATH_SPAN.sub(mend, text)
+    return text, dollars + ([f"`<` or `>` inside maths written for MathJax ({count} span{'s' if count > 1 else ''})"]
+                            if count else [])

@@ -52,6 +52,7 @@ PAGES = {
     "analysis": "one analysis of a bank's questions, under Questions: what is wrong, what is missing, what to fix (run; left out, the newest)",
     "materials": "a bank's materials, under Questions: the person's notes and files",
     "document": "the questions found in one of the person's documents, under Questions, to choose from and make (run; left out, the newest)",
+    "set": "a set of questions being made together, under Questions: each one, and the box to change them (run; left out, the newest)",
     "quizzes": "a bank's quizzes, under Questions",
     "quiz": "one quiz, under Questions › Quizzes: its questions, settings and downloads for Moodle (quiz: its name or file name)",
     "quiz_editor": "the quiz editor, under Questions › Quizzes (quiz: its name or file name; leave out for a new quiz)",
@@ -122,7 +123,7 @@ def show_page_tool(bank_property: Optional[dict] = None) -> dict:
                 "branch_name": {"type": "string"},
                 "number": {"type": "integer", "description": "The issue's number."},
                 "search": {"type": "string"},
-                "run": {"type": "string", "description": "analysis, document: its name."},
+                "run": {"type": "string", "description": "analysis, document, set: its name."},
                 "closed": {"type": "boolean"},
                 "layer": {"type": "string", "enum": list(RULE_LAYERS)},
                 "agent": {"type": "string", "enum": definitions.agent_names()},
@@ -161,6 +162,8 @@ def _described(page: str, target: dict) -> str:
         return "the analysis" + bank
     if page == "document":
         return "the questions found in the document" + bank
+    if page == "set":
+        return "the set of questions" + bank
     if page == "batch":
         return f"the batch of issue #{target['number']}" + bank
     if page == "settings":
@@ -194,9 +197,9 @@ def execute_show_page(tool_input: dict, agent_name: str) -> str:
             return f"Error: {e}"
         target["bank_name"] = bank.name
 
-    if page in ("analysis", "document"):
-        from agents import analysis_run, document_run
-        kept = [r["run"] for r in (analysis_run if page == "analysis" else document_run).listing(bank.name)] if bank else []
+    if page in ("analysis", "document", "set"):
+        from agents import analysis_run, document_run, question_set
+        kept = [r["run"] for r in {"analysis": analysis_run, "document": document_run, "set": question_set}[page].listing(bank.name)] if bank else []
         run = str(tool_input.get("run") or "") or (kept[0] if kept else "")
         if run not in kept:
             return f"Error: {page} needs `bank_name`, and `run`: one that was made (none yet: there is nothing to show)."

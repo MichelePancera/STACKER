@@ -321,6 +321,7 @@ def create_team_app(team: str, login: str, people=(), pages_dir: str = "", ai: s
     os.environ["BATCHES_DIR"] = os.path.join(folder, "batches")
     os.environ["STACKER_ANALYZE_HOME"] = os.path.join(folder, "analyses")  # not beside the person's own analyses
     os.environ["STACKER_DOCUMENTS_HOME"] = os.path.join(folder, "documents")
+    os.environ["STACKER_SETS_HOME"] = os.path.join(folder, "sets")
     # Events with no sitting of their own go to the process's default session, whose log is
     # experiments/progress_log.jsonl unless moved: moved to the person's logs.
     sessions.DEFAULT_LOG_PATH = os.path.join(folder, "logs", "progress_log.jsonl")

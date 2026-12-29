@@ -98,6 +98,8 @@
       "screen": "materials", "agent": "materials" },
     { "id": "document", "path": "/banks/:bank/documents/:run", "place": "questions", "level": "basic", "label": "Questions from a document", "parent": "questions",
       "screen": "document", "agent": "document" },
+    { "id": "set", "path": "/banks/:bank/sets/:run", "place": "questions", "level": "basic", "label": "Questions together", "parent": "questions",
+      "screen": "set", "agent": "set" },
     { "id": "analysis", "path": "/banks/:bank/analysis/:run", "place": "questions", "level": "basic", "label": "Analysis", "parent": "questions",
       "screen": "analysis", "agent": "analysis" },
 

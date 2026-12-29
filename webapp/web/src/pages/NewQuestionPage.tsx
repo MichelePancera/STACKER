@@ -9,10 +9,11 @@
  *
  * - How should it work (components/Modes.tsx): Lightning, Deep, Small steps, or another pipeline. Not Analyze, which
  *   makes no question.
- * - Lightning: the Guide writes it at once (agents/guide_work.py), several in one draft (agents/several_now.py).
+ * - Lightning: the Guide writes it at once (agents/guide_work.py).
+ * - Several, with Lightning or Deep: a set, on one page (pages/SetPage.tsx).
  * - Any other way: planned, built and tried by the practice students. "Show me the plan first" agrees the plan with the
  *   Planner before anything is written; without it, straight to the finished question (go_on, agents/batch.py).
- *   Several: the description becomes an issue, run as a batch, and the Coordinator agrees the list first.
+ *   Several, with a pipeline of another kind: the description becomes an issue, run as a batch.
  * - A change (?change=): the same choice; a fresh draft of that question, no issue filed (POST /api/new-question's
  *   change_path).
  * - From a document (components/FromDocument.tsx): an exercise sheet or a chapter, its questions listed to choose from.
@@ -36,10 +37,10 @@
  * in one line); one whose assistant is still working must be stopped or waited for first.
  */
 import { useEffect, useMemo, useState } from "react";
-import { Navigate, useNavigate, useParams, useSearchParams } from "react-router";
-import { api, ApiError, batchApi, workApi } from "../api";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
+import { api, ApiError, batchApi, documentApi, setApi, workApi, type SetRow } from "../api";
 import { markOverviewSeen } from "../shell/Overview";
-import { editHref, useBankQuestions } from "../bankData";
+import { editHref, shortDate, useBankQuestions } from "../bankData";
 import { LAST_ROAD, NewRoads, ROADS, type RoadChoice } from "../components/NewRoads";
 import { BringInButton } from "../work/BringIn";
 import { EmptyAccount, useAiReady } from "../chat/aiParts";
@@ -133,7 +134,6 @@ export function NewQuestionPage() {
     const title = changing?.title || (changePath ? nameFromPath(changePath) : "");
     const said = changePath ? `Change “${title}” now (${changePath}): ${words}`
       : moodleFile ? `Check the question in this file and put it right${category ? `, in the category “${category}”` : ""}.${words ? ` ${words}` : ""}`
-      : road === "several" ? `Write these questions now, all together: ${words}`
       : `Write this question now${category ? `, in the category “${category}”` : ""}: ${words}`;
     await chat.forNewWork();
     if (chatLive && talkingTo(chatState) !== "concierge") chat.startNew();
@@ -166,9 +166,30 @@ export function NewQuestionPage() {
     await chat.forNewWork().then((id) => batchApi.talk(bank, number, id)).then((st) => chat.adopt(st.id)).catch(() => undefined);
     navigate(hrefFor("batch", { bank, number }));
   };
+  /* Several, made together on one page of their own (agents/question_set.py): Deep shows the list first. Another
+     pipeline builds a question in its own way, so its several are a batch. One document alone is read on its own page. */
+  const asSet = road === "several" && !moodleFile && (atOnce || mode === "standard");
+  const startSet = async () => {
+    setBusy(true);
+    setFailure(null);
+    const wish = [description.trim(), ...attachments.images.map((image) => image.text.trim())].filter(Boolean).join("\n\n");
+    try {
+      if (attachments.materials.length) {
+        const { run } = await documentApi.begin(bank, attachments.materials[0], wish, "");
+        navigate(hrefFor("document", { bank, run }));
+        return;
+      }
+      const { run } = await setApi.begin(bank, wish, category, !atOnce);
+      rememberNewCategory(bank, category);
+      navigate(hrefFor("set", { bank, run }));
+    } catch (e) { setFailure(e instanceof ApiError ? e : new ApiError(0, String(e))); setBusy(false); }
+  };
   /* The page's one button: what it starts is the way picked above it. */
+  const [earlier, setEarlier] = useState<SetRow[]>([]);
+  useEffect(() => { if (road === "several") setApi.list(bank).then((r) => setEarlier(r.sets), () => setEarlier([])); }, [road, bank]);
   const start = () => {
-    if (atOnce || moodleFile) void startQuick();
+    if (asSet) void startSet();
+    else if (atOnce || moodleFile) void startQuick();
     else if (road === "several") void startSeveral();
     else startWriting(!planFirst);
   };
@@ -240,7 +261,7 @@ export function NewQuestionPage() {
             <AttachmentList attachments={attachments} />
           </div>
         ) : null}
-        {changePath || road === "several" ? null : (
+        {changePath || (road === "several" && !asSet) ? null : (
           <div className="field">
             <label className="label" htmlFor="new-cat">Where it goes in your bank</label>
             <select id="new-cat" className="select" value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -269,7 +290,8 @@ export function NewQuestionPage() {
             <p className="muted small" role={busy ? "status" : undefined}>
               {busy ? "Starting…"
                 : moodleFile ? "STACK checks the question in the file, and the AI puts right what stops it: about a minute."
-                : road === "several" && !atOnce ? "The Coordinator proposes the list first. It makes an issue for the set in your bank."
+                : asSet ? (atOnce ? "They are written at once, four at a time, on one page where you try and change them." : "You see the list first. Then each is written, tried by practice students, and put right.")
+                : road === "several" ? "The Coordinator proposes the list first. It makes an issue for the set in your bank."
                 : changePath ? "Your bank keeps its version until you add the new one."
                 : "Nothing goes into your bank until you add it."}
             </p>
@@ -279,6 +301,11 @@ export function NewQuestionPage() {
             loading={busy} loadingLabel="Starting…" icon={atOnce && !moodleFile ? "bolt" : undefined} onClick={start}>
             {moodleFile ? "Put it right" : changePath ? "Make the change" : road === "several" ? "Make the questions" : "Make the question"}</Button>
         </div>
+      ) : null}
+      {road === "several" && earlier.length ? (
+        <p className="small muted">Made before: {earlier.slice(0, 3).map((s, n) => (
+          <span key={s.run}>{n ? " · " : ""}<Link to={hrefFor("set", { bank, run: s.run })}>{s.name}</Link> ({shortDate(s.created)})</span>
+        ))}</p>
       ) : null}
       </>}
     </div>

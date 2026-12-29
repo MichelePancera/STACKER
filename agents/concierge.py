@@ -456,7 +456,7 @@ def build_concierge_tools() -> list:
         on_question("read_question_metadata", "A question's append-only history log."),
         # A way of working that plans first (Deep, Small steps) has no tool that writes at once (agents/modes.py).
         *[tool for tool in guide_work.tools(bank, question_path, user_language)
-          if not (tool["name"] in guide_work.AT_ONCE and modes.plans_first())],
+          if not (tool["name"] in guide_work.AT_ONCE and modes.plans_first() or tool["name"] in guide_work.SETS and not modes.sets_too())],
         {
             "name": "preview_question",
             "description": (

@@ -22,7 +22,8 @@ flowchart LR
 
 | Assistant | What it does |
 |---|---|
-| **Guide** | Does what you ask in the chat: finds, checks and shows questions, writes or changes one [at once](#ask-the-guide), or up to 8 new ones together, files [issues](../glossary.md#issues). It hands a question to plan to the Planner, and a set to plan to the Coordinator. |
+| **Guide** | Does what you ask in the chat: finds, checks and shows questions, writes or changes one [at once](#ask-the-guide), or several together on [a page of their own](../pages/set.md), files [issues](../glossary.md#issues). It hands a question to plan to the Planner, and an issue with several questions to the Coordinator. |
+| **Set assistant** | On [Questions together](../pages/set.md), turns what you ask into a list of questions, and what you say next into changes to one of them or to all. |
 | **Coordinator** | Runs an issue with several questions as a [batch](../glossary.md#batch): one Planner for each. |
 | **Planner** | Plans a question with you, has it built, and reviews every draft with you. |
 | **Reference picker** | Chooses the [reference sheets](../glossary.md#reference-sheet) of STACK documentation the AI author reads. |

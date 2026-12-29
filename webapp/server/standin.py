@@ -632,16 +632,12 @@ def standin_conversation():
             emit("concierge", "message", "Have a look.", console=False)
             continue
         if text.strip().lower().startswith("set:"):
-            # Questions written together (agents/several_now.py), "set: name, name": the author's answer is a question of the bank.
-            from types import SimpleNamespace
+            # Questions written together (agents/several_now.py), "set: name, name": each is a question of the bank.
             from agents import guide_work
-            from agents.question_bank import read_question_file
             from agents.question_banks import resolve_bank
             bank = resolve_bank("Stand-in bank")
-            ready = read_question_file("algebra/expand_a_square/expand_a_square.xml", bank_root=bank.path)
-            guide_work._by_the_author = lambda *_, **__: SimpleNamespace(succeeded=True, final_xml=ready, warnings=[], observations=[], as_shown=[])
             names = [name.strip() for name in text.strip()[len("set:"):].split(",")]
-            answer = guide_work.execute("write_several", {"category": "algebra", "questions": [{"name": n, "request": n} for n in names]}, bank)
+            answer = guide_work.execute("write_several", {"category": "algebra", "name": "Asked in the chat", "questions": [{"name": n, "request": n} for n in names]}, bank)
             emit("concierge", "message", answer.split(":")[0] + ".", console=False)
             continue
         if text.strip().lower().startswith("instructions:"):
@@ -756,14 +752,35 @@ def _document_reader(message: str, _files: list) -> str:
     return "".join(said) or "NONE"
 
 
+def _set_editor(message: str) -> str:
+    """The set's assistant on the stand-in: three questions for a new set; "leave out N", "add" and any other words, which change what they name."""
+    said = message.rsplit("THE TEACHER SAYS", 1)[-1]
+    about, words = re.search(r"question (\d+)", said), said.split("\n", 1)[-1].strip()
+    if "no questions yet" in message:
+        names = ("Expand a square", "Factorise a difference", "Solve an equation")
+        return "SAY: Three questions, easier first.\nNAME: Squares\n" + "".join(f"=== ADD\nNAME: {n}\nASKS: {n}, with small numbers.\n" for n in names)
+    if words.startswith("leave out"):
+        return f"SAY: Left out.\n=== REMOVE {about.group(1)}"
+    if words.startswith("add"):
+        return "SAY: One more.\n=== ADD\nNAME: One more\nASKS: another one"
+    return f"SAY: Changed.\n=== CHANGE {about.group(1) if about else 'all'}\nstand-in change: {words}"
+
+
+def _changed_at_once(request: str, old_xml: str):
+    from types import SimpleNamespace
+    time.sleep(1)
+    return SimpleNamespace(succeeded=True, warnings=[], observations=[], as_shown=[], final_xml=old_xml.replace("<questiontext format=\"html\">\n", "<questiontext format=\"html\">", 1).replace(
+        "<![CDATA[", f"<![CDATA[<p>({request.rsplit(':', 1)[-1].strip()})</p>", 1))
+
+
 def _made_at_once(request: str, bank, title: str, *_, **__):
-    """A question from a document on the stand-in: one of the bank's, a moment later."""
+    """A question from a document, or of a set, on the stand-in: one of the bank's, a moment later."""
     from types import SimpleNamespace
     from agents.question_bank import read_question_file
     from agents.question_banks import resolve_bank
     time.sleep(1)
     ready = read_question_file("algebra/expand_a_square/expand_a_square.xml", bank_root=resolve_bank("Stand-in bank").path)
-    return SimpleNamespace(succeeded=True, final_xml=ready)
+    return SimpleNamespace(succeeded=True, final_xml=ready, warnings=[], observations=[], as_shown=[])
 
 
 def _analysis_reader(agent: str, _instructions: str, message: str) -> str:
@@ -915,11 +932,20 @@ def create_standin_app(folder: str, stack_down: bool = False, stream_seconds: fl
     os.environ["BATCHES_DIR"] = os.path.join(folder, "batches")
     os.environ["STACKER_ANALYZE_HOME"] = os.path.join(folder, "analyses")  # not beside the person's own analyses
     os.environ["STACKER_DOCUMENTS_HOME"] = os.path.join(folder, "documents")
-    from agents import bank_analysis, document_run, guide_work
+    os.environ["STACKER_SETS_HOME"] = os.path.join(folder, "sets")
+    from agents import bank_analysis, document_run, guide_work, question_set
     bank_analysis.ask_agent = _analysis_reader
     document_run.ask = _document_reader
+    question_set.ask = _set_editor
     written = guide_work._written
-    guide_work._written = lambda request, *rest, **more: (_made_at_once if "from the teacher's document" in request else written)(request, *rest, **more)
+
+    def at_once(request, bank, title, old_xml="", **more):
+        if "stand-in change:" in request:
+            return _changed_at_once(request, old_xml)
+        if "from the teacher's document" in request or "It is one of a set" in request:
+            return _made_at_once(request, bank, title)
+        return written(request, bank, title, old_xml, **more)
+    guide_work._written = at_once
 
     from agents import editor_store
     from agents.session import new_session

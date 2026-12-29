@@ -22,6 +22,27 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29: Set, and match: several questions live on one page
+
+Michele: "migliora i batch più che puoi… sia high level che low level". Blind testers had put a batch at 2 out of 5 for simplicity:
+an issue, a list to agree, a Coordinator, a Planner for each question, a page for each review, before one question was seen.
+
+- **What changed.** Several questions with Lightning or Deep are now a *set* (`agents/question_set.py`, page `set`): one sentence, and
+  they are listed and written side by side, four at a time, on one page, in one draft. Each card shows its text; **Try it** opens it
+  where it stands. One box at the foot takes everything said afterwards, about one question or all. Every change is a version to go
+  back to, hand edits too. **Add all to bank** is one click. Asking for several in the chat opens the same page.
+- **Who does what.** A small model (the new Set assistant, Haiku) only turns words into a list, or into changes to it; code does the
+  rest: order, versions, the one draft, the practice students and at most one repair for each question (Deep). It has no loop.
+- **The batch stays** for an issue shared out among colleagues, Small steps and people's own pipelines, which want a plan each.
+  Considered: making the batch lighter instead (its weight is its purpose: sub-issues and plans to approve); a set as a kind of
+  conversation (the page would have been a chat again, what testers got lost in); removing the batch (not without Michele).
+- **Measured with Haiku** on a real bank: five Italian questions on parabolas listed in 11 s and ready in 72 s, a change to one in
+  17 s, one removed and one added in 37 s; $0.028 in all.
+- **A defect that run found.** The author wrote `$h(t)=-{@a@}t^2$`; STACK puts a value outside `\( \)` in maths of its own, so the
+  formula broke in pieces on a student's screen. `dollar_maths` (`agents/castext_tidy.py`) writes `\( \)` instead, in every pipeline
+  that tidies its text. Money is told from maths by Pandoc's rule (no space inside either dollar, no digit after the last).
+  A line in the author's prompt was the other option: code never forgets it, and it costs nothing.
+
 ## 2026-12-29: Top and bottom: a number that changes, above and below the line
 
 Three more blind testers (T05, T16, T17), again with the AI account empty.
