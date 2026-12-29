@@ -69,6 +69,7 @@ def test_a_move_takes_the_whole_question_folder_in_one_merged_pull_request(bank,
     assert {"questions/Algebra/Linear/expand/expand.xml", "questions/Algebra/Linear/expand/expand_description.md",
             "questions/Algebra/Linear/solve/solve.xml"} <= files
     assert not any(f.startswith("questions/algebra/") for f in files)
+    standin_github.answer(["pr", "list", "--state", "open", "--json", "headRefName"], bank, question_bank._run)  # GitHub notices the push
     prs = [pr for pr in standin_github.prs.values() if pr["headRefName"] == done["branch"]]
     assert len(prs) == 1 and prs[0]["state"] == "MERGED"     # one change, one pull request
     assert "Move 2 questions to Algebra / Linear" == prs[0]["title"]

@@ -1996,6 +1996,60 @@ def test_merge_pr_on_a_protected_main_asks_github_to_merge(bank, standin_github,
         "the local commit was pushed first"
 
 
+def test_a_draft_goes_in_with_one_fetch_and_one_push_and_no_copy_of_the_bank(bank, standin_github, monkeypatch):
+    """Add to bank on a draft copied the bank twice and asked GitHub seven times in a row (Michele, 2026-12-30)."""
+    from agents import question_bank
+    from agents.question_bank import merge_branch_to_main, read_all_review_marks
+    session = _draft_with_pr(bank, standin_github)
+    question_bank.push_if_ahead(session)
+    calls = []
+    run = question_bank._run
+    monkeypatch.setattr(question_bank, "_run", lambda args, cwd: calls.append(args) or run(args, cwd))
+    monkeypatch.setattr(question_bank, "_scratch_clone", lambda root: pytest.fail("the whole bank was copied"))
+    draft = QUESTION.replace("<text>T</text>", "<text>T2</text>")
+    merge_branch_to_main(session.branch_name, bank_root=bank, reviewed={"algebra/roots/roots.xml": draft}, closes=[7])
+
+    asked = [args for args in calls if args[0] == "gh" or args[1] in ("fetch", "push")]
+    assert [args[1] for args in asked] == ["fetch", "push"], asked
+    assert "<text>T2</text>" in _git(["show", "origin/main:questions/algebra/roots/roots.xml"], cwd=bank)
+    assert "algebra/roots/roots.xml" in read_all_review_marks(bank_root=bank), "its review mark went in with it"
+    assert "Closes #7." in _git(["log", "-1", "--format=%B", "origin/main"], cwd=bank)
+    assert _on_origin(bank, session.branch_name) == ""
+    with open(os.path.join(bank, "questions", "algebra", "roots", "roots.xml"), encoding="utf-8") as f:
+        assert "<text>T2</text>" in f.read(), "the clone's own files too"
+
+
+def test_a_draft_merged_with_no_issues_given_closes_those_its_pull_request_names(bank, standin_github):
+    from agents.question_bank import merge_branch_to_main, push_if_ahead
+    session = _draft_with_pr(bank, standin_github)
+    push_if_ahead(session)
+    (pr,) = standin_github.prs.values()
+    pr["body"] = "A draft.\n\nCloses #12."
+    merge_branch_to_main(session.branch_name, bank_root=bank)
+    assert "Closes #12." in _git(["log", "-1", "--format=%B", "origin/main"], cwd=bank)
+
+
+def test_a_draft_saved_by_a_colleague_while_it_is_added_is_not_lost(bank, standin_github, monkeypatch, tmp_path):
+    from agents import question_bank
+    from agents.question_bank import MergeConflict, merge_branch_to_main, push_if_ahead
+    session = _draft_with_pr(bank, standin_github)
+    push_if_ahead(session)
+    other = str(tmp_path / "colleague")
+    _git(["clone", "--quiet", _git(["remote", "get-url", "origin"], cwd=bank).strip(), other], cwd=str(tmp_path))
+    _git(["checkout", "--quiet", session.branch_name], cwd=other)
+    run = question_bank._run
+
+    def colleague_first(args, cwd):
+        if args[:3] == ["git", "push", "--atomic"]:
+            _git(["-c", "user.email=c@example.com", "-c", "user.name=C", "commit", "--allow-empty", "-qm", "theirs"], cwd=other)
+            _git(["push", "--quiet", "origin", session.branch_name], cwd=other)
+        return run(args, cwd)
+    monkeypatch.setattr(question_bank, "_run", colleague_first)
+    with pytest.raises(MergeConflict, match="another computer"):
+        merge_branch_to_main(session.branch_name, bank_root=bank, closes=[])
+    assert _on_origin(bank, session.branch_name) == _git(["rev-parse", "HEAD"], cwd=other).strip()
+
+
 def test_every_bank_git_call_may_use_long_paths(monkeypatch):
     """2026-12-04: a move into a deep category failed on Windows with "Filename too long" (over 260 characters)."""
     import agents.question_bank as question_bank

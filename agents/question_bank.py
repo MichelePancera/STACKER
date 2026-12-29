@@ -998,33 +998,48 @@ def is_ahead(session: "EditingSession") -> bool:
 def commit_review_marks_on_branch(branch_name: str, xml_by_path: dict, by: list,
                                   bank_root: Optional[str] = None) -> int:
     """
-    The same as commit_review_mark(), for a draft added with no session open
-    (In progress's Add to bank, which may hold several questions): one
-    commit on `branch_name`, made in a scratch clone and pushed, with a mark
-    for each question in `xml_by_path` ({path: the XML being added}). Returns
-    how many marks were written (0: nothing committed).
+    The same as commit_review_mark(), for a draft with no session open that
+    may hold several questions: one commit on `branch_name`, pushed, with a
+    mark for each question in `xml_by_path` ({path: its XML}). Returns how
+    many marks were written (0: nothing committed). In progress's Add to bank
+    doesn't push them apart: they go up with the merge (merge_branch_to_main's
+    `reviewed`).
     """
+    root = _resolve_bank_root(bank_root)
+    _run(["git", "fetch", "origin", branch_name], cwd=root)
+    commit, written = _with_review_marks(f"origin/{branch_name}", xml_by_path, by, root)
+    if written:
+        _run(["git", "push", "origin", f"{commit}:refs/heads/{branch_name}"], cwd=root)
+    return written
+
+
+def _with_review_marks(rev: str, xml_by_path: dict, by: list, root: str) -> tuple:
+    """
+    (commit, how many marks): `rev` with a review mark for each question, one commit on top of it made on git's
+    objects alone, in an index of its own: no copy of the bank, no working folder touched (2026-12-30: a copy of the
+    whole bank was made for it, the longest part of adding a draft). `rev`'s own commit when there is none to write.
+    """
+    head = _run(["git", "rev-parse", f"{rev}^{{commit}}"], cwd=root)
     marks = {path: mark for path, mark in ((p, new_mark(x, by)) for p, x in xml_by_path.items()) if mark}
     if not marks:
-        return 0
-    root = _resolve_bank_root(bank_root)
-    scratch_path = _scratch_clone(root)
-    try:
-        _run(["git", "fetch", "origin", branch_name], cwd=scratch_path)
-        _run(["git", "checkout", "-B", branch_name, f"origin/{branch_name}"], cwd=scratch_path)
+        return head, 0
+    with tempfile.TemporaryDirectory(prefix="stack-marks-") as folder:
+        env = {**os.environ, "GIT_INDEX_FILE": os.path.join(folder, "index")}
+
+        def git(*args: str, text: str = "") -> str:
+            done = subprocess.run(["git", "-c", "core.longpaths=true", *args], cwd=root, input=text.encode(),
+                                  capture_output=True, env=env)
+            if done.returncode != 0:
+                raise RuntimeError(f"Command failed: git {' '.join(args)}\n{done.stderr.decode('utf-8', 'replace').strip()}")
+            return done.stdout.decode().strip()
+        git("read-tree", head)
         for path, mark in marks.items():
-            mark_relative = mark_path(path)
-            full_path = os.path.join(scratch_path, *mark_relative.split("/"))
-            os.makedirs(os.path.dirname(_long_path(full_path)), exist_ok=True)
-            with open(_long_path(full_path), "w", encoding="utf-8") as f:
-                f.write(mark_text(mark))
-            _run(["git", "add", mark_relative], cwd=scratch_path)
-        who = " and ".join(next(iter(marks.values()))["by"])
-        _run(["git", "commit", "-m", f"Reviewed: {', '.join(sorted(marks))} ({who})"], cwd=scratch_path)
-        _run(["git", "push", "origin", branch_name], cwd=scratch_path)
-    finally:
-        _cleanup_scratch_clone(scratch_path)
-    return len(marks)
+            blob = git("hash-object", "-w", "--stdin", text=mark_text(mark))
+            git("update-index", "--add", "--cacheinfo", f"100644,{blob},{mark_path(path)}")
+        tree = git("write-tree")
+    who = " and ".join(next(iter(marks.values()))["by"])
+    return _run(["git", "commit-tree", tree, "-p", head, "-m", f"Reviewed: {', '.join(sorted(marks))} ({who})"],
+                cwd=root), len(marks)
 
 
 def _read_blobs(sha_by_path: dict, root: str) -> dict:
@@ -3022,9 +3037,9 @@ _PROTECTED_REFUSALS = ("protected branch", "GH006")
 _MERGE_PUSH_ATTEMPTS = 3
 
 
-def _merge_by_push(branch_name: str, root: str, message: str) -> bool:
+def _merge_by_push(branch_name: str, root: str, message: str, source: str = "", seen: str = "") -> bool:
     """
-    Merge `branch_name` into origin's main on git's objects alone
+    Merge `branch_name` (or `source`, a commit made on top of it) into origin's main on git's objects alone
     (`merge-tree --write-tree`, then `commit-tree` with both parents), and
     push it with the branch's deletion, atomically: both or neither. True
     when merged; False when main is protected (the caller then asks GitHub).
@@ -3032,24 +3047,30 @@ def _merge_by_push(branch_name: str, root: str, message: str) -> bool:
     Main moved since this copy last saw it (a colleague's merge): the push
     is refused, main is fetched, and the merge made again. The same lines
     changed on both: MergeConflict, nothing sent. The caller holds the
-    bank's write lock.
+    bank's write lock. `seen`: the branch's commit on origin as this copy
+    read it; saved again by a colleague since, nothing is sent either.
     """
+    source = source or branch_name
+    lease = [f"--force-with-lease=refs/heads/{branch_name}:{seen}"] if seen else []
     delete_branch = _has_ref(f"refs/remotes/origin/{branch_name}", root)
     for attempt in range(1, _MERGE_PUSH_ATTEMPTS + 1):
         try:
-            tree = _run(["git", "merge-tree", "--write-tree", "origin/main", branch_name], cwd=root).splitlines()[0]
+            tree = _run(["git", "merge-tree", "--write-tree", "origin/main", source], cwd=root).splitlines()[0]
         except RuntimeError as exc:
             raise MergeConflict("The draft and the bank's current version changed the same lines, so it can't be "
                                 f"merged as it is. Nothing was sent. ({_first_line(exc)})") from exc
-        merge = _run(["git", "commit-tree", tree, "-p", "origin/main", "-p", branch_name, "-m", message], cwd=root)
+        merge = _run(["git", "commit-tree", tree, "-p", "origin/main", "-p", source, "-m", message], cwd=root)
         refs = [f"{merge}:refs/heads/main"] + ([f":refs/heads/{branch_name}"] if delete_branch else [])
         try:
-            _run(["git", "push", "--atomic", "origin", *refs], cwd=root)
+            _run(["git", "push", "--atomic", *lease, "origin", *refs], cwd=root)
             return True
         except RuntimeError as exc:
             text = str(exc)
             if any(refusal in text for refusal in _PROTECTED_REFUSALS):
                 return False
+            if "stale info" in text:
+                raise MergeConflict("The draft was saved again on another computer while it was being added, so nothing "
+                                    "was sent. Open it again to see its newest version.") from exc
             if "remote ref does not exist" in text and delete_branch:
                 delete_branch = False  # gone from origin already: the merge alone
                 continue
@@ -3169,7 +3190,8 @@ def _tidy_up_after_merge(root: str, branch_name: str, worktree_path: Optional[st
         except RuntimeError as e:
             if "not found" not in str(e):
                 left.append(f"its local branch ({_first_line(e)})")
-    catch_up_main(root)  # the merged question in the clone's own files too, for the search
+    # The merged question in the clone's own files too, for the search; our own push left origin/main up to date here.
+    catch_up_main(root, fetch=on_origin)
     return left
 
 
@@ -3589,40 +3611,64 @@ def pr_state(branch_name: str, bank_root: Optional[str] = None) -> str:
     return str((json.loads(raw) if raw else {}).get("state") or "").upper()
 
 
-def merge_branch_to_main(branch_name: str, bank_root: Optional[str] = None) -> None:
+_CLOSING = re.compile(r"\b(?:closes|fixes|resolves) ((?:[\w.-]+/[\w.-]+)?#\d+)", re.IGNORECASE)
+
+
+def merge_branch_to_main(branch_name: str, bank_root: Optional[str] = None, reviewed: Optional[dict] = None,
+                         closes: Optional[list] = None) -> None:
     """
-    Merge a branch into `main` directly — via its GitHub PR if one is open
-    for it (same `gh pr merge` mechanism as merge_pr() above), or via a
-    plain git merge in a scratch clone if not. Part of the Concierge admin
-    tools (see module docstring): the caller (agents/concierge.py) only
-    invokes this when the user's current message explicitly asked for it,
-    bypassing the usual "Planner reports APPROVE" gate entirely.
+    Merge a draft's branch into `main` and delete it: In progress's Add to
+    bank, a batch's, and the Concierge's (only when the person's own message
+    asked for it, agents/concierge.py).
 
-    THE gh CALL BELOW IS DELIBERATELY UNTESTED (same convention as
-    push_and_open_pr()/merge_pr()/close_pr() above, see tests/test_question_
-    bank.py): checking for an open PR always happens first, so this whole
-    function — including its plain-git fallback path — calls real `gh`
-    before pytest could ever reach the fallback.
+    AS merge_pr DOES IT, IN ONE PUSH (2026-12-30; Michele: "why does adding to
+    bank take long?"). It copied the whole bank twice into scratch folders and
+    made seven round trips to GitHub one after the other; now one fetch, the
+    review marks and the merge made here on git's objects, and one atomic push
+    (_merge_by_push). GitHub marks the pull request merged by itself. A
+    protected main still asks GitHub for its own merge.
 
-    The merged branch is ALWAYS deleted afterwards. This used to take a
-    `delete_branch_after` flag, removed 2026-08-10 — nothing ever passed it,
-    including tests, so leaving a branch behind was untested behaviour in a
-    function that already can't be tested (above).
+    `reviewed`: {path: XML} of the questions the person approves by adding
+    them; their marks go in with it. `closes`: the issue numbers it closes,
+    when the caller knows them; else read from the pull request's text. The
+    commit says them, as merge_pr's does.
     """
     root = _resolve_bank_root(bank_root)
-    _run(["git", "fetch", "origin"], cwd=root)
-    try:
-        pr_json = _run(["gh", "pr", "view", branch_name, "--json", "state"], cwd=root)
-        pr_state = json.loads(pr_json).get("state") if pr_json else None
-    except RuntimeError:
-        pr_state = None
+    if closes is None:
+        try:
+            text = json.loads(_run(["gh", "pr", "view", branch_name, "--json", "body"], cwd=root) or "{}").get("body") or ""
+        except (RuntimeError, ValueError):
+            text = ""   # no pull request: nothing to close
+        named = list(dict.fromkeys(_CLOSING.findall(text)))
+    else:
+        named = [f"#{number}" for number in closes]
+    message = "\n\n".join([f"Merge {branch_name}", *(["\n".join(f"Closes {issue}." for issue in named)] if named else [])])
+    with _bank_writes_take_turns(root):
+        _run(["git", "fetch", "origin", "main", branch_name], cwd=root)
+        seen = source = _run(["git", "rev-parse", f"origin/{branch_name}"], cwd=root)
+        if reviewed:
+            try:
+                source, _ = _with_review_marks(seen, reviewed, ["person"], root)
+            except (RuntimeError, ValueError, OSError) as exc:   # a mark that can't be written never stops the merge
+                print(f"Review marks not written for {branch_name}: {exc}", file=sys.stderr)
+        if _merge_by_push(branch_name, root, message, source=source, seen=seen):
+            _tidy_up_after_merge(root, branch_name, _find_worktree_for_branch(root, branch_name), on_origin=False)
+            return
+        if source != seen:
+            _run(["git", "push", "origin", f"{source}:refs/heads/{branch_name}"], cwd=root)
 
-    if pr_state == "OPEN":
+    # Main is protected: GitHub's own merge of its pull request, else a plain one.
+    try:
+        pr_state_now = json.loads(_run(["gh", "pr", "view", branch_name, "--json", "state"], cwd=root) or "{}").get("state")
+    except RuntimeError:
+        pr_state_now = None
+    if pr_state_now == "OPEN":
         # As merge_pr: the merge first, taking turns; a draft's folder still holding the branch
         # (an Add to bank that crashed) no longer fails a merge GitHub has made.
         with _bank_writes_take_turns(root):
             _merge_open_pr(branch_name, root)
             _tidy_up_after_merge(root, branch_name, _find_worktree_for_branch(root, branch_name))
+        _run(["git", "fetch", "origin", "--prune"], cwd=root)
         return
 
     scratch_path = _scratch_clone(root)

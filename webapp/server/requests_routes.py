@@ -448,14 +448,20 @@ def requests_routes(guard: Callable, browser_for: Callable, new_question_path: C
             raise HTTPException(422, "This draft has no question or quiz written yet; nothing to add yet. "
                                      "Nothing was changed.")
         from agents.preview_service import question_title
+        texts = {}    # one download of the draft, whatever it holds (it was one for each question)
+        try:
+            question_bank._run(["git", "fetch", "origin", body.branch], cwd=bank.path)
+            for path in paths if "questions" in holds else []:
+                texts[path] = question_bank.read_question_file_at_commit(f"origin/{body.branch}", path, bank_root=bank.path,
+                                                                         layout=bank.layout)
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(422, f"The draft couldn't be read: {exc} Nothing was changed.") from exc
+        # STACK checks them side by side; what it says is read in order below.
+        to_check = [xml for xml in texts.values() if xml.strip() and new_question.has_question_text(xml)]
+        checked = dict(zip(to_check, question_bank.at_once(check_question, to_check)))
         failing = []  # each question's own tests that fail, in words (agents/own_tests.py)
         adding = {}   # {path: the XML going in}: each gets its review mark (issue #28)
-        for path in paths if "questions" in holds else []:
-            try:
-                xml = question_bank.read_question_file_on_branch(path, body.branch, bank_root=bank.path,
-                                                                 layout=bank.layout)
-            except ValueError as exc:
-                raise HTTPException(422, f"{exc} Nothing was changed.") from exc
+        for path, xml in texts.items():
             if not xml.strip():
                 continue  # a question of the draft not written yet (a new one beside the one changed)
             adding[path] = xml
@@ -464,7 +470,7 @@ def requests_routes(guard: Callable, browser_for: Callable, new_question_path: C
             if not new_question.has_question_text(xml):
                 raise HTTPException(422, f"{f'“{name}”' if name else path} needs its text before it goes in your "
                                          "bank. Nothing was changed.")
-            check = check_question(xml)
+            check = checked[xml]
             if check["unreachable"]:
                 raise HTTPException(503, "STACK isn't answering, so the draft can't be checked before it goes in "
                                          "your bank. Nothing was changed.")
@@ -482,17 +488,13 @@ def requests_routes(guard: Callable, browser_for: Callable, new_question_path: C
             if problems:
                 raise HTTPException(422, {"message": "This quiz can't go in your bank as it is. Nothing was changed.",
                                           "problems": problems})
-        # Add to bank is the person's approval of these exact questions: their review marks go in with
-        # the PR (agents/question_review.py, #28). A mark that can't be written never stops the merge.
-        try:
-            question_bank.commit_review_marks_on_branch(body.branch, adding, ["person"], bank_root=bank.path)
-        except (RuntimeError, ValueError, OSError) as exc:
-            print(f"Review marks not written for {body.branch}: {exc}", file=sys.stderr)  # the server log
         # Changed by hand: once it is in, the page asks whether each one's description wants a small change.
         checks = description_checks(bank.name, list(adding), body.branch, by_hand=False)
         try:
-            question_bank.merge_branch_to_main(body.branch, bank_root=bank.path)
-            question_bank.fetch_bank(bank_root=bank.path)
+            # The person's approval of these exact questions: their review marks go in with them (issue #28).
+            question_bank.merge_branch_to_main(
+                body.branch, bank_root=bank.path, reviewed=adding,
+                closes=[r["number"] for r in listed["requests"] if r["closes"]] if listed else None)
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(422, "The draft couldn't be added to your bank (GitHub refused, or it conflicts "
                                      f"with the bank's current version). It is still saved as a draft. ({exc})") from exc
