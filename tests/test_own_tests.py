@@ -73,3 +73,13 @@ def test_the_review_holds_its_draft_for_the_button_and_reads_it_as_it_is_now():
     assert review.failing({}) and check.seen == ["<v2/>"]
     review.open(lambda: "<v3/>", [], None)
     assert review.failing({}) == [], "no engine to check against"
+
+
+def test_the_tests_are_listed_as_typed_and_marked():
+    """What the Guide tells who asks "which tests ran, with which inputs?" (a tester, 2026-12-29: it couldn't)."""
+    xml = ("<quiz><question><qtest><testcase>1</testcase><description>Right</description>"
+           "<testinput><name>ans1</name><value>ta1</value></testinput>"
+           "<expected><name>prt1</name><expectedscore>1</expectedscore></expected></qtest></question></quiz>")
+    assert own_tests.listed(xml) == ["Test 1 (Right): ans1 = ta1; expected prt1 1"]
+    assert own_tests.listed(xml, most=0) == ["and 1 more tests"]
+    assert own_tests.listed("not xml") == []

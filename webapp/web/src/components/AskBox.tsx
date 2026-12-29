@@ -17,7 +17,7 @@ import { useCompose } from "../chat/chatWindow";
 import { useChat } from "../chat/useChat";
 import { shortDate } from "../bankData";
 import { hrefFor } from "../shell/pages";
-import { ANALYZE, ModePicker, useMode } from "./Modes";
+import { ANALYZE, LIGHTNING, ModePicker, PlanFirst, useMode, usePlanFirst } from "./Modes";
 import { Button } from "./ui";
 
 /* Above this many, the AI's reading is not ticked unasked: it is a call or more for each question. */
@@ -40,9 +40,14 @@ export function AskBox({ bank, questions }: { bank: string; questions: QuestionI
   );
 }
 
+/* Said with the wish, in the person's own message, so the Guide passes it on and the Planner waits. */
+const PLAN_WORDS = "If you write or change a question: show me the plan first, and wait for my yes.";
+
 function Ask({ bank }: { bank: string }) {
   const chat = useChat();
   const compose = useCompose();
+  const [mode] = useMode();
+  const [planFirst, setPlanFirst] = usePlanFirst();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -50,6 +55,8 @@ function Ask({ bank }: { bank: string }) {
   // A sheet or a photo goes with the wish, as in the chat (2026-12-29): the first box anybody sees took words only.
   const attachments = useAttachments([], bank);
   const attached = attachments.images.length + attachments.materials.length > 0;
+
+  const plans = mode !== LIGHTNING;
 
   const ask = async () => {
     const said = text.trim();
@@ -59,7 +66,7 @@ function Ask({ bank }: { bank: string }) {
     const talkingTo = chat.sitting?.state?.talking_to;
     if (chat.live && talkingTo && talkingTo !== "concierge") chat.startNew();
     setSending(true);
-    const refused = await chat.send(said, attachments.images, attachments.materials);
+    const refused = await chat.send(plans && planFirst ? `${said}\n\n${PLAN_WORDS}`.trim() : said, attachments.images, attachments.materials);
     setSending(false);
     setProblem(refused);
     if (refused) return;
@@ -78,6 +85,7 @@ function Ask({ bank }: { bank: string }) {
         <AttachButton attachments={attachments} disabled={sending} />
         <Button kind="primary" loading={sending} disabled={(!text.trim() && !attached) || attachments.reading} onClick={() => { void ask(); }}>Ask</Button>
       </div>
+      {plans ? <PlanFirst on={planFirst} onChange={setPlanFirst} /> : null}
       <AttachmentList attachments={attachments} />
       <div className="ask-box__examples small">
         <span className="muted">For example:</span>

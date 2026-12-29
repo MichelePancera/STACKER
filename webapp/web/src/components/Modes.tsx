@@ -84,6 +84,21 @@ export function ModePicker({ without, label = "How should it work?" }: { without
   );
 }
 
+const PLAN_FIRST = "stack-authoring.plan-first";
+
+/* Whether the plan is agreed before anything is written: yes, unless the person said otherwise the last time. */
+export function usePlanFirst(): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(localStorage.getItem(PLAN_FIRST) !== "no");
+  return [on, (now) => { setOn(now); localStorage.setItem(PLAN_FIRST, now ? "yes" : "no"); }];
+}
+
+export function PlanFirst({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="row-s"><input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
+      <span>Show me the plan first, and wait for me</span></label>
+  );
+}
+
 /* The same choice in one line, beside the chat's Send. */
 export function ModeSelect() {
   const [mode, setMode] = useMode();

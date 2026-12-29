@@ -421,6 +421,7 @@ def main() -> int:
                 run.shot("overview-described")
                 # The bank's settings (agents/bank_settings.py): Save waits for a change, then commits to main.
                 settings = page.get_by_role("region", name="Settings", exact=True)
+                settings.locator("summary").click()  # folded: nobody's first task (2026-12-29)
                 version = settings.get_by_label("STACK version on your Moodle")
                 expect(version).to_have_value("")
                 expect(settings.get_by_role("radio", name=re.compile("^Next to its answer box"))).to_be_checked()
@@ -477,6 +478,11 @@ def main() -> int:
                 # A file goes with it, and shows as a file, not as the line the assistant is sent (2026-12-29).
                 box.locator("input[type=file]").set_input_files({"name": "sheet.md", "mimeType": "text/markdown", "buffer": b"Exercise 1. Solve 2x = 6."})
                 expect(box.locator(".chip--file")).to_have_text("sheet.md", timeout=15_000)
+                # A way that plans offers to wait at the plan; Lightning has none (2026-12-29).
+                expect(box.get_by_label("Show me the plan first, and wait for me")).to_have_count(0)
+                box.get_by_role("radio", name="Deep").click()
+                expect(box.get_by_label("Show me the plan first, and wait for me")).to_be_checked()
+                box.get_by_role("radio", name="Lightning").click()
                 box.get_by_role("button", name="Ask").click()
                 dock = page.locator(".chat-dock")
                 expect(dock.locator(".msg--you .chip--file")).to_have_text("sheet.md", timeout=15_000)
@@ -1884,7 +1890,7 @@ def main() -> int:
                 page.goto(base + "/banks/Stand-in%20bank/new?way=ai&material=private%2Fappunti.md")
                 expect(page.locator(".chip--file", has_text="appunti.md")).to_be_visible()
                 plan_first(page)
-                expect(page.locator(".msg--you").last).locator(".chip--file")).to_have_text("appunti.md", timeout=15_000)
+                expect(page.locator(".msg--you").last.locator(".chip--file")).to_have_text("appunti.md", timeout=15_000)
                 expect(page.get_by_role("button", name=re.compile("Attach from your materials"))).to_be_visible(timeout=30_000)
                 end_the_run()
                 expect(page.locator(".run-pill")).to_have_count(0, timeout=15_000)

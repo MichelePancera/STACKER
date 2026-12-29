@@ -211,7 +211,8 @@ def check(xml: str, client) -> str:
     failing = own_tests.in_words(result)
     if failing:
         return "It builds, but some of its own question tests fail:\n" + "\n".join(f"- {line}" for line in failing)
-    return "It works: it builds, and every one of its question tests ends where it says, on the variants tried."
+    return ("It works: it builds, and every one of its question tests ends where it says, on the variants tried."
+            + "".join(f"\n- {line}" for line in own_tests.listed(xml)))
 
 
 def execute(tool_name: str, tool_input: dict, bank) -> str:

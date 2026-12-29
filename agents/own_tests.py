@@ -33,6 +33,7 @@ A batch row's "Add to bank again" redoes an add the person already made,
 so it isn't asked again.
 """
 import threading
+import xml.etree.ElementTree as ElementTree
 from typing import Callable, Optional
 
 from agents.qtest_confirm import apply_confirmed_expectations
@@ -58,6 +59,23 @@ def in_words(result) -> list:
         else:
             lines.append(f"{name}: it expects a mark of {observation.expected_score}, "
                          f"STACK gives {observation.observed_score}.")
+    return lines
+
+
+def listed(xml: str, most: int = 15) -> list:
+    """The question's own tests as the person would name them: what is typed, and the mark it should get. Read, not run."""
+    try:
+        tests = ElementTree.fromstring(xml).findall(".//qtest")
+    except ElementTree.ParseError:
+        return []
+    lines = []
+    for test in tests[:most]:
+        typed = ", ".join(f"{one.findtext('name')} = {one.findtext('value')}" for one in test.findall("testinput"))
+        marks = ", ".join(f"{one.findtext('name')} {one.findtext('expectedscore') or 'no mark'}" for one in test.findall("expected"))
+        said = (test.findtext("description") or "").strip()
+        lines.append(f"Test {test.findtext('testcase')}{f' ({said})' if said else ''}: {typed or 'nothing typed'}; expected {marks}")
+    if len(tests) > most:
+        lines.append(f"and {len(tests) - most} more tests")
     return lines
 
 

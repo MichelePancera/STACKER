@@ -43,7 +43,7 @@ def tool(bank: dict, user_language: dict) -> dict:
                        "everything the user said of the set, in their words."},
             "questions": {"type": "array", "items": {"type": "object", "required": ["name", "request"], "properties": {
                 "name": {"type": "string", "description": "A short title a teacher would give it."},
-                "request": {"type": "string", "description": "What this one asks, and how it differs from the others."},
+                "request": {"type": "string", "description": "What this one asks, and how it differs from the others. Not its number on a sheet."},
                 "like": {"type": "string", "description": "The relative_path of a question to start from, when they want it again with "
                          "something changed (in French, with fractions): a copy, with only what `request` says changed. The original stays."}}}},
             "user_language": user_language}}}

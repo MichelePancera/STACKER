@@ -22,6 +22,21 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 — Four is not ten: what three newcomers tripped on
+
+Three testers on Haiku used the new roads: one who doubts the AI (sheet to questions), one who judges simplicity, one who wants to see it work. No errors of the app. What we changed:
+
+- **The Guide said a draft of four questions held ten.** `survey_bank` listed everything on the draft's branch, and a branch holds the whole bank. It now lists what the draft changes.
+- **It couldn't say which tests ran.** `check_question` now lists the question's own tests, with what is typed and the mark expected.
+- **"Check with STACK" stayed open on a draft STACK had passed.** It is ticked, and what is left is In your bank.
+- **Deep from the Overview gave no way to stop at the plan**, as + New question does. The same box is there now. Ticked, it adds a sentence to the person's own message; a new flag through the Guide was the alternative, and would have been a second road to the same thing.
+- **The Overview's Settings are folded.** They are set once a year and stood in a newcomer's way.
+- **"Exercise 4." was left in a question's text**: the sheet's number is now kept out of the request.
+
+Found while checking: a quiz with random questions from "the whole bank" was refused, since that meant the bank's top only, while the page counted every question. The whole bank is now every category.
+
+Left as they are: practice students' doubts wait for one click, because the students can be wrong; the four modes keep their names, each with its line below.
+
 ## 2026-12-29 — Drop it in the box: a document where one asks
 
 **Why.** Documents became quizzes from New question > From a document. But a newcomer's first box is the Overview's, and it took words only; the Guide, given a sheet in the chat, had no way to open the document's page.

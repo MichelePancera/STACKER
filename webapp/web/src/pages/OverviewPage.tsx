@@ -393,7 +393,9 @@ function Settings({ bank }: { bank: string }) {
 
   return (
     <section className="card card--pad-l ov-settings" aria-labelledby="ov-settings">
-      <div className="card__head"><h2 className="t-h2" id="ov-settings">Settings</h2><span className="small muted">for everyone in this bank</span></div>
+      {/* Folded: set once a year, and a newcomer met three long choices before their first question (2026-12-29). */}
+      <details>
+      <summary className="ov-settings__summary"><h2 className="t-h2" id="ov-settings">Settings</h2><span className="small muted">for everyone in this bank</span></summary>
       {!data || !shown ? (
         failed ? (
           <div className="row-s"><p className="muted small">The bank's settings couldn't be read. Nothing was changed.</p>
@@ -458,6 +460,7 @@ function Settings({ bank }: { bank: string }) {
           </div>
         </div>
       )}
+      </details>
     </section>
   );
 }
