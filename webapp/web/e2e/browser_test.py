@@ -385,7 +385,9 @@ def main() -> int:
                 expect(dialog).to_have_count(0)
                 # Later checks clear localStorage: keep it seen on every page they open (the
                 # app's own frame only: the preview's sandboxed frame has no localStorage).
-                context.add_init_script("if (window === window.top) { try { localStorage.setItem('overview-seen', '1'); } catch (e) {} }")
+                context.add_init_script("if (window === window.top) { try { localStorage.setItem('overview-seen', '1'); "
+                                        # The editor's checks are about the whole form; the words alone have their own.
+                                        "if (!localStorage.getItem('stack-authoring.editor-form')) localStorage.setItem('stack-authoring.editor-form', 'fields'); } catch (e) {} }")
             run.check("first open: About STACKER, once, and again from ?", overview)
 
             # --- The bank's Overview: what "/" and choosing a bank open (Michele, 2026-11-09) ---
@@ -1253,6 +1255,34 @@ def main() -> int:
                 expect(page.get_by_role("button", name=re.compile(r"^Version 2 of 2 · current"))).to_be_visible()
                 expect(frame(page).locator(".frame-content[data-shown] > .que")).to_contain_text("Multiply out")
             run.check("editor: leaving with unsaved changes asks, by Done editing, the top bar or Back; the bank has version 2", editor_leave)
+
+            def editor_just_the_words():
+                # 2026-12-29: a tester who wanted one sentence changed: "I can't fix a word myself with confidence".
+                page.goto(base + "/banks/Stand-in%20bank/edit/algebra/expand_a_square/expand_a_square.xml")
+                page.get_by_role("radio", name="Just the words").click()
+                text = page.get_by_label("What students read")
+                expect(text).to_have_value(re.compile("Multiply out"))
+                expect(text).not_to_have_value(re.compile("<p>"))
+                expect(page.get_by_text("not saved yet")).to_have_count(0)   # shown another way, nothing changed
+                expect(page.get_by_label("Question variables")).to_have_count(0)
+                run.shot("editor-words")
+                if args.axe:
+                    run.axe("editor, just the words")
+                text.fill(text.input_value().replace("Multiply out", "Expand"))
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_contain_text("Expand", timeout=15_000)
+                page.get_by_role("button", name="A message for a wrong answer").click()
+                told = page.locator(".words-form textarea[id^='words-prt1-']").first
+                told.fill("Look at the middle term again.")
+                page.get_by_role("radio", name="All the fields").click()
+                expect(page.get_by_role("textbox", name="Question text", exact=True)).to_have_value(re.compile("<p>Expand"))
+                expect(page.get_by_text("2 sections changed")).to_be_visible(timeout=15_000)
+                page.get_by_role("button", name="All back to last save").click()
+                expect(page.get_by_text("sections changed")).to_have_count(0)
+                page.get_by_role("radio", name="Just the words").click()
+                expect(page.get_by_label("What students read")).to_have_value(re.compile("Multiply out"))
+                expect(page.locator(".words-form textarea[id^='words-prt1-']")).to_have_count(0)
+                page.get_by_role("radio", name="All the fields").click()   # as the later checks want it
+            run.check("editor: just the words, one sentence and one message changed, the rest untouched", editor_just_the_words)
 
             def editor_adds_a_question_test():
                 # The walk round (2026-10-30): a new test's empty "INPUT ans1:" turned the question red with

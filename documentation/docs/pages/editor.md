@@ -16,6 +16,8 @@ The editor is where you change a question by hand, in a form laid out like Moodl
     - how many sections you changed, with **All back to last save**;
     - on the right, **STACK accepts it** or **Doesn't build**.
 - **The road**, once you change something: Write → Check with STACK → In your bank.
+- **Just the words**, where a question opens the first time: what students read, what each kind of answer is told, the worked solution and the name, and nothing else. A message is there for each answer the marking tells apart; **A message for a wrong answer** adds the missing one. Under **What STACK says above each message** you can change "Correct answer, well done." or say nothing. Leave what is in `[[ ]]`, `{@ @}` and `\( \)` as it is: the answer boxes, the numbers that change and the maths. The marking stays as it was.
+- **All the fields**, beside it: the whole form, below. The app remembers the one you picked last. Changes made in one show in the other.
 - **The form**, in Moodle's order. Each section is folded and shows a summary, and each has its own **Undo** and **Back to last save**. A dot marks a section you changed but haven't saved. The sections:
     - **Question variables**: Maxima code that picks each student's numbers and works out the answers ([Question variables](https://docs.stack-assessment.org/en/Authoring/Variables/));
     - **Question text**: typing `[[input:ans2]]` adds an answer box ans2 below, and `[[feedback:prt2]]` adds a tree ([CASText](https://docs.stack-assessment.org/en/Authoring/CASText/));

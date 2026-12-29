@@ -22,6 +22,14 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 — Just the words: a sentence changed without meeting a marking tree
+
+**Why.** The exacting author, after five visits to a batch: "I can't fix a word myself with confidence". They wanted "well done" gone and one sentence said differently; Edit opened a form of a dozen sections, and they didn't dare. The words students read are what a teacher judges first, and they were in four different sections, one of them inside a tree's nodes.
+
+**What.** The editor opens on **Just the words** (`webapp/web/src/editor/WordsForm.tsx`): the text, what each kind of answer is told, the worked solution, the name. A text made only of paragraphs is shown without its HTML and written back with it; what nobody touches stays as the file has it, to the space. STACK's own "Correct answer, well done." can be changed or silenced there, and a missing message for a wrong answer added. **All the fields** is one press away, remembered, and it is the same edit: the sections, the preview, Undo and Add to bank don't know which form wrote them.
+
+**Other ways considered.** Editing the words on the question's page itself, in the preview: the most direct, but the preview shows one variant's numbers, and writing "3" over a number that changes would freeze it. Keeping the whole form first, as Michele asked in October when it was made to look like Moodle's: whoever picks it once keeps it, and whoever has never seen Moodle's form now starts from what they came to change.
+
 ## 2026-12-29 — Analyze: a part could read a file another part was writing
 
 **Why.** One test in the whole suite failed, then one time in three alone: "what is missing" stopped with "Expecting value: line 1 column 1". The parts of an analysis run side by side since this night, and one read `run.json` just when another had emptied it to write it again. A person would have seen a part of their report fail for no reason, now and then.

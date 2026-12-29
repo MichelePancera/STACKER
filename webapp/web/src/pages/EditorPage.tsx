@@ -47,6 +47,7 @@ import { PrtSection } from "../editor/PrtSection";
 import { NameAndPlace, nameFrom } from "../editor/NameAndPlace";
 import { NewRoads } from "../components/NewRoads";
 import { rememberNewCategory } from "../work/newCategory";
+import { WordsForm } from "../editor/WordsForm";
 import { EMPTY_FORM, hasWords, ShortForm, type ShortFormState } from "../editor/ShortForm";
 import { formWords, hasQuestionText, undefinedAnswers } from "../editor/words";
 import { MoodleDownload, useMoodleDownload } from "../moodle/MoodleDownload";
@@ -67,6 +68,7 @@ import { personName, useDrafts } from "../work/workData";
 import { APP_NAME } from "../shell/appName";
 
 const SAVE_NOTE_KEY = "save-draft-note-seen";
+const FIELDS_KEY = "stack-authoring.editor-form";
 
 /* The blank form's "version": a question that isn't in the bank yet. */
 const BLANK_VERSION: Version = { index: -1, number: 0, latest: false, draft: false, label: "", date: "", ref_label: "", subject: "", commit: "" };
@@ -198,6 +200,12 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   // The short form, on a blank question: what the person wrote in it, and the question it makes.
   const [shortPicked, setShort] = useState(true);
   const moodleFile = useMoodleDownload();
+  // A question already written opens on its words, until the person picks All the fields; the choice is remembered.
+  const [allFields, setAllFields] = useState(() => { try { return localStorage.getItem(FIELDS_KEY) === "fields"; } catch { return false; } });
+  const showFields = (all: boolean) => {
+    setAllFields(all);
+    try { localStorage.setItem(FIELDS_KEY, all ? "fields" : "words"); } catch { /* this page only */ }
+  };
   const short = blank && shortPicked;   // saved or added, the page goes on as that question's own editor
   const [shortForm, setShortForm] = useState(EMPTY_FORM);
   const [shortWaits, setShortWaits] = useState("Write the question first");
@@ -643,11 +651,19 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
               <button type="button" className="mode" role="radio" aria-checked={short} disabled={!short && key !== filled.current && dirty}
                 title={!short && key !== filled.current && dirty ? "You changed the fields themselves: the short form would write over them" : undefined}
                 onClick={() => setShort(true)}>Short form</button>
-              <button type="button" className="mode" role="radio" aria-checked={!short} onClick={() => setShort(false)}>All the fields</button>
+              <button type="button" className="mode" role="radio" aria-checked={!short} onClick={() => { setShort(false); showFields(true); }}>All the fields</button>
               <span className="muted small">{short ? "No AI: STACK makes the question as you write." : "As in Moodle's own form."}</span>
             </div>
           ) : null}
-          {short ? <ShortForm value={shortForm} onChange={setShortForm} onMade={onMade}
+          {blank ? null : (
+            <div className="row-s short-form__which" role="radiogroup" aria-label="Which form">
+              <button type="button" className="mode" role="radio" aria-checked={!allFields} onClick={() => showFields(false)}>Just the words</button>
+              <button type="button" className="mode" role="radio" aria-checked={allFields} onClick={() => showFields(true)}>All the fields</button>
+              <span className="muted small">{allFields ? "As in Moodle's own form." : "The text, what each answer is told, the worked solution. The marking stays as it is."}</span>
+            </div>
+          )}
+          {!blank && !allFields ? <WordsForm boxes={boxes} prts={prts} settings={settings} edit={settingsNow} dispatch={dispatch} name={settings.name} />
+            : short ? <ShortForm value={shortForm} onChange={setShortForm} onMade={onMade}
             onTextLeft={(text) => { if (!named.current && !search.get("draft")) place({ name: nameFrom(text) }); }} /> : <div className="ed-sections">
             {sec("general", "General", "name, category, default mark", [item ? categoryOf(item) : "", settings.name || "no name"].filter(Boolean).join(" · "), <>
               <div className="grid-form">
