@@ -1599,7 +1599,7 @@ def main() -> int:
                     expect(main.get_by_text("A similar question: “Expand a square”, not your draft")).to_be_visible()
                     run.shot("ai-similar-cards")
                     first.get_by_role("button", name="Hide it").click()
-                    expect(main.get_by_text("The draft appears here as soon as it passes STACK's tests.")).to_be_visible()
+                    expect(main.get_by_text("The question's text and values appear here a few seconds after it starts being written")).to_be_visible()
                     # The chat says it in one line.
                     chat = page.locator("main .assistant")
                     expect(chat.get_by_text("The Planner found 2 similar questions in the banks")).to_be_visible()
