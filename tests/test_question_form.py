@@ -74,6 +74,11 @@ SOLUTION: <p>\({@a+1@}\), \({@a+2@}\)</p>""")
     assert "[[input:ans1]]" in first and "[[input:ans2]]" in second
 
 
+def test_boxes_with_no_part_to_go_to_send_the_text_back():
+    two = FORM.replace(" [[ans1]]", "") + "BOX ans2: algebraic\nANSWER: a\nOTHERWISE: <p>No.</p>\n"
+    assert "TEXT: write [[ans1]] once" in _problems(two)
+
+
 @pytest.mark.parametrize("change, said", [
     (("[[ans1]]", "[[ans1]] [[ans1]]"), "TEXT: write [[ans1]] once"),
     (("{@fx@}", "ax^2+bx"), "TEXT: the student never sees the values"),

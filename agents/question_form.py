@@ -670,7 +670,7 @@ def parse_form(source, input_types=TYPES) -> Form:
         elif label.startswith("BOX"):
             box, key = box_of(label), re.sub(r" \d+$", "", label.split(", ", 1)[1])
             if key == "TYPE":
-                box.type = re.split(r"[\s|,(]", re.sub(r"^type\s*:?\s*", "", body.strip().lower()) + " ")[0]
+                box.type = re.split(r"[\s|,(]", re.sub(r"^type\s*:?\s*", "", body.strip(" *`\n").lower()) + " ")[0].strip("*`")
                 box.type = {"numeric": "numerical", "number": "numerical", "integer": "numerical", "algebra": "algebraic",
                             "expression": "algebraic", "select": "dropdown", "checkboxes": "checkbox"}.get(box.type, box.type)
                 if box.type not in input_types:
@@ -755,11 +755,14 @@ def parse_form(source, input_types=TYPES) -> Form:
 
 
 def _placed(form: Form) -> str:
-    """TEXT with no box anywhere: each goes at the end of its own part, (a), (b), when the parts are as many; else after it all."""
+    """
+    TEXT with no box anywhere: each goes at the end of its own part, (a), (b), when the parts are as many. Else the text goes
+    back: boxes put after it all made a question that never asked for its answers (2026-12-29).
+    """
     marks = [m.start() for m in re.finditer(r"(?<![\w(])\([a-h]\)", form.text)]
     tags = [_with_tags(f"[[{box.name}]]") for box in form.boxes]
     if len(marks) != len(tags):
-        return form.text + "".join(f"<p>({chr(97 + i)}) {tag}</p>" for i, tag in enumerate(tags))
+        return form.text
     text = form.text
     for start, end, tag in reversed(list(zip(marks, [*marks[1:], len(text)], tags))):
         close = re.search(r"\s*(?:</?(?:p|li|ol|ul|div|br)\b[^>]*>\s*)*$", text[start:end])
