@@ -1909,6 +1909,11 @@ def main() -> int:
                 run.shot("set-versions")
                 cards.nth(1).get_by_role("button", name="Go back to version 1").click()
                 expect(cards.nth(1).get_by_text("this is number 1")).to_be_visible(timeout=30_000)
+                cards.nth(1).get_by_role("button", name="Go back to version 2").click()
+                expect(cards.nth(1).get_by_text("this is the last")).to_be_visible(timeout=30_000)
+                cards.nth(1).get_by_role("button", name=re.compile("^More for")).click()
+                page.get_by_role("menuitem", name="Undo the last change").click()   # the same, without looking for the versions
+                expect(cards.nth(1).get_by_text("this is number 1")).to_be_visible(timeout=30_000)
                 cards.nth(2).get_by_role("button", name=re.compile("^More for")).click()
                 page.get_by_role("menuitem", name="Move up").click()
                 expect(cards.nth(1)).to_contain_text("Solve an equation")

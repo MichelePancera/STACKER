@@ -491,6 +491,7 @@ class ScreenBody(BaseModel):
     # so the "Sees:" line and the agent's note use the bar's words (agents/app_service.py).
     place: Optional[str] = None
     label: Optional[str] = None
+    run: Optional[str] = None   # a set's page: which one (agents/question_set.py described)
 
 
 def conversations_routes(guard: Callable, with_riders: Callable, message_body) -> APIRouter:
@@ -631,7 +632,9 @@ def conversations_routes(guard: Callable, with_riders: Callable, message_body) -
             if sitting["state"] != WAITING_FOR_USER or sitting["prompt_kind"] != CHAT_PROMPT:
                 raise CommandRefused(_why_not(REPLY, sitting["state"], sitting["prompt_kind"]))
             # The screen note only when it says something new since the agent last heard.
-            told_note = screen_note(conversation.get("told"))
+            # What was said then, not what it would be now: a set's questions get written meanwhile, its page being the same.
+            told = conversation.get("told") or {}
+            told_note = told.get("note") or screen_note(told)
             fresh = note if note and note != told_note else ""
             said = _picked(host, current, mode, sitting)
             # A command id of its own each time: the conversation's own record above is what
@@ -640,7 +643,7 @@ def conversations_routes(guard: Callable, with_riders: Callable, message_body) -
 
             def change(c: dict) -> None:
                 if fresh:
-                    c["told"] = screen
+                    c["told"] = {**screen, "note": note}
                 c["updated_at"] = _now()
                 c["title"] = c.get("title") or _title_from(body.text)
 
@@ -672,7 +675,7 @@ def conversations_routes(guard: Callable, with_riders: Callable, message_body) -
         from agents.work import set_question_starter
         set_question_starter(host.sitting(sitting_id).run.session,
                              guide_starter(state, conversation["id"], (allowed.account.id, allowed.workspace.id)))
-        add_sitting(state, conversation, sitting_id, first_message=body.text, told=screen if note else None)
+        add_sitting(state, conversation, sitting_id, first_message=body.text, told={**screen, "note": note} if note else None)
         host.start(sitting_id, first_reply=message_text, note="\n\n".join(parts), note_lines=lines)
         return sitting_id
 

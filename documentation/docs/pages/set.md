@@ -17,21 +17,21 @@ You can leave the page: the writing goes on. **Several together** lists the sets
 - **Anything to look at** in a question that passed STACK's checks: a mark that isn't what its own test says, or what the practice students doubt.
 - **What you asked last**, and what was done about it, above the box.
 
-With **Lightning** the questions are written at once. With **Deep** you see the list first, and can change what each one asks; then each is written, tried by practice students, and put right once if they doubt its marking.
+With **Lightning** the questions are written at once. With **Deep** you see the list first, and can correct it in the box or by hand: nothing is written until you press **Write the questions** or say "go on". Then each is written, tried by practice students, and put right once if they doubt its marking.
 
 ## Buttons
 
 - **The box** at the foot takes anything you want to say: "all shorter", "question 2 harder", "two more on the discriminant", "leave out the last", "in French". With a question open, it is about that one; the **x** beside its number makes it about all of them. You can also ask: "why does 1/2 get half marks?"
 - **Try it** opens a question to be answered as a student would, and **Close** closes it.
 - **Edit it by hand** opens [the editor](editor.md). Your change is kept here as a version like the others.
-- **Versions**: what each change did, and **Go back to it**.
+- **Versions**: what each change did, and **Go back to it**. **Undo the last change**, under the three dots, is the quick way.
 - **More** (the three dots): **Move up**, **Move down**, **Change what it asks** before it is written, **Leave it out**. One left out can be put back as it was.
 - **Write the questions**: with Deep, or after a long list, starts the writing. **Try again** does the same for one that failed.
 - **Have practice students try them**: two AI students answer each question, in other right ways and with the usual mistakes. What they say shows on the question, with **Put it right**.
 - **Add all to bank**: they are in one [draft](../glossary.md#draft), and go in together.
 - **Download all for Moodle**: one file, before or after adding them.
 - **Make a quiz of them**: appears when they are in your bank, and opens [a new quiz](new_quiz.md) with them, in this order.
-- **Stop**: the questions being written are finished, and no other starts.
+- **Stop**: the questions being written are finished, and no other starts. The page says so while it waits for them.
 
 !!! note "You decide"
     Nothing goes into your bank until you add it, and every version is kept until then.

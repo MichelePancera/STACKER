@@ -33,7 +33,8 @@ def tools(bank: dict, user_language: dict) -> list:
          "description": "Say something about the set of questions on their screen, or the last one made: change one or all, add, leave out, "
                         "reorder. Its page does it and answers there.",
          "input_schema": {"type": "object", "required": ["bank_name", "words"], "properties": {
-             "bank_name": bank, "words": {"type": "string", "description": "What they said, in their words, with which question they mean."}}}}]
+             "bank_name": bank, "set": {"type": "string", "description": "The set's id, as the note on their screen gives it. Leave out for the last one made."},
+             "words": {"type": "string", "description": "What they said, in their words, with which question they mean."}}}}]
 
 
 def _asked(tool_input: dict) -> list:
@@ -78,9 +79,13 @@ def change_set(tool_input: dict, bank) -> str:
     words, kept = str(tool_input.get("words") or "").strip(), question_set.listing(bank.name)
     if not kept:
         raise ValueError("there is no set of questions in this bank yet: write_several makes one.")
-    question_set.say(kept[0]["run"], bank, words)
-    execute_show_page({"page": "set", "bank_name": bank.name, "run": kept[0]["run"]}, "concierge")
-    return f"Said to the set “{kept[0]['name']}”: its page shows what it does. Say only that, in a line."
+    asked = str(tool_input.get("set") or "").strip()
+    one = next((row for row in kept if row["run"] == asked), None if asked else kept[0])
+    if one is None:
+        raise ValueError(f"there is no set '{asked}' in this bank. Its sets: " + ", ".join(f"{row['run']} ({row['name']})" for row in kept[:8]))
+    question_set.say(one["run"], bank, words)
+    execute_show_page({"page": "set", "bank_name": bank.name, "run": one["run"]}, "concierge")
+    return f"Said to the set “{one['name']}”: its page shows what it does. Say only that, in a line."
 
 
 def take_out(branch: str, path: str, bank) -> list:

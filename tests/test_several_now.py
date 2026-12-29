@@ -66,3 +66,14 @@ def test_a_drafts_question_named_by_its_folder_twice_is_found_and_one_is_left_ou
     several_now.take_out(branch, "algebra/sum_three.xml", made.bank)
     with pytest.raises(ValueError, match="the only question"):
         several_now.take_out(branch, "algebra/sum_one.xml", made.bank)
+
+
+def test_what_is_said_of_an_earlier_set_goes_to_that_one(made):  # noqa: F811
+    first = question_set.begin_with(made.bank, "First", [("Sum one", "add")])
+    _ended(first)
+    _ended(question_set.begin_with(made.bank, "Second", [("Sum two", "add")]))
+    made.answers = ["SAY: Fine.\n"]
+    guide_work.execute("change_set", {"bank_name": "Bank", "words": "is it hard?", "set": first}, made.bank)
+    assert _ended(first)["talk"][-1]["answer"] == "Fine."
+    with pytest.raises(ValueError, match="there is no set"):
+        several_now.change_set({"words": "x", "set": "nowhere"}, made.bank)

@@ -870,6 +870,7 @@ export interface Screen {
      bar's words. Absent on a page outside the map; the server then words it as before. */
   place?: string;
   label?: string;
+  run?: string;   // a set's page: which one, so the Guide knows its questions by number
 }
 
 export const chatApi = {
@@ -966,10 +967,11 @@ export interface SetFinding { number: string; student_title: string; about: stri
 export interface SetQuestion {
   id: string; name: string; asks: string; out: boolean; file: string; now: number; in_bank: number; tried: boolean;
   state: "listed" | "waiting" | "writing" | "trying" | "ready" | "failed"; said: string; look: string; text: string;   // look: while it is written; text: as a student reads it
-  versions: { n: number; what: string; changed: string; at: string }[]; notes: string[]; findings: SetFinding[];
+  versions: { n: number; from?: number; what: string; changed: string; at: string }[]; notes: string[]; findings: SetFinding[];
 }
 export interface SetView {
   run: string; bank: string; name: string; shared: string; category: string; deep: boolean; branch: string; created: string; running: boolean;
+  stopping: boolean;   // Stop was pressed: what is being written is finished first
   questions: SetQuestion[]; talk: { you: string; about: string; answer: string; state: "thinking" | "done" | "failed" }[];
   listing: string[]; wait_s: number; cost_usd: number;
 }
@@ -980,7 +982,8 @@ const setsPath = (bank: string, run = "") => `/api/banks/${encodeURIComponent(ba
 export const setApi = {
   list: (bank: string) => call<{ sets: SetRow[] }>("GET", setsPath(bank)),
   begin: (bank: string, wish: string, category: string, deep: boolean) => call<SetView>("POST", setsPath(bank), { wish, category, deep }),
-  view: (bank: string, run: string) => call<SetView>("GET", setsPath(bank, run)),
+  /* `fresh`: its draft is looked at first, for changes made by hand (slower: one fetch). */
+  view: (bank: string, run: string, fresh = false) => call<SetView>("GET", setsPath(bank, run) + (fresh ? "?fresh=true" : "")),
   question: (bank: string, run: string, id: string, n: number) => call<{ xml: string }>("GET", `${setsPath(bank, run)}/question?id=${encodeURIComponent(id)}&n=${n}`),
   /* The one box; `about`: a question's id, "" for all of them. */
   say: (bank: string, run: string, words: string, about: string) => call<SetView>("POST", `${setsPath(bank, run)}/say`, { words, about }),

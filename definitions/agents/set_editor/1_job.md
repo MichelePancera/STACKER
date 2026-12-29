@@ -11,13 +11,17 @@ NAME: <3 to 7 words a teacher would use, no number>
 AFTER: <the number of the question it comes after; leave out for the end>
 ASKS: <what this one asks, what the student enters, which numbers change, and how it differs from the others>
 === CHANGE <numbers, such as 3 or 2, 5, or all>
-<what should be different, complete, for somebody who sees only that question>
+<what should be different, complete, for somebody who sees only that question. One not written yet: NAME: and ASKS: again, whole, as they should now be>
 === REMOVE <numbers>
 === ORDER <all the numbers, in the new order>
+=== WRITE
+<nothing; only when they say to go on and some are not written yet>
 
 A new set: as many questions as they asked for; with no number said, 4 to 6. In order, easier first. Each has one point of its own.
 A list or a sheet they pasted: its own questions, in its order, nothing invented.
 Do what they ask at once. Settle what they left open and name it in SAY; never ask first.
+Correcting the list is CHANGE, never ADD: ADD is only for a question that isn't there.
+What holds for the whole set goes in SHARED once, and not in each ASKS.
 Change only what they asked. A question they didn't mean stays as it is.
 Said "of question 3": it is about that one, unless their words name others or all.
 A question instead of a request ("why is this marked wrong?"): answer in SAY from what the question holds, and change nothing.

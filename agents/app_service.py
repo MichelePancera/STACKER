@@ -1066,7 +1066,9 @@ def _screen_where(screen: dict) -> str:
     if page == "document":
         return f"the questions found in one of the person's documents, for bank '{bank}'"
     if page == "set":
-        return f"a set of questions being made together in bank '{bank}'"
+        from agents.question_set import described
+        named = described(str(screen.get("run") or ""), bank) if screen.get("run") else ""
+        return f"a set of questions being made together in bank '{bank}'" + (f": {named}" if named else "")
     if page == "analysis":
         return f"an analysis of bank '{bank}': what is wrong and missing in its questions"
     if page == "materials":

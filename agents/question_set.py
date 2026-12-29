@@ -12,6 +12,7 @@ CONTRACT. A run is a folder with run.json and every version of every question.
 - write(run, bank): what is listed or failed. try_them(run, bank, id), mend(run, bank, id): the practice students, and
   what they found put right. stop(run): what is being written is finished, nothing else starts.
 - leave_out(run, bank, id, out), order(run, ids), describe(run, id, name, asks), back_to(run, bank, id, n): the teacher's own hands, no AI.
+- read_again(run, bank): what was changed by hand in the draft since, for the page when it opens. described(run, bank): the set in words, for the Guide.
 - added(run): its draft went into the bank. question(run, bank, id, n) -> its XML. A change made by hand in the editor becomes a version here before anything touches it.
 - view(run): what the page draws, at any moment. listing(bank): the sets of a bank, newest first.
 """
@@ -130,7 +131,7 @@ def _add_version(run: str, question: str, xml: str, what: str, changed: str = ""
         q = _of(state, question)
         n = len(q["versions"]) + 1
         _write_file(_version_file(run, question, n), xml)
-        q["versions"].append({"n": n, "what": what, "changed": changed[:8000], "text": text, "at": datetime.now().isoformat(timespec="seconds")})
+        q["versions"].append({"n": n, "from": q["now"], "what": what, "changed": changed[:8000], "text": text, "at": datetime.now().isoformat(timespec="seconds")})
         q.update({"now": n, **said})
     _change(run, add)
 
@@ -155,10 +156,10 @@ def _place(run: str, q: dict, bank, fetch: bool = True):
     return next((p for p in guide_work._places(q["file"], "", bank) if p.current_xml.strip()), None)
 
 
-def _by_hand(run: str, question: str, bank) -> dict:
+def _by_hand(run: str, question: str, bank, fetch: bool = True) -> dict:
     """The question, once what was changed by hand in its draft is a version like the others."""
     q = _of(_read(run), question)
-    place = _place(run, q, bank) if q["versions"] and not q["out"] else None
+    place = _place(run, q, bank, fetch) if q["versions"] and not q["out"] else None
     if place:
         old = _xml(run, q)
         if place.current_xml.strip() != old.strip():
@@ -167,6 +168,19 @@ def _by_hand(run: str, question: str, bank) -> dict:
                 _add_version(run, question, place.current_xml, "Changed by hand", changed)
                 q = _of(_read(run), question)
     return q
+
+
+def read_again(run: str, bank) -> None:
+    """The set's draft looked at once, so a change made in the editor shows as soon as the page opens (T08, 2026-12-29)."""
+    from agents.question_bank import questions_changed_on_branch
+    state = _read(run)
+    if not state["branch"] or alive(run):   # what works on a question looks at its draft itself
+        return
+    with contextlib.suppress(RuntimeError, ValueError, OSError):   # no draft any more, or no network: the set as it is known
+        held = questions_changed_on_branch(state["branch"], bank_root=bank.path, layout=bank.layout)
+        for q in _in_set(state):
+            if q["file"] in held:
+                _by_hand(run, q["id"], bank, fetch=False)
 
 
 # --- what goes on in a run ---------------------------------------------------------------------------------------
@@ -178,6 +192,7 @@ class _Work:
         self.pool = ThreadPoolExecutor(AT_ONCE, thread_name_prefix="set")
         self.talking = ThreadPoolExecutor(1, thread_name_prefix="set-say")   # what the teacher says is heard at once, and in order
         self.busy, self.stopping, self.draft = 0, threading.Event(), None
+        self.halting = False        # Stop was pressed, and what was being written is being finished
         self.saving = threading.RLock()
         self.questions: dict = {}   # id -> its lock: two changes to one question follow each other
         self.doing: dict = {}       # id -> {"said", "look"} while it is written
@@ -196,7 +211,7 @@ def stop(run: str) -> None:
     work = _work(_folder(run) and run)
     with _lock:
         work.stopping.set()
-        work.stopping = threading.Event()   # for what is asked after this
+        work.stopping, work.halting = threading.Event(), work.busy > 0   # the new one: for what is asked after this
 
 
 def _start(run: str, act: Callable, *args, talking: bool = False) -> None:
@@ -205,7 +220,7 @@ def _start(run: str, act: Callable, *args, talking: bool = False) -> None:
     with _lock:
         if not work.busy:
             work.draft = None   # the last one may be in the bank, or discarded, by now
-        work.busy += 1
+        work.busy, work.halting = work.busy + 1, False
         stopping = work.stopping
 
     def go() -> None:
@@ -232,7 +247,7 @@ def _seen_working(run: str, question: str):
             if in_words(record):
                 doing["said"] = in_words(record)
             if record.get("event") == "first_look":
-                doing["look"] = str(record.get("text") or record.get("message") or "")
+                doing["look"] = _read_at_a_glance(str(record.get("text") or record.get("message") or ""))
             return super().add_record(record)
     try:
         with use_session(dataclasses.replace(current_session(), events=Heard(), log_path=None)):
@@ -379,7 +394,7 @@ def _mend_one(run: str, question: str, bank, doing: dict) -> None:
 
 # --- the one box -------------------------------------------------------------------------------------------------
 
-_BLOCK = re.compile(r"^=+ *(ADD|CHANGE|REMOVE|ORDER)\b[ \t]*(.*?)[ \t=]*$", re.M)
+_BLOCK = re.compile(r"^=+ *(ADD|CHANGE|REMOVE|ORDER|WRITE)\b[ \t]*(.*?)[ \t=]*$", re.M)
 _FIELD = re.compile(r"^\**(SAY|NAME|SHARED|LANGUAGE|ASKS|AFTER)\**:\**[ \t]*", re.M)
 
 
@@ -391,7 +406,7 @@ def _fields(text: str) -> dict:
 
 
 def read_reply(answer: str) -> dict:
-    """{say, name, shared, language, do: [("add", {name, asks, after}) | ("change", which, words) | ("remove", [n]) | ("order", [n])]}; `which`: [n], or "all"."""
+    """{say, name, shared, language, do: [("add", {name, asks, after}) | ("change", which, words) | ("remove", [n]) | ("order", [n]) | ("write",)]}; `which`: [n], or "all"."""
     marks = list(_BLOCK.finditer(answer))
     found = {"say": "", "name": "", "shared": "", "language": "", **_fields(answer[:marks[0].start()] if marks else answer), "do": []}
     if not marks and not found["say"]:
@@ -410,6 +425,8 @@ def read_reply(answer: str) -> dict:
             found["do"].append(("change", "all" if re.search(r"\ball\b", rest, re.I) else numbers, body))
         elif kind in ("remove", "order") and numbers:
             found["do"].append((kind, numbers))
+        elif kind == "write":
+            found["do"].append(("write",))
     return found
 
 
@@ -474,6 +491,26 @@ def _added(state: dict, new: dict, at: Optional[int] = None) -> str:
     return new["id"]
 
 
+def _said_again(state: dict, new: list, gone: list) -> dict:
+    """
+    {the place of an ADD: the id of the question not written yet that it says again}. Asked to correct a list, a small model
+    lists it all again as new ones, and the set had every question twice (T08 on Haiku, 2026-12-29).
+    """
+    from agents.materials import _folded
+    def plain(name: str) -> str:
+        return " ".join(re.findall(r"\w+", _folded(name)))
+    left = [q for q in _in_set(state) if q["state"] == LISTED and q["id"] not in gone]
+    waiting, meant = list(left), {}
+    for n, one in enumerate(new):
+        same = next((q for q in waiting if plain(q["name"]) == plain(one["name"])), None)
+        if same:
+            meant[n] = same["id"]
+            waiting.remove(same)
+    if meant and len(new) == len(left) and 2 * len(meant) >= len(new):   # the same list, some with new names: in its order
+        meant.update(zip((n for n in range(len(new)) if n not in meant), [q["id"] for q in waiting]))
+    return meant
+
+
 def _hear(run: str, bank, words: str, about: str, at: int, stopping: threading.Event) -> None:
     from agents.live_thinking import hearing_the_answer
     from agents.run_status import reason_in_words
@@ -510,6 +547,10 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
     def ids(numbers) -> list:
         return numbered if numbers == "all" else [numbered[n - 1] for n in dict.fromkeys(numbers) if 0 < n <= len(numbered)]
     new, changes, couldnt = [], {}, []
+    before = _in_set(_read(run))
+    waits = any(q["state"] == LISTED for q in before)   # a list still waiting for the teacher's yes: nothing in it starts by itself
+    gone = [question for kind, *rest in reply["do"] if kind == "remove" for question in ids(rest[0])]
+    to_add = [rest[0] for kind, *rest in reply["do"] if kind == "add"]
 
     def settle(state: dict) -> None:
         if first and reply["name"]:
@@ -517,8 +558,13 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
         for key in ("shared", "language"):
             if reply[key]:
                 state[key] = " ".join(reply[key].split())[:1500 if key == "shared" else 30]
+        again, added_now = _said_again(state, to_add, gone), 0
         for kind, *rest in reply["do"]:
             if kind == "add":
+                added_now += 1
+                if added_now - 1 in again:
+                    _of(state, again[added_now - 1]).update(name=rest[0]["name"], asks=rest[0]["asks"])
+                    continue
                 after = ids([rest[0]["after"]])
                 at = next((i + 1 for i, q in enumerate(state["questions"]) if after and q["id"] == after[0]), None)
                 new.append(_added(state, _new(rest[0]["name"], rest[0]["asks"]), at))
@@ -529,8 +575,11 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
                     q = _of(state, question)
                     if q["versions"] or q["state"] in AT_WORK:
                         changes[question] = "\n".join(filter(None, [changes.get(question), rest[1]]))
-                    else:   # not written yet: it is written as it was changed
-                        q["asks"] = f"{q['asks']}\n{rest[1]}"
+                    else:   # not written yet: said again whole, or with what they added
+                        whole = _fields(rest[1])
+                        q["asks"] = whole.get("asks") or f"{q['asks']}\n{rest[1]}"
+                        if whole.get("name") and rest[0] != "all" and len(rest[0]) == 1:
+                            q["name"] = " ".join(whole["name"].split())[:90]
                         if q["state"] == FAILED:
                             new.append(question)
     state = _change(run, settle)
@@ -544,8 +593,11 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
     what = " ".join(words.split())
     for question, change in changes.items():
         _queue(run, bank, [question], _changer(change, what if len(what) <= 90 else what[:88].rsplit(" ", 1)[0] + "…"))
-    held = first and (state["deep"] or len(new) > WRITTEN_UNASKED)
-    if new and not held:
+    if any(kind == "write" for kind, *_ in reply["do"]) and not first:   # "go on": the list as it is after all this
+        new = [q["id"] for q in _in_set(_read(run)) if not q["versions"] and q["state"] not in AT_WORK]
+    elif waits or first and (state["deep"] or len(new) > WRITTEN_UNASKED):
+        new = []
+    if new:
         _queue(run, bank, new, _write_one)
     return couldnt
 
@@ -708,7 +760,24 @@ def view(run: str) -> dict:
     left = sum(q["state"] in AT_WORK for q in shown)
     each = sum(times) / len(times) if times else USUAL_SECONDS * (2 if state["deep"] else 1)
     return {**{k: state[k] for k in ("bank", "name", "shared", "category", "deep", "branch", "created", "talk")}, "run": run, "running": going,
+            "stopping": going and _work(run).halting,
             "questions": shown, "listing": doing.get("list") or [], "wait_s": round(each * -(-left // AT_ONCE)), "cost_usd": cost(run)}
+
+
+_STATE_WORDS = {LISTED: "not written yet", WAITING: "waiting to be written", WRITING: "being written", TRYING: "being tried by practice students",
+                READY: "written", FAILED: "not written: it failed"}
+
+
+def described(run: str, bank: str) -> str:
+    """The set as its page numbers it, for the Guide: "question 3" means one of these. "" when it isn't there."""
+    try:
+        shown = view(run)
+    except (SetError, OSError, ValueError):
+        return ""
+    if shown["bank"] != bank:
+        return ""
+    lines = [f"{n}. {q['name']} ({_STATE_WORDS[q['state']]}{', ' + q['file'] if q['file'] else ''})" for n, q in enumerate(_in_set(shown), start=1)]
+    return f"“{shown['name']}” (its id: {run}), numbered on the page: " + "; ".join(lines or ["no questions yet"])
 
 
 def listing(bank: str) -> list:

@@ -727,9 +727,13 @@ button.an-count[aria-pressed="true"] { border-color: var(--accent); background: 
 .set-box .textarea { flex: 1; min-height: 40px; max-height: 9rem; field-sizing: content; }
 .set-box .btn { flex: none; }
 .set-about { display: inline-flex; align-items: center; flex: none; padding-left: var(--s2); border-radius: var(--r-pill); background: var(--accent-soft); }
-.set-said { max-height: 11rem; overflow: auto; }
+.set-foot { padding: var(--s2) var(--s3); }
+.set-said { max-height: 5.5rem; overflow: auto; }
+.set-said.is-all { max-height: 16rem; }
+.set-you { display: flex; gap: var(--s3); justify-content: space-between; align-items: baseline; }
+.set-said:not(.is-all) .set-you p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.set-you button { flex: none; }
 .set-said p { margin: 0; }
-.set-said > .btn { align-self: flex-start; }
 
 /* Questions from a document (components/FromDocument.tsx, pages/DocumentPage.tsx) */
 .doc-drop { display: flex; flex-direction: column; align-items: center; gap: var(--s2); padding: var(--s5) var(--s4); border: 2px dashed var(--border-strong); border-radius: var(--r-card); background: var(--sunken); text-align: center; transition: border-color .15s, background .15s; }

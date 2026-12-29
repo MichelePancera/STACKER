@@ -38,11 +38,11 @@ export function SetPage() {
   const [busy, setBusy] = useState("");
   const [open, setOpen] = useState("");   // the question open to be tried, which is also the one the box is about
   const { listing } = useBankQuestions(bank);
-  useScreen({ page: "set", bank_name: bank });
+  useScreen({ page: "set", bank_name: bank, run });
   useEffect(() => { document.title = `${view?.name ?? "Questions"} · ${APP_NAME}`; }, [view?.name]);
 
-  const load = useCallback(() => setApi.view(bank, run).then((v) => { setView(v); setFailure(null); }, (e: ApiError) => setFailure(e)), [bank, run]);
-  useEffect(() => { setView(null); setOpen(""); void load(); }, [load]);
+  const load = useCallback((fresh = false) => setApi.view(bank, run, fresh).then((v) => { setView(v); setFailure(null); }, (e: ApiError) => setFailure(e)), [bank, run]);
+  useEffect(() => { setView(null); setOpen(""); void load().then(() => load(true)); }, [load]);
   const running = !!view?.running;
   useEffect(() => {
     if (!running) return;
@@ -96,7 +96,7 @@ export function SetPage() {
           <h1 className="t-h1">{view.name}</h1>
           <p className="muted small">{[inSet.length ? plural(inSet.length, "question") : "", view.cost_usd >= 0.005 ? `AI cost so far $${view.cost_usd.toFixed(2)}` : ""].filter(Boolean).join(" · ")}</p>
         </div>
-        {view.running ? <Button kind="stop" size="sm" icon="stop" loading={busy === "stop"} loadingLabel="Stopping…" onClick={() => act("stop", () => setApi.stop(bank, run))}>Stop</Button> : null}
+        {view.running && !view.stopping ? <Button kind="stop" size="sm" icon="stop" loading={busy === "stop"} loadingLabel="Stopping…" onClick={() => act("stop", () => setApi.stop(bank, run))}>Stop</Button> : null}
       </div>
 
       <div role="status" className="stack-s">
@@ -104,7 +104,7 @@ export function SetPage() {
         {working.length ? (
           <>
             <p className="row-s"><span className="pulse pulse--live" aria-hidden="true" />
-              <span>{ready.length} of {inSet.length} ready, {waitWords(view.wait_s)}. {ready.length ? "Try the ones that are ready." : "You can leave this page: they go on."}</span></p>
+              <span>{view.stopping ? `Stopping: ${working.length === 1 ? "the one" : "the ones"} being written ${working.length === 1 ? "is" : "are"} finished first.` : `${ready.length} of ${inSet.length} ready, ${waitWords(view.wait_s)}.`} {view.stopping ? "" : ready.length ? "Try the ones that are ready." : "You can leave this page: they go on."}</span></p>
             <div className="doc-bar" aria-hidden="true"><span style={{ width: `${Math.max(4, Math.round((100 * ready.length) / Math.max(1, inSet.length)))}%` }} /></div>
           </>
         ) : null}
@@ -168,11 +168,13 @@ function One({ q, n, last, bank, run, busy, act, opened, toggle, move }: {
 }) {
   const [mine, setMine] = useState<{ name: string; asks: string } | null>(null);
   const working = isAtWork(q);
+  const before = q.versions[q.now - 1]?.from ?? 0;   // the version this one was made from; none for the first
   const doubts = q.findings.filter((f) => f.about === "marking").length;
   const items: MenuEntry[] = [
     ...(n > 1 ? [{ text: "Move up", icon: "up", onSelect: () => move(-1) }] : []),
     ...(last ? [] : [{ text: "Move down", icon: "down", onSelect: () => move(1) }]),
     ...(isWritten(q) || working ? [] : [{ text: "Change what it asks", icon: "edit", onSelect: () => setMine({ name: q.name, asks: q.asks }) }]),
+    ...(before && !working ? [{ text: "Undo the last change", icon: "undo", onSelect: () => { void act(`back ${q.id} ${before}`, () => setApi.back(bank, run, q.id, before)); } }] : []),
     ...(working ? [] : ["sep" as const, { text: "Leave it out", icon: "x", onSelect: () => { void act(`out ${q.id}`, () => setApi.out(bank, run, q.id, true)); } }]),
   ];
   if (mine) {
@@ -276,12 +278,12 @@ function Said({ talk }: { talk: SetView["talk"] }) {
   const [all, setAll] = useState(false);
   if (!talk.length) return null;
   return (
-    <div className="stack-s set-said" role="log" aria-label="What you asked">
-      {talk.length > 1 ? <Button kind="quiet" size="sm" onClick={() => setAll(!all)}>{all ? "Only the last" : `Earlier (${talk.length - 1})`}</Button> : null}
-      {(all ? talk : talk.slice(-1)).map((t, n) => (
+    <div className={`stack-s set-said${all ? " is-all" : ""}`} role="log" aria-label="What you asked">
+            {(all ? talk : talk.slice(-1)).map((t, n) => (
         <div key={n} className="small">
-          <p className="muted">You: {t.you.length > 160 && !all ? `${t.you.slice(0, 160)}…` : t.you}</p>
-          {t.state === "thinking" ? <p className="row-s"><span className="pulse pulse--live" aria-hidden="true" /><span>Reading it…</span></p>
+          <div className="set-you muted"><p title={all ? undefined : t.you}>You: {t.you}</p>
+            {n === 0 && talk.length > 1 ? <button type="button" className="linklike" onClick={() => setAll(!all)}>{all ? "Only the last" : `Earlier (${talk.length - 1})`}</button> : null}</div>
+          {t.state === "thinking" ? <p className="row-s"><span className="pulse pulse--live" aria-hidden="true" /><span>Reading it… usually under half a minute</span></p>
             : t.state === "failed" ? <p className="field-error"><Icon name="alert" /><span>{t.answer}</span></p> : <p>{inline(t.answer || "Done.")}</p>}
         </div>
       ))}

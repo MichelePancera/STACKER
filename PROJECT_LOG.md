@@ -22,6 +22,22 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29: What an exacting author found in a set, put right
+
+A tester who corrects everything (T08, on Haiku) went through a set of ten questions over five visits: 68 clicks, 2 out of 5 for simple.
+
+- **Correcting the list doubled it.** Told to correct five listed questions, the model listed five new ones, and they were written
+  without a yes. Now a question listed again replaces the one it says again, by its name, or by its place when the whole list came
+  back; and while a list waits, only "go on" or the button starts the writing. In code, because a line in the instructions (also
+  added) is what a small model forgets.
+- **A change by hand shows as soon as the page opens**; before, only at the next change. It costs one look at the draft, done after
+  the page is drawn, so opening it is as fast as before.
+- **Undo the last change** is under the three dots; versions were there, and not found. **Stop** says it is finishing what is being
+  written. The foot takes half the height. "Reading it…" says how long.
+- **The Guide knows the set on screen by its numbers** and what is written; it had answered "There is no question 10". What it was
+  told is kept with the note itself, since the page stays the same while its questions get written.
+- Considered: asking "are these new, or the same ones corrected?" (one more question to answer, for what the names already say).
+
 ## 2026-12-29: One box and four lines: the Overview, lighter
 
 Michele: "La pagina iniziale migliora anche quella. Anch'io la trovo affollata." Every tester had said the same.

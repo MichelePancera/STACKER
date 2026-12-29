@@ -3,7 +3,7 @@ A set of questions made together, on its page (agents/question_set.py; Michele, 
 
   GET  /api/banks/{bank}/sets                     the bank's sets, newest first
   POST /api/banks/{bank}/sets {wish, category, deep}   start one; answers what its page shows
-  GET  /api/banks/{bank}/sets/{run}               what the page shows now
+  GET  /api/banks/{bank}/sets/{run}               what the page shows now (?fresh=true: after looking at its draft for changes made by hand)
   GET  .../{run}/question?id=&n=                  one question's XML (n: an earlier version)
   POST .../{run}/say {words, about}               the one box, of the set or of one question
   POST .../{run}/write   .../{run}/stop           write what is listed or failed; stop
@@ -86,8 +86,11 @@ def set_routes(guard: Callable) -> APIRouter:
         return question_set.view(in_words(lambda: question_set.begin(resolve_bank(bank_name), body.wish, body.category, body.deep), request))
 
     @router.get(base + "/{run}")
-    def shown(bank_name: str, run: str, request: Request, allowed=Depends(read)):
-        return question_set.view(of_bank(bank_name, run))
+    def shown(bank_name: str, run: str, request: Request, fresh: bool = False, allowed=Depends(read)):
+        of_bank(bank_name, run)
+        if fresh:
+            question_set.read_again(run, resolve_bank(bank_name))
+        return question_set.view(run)
 
     @router.get(base + "/{run}/question")
     def question(bank_name: str, run: str, request: Request, id: str, n: int = 0, allowed=Depends(read)):

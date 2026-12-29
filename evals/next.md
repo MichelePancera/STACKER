@@ -8,9 +8,10 @@ What was done and why: `PROJECT_LOG.md`, the entries of that day; every run's nu
 version before it all: the tag `prima-del-grande-giro`, on Michele's computer. To go on: run `improve-stacker`,
 starting here.
 
-- **The exacting author's batch (T08) is the weakest place**: 2 out of 5 for simple, intuitive and clear, all day. The
-  same plan is printed several times, three assistants have a say, and the words "Issue", "Planner" and "Hand back"
-  are not understood. What to try: one list of questions with one state each, one place to answer, the plans folded.
+- **The exacting author (T08) is the weakest place**: 2 out of 5 for simple. Several questions are now a set on one page
+  (2026-12-29), and what that tester found in it was put right the same day; see the last T08 in the scoreboard.
+- **STACK's own "Correct answer, well done."** and the way decimals are typed clash with a teacher's taste (T08): one setting for a bank's
+  usual feedback, or a rule of the bank that the Author follows. Michele's to choose.
 - **Ben Davies's way (T13)** can be chosen in the browser since the evening's testers, and one question on completing
   the square was planned and built with it from the browser. The tester chose it and left while his planner was thinking, with no
   word on how long it takes: two to three minutes, and the plan is long.
@@ -36,8 +37,6 @@ starting here.
 - When a Planner decides to give a question up, the page asks only whether to delete the draft: there is no "no, go on".
 - "Add to bank" takes about 30 seconds.
 - The categories of the question list start closed (Michele, 2026-10-08): two runs of T16 expected to see the questions. His to decide, for a small bank.
-- Write it myself still shows the other roads and the two forms over it, to somebody who has already chosen (T17).
-- After Add to bank nothing says "ready for students": the next step is Download for Moodle or a quiz (T17).
 - Words not understood: Planner, Coordinator, Issue, sub-issue, PRT, node, "Form only", "Silent marks".
 - After a restart, a finished question is a draft to add, but its review can't be opened again.
 - The multiplication sign is a dot in school algebra ("4·x"), where it is usually left out: Michele's choice to make,

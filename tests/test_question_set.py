@@ -185,3 +185,64 @@ def test_a_card_reads_as_text_with_a_blank_for_each_answer():
     from agents.question_set import _read_at_a_glance
     assert _read_at_a_glance(r"Solve \({x^2-x-2}=0\): [[input:ans1]] [[validation:ans1]] [[feedback:prt1]]") == r"Solve \(x^2-x-2=0\): ____"
     assert _read_at_a_glance(r"\(\frac{1}{2}x^{10}\)") == r"\(\frac{1}{2}x^{10}\)"
+
+
+def test_correcting_a_list_not_written_yet_neither_doubles_it_nor_starts_it(made):
+    """T08 on Haiku, 2026-12-29: asked to correct five listed questions, it listed five more, and they were written without a yes."""
+    run, _ = _begun(made, deep=True)
+    made.answers.append("SAY: Corrected.\n=== ADD\nNAME: Sum one\nASKS: add two even numbers\n=== ADD\nNAME: Sum two\nASKS: add odd ones\n"
+                        "=== ADD\nNAME: Mixed numbers\nASKS: add mixed numbers\n")
+    s.say(run, made.bank, "even numbers first")
+    shown = _ended(run)
+    assert _names(shown) == ["Sum one", "Sum two", "Mixed numbers"] and made.asked == []
+    assert shown["questions"][0]["asks"] == "add two even numbers"
+    made.answers.append("=== CHANGE 3\nNAME: Halves\nASKS: add halves\n=== CHANGE 1\nno zero\n=== ADD\nNAME: Sum four\nASKS: add letters\n")
+    s.say(run, made.bank, "halves, and one with letters")
+    shown = _ended(run)
+    assert _names(shown) == ["Sum one", "Sum two", "Halves", "Sum four"] and [q["state"] for q in shown["questions"]] == ["listed"] * 4
+    assert shown["questions"][2]["asks"] == "add halves" and shown["questions"][0]["asks"] == "add two even numbers\nno zero"
+    made.answers.append("SAY: They are being written.\n=== WRITE\n")
+    s.say(run, made.bank, "ok, go on")
+    assert [q["state"] for q in _ended(run)["questions"]] != ["listed"] * 4 and len(made.asked) >= 4
+
+
+def test_replacing_one_of_the_list_keeps_the_new_one(made):
+    run, _ = _begun(made, deep=True)
+    made.answers.append("=== REMOVE 1\n=== ADD\nNAME: Sum one\nASKS: something else\n")
+    s.say(run, made.bank, "another first question")
+    shown = _ended(run)
+    assert _names(shown) == ["Sum two", "Sum three", "Sum one"] and shown["questions"][-1]["asks"] == "something else"
+
+
+def test_a_change_by_hand_shows_when_the_page_opens(made):
+    from agents.human_edit import open_session_for_save
+    from agents.question_bank import commit_progress
+    run, shown = _begun(made)
+    q = shown["questions"][1]
+    place = guide_work._places(q["file"], shown["branch"], made.bank)[0]
+    commit_progress(open_session_for_save(place, q["file"], bank_root=made.bank.path), q["file"], place.current_xml.replace("1+", "1+77+", 1), "by hand")
+    assert s.view(run)["questions"][1]["now"] == 1
+    s.read_again(run, made.bank)
+    now = s.view(run)["questions"]
+    assert [q["now"] for q in now] == [1, 2, 1] and now[1]["versions"][1]["from"] == 1
+
+
+def test_stop_says_it_is_finishing_what_it_writes(made, monkeypatch):
+    import threading
+    go, usual = threading.Event(), guide_work._written
+    monkeypatch.setattr(guide_work, "_written", lambda *a, **k: (go.wait(10), usual(*a, **k))[1])
+    run = s.begin_with(made.bank, "Sums", [("Sum one", "add")])
+    assert not s.view(run)["stopping"]
+    s.stop(run)
+    assert s.view(run)["stopping"]
+    go.set()
+    assert not _ended(run)["stopping"]
+
+
+def test_the_guide_is_told_the_questions_by_their_numbers(made):
+    from agents.app_service import screen_note
+    run, _ = _begun(made)
+    note = screen_note({"page": "set", "bank_name": "Bank", "run": run})
+    assert "2. Sum two (written, algebra/sum_two.xml)" in note and run in note
+    assert "Sum two" not in screen_note({"page": "set", "bank_name": "Other", "run": run}), "another bank's set isn't told"
+    assert "a set of questions" in screen_note({"page": "set", "bank_name": "Bank", "run": "gone"})
