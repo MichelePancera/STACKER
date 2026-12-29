@@ -317,6 +317,21 @@ body.is-resizing iframe { pointer-events: none; }
 .pipe-settings { margin: var(--s1) 0 0; padding-left: 1.2rem; }
 .pipe-code { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--s2) var(--s3); }
 .pipe-code__row dt { font-weight: 600; }
+/* A pipeline of the person's own (pages/MyPipeline.tsx): its words, its settings, and bringing one in. */
+.pipe-tabs { display: flex; align-items: flex-end; gap: var(--s2); }
+.pipe-tabs .tabs { flex: 1 1 auto; min-width: 0; }
+.pipe-fold > summary { cursor: pointer; }
+.pipe-fold > summary > * { display: inline; }
+.pipe-fold > summary .muted { font-weight: 400; }
+.pipe-words { display: flex; flex-direction: column; gap: var(--s1); max-width: 720px; }
+.pipe-words .input { font-weight: 650; max-width: 420px; }
+.pipe-bring { display: inline-flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.pipe-set { border: 0; padding: 0; margin: 0; min-width: 0; }
+.pipe-set legend { padding: 0 0 var(--s1); }
+.pipe-set--line { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.pipe-set--line .input { width: 5rem; }
+.pipe-set--line .select { width: auto; }
+.pipe-code__row.check { align-items: flex-start; }
 .pipe-code__row dd { margin: 2px 0 0; }
 /* The code on the boxes and arrows, and where the person comes in (issue #66, 2026-11-26): one small mark
    a place, opening a side panel beside the graph. The person's mark takes the colour the chat rail uses

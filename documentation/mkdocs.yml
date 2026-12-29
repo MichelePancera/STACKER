@@ -81,6 +81,7 @@ nav:
       - tasks/work-with-colleagues.md
       - tasks/run-a-batch.md
       - tasks/change-what-assistants-do.md
+      - tasks/make-your-own-pipeline.md
   - How it works:
       - concepts/you-decide.md
       - concepts/banks-and-versions.md

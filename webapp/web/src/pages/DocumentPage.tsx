@@ -66,7 +66,11 @@ export function DocumentPage() {
   const unread = view.parts.some((p) => p.state === "stopped" || p.state === "failed");
   const made = view.making.items.filter((i) => i.state === "done");
   const inBank = made.length > 0 && !!listing && made.every((i) => listing.questions.some((q) => q.path === i.file));
-  const change: Change = (id, changes) => act(id, () => documentApi.question(bank, run, id, changes));
+  // Shown at once: a tick that waits for the server reads as one that didn't take. The answer, or a reload, settles it.
+  const change: Change = (id, changes) => {
+    setView((v) => v && { ...v, questions: v.questions.map((q) => (id === "*" || q.id === id ? { ...q, ...changes } : q)) });
+    return act(id, () => documentApi.question(bank, run, id, changes).catch((e: ApiError) => { void load(); throw e; }));
+  };
 
   return (
     <div className="page page--narrow stack-l">

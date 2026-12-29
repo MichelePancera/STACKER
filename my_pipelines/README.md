@@ -4,6 +4,7 @@ One folder per pipeline, holding a `pipeline.json`:
 
     my_pipelines/<name>/pipeline.json
 
+- The easy way: **Make a copy to change** on the Assistants page. By hand:
 - Start from a copy of one of ours in `definitions/pipelines/`. `standard` is the default.
 - Your pipeline can't take the name of one of ours.
 - To use it, set `PIPELINE=<name>` in `.env`.

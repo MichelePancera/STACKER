@@ -614,7 +614,8 @@ def main() -> int:
                 expect(card).to_contain_text("Your bank has no questions yet.", timeout=15_000)
                 ai = card.get_by_role("link", name="Write it with the AI")
                 expect(ai).to_have_attribute("href", "/banks/Stand-in%20empty%20bank/new?way=ai")
-                expect(ai).to_have_class(filled)   # the stand-in has an AI key
+                # Most people starting here have questions in Moodle already: that one is filled (2026-12-29).
+                expect(card.get_by_role("button", name="Bring in from Moodle")).to_have_class(filled)
                 expect(card.get_by_role("link", name="Write it myself")).to_have_attribute("href", "/banks/Stand-in%20empty%20bank/new?way=write")
                 expect(page.locator("main .btn--primary:visible")).to_have_count(1)
                 run.shot("empty-bank")
@@ -1803,6 +1804,8 @@ def main() -> int:
 
             def from_a_document():
                 """2026-12-29: a sheet's exercises listed, one corrected, one left out, the rest made in one draft."""
+                page.goto(base + "/banks/Stand-in%20bank/materials")
+                expect(page.get_by_text("No materials yet.")).to_be_visible(timeout=15_000)
                 page.goto(base + "/banks/Stand-in%20bank/new?way=document")
                 page.locator(".doc-drop input[type=file]").set_input_files({"name": "Sheet 3.txt", "mimeType": "text/plain",
                     "buffer": b"Sheet 3\n1. Expand \\((x+2)^2\\).\n2. Factorise \\(x^2-9\\).\n3. Prove that 2 is prime.\n4. Solve \\(2x=6\\).\n"})
@@ -1850,15 +1853,14 @@ def main() -> int:
                 page.goto(base + "/banks/Stand-in%20bank/questions")
                 page.locator("main").get_by_role("link", name="Your materials").click()   # from the Questions head
                 expect(page.get_by_role("heading", name="Materials")).to_be_visible()
-                expect(page.get_by_text("No materials yet.")).to_be_visible(timeout=15_000)
                 picker = page.locator('input[type="file"][accept^=".pdf"]')
                 picker.set_input_files({"name": "appunti.md", "mimeType": "text/markdown",
                                         "buffer": "Esercizio 3. Applica Gram-Schmidt ai vettori dati.".encode()})
                 expect(page.get_by_role("region", name="Only you").get_by_text("appunti.md")).to_be_visible(timeout=15_000)
                 # A Next bar: the step the file is for, with the file already picked.
                 expect(page.locator("main#main .next-bar")).to_contain_text("“appunti.md” is in your materials.")
-                expect(page.locator("main#main .next-bar").get_by_role("link", name="Write it with the AI")).to_have_attribute(
-                    "href", re.compile(r"/new\?way=ai&material=private%2Fappunti\.md$"))
+                expect(page.locator("main#main .next-bar").get_by_role("link", name="Make questions from it")).to_have_attribute(
+                    "href", re.compile(r"/new\?way=document&material=private%2Fappunti\.md$"))
                 page.get_by_label(re.compile("Everyone on Stand-in bank")).check()
                 picker.set_input_files({"name": "foglio.txt", "mimeType": "text/plain", "buffer": b"Foglio condiviso: matrici inverse."})
                 shared = page.get_by_role("region", name="Everyone on this bank")
@@ -2006,11 +2008,15 @@ def main() -> int:
                 # Ours: the Guide, the Coordinator, the Planner, the Reference picker, the docs finder and reader,
                 # the AI author, the two students and the Description keeper (definitions/pipelines/standard/pipeline.json;
                 # 7 until the docs desk joined on 2026-11-09, 9 until the keeper did, 5cbb15e). One line per arrow of "Who passes what".
-                expect(boxes).to_have_count(10)
+                # 11 since the document reader (2026-12-29).
+                expect(boxes).to_have_count(11)
                 arrows = page.locator(".pipe-arrows li").count()
                 expect(page.locator(".pipe__line")).to_have_count(arrows)
                 expect(page.get_by_text("a draft that passes STACK", exact=True).first).to_be_visible()
+                page.locator("summary", has_text="Who passes what").click()   # folded: the canvas shows the same (2026-12-29)
                 expect(page.get_by_text("The arrows can't be changed here yet", exact=False)).to_be_visible()
+                page.locator("summary", has_text="Who passes what").click()
+                page.evaluate("window.scrollTo(0, 0)")
                 expect(page.get_by_role("link", name="All instructions")).to_have_count(0)   # the area's tabs do it
                 # Outside the desktop app the boxes have no switch, model or effort, and the intro doesn't promise
                 # them; each box's Instructions names its assistant; the place is underlined as the others are
@@ -2025,7 +2031,7 @@ def main() -> int:
                 # React gave up with error #185 in the desktop app (2026-11-05).
                 page.add_style_tag(content=".pipe__col { gap: 24.3px !important; } .pipe-node__role { line-height: 1.37 !important; }")
                 page.wait_for_timeout(500)
-                expect(boxes).to_have_count(10)
+                expect(boxes).to_have_count(11)
                 expect(page.locator(".pipe__line")).to_have_count(arrows)
                 # The canvas (2026-11-05): at 100% the graph runs past the right edge; Show all brings the last
                 # box in, the buttons zoom by steps, the wheel zooms and a drag moves it.
@@ -2056,6 +2062,69 @@ def main() -> int:
                 expect(page).to_have_url(re.compile(r"/agents\?agent=planner"))
                 expect(page.get_by_role("navigation", name="Planner's instructions")).to_be_visible()
             run.check("pipeline: from Settings, a box per assistant with its arrows, a name to its instructions", pipeline_road)
+
+            # --- A pipeline of one's own (2026-12-29): copied, renamed, a model, a setting and a switch changed, its
+            # instructions, saved as a file and brought back, used wherever something is asked, deleted. ---
+            def own_pipeline_road():
+                page.goto(base + "/pipeline")
+                page.get_by_role("tab", name="Small steps").click()
+                expect(page.get_by_role("tab", name="Small steps")).to_have_attribute("aria-selected", "true")
+                page.get_by_role("button", name="Make a copy to change").click()
+                expect(page.get_by_role("tab", name="My Small steps")).to_have_attribute("aria-selected", "true")
+                name = page.get_by_role("textbox", name="Its name")
+                name.fill("Slow and sure")
+                name.press("Enter")
+                expect(page.get_by_role("tab", name="Slow and sure")).to_be_visible()
+                rounds = page.get_by_role("spinbutton", name="Rounds of checks and repairs")
+                rounds.fill("99")
+                rounds.press("Enter")
+                expect(page.get_by_role("alert").filter(has_text="a whole number from 1 to 10")).to_be_visible()
+                rounds.fill("6")
+                rounds.press("Enter")
+                expect(page.get_by_text("a whole number from 1 to 10")).to_have_count(0)
+                run.errors[:] = [e for e in run.errors if "422" not in e]   # the refusal asked for above
+                page.get_by_label("Planner: thinking effort in this pipeline", exact=True).select_option("high")
+                page.locator("summary", has_text="Code between the assistants").click()
+                tool = page.get_by_role("checkbox", name="Tidy the Maxima")
+                was = tool.is_checked()
+                tool.click()
+                expect(tool).to_be_checked(checked=not was)
+                run.shot("pipeline-own")
+                page.reload()
+                expect(page.get_by_role("spinbutton", name="Rounds of checks and repairs")).to_have_value("6")
+                expect(page.get_by_label("Planner: thinking effort in this pipeline", exact=True)).to_have_value("high")
+                # What an assistant is told, in this pipeline only.
+                page.get_by_role("link", name=re.compile("^Instructions for the Planner")).first.click()
+                expect(page.get_by_role("heading", name="Instructions in Slow and sure")).to_be_visible()
+                text = page.locator("#part-text")
+                text.fill(text.input_value() + "\nBe brief.")
+                page.get_by_role("button", name="Save", exact=True).click()
+                expect(page.get_by_text("reads these words in Slow and sure only")).to_be_visible()
+                page.locator(".back-link").click()
+                expect(page.get_by_role("link", name=re.compile("^Instructions for the Planner, 1 of them this pipeline's"))).to_be_visible()
+                # Out as a file, and in again as another.
+                with page.expect_download() as saved:
+                    page.get_by_role("button", name="Save as a file").click()
+                page.get_by_label("A pipeline saved as a file").set_input_files(saved.value.path())
+                expect(page.get_by_role("tab", name="Slow and sure 2")).to_have_attribute("aria-selected", "true")
+                expect(page.get_by_role("link", name=re.compile("^Instructions for the Planner, 1 of them this pipeline's"))).to_be_visible()
+                # Used: in use here, and picked where something is asked.
+                page.get_by_role("button", name="Use this one").click()
+                expect(page.get_by_text("In use: what is planned is planned and built this way.")).to_be_visible()
+                page.goto(base + "/banks/Stand-in%20bank/new")
+                expect(page.get_by_role("radio", name="Slow and sure 2")).to_have_attribute("aria-checked", "true")
+                page.goto(base + "/pipeline")
+                expect(page.get_by_role("tab", name="Slow and sure 2")).to_have_attribute("aria-selected", "true")
+                for there, left in (("Slow and sure 2", "Slow and sure"), ("Slow and sure", "Deep")):
+                    page.get_by_role("tab", name=re.compile(f"^{there}( Yours| In use)?$")).first.click()
+                    page.get_by_role("button", name="Delete", exact=True).click()
+                    page.get_by_role("button", name="Delete it").click()
+                    expect(page.get_by_role("tab", name=there, exact=False).filter(has_text=re.compile(f"{there}(Yours|In use)?$"))).to_have_count(0)
+                expect(page.get_by_role("tab", name="Deep")).to_contain_text("In use")
+                page.goto(base + "/banks/Stand-in%20bank/new")
+                expect(page.get_by_role("radio", name="Deep")).to_have_attribute("aria-checked", "true")
+                page.get_by_role("radio", name="Lightning").click()
+            run.check("a pipeline of one's own: copied, changed, its instructions, saved and brought in, used, deleted", own_pipeline_road)
 
             # --- The back link goes to the page you came from (issue #23), named after it. ---
             def back_link_road():

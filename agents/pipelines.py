@@ -8,7 +8,13 @@ with the app. A person's own: my_pipelines/<name>/pipeline.json (the
 project's, untracked, or MY_PIPELINES_DIR; the desktop app points that at
 the person's data folder), read the same way. The one in use is PIPELINE
 (.env or settings.env), "standard" when unset. definitions/pipelines/README.md
-says what a file holds.
+says what a file holds. A person's own is a whole folder that can be copied, saved
+as one file and brought in elsewhere (agents/my_pipelines.py, 2026-12-29):
+
+    pipeline.json                          the wiring, the settings, and `assistants`: each one's model, effort
+                                           and switch in this pipeline, over the person's Settings
+    instructions/<agent>/<part path>.md    its own text of a part, over the person's copy and the app's
+                                           (agents/definitions.py)
 
 WHAT A PIPELINE MAY DO. Wire blocks of code and assistants that exist: a
 pipeline file names its assistants (folders of definitions/agents/) and the
@@ -48,6 +54,7 @@ from agents.modes import picked_pipeline
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PIPELINES_DIR = os.path.join(_PROJECT_ROOT, "definitions", "pipelines")
 PIPELINE_FILE = "pipeline.json"
+INSTRUCTIONS = "instructions"
 MY_PIPELINES_ENV = "MY_PIPELINES_DIR"
 CHOSEN_ENV = "PIPELINE"
 DEFAULT = "standard"
@@ -158,6 +165,9 @@ class Pipeline:
     # with its `analyze` block's settings.
     kind: str = "build"
     analysis_settings: dict = field(default_factory=dict)
+    # This pipeline's own choice for an assistant, {agent: {"model", "effort", "on"}}, each key optional: what it
+    # leaves out stays as the person set it (agents/agent_settings.py's LiveSettings puts it over their settings).
+    assistants: dict = field(default_factory=dict)
 
     def setting(self, name: str):
         return self.settings[name]
@@ -220,6 +230,31 @@ def _tools(block: str, given, path: str) -> list:
     return list(dict.fromkeys(given))
 
 
+def _assistants(given, agents: tuple, path: str) -> dict:
+    """A pipeline file's `assistants`: its own model, effort and switch for some of its agents, checked."""
+    if not isinstance(given, dict):
+        raise PipelineProblem(f'{path}: assistants is {{"<agent>": {{"model", "effort", "on"}}}}')
+    from agents import model_registry
+    chosen = {}
+    for agent, choice in given.items():
+        if agent not in agents or not isinstance(choice, dict) or set(choice) - {"model", "effort", "on"}:
+            raise PipelineProblem(f'{path}: assistants names one of its agents, with "model", "effort" or "on"; not {agent!r}: {choice!r}')
+        model, effort, on = choice.get("model"), choice.get("effort"), choice.get("on")
+        if model is not None and model not in model_registry.selectable_ids():
+            raise PipelineProblem(f"{path}: {agent}: this version of the app has no model called {model!r}")
+        if effort is not None:
+            levels = model_registry.effort_levels(model) if model else ()
+            if not isinstance(effort, str) or (levels and effort not in levels):
+                raise PipelineProblem(f"{path}: {agent}: {model or 'its model'} has no thinking effort {effort!r}")
+        if on is not None and not isinstance(on, bool):
+            raise PipelineProblem(f"{path}: {agent}: on is true or false, not {on!r}")
+        if on is False and agent not in agent_registry.switchable():
+            raise PipelineProblem(f"{path}: {agent_registry.title(agent)} can't be switched off")
+        if choice:
+            chosen[agent] = {key: value for key, value in choice.items() if value is not None}
+    return chosen
+
+
 def _read(name: str, path: str, ours: bool) -> Pipeline:
     try:
         with open(path, encoding="utf-8") as f:
@@ -279,6 +314,7 @@ def _read(name: str, path: str, ours: bool) -> Pipeline:
         ours=ours, path=path, extra_arrows=tuple(extra), dropped_arrows=tuple(dropped),
         plan_block=plan_block, plan_settings=plan_settings,
         kind="analysis" if "analyze" in data else "build", analysis_settings=analysis,
+        assistants=_assistants(data.get("assistants") or {}, tuple(agents), path),
     )
 
 
@@ -365,6 +401,34 @@ def load(ours_dir: str = PIPELINES_DIR, mine_dir: Optional[str] = None) -> dict:
     return pipelines
 
 
+def load_each() -> tuple:
+    """
+    Every pipeline that can be read, name -> Pipeline, and the problems of the person's own that can't, one line
+    each: one broken file of theirs doesn't hide the others.
+    """
+    found, problems = load_ours(), []
+    mine = my_pipelines_dir()
+    for name in sorted(os.listdir(mine)) if os.path.isdir(mine) else ():
+        path = os.path.join(mine, name, PIPELINE_FILE)
+        if not os.path.isfile(path):
+            continue
+        try:
+            if name in found:
+                raise PipelineProblem(f"{path}: {name!r} is the name of one of the app's pipelines; give yours another")
+            found[name] = _read(name, path, ours=False)
+        except PipelineProblem as problem:
+            problems.append(str(problem))
+    return found, problems
+
+
+def folder_of(name: str) -> str:
+    """The folder of the pipeline called `name` (ours first), or "" when there is none."""
+    for folder in (PIPELINES_DIR, my_pipelines_dir()):
+        if name and os.path.isfile(os.path.join(folder, name, PIPELINE_FILE)):
+            return os.path.join(folder, name)
+    return ""
+
+
 def load_ours() -> dict:
     """Ours alone, name -> Pipeline: what the app can always show, whatever is in the person's own folder."""
     return _folder(PIPELINES_DIR, ours=True)
@@ -395,6 +459,25 @@ IN_USE_FILE = "in_use.txt"
 def chosen_name() -> str:
     """The pipeline this session works with: the one picked for the request (agents/modes.py), else the one in use."""
     return picked_pipeline() or in_use_name()
+
+
+def at_work(mode: Optional[str] = None) -> str:
+    """
+    The pipeline whose own models and instructions this session's assistants take; "" for none. Lightning is
+    nobody's pipeline: the one in use must not make it slower, or tell its Guide something else.
+    """
+    from agents.modes import LIGHTNING
+    from agents.session import current_session
+    mode = current_session().way.mode if mode is None else mode
+    return "" if mode == LIGHTNING else mode or in_use_name()
+
+
+def assistants_of(name: str) -> dict:
+    """The pipeline's own models, efforts and switches ({} for none, or for one that can't be read: its builds say why)."""
+    try:
+        return get(name).assistants if name else {}
+    except PipelineProblem:
+        return {}
 
 
 def in_use_name() -> str:
@@ -554,6 +637,41 @@ def _words_value(name: str, value) -> str:
     return str(value)
 
 
+# What a setting is called where a person changes it (the Assistants page); one with no words shows its own name.
+SETTING_WORDS = {
+    "similar_questions": "Similar questions the Planner may look up",
+    "format_retries": "Times a reply that can't be read is asked again",
+    "proposals": "Similar questions it proposes",
+    "examples": "Similar plans shown to the drafter",
+    "core_rounds": "Rounds for the variables and answers",
+    "check_rounds": "Rounds of checks and repairs",
+    "input_types": "Answer boxes it makes",
+    "otherwise": "Who builds the others",
+    "core_candidates": "Tries of the variables asked at once",
+    "grading_candidates": "Tries of the grading asked at once",
+    "escalate": "Bigger models a stuck step goes up to",
+    "sheet": "Parameters and conditions first, the draws by code",
+    "variants": "The variants designer first",
+    "author_rounds": "Rounds of the author's checks",
+    "review_rounds": "Rounds of the reviewer",
+    "questions_at_once": "Questions checked at once (0: as many as STACK takes)",
+    "readers_at_once": "Batches read at once",
+}
+# Settings for measuring, not for a person's page.
+_NOT_SHOWN = {"stop_after_core"}
+
+
+def settings_to_edit(block: str, settings: dict, blocks: dict) -> list:
+    """A block's settings as the page edits them: each with its words, its kind, its value and what it can be."""
+    choices = {"types": list(SMALL_STEPS_TYPES),
+               "block": [{"name": b, "title": BLOCK_WORDS[b]["title"]} for b in BUILD_BLOCKS if b != block]}
+    # "variants" is a flag of Small steps and a count of the analysis: one name, two sentences.
+    return [{"name": name, "kind": kind, "value": settings[name], "choices": choices.get(kind, []),
+             "label": "Variants checked of each question (0: all)" if (name, kind) == ("variants", "count")
+             else SETTING_WORDS.get(name, name.replace("_", " ").capitalize())}
+            for name, (kind, _) in blocks[block].items() if name in settings and name not in _NOT_SHOWN]
+
+
 def block_view(block: str, settings: dict) -> dict:
     """What the page shows of one block: its title, its steps with the settings filled in, and the settings."""
     words = BLOCK_WORDS[block]
@@ -585,6 +703,17 @@ def view(pipeline: Pipeline, in_use: str = "") -> dict:
            if pipeline.kind == "analysis" else {}),
         "build": block_view(pipeline.block, pipeline.settings),
         "tools": [{"name": tool, "title": CODE_TOOLS[tool].title, "what": CODE_TOOLS[tool].what} for tool in pipeline.tools],
+        "assistants": pipeline.assistants,
+        # What a person can change in one of their own (agents/my_pipelines.py).
+        **({} if pipeline.ours else {"edit": {
+            "plan": settings_to_edit(pipeline.plan_block, pipeline.plan_settings, PLAN_BLOCKS),
+            "build": settings_to_edit(pipeline.block, pipeline.settings, BUILD_BLOCKS),
+            "analyze": settings_to_edit("analysis", pipeline.analysis_settings, ANALYSIS_BLOCKS) if pipeline.kind == "analysis" else [],
+            "tools": [{"name": tool.name, "title": tool.title, "what": tool.what, "on": tool.name in pipeline.tools}
+                      for tool in CODE_TOOLS.values() if pipeline.block in tool.blocks],
+            "rules": [{"name": name, "title": pipeline_steps.STEPS[name].title, "what": pipeline_steps.STEPS[name].what,
+                       "on": name not in pipeline.settings["steps_off"]} for name in pipeline_steps.switchable(pipeline.block)],
+        }, "folder": os.path.dirname(pipeline.path)}),
         # The code on the boxes and arrows, and the person's moments (agents/pipeline_steps.py, issue #66).
         "steps": pipeline_steps.view(pipeline),
     }
