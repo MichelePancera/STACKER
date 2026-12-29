@@ -27,10 +27,11 @@ export const chosenWords = (only: string[]) => (only.length > 2 ? `${only.length
 /* Above this many, the AI's reading is not ticked unasked: it is a call or more for each question. */
 export const READ_UNASKED = 60;
 
+/* What the button says, and what it writes in the box. */
 const EXAMPLES = [
-  "Write a question on the derivative of a product, with random numbers",
-  "Make three short questions on fractions, from easy to hard",
-  "What is in this bank, and what is missing?",
+  ["one question", "Write a question on the derivative of a product, with random numbers"],
+  ["three, easy to hard", "Make three short questions on fractions, from easy to hard"],
+  ["what is missing here", "What is in this bank, and what is missing?"],
 ];
 
 export function AskBox({ bank, questions }: { bank: string; questions: QuestionItem[] }) {
@@ -38,7 +39,7 @@ export function AskBox({ bank, questions }: { bank: string; questions: QuestionI
   return (
     <section className="ask-box card" aria-label="What would you like to do?">
       <h2 className="t-h2">What would you like to do?</h2>
-      <ModePicker />
+      <ModePicker few />
       {mode === ANALYZE ? <WhichQuestions bank={bank} questions={questions} /> : <Ask bank={bank} />}
     </section>
   );
@@ -105,15 +106,15 @@ function Ask({ bank }: { bank: string }) {
       </div>
       {plans ? <PlanFirst on={planFirst} onChange={setPlanFirst} /> : null}
       <AttachmentList attachments={attachments} />
+      {/* One quiet line. Two testers who wanted no AI found the last of them only as New question's fourth choice (2026-12-29). */}
       <div className="ask-box__examples small">
-        <span className="muted">For example:</span>
-        {EXAMPLES.map((example) => (
-          <button type="button" className="ask-box__example" key={example}
-            onClick={() => { setText(example); box.current?.focus(); }}>{example}</button>
+        <span className="muted">Try:</span>
+        {EXAMPLES.map(([name, words]) => (
+          <button type="button" className="ask-box__example" key={name} title={words}
+            onClick={() => { setText(words); box.current?.focus(); }}>{name}</button>
         ))}
+        <Link className="ask-box__own" to={hrefFor("new_question", { bank }, { way: "write" })}>Write one yourself, without AI</Link>
       </div>
-      {/* Two testers who wanted no AI found it only as the fourth choice of New question (2026-12-29). */}
-      <p className="small muted">Without AI: <Link to={hrefFor("new_question", { bank }, { way: "write" })}>write a question yourself</Link>, from a text and its right answer.</p>
       {problem ? <p className="ask-box__problem small" role="alert">{problem}</p> : null}
     </form>
   );

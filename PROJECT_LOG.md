@@ -22,6 +22,27 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29: One box and four lines: the Overview, lighter
+
+Michele: "La pagina iniziale migliora anche quella. Anch'io la trovo affollata." Every tester had said the same.
+
+- **The page is now one thing to do and four lines**: the box "What would you like to do?", then About this bank, Questions by category,
+  Settings and This bank so far, each folded with what most people open it for said on its line ("6 questions in 3 categories",
+  "STACK 4.11.1"). It fits one screen; nothing it could do is gone.
+- **Quizzes and Your materials left its head**: they are on Questions, one click away, and four buttons competed with the box.
+- **The examples are three words each** and write the whole sentence in the box; "More…" pipelines are picked on New question.
+- Considered: only the box with Lightning, the other modes behind a click (lightest, but Michele wants the four modes "extremely
+  clear"); taking the user straight to Questions (a newcomer then meets a table and nothing that says how to start).
+
+## 2026-12-29: Haiku in every billed run, held by code
+
+Checks on Opus and Sonnet had cost about $16 in one night without Michele having agreed to them. Now the benches and the test server
+put every assistant on Haiku and refuse another model without `--dear`, which means Michele named it for that run
+(`tools/only_haiku.py`). A line in the skills alone was the other option: it is what had been forgotten.
+
+Also, from the issues: a golden question of a person's own bank is read as golden (#73), and the shared `.claude/settings.json` holds
+only the permissions to run the tests, no path of anybody's computer (#88). #66 and #71 closed as done.
+
 ## 2026-12-29: Set, and match: several questions live on one page
 
 Michele: "migliora i batch più che puoi… sia high level che low level". Blind testers had put a batch at 2 out of 5 for simplicity:

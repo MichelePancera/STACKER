@@ -6,8 +6,8 @@
 
 /* --- The head ------------------------------------------------------------------------------------ */
 .ov-head {
-  display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s4); flex-wrap: wrap;
-  padding: var(--s5) var(--s5) var(--s4);
+  display: flex; justify-content: space-between; gap: var(--s4); flex-wrap: wrap; align-items: center;
+  padding: var(--s4) var(--s5);
   border: 1px solid var(--border); border-radius: var(--r-card);
   background:
     radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--accent) 14%, transparent) 0%, transparent 55%),
@@ -51,9 +51,6 @@
 
 /* --- About this bank --------------------------------------------------------------------------- */
 .ov-about__body { position: relative; }
-.ov-about__body.is-clipped { max-height: 340px; overflow: hidden; }
-.ov-about__body.is-long { mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent 100%); }
-.ov-about__more { margin-top: var(--s1); }
 .ov-about__edit { display: flex; flex-direction: column; gap: var(--s2); }
 .ov-about__text { font-family: var(--font-mono); font-size: var(--fs-code); min-height: 260px; }
 .ov-about__problem { color: var(--danger); display: flex; gap: var(--s1); align-items: flex-start; }
@@ -162,6 +159,7 @@
   padding: 2px var(--s3); font: inherit; cursor: pointer; text-align: left;
 }
 .ask-box__example:hover { border-color: var(--accent); color: var(--accent-ink); }
+.ask-box__own { margin-left: auto; color: var(--accent-ink); }
 .ask-box__problem { color: var(--danger); }
 
 /* --- Bring in from Moodle (work/BringIn.tsx) --------------------------------------------------- */
@@ -173,6 +171,15 @@
 .bring-in__words { white-space: pre-line; overflow-wrap: anywhere; }
 
 .ov-history__body { display: flex; flex-direction: column; gap: var(--s4); margin-top: var(--s4); }
-.ov-settings__summary { cursor: pointer; }
-.ov-settings__summary > * { display: inline; margin-right: var(--s2); }
-.ov-settings details[open] > summary { margin-bottom: var(--s4); }
+/* The page below its box: a line for each thing, opened when wanted. */
+.ov-folds { padding: 0; overflow: hidden; }
+.ov-fold + .ov-fold { border-top: 1px solid var(--border); }
+.ov-fold__line { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); cursor: pointer; list-style: none; }
+.ov-fold__line::-webkit-details-marker { display: none; }
+.ov-fold__line:hover { background: var(--sunken); }
+.ov-fold__line:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.ov-fold__line > svg { flex: none; color: var(--muted); transition: transform .15s var(--ease); }
+.ov-fold details[open] > .ov-fold__line > svg { transform: rotate(90deg); }
+.ov-fold__title { font-size: 1rem; font-weight: 600; flex: none; }
+.ov-fold__says { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-fold__body { padding: var(--s2) var(--s5) var(--s5); }

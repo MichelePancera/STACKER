@@ -405,6 +405,7 @@ def main() -> int:
                 expect(figures).to_contain_text("Questions")
                 expect(figures.locator(".ov-figure__value").first).to_have_text("6")
                 # A bar a top category, the most questions first, each a way into the list.
+                page.get_by_role("heading", name="Questions by category").click()
                 expect(page.locator(".ov-bar")).to_have_count(2)
                 expect(page.locator(".ov-bar").first).to_contain_text("algebra")
                 # The calendar: a year of days, and the stand-in bank's history in it.
@@ -414,6 +415,7 @@ def main() -> int:
                 run.shot("overview")
                 # The description: written, saved to the bank (its README), shown as Markdown.
                 about = page.get_by_role("region", name="About this bank")
+                about.locator("summary").click()
                 about.get_by_role("button", name=re.compile("^(Write a description|Edit)$")).click()
                 about.get_by_label("The bank's description").fill(
                     "# Algebra first\n\nFor the **first year**, unit by unit.\n\n- warm-ups\n- [STACK](https://stack-assessment.org)")
@@ -422,6 +424,7 @@ def main() -> int:
                 expect(about.get_by_role("heading", name="Algebra first")).to_be_visible()
                 expect(about.locator("strong")).to_have_text("first year")
                 expect(about.get_by_role("link", name="STACK")).to_have_attribute("target", "_blank")
+                expect(about.locator("summary")).to_contain_text("For the first year, unit by unit.")   # its first words, on the line
                 run.shot("overview-described")
                 # The bank's settings (agents/bank_settings.py): Save waits for a change, then commits to main.
                 settings = page.get_by_role("region", name="Settings", exact=True)
@@ -477,7 +480,7 @@ def main() -> int:
                 page.goto(base + "/banks/Stand-in%20bank")
                 box = page.get_by_role("region", name="What would you like to do?")
                 expect(box.get_by_role("button", name="Ask")).to_be_disabled()
-                box.get_by_role("button", name=re.compile("^What is in this bank")).click()
+                box.get_by_role("button", name="what is missing here").click()
                 expect(box.get_by_role("textbox")).to_have_value("What is in this bank, and what is missing?")
                 # A file goes with it, and shows as a file, not as the line the assistant is sent (2026-12-29).
                 box.locator("input[type=file]").set_input_files({"name": "sheet.md", "mimeType": "text/markdown", "buffer": b"Exercise 1. Solve 2x = 6."})

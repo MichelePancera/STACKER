@@ -3,29 +3,25 @@
  * each question bank where we go to when we select a question bank ... a dashboard with editable
  * description, and visuals and such. it has to look cool but professional").
  *
- * From the top:
- *   - the head: the bank's name, its layout, since when it exists, how many people work on it, its
- *     page on GitHub; its ways out (next/overview.json): Bring in from Moodle, Download for Moodle,
- *     Quizzes, Your materials; on an empty bank, the two roads to a first question instead;
- *   - with an AI key, the box to say what you want (components/AskBox.tsx): the chat's first message;
- *   - four figures: questions, versions, drafts open, changes this year;
- *   - About this bank: the description, the bank's README.md (so GitHub shows the same one), read
- *     as Markdown (components/Markdown.tsx), edited in place and saved as one commit to main
- *     (agents/bank_overview.py; refused when someone else saved meanwhile);
- *   - Questions by category: a bar per top category, the most questions first, each a link to
- *     the list (filtered when it is a category of its own);
- *   - Settings: the bank's own settings, shared by everyone who uses it (agents/bank_settings.py,
- *     its bank_settings.json on main): the STACK version of the Moodle its questions go to, and
- *     where each part's feedback shows. Saved as one commit to main, like the description;
- *   - Activity: a calendar of the last year, a square a day, darker for more changes on main;
- *   - Latest changes and People: who changed what lately, who works on the bank most.
+ * From the top, since 2026-12-29 (Michele: "anch'io la trovo affollata"), one thing to do and four lines:
+ *   - the bank's name, its page on GitHub, and what comes in from Moodle and goes out to it (next/overview.json).
+ *     Quizzes and Your materials are on Questions, one click away; on an empty bank, the roads to a first question;
+ *   - the box to say what you want (components/AskBox.tsx): the chat's first message;
+ *   - four folds, each saying on its line what most people open it for (Fold):
+ *       About this bank: the description, the bank's README.md (so GitHub shows the same one), read as
+ *       Markdown, edited in place and saved as one commit to main (agents/bank_overview.py; refused when
+ *       someone else saved meanwhile);
+ *       Questions by category: a bar per top category, each a link to the list;
+ *       Settings: the bank's own, shared by everyone who uses it (agents/bank_settings.py): the STACK version of
+ *       its Moodle, where feedback shows, community or private;
+ *       This bank so far: four figures, a year of activity, the latest changes, who made them.
  *
- * Its data: the question list (GET /api/banks/{bank}/questions, the one Questions shows and keeps),
+ * Read from the bank's questions (GET /api/banks/{bank}/questions, shared with the other pages),
  * the overview (GET /api/banks/{bank}/overview: README, activity, people) and the settings
  * (GET /api/banks/{bank}/settings). Looking sends,
  * bills and creates nothing; only Save writes.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { api, ApiError, type BankActivity, type BankOverview, type BankSettings, type BankSettingsView,
   type FeedbackPlacement, type QuestionItem, type SharingDefault } from "../api";
@@ -110,11 +106,9 @@ export function OverviewPage() {
     <div className="page ov">
       <header className="ov-head">
         <div className="ov-head__title">
-          <p className="eyebrow">Question bank{gitsync ? " · synced with Moodle" : ""}</p>
+          {gitsync ? <p className="eyebrow">Synced with Moodle</p> : null}
           <h1 className="ov-head__name">{bank}</h1>
           <p className="ov-head__meta small muted">
-            {activity?.started ? <span>Started {shortDate(activity.started)}</span> : null}
-            {activity?.people.length ? <span>{plural(activity.people.length, "person", "people")} this year</span> : null}
             {overview.data?.web_address ? (
               <a href={overview.data.web_address} target="_blank" rel="noreferrer">
                 On GitHub ↗<span className="sr-only"> (opens GitHub)</span>
@@ -136,31 +130,50 @@ export function OverviewPage() {
 
       {!questions.length ? null : aiReady ? <AskBox bank={bank} questions={questions} /> : keyless ? <CheckBox bank={bank} questions={questions} /> : null}
 
-      <div className="ov-grid">
+      <div className="card ov-folds">
         <About bank={bank} overview={overview} />
-        <div className="ov-column">
-          <Categories bank={bank} questions={questions} loading={loading} />
-          <Settings key={reads} bank={bank} />
-        </div>
-      </div>
-
-      {/* Folded since 2026-12-29: two judges of simplicity met figures, a year's chart and people before anything they had come for. */}
-      <details className="card card--pad-l ov-history">
-        <summary className="ov-settings__summary"><h2 className="t-h2">This bank so far</h2> <span className="small muted">{[plural(questions.length, "question", "questions"),
+        <Categories bank={bank} questions={questions} loading={loading} />
+        <Settings key={reads} bank={bank} />
+        <Fold id="ov-history" title="This bank so far" says={[
+          activity?.started ? `since ${shortDate(activity.started)}` : "",
           activity ? `${plural(Object.values(activity.days).reduce((a, b) => a + b, 0), "change", "changes")} this year` : "",
-          activity?.recent[0] ? `latest ${shortDate(activity.recent[0].date)}` : ""].filter(Boolean).join(" · ")}</span></summary>
-        <div className="ov-history__body">
-          <Figures questions={questions} activity={activity} loading={loading} bank={bank} />
-          <Activity activity={activity} problem={overview.error} onRetry={overview.retry} />
-          <div className="ov-grid ov-grid--even">
-            <Recent activity={activity} />
-            <People activity={activity} />
+          activity?.people.length ? plural(activity.people.length, "person", "people") : ""].filter(Boolean).join(" · ")}>
+          <div className="ov-history__body">
+            <Figures questions={questions} activity={activity} loading={loading} bank={bank} />
+            <Activity activity={activity} problem={overview.error} onRetry={overview.retry} />
+            <div className="ov-grid ov-grid--even">
+              <Recent activity={activity} />
+              <People activity={activity} />
+            </div>
           </div>
-        </div>
-      </details>
+        </Fold>
+      </div>
     </div>
   );
 }
+
+/* One line of the page, folded: its name and, beside it, what is inside in a few words. */
+function Fold({ id, title, says, className, children }:
+  { id: string; title: string; says?: string; className?: string; children: ReactNode }) {
+  return (
+    <section className={className ? `ov-fold ${className}` : "ov-fold"} aria-labelledby={id}>
+      <details>
+        <summary className="ov-fold__line">
+          <Icon name="chev-right" /><h2 className="ov-fold__title" id={id}>{title}</h2>
+          <span className="ov-fold__says small muted">{says}</span>
+        </summary>
+        <div className="ov-fold__body">{children}</div>
+      </details>
+    </section>
+  );
+}
+
+/* The description's first words that aren't its title or markup, for its line. */
+const firstWords = (markdown: string) => {
+  const lines = markdown.split("\n").map((l) => l.trim()).filter(Boolean);
+  const line = lines.find((l) => /^[\p{L}*_"“(]/u.test(l)) ?? lines[0] ?? "";
+  return line.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[#*_`]/g, "").trim();
+};
 
 // --- The four figures -----------------------------------------------------------------------------
 
@@ -205,15 +218,7 @@ function About({ bank, overview }: { bank: string; overview: ReturnType<typeof u
   const [editing, setEditing] = useState<{ bank: string; text: string; openedAs: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [whole, setWhole] = useState(false);
-  const [long, setLong] = useState(false);
-  const body = useRef<HTMLDivElement>(null);
   const open = editing?.bank === bank ? editing : null;
-
-  useLayoutEffect(() => {
-    const el = body.current;
-    setLong(!!el && el.scrollHeight > el.clientHeight + 4);
-  }, [saved, open, whole]);
 
   const start = () => { setEditing({ bank, text: saved, openedAs: saved }); setProblem(null); };
   const save = () => {
@@ -226,11 +231,7 @@ function About({ bank, overview }: { bank: string; overview: ReturnType<typeof u
   };
 
   return (
-    <section className="card card--pad-l ov-about" aria-labelledby="ov-about">
-      <div className="card__head">
-        <h2 className="t-h2" id="ov-about">About this bank</h2>
-        {!open && overview.data && saved.trim() ? <Button size="sm" kind="quiet" icon="edit" onClick={start}>Edit</Button> : null}
-      </div>
+    <Fold id="ov-about" className="ov-about" title="About this bank" says={overview.data ? firstWords(saved) || "not described yet" : ""}>
       {open ? (
         <div className="ov-about__edit">
           <label className="sr-only" htmlFor="ov-description">The bank's description</label>
@@ -250,15 +251,8 @@ function About({ bank, overview }: { bank: string; overview: ReturnType<typeof u
         overview.error ? <p className="muted small">The description couldn't be read. Nothing was changed.</p> : <SkeletonRows n={4} />
       ) : saved.trim() ? (
         <>
-          {/* Folded at a height; the fade only when there is more below it (a short one shows whole, unfaded). */}
-          <div ref={body} className={whole ? "ov-about__body" : long ? "ov-about__body is-clipped is-long" : "ov-about__body is-clipped"}>
-            <Markdown source={saved} />
-          </div>
-          {long || whole ? (
-            <button type="button" className="btn btn--sm btn--quiet ov-about__more" onClick={() => setWhole(!whole)}>
-              <Icon name={whole ? "up" : "down"} /><span>{whole ? "Show less" : "Show all"}</span>
-            </button>
-          ) : null}
+          <div className="ov-about__body"><Markdown source={saved} /></div>
+          <Button size="sm" kind="quiet" icon="edit" onClick={start}>Edit</Button>
         </>
       ) : (
         <div className="ov-about__empty">
@@ -267,7 +261,7 @@ function About({ bank, overview }: { bank: string; overview: ReturnType<typeof u
           <Button size="sm" icon="edit" onClick={start}>Write a description</Button>
         </div>
       )}
-    </section>
+    </Fold>
   );
 }
 
@@ -302,8 +296,8 @@ function Categories({ bank, questions, loading }: { bank: string; questions: Que
   const most = Math.max(1, ...groups.map((g) => g.n));
 
   return (
-    <section className="card card--pad-l ov-cats" aria-labelledby="ov-cats">
-      <div className="card__head"><h2 className="t-h2" id="ov-cats">Questions by category</h2></div>
+    <Fold id="ov-cats" className="ov-cats" title="Questions by category"
+      says={loading ? "" : questions.length ? `${plural(questions.length, "question")} in ${plural(exact.size, "category", "categories")}` : "none yet"}>
       {loading ? <SkeletonRows n={5} /> : !groups.length ? (
         <p className="muted small">No questions yet: each category gets a bar here.</p>
       ) : (
@@ -327,7 +321,7 @@ function Categories({ bank, questions, loading }: { bank: string; questions: Que
           })}
         </ul>
       )}
-    </section>
+    </Fold>
   );
 }
 
@@ -395,14 +389,16 @@ function Settings({ bank }: { bank: string }) {
   const releases = data?.releases ?? [];
   const versionShown = shown?.stack_version ?? "";
   const unlisted = !!versionShown && !releases.some((r) => r.stack_version === versionShown);
+  const releaseName = (version: string) => {
+    const release = releases.find((r) => r.stack_version === version)?.release;
+    return release ? `STACK ${release}` : `STACK version ${version}`;
+  };
   const suggested = data?.suggested ?? null;
   const suggestedName = suggested ? (suggested.release ? `STACK ${suggested.release}` : `STACK version ${suggested.stack_version}`) : "";
 
   return (
-    <section className="card card--pad-l ov-settings" aria-labelledby="ov-settings">
-      {/* Folded: set once a year, and a newcomer met three long choices before their first question (2026-12-29). */}
-      <details>
-      <summary className="ov-settings__summary"><h2 className="t-h2" id="ov-settings">Settings</h2><span className="small muted">for everyone in this bank</span></summary>
+    <Fold id="ov-settings" className="ov-settings" title="Settings"
+      says={saved ? `${saved.stack_version ? releaseName(saved.stack_version) : "your Moodle's STACK version isn't set"}, for everyone in this bank` : "for everyone in this bank"}>
       {!data || !shown ? (
         failed ? (
           <div className="row-s"><p className="muted small">The bank's settings couldn't be read. Nothing was changed.</p>
@@ -467,8 +463,7 @@ function Settings({ bank }: { bank: string }) {
           </div>
         </div>
       )}
-      </details>
-    </section>
+    </Fold>
   );
 }
 
