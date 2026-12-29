@@ -8,6 +8,7 @@ What was done and why: `PROJECT_LOG.md`, the entries of that day; every run's nu
 version before it all: the tag `prima-del-grande-giro`, on Michele's computer. To go on: run `improve-stacker`,
 starting here.
 
+- **First: the twelve faults of the whole-app round**, `rounds/2026-12-29-whole-app.md`, in that order (25 testers, 2026-12-29). None is mended yet.
 - **The exacting author (T08) is the weakest place**: 2 out of 5 for simple. Several questions are now a set on one page
   (2026-12-29), and what that tester found in it was put right the same day; see the last T08 in the scoreboard.
 - **STACK's own "Correct answer, well done."** and the way decimals are typed clash with a teacher's taste (T08). In a set, saying it once
