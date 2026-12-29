@@ -20,6 +20,9 @@ import { hrefFor } from "../shell/pages";
 import { ANALYZE, LIGHTNING, ModePicker, PlanFirst, useMode, usePlanFirst } from "./Modes";
 import { Button } from "./ui";
 
+/* What an analysis was asked for: a category or two by name, else how many (brought in from Moodle, each question is one). */
+export const chosenWords = (only: string[]) => (only.length > 2 ? `${only.length} chosen` : only.join(", "));
+
 /* Above this many, the AI's reading is not ticked unasked: it is a call or more for each question. */
 export const READ_UNASKED = 60;
 
@@ -42,6 +45,19 @@ export function AskBox({ bank, questions }: { bank: string; questions: QuestionI
 
 /* Said with the wish, in the person's own message, so the Guide passes it on and the Planner waits. */
 const PLAN_WORDS = "If you write or change a question: show me the plan first, and wait for my yes.";
+
+/* Without an AI key: what works all the same, and what a key would add. The Overview offered neither, so whoever came
+   with their Moodle questions and no key found figures and no next step (2026-12-29). */
+export function CheckBox({ bank, questions }: { bank: string; questions: QuestionItem[] }) {
+  return (
+    <section className="ask-box card" aria-label="Are they all right?">
+      <h2 className="t-h2">Are they all right?</h2>
+      <p className="small muted">STACK types the model answers and the usual slips into each question, and a report says what to fix. Free, with no AI.</p>
+      <WhichQuestions bank={bank} questions={questions} free />
+      <p className="small">With <Link to={hrefFor("settings", { section: "keys" })}>an AI key</Link> you also say here what you want, in your own words, and the question is written.</p>
+    </section>
+  );
+}
 
 function Ask({ bank }: { bank: string }) {
   const chat = useChat();
@@ -100,7 +116,7 @@ function Ask({ bank }: { bank: string }) {
 }
 
 /* Analyze: the whole bank or one of its categories, and it starts. */
-function WhichQuestions({ bank, questions }: { bank: string; questions: QuestionItem[] }) {
+function WhichQuestions({ bank, questions, free }: { bank: string; questions: QuestionItem[]; free?: boolean }) {
   const navigate = useNavigate();
   const [category, setCategory] = useState("");
   const [read, setRead] = useState<boolean | null>(null);
@@ -113,7 +129,7 @@ function WhichQuestions({ bank, questions }: { bank: string; questions: Question
   const inside = (c: string) => questions.filter((q) => !c || q.category === c || q.category.startsWith(`${c} / `)).length;
   const categories = useMemo(() => [...new Set(questions.map((q) => q.category).filter(Boolean))].sort(), [questions]);
   const many = inside(category);
-  const withAI = read ?? many <= READ_UNASKED;
+  const withAI = !free && (read ?? many <= READ_UNASKED);
 
   const start = async () => {
     setBusy(true);
@@ -131,16 +147,16 @@ function WhichQuestions({ bank, questions }: { bank: string; questions: Question
           <option value="">{`The whole bank (${questions.length})`}</option>
           {categories.map((c) => <option key={c} value={c}>{`${c} (${inside(c)})`}</option>)}
         </select>
-        <Button kind="primary" loading={busy} loadingLabel="Starting…" onClick={() => { void start(); }}>Analyze</Button>
+        <Button kind={free ? "secondary" : "primary"} loading={busy} loadingLabel="Starting…" onClick={() => { void start(); }}>Analyze</Button>
       </div>
-      <label className="row-s small"><input type="checkbox" checked={withAI} onChange={(e) => setRead(e.target.checked)} />
-        <span>Have the AI try answers on each question and say what is missing. Without it, STACK only checks them, for free.</span></label>
+      {free ? null : <label className="row-s small"><input type="checkbox" checked={withAI} onChange={(e) => setRead(e.target.checked)} />
+        <span>Have the AI try answers on each question and say what is missing. Without it, STACK only checks them, for free.</span></label>}
       {withAI ? <input className="input" aria-label="What should they cover?" value={outline} onChange={(e) => setOutline(e.target.value)}
         placeholder="What should they cover? A syllabus, a level (optional)" /> : null}
       {earlier.length ? (
         <p className="small muted">Earlier: {earlier.slice(0, 3).map((r, n) => (
           <span key={r.run}>{n ? " · " : ""}<Link to={hrefFor("analysis", { bank, run: r.run })}>
-            {`${r.only.join(", ") || "the whole bank"}, ${shortDate(r.created)}`}</Link>{r.running ? " (running)" : ""}</span>
+            {`${chosenWords(r.only) || "the whole bank"}, ${shortDate(r.created)}`}</Link>{r.running ? " (running)" : ""}</span>
         ))}</p>
       ) : null}
       {problem ? <p className="ask-box__problem small" role="alert">{problem}</p> : null}

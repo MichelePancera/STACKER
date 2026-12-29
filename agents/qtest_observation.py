@@ -168,13 +168,25 @@ class Observation:
 DROPPABLE_SHARE = 0.2
 
 
-def _model_recipe(item) -> str:
+# "Give an example of an odd function": the model answer is one of many, so its double or its product with a letter is
+# right too (2026-12-29: two of STACK's own samples were told as wrong, on the first report a newcomer sees).
+_ASKS_AN_EXAMPLE = re.compile(r"\b(?:an? example of|un esempio|un exemple|un ejemplo|um exemplo|ein(?:e[ns]?)? Beispiel)\b", re.I)
+# A matching or grouping question's own functions (contribl://matchlib.mac): its answer isn't a proof's.
+_MATCHES = re.compile(r"\b(?:match|group)_(?:decode|answer|correct)\b|matchlib\.mac")
+
+
+def _model_recipe(item, matches: bool = False) -> str:
     """What a student types to give the model answer of `item`, per input type (written in any case: `Parsons`)."""
     tans, kind = item.tans.strip(), item.type.strip().lower()
     if kind in ("radio", "dropdown"):
         return f"first(mcq_correct({tans}))"
     if kind == "checkbox":
         return f"mcq_correct({tans})"
+    if kind == "parsons" and matches:
+        # [answer, items, headers, columns]; the headers are missing where it only groups. Read as a proof, STACK's
+        # own sample was told that its model answer gets nothing (2026-12-29).
+        return (f"if length({tans}) > 2 then match_answer(first({tans}), second({tans}), third({tans})) "
+                f"else match_answer(first({tans}), second({tans}))")
     if kind == "parsons":
         # Its model answer is the list [proof, steps], written out or in a variable.
         return f"parsons_answer(first({tans}), second({tans}))"
@@ -217,9 +229,9 @@ def _simplified(recipe: str, item, simplifies: bool) -> str:
     return f"ev({recipe}, simp)"
 
 
-def _model_answer_typed(item, question_variables: str, simplifies: bool = False) -> str:
+def _model_answer_typed(item, question_variables: str, simplifies: bool = False, matches: bool = False) -> str:
     """The model answer as the build types it: a blank box where it is the empty string (only possible when `""` is written)."""
-    recipe = _simplified(_model_recipe(item), item, simplifies)
+    recipe = _simplified(_model_recipe(item, matches), item, simplifies)
     if '""' in (question_variables or "") and item.type.strip().lower() in _PROBED_TYPES:
         return _TYPED_BLANK.format(tans=recipe)
     return recipe
@@ -338,7 +350,8 @@ def attempts(xml: str) -> list:
     variables = model.question_variables.content if model.question_variables else ""
     # STACK's default is to simplify: only an explicit <questionsimplify>0</questionsimplify> turns it off.
     simplifies = not re.search(r"<questionsimplify>\s*0\s*</questionsimplify>", xml or "")
-    model_answers = [(item.name, _model_answer_typed(item, variables, simplifies)) for item in graded
+    matches = bool(_MATCHES.search(xml or ""))
+    model_answers = [(item.name, _model_answer_typed(item, variables, simplifies, matches)) for item in graded
                      if _model_recipe(item)]
     if not model_answers or not model.prts:
         return []
@@ -356,10 +369,12 @@ def attempts(xml: str) -> list:
             continue
         others = [(name, recipe) for name, recipe in model_answers if name != item.name]
         forms = check_lists.answers_tried() if item.type.strip().lower() in _PROBED_TYPES else _NEAR_MISSES.get(item.type.strip().lower(), ())
+        if matches and item.type.strip().lower() == "parsons":
+            forms = ()  # a proof's near miss swaps its steps: here there are none
         for label, recipe in forms:
             found.append(Attempt(f"{item.name}: {label}", [(item.name, recipe.format(tans=item.tans.strip()))] + others,
                                  "probe", f"{item.name}: {label} {BY_THE_BUILD}"))
-        if item.type.strip().lower() == "algebraic":
+        if item.type.strip().lower() == "algebraic" and not _ASKS_AN_EXAMPLE.search(xml or ""):
             letter = next((name for name in _PROBE_LETTERS
                            if not _reads(variables, name) and not _reads(item.tans, name)), _PROBE_LETTERS[-1])
             found.append(Attempt(f"{item.name}: its model answer times {letter}",

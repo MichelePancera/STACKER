@@ -22,6 +22,15 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 — The first report must not cry wolf
+
+**Why.** I walked the first run as a new person with no key: the example bank, then Analyze, which works with STACK alone. The report was there in seconds, with four questions "to fix". They are STACK's own samples, so I tried each by hand. One is really wrong: *The sides of a rectangle* asks for the shorter side, and its model answer is the longer one. Three were ours to put right.
+
+- **A matching question was read as a proof**: its model answer was typed with `parsons_answer`, so it got nothing. It is now typed with `match_answer`. The same check stops a build, so a drag-to-match question could never have passed.
+- **"Give an example of an odd function"**: the model answer times a letter is odd too. Where the text asks for an example, that check is left out. Judging it by the tree instead (every node compares with a constant) was rejected: the open bank had two real mistakes of that shape.
+
+**Also:** without an AI key the Overview now offers this check, since it had figures and no next step; the example's description says that one of its questions has a mistake to find.
+
 ## 2026-12-29 — Try it before you sign it: the first run
 
 **Why.** A new person met four setup steps, and without a GitHub account could go no further. Now one screen offers four things to do, and the first puts a real question on screen in seconds: get it wrong and STACK says why. No key, GitHub or Docker.

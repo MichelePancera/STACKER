@@ -23,6 +23,7 @@ import { useScreen } from "../chat/useChat";
 import { inline } from "../chat/ChatPanel";
 import { BackLink, Button, ErrorCard, Icon } from "../components/ui";
 import { WrittenList } from "../components/WrittenList";
+import { chosenWords } from "../components/AskBox";
 import { StudentPreview } from "../preview/StudentPreview";
 import { APP_NAME } from "../shell/appName";
 import { hrefFor } from "../shell/pages";
@@ -107,7 +108,7 @@ export function AnalysisPage() {
       <div className="spread">
         <div>
           <h1 className="t-h1">Analysis of {bank}</h1>
-          <p className="muted small">{view.only.length ? `${view.only.join(", ")} · ` : ""}{plural(view.total, "question")} · {shortDate(view.created)}
+          <p className="muted small">{view.only.length && view.only.length < 3 ? `${chosenWords(view.only)} · ` : ""}{plural(view.total, "question")} · {shortDate(view.created)}
             {view.cost_usd >= 0.005 ? ` · AI cost so far $${view.cost_usd.toFixed(2)}` : ""}</p>
         </div>
         <div className="btn-group">

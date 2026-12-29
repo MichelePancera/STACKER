@@ -30,7 +30,7 @@ import { Link, useParams } from "react-router";
 import { api, ApiError, type BankActivity, type BankOverview, type BankSettings, type BankSettingsView,
   type FeedbackPlacement, type QuestionItem, type SharingDefault } from "../api";
 import { categoryOf, NO_CATEGORY, plural, shortDate, useBankQuestions, useBanks } from "../bankData";
-import { AskBox } from "../components/AskBox";
+import { AskBox, CheckBox } from "../components/AskBox";
 import { BringInButton } from "../work/BringIn";
 import { Markdown } from "../components/Markdown";
 import { NextSteps } from "../components/NextSteps";
@@ -82,7 +82,8 @@ export function OverviewPage() {
     return () => window.removeEventListener(BANK_CHANGED, changed);
   }, [bank]);
   const { banks } = useBanks();
-  const aiReady = useAiReady() === true;
+  const ready = useAiReady();
+  const [aiReady, keyless] = [ready === true, ready === false];
   const gitsync = banks?.find((b) => b.name === bank)?.layout === "gitsync";
   useEffect(() => { document.title = `${bank} · ${APP_NAME}`; }, [bank]);
   useScreen({ page: "overview", bank_name: bank });
@@ -133,7 +134,7 @@ export function OverviewPage() {
           actions={<Button onClick={retryList}>Try again</Button>} details={listError.detail} />
       ) : null}
 
-      {aiReady && !empty ? <AskBox bank={bank} questions={questions} /> : null}
+      {!questions.length ? null : aiReady ? <AskBox bank={bank} questions={questions} /> : keyless ? <CheckBox bank={bank} questions={questions} /> : null}
 
       <Figures questions={questions} activity={activity} loading={loading} bank={bank} />
 
