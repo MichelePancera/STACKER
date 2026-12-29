@@ -34,7 +34,6 @@ from agents.small_steps_sheet import check_xml
 from agents.stack_api_client import StackApiClient, _xml_with_seeds
 
 AGENTS = ("form_filler", "solver")
-CODE_TOOLS = ("tidy_maxima",)
 SOLVED = 2          # variants the blind solver answers
 SOLVER_TRIES = 3    # its tries at one where it disagrees, before the form filler is asked
 IN_STACKS_WORDS = ("(In STACK's words: ta1 is the right answer to ans1, m1_2 its second MISTAKE, prt_ans1 its marking, "
@@ -62,6 +61,7 @@ class _Try:
         self.problems = []
         self.fields = ""
         self.xml = None
+        self.chosen, self.numeric = [], set()
         self.checked = None      # EngineChecked, once the engine has seen it
         self.warnings = []
 
@@ -155,19 +155,33 @@ class FormBuild:
         answers = [cells.split(" & ") for _n, whys, cells, _s in probe.rows if not whys]
         numeric = {box.name for at, box in enumerate(form.boxes)
                    if all(not question_form.names_in(row[at]) - {"matrix"} for row in answers if at < len(row))}
-        one.fields = question_form.fields(form, chosen, numeric)
-        first_look.look(one.fields, whole=True)
+        one.chosen, one.numeric = chosen, numeric
+        first_look.look(self._write(one), whole=True)
+        return one
+
+    def _write(self, one: _Try, follow_tests: bool = True) -> str:
+        """The question written from the form, and the checks every build gets before STACK's."""
+        one.fields = question_form.fields(one.form, one.chosen, one.numeric, follow_tests)
         checked = check_fields(one.fields, "", self.plan, "", self.title, self.client, (), say=_quiet)
         one.fields, one.problems = checked.fields, list(checked.problems)
         self.notes += [n for n in checked.name_fixes if n not in self.notes]
         if checked.xml is not None:
-            one.xml = with_deployed_seeds(checked.xml, [str(k) for k in range(1, len(chosen) + 1)] if form.values else [])
-        return one
+            one.xml = with_deployed_seeds(checked.xml, [str(k) for k in range(1, len(one.chosen) + 1)] if one.form.values else [])
+        return one.fields
 
     def _engine(self, one: _Try) -> _Try:
         """STACK's own verdict on a form that reads."""
+        self._verdict(one)
+        if one.problems and one.checked and "Right from a wrong " in one.fields:
+            # Code's own test of a follow-through (a wrong earlier answer) can break where the plan never goes, a
+            # determinant of 0: without it the route is only named for the review.
+            self._write(one, follow_tests=False)
+            self._verdict(one)
+        return one
+
+    def _verdict(self, one: _Try) -> None:
         if one.problems or one.xml is None:
-            return one
+            return
         one.checked = check_with_engine(one.xml, self.client, self.bank_root, missed_before=self.missed_tests)
         one.xml, one.warnings = one.checked.xml, list(one.checked.warnings)
         result = one.checked.check_result
@@ -176,7 +190,6 @@ class FormBuild:
             if result.connection_error:
                 raise _Unreachable(result.connection_error)
             one.problems += list(result.messages)
-        return one
 
     def _failed(self, one: _Try) -> None:
         self.failures.append(RoundFailure(self.round, "\n".join(one.problems)))
@@ -217,13 +230,13 @@ class FormBuild:
         same, last, solved, tidied = 0, None, False, False
         while True:
             if one.passed:
-                display = [w for w in one.warnings if w.startswith("Variant ")]
+                display = _twice(one.warnings)
                 if display and not tidied and self.round < self.settings["rounds"]:
                     # Right but clumsy on the page (a sign twice): one try at the text, kept only if it still passes.
                     tidied = True
                     better = self._engine(self._look(self._mend(one, display + [
                         "Put the whole expression in one pair of braces, in TEXT and SOLUTION: `{@a*x+b@}`."])))
-                    if better.passed and len([w for w in better.warnings if w.startswith("Variant ")]) < len(display):
+                    if better.passed and len(_twice(better.warnings)) < len(display):
                         one = better
                 if not solved:
                     solved = True
@@ -304,6 +317,11 @@ class FormBuild:
             round_failures=self.failures, warnings=one.warnings if passed else [],
             observations=list(getattr(getattr(checked, "check_result", None), "observations", None) or []) if passed else [],
             probes=getattr(getattr(checked, "observation", None), "table", "") if passed else "")
+
+
+def _twice(warnings: list) -> list:
+    """The warnings on a sign printed twice, the slip on the page worth one more call."""
+    return [w for w in warnings if w.startswith("Variant ") and "sign written twice" in w]
 
 
 def _box(boxes: list, name: str):

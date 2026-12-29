@@ -10,3 +10,5 @@
 - Feedback on a mistake names the method that avoids it, never the answer.
 - The text says what form or precision is wanted and how to type anything unusual (a set `{1,2}`, a list `[1,2]`).
 - The solution stands alone and shows each step with the variant's numbers.
+- What the solution or feedback says only in some cases goes in `[[if test='k = 1']]...[[/if]]`.
+- A formula in letters is plain LaTeX, `\(ad - bc\)`; `{@...@}` holds only Maxima.

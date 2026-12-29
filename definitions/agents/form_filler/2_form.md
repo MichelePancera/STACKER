@@ -16,9 +16,9 @@ answer to ans1; an answer right from the student's own ans1 gets full marks.
 RIGHT: what to say to a right answer.
 MISTAKE: `the wrong answer it gives | score | feedback`, one line for each mistake; or a condition on `ans1` in place of the wrong answer.
 NEARLY: `score | feedback`, only when the plan gives something for the right value in the wrong form or rounding, or one tick wrong.
-OTHERWISE: what to say to any other wrong answer.
-OPTION: for radio, dropdown, checkbox, in place of ANSWER and CHECK, one line each: `text | right | feedback`, `text | wrong | feedback`
-or `text | right when <Maxima condition> | feedback`.
+OTHERWISE: what to say to any other wrong answer; always there.
+OPTION: for radio, dropdown, checkbox, in place of ANSWER, CHECK and MISTAKE, one line each: `text | right | why it is right`,
+`text | wrong | why it is wrong`, or `text | right when <Maxima condition> | why it is right`.
 SHUFFLE: yes, when the options have no natural order.
 DECIMALS: yes, when a typed decimal is allowed.
 FORBID: Maxima functions the student may not type.

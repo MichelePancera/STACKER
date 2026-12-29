@@ -1,7 +1,7 @@
 {
   "title": "Small steps",
-  "description": "Newer than Deep and still being measured. The AI author's work cut into small steps, each checked by code, to find how small a model each needs: a Maxima author and a text author build the question's core together until STACK and the text author agree, then the grading, the feedback and the worked solution; code writes the inputs, the PRTs from one simple shape and the test cases. Edits to a question already in the bank, and answers it can't build yet, go to the AI author.",
-  "agents": ["concierge", "orchestrator", "plan_reader", "plan_drafter", "plan_voice", "plan_router", "plan_listener", "variant_mode", "variant_writer", "variants", "docs_finder", "docs_reader", "maxima", "writer", "solver", "diagnostician", "retriever", "author", "breaker", "student", "planner", "description_keeper"],
+  "description": "Like Deep, for the smallest and cheapest models. A small model fills in one short form: the values, the text, the right answers, the usual mistakes, the worked solution. Code computes it in STACK, chooses the variants, and writes the marking and the test cases; what is wrong goes back one line at a time, and a student who sees only the question tries it. A change to a question already in the bank, and answers it can't build yet, go to the AI author.",
+  "agents": ["concierge", "orchestrator", "plan_reader", "plan_drafter", "plan_voice", "plan_router", "plan_listener", "form_filler", "solver", "retriever", "author", "breaker", "student", "planner", "description_keeper"],
   "plan": {
     "block": "small_planner",
     "format_retries": 2,
@@ -12,30 +12,25 @@
     {"from": "planner", "to": "description_keeper", "what": "the description it wrote, checked against a hand edit once it is added to the bank"},
     {"from": "concierge", "to": "plan_drafter", "what": "the teacher's request, for Small steps' Planner"},
     {"from": "orchestrator", "to": "plan_drafter", "what": "one Small steps' Planner for each question"},
-    {"from": "plan_drafter", "to": "variants", "what": "the approved plan, with the variants setting on"},
-    {"from": "plan_drafter", "to": "variant_mode", "what": "the approved plan, with the variant_lists tool on"},
-    {"from": "plan_drafter", "to": "variant_writer", "what": "the approved plan, once the way is chosen"},
-    {"from": "plan_drafter", "to": "docs_finder", "what": "the approved plan, with the docs reader on"},
+    {"from": "plan_drafter", "to": "form_filler", "what": "the approved plan"},
     {"from": "plan_drafter", "to": "retriever", "what": "the approved plan, when Small steps can't build it"},
-    {"from": "maxima", "to": "plan_reader", "what": "finished questions, read once into the plan library"},
-    {"from": "planner", "to": "maxima", "what": "each new round, after the review"}
+    {"from": "form_filler", "to": "plan_reader", "what": "finished questions, read once into the plan library"},
+    {"from": "planner", "to": "form_filler", "what": "each new round, after the review"}
   ],
   "arrows_without": [
     {"from": "concierge", "to": "planner"},
     {"from": "orchestrator", "to": "planner"}
   ],
-  "tools": ["tidy_maxima", "golden_examples", "tidy_castext", "docs_reader", "examples_reader", "maxima_eval", "choose_seeds", "mistake_check"],
   "build": {
-    "block": "small_steps",
-    "core_rounds": 3,
-    "check_rounds": 3,
+    "block": "one_form",
+    "rounds": 5,
+    "candidates": 2,
+    "variants": 10,
     "input_types": ["algebraic", "numerical", "matrix", "radio", "dropdown", "checkbox"],
-    "otherwise": "author",
-    "format_retries": 2,
-    "core_candidates": 3,
-    "sheet": false,
-    "variants": false,
-    "grading_candidates": 2,
-    "escalate": []
+    "otherwise": "author"
+  },
+  "assistants": {
+    "form_filler": {"model": "claude-haiku-5-5", "effort": "low"},
+    "solver": {"model": "claude-haiku-5-5", "effort": "low"}
   }
 }

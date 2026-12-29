@@ -127,7 +127,8 @@ class Mistake:
 class Option:
     text: str
     right: str       # "true", "false" or a Maxima condition
-    feedback: str
+    feedback: str          # said when it is picked wrongly (a checkbox: ticked or missed wrongly)
+    when_right: str = ""   # said when it is picked rightly
 
 
 @dataclass
@@ -242,6 +243,8 @@ def _maxima(text: str) -> str:
                      ("π", "%pi"), ("√", "sqrt"), ("&&", " and "), ("||", " or "), ("==", "=")):
         text = text.replace(old, new)
     text = re.sub(r"\b(sum_of_)?AND\b", "and", text)
+    # `a in {1, 2}`, as mathematics writes it.
+    text = re.sub(rf"\b({_NAME})\s+in\s+[\[{{]([^\[\]{{}}]*)[\]}}]", r"member(\1, [\2])", text)
     return re.sub(r"\s*\n\s*", " ", text)
 
 
@@ -304,7 +307,10 @@ def _value(line: str) -> Value:
         listed = listed[1:-1]
     if listed.startswith("{") and listed.endswith("}") and len(_top_level(listed)) == 1:
         listed = listed[1:-1]
-    items = [_maxima(item) for item in _top_level(listed) if item.strip()]
+    items = []
+    for item in filter(None, (part.strip() for part in _top_level(listed))):
+        run = re.fullmatch(r"(-?\d+)\s*(?:\.\.+|…|to)\s*(-?\d+)", item)   # one of -10..-1, 1..10
+        items += [str(n) for n in range(int(run.group(1)), int(run.group(2)) + 1)] if run else [_maxima(item)]
     places = max((len(item.split(".")[1]) for item in items if re.fullmatch(r"-?\d+\.\d+", item)), default=0)
     bad = next((why for why in map(_code_problem, items) if why), "" if items else "it is empty")
     if bad or (len(items) == 1 and not re.fullmatch(r"[-\d./*]+|\"[^\"]*\"|\[.*\]|matrix\(.*\)", items[0])):
@@ -380,11 +386,24 @@ def _with_tags(text: str) -> str:
 
 
 # `{@f(x) = x^2@}`: f is no Maxima function; only what it equals is computed.
-_NAMED = re.compile(r"\{@\s*([A-Za-z]'{0,2}\(\s*[A-Za-z]\s*\))\s*=\s*((?:(?!@\}).)+?)\s*@\}")
+_NAMED = re.compile(r"\{@\s*((?:[A-Za-z]'{0,2}|det)\(\s*[A-Za-z]\s*\))\s*=\s*((?:(?!@\}).)+?)\s*@\}")
 
 
 def _castext(body: str) -> str:
-    return _NAMED.sub(r"\1 = {@\2@}", math_comparisons(plain_markup(body.strip())[0])[0])
+    text = _NAMED.sub(r"\1 = {@\2@}", math_comparisons(plain_markup(body.strip())[0])[0])
+    # Words chosen by an `if`, printed as words, not as a product of letters.
+    return re.sub(r"\\\(\s*(\{@\s*if\b[^@]*\"[^@]*@\})\s*\\\)", r"\1", text)
+
+
+def _formulas(form: Form, body: str) -> str:
+    """`{@ad - bc@}`: letters side by side that nothing defines are a formula for the eye, so plain LaTeX."""
+    known = {v.name for v in form.values} | {n for n, _ in form.computed} | _SYMBOLS
+
+    def plain(match: re.Match) -> str:
+        code = match.group(2)
+        pairs = {n for n in names_in(code) if re.fullmatch(r"[a-z]{2}", n)} - known
+        return code if pairs and not re.search(r"[*^\[\"]", code) else match.group(0)
+    return _INJECTION.sub(plain, body)
 
 
 def parse_form(source, input_types=TYPES) -> Form:
@@ -490,6 +509,7 @@ def parse_form(source, input_types=TYPES) -> Form:
     form.boxes = [boxes[name] for name in sorted(boxes, key=lambda n: int(n[3:]))]
     for box in form.boxes:
         _tidy_box(form, box)
+    _each_text(form, lambda text: _formulas(form, text))
     problems += _incomplete(form, seen)
     if problems:
         raise FormProblem(list(dict.fromkeys(problems)))
@@ -507,14 +527,30 @@ def _tidy_box(form: Form, box: Box) -> None:
         for option in box.options:
             option.right = earlier.sub(r"ta\1", option.right)
     kept = {}
-    for option in box.options:   # `minimum | right when ...` and `minimum | wrong | ...` are one option
+    for option in box.options:   # `minimum | right when ... | why it is` and `minimum | wrong | why not` are one option
+        if box.type != "checkbox" and option.right != "false":
+            option.feedback, option.when_right = "", option.feedback
         other = kept.setdefault(option.text, option)
         if other is not option:
-            when, wrong = (option, other) if other.right == "false" else (other, option)
-            kept[option.text] = Option(option.text, when.right, wrong.feedback or when.feedback)
+            other.right = option.right if other.right == "false" else other.right
+            other.feedback, other.when_right = other.feedback or option.feedback, other.when_right or option.when_right
     box.options = list(kept.values())
     if box.type == "matrix":   # a grid of boxes: nothing to say about typing one
+        form.text = re.sub(r"<code>\s*(matrix\(.*?\))\s*</code>", r"\1", form.text)
         form.text = re.sub(r"[^.<>\]]*\bmatrix\(\[[^<>]*?\)[^.<>\[]*\.?", "", form.text)
+
+
+def _each_text(form: Form, change) -> None:
+    """Every text a student reads, changed in place."""
+    form.text, form.solution = change(form.text), change(form.solution)
+    for box in form.boxes:
+        box.right, box.otherwise, box.follows_feedback = change(box.right), change(box.otherwise), change(box.follows_feedback)
+        if box.nearly:
+            box.nearly = (box.nearly[0], change(box.nearly[1]))
+        for mistake in box.mistakes:
+            mistake.feedback = change(mistake.feedback)
+        for option in box.options:
+            option.feedback, option.when_right = change(option.feedback), change(option.when_right)
 
 
 def _incomplete(form: Form, seen: set) -> list:
@@ -541,7 +577,7 @@ def _incomplete(form: Form, seen: set) -> list:
                 problems.append(f"{where}, OPTION: only one option of a {box.type} is right.")
         elif not box.answer and f"{where}, ANSWER" not in seen:
             problems.append(f"{where}, ANSWER: missing.")
-        if not box.otherwise:
+        if not box.otherwise and not (box.options and all(o.feedback or o.right == "true" for o in box.options)):
             problems.append(f"{where}, OTHERWISE: missing: what to tell a student whose answer is wrong in another way.")
         if box.nearly and box.type not in ("checkbox",) and box.check not in FORMS + ROUNDINGS:
             box.nearly = None   # nothing to be near: the check has no form and no rounding
@@ -564,7 +600,7 @@ def _misread(form: Form) -> list:
     text = _INJECTION.sub("", form.text)
     for name, _expression in form.computed:
         inside = [m.group(2) for t in [form.text, form.solution] for m in _INJECTION.finditer(t)]
-        if (len(name) == 1 and re.search(rf"\\\([^)]*(?<![A-Za-z\\]){name}(?![A-Za-z])", text)
+        if (name in "xyz" and re.search(rf"\\\([^)]*(?<![A-Za-z\\]){name}(?![A-Za-z])", text)
                 and any(name in names_in(code) and code.strip() != name for code in inside)):
             problems.append(f"COMPUTED: `{name}` is a letter of the question too, so `{{@...{name}...@}}` shows its value: "
                             f"call the computed one {name}0.")
@@ -619,7 +655,7 @@ def _undefined(form: Form) -> list:
         look(f"BOX {box.name}, MISTAKE", [m.expression for m in box.mistakes], answers)
         look(f"BOX {box.name}, OPTION", [o.right for o in box.options] + [c for o in box.options for c in shown(o.text)], symbols)
         says = [box.right, box.otherwise, box.follows_feedback, *(m.feedback for m in box.mistakes),
-                *(o.feedback for o in box.options), box.nearly[1] if box.nearly else ""]
+                *(o.feedback + o.when_right for o in box.options), box.nearly[1] if box.nearly else ""]
         look(f"BOX {box.name}, its feedback", [c for text in says for c in shown(text)], answers)
     return problems
 
@@ -735,7 +771,7 @@ def looks(form: Form) -> list:
     """
     What the engine is asked about the maths shown, one letter a row each (probe_code): (kind, a, b).
     "gives away": TEXT shows a, the right answer b; "same": two steps of one line print alike; "long": a is a decimal
-    with many digits.
+    with many digits; "word": a name holding words; "one": a step not worked out prints 1 or 0 times something, so choose_rows takes that row last.
     """
     asked = [("gives away", e, box.ta) for e in _injections(form.text) for box in form.boxes
              if box.type not in CHOICES and not re.fullmatch(_NAME + r"|-?[\d./]+", e)]
@@ -744,17 +780,31 @@ def looks(form: Form) -> list:
             alone = [m.group(1).strip() if (m := _ONE.match(step)) else "" for step in steps]
             asked += [("same", a, b) for i, a in enumerate(alone) for b in alone[i + 1:]
                       if a and b and a in _injections(text) and b in _injections(text)]
-        asked += [("long", e, "") for e in _injections(text) if "disp" not in e and "significantfigures" not in e]
+        asked += [("long", e, "") for e in _injections(text) 
+                  if not re.search(r"disp|significantfigures|simp\s*=|^" + _NAME + r"\(.*,", e)]
+        asked += [("word", e, "") for e in _injections(text) if re.fullmatch(_NAME, e)]
+        asked += [("one", e, "") for e in _injections(text) if re.search(r"simp\s*=\s*false", e)]
     return list(dict.fromkeys(asked))
+
+
+def _as_shown(e: str) -> str:
+    """Maxima: an expression as the text prints it; a step not worked out (simp=false) stays so."""
+    return f"block([simp:false], string({e}))" if re.search(r"simp\s*=\s*false", e) else f"string({e})"
 
 
 def _asked(kind: str, a: str, b: str) -> str:
     """Maxima: true when the look finds what it looks for."""
-    if kind == "long":
-        return f'is(floatnump({a}) and slength(string({a})) > 8)'
+    if kind == "long":   # a decimal, or one still holding pi
+        return f'is(ssearch(".", string({a})) # false and floatnump(ev(float({a}), numer)) and slength(string({a})) > 8)'
+    if kind == "word":
+        return f"stringp({a})"
+    if kind == "one":
+        return (f'block([fp_t: sconcat(" ", {_as_shown(a)})], is(length(sublist(makelist(fp_i, fp_i, 2, slength(fp_t) - 1), '
+                'lambda([fp_i], member(charat(fp_t, fp_i), ["0", "1"]) and charat(fp_t, fp_i + 1) = "*" and '
+                'not member(charat(fp_t, fp_i - 1), ["0","1","2","3","4","5","6","7","8","9","."])))) > 0))')
     if kind == "gives away" and _UNDONE.match(a):
         return f"is(algebraic_equivalence({a}, {b}) = true)"
-    return f"is(string({a}) = string({b}))"
+    return f"is({_as_shown(a)} = {_as_shown(b)})"
 
 
 def mend_shown(form: Form, probe) -> list:
@@ -769,6 +819,7 @@ def mend_shown(form: Form, probe) -> list:
         if seen and (all(c == "1" for c in seen) if look[0] != "long" else "1" in seen):
             found[look] = True
     problems, long, same = [], {a for kind, a, _ in found if kind == "long"}, {(a, b) for kind, a, b in found if kind == "same"}
+    words = {a for kind, a, _ in found if kind == "word"}
     for kind, shown, answer in found:
         if kind != "gives away":
             continue
@@ -792,13 +843,11 @@ def mend_shown(form: Form, probe) -> list:
                         break
             if None in kept and len([k for k in kept if k is not None]):
                 body = body.replace(whole, "=".join(k for k in kept if k is not None), 1)
-        return _INJECTION.sub(lambda m: "{@significantfigures(" + m.group(2).strip() + ", 5)@}"
+        for word in words:   # printed as words, not as a product of letters
+            body = re.sub(r"\\\(\s*(\{@\s*" + word + r"\s*@\})\s*\\\)", r"\1", body)
+        return _INJECTION.sub(lambda m: "{@significantfigures(ev(float(" + m.group(2).strip() + "), numer), 5)@}"
                               if m.group(1) == "@" and m.group(2).strip() in long else m.group(0), body)
-    form.text, form.solution = text(form.text), text(form.solution)
-    for box in form.boxes:
-        box.right, box.otherwise, box.follows_feedback = text(box.right), text(box.otherwise), text(box.follows_feedback)
-        for mistake in box.mistakes:
-            mistake.feedback = text(mistake.feedback)
+    _each_text(form, text)
     return problems
 
 
@@ -840,7 +889,7 @@ def probe_code(form: Form, rows: list, computed_rows: int = COMPUTED_ROWS) -> st
             for other in [box.ta] + [n for n, _ in compared[:at]]:
                 close = _same(box, name, other)
                 flags.append(f'fp_e: errcatch({close}), if fp_e = [true] then fp_f: endcons("{name} equals {other}", fp_f)')
-    signs = [f'fp_e: errcatch(string({e})), fp_g: sconcat(fp_g, if fp_e = [] then "?" else if fp_e[1] = "1" then "1" '
+    signs = [f'fp_e: errcatch({_as_shown(e)}), fp_g: sconcat(fp_g, if fp_e = [] then "?" else if fp_e[1] = "1" then "1" '
              f'else if fp_e[1] = "-1" then "m" else if charat(fp_e[1], 1) = "-" then "n" else '
              f'if errcatch(not atom({e}) and op({e}) = "+") = [true] then "s" else ".")' for _n, e in marks]
     asks = [f'fp_e: errcatch({_asked(*look)}), fp_h: sconcat(fp_h, if fp_e = [true] then "1" else ".")' for look in looks(form)]
@@ -956,7 +1005,10 @@ def choose_rows(form: Form, probe: Probe, rows: list, wanted: int) -> list:
     The rows students get, [(row, signs)]: those with nothing wrong, each outcome of a choice (and each value of a
     short list, a case) in turn, different answers before repeated ones.
     """
-    fine = [(rows[number - 1] if form.values else [], answers, signs) for number, whys, answers, signs in probe.rows if not whys]
+    ones = [i for i, look in enumerate(looks(form)) if look[0] == "one"]
+    clumsy = {number for number, cell in probe.shown.items() if any(cell[i:i + 1] == "1" for i in ones)}
+    fine = [(rows[number - 1] if form.values else [], answers, signs)
+            for number, whys, answers, signs in sorted(probe.rows, key=lambda row: row[0] in clumsy) if not whys]
     choices = [i for i, b in enumerate(form.boxes) if b.type in CHOICES]
     cases = [i for i, v in enumerate(form.values) if 1 < len(v.items) <= 4 and not v.shape]
     groups = {}
@@ -1008,6 +1060,8 @@ def mend_signs(text: str, signs: dict) -> str:
 
     def sign(match: re.Match) -> str:
         e = match.group("e").strip()
+        if re.search(r"simp\s*=\s*false", e):   # a step not worked out: its own signs stay, in brackets
+            return branch(match, match.group("sign") + " \\left({@" + e + "@}\\right)", sums=match.group("sign") == "-")
         return (branch(match, "- \\left({@" + e + "@}\\right)", sums=True) if match.group("sign") == "-"
                 else branch(match, "- {@-(" + e + ")@}"))
 
@@ -1115,6 +1169,21 @@ def _follow_code(form: Form, box: Box) -> str:
     return f"fw_ok: block([{local}], fw_e: errcatch(({', '.join(steps + [same])})), is(fw_e = [true]));"
 
 
+def _follow_test(form: Form, box: Box) -> Optional[tuple]:
+    """(a wrong earlier answer, this box's answer worked out from it) in Maxima, for a test case; None for a choice."""
+    earlier = next((b for b in form.boxes if b.name == box.follows), None)
+    if earlier is None or box.type in CHOICES or earlier.type not in ("algebraic", "numerical") or earlier.check != "value":
+        return None
+    wrong = f"({earlier.ta}+1)"
+    known = {earlier.ta: wrong}
+    for name, expression in _depends(form, box, box.follows):
+        known[name] = "(" + _WORD.sub(lambda m: known.get(m.group(1), m.group(1)), expression) + ")"
+    if len(known[box.ta]) > 1500:
+        return None
+    # A matrix or a rounded answer keeps the way it is typed; no test where the wrong answer breaks the next (a zero below).
+    return wrong, f"ev({_typed(box, known[box.ta])}, simp)" if box.check not in ROUNDINGS else _typed(box, known[box.ta])
+
+
 def _tree(form: Form, box: Box) -> tuple:
     """(the PRT's lines, {mistake number: node}): right; right from the earlier answer; each mistake; nearly; otherwise."""
     test, _detail = CHECKS[box.check]
@@ -1132,11 +1201,12 @@ def _tree(form: Form, box: Box) -> tuple:
         right = ["SANS: fb_ok", "TANS: true"]
     else:
         right = [f"TEST: {test}"] + ([f"TESTOPTIONS: {box.detail}"] if box.detail else []) + [f"TANS: {box.ta}"]
-    nodes.append(("Is the answer right?", right, "1", box.right))
+    picked = "" if box.type == "checkbox" else _by_option(box, lambda option: option.when_right)
+    nodes.append(("Is the answer right?", right, "1", picked or box.right))
     if box.follows:
         before.append(_follow_code(form, box))
         nodes.append((f"Right from the student's own {box.follows}?", ["SANS: fw_ok", "TANS: true"], "1",
-                      box.follows_feedback))
+                      picked + box.follows_feedback))
     at = {}
     for number, mistake in enumerate(box.mistakes, 1):
         at[number] = len(nodes)
@@ -1176,19 +1246,20 @@ def _tree(form: Form, box: Box) -> tuple:
     return lines, at
 
 
+def _by_option(box: Box, says) -> str:
+    """One block for each option of a radio or a dropdown with something to say when it is the one picked."""
+    return " ".join(f'[[if test="is({box.name}={number})"]]{says(option)}[[/if]]'
+                    for number, option in enumerate(box.options, 1) if says(option))
+
+
 def _options_feedback(box: Box) -> str:
     """What each option picked wrongly (or, in a checkbox, missed) says, one block an option."""
-    parts = []
-    for number, option in enumerate(box.options, 1):
-        if not option.feedback:
-            continue
-        if box.type == "checkbox":
-            right = f"member({number},mcq_correct({box.ta}))"
-            test = f"is(member({number},{box.name}) # {right})"
-        else:
-            test = f"is({box.name}={number})"
-        parts.append(f'[[if test="{test}"]]{option.feedback}[[/if]]')
-    return " ".join(parts) + (" " if parts else "")
+    if box.type != "checkbox":
+        said = _by_option(box, lambda option: option.feedback)
+    else:
+        said = " ".join(f'[[if test="is(member({number},{box.name}) # member({number},mcq_correct({box.ta})))"]]{option.feedback}[[/if]]'
+                        for number, option in enumerate(box.options, 1) if option.feedback)
+    return said + (" " if said else "")
 
 
 _NUMBERS_ONLY = ('validate_numeric(ex) := if listofvars(ex) = [] and freeof(%i, ev(ex, simp)) then "" '
@@ -1196,7 +1267,7 @@ _NUMBERS_ONLY = ('validate_numeric(ex) := if listofvars(ex) = [] and freeof(%i, 
 
 
 def _input(form: Form, box: Box, numeric: bool) -> str:
-    lines = [f"INPUT {box.name}:", f"TYPE: {box.type}", f"TANS: {box.ta}"]
+    lines = [f"INPUT {box.name}:", f"TYPE: {box.type}", f"TANS: {_typed(box, box.ta) if box.check in ROUNDINGS else box.ta}"]
     if box.type in CHOICES:
         return "\n".join(lines + ["SHOWVALIDATION: 0", "MUSTVERIFY: 0"])
     if box.type == "matrix" and numeric:
@@ -1221,7 +1292,7 @@ def _typed(box: Box, value: str) -> str:
     return f"float({value})" if box.check in ("close", "within") else value
 
 
-def fields(form: Form, chosen: list, numeric: Optional[set] = None) -> str:
+def fields(form: Form, chosen: list, numeric: Optional[set] = None, follow_tests: bool = True) -> str:
     """The question in the fields format (agents/author_fields.py), on the chosen rows ([(row, signs)])."""
     signs = {e: "".join(row_signs[i] for _row, row_signs in chosen if i < len(row_signs)) for i, e in enumerate(form.marks)}
 
@@ -1259,6 +1330,11 @@ def fields(form: Form, chosen: list, numeric: Optional[set] = None) -> str:
                 typed = f"float({value})" if CHECKS[box.check][0].startswith("Num") else value
                 tests.append([f"Mistake {number} on {box.name}: {_one_line(mistake.expression)[:60]}",
                               {**model, box.name: typed}, {f"prt_{box.name}": f"NODE{at[number]}-T"}])
+        test = _follow_test(form, box) if follow_tests else None
+        if test:
+            typed, own = test
+            tests.append([f"Right from a wrong {box.follows}", {**model, box.follows: typed, box.name: own},
+                          {f"prt_{box.name}": "NODE1-T"}])
     parts += trees
     for number, (what, inputs, expected) in enumerate(tests, 1):
         parts.append("\n".join([f"QTEST {number}:", f"DESCRIPTION: {what}"]
