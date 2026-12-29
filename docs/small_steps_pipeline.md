@@ -33,14 +33,21 @@ reply has no such seams.
 | First version, Haiku 5.5 low | 10 + 7 | 11 of 17 | 9 | 20-79 | 0.043 | 182 |
 | Ours, Haiku 5.5 low | 10 | 9 of 10 | 3 | | 0.017 | 75 |
 | **One form, Haiku 5.5 low** | 10 | 10 of 10 | 10 | 4 | 0.004 | 25 |
-@@OSS@@
+| One form, gpt-oss-20b, before the mends in code | 4 | 0 of 4 | 0 | | 0.001 | |
+| One form, gpt-oss-20b | the 10 | 8 of 10 | 5 | 4-12 | 0.001 | 46 |
+| One form, gpt-oss-20b | the other 7 | 3 of 7 (4 and 4 before) | 1 | 4-12 | 0.002 | 90 |
 
-Not a fair last word: the form was mended on the first ten plans, so its 10 of 10
-is a figure on plans it had seen. The seven others were run on gpt-oss-20b only: the Haiku
-credit had run out. **Passing is not being right on so small a model.** Read by
-hand, three of the first four held-out passes of gpt-oss-20b were poor (vectors
-shown as single numbers, the answer printed in the text, a wrong formula in the
-solution). Code now refuses the first two and asks about the third.
+The one form was mended on the first ten plans, so its 10 of 10 is on plans it had
+seen. The other seven were never run on Haiku with the new pipeline: the credit
+had run out. That is the first measure to make.
+
+**Passing is not being right on so small a model.** Read by hand, of gpt-oss-20b's
+last runs about 6 of the 10 and 2 of the 7 were questions a teacher could use.
+The others passed STACK and the blind solver with a value the student was never
+told, the answer printed in the text, a false sentence, or a solution that shows
+code. Code now refuses each of these it can see (`_misread`, `looks`,
+`_unshown`); a false sentence it can't. So gpt-oss-20b is a direction, not
+a model to recommend yet: Haiku is.
 
 **Tried and left out.** Three candidates at once on gpt-oss-20b: no better than two
 (6 of 10 both). A solved question from STACK's library shown beside the plan
