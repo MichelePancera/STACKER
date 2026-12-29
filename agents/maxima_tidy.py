@@ -110,6 +110,9 @@ def tidy(code: str, where: str) -> Tidied:
             for match in _COLON_DEFINITION.finditer(text):
                 fixes.append(("a function defined with `:` given `:=`", line + text.count("\n", 0, match.start())))
             text = _COLON_DEFINITION.sub(r"\1(\2) :=", text)
+            for match in _RANDOM_PLACE.finditer(text):
+                fixes.append(("a random place in a list worked out with `ev(..., simp)`", line + text.count("\n", 0, match.start())))
+            text = _RANDOM_PLACE.sub(r"[ev(\1,simp)]", text)
             if not names_pi:
                 for match in _PI.finditer(text):
                     fixes.append(("`pi` became `%pi`", line + text.count("\n", 0, match.start())))
@@ -200,6 +203,11 @@ def _mend_code(text: str, line: int, fixes: list) -> str:
         else:
             out.append(ch)
     return "".join(out)
+
+
+# `[2,3,5][rand(3)+1]` stops the question when it doesn't simplify: "subscript must be an integer; found: 1+1" (T17 on
+# Haiku, 2026-12-29, three attempts; tried on the engine). With simp around the place alone it is right either way.
+_RANDOM_PLACE = re.compile(r"(?<=[\w\])])\[\s*((?:rand\((?:[^()\[\]]|\([^()\[\]]*\))*\)\s*\+\s*\d+|\d+\s*\+\s*rand\((?:[^()\[\]]|\([^()\[\]]*\))*\)))\s*\]")
 
 
 def _mend_spellings(text: str, line: int, fixes: list, functions: set = frozenset()) -> str:

@@ -826,3 +826,10 @@ def test_a_hint_repeated_along_a_route_is_shown_once_and_never_lost():
     spec = parse_prt_spec("prt_ans1", body.replace("TRUEFEEDBACK: {own}\n", ""))
     drop_repeated_hints(spec)
     assert [bool(n.falsefeedback.strip()) for n in spec.nodes] == [True, False, True]
+
+
+@pytest.mark.parametrize("word", ["none", "None", "stop", "end", "-"])
+def test_a_branch_that_says_in_words_that_the_tree_ends_there(word):
+    """T17 on Haiku, 2026-12-29: "TRUENEXT: none" cost a whole round."""
+    spec = parse_prt_spec("prt_ans1", f"NODE 0:\nTANS: ta1\nTRUENEXT: {word}\nFALSENEXT: -1")
+    assert spec.nodes[0].truenext is None

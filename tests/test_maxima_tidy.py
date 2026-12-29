@@ -165,3 +165,10 @@ def test_c_style_and_or_are_maximas():
     """Held-out measure 2, 2026-11-03 (B75): `&&` in a flag failed validation every round."""
     assert tidy("ok: a && not(b) || c;", "FEEDBACKVARIABLES").code == "ok: a and not(b) or c;"
     assert tidy('s: "a && b";', "QUESTIONVARIABLES").code == 's: "a && b";', "a string as written"
+
+
+def test_a_random_place_in_a_list_is_worked_out_even_when_nothing_is_simplified():
+    """T17 on Haiku, 2026-12-29: "subscript must be an integer; found: 1+1"."""
+    done = tidy("a: [2,3,5][rand(3)+1];\nb: L[1+rand(length(L))];\nc: rand(3)+1;", "QUESTIONVARIABLES")
+    assert done.code == "a: [2,3,5][ev(rand(3)+1,simp)];\nb: L[ev(1+rand(length(L)),simp)];\nc: rand(3)+1;"
+    assert tidy(done.code, "QUESTIONVARIABLES").code == done.code

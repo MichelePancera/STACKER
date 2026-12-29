@@ -153,7 +153,14 @@ def apply_edits(original_text: str, edits: list) -> EditApplyResult:
     failures = []
 
     for index, edit in enumerate(edits):
-        match_count = current_text.count(edit.old_string)
+        old, new = edit.old_string, edit.new_string
+        match_count = current_text.count(old)
+        if match_count == 0 and "\\\\" in old:
+            # Every backslash escaped once more than JSON asks, `\\\\(x\\\\)` for `\\(x\\)`: Haiku lost a round to it (T05,
+            # 2026-12-29). Read so only when that is what the text holds; the new text was escaped the same way.
+            halved = old.replace("\\\\", "\\")
+            if current_text.count(halved):
+                old, new, match_count = halved, new.replace("\\\\", "\\"), current_text.count(halved)
 
         if match_count == 0:
             failures.append(EditFailure(index=index, old_string=edit.old_string, reason="not_found"))
@@ -164,7 +171,7 @@ def apply_edits(original_text: str, edits: list) -> EditApplyResult:
             ))
             continue
 
-        current_text = current_text.replace(edit.old_string, edit.new_string, 1)
+        current_text = current_text.replace(old, new, 1)
 
     if failures:
         return EditApplyResult(succeeded=False, resulting_text=None, failures=failures)

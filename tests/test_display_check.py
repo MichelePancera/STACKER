@@ -205,3 +205,18 @@ def test_a_root_the_engine_turned_into_a_power_is_told_not_blocked():
     blocking, told = split_display_problems(lines)
     assert blocking == [] and told == lines
     assert display_problems("<text>a: 2^(3/2);</text>", Shows(), ["1"]) == [], "a question on powers means them"
+
+
+def test_a_fraction_is_not_read_as_one_line():
+    r"""T05, 2026-12-29: `\frac{{2}x+1}{x}` was said to print a coefficient 1, "1x"."""
+    assert text_problems(r"<p>\(\frac{{2}x+1}{x}\) and \(\frac{\frac{1}{2}+1}{y}\)</p>") == []
+    assert any("coefficient" in p for p in text_problems(r"<p>\(\frac{1x+2}{3}\)</p>"))
+    assert text_problems(r"<p>\(\frac12 y+\frac{3}{4\)</p>") is not None
+
+
+def test_a_number_in_brackets_it_does_not_need():
+    """T08, 2026-12-29: "y = x^2 + (-4)x + (9)" in a question's text."""
+    from agents.display_check import _NEEDLESS_BRACKETS as needless
+    assert needless.search("y = x^2 + (-4)x + 9") and needless.search("x^2+4x + (9)")
+    for fine in ("3 + (-4)", "2 - (3)(4)", "x + (2)·y", "f(9)", "x^2 + (3)/(4)", "x - (2)^2"):
+        assert not needless.search(fine), fine

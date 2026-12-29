@@ -316,6 +316,7 @@ _NODE_KEYS = {
     "TRUEFEEDBACK", "FALSEFEEDBACK",
 } | _NODE_SETTING_KEYS
 _NODE_INT_KEYS = {"TRUENEXT", "FALSENEXT"}
+_TREE_ENDS = {"-1", "", "none", "null", "stop", "end", "-", "n/a"}
 _NODE_RAW_KEYS = {"TRUESCORE", "FALSESCORE", "TRUEPENALTY", "FALSEPENALTY"}
 _NODE_TEXT_KEYS = {"TRUEFEEDBACK", "FALSEFEEDBACK"}
 # The allowed values of the settings that are a choice, as Moodle's own
@@ -350,12 +351,12 @@ def _parse_node_body(prt_name: str, index: int, body: str, default_sans: str, re
         elif key == "TANS":
             node.tans = value.strip()
         elif key in _NODE_INT_KEYS:
-            if value.strip() in ("-1", ""):
+            if value.strip().strip(".").lower() in _TREE_ENDS:
                 # STACK's own "-1" means "the tree ends here", the same as
                 # leaving the line out. The Author wrote it live (2026-10-02)
                 # and lost a whole round to the refusal. A blank value means
                 # the same: refused, it cost rounds on 2026-10-02, 2026-10-09
-                # and twice in the 2026-10-13 A/B.
+                # and twice in the 2026-10-13 A/B; "none" a round of a minute (T17 on Haiku, 2026-12-29).
                 continue
             if not value.strip().isdigit():
                 raise ValueError(

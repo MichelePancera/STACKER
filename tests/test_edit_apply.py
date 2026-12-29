@@ -118,3 +118,12 @@ def test_describe_apply_failures_quotes_the_near_miss_only_when_given_the_docume
     assert "closest text" not in without_doc
     assert "closest text actually in the document" in with_doc
     assert "FORBIDWORDS: diff" in with_doc
+
+
+def test_backslashes_escaped_once_too_often_are_read_as_meant():
+    """T05 on Haiku, 2026-12-29: every backslash of a proposed edit was doubled."""
+    text = "Find \\(x\\) in \\(\\frac{1}{2}\\)."
+    result = apply_edits(text, [Edit("Find \\\\(x\\\\) in", "Work out \\\\(y\\\\) in")])
+    assert result.succeeded and result.resulting_text == "Work out \\(y\\) in \\(\\frac{1}{2}\\)."
+    kept = apply_edits("a \\\\ b", [Edit("a \\\\ b", "c \\\\ d")])
+    assert kept.resulting_text == "c \\\\ d", "a doubled one that is in the text stays doubled"

@@ -69,6 +69,9 @@ _UNIT_COEFFICIENT = re.compile(r"(?<![\w.^\-−])(?:\(\s*[-−]\s*1\s*\)|[-−]?
 # `3·2^{3/2}` where the question wrote 3*sqrt(8): Maxima simplifies a root of a number to a power (a judge of
 # simplicity asked for (6+3√8)/3 and read 3·2^{3/2}+6, 2026-12-29). Looked for only when the source has a sqrt.
 _ROOT_AS_POWER = re.compile(r"\d\s*\}?\s*\^\s*\{?\s*\{?\s*\\frac\s*\{\s*-?\d+\s*\}\s*\{\s*2\s*\}\s*\}?")
+# `x^2 + (-4)x + (9)`, a value put in brackets in case it is negative, as no teacher writes it in the question (T08,
+# 2026-12-29). In a worked solution the same brackets show a value put in the place of a letter.
+_NEEDLESS_BRACKETS = re.compile(r"[-+−]\s*\(\s*\d+(?:\.\d+)?\s*\)(?!\s*[·*/(^\w])|\+\s*\(\s*[-−]\s*\d+(?:\.\d+)?\s*\)\s*(?=[A-Za-z])")
 # A LaTeX line break straight before an injected value: `\\{@v@}` (Ben Davies's kit: it shows a column
 # vector as {-5}\{3}). Read in the source, where the CASText is still as written.
 _BREAK_BEFORE_VALUE = re.compile(r"\\\\\{@")
@@ -90,6 +93,8 @@ _ADVICE = {
                                      "only when it is there.",
     "a root shown as a power": "Show it as a root: {@ev(3*sqrt(8), simp=false)@} keeps it as written, and so does "
                                "LaTeX with the number alone injected, \\sqrt{{@n@}}.",
+    "a number in brackets it doesn't need": "Let the engine write the whole expression, {@x^2+b*x+c@}: it prints "
+                                            "x^2-4*x+9, with each sign right.",
     "a line break straight before a value": "Put a space between `\\\\` and `{@`.",
 }
 _INPUT_NAMES = re.compile(r"<input>\s*<name>\s*([^<\s]+)\s*</name>")
@@ -102,10 +107,39 @@ _SIGNS = ("Write the calculation inside the braces, so the engine writes the sig
 _CODE = re.compile(r"<(code|pre)\b[^>]*>.*?</\1>", re.S | re.I)
 
 
+_FRACTION = re.compile(r"\\[dt]?frac\s*(?=\{)")
+
+
+def _fractions_apart(text: str) -> str:
+    r"""
+    `\frac{A}{B}` as `(A)/(B)`: with the braces only dropped, `\frac{2x+1}{x}` read `2x+1x`, and a sound question was
+    said to print a coefficient 1 (T05, 2026-12-29: a head of department picked that one to have it put right).
+    """
+    def group(start: int) -> int:
+        """The place after the group that opens at `start`, -1 when it doesn't close."""
+        depth = 0
+        for at in range(start, len(text)):
+            depth += {"{": 1, "}": -1}.get(text[at], 0)
+            if not depth:
+                return at + 1
+        return -1
+    match = _FRACTION.search(text)
+    while match:
+        middle = group(match.end())
+        below = middle + len(text[middle:]) - len(text[middle:].lstrip()) if middle > 0 else -1
+        end = group(below) if 0 < below < len(text) and text[below] == "{" else -1
+        if end < 0:   # `\frac12`, or cut off: as it is, on to the next
+            match = _FRACTION.search(text, match.end())
+            continue
+        text = f"{text[:match.start()]}({text[match.end() + 1:middle - 1]})/({text[below + 1:end - 1]}){text[end:]}"
+        match = _FRACTION.search(text, match.start())
+    return text
+
+
 def _readable(rendered: str) -> str:
     """The rendered HTML as the reader sees it: no tags, no braces or spacing commands, `·` for any times sign."""
     text = html.unescape(_TAGS.sub(" ", rendered or ""))
-    text = _DELIMITERS.sub(" ", text).replace("{", "").replace("}", "")
+    text = _fractions_apart(_DELIMITERS.sub(" ", text)).replace("{", "").replace("}", "")
     text = _TIMES.sub("·", _SPACING.sub(" ", text))
     return re.sub(r"\s+", " ", text)
 
@@ -228,6 +262,14 @@ def display_problems(xml: str, client, seeds: list, first_render: dict = None, f
             if root:
                 found.setdefault((field, "a root shown as a power"),
                                  f"Variant {seed}, {label}: a root shown as a power: `{root.group(0)}`.")
+        for maths in _MATHS.finditer(_TAGS.sub(" ", _CODE.sub(" ", data.get("questionrender", "") or ""))):
+            inner = _readable(maths.group(1) or maths.group(2) or "")
+            needless = _NEEDLESS_BRACKETS.search(inner)
+            if needless:
+                found.setdefault(("questionrender", "a number in brackets it doesn't need"),
+                                 f"Variant {seed}, question text: a number in brackets it doesn't need: "
+                                 f"`{_context(inner, needless.start(), needless.end())}`.")
+                break
         solution = _readable(data.get("questionsamplesolutiontext", ""))
         if _SCRIPTS.search(solution) and not _SCRIPTS.search(_readable(data.get("questionrender", ""))):
             found.setdefault(("questionsamplesolutiontext", "another script than the question"),
@@ -244,7 +286,8 @@ def display_problems(xml: str, client, seeds: list, first_render: dict = None, f
 # bloccare la build, dovrebbe risultare come passata, ma con un messaggio allo user"): told, never blocking. The
 # others show the student a broken text (a value never printed, Maxima or Markdown as typed, lost LaTeX, an open
 # delimiter, a box not on the page) and still fail the round.
-COSMETIC_KINDS = ("a sign written twice", "a bare negative factor", "a coefficient 0 or ±1 printed", "a root shown as a power")
+COSMETIC_KINDS = ("a sign written twice", "a bare negative factor", "a coefficient 0 or ±1 printed", "a root shown as a power",
+                  "a number in brackets it doesn't need")
 
 
 def _lines(found: dict) -> list:
