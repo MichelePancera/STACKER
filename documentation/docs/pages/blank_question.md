@@ -14,7 +14,7 @@ You reach this page from **+ New question** › **Write it myself** › **Open t
 ## The short form
 
 - **What the student reads**: the question, as you would write it on the board. A line is a paragraph.
-    - A name in braces is a **number that changes** from student to student: `Solve {a}x + {b} = {c}.` The button **A number that changes** puts one where the cursor is.
+    - A name in braces is a **number that changes** from student to student: `Solve {a}x + {b} = {c}.` The button **Insert a number that changes** puts the first one where the cursor is.
     - Maths is found by itself. To say where it is, put it between dollars, in LaTeX: `$\sqrt{x}$`. Inside LaTeX's own braces, write a number that changes with two: `$\frac{{a}}{2}$`.
     - With more than one answer, `[[ans1]]` and `[[ans2]]` say where each box goes. Without them the box comes at the end.
 - **The numbers that change**: what each can be. A range (`2..9`, `-5..5 not 0`), a list (`2, 3, 5`), or worked out from the others (`a*b`). **Leave some out** takes a condition, such as `b # c` (b different from c).
@@ -44,15 +44,15 @@ Nothing is red, and the form doesn't say whether STACK accepts it until your fir
 
 The same as in [the editor](editor.md): **Check with STACK**, **Save draft**, **Add to bank** and **Download for Moodle**.
 
-- **Save draft**: the first save makes the question's [draft](../glossary.md#draft) in your bank, and the page moves to that draft's own editor. Nothing is saved before it.
-- **Add to bank**: adds the question straight away. STACK checks it first and runs its own [question tests](../glossary.md#question-tests) on every variant the check tries. The page then moves to the question's editor, with a Next bar. From there on the question is changed in all its fields: the short form is only for a new one.
+- **Save draft**: the first save makes the question's [draft](../glossary.md#draft) in your bank, and the page moves to that draft (from the short form, to its page; from All the fields, to its editor). Nothing is saved before it.
+- **Add to bank**: adds the question straight away. STACK checks it first and runs its own [question tests](../glossary.md#question-tests) on every variant the check tries. From the short form you land on [the question's page](question.md), as students see it, with its Next bar; from All the fields, on the question's editor. From then on **Edit** opens all its fields: the short form is only for a new question.
 
 !!! note "You decide"
     The question goes into your bank only when you press **Add to bank**. Until then you can leave it as a draft with **Save draft** and finish it later from **In progress**.
 
 ## Next
 
-After **Add to bank**, the Next bar says "Done. In your bank as version 1." with **Download for Moodle**, **Open it in your bank** and **Write another**.
+After **Add to bank**, the Next bar says that it is in your bank, with **Download for Moodle**, **Open it in your bank** and **Write another**.
 
 ## See also
 

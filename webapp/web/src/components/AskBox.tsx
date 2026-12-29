@@ -54,7 +54,7 @@ export function CheckBox({ bank, questions }: { bank: string; questions: Questio
       <h2 className="t-h2">Are they all right?</h2>
       <p className="small muted">STACK types the model answers and the usual slips into each question, and a report says what to fix. Free, with no AI.</p>
       <WhichQuestions bank={bank} questions={questions} free />
-      <p className="small">With <Link to={hrefFor("settings", { section: "keys" })}>an AI key</Link> you also say here what you want, in your own words, and the question is written.</p>
+      <p className="small">With <Link to={hrefFor("settings", { section: "keys" })}>an AI key</Link> you also say here what you want, in your own words, and the question is written. Or <Link to={hrefFor("new_question", { bank }, { way: "write" })}>write one yourself</Link>, from a text and its right answer.</p>
     </section>
   );
 }
@@ -110,6 +110,8 @@ function Ask({ bank }: { bank: string }) {
             onClick={() => { setText(example); box.current?.focus(); }}>{example}</button>
         ))}
       </div>
+      {/* Two testers who wanted no AI found it only as the fourth choice of New question (2026-12-29). */}
+      <p className="small muted">Without AI: <Link to={hrefFor("new_question", { bank }, { way: "write" })}>write a question yourself</Link>, from a text and its right answer.</p>
       {problem ? <p className="ask-box__problem small" role="alert">{problem}</p> : null}
     </form>
   );

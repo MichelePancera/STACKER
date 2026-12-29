@@ -244,6 +244,12 @@ class _StandinQuestion:
         """{name: expression}, with each rand(n) already replaced by the seed's pick."""
         picks = random.Random(self.seed)
         definitions = {}
+        text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+        # A question made from a form holds its variants as rows (agents/variant_rows.py): the seed's row, written in.
+        rows = [row.split(",") for row in re.findall(r"^\s*\[(.*?)\],?\s*$", (re.search(r"sv_rows: \[\n(.*?)\n\];", text, re.S) or [""] * 2)[1], re.M)]
+        if rows:
+            row = rows[(self.seed - 1) % len(rows)]
+            text = re.sub(r"sv_rows\[sv_i\]\[(\d+)\]", lambda m: row[int(m.group(1)) - 1].strip(), text)
         for statement in text.split(";"):
             name, colon, expression = statement.partition(":")
             if colon and re.fullmatch(r"\s*[A-Za-z]\w*\s*", name):

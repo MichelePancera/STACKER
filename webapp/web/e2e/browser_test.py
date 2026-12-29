@@ -2290,9 +2290,10 @@ def main() -> int:
                 run.shot("hand-short")
                 add.click()
                 confirm_add_private(page)
-                # Added: the question's own editor, with its Next bar, not the short form still "not saved" (2026-12-29).
-                expect(page.locator("main#main .next-bar")).to_contain_text("Done. In your bank as version 1.", timeout=30_000)
-                expect(page.get_by_role("radio", name="Short form")).to_have_count(0)
+                # Added: the question's page as students see it, with its Next bar, not the short form still "not saved" (2026-12-29).
+                expect(page).to_have_url(re.compile(r"/questions/"), timeout=30_000)
+                expect(page.locator("main#main .next-bar")).to_contain_text("“Double it” is in your bank.", timeout=30_000)
+                expect(page.get_by_role("link", name="Write another")).to_be_visible()
             run.check("the short form: a text and its right answer become a question in the bank", short_form_road)
 
             def new_category_remembered():

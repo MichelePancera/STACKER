@@ -59,6 +59,18 @@ def new_question_described(page, base):
     page.get_by_label("What question do you want?").fill(DESCRIPTION)
 
 
+def short_form(page, base):
+    """Write it myself, its short form filled in: a text, its right answer, a usual mistake."""
+    page.goto(base + BANK + "/new/write?name=Solve%20a%20linear%20equation")
+    page.get_by_label("What the student reads").fill("Solve {a}x + {b} = {c}.")
+    page.get_by_label("The right answer", exact=True).last.fill("({c}-{b})/{a}")
+    page.get_by_role("button", name="A usual mistake").click()
+    page.get_by_label("Usual mistake 1: what they answer").fill("({c}+{b})/{a}")
+    page.get_by_label("Usual mistake 1: what you tell them").fill("Take {b} from both sides, not add it.")
+    page.get_by_text(re.compile("^10 versions")).wait_for(timeout=20_000)
+    page.wait_for_timeout(2_500)   # the preview follows
+
+
 def materials_with_a_file(page, base):
     """Your materials with one small file of the person's own, so the list and its buttons show."""
     page.goto(base + BANK + "/materials")
@@ -210,7 +222,7 @@ SHOTS = [
     ("editor", f"{BANK}/edit/{QUESTION}", None),
     ("plan", f"{BANK}/{PLAN_ONLY}", None),
     ("new_question", None, new_question_described),
-    ("blank_question", f"{BANK}/new/write", None),
+    ("blank_question", None, short_form),
     ("materials", None, materials_with_a_file),
     ("drafts", f"{BANK}/drafts", None),
     ("requests", f"{BANK}/requests", None),

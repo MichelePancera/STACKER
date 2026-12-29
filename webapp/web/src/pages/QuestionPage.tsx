@@ -153,13 +153,14 @@ export function QuestionPage() {
 
   useEffect(() => { document.title = `${title} · ${APP_NAME}`; }, [title]);
   // A way back here (a back link, a Next bar's Back to…) names the question, not "Question".
-  const { pathname } = useLocation();
+  const { pathname, state: arrived } = useLocation();
   useEffect(() => { nameThisAddress(pathname, title); }, [pathname, title]);
   useScreen({ page: "question", bank_name: bank, relative_path: path, title, version: versionWords(shown) });
 
   // Its draft went into the bank from here: a Next bar until the person goes elsewhere.
   const [discarding, setDiscarding] = useState(false);
-  const [addedFor, setAddedFor] = useState("");
+  // Written in the short form, it arrives here just added (pages/EditorPage.tsx).
+  const [addedFor, setAddedFor] = useState((arrived as { added?: number } | null)?.added ? `${bank}|${path}` : "");
   // The questions that went in with it, for Download for Moodle: a tester added four and was given one (2026-12-28).
   const [addedSet, setAddedSet] = useState<string[]>([]);
   const added = addedFor === `${bank}|${path}` && view === "bank";
@@ -223,7 +224,8 @@ export function QuestionPage() {
   };
   const steps = added ? (
     <NextSteps page="question" state={addedSet.length ? "added_set" : "added"} vars={{ name: title, count: `${addedSet.length} questions` }} params={{ bank, path }}
-      on={{ download_for_moodle: addedSet.length ? <MoodleDownload target={{ kind: "questions", bank, paths: addedSet }} label={`Download all ${addedSet.length} for Moodle`} /> : download }} />
+      on={{ back_to_origin: (arrived as { added?: number } | null)?.added ? false : undefined,   // Write another is the same page
+        download_for_moodle: addedSet.length ? <MoodleDownload target={{ kind: "questions", bank, paths: addedSet }} label={`Download all ${addedSet.length} for Moodle`} /> : download }} />
   ) : view === "bank" && shown ? (
     item?.open_branches.length
       ? <NextSteps page="question" state="draft_open" params={{ bank, path }} on={{ download_for_moodle: download }} />

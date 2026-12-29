@@ -33,7 +33,7 @@ import { PREVIEW_WIDTH, ResizeHandle } from "../components/ResizeHandle";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, ApiError, type CheckResult, type Fields, type Prepared, type SaveChoice, type SaveOption, type Section, type Version, type DescriptionCheckAsk } from "../api";
-import { categoryOf, editHref, fallbackTitle, versionWords, forgetBankListing, questionHref, useBankQuestions, useBanks } from "../bankData";
+import { categoryOf, draftHref, editHref, fallbackTitle, versionWords, forgetBankListing, questionHref, useBankQuestions, useBanks } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
 import { verbLabel } from "../components/nextActions";
 import { BackLink, Badge, Button, Dialog, ErrorCard, Icon, Road, useToast, type RoadEnd } from "../components/ui";
@@ -294,7 +294,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
         if (then) { then(); return; }
         // Its draft exists now: carry on in that draft's own editor.
         guard.letGo();
-        navigate(editHref(bank, path), { replace: true });
+        navigate(short ? draftHref(bank, path) : editHref(bank, path), { replace: true });
         return;
       }
       readVersions();
@@ -320,12 +320,15 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
     forgetBankListing(bank);
     setFailure(null);
     if (blank) {
+      await settle(seq, sent).catch(() => {});   // so the page doesn't say "not saved yet" while the next one loads
       // In the bank now as version 1: on to its own editor, as a save does (this address would
       // start a new blank question on a reload), where the Next bar shows.
       setJustAdded(true);
       setAddedNumber(1);
       guard.letGo();
-      navigate(editHref(bank, path), { replace: true, state: { added: 1 } satisfies Arrived });
+      // From the short form, the question as students see it: a tester who had written two lines landed on 22 of
+      // Maxima and wondered whether it was saved (2026-12-29). From all the fields, those fields.
+      navigate(short ? questionHref(bank, path) : editHref(bank, path), { replace: true, state: { added: 1 } satisfies Arrived });
       return;
     }
     await settle(seq, sent);

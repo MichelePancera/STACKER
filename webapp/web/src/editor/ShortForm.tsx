@@ -88,12 +88,13 @@ export function ShortForm({ value, onChange, onMade }: {
         <textarea id="sf-text" ref={text} className="textarea" rows={3} autoFocus value={value.text} placeholder={"Solve {a}x + {b} = {c}."}
           onChange={(e) => set({ text: e.target.value })} aria-describedby="sf-text-hint" />
         <div className="row-s">
-          <Button size="sm" icon="plus" onClick={addNumber}>A number that changes</Button>
-          <span className="hint" id="sf-text-hint">Write one as <code>{"{a}"}</code>. Maths is found by itself; <code>$…$</code> says where it is.</span>
+          {/* Once there is one, the hint is enough: two testers who had typed {n} pressed it to define n, and got a stray {a}. */}
+          {changing.length ? null : <Button size="sm" icon="plus" onClick={addNumber}>Insert a number that changes</Button>}
+          <span className="hint" id="sf-text-hint">Write {changing.length ? "another" : "one"} as <code>{changing.includes("a") ? "{b}" : "{a}"}</code>. Maths is found by itself; <code>$…$</code> says where it is.</span>
         </div>
         <Why problems={why("text")} />
         {changing.length ? (
-          <fieldset className="pipe-set stack-s"><legend>The numbers that change</legend>
+          <fieldset className="pipe-set stack-s"><legend>The numbers that change, and what each can be</legend>
             <div className="short-form__numbers">
               {changing.map((n) => (
                 <label key={n} className="row-s"><code>{n}</code>
