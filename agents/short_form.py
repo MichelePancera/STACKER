@@ -252,10 +252,15 @@ def _source(form: dict) -> list:
             named = re.fullmatch(r"([a-zA-Z])\s*=\s*([^=]+)", answer)
             if named and named.group(1) not in known and _unknown(named.group(2), known, "") in ("", named.group(1)):
                 answer = named.group(2)
-            source += [(f"{where}, TYPE", "algebraic"), (f"{where}, ANSWER", answer)]
             check = str(box.get("check") or "value").strip()
+            # The right answer written before its working, x^2-4 to be factorised: STACK writes it as asked.
+            if check == "expanded":
+                answer = f"expand({answer})"
+            elif check == "factored" and not re.search(r"\*\s*\(|\)\s*[\^(*]|\w\(", answer):
+                answer = f"factor({answer})"
+            source += [(f"{where}, TYPE", "algebraic"), (f"{where}, ANSWER", answer)]
             source.append((f"{where}, CHECK", f"factored {_unknown(answer, known)}" if check == "factored" else check))
-            if check.split(" ")[0] in ("factored", "expanded", "lowest", "single", "completed", "partial"):
+            if check.split(" ")[0] in ("factored", "expanded", "lowest", "single", "completed", "partial", "decimals", "figures"):
                 source.append((f"{where}, NEARLY", "0.5 | " + (rich(box.get("nearly")) or NEARLY)))
             for at, mistake in enumerate((m for m in box.get("mistakes") or [] if str(m.get("answer") or "").strip()), 1):
                 source.append((f"{where}, MISTAKE {at}", f"{_expression(mistake['answer'], known)} | 0 | {rich(mistake.get('says')) or otherwise}"))

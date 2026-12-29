@@ -45,6 +45,34 @@ def test_a_text_s_slips_are_mended(written, read):
     assert q._castext(written) == read
 
 
+@pytest.mark.parametrize("check, test", [("expanded", "Expanded"), ("lowest terms", "EqualComAss")])
+def test_a_form_is_looked_at_only_once_the_value_is_right(check, test):
+    """`expanded` named a test STACK doesn't have, and 1/3 "in lowest terms" got full marks for 3/4 (2026-12-29)."""
+    from agents.prt_qtest_format import parse_prt_spec
+    form = q.parse_form(f"TEXT:\n<p>Go. [[ans1]]</p>\nBOX ans1: algebraic\nANSWER: 3/4\nCHECK: {check}\nMISTAKE: 4/3 | 0 | <p>Upside down.</p>\n"
+                        "NEARLY: 0.5 | <p>As asked.</p>\nOTHERWISE: <p>No.</p>\nSOLUTION: <p>\\({@ta1@}\\)</p>")
+    lines, at = q._tree(form, form.boxes[0], numeric=True)
+    first, mistake, last = parse_prt_spec("prt_ans1", "\n".join(lines[1:])).nodes
+    assert (first.test, first.truenext, first.falsenext) == ("AlgEquiv", 2, 1) and at == {1: 1}
+    assert (last.test, last.truescore, last.falsescore) == (test, "1", "0.5") and mistake.falsescore == "0"
+    assert "EXPECT prt_ans1: NODE2-T" in q.fields(form, [([], "")], {"ans1"})
+
+
+def test_surds_in_lowest_terms_keep_stack_s_own_test():
+    """EqualComAss refuses 2*sqrt(2)/3 for the same number written by Maxima."""
+    form = q.parse_form("TEXT:\n<p>Go. [[ans1]]</p>\nBOX ans1: algebraic\nANSWER: 2*sqrt(2)/3\nCHECK: lowest terms\nOTHERWISE: <p>No.</p>\nSOLUTION: <p>\\({@ta1@}\\)</p>")
+    assert "TEST: LowestTerms" in "\n".join(q._tree(form, form.boxes[0], numeric=True)[0])
+
+
+@pytest.mark.parametrize("check", [f"{name} {dict(number='2', variable='x', condition='ans1 > 0')[kind]}" if kind else name
+                                   for name, (_test, kind) in q.CHECKS.items()])
+def test_every_check_of_the_menu_is_a_question_stack_takes(check):
+    from agents.author_fields import parse_author_fields
+    from agents.question_assembler import assemble_xml
+    form = q.parse_form(f"TEXT:\n<p>Go. [[ans1]]</p>\nBOX ans1: algebraic\nANSWER: x+1\nCHECK: {check}\nOTHERWISE: <p>No.</p>\nSOLUTION: <p>\\({{@ta1@}}\\)</p>")
+    assert "<prt>" in assemble_xml(parse_author_fields(q.fields(form, [([], "")])), "Any")
+
+
 def test_a_value_shown_as_a_matrix_stays_in_the_text():
     """Leaving out how to type a matrix dropped the matrix the question was about (2026-12-29)."""
     form = q.parse_form(r"""VALUES:

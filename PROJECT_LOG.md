@@ -44,6 +44,10 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 **Other ways considered.** A wizard, one question a screen: more clicks for the same three things. The AI turning the text into fields: that road is there, and needs a key. Only better hints on Moodle's form: the words would still be STACK's. The short form on questions already in the bank: most hold things it can't say, so it is for new ones only.
 
+**Two newcomers tried it.** 50 and 42 seconds, 10 and 9 clicks, both done; in October the same task took two minutes and 20 clicks. Both were thrown by landing on the technical form after Add to bank (it lands on the question's page now), by a button that put in a number they hadn't asked for, and by having to look for the way without AI (a line under the Overview's box now says it).
+
+**A mistake of the engine's, found by answering slyly.** "In lowest terms" looked at the form alone, so 1/3 got full marks for 3/4, and (5-2)/4 too; "expanded" named a test STACK doesn't have, so no such question could be made. The value is asked first now, then the form, for Small steps too, and a test tries every check of the menu.
+
 **What it doesn't do.** Matrices, plots, parts that follow from each other, a condition of the teacher's own on the answer: All the fields, or the AI.
 
 ## 2026-12-29 — A reader of your own, and an empty account that says so

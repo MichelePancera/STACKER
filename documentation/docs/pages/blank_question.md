@@ -19,7 +19,7 @@ You reach this page from **+ New question** › **Write it myself** › **Open t
     - With more than one answer, `[[ans1]]` and `[[ans2]]` say where each box goes. Without them the box comes at the end.
 - **The numbers that change**: what each can be. A range (`2..9`, `-5..5 not 0`), a list (`2, 3, 5`), or worked out from the others (`a*b`). **Leave some out** takes a condition, such as `b # c` (b different from c).
 - **The right answer**: **They type it** or **They choose it**.
-    - Typed: write it as you would type it, `({c}-{b})/{a}`. Beside it, how it is checked: right in any form, or expanded, factorised, in lowest terms, close enough, with so many decimal places or significant figures. A right value in the wrong form gets half marks.
+    - Typed: write it as you would type it, `({c}-{b})/{a}`. Beside it, how it is checked: right in any form, or expanded, factorised, in lowest terms, close enough, with so many decimal places or significant figures. A right value in the wrong form, or rounded wrongly, gets half marks.
     - Chosen: the options, a tick on the right one (or more than one), and what to tell a student who picks each.
 - **A usual mistake**: the answer a student reaches by it, and what you tell them. Every other wrong answer gets **What any other wrong answer is told**.
 - **Another answer**: a second box, with its own right answer.

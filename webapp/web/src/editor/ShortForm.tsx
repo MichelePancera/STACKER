@@ -25,8 +25,8 @@ const CHECKS: { id: string; label: string; number?: string; near?: boolean }[] =
   { id: "factored", label: "Must be factorised", near: true },
   { id: "lowest terms", label: "Must be a fraction in lowest terms", near: true },
   { id: "close", label: "Right if close enough (relative error)", number: "0.01" },
-  { id: "decimals", label: "Must have this many decimal places", number: "2" },
-  { id: "figures", label: "Must have this many significant figures", number: "3" },
+  { id: "decimals", label: "Must have this many decimal places", number: "2", near: true },
+  { id: "figures", label: "Must have this many significant figures", number: "3", near: true },
 ];
 
 /* What the form gives the page: the question's sections when it reads, or why not yet. */

@@ -63,7 +63,7 @@ CHECKS = {
     "figures": ("NumSigFigs", "number"),
     "decimals": ("NumDecPlaces", "number"),
     "factored": ("FacForm", "variable"),
-    "expanded": ("Expand", ""),
+    "expanded": ("Expanded", ""),
     "completed square": ("CompSquare", "variable"),
     "partial fractions": ("PartFrac", "variable"),
     "single fraction": ("SingleFrac", ""),
@@ -73,6 +73,9 @@ CHECKS = {
 }
 FORMS = ("factored", "expanded", "completed square", "partial fractions", "single fraction", "lowest terms")
 ROUNDINGS = ("figures", "decimals")
+# STACK's tests that look at the form alone: 1/3 is in lowest terms whatever the answer was, so the value is asked first.
+FORM_ONLY = ("Expanded", "LowestTerms")
+_IRRATIONAL = re.compile(r"\bsqrt\b|%|\^\s*\(?[^)]*/|\b(?:sin|cos|tan|log|ln|exp|asin|acos|atan)\b")
 
 _GREEK = {"α": "alpha", "β": "beta1", "γ": "gamma1", "δ": "delta1", "θ": "theta", "λ": "lam", "μ": "mu", "σ": "sigma",
           "φ": "phi", "ω": "omega"}
@@ -1519,7 +1522,16 @@ def _follow_test(form: Form, box: Box) -> Optional[tuple]:
     return wrong, f"ev({_typed(box, known[box.ta])}, simp)" if box.check not in ROUNDINGS else _typed(box, known[box.ta])
 
 
-def _tree(form: Form, box: Box) -> tuple:
+def _form_test(form: Form, box: Box, numeric: bool) -> list:
+    """The node that looks at the form of an answer already found equal to the right one."""
+    if box.check == "lowest terms" and numeric and not _IRRATIONAL.search(
+            " ".join([box.answer, *(e for _n, e in form.computed), *(v.spec for v in form.values)])):
+        # A plain fraction: LowestTerms lets a sum left undone through, (5-2)/4 for 3/4 (2026-12-29).
+        return ["TEST: EqualComAss", f"TANS: {box.ta}"]
+    return [f"TEST: {CHECKS[box.check][0]}", f"TANS: {box.ta}"]
+
+
+def _tree(form: Form, box: Box, numeric: bool = False) -> tuple:
     """(the PRT's lines, {mistake number: node}): right; right from the earlier answer; each mistake; nearly; otherwise."""
     test, _detail = CHECKS[box.check]
     choice = box.type in CHOICES
@@ -1529,7 +1541,7 @@ def _tree(form: Form, box: Box) -> tuple:
     def compared(value: str) -> list:
         return [f"SANS: setify({box.name})", f"TANS: setify({value})"] if box.type == "checkbox" else [f"TANS: {value}"]
     quiet = ["QUIET: 1"] if box.type == "matrix" else []
-    if choice or test == "AlgEquiv":
+    if choice or test == "AlgEquiv" or test in FORM_ONLY:
         right = compared(model)
     elif test == "flag":
         before.append(f"fb_ok: is(errcatch(is({box.detail})) = [true]);")
@@ -1555,7 +1567,7 @@ def _tree(form: Form, box: Box) -> tuple:
         else:
             how = compared(f"m{box.number}_{number}") + quiet
         nodes.append((f"Mistake {number}", how, mistake.score, mistake.feedback))
-    if box.nearly:
+    if box.nearly and test not in FORM_ONLY:
         score, feedback = box.nearly
         if box.type == "checkbox":
             before.append(f"fb_off: length(symmdifference(setify({box.name}), setify({model})));")
@@ -1573,11 +1585,20 @@ def _tree(form: Form, box: Box) -> tuple:
         otherwise = _options_feedback(box) + otherwise
     lines = [f"PRT prt_{box.name}:"] + (["FEEDBACKVARIABLES:"] + before if before else [])
     for number, (what, how, score, feedback) in enumerate(nodes):
+        if number == 0 and test in FORM_ONLY:
+            lines += ["NODE 0:", "DESCRIPTION: Is the value right?", *how, "TRUESCORE: 1", f"TRUENEXT: {len(nodes)}"]
+            lines += ["FALSENEXT: 1"] if len(nodes) > 1 else ["FALSESCORE: 0", f"FALSEFEEDBACK: {_one_line(otherwise)}"]
+            continue
         lines += [f"NODE {number}:", f"DESCRIPTION: {what}", *how, f"TRUESCORE: {score}"]
         if feedback:
             lines.append(f"TRUEFEEDBACK: {_one_line(feedback)}")
         lines += ([f"FALSENEXT: {number + 1}"] if number + 1 < len(nodes)
                   else ["FALSESCORE: 0", f"FALSEFEEDBACK: {_one_line(otherwise)}"])
+    if test in FORM_ONLY:
+        score, feedback = box.nearly or ("0", otherwise)
+        lines += [f"NODE {len(nodes)}:", "DESCRIPTION: Is it written as asked?", *_form_test(form, box, numeric), "TRUESCORE: 1"]
+        lines += [f"TRUEFEEDBACK: {_one_line(box.right)}"] if box.right else []
+        lines += [f"FALSESCORE: {score}", f"FALSEFEEDBACK: {_one_line(feedback)}"]
     return lines, at
 
 
@@ -1655,10 +1676,10 @@ def fields(form: Form, chosen: list, numeric: Optional[set] = None, follow_tests
     tests.append(["The model answers", model, {}])
     trees = []
     for box in form.boxes:
-        lines, at = _tree(form, box)
+        lines, at = _tree(form, box, box.name in numeric)
         trees.append("\n".join(text(line) if "FEEDBACK:" in line else line for line in lines))
-        many = len([line for line in lines if line.startswith("NODE ")]) > 1
-        tests[0][2][f"prt_{box.name}"] = "NODE0-T" if many else "T"
+        last = len([line for line in lines if line.startswith("NODE ")]) - 1
+        tests[0][2][f"prt_{box.name}"] = f"NODE{last if CHECKS[box.check][0] in FORM_ONLY else 0}-T" if last else "T"
         for number, mistake in enumerate(box.mistakes, 1):
             if not mistake.on_answer():
                 value = f"m{box.number}_{number}"
