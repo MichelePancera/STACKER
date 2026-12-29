@@ -22,6 +22,19 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 — Lightning you can watch
+
+**Why.** Michele asked the front page for "a question about simplifying fractions with radicals" and looked at one line for 3 minutes and 43 seconds: "there is no question plan, no edit by hand and no thinking. Was I using fast mode?" It was: the Guide took the fast road without saying so. Behind the line there were four attempts, three rounds of STACK's tests and the author's thinking, all dropped by the chat. Then "put right what is ticked" took another three and a half minutes, changed nothing, and the Guide said STACK can't tell 11-4 from 7.
+
+**What changed.**
+- *One card for a question written at once*, named "Lightning · no plan": each attempt, STACK's word, the thinking, the text, the time. It folds when it is done, with **Edit by hand**. **Stop, and plan it first** opens New question with the same words. In a set, a card each. Asking "fast or planned?" before starting was the other option: a question before every question.
+- *The question's text and values come first, on every road* (`agents/first_look.py`; Michele: "in more or less all instances, we should build first the variables and text"). The author writes those two fields first, so nothing in its instructions changed: when they are there, STACK renders them alone (0.1 s). Splitting the author's work in two calls was the other option: one more wait, and the second call would have to be told what the first one meant.
+- *Lightning looks in the banks* (`agents/close_by.py`). Only the planned road did. The open bank held "Simplifying surds, rationalise denominator". No AI in it: the Planner's index, and at least half the request's words, since the index's best is "best" even when nothing fits.
+- *A sum of numbers left undone can be marked*: a recipe in the sheet on form tests, tried on 23 answers. EqualComAss against the simplified answer was tried first and refused 2√2/3, a right answer.
+- *The Guide doesn't say what STACK can't do* because one try failed.
+- *A draft's question named by its folder twice is found*; it cost three calls and a minute. The remarks sent back now name the file.
+- *"About a minute" became "1 to 4 minutes"* on the Lightning button.
+
 ## 2026-12-28 — The app opens where it was
 
 **Why.** Michele opened the desktop app that evening and it took ages, on a strong computer. Timed on a copy of the app's own data: 7 seconds for the server, 5 more for the questions (GitHub is asked first), 18 for the drafts.

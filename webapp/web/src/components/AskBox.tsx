@@ -11,7 +11,7 @@ import { Link } from "react-router";
 import { useCompose } from "../chat/chatWindow";
 import { useChat } from "../chat/useChat";
 import { ABOUT_WORDS, hrefFor } from "../shell/pages";
-import { Button } from "./ui";
+import { Button, Icon } from "./ui";
 
 const EXAMPLES = [
   "Write a question on the derivative of a product, with random numbers",
@@ -60,7 +60,8 @@ export function AskBox({ bank }: { bank: string }) {
             onClick={() => { setText(example); box.current?.focus(); }}>{example}</button>
         ))}
       </div>
-      <p className="small muted">Or on a page of its own: <Link to={hrefFor("new_question", { bank })}>{ABOUT_WORDS.first.one}</Link>
+      <p className="small muted"><Icon name="bolt" /> New questions asked for here are written by <b>Lightning</b>: at once, up to 8 together, with no plan.
+        To agree a plan first: <Link to={hrefFor("new_question", { bank })}>{ABOUT_WORDS.first.one}</Link>
         {" · "}<Link to={hrefFor("new_question", { bank }, { way: "several" })}>{ABOUT_WORDS.first.several}</Link></p>
       {problem ? <p className="ask-box__problem small" role="alert">{problem}</p> : null}
     </form>

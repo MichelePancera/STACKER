@@ -90,8 +90,9 @@ def test_the_question_can_be_read_while_it_is_written():
         update_live_answer(answer)
         whole = ("question", "Differentiate \\(f(x) = \\square \\) & simplify.\n____")
         assert read_live_thinking() == whole
-        clear_live_thinking()                       # the call is over: it stays while STACK checks it
-        update_live_thinking("author", "hmm")       # and a repair's thinking doesn't take its place
-        update_live_answer("QUESTIONTEXT:\n<p>Diff")
-        assert read_live_thinking() == whole
+        clear_live_thinking()                       # the call is over: its text goes into the transcript...
+        kept = current_session().events.records_from()[-1]
+        assert (kept["event"], kept["message"]) == ("question_so_far", whole[1])
+        update_live_thinking("author", "hmm")       # ...and a repair's thinking can be read (hidden until 2026-12-29)
+        assert read_live_thinking() == ("author", "hmm")
     assert read_live_thinking() is None

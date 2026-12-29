@@ -1769,7 +1769,7 @@ def main() -> int:
                 page.goto(base + "/banks/Stand-in%20bank/new?way=ai")
                 page.get_by_label("What question do you want?").fill("Expand a square, small numbers")
                 run.shot("new-lightning")
-                page.get_by_role("button", name="Lightning: about a minute").click()
+                page.get_by_role("button", name="Lightning: 1 to 4 minutes").click()
                 expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/questions"), timeout=15_000)
                 expect(page.locator(".chat-dock .msg--you").last).to_contain_text(re.compile(r"Write this question now.*Expand a square, small numbers"), timeout=15_000)
             run.check("New question: Lightning sends the description to the Guide, to be written at once", lightning_road)

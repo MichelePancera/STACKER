@@ -53,7 +53,7 @@ export type Row =
   | { kind: "moodle"; key: string; text: string; bank: string; paths: string[] | null; category: string; branch: string }
   /* What the Guide changed in a question, line by line, folded (agents/guide_work.py). */
   | { kind: "changed"; key: string; text: string; lines: string[] }
-  | { kind: "tried"; key: string; text: string; title: string; findings: TriedFinding[]; sent: boolean }
+  | { kind: "tried"; key: string; text: string; title: string; path: string; findings: TriedFinding[]; sent: boolean }
   /* An assistant asked to go online (agents/web_access.py): what it would look up. */
   | { kind: "web"; key: string; wanted: string; search: boolean; answered: boolean }
   /* A problem reported to the project (agents/reporting.py): filed (its link) or drafted (to file). */
@@ -64,6 +64,10 @@ export type Row =
   | { kind: "started"; key: string; place: PlanPlace; origin: Origin; sitting?: string }
   | { kind: "plan"; key: string; plan: string; sections: [string, string][]; where?: PlanPlace }
   | { kind: "build"; key: string; round: number; startedAt: string | null; endedAt: string | null; steps: Step[]; open: boolean; notes: BuildNote[] }
+  /* A question written or changed at once (agents/guide_work.py): its work as it goes. `asked`: the person's own words,
+     for a new one, which can still be planned first; `of`: its name in a set (agents/several_now.py); `at`: where the draft is. */
+  | { kind: "quick"; key: string; title: string; of: string; asked: string; startedAt: string | null; endedAt: string | null;
+      steps: Step[]; question: string; looked: boolean; at?: PlanPlace }
   | { kind: "review"; key: string; round: number; translation: boolean; buildPassed: boolean; observations: Observation[] }
   | { kind: "error"; key: string; text: string }
   /* `outcome`: "finished", "stopped", "crashed", or "replaced" (stopped by the app when a new question
@@ -104,7 +108,7 @@ function statusLine(e: EventItem): { text: string; tone?: "ok" | "bad" } | null 
     case "navigation": return null;
     case "show_page": return { text: e.text ?? "" }; // the screen moved: say where (agents/show_page_tool.py)
     case "display_changed": return { text: e.text ?? "", tone: "ok" }; // agents/show_page_tool.py
-    case "guide_working": return { text: e.text ?? "" }; // the Guide writes a question itself (agents/guide_work.py)
+    case "guide_working": return { text: e.text ?? "" }; // a question being written has its own card (the "quick" row)
     case "phase_start": return null;
     case "pr_updated": case "pr_closed": case "branch_kept": return null;
     case "pr_merged": return { text: "Added to your bank.", tone: "ok" };
@@ -209,6 +213,10 @@ function addStep(steps: Step[], e: EventItem, attempts: { n: number; of: number 
       finishCurrent("failed");
       steps.push({ key, state: "failed", text: "The draft couldn't be used as it was, so the AI author tries again", quote: e.text });
       return;
+    case "stack_api/observing":
+      finishCurrent();
+      steps.push({ key, state: "current", text: "Trying right answers and usual mistakes in STACK" });
+      return;
     case "stack_api/checking":
       finishCurrent();
       steps.push({ key, state: "current", text: "Testing the draft with STACK" });
@@ -244,6 +252,36 @@ function addStep(steps: Step[], e: EventItem, attempts: { n: number; of: number 
   }
 }
 
+/* One record of a question being written at once: the build's own steps, its thinking and its text. */
+function quickStep(row: Extract<Row, { kind: "quick" }>, e: EventItem, tries: { n: number; of: number | null }) {
+  // The text with STACK's values in it (agents/first_look.py) takes the place of the text with boxes for them.
+  if (e.event === "first_look") { row.question = e.text ?? ""; row.looked = true; return; }
+  if (e.event === "question_so_far") { if (!row.looked) row.question = e.text ?? ""; return; }
+  if (e.event === "close_by") {
+    const found = Array.isArray(e.details?.found) ? (e.details.found as string[]) : [];
+    const used = String(e.details?.used ?? "");
+    row.steps.push({ key: String(e.seq), state: "done", text: e.text ?? "", detail: [...found, used ? `The AI author may start from “${used}”.` : ""].filter(Boolean).join("\n") });
+    return;
+  }
+  if (e.event === "message") return; // the author's note goes to the Guide, who says what was made
+  if (e.event === "thinking") {
+    const last = row.steps[row.steps.length - 1];
+    if (last) last.thought = { seconds: typeof e.details?.seconds === "number" ? (e.details.seconds as number) : null, text: e.text ?? "" };
+    return;
+  }
+  // Attempts are counted through: a mending starts the build's own count again, and "attempt 1" twice reads as a restart.
+  if (e.event === "round_start") return;
+  if (e.agent === "author" && e.event === "proposing") tries.n += 1;
+  addStep(row.steps, e, tries);
+}
+
+/* The work is over (or was cut short): nothing in it is under way any more. */
+function closeQuick(row: Extract<Row, { kind: "quick" }>, at: string | null) {
+  row.endedAt = at ?? "";
+  const last = row.steps[row.steps.length - 1];
+  if (last?.state === "current") last.state = at ? "done" : "pending";
+}
+
 /*
  * The rows. `liveRound`: true while the newest build card is still running (the page
  * knows from the sitting's state), so its last step shows as under way.
@@ -270,6 +308,11 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
   // The newest similar questions shown (similar_shown), so a choice names its question.
   let similar: SimilarCandidate[] = [];
 
+  // Questions being written at once: one card each, by its name in a set ("" for one alone).
+  const quick = new Map<string, { row: Extract<Row, { kind: "quick" }>; tries: { n: number; of: number | null } }>();
+  let asked = "";
+  let lastQuick: Extract<Row, { kind: "quick" }> | null = null;
+
   const flushThought = () => {
     if (!pendingThought) return;
     rows.push({ kind: "thinking", key: pendingThought.key, who: pendingThought.who, thought: pendingThought.thought });
@@ -279,6 +322,10 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
   for (const e of events) {
     const key = String(e.seq);
     if (e.kind === "waiting" || e.kind === "cost") continue;
+    if (e.kind === "error" || e.kind === "finished") {
+      for (const { row } of quick.values()) closeQuick(row, null);
+      quick.clear();
+    }
     if (e.kind === "error") {
       flushThought();
       rows.push({ kind: "error", key, text: e.message ?? "The assistant stopped because of an unexpected error." });
@@ -292,6 +339,33 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
       rows.push({ kind: "ended", key, outcome, ...(taken ? { question: { place: taken, ending, origin } } : {}) });
       continue;
     }
+    const of = typeof e.details?.of_set === "string" ? e.details.of_set : "";
+    if (e.event === "guide_working" && e.details?.card) {
+      flushThought();
+      const row: Extract<Row, { kind: "quick" }> = { kind: "quick", key, title: e.text ?? "", of, asked: e.details.new ? asked : "",
+        startedAt: e.timestamp ?? null, endedAt: null, steps: [], question: "", looked: false };
+      quick.set(of, { row, tries: { n: 0, of: null } });
+      lastQuick = of ? null : row;
+      rows.push(row);
+      continue;
+    }
+    if (e.event === "guide_worked") {
+      const done = quick.get(of);
+      if (done) closeQuick(done.row, e.timestamp ?? null);
+      quick.delete(of);
+      continue;
+    }
+    const writing = quick.get(of);
+    if (writing && !talks(e.agent) && e.agent !== "interface") {
+      quickStep(writing.row, e, writing.tries);
+      continue;
+    }
+    if (e.event === "question_preview" && e.agent === "concierge" && lastQuick) {
+      const d = e.details ?? {};
+      lastQuick.at = { bank: String(d.bank_name ?? ""), path: String(d.relative_path ?? ""), branch: String(d.branch_name ?? "") };
+      lastQuick = null;
+    }
+    if (e.agent === "user" && e.event === "message") asked = e.text ?? "";
     if (e.event === "handed_to_planner") handedOn = true;
     if (e.event === "pr_merged") added = true;
     if (e.event === "paused") kept = true;
@@ -458,7 +532,7 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
         if (at >= 0) rows.splice(at, 1);
       } else flushThought();
       const findings = Array.isArray(d.findings) ? d.findings as TriedFinding[] : [];
-      rows.push({ kind: "tried", key: e.event === "students_tried" ? key : `tried-${path}`, text: e.text ?? "", title: nameFromPath(path), findings,
+      rows.push({ kind: "tried", key: e.event === "students_tried" ? key : `tried-${path}`, text: e.text ?? "", title: nameFromPath(path), path, findings,
         sent: events.some((o) => o.seq > e.seq && o.agent === "user" && o.event === "message" && (o.text ?? "").startsWith(PUT_RIGHT)) });
       continue;
     }

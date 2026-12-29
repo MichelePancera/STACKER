@@ -82,7 +82,7 @@ export function NewQuestionPage() {
   const remembered = localStorage.getItem(LAST_ROAD);
   // Until the person picks: the AI road with a key, by hand without one (and while it isn't known yet, the AI).
   const road: RoadChoice = changePath ? "ai" : picked ?? (aiReady === false || remembered === "write" ? "write" : "ai");
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState(search.get("describe") ?? ""); // the words of a question to plan, from the chat
   const [name, setName] = useState("");
   const [pickedCategory, setCategory] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -125,7 +125,7 @@ export function NewQuestionPage() {
         navigate(hrefFor("conversation", { bank, sitting: s.id }));
       }, (e) => { setFailure(e instanceof ApiError ? e : new ApiError(0, String(e))); setBusy(false); });
   };
-  /* At once: the Guide writes or changes it itself in about a minute, checked by STACK, with no practice
+  /* At once: the Guide writes or changes it itself, checked by STACK, with no practice
      students (agents/guide_work.py). Its page opens by itself when the draft is there. */
   const startQuick = async () => {
     markOverviewSeen();  // it opened over the question being written, on the way through Questions (live try, 2026-12-28)
@@ -272,7 +272,7 @@ export function NewQuestionPage() {
                 : road === "several" ? "Lightning: up to 8 questions in two or three minutes, in one draft, checked by STACK; practice students try them while you look. Agree the list first: the Coordinator proposes it, then each question is planned, tried and mended; it makes an issue for the set in your bank."
                 : moodleFile ? "STACK checks the question in the file, and the AI puts right what stops it: about a minute. It goes into your bank only when you add it."
                 : changePath ? "Make the change: about a minute, checked by STACK. Change and test it: 3 to 10 minutes, tried by practice students too. Your bank keeps its version until you add the new one."
-                  : "Lightning: about a minute, checked by STACK; practice students try it while you look. Make the question: 3 to 10 minutes, planned, tried and mended before you see it. It goes into your bank only when you add it."}
+                  : "Lightning: 1 to 4 minutes, no plan, checked by STACK; practice students try it while you look. Make the question: 3 to 10 minutes, planned, tried and mended before you see it. It goes into your bank only when you add it."}
             </p>
             {way && !moodleFile ? <p className="small" role="note">Planned and written with <b>{way}</b>, except by Lightning{changePath ? " or Make the change" : ""}. <Link to={hrefFor("pipeline")}>Another way of working</Link></p> : null}
             {chatLine ? <p className="small" role="note">{chatLine}</p> : null}
@@ -285,7 +285,7 @@ export function NewQuestionPage() {
                 <Button kind="quiet" disabled={!!startWhy} onClick={() => startWriting(false)} title="The Planner shows you its plan, and asks what is unclear, before anything is written">Show me the plan first</Button>
                 {changePath
                   ? <Button disabled={!!startWhy} onClick={() => startWriting(true)} title="Planned, then tried by practice students and reviewed: 3 to 10 minutes">Change and test it</Button>
-                  : <Button icon="bolt" disabled={!!startWhy} onClick={() => { void startQuick(); }} title="One assistant writes it at once and STACK checks it; the practice students try it afterwards">Lightning: about a minute</Button>}
+                  : <Button icon="bolt" disabled={!!startWhy} onClick={() => { void startQuick(); }} title="One assistant writes it at once and STACK checks it; the practice students try it afterwards">Lightning: 1 to 4 minutes</Button>}
               </>}
             <Button kind={aiReady === false && !changePath ? "secondary" : "primary"} disabled={!!startWhy} reason={startWhy}
               loading={busy} loadingLabel="Starting…" icon={road === "several" ? "bolt" : undefined}

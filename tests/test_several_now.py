@@ -61,10 +61,36 @@ def test_one_that_does_not_pass_is_left_out_and_named(three):
     assert three.write().startswith("Error: none could be written")
 
 
+def test_the_chat_hears_each_authors_work_under_its_questions_name(three, monkeypatch):
+    """Regression, 2026-12-29: the work was kept aside, and minutes of it showed as one line."""
+    from agents.progress_log import emit
+    from agents.session import current_session
+    write = guide_work._by_the_author
+
+    def author(request, bank, title, *rest, **named):
+        emit("author", "proposing", "writing", console=False)
+        return write(request, bank, title, *rest, **named)
+    monkeypatch.setattr(guide_work, "_by_the_author", author)
+    three.write()
+    heard = [r["of_set"] for r in current_session().events.records_from() if r["event"] == "proposing"]
+    assert sorted(heard) == ["Sum one", "Sum three", "Sum two"]
+    for event in ("guide_working", "guide_worked"):
+        assert sorted(d["of_set"] for e, _, d in three.said if e == event and d.get("of_set")) == sorted(heard), "a card each, and its end"
+
+
 def test_what_cant_be_written_is_said_before_anything_is_paid(three):
     assert three.write(questions=[]).startswith("Error:")
     assert "up to 8" in three.write(questions=[{"name": f"Q{n}", "request": "x"} for n in range(9)])
     assert three.asked == []
+
+
+def test_a_drafts_question_named_by_its_folder_twice_is_found(three):
+    """Regression, 2026-12-29: "simplifying/simplifying.xml" for "simplifying.xml" was refused, and the Guide spent a minute guessing."""
+    three.write()
+    branch = _branch(three)
+    for loose in ("algebra/sum_two/sum_two.xml", "sum_two", "algebra/sum_two.xml"):
+        place, = guide_work._places(loose, branch, three.bank)
+        assert place.current_xml.strip(), loose
 
 
 def test_one_of_the_set_is_left_out_and_the_others_stay(three, monkeypatch):

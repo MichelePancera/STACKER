@@ -105,6 +105,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
+from agents import first_look
 from agents.answer_probes import unseen_mark_problems
 from agents.api_check_log import log_check
 from agents.author_fields import parse_author_fields
@@ -472,6 +473,7 @@ def without_the_builds_tests(xml: str, existing_xml: str) -> str:
     return re.sub(r"\s*<qtest>.*?</qtest>", kept, xml, flags=re.S)
 
 
+@first_look.while_building
 def propose_and_validate_question(
     backend: AgentBackend,
     topic: str,
@@ -652,6 +654,7 @@ def propose_and_validate_question(
             for note in checked.name_fixes + [f"Code tidied the fields: {fix}" for fix in checked.tidied]:
                 if note not in name_fixes:
                     name_fixes.append(note)
+            first_look.look(candidate_fields, whole=True)
             fixes = checked.name_fixes + checked.tidied
             if problems:
                 problem_text = "\n".join(f"- {p}" for p in problems)

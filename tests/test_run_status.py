@@ -46,9 +46,9 @@ def test_while_the_guide_has_a_question_written_the_line_says_how_long_not_a_rou
                _record("concierge", "guide_working", "Writing the question…"),
                _record("author", "tool_call", "read_reference_file({...})", tool_name="read_reference_file")]
     line = activity_line(records)
-    assert line.startswith("Writing the question (usually about a minute") and "round" not in line
+    assert line.startswith("Writing the question (usually one to four minutes") and "round" not in line
     records.append(_record("concierge", "message", "Here it is."))
-    assert "about a minute" not in activity_line(records)
+    assert "one to four minutes" not in activity_line(records)
 
 
 def test_an_unknown_tool_still_gets_a_line():

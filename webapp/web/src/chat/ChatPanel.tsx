@@ -192,13 +192,22 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
   const liveInBuild = !!live && (live.agent === "author" || live.agent === "retriever");
   // A Concierge or Planner turn under way: its box shows from the start, with the time it has
   // taken, even before (or without) any thinking text. A build card shows its own steps and time.
-  const turnRunning = state?.state === "working" && !state.first_reply_pending && !state.build_running;
+  // A question being written at once has its own card, with the thinking and its text in it.
+  const quickLive = state?.state === "working" || state?.state === "stopping"
+    ? rows.filter((r) => r.kind === "quick" && r.endedAt === null) : [];
+  const turnRunning = !quickLive.length && state?.state === "working" && !state.first_reply_pending && !state.build_running;
   // Whose turn it is: the agent streaming its thinking, else the one the person talks to. The orchestrator
   // is its own (it showed as the Concierge before 2026-10-23); the build's agents have their own card.
   const turnOf = (agent?: string): Who => (agent === "concierge" || agent === "orchestrator" ? agent : "planner");
   const thinker: Who = turnOf(live ? live.agent : who === "planner" ? "planner" : who === "orchestrator" ? "orchestrator" : "concierge");
   const since = state?.working_since ? Date.parse(state.working_since) : NaN;
   const thinkingSeconds = Number.isFinite(since) ? Math.max(0, (now + offset - since) / 1000) : null;
+  // "Plan it first": the fast road stops (nothing more is billed) and + New question opens with the same words.
+  const navigate = useNavigate();
+  const planFirst = async (asked: string, running: boolean) => {
+    if (running) await sitting?.send({ type: "stop" });
+    if (bank) navigate(hrefFor("new_question", { bank }, { way: "ai", describe: asked }));
+  };
   const review = state?.conversation.phase === "review" ? state.conversation.review : null;
   const trouble = sitting?.trouble ?? null;
   const nothingYet = !rows.length && !live && !trouble;
@@ -236,10 +245,11 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
             {dock && nothingYet ? dock.empty : null}
             {rows.map((row) => (
               <RowView key={row.key} row={row} state={state} now={now + offset} bank={bank} withSteps={row.key === ending} reply={reply}
+                planFirst={row.kind === "quick" && row.asked ? (running) => planFirst(row.asked, running) : undefined}
                 planOnPage={pagePlan !== null && row.key.startsWith(pagePlan)}
-                live={row.kind === "build" && row.steps.some((s) => s.state === "current") && liveInBuild ? live : null} />
+                live={row.kind === "quick" ? (quickLive.length === 1 && quickLive[0] === row ? live : null) : row.kind === "build" && row.steps.some((s) => s.state === "current") && liveInBuild ? live : null} />
             ))}
-            {live?.agent === "question" ? <QuestionSoFar text={live.text} activity={state?.activity ?? ""} />
+            {quickLive.length ? null
               : (live && !liveInBuild) || (!live && turnRunning) || (liveInBuild && turnRunning) ? (
               <div className="msg"><Monogram who={thinker} />
                 <div className="msg__main"><LiveThinking who={thinker} text={live?.text ?? ""} said={liveInBuild} seconds={thinkingSeconds}
@@ -330,12 +340,14 @@ function stateWords(s: SittingState | null): string {
 
 // --- One row of the conversation ----------------------------------------------------------
 
-function RowView({ row, state, now, live, bank, withSteps, planOnPage, reply }: {
+function RowView({ row, state, now, live, bank, withSteps, planOnPage, planFirst, reply }: {
   row: Row; state: SittingState | null; now: number; live: { agent: string; text: string } | null; bank?: string;
   /* This ending is the conversation's last: its next steps follow it. */
   withSteps?: boolean;
   /* The page beside shows this plan's card, with its Edit the plan. */
   planOnPage?: boolean;
+  /* A new question written at once: plan it instead (true while it is being written). */
+  planFirst?: (running: boolean) => void;
   /* Sends a message as the person: a card's buttons answer with it. */
   reply: (text: string, images: ImageText[], materials: string[]) => Promise<string | null>;
 }) {
@@ -401,6 +413,8 @@ function RowView({ row, state, now, live, bank, withSteps, planOnPage, reply }: 
       return <PlanCard row={row} editOnPage={planOnPage} />;
     case "build":
       return <BuildCard row={row} now={now} live={live} stopping={state?.state === "stopping"} />;
+    case "quick":
+      return <QuickCard row={row} now={now} live={live} bank={bank ?? ""} running={isLive(state) && state?.state !== "waiting_for_user" && row.endedAt === null} planFirst={planFirst} />;
     case "review":
       return <ReviewCard row={row} />;
     case "error":
@@ -553,7 +567,7 @@ function StudentsTried({ row, reply }: { row: Extract<Row, { kind: "tried" }>; r
     setBusy(true);
     setProblem(null);
     const chosen = row.findings.filter((f) => ticked.includes(f.number));
-    const refused = await reply(`${PUT_RIGHT} in “${row.title}”:\n${chosen.map((f) => `- ${typed(f)}${f.what_happened} ${f.why_wrong}`).join("\n")}`, [], []);
+    const refused = await reply(`${PUT_RIGHT} in ${row.path}:\n${chosen.map((f) => `- ${typed(f)}${f.what_happened} ${f.why_wrong}`).join("\n")}`, [], []);
     setBusy(false);
     if (refused) setProblem(refused);
   };
@@ -687,16 +701,47 @@ function LiveThinking({ who, text, seconds = null, activity = "", said = false }
   );
 }
 
-/* The question the Guide is having written, as its author writes it: something to read after a few seconds
-   instead of a minute's wait (agents/live_thinking.py's showing_the_question; blind test, 2026-12-28). */
-function QuestionSoFar({ text, activity }: { text: string; activity: string }) {
+/*
+ * A question written at once, as it is written: which road this is, each attempt, STACK's word, the thinking, the
+ * question's text. Folded when it is done. It was one line for four minutes, "no question plan, no edit by hand and
+ * no thinking" (Michele, 2026-12-29). In a set each question has its own, folded: its line says where it is.
+ */
+function QuickCard({ row, now, live, bank, running, planFirst }: {
+  row: Extract<Row, { kind: "quick" }>; now: number; live: { agent: string; text: string } | null; bank: string; running: boolean;
+  planFirst?: (running: boolean) => void;
+}) {
+  const [picked, setPicked] = useState<boolean | null>(null);
+  const open = picked ?? (running && !row.of);
+  const started = row.startedAt ? Date.parse(row.startedAt) : NaN;
+  const ended = row.endedAt ? Date.parse(row.endedAt) : running ? now : NaN;
+  const seconds = Number.isFinite(started) && Number.isFinite(ended) ? Math.max(0, (ended - started) / 1000) : null;
+  const text = live?.agent === "question" && !row.looked ? live.text : row.question;
+  const thinking = live && live.agent !== "question" ? live : null;
+  const step = row.steps[row.steps.length - 1];
   return (
-    <section className="card-kind card-kind--live" aria-label="The question so far">
-      <div className="card-kind__head"><b className="small">The question so far</b>
-        <span className="small muted row-s"><span className="pulse pulse--live" aria-hidden="true" />{activity || "Writing…"}</span></div>
-      <div className="card-kind__body" aria-live="off">
-        {text.split("\n").map((line, i) => <p key={i}>{inline(line)}</p>)}
-        {text.includes("\\square") ? <p className="small muted">STACK puts its values where the boxes □ are.</p> : null}
+    <section className={running ? "card-kind card-kind--live" : "card-kind"} aria-label={`Lightning: ${row.title}`}>
+      <div className="card-kind__head"><span className="eyebrow row-s"><Icon name="bolt" />Lightning{row.of ? "" : " · no plan"}</span>
+        {seconds !== null ? <span className="run-pill__time">{clock(seconds)}</span> : null}</div>
+      <div className="card-kind__body">
+        <p className="row-s">{running ? <span className="pulse pulse--live" aria-hidden="true" /> : null}
+          <b className="small">{running || row.of ? row.title : "How it was written"}</b></p>
+        {running && step ? <p className="small muted" role="status">{step.text}</p> : null}
+        {open ? <>
+          {text ? <div className="quick-question" aria-live="off">
+            {text.split("\n").map((line, i) => <p key={i}>{inline(line)}</p>)}
+            {text.includes("\\square") ? <p className="small muted">STACK puts its values where the boxes □ are.</p> : null}
+          </div> : null}
+          {row.steps.length ? <ol className="steps">
+            {row.steps.map((s) => <StepView key={s.key} step={s} live={running && s.state === "current" ? thinking : null} stopping={false} />)}
+          </ol> : <p className="small muted">Starting…</p>}
+        </> : null}
+        <div className="row-s">
+          <Button size="sm" kind="quiet" expanded={open} onClick={() => setPicked(!open)}>{open ? "Hide the work" : "Show the work"}</Button>
+          {row.at?.path && !running ? <Button size="sm" kind="quiet" icon="edit" to={editHref(row.at.bank || bank, row.at.path)}>Edit by hand</Button> : null}
+          {planFirst ? <Button size="sm" kind="quiet" icon="plan" onClick={() => planFirst(running)}
+            title={running ? "Stops this, and opens New question with your words, to agree a plan before anything is written" : "Opens New question with your words, to agree a plan before anything is written"}>
+            {running ? "Stop, and plan it first" : "Plan one instead"}</Button> : null}
+        </div>
       </div>
     </section>
   );

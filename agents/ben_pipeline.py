@@ -31,7 +31,7 @@ import os
 import re
 from typing import Optional
 
-from agents import ben_kit
+from agents import ben_kit, first_look
 from agents.progress_log import emit
 
 BUILD_BLOCK = "ben"
@@ -282,6 +282,8 @@ def build_ben(plan: str, *, question_title: str, settings: Optional[dict] = None
             if ben_kit.read_project_file(draft) is None:
                 report = f"No draft at {draft}."
             else:
+                from agents.stack_api_client import StackApiClient
+                first_look.show_file(ben_kit.read_project_file(draft), StackApiClient())
                 passed, report = gate(draft)
             if passed:
                 break

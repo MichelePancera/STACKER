@@ -23,6 +23,7 @@ import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
+from agents import close_by, progress_log
 from agents.progress_log import emit
 
 WRITE_SEVERAL = "write_several"
@@ -67,9 +68,25 @@ def _asked(tool_input: dict) -> list:
     return asked
 
 
+def _heard_in(here, name: str):
+    """
+    The stream of one question of a set: its author's work reaches the chat too, under the question's name, and the
+    page draws a card for each. Kept aside, three minutes of work showed as one line (2026-12-29).
+    """
+    from agents.event_stream import EventStream
+
+    class Heard(EventStream):
+        def add_record(self, record: dict):
+            if record.get("agent") in ("author", "stack_api", "pipeline"):
+                here.events.add_record({**record, "of_set": name})
+            return super().add_record(record)
+    return Heard()
+
+
 def write_several(tool_input: dict, bank) -> str:
     from agents import guide_work
-    from agents.event_stream import COST, EventStream
+    from agents.event_stream import COST
+    from agents.live_thinking import showing_the_question
     from agents.human_edit import SaveTarget, open_session_for_save
     from agents.new_question import file_name_for, save_path_for
     from agents.question_bank import commit_progress, reserved_new_question_path
@@ -113,14 +130,17 @@ def write_several(tool_input: dict, bank) -> str:
                  set=[saved[one][0] for one, _, _ in asked if one in saved])
 
     def one(name: str, request: str, like: str) -> None:
-        aside = dataclasses.replace(here, events=EventStream(), log_path=None)
+        aside = dataclasses.replace(here, events=_heard_in(here, name), log_path=None)
+        emit("concierge", "guide_working", name, console=False, card=True, of_set=name)
         try:
-            with use_session(aside):
-                result = guide_work._written(words(name, request, like), bank, name, models.get(like, ""), only_that=bool(like))
+            with use_session(aside), showing_the_question():
+                near = "" if like else close_by.look(name, progress_log.emit)
+                result = guide_work._written("\n\n".join(part for part in (words(name, request, like), near) if part), bank, name, models.get(like, ""), only_that=bool(like))
         except (ValueError, RuntimeError, OSError) as problem:
             left_out[name] = str(problem)
             return
         finally:
+            emit("concierge", "guide_worked", "", console=False, of_set=name)
             for event in aside.events.events_after(0):
                 if event.kind == COST:
                     here.events.add(COST, **event.data)

@@ -79,7 +79,7 @@ from agents.seed_choice import (choose_seeds, draws_to_fix, failing_draws, field
                                 todo_text, with_deployed_seeds, with_todo)
 from agents.mistake_check import RECOMPUTE_VARIANTS, disagreement_lines, disagreement_message, recompute_mistakes
 from agents.nearest_question import nearest, nearest_block
-from agents import variant_checks
+from agents import first_look, variant_checks
 from agents import python_sandbox
 from agents.variant_rows import (VariantsProblem, conditions_code, given_problem, parse_more, parse_written,
                                  read_conditions)
@@ -833,6 +833,7 @@ class SmallStepsBuild:
             self._keep_fixes(fixes, "the text")
             return text, needs
         self.text, needs = self._ask("writer", message, parse, "writer text")
+        first_look.show(self.text, self.core.variables if self.core else "", self.client)
         self.needs += needs
 
     def _writer_read(self, xml: str) -> tuple:

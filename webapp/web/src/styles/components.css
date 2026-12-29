@@ -499,6 +499,9 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 .card-kind__body { padding: var(--s3); display: flex; flex-direction: column; gap: var(--s2); }
 .card-kind--live { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .card-kind--quiet { opacity: .72; }
+/* A question written at once: its text as it comes, above the steps. */
+.quick-question { padding: var(--s2); border-left: 3px solid var(--accent); background: var(--sunken); }
+.quick-question > p { margin: 0 0 var(--s1); }
 .plan-rows { display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: var(--s1) var(--s3); margin: 0; }
 .plan-rows dt { color: var(--muted); font-size: var(--fs-small); padding-top: 1px; }
 /* A long unbroken word (a reference sheet's path, Authoring/Answer_Tests/Equivalence.md) breaks inside

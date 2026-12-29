@@ -32,6 +32,7 @@ from types import SimpleNamespace
 from typing import Callable, Optional
 
 from agents import several_now
+from agents import close_by
 from agents.progress_log import emit
 from agents.qtest_observation import UNREDUCED
 
@@ -145,6 +146,13 @@ def _client():
 def _places(relative_path: str, branch_name: str, bank) -> list:
     """Where the question is written now: its open drafts, or the bank (agents/human_edit.py's SaveTarget)."""
     from agents.human_edit import save_targets_for_question
+    from agents.question_bank import questions_changed_on_branch
+    if branch_name:  # a question's file, named by its folder twice, cost three calls and a minute (2026-12-29)
+        with contextlib.suppress(RuntimeError, ValueError, OSError):
+            held = questions_changed_on_branch(branch_name, bank_root=bank.path, layout=bank.layout)
+            same = [one for one in held if one.rpartition("/")[2] == f"{relative_path}/".rpartition("/")[0].rpartition("/")[2].removesuffix(".xml") + ".xml"]
+            if relative_path not in held and len(same) == 1:
+                relative_path = same[0]
     places = save_targets_for_question(relative_path, bank_root=bank.path, layout=bank.layout)
     if branch_name:
         chosen = [p for p in places if p.branch_name == branch_name]
@@ -311,29 +319,19 @@ def change_bank(tool_input: dict, bank) -> str:
 
 
 @contextlib.contextmanager
-def _saying_so(what: str):
-    """While the Author works the chat says what is happening: a minute with nothing to read feels broken."""
-    done = threading.Event()
-
-    def still():
-        for wait, line in ((25, "Checking it with STACK, and putting right what it finds…"), (45, "Still on it…")):
-            if done.wait(wait):
-                return
-            emit("concierge", "guide_working", line)
-    emit("concierge", "guide_working", what)
-    from agents.session import current_session, use_session
-    session = current_session()
-
-    def in_session():
-        with use_session(session):
-            still()
-    threading.Thread(target=in_session, daemon=True).start()
+def _saying_so(what: str, new: bool = False):
+    """
+    While the Author works the chat shows it, as a build is shown: each attempt, STACK's word, the thinking, the
+    question as it is written (the page draws one card from guide_working to guide_worked). It was one line, "Still
+    on it…", and Michele looked at that for four minutes (2026-12-29). `new`: a new question, which can still be planned first.
+    """
     from agents.live_thinking import showing_the_question
+    emit("concierge", "guide_working", what, card=True, new=new)
     try:
         with showing_the_question():
             yield
     finally:
-        done.set()
+        emit("concierge", "guide_worked", "", console=False)
 
 
 def _place_to_change(path: str, tool_input: dict, bank):
@@ -751,7 +749,10 @@ def _new(request: str, name: str, category: str, language: str, bank, theirs: st
                     "put right everything that stops it (its STACK syntax, what is missing from it).\nSTACK says of it: " + check(theirs, _client()))
     elif language:
         request += f"\n\nWrite everything the student reads in the language the request asks for, else in {language}."
-    with _saying_so("Putting your question right…" if theirs else "Writing the question…"):
+    with _saying_so("Putting your question right…" if theirs else "Writing the question…", new=not theirs):
+        if not theirs:
+            near = close_by.look(name, emit)
+            request = f"{request}\n\n{near}" if near else request
         result = _written(request, bank, name, theirs)
     if not result.succeeded:
         return _not_written(result)

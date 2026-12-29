@@ -182,8 +182,8 @@ def _guide_writing(records: list) -> str:
     """
     for record in reversed(records):
         event, agent = record.get("event"), record.get("agent")
-        if event == "guide_working":
-            return f"{(record.get('message') or '').rstrip('…. ')} (usually about a minute in all)…"
+        if event == "guide_working" and not record.get("of_set"):
+            return f"{(record.get('message') or '').rstrip('…. ')} (usually one to four minutes in all)…"
         if agent == "concierge" and event in ("question_preview", "guide_changed"):
             return "The question is on the page; the Guide is telling you what it did…"
         if agent == "user" or (agent == "concierge" and event in ("message", "tool_call")):

@@ -82,6 +82,8 @@ def showing_the_question():
     While this is open, the text of the question the Author writes is on show as it comes: it is the first
     thing it writes, a few seconds in, and a blind tester in a hurry gave up at 35 seconds of "Writing the
     question…" with nothing to read (2026-12-28). Read from the Author's streamed answer by update_live_answer.
+    When the call ends the text goes into the transcript (`question_so_far`), so that a repair's thinking shows in
+    its turn: kept on show, the text hid four minutes of work from Michele (2026-12-29).
     """
     stream = current_session().events
     _questions[stream] = ""
@@ -94,12 +96,14 @@ def showing_the_question():
 
 def update_live_answer(answer_so_far: str) -> None:
     """The answer a call has streamed so far (the backends call it for each piece): shown only inside showing_the_question."""
+    from agents import first_look
+    first_look.look(answer_so_far)
     stream = current_session().events
     if stream not in _questions:
         return
     text = question_so_far(answer_so_far)
     if len(text) <= len(_questions[stream]):
-        return  # nothing new; and a repair's text, starting again, doesn't take the first one's away
+        return  # nothing new
     _questions[stream] = text
     stream.set_live_thinking(QUESTION, text)
 
@@ -133,8 +137,11 @@ def clear_live_thinking() -> None:
     logged one).
     """
     stream = current_session().events
-    if _questions.get(stream):
-        return  # its text stays on show while STACK checks it, until showing_the_question ends
+    written = _questions.get(stream)
+    if written:
+        from agents.progress_log import emit
+        _questions[stream] = ""
+        emit("author", "question_so_far", written, console=False)
     stream.clear_live_thinking()
     # Forget the throttle stamp so the next call's very first token shows
     # immediately instead of waiting out a stale half-second window.

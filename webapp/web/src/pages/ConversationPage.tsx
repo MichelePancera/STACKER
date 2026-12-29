@@ -173,7 +173,9 @@ export function ConversationPage() {
   const draftSeq = [...(events ?? [])].reverse()
     .find((e) => e.has_xml && ["draft_ready", "human_edit", "added_to_bank"].includes(e.event ?? ""))?.seq ?? null;
   const openedSeq = (events ?? []).find((e) => e.has_xml && e.event === "question_preview" && e.agent === "planner")?.seq ?? null;
-  const previewSeq = draftSeq ?? openedSeq;
+  // Before the first draft passes: the question's text with its values, a few seconds into the build (agents/first_look.py).
+  const lookSeq = draftSeq !== null ? null : [...(events ?? [])].reverse().find((e) => e.has_xml && e.event === "first_look")?.seq ?? null;
+  const previewSeq = draftSeq ?? lookSeq ?? openedSeq;
   const preview = usePreparedRecord(sittingId, previewSeq);
   // Similar questions the Planner found in the banks (chat/SimilarQuestions.tsx), and the one whose
   // question the page's preview shows instead of the draft (See the question), if any.
@@ -197,7 +199,7 @@ export function ConversationPage() {
   const inBank = listing?.questions.find((q) => q.path === path) ?? null;
   const changing = !added && (!!conv?.question?.change || origin.how === "change"
     || (origin.how === "draft" && !!inBank));
-  const name = preview.prepared?.title || inBank?.title || conv?.name || "";
+  const name = (lookSeq === null ? preview.prepared?.title : "") || inBank?.title || conv?.name || "";
   const named = name || (path ? nameFromPath(path) : "");
   // In a batch, the title it was asked for under, from the start: "Q3. How many real solutions" (2026-12-28:
   // the page said "New question" while planning, then a name made from the file's).
@@ -292,7 +294,7 @@ export function ConversationPage() {
           ) : null}
 
           {/* The plan leads while it is what there is to read; once the question is there, the question does. */}
-          {draftSeq === null ? planCard : null}
+          {draftSeq === null && lookSeq === null ? planCard : null}
 
           {/* The review's answers to confirm, the students' findings and the decision, here rather than in the chat. */}
           {ours ? <ReviewOnPage conversation={ours} /> : null}
@@ -307,18 +309,18 @@ export function ConversationPage() {
           ) : previewSeq === null ? (
             <section className="preview-frame" aria-label="The draft">
               <div className="preview-frame__bar"><span className="eyebrow">The draft</span></div>
-              <div className="preview-frame__body"><p className="muted">The draft appears here as soon as it passes STACK's tests. You'll be able to try it while the Planner reviews it.</p></div>
+              <div className="preview-frame__body"><p className="muted">The question's text and values appear here a few seconds after it starts being written, and the whole draft as soon as it passes STACK's tests.</p></div>
             </section>
           ) : (
             <PreviewPlace title={named || heading}>
               <StudentPreview prepared={preview.prepared} error={preview.error} onRetry={preview.retry} onExpired={preview.retry}
                 versionKey={`${sittingId}@${previewSeq}`}
-                showing={added ? { text: "In your bank", draft: false }
+                showing={lookSeq !== null ? { text: "First look: its text and values. The answer boxes and the marking are being written.", draft: true } : added ? { text: "In your bank", draft: false }
                   : draftSeq === null && origin.how === "change" ? { text: "In your bank: the draft starts from it", draft: false }
                     : { text: "Draft · not in your bank yet", draft: true }} />
             </PreviewPlace>
           )}
-          {draftSeq === null ? null : planCard}
+          {draftSeq === null && lookSeq === null ? null : planCard}
         </div>
         {inChat ? <HostedChat buildOnPage={!!buildIt} reviewOnPage />
           : ours && chat.ready ? (

@@ -34,12 +34,15 @@ flowchart LR
 
 The shortest way to a question is to ask for it in the chat, in your own words and your own language: "a question on simplifying an algebraic fraction, for 15-year-olds", or, with a question open, "smaller numbers", "round brackets", "add a hint for a wrong sign".
 
-- **It writes or changes the question at once**, usually in under two minutes: the AI author writes it, STACK checks it and runs its question tests, and it opens on your screen as a [draft](../glossary.md#draft).
+- **It writes or changes the question at once**, usually in one to four minutes: the AI author writes it, STACK checks it and runs its question tests, and it opens on your screen as a [draft](../glossary.md#draft).
 - **It can tell you how a question behaves**: "does this one work?", "what mark does (x+1)^2 get?". It asks STACK, for free.
 - **It checks many at once**: "which questions of algebra don't work?". It lists the ones with something wrong.
 - **It takes a Moodle file**: attach the XML and say "does this work?" or "put these in my bank".
 - **It changes your bank's settings and description**, such as the feedback every question gives.
-- **You see it happen.** The question's text shows in the chat while it is being written, and after a change **What changed** opens the old and new lines.
+- **You see it happen.** A card, **Lightning · no plan**, shows the question's text as it is written, each attempt, what STACK says of it and the author's thinking. It folds when the question is ready; **Show the work** opens it again. After a change, **What changed** opens the old and new lines.
+- **The text and its values come first.** A few seconds in, STACK shows the question's text with one set of values, while the answer boxes, the marking and the tests are still being written. It is so on every road.
+- **It looks in the banks first**: your own, the open bank and the community banks. When a question there is close to yours, the author may start from it, and the card names what was found.
+- **Not the road you wanted?** On that card, **Stop, and plan it first** opens New question with your words, to agree a plan before anything is written. When the question is ready, **Edit by hand** opens it in [the editor](../pages/editor.md).
 - **A small change stays small**: "smaller numbers" changes the numbers and nothing else.
 - **"Throw the draft away"** deletes it; the bank keeps its version.
 - **"Bigger text", "dark"** change how the app looks for you.
