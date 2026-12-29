@@ -179,6 +179,9 @@ class Pipeline:
     # This pipeline's own choice for an assistant, {agent: {"model", "effort", "on"}}, each key optional: what it
     # leaves out stays as the person set it (agents/agent_settings.py's LiveSettings puts it over their settings).
     assistants: dict = field(default_factory=dict)
+    # Readers of the person's own (2026-12-29), [{"name", "looks_for"}]: each reads every draft that passes, blind like the
+    # practice students and beside them (agents/students.py), and what it finds goes to the review.
+    readers: tuple = ()
 
     def setting(self, name: str):
         return self.settings[name]
@@ -266,6 +269,38 @@ def _assistants(given, agents: tuple, path: str) -> dict:
     return chosen
 
 
+OWN_READER = "own_reader"      # the assistant that runs each of them (definitions/agents/own_reader/)
+MOST_READERS = 4               # each is one more AI call for every draft, and more to judge in the review
+
+
+def _readers(given, path: str) -> tuple:
+    """A pipeline file's `readers`, checked: a name each, and what it looks for."""
+    if not isinstance(given, list) or not all(isinstance(one, dict) and not set(one) - {"name", "looks_for"} for one in given):
+        raise PipelineProblem(f'{path}: readers is a list of {{"name", "looks_for"}}')
+    if len(given) > MOST_READERS:
+        raise PipelineProblem(f"{path}: at most {MOST_READERS} readers of your own")
+    readers = []
+    for one in given:
+        name, looks_for = (" ".join(str(one.get("name") or "").split()), str(one.get("looks_for") or "").strip())
+        if not name or not looks_for:
+            raise PipelineProblem(f"{path}: a reader needs a name, and what it looks for")
+        if len(name) > 60 or len(looks_for) > 4000:
+            raise PipelineProblem(f"{path}: a reader's name has at most 60 characters, and what it looks for 4,000")
+        if name.casefold() in {r["name"].casefold() for r in readers}:
+            raise PipelineProblem(f"{path}: two readers are called {name}")
+        readers.append({"name": name, "looks_for": looks_for})
+    return tuple(readers)
+
+
+def readers_at_work() -> tuple:
+    """The readers of the pipeline this session works with; none in Lightning, or for a pipeline that can't be read."""
+    try:
+        name = at_work()
+        return get(name).readers if name else ()
+    except PipelineProblem:
+        return ()
+
+
 def _read(name: str, path: str, ours: bool) -> Pipeline:
     try:
         with open(path, encoding="utf-8") as f:
@@ -318,6 +353,12 @@ def _read(name: str, path: str, ours: bool) -> Pipeline:
         if not all(end in agents for end in ends):
             raise PipelineProblem(f"{path}: an arrow left out is {{\"from\", \"to\"}} between two of its agents, not {arrow!r}")
         dropped.append(ends)
+    readers = _readers(data.get("readers") or [], path)
+    if readers and OWN_READER not in agents:
+        # Its box is there because the readers are: a file never has to name it.
+        agents = [*agents, OWN_READER]
+        if "author" in agents:
+            extra.append(("author", OWN_READER, "a draft that passes STACK"))
     analysis = _analysis_block(data, path, tuple(agents)) if "analyze" in data else {}
     return Pipeline(
         name=name, title=str(data["title"]), description=str(data.get("description", "")),
@@ -325,7 +366,7 @@ def _read(name: str, path: str, ours: bool) -> Pipeline:
         ours=ours, path=path, extra_arrows=tuple(extra), dropped_arrows=tuple(dropped),
         plan_block=plan_block, plan_settings=plan_settings,
         kind="analysis" if "analyze" in data else "build", analysis_settings=analysis,
-        assistants=_assistants(data.get("assistants") or {}, tuple(agents), path),
+        assistants=_assistants(data.get("assistants") or {}, tuple(agents), path), readers=readers,
     )
 
 
@@ -729,6 +770,7 @@ def view(pipeline: Pipeline, in_use: str = "") -> dict:
         "build": block_view(pipeline.block, pipeline.settings),
         "tools": [{"name": tool, "title": CODE_TOOLS[tool].title, "what": CODE_TOOLS[tool].what} for tool in pipeline.tools],
         "assistants": pipeline.assistants,
+        "readers": list(pipeline.readers),
         # What a person can change in one of their own (agents/my_pipelines.py).
         **({} if pipeline.ours else {"edit": {
             "plan": settings_to_edit(pipeline.plan_block, pipeline.plan_settings, PLAN_BLOCKS),

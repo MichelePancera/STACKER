@@ -9,7 +9,7 @@
  * Bring one in carry a pipeline to another computer or person.
  */
 import { useRef, useState, type ChangeEvent } from "react";
-import { ApiError, pipelineApi, type AssistantModel, type PipelineChange, type PipelineOption, type PipelineSetting, type PipelineView } from "../api";
+import { ApiError, pipelineApi, type AssistantModel, type PipelineChange, type OwnReader, type PipelineOption, type PipelineSetting, type PipelineView } from "../api";
 import { LIGHTNING, pickMode, pickedMode } from "../components/Modes";
 import { Button, Dialog, Icon, useToast } from "../components/ui";
 import type { Assistants } from "../settings/assistants";
@@ -205,12 +205,58 @@ export function OwnSettings({ pipeline, models, change }: { pipeline: PipelineVi
           ))}
         </div>
       ) : null}
+      {pipeline.kind === "analysis" ? null : <Readers pipeline={pipeline} change={change} />}
       {edit.tools.length ? <Switches title="Code between the assistants" says="No model and no cost: code that finds, mends or checks what they write."
         options={edit.tools} toggle={(name) => void change({ tools: names(edit.tools, name, true) })} /> : null}
       {edit.rules.length ? <Switches title="House rules" says="Checks of what makes a good question. One switched off isn't checked, and the review says so."
         options={edit.rules} toggle={(name) => void change({ steps_off: names(edit.rules, name, false) })} /> : null}
       <p className="muted small">To plan or build another way altogether, make a copy of the pipeline that does.
         {pipeline.folder ? <> This one is kept in <code>{pipeline.folder}</code>.</> : null}</p>
+    </section>
+  );
+}
+
+/*
+ * Readers of the person's own: an assistant they add (a blind tester wanted one that "can refuse language too hard for my
+ * pupils", 2026-12-29). A new one is kept here until it has a name and something to look for; then it is saved.
+ */
+const MOST_READERS = 4;   // agents/pipelines.py's
+
+function Readers({ pipeline, change }: { pipeline: PipelineView; change: ChangeIt }) {
+  const readers = pipeline.readers ?? [];
+  const [fresh, setFresh] = useState<OwnReader | null>(null);
+  const save = (at: number, now: Partial<OwnReader>) => void change({ readers: readers.map((r, i) => (i === at ? { ...r, ...now } : r)) });
+  const add = () => {
+    if (!fresh) return;
+    void change({ readers: [...readers, { name: fresh.name.trim(), looks_for: fresh.looks_for.trim() }] }).then(() => setFresh(null));
+  };
+  return (
+    <section className="card stack-s" aria-label="Your own readers">
+      <h3 className="pipe-how__h">Your own readers</h3>
+      <p className="muted small">An assistant you add. It reads every question that passes STACK as a student would, looks for what you say here,
+        and what it finds goes to the review. For something the AI author should do from the start, change its instructions instead.</p>
+      {readers.map((r, at) => (
+        <div key={`${at}${r.name}`} className="pipe-words">
+          <SavedInput label={`Reader ${at + 1}: name`} value={r.name} onSave={(name) => save(at, { name })} />
+          <SavedInput long label={`Reader ${at + 1}: what it looks for`} value={r.looks_for} onSave={(looks_for) => save(at, { looks_for })} />
+          <div><Button size="sm" kind="quiet" icon="trash" onClick={() => void change({ readers: readers.filter((_, i) => i !== at) })}>Remove {r.name}</Button></div>
+        </div>
+      ))}
+      {fresh ? (
+        <div className="pipe-words">
+          <input className="input" autoFocus aria-label="New reader: name" placeholder="Its name: Plain language" value={fresh.name}
+            onChange={(e) => setFresh({ ...fresh, name: e.target.value })} />
+          <textarea className="textarea" rows={3} aria-label="New reader: what it looks for"
+            placeholder="What it looks for: words or sentences a 14-year-old wouldn't understand, in the text and in the feedback."
+            value={fresh.looks_for} onChange={(e) => setFresh({ ...fresh, looks_for: e.target.value })} />
+          <div className="row-s">
+            <Button size="sm" kind="primary" disabled={!fresh.name.trim() || !fresh.looks_for.trim()} onClick={add}>Add this reader</Button>
+            <Button size="sm" kind="quiet" onClick={() => setFresh(null)}>Cancel</Button>
+          </div>
+        </div>
+      ) : readers.length < MOST_READERS ? (
+        <div><Button size="sm" icon="plus" onClick={() => setFresh({ name: "", looks_for: "" })}>Add a reader</Button></div>
+      ) : null}
     </section>
   );
 }

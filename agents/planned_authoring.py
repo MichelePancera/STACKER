@@ -1536,10 +1536,10 @@ def _plan_build_and_review(
         # this draft, free. The board starts empty for every review.
         findings, replays, silent = [], [], []
         if build_result.succeeded and current_xml:
-            if not build_result.exam:  # a Finest build's exam takes their place (agents/finest.py)
-                findings, student_responses, silent = run_students(current_xml, stack_api_client,
-                                                                   students.build_backends())
-                all_responses.extend(student_responses)
+            # A Finest build's exam takes the students' place (agents/finest.py), not that of the person's own readers.
+            findings, student_responses, silent = run_students(current_xml, stack_api_client, students.build_backends(),
+                                                               only_readers=bool(build_result.exam))
+            all_responses.extend(student_responses)
             replays = replay_kept(current_xml, stack_api_client, kept_findings(metadata))
         current_session().findings.open(round_number, as_records(findings))
 

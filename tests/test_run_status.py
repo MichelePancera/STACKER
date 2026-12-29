@@ -130,6 +130,21 @@ def test_an_account_out_of_credit_says_so_whatever_the_provider():
     assert "out of credit" in describe_crash(grok)
 
 
+def test_out_of_credit_names_whose_and_the_ways_on(monkeypatch):
+    """A newcomer read "the provider's website" and didn't know which, or what still worked (2026-12-29)."""
+    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    exc = anthropic.BadRequestError("Your credit balance is too low to access the Anthropic API.",
+                                    response=httpx.Response(400, request=request), body=None)
+    for env in ("XAI_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY", "DEEPSEEK_API_KEY"):
+        monkeypatch.delenv(env, raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "a-key")
+    said = describe_crash(exc)
+    assert "Anthropic (Claude) account is out of credit" in said and "need no AI" in said
+    assert "you have a key" not in said, "the empty one is not a way on"
+    monkeypatch.setenv("OPENROUTER_API_KEY", "a-key")
+    assert "choose a model from OpenRouter" in describe_crash(exc)
+
+
 def test_an_overloaded_service_says_to_wait():
     exc = anthropic.InternalServerError("Overloaded", response=_response(529), body=None)
     assert "Wait a few minutes" in describe_crash(exc)

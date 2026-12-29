@@ -34,7 +34,7 @@ MOST_IN_A_TITLE = 60
 
 # The parts of a pipeline file a change may touch: a block's settings by name, or a whole value.
 _BLOCKS = ("plan", "build", "analyze")
-_WHOLE = ("tools", "steps_off")
+_WHOLE = ("tools", "steps_off", "readers")
 
 
 def _raw(name: str) -> dict:
@@ -132,7 +132,7 @@ def copy(name: str, title: str = "") -> "pipelines.Pipeline":
 def change(name: str, changes: dict) -> "pipelines.Pipeline":
     """
     Change some of a pipeline of the person's own: title, description, a block's settings ({"build": {"core_rounds":
-    4}}), tools and steps_off (the whole list), assistants ({"planner": {"model": ..., "effort": ..., "on": ...}}; a
+    4}}), tools, steps_off and readers (the whole list), assistants ({"planner": {"model": ..., "effort": ..., "on": ...}}; a
     None puts that choice back to the person's own). PipelineProblem, nothing written, when it couldn't run.
     """
     _mine(name)
@@ -167,6 +167,8 @@ def change(name: str, changes: dict) -> "pipelines.Pipeline":
                 now.pop("effort", None)
             chosen[agent] = {key: value for key, value in now.items() if value is not None}
         data["assistants"] = {agent: choice for agent, choice in chosen.items() if choice}
+    if "readers" in changes and not changes["readers"]:  # the last one gone: so is its box, and the choices made in it
+        (data.get("assistants") or {}).pop(pipelines.OWN_READER, None)
     return _keep(name, data)
 
 

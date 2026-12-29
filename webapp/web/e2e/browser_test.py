@@ -2100,8 +2100,17 @@ def main() -> int:
                 was = tool.is_checked()
                 tool.click()
                 expect(tool).to_be_checked(checked=not was)
+                # A reader of one's own: named, told what to look for, its box in the graph, and there after a reload.
+                page.get_by_role("button", name="Add a reader").click()
+                page.get_by_label("New reader: name").fill("Plain language")
+                expect(page.get_by_role("button", name="Add this reader")).to_be_disabled()
+                page.get_by_label("New reader: what it looks for").fill("Words a 14-year-old wouldn't understand.")
+                page.get_by_role("button", name="Add this reader").click()
+                expect(page.get_by_label("Reader 1: name")).to_have_value("Plain language")
+                expect(page.get_by_label("Your own readers: model in this pipeline", exact=True)).to_be_visible()
                 run.shot("pipeline-own")
                 page.reload()
+                expect(page.get_by_label("Reader 1: what it looks for")).to_have_value("Words a 14-year-old wouldn't understand.")
                 expect(page.get_by_role("spinbutton", name="Rounds of checks and repairs")).to_have_value("6")
                 expect(page.get_by_label("Planner: thinking effort in this pipeline", exact=True)).to_have_value("high")
                 # What an assistant is told, in this pipeline only.

@@ -22,6 +22,18 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 — A reader of your own, and an empty account that says so
+
+**Why.** A blind tester was asked to add an assistant that refuses exercises written too hard for 14-year-olds. A pipeline of one's own could change every assistant there is, but not add one. Another tester's AI account ran dry, and the app said "top it up on the provider's website, then start a new session": whose, and was the work lost?
+
+**Readers.** A pipeline of the person's own can have up to four: a name, and what to look for in their words (`readers` in its file). Each runs beside the practice students on every draft that passes, sees what a student sees, and reports the same way, so its findings get a verdict in the review and the person can overrule it. One registered assistant (`own_reader`) runs them all, and their words fill its instructions. Its box appears when there is a reader. Lightning has none; Finest keeps them although its exam replaces the students.
+
+**Other ways considered.** A free-form new assistant, with any place in the graph, any tools and any contract: powerful, but most of what a person could make that way wouldn't run. A house rule: rules are checked by code, and "too hard for a 14-year-old" can't be. Letting the reader refuse the draft by itself: the lecturer decides, so it advises. More instructions for the Planner: possible already, but it reads the question knowing its answer, and the wish was for another pair of eyes. The words of `own_reader` are a DRAFT for Michele.
+
+**Out of credit.** The message names the account, offers the other services whose key is there, and says what is saved and what needs no AI.
+
+**Not reproduced.** The same tester thought a question added by hand hadn't been added: walked again, the page says "Done. In your bank as version 1" with the next steps.
+
 ## 2026-12-29 — Finest: the best question we can make
 
 **Why.** Michele asked for a pipeline that maximises the quality of the final question. Deep's questions are right but plain: most wrong answers get the same general words, and some variants let a wrong method score.

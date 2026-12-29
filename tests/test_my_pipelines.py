@@ -8,10 +8,13 @@ import os
 
 import pytest
 
-from agents import definitions, modes, my_pipelines, pipelines
+from agents import definitions, modes, my_pipelines, pipelines, students
 from agents.agent_settings import live_settings
 from agents.pipelines import PipelineProblem
 from agents.session import new_session, use_session
+
+
+BUILD_BACKENDS = students.build_backends   # conftest replaces it: no test runs the students unless it asks
 
 
 @pytest.fixture
@@ -200,3 +203,37 @@ def test_the_page(tmp_path):
     assert here.post("/api/pipelines/bring", json={"text": saved.text}).json()["title"] == "My Deep 2"
     assert here.delete(at).json() == {"removed": mine["name"]}
     assert here.get(at + "/file").status_code == 404
+
+
+def test_a_reader_of_ones_own_reads_every_draft_beside_the_students(key):
+    """A blind tester wanted an assistant that refuses "language too hard for 14-year-olds" and found no way (2026-12-29)."""
+    from tests.test_students import XML, FakeStack, ScriptedStudent, _finding
+    name = my_pipelines.copy("standard").name
+    assert "own_reader" not in pipelines.get(name).agents
+    wanted = {"name": "Plain  language", "looks_for": "Words a 14-year-old wouldn't understand, like {braces}."}
+    mine = my_pipelines.change(name, {"readers": [wanted]})
+    assert "own_reader" in mine.agents and mine.readers[0]["name"] == "Plain language"
+    my_pipelines.change(name, {"assistants": {"own_reader": {"model": "claude-opus-5-5"}}})
+    reader = ScriptedStudent([("show_question", {})], [{**_finding(why="'commence' is too hard"), "about": "display"}])
+    with at_work(name):
+        assert set(BUILD_BACKENDS()) == {"breaker", "student", "own_reader"}
+        found, _, silent = students.run_students(XML, FakeStack(), {"own_reader": reader, "breaker": ScriptedStudent([], [])},
+                                                 only_readers=True)
+    assert "like {braces}" in reader.seen[0]["system_prompt"] and "{looks_for}" not in reader.seen[0]["system_prompt"]
+    assert students.as_records(found)[0]["student_title"] == "Plain language" and "(Plain language)" in found[0].describe()
+    assert silent == []
+    with at_work(modes.LIGHTNING):
+        assert "own_reader" not in BUILD_BACKENDS()
+    # It travels in the file, and goes with its box.
+    again, left_out = my_pipelines.bring_in(my_pipelines.to_file(name))
+    assert (again.readers, left_out) == (pipelines.get(name).readers, "")
+    assert "own_reader" not in my_pipelines.change(name, {"readers": []}).agents
+
+
+@pytest.mark.parametrize("wrong", [[{"name": "A"}], [{"name": "", "looks_for": "x"}], "A", [{"name": "A", "looks_for": "x", "code": "y"}],
+                                   [{"name": "A", "looks_for": "x"}, {"name": "a", "looks_for": "y"}],
+                                   [{"name": str(n), "looks_for": "x"} for n in range(5)]])
+def test_a_reader_needs_a_name_and_something_to_look_for(wrong):
+    name = my_pipelines.copy("standard").name
+    with pytest.raises(PipelineProblem):
+        my_pipelines.change(name, {"readers": wrong})

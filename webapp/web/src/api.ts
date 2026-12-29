@@ -494,10 +494,13 @@ export type PipelineView = {
   steps?: PipelineSteps;                  // the code on each box and arrow, and the person's moments (issue #66)
   /* Its own choice for some assistants, over the person's settings (agents/pipelines.py, 2026-12-29). */
   assistants: Record<string, PipelineAssistant>;
+  readers?: OwnReader[];                  // readers of the person's own: each reads every draft that passes
   /* What can be changed, in one of the person's own (agents/my_pipelines.py), and the folder it is kept in. */
   edit?: { plan: PipelineSetting[]; build: PipelineSetting[]; analyze: PipelineSetting[]; tools: PipelineOption[]; rules: PipelineOption[] };
   folder?: string;
 };
+/* A reader of the person's own (agents/pipelines.py's readers): its name, and what it looks for, in their words. */
+export type OwnReader = { name: string; looks_for: string };
 export type PipelineAssistant = { model?: string; effort?: string; on?: boolean };
 export type PipelineSetting = {
   name: string; label: string; kind: "int" | "count" | "flag" | "types" | "models" | "block"; value: unknown;
@@ -507,7 +510,7 @@ export type PipelineOption = { name: string; title: string; what: string; on: bo
 /* What a change sends: only what changed; a null puts an assistant's choice back to the person's usual one. */
 export type PipelineChange = {
   title?: string; description?: string; plan?: Record<string, unknown>; build?: Record<string, unknown>; analyze?: Record<string, unknown>;
-  tools?: string[]; steps_off?: string[];
+  tools?: string[]; steps_off?: string[]; readers?: OwnReader[];
   assistants?: Record<string, { model?: string | null; effort?: string | null; on?: boolean | null }>;
 };
 /* A model a pipeline can give an assistant; `ready`: its key is here. */

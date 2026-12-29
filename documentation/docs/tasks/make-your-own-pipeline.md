@@ -16,9 +16,21 @@ Deep, Small steps and the others are [pipelines](../pages/pipeline.md): which as
 
 A change that couldn't run is not saved, and the page says why.
 
+## Add a reader of your own
+
+An assistant you add, for something you always look at yourself: words too hard for your students, a notation your course doesn't use, a context that isn't yours.
+
+1. In a pipeline of your own, under **Change how it works**, find **Your own readers** and press **Add a reader**.
+2. Give it a name, and say in your words what it looks for: *words or sentences a 14-year-old wouldn't understand, in the text and in the feedback*.
+3. Press **Add this reader**. Its box appears among the assistants, where you choose its model.
+
+Every question that passes STACK's checks then goes past it, beside the practice students. It sees what a student sees, never the marking. What it finds goes to the review under its name: the Planner says whether it is a real problem, and you can overrule it.
+
+You can have up to four; each is one more AI call for every draft. For something the AI author should do from the start, change its **Instructions** instead: a reader only finds what is already written.
+
 ## Keep it, or give it to somebody
 
-- **Save as a file** puts everything in one file: the models, the settings and the instructions. It holds no keys and no questions.
+- **Save as a file** puts everything in one file: the models, the settings, your readers and the instructions. It holds no keys and no questions.
 - **Bring one in…**, beside the tabs, opens such a file. It is added as one of yours, and nothing uses it until you press **Use this one**. Look at its instructions first: they are somebody else's words to your assistants.
 - A model in it whose key you don't have is passed over: that assistant runs on your usual one, and its box says so.
 

@@ -155,7 +155,7 @@
 
     { id: "students", col: "A", row: 13, kind: "agent", lines: ["Breaker · Typical student"],
       what: "After a passing build, two students try the draft blind: only what a Moodle student gets (the question shown, STACK's reading of an answer, the mark and feedback, then the worked solution), never the XML, plan or model answer, by code (BlindQuestion). The breaker (Sonnet 5.5) tries odd but correct forms and traps; the typical student (Haiku 5.5) makes the usual mistakes and judges the feedback. At most 5 findings each, re-run by the code for the review. Findings confirmed in earlier reviews are re-run on every new draft, free. Each can be switched off.",
-      file: "agents/students.py · agents/student_view.py · definitions/agents/breaker/ · definitions/agents/student/" },
+      file: "agents/students.py · agents/student_view.py · definitions/agents/breaker/ · definitions/agents/student/ · definitions/agents/own_reader/" },
 
     // D · Review
     { id: "preview", col: "P", row: 14, kind: "human", lines: ["Try it in the preview", "mark observations"],

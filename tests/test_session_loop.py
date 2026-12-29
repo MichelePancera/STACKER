@@ -625,11 +625,11 @@ def test_finest_builds_new_questions_and_changes_and_its_exam_takes_the_students
     ours, tried, blocks = _qtest_session_harness(monkeypatch, [], decisions, []), [], []
     monkeypatch.setattr(pa, "read_current_draft", lambda session, relative_path: ("<quiz/>" if draft else "", "", draft, None))
     monkeypatch.setattr(pa, "build_with_block", lambda block, *a, **k: blocks.append(block) or built.pop(0))
-    monkeypatch.setattr(pa, "run_students", lambda *a: tried.append(len(blocks)) or ([], [], []))
+    monkeypatch.setattr(pa, "run_students", lambda *a, only_readers=False: tried.append(only_readers) or ([], [], []))
     decision = ParsedConciergeDecision(mode="EDIT", bank_name="Test bank", relative_path="algebra/roots.xml")
     assert _run_one_question_session(decision, object(), object(), object(), object()).succeeded
     assert blocks == ["finest", "finest"] and ours == []
-    assert tried == [2], "only the build with no exam is tried by the practice students"
+    assert tried == [True, False], "the build with an exam is read by the person's own readers alone"
 
 
 def test_a_rejected_bug_verdict_reaches_the_next_build_as_feedback(monkeypatch):

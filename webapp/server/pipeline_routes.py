@@ -3,7 +3,7 @@ A person's own pipelines, on the Assistants page (agents/my_pipelines.py; Michel
 
   POST   /api/pipelines {copy, title}    a copy of any pipeline, theirs to change; answers it as the page shows it
   POST   /api/pipelines/bring {text}     one saved as a file; answers it, and what was left out ("left_out")
-  PATCH  /api/pipelines/{name}           title, description, plan, build, analyze, tools, steps_off, assistants
+  PATCH  /api/pipelines/{name}           title, description, plan, build, analyze, tools, steps_off, readers, assistants
   DELETE /api/pipelines/{name}
   GET    /api/pipelines/{name}/file      it as one file, to keep or give to somebody
 
@@ -37,6 +37,7 @@ class ChangeBody(BaseModel):
     analyze: Optional[dict] = None
     tools: Optional[list] = None
     steps_off: Optional[list] = None
+    readers: Optional[list] = None
     assistants: Optional[dict] = None
 
 
