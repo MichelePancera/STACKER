@@ -224,7 +224,7 @@ export function QuestionPage() {
   };
   const steps = added ? (
     <NextSteps page="question" state={addedSet.length ? "added_set" : "added"} vars={{ name: title, count: `${addedSet.length} questions` }} params={{ bank, path }}
-      on={{ back_to_origin: (arrived as { added?: number } | null)?.added ? false : undefined,   // Write another is the same page
+      on={{ edit, back_to_origin: (arrived as { added?: number } | null)?.added ? false : undefined,   // Write another is the same page
         download_for_moodle: addedSet.length ? <MoodleDownload target={{ kind: "questions", bank, paths: addedSet }} label={`Download all ${addedSet.length} for Moodle`} /> : download }} />
   ) : view === "bank" && shown ? (
     item?.open_branches.length

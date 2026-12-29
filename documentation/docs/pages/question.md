@@ -50,7 +50,7 @@ On a draft, **Download for Moodle** gives the draft itself, so you can try it in
 
 When the draft holds several questions written together, a row under the buttons names them: click one, or **Next**. **Add all 4 to bank**, **Download for Moodle** and **Print** take them all; **Discard…** leaves out only the one you are looking at. They keep the order you asked for them in. Once they are in the bank, **Download all 4 for Moodle** gives them as one file.
 
-After **Add to bank**, a Next bar says "Done. “…” is in your bank." with **Download for Moodle** and a way back to where you came from.
+After **Add to bank**, a Next bar says "Done. “…” is in your bank." with **Download for Moodle**, a way back to where you came from, **Edit** and **Write another**.
 
 Changed by hand and it has a description? Under the Next bar, one small AI call checks whether the description (its [plan](../glossary.md#plan), once it is in the bank) still fits your changes ("Checking whether its description still fits your changes…"). If a few words should change, it shows them, now and after, with **Apply** and **Leave it**. Nothing changes unless you press **Apply**, which is one change to your bank, made as you. Otherwise it says "Its description still fits your changes." With no AI key set up, it says the description wasn't checked. It runs only here, when the question goes in, never on **Save draft**.
 

@@ -52,7 +52,7 @@ The same as in [the editor](editor.md): **Check with STACK**, **Save draft**, **
 
 ## Next
 
-After **Add to bank**, the Next bar says that it is in your bank, with **Download for Moodle**, **Open it in your bank** and **Write another**.
+After **Add to bank**, the Next bar says that it is in your bank, with **Download for Moodle**, **Edit** (or, from All the fields, **Open it in your bank**) and **Write another**.
 
 ## See also
 
