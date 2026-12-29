@@ -1212,10 +1212,10 @@ def main() -> int:
                 page.get_by_role("button", name="Got it").click()
                 expect(page.locator(".editor-head .badge")).to_have_text("Draft · not in your bank yet")
                 expect(prt.locator(".dtable--nodes tbody tr").first).to_contain_text("Is it fully expanded?")
-                # It asks only whether it is a community or a private question (Private picked); the page stays
+                # It goes in with no more questions (it is in the bank already, so it is private or community already); the page stays
                 # with its Next bar. A draft added to the bank is one version, however many saves it had: version 2.
                 page.get_by_role("button", name="Add to bank", exact=True).click()
-                confirm_add_private(page)
+                expect(page.get_by_role("alertdialog", name="Add this to your bank?")).to_have_count(0)   # in the bank already: its sharing isn't asked again
                 bar = page.locator("main#main .next-bar")
                 expect(bar).to_contain_text("Done. In your bank as version 2.", timeout=15_000)
                 expect(page).to_have_url(re.compile(r"/edit/algebra/expand_a_square/"))
@@ -1328,8 +1328,8 @@ def main() -> int:
                 expect(main).to_contain_text("Draft · not in your bank yet")
                 add = main.get_by_role("button", name="Add to bank", exact=True)
                 expect(add).to_have_class(filled)
-                add.click()   # it closes no issue and nobody else is on it: it asks only community or private
-                confirm_add_private(page)
+                add.click()   # it closes no issue and nobody else is on it: nothing to ask
+                expect(page.get_by_role("alertdialog", name="Add this to your bank?")).to_have_count(0)   # in the bank already: its sharing isn't asked again
                 bar = main.locator(".next-bar")
                 expect(bar).to_contain_text("Done. “Where a parabola crosses the axis” is in your bank.", timeout=30_000)
                 # The bank's version says which it is, with the button that changes it.

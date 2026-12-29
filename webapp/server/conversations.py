@@ -46,6 +46,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from agents import modes
+from agents.ai_account import empty_accounts
 from agents.app_service import earlier_messages_note, screen_note, screen_seen
 from agents.display_projection import project_event
 from agents.event_stream import ERROR, FINISHED
@@ -506,6 +507,11 @@ def conversations_routes(guard: Callable, with_riders: Callable, message_body) -
         if conversation is None:  # the guard found it; gone since: as good as never there
             raise HTTPException(404, "There is no such conversation.")
         return conversation
+
+    @router.get("/api/ai-account")
+    def ai_account_now(allowed=Depends(guard("sitting.list", "workspace"))):
+        """The AI accounts known to have no credit left, by name (agents/ai_account.py), for the boxes where one asks."""
+        return {"empty": empty_accounts()}
 
     @router.get("/api/conversations")
     def list_conversations(request: Request, allowed=Depends(guard("sitting.list", "workspace"))):

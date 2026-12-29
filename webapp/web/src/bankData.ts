@@ -68,6 +68,12 @@ export function applyToRememberedList(bank: string, action: "move" | "delete", p
 /* The lists on screen, told when their bank's is forgotten. */
 const listeners = new Set<(bank: string) => void>();
 
+/* Whether these questions are in the bank already, by the list as last read; false while it isn't known. */
+export const knownInBank = (bank: string, paths: string[]): boolean => {
+  const listed = recall<Listing>(storedAs(bank))?.data.questions;
+  return !!listed && paths.length > 0 && paths.every((path) => listed.some((q) => q.path === path));
+};
+
 /* Forget a bank's list (a save, Add to bank, or an assistant's move changed it): a page showing
    it reads it again now, keeping the old one on screen meanwhile; the next page that shows it too.
    Its questions' remembered versions go with it: one of them may have just changed. */

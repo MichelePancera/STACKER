@@ -42,7 +42,7 @@ import { markOverviewSeen } from "../shell/Overview";
 import { editHref, useBankQuestions } from "../bankData";
 import { LAST_ROAD, NewRoads, ROADS, type RoadChoice } from "../components/NewRoads";
 import { BringInButton } from "../work/BringIn";
-import { useAiReady } from "../chat/aiParts";
+import { EmptyAccount, useAiReady } from "../chat/aiParts";
 import { AttachButton, AttachmentList, isMoodleFile, MaterialPicker, pasteAndDrop, useAttachments } from "../chat/attachments";
 import { isLive } from "../chat/conversation";
 import { nameFromPath, talkingTo } from "../chat/transcript";
@@ -222,6 +222,7 @@ export function NewQuestionPage() {
       )}
       {road === "document" ? <FromDocument bank={bank} material={fromMaterial} aiReady={aiReady} /> : <>
       <section className="card card--pad-l stack-l" aria-label={withAI ? (changePath ? "What should change" : "Describe it") : "Start from"}>
+        {withAI ? <EmptyAccount bank={bank} /> : null}
         {withAI ? (
           <div className="field">
             <label className="label" htmlFor="describe">{changePath ? "What should change?" : road === "several" ? "Which questions do you want?" : "What question do you want?"}</label>

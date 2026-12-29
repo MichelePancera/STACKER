@@ -9,8 +9,9 @@
  * key is set up: the server refuses without one (422), and a button that can only be
  * refused is a button that does nothing.
  */
-import { useState } from "react";
-import type { Command } from "../api";
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { chatApi, type Command } from "../api";
 import { verbLabel } from "../components/nextActions";
 import { Button, Icon } from "../components/ui";
 import { useDesktopSettings } from "../settings/parts";
@@ -27,6 +28,26 @@ export function useAiReady(): boolean | null {
   if (desktop.available === true && desktop.view?.ai.providers.some((p) => p.saved)) return true;
   if (!chat.ready) return null;
   return chat.conversation ? chat.conversation.ai_ready : chat.serverAiReady;
+}
+
+/*
+ * Said beside a box where one asks the AI, when an account is known to be empty: two testers in a row wrote their wish, sent
+ * it, and only then read that nobody would answer (2026-12-29). Read when the box shows and each time a run ends.
+ */
+export function EmptyAccount({ bank }: { bank: string }) {
+  const chat = useChat();
+  const [empty, setEmpty] = useState<string[]>([]);
+  useEffect(() => {
+    let live = true;
+    chatApi.aiAccount().then((r) => { if (live) setEmpty(r.empty); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [chat.live]);
+  if (!empty.length) return null;
+  return (
+    <p className="status-line status-line--warn small" role="status"><Icon name="alert" /><span>
+      Your {empty.join(" and ")} account ran out of credit, so the AI can't answer until it is topped up.{" "}
+      <Link to={hrefFor("new_question", { bank }, { way: "write" })}>Write a question yourself</Link>: it needs no AI.</span></p>
+  );
 }
 
 /* The server's refusal, beside the button that was refused. */

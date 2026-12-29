@@ -874,6 +874,8 @@ export interface Screen {
 
 export const chatApi = {
   list: () => call<{ conversations: ChatConversationItem[]; ai_ready: boolean }>("GET", "/api/conversations"),
+  /* The AI accounts known to have no credit left, by name (agents/ai_account.py). */
+  aiAccount: () => call<{ empty: string[] }>("GET", "/api/ai-account"),
   create: () => call<ChatConversation>("POST", "/api/conversations"),
   get: (id: string) => call<ChatConversation>("GET", `/api/conversations/${id}`),
   /* Every event of the conversation's sittings except the live one (that one streams), oldest first. */

@@ -40,8 +40,9 @@ starting here.
 - The multiplication sign is a dot in school algebra ("4·x"), where it is usually left out: Michele's choice to make,
   for a bank or for everybody.
 - The app is in English only. "Everything in French" translates the questions, not the app.
-- **Nothing warns before the AI account runs dry** (T12, T17): the message now says whose it is and what needs no AI, but only once it has
-  happened.
+- **An AI account that has run dry** is said beside the boxes since 2026-12-29, once one call was refused. Before the first refusal nothing
+  can be said: no provider tells an app what is left on a pay-as-you-go key.
+- **"Reviewed" by itself** (T19): adding by hand marks the question reviewed, and a careful person wondered who had reviewed it.
 - Analysis asks for the AI by default when there is a key: a person who wanted none was surprised (T06).
 - Ben Davies's pipeline: several questions at once share his one `project/` folder; his kit runs one agent at a time.
 

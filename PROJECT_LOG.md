@@ -22,6 +22,14 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 — Community or private is asked once, and an empty AI account is said before asking
+
+**Why.** A tester who only changed a sentence was asked "Community or private?" on adding it, and feared for the colleague's question. Two others wrote their wish, sent it, and only then read that the AI account was empty.
+
+**What.** *Sharing*: Add to bank asks the first time a question goes in; a new version stays what the question is, with its page to change it, and beside the button of a community question a line says the version goes to the open bank too. *Credit*: a call refused for credit marks its account (`agents/ai_account.py`, at the one place every call passes), the Overview's box and New question say it with a link to writing by hand, and the next call that works clears it.
+
+**Other ways considered.** Asking the provider for the balance: none gives it for a pay-as-you-go key. Greying Ask out: another provider's key may still work, and a topped-up account would stay locked. Asking about sharing only through the bank's default: whoever never opens Settings would never be asked at all.
+
 ## 2026-12-29 — Just the words: a sentence changed without meeting a marking tree
 
 **Why.** The exacting author, after five visits to a batch: "I can't fix a word myself with confidence". They wanted "well done" gone and one sentence said differently; Edit opened a form of a dozen sections, and they didn't dare. The words students read are what a teacher judges first, and they were in four different sections, one of them inside a tree's nodes.

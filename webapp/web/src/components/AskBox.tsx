@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { analysisApi, ApiError, type AnalysisRow, type QuestionItem } from "../api";
 import { AttachButton, AttachmentList, pasteAndDrop, useAttachments } from "../chat/attachments";
+import { EmptyAccount } from "../chat/aiParts";
 import { useCompose } from "../chat/chatWindow";
 import { useChat } from "../chat/useChat";
 import { shortDate } from "../bankData";
@@ -93,6 +94,7 @@ function Ask({ bank }: { bank: string }) {
 
   return (
     <form className="stack-s" onSubmit={(e) => { e.preventDefault(); void ask(); }} {...pasteAndDrop(attachments)}>
+      <EmptyAccount bank={bank} />
       <div className="ask-box__row">
         <textarea id="ask-box" aria-label="Say it in your own words" ref={box} className="textarea" rows={2} value={text}
           placeholder="Describe a question you need, ask anything about your bank, or drop an exercise sheet here"

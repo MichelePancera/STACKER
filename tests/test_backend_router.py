@@ -277,3 +277,27 @@ def test_routing_backend_forwards_terminal_tools_to_the_delegate(monkeypatch):
     # dropping it would bring back the closing-sentence request on every
     # Planner and Concierge decision.
     assert captured["stop_when"] is decided
+
+
+def test_a_call_refused_for_credit_marks_its_account_until_one_works(monkeypatch):
+    """2026-12-29: two testers wrote their wish and sent it before reading that the account was empty."""
+    import httpx
+
+    from agents import ai_account
+    monkeypatch.setattr(ai_account, "_empty", {})
+    router = RoutingBackend(model="claude-haiku-5-5")
+    refused = anthropic.BadRequestError("Your credit balance is too low to access the Anthropic API.",
+                                        response=httpx.Response(400, request=httpx.Request("POST", "https://api.anthropic.com")), body=None)
+
+    class Refusing:
+        def generate(self, **kwargs):
+            raise refused
+    monkeypatch.setattr(router, "_select_backend", lambda: Refusing())
+    with pytest.raises(anthropic.BadRequestError):
+        router.generate(system_prompt="sys", user_message="hi", agent_label="author")
+    assert ai_account.empty_accounts() == ["Anthropic (Claude)"]
+    ai_account.call_failed("claude-haiku-5-5", ValueError("credit, said by our own code"))
+    ai_account.call_worked("claude-haiku-5-5")
+    assert ai_account.empty_accounts() == []
+    ai_account.call_failed("claude-haiku-5-5", ValueError("credit, said by our own code"))
+    assert ai_account.empty_accounts() == [], "only a provider's refusal counts"

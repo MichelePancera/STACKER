@@ -597,6 +597,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
     radial-gradient(farthest-side at 50% 100%, rgba(0, 0, 0, .2), transparent) center bottom / 100% 8px no-repeat scroll;
 }
 .status-line--bad { color: var(--danger); }
+.status-line--warn { color: var(--warning); }
 .status-line .icon { width: 16px; height: 16px; flex: none; }
 /* A long word (a question's file path in "Showing the question …") breaks inside the line instead of running past the chat's edge. */
 .status-line > span { min-width: 0; overflow-wrap: anywhere; }

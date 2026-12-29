@@ -43,6 +43,7 @@ from agents.backend import (
 )
 from agents.openai_backend import OpenAICompatibleBackend
 from agents.event_stream import COST
+from agents import ai_account
 from agents.pipeline_usage_log import journal_call, journal_failed_call
 from agents.progress_log import emit_run_event
 from agents.run_control import RunStopped
@@ -223,6 +224,11 @@ class RoutingBackend(AgentBackend):
             # one row, "<agent> (stopped)". Nothing when nothing was billed.
             journal_failed_call(stop, duration_seconds=time.time() - start)
             raise
+        except Exception as error:   # refused for credit: said beside the box where one asks (agents/ai_account.py)
+            if ai_account.for_credit(error):
+                ai_account.call_failed(self._resolve_model(), error)
+            raise
+        ai_account.call_worked(response.model)
         response.duration_seconds = time.time() - start
         # Journal the call NOW, not at the end of the sitting. Confirmed live
         # twice on 2026-08-01: pipeline_usage_log.csv is only written by

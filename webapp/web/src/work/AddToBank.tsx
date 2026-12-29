@@ -30,7 +30,7 @@ import {
   api, ApiError, batchApi, workApi,
   type BatchView, type Command, type DraftHolds, type SaveChoice, type Section,
 } from "../api";
-import { forgetBankListing } from "../bankData";
+import { forgetBankListing, knownInBank } from "../bankData";
 import { verbLabel } from "../components/nextActions";
 import { Button, Dialog, Icon, useToast } from "../components/ui";
 import { forgetBankWork } from "./workData";
@@ -156,7 +156,10 @@ export function AddToBank({ target, titles = [], closes = [], others = [], warni
   const bankDefault = sharing.view?.default ?? "ask";   // unread yet, or unreadable: asked, Private picked
   const [picked, setPicked] = useState<Sharing | null>(null);
   const shareChoice: Sharing = picked ?? (before === "community" || bankDefault === "community" ? "community" : "private");
-  const asksSharing = !!share && bankDefault === "ask";
+  // Asked once, when the question first goes in (2026-12-29: a tester changing one word was asked it again, and feared for the
+  // question). A new version stays what the question is; its page changes that.
+  const newVersion = !!share && knownInBank(share.bank, share.paths ?? []);
+  const asksSharing = !!share && bankDefault === "ask" && !newVersion;
   const hasSomethingToSay = closes.length > 0 || others.length > 0 || !!warning || asksSharing;
   // Once it is in the bank: the choice made for its questions (a review's, when the conversation says it went in).
   const afterAdd = (result: AddResult) => {
@@ -203,7 +206,9 @@ export function AddToBank({ target, titles = [], closes = [], others = [], warni
       {/* What the wait is (the walk round of 2026-10-30: "Adding…" for up to half a minute, and nothing more). */}
       {busy && !asking ? <span className="muted small" role="status">STACK checks it, then it goes into your bank: up to half a minute.</span> : null}
       {/* The bank's default says Community: said beside the button, since one click adds it so. */}
-      {share && bankDefault === "community" && !busy && !problem && !asking
+      {newVersion && before === "community" && !busy && !problem && !asking
+        ? <span className="muted small">A community question: this version goes to the open bank too.</span> : null}
+      {share && bankDefault === "community" && !(newVersion && before === "community") && !busy && !problem && !asking
         ? <span className="muted small">It goes in as a community question (this bank's setting).</span> : null}
       {problem && !asking ? <span className="field-error small" role="alert"><Icon name="alert" /><span>{refusalWords(problem)}{problemList}{anywayButton}</span></span> : null}
       {asking ? (

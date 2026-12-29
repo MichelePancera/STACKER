@@ -48,12 +48,14 @@ function Words({ id, label, value, onType, onLeave, rows = 2, hint }: {
   );
 }
 
-/* Which answers a message is for, in words: the node's own description, or the comparison it makes. */
-function whoIsTold(node: PrtNode, which: "true" | "false") {
+/* Which answers a message is for, in words: a tester read "Told when not: ans1 matches ta1 (AlgEquiv)" and stopped (2026-12-29). */
+function whoIsTold(node: PrtNode, which: "true" | "false", nodes: PrtNode[]) {
   const branch = node[which];
-  const score = Number(branch.score || branch.default_score);
-  const what = node.description.trim() || `${node.sans} matches ${node.tans} (${node.test})`;
-  if (which === "true" && score >= 1) return "A right answer is told";
+  if (which === "true" && Number(branch.score || branch.default_score) >= 1) return "A right answer is told";
+  if (which === "false" && branch.next === null && nodes.filter((n) => n.false.next === null).length === 1) {
+    return nodes.some((n) => n.true.feedback.trim() && Number(n.true.score || n.true.default_score) < 1) ? "Any other wrong answer is told" : "A wrong answer is told";
+  }
+  const what = node.description.trim() || `the answer is like ${node.tans}`;
   return which === "true" ? `Told when: ${what}` : `Told when not: ${what}`;
 }
 
@@ -83,7 +85,7 @@ function Messages({ name, body, onChange, many }: { name: string; body: string; 
       {rows.length ? rows.map(({ node, index, which }) => {
         const key = `${index}${which}`;
         return (
-          <Words key={key} id={`words-${name}-${key}`} label={whoIsTold(node, which)} value={nowIn(key, node[which].feedback)}
+          <Words key={key} id={`words-${name}-${key}`} label={whoIsTold(node, which, form.nodes)} value={nowIn(key, node[which].feedback)}
             onType={(html) => {
               setTyped((all) => ({ ...all, [key]: { html, on: node[which].feedback } }));
               window.clearTimeout(timer.current);

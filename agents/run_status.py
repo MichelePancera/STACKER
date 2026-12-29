@@ -26,7 +26,7 @@ import anthropic
 import openai
 import requests
 
-from agents import agent_registry
+from agents import agent_registry, ai_account
 from agents.app_service import CONVERSATIONAL_AGENTS, current_agent
 from agents.backend import EmptyFinalReplyError, ResponseCutOffError
 from agents.question_bank import DraftChangedElsewhere
@@ -273,7 +273,7 @@ def describe_crash(exc: BaseException) -> str:
     if any(isinstance(exc, sdk.AuthenticationError) for sdk in sdk_errors):
         return ("The AI service refused the API key: it may be mistyped, expired or revoked. "
                 "Check the key in your .env file, then restart the app.")
-    if "credit" in lowered and any(isinstance(exc, sdk.APIStatusError) for sdk in sdk_errors):
+    if ai_account.for_credit(exc):
         return _out_of_credit(exc)
     if any(isinstance(exc, sdk.PermissionDeniedError) for sdk in sdk_errors):
         return ("The AI service refused the request: this API key isn't allowed to use that model. "
