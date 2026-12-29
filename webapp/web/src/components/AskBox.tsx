@@ -12,11 +12,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { analysisApi, ApiError, type AnalysisRow, type QuestionItem } from "../api";
+import { AttachButton, AttachmentList, pasteAndDrop, useAttachments } from "../chat/attachments";
 import { useCompose } from "../chat/chatWindow";
 import { useChat } from "../chat/useChat";
 import { shortDate } from "../bankData";
 import { hrefFor } from "../shell/pages";
-import { ANALYZE, ModePicker, useMode } from "./Modes";
+import { ANALYZE, LIGHTNING, ModePicker, PlanFirst, useMode, usePlanFirst } from "./Modes";
 import { Button } from "./ui";
 
 /* Above this many, the AI's reading is not ticked unasked: it is a call or more for each question. */
@@ -34,44 +35,58 @@ export function AskBox({ bank, questions }: { bank: string; questions: QuestionI
     <section className="ask-box card" aria-label="What would you like to do?">
       <h2 className="t-h2">What would you like to do?</h2>
       <ModePicker />
-      {mode === ANALYZE ? <WhichQuestions bank={bank} questions={questions} /> : <Ask />}
+      {mode === ANALYZE ? <WhichQuestions bank={bank} questions={questions} /> : <Ask bank={bank} />}
     </section>
   );
 }
 
-function Ask() {
+/* Said with the wish, in the person's own message, so the Guide passes it on and the Planner waits. */
+const PLAN_WORDS = "If you write or change a question: show me the plan first, and wait for my yes.";
+
+function Ask({ bank }: { bank: string }) {
   const chat = useChat();
   const compose = useCompose();
+  const [mode] = useMode();
+  const [planFirst, setPlanFirst] = usePlanFirst();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  // A sheet or a photo goes with the wish, as in the chat (2026-12-29): the first box anybody sees took words only.
+  const attachments = useAttachments([], bank);
+  const attached = attachments.images.length + attachments.materials.length > 0;
+
+  const plans = mode !== LIGHTNING;
 
   const ask = async () => {
     const said = text.trim();
-    if (!said || sending) return;
+    if ((!said && !attached) || sending || attachments.reading) return;
     // A conversation another assistant is in (a Planner's, a batch's) goes on by itself, in the top
     // bar's list: a new wish typed here is never read as an answer to it.
     const talkingTo = chat.sitting?.state?.talking_to;
     if (chat.live && talkingTo && talkingTo !== "concierge") chat.startNew();
     setSending(true);
-    const refused = await chat.send(said);
+    const refused = await chat.send(plans && planFirst ? `${said}\n\n${PLAN_WORDS}`.trim() : said, attachments.images, attachments.materials);
     setSending(false);
     setProblem(refused);
     if (refused) return;
     setText("");
+    attachments.clear();
     compose("its conversation");
   };
 
   return (
-    <form className="stack-s" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
+    <form className="stack-s" onSubmit={(e) => { e.preventDefault(); void ask(); }} {...pasteAndDrop(attachments)}>
       <div className="ask-box__row">
         <textarea id="ask-box" aria-label="Say it in your own words" ref={box} className="textarea" rows={2} value={text}
-          placeholder="Describe a question you need, or ask anything about your bank"
+          placeholder="Describe a question you need, ask anything about your bank, or drop an exercise sheet here"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(); } }} />
-        <Button kind="primary" loading={sending} disabled={!text.trim()} onClick={() => { void ask(); }}>Ask</Button>
+        <AttachButton attachments={attachments} disabled={sending} />
+        <Button kind="primary" loading={sending} disabled={(!text.trim() && !attached) || attachments.reading} onClick={() => { void ask(); }}>Ask</Button>
       </div>
+      {plans ? <PlanFirst on={planFirst} onChange={setPlanFirst} /> : null}
+      <AttachmentList attachments={attachments} />
       <div className="ask-box__examples small">
         <span className="muted">For example:</span>
         {EXAMPLES.map((example) => (

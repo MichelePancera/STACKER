@@ -225,7 +225,7 @@ def test_a_good_quiz_has_no_problems():
     (lambda q: setattr(q.questions[1], "question", "algebra/nope/nope.xml"), "isn't in the bank"),
     (lambda q: setattr(q.questions[1], "question", "algebra/q1/q1.xml"), "in the quiz twice"),
     (lambda q: setattr(q.sections[0], "firstslot", 2), "first section must start at slot 1"),
-    (lambda q: setattr(q.randomslots[0], "category", "nowhere"), "no question in category 'nowhere'"),
+    (lambda q: setattr(q.randomslots[0], "category", "nowhere"), "Category 'nowhere' has no question"),
     (lambda q: setattr(q.randomslots[0], "randomcount", 2), "fewer than the 2 random"),
     (lambda q: q.settings.update(preferredbehaviour="adaptivemultipart"), "not a question behaviour"),
     (lambda q: q.settings.update(gradepass=50), "'gradepass' must be between"),

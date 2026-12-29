@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"  standalone="no"?>
+<svg 
+ viewBox="0 0 190 190"
+ xmlns="http://www.w3.org/2000/svg"
+ xmlns:xlink="http://www.w3.org/1999/xlink"
+>
+
+<title>Gnuplot</title>
+<desc>Produced by GNUPLOT 6.0 patchlevel 2 </desc>
+
+<g id="gnuplot_canvas">
+
+<rect x="0" y="0" width="190" height="190" fill="none"/>
+<defs>
+
+	<circle id='gpDot' r='0.5' stroke-width='0.5' stroke='currentColor'/>
+	<path id='gpPt0' stroke-width='0.242' stroke='currentColor' d='M-1,0 h2 M0,-1 v2'/>
+	<path id='gpPt1' stroke-width='0.242' stroke='currentColor' d='M-1,-1 L1,1 M1,-1 L-1,1'/>
+	<path id='gpPt2' stroke-width='0.242' stroke='currentColor' d='M-1,0 L1,0 M0,-1 L0,1 M-1,-1 L1,1 M-1,1 L1,-1'/>
+	<rect id='gpPt3' stroke-width='0.242' stroke='currentColor' x='-1' y='-1' width='2' height='2'/>
+	<rect id='gpPt4' stroke-width='0.242' stroke='currentColor' fill='currentColor' x='-1' y='-1' width='2' height='2'/>
+	<circle id='gpPt5' stroke-width='0.242' stroke='currentColor' cx='0' cy='0' r='1'/>
+	<use xlink:href='#gpPt5' id='gpPt6' fill='currentColor' stroke='none'/>
+	<path id='gpPt7' stroke-width='0.242' stroke='currentColor' d='M0,-1.33 L-1.33,0.67 L1.33,0.67 z'/>
+	<use xlink:href='#gpPt7' id='gpPt8' fill='currentColor' stroke='none'/>
+	<use xlink:href='#gpPt7' id='gpPt9' stroke='currentColor' transform='rotate(180)'/>
+	<use xlink:href='#gpPt9' id='gpPt10' fill='currentColor' stroke='none'/>
+	<use xlink:href='#gpPt3' id='gpPt11' stroke='currentColor' transform='rotate(45)'/>
+	<use xlink:href='#gpPt11' id='gpPt12' fill='currentColor' stroke='none'/>
+	<path id='gpPt13' stroke-width='0.242' stroke='currentColor' d='M0,1.330 L1.265,0.411 L0.782,-1.067 L-0.782,-1.076 L-1.265,0.411 z'/>
+	<use xlink:href='#gpPt13' id='gpPt14' fill='currentColor' stroke='none'/>
+	<filter id='textbox' filterUnits='objectBoundingBox' x='0' y='0' height='1' width='1'>
+	  <feFlood flood-color='white' flood-opacity='1' result='bgnd'/>
+	  <feComposite in='SourceGraphic' in2='bgnd' operator='atop'/>
+	</filter>
+	<filter id='greybox' filterUnits='objectBoundingBox' x='0' y='0' height='1' width='1'>
+	  <feFlood flood-color='lightgrey' flood-opacity='1' result='grey'/>
+	  <feComposite in='SourceGraphic' in2='grey' operator='atop'/>
+	</filter>
+</defs>
+<g fill="none" color="white" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+</g>
+<g fill="none" color="gray" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+	<path stroke='black' stroke-dasharray='2,4'  d='M34.60,86.75 L166.92,86.75  '/></g>
+<g fill="none" color="gray" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+	<path stroke='black' stroke-dasharray='2,4'  d='M100.76,136.38 L100.76,37.13  '/></g>
+<g fill="none" color="black" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+	<path stroke='black'  d='M34.60,37.13 L34.60,136.38 L166.92,136.38 L166.92,37.13 L34.60,37.13 Z  '/></g>
+<g fill="none" color="black" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+</g>
+	<g id="gnuplot_plot_1"  fill="none"><title>gnuplot_plot_1</title>
+<g fill="none" color="black" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+	<path stroke='rgb(  0,   0, 255)'  d='M34.60,136.38 L35.26,135.88 L35.92,135.39 L36.58,134.89 L37.25,134.39 L37.91,133.90 L38.57,133.40 L39.23,132.91
+		L39.89,132.41 L40.55,131.91 L41.22,131.42 L41.88,130.92 L42.54,130.42 L43.20,129.93 L43.86,129.43 L44.52,128.94
+		L45.19,128.44 L45.85,127.94 L46.51,127.45 L47.17,126.95 L47.83,126.46 L48.49,125.96 L49.16,125.46 L49.82,124.97
+		L50.48,124.47 L51.14,123.97 L51.80,123.48 L52.46,122.98 L53.12,122.48 L53.79,121.99 L54.45,121.49 L55.11,121.00
+		L55.77,120.50 L56.43,120.00 L57.09,119.51 L57.76,119.01 L58.42,118.51 L59.08,118.02 L59.74,117.52 L60.40,117.03
+		L61.06,116.53 L61.73,116.03 L62.39,115.54 L63.05,115.04 L63.71,114.54 L64.37,114.05 L65.03,113.55 L65.70,113.06
+		L66.36,112.56 L67.02,112.06 L67.68,111.57 L68.34,111.07 L69.00,110.57 L69.66,110.08 L70.33,109.58 L70.99,109.09
+		L71.65,108.59 L72.31,108.09 L72.97,107.60 L73.63,107.10 L74.30,106.60 L74.96,106.11 L75.62,105.61 L76.28,105.12
+		L76.94,104.62 L77.60,104.12 L78.27,103.63 L78.93,103.13 L79.59,102.63 L80.25,102.14 L80.91,101.64 L81.57,101.15
+		L82.24,100.65 L82.90,100.15 L83.56,99.66 L84.22,99.16 L84.88,98.66 L85.54,98.17 L86.20,97.67 L86.87,97.18
+		L87.53,96.68 L88.19,96.18 L88.85,95.69 L89.51,95.19 L90.17,94.69 L90.84,94.20 L91.50,93.70 L92.16,93.21
+		L92.82,92.71 L93.48,92.21 L94.14,91.72 L94.81,91.22 L95.47,90.72 L96.13,90.23 L96.79,89.73 L97.45,89.24
+		L98.11,88.74 L98.78,88.24 L99.44,87.75 L100.10,87.25 L100.76,86.75 L101.42,86.26 L102.08,85.76 L102.74,85.27
+		L103.41,84.77 L104.07,84.27 L104.73,83.78 L105.39,83.28 L106.05,82.78 L106.71,82.29 L107.38,81.79 L108.04,81.30
+		L108.70,80.80 L109.36,80.30 L110.02,79.81 L110.68,79.31 L111.35,78.81 L112.01,78.32 L112.67,77.82 L113.33,77.33
+		L113.99,76.83 L114.65,76.33 L115.32,75.84 L115.98,75.34 L116.64,74.84 L117.30,74.35 L117.96,73.85 L118.62,73.36
+		L119.28,72.86 L119.95,72.36 L120.61,71.87 L121.27,71.37 L121.93,70.87 L122.59,70.38 L123.25,69.88 L123.92,69.39
+		L124.58,68.89 L125.24,68.39 L125.90,67.90 L126.56,67.40 L127.22,66.90 L127.89,66.41 L128.55,65.91 L129.21,65.42
+		L129.87,64.92 L130.53,64.42 L131.19,63.93 L131.86,63.43 L132.52,62.93 L133.18,62.44 L133.84,61.94 L134.50,61.45
+		L135.16,60.95 L135.82,60.45 L136.49,59.96 L137.15,59.46 L137.81,58.96 L138.47,58.47 L139.13,57.97 L139.79,57.48
+		L140.46,56.98 L141.12,56.48 L141.78,55.99 L142.44,55.49 L143.10,54.99 L143.76,54.50 L144.43,54.00 L145.09,53.51
+		L145.75,53.01 L146.41,52.51 L147.07,52.02 L147.73,51.52 L148.40,51.02 L149.06,50.53 L149.72,50.03 L150.38,49.54
+		L151.04,49.04 L151.70,48.54 L152.36,48.05 L153.03,47.55 L153.69,47.05 L154.35,46.56 L155.01,46.06 L155.67,45.57
+		L156.33,45.07 L157.00,44.57 L157.66,44.08 L158.32,43.58 L158.98,43.08 L159.64,42.59 L160.30,42.09 L160.97,41.60
+		L161.63,41.10 L162.29,40.60 L162.95,40.11 L163.61,39.61 L164.27,39.11 L164.94,38.62 L165.60,38.12 L166.26,37.63
+		L166.92,37.13  '/></g>
+	</g>
+<g fill="none" color="black" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+	<path stroke='black'  d='M34.60,136.38 L42.85,136.38 M166.92,136.38 L158.67,136.38  '/>	<g transform="translate(26.91,139.96)" stroke="none" fill="black" font-family="Arial" font-size="11.00"  text-anchor="end">
+		<text><tspan font-family="Arial" >-6</tspan></text>
+	</g>
+</g>
+<g fill="none" color="black" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+	<path stroke='black'  d='M34.60,119.84 L42.85,119.84 M166.92,119.84 L158.67,119.84  '/>	<g transform="translate(26.91,123.42)" stroke="none" fill="black" font-family="Arial" font-size="11.00"  text-anchor="end">
+		<text><tspan font-family="Arial" >-4</tspan></text>
+	</g>
+</g>
+<g fill="none" color="black" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+	<path stroke='black'  d='M34.60,103.30 L42.85,103.30 M166.92,103.30 L158.67,103.30  '/>	<g transform="translate(26.91,106.88)" stroke="none" fill="black" font-family="Arial" font-size="11.00"  text-anchor="end">
+		<text><tspan font-family="Arial" >-2</tspan></text>
+	</g>
+</g>
+<g fill="none" color="black" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+	<path stroke='black'  d='M34.60,86.75 L42.85,86.75 M166.92,86.75 L158.67,86.75  '/>	<g transform="translate(26.91,90.33)" stroke="none" fill="black" font-family="Arial" font-size="11.00"  text-anchor="end">
+		<text><tspan font-family="Arial" > 0</tspan></text>
+	</g>
+</g>
+<g fill="none" color="black" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+	<path stroke='black'  d='M34.60,70.21 L42.85,70.21 M166.92,70.21 L158.67,70.21  '/>	<g transform="translate(26.91,73.79)" stroke="none" fill="black" font-family="Arial" font-size="11.00"  text-anchor="end">
+		<text><tspan font-family="Arial" > 2</tspan></text>
+	</g>
+</g>
+<g fill="none" color="black" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+	<path stroke='black'  d='M34.60,53.67 L42.85,53.67 M166.92,53.67 L158.67,53.67  '/>	<g transform="translate(26.91,57.25)" stroke="none" fill="black" font-family="Arial" font-size="11.00"  text-anchor="end">
+		<text><tspan font-family="Arial" > 4</tspan></text>
+	</g>
+</g>
+<g fill="none" color="black" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+	<path stroke='black'  d='M34.60,37.13 L42.85,37.13 M166.92,37.13 L158.67,37.13  '/>	<g transform="translate(26.91,40.71)" stroke="none" fill="black" font-family="Arial" font-size="11.00"  text-anchor="end">
+		<text><tspan font-family="Arial" > 6</tspan></text>
+	</g>
+</g>
+<g fill="none" color="black" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+	<path stroke='black'  d='M34.60,136.38 L34.60,128.13 M34.60,37.13 L34.60,45.38  '/>	<g transform="translate(34.60,156.46)" stroke="none" fill="black" font-family="Arial" font-size="11.00"  text-anchor="middle">
+		<text><tspan font-family="Arial" >-1</tspan></text>
+	</g>
+</g>
+<g fill="none" color="black" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+	<path stroke='black'  d='M67.68,136.38 L67.68,128.13 M67.68,37.13 L67.68,45.38  '/>	<g transform="translate(67.68,156.46)" stroke="none" fill="black" font-family="Arial" font-size="11.00"  text-anchor="middle">
+		<text><tspan font-family="Arial" >-0.5</tspan></text>
+	</g>
+</g>
+<g fill="none" color="black" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+	<path stroke='black'  d='M100.76,136.38 L100.76,128.13 M100.76,37.13 L100.76,45.38  '/>	<g transform="translate(100.76,156.46)" stroke="none" fill="black" font-family="Arial" font-size="11.00"  text-anchor="middle">
+		<text><tspan font-family="Arial" > 0</tspan></text>
+	</g>
+</g>
+<g fill="none" color="black" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+	<path stroke='black'  d='M133.84,136.38 L133.84,128.13 M133.84,37.13 L133.84,45.38  '/>	<g transform="translate(133.84,156.46)" stroke="none" fill="black" font-family="Arial" font-size="11.00"  text-anchor="middle">
+		<text><tspan font-family="Arial" > 0.5</tspan></text>
+	</g>
+</g>
+<g fill="none" color="black" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+	<path stroke='black'  d='M166.92,136.38 L166.92,128.13 M166.92,37.13 L166.92,45.38  '/>	<g transform="translate(166.92,156.46)" stroke="none" fill="black" font-family="Arial" font-size="11.00"  text-anchor="middle">
+		<text><tspan font-family="Arial" > 1</tspan></text>
+	</g>
+</g>
+<g fill="none" color="black" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+</g>
+<g fill="none" color="gray" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+	<path stroke='black' stroke-dasharray='2,4'  d='M34.60,86.75 L166.92,86.75  '/></g>
+<g fill="none" color="gray" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+	<path stroke='black' stroke-dasharray='2,4'  d='M100.76,136.38 L100.76,37.13  '/></g>
+<g fill="none" color="gray" stroke="black" stroke-width="2.40" stroke-linecap="butt" stroke-linejoin="miter">
+</g>
+<g fill="none" color="black" stroke="currentColor" stroke-width="2.40" stroke-linecap="butt" stroke-linejoin="miter">
+</g>
+<g fill="none" color="black" stroke="black" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+</g>
+<g fill="none" color="black" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+	<path stroke='black'  d='M34.60,37.13 L34.60,136.38 L166.92,136.38 L166.92,37.13 L34.60,37.13 Z  '/>	<g transform="translate(9.33,86.76) rotate(270.00)" stroke="none" fill="black" font-family="Arial" font-size="11.00"  text-anchor="middle">
+		<text></text>
+	</g>
+</g>
+<g fill="none" color="black" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+	<g transform="translate(100.76,177.91)" stroke="none" fill="black" font-family="Arial" font-size="11.00"  text-anchor="middle">
+		<text></text>
+	</g>
+</g>
+<g fill="none" color="black" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+</g>
+<g fill="none" color="black" stroke="currentColor" stroke-width="1.20" stroke-linecap="butt" stroke-linejoin="miter">
+</g>
+</g>
+</svg>
+

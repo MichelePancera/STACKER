@@ -65,7 +65,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from agents import assistant_switch, moodle_export, question_banks
+from agents import assistant_switch, computer_banks, local_github, moodle_export, question_banks
 from agents.app_name import APP_NAME
 from webapp.server import foundations
 from webapp.server.app import create_app, guard
@@ -295,6 +295,8 @@ def create_desktop_app(data_dir: str, key: str, port: int, pages_dir: str = DEFA
     # their other files: the app's own folder may be read-only once installed. OPEN_BANK_DIR in settings.env,
     # a copy of their own, still wins.
     os.environ["OPEN_BANK_HOME"] = os.path.join(data_dir, "open_bank")
+    # The banks kept on this computer only (agents/computer_banks.py): the repositories their copies push to.
+    os.environ[local_github.HOME_ENV] = os.path.join(data_dir, "computer_banks")
     cookie = key_cookie_name(port)
     own_origins = {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
     settings = DesktopSettings(data_dir, key_store or KeyStore(), gh or Gh(), key_checker, IDEMS_STACK_API_URL)
@@ -362,6 +364,7 @@ def create_desktop_app(data_dir: str, key: str, port: int, pages_dir: str = DEFA
 
     app.include_router(settings_routes(guard, settings))
     app.state.desktop_settings = settings
+    settings.ask_github()   # now, in the background: the first page doesn't wait for GitHub's answer
     # An agent's switch_assistant, at the person's request, saves the choice where Settings keeps it.
     assistant_switch.use_saver(lambda agent, on: save_enabled(settings, agent, on))
     _serve_pages(app, pages_dir)
@@ -496,6 +499,7 @@ def main(argv: Optional[list] = None) -> None:
     except SettingsUnreadable as problem:
         print(problem, file=sys.stderr)
         sys.exit(2)
+    computer_banks.give_git_a_name(data_dir)
     key_store = WindowsKeyStore()
     key_store.load(os.path.join(data_dir, SETTINGS_FILE))
     key = secrets.token_urlsafe(32)

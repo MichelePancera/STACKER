@@ -162,6 +162,21 @@ def test_survey_bank_finds_real_questions_in_a_gitsync_bank(monkeypatch, bank):
     assert "(none yet)" not in result
 
 
+def test_survey_bank_says_what_a_draft_changes_not_everything_on_its_branch(monkeypatch, bank):
+    """A tester, 2026-12-29: a draft of four questions was told as ten, "six of them not mine": the branch holds the bank."""
+    import agents.concierge as concierge
+    from agents.question_bank import UnfinishedSession
+    draft = UnfinishedSession("question-edit/x", "New", "url", ["algebra/old.xml", "algebra/new.xml"])
+    monkeypatch.setattr(concierge, "list_unfinished_sessions", lambda **k: [draft])
+    monkeypatch.setattr(concierge, "questions_changed_on_branch", lambda *a, **k: ["algebra/new.xml"])
+    monkeypatch.setattr(concierge, "list_open_issues", lambda **k: [])
+    monkeypatch.setattr(concierge, "prune_stale_worktrees", lambda **k: [])
+    write_gitsync_question(bank, "algebra/old.xml", QUESTION)
+    _configure_gitsync_bank(bank)
+    said = build_tool_executor()[0]("survey_bank", {"bank_name": "Gitsync Bank"})
+    assert "questions=['algebra/new.xml']" in said
+
+
 def test_read_question_file_finds_a_gitsync_questions_content(bank):
     write_gitsync_question(bank, "Modelling/q.xml", QUESTION)
     _configure_gitsync_bank(bank)

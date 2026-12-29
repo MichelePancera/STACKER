@@ -109,7 +109,7 @@ export function OverviewPage() {
     <div className="page ov">
       <header className="ov-head">
         <div className="ov-head__title">
-          <p className="eyebrow">Question bank · {gitsync ? "Moodle gitsync layout" : "one folder per question"}</p>
+          <p className="eyebrow">Question bank{gitsync ? " · synced with Moodle" : ""}</p>
           <h1 className="ov-head__name">{bank}</h1>
           <p className="ov-head__meta small muted">
             {activity?.started ? <span>Started {shortDate(activity.started)}</span> : null}
@@ -213,7 +213,7 @@ function About({ bank, overview }: { bank: string; overview: ReturnType<typeof u
     if (!open) return;
     setBusy(true);
     api.saveDescription(bank, open.text, open.openedAs).then(
-      (next) => { overview.replace(next); setEditing(null); setProblem(null); toast("Saved: the bank's description, on GitHub too.", true); },
+      (next) => { overview.replace(next); setEditing(null); setProblem(null); toast("Saved: the bank's description.", true); },
       (e) => setProblem(e instanceof ApiError ? e.detail : String(e)),
     ).finally(() => setBusy(false));
   };
@@ -378,7 +378,7 @@ function Settings({ bank }: { bank: string }) {
       (next) => {
         setView({ bank, data: { ...data, settings: next.settings } });
         setChoice(null); setProblem(null);
-        toast("Saved: this bank's settings, on GitHub too.", true);
+        toast("Saved: this bank's settings.", true);
       },
       (e) => setProblem({ detail: e instanceof ApiError ? e.detail : String(e), conflict: e instanceof ApiError && e.status === 409 }),
     ).finally(() => setBusy(false));
@@ -393,7 +393,9 @@ function Settings({ bank }: { bank: string }) {
 
   return (
     <section className="card card--pad-l ov-settings" aria-labelledby="ov-settings">
-      <div className="card__head"><h2 className="t-h2" id="ov-settings">Settings</h2><span className="small muted">for everyone in this bank</span></div>
+      {/* Folded: set once a year, and a newcomer met three long choices before their first question (2026-12-29). */}
+      <details>
+      <summary className="ov-settings__summary"><h2 className="t-h2" id="ov-settings">Settings</h2><span className="small muted">for everyone in this bank</span></summary>
       {!data || !shown ? (
         failed ? (
           <div className="row-s"><p className="muted small">The bank's settings couldn't be read. Nothing was changed.</p>
@@ -458,6 +460,7 @@ function Settings({ bank }: { bank: string }) {
           </div>
         </div>
       )}
+      </details>
     </section>
   );
 }

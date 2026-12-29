@@ -354,7 +354,7 @@ function RowView({ row, state, now, live, bank, withSteps, planOnPage, planFirst
 }) {
   switch (row.kind) {
     case "you":
-      return <div className="msg msg--you"><div className="msg__main"><div className="msg__bubble msg__text"><Prose text={row.text} /></div></div><Monogram who="you" /></div>;
+      return <div className="msg msg--you"><div className="msg__main"><div className="msg__bubble msg__text"><Said text={row.text} /></div></div><Monogram who="you" /></div>;
     case "agent":
       return (
         <MessagesBank.Provider value={bank ?? ""}><div className="msg"><Monogram who={row.who} />
@@ -765,6 +765,25 @@ function WhatChanged({ lines, title }: { lines: string[]; title: string }) {
 export function Monogram({ who }: { who: Who | "you" }) {
   const letter = who === "you" ? "Y" : NAMES[who][0] === "A" ? "A" : NAMES[who][0];
   return <span className={`monogram monogram--${who}`} aria-hidden="true">{letter}</span>;
+}
+
+// How a message carries its files (agents/materials.py's material_pointer, agents/attachments.py's image_block, agents/bring_in.py).
+const CARRIED = /\[Material "([^"\n]*)": read it with read_material\]|\[Image "([^"\n]*)", transcribed by AI\]\n([\s\S]*?)\n\[End of image\]|\[Attached: the Moodle file “([^”\n]*)”[^\n]*\]/g;
+
+/* What the person said, with their files as the chips they attached, not as the lines the assistant is sent. */
+function Said({ text }: { text: string }) {
+  const files = [...text.matchAll(CARRIED)];
+  const words = text.replace(CARRIED, "").trim();
+  return (
+    <>
+      {words ? <Prose text={words} /> : null}
+      {files.map((f, n) => f[1] || f[4] ? (
+        <span key={n} className="chip chip--file" title={f[1] || f[4]}><Icon name={f[1] ? "book" : "file"} /><span className="chip__text">{(f[1] || f[4]).replace(/^(shared|private)\//, "")}</span></span>
+      ) : (
+        <details key={n} className="thinking attachments__text"><summary>{f[2]}: the text read from it</summary><Prose text={f[3]} /></details>
+      ))}
+    </>
+  );
 }
 
 /*

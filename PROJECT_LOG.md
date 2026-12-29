@@ -22,6 +22,45 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 — Try it before you sign it: the first run
+
+**Why.** A new person met four setup steps, and without a GitHub account could go no further. Now one screen offers four things to do, and the first puts a real question on screen in seconds: get it wrong and STACK says why. No key, GitHub or Docker.
+
+**How.** A bank on this computer is an ordinary git clone whose origin is a bare repository in the app's data folder; `agents/local_github.py` answers the `gh` calls at the one door they all pass (`question_bank._run`). So drafts, issues, versions and merges are the same code, and **Put on GitHub** moves the bank later with its open drafts and issues. The example is 13 of STACK's own samples (CC BY-SA 4.0), shipped with their first renders (`tools/build_example_bank.py`). Questions brought in at the first run open their analysis, as they do elsewhere.
+
+**Options considered.** GitHub required plus a demo mode: a second app to maintain, and the person's own questions still stuck. Banks without drafts or requests: two behaviours everywhere. A small bundled forge such as Forgejo: heavy, one more thing to start. A one-click installer: issue #3 asked for the folder page, so it stays.
+
+**What only the packaged app showed.** The kept renders were filed under localhost's address, and the test shared the mistake, so it passed: a test must use the address people have. A missing Downloads folder kept the window from ever opening, silently. With STACK out of reach, every imported question "had a problem": what wasn't tried now says so. A browser test left `private_index.json` in the checkout, which stopped the build: the stand-in keeps its own.
+
+**Measured** in the packaged app: 0.6 to 0.9 s to the first page once the server is up, 3 to 5 s from the click to a question. The very first start of a fresh build is slower, about 15 s.
+
+**Open.** Signing; the installer itself on a clean Windows; Mac and Linux; Put on GitHub against the real GitHub.
+
+## 2026-12-29 — Four is not ten: what three newcomers tripped on
+
+Three testers on Haiku used the new roads: one who doubts the AI (sheet to questions), one who judges simplicity, one who wants to see it work. No errors of the app. What we changed:
+
+- **The Guide said a draft of four questions held ten.** `survey_bank` listed everything on the draft's branch, and a branch holds the whole bank. It now lists what the draft changes.
+- **It couldn't say which tests ran.** `check_question` now lists the question's own tests, with what is typed and the mark expected.
+- **"Check with STACK" stayed open on a draft STACK had passed.** It is ticked, and what is left is In your bank.
+- **Deep from the Overview gave no way to stop at the plan**, as + New question does. The same box is there now. Ticked, it adds a sentence to the person's own message; a new flag through the Guide was the alternative, and would have been a second road to the same thing.
+- **The Overview's Settings are folded.** They are set once a year and stood in a newcomer's way.
+- **"Exercise 4." was left in a question's text**: the sheet's number is now kept out of the request.
+
+Found while checking: a quiz with random questions from "the whole bank" was refused, since that meant the bank's top only, while the page counted every question. The whole bank is now every category.
+
+Left as they are: practice students' doubts wait for one click, because the students can be wrong; the four modes keep their names, each with its line below.
+
+## 2026-12-29 — Drop it in the box: a document where one asks
+
+**Why.** Documents became quizzes from New question > From a document. But a newcomer's first box is the Overview's, and it took words only; the Guide, given a sheet in the chat, had no way to open the document's page.
+
+**Now** the Overview's box takes a file as the chat does (drop, paste, the paperclip), and the Guide has `questions_from`: it starts reading the document and opens its page, where the questions fill in. Tried live with a PDF sheet and "Make a quiz out of this for Friday": the page was open in seconds, with ten questions on it. The person still chooses which are made, so nothing big is billed by a misread wish.
+
+**Other options.** A drop that goes straight to the document's page, without the Guide: no, since somebody may drop a sheet to ask about it. Having the Guide make the questions too: no, the list is the moment a misread formula is caught.
+
+**Also:** a message with files shows them as files. It showed the line the assistant is sent, `[Material "private/…": read it with read_material]`.
+
 ## 2026-12-29 — Copy that: a pipeline of your own, changed in place and saved as a file
 
 **Why.** Michele: "make the pipelines as editable as possible (creating new ones) and saveable", later as repositories of their own. The Assistants page could show and choose a pipeline, not change one. The models and instructions belonged to the person, the same in every pipeline.

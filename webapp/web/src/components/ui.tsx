@@ -169,8 +169,10 @@ export type { RoadMade };
 /* Where the road ends (D1, decided 2026-10-07): where the bank is used, or In your bank. */
 export type RoadEnd = "" | "moodle" | "book" | "both";
 
-export function Road({ current, made, end, lastSub, lastAttention }:
-  { current: string; made: RoadMade; end: RoadEnd; lastSub?: string; lastAttention?: boolean }) {
+/* `passed`: the step it is at is done, and the next is the person's own (Add to bank): "Check with STACK" stayed
+   open on a draft STACK had passed (a tester, 2026-12-29). */
+export function Road({ current, passed, made, end, lastSub, lastAttention }:
+  { current: string; passed?: boolean; made: RoadMade; end: RoadEnd; lastSub?: string; lastAttention?: boolean }) {
   const steps: [string, string][] = (ROADS[made] ?? []).map((s) => [s.id, s.label]);
   const all: [string, string][] = [...steps, ["bank", ROAD_ENDS.bank], ...(end ? [["end", ROAD_ENDS[end]] as [string, string]] : [])];
   const keys = all.map(([k]) => k);
@@ -180,9 +182,9 @@ export function Road({ current, made, end, lastSub, lastAttention }:
   return (
     <ol className="road" aria-label="Where this question is">
       {all.map(([key, name], i) => (
-        <RoadStep key={key} name={name} state={i < index ? "done" : i === index ? "current" : "todo"}
+        <RoadStep key={key} name={name} state={i < index || (passed && i === index) ? "done" : i === index ? "current" : "todo"}
           sub={i === last ? lastSub : undefined} attention={i === last && !!lastSub && !!lastAttention}
-          line={i < last ? (i < index ? "done" : "todo") : null} />
+          line={i < last ? (i < index || (passed && i === index) ? "done" : "todo") : null} />
       ))}
     </ol>
   );

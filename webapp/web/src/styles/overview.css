@@ -171,3 +171,7 @@
 .bring-in__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .bring-in__problem { padding-left: var(--s5); display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s1) var(--s3); }
 .bring-in__words { white-space: pre-line; overflow-wrap: anywhere; }
+
+.ov-settings__summary { cursor: pointer; }
+.ov-settings__summary > * { display: inline; margin-right: var(--s2); }
+.ov-settings details[open] > summary { margin-bottom: var(--s4); }

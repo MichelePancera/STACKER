@@ -201,7 +201,7 @@ export function AddToBank({ target, titles = [], closes = [], others = [], warni
       <Button kind={kind} size={size} icon="check" onClick={click} disabled={!!disabled} reason={disabled}
         loading={busy && !asking} loadingLabel="Checking and adding…">{name}</Button>
       {/* What the wait is (the walk round of 2026-10-30: "Adding…" for up to half a minute, and nothing more). */}
-      {busy && !asking ? <span className="muted small" role="status">STACK checks it, then it goes into your bank on GitHub: up to half a minute.</span> : null}
+      {busy && !asking ? <span className="muted small" role="status">STACK checks it, then it goes into your bank: up to half a minute.</span> : null}
       {/* The bank's default says Community: said beside the button, since one click adds it so. */}
       {share && bankDefault === "community" && !busy && !problem && !asking
         ? <span className="muted small">It goes in as a community question (this bank's setting).</span> : null}

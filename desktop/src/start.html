@@ -14,11 +14,20 @@
   (mockup flow 14, "Desktop: starting"). main.js picks the state with
   ?state=starting|failed|settings|stopped; start.js fills in the words.
 -->
-<header class="bar"><span class="brand">STACKER</span></header>
 <main class="page">
-  <div id="starting" class="card" role="status" hidden>
-    <p class="row"><span class="spinner" aria-hidden="true"></span>Starting STACKER…</p>
-    <p class="muted small">Usually a few seconds.</p>
+  <div id="starting" class="starting" role="status" hidden>
+    <svg class="mark" viewBox="0 0 26 26" aria-hidden="true" focusable="false">
+      <rect x="1" y="1" width="24" height="24" rx="6" />
+      <path class="tile" d="M23.40 18.80 L23.38 18.00 L23.30 17.21 L23.18 16.42 L23.01 15.64 L22.79 14.88 L22.52 14.14 L19.32 15.54 L19.49 16.06 L19.64 16.59 L19.75 17.14 L19.83 17.69 L19.88 18.24 L19.90 18.80Z" />
+      <path class="tile" d="M22.21 13.40 L21.88 12.77 L21.52 12.15 L21.13 11.57 L20.71 11.01 L20.25 10.48 L19.76 9.99 L17.49 12.65 L17.81 12.99 L18.11 13.36 L18.39 13.75 L18.66 14.16 L18.89 14.59 L19.11 15.03Z" />
+      <path class="tile" d="M19.20 9.48 L18.66 9.07 L18.09 8.69 L17.51 8.35 L16.91 8.05 L16.30 7.80 L15.67 7.59 L14.77 10.97 L15.19 11.12 L15.60 11.29 L15.99 11.50 L16.38 11.74 L16.75 12.00 L17.11 12.29Z" />
+      <path class="tile" d="M14.96 7.41 L14.31 7.29 L13.66 7.22 L13.00 7.20 L12.34 7.22 L11.69 7.29 L11.04 7.41 L11.70 10.84 L12.13 10.76 L12.56 10.72 L13.00 10.70 L13.44 10.72 L13.87 10.76 L14.30 10.84Z" />
+      <path class="tile" d="M10.33 7.59 L9.70 7.80 L9.09 8.05 L8.49 8.35 L7.91 8.69 L7.34 9.07 L6.80 9.48 L8.89 12.29 L9.25 12.00 L9.62 11.74 L10.01 11.50 L10.40 11.29 L10.81 11.12 L11.23 10.97Z" />
+      <path class="tile" d="M6.24 9.99 L5.75 10.48 L5.29 11.01 L4.87 11.57 L4.48 12.15 L4.12 12.77 L3.79 13.40 L6.89 15.03 L7.11 14.59 L7.34 14.16 L7.61 13.75 L7.89 13.36 L8.19 12.99 L8.51 12.65Z" />
+      <path class="tile" d="M3.48 14.14 L3.21 14.88 L2.99 15.64 L2.82 16.42 L2.70 17.21 L2.62 18.00 L2.60 18.80 L6.10 18.80 L6.12 18.24 L6.17 17.69 L6.25 17.14 L6.36 16.59 L6.51 16.06 L6.68 15.54Z" />
+    </svg>
+    <p class="name">STACKER</p>
+    <p class="muted small" id="starting-says">Starting…</p>
   </div>
   <div id="problem" class="card card--error" role="alert" hidden>
     <h1 id="problem-title"></h1>

@@ -98,3 +98,28 @@ def test_the_guide_checks_an_attached_file_and_brings_it_in(bank, monkeypatch, s
     reply = guide_work.execute("write_now", {"from_file": file_id, "number": 1, "category": "algebra", "request": "Moodle refuses it"}, info)
     assert reply.startswith("Done:") and "NOT in the bank" in reply
     assert asked[0][1] == "Sum of two" and "<question" in asked[0][2] and "STACK says of it" in asked[0][0]
+
+
+def test_stack_not_answering_is_never_a_problem_with_the_question(monkeypatch):
+    """Offline, every question of a person's first file said "Has a problem" (2026-12-29): nothing is known of them."""
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from agents import guide_work
+    from webapp.server.bring_in_routes import bring_in_routes
+
+    app = FastAPI()
+    app.include_router(bring_in_routes(lambda *_: lambda: None, lambda *_: None))
+
+    def ask(**result):
+        said = SimpleNamespace(**{"passed": False, "messages": [], "connection_error": None, "observations": [], "test_response": None, **result})
+        monkeypatch.setattr(guide_work, "_client", lambda: SimpleNamespace(check_question=lambda xml: said))
+        checked = TestClient(app).post("/api/banks/B/bring-in/check", json={"xml": EXPORT, "numbers": [1, 2]}).json()["checked"]
+        assert len(checked) == 2
+        return checked[0]["tried"], checked[0]["works"]
+
+    assert ask(connection_error="Could not reach the STACK API") == (False, False)
+    assert ask(messages=["ta1 is not defined"]) == (True, False)
+    assert ask(passed=True) == (True, True)

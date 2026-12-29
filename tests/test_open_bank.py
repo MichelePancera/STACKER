@@ -266,3 +266,16 @@ def test_the_server_s_watcher_builds_the_index_so_a_search_waits_for_nothing(tmp
     assert default_index() is built and checks == [], "trusted: no check, no build"
     similar_questions._index_cache["checked"] -= 3 * similar_questions.WATCH_SECONDS
     assert default_index() is built and checks == [1], "a watcher gone quiet: the search checks for itself"
+
+
+def test_the_stand_in_keeps_its_index_in_its_own_folder(tmp_path):
+    """A browser test run from a checkout left private_index.json there, and the next build of the app refused
+    to start because of it (2026-12-29). In a process of its own: _isolate changes the whole process."""
+    env = {k: v for k, v in os.environ.items() if k != "PRIVATE_PLAN_INDEX"}
+    said = subprocess.run(
+        [sys.executable, "-c", "import sys; from webapp.server import standin; standin._isolate(sys.argv[1], []); "
+         "from agents.plan_library import private_index_path; print(private_index_path())", str(tmp_path)],
+        capture_output=True, text=True, env=env, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert said.returncode == 0, said.stderr
+    assert os.path.dirname(said.stdout.strip()) == str(tmp_path)

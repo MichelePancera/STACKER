@@ -35,7 +35,11 @@ export function BankHead({ bank, tab, extra }: { bank: string; tab: BankTab; ext
 }
 
 /* A small link out to GitHub ("On GitHub ↗"), its number in the tooltip: the number means nothing inside the app. */
+/* Whether an address opens in a browser: a bank on this computer only has drafts and issues with none (agents/local_github.py). */
+export const onTheWeb = (url: string | null | undefined): url is string => /^https?:/.test(url ?? "");
+
 export function OnGitHub({ url, number }: { url: string; number?: number }) {
+  if (!onTheWeb(url)) return number ? <span className="small muted">#{number}</span> : null;
   return (
     <a href={url} target="_blank" rel="noreferrer" className="small on-github" title={number ? `#${number} on GitHub` : "On GitHub"}>
       On GitHub ↗<span className="sr-only"> (opens GitHub{number ? `, number ${number}` : ""})</span>

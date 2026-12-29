@@ -569,7 +569,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
           </div>
           {ended ? null : steps}
         </div>
-        {showRoad ? <div className="road-row"><Road current={roadAt} made="hand" end={end} /></div> : null}
+        {showRoad ? <div className="road-row"><Road current={roadAt} passed={roadAt === "check"} made="hand" end={end} /></div> : null}
         {ended ? steps : null}
         {ended ? <DescriptionCheck bank={bank} checks={descriptionChecks} /> : null}
         {failure ? (

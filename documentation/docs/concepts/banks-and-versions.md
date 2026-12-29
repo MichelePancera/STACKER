@@ -1,9 +1,14 @@
 ---
-description: "How a bank keeps your questions: a GitHub repository, drafts that aren't in the bank yet, versions, and working with colleagues."
+description: "How a bank keeps your questions: on this computer or on GitHub, with drafts that aren't in the bank yet, versions, and working with colleagues."
 ---
 # Banks, drafts and versions
 
-A [bank](../glossary.md#bank) is a GitHub repository of questions. The app keeps every version of every question there, so nothing is lost and colleagues can work on the same bank. You never need to use git or GitHub yourself: the app does it, with your own GitHub sign-in.
+A [bank](../glossary.md#bank) is a folder of questions with every version of each one, so nothing is lost. It is kept in one of two places:
+
+- **On this computer**: no account needed, and nobody else sees it.
+- **On GitHub**: colleagues can work on it too, and you can have it on another computer. The app works on a copy here.
+
+Everything below is the same in both, and **Put on GitHub** in [Settings › Banks](../pages/settings.md#banks) takes a bank from the first to the second. You never need to use git or GitHub yourself: the app does it, with your own GitHub sign-in.
 
 ## A draft, then the bank
 

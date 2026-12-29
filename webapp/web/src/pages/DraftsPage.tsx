@@ -198,7 +198,7 @@ export function DraftsPage() {
     body = <ErrorCard title="We couldn't read the drafts from GitHub." safe="Nothing was changed; every draft is still there."
       actions={<Button onClick={reload}>Try again</Button>} details={`${error.status || "no answer"}: ${error.detail}`} />;
   } else if (!data) {
-    body = <><p className="row-s muted" role="status"><span className="spinner" aria-hidden="true" />Reading the drafts from GitHub…</p><SkeletonRows n={3} /></>;
+    body = <><p className="row-s muted" role="status"><span className="spinner" aria-hidden="true" />Reading the drafts…</p><SkeletonRows n={3} /></>;
   } else if (!drafts.length) {
     // With nothing waiting either, the head says it ("Nothing in progress…").
     body = !waiting.lines.length || batches.length ? null : <p className="muted small">No drafts. A draft appears here when anyone saves an edit or starts working on an issue.</p>;

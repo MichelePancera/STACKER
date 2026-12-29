@@ -15,7 +15,7 @@ import { verbLabel } from "../components/nextActions";
 import { Button, Dialog, ErrorCard, Icon, MenuButton, useToast, type MenuEntry } from "../components/ui";
 import { hrefFor } from "../shell/pages";
 import { dismissOutcome, startDelete, startDiscardDraft, useBackground, type What } from "./deleting";
-import { OnGitHub } from "./parts";
+import { OnGitHub, onTheWeb } from "./parts";
 import { forgetBankWork } from "./workData";
 
 const NEW = "\u0000new";      // the select's "A new category…" choice
@@ -97,7 +97,7 @@ export function Waiting({ done, onClose }: { done: BankChangeDone; onClose: () =
     <Dialog title="The change waits In progress" onClose={onClose} foot={<Button kind="primary" onClick={onClose}>OK</Button>}>
       <div className="stack">
         <p>{done.problem}</p>
-        {done.url ? <p><a href={done.url} target="_blank" rel="noreferrer">See it on GitHub <Icon name="external" /></a></p> : null}
+        {onTheWeb(done.url) ? <p><a href={done.url} target="_blank" rel="noreferrer">See it on GitHub <Icon name="external" /></a></p> : null}
       </div>
     </Dialog>
   );
@@ -135,7 +135,7 @@ export function MoveDialog({ bank, paths, titles, categories, current, onClose, 
       onClose={onClose} blocking={apply.busy} foot={
         <>
           <Button kind="quiet" onClick={onClose} disabled={apply.busy}>Cancel</Button>
-          <Button kind="primary" onClick={apply.go} loading={apply.busy} loadingLabel="Moving on GitHub…" disabled={!can}>Move</Button>
+          <Button kind="primary" onClick={apply.go} loading={apply.busy} loadingLabel="Moving…" disabled={!can}>Move</Button>
         </>
       }>
       <div className="stack">
@@ -171,7 +171,7 @@ export function MoveDialog({ bank, paths, titles, categories, current, onClose, 
 function GitHubNote() {
   return (
     <p className="row-s small icon-note"><Icon name="info" />
-      <span>Any change here is made in the bank on GitHub, for everyone, so it may take a few seconds.</span></p>
+      <span>Any change here is made in the bank, for everyone who uses it, so it may take a few seconds.</span></p>
   );
 }
 

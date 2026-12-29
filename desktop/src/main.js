@@ -195,7 +195,7 @@ function listenToPages() {
     }
     updating = true;
     const mac = process.platform === "darwin";
-    const file = path.join(mac ? app.getPath("downloads") : path.join(app.getPath("temp"), "STACKER-update"), download.name);
+    const file = path.join(mac ? rules.downloadsFolder((name) => app.getPath(name)) : path.join(app.getPath("temp"), "STACKER-update"), download.name);
     try {
       log(`Update: downloading ${download.name}`);
       await downloadChecked({
@@ -268,7 +268,7 @@ if (!app.requestSingleInstanceLock()) {
       ? Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "windowMenu" }])
       : null);
     const ses = session.defaultSession;
-    guardSession(ses, { currentPort, downloadsFolder: app.getPath("downloads"), record, log });
+    guardSession(ses, { currentPort, downloadsFolder: rules.downloadsFolder((name) => app.getPath(name)), record, log });
     // Each launch has a new key and port; the cookies of earlier ones are useless.
     await ses.clearStorageData({ storages: ["cookies"] }).catch(() => undefined);
     listenToPages();

@@ -22,10 +22,10 @@ import { forgetBankWork } from "./workData";
 const FROM_FILE = "\u0000file";
 const NEW = "\u0000new";
 const TRIED_HERE = 12;         // more than these: the analysis checks them instead
-const AT_ONCE = 3;             // questions a check asks for: a long file shows its results as they come
+const AT_ONCE = 4;             // questions a check asks for: a long file shows its results as they come
 const words = (e: unknown) => (e instanceof ApiError ? e.detail : String(e));
 
-type Checked = { works: boolean; words: string };
+type Checked = { tried: boolean; works: boolean; words: string };
 
 /* `kind` and `size` as NextSteps gives them: filled when it is a page's first step. */
 export function BringInButton({ bank, categories, kind = "quiet", size }: { bank: string; categories: string[]; kind?: "primary" | "secondary" | "quiet"; size?: "sm" }) {
@@ -39,11 +39,14 @@ export function BringInButton({ bank, categories, kind = "quiet", size }: { bank
   );
 }
 
-function BringInDialog({ bank, categories, onClose }: { bank: string; categories: string[]; onClose: () => void }) {
+/* `file`: one already chosen (the first run's start, pages/SetupPage.tsx), read at once; `onAdded`: where to go after, instead of the question; `analysis`: their analysis's page, when one began. */
+export function BringInDialog({ bank, categories, onClose, file: given, onAdded }:
+  { bank: string; categories: string[]; onClose: () => void; file?: File; onAdded?: (paths: string[], analysis?: string) => void }) {
   const [file, setFile] = useState<{ name: string; xml: string } | null>(null);
   const [questions, setQuestions] = useState<FileQuestion[]>([]);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [checked, setChecked] = useState<Record<number, Checked>>({});
+  const [trying, setTrying] = useState(false);
   const [choice, setChoice] = useState(categories[0] ?? NEW);
   const [typed, setTyped] = useState("");
   const [problem, setProblem] = useState("");
@@ -58,6 +61,21 @@ function BringInDialog({ bank, categories, onClose }: { bank: string; categories
   const compose = useCompose();
   const aiReady = useAiReady() === true;
 
+  /* STACK's word on each, a few at a time. It stops when STACK answers for none of them: the rest would only wait too. */
+  const tryEach = async (xml: string, numbers: number[]) => {
+    setTrying(true);
+    try {
+      for (let at = 0; at < numbers.length && live.current; at += AT_ONCE) {
+        const now = await bringInApi.check(bank, xml, numbers.slice(at, at + AT_ONCE));
+        if (!live.current) return;
+        setChecked((all) => ({ ...all, ...Object.fromEntries(now.checked.map((c) => [c.number, c])) }));
+        if (now.checked.length && now.checked.every((c) => !c.tried)) return;
+      }
+    } finally {
+      if (live.current) setTrying(false);
+    }
+  };
+
   const read = async (chosen: File) => {
     setProblem("");
     setQuestions([]);
@@ -70,15 +88,14 @@ function BringInDialog({ bank, categories, onClose }: { bank: string; categories
       const ours = found.filter((q) => !q.problem).map((q) => q.number);
       setPicked(new Set(ours));
       if (found.some((q) => q.category)) setChoice(FROM_FILE);
-      for (let at = 0; ours.length <= TRIED_HERE && at < ours.length && live.current; at += AT_ONCE) {
-        const now = await bringInApi.check(bank, xml, ours.slice(at, at + AT_ONCE));
-        if (!live.current) return;
-        setChecked((all) => ({ ...all, ...Object.fromEntries(now.checked.map((c) => [c.number, c])) }));
-      }
+      if (ours.length <= TRIED_HERE) await tryEach(xml, ours);
     } catch (e) {
       if (live.current) setProblem(words(e));
     }
   };
+
+  const begun = useRef(false);
+  useEffect(() => { if (given && !begun.current) { begun.current = true; void read(given); } });
 
   const add = async () => {
     if (!file) return;
@@ -97,12 +114,14 @@ function BringInDialog({ bank, categories, onClose }: { bank: string; categories
           const only = categories.length ? added.map((p) => { const parts = p.replace(/\.xml$/, "").split("/"); return (parts.at(-1) === parts.at(-2) ? parts.slice(0, -1) : parts).join("/"); }) : [];
           const { run } = await analysisApi.begin(bank, only, aiReady && added.length <= READ_UNASKED, "");
           onClose();
-          navigate(hrefFor("analysis", { bank, run }));
+          const page = hrefFor("analysis", { bank, run });
+          if (onAdded) onAdded(added, page); else navigate(page);
           return;
         } catch { /* they are in the bank: Analyze is one press away on the Overview */ }
       }
       onClose();
-      if (added.length === 1) navigate(questionHref(bank, added[0]));
+      if (onAdded) onAdded(added);
+      else if (added.length === 1) navigate(questionHref(bank, added[0]));
     } catch (e) {
       setProblem(words(e));
       setBusy(false);
@@ -120,7 +139,8 @@ function BringInDialog({ bank, categories, onClose }: { bank: string; categories
   };
 
   const come = questions.filter((q) => !q.problem).length;
-  const waiting = come > TRIED_HERE ? 0 : questions.filter((q) => !q.problem && !checked[q.number]).length;
+  const untried = come > TRIED_HERE ? [] : questions.filter((q) => !q.problem && !checked[q.number]?.tried).map((q) => q.number);
+  const tryAgain = () => { if (file) { setProblem(""); tryEach(file.xml, untried).catch((e: unknown) => { if (live.current) setProblem(words(e)); }); } };
   const can = picked.size > 0 && (choice !== NEW || !!typed.trim());
   return (
     <Dialog title="Bring in from Moodle" onClose={onClose} blocking={busy} foot={
@@ -142,7 +162,13 @@ function BringInDialog({ bank, categories, onClose }: { bank: string; categories
         {questions.length ? (
           <>
             <p className="small"><b>{plural(come, "STACK question")}</b>{come < questions.length ? `, and ${questions.length - come} of other kinds, which stay out` : ""}.</p>
-            {waiting ? <p className="small muted" role="status"><span className="spinner" aria-hidden="true" /> Trying each one with STACK: {plural(waiting, "question")} to go.</p> : null}
+            {trying ? <p className="row-s small muted" role="status"><span className="spinner" aria-hidden="true" />Trying each one with STACK: {plural(untried.length, "question")} to go.</p>
+              : untried.length ? (
+                <div className="row-s small" role="status">
+                  <span>STACK, the question engine, isn't answering: {plural(untried.length, "question")} not tried. You can add them all the same.</span>
+                  <Button size="sm" onClick={tryAgain}>Try again</Button>
+                </div>
+              ) : null}
             <ul className="bring-in" aria-label="Questions in the file">
               {questions.map((q) => {
                 const result = checked[q.number];
@@ -153,9 +179,10 @@ function BringInDialog({ bank, categories, onClose }: { bank: string; categories
                         onChange={() => setPicked((all) => { const next = new Set(all); if (!next.delete(q.number)) next.add(q.number); return next; })} />
                       <span className="bring-in__name">{q.name}</span>
                       {q.problem ? <span className="muted small">{q.problem}</span>
-                        : result ? <Badge tone={result.works ? "success" : "warning"}>{result.works ? "Works" : "Has a problem"}</Badge> : null}
+                        : result?.tried ? <Badge tone={result.works ? "success" : "warning"}>{result.works ? "Works" : "Has a problem"}</Badge>
+                          : trying || come > TRIED_HERE ? null : <span className="muted small">Not tried</span>}
                     </label>
-                    {result && !result.works ? (
+                    {result?.tried && !result.works ? (
                       <div className="bring-in__problem small">
                         <details><summary>What STACK says</summary><p className="bring-in__words">{result.words}</p></details>
                         {aiReady ? <Button size="sm" kind="quiet" onClick={() => { void putRight(q); }}>Put it right with the AI</Button> : null}
