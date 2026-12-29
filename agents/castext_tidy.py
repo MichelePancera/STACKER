@@ -585,6 +585,13 @@ _DOUBLED_OPEN = re.compile(r"\{@\{(\w+)@\}|(?<![\w{])@\{@(\w+)@\}")
 _GROUP_OPEN = re.compile(r"\{@([A-Za-z_]\w*)@(?!\})")
 
 
+# `\[[[input:ans1]]\]`: STACK reads the first two brackets as its own, so the box is printed as text and gone,
+# with no error and the question tests still passing (maths/moodle-qtype_stack #1965; checked on 4.13 and 4.15,
+# 2026-12-29). A space is the mend STACK's own guide gives. A CDATA marker's own `[` is not one.
+SWALLOWED_TAG = re.compile(r"(?<!CDATA)\[(?=\[\[\s*/?\s*(?:input|validation|feedback|if|elif|else|foreach|define|lang|"
+                           r"hint|reveal|comment|todo|facts|jsxgraph|geogebra|parsons|commonstring|adapt\w*)\b)")
+
+
 def plain_markup(text: str) -> tuple:
     """(text, fixes): `@q@` outside an injection -> `{@q@}`, `**bold**` -> `<b>bold</b>` (never inside {@ @})."""
     fixes, parts, at = [], [], 0
@@ -604,7 +611,10 @@ def plain_markup(text: str) -> tuple:
         bolded = _MARKDOWN_BOLD.sub(r"<b>\1</b>", mended)
         if bolded != mended:
             fixes.append("Markdown `**bold**` written `<b>bold</b>`")
-        parts.append(bolded)
+        spaced = SWALLOWED_TAG.sub("[ ", bolded)
+        if spaced != bolded:
+            fixes.append("a space put between `[` and `[[`: STACK doesn't see a tag right after a bracket")
+        parts.append(spaced)
         if match:
             parts.append(match.group(0))
             at = match.end()

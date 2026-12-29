@@ -4,14 +4,20 @@ STACK's own rules for AI authors, copied from STACK's repo at a pinned version
 use whatever is there ... at least once per release").
 
 WHAT STACK PUBLISHES. maths/moodle-qtype_stack, folder agents/ (merged into
-STACK's dev branch on 2026-11-09, upstream issue #1925):
+STACK's dev branch on 2026-11-09, upstream issue #1925; released in 4.15.0).
+STACK corrects them on `master` between releases, as it does its published
+documentation, so since 2026-12-29 we copy them from there and not from the
+release tag:
 - stack_essentials.md: what every question must have, and how to test it;
 - stack_question_review.md: a review of the maths, the feedback and what the
   student sees;
-- stack_api.md: running the STACK-API and reading its replies.
+- stack_free_text.md and stack_parsons.md: the two inputs with rules of their
+  own (on master since 4.15.0);
+- stack_api.md: running the STACK-API and reading its replies;
+- stack_upstream.md: how to suggest a change to STACK itself.
 
 WHERE THE COPIES GO.
-- The first two on the cheat-sheets' shelf, reference/stack-docs/cheat-sheets/
+- The four about questions on the cheat-sheets' shelf, reference/stack-docs/cheat-sheets/
   AI_authors/, each with its row in that shelf's MANIFEST.md (ours, not
   STACK's). There the docs desk finds them for the Author (agents/docs_reader.py:
   the finder reads the manifest, a reader quotes one part of one page, cut at
@@ -20,22 +26,21 @@ WHERE THE COPIES GO.
   Read in parts when needed, not pasted into every call: stack_essentials.md
   is ~38 KB, and most of it is how to write the XML, which our build writes
   from the Author's fields.
-- stack_api.md in docs/stack_upstream/, for us: our code calls the STACK-API,
-  the agents don't.
+- stack_api.md and stack_upstream.md in docs/stack_upstream/, for us: our code
+  calls the STACK-API, and we draft what goes to STACK; the agents don't.
 - docs/stack_upstream/PIN.json: the version copied (the tag, or a dev commit
   while no release holds the files), the commit, the date, each file's SHA-256.
   tests/test_stack_ai_rules.py fails when a copy no longer matches its pin, so
   a copy is changed only by running this script.
 
 USE.
-    python tools/fetch_stack_ai_rules.py --ref v4.15.0     # copy that version, update the pin
+    python tools/fetch_stack_ai_rules.py --ref master      # copy that version, update the pin
     python tools/fetch_stack_ai_rules.py --check           # newer than the pin? (exit 3 if so)
 
---check looks at the newest release tag holding the files, or at dev while
-none does, and says which files changed. The weekly job on the GitHub mirror
+--check looks at master and says which files changed. The weekly job on the GitHub mirror
 (.github/workflows/stack-ai-rules.yml) runs it and opens an issue there when
-something changed. Updating stays a person's step: run --ref, read the diff,
-commit, and see whether any new rule belongs in code (CLAUDE.md: "a rule the
+something changed. Updating stays a person's step (the skill
+follow-stack): run --ref, read the diff, commit, and see whether any new rule belongs in code (CLAUDE.md: "a rule the
 code can check goes in the code").
 
 No token needed: the repo is public. GITHUB_TOKEN, when set, is sent to raise
@@ -48,7 +53,6 @@ import hashlib
 import json
 import os
 import sys
-import urllib.error
 import urllib.request
 
 REPO = "maths/moodle-qtype_stack"
@@ -60,7 +64,10 @@ PIN_PATH = os.path.join(OUR_DIR, "PIN.json")
 FILES = {
     "agents/stack_essentials.md": os.path.join(AGENT_DIR, "stack_essentials.md"),
     "agents/stack_question_review.md": os.path.join(AGENT_DIR, "stack_question_review.md"),
+    "agents/stack_free_text.md": os.path.join(AGENT_DIR, "stack_free_text.md"),
+    "agents/stack_parsons.md": os.path.join(AGENT_DIR, "stack_parsons.md"),
     "agents/stack_api.md": os.path.join(OUR_DIR, "stack_api.md"),
+    "agents/stack_upstream.md": os.path.join(OUR_DIR, "stack_upstream.md"),
 }
 CHANGED_EXIT = 3
 
@@ -94,25 +101,9 @@ def read_pin() -> dict:
         return json.load(handle)
 
 
-def _version(tag: str) -> tuple:
-    """'v4.15.0' -> (4, 15, 0); () for a tag that isn't a release number."""
-    parts = tag.lstrip("v").split(".")
-    return tuple(int(part) for part in parts) if all(part.isdigit() for part in parts) and len(parts) >= 2 else ()
-
-
 def newest_target() -> tuple:
-    """(ref, commit) to compare with: the newest release tag holding the files, else dev."""
-    # Newest first by version number, not by the order GitHub lists them in (v4.9 must not come before v4.15).
-    tags = [t for t in _get(f"https://api.github.com/repos/{REPO}/tags?per_page=100") if _version(t["name"])]
-    for tag in sorted(tags, key=lambda t: _version(t["name"]), reverse=True)[:10]:
-        try:
-            _get(f"https://api.github.com/repos/{REPO}/contents/agents/stack_essentials.md?ref={tag['name']}")
-        except urllib.error.HTTPError as error:
-            if error.code == 404:
-                continue
-            raise
-        return tag["name"], tag["commit"]["sha"]
-    return "dev", commit_of("dev")
+    """(ref, commit) to compare with: STACK's master, where it corrects these files between releases."""
+    return "master", commit_of("master")
 
 
 def write_copies(ref: str) -> dict:
@@ -123,6 +114,7 @@ def write_copies(ref: str) -> dict:
         with open(FILES[path], "wb") as handle:
             handle.write(data)
     pin = {
+        **(read_pin() if os.path.exists(PIN_PATH) else {}),   # tools/follow_stack.py keeps its own marks here
         "repo": REPO,
         "ref": ref,
         "commit": commit,
@@ -150,7 +142,7 @@ def check() -> int:
           f"the newest is {ref} ({commit[:8]}).")
     for path in changed:
         print(f"- {path}: https://github.com/{REPO}/compare/{pin['commit'][:12]}...{commit[:12]}")
-    print(f"To take it: python tools/fetch_stack_ai_rules.py --ref {ref if ref != 'dev' else commit[:12]}")
+    print(f"To take it: python tools/fetch_stack_ai_rules.py --ref {ref}")
     return CHANGED_EXIT
 
 

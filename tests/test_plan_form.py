@@ -86,7 +86,7 @@ def test_the_accept_menu_reads_its_entries_and_their_numbers():
 
 def test_problems_name_what_is_missing_and_what_breaks_a_rule():
     form = from_rows("PART 1 ASK | x\nPART 1 BOX | slider\nPART 1 ACCEPT | close enough\nPART 1 MISTAKE | y | 0\n"
-                     "PARAMETER simp | integer 1..3\nPART 2 ASK | z\nPART 2 BOX | boolean\nPART 2 ACCEPT | the right option\n"
+                     "PARAMETER simp | integer 1..3\nPARAMETER mu | integer 1..3\nPART 2 ASK | z\nPART 2 BOX | boolean\nPART 2 ACCEPT | the right option\n"
                      "PART 2 FOLLOWS | part 3")
     found = dict(problems(form))
     assert "GOAL" in found
@@ -94,6 +94,7 @@ def test_problems_name_what_is_missing_and_what_breaks_a_rule():
     assert "menu" in found["PART 1 ACCEPT"]
     assert "hint" in found["PART 1 MISTAKES"]
     assert "keeps for itself" in found["PARAMETER simp"]
+    assert "`mu1`" in found["PARAMETER mu"], "students may type mu (2026-12-29)"
     assert "earlier part" in found["PART 2 FOLLOWS"]
     assert "equally often" in found["CASES"]
     assert not problems(from_rows(ROWS))

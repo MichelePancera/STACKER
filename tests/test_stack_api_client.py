@@ -1000,3 +1000,45 @@ def test_without_validators_keeps_the_other_options():
     stripped = stack_api_client.without_validators(_HUNG_QUESTION)
     assert "<options>checkvars:3</options>" in stripped and "<options></options>" in stripped
     assert "rand(4)" in stripped
+
+
+def test_a_validators_own_arguments_go_with_it():
+    """STACK 4.16 lets a validator take arguments: their commas don't end the option."""
+    xml = "<input><options>validator:in_range([1,2]),checkvars:3,feedback:fb(a,b)</options></input>"
+    assert stack_api_client.without_validators(xml) == "<input><options>checkvars:3</options></input>"
+
+
+def test_a_question_with_no_stack_version_is_tested_with_one():
+    """STACK 4.15.0 runs none of the tests of a question without a valid <stackversion>: 29 of 60 real ones had none."""
+    bare = "<quiz><question type=\"stack\"><name><text>Q</text></name><questionvariables><text>a:1;</text></questionvariables></question></quiz>"
+    stamped = stack_api_client.with_check_stamp(bare)
+    assert re.search(r"<stackversion>\s*<text>" + stack_api_client.CHECK_STAMP, stamped)
+    assert stack_api_client.with_check_stamp(stamped) == stamped
+    empty = bare.replace("<questionvariables>", "<stackversion><text></text></stackversion><questionvariables>")
+    assert stack_api_client.CHECK_STAMP in stack_api_client.with_check_stamp(empty)
+    real = bare.replace("<questionvariables>", "<stackversion>\n<text>2026062900</text>\n</stackversion><questionvariables>")
+    assert stack_api_client.with_check_stamp(real) == real
+
+
+def test_the_stamp_is_on_the_copy_sent_to_the_tests(monkeypatch):
+    client, sent = StackApiClient(), []
+    monkeypatch.setattr(client, "_post", lambda route, body, **_: (sent.append((route, body["questionDefinition"])), ({"results": {}}, None))[1])
+    client.test("<quiz><question type=\"stack\"><name><text>Q</text></name></question></quiz>")
+    assert sent and all(route == "test" and stack_api_client.CHECK_STAMP in xml for route, xml in sent)
+
+
+def test_a_tag_stack_would_swallow_fails_before_any_call(monkeypatch):
+    client = StackApiClient()
+    monkeypatch.setattr(client, "_post", lambda *a, **k: pytest.fail("the STACK-API was asked"))
+    xml = "<question type=\"stack\"><questiontext format=\"html\"><text><![CDATA[<p>\\[[[input:ans1]]\\]</p>]]></text></questiontext></question>"
+    result = client.check_question(xml)
+    assert not result.passed and any("right after a `[`" in line for line in result.messages)
+    assert stack_api_client._find_swallowed_tags(xml.replace("\\[[[", "[[").replace("]]\\]", "]]")) == []
+
+
+def test_a_tag_stack_refuses_in_the_worked_solution_is_named():
+    """STACK 4.15.0's import refuses it, and the API's tests pass all the same (2026-12-29)."""
+    find = stack_api_client._find_refused_placeholders
+    assert "[[feedback:prt1]] in generalfeedback" in find("<generalfeedback format=\"html\"><text>x [[feedback:prt1]]</text></generalfeedback>")[0]
+    assert find("<specificfeedback><text>[[validation:ans1]]</text></specificfeedback>")
+    assert find("<specificfeedback><text>[[feedback:prt1]]</text></specificfeedback><questiontext><text>[[validation:ans1]]</text></questiontext>") == []

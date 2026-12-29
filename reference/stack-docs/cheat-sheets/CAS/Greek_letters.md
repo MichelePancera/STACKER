@@ -9,6 +9,9 @@ source: on-demand/CAS/Greek_letters.md
 
 Greek letters are their English names: `alpha, beta, gamma, ..., omega` (upper case = capitalised first letter: `Alpha, Beta, ...`).
 
+## Never a question variable's name
+`mu: rand(5)` lets a student who types `mu` see and use its value: STACK lets everyone type Greek names. Name it `mu1` (see [Variables](../Authoring/Variables.md)).
+
 ## Name collisions (the trap)
 Several Greek names are ALREADY Maxima functions — using them as plain variables can misbehave:
 - `beta` (beta function), `gamma` (gamma function), `delta` (Dirac delta, Laplace only), `zeta` (Riemann zeta), `lambda` (defines an unnamed function!), `psi` (digamma, odd `psi[n](x)` syntax — STACK deletes it so `psi` is a free variable).

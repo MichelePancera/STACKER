@@ -42,7 +42,7 @@ unchanged: auto-generated `Answer_Tests/Results/*` tables and navigational
 ## Authoring / Inputs
 | Sheet | Summary | Covers |
 |---|---|---|
-| `Authoring/Inputs/Numerical_input.md` | Requires a literal number; number-kind and dp/sf validity. | `input-type:numerical`, `option:floatnum/intnum/rationalnum/rationalized/mindp/maxdp/minsf/maxsf` |
+| `Authoring/Inputs/Numerical_input.md` | Requires a literal number; number-kind and dp/sf validity. | `input-type:numerical`, `option:floatnum/intnum/rationalnum/realnum/rationalized/mindp/maxdp/minsf/maxsf` |
 | `Authoring/Inputs/Matrix_input.md` | Fixed-grid vs variable-size matrix inputs. | `input-type:matrix`, `input-type:varmatrix` |
 | `Authoring/Inputs/Input_options.md` | Shared options + Extra-options gotchas (allowempty, simp, consolidatesubscripts, manualgraded). | `option:allowempty/simp/hideanswer/consolidatesubscripts/checkvars/nounits/monospace/manualgraded/align` |
 | `Authoring/Inputs/Input_syntax.md` | Insert-stars & strict-syntax; the single-char-name display trap. | `option:insertstars`, `option:strictsyntax` |
@@ -123,6 +123,8 @@ STACK's rules for AI authors, from STACK's repo (`agents/`), copied unchanged at
 | Sheet | Summary | Covers |
 |---|---|---|
 | `AI_authors/stack_essentials.md` | STACK's own requirements for AI authors: what every question must have (inputs, answer tests, question variables, randomisation, deployed variants), how to test it, and the version stamp. | `concept:requirements/question-tests/deployed-variants/stackversion` |
+| `AI_authors/stack_free_text.md` | STACK's own rules for questions where the student types working or a proof: which of four patterns, reading answers out of the text, comparing with a model, marking by hand. | `input-type:freetext`, `block:ascii/extractor` |
+| `AI_authors/stack_parsons.md` | STACK's own rules for drag-and-drop (Parsons) questions: choosing the format, the libraries, encoding, grading and test functions. | `input-type:parsons`, `block:parsons` |
 | `AI_authors/stack_question_review.md` | STACK's own checklist for reviewing a question: the maths, the feedback, what the student sees, who checked what. | `concept:question-review` |
 
 ## STACK_question_admin

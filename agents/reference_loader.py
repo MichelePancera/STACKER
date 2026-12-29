@@ -111,6 +111,41 @@ ON_DEMAND_HINTS: dict[str, str] = {
     "stack-docs/Authoring/Question_blocks/Dynamic_blocks.md": "reveal, hint, adapt, jsxgraph, jsstring, javascript",
     "stack-docs/Authoring/Question_blocks/Fact_sheets.md": "what each [[facts:tag]] actually renders (Greek alphabet, standard derivatives, trig identities)",
     "stack-docs/Authoring/Question_blocks/Static_blocks.md": "lang, comment, todo, debug, format, textdownload, include, template",
+    # 2026-12-29: pages STACK added or split out since our first copy (.claude/skills/follow-stack).
+    "stack-docs/Authoring/Accessibility.md": "making a question usable with a screen reader or keyboard: alt text, labels, tables, plots",
+    "stack-docs/Authoring/Metadata.md": "the question's own metadata (author, licence, language, scope), from STACK 4.14",
+    "stack-docs/Authoring/Tables.md": "tables in a question: truth tables, tables of values, highlighted cells",
+    "stack-docs/Authoring/Question_blocks/ASCII.md": "showing students' or teachers' typed ASCII maths and calculations as maths",
+    "stack-docs/Authoring/Expression_tree_display.md": "showing the tree structure of an algebraic expression",
+    "stack-docs/Authoring/Question_options.md": "the question-level options: simplify, assume positive, penalty, decimal separator, matrix parentheses",
+    "stack-docs/Authoring/Serving_out_data.md": "giving students random data: HTML tables, raw Maxima, a file to download",
+    "stack-docs/Authoring/Question_blocks/ASCII_extractors.md": "taking an expression out of free text into another input, extractor by extractor",
+    "stack-docs/Authoring/Question_blocks/Filter_calculations.md": "calculations between {@...@} in a student's free text: the calculation and cas filters",
+    "stack-docs/Authoring/Question_blocks/Iframe_blocks.md": "a sandboxed iframe with your own style and script, under the dynamic blocks",
+    "stack-docs/STACK_question_admin/Future_proof.md": "what keeps a question working over the years: tests, names, notes, CASText and CAS habits",
+    "stack-docs/Topics/Curve_sketching.md": "ways to assess curve sketching, with GeoGebra, JSXGraph or without a sketch",
+    "stack-docs/Topics/Differential_equations/Assessing_Responses.md": "marking an ODE's solution: satisfies the equation, the initial conditions, arbitrary constants",
+    "stack-docs/Topics/Differential_equations/Notation.md": "writing, entering and displaying an ODE",
+    "stack-docs/Topics/Differential_equations/Question_Variables.md": "solving and randomising ODEs in Maxima, Laplace transforms, ode2's % constants",
+    "stack-docs/Topics/Discrete_mathematics.md": "points and edges of a graph, displayed with plot()",
+    "stack-docs/Topics/Levenshtein_distance.md": "marking typed words with a tolerance for spelling",
+    "stack-docs/Topics/Linear_algebra/Answer_tests.md": "what the answer tests do with matrices",
+    "stack-docs/Topics/Linear_algebra/Eigen.md": "eigenvector and eigenvalue questions: the contributed library's checks and extraction",
+    "stack-docs/Topics/Linear_algebra/Linear_algebra_core.md": "vector and matrix functions loaded in every question",
+    "stack-docs/Topics/Linear_algebra/Matrix_factorisation.md": "diagonalisation, PLU, QR and singular values: the contributed library",
+    "stack-docs/Topics/Linear_algebra/Matrix_library.md": "row operations, predicates, displaying systems, augmented matrices; formerly matrix.mac",
+    "stack-docs/Topics/Linear_algebra/Random_Matrices.md": "random matrices with a structure or a property (triangular, diagonal, invertible, orthogonal)",
+    "stack-docs/Topics/Linear_algebra/Randomisation_in_linear_algebra.md": "randomising linear algebra with nice numbers: subspaces, least squares, LU, eigenvalues",
+    "stack-docs/Topics/Linear_algebra/Vector_geometry.md": "lines and planes, parametric answers: the contributed library",
+    "stack-docs/Topics/Linear_algebra/Vector_space.md": "bases, subspaces, projections, equivalence of spans: the contributed library",
+    "stack-docs/Topics/Linear_algebra/Vectors.md": "entering and displaying vectors, i j k notation",
+    "stack-docs/Topics/Proof/Proof_CAS_library.md": "functions that build and display a proof as a tree of steps",
+    "stack-docs/Topics/Proof/Proof_Parsons_workflow.md": "writing proof_steps for a Parsons question without fighting LaTeX backslashes",
+    "stack-docs/Topics/Proof/Proof_assessment.md": "marking a Parsons proof: a proof as a tree, interleaved steps, bespoke feedback",
+    "stack-docs/Topics/Proof/Proof_styles.md": "CSS classes for displaying a proof",
+    "stack-docs/Topics/Propositional_Logic.md": "Boolean functions, logic answer tests, truth tables",
+    "stack-docs/Topics/Statistics.md": "statistics questions: distribution functions, mean and variance, regression, presenting data",
+    "stack-docs/Topics/Vector_Calculus.md": "vector calculus questions: grad, div, curl, integrals and vectors, notation",
     "stack-docs/CAS/Maxima_background.md": "Maxima object types and basic semantics (atom/expression/equation/set/list/matrix, a1 vs a_1, dot vs star)",
     "stack-docs/CAS/Numbers.md": "float vs integer display, trailing zeros, stackintfmt/stackfltfmt, rounding and sig-fig helpers",
     "stack-docs/CAS/Buggy_rules.md": "modeling a common wrong-but-plausible student manipulation (buggy power/fraction rules) for distractor feedback",
@@ -179,10 +214,20 @@ ON_DEMAND_HINTS: dict[str, str] = {
 #   Results/, written compactly by tools/answer_test_brief.py: ~33k tokens for
 #   all 41 instead of ~330k (AlgEquiv alone 52k -> 6k). The menu now points
 #   here; Results/ stays on disk, fetchable by exact path, but unadvertised.
+#
+# - Pages about running STACK, not writing a question (2026-12-29, copied with the sync of that day).
+_NOT_FOR_WRITING = {"stack-docs/" + page for page in (
+    "Authoring/Author_FAQ.md", "Authoring/LLM_authoring.md", "Authoring/Question_blocks/System_blocks.md",
+    "Moodle/Import_Export.md", "STACK_question_admin/Authoring_workflow.md", "STACK_question_admin/Bulk_testing.md",
+    "STACK_question_admin/Deploying.md", "STACK_question_admin/Deploying_matched_variants.md",
+    "STACK_question_admin/Deploying_systematically.md", "STACK_question_admin/Fixing_broken_questions.md",
+    "Topics/Proof/Proof_samples.md")}
+
+
 def _hidden_from_menu(path: str) -> bool:
     """True for a menu-suppressed on-demand file — still fetchable, just not listed."""
     return ("/Answer_Tests/Results/" in path or "/Answer_Tests/Cases/" in path
-            or path.endswith("/index.md"))
+            or path.endswith("/index.md") or path in _NOT_FOR_WRITING)
 
 
 # Stands in for the 41 suppressed Answer_Tests/Cases/* lines. Kept as its own

@@ -14,19 +14,37 @@ Rounding like this can also occur in calculations, for example
 
 Then Maxima returns `0.18` for `v0`, (as expected) but `v0-v1` equals \(5.551115123125783\times 10^{-17}\) and so `ATAlgEquiv(v0,v1)` will give false.  Please always use a [numerical test](../Authoring/Answer_Tests/Numerical.md) when testing floats.
 
-As another example, try `100.4-80.0;` in a desktop Maxima session.
+As other examples, try `100.4-80.0;` or `4.9*6`; in a desktop Maxima session.
+
+If you would like the full story, then this paper explains how computers deal with floats:
+
+```
+@ARTICLE{Goldberg1991,
+  author =       {Goldberg, D.},
+  title =        {What Every Computer Scientist Should Know About Floating-Point Arithmetic},
+  journal =      {Computing Surveys},
+  year =         {1991},
+  volume =       {23},
+  number =       {1},
+  pages =        {5--48},
+  month =        {3},
+  doi =          {10.1145/103162.103163},
+}
+```
+
+One approach to avoid this problem is to use rational numbers for _calculations_ and only display the result as a float at the end.  Compare `float(rat(4.9)*6)` with `4.9*6`.
 
 ## Notes about numerical rounding ##
 
 There are two ways to round numbers ending in a digit \(5\).
 
 * Always round up, so that \(0.5\rightarrow 1\), \(1.5 \rightarrow 2\), \(2.5 \rightarrow 3\) etc.
-* Another common system is to use ``Bankers' Rounding". Bankers Rounding is an algorithm for rounding quantities to integers, in which numbers which are equidistant from the two nearest integers are rounded to the nearest even integer. \(0.5\rightarrow 0\), \(1.5 \rightarrow 2\), \(2.5 \rightarrow 2\) etc.  The supposed advantage to bankers rounding is that in the limit it is unbiased, and so produces better results with some statistical processes that involve rounding.
-* In experimental work, the number of significant figures requires sometimes depends on the first digits of the number.  For example, if the first digit is a \(1\) or \(2\) then we need to take an extra significant figure to ensure the relative error is suitably small.  The maxima string functions can be used to check the first digit of a number until we have bespoke internal functions to make this check.
+* Another common system is to use ``Bankers' Rounding". Bankers' rounding is an algorithm for rounding quantities to integers, in which numbers which are equidistant from the two nearest integers are rounded to the nearest even integer. \(0.5\rightarrow 0\), \(1.5 \rightarrow 2\), \(2.5 \rightarrow 2\) etc.  The supposed advantage of bankers' rounding is that in the limit it is unbiased, and so produces better results with some statistical processes that involve rounding.
+* In experimental work, the number of significant figures required sometimes depends on the first digits of the number.  For example, if the first digit is a \(1\) or \(2\) then we need to take an extra significant figure to ensure the relative error is suitably small.  The Maxima string functions can be used to check the first digit of a number until we have bespoke internal functions to make this check.
 
 Maxima's `round(ex)` command rounds multiples of 1/2 to the nearest even integer, i.e. Maxima implements Bankers' Rounding.  We do not currently have an option to always round up.
 
-STACK has defined the function `significantfigures(x,n)` to conform to convention of rounding up.
+STACK has defined the function `significantfigures(x,n)` to conform to the convention of rounding up.
 
 ## ATAlgEquiv and floating point numbers ##
 

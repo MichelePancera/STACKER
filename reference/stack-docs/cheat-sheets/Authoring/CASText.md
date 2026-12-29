@@ -26,11 +26,12 @@ HTML with embedded LaTeX and CAS commands, evaluated before display. Used by que
 ## Question text tags
 - **`[[input:ans1]]`** places the input; **`[[validation:ans1]]`** its validation position (required, even if hidden). **Deleting these tags deletes the input/PRT — and its work.**
 - **`[[feedback:prt1]]`** places PRT feedback. In the question text or in **Specific feedback**, it follows the same quiz review option ("Specific feedback"), so students see it at the same times either way (STACK's `renderer.php`). The choice is layout: in the question text each part's feedback sits next to its box; in Specific feedback it all comes at the end.
+- **Never write `[` right before `[[`**: `\[[[input:ans1]]\]` or `[[[validation:ans1]]` prints the tag as text, the box is gone, and no error or test says so (checked on 4.13 and 4.15, 2026-12-29). Put a space: `\[ [[input:ans1]] \]`.
 - **Never put feedback tags inside LaTeX equations.** Tags must differ by more than case (some databases aren't case-sensitive) — avoid `ans_m` vs `ans_M`.
 
 ## Feedback fields (what may depend on what)
 - **Specific feedback** — may use question variables and PRTs, but NOT inputs directly.
-- **General feedback / worked solution** — same for all students; may use QV only, NOT inputs, NO PRT tags (deliberate separation of model-solution from response-driven feedback).
+- **General feedback / worked solution** — same for all students; may use QV only, NOT inputs, NO PRT tags (deliberate separation of model-solution from response-driven feedback). From STACK 4.15.0 Moodle refuses to save or import a `[[feedback:...]]` or `[[validation:...]]` tag here, in the question note or in the question description.
 - **Question description** — teacher-only, dashboard only; can hold `[[todo]]` blocks.
 
 ## castext() generating functions

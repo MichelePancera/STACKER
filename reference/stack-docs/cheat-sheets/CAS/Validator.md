@@ -29,7 +29,8 @@ Then in the input's extra options: `validator:validate_listlength`.
 3. Runs **after** built-in validation and only if otherwise valid — so you can assume Maxima can already evaluate the expression (no missing `*`, no mismatched brackets). You **cannot** replace core validation.
 4. The student still can't use any question-variable name.
 5. One input only — no cross-input validation.
-6. Naming convention: start with `validate_` / `feedback_`.
+6. Naming convention: start with `validate_` / `feedback_`, **lower case only**: before STACK 4.13.1 `validator:validate_C` calls `validate_c`, which doesn't exist, and every answer is invalid (checked on 4.13.0, 2026-12-29).
+7. Only the function's name goes in the option: `validator:f(x1)`, with arguments, comes with STACK 4.16.
 
 ## Combining
 Write one function per property, then combine:

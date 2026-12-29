@@ -29,6 +29,11 @@ load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 API = (os.environ.get("STACK_API_URL") or "http://localhost:3080").rstrip("/")
 
 
+# STACK runs a question's tests only when it carries a STACK version, and from 4.15.0 the API holds to that too.
+# A file with none is tested as if it carried this one (agents/stack_api_client.py's CHECK_STAMP; the file isn't changed).
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from agents.stack_api_client import with_check_stamp  # noqa: E402
+
 LANG_BLOCK = re.compile(r"\[\[\s*lang\s+code\s*=\s*(['\"])(.*?)\1\s*\]\](.*?)\[\[\s*/\s*lang\s*\]\]", re.S)
 
 
@@ -101,7 +106,7 @@ def penalty_mismatches(xml: str):
 
 
 def cmd_test(path, nseeds):
-    xml = strip_lang(open(path, encoding="utf-8").read())
+    xml = with_check_stamp(strip_lang(open(path, encoding="utf-8").read()))
     allok = not import_safety_warning(path)
     stale = penalty_mismatches(xml)
     if stale:

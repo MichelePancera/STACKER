@@ -194,3 +194,14 @@ def test_a_latex_groups_brace_taken_for_the_values_gets_the_value_its_own():
     text, fixes = plain_markup(r"\[ \frac{@f5a@ + {@m@}}{6} \] and {@a@} stays")
     assert text == r"\[ \frac{{@f5a@} + {@m@}}{6} \] and {@a@} stays"
     assert fixes == ["a LaTeX group's brace taken for the value's: `{@a@ ...` written `{{@a@} ...`"]
+
+
+def test_a_tag_right_after_a_bracket_gets_a_space():
+    r"""`\[[[input:ans1]]\]`: STACK prints the tag as text and the box is gone, with no error (STACK #1965)."""
+    from agents.castext_tidy import SWALLOWED_TAG
+    fixed, fixes = plain_markup(r"<p>\[[[input:ans1]]\] and [[[validation:ans1]]]</p>")
+    assert fixed == r"<p>\[ [[input:ans1]]\] and [ [[validation:ans1]]]</p>"
+    assert len(fixes) == 1
+    assert plain_markup(fixed) == (fixed, [])
+    for fine in ("[[input:ans1]] [[validation:ans1]]", "<![CDATA[[[if test='true']]x[[/if]]]]>", "{@[[[1,2]]]@}"):
+        assert plain_markup(fine) == (fine, []) and not SWALLOWED_TAG.search(fine)

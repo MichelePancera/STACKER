@@ -130,3 +130,9 @@ def test_every_keyed_widget_greys_out_when_read_only():
     assert len(widget_lines) >= 4, "found too few widgets - the check itself went stale"
     missing = [line.strip() for line in widget_lines if "disabled=" not in line]
     assert not missing, missing
+
+
+def test_the_type_menu_offers_free_text():
+    """STACK's free-text input (4.12) was missing: a question using it opened with an unknown type (2026-12-29)."""
+    from agents.keyed_form import INPUT_CHOICES
+    assert "freetext" in [value for value, _label in INPUT_CHOICES["TYPE"]]

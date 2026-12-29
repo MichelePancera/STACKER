@@ -3,7 +3,8 @@
 # Why (issue #49; Michele, 2026-11-11): the pipeline reads STACK's own files
 # (maths/moodle-qtype_stack, agents/), copied at a pinned version by
 # tools/fetch_stack_ai_rules.py, "at least once per release". This job looks at
-# STACK's newest release holding the files (or dev, while none does) and, when
+# STACK's `master`, which its site and its rules for AI authors are published
+# from (since 2026-12-29; before, the newest release), and, when
 # they differ from the pin, opens one issue here on the mirror, where the
 # app's reports already arrive. Taking the new version stays a person's step:
 # the issue says which command to run.
@@ -58,6 +59,6 @@ jobs:
             echo
             cat report.txt
             echo
-            echo "**To take it:** run the command above on Forgejo's master, read the diff, look for any new rule the code can check, commit with a log entry. Then close this issue."
+            echo "**To take it:** run the command above on Forgejo's master, read the diff, look for any new rule the code can check, commit with a log entry. The rest of what is new in STACK: the skill \`follow-stack\`. Then close this issue."
           } > body.md
           gh issue create --title "$title" --body-file body.md

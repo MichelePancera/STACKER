@@ -226,7 +226,7 @@ def print_cases(rows, all_cases):
     print("\n".join(case_lines(rows, all_cases)))
 
 
-def write_cases(root, out_dir):
+def write_cases(root, out_dir, version=""):
     """
     One compact Markdown file of STACK's own cases per answer test, for the
     agents' on-demand reference (reference/stack-docs/on-demand/Authoring/
@@ -234,7 +234,7 @@ def write_cases(root, out_dir):
     agents fetch: the same cases without the HTML, ~6k tokens for AlgEquiv
     instead of ~52k. Regenerate after updating the STACK clone.
     """
-    version = (root / ".git").exists() and os.popen(f'git -C "{root}" describe --tags').read().strip()
+    version = version or (root / ".git").exists() and os.popen(f'git -C "{root}" describe --tags').read().strip()
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     for test, flags in registry(root).items():
@@ -321,15 +321,25 @@ def main(argv=None):
                         help="write one compact cases file per test into DIR (the agents' on-demand copy)")
     parser.add_argument("--all-cases", action="store_true", help="also print error-trapping cases")
     parser.add_argument("--stack-dir", help="a moodle-qtype_stack clone (default: STACK_SOURCE_DIR)")
+    parser.add_argument("--ref", help="with --write-cases or --check-table: read this release of the clone, not the "
+                                      "files it has checked out")
     args = parser.parse_args(argv)
     root = stack_dir(args.stack_dir)
+    if args.ref:
+        from tools.follow_stack import files_at
+        with files_at(root, args.ref, [CONTROLLER, FIXTURES]) as at_ref:
+            return run(args, at_ref)
+    run(args, root)
 
+
+def run(args, root):
+    """What the command line asked for, on the STACK source under `root`."""
     if args.check_table:
         differences = table_differences(registry(root))
         print("\n".join(differences) or "agents/answer_tests.py matches this STACK's registry.")
         sys.exit(1 if differences else 0)
     elif args.write_cases:
-        print(f"Wrote {len(registry(root))} files to {write_cases(root, args.write_cases)}")
+        print(f"Wrote {len(registry(root))} files to {write_cases(root, args.write_cases, args.ref)}")
     elif args.list:
         for name, flags in registry(root).items():
             print(f"{name:<22} options: {'yes' if flags[0] == 'true' else flags[0] if flags[0] != 'false' else 'no'}")
@@ -342,8 +352,9 @@ def main(argv=None):
     elif args.test:
         brief(root, args.test, args.all_cases)
     else:
-        parser.print_help()
+        print(__doc__)
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     main()

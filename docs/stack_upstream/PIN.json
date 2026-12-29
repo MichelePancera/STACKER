@@ -1,20 +1,44 @@
 {
   "repo": "maths/moodle-qtype_stack",
-  "ref": "v4.15.0",
-  "commit": "0172e3c36d1cd865cc897f855149437b2a0e5357",
-  "fetched": "2026-11-24",
+  "ref": "master",
+  "commit": "0197b1406fd37f5faf6374677a4753fdccfaa68a",
+  "fetched": "2026-12-29",
   "files": {
     "agents/stack_essentials.md": {
       "copy": "reference/stack-docs/cheat-sheets/AI_authors/stack_essentials.md",
-      "sha256": "c1ab03629bdff180eef0c6fde93ac1963c512eb26297f6d7cb55e58ed9482564"
+      "sha256": "8bc6690e7ce4d415187f70b6d3b23782a5d5686b7cc47f2079b92dd98b8c0068"
     },
     "agents/stack_question_review.md": {
       "copy": "reference/stack-docs/cheat-sheets/AI_authors/stack_question_review.md",
-      "sha256": "501deb9293520ed587b2b1d0044e2d78a7d48dc1a259a75001eff48d7f471a0e"
+      "sha256": "1b7baed5bd3e1a7778a29694db52032400c8eae7624cd33579ff6d340e39b19e"
+    },
+    "agents/stack_free_text.md": {
+      "copy": "reference/stack-docs/cheat-sheets/AI_authors/stack_free_text.md",
+      "sha256": "69f079f1ea32675302c35f9bb696f895443ebc40ebec00683703dbaa54c18a1f"
+    },
+    "agents/stack_parsons.md": {
+      "copy": "reference/stack-docs/cheat-sheets/AI_authors/stack_parsons.md",
+      "sha256": "600093a310a1fa0f5f715298bd805e474527a163f301170ff253e04d669e53f9"
     },
     "agents/stack_api.md": {
       "copy": "docs/stack_upstream/stack_api.md",
       "sha256": "bae1869a28c1ed4b95d3ce307dfb707e94c098f7c3fdf9792708d6c2c78959c6"
+    },
+    "agents/stack_upstream.md": {
+      "copy": "docs/stack_upstream/stack_upstream.md",
+      "sha256": "8cd17da78450fe23c469dd27e8ffbdb5cccfcafa1f14b9f9c210df425fdf6a5a"
     }
+  },
+  "docs": {
+    "ref": "master",
+    "commit": "0197b1406fd37f5faf6374677a4753fdccfaa68a",
+    "date": "2026-12-29"
+  },
+  "reviewed": {
+    "release": "v4.15.0",
+    "version": "2026111800",
+    "master": "0197b1406fd37f5faf6374677a4753fdccfaa68a",
+    "dev": "f16b616a10373a1c966c723895433433cfbd8027",
+    "date": "2026-12-29"
   }
 }
