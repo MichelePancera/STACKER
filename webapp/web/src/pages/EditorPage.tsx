@@ -191,7 +191,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   }, [opened, sitting.id, bank, path, load]);
 
   // The short form, on a blank question: what the person wrote in it, and the question it makes.
-  const [short, setShort] = useState(blank);
+  const [shortPicked, setShort] = useState(true);
+  const short = blank && shortPicked;   // saved or added, the page goes on as that question's own editor
   const [shortForm, setShortForm] = useState(EMPTY_FORM);
   const [shortWaits, setShortWaits] = useState("Write the question first");
   const filled = useRef("");
@@ -713,14 +714,15 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       ) : null}
 
       {guard.asking ? (
-        <Dialog title={changes === 1 ? "You have 1 unsaved change" : `You have ${changes} unsaved changes`} onClose={guard.stay}
+        <Dialog title={short ? "This question isn't saved" : changes === 1 ? "You have 1 unsaved change" : `You have ${changes} unsaved changes`} onClose={guard.stay}
           foot={<>
-            <Button kind="quiet" onClick={() => { dispatch({ type: "restoreAll" }); guard.leave(); }}>Throw them away</Button>
+            <Button kind="quiet" onClick={() => { dispatch({ type: "restoreAll" }); guard.leave(); }}>{short ? "Throw it away" : "Throw them away"}</Button>
             <Button onClick={guard.stay}>Keep editing</Button>
-            <Button kind="primary" loading={busy === "save"} loadingLabel="Saving…"
-              onClick={() => save(undefined, guard.leave)}>Save draft</Button>
+            {short && shortWaits ? null : <Button kind="primary" loading={busy === "save"} loadingLabel="Saving…"
+              onClick={() => save(undefined, guard.leave)}>Save draft</Button>}
           </>}>
-          <p>They're only in this page until you save them as a draft.</p>
+          <p>{short && shortWaits ? "It can't be saved as a draft yet: the form doesn't make a question so far." : short ? "It's only in this page until you save it as a draft."
+            : "They're only in this page until you save them as a draft."}</p>
         </Dialog>
       ) : null}
       {dialog === "saved-note" ? (

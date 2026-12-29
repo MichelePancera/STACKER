@@ -16,7 +16,7 @@
  * - A change (?change=): the same choice; a fresh draft of that question, no issue filed (POST /api/new-question's
  *   change_path).
  * - From a document (components/FromDocument.tsx): an exercise sheet or a chapter, its questions listed to choose from.
- * - Write it myself: a blank form shaped like Moodle's (the editor, /new/write). Nothing is saved until Save draft; no
+ * - Write it myself: the short form, or all of Moodle's fields (the editor, /new/write). Nothing is saved until Save draft; no
  *   AI key needed, nothing charged.
  *
  * The category starts as the last one used for a new question in this bank, else the top

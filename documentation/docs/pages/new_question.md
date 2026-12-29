@@ -10,7 +10,7 @@ This page starts a question, or several together, with the AI or by hand. **+ Ne
 
 ## What it shows
 
-- **What do you want to do?**: **One question**, **Several together**, **From a document** or **Write it myself**, a form like Moodle's, with nothing charged. Beside them, **Bring in from Moodle** takes questions you already have. Without an AI key the page says so and, in the desktop app, offers **Add an AI key**.
+- **What do you want to do?**: **One question**, **Several together**, **From a document** or **Write it myself**, a short form (the text and its right answer) or all of Moodle's fields, with nothing charged. Beside them, **Bring in from Moodle** takes questions you already have. Without an AI key the page says so and, in the desktop app, offers **Add an AI key**.
 - **What question do you want?**: say it as you would to a colleague. What you leave out, the AI decides and tells you. You can attach a photo or screenshot of an exercise, or a PDF, Word or text file (or paste or drop one in the box), or pick a file from [Your materials](materials.md). An image is read into text, which you can correct: only that text goes to the assistant. A document joins your materials, for you only, and the assistant reads it there.
 - **Where it goes in your bank**: its [category](../glossary.md#category). It starts at the one you last used for a new question in this bank.
 - **How should it work?**: the way of working ([the four ways](../concepts/assistants.md#the-four-ways-to-work)). The one you picked last is picked again.
@@ -29,7 +29,7 @@ This page starts a question, or several together, with the AI or by hand. **+ Ne
 - **Make the questions** (Several together): with Lightning, up to 8 questions in one draft: the first one ready opens, the others join it in a row above it, and **Add all 4 to bank** adds them together. With Deep, it makes an [issue](requests.md) for the set and opens [its batch's page](batch.md), where the Coordinator proposes the list; no question is written until you start them there.
 - **Find the questions** (From a document): lists [the questions the document can give](document.md), for you to choose from. Nothing is written before that.
 - **Put it right** (with a Moodle `.xml` file attached): STACK checks the question in the file, the AI puts right what stops it, and it opens as a draft.
-- **Open the form** (Write it myself): opens [the blank form](blank_question.md). Nothing is saved until you press **Save draft** there.
+- **Open the form** (Write it myself): opens [the form](blank_question.md). Nothing is saved until you press **Save draft** there.
 - While a button can't start, it says why: "Describe the question first, or attach a photo of the exercise", "Wait until the image is read", or "Writing with the AI needs an AI key".
 
 !!! note "You decide"

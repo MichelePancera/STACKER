@@ -131,6 +131,13 @@ class StandinStackApi:
         self.library_fetches.append(filename)
         return b"/* stand-in */ export default {};" if filename.endswith(".js") else b"/* stand-in */"
 
+    def render(self, xml: str) -> tuple:
+        """The stand-in for StackApiClient.render: what it shows, or why not."""
+        try:
+            return self.post("render", {"questionDefinition": xml}), None
+        except (StackUnreachable, StackFailed) as exc:
+            return None, f"Could not reach STACK: {exc}" if isinstance(exc, StackUnreachable) else str(exc)
+
     def check_question(self, xml: str):
         """The stand-in for StackApiClient.check_question (the hand edit's Validate): passes, or can't connect when down."""
         if self.down:
@@ -288,6 +295,12 @@ class _StandinQuestion:
         return re.sub(r"\{@(.*?)@\}", filled, text, flags=re.DOTALL)
 
     def render(self, prefix: str) -> dict:
+        report = re.search(r"FORMREPORT\[", self._text("questiontext"))
+        if report:   # a form's own check (agents/question_form.py's probe): every draw is fine, its answers all different
+            listed = re.search(r"fp_rows: \[(.*?)\];", self._text("questionvariables"), re.S)
+            drawn = max(1, listed.group(1).count("], [") + 1 if listed else 1)
+            rows = ";;".join(f"{k}####answer {k}##" + "." * 60 for k in range(1, min(drawn, 40) + 1))
+            return {"questionrender": f"<p>FORMREPORT[{drawn}@@@@{rows}]FORMREPORT</p>"}
         assets: dict = {}
         questionrender = self._castext(self._text("questiontext"), assets)
         inputs = {}

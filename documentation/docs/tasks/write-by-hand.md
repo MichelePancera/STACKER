@@ -1,17 +1,16 @@
 ---
-description: How to write a question by hand, step by step. You open the blank form from + New question, write the text and the model answer, add question tests, Check with STACK, then Save draft or Add to bank. No AI key is needed.
+description: How to write a question by hand, step by step. You open the short form from + New question, write the text, the right answer and the usual mistakes, Check with STACK, then Save draft or Add to bank. No AI key is needed.
 ---
 # Write a question by hand
 
-You write the question yourself, in a form laid out like Moodle's, with the student preview beside it. No AI key is needed, and nothing is charged.
+You write the question yourself, in a short form or in one laid out like Moodle's, with the student preview beside it. No AI key is needed, and nothing is charged.
 
 1. **Start.** Click **+ New question** in the top bar and choose **Write it myself** ([New question](../pages/new_question.md)). Give it a **Question name** if you like, choose its **Category**, and click **Open the form**.
-2. **Write the question.** The [blank form](../pages/blank_question.md) starts with one answer box, ans1, and one marking tree that compares it with the model answer `ta1`.
-    - In **Question text**, write what students see.
-    - In **Question variables**, define `ta1` and any random values ([Question variables](https://docs.stack-assessment.org/en/Authoring/Variables/)).
-    - To add another answer box, type `[[input:ans2]]` in the question text. To add another tree, type `[[feedback:prt2]]`.
-3. **Set the marking.** In **Potential response tree: prt1**, open a node to choose its answer test, scores and feedback. **Add node** adds a test ([Potential response trees](https://docs.stack-assessment.org/en/Authoring/Potential_response_trees/)).
-4. **Add question tests.** In **Question tests**, click **Add a question test**: an answer, and where each tree should end. STACK tries them at every check.
+2. **Write the question.** In the [short form](../pages/blank_question.md#the-short-form):
+    - **What the student reads**: `Solve {a}x + {b} = {c}.` A name in braces is a number that changes from student to student.
+    - **The right answer**: `({c}-{b})/{a}`.
+3. **Add the usual mistakes.** **A usual mistake** takes the wrong answer, such as `({c}+{b})/{a}`, and what you tell the student who gives it.
+4. **Look at the numbers.** Each starts at `2..9`; write another range or a list if you want.
 5. **Try it.** Answer in the preview as a student would, with **Check**, **New variant** and **Fill in correct answers**.
 6. **Check with STACK.** It runs the question on several [variants](../glossary.md#variant) with every question test, and says what it found.
 7. **Save or add.** **Save draft** keeps it as a [draft](../glossary.md#draft) to finish later. Find it in **In progress**. **Add to bank** puts it in your bank: STACK checks it first and runs its own tests on every variant the check tries.
@@ -19,6 +18,15 @@ You write the question yourself, in a form laid out like Moodle's, with the stud
 
 !!! note "You decide"
     The question goes into your bank only when you click **Add to bank**. If its own tests fail, they are listed, and you choose: fix it, or **Add anyway**.
+
+## When the short form isn't enough
+
+**All the fields**, at the top of the form, shows the same question laid out like Moodle's form, and there you can change everything:
+
+- **Question variables** and any random values ([Question variables](https://docs.stack-assessment.org/en/Authoring/Variables/));
+- another answer box: type `[[input:ans2]]` in the question text; another marking tree: `[[feedback:prt2]]`;
+- the marking: in **Potential response tree**, open a node to choose its answer test, scores and feedback; **Add node** adds a test ([Potential response trees](https://docs.stack-assessment.org/en/Authoring/Potential_response_trees/));
+- **Question tests**: an answer, and where each tree should end. STACK tries them at every check.
 
 The AI is one click away if you want it: on the draft's page, **Carry on with the AI** hands the question to the Planner.
 

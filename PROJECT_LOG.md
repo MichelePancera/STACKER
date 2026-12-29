@@ -22,6 +22,18 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 — The short form: a text and its right answer are a question, with no AI
+
+**Why.** A blind tester with a question in mind, and no AI, met Moodle's form: Maxima, `ta1`, PRT, AlgEquiv, the same answer written in two places. They asked for "a simple form of question text and correct answer". Write it myself was the app's hardest road, and the only one for a person with no key.
+
+**What.** Write it myself opens on a short form: what the student reads (`Solve {a}x + {b} = {c}.`), the right answer, the numbers that change, the usual mistakes and what to tell for each. The question is made as they type, in about a second: variables, tree, tests and up to ten versions. All the fields shows what was made, and stays the way to everything else. Once a field is changed there, the short form is switched off, since it would write over the change.
+
+**How.** Rethinking Small steps gave us code that turns a small form into a whole question (`agents/question_form.py`). A teacher can fill in such a form too, so `agents/short_form.py` reads theirs as people write it (2x, `|x|`, x², pi) and puts the refusals in the form's words. One engine, two people filling it in: the small model and the lecturer.
+
+**Other ways considered.** A wizard, one question a screen: more clicks for the same three things. The AI turning the text into fields: that road is there, and needs a key. Only better hints on Moodle's form: the words would still be STACK's. The short form on questions already in the bank: most hold things it can't say, so it is for new ones only.
+
+**What it doesn't do.** Matrices, plots, parts that follow from each other, a condition of the teacher's own on the answer: All the fields, or the AI.
+
 ## 2026-12-29 — A reader of your own, and an empty account that says so
 
 **Why.** A blind tester was asked to add an assistant that refuses exercises written too hard for 14-year-olds. A pipeline of one's own could change every assistant there is, but not add one. Another tester's AI account ran dry, and the app said "top it up on the provider's website, then start a new session": whose, and was the work lost?

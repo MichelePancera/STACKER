@@ -2248,6 +2248,7 @@ def main() -> int:
                 page.get_by_label("Question name").fill("Double a number")
                 page.get_by_role("button", name="Open the form").click()
                 expect(page.locator(".editor-head .badge")).to_have_text("New · not saved yet", timeout=15_000)
+                page.get_by_role("radio", name="All the fields").click()
                 expect(page.locator("#sec-in-ans1")).to_be_visible()
                 expect(page.locator("#sec-prt-prt1")).to_be_visible()
                 # The blank form builds from the start since the UI restructure (2026-10-30): its
@@ -2269,6 +2270,31 @@ def main() -> int:
                 run.errors[:] = [e for e in run.errors if "422" not in e]
             run.check("hand road: a blank form with Moodle's first input and tree, filled in and saved as a draft", hand_road)
 
+            def short_form_road():
+                # The short form (2026-12-29): a text and its right answer are a question, with no AI and no Maxima.
+                page.goto(base + "/banks/Stand-in%20bank/new?way=write")
+                page.get_by_label("Question name").fill("Double it")
+                page.get_by_role("button", name="Open the form").click()
+                add = page.get_by_role("button", name="Add to bank", exact=True)
+                expect(page.get_by_role("radio", name="Short form")).to_have_attribute("aria-checked", "true", timeout=15_000)
+                expect(add).to_be_disabled()
+                page.get_by_label("What the student reads").fill("Double {a}.")
+                expect(page.get_by_text("Write the right answer.")).to_be_visible(timeout=15_000)
+                # Left before it makes a question: it can't be a draft yet, so only staying and leaving are offered.
+                page.get_by_role("link", name="Done editing").click()
+                leaving = page.get_by_role("dialog", name="This question isn't saved")
+                expect(leaving.get_by_role("button", name="Save draft")).to_have_count(0)
+                leaving.get_by_role("button", name="Keep editing").click()
+                page.get_by_label("The right answer", exact=True).last.fill("2{a}")
+                expect(add).to_be_enabled(timeout=15_000)
+                run.shot("hand-short")
+                add.click()
+                confirm_add_private(page)
+                # Added: the question's own editor, with its Next bar, not the short form still "not saved" (2026-12-29).
+                expect(page.locator("main#main .next-bar")).to_contain_text("Done. In your bank as version 1.", timeout=30_000)
+                expect(page.get_by_role("radio", name="Short form")).to_have_count(0)
+            run.check("the short form: a text and its right answer become a question in the bank", short_form_road)
+
             def new_category_remembered():
                 # A new question starts in the category of the last one started in this bank (walk V37), not at the top.
                 page.goto(base + "/banks/Stand-in%20bank/new")
@@ -2289,6 +2315,7 @@ def main() -> int:
                 page.get_by_label("Question name").fill("Triple a number")
                 page.get_by_role("button", name="Open the form").click()
                 expect(page.locator(".editor-head .badge")).to_have_text("New · not saved yet", timeout=15_000)
+                page.get_by_role("radio", name="All the fields").click()
                 # No build chip on a form nobody has touched (polish A5): a green "Builds" read as approval of an
                 # empty question. The preview still shows.
                 expect(frame(page).locator(".frame-content[data-shown] > .que")).to_be_visible(timeout=15_000)
@@ -2357,6 +2384,7 @@ def main() -> int:
                 page.get_by_label("Question name").fill("Halve a number")
                 page.get_by_role("button", name="Open the form").click()
                 expect(page.locator(".editor-head .badge")).to_have_text("New · not saved yet", timeout=15_000)
+                page.get_by_role("radio", name="All the fields").click()
                 text = page.get_by_role("textbox", name="Question text", exact=True)
                 text.fill("<p>Halve 8.</p>" + text.input_value())
                 text.press("Tab")

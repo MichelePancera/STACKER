@@ -10,7 +10,7 @@ The app opens on [one screen](../pages/setup.md) that asks where you want to sta
 3. **Look around your bank.** [Questions](../pages/questions.md) lists the bank's questions by [category](../glossary.md#category). **Waiting for you**, at the top, shows what needs you, such as a review that is ready. An empty bank offers **Bring in from Moodle** first: your own questions come in and [an analysis](../pages/analysis.md) says how they stand ([Look over a bank from Moodle](../tasks/look-over-a-bank.md)). **Write it with the AI**, **Write it myself** and **Tell the chat what you need** are beside it.
 4. **Write your first question.** Press **+ New question**, then:
     - **One question**: describe the question, click **Make the question**, then try it and add it to your bank. See [Write a question with the AI](../tasks/write-with-ai.md).
-    - **Write it myself**: a blank form laid out like Moodle's. See [Write a question by hand](../tasks/write-by-hand.md).
+    - **Write it myself**: a short form, the text and its right answer, with no AI. See [Write a question by hand](../tasks/write-by-hand.md).
 5. **Put it in your bank.** **Add to bank** checks it on STACK and makes it the bank's version.
 6. **Get it into Moodle.** **Download for Moodle** gives you a file, which you import on your Moodle's import page. See [Get questions into Moodle](../tasks/get-into-moodle.md).
 

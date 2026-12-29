@@ -46,6 +46,9 @@ _FUNCTION = re.compile(r"^(?:sin|cos|tan|ln|log|exp|sqrt)\b", re.I)
 _LATEX = {"sin": r"\sin", "cos": r"\cos", "tan": r"\tan", "ln": r"\ln", "log": r"\log", "exp": r"\exp"}
 
 
+_RAISED = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
+
+
 def names(form: dict) -> list:
     """The numbers that change: the names in braces, in the order they are written, text first."""
     said = [str(form.get("text") or ""), str(form.get("solution") or "")]
@@ -66,17 +69,34 @@ def names(form: dict) -> list:
 def _expression(text: str, given: set) -> str:
     """An answer as a person writes it, in Maxima: {a} is a, |x| is abs(x), pi and e are the numbers."""
     text = _BRACED.sub(r"(\1)", _DOUBLE.sub(r"{\1}", str(text or "").strip().strip("$")))
+    text = re.sub("[⁰¹²³⁴⁵⁶⁷⁸⁹]+", lambda m: "^" + m.group(0).translate(_RAISED), text)
     text = re.sub(r"\((" + _NAME + r")\)", lambda m: m.group(1) if _alone(text, m) else m.group(0), text)
     text = re.sub(r"\|([^|]+)\|", r"abs(\1)", text)
-    for word, number in (("pi", "%pi"), ("e", "%e")):
-        if word not in given:
-            text = re.sub(rf"(?<![\w%]){word}(?!\w)(?!\s*\()", number, text)
+    if "pi" not in given:
+        text = re.sub(r"(?<![\w%])pi(?!\w)(?:\s*(?=\())?", lambda m: "%pi*" if text[m.end():m.end() + 1] == "(" else "%pi", text)
+    if "e" not in given:
+        text = re.sub(r"(?<![\w%])e(?!\w)(?!\()", "%e", text)
     text = re.sub(r"(?<=[\w)])(?<!\band)(?<!\bor)(?<!\bnot)[ \t]+(?=[\w(%])(?!(?:and|or|not)\b)", "*", text)   # 3 cos(x)
     # 2x is 2*x everywhere; ab is a*b only when both are numbers that change.
     text = re.sub(r"(?<![\w.%])([a-zA-Z]{2,4})(?![\w(])",
                   lambda m: "*".join(m.group(1)) if m.group(1) not in given and set(m.group(1)) <= given | set("xyzt") else m.group(1), text)
     text = re.sub(r"(?<![\w%])(" + "|".join(sorted(map(re.escape, given), key=len, reverse=True)) + r")\s*(?=\()", r"\1*", text) if given else text
     return text
+
+
+def _slip(answer: str) -> str:
+    """What STACK would only refuse much later, in its own words or by never ending; "" when there is nothing."""
+    if re.fullmatch(r"-?\d+,\d+", answer):
+        return f"a decimal is written with a point here: {answer.replace(',', '.')}. (Two answers go in a set: {{{answer}}}.)"
+    if re.search(r"\bor\b", answer) and not re.search(r"[<>]", answer):
+        return "one answer a box: write two solutions as a set, {2, 3}, and ask for a set in the text."
+    return ""
+
+
+def _unknown(answer: str, known: set, none: str = "x") -> str:
+    """The letter an answer is written in, for a check that needs one (factored in t): x when it is there."""
+    letters = [n for n in re.findall(r"(?<![\w%])[a-zA-Z](?!\w)(?!\s*\()", answer) if n not in known]
+    return "x" if "x" in letters else letters[0] if letters else none
 
 
 def _alone(text: str, match: re.Match) -> bool:
@@ -224,9 +244,17 @@ def _source(form: dict) -> list:
             if not answer:
                 problems.append(f"{where}, ANSWER: write the right answer.")
                 continue
+            slip = _slip(answer)
+            if slip:
+                problems.append(f"{where}, ANSWER: {slip}")
+                continue
+            # "x = 5": the box asks for the 5. An equation in more letters (y = 2x+1) is an answer of its own.
+            named = re.fullmatch(r"([a-zA-Z])\s*=\s*([^=]+)", answer)
+            if named and named.group(1) not in known and _unknown(named.group(2), known, "") in ("", named.group(1)):
+                answer = named.group(2)
             source += [(f"{where}, TYPE", "algebraic"), (f"{where}, ANSWER", answer)]
             check = str(box.get("check") or "value").strip()
-            source.append((f"{where}, CHECK", check))
+            source.append((f"{where}, CHECK", f"factored {_unknown(answer, known)}" if check == "factored" else check))
             if check.split(" ")[0] in ("factored", "expanded", "lowest", "single", "completed", "partial"):
                 source.append((f"{where}, NEARLY", "0.5 | " + (rich(box.get("nearly")) or NEARLY)))
             for at, mistake in enumerate((m for m in box.get("mistakes") or [] if str(m.get("answer") or "").strip()), 1):
@@ -325,7 +353,11 @@ def _notes(form: dict, read) -> list:
     for name, expression in reversed(question_form.definitions(read)):
         if name.startswith("ta") or name in used:
             used |= question_form.names_in(expression)
-    if drawn and not drawn & used and not any(box.get("kind") == "choice" for box in form["boxes"]):
+    if any(box.get("kind") == "choice" for box in form["boxes"]):
+        # "Is {n} even?" with Yes right: wrong for half the students, and nothing in the form can tell.
+        options = {**form, "text": "", "solution": ""}
+        return [] if not drawn or names(options) else ["The same option is right whatever the numbers are: check that it is, for all of them."]
+    if drawn and not drawn & used:
         return ["The right answer is the same for every student. If it should follow their numbers, use {" + sorted(drawn)[0] + "} in it."]
     return []
 

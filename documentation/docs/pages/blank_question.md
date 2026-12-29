@@ -1,33 +1,51 @@
 ---
-description: The blank form that + New question › Write it myself opens. It shows what a new question starts with (one answer box, one marking tree, model answer ta1), how the first Save draft makes its draft, and Add to bank.
+description: The page that + New question › Write it myself opens. Its short form makes a STACK question from a text, its right answer and the usual mistakes, with no AI; All the fields is the form laid out like Moodle's. What each box takes, and how Save draft and Add to bank work.
 page: blank_question
 ---
 # A new question, by hand
 
-This is the editor's form for a question that doesn't exist yet. You reach it from **+ New question** › **Write it myself** › **Open the form**, or from **Write it myself** on a draft with nothing written in it. It works like [the editor](editor.md). This page covers only what is different.
+You reach this page from **+ New question** › **Write it myself** › **Open the form**, or from **Write it myself** on a draft with nothing written in it. It has two forms, and no AI in either:
 
-![The blank form: the question text, Question variables, the answer box ans1 and node 1 open, with the line "Start with the question text and the model answer".](../assets/screens/blank_question.png)
+- **Short form**: you write the text and the right answer, and the question is made as you type.
+- **All the fields**: [the editor](editor.md), laid out like Moodle's own form, for what the short form can't say.
 
-## What it shows
+![The short form: What the student reads, The numbers that change, The right answer with a usual mistake, and the student preview beside it.](../assets/screens/blank_question.png)
 
-- **The head**: the name you gave on [New question](new_question.md) (or "New question"), the badge "New · not saved yet", and the line "Start with the question text and the model answer: ta1, in Question variables."
-- **A calm start.** Question variables, Question text, the answer box and node 1 are open. Nothing is red, and the form doesn't say whether STACK accepts it until your first edit or **Check with STACK**.
-- **What the question starts with**, as a new STACK question in Moodle starts:
-    - **Question text**: one answer box, ans1, and the place its feedback appears;
-    - **Input: ans1**: an algebraic answer box whose model answer is `ta1`;
-    - **Potential response tree: prt1**: one [node](../glossary.md#node) that compares ans1 with `ta1` using AlgEquiv, scoring 1 if true and 0 if false;
-    - **Question variables**: empty. This is where you define `ta1`, for example `ta1: 2*x;` ([Question variables](https://docs.stack-assessment.org/en/Authoring/Variables/)).
-- **The preview** beside the form, following your edits.
-- The [category](../glossary.md#category) and name come from New question.
+## The short form
 
-While `ta1` isn't defined, the page says "ta1 isn't defined yet: define it in Question variables, or write the model answer itself in the answer box and in node 1." A question with no text says "A question needs its text before it goes in your bank: write it in Question text."
+- **What the student reads**: the question, as you would write it on the board. A line is a paragraph.
+    - A name in braces is a **number that changes** from student to student: `Solve {a}x + {b} = {c}.` The button **A number that changes** puts one where the cursor is.
+    - Maths is found by itself. To say where it is, put it between dollars, in LaTeX: `$\sqrt{x}$`. Inside LaTeX's own braces, write a number that changes with two: `$\frac{{a}}{2}$`.
+    - With more than one answer, `[[ans1]]` and `[[ans2]]` say where each box goes. Without them the box comes at the end.
+- **The numbers that change**: what each can be. A range (`2..9`, `-5..5 not 0`), a list (`2, 3, 5`), or worked out from the others (`a*b`). **Leave some out** takes a condition, such as `b # c` (b different from c).
+- **The right answer**: **They type it** or **They choose it**.
+    - Typed: write it as you would type it, `({c}-{b})/{a}`. Beside it, how it is checked: right in any form, or expanded, factorised, in lowest terms, close enough, with so many decimal places or significant figures. A right value in the wrong form gets half marks.
+    - Chosen: the options, a tick on the right one (or more than one), and what to tell a student who picks each.
+- **A usual mistake**: the answer a student reaches by it, and what you tell them. Every other wrong answer gets **What any other wrong answer is told**.
+- **Another answer**: a second box, with its own right answer.
+- **Worked solution**: optional. Without one, students are shown the right answer.
+
+STACK works the answers out for the numbers as you write, and the [preview](editor.md) follows. The line at the bottom says how many versions there are: up to ten, each with its own numbers. What doesn't work is said beside its box, for example a mistake that is the right answer for some numbers.
+
+**All the fields** shows what the short form made: the variables, the marking tree, one [question test](../glossary.md#question-tests) for the right answer and one for each mistake. You can go back and forth until you change a field there: from then on the short form would write over your change, so it is switched off.
+
+## All the fields
+
+It starts as a new STACK question in Moodle starts:
+
+- **Question text**: one answer box, ans1, and the place its feedback appears;
+- **Input: ans1**: an algebraic answer box whose model answer is `ta1`;
+- **Potential response tree: prt1**: one [node](../glossary.md#node) that compares ans1 with `ta1` using AlgEquiv, scoring 1 if true and 0 if false;
+- **Question variables**: empty. This is where you define `ta1`, for example `ta1: 2*x;` ([Question variables](https://docs.stack-assessment.org/en/Authoring/Variables/)).
+
+Nothing is red, and the form doesn't say whether STACK accepts it until your first edit or **Check with STACK**. While `ta1` isn't defined, the page says "ta1 isn't defined yet: define it in Question variables, or write the model answer itself in the answer box and in node 1." A question with no text says "A question needs its text before it goes in your bank: write it in Question text."
 
 ## Buttons
 
 The same as in [the editor](editor.md): **Check with STACK**, **Save draft**, **Add to bank** and **Download for Moodle**.
 
 - **Save draft**: the first save makes the question's [draft](../glossary.md#draft) in your bank, and the page moves to that draft's own editor. Nothing is saved before it.
-- **Add to bank**: adds the question straight away. STACK checks it first and runs its own [question tests](../glossary.md#question-tests) on every variant the check tries. The page then moves to the question's editor, with a Next bar.
+- **Add to bank**: adds the question straight away. STACK checks it first and runs its own [question tests](../glossary.md#question-tests) on every variant the check tries. The page then moves to the question's editor, with a Next bar. From there on the question is changed in all its fields: the short form is only for a new one.
 
 !!! note "You decide"
     The question goes into your bank only when you press **Add to bank**. Until then you can leave it as a draft with **Save draft** and finish it later from **In progress**.
