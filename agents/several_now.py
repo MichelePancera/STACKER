@@ -26,6 +26,8 @@ def tools(bank: dict, user_language: dict) -> list:
             "questions": {"type": "array", "items": {"type": "object", "required": ["name", "request"], "properties": {
                 "name": {"type": "string", "description": "A short title a teacher would give it."},
                 "request": {"type": "string", "description": "What this one asks, and how it differs from the others. Not its number on a sheet."},
+                "given": {"type": "string", "description": "The exercise word for word, with its own numbers, when it comes from a sheet or a text of "
+                          "theirs: its data are kept. Not its number, nor the printed answer. Leave out when they want the numbers to change."},
                 "like": {"type": "string", "description": "The relative_path of a question to start from, when they want it again with "
                          "something changed (in French, with fractions): a copy, with only what `request` says changed. The original stays."}}}},
             "user_language": user_language}}},
@@ -38,7 +40,7 @@ def tools(bank: dict, user_language: dict) -> list:
 
 
 def _asked(tool_input: dict) -> list:
-    """[(name, request, the question it starts from, "" for none)], each name once."""
+    """[(name, request, the question it starts from, the exercise as they gave it; "" for none)], each name once."""
     asked, names = [], set()
     for one in tool_input.get("questions") or []:
         name, request = (str((one or {}).get(key) or "").strip().replace("_", " ") for key in ("name", "request"))
@@ -47,7 +49,7 @@ def _asked(tool_input: dict) -> list:
         while name.lower() in names:
             name += " again"
         names.add(name.lower())
-        asked.append((name[0].upper() + name[1:], request, str(one.get("like") or "").strip()))
+        asked.append((name[0].upper() + name[1:], request, str(one.get("like") or "").strip(), str(one.get("given") or "").strip()))
     if not asked:
         raise ValueError("questions is needed: a name and a request for each.")
     if len(asked) > MOST_TOGETHER:
@@ -60,7 +62,7 @@ def write_several(tool_input: dict, bank) -> str:
     from agents.show_page_tool import execute_show_page
     asked = _asked(tool_input)
     category = guide_work._category(tool_input.get("category"), bank)
-    for _, _, like in asked:
+    for _, _, like, _ in asked:
         if like:
             guide_work._question({"relative_path": like}, bank)   # one that isn't there is said before anything is paid
     deep = modes.plans_first()

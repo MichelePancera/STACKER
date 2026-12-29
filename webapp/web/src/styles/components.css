@@ -737,6 +737,10 @@ button.an-count[aria-pressed="true"] { border-color: var(--accent); background: 
 .set-said:not(.is-all) .set-answer { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .set-about--all { padding-right: var(--s2); min-height: 28px; background: var(--sunken); color: var(--muted); }
 .set-said p { margin: 0; }
+.set-came { display: flex; flex-wrap: wrap; gap: .15rem .9rem; }
+.set-came span { display: inline-flex; align-items: center; gap: .3rem; }
+.set-came__done { color: var(--success); }
+.set-came__failed { color: var(--danger); }
 
 /* Questions from a document (components/FromDocument.tsx, pages/DocumentPage.tsx) */
 .doc-drop { display: flex; flex-direction: column; align-items: center; gap: var(--s2); padding: var(--s5) var(--s4); border: 2px dashed var(--border-strong); border-radius: var(--r-card); background: var(--sunken); text-align: center; transition: border-color .15s, background .15s; }

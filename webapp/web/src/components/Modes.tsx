@@ -49,7 +49,7 @@ function useOthers(wanted: boolean): Mode[] | null {
   useEffect(() => {
     if (!wanted || others) return;
     api.agents().then((a) => setOthers(a.pipelines.filter((p) => !MODES.some((m) => m.id === p.name))
-      .map((p) => ({ id: p.name, name: p.title, says: p.description }))), () => setOthers([]));
+      .map((p) => ({ id: p.name, name: p.title, says: p.description, short: !p.ours ? "yours" : undefined }))), () => setOthers([]));
   }, [wanted, others]);
   return others;
 }

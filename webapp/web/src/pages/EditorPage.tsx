@@ -242,6 +242,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const versionKey = previewKey(bank, path, search.get("v") ?? "");
   const handed = useMemo(() => blank ? null : handedOverPreview(versionKey), [blank, versionKey]);
   const preview = useEditPreview(sitting.id, record?.seq ?? null, sections, key, addSections, handed);
+  const [drawn, setDrawn] = useState<boolean | null>(null);
 
   // A blank form nobody has touched shows no build chip: a green "Builds" on an empty question read as
   // approval of it (polish A5, 2026-10-30). The first edit or the first Check with STACK brings it back,
@@ -424,6 +425,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   // Hidden, or in its own window: the form takes the whole width (preview/previewPlace.tsx).
   const previewPlace = usePreviewPlace();
   const previewShown = previewPlace === "page";
+  const previewDrawn = previewShown || previewPlace === "window";   // hidden: STACK isn't asked to draw it
   const keptWindows = useKeptWindows();
   const title = record?.fields.settings.name || item?.title || fallbackTitle(path);
   useEffect(() => { document.title = `Editing: ${title} · ${APP_NAME}`; }, [title]);
@@ -559,7 +561,10 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const chip = blank && !touched ? null
     : checkNow?.running ? <span className="build-chip build-chip--busy"><span className="spinner" aria-hidden="true" />Checking…</span>
     : buildFails ? <span className="build-chip build-chip--bad"><Icon name="alert" />Doesn't build</span>
-      : preview.for === key && preview.prepared ? <span className="build-chip build-chip--ok"><Icon name="check" />STACK accepts it</span>
+      // Put together is not accepted: STACK had refused to draw it, under this green tick (T25, 2026-12-29).
+      : preview.for === key && (preview.prepareError || previewDrawn && drawn === false) ? <span className="build-chip build-chip--bad"><Icon name="alert" />STACK can't show it</span>
+      : preview.for === key && preview.prepared && !previewDrawn ? <span className="build-chip build-chip--ok"><Icon name="check" />Builds</span>
+      : preview.for === key && drawn ? <span className="build-chip build-chip--ok"><Icon name="check" />STACK accepts it</span>
         : <span className="build-chip build-chip--busy">Building…</span>;
 
   const known = new Set(["QUESTIONVARIABLES", "QUESTIONTEXT", "GENERALFEEDBACK", "QUESTIONNOTE", "PENALTY", "SETTINGS", "DEPLOYED"]);
@@ -754,7 +759,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             ) : (
               <Keep id={PREVIEW_ID} title={`Preview: ${title}`}>
                 <StudentPreview prepared={preview.prepared} error={preview.prepareError} onRetry={preview.retry}
-                  onExpired={preview.retry} versionKey={versionKey} showing={showing} />
+                  onExpired={preview.retry} versionKey={versionKey} showing={showing} onDrawn={setDrawn} />
               </Keep>
             )}
           </div>
@@ -764,7 +769,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       {previewPlace === "window" ? (
         <Keep id={PREVIEW_ID} title={`Preview: ${title}`}>
           <StudentPreview prepared={preview.prepared} error={preview.prepareError} onRetry={preview.retry}
-            onExpired={preview.retry} versionKey={versionKey} showing={showing} />
+            onExpired={preview.retry} versionKey={versionKey} showing={showing} onDrawn={setDrawn} />
         </Keep>
       ) : null}
 

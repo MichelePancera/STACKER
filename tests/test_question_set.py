@@ -341,6 +341,28 @@ def test_a_setting_said_of_one_question_is_put_on_that_one(made):
     assert [q["now"] for q in _ended(run)["questions"]] == [1, 2, 1] and len(made.asked) == asked
 
 
+def test_an_exercise_given_keeps_its_numbers_or_its_card_says_so(made, monkeypatch):
+    """T15, 2026-12-29: the sheet said P(-1, 4), the question P(0, 0), and the page "STACK's checks pass"."""
+    assert s._lost("P(-1, 4) and Q(2, 0)", r"\(P(0, 0)\) and \(Q(3, -4)\)") == ["1", "2"] and not s._lost("half of 3,50 is 07", r"3.5 \cdot 7")
+    shown = iter(["Add 3+4", "Add 12+30", "Add 12+30"])
+    monkeypatch.setattr(s, "_text", lambda xml: next(shown, "Add 12+30"))
+    run = s.begin_with(made.bank, "Sheet", [("Sum", "exercise 1 of the sheet", "", "Work out 12 + 30.")])
+    q = _ended(run)["questions"][0]
+    assert not q["notes"] and s.KEEP_IT in made.asked[0][0] and "12, 30" in made.asked[1][0] and len(made.asked) == 2
+    monkeypatch.setattr(s, "_text", lambda xml: "Add 3+4")
+    q = _ended(s.begin_with(made.bank, "Sheet", [("Sum", "exercise 1", "", "Work out 12 + 30.")]))["questions"][0]
+    assert q["notes"] == ["Not the data you gave: it doesn't show 12, 30"]
+
+
+def test_the_page_says_what_came_of_it_whatever_the_answer_claimed(made):
+    """T08 and T15, 2026-12-29: "Questions 2 and 4 now use the sheet's numbers", and one never did."""
+    run, _ = _begun(made)
+    made.bad = {"Sum two"}
+    made.answers.append("SAY: Both are shorter now.\n=== CHANGE 1, 2\nshorter\n")
+    s.say(run, made.bank, "1 and 2 shorter", "")
+    assert _ended(run)["talk"][-1]["came"] == [{"what": "done", "numbers": [1]}, {"what": "failed", "numbers": [2]}]
+
+
 def test_a_question_can_be_put_first():
     assert s.read_reply("=== ADD\nNAME: A\nAFTER: 0\nASKS: b\n")["do"][0][1]["after"] == s.FIRST
     assert s.read_reply("=== ADD\nNAME: A\nAFTER: first\nASKS: b\n")["do"][0][1]["after"] == s.FIRST

@@ -52,9 +52,11 @@ interface Props {
   inPlace?: boolean;
   /* The variant to open on, when something was seen on that one (an analysis's finding). */
   startSeed?: number | null;
+  /* Told what STACK answered for the question on screen: true, it drew it; false, it refused it; null, not known yet. */
+  onDrawn?: (drawn: boolean | null) => void;
 }
 
-export function StudentPreview({ prepared: given, error, onRetry, onExpired, versionKey, questionKey, showing, inPlace, startSeed }: Props) {
+export function StudentPreview({ prepared: given, error, onRetry, onExpired, versionKey, questionKey, showing, inPlace, startSeed, onDrawn }: Props) {
   // The version on screen, kept while the page finds out what it shows (Back from the editor
   // asks for the versions again): no blank bar, no skeleton, until another version is shown.
   // Only for the same question: another question's version is dropped at once (a skeleton).
@@ -128,6 +130,8 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
   const current = render.key === key;
   const reply = current ? render.reply : null;
   const renderError = error ?? (current ? render.error : null);
+  const drawn = renderError ? false : reply ? true : null;
+  useEffect(() => { onDrawn?.(drawn); }, [drawn, onDrawn]);
 
   // The frame asks; this page answers, for the preview it holds.
   const frame = useRef<HTMLIFrameElement>(null);

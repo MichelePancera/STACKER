@@ -972,7 +972,7 @@ export interface SetQuestion {
 export interface SetView {
   run: string; bank: string; name: string; shared: string; category: string; deep: boolean; branch: string; created: string; running: boolean;
   stopping: boolean;   // Stop was pressed: what is being written is finished first
-  questions: SetQuestion[]; talk: { you: string; about: string; answer: string; state: "thinking" | "done" | "failed" }[];
+  questions: SetQuestion[]; talk: { you: string; about: string; answer: string; state: "thinking" | "done" | "failed"; came?: { what: "working" | "done" | "same" | "failed"; numbers: number[] }[] }[];
   listing: string[]; wait_s: number; cost_usd: number;
 }
 export interface SetRow { run: string; name: string; created: string; branch: string; running: boolean; questions: number; ready: number }

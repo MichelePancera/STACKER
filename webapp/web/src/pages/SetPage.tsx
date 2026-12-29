@@ -281,6 +281,12 @@ function Found({ list }: { list: SetQuestion["findings"] }) {
 }
 
 /* What was said last, and what came of it; the rest is one click away. */
+/* What really came of it, read from the questions: the answer above is written before the work is done. */
+function cameWords(what: string, numbers: number[]): string {
+  const which = `${numbers.length === 1 ? "Question" : "Questions"} ${numbers.join(", ")}`;
+  return `${which}: ${{ working: "being worked on", done: "done", same: "nothing to change", failed: numbers.length === 1 ? "not done, its card says why" : "not done, their cards say why" }[what]}`;
+}
+
 function Said({ talk }: { talk: SetView["talk"] }) {
   const [all, setAll] = useState(false);
   if (!talk.length) return null;
@@ -292,6 +298,8 @@ function Said({ talk }: { talk: SetView["talk"] }) {
             {n === 0 && (talk.length > 1 || t.answer.length > 170) ? <button type="button" className="linklike" onClick={() => setAll(!all)}>{all ? "Less" : talk.length > 1 ? `All (${talk.length})` : "All of it"}</button> : null}</div>
           {t.state === "thinking" ? <p className="row-s"><span className="pulse pulse--live" aria-hidden="true" /><span>Reading it… usually under half a minute</span></p>
             : t.state === "failed" ? <p className="field-error"><Icon name="alert" /><span>{t.answer}</span></p> : <p className="set-answer">{inline(t.answer || "Done.")}</p>}
+          {t.came?.length ? <p className="set-came">{t.came.map((c) => <span key={c.what} className={`set-came__${c.what}`}>
+            {c.what === "working" ? <span className="pulse pulse--live" aria-hidden="true" /> : <Icon name={c.what === "failed" ? "alert" : "check"} />}{cameWords(c.what, c.numbers)}</span>)}</p> : null}
         </div>
       ))}
     </div>
