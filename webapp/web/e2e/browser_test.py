@@ -3388,6 +3388,9 @@ def main() -> int:
                 page.get_by_role("group", name="Add random questions").get_by_role("button", name="Add", exact=True).click()
                 expect(page.locator(".quiz-slot")).to_have_count(2)
                 page.get_by_role("button", name="Add page break").click()
+                # Moodle's settings are folded on a new quiz (two testers, 2026-12-29).
+                expect(page.get_by_label("How questions behave")).to_be_hidden()
+                page.get_by_text("Dates, attempts and what students see").click()
                 page.get_by_label("How questions behave").select_option("interactive")
                 page.get_by_label("Attempts allowed").select_option("2")
                 run.shot("quiz-editor-new")
@@ -3477,10 +3480,13 @@ def main() -> int:
                 page.get_by_role("button", name="Questions from the bank").click()
                 pick = page.get_by_role("group", name="Add questions from the bank")
                 boxes = pick.get_by_role("list").get_by_role("checkbox")
-                boxes.nth(0).check()
+                # Ticked the second first: they come in that order, not the bank's (tester, 2026-12-29).
+                second = pick.get_by_role("listitem").nth(1).locator("span").first.evaluate("e => e.firstChild.textContent")
                 boxes.nth(1).check()
+                boxes.nth(0).check()
                 pick.get_by_role("button", name="Add 2 questions").click()
                 expect(page.locator(".quiz-slot")).to_have_count(4)
+                expect(page.locator(".quiz-slot").nth(2)).to_contain_text(second)
                 # Regression (S5): a random pick's count missed subcategories named "a / b".
                 direct = sum(q_["category"] == "calculus" for q_ in qs)
                 under = sum(q_["category"] == "calculus" or q_["category"].startswith("calculus /") for q_ in qs)

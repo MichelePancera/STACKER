@@ -246,9 +246,15 @@ export function QuizEditorPage() {
           <QuestionsEditor rows={rows} onRows={editRows} grade={base.grade}
             onGrade={(grade) => change({ grade })} questions={listing?.questions ?? null} />
 
-          <SettingsEditor form={form} quiz={base} onSetting={setSetting} onChange={change} />
-
-          <FeedbackEditor bands={base.feedback} onBands={(feedback) => change({ feedback })} />
+          {/* A new quiz needs a name and questions; Moodle's whole form under them was "very long" to two testers (2026-12-29).
+              Changing a quiz shows it all: that is what one comes for. */}
+          <details className="an-folded" open={!!stem}>
+            <summary><span className="t-h3">Dates, attempts and what students see</span> <span className="small muted">Moodle's usual ones, unless you change them</span></summary>
+            <div className="stack">
+              <SettingsEditor form={form} quiz={base} onSetting={setSetting} onChange={change} />
+              <FeedbackEditor bands={base.feedback} onBands={(feedback) => change({ feedback })} />
+            </div>
+          </details>
 
           {saveFailure ? (
             <ErrorCard title={saveFailure.message} safe={saveFailure.problems.length

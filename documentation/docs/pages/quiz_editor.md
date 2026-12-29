@@ -27,7 +27,7 @@ The quiz editor changes a [quiz](../glossary.md#quiz) by hand. It is laid out li
 ## Buttons
 
 - The arrows and the bin on a slot move it up, move it down or remove it.
-- **Questions from the bank**: choose a **Category** (or "All categories"), tick one or more questions (or **All N shown**), then **Add N questions**. Questions already in the quiz aren't offered.
+- **Questions from the bank**: choose a **Category** (or "All categories"), tick one or more questions (or **All N shown**), then **Add N questions**: they come in the order you ticked them. Questions already in the quiz aren't offered.
 - **Random questions**: choose a category and **How many**, then **Add**.
 - **A feedback band**: adds a band of overall feedback.
 - **Save the change**: checks the quiz and saves it as a draft. If the check finds problems, they are listed and nothing is saved.

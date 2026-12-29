@@ -14,7 +14,7 @@ The same form as [the quiz editor](quiz_editor.md): **General**, **Questions**, 
 
 - **The head**: "New quiz" and "Saving makes a draft of the quiz, not in your bank yet: you add it to your bank from its page." Started from ticked questions, it adds "It starts with the questions you ticked."
 - **Questions**: the ticked questions, one per page with a mark of 1 each, or none yet: "No questions yet. Add a question from the bank, or random ones from a category, below."
-- **Settings**: Moodle's own defaults, until you change them.
+- **Dates, attempts and what students see** (folded): the **Settings** and the **Overall feedback**, with Moodle's own defaults until you change them.
 
 ## Buttons
 

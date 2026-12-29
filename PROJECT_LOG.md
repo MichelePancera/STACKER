@@ -36,6 +36,9 @@ Three more blind testers (T05, T16, T17), again with the AI account empty.
 - **A finding opens on the variant where it was seen.** A stray "+1x" was looked for on a variant that had none.
 - With the account known to be empty, Analyze no longer ticks the AI by itself, and says why.
 - "Put it right" says "with the AI". Questions go into a quiz in the order they were ticked, not the bank's.
+- **A new quiz asks for a name and questions.** Moodle's settings and the overall feedback are folded under them, with Moodle's
+  defaults; changing a quiz still shows them all. Two testers found the form very long. Removing settings was not an option:
+  dates and attempts are what a test on Friday needs.
 - Left as it is: the categories of the question list start closed, which Michele chose on 2026-10-08. A tester expected
   to see the questions at once.
 
