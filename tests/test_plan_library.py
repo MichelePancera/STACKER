@@ -179,3 +179,16 @@ def test_a_long_question_is_fitted_section_by_section_so_its_marking_trees_are_s
     assert fitted.startswith("QUESTIONTEXT: aaa") and "GENERALFEEDBACK: bbb" in fitted
     assert fitted.count("characters left out") == 2, "the two long sections shortened, the tree kept whole"
     assert fit_question("QUESTIONTEXT: short") == "QUESTIONTEXT: short"
+
+
+def test_a_golden_question_of_ones_own_bank_is_read_as_golden(tmp_path):
+    """Issue #73: the mark was read in the open bank only."""
+    from agents.golden import golden_file
+    bank = _bank(tmp_path)
+    ((entry,), _) = bank_entries([bank])
+    assert not entry.golden
+    folder = os.path.join(bank["path"], "questions", *entry.source.split("/")[1:])
+    with open(golden_file(folder), "w", encoding="utf-8") as f:
+        f.write("One idea, follow-through.\n")
+    ((entry,), _) = bank_entries([bank])
+    assert entry.golden and entry.golden_why == "One idea, follow-through."

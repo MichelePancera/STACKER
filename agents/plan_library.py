@@ -160,8 +160,9 @@ def library_entries(source_dir: str) -> tuple:
 def bank_entries(banks: Optional[list] = None) -> tuple:
     """
     (entries, paths that couldn't be read) from the person's native banks: every question folder's
-    XML, and its plan when its log holds one (agreed_plan()).
+    XML, its plan when its log holds one (agreed_plan()), and its golden mark (agents/golden.py; issue #73).
     """
+    from agents.golden import read_golden
     from agents.question_banks import list_known_banks
     from agents.question_model import parse_question_xml
     entries, unreadable = [], []
@@ -193,6 +194,8 @@ def bank_entries(banks: Optional[list] = None) -> tuple:
             topic = relative.rsplit("/", 1)[0] if "/" in relative else ""
             entries.append(_entry("bank", f"{name}/{relative}", model.title or folder, topic, "", f"{name}/{relative}",
                                   model, own=True, plan=plan))
+            why = read_golden(dirpath)
+            entries[-1].golden, entries[-1].golden_why = why is not None, why or ""
     return entries, unreadable
 
 
