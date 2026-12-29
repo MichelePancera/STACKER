@@ -178,7 +178,7 @@ function NodeForm({ form, node, position, prtName, apply, questionPenalty, onDel
           onClick={() => { apply({ kind: "delete_node", index: position }); onDeleted(); }}>{`Delete node ${node.number}`}</Button>
       </div>
       <div className="grid-form">
-        <Field label="Description" hint="Shown beside the node in the drawing: a few words saying what it checks." optional>
+        <Field label={`Node ${node.number} description`} hint="Shown beside the node in the drawing: a few words saying what it checks." optional>
           {(id, d) => <CommitInput id={id} describedBy={d} value={node.description} onCommit={(v) => set("description", v)} />}
         </Field>
         <Field label="Answer test">{(id) => <Choice id={id} value={node.test} options={tests} onChange={(v) => set("test", v)} />}</Field>
@@ -205,14 +205,14 @@ function NodeForm({ form, node, position, prtName, apply, questionPenalty, onDel
             <div key={which} className={`branch branch--${which}`}>
               <p className="label">Node {node.number} when {word} <span className="muted small">({which === "true" ? "solid line, T" : "dashed line, F"})</span></p>
               <div className="grid-form">
-                <Field label="Mod">{(id) => <Choice id={id} value={b.scoremode} options={modes} onChange={(v) => set(`${which}scoremode`, v)} />}</Field>
-                <Field label="Score">{(id) => <CommitInput id={id} mono value={b.score} placeholder={b.default_score}
+                <Field label={`Mod, if ${word}`}>{(id) => <Choice id={id} value={b.scoremode} options={modes} onChange={(v) => set(`${which}scoremode`, v)} />}</Field>
+                <Field label={`Score, if ${word}`}>{(id) => <CommitInput id={id} mono value={b.score} placeholder={b.default_score}
                   onCommit={(v) => set(`${which}score`, v)} />}</Field>
-                <Field label="Penalty" hint={`Empty: the question's penalty, ${questionPenalty}.`}>
+                <Field label={`Penalty, if ${word}`} hint={`Empty: the question's penalty, ${questionPenalty}.`}>
                   {(id, d) => <CommitInput id={id} describedBy={d} mono value={b.penalty} placeholder={questionPenalty}
                     onCommit={(v) => set(`${which}penalty`, v)} />}
                 </Field>
-                <Field label="Next">{(id) => <Choice id={id} value={b.next === null ? "stop" : String(b.next)} options={nextOptions}
+                <Field label={`Next, if ${word}`}>{(id) => <Choice id={id} value={b.next === null ? "stop" : String(b.next)} options={nextOptions}
                   onChange={(v) => set(`${which}next`, v === "stop" ? null : Number(v))} />}</Field>
               </div>
               <Field label="Answer note"

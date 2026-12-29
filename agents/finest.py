@@ -4,7 +4,7 @@ pipeline that maximises the quality of the final question").
 
 A locked plan in, a BuildResult out, as every build block (agents/build_blocks.py):
 
-1. The AI author writes the question as in Deep (agents/retrieved_authoring.py: the docs desk, STACK's checks, its
+1. The AI author writes the question as in Careful (agents/retrieved_authoring.py: the docs desk, STACK's checks, its
    rounds), on a stronger model and told what an excellent question is (EXCELLENT).
 2. The exam (agents/exam.py): the examiner, who sees the question as a student does and never how it marks, writes
    what students will type and what each answer deserves. Code types it all. Where STACK disagrees, the marking judge

@@ -36,7 +36,7 @@ export function TodoHead({ page, bank, list, children }:
           <span>In {bank}{page === "requests" && !here ? " · from GitHub" : ""}</span>
           {/* The list shows at once (remembered) and is read again in the background; the button asks now (Michele, 2026-11-09). */}
           {list?.data ? <Freshness at={list.readAt} refreshing={list.refreshing} failed={list.refreshFailed?.detail}
-            onRefresh={() => forgetBankWork(bank)} label={here ? "Read it again" : "Read it again from GitHub"} title={here ? "When this list was read" : "When this list was read from GitHub"} /> : null}
+            onRefresh={() => forgetBankWork(bank)} label="Refresh" title={here ? "When this list was read" : "When this list was read from GitHub"} /> : null}
         </p>
       </div>
       {children}

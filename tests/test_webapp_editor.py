@@ -573,6 +573,7 @@ def test_tags_id_number_and_variants_are_changed_by_hand_and_nothing_else_is(sta
     assert now["DESCRIPTION"] == "Tests 1 < 2."
     assert with_details(xml, now) == xml, "left as they are, the file is the same byte for byte"
     assert details_of(with_details(xml, {"TAGS": "", "DEPLOYED": ""}))["TAGS"] == ""
+    assert details_of(with_details(xml, {"DEPLOYED": "2, 5 - 8"}))["DEPLOYED"] == "2 5 6 7 8", "a range, as people write one"
     body["DEPLOYED"] = "3 x"
     refused = client.post(f"/api/sittings/{sitting}/edits/build", json={"seq": seq, "sections": [{"label": k, "body": v} for k, v in body.items()]})
     assert refused.status_code == 422 and "whole numbers" in refused.text

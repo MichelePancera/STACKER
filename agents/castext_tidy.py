@@ -675,7 +675,7 @@ _COMPARISON = {"<=": r"\le ", ">=": r"\ge ", "<": r"\lt ", ">": r"\gt "}
 
 
 # `$h(t)=-{@a@}t^2$`: STACK puts a value outside \( \) in maths of its own, so the formula breaks in pieces
-# (a Lightning set on Haiku, 2026-12-29). Pandoc's rule tells a formula from money: no space inside either
+# (a Quick set on Haiku, 2026-12-29). Pandoc's rule tells a formula from money: no space inside either
 # dollar, no digit after the last one, so `$5 and $7` and `$5-$7` stay as written.
 _DOUBLE_DOLLARS = re.compile(r"(?<!\\)\$\$((?:(?!\$|\n\s*\n).)+?)(?<!\\)\$\$", re.S)
 _DOLLARS = re.compile(r"(?<![\\$])\$(?![\s$])((?:(?!(?<!\\)\$|</?(?:p|li|td|div|script)\b|\n\s*\n).)+?)(?<![\s\\])\$(?![\d$])", re.S)

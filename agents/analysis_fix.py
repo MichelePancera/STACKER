@@ -1,7 +1,7 @@
 """
 What the person chose in an analysis, put right at once (Michele, 2026-12-29: "analyze gives a report and possibly
 corresponding actions"). Beside the handover to a batch (agents/analysis_handover.py: an issue, a Planner and a build
-each), this is Lightning's road for the same list: each question changed as asked and nothing else, a missing one
+each), this is Quick's road for the same list: each question changed as asked and nothing else, a missing one
 written, a few at a time, all in ONE draft that is read one after the other and added to the bank with one click.
 No issue is made, and nothing goes into the bank.
 

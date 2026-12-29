@@ -2,9 +2,9 @@
 The four ways of working, picked for one request (Michele, 2026-12-29: "the main options should be lightning, deep,
 small steps, analyze ... extremely clear and available to the users").
 
-  Lightning    creates, changes or answers at once, then checks (agents/guide_work.py, agents/several_now.py)
-  Deep         the same with a plan, practice students and a review: our pipeline, `standard`
-  Small steps  Deep's work cut small enough for small models: `small_steps`
+  Quick        creates, changes or answers at once, then checks (agents/guide_work.py, agents/several_now.py)
+  Careful      the same with a plan, practice students and a review: our pipeline, `standard`
+  Small steps  Careful's work cut small enough for small models: `small_steps`
   Analyze      reads a group of questions, reports, and does the fixes the person picks: `analysis`
 
 THE CONTRACT. A mode is LIGHTNING or a pipeline's name (agents/pipelines.py), so a person's own pipeline, or Ben's, is
@@ -24,7 +24,7 @@ NOTES = {
     "analysis": "[Interface note: the person picked Analyze: look at the questions they name as a set, with `analyze`.]",
 }
 
-BACK_TO_LIGHTNING = "[Interface note: the person picked Lightning again: what they ask for is done at once, with no plan.]"
+BACK_TO_LIGHTNING = "[Interface note: the person picked Quick again: what they ask for is done at once, with no plan.]"
 
 
 class Way:
@@ -35,7 +35,7 @@ class Way:
 
 
 def known(mode: str) -> bool:
-    """Whether this is a mode there is: "" (none picked), Lightning, or a pipeline."""
+    """Whether this is a mode there is: "" (none picked), Quick, or a pipeline."""
     from agents import pipelines
     if mode in ("", LIGHTNING):
         return True
@@ -47,7 +47,7 @@ def known(mode: str) -> bool:
 
 
 def picked_pipeline() -> str:
-    """The pipeline picked in this session, by name; "" for none (Lightning is none: what it hands over goes to the one in use)."""
+    """The pipeline picked in this session, by name; "" for none (Quick is none: what it hands over goes to the one in use)."""
     from agents.session import current_session
     mode = current_session().way.mode
     return "" if mode == LIGHTNING else mode
@@ -66,7 +66,7 @@ def plans_first() -> bool:
 
 
 def sets_too(mode: Optional[str] = None) -> bool:
-    """Whether several questions are made as a set (agents/question_set.py) in this mode, the picked one when not given: Lightning, and Deep, which
+    """Whether several questions are made as a set (agents/question_set.py) in this mode, the picked one when not given: Quick, and Careful, which
     shows the list first. Another pipeline builds a question in its own way, so its several go to the Coordinator."""
     from agents import pipelines
     mode = picked_pipeline() if mode is None else mode

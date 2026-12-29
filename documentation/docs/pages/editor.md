@@ -16,7 +16,7 @@ The editor is where you change a question by hand, in a form laid out like Moodl
     - how many sections you changed, with **All back to last save**;
     - on the right, **STACK accepts it**, once STACK has drawn it in the preview, **STACK can't show it** or **Doesn't build**. With the preview hidden it says **Builds**: STACK hasn't been asked.
 - **The road**, once you change something: Write → Check with STACK → In your bank.
-- **Just the words**, where a question opens the first time: what students read, what each kind of answer is told, the worked solution and the name, and nothing else. A message is there for each answer the marking tells apart; **A message for a wrong answer** adds the missing one. Under **What STACK says above each message** you can change "Correct answer, well done." or say nothing. Leave what is in `[[ ]]`, `{@ @}` and `\( \)` as it is: the answer boxes, the numbers that change and the maths. The marking stays as it was.
+- **Just the words**, where a question opens the first time: what students read, the right answer that marks it, what each kind of answer is told, the worked solution and the name, and nothing else. A message is there for each answer the marking tells apart; **A message for a wrong answer** adds the missing one. Under **What STACK says above each message** you can change "Correct answer, well done." or say nothing. Leave what is in `[[ ]]`, `{@ @}` and `\( \)` as it is: the answer boxes, the numbers that change and the maths. The marking stays as it was.
 - **All the fields**, beside it: the whole form, below. The app remembers the one you picked last. Changes made in one show in the other.
 - **The form**, in Moodle's order. Each section is folded and shows a summary, and each has its own **Undo** and **Back to last save**. A dot marks a section you changed but haven't saved. The sections:
     - **Question variables**: Maxima code that picks each student's numbers and works out the answers ([Question variables](https://docs.stack-assessment.org/en/Authoring/Variables/));
@@ -28,7 +28,7 @@ The editor is where you change a question by hand, in a form laid out like Moodl
     - **Question tests**, covered below;
     - **General**: the question's name and its default mark;
     - **Options**: settings for the whole question, such as the shape of matrix brackets, the multiplication sign and the decimal separator, and the words students see after a try, such as "Correct answer, well done.";
-    - **Tags** (with commas between), **Question description** (only teachers see it), **Specific feedback**, and **Deployed variants**: the numbers of the variants students get, with spaces between; none means a random one for each student. The **ID number** is in **General**.
+    - **Tags** (with commas between), **Question description** (only teachers see it), **Specific feedback**, and **Deployed variants**: the numbers of the variants students get, as 1, 2, 3 or 1-10; none means a random one for each student. The **ID number** is in **General**.
 - **The preview**, "Preview · follows your edits": the question as a student sees it, built from the form as it stands. When your edit doesn't build, it shows your last edit that did, and why.
 
 ### A potential response tree

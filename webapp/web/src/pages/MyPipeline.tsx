@@ -80,7 +80,7 @@ export function PipelineActions({ pipeline, inUse, using, use, opened, removed }
         <Dialog alert title={`Delete ${pipeline.title}?`} onClose={() => setAsking(false)}
           foot={<><Button onClick={() => setAsking(false)}>Cancel</Button><Button kind="danger" onClick={remove}>Delete it</Button></>}>
           <p>Its models, settings and instructions are deleted from this computer. Save it as a file first if you may want it back.
-            Your questions stay as they are.{pipeline.in_use ? " Deep will be the one in use." : ""}</p>
+            Your questions stay as they are.{pipeline.in_use ? " Careful will be the one in use." : ""}</p>
         </Dialog>
       ) : null}
     </>

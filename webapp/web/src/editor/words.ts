@@ -61,6 +61,25 @@ export function hasQuestionText(text: string): boolean {
   return unescapeHtml(text.replace(STACK_TAG, " ").replace(HTML_TAG, " ")).trim() !== "";
 }
 
+/*
+ * The right answer of one answer box, where it is kept: `value`, and `with(new)`, the section to write it in. It is the
+ * box's TANS, or the one line of Question variables that defines it. null when it can't be changed in one place and be
+ * right: a list of choices, a name defined twice or worked out in steps, or a marking that compares with something else.
+ */
+export interface RightAnswer { value: string; with: (value: string) => { label: string; body: string } }
+export function rightAnswer(variables: string, input: { label: string; body: string }, trees: string[]): RightAnswer | null {
+  if (!/^TYPE:\s*(algebraic|numerical|units|equiv|singlechar|string)\s*$/m.test(input.body)) return null;
+  const name = input.body.match(/^TANS:[ \t]*([A-Za-z]\w*)[ \t]*$/m)?.[1];
+  if (!name || !trees.some((tree) => new RegExp(`\\b${name}\\b`).test(tree))) return null;
+  const starts = [...variables.matchAll(new RegExp(`(?:^|[;$\\n])[ \\t]*${name}[ \\t]*:(?!=)[ \\t]*`, "g"))];
+  if (starts.length !== 1) return null;
+  const from = starts[0].index + starts[0][0].length;
+  const length = variables.slice(from).search(/[;$\n]|$/);
+  const value = variables.slice(from, from + length).trimEnd();
+  if (!value || /["\[]|\/\*/.test(value)) return null;
+  return { value, with: (now) => ({ label: "QUESTIONVARIABLES", body: variables.slice(0, from) + now.trim().replace(/[;$\s]+$/, "") + variables.slice(from + value.length) }) };
+}
+
 // A model answer given as a teacher's-answer name (ta1, ta2: STACK's habit, and the blank
 // form's ta1), on an input's or a node's TANS line.
 const TEACHER_ANSWER = /^\s*TANS:\s*(ta\d+)\s*$/gm;

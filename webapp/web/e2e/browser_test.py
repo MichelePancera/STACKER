@@ -220,8 +220,8 @@ def confirm_add_private(page: Page) -> None:
 
 
 def plan_first(page: Page) -> None:
-    """New question, once described: Deep, with the plan shown first (components/Modes.tsx, 2026-12-29)."""
-    page.get_by_role("radio", name="Deep").click()
+    """New question, once described: Careful, with the plan shown first (components/Modes.tsx, 2026-12-29)."""
+    page.get_by_role("radio", name="Careful").click()
     page.get_by_role("checkbox", name=re.compile("Show me the plan first")).check()
     page.get_by_role("button", name=re.compile("^Make the (question|change)$")).click()
 
@@ -485,11 +485,11 @@ def main() -> int:
                 # A file goes with it, and shows as a file, not as the line the assistant is sent (2026-12-29).
                 box.locator("input[type=file]").set_input_files({"name": "sheet.md", "mimeType": "text/markdown", "buffer": b"Exercise 1. Solve 2x = 6."})
                 expect(box.locator(".chip--file")).to_have_text("sheet.md", timeout=15_000)
-                # A way that plans offers to wait at the plan; Lightning has none (2026-12-29).
+                # A way that plans offers to wait at the plan; Quick has none (2026-12-29).
                 expect(box.get_by_label("Show me the plan first, and wait for me")).to_have_count(0)
-                box.get_by_role("radio", name="Deep").click()
+                box.get_by_role("radio", name="Careful").click()
                 expect(box.get_by_label("Show me the plan first, and wait for me")).to_be_checked()
-                box.get_by_role("radio", name="Lightning").click()
+                box.get_by_role("radio", name="Quick").click()
                 box.get_by_role("button", name="Ask").click()
                 dock = page.locator(".chat-dock")
                 expect(dock.locator(".msg--you .chip--file")).to_have_text("sheet.md", timeout=15_000)
@@ -1199,8 +1199,8 @@ def main() -> int:
                 expect(prt.locator(".prt-tree")).to_be_visible()
                 expect(prt.get_by_text("This node has no description, so the drawing shows its answer test instead.")).to_be_visible()
                 expect(prt.locator(".field-warn")).to_have_count(0)  # D3: one quiet line, no warning
-                expect(prt.get_by_label("Penalty").first).to_have_attribute("placeholder", "0")
-                description = prt.get_by_label("Description (optional)", exact=True)
+                expect(prt.get_by_label("Penalty, if true").first).to_have_attribute("placeholder", "0")
+                description = prt.get_by_label("Node 1 description (optional)", exact=True)
                 description.fill("Is it the expansion?")
                 description.press("Enter")
                 expect(prt.locator(".prt-tree .cap").first).to_have_text("Is it the expansion?")
@@ -1226,7 +1226,7 @@ def main() -> int:
                 expect(page.get_by_role("dialog", name="Saved as a draft")).to_have_count(0)
                 # Regression (review 2026-10-07): a form box left by clicking Save draft is saved too, not lost.
                 prt = page.locator("#sec-prt-prt1")
-                prt.get_by_label("Description (optional)", exact=True).fill("Is it fully expanded?")
+                prt.get_by_label("Node 1 description (optional)", exact=True).fill("Is it fully expanded?")
                 page.get_by_role("button", name="Save draft").click()
                 expect(page.get_by_text("Your bank keeps its version until Add to bank.").first).to_be_visible()
                 expect(page.get_by_role("dialog", name="Saved as a draft")).to_have_count(0)
@@ -1293,9 +1293,14 @@ def main() -> int:
                 page.get_by_role("button", name="A message for a wrong answer").click()
                 told = page.locator(".words-form textarea[id^='words-prt1-']").first
                 told.fill("Look at the middle term again.")
+                # The answer that marks it is beside the text: a tester changed the one and not the other (2026-12-29).
+                answer = page.get_by_label("The right answer")
+                expect(answer).to_have_value("x^2+2*a*x+a^2")
+                answer.fill("x^2 + 2*a*x + a^2")
                 page.get_by_role("radio", name="All the fields").click()
+                expect(page.locator("#sec-vars textarea")).to_have_value("a: 1+rand(6); ta1: x^2 + 2*a*x + a^2;")
                 expect(page.get_by_role("textbox", name="Question text", exact=True)).to_have_value(re.compile("<p>Expand"))
-                expect(page.get_by_text("2 sections changed")).to_be_visible(timeout=15_000)
+                expect(page.get_by_text("3 sections changed")).to_be_visible(timeout=15_000)
                 page.get_by_role("button", name="All back to last save").click()
                 expect(page.get_by_text("sections changed")).to_have_count(0)
                 page.get_by_role("radio", name="Just the words").click()
@@ -1861,13 +1866,13 @@ def main() -> int:
                 """2026-12-28: the fast way is one click on New question: the Guide gets the description and writes at once."""
                 page.goto(base + "/banks/Stand-in%20bank/new?way=ai")
                 page.get_by_label("What question do you want?").fill("Expand a square, small numbers")
-                page.get_by_role("radio", name="Lightning").click()
-                expect(page.get_by_text("Show me the plan first")).to_have_count(0)   # Lightning has none
+                page.get_by_role("radio", name="Quick").click()
+                expect(page.get_by_text("Show me the plan first")).to_have_count(0)   # Quick has none
                 run.shot("new-lightning")
                 page.get_by_role("button", name="Make the question").click()
                 expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/questions"), timeout=15_000)
                 expect(page.locator(".chat-dock .msg--you").last).to_contain_text(re.compile(r"Write this question now.*Expand a square, small numbers"), timeout=15_000)
-            run.check("New question: Lightning sends the description to the Guide, to be written at once", lightning_road)
+            run.check("New question: Quick sends the description to the Guide, to be written at once", lightning_road)
 
             def analyze_a_category():
                 """2026-12-29: Analyze on the Overview checks a category and fills in its own page."""
@@ -1885,7 +1890,7 @@ def main() -> int:
                 run.axe("analysis")
                 page.goto(base + "/banks/Stand-in%20bank")
                 expect(page.get_by_text("Earlier:")).to_be_visible(timeout=15_000)
-                page.get_by_role("radio", name="Lightning").click()
+                page.get_by_role("radio", name="Quick").click()
             run.check("Analyze: a category is checked on its own page, and is found again on the Overview", analyze_a_category)
 
             def from_a_document():
@@ -1917,7 +1922,7 @@ def main() -> int:
                 """2026-12-29: several questions on one page: written at once, tried in place, changed from one box, undone, ordered, added together."""
                 page.goto(base + "/banks/Stand-in%20bank/new?way=ai")
                 page.get_by_role("radio", name=re.compile("^Several together")).click()
-                page.get_by_role("radio", name="Lightning").click()
+                page.get_by_role("radio", name="Quick").click()
                 go = page.get_by_role("button", name="Make the questions")
                 expect(go).to_be_disabled()
                 page.get_by_label("Which questions do you want?").fill("Three questions on squares.")
@@ -2268,15 +2273,15 @@ def main() -> int:
                 expect(page.get_by_role("radio", name="Slow and sure 2")).to_have_attribute("aria-checked", "true")
                 page.goto(base + "/pipeline")
                 expect(page.get_by_role("tab", name="Slow and sure 2")).to_have_attribute("aria-selected", "true")
-                for there, left in (("Slow and sure 2", "Slow and sure"), ("Slow and sure", "Deep")):
+                for there, left in (("Slow and sure 2", "Slow and sure"), ("Slow and sure", "Careful")):
                     page.get_by_role("tab", name=re.compile(f"^{there}( Yours| In use)?$")).first.click()
                     page.get_by_role("button", name="Delete", exact=True).click()
                     page.get_by_role("button", name="Delete it").click()
                     expect(page.get_by_role("tab", name=there, exact=False).filter(has_text=re.compile(f"{there}(Yours|In use)?$"))).to_have_count(0)
-                expect(page.get_by_role("tab", name="Deep")).to_contain_text("In use")
+                expect(page.get_by_role("tab", name="Careful")).to_contain_text("In use")
                 page.goto(base + "/banks/Stand-in%20bank/new")
-                expect(page.get_by_role("radio", name="Deep")).to_have_attribute("aria-checked", "true")
-                page.get_by_role("radio", name="Lightning").click()
+                expect(page.get_by_role("radio", name="Careful")).to_have_attribute("aria-checked", "true")
+                page.get_by_role("radio", name="Quick").click()
             run.check("a pipeline of one's own: copied, changed, its instructions, saved and brought in, used, deleted", own_pipeline_road)
 
             # --- The back link goes to the page you came from (issue #23), named after it. ---
@@ -2559,7 +2564,7 @@ def main() -> int:
                 expect(page.locator(".todo-head")).to_contain_text("from GitHub")
                 # Remembered between sessions (Michele, 2026-11-09): opened again with GitHub not answering, the
                 # list read before still shows, the head says the new read failed, and its ⟳ reads it again.
-                again = page.locator(".todo-head").get_by_role("button", name="Read it again from GitHub")
+                again = page.locator(".todo-head").get_by_role("button", name="Refresh")
                 expect(again).to_be_visible(timeout=15_000)
                 page.route("**/api/banks/Stand-in%20bank/requests*", lambda r: r.fulfill(status=503, json={"detail": "GitHub isn't answering."}))
                 try:
@@ -2883,7 +2888,7 @@ def main() -> int:
                 expect(dock.locator(".msg--you").last).to_contain_text("x^2+4*x+4", timeout=15_000)
                 expect(dock.locator(".msg--you").last).not_to_contain_text("same thing twice")
                 expect(found.get_by_role("button", name="Put right what is ticked")).to_have_count(0)
-            run.check("chat: what the practice students found after Lightning, sent back with one click", chat_students_after_lightning)
+            run.check("chat: what the practice students found after Quick, sent back with one click", chat_students_after_lightning)
 
             def chat_hide_and_show():
                 full = page.locator(".chat-dock:not(.chat-dock--rail)")

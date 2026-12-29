@@ -701,7 +701,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             <div className="row-s short-form__which" role="radiogroup" aria-label="Which form">
               <button type="button" className="mode" role="radio" aria-checked={!allFields} onClick={() => showFields(false)}>Just the words</button>
               <button type="button" className="mode" role="radio" aria-checked={allFields} onClick={() => showFields(true)}>All the fields</button>
-              <span className="muted small">{allFields ? "As in Moodle's own form." : "The text, what each answer is told, the worked solution. The marking stays as it is."}</span>
+              <span className="muted small">{allFields ? "As in Moodle's own form." : "The text, the right answer, what each answer is told, the worked solution."}</span>
             </div>
           )}
           {copying ? nameAndPlace : null}
@@ -727,7 +727,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             </>, ["QUESTIONVARIABLES"])}
             {sec("text", "Question text", "what students see", `${inputs.length} answer box${inputs.length === 1 ? "" : "es"}`,
               <>{textBox("QUESTIONTEXT", "Question text", 5)}
-                <p className="hint">Typing <code>[[input:ans2]]</code> here adds an answer box, ans2, below; <code>[[feedback:prt2]]</code> adds a tree.</p></>,
+                <p className="hint"><code>{"{@a@}"}</code> shows the value of a. Typing <code>[[input:ans2]]</code> here adds an answer box, ans2, below; <code>[[feedback:prt2]]</code> adds a tree.</p></>,
               ["QUESTIONTEXT"])}
             {sec("specific", "Specific feedback", "where each tree's feedback appears",
               settings.specificfeedback?.trim() ? "set" : "empty", <>
@@ -776,7 +776,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
               tests.map((t) => t.label))}
             {sec("deployed", "Deployed variants", "the fixed random variants students get, if any",
               seeds.length ? `${seeds.length}` : "none",
-              detail("DEPLOYED", "Seeds", settings.deployed_seeds.join(" "), "Whole numbers with spaces between: 1 2 3. None: STACK picks a random variant for each student."), ["DEPLOYED"])}
+              detail("DEPLOYED", "Seeds", settings.deployed_seeds.join(" "), "Whole numbers: 1, 2, 3, or 1-10 for the first ten. None: STACK picks a random variant for each student."), ["DEPLOYED"])}
             {others.map((b) => sec(`other-${b.label}`, b.label, "a section this form doesn't know", "",
               <CodeBox value={b.body} onType={typeInto(b.label)} onLeave={leave(b.label)} label={b.label} />, [b.label]))}
           </div>}

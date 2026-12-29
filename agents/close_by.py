@@ -1,7 +1,7 @@
 """
-Questions in the banks close to one the Guide writes at once (Lightning).
+Questions in the banks close to one the Guide writes at once (Quick).
 
-WHY. The planned road has always looked for similar questions; Lightning never did. Michele asked it for "simplifying
+WHY. The planned road has always looked for similar questions; Quick never did. Michele asked it for "simplifying
 fractions with radicals" and it wrote one from nothing, in almost four minutes, while the open bank held "Simplifying
 surds, rationalise denominator" (2026-12-29).
 

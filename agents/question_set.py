@@ -729,7 +729,7 @@ def _hear(run: str, bank, words: str, about: str, at: int, stopping: threading.E
         _work(run).doing.pop("list", None)
 
 
-_HOW_TO_WORK = re.compile(r"[^.\n]*\b(?:deep mode|(?:show|with) (?:me |the user )?(?:the|a) plan|wait for (?:my|me|the user|the teacher|their|a yes))\b[^.\n]*\.?", re.I)
+_HOW_TO_WORK = re.compile(r"[^.\n]*\b(?:(?:careful|deep) mode|(?:show|with) (?:me |the user )?(?:the|a) plan|wait for (?:my|me|the user|the teacher|their|a yes))\b[^.\n]*\.?", re.I)
 
 
 def _rules_only(shared: str) -> str:

@@ -1,6 +1,6 @@
 {
   "title": "Small steps",
-  "description": "Like Deep, for the smallest and cheapest models. A small model fills in one short form: the values, the text, the right answers, the usual mistakes, the worked solution. Code computes it in STACK, chooses the variants, and writes the marking and the test cases; what is wrong goes back one line at a time, and a student who sees only the question tries it. A change to a question already in the bank, and answers it can't build yet, go to the AI author.",
+  "description": "Like Careful, for the smallest and cheapest models. A small model fills in one short form: the values, the text, the right answers, the usual mistakes, the worked solution. Code computes it in STACK, chooses the variants, and writes the marking and the test cases; what is wrong goes back one line at a time, and a student who sees only the question tries it. A change to a question already in the bank, and answers it can't build yet, go to the AI author.",
   "agents": ["concierge", "orchestrator", "plan_reader", "plan_drafter", "plan_voice", "plan_router", "plan_listener", "form_filler", "solver", "retriever", "author", "breaker", "student", "planner", "description_keeper"],
   "plan": {
     "block": "small_planner",

@@ -40,7 +40,7 @@ The shortest way to a question is to ask for it in the chat, in your own words a
 - **It checks many at once**: "which questions of algebra don't work?". It lists the ones with something wrong.
 - **It takes a Moodle file**: attach the XML and say "does this work?" or "put these in my bank".
 - **It changes your bank's settings and description**, such as the feedback every question gives.
-- **You see it happen.** A card, **Lightning · no plan**, shows the question's text as it is written, each attempt, what STACK says of it and the author's thinking. It folds when the question is ready; **Show the work** opens it again. After a change, **What changed** opens the old and new lines.
+- **You see it happen.** A card, **Quick · no plan**, shows the question's text as it is written, each attempt, what STACK says of it and the author's thinking. It folds when the question is ready; **Show the work** opens it again. After a change, **What changed** opens the old and new lines.
 - **The text and its values come first.** A few seconds in, STACK shows the question's text with one set of values, while the answer boxes, the marking and the tests are still being written. It is so on every road.
 - **It looks in the banks first**: your own, the open bank and the community banks. When a question there is close to yours, the author may start from it, and the card names what was found.
 - **Not the road you wanted?** On that card, **Stop, and plan it first** opens New question with your words, to agree a plan before anything is written. When the question is ready, **Edit by hand** opens it in [the editor](../pages/editor.md).
@@ -54,7 +54,7 @@ The shortest way to a question is to ask for it in the chat, in your own words a
 - **"Add it"** puts the draft in your bank, after the same check as **Add to bank**.
 - **It can go online**: read a page you name, or search the web. It asks you the first time ([Settings › Internet](../pages/settings.md#internet)); so do the Planner and the Coordinator.
 
-A new question made this way is on your screen before the practice students have tried it. They try it then, in about a minute, while you look, and one line in the chat says what they found. Doubts about the marking are listed; smaller remarks, about the feedback or the display, are folded. Tick the ones you agree with and click **Put right what is ticked**: nobody has checked them, and they can be wrong. A question you only changed is not tried again. For a plan first and a review, pick **Deep**: that is the road below.
+A new question made this way is on your screen before the practice students have tried it. They try it then, in about a minute, while you look, and one line in the chat says what they found. Doubts about the marking are listed; smaller remarks, about the feedback or the display, are folded. Tick the ones you agree with and click **Put right what is ticked**: nobody has checked them, and they can be wrong. A question you only changed is not tried again. For a plan first and a review, pick **Careful**: that is the road below.
 
 ## A question's road
 
@@ -72,14 +72,14 @@ Wherever you ask the AI for something, **How should it work?** offers the same c
 
 | | What it does | How long | Good for |
 |---|---|---|---|
-| **Lightning** | The Guide has it written, changed or answered at once; STACK checks it, and the practice students try a new question while you look. No plan. Up to 8 questions together. | About a minute | Most things |
-| **Deep** | Everything on this page: a plan, the build, the two students, a review. | 3 to 10 minutes | A question that must be right, or hard to describe |
-| **Small steps** | Like Deep, for the smallest, cheapest models: the assistant fills in one short form, and code writes the rest of the question from it. | The build: under a minute, usually | Simple questions at the lowest cost |
+| **Quick** | The Guide has it written, changed or answered at once; STACK checks it, and the practice students try a new question while you look. No plan. Up to 8 questions together. | About a minute | Most things |
+| **Careful** | Everything on this page: a plan, the build, the two students, a review. | 3 to 10 minutes | A question that must be right, or hard to describe |
+| **Small steps** | Like Careful, for the smallest, cheapest models: the assistant fills in one short form, and code writes the rest of the question from it. | The build: under a minute, usually | Simple questions at the lowest cost |
 | **Analyze** | Checks a group of questions and [says](../pages/analysis.md) what is wrong and what is missing, then makes the fixes you choose. | A minute for a few questions | A bank you have, or one from Moodle |
 
 Under **More…** are **Finest** (for a question that has to be as good as it gets: a stronger AI author, an examiner who types what students would without seeing how it is marked, and an author who mends and improves the question from that; about 6 to 10 minutes and 1 to 1.5 dollars a question), **Ben system (demonstration)**, Ben Davies's toolkit inside STACKER (his planner, author, reviewer and enricher, with his own instructions and checks; STACKER's review, students and bank around them), and any [way of working you made yourself](../tasks/make-your-own-pipeline.md).
 
-In Small steps, the Planner is four small assistants (the plan drafter, router, listener and voice), and the Form filler builds: it writes the values, the text, the right answers, the usual mistakes and the worked solution in one short form. Code computes them in STACK, chooses the variants, and writes the marking and the test cases; what is wrong goes back one line at a time. The blind solver then answers two variants as a student would. The review stays the Planner's. **Small steps, first version**, on the Assistants page, is the earlier way, with a Maxima author, a text author, a diagnostician and the Variants assistants. A change to a question already in your bank goes to Deep.
+In Small steps, the Planner is four small assistants (the plan drafter, router, listener and voice), and the Form filler builds: it writes the values, the text, the right answers, the usual mistakes and the worked solution in one short form. Code computes them in STACK, chooses the variants, and writes the marking and the test cases; what is wrong goes back one line at a time. The blind solver then answers two variants as a student would. The review stays the Planner's. **Small steps, first version**, on the Assistants page, is the earlier way, with a Maxima author, a text author, a diagnostician and the Variants assistants. A change to a question already in your bank goes to Careful.
 
 ## Changing what they do
 

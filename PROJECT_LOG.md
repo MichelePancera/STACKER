@@ -37,6 +37,22 @@ Michele: it must be convenient for people who edit without AI too. The road was 
 - **Ctrl+S saves the box one is in**, its last words too: it saved without them, or did nothing.
 - **The first save says so in a line**, where a dialog opened over the work and had to be closed.
 
+Then two testers did it, a teacher and a STACK expert, on two new objectives (T26, T27): both finished, in 2 and 3 minutes, 29 and 26 clicks.
+
+- **The right answer is beside the text** in Just the words. The teacher changed a copy from (x+2)² to (x-2)² and the old answer went on marking it;
+  they noticed, another wouldn't. One worked out in several steps is not shown as a box but said, since changing it there would be wrong.
+- **"Next, if true" and "Next, if false"**: both were "Next", and the expert changed the wrong one. The score, the penalty and the mode too.
+- **Variants as people write them**: 1, 2, 3 or 1-10.
+
+## 2026-12-29: Quick and Careful
+
+Lightning and Deep are now **Quick** and **Careful**; Small steps and Analyze stay. Every tester had listed the names among the words not understood, and
+each needed two words of explanation on its own button ("at once", "with care"): those words are the names now. Inside, `lightning` and `standard` are as they
+were, so pipelines, runs and what a person picked last still work. "Fast" was the other candidate for the first: it says something of the machine, and "a
+quick question" is what people ask for.
+
+The pages weigh 6 MB in place of 15: the other configurations of MathJax, never asked for by any page, came along in every installation.
+
 ## 2026-12-29: The twelve faults of the whole-app round
 
 What the 25 testers found, put right in order of harm: first where the app said what wasn't so. By code wherever code can tell.

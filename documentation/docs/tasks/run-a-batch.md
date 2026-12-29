@@ -4,7 +4,7 @@ description: "How to run an issue with several questions as a batch: sub-issues,
 # Run a batch
 
 !!! tip "Just want several questions?"
-    [Questions together](../pages/set.md) is the short way: on **+ New question**, **Several together**, with **Lightning** or **Deep**, or by asking in the chat ("four questions on derivatives, getting harder"). They are written side by side on one page, changed there, and added with one click. A batch, below, is for a set shared out as issues, with a plan and a Planner for each question.
+    [Questions together](../pages/set.md) is the short way: on **+ New question**, **Several together**, with **Quick** or **Careful**, or by asking in the chat ("four questions on derivatives, getting harder"). They are written side by side on one page, changed there, and added with one click. A batch, below, is for a set shared out as issues, with a plan and a Planner for each question.
 
 A [batch](../glossary.md#batch) runs an issue's questions together: one Planner for each sub-issue, a few at a time, with the Coordinator keeping them in step and checking the final reviews against each other.
 

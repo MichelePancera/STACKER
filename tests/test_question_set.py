@@ -290,7 +290,7 @@ def test_nothing_to_change_is_no_failure_and_what_is_left_out_is_told(made, monk
 
 def test_names_and_shared_rules_are_kept_clean():
     assert s._plain_name(r"Factorise \(x^2 + bx + c\) and x^{3}, x^10") == "Factorise x² + bx + c and x³, x^10"
-    assert s._rules_only("No praise. Deep mode: show the plan for each question first and wait for the user's yes before writing. Use y.") == "No praise. Use y."
+    assert s._rules_only("No praise. Careful mode: show the plan for each question first and wait for the user's yes before writing. Use y.") == "No praise. Use y."
 
 
 def test_changes_for_several_questions_in_one_block_go_each_to_its_own():

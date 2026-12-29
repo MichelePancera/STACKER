@@ -1,12 +1,12 @@
 ---
-description: "The + New question page. You say what question you want, or several together, pick how it should work (Lightning, Deep, Small steps) and press Make the question; or write it yourself, from a text and its right answer. The same page, opened from Change with the AI, changes a question."
+description: "The + New question page. You say what question you want, or several together, pick how it should work (Quick, Careful, Small steps) and press Make the question; or write it yourself, from a text and its right answer. The same page, opened from Change with the AI, changes a question."
 page: new_question
 ---
 # New question
 
 This page starts a question, or several together, with the AI or by hand. **+ New question** in the top bar opens it, and so do **Write it with the AI** and **Write it myself** elsewhere in the app. **Change with the AI** on [a question](question.md) opens it too, to change that question.
 
-![New question: One question, Several together, From a document or Write it myself, the box to describe it, How should it work with Lightning, Deep and Small steps, and Make the question.](../assets/screens/new_question.png)
+![New question: One question, Several together, From a document or Write it myself, the box to describe it, How should it work with Quick, Careful and Small steps, and Make the question.](../assets/screens/new_question.png)
 
 ## What it shows
 
@@ -14,18 +14,18 @@ This page starts a question, or several together, with the AI or by hand. **+ Ne
 - **What question do you want?**: say it as you would to a colleague. What you leave out, the AI decides and tells you. You can attach a photo or screenshot of an exercise, or a PDF, Word or text file (or paste or drop one in the box), or pick a file from [Your materials](materials.md). An image is read into text, which you can correct: only that text goes to the assistant. A document joins your materials, for you only, and the assistant reads it there.
 - **Where it goes in your bank**: its [category](../glossary.md#category). It starts at the one you last used for a new question in this bank.
 - **How should it work?**: the way of working ([the four ways](../concepts/assistants.md#the-four-ways-to-work)). The one you picked last is picked again.
-    - **Lightning**: written at once, and STACK checks it. About a minute.
-    - **Deep**: a plan, practice students who try it, a review. 3 to 10 minutes.
-    - **Small steps**: like Deep, for small, cheap models: they fill in one short form, and code writes the question from it.
+    - **Quick**: written at once, and STACK checks it. About a minute.
+    - **Careful**: a plan, practice students who try it, a review. 3 to 10 minutes.
+    - **Small steps**: like Careful, for small, cheap models: they fill in one short form, and code writes the question from it.
     - **More…**: Finest (the best question the app can make, slower and dearer), Ben Davies's way, and [pipelines](pipeline.md) of your own.
-- **Show me the plan first, and wait for me** (Deep and Small steps): ticked, the Planner asks what is unclear and shows you its [plan](../glossary.md#plan), and nothing is written until you press **Build it**. Unticked, it goes on by itself to the finished question.
+- **Show me the plan first, and wait for me** (Careful and Small steps): ticked, the Planner asks what is unclear and shows you its [plan](../glossary.md#plan), and nothing is written until you press **Build it**. Unticked, it goes on by itself to the finished question.
 - **From a document**: a file dropped in, or one of your materials. **What should it make?** is empty for the exercises in it, or says what you want instead; **Pages** says which, for a long one.
 - **A line about the chat**, when something is going on in it: "Starting here ends your chat with the Guide." or "Your other question goes on in its own chat (it's in the top bar); this one starts in a new chat."
 
 ## Buttons
 
-- **Make the question**: starts it, the way you picked. With Lightning the chat shows [the work as it goes](../concepts/assistants.md#ask-the-guide), and the question opens as a [draft](../glossary.md#draft). With Deep, [Writing with the AI](conversation.md) opens.
-- **Make the questions** (Several together): opens [one page](set.md) where they are written side by side, and where you try them, change them and add them together. With Lightning the writing starts at once; with Deep you see the list first. Small steps, and a pipeline of your own, make an [issue](requests.md) for the set and open [its batch's page](batch.md) instead.
+- **Make the question**: starts it, the way you picked. With Quick the chat shows [the work as it goes](../concepts/assistants.md#ask-the-guide), and the question opens as a [draft](../glossary.md#draft). With Careful, [Writing with the AI](conversation.md) opens.
+- **Make the questions** (Several together): opens [one page](set.md) where they are written side by side, and where you try them, change them and add them together. With Quick the writing starts at once; with Careful you see the list first. Small steps, and a pipeline of your own, make an [issue](requests.md) for the set and open [its batch's page](batch.md) instead.
 - **Made before** (Several together): the sets you made last, to go back to.
 - **Find the questions** (From a document): lists [the questions the document can give](document.md), for you to choose from. Nothing is written before that.
 - **Put it right** (with a Moodle `.xml` file attached): STACK checks the question in the file, the AI puts right what stops it, and it opens as a draft.
@@ -37,7 +37,7 @@ This page starts a question, or several together, with the AI or by hand. **+ Ne
 
 ### Changing a question with the AI
 
-Opened from **Change with the AI**, the page names the question and asks "What should change?". **Make the change** makes it the way you picked: with Lightning a draft of it is changed at once, usually in under a minute; with Deep the practice students try the result too, and you can see the plan first. Your bank keeps its version until you add the draft. Without an AI key the page says "Changing it with the AI needs an AI key. You can change it by hand." and offers **Edit** and, in the desktop app, **Add an AI key**.
+Opened from **Change with the AI**, the page names the question and asks "What should change?". **Make the change** makes it the way you picked: with Quick a draft of it is changed at once, usually in under a minute; with Careful the practice students try the result too, and you can see the plan first. Your bank keeps its version until you add the draft. Without an AI key the page says "Changing it with the AI needs an AI key. You can change it by hand." and offers **Edit** and, in the desktop app, **Add an AI key**.
 
 ## Next
 

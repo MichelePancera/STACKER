@@ -4,13 +4,13 @@ page: pipeline
 ---
 # Assistants
 
-The Assistants page shows the [assistants](../glossary.md#assistants) that write questions with you, how each one passes the work on, and the code between them. There are five pipelines, five ways of working: **Deep**, **Analyze**, **Small steps**, **Finest** and **Ben system (demonstration)** (see [The assistants](../concepts/assistants.md#the-four-ways-to-work)). Open it from **Settings** (the gear): **Assistants**, under For experts. Its tabs are **Assistants**, **Instructions**, **Reference pages** and **Rules**.
+The Assistants page shows the [assistants](../glossary.md#assistants) that write questions with you, how each one passes the work on, and the code between them. There are five pipelines, five ways of working: **Careful**, **Analyze**, **Small steps**, **Finest** and **Ben system (demonstration)** (see [The assistants](../concepts/assistants.md#the-four-ways-to-work)). Open it from **Settings** (the gear): **Assistants**, under For experts. Its tabs are **Assistants**, **Instructions**, **Reference pages** and **Rules**.
 
 ![The seven assistants as boxes joined by arrows, each box with its on/off switch, its model and its thinking effort.](../assets/screens/pipeline.png)
 
 ## What it shows
 
-- **A tab for each pipeline**: **Deep**, **Analyze**, **Small steps**, **Finest**, **Ben system (demonstration)**, and any you [made yourself](../tasks/make-your-own-pipeline.md). The one new questions use is marked **In use**. Opening a tab only shows that pipeline; it changes nothing. Under the tabs, what the pipeline does in a sentence, and whether it is in use.
+- **A tab for each pipeline**: **Careful**, **Analyze**, **Small steps**, **Finest**, **Ben system (demonstration)**, and any you [made yourself](../tasks/make-your-own-pipeline.md). The one new questions use is marked **In use**. Opening a tab only shows that pipeline; it changes nothing. Under the tabs, what the pipeline does in a sentence, and whether it is in use.
 - **The boxes**: one per assistant, from left to right in the order the work flows, joined by arrows. Each arrow says what passes along it. An arrow over the top skips an assistant; one underneath goes back to an earlier one.
 - **The canvas** the boxes sit on: at 100% they run past the right edge. Scroll the wheel over it to zoom in or out where the pointer is, and drag it to move around.
 - **In each box**, in the desktop app:
@@ -53,12 +53,12 @@ flowchart LR
   Planner -->|its description, checked after a hand edit| Keeper[Description keeper]
 ```
 
-The jobs: the **Guide** answers in the chat and hands work on; the **Coordinator** runs an issue with several questions as a [batch](../glossary.md#batch), one Planner for each; the **Planner** plans a question with you and reviews every [draft](../glossary.md#draft); the **Reference picker** chooses the [reference sheets](../glossary.md#reference-sheet) the AI author reads; the **AI author** writes the drafts; the **Tricky student** looks for answers a draft marks wrongly; the **Typical student** makes the usual mistakes and judges the feedback. The **Description keeper** runs in no build: when a question you changed by hand goes into the bank, it checks whether its description still fits and proposes small changes, which you apply or leave (see [the editor](editor.md)). The **Analyze** pipeline is Deep with an analysis in front, and you can use it like any other: once it is the one in use (**Use this one** below), ask the chat to analyse a bank, and its **Bank organizer** groups the questions with you (units, quizzes, a course; each group a sequence or a set); a **Group reviewer** for each group reviews it and passes its questions to the **Analysis reviewer** and the group to the **Gaps reader**, which also looks at the whole set for what is missing. The fixes and new questions you choose go to a batch: the Coordinator, a Planner and an AI author for each question, as in Deep.
+The jobs: the **Guide** answers in the chat and hands work on; the **Coordinator** runs an issue with several questions as a [batch](../glossary.md#batch), one Planner for each; the **Planner** plans a question with you and reviews every [draft](../glossary.md#draft); the **Reference picker** chooses the [reference sheets](../glossary.md#reference-sheet) the AI author reads; the **AI author** writes the drafts; the **Tricky student** looks for answers a draft marks wrongly; the **Typical student** makes the usual mistakes and judges the feedback. The **Description keeper** runs in no build: when a question you changed by hand goes into the bank, it checks whether its description still fits and proposes small changes, which you apply or leave (see [the editor](editor.md)). The **Analyze** pipeline is Careful with an analysis in front, and you can use it like any other: once it is the one in use (**Use this one** below), ask the chat to analyse a bank, and its **Bank organizer** groups the questions with you (units, quizzes, a course; each group a sequence or a set); a **Group reviewer** for each group reviews it and passes its questions to the **Analysis reviewer** and the group to the **Gaps reader**, which also looks at the whole set for what is missing. The fixes and new questions you choose go to a batch: the Coordinator, a Planner and an AI author for each question, as in Careful.
 
 ## Buttons
 
 - A pipeline's tab: shows its boxes, arrows and how it works.
-- **Use this one**, under a pipeline that isn't in use: from then on, the questions you start are planned and built with it, and it is chosen wherever **How should it work?** is asked. Lightning, chosen there, has no pipeline.
+- **Use this one**, under a pipeline that isn't in use: from then on, the questions you start are planned and built with it, and it is chosen wherever **How should it work?** is asked. Quick, chosen there, has no pipeline.
 - **Make a copy to change**: a pipeline of your own, marked **Yours**, that starts as this one. See [Make your own way of working](../tasks/make-your-own-pipeline.md).
 - **Bring one in…**, beside the tabs: adds a pipeline saved as a file.
 - In a pipeline of your own:
@@ -96,12 +96,12 @@ Small steps asks a small, cheap model only for what a teacher would decide, on o
 
 ## Finest
 
-For a question that has to be as good as it gets, when cost and time come second. Planning and the review are Deep's; the build is different.
+For a question that has to be as good as it gets, when cost and time come second. Planning and the review are Careful's; the build is different.
 
 - **Writing**: a stronger AI author writes the question, told what an excellent one is.
 - **The exam**: the examiner sees what a student sees and never how the question marks. It writes what students will type, right and wrong, and what each answer deserves; STACKER types it all into STACK. When a mark isn't the one expected, the marking judge says who is wrong.
 - **Reading it again**: the author reads every answer with its mark and the feedback the student got, mends what is unfair and improves the teaching. Then comes a second exam, on other variants, and the version with the fewest faults is kept.
-- **What is different**: the exam takes the place of the practice students. It takes 6 to 10 minutes and 1 to 1.5 dollars, about five times Deep, and needs a key for Claude to work as it was measured.
+- **What is different**: the exam takes the place of the practice students. It takes 6 to 10 minutes and 1 to 1.5 dollars, about five times Careful, and needs a key for Claude to work as it was measured.
 - A change to a question you already have is made, examined and mended; nothing else is improved unasked.
 
 ## Ben system (demonstration)

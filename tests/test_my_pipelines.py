@@ -36,11 +36,11 @@ def a_part():
 def test_a_copy_is_the_persons_and_builds_as_the_first_does():
     mine = my_pipelines.copy("standard")
     first = pipelines.get("standard")
-    assert (mine.title, mine.ours, mine.name) == ("My Deep", False, "my_deep")
+    assert (mine.title, mine.ours, mine.name) == ("My Careful", False, "my_careful")
     assert (mine.agents, mine.settings, mine.plan_settings) == (first.agents, first.settings, first.plan_settings)
-    assert my_pipelines.copy("standard").title == "My Deep 2"
+    assert my_pipelines.copy("standard").title == "My Careful 2"
     assert my_pipelines.copy("standard", "Lightning").name != modes.LIGHTNING, "a way of working's own name"
-    assert modes.known("my_deep")
+    assert modes.known("my_careful")
 
 
 @pytest.mark.parametrize("name", sorted(pipelines.load_ours()))
@@ -186,7 +186,7 @@ def test_the_page(tmp_path):
                      new_browser=FakeBrowser)
     here, elsewhere = (TestClient(app, client=(host, 50000)) for host in ("127.0.0.1", "10.0.0.9"))
     mine = here.post("/api/pipelines", json={"copy_of": "standard"}).json()
-    assert mine["title"] == "My Deep" and mine["edit"]["tools"] and mine["edit"]["rules"]
+    assert mine["title"] == "My Careful" and mine["edit"]["tools"] and mine["edit"]["rules"]
     at = f"/api/pipelines/{mine['name']}"
     assert elsewhere.patch(at, json={"title": "Theirs"}).status_code == 403
     changed = here.patch(at, json={"assistants": {"planner": {"model": "claude-opus-5-5"}}, "tools": []}).json()
@@ -200,7 +200,7 @@ def test_the_page(tmp_path):
     assert everyone["models"] and "ready" in everyone["models"][0]
     saved = here.get(at + "/file")
     assert "attachment" in saved.headers["content-disposition"]
-    assert here.post("/api/pipelines/bring", json={"text": saved.text}).json()["title"] == "My Deep 2"
+    assert here.post("/api/pipelines/bring", json={"text": saved.text}).json()["title"] == "My Careful 2"
     assert here.delete(at).json() == {"removed": mine["name"]}
     assert here.get(at + "/file").status_code == 404
 

@@ -304,7 +304,7 @@ def _readers(given, path: str) -> tuple:
 
 
 def readers_at_work() -> tuple:
-    """The readers of the pipeline this session works with; none in Lightning, or for a pipeline that can't be read."""
+    """The readers of the pipeline this session works with; none in Quick, or for a pipeline that can't be read."""
     try:
         name = at_work()
         return get(name).readers if name else ()
@@ -528,7 +528,7 @@ def chosen_name() -> str:
 
 def at_work(mode: Optional[str] = None) -> str:
     """
-    The pipeline whose own models and instructions this session's assistants take; "" for none. Lightning is
+    The pipeline whose own models and instructions this session's assistants take; "" for none. Quick is
     nobody's pipeline: the one in use must not make it slower, or tell its Guide something else.
     """
     from agents.modes import LIGHTNING
@@ -684,7 +684,7 @@ BLOCK_WORDS = {
     "finest": {
         "title": "Finest",
         "steps": [
-            (None, "The AI author writes the whole question as in Deep, on a stronger model, told what makes a question excellent; STACK checks it."),
+            (None, "The AI author writes the whole question as in Careful, on a stronger model, told what makes a question excellent; STACK checks it."),
             (None, "The exam: the examiner sees what a student sees, never the marking, and writes on {exam_variants} variants "
                    "what students will type, right and wrong, and what each answer deserves. Code types it all."),
             (None, "Where STACK marks otherwise, the marking judge says who is wrong. Only what it upholds is a fault."),

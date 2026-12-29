@@ -7,10 +7,10 @@
  * With the AI there is one box, one choice and one button (Michele, 2026-12-29: "the UI is getting crowded"; the page
  * had three cards, three buttons and a paragraph on each):
  *
- * - How should it work (components/Modes.tsx): Lightning, Deep, Small steps, or another pipeline. Not Analyze, which
+ * - How should it work (components/Modes.tsx): Quick, Careful, Small steps, or another pipeline. Not Analyze, which
  *   makes no question.
- * - Lightning: the Guide writes it at once (agents/guide_work.py).
- * - Several, with Lightning or Deep: a set, on one page (pages/SetPage.tsx).
+ * - Quick: the Guide writes it at once (agents/guide_work.py).
+ * - Several, with Quick or Careful: a set, on one page (pages/SetPage.tsx).
  * - Any other way: planned, built and tried by the practice students. "Show me the plan first" agrees the plan with the
  *   Planner before anything is written; without it, straight to the finished question (go_on, agents/batch.py).
  *   Several, with a pipeline of another kind: the description becomes an issue, run as a batch.
@@ -166,7 +166,7 @@ export function NewQuestionPage() {
     await chat.forNewWork().then((id) => batchApi.talk(bank, number, id)).then((st) => chat.adopt(st.id)).catch(() => undefined);
     navigate(hrefFor("batch", { bank, number }));
   };
-  /* Several, made together on one page of their own (agents/question_set.py): Deep shows the list first. Another
+  /* Several, made together on one page of their own (agents/question_set.py): Careful shows the list first. Another
      pipeline builds a question in its own way, so its several are a batch. One document alone is read on its own page. */
   const asSet = road === "several" && !moodleFile && (atOnce || mode === "standard");
   const startSet = async () => {

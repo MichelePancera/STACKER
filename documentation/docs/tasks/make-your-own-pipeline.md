@@ -3,7 +3,7 @@ description: How to make your own way of working (a pipeline) from one that exis
 ---
 # Make your own way of working
 
-Deep, Small steps and the others are [pipelines](../pages/pipeline.md): which assistants run, on which models, what they are told, and what is checked between them. You can copy any of them and change the copy. The first one stays as it was.
+Careful, Small steps and the others are [pipelines](../pages/pipeline.md): which assistants run, on which models, what they are told, and what is checked between them. You can copy any of them and change the copy. The first one stays as it was.
 
 1. Open **Settings** (the gear at the top right), then **Assistants** under For experts.
 2. Open the tab of the way of working closest to what you want, and press **Make a copy to change**. The copy opens in a tab of its own, marked **Yours**.

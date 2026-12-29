@@ -93,7 +93,7 @@ export function DraftsPage() {
   // when it is already a Waiting line (its plan or its review is ready).
   const live = chat.sitting;
   const question = live?.state?.conversation.question;
-  // The Guide writes a question at once (Lightning): it has no draft yet, and "Nothing in progress" read as a failure (T17, 2026-12-29).
+  // The Guide writes a question at once (Quick): it has no draft yet, and "Nothing in progress" read as a failure (T17, 2026-12-29).
   const guideAtWork = live?.state?.state === "working" && live.state.talking_to === "concierge";
   const inTable = new Set((data?.drafts ?? []).map((d) => d.branch));
   const writing: WorkLine | null = live?.id && live.state && !ENDED.has(live.state.state) && live.state.conversation.phase !== "ended"

@@ -1,10 +1,10 @@
 /*
- * How it should work: Lightning, Deep, Small steps or Analyze (Michele, 2026-12-29: "all of this should be
+ * How it should work: Quick, Careful, Small steps or Analyze (Michele, 2026-12-29: "all of this should be
  * extremely clear and available to the users, the UI is getting crowded").
  *
  * One choice, drawn the same wherever something is asked of the AI: the Overview's box, + New question, Change
  * with the AI (ModePicker), and beside the chat's Send (ModeSelect). It goes with that request (agents/modes.py);
- * the one picked last is picked again. Lightning at first: something to look at in a minute.
+ * the one picked last is picked again. Quick at first: something to look at in a minute.
  *
  * A mode is "lightning" or a pipeline's name. Ben Davies's and the person's own pipelines are under "More": they
  * are read from the server only when it is opened, or when one of them is the one picked.
@@ -13,16 +13,17 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { api } from "../api";
 import { Icon } from "./ui";
 
-/* `short`: what it is in two words, on the button itself: every tester of 2026-12-29 listed the four names among the words not understood. */
+/* The first two were Lightning and Deep: every tester of 2026-12-29 listed them among the words not understood. `short`: two words more on the
+   button, for a name that doesn't say it all. */
 export interface Mode { id: string; name: string; says: string; short?: string }
 
 export const LIGHTNING = "lightning";
 export const ANALYZE = "analysis";
 
 export const MODES: Mode[] = [
-  { id: LIGHTNING, name: "Lightning", short: "at once", says: "At once: it writes, changes or answers, and STACK checks it. About a minute, or several questions side by side." },
-  { id: "standard", name: "Deep", short: "with care", says: "The same with more care: a plan, practice students who try it, a review. 3 to 10 minutes." },
-  { id: "small_steps", name: "Small steps", short: "small models", says: "Like Deep, for small, cheap models: they fill in one short form, and code writes the question from it. New." },
+  { id: LIGHTNING, name: "Quick", says: "At once: it writes, changes or answers, and STACK checks it. About a minute, or several questions side by side." },
+  { id: "standard", name: "Careful", says: "The same with more care: a plan, practice students who try it, a review. 3 to 10 minutes." },
+  { id: "small_steps", name: "Small steps", short: "small models", says: "Like Careful, for small, cheap models: they fill in one short form, and code writes the question from it. New." },
   { id: ANALYZE, name: "Analyze", short: "check questions", says: "Checks a group of questions: a report on what is wrong and what is missing, then the fixes you choose." },
 ];
 
@@ -37,7 +38,7 @@ export function pickMode(id: string) {
 
 const listen = (tell: () => void) => { heard.add(tell); return () => { heard.delete(tell); }; };
 
-/* The mode picked, everywhere the same; `without`: one that makes no sense here (then Lightning). */
+/* The mode picked, everywhere the same; `without`: one that makes no sense here (then Quick). */
 export function useMode(without?: string): [string, (id: string) => void] {
   const mode = useSyncExternalStore(listen, pickedMode);
   return [mode === without ? LIGHTNING : mode, pickMode];

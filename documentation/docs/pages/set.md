@@ -19,7 +19,7 @@ You can leave the page: the writing goes on. **Several together** lists the sets
 
 An exercise you give word for word keeps its numbers. If one is missing from what was written, it is written once more, and if it is still missing the question says so.
 
-With **Lightning** the questions are written at once. With **Deep** you see the list first, and can correct it in the box or by hand: nothing is written until you press **Write the questions** or say "go on". Each one, once written, is read beside what you asked, and brought back to it if it asks for something else; so is a question that was started from another one. Then each is written, tried by practice students, and put right once if they doubt its marking.
+With **Quick** the questions are written at once. With **Careful** you see the list first, and can correct it in the box or by hand: nothing is written until you press **Write the questions** or say "go on". Each one, once written, is read beside what you asked, and brought back to it if it asks for something else; so is a question that was started from another one. Then each is written, tried by practice students, and put right once if they doubt its marking.
 
 ## Buttons
 
@@ -28,7 +28,7 @@ With **Lightning** the questions are written at once. With **Deep** you see the 
 - **Edit it by hand** opens [the editor](editor.md). Your change is kept here as a version like the others.
 - **Versions**: what each change did, and **Go back to it**. **Undo the last change**, under the three dots, is the quick way.
 - **More** (the three dots): **Move up**, **Move down**, **Change what it asks** before it is written, **Leave it out**. One left out can be put back as it was.
-- **Write the questions**: with Deep, or after a long list, starts the writing. **Try again** does the same for one that failed.
+- **Write the questions**: with Careful, or after a long list, starts the writing. **Try again** does the same for one that failed.
 - **Have practice students try them**: two AI students answer each question, in other right ways and with the usual mistakes. What they say shows on the question, with **Put it right**.
 - **Add all to bank**: they are in one [draft](../glossary.md#draft), and go in together.
 - **Download all for Moodle**: one file, before or after adding them.

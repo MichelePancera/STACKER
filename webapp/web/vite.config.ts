@@ -17,8 +17,8 @@ import path from "node:path";
 import { defineConfig, type Plugin } from "vite";
 
 const MATHJAX_ROOT = path.resolve(import.meta.dirname, "node_modules/mathjax");
-// Only what the preview's configuration (TeX-MML-AM_CHTML) loads.
-const MATHJAX_PARTS = ["MathJax.js", "config", "extensions", "jax/input", "jax/output/CommonHTML", "jax/element", "localization/en", "fonts/HTML-CSS/TeX/woff"];
+// Only what the preview's configuration (TeX-MML-AM_CHTML) loads: the other configurations and Internet Explorer's speech rules were 9 MB of 15.
+const MATHJAX_PARTS = ["MathJax.js", "config/TeX-MML-AM_CHTML.js", "extensions", "jax/input", "jax/output/CommonHTML", "jax/element", "localization/en", "fonts/HTML-CSS/TeX/woff"];
 const TYPES: Record<string, string> = { ".js": "text/javascript", ".woff": "font/woff", ".otf": "font/otf", ".json": "application/json", ".css": "text/css" };
 
 function selfHostedMathJax(): Plugin {
@@ -37,7 +37,7 @@ function selfHostedMathJax(): Plugin {
     configurePreviewServer: (server) => { server.middlewares.use("/mathjax", serve); },
     writeBundle: (options) => {
       const out = path.resolve(options.dir ?? "dist", "mathjax");
-      for (const part of MATHJAX_PARTS) cpSync(path.join(MATHJAX_ROOT, part), path.join(out, part), { recursive: true });
+      for (const part of MATHJAX_PARTS) cpSync(path.join(MATHJAX_ROOT, part), path.join(out, part), { recursive: true, filter: (file) => !file.endsWith("mathmaps_ie.js") });
     },
   };
 }

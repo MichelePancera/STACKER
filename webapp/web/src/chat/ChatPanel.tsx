@@ -721,8 +721,8 @@ function QuickCard({ row, now, live, bank, running, planFirst }: {
   const thinking = live && live.agent !== "question" ? live : null;
   const step = row.steps[row.steps.length - 1];
   return (
-    <section className={running ? "card-kind card-kind--live" : "card-kind"} aria-label={`Lightning: ${row.title}`}>
-      <div className="card-kind__head"><span className="eyebrow row-s"><Icon name="bolt" />Lightning{row.of ? "" : " · no plan"}</span>
+    <section className={running ? "card-kind card-kind--live" : "card-kind"} aria-label={`Quick: ${row.title}`}>
+      <div className="card-kind__head"><span className="eyebrow row-s"><Icon name="bolt" />Quick{row.of ? "" : " · no plan"}</span>
         {seconds !== null ? <span className="run-pill__time">{clock(seconds)}</span> : null}</div>
       <div className="card-kind__body">
         <p className="row-s">{running ? <span className="pulse pulse--live" aria-hidden="true" /> : null}
@@ -742,7 +742,7 @@ function QuickCard({ row, now, live, bank, running, planFirst }: {
           {row.at?.path && !running ? <Button size="sm" kind="quiet" icon="edit" to={editHref(row.at.bank || bank, row.at.path)}>Edit by hand</Button> : null}
           {planFirst ? <Button size="sm" kind="quiet" icon="plan" onClick={() => planFirst(running)}
             title={running ? "Stops this, and opens New question with your words, to agree a plan before anything is written" : "Opens New question with your words, to agree a plan before anything is written"}>
-            {running ? "Stop, and plan it first" : "Plan one instead"}</Button> : null}
+            {running ? "Stop, and plan it first" : "Make it again, with a plan"}</Button> : null}
         </div>
       </div>
     </section>

@@ -51,6 +51,13 @@ _WRITTEN = {
 }
 
 
+def _range(part: str) -> list[str]:
+    """'1-10' is the first ten; anything else is itself. At most a hundred: a slip of the keyboard isn't ten thousand variants."""
+    ends = re.fullmatch(r"(\d{1,10})-(\d{1,10})", part)
+    first, last = (int(ends[1]), int(ends[2])) if ends else (0, -1)
+    return [str(seed) for seed in range(first, last + 1)] if 0 <= last - first < 100 else [part]
+
+
 def with_details(xml: str, details: dict) -> str:
     """`xml` with the details that differ from its own; every other byte as it was. ValueError, for the person, on a variant
     that isn't a whole number."""
@@ -60,10 +67,10 @@ def with_details(xml: str, details: dict) -> str:
             continue
         if label == DEPLOYED:
             from agents.seed_choice import with_deployed_seeds
-            seeds = list(dict.fromkeys(filter(None, re.split(r"[\s,;]+", value))))
+            seeds = list(dict.fromkeys(seed for part in re.split(r"[\s,;]+", re.sub(r"\s*[-–]\s*", "-", value.strip())) if part for seed in _range(part)))
             wrong = next((seed for seed in seeds if not re.fullmatch(r"\d{1,10}", seed)), None)
             if wrong:
-                raise ValueError(f"Deployed variants are whole numbers, with spaces between: '{wrong}' isn't one.")
+                raise ValueError(f"Deployed variants are whole numbers, as 1, 2, 3 or 1-10: '{wrong}' isn't one.")
             if seeds != now[DEPLOYED].split():
                 xml = with_deployed_seeds(xml, seeds)
             continue

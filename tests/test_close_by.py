@@ -1,4 +1,4 @@
-"""Lightning looks in the banks before it writes (agents/close_by.py, 2026-12-29)."""
+"""Quick looks in the banks before it writes (agents/close_by.py, 2026-12-29)."""
 
 from types import SimpleNamespace
 

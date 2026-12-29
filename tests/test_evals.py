@@ -73,3 +73,11 @@ def test_the_page_shows_a_testers_words_as_text_never_as_code(tmp_path, monkeypa
         text = f.read()
     assert "&lt;script&gt;x" in text and "<script>x" not in text
     assert os.path.basename(evals.RESULTS) == "eval_runs.jsonl"
+
+
+def test_a_report_with_its_one_answer_outside_the_list_is_read_too(tmp_path):
+    """T26, 2026-12-29: done, and written down as "no report"."""
+    (tmp_path / "actions.jsonl").write_text(json.dumps({**_look("A page"), "seconds": 1}) + "\n", encoding="utf-8")
+    (tmp_path / "report.json").write_text(json.dumps({"id": "T26", "done": "yes", "wrong_turns": 2}), encoding="utf-8")
+    row = evals.record(str(tmp_path), "T26")
+    assert (row["done"], row["wrong_turns"]) == ("yes", 2)

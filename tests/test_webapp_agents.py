@@ -312,7 +312,7 @@ def test_discard_answers_the_delete_question_the_page_already_asked(tmp_path):
 
 
 def test_a_blank_question_shows_moodles_form_and_names_a_new_file(tmp_path, monkeypatch):
-    from agents import new_question
+    from agents import new_question, question_details
     from types import SimpleNamespace
     monkeypatch.setattr("agents.question_banks.resolve_bank", lambda name: SimpleNamespace(layout="native", path="x"))
     client = _ai_client(tmp_path, [])
@@ -323,7 +323,7 @@ def test_a_blank_question_shows_moodles_form_and_names_a_new_file(tmp_path, monk
     assert made.json()["relative_path"] == "algebra/sample_2/sample_2.xml"
     fields = client.get(f"/api/sittings/{sitting}/records/{made.json()['seq']}/fields").json()
     assert fields["new_question"] is True
-    assert [s["label"] for s in fields["sections"]] == [label for label, _ in new_question.BLANK_SECTIONS]
+    assert [s["label"] for s in fields["sections"]] == [*(label for label, _ in new_question.BLANK_SECTIONS), *question_details.LABELS]
 
 
 # --- Found by the independent review of 2026-10-07 ----------------------------------------------

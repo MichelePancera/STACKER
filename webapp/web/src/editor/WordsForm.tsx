@@ -1,6 +1,6 @@
 /*
- * "Just the words" (2026-12-29): what students read, in the order they meet it, and nothing else: the text, what each
- * answer is told, the worked solution, the name. For whoever wants to change a sentence and doesn't dare open a form of ten
+ * "Just the words" (2026-12-29): what students read, in the order they meet it, and nothing else: the text, the right
+ * answer (a tester changed the text of a copy, and the old answer went on marking it), what each answer is told, the worked solution, the name. For whoever wants to change a sentence and doesn't dare open a form of ten
  * sections (a blind tester's words: "I can't fix a word myself with confidence"). The same edit as the whole form's
  * (pages/EditorPage.tsx): it writes the same sections, so the preview, Undo, Save draft and Add to bank are the same.
  */
@@ -11,13 +11,15 @@ import { isChanged, nameIn, type Box, type EditAction } from "./editState";
 import { usePrtForm } from "./forms";
 import type { SettingsEdit } from "./SettingsForm";
 import { SettingField } from "./SettingsForm";
+import { CommitInput, Field } from "./fields";
+import { rightAnswer } from "./words";
 
 const PARAGRAPHS = /^(?:\s*<p>(?:(?!<\/?p\b)[\s\S])*<\/p>)+\s*$/;
 
 /* Text that is only paragraphs is shown without its <p>; any other HTML is shown as it is written. */
 export const toPlain = (html: string) => !PARAGRAPHS.test(html) ? html
   : [...html.matchAll(/<p>([\s\S]*?)<\/p>/g)].map((m) => m[1].trim()).join("\n\n");
-export const fromPlain = (plain: string) => plain.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${p}</p>`).join("\n");
+export const fromPlain = (plain: string) => plain.split(/\n{2,}|\n(?=[ \t]*\[\[input:)/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${p}</p>`).join("\n");
 
 /* A box of words. What nobody touched stays exactly as the file has it, its spaces and line breaks included. */
 function Words({ id, label, value, onType, onLeave, rows = 2, hint }: {
@@ -119,12 +121,28 @@ export function WordsForm({ boxes, prts, settings, edit, dispatch, name }: {
   const typeInto = (label: string) => (body: string) => dispatch({ type: "type", label, body });
   const leave = (label: string) => (before: string) => dispatch({ type: "record", label, before });
   const trees = prts.filter((p) => p.body.trim());
+  const inputs = boxes.filter((b) => nameIn(b.label, "INPUT"));
   return (
     <div className="stack-l words-form" aria-label="Just the words">
       <section className="card stack-s">
         {text ? <Words id="words-text" label="What students read" rows={3} value={text.body} onType={typeInto(text.label)} onLeave={leave(text.label)}
           hint="Leave anything in [[ ]], {@ @} or \( \) as it is: the answer boxes, the numbers that change, the maths." /> : null}
       </section>
+      {trees.length && inputs.length ? (
+        <section className="card stack-s">
+          {inputs.map((input) => {
+            const n = nameIn(input.label, "INPUT");
+            const answer = rightAnswer(section("QUESTIONVARIABLES")?.body ?? "", input, trees.map((t) => t.body));
+            const label = inputs.length > 1 ? `The right answer in ${n}` : "The right answer";
+            return answer ? (
+              <Field key={n} label={label} hint="Answers are marked by comparing with it. Written as students type it: 3*x^2.">
+                {(id, d) => <CommitInput id={id} describedBy={d} mono value={answer.value}
+                  onCommit={(v) => { if (v.trim()) dispatch({ type: "change", ...answer.with(v) }); }} />}
+              </Field>
+            ) : <p className="hint" key={n}><b>{label}</b> is worked out in more than one step: if you change what is asked, change it in All the fields.</p>;
+          })}
+        </section>
+      ) : null}
       {trees.length ? (
         <section className="card stack">
           <h2 className="t-h3">What an answer is told</h2>
