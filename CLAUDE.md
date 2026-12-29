@@ -29,7 +29,9 @@ in the log; each rule names the entry.
   `evals/scoreboard.html` shows it all with a search box; `evals/README.md` explains.
 - `.claude/skills/`: how to improve the app, one skill a job. `improve-stacker`
   runs a round and calls the others; its `ground_rules.md` says what the app
-  should be and what may be done without asking.
+  should be and what may be done without asking. `follow-stack` brings STACKER
+  up to STACK's new releases and documentation (`tools/follow_stack.py`; what we
+  last went through is pinned in `docs/stack_upstream/`).
 - `definitions/pipelines/`: the pipelines, ours (`standard`, the default, and
   `small_steps`); a person's own in `my_pipelines/`. The one in use is
   `PIPELINE` (`agents/pipelines.py`). Changing ours is changing `standard`.

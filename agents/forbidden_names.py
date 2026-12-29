@@ -18,7 +18,13 @@ WHAT IT DOES, on the Author's fields text:
   `random(` becomes `rand(`, STACK's seeded twin, which takes the same
   arguments; and `stack_include_contrib("f.mac")`, which STACK allows but
   the house rule doesn't, becomes `stack_include("contribl://f.mac")`. Each
-  fix comes back as a sentence for the review.
+  fix comes back as a sentence for the review. Since 2026-12-29 a question
+  variable whose name every student may type (`mu`, `theta`, `deg`, `sum`:
+  STUDENT_READABLE) is renamed the same way: a student who types `mu` is
+  given the teacher's value, on every STACK, and from 4.15.0 STACK's API runs
+  none of the tests of such a question. Only what the question variables set
+  at the top level counts, as in STACK's own check: a loop's `i` or a name
+  local to a block stays, or `2+3*i` elsewhere would lose its i.
 - forbidden_name_problems() lists every forbidden name left, one line each,
   with the usual alternative when there is one. agents/authoring_loop.py
   adds these lines to its local checks, so the Author is re-asked in the
@@ -36,7 +42,7 @@ import re
 from agents import check_lists
 from agents.author_fields import _INPUT_OPTION_KEYS, _TOP_LEVEL_KEYWORDS
 from agents.prt_qtest_format import _NODE_KEYS, _PRT_BODY_KEYWORDS
-from agents.stack_forbidden_names import FORBIDDEN_FUNCTIONS, FORBIDDEN_VARIABLES
+from agents.stack_forbidden_names import FORBIDDEN_FUNCTIONS, FORBIDDEN_VARIABLES, STUDENT_READABLE
 
 _MAXIMA, _CASTEXT = "maxima", "castext"
 
@@ -157,6 +163,22 @@ def _input_names(text: str) -> set:
     return {m.group(1) for m in re.finditer(r"^INPUT[ \t]+(\S+?):[ \t]*$", text, re.M)}
 
 
+def _set_at_top_level(text: str) -> set:
+    """The names QUESTIONVARIABLES sets outside every bracket: not a loop's counter, not a name local to a block."""
+    found = set()
+    for start, end, where in _maxima_stretches(text):
+        if where != "QUESTIONVARIABLES":
+            continue
+        code = _STRING_OR_COMMENT.sub(lambda m: " " * len(m.group(0)), text[start:end])
+        for match in _IDENTIFIER.finditer(code):
+            after, before = code[match.end():].lstrip(), code[:match.start()]
+            if not after.startswith(":") or after.startswith(("::", ":=")) or re.search(r"\bfor\s+$", before):
+                continue
+            if sum(before.count(b) for b in "([{") == sum(before.count(b) for b in ")]}"):
+                found.add(match.group(1))
+    return found
+
+
 def _unused_name(base: str, text: str) -> str:
     """base_1, base_2, ...: the first that neither appears in the text nor is forbidden."""
     used = set(_IDENTIFIER.findall(text))
@@ -181,6 +203,13 @@ def fix_forbidden_names(text: str) -> tuple:
                          if found == name and not is_call]
         fixes.append(f"The build renamed the variable `{name}` to `{new_name}` everywhere: "
                      f"STACK forbids the name {name}.")
+    # A question variable students could read by typing its name: the same rename, the values unchanged.
+    for name in sorted(_set_at_top_level(text) & STUDENT_READABLE - inputs - assigned):
+        new_name = _unused_name(name, text)
+        replacements += [(start, len(name), new_name) for found, is_call, _, start, _ in names
+                         if found == name and not is_call]
+        fixes.append(f"The build renamed the variable `{name}` to `{new_name}` everywhere: STACK lets students type "
+                     f"{name}, which would show them its value.")
     # random(n) is Maxima's; rand(n) is STACK's own, seeded by the variant, with the same arguments.
     calls = [(start, len("random"), "rand") for name, is_call, _, start, _ in names if name == "random" and is_call]
     if calls:

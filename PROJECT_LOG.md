@@ -22,6 +22,20 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 — Keeping up with the STACKs: 4.13 to 4.15, and a skill that follows it
+
+**Why.** Michele asked for STACK's new features and documentation to be checked, now and from now on. Our copies stood at 4.13.0; STACK is at 4.15.0.
+
+**A skill and a tool.** `tools/follow_stack.py` lists what is new since `docs/stack_upstream/PIN.json`; the skill `follow-stack` says what to do with each line. It reads a clone: GitHub's API allows 60 calls an hour without a token, and the documentation alone is 170 files. Names come from the newest release (what Moodles run). The documentation and the files for AI authors come from `master`, which STACK corrects between releases.
+
+**Questions with no version.** 4.15.0 runs none of their tests, and 29 of 60 open-bank questions have none. The copy we test gets 2018073000, the oldest number 4.15.0 takes without its pre-2018 checks. Writing a version into the question was rejected: we never guess a Moodle's version.
+
+**Names students may type.** The build renames the variable, because the rename is exact and refusing would cost a round. Maxima's settings are left out (setting them is their only use), as are loop counters and names local to a block. `sqrtdenest` stays forbidden while our STACK-API is 4.13 (`--also`).
+
+**Tags STACK loses or refuses.** The API's tests pass on both, so our own check catches them. No file in our banks has the refused ones (11,154 looked at).
+
+**Not done.** The STACK-API stays at 4.13.0: 4.15.0 also blocks questions that set `logabs:true` or load `matrix.mac`, and only the second is mended for 4.16.0. This and the other decisions are in `docs/stack_upstream/issues_to_file.md`.
+
 ## 2026-12-29 — From a document: an exercise sheet goes in, a quiz comes out
 
 **Why.** Michele asked for a way to give the app "a text containing questions and produce quizzes", and more: documents the agents read, "then do whatever given that context". Until then a PDF attached to the chat was read by an assistant as text: formulas lost, scans unreadable, one question at a time.

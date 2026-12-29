@@ -5,13 +5,14 @@ STACK documentation may be out of date.
 WHY THIS EXISTS (Michele, 2026-10-19):
 reference/stack-docs/on-demand/ is a copy of the official STACK docs (the
 doc/en/ folder of github.com/maths/moodle-qtype_stack). Nothing updates it,
-and the repo doesn't record which STACK version it came from, so it can drift
-from the STACK-API we validate against. Until a sync script exists, this asks
-for a check now and then. Michele asked to be reminded periodically.
+by itself, so it can drift
+from the STACK-API we validate against. Since 2026-12-29 the skill follow-stack
+(tools/follow_stack.py) does the check and the sync; this says when it is time.
+Michele asked to be reminded periodically.
 
 HOW IT DECIDES:
 - "Last sync" is the date of the last commit that touched the on-demand
-  folder. A future sync script will commit there, which resets the clock.
+  folder. `follow_stack.py --sync-docs` changes it, which resets the clock.
 - It speaks up when the copy is at least REMIND_AFTER_DAYS old, and then
   stays quiet for REMIND_AFTER_DAYS, so an ignored reminder comes back next
   month instead of at every session start.
@@ -47,10 +48,10 @@ def reminder_text(last_sync, last_reminded, today):
     if last_reminded is not None and (today - last_reminded).days < REMIND_AFTER_DAYS:
         return None
     return (
-        f"Monthly reminder: the local STACK docs copy ({DOCS_FOLDER}) was last "
-        f"updated {last_sync.isoformat()}, {age} days ago. Check it against the "
-        f"official docs (doc/en/ in github.com/maths/moodle-qtype_stack), at the "
-        f"STACK version our STACK-API runs."
+        f"Monthly reminder: STACK moves on. Our copy of its docs ({DOCS_FOLDER}) was last "
+        f"updated {last_sync.isoformat()}, {age} days ago. The skill "
+        f"follow-stack finds what is new in STACK and brings STACKER up to it; "
+        f"`python tools/follow_stack.py` prints the list."
     )
 
 

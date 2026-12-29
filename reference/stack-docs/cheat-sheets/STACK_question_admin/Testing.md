@@ -18,6 +18,7 @@ Automated unit tests: STACK assigns values to the inputs and checks the resultin
 
 ## Answer-note expectations
 Separate expected notes with `|`. **The test passes iff the PRT produces all expected notes in order — extra notes are condoned.** Specials: `()` = any note here; `NULL` = PRT didn't fire (invalid input); `prt1-bail` = tree bailed out in feedback variables (don't anchor it). **Anchoring**: `[...]` both ends fixed, `(...]` last note fixed (the default), `[...)` first fixed, `(...)` neither. Answer-test-generated notes depend on input and are omitted from auto-built expectations (add manually if wanted).
+- **Never leave the expected note empty**: from STACK 4.15.0 the test fails with "Expected result is empty".
 - (Legacy < v4.13.0: only the *last* note was compared. Old questions keep that behaviour.)
 - **Our servers (checked 2026-10-14; Edinburgh again 2026-11-10):** IDEMS's (the app's default) and Trieste are pre-4.13, Edinburgh is 4.14. So write **one note, where the tree ends**: a route or `-1` passes on Edinburgh and fails on the others. `NULL` works on all of them, with the expected score and penalty **left blank** (a score of 0 fails).
 

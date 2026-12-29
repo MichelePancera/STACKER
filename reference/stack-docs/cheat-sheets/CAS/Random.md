@@ -8,17 +8,17 @@ source: on-demand/CAS/Random.md
 
 # Random objects — cheat sheet
 
-Randomisation is **seeded**: a given student always sees the same variant. So **test every variant** — don't leave correctness to chance.
+Randomisation is **seeded**: a given student always sees the same variant. All the functions draw from one sequence, so adding, removing or reordering a call **changes every variant** of a question in use. So **test every variant** — don't leave correctness to chance.
 
 ## `rand`
-- `rand(n)` → integer **0 … n−1** (off-by-one trap: for −3…3 use `rand(7)-3`).
+- `rand(n)` → integer **0 … n−1** (off-by-one trap: for −3…3 use `rand(7)-3`). **`rand(0)` is an error**; when `n` may be 0, `rand_zero(n)`.
 - `rand(n.0)` → float 0…n. For fixed dp, prefer `float(rand(1000)/1000)`.
 - `rand([a,b,...])` → random element of a list; `rand({a,b,...})` → of a set.
 - `rand(matrix(...))` → applies `rand` element-wise.
 
 ## Ranged / constrained
 - `rand_with_step(lo,hi,step)` (alias `rand_range`) → from `{lo, lo+step, …}`. E.g. `rand_with_step(-5,5,2)` → \(\{-5,-3,-1,1,3,5\}\).
-- `rand_with_prohib(lo,hi,[forbidden])` → integer in `[lo,hi]` excluding the list (entries may themselves be random). E.g. a non-zero matrix: `matrixmap(lambda([ex],rand_with_prohib(-5,5,[0])),zeromatrix(5,5))`.
+- `rand_with_prohib(lo,hi,[forbidden])` → integer in `[lo,hi]` excluding the list (entries may themselves be random). **If the list excludes everything it returns `[]`, with no error.** E.g. a non-zero matrix: `matrixmap(lambda([ex],rand_with_prohib(-5,5,[0])),zeromatrix(5,5))`.
 - `rand_selection(ex,n)` / `rand_selection_with_replacement(ex,n)`; `random_subset(u)`, `random_subset_n(u,n)`, `random_ne_subset(u)`; Maxima's `random_permutation`.
 
 ## Randomise WITHOUT conditionals / loops

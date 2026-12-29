@@ -52,7 +52,8 @@ _NO_YES = [("0", "No"), ("1", "Yes")]
 INPUT_CHOICES = {
     "TYPE": [
         ("algebraic", "Algebraic input"), ("checkbox", "Checkbox"), ("dropdown", "Drop down list"),
-        ("equiv", "Equivalence reasoning"), ("geogebra", "GeoGebra"), ("json", "JSON"), ("matrix", "Matrix"),
+        ("equiv", "Equivalence reasoning"), ("freetext", "Free-text"), ("geogebra", "GeoGebra"), ("json", "JSON"),
+        ("matrix", "Matrix"),
         ("varmatrix", "Matrix of variable size"), ("notes", "Notes"), ("numerical", "Numerical"),
         ("parsons", "Parsons"), ("radio", "Radio"), ("singlechar", "Single character"), ("string", "String"),
         ("textarea", "Text area"), ("boolean", "True/False"), ("units", "Units"),

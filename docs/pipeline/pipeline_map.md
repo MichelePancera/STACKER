@@ -145,7 +145,7 @@ For each round:
    - tools: `read_reference_file`, `read_issue`, `read_material`, `search_materials` (`author.AUTHOR_TOOLS`); the materials' names close the tail (`_join_reference_sections`, since 2026-10-23).
    - **notes from the person** (`agent_notes.py`, since 2026-10-22): a note typed during the build is read at the Author's next step, after its tool results, or at the end of its next call's message (the next attempt, or the next round). A note once read is repeated in every later Author call until the review, since each attempt is a fresh call with no history. Nothing is cancelled.
 3. **`parse_proposed_change`**, then `edit_apply.apply_edits` for a diff (a miss shows the nearest text). An empty diff against a failure is refused.
-4. **`forbidden_names.fix_forbidden_names`:** exact fixes in place (`key`→`key_1`, `random(`→`rand(`, `stack_include_contrib`→`stack_include("contribl://…")`), echoed in the deviations and to the Author.
+4. **`forbidden_names.fix_forbidden_names`:** exact fixes in place (`key`→`key_1`, `random(`→`rand(`, `stack_include_contrib`→`stack_include("contribl://…")`), and since 2026-12-29 a question variable named with a word students may type (`mu`→`mu_1`: STACK would show them its value, and 4.15 won't test such a question); echoed in the deviations and to the Author.
 5. **`_check_locally`**, i.e. the public `local_checks` (table below; also the MCP tool of that name, 2026-11-24), including assembly by `apply_fields_to_xml`.
 6. **One free retry per round** for a format or local failure. A second failure uses up the round.
 7. **`qtest_observation.observe_qtests`:** one `/test` on the check seeds, after `bank_settings.stamp_stack_version` stamps the draft with the bank's STACK version (2026-11-24; the stamp decides whether the cases expect a whole route).
@@ -453,10 +453,10 @@ With only an xAI key the set is `XAI_ONLY`: Grok 4.6 (the orchestrator too), and
   - `affected_tests.py`, `full_suite_guard.py`;
   - `author_bench.py` (10 fixed plans; "right first time" 6/10 on 2026-10-22, about $1.30 a run), `review_bench.py`;
   - `agent_prompts.py`, `rotate_project_log.py`, `compare_stack_servers.py`, `stack_docs_reminder.py`, `answer_test_brief.py`, `stack_forbidden_names.py`;
-  - `fetch_stack_ai_rules.py` (STACK's rules for AI authors at a pinned version, `--check` for a newer one), `sweep_prt_checks.py` (a PRT check over every bank, report only);
+  - `follow_stack.py` (what is new in STACK since the pin, `docs/stack_upstream/PIN.json`, and the sync of its documentation; the skill `follow-stack` uses it), `fetch_stack_ai_rules.py` (STACK's rules for AI authors, pinned; `--check` for newer ones), `sweep_prt_checks.py` (a PRT check over every bank, report only);
   - CI: `.github/workflows/tests.yml` (Windows, Python 3.14, every PR and push to master); `stack-ai-rules.yml` (Mondays: STACK's rules for AI authors changed since the pin? an issue on the mirror if so).
 - **`reference/`:**
-  - 64 cheat-sheets (plus README and MANIFEST), and STACK's own two files for AI authors on the same shelf (`AI_authors/`, copied unchanged at the pin in `docs/stack_upstream/PIN.json`, 2026-11-11, #49);
+  - 64 cheat-sheets (plus README and MANIFEST), and STACK's own files for AI authors on the same shelf (`AI_authors/`, copied unchanged at the pin in `docs/stack_upstream/PIN.json`, 2026-11-11, #49);
   - 170 on-demand pages mirroring STACK's `doc/en`;
   - 15 linear-algebra `.fields` examples and 6 on-demand `.xml`;
   - the Planner's reference source.

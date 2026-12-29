@@ -24,7 +24,7 @@ before and after each area. Everything a person can do today must still be possi
 6. **Write the round** in `evals/rounds/<date>.md`: the numbers before and after, what changed (commits), what
    got worse, what Michele must decide, the cost and the time. Update `next.md`. Add a log entry for each decision.
 
-Monthly, as well: `tidy-the-repo`, `tend-the-issues`, `check-the-questions`.
+Monthly, as well: `tidy-the-repo`, `tend-the-issues`, `check-the-questions`, `follow-stack`.
 
 **Stop** when the three are done, the budget is spent, or two attempts at the same problem changed nothing:
 then say so and propose something different. Two rounds in a row with no gain means the next thing is a

@@ -113,7 +113,7 @@ How this kit runs inside STACKER ("Ben system (demonstration)", docs/ben_demo_pi
   audit-draft are the gate; the approved file goes to STACKER's question bank and its Moodle import file.
 - No network and no curl: STACK's essentials file and question review checklist, which the kit's AGENTS.md
   fetches, are already here, read from STACK {stack_rules} by STACKER: agents/stack_essentials.md and
-  agents/stack_question_review.md.
+  agents/stack_question_review.md. Beside them, for those question types: agents/stack_free_text.md, agents/stack_parsons.md.
 """
 
 # What his onboarding writes into project/AGENTS.md (his template's headings, filled for a STACKER run).
@@ -153,7 +153,7 @@ The teacher approves the plan in STACKER's chat. Nobody commits here.
 """
 # Where STACKER keeps STACK's own AI rule files (tools/fetch_stack_ai_rules.py), and the release they are from.
 _STACK_RULES = os.path.join(_ROOT, "reference", "stack-docs", "cheat-sheets", "AI_authors")
-STACK_RULES_RELEASE = "4.15.0"
+STACK_RULES_RELEASE = "4.15.0 (with its corrections since)"
 
 
 def prepare_workspace(stack_version: str = "") -> str:
@@ -175,7 +175,7 @@ def prepare_workspace(stack_version: str = "") -> str:
     with open(os.path.join(folder, "project", "AGENTS.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write(PROJECT.format(year=datetime.date.today().year, stack_version=stack_version or "2026062900"))
     os.makedirs(os.path.join(folder, "agents"), exist_ok=True)
-    for name in ("stack_essentials.md", "stack_question_review.md"):
+    for name in ("stack_essentials.md", "stack_question_review.md", "stack_free_text.md", "stack_parsons.md"):
         source = os.path.join(_STACK_RULES, name)
         if os.path.isfile(source):
             shutil.copyfile(source, os.path.join(folder, "agents", name))

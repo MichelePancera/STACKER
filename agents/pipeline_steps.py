@@ -106,7 +106,8 @@ _STEPS = [
     # --- Tidying ---
     Step("fix_forbidden_names", "Replace forbidden names",
          "A name STACK forbids that has one exact replacement is replaced (key becomes key_1, random( becomes "
-         "rand(), and the assistant is told, so it keeps the change.",
+         "rand(). So is a variable named with a word students may type, such as mu, which would show them its value. "
+         "The assistant is told, so it keeps the change.",
          "mends", "mends", "agents.forbidden_names", "fix_forbidden_names", {"author": _AUTHOR, "small_steps": _MAXIMA}),
     Step("tidy_maxima", "Tidy the Maxima",
          "Mends what has one reading in the Maxima (≠ to #, π to %pi, a missing ;) and names the line of anything "
@@ -136,7 +137,7 @@ _STEPS = [
          tool="variant_lists"),
     Step("tidy_castext", "Tidy the text",
          "Adds an answer box's missing validation or feedback tag, and names a value printed after a sign when it "
-         "can be negative (x - -5).",
+         "can be negative (x - -5). A [ typed right before a tag gets a space: STACK would lose the tag.",
          "mends", "mends", "agents.fields_tidy", "tidy_fields", {"author": _AUTHOR},
          tool="tidy_castext", when="on a new question"),
     Step("tidy_tags", "Tidy the answer box tags",

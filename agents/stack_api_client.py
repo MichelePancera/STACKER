@@ -168,6 +168,49 @@ def _find_placeholder_text(xml: str) -> list:
     return issues
 
 
+def _find_swallowed_tags(xml: str) -> list:
+    """`\\[[[input:ans1]]\\]`: a tag STACK prints as text, with no error (agents/castext_tidy.py's SWALLOWED_TAG)."""
+    from agents.castext_tidy import SWALLOWED_TAG
+    issues = []
+    for field_name, text in _STUDENT_FIELDS.findall(xml):
+        found = SWALLOWED_TAG.search(text)
+        if found:
+            spot = " ".join(text[max(0, found.start() - 1):found.end() + 25].split())
+            issues.append(f"A tag right after a `[` in {field_name}: \"{spot}\". STACK prints it as text instead of "
+                          "showing the box or the block; put a space between `[` and `[[`.")
+    return issues
+
+
+_TAGS_REFUSED = (("generalfeedback", "feedback|validation"), ("questionnote", "feedback|validation"),
+                 ("questiondescription", "feedback|validation"), ("specificfeedback", "validation"))
+
+
+def _find_refused_placeholders(xml: str) -> list:
+    """Tags STACK 4.15's form and import refuse in these fields; its API says nothing (no question of our banks has one)."""
+    issues = []
+    for field_name, tags in _TAGS_REFUSED:
+        for text in re.findall(rf"<{field_name}\b[^>]*>(.*?)</{field_name}>", xml, re.S):
+            found = re.search(rf"\[\[\s*(?:{tags})\s*:[^\]]*\]\]", text)
+            if found:
+                issues.append(f"{found.group(0)} in {field_name}: STACK refuses it there. It belongs in the question text; remove it.")
+    return issues
+
+
+# A QUESTION WITHOUT A STACK VERSION (2026-12-29, STACK 4.15.0). From 4.15.0 the /test route runs none of the
+# tests of a question whose <stackversion> is missing or isn't a number, and most of ours have none: a bank that
+# never said its Moodle's version stamps nothing (agents/bank_settings.py: never guessed), and 29 of 60 questions
+# of the open bank carry none. So the COPY sent to /test gets the oldest number 4.15.0 takes without its
+# pre-2018 checks; the question itself stays as it is. Older servers read the number only for those same checks.
+CHECK_STAMP = "2018073000"
+_VALID_STAMP = re.compile(r"<stackversion>\s*<text>\s*(?:<!\[CDATA\[)?\s*\d+\s*(?:\]\]>)?\s*</text>\s*</stackversion>")
+
+
+def with_check_stamp(xml: str) -> str:
+    """The question with a STACK version when it has none STACK 4.15 would take; otherwise unchanged."""
+    from agents.bank_settings import stamp_stack_version
+    return xml if _VALID_STAMP.search(xml) else stamp_stack_version(xml, CHECK_STAMP)
+
+
 def ensure_deployed_seed(xml: str) -> str:
     """
     The STACK API refuses to render/test a randomized question that has no
@@ -426,10 +469,14 @@ _INPUT_OPTIONS = re.compile(r"(<options>)(.*?)(</options>)", re.S)
 _VALIDATOR_OPTION = re.compile(r"^\s*(validator|feedback)\s*:", re.I)
 
 
+# The commas between options, not those inside a validator's own arguments (`validator:v([x1,x2])`, STACK 4.16).
+_BETWEEN_OPTIONS = re.compile(r",(?![^()]*\))")
+
+
 def without_validators(xml: str) -> str:
     """The question with every input's validator: and feedback: options removed; the other options stay."""
     def strip_options(match):
-        kept = [item for item in match.group(2).split(",") if not _VALIDATOR_OPTION.match(item)]
+        kept = [item for item in _BETWEEN_OPTIONS.split(match.group(2)) if not _VALIDATOR_OPTION.match(item)]
         return match.group(1) + ",".join(kept).strip() + match.group(3)
 
     return _INPUT_BLOCK.sub(lambda block: _INPUT_OPTIONS.sub(strip_options, block.group(0)), xml)
@@ -661,6 +708,7 @@ class StackApiClient:
         (response_dict, error_message): the replies merged into one, or the
         first error any call met.
         """
+        xml = with_check_stamp(xml)
         groups = _seed_groups(xml)
         if len(groups) == 1:
             return self._post("test", {"questionDefinition": xml}, timeout=TEST_TIMEOUT_SECONDS)
@@ -733,6 +781,7 @@ class StackApiClient:
         stripped = without_validators(xml)
         if stripped == xml:
             return False
+        stripped = with_check_stamp(stripped)
         first_seed = _DEPLOYED_SEED.findall(stripped)[:1]
         if first_seed:
             stripped = _xml_with_seeds(stripped, first_seed)
@@ -749,7 +798,8 @@ class StackApiClient:
         # this is a pure text check (see _find_missing_cdata's docstring),
         # and the API's own leniency here would otherwise hide a real
         # Moodle-import-breaking problem.
-        cdata_issues = _find_missing_cdata(xml) + _find_placeholder_text(xml)
+        cdata_issues = (_find_missing_cdata(xml) + _find_placeholder_text(xml) + _find_swallowed_tags(xml)
+                        + _find_refused_placeholders(xml))
         if cdata_issues:
             return StackApiCheckResult(passed=False, messages=cdata_issues)
 

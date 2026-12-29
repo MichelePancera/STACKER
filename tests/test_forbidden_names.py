@@ -50,7 +50,9 @@ def test_a_variable_the_question_sets_under_a_forbidden_name_is_renamed_wherever
     assert "The key idea: time (in s)" in fixed, "prose is not Maxima"
     assert "DESCRIPTION: equal to the key" in fixed
     assert '"key"' in fixed and "/* the key value */" in fixed, "strings and comments are left alone"
-    assert fixes == ["The build renamed the variable `key` to `key_1` everywhere: STACK forbids the name key."]
+    assert fixes == ["The build renamed the variable `key` to `key_1` everywhere: STACK forbids the name key.",
+                     "The build renamed the variable `label` to `label_1` everywhere: STACK lets students type label, "
+                     "which would show them its value."]
     assert forbidden_name_problems(fixed) == []
 
 
@@ -175,6 +177,9 @@ _SHEETS_NAMING_IT_ON_PURPOSE = {
     ("README.md", "title:"),
     # STACK's own text, copied unchanged (#49): "Maxima's own `random()` is forbidden".
     ("AI_authors/stack_essentials.md", "random"),
+    # The same: "`rk` is a protected name, defining it stops the block"; its way to load a contributed library.
+    ("AI_authors/stack_essentials.md", "rk"), ("AI_authors/stack_essentials.md", "stack_include_contrib"),
+    ("AI_authors/stack_parsons.md", "stack_include_contrib"),
 }
 
 
@@ -239,3 +244,39 @@ def test_the_tool_reads_the_names_stack_marks_forbidden(tmp_path):
     assert namespace["KNOWN_FUNCTIONS"] == frozenset(known)
     exec(tool.module_text([], [], "x"), namespace)
     assert namespace["KNOWN_FUNCTIONS"] == frozenset()
+
+
+# === Names a student may type (2026-12-29, STACK 4.15.0) ======================
+
+def _with_variables(code: str, tans: str = "a") -> str:
+    return (FIELDS_WITH_KEY.replace("key: rand(5)+2; /* the key value */\nlabel: \"key\";", code)
+            .replace("{@key@}", "{@" + tans + "@}").replace("is(key>1)", f"is({tans}>1)")
+            .replace("TANS: key", f"TANS: {tans}").replace("INPUT ans1: key", f"INPUT ans1: {tans}"))
+
+
+def test_a_question_variable_students_could_read_by_typing_its_name_is_renamed():
+    """STACK 4.15.0 runs no question test while `mu` is set, and on any version typing mu gives the value away."""
+    fixed, fixes = fix_forbidden_names(_with_variables("mu: rand(5)+2;", "mu"))
+    assert "mu_1: rand(5)+2;" in fixed and "{@mu_1@}" in fixed and "TANS: mu_1" in fixed
+    assert "is(mu_1>1)" in fixed
+    assert any("`mu` to `mu_1`" in line and "show them its value" in line for line in fixes)
+
+
+def test_a_loops_counter_a_blocks_own_name_and_a_students_variable_stay():
+    """As STACK's own check: only what the question variables set at the top level counts."""
+    for code in ("a: 1; for i:1 thru 3 do a: a+i;", "a: block([tau], tau: 2, tau+1);", "a: 2+3*i;", "f(theta) := 2*theta; a: f(1);"):
+        text = _with_variables(code)
+        assert fix_forbidden_names(text) == (text, [])
+
+
+def test_an_input_or_a_setting_with_a_student_readable_name_is_left_alone():
+    boxed = _with_variables("a: 1;").replace("ans1", "mu")
+    assert fix_forbidden_names(boxed)[0] == boxed
+    text = _with_variables("simp: false; logexpand: false; a: 1;")
+    assert fix_forbidden_names(text) == (text, [])
+
+
+def test_the_copy_of_the_student_readable_names_leaves_out_settings():
+    from agents.stack_forbidden_names import STUDENT_READABLE
+    assert {"mu", "tau", "theta", "tan"} <= STUDENT_READABLE
+    assert not {"simp", "logexpand", "logabs", "a", "n", "ta1"} & STUDENT_READABLE

@@ -693,11 +693,15 @@ def problems(form: PlanForm, *, silent_marks_allowed: bool = False) -> list:
             found.append((f"PARAMETER {parameter.name}", f"`{parameter.name}` doesn't say how it is drawn"))
     # A value named as STACK forbids, or after one of Maxima's settings (`simp`), breaks the build later.
     from agents.maxima_tidy import SETTINGS
-    from agents.stack_forbidden_names import FORBIDDEN_FUNCTIONS, FORBIDDEN_VARIABLES
+    from agents.stack_forbidden_names import FORBIDDEN_FUNCTIONS, FORBIDDEN_VARIABLES, STUDENT_READABLE
     for parameter in form.parameters:
         if parameter.name in FORBIDDEN_VARIABLES or parameter.name in FORBIDDEN_FUNCTIONS or parameter.name in SETTINGS:
             found.append((f"PARAMETER {parameter.name}", f"`{parameter.name}` is a name STACK or Maxima keeps for "
                                                          f"itself; choose another"))
+        elif parameter.name in STUDENT_READABLE:
+            found.append((f"PARAMETER {parameter.name}", f"students may type `{parameter.name}` in an answer and would "
+                                                         f"be given its value; choose another, such as "
+                                                         f"`{parameter.name}1`"))
     # The same key named twice says one thing: the first wording is kept.
     seen, unique = set(), []
     for key, what in found:

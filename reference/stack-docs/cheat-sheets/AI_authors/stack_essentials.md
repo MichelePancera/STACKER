@@ -6,8 +6,13 @@ This document defines the essential technical requirements for STACK questions.
 It is written for AI coding agents and LLMs assisting human question authors.
 A project or authoring kit may add its own conventions on top of these.
 For an optional review of mathematical purpose, feedback and learner interaction,
-see [Question quality review](stack_question_review.md). Agree the intended use
-with the author; technical test success alone does not establish educational suitability.
+see [Question quality review](stack_question_review.md). For questions in which
+students type working or a proof, see also [Free-text inputs](stack_free_text.md);
+for drag-and-drop questions, [Drag-and-drop (Parsons) questions](stack_parsons.md).
+When STACK itself gets in the way (a defect, a missing feature, code you write
+twice), suggest the change upstream: see [Improving STACK itself](stack_upstream.md).
+Agree the intended use with the author; technical test success alone does not establish 
+educational suitability.
 
 ### What a STACK question is made of
 
@@ -237,7 +242,39 @@ evaluated for each variant.
 - **Simplification.** Values are simplified according to `<questionsimplify>`,
   or the PRT's `<autosimplify>` in PRT feedback. To show an expression
   unsimplified in a simplified question, write `{@ev(1+1, simp=false)@}`, which
-  gives `1+1`.
+  gives `1+1`. With simplification off, `{@ev(..., simp)@}` simplifies the
+  whole expression inside the braces, not only the argument of `ev`. To show
+  working, or many expressions unsimplified, end the
+  question variables with `simp:false` ("Showing expressions unsimplified",
+  under "Randomise with STACK's functions").
+- **Surds print as fractional powers.** Under simplification Maxima writes
+  `sqrt(8)` and `2*sqrt(2)` as `2^(3/2)`, and the page shows \(2^{3/2}\). The
+  option "Surd for square root" (`sqrtdispflag`) rescues only the exponent
+  1/2 (`doc/en/Authoring/Question_options.md`). Build each displayed value
+  from a square-free radicand, such as `sqrt(6)*c/2`, or write `\sqrt{@n@}`
+  with `n` an integer. Worked solutions and feedback are where this hides.
+- **Never insert a raw list.** `{@[a, b]@}` prints Maxima's list,
+  \(\left[a, b\right]\). Use `ntuple(a, b)` for a tuple, or
+  `matrix([a], [b])` for a column vector.
+- **Order of terms.** Maxima prints a sum in several variables in reverse
+  alphabetical order: `-2*x+3*y-3*z` is shown as \(-3z+3y-2x\). Call
+  `ordergreat(x, y, z)` once, near the top of the question variables, naming
+  every variable the question displays. Only one call counts, and its
+  arguments are literal names, not variables (`doc/en/CAS/Simplification.md`).
+  This also keeps a randomised sum in the order written: after
+  `ordergreat(z3, z4, z5)`, `{@z3+b*z4+c*z5@}` shows \(z_3-z_4+2z_5\) when
+  `b: -1` and `c: 2`, and \(z_3+2z_4\) when `b: 2` and `c: 0`. Do not turn
+  simplification off to keep the order: with `simp:false` the same sum shows
+  \(z_3+1\cdot z_4-1\cdot z_5\) when `b: 1` and `c: -1`, and keeps
+  \(0\cdot z_5\).
+- **Insert a randomised expression whole.** Never write a value straight
+  before a symbol, or straight after a sign, in the text. With `b: -3`,
+  `\(x^2+{@b@}x\)` shows \(x^2+-3x\); with `b: 1` or `b: 0` it shows \(1x\) or
+  \(0x\). Write the whole expression in the CAS instead, `{@x^2+b*x+c@}`, or
+  define it in the question variables: simplification removes zero terms and
+  coefficients of 1, and the display writes \(x^2-3x\). Add its variables to
+  `ordergreat` if their order matters. This applies to the question text,
+  the feedback and the worked solution alike.
 - **Variables.** Every CASText field can use the question variables. PRT node
   feedback can also use the PRT's feedback variables, and so the student's
   answer. The specific feedback, general feedback and question note cannot use
@@ -253,6 +290,14 @@ evaluated for each variant.
   `[[define x='...'/]]`, `[[comment]]...[[/comment]]` and
   `[[lang code='en']]...[[/lang]]` (one file per block in
   `stack/cas/castext2/blocks/`).
+- **Never write `[` directly before `[[`.** Until issue #1965 is fixed, a `[`
+  immediately before a placeholder or a block stops it being recognised.
+  `\[[[if test='...']]` fails to parse, and the question is marked broken;
+  `\[[[input:ans1]]\]` and `[[[validation:ans1]]` give no error, but are read
+  as plain text, so the input or its validation silently disappears. Put a
+  space between them: `\[ [[if test='...']]`. The space is harmless, so it can
+  stay once the issue is fixed. In Moodle XML, `<![CDATA[[[` at the start of a
+  field is not an instance: its first `[` belongs to the CDATA marker.
 
 ### Leave notes for a human in todo blocks
 
@@ -293,25 +338,30 @@ and its tags 4.8.0 or later; check the question's `<stackversion>` first.
   or a missing feature, in the STACK version the question targets, which may
   be older than the current release. Record each one in the question that
   uses it, so it can be found and removed once STACK is fixed:
-  - a todo block tagged `stack-workaround` and the issue,
-    `tags="stack-workaround, iss1234"`, naming the issue, the STACK version
+  - a todo block tagged `stack-workaround` and the defect's tag:
+    `iss1234` for GitHub issue 1234, or, while there is no issue, the `id`
+    of its entry in `agents/changelog.json` (or of your draft entry), as in
+    `tags="stack-workaround, iss1234"`. It names the defect, the STACK version
     the question targets (its `<stackversion>`), the version that fixes it if
-    known, and the code to restore;
-  - a Maxima comment, `/* iss1234 */`, on each line of the workaround in the
-    question variables, feedback variables or PRT, because a todo block
-    cannot go in Maxima code.
+    known (the entry's `version`), and the code to restore;
+  - a Maxima comment with the same tag, `/* iss1234 */`, on each line of the
+    workaround in the question variables, feedback variables or PRT, because
+    a todo block cannot go in Maxima code.
 
-  Before writing a workaround, search the project for a `stack-workaround`
-  block with the same issue and reuse its code and tag, so that every question
-  avoids the defect in the same way. If there is no issue yet, tell the user
-  and give a minimal reproduction; do not raise issues yourself. These blocks
-  are markers, not requests: leave them until the question targets a STACK
-  version with the fix, then restore the code, delete the block and the
-  comments, and re-run the question tests.
+  Before writing a workaround, read the defect's entry in
+  `agents/changelog.json`, which may give the workaround, and search the
+  project for a `stack-workaround` block with the same tag; reuse its code, so
+  that every question avoids the defect in the same way. If the defect has no
+  entry, draft one and report it upstream ([Improving STACK
+  itself](stack_upstream.md)); never raise issues yourself. These blocks are
+  markers, not requests: leave them until the question targets a STACK version
+  with the fix, then restore the code, delete the block and the comments, and
+  re-run the question tests.
 - **Recurring bespoke code.** When the same hand-written code recurs across
   questions (random generation, a validator, feedback variables, a test for a
-  property), tell the user it may belong in STACK, with an example. That is a
-  candidate improvement, not a workaround: do not tag it.
+  property), propose it as a STACK library function ([Improving STACK
+  itself](stack_upstream.md#propose-a-library-function)). That is a candidate
+  improvement, not a workaround: do not tag it.
 - **Effects.** A block does not stop validation, import, preview or the
   question tests. The editing form warns "You have un-resolved todo blocks",
   and the bulk tester reports the question as needing attention. Both are
@@ -384,6 +434,12 @@ message for invalid.
   it in `<allowwords>`, so an allowed variable name should not also be a
   question variable.
 - An error inside the validator makes the answer invalid.
+- Name validator and feedback functions in lower case only:
+  `validate_numeric_c`, not `validate_numeric_C`. Before STACK 4.13.1
+  (2026080600, issue #1792) the whole extra-options string was put into lower
+  case, so `validator:validate_numeric_C` called `validate_numeric_c`, which
+  does not exist, and every answer was invalid with "The optional validator
+  threw internal Maxima errors." Lower-case names work on every version.
 - STACK supplies `stack_multi_validator`, `stack_seq_validator` and
   `validate_nofunctions` (`stack/maxima/validator.mac`).
 
@@ -402,6 +458,14 @@ the operation being assessed.
 `matrix([?,?],[?,?])`. With `<syntaxattribute>` 1 it is a greyed placeholder
 that disappears when the student types; with 0 it is text the student edits.
 Keep a hint generic: never give the shape or values of the answer.
+
+**Free text.** A `freetext` input, where the student types working or a proof,
+follows its own rules. Read [Free-text inputs](stack_free_text.md)
+before using one.
+
+**Drag and drop.** A `parsons` input, linked to a `[[parsons]]` block, needs
+its own libraries, encoding and test functions. Read
+[Drag-and-drop (Parsons) questions](stack_parsons.md) before using one.
 
 **Test the validation.** For each input that relies on validation, add a test
 entering an invalid answer and expecting `NULL` (see "Test every question").
@@ -516,6 +580,19 @@ the question variables, so it follows the random values. It is evaluated with
 simplify it. A variable named in a test must be defined in the question
 variables; feedback variables are not in scope.
 
+STACK then submits the value as written, as though a student had typed it, and
+validates it as a student's answer (`compute_response()` in
+`stack/questiontest.php`). Arithmetic on numbers, surds and question variables
+is fine: `sqrt(val2)/sqrt(n)` and `(1+2*%i)*ta1` stay unsimplified, as a
+student might type them. A value a student could not type is invalid, the PRT
+does not run, and the test comes back with no score. The usual cases are a sum
+or product of matrices (`ident(3) - P`), a call to a function the question
+defines (`ip(u, v)`), and a call that stays unevaluated, such as a contrib
+function whose library the question does not include. Compute such a value in
+the question variables, give its name the suffix `_test`, as in
+`IminusP_test: ident(3) - P;`, and put that name in the test input. The suffix
+tells a reader that the variable exists only for the tests.
+
 - Build wrong answers from the teacher's answer, such as `ta1 + 1`, not from
   independent values, which on some seed may equal the right answer.
 - Check that every wrong answer is wrong, and every diagnostic is reachable, on
@@ -591,6 +668,11 @@ PRTs and tests. Write one statement per line, each ending with `;`.
   `error`, `delay` and `font` (`stack/cas/security-map.json`). Assigning one
   stops the whole block with "The expression tab is forbidden.", so no
   variant runs. Choose descriptive names that are not Maxima's.
+- Many more names, such as `rk`, `af` and `av`, are forbidden only as
+  functions. One of these is harmless as a variable (`rk: 3` is valid), but
+  defining it as a function (`rk(x) := ...`) stops the whole block with
+  "Forbidden function: rk.". Give a function you define a descriptive name
+  too.
 - A name assigned here cannot be typed by a student, unless the input lists
   it in `<allowwords>` (`is_allowed_to_read()` in
   `stack/cas/cassecurity.class.php`). So do not use a name the student needs,
@@ -600,10 +682,20 @@ PRTs and tests. Write one statement per line, each ending with `;`.
   `is_allowed_to_call()` accept it before checking the question's names, so
   **students can type the name and read the teacher's value.** After
   `nu: rand([2,3,5]); ta1: 3*nu;` a student who types `nu` sees its value at
-  validation, and `3*nu` is marked correct on every seed. There is no warning
-  on the edit form. Short names are the usual cases: `mu`, `nu`, `xi`, `phi`,
+  validation, and `3*nu` is marked correct on every seed. From STACK
+  2026111800 (issue #1970) the editing form warns of such names, the bulk
+  tester lists the question as failing validation, and the API's test route
+  runs none of its tests; before that there was no warning. Short names are
+  the usual cases: `mu`, `nu`, `xi`, `phi`,
   `tr`, `np`, `nm`, `fb`, `deg`, `cf`, `sgn`, `ev`. Check each name against the
   map and rename any with an `s` entry (`nu1`, `muv`).
+- When the question variables, feedback variables or test inputs call a
+  contrib function, include its library in the question variables:
+  `stack_include_contrib("vectorspaces.mac")` or
+  `stack_include("contribl://vectorspaces.mac")` for `projection_matrix`
+  (`doc/en/Authoring/Inclusions.md`). Without it the call stays unevaluated,
+  so a value is wrong, a PRT test fails or a test input is refused, with no
+  error naming the library.
 - With `<questionsimplify>` 0 the question variables are not simplified (see
   "Simplification" below).
 - Maxima's `addrow(M, r)` appends a row to a matrix; STACK's row operation
@@ -650,7 +742,9 @@ runs whenever the variant is generated, and can time out.
 
 **Assert what the variant needs.** `s_assert(ex, v)` is a runtime error unless
 `is(ex = v)`. Put it at the end of the question variables to state what every
-variant must satisfy, for example `s_assert(is(b^2 - 4*a*c > 0), true)`. A
+variant must satisfy, for example `s_assert(is(b^2 - 4*a*c > 0), true)`. If
+the question variables end with `simp:false`, wrap an equality test,
+`s_assert(ev(is(a = b), simp), true)` ("Showing expressions unsimplified"). A
 variant that breaks the assertion fails all its tests, and STACK will not
 deploy it.
 
@@ -658,6 +752,44 @@ deploy it.
 variables are not simplified either: `rand(6)+1` stays `1+1` and displays so,
 and `L[rand(3)+1]` is a runtime error because the index is not an integer.
 Use `rand(L)`, or simplify the arithmetic explicitly, `ev(rand(6)+1, simp)`.
+
+**Showing expressions unsimplified.** To show working, or any expression
+exactly as it was built, compute with simplification on and make `simp:false`
+the last line of the question variables, rather than setting
+`<questionsimplify>` to 0 (`doc/en/AbInitio/Authoring_quick_start_8.md`).
+Every CASText field then shows expressions as built, and the display still
+writes a negative value as subtraction: with `b: -5`, `{@3+b@}` shows
+\(3-5\). For example (`doc/en/CAS/Matrix.md`, "Showing working"):
+
+    A: matrix([1,2],[4,5]);
+    B: matrix([1,-1],[1,2]);
+    simp:false;
+    C: zip_with_matrix("+", A, B);  /* shows entries 1+1, 2-1, 4+1, 5+2 */
+    D: ev(C, simp);                 /* shows entries 2, 1, 5, 7 */
+
+After the `simp:false` line:
+
+- Nothing is simplified, so compute the teacher's answers and every value the
+  question grades with before it, or wrap each in `ev(..., simp)`.
+- `=`, `#` and `member` compare the unsimplified forms, not values:
+  `is(1+1=2)`, `is(0*t=0)` and `member(1+1, [2])` are `false`. Inequalities
+  and `equal` evaluate, so `is(b^2-4*a*c>0)` still works. Wrap an equality
+  test, `ev(is(...), simp)`, or make it before the line; this includes
+  `s_assert`. The same holds in validators and test inputs, which always run
+  with `simp:false`.
+- `makelist` fails, with an error such as "the fourth argument minus the third
+  one must evaluate to a number". Write `ev(makelist(k, k, 1, n), simp)`.
+- In the question variables `ev(..., simp)` simplifies only its argument:
+  with `c: 1`, `z3+ev(c*z4, simp)` shows \(z_3+z_4\). Inside `{@...@}` it
+  simplifies the whole expression: `{@ev(1+1, simp)+(2+3)@}` shows \(7\),
+  and `{@z3+ev(3*z4, simp)@}` shows \(3z_4+z_3\). Build a partly simplified
+  expression in the question variables and insert the variable.
+- Coefficients 0 and 1 stay: with `c: 1`, `c*x+0*y` shows \(1x+0y\). Simplify
+  each term first, or insert the whole expression with simplification on
+  ("Order of terms").
+- STACK's inert display functions work here: `disp_parens(a+b)+c` shows
+  \((a+b)+c\), and `disp_select(ex)` highlights `ex`; `remove_disp(ex)`
+  removes both before `ex` is used in a test (`doc/en/CAS/Simplification.md`).
 
 ### Deploy variants of a randomised question
 
