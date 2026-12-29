@@ -158,7 +158,23 @@ function updateAllowed(download, platform) {
   return !!source && u.href.slice(source.length) === `v${name.match(/\d+\.\d+\.\d+/)[0]}/${name}`;
 }
 
+/*
+ * Where a download is offered first: Downloads, else the person's home folder. Electron throws when Windows can't
+ * find Downloads (deleted, or moved to a drive that isn't there), and that kept the window from ever opening,
+ * with nothing said (2026-12-29).
+ */
+function downloadsFolder(getPath) {
+  for (const name of ["downloads", "home"]) {
+    try {
+      return getPath(name);
+    } catch {
+      // the next one
+    }
+  }
+  return "";
+}
+
 module.exports = {
   isAppUrl, isWebAddress, isStartPage, mainFrameDecision, subFrameMayGo, newWindowDecision,
-  permissionAllowed, parseReadyLine, READY_PREFIX, isLocalPath, updateAllowed, UPDATE_SOURCES,
+  permissionAllowed, parseReadyLine, READY_PREFIX, isLocalPath, updateAllowed, UPDATE_SOURCES, downloadsFolder,
 };

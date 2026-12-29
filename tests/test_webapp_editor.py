@@ -520,7 +520,7 @@ def test_a_change_the_forms_cannot_make_is_refused_in_words(tmp_path):
 def test_the_standin_github_refuses_any_bank_but_its_own(tmp_path):
     from webapp.server.standin import StandinGitHub
     repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # this project: its origin is a real repo
-    with pytest.raises(RuntimeError, match="only acts on the stand-in's own banks"):
+    with pytest.raises(RuntimeError, match="of the banks on this computer only"):
         StandinGitHub(str(tmp_path)).answer(["pr", "list", "--json", "url"], repo, question_bank._run)
 
 

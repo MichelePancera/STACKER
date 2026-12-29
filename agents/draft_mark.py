@@ -94,6 +94,11 @@ def _me(root: str) -> str:
     return _logins[root]
 
 
+def forget_login(root: str) -> None:
+    """The bank answers to another account now (put on GitHub: agents/computer_banks.py)."""
+    _logins.pop(root, None)
+
+
 def _body(root: str, branch: str) -> str:
     import json
     return json.loads(_gh(["pr", "view", branch, "--json", "body"], root)).get("body") or ""

@@ -200,12 +200,16 @@ def _question(tool_input: dict, bank) -> tuple:
     return place.current_xml, f"draft '{place.branch_name}'" if place.branch_name else "in the bank"
 
 
+# How check() begins when STACK never tried the question: nothing is known of it (webapp/server/bring_in_routes.py).
+NOT_TRIED = "STACK isn't answering, so it couldn't be checked"
+
+
 def check(xml: str, client) -> str:
     """STACK's word on the question, for the Guide to pass on."""
     from agents import own_tests
     result = client.check_question(xml)
     if result.connection_error:
-        return f"STACK isn't answering, so it couldn't be checked: {result.connection_error}"
+        return f"{NOT_TRIED}: {result.connection_error}"
     if not result.passed:
         return "It does NOT pass. STACK says:\n" + "\n".join(f"- {m}" for m in result.messages)
     failing = own_tests.in_words(result)

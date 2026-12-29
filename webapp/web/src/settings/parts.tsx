@@ -22,7 +22,10 @@ const listeners = new Set<() => void>();
 function load(): Promise<SettingsView | null> {
   if (!cached) {
     // Only the desktop app's server has settings; /api/me says which server this is.
-    cached = settingsApi.isDesktop().then((desktop) => (desktop ? settingsApi.read() : null)).catch((e) => {
+    cached = settingsApi.isDesktop().then((desktop) => (desktop ? settingsApi.read() : null)).then((view) => {
+      if (view?.github.asking) window.setTimeout(readAgain, 1500);   // GitHub hasn't said yet who is signed in
+      return view;
+    }).catch((e) => {
       cached = null;
       throw e;
     });
@@ -30,10 +33,14 @@ function load(): Promise<SettingsView | null> {
   return cached;
 }
 
-/* Read the settings again (after a change) and tell every page showing them; the banks list too, which a change may have added to. */
-export function reloadSettings(): void {
+function readAgain(): void {
   cached = null;
   listeners.forEach((l) => l());
+}
+
+/* Read the settings again (after a change) and tell every page showing them; the banks list too, which a change may have added to. */
+export function reloadSettings(): void {
+  readAgain();
   forgetBanks();
 }
 
@@ -55,6 +62,11 @@ export function useDesktopSettings() {
     return () => { live = false; };
   }, [round]);
   return { ...state, reload: reloadSettings };
+}
+
+/* Whether a bank is on this computer only, with no GitHub to name or link to (agents/computer_banks.py). */
+export function useOnThisComputer(bank: string): boolean {
+  return !!useDesktopSettings().view?.banks.some((b) => b.name === bank && b.here);
 }
 
 // --- Small form pieces -------------------------------------------------------------------
@@ -115,7 +127,8 @@ export function ExternalLink({ href, children }: { href: string; children: React
   );
 }
 
-const joinPath = (folder: string, name: string) => `${folder.replace(/[\\/]+$/, "")}\\${name}`;
+/* A folder in a folder, with the computer's own separator: "\\" on Windows, "/" on a Mac or Linux. */
+const joinPath = (folder: string, name: string) => `${folder.replace(/[\\/]+$/, "")}${folder.includes("\\") ? "\\" : "/"}${name}`;
 
 // --- Signing in to GitHub ----------------------------------------------------------------
 
@@ -214,19 +227,42 @@ export function KeyForm({ provider: p, onSaved }: { provider: ProviderState; onS
 
 // --- Adding a bank -----------------------------------------------------------------------
 
-type Way = "folder" | "clone" | "new";
+type Way = "new" | "clone" | "folder";
+const WAYS: { id: Way; title: string; text: string }[] = [
+  { id: "new", title: "Start a new bank", text: "An empty one, on this computer or on GitHub." },
+  { id: "clone", title: "Copy a bank from GitHub", text: "One your GitHub account can open. Its copy here keeps in step with it." },
+  { id: "folder", title: "Use a folder on this computer", text: "A bank you copied here before, with this app or with git." },
+];
 
-export function BankAdder({ view, onAdded, initialWay = "folder" }:
-  { view: SettingsView; onAdded: (name: string) => void; initialWay?: Way }) {
-  const [way, setWay] = useState<Way>(initialWay);
+export function BankAdder({ view, onAdded, ways = ["new", "clone", "folder"] }:
+  { view: SettingsView; onAdded: (name: string) => void; ways?: Way[] }) {
+  const [way, setWay] = useState<Way>(ways[0]);
   return (
     <div className="stack">
-      <ChoiceCards<Way> label="Where your bank is" value={way} onChange={setWay} items={[
-        { id: "folder", title: "Use a bank already on this computer", text: "A folder you cloned with git, for example the one the Streamlit tool or the terminal uses." },
-        { id: "clone", title: "Copy a bank from GitHub", text: "Pick one of the banks your GitHub account can open. It's copied into a folder you choose." },
-        { id: "new", title: "Start a new bank", text: "An empty bank on GitHub, made for you, with its copy on this computer." },
-      ]} />
-      {way === "folder" ? <FromFolder onAdded={onAdded} /> : way === "clone" ? <FromGitHub view={view} onAdded={onAdded} /> : <NewBank view={view} onAdded={onAdded} />}
+      <ChoiceCards<Way> label="Where your bank is" value={way} onChange={setWay} items={WAYS.filter((w) => ways.includes(w.id))} />
+      {way === "folder" ? <FromFolder onAdded={onAdded} /> : way === "new" ? <NewBank view={view} onAdded={onAdded} />
+        : <WithGitHub view={view}><FromGitHub view={view} onAdded={onAdded} /></WithGitHub>}
+    </div>
+  );
+}
+
+/*
+ * What needs GitHub, once this computer is signed in: until then, the sign-in in its place. Not signed in and
+ * GitHub out of reach are two things: the first said "We can't reach GitHub" until 2026-12-29.
+ */
+export function WithGitHub({ view, children }: { view: SettingsView; children: ReactNode }) {
+  const [asking, setAsking] = useState(false);
+  if (view.github.login) return <>{children}</>;
+  if (view.github.asking) return <p className="row-s muted" role="status"><span className="spinner" aria-hidden="true" />Asking GitHub who you are…</p>;
+  const again = () => { setAsking(true); settingsApi.github().then(reloadSettings, reloadSettings).finally(() => setAsking(false)); };
+  if (view.github.problem) {
+    return <ErrorCard title="We can't reach GitHub." safe="Check this computer's internet connection, then try again. If it's working, the details say what went wrong."
+      actions={<Button loading={asking} loadingLabel="Asking GitHub…" onClick={again}>Try again</Button>} details={view.github.problem} />;
+  }
+  return (
+    <div className="card stack">
+      <p>This needs your GitHub account. Sign in once: the app remembers it.</p>
+      <GitHubSignIn onDone={() => undefined} />
     </div>
   );
 }
@@ -259,7 +295,7 @@ function FromFolder({ onAdded }: { onAdded: (name: string) => void }) {
   };
   return (
     <div className="card stack">
-      <p className="small">Choose the folder of a bank you already cloned. The app reads it where it is; it doesn't move or copy it.</p>
+      <p className="small">The app reads it where it is; it doesn't move or copy it.</p>
       <Field id={pathId} label="Folder">
         <div className="row-s">
           <input className="input input--mono grow" id={pathId} value={path} placeholder="C:\Users\you\question-banks\my-bank"
@@ -269,14 +305,14 @@ function FromFolder({ onAdded }: { onAdded: (name: string) => void }) {
         </div>
       </Field>
       {check?.state === "notfound" ? <ErrorCard title="There's no such folder." safe="Check the path, or choose the folder." /> : null}
-      {check?.state === "notbank" ? <ErrorCard title="This folder isn't a bank." safe="It isn't a git copy of a repository, so there's nothing to save versions to. Choose the folder you cloned, or copy a bank from GitHub instead. Nothing was changed." /> : null}
+      {check?.state === "notbank" ? <ErrorCard title="This folder isn't a bank." safe="It isn't a git copy of a repository, so there's nothing to save versions to. Choose the folder of a bank's copy, or copy the bank from GitHub instead. Nothing was changed." /> : null}
       {check?.state === "nogithub" ? <ErrorCard title="This bank isn't on GitHub." safe="Its git copy has no GitHub address, so saving and sharing can't work. Add one with git (git remote add origin …), or choose another folder. Nothing was changed." /> : null}
       {check?.state === "found" ? (
         <div className="card card--accent stack-s" role="status">
           <p className="row-s"><span className="ok"><Icon name="check" /></span><b>Found {check.count} question{check.count === 1 ? "" : "s"}.</b></p>
           <dl className="kv">
             <dt>Folder</dt><dd><Mono>{check.path}</Mono></dd>
-            <dt>On GitHub</dt><dd>{check.repo} · {check.can_save === false ? "read-only for you" : check.can_save ? "you can save" : "couldn't ask GitHub"}</dd>
+            <dt>On GitHub</dt><dd>{!check.repo ? "no, on this computer only" : <>{check.repo} · {check.can_save === false ? "read-only for you" : check.can_save ? "you can save" : "couldn't ask GitHub"}</>}</dd>
             <dt>Layout</dt><dd>{check.layout === "gitsync" ? "Moodle Gitsync layout (one file per question)" : "one folder per question"}</dd>
           </dl>
           {check.can_save === false ? <p className="small">You can read and try its questions; saving needs write access, which the bank's owner can give you on GitHub.</p> : null}
@@ -408,57 +444,137 @@ function FromGitHub({ view, onAdded }: { view: SettingsView; onAdded: (name: str
   );
 }
 
-function NewBank({ view, onAdded }: { view: SettingsView; onAdded: (name: string) => void }) {
+/* Whose repository, its name and who sees it: a new bank on GitHub, and one of this computer put there. */
+function useRepository(view: SettingsView, startName: string) {
+  const [orgs, setOrgs] = useState<string[]>([]);
+  const me = view.github.login ?? "";
+  const [chosen, setOwner] = useState("");
+  const [name, setName] = useState(startName);
+  const [isPrivate, setPrivate] = useState(true);
+  const [taken, setTaken] = useState(false);
+  useEffect(() => { if (me) settingsApi.repos().then((r) => setOrgs(r.orgs), () => undefined); }, [me]);
+  return { me, orgs, owner: chosen || me, setOwner, name, setName: (n: string) => { setName(n); setTaken(false); }, isPrivate, setPrivate, taken, setTaken };
+}
+
+function RepositoryFields({ it }: { it: ReturnType<typeof useRepository> }) {
   const ownerId = useId("owner");
   const nameId = useId("new-name");
+  return (
+    <>
+      <div className="grid-form">
+        <Field id={ownerId} label="Owner" hint="You, or an organization where you may create repositories.">
+          <select className="select" id={ownerId} value={it.owner} onChange={(e) => it.setOwner(e.target.value)}>
+            <option value={it.me}>{it.me} (you)</option>
+            {it.orgs.map((o) => <option key={o} value={o}>{o}</option>)}
+          </select>
+        </Field>
+        <Field id={nameId} label="Name on GitHub" error={it.taken ? `${it.owner} already has a repository called ${it.name}: type another name.` : undefined}>
+          <input className="input" id={nameId} value={it.name} onChange={(e) => it.setName(e.target.value)} aria-invalid={it.taken || undefined} />
+        </Field>
+      </div>
+      <fieldset className="stack-s" style={{ border: 0, padding: 0, margin: 0 }}><legend className="label">Who can see it</legend>
+        <label className="check"><input type="radio" name="new-vis" checked={it.isPrivate} onChange={() => it.setPrivate(true)} />
+          <span><b>Private</b> <span className="muted small">only you and the people you invite on GitHub</span></span></label>
+        <label className="check"><input type="radio" name="new-vis" checked={!it.isPrivate} onChange={() => it.setPrivate(false)} />
+          <span><b>Public</b> <span className="muted small">anyone can read it; only you and your invitees can change it</span></span></label>
+      </fieldset>
+    </>
+  );
+}
+
+function NewBank({ view, onAdded }: { view: SettingsView; onAdded: (name: string) => void }) {
+  const [here, setHere] = useState(true);
+  return (
+    <div className="card stack">
+      <fieldset className="stack-s" style={{ border: 0, padding: 0, margin: 0 }}><legend className="label">Where it is kept</legend>
+        <label className="check"><input type="radio" name="new-where" checked={here} onChange={() => setHere(true)} />
+          <span><b>On this computer</b> <span className="muted small">no account needed; you can put it on GitHub later</span></span></label>
+        <label className="check"><input type="radio" name="new-where" checked={!here} onChange={() => setHere(false)} />
+          <span><b>On GitHub</b> <span className="muted small">to share it with colleagues, and to have it on another computer</span></span></label>
+      </fieldset>
+      {here ? <NewBankHere onAdded={onAdded} /> : <WithGitHub view={view}><NewBankOnGitHub view={view} onAdded={onAdded} /></WithGitHub>}
+    </div>
+  );
+}
+
+function NewBankHere({ onAdded }: { onAdded: (name: string) => void }) {
+  const nameId = useId("here-name");
+  const [name, setName] = useState("");
+  const [making, setMaking] = useState(false);
+  const [refused, setRefused] = useState("");
+  const make = () => {
+    setMaking(true);
+    setRefused("");
+    settingsApi.bankHere(name).then((b) => { reloadSettings(); onAdded(b.name); }, (e) => setRefused((e as ApiError).detail)).finally(() => setMaking(false));
+  };
+  return (
+    <>
+      <Field id={nameId} label="Name">
+        <input className="input" id={nameId} value={name} placeholder="Algebra 1" onChange={(e) => { setName(e.target.value); setRefused(""); }}
+          onKeyDown={(e) => { if (e.key === "Enter" && name.trim() && !making) make(); }} />
+      </Field>
+      {refused ? <ErrorCard title="We didn't make it." safe={refused} /> : null}
+      <div><Button kind="primary" loading={making} loadingLabel="Making it…" disabled={!name.trim()} reason={!name.trim() ? "Type a name first" : undefined} onClick={make}>Make it</Button></div>
+    </>
+  );
+}
+
+function NewBankOnGitHub({ view, onAdded }: { view: SettingsView; onAdded: (name: string) => void }) {
   const folderId = useId("new-folder");
-  const me = view.github.login ?? "";
-  const [orgs, setOrgs] = useState<string[]>([]);
-  const [owner, setOwner] = useState(me);
-  const [name, setName] = useState("stack-questions");
-  const [isPrivate, setPrivate] = useState(true);
-  const [folder, setFolder] = useState(joinPath(view.computer.bank_folder, "stack-questions"));
+  const it = useRepository(view, "stack-questions");
+  const [typed, setTyped] = useState<string | null>(null);   // the folder, once the person changed it
+  const folder = typed ?? joinPath(view.computer.bank_folder, it.name || "stack-questions");
   const [running, setRunning] = useState(false);
-  const [taken, setTaken] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [refused, setRefused] = useState<string | null>(null);   // turned down before GitHub was asked
-  useEffect(() => { settingsApi.repos().then((r) => setOrgs(r.orgs), () => undefined); }, []);
-  const rename = (n: string) => { setName(n); setTaken(false); setRefused(null); setFolder(joinPath(view.computer.bank_folder, n || "stack-questions")); };
   const create = () => {
     setRunning(true);
     setFailed(null);
     setRefused(null);
-    settingsApi.createBank(owner, name, isPrivate, folder).then((j) => finishedJob(j.job).then((job) => {
-      if (job.taken) setTaken(true);
+    settingsApi.createBank(it.owner, it.name, it.isPrivate, folder).then((j) => finishedJob(j.job).then((job) => {
+      if (job.taken) it.setTaken(true);
       else if (job.state === "done" && job.bank) { reloadSettings(); onAdded(job.bank.name); }
       else setFailed(job.message ?? "GitHub didn't create it.");
     }, (e) => setFailed((e as ApiError).detail)), (e) => setRefused((e as ApiError).detail)).finally(() => setRunning(false));
   };
+  const lacks = !it.name.trim() ? "Type a name first" : !folder.trim() ? "Type the folder first" : undefined;
   return (
-    <div className="card stack">
-      <div className="grid-form">
-        <Field id={ownerId} label="Owner" hint="You, or an organization where you may create repositories.">
-          <select className="select" id={ownerId} value={owner} onChange={(e) => setOwner(e.target.value)}>
-            <option value={me}>{me} (you)</option>
-            {orgs.map((o) => <option key={o} value={o}>{o}</option>)}
-          </select>
-        </Field>
-        <Field id={nameId} label="Name" error={taken ? `${owner} already has a repository called ${name}: type another name.` : undefined}>
-          <input className="input" id={nameId} value={name} onChange={(e) => rename(e.target.value)} aria-invalid={taken || undefined} />
-        </Field>
-      </div>
-      <fieldset className="stack-s" style={{ border: 0, padding: 0, margin: 0 }}><legend className="label">Who can see it</legend>
-        <label className="check"><input type="radio" name="new-vis" checked={isPrivate} onChange={() => setPrivate(true)} />
-          <span><b>Private</b> <span className="muted small">only you and the people you invite on GitHub</span></span></label>
-        <label className="check"><input type="radio" name="new-vis" checked={!isPrivate} onChange={() => setPrivate(false)} />
-          <span><b>Public</b> <span className="muted small">anyone can read it; only you and your invitees can change it</span></span></label>
-      </fieldset>
+    <>
+      <RepositoryFields it={it} />
       <Field id={folderId} label="Its copy on this computer">
-        <input className="input input--mono" id={folderId} value={folder} onChange={(e) => { setFolder(e.target.value); setRefused(null); }} />
+        <input className="input input--mono" id={folderId} value={folder} onChange={(e) => { setTyped(e.target.value); setRefused(null); }} />
       </Field>
       {refused ? <ErrorCard title="We didn't make it." safe={`${refused} Nothing was created on GitHub.`} /> : null}
       {failed ? <ErrorCard title="The bank wasn't made." safe="Nothing was added here. Try again." details={failed} /> : null}
-      <div><Button kind="primary" loading={running} loadingLabel="Creating…" disabled={!owner || !name.trim() || !folder.trim()} onClick={create}>Create it</Button></div>
-    </div>
+      <div><Button kind="primary" loading={running} loadingLabel="Creating…" disabled={!!lacks} reason={lacks} onClick={create}>Create it</Button></div>
+    </>
+  );
+}
+
+/* Settings › Banks, a bank on this computer only: put it on GitHub, its drafts and issues too (agents/computer_banks.py's publish). */
+export function PutOnGitHub({ view, bank, onDone }: { view: SettingsView; bank: string; onDone: (said: string) => void }) {
+  const it = useRepository(view, bank.normalize("NFD").replace(/[^A-Za-z0-9._ -]/g, "").trim().replace(/ +/g, "-") || "stack-questions");
+  const [running, setRunning] = useState(false);
+  const [problem, setProblem] = useState("");
+  const put = () => {
+    setRunning(true);
+    setProblem("");
+    settingsApi.publishBank(bank, it.owner, it.name, it.isPrivate).then((j) => finishedJob(j.job)).then((job) => {
+      if (job.taken) it.setTaken(true);
+      else if (job.published) {
+        reloadSettings();
+        onDone(job.published.left.length ? `${bank} is on GitHub. Not taken there: ${job.published.left.join(", ")}.` : `${bank} is on GitHub, as ${it.owner}/${it.name}.`);
+      } else setProblem(job.message ?? "GitHub didn't take it.");
+    }).catch((e) => setProblem((e as ApiError).detail ?? String(e))).finally(() => setRunning(false));
+  };
+  return (
+    <WithGitHub view={view}>
+      <div className="stack">
+        <p>Every question goes, with every version, and its drafts and issues. Then you can invite colleagues to it on GitHub.</p>
+        <RepositoryFields it={it} />
+        {problem ? <ErrorCard title="It isn't all on GitHub." safe="The bank on this computer is as it was. Try again; if GitHub now has an empty repository of this name, delete it there or type another name." details={problem} /> : null}
+        <div><Button kind="primary" loading={running} loadingLabel="Putting it on GitHub…" disabled={!it.name.trim()} reason={!it.name.trim() ? "Type a name first" : undefined} onClick={put}>Put it on GitHub</Button></div>
+      </div>
+    </WithGitHub>
   );
 }

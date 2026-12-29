@@ -106,6 +106,8 @@ def no_real_open_bank(monkeypatch, tmp_path):
     from agents import open_bank, similar_questions
     monkeypatch.setenv("OPEN_BANK_DIR", "")
     monkeypatch.setenv("OPEN_BANK_HOME", str(tmp_path / "open-bank-copies"))
+    # The banks of this computer only (agents/computer_banks.py): the desktop app sets their folder, undone here.
+    monkeypatch.setenv("COMPUTER_BANKS_DIR", "")
     monkeypatch.setenv("OPEN_BANK_URL", open_bank.OFF)
 
     def _no_git(command, cwd, env, timeout):

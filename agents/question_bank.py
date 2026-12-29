@@ -87,6 +87,7 @@ from typing import Optional
 
 from dotenv import load_dotenv
 
+from agents import local_github
 from agents.bank_hooks import install_hook
 from agents.moodle_import_defaults import make_import_safe
 from agents.question_metadata import (
@@ -724,6 +725,8 @@ def _run(args: list, cwd: str) -> str:
     moved into a deep category failed with "Filename too long" and was left
     half-done on a branch. Git ignores the setting on a Mac or Linux.
     """
+    if args[:1] == ["gh"] and (forge := local_github.for_bank(cwd, _run)) is not None:
+        return forge.answer(list(args[1:]), cwd, _run).strip()   # a bank on this computer only: no GitHub to ask
     if args[:1] == ["git"] and "core.quotepath=off" not in args:
         args = ["git", "-c", "core.quotepath=off", "-c", "core.longpaths=true", *args[1:]]
     timeout = _LOCKED_CALL_TIMEOUT_SECONDS if _holding_reservation_lock.get() else None

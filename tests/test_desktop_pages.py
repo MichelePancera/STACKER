@@ -108,26 +108,26 @@ def page(app_address):
         browser.close()
 
 
-def test_a_bank_added_in_settings_shows_at_once_on_home_and_in_the_top_bar(page, tmp_path):
+def test_a_bank_opened_from_the_first_screen_shows_at_once_on_home_and_in_the_top_bar(page, tmp_path):
     """
     Found 2026-10-08 on the first installed run: the home page read the list
     of banks (empty) once, and after a bank was added it still said there was
     none, until the app was reopened. The list is now read again after every
-    settings change. On the way, the toast names the bank by the name chosen,
-    not its folder's (the server's answer had it wrong, found by this test).
+    settings change. The bank opens by the name chosen, not its folder's (the
+    server's answer had it wrong, found by this test). Since 2026-12-29 a
+    person with no bank starts on the first screen, not on an empty home.
     """
     expect = sync_api.expect
     folder = _git_repo(str(tmp_path / "linear-algebra"), "https://github.com/school/linear-algebra.git", questions=2)
 
-    expect(page.get_by_text("No question bank is set up yet.")).to_be_visible()
-    page.get_by_role("link", name="Add a bank").click()
-    page.get_by_role("button", name="Add a bank").click()
+    page.get_by_role("button", name="Open a bank I already have").click()
+    page.get_by_role("radio", name="Use a folder on this computer").click()
     page.get_by_label("Folder").fill(folder)
     page.get_by_role("button", name="Look inside").click()
     expect(page.get_by_text("Found 2 questions.")).to_be_visible()
     page.get_by_label("Name here").fill("Linear algebra")
     page.get_by_role("button", name="Add this bank").click()
-    expect(page.get_by_text("Added Linear algebra.")).to_be_visible()
+    expect(page).to_have_url(re.compile(r"/banks/Linear%20algebra$"))
 
     # The top bar knows the bank without a reload, and home opens it.
     expect(page.locator(".bank-switch__name")).to_have_text("Linear algebra")
@@ -135,6 +135,16 @@ def test_a_bank_added_in_settings_shows_at_once_on_home_and_in_the_top_bar(page,
     expect(page).to_have_url(re.compile(r"/banks/Linear%20algebra$"))
     expect(page.get_by_role("link", name="New question")).to_be_visible()
     assert page.errors == []
+
+
+def test_one_click_on_the_first_screen_opens_the_example_s_first_question(page):
+    """The road of a person with no GitHub and no key (2026-12-29): one click, and a question is on the screen."""
+    expect = sync_api.expect
+    page.get_by_role("button", name="Try the example bank").click()
+    expect(page.get_by_role("heading", name="An integral with helpful feedback", level=1)).to_be_visible(timeout=30_000)
+    expect(page.locator(".bank-switch__name")).to_have_text("Example bank")
+    page.go_back()   # the first screen was replaced, so Back doesn't return to it
+    expect(page.get_by_role("button", name="Try the example bank")).to_have_count(0)
 
 
 def test_reports_in_settings_are_automatic_by_default_and_one_click_to_change(page):

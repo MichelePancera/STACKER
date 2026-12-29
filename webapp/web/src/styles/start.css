@@ -1,0 +1,56 @@
+/*
+ * The first screen (pages/SetupPage.tsx's Start): what do you want to do, beside a picture of what a STACK
+ * question does. Under 1000 px wide the picture goes: the choices are the page.
+ */
+.page--start { max-width: 1180px; justify-content: center; min-height: 100vh; padding-block: var(--s4); }
+.start { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--s7); align-items: center; }
+.start__title { font-size: 2.25rem; line-height: 2.75rem; font-weight: 700; letter-spacing: -.01em; }
+.start__ways { display: flex; flex-direction: column; gap: var(--s2); }
+.start__foot .icon { vertical-align: -3px; }
+
+.way {
+  display: flex; align-items: center; gap: var(--s3); width: 100%; padding: 14px var(--s3); text-align: left; cursor: pointer;
+  border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface); color: var(--ink);
+  transition: border-color .15s, box-shadow .15s, transform .15s var(--ease);
+}
+.way:hover:not(:disabled) { border-color: var(--accent); box-shadow: var(--shadow); transform: translateY(-1px); }
+.way:disabled { cursor: default; opacity: .6; }
+.way__icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-card); background: var(--accent-soft); color: var(--accent-ink); }
+.way__words { display: flex; flex-direction: column; min-width: 0; }
+.way__words .small { color: var(--muted); }
+.way--first { padding-block: 18px; border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.way--first:hover:not(:disabled) { background: var(--accent-hover); }
+.way--first .way__words .small { color: inherit; }
+.way--first .way__icon { background: var(--on-accent); color: var(--accent); }
+.linklike { border: 0; padding: 0; background: none; color: var(--accent-ink); text-decoration: underline; text-underline-offset: .18em; cursor: pointer; }
+
+.shows { margin: 0; padding: var(--s5); border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); min-height: 400px; }
+.shows__ask { font-size: 1.25rem; line-height: 2.25rem; margin-bottom: var(--s3); }
+.shows__int { font-size: 1.9rem; vertical-align: -5px; }
+.shows sup { line-height: 0; }
+.shows__maths { white-space: nowrap; }
+.shows__try { display: flex; flex-direction: column; gap: var(--s2); }
+.shows__try + .shows__try { margin-top: var(--s4); }
+.shows__box { display: block; width: 15rem; max-width: 100%; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: var(--r-control); background: var(--bg); font-family: var(--font-mono); }
+.shows__typed { display: inline-block; overflow: hidden; white-space: nowrap; vertical-align: bottom; }
+.shows__said { padding: var(--s2) var(--s3); border-radius: var(--r-control); border-left: 4px solid; }
+.shows__said--wrong { border-color: var(--warning); background: var(--warning-soft); }
+.shows__said--right { border-color: var(--success); background: var(--success-soft); }
+.shows__said--right .icon { color: var(--success); vertical-align: -3px; }
+
+/* It plays once: typed, answered, tried again, right. */
+@media (prefers-reduced-motion: no-preference) {
+  .shows__typed { animation: shows-type .7s steps(9) both; }
+  .shows__try--1 .shows__typed { animation-delay: .7s; }
+  .shows__try--1 .shows__said { animation: shows-in .35s var(--ease) 1.7s both; }
+  .shows__try--2 { animation: shows-in .35s var(--ease) 3.6s both; }
+  .shows__try--2 .shows__typed { animation-delay: 4.1s; animation-duration: 1s; animation-timing-function: steps(11); }
+  .shows__try--2 .shows__said { animation: shows-in .35s var(--ease) 5.4s both; }
+}
+@keyframes shows-type { from { max-width: 0; } to { max-width: 12ch; } }
+@keyframes shows-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 1000px) {
+  .start { grid-template-columns: minmax(0, 1fr); }
+  .shows { display: none; }
+}

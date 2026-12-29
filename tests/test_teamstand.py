@@ -190,7 +190,7 @@ def test_a_bank_outside_the_team_folder_is_refused(tmp_path):
     github = teamstand.StandinGitHub(folder, shared_file=os.path.join(folder, "github.json"), me="ana")
     # A folder whose name only starts like the team's is outside it too.
     for outside in (str(tmp_path / "elsewhere" / "origin.git"), str(tmp_path / "t1-other" / "origin.git")):
-        with pytest.raises(RuntimeError, match="only acts on the stand-in's own banks"):
+        with pytest.raises(RuntimeError, match="of the banks on this computer only"):
             github.answer(["issue", "list", "--json", "number"], folder, lambda args, cwd, o=outside: o)
     assert not os.path.exists(os.path.join(folder, "github.json"))
 

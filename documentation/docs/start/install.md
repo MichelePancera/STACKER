@@ -34,11 +34,14 @@ Not sure which Mac? Apple menu › **About This Mac**: **Chip** means an Apple c
 
 ## 3. First start
 
-The app opens [Setup](../pages/setup.md). You need:
+The app opens on [one screen](../pages/setup.md) that asks where you want to start. **Try the example bank** shows you a question a few seconds later. You need:
 
-- **A GitHub account** (free; you can create one during Setup). Your [banks](../glossary.md#bank) of questions are kept there.
-- **An internet connection**, for GitHub and IDEMS's [STACK](../glossary.md#stack) server, which checks your questions. Nothing else to install.
-- **An AI key**, only for the AI assistants: Anthropic or xAI (from 0.4.0 also OpenAI or OpenRouter). Everything else works without one. See [Costs and AI keys](../concepts/costs-and-keys.md).
+- **An internet connection**, for IDEMS's [STACK](../glossary.md#stack) server, which shows and checks your questions. Nothing else to install.
+
+Later, and only if you want them:
+
+- **A GitHub account** (free), to share a [bank](../glossary.md#bank) with colleagues or have it on another computer. Until then your banks stay on this one.
+- **An AI key**, for the AI assistants: Anthropic or xAI (from 0.4.0 also OpenAI or OpenRouter). Everything else works without one. See [Costs and AI keys](../concepts/costs-and-keys.md).
 
 Then go on to [First steps](first-steps.md), or [read the documentation](../index.md).
 
@@ -57,6 +60,7 @@ Settings, banks list, conversations, preview cache (`previews`) and logs: `%APPD
 
 ## If it doesn't start
 
+- **It takes long the first time**: your computer checks a new app before running it, which can take up to a minute. After that it opens in a few seconds.
 - **"STACKER didn't start."**: **Try again**. If it happens again, **Open the log folder**: the window names the log file that says why. Your banks are not changed.
 - **"Your settings file can't be read."**: the window says what is wrong; **Show the file** opens its folder.
 - **"STACKER's server stopped."**: **Start again**.

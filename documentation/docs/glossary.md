@@ -203,7 +203,7 @@ A question that stays in your bank: only the people who work on the bank see it.
 
 ### Bank
 
-A GitHub repository of questions. Every version is kept, and colleagues can work on the same bank. See [Banks, drafts and versions](concepts/banks-and-versions.md).
+Your questions, with every version of each one: on this computer only, or on GitHub, where colleagues can work on it too. See [Banks, drafts and versions](concepts/banks-and-versions.md).
 
 ### Linked to Moodle
 

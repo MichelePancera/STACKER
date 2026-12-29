@@ -111,7 +111,7 @@ function TopBar({ onHelp }: { onHelp: () => void }) {
               // The way to another bank: Settings > Banks with its adder already open (desktop only,
               // where Settings is; a developer's server takes its banks from .env).
               ...(desktop ? ["sep" as const, {
-                text: "Add a bank", icon: "plus", hint: "from this computer, from GitHub, or a new one", hintBelow: true,
+                text: "Add a bank", icon: "plus", hint: "a new one, one on GitHub, or a folder here", hintBelow: true,
                 onSelect: () => navigate(`${hrefFor("settings", { section: "banks" })}?add=1`),
               }] : []),
             ]}

@@ -52,7 +52,7 @@ instructions); the restructure's pages (docs/ui_restructure.md 8.5-8.10: Waiting
 bank's start card, ticked questions into one Moodle file or a quiz, a plan-only draft, a question's
 draft added with its Next bar, the calm blank form, the Planner asking with the cursor in the chat,
 Change with the AI, Run as a batch from the row, Questions' Download for Moodle menu and a quiz's two steps,
-Settings' groups, Setup's first question following the AI choice with the desktop answers faked); the
+Settings' groups, the first screen with the desktop answers faked); the
 polish of 2026-10-30 (the run pill's few words on one line beside the bank's whole name; the editor's chat
 as a narrow rail; an ended conversation left behind on a new question's page, a live one saying what it is
 about; Edit the plan once on the AI page; no build chip on an untouched blank form);
@@ -343,7 +343,7 @@ def main() -> int:
             def overview():
                 first = page.get_by_role("dialog", name="What do you want to do?")
                 dialog = page.get_by_role("dialog", name="About STACKER")
-                page.goto(base + "/setup/github")
+                page.goto(base + "/setup/start")
                 expect(page.locator("main")).to_be_visible()
                 page.wait_for_timeout(800)
                 expect(first).to_have_count(0)   # never over Setup (issue #7)
@@ -1618,7 +1618,7 @@ def main() -> int:
                     expect(main.get_by_text("A similar question: “Expand a square”, not your draft")).to_be_visible()
                     run.shot("ai-similar-cards")
                     first.get_by_role("button", name="Hide it").click()
-                    expect(main.get_by_text("The draft appears here as soon as it passes STACK's tests.")).to_be_visible()
+                    expect(main.get_by_text("The question's text and values appear here a few seconds after it starts being written")).to_be_visible()
                     # The chat says it in one line.
                     chat = page.locator("main .assistant")
                     expect(chat.get_by_text("The Planner found 2 similar questions in the banks")).to_be_visible()
@@ -3503,14 +3503,14 @@ def main() -> int:
             run.check("settings: outside the desktop app, three groups and a way out", settings_outside_the_desktop_app)
 
             def setup_outside_the_desktop_app():
-                page.goto(base + "/setup/ready")
+                page.goto(base + "/setup/start")
                 expect(page.get_by_role("heading", name="Setup is part of the desktop app.")).to_be_visible()
-                expect(page.get_by_role("list", name="Setup steps")).to_have_count(0)
+                expect(page.get_by_role("button", name="Try the example bank")).to_have_count(0)
                 assert page.locator(".alpha-tag").bounding_box()["width"] < 120, page.locator(".alpha-tag").bounding_box()
-            run.check("setup: outside the desktop app, no steps, and ALPHA as wide as its word", setup_outside_the_desktop_app)
+            run.check("setup: outside the desktop app, nothing to choose, and ALPHA as wide as its word", setup_outside_the_desktop_app)
 
             # --- The desktop app's own states, its answers faked in this browser (S6): nothing reaches a
-            # real server's settings. Setup's first question follows the AI choice; a Pipeline box off its
+            # real server's settings. The first screen goes straight in; a Pipeline box off its
             # recommended model carries the mark; Instructions shows models read-only. ---
             def desktop_states_faked():
                 import copy
@@ -3551,6 +3551,8 @@ def main() -> int:
                     pg.route("**/api/me", lambda r: r.fulfill(json={"login": "you-standin", "desktop": True}))
                     pg.route("**/api/settings", lambda r: r.fulfill(json=settings))
                     pg.route("**/api/settings/setup/done", lambda r: r.fulfill(json={"setup_done": True}))
+                    pg.route("**/api/settings/banks/here", lambda r: r.fulfill(status=201, json={"name": "Stand-in bank", "path": "C:\\banks"}))
+                    pg.route("**/api/settings/banks/example", lambda r: r.fulfill(status=502, json={"detail": "The app couldn't start git."}))
 
                     def assist(route):
                         if route.request.method == "PUT":
@@ -3564,30 +3566,28 @@ def main() -> int:
                     pg.route("**/api/settings/assistants", assist)
                     return ctx, pg
 
-                # A key saved, "Without AI for now" chosen: Ready offers Write it myself (the code finding S6 fixed).
+                # The first screen: what fails is said and leaves every way open; Write a question goes straight in.
                 ctx, pg = desktop_page()
                 try:
-                    pg.goto(base + "/setup/ai")
-                    pg.get_by_role("radio", name="Without AI for now").click()
-                    pg.get_by_role("button", name="Continue without AI").click()
-                    bar = pg.locator("main#main .next-bar")
-                    expect(bar.locator(".btn--primary")).to_have_text("Write it myself")
-                    expect(bar.get_by_role("button", name="Write it with the AI")).to_have_count(0)
+                    pg.goto(base + "/setup/start")
+                    pg.get_by_role("button", name="Try the example bank").click()
+                    expect(pg.get_by_text("The app couldn't start git.")).to_be_visible()
                     if shots:
-                        pg.screenshot(path=str(shots / "setup-ready-by-hand.png"), full_page=True)
-                    bar.get_by_role("button", name="Write it myself").click()
-                    expect(pg).to_have_url(base + "/banks/Stand-in%20bank/new?way=write")
+                        pg.screenshot(path=str(shots / "setup-start.png"), full_page=True)
+                    pg.get_by_role("button", name="Write a question").click()
+                    expect(pg).to_have_url(base + "/banks/Stand-in%20bank/new")
                 finally:
                     ctx.close()
-                # The key chosen: Write it with the AI first.
+                # A saved key is said on it, and the AI step comes back to it.
                 ctx, pg = desktop_page()
                 try:
                     pg.goto(base + "/setup/ai")
                     pg.get_by_role("button", name="Continue", exact=True).click()
-                    bar = pg.locator("main#main .next-bar")
-                    expect(bar.locator(".btn--primary")).to_have_text("Write it with the AI")
-                    bar.get_by_role("button", name="Write it with the AI").click()
-                    expect(pg).to_have_url(base + "/banks/Stand-in%20bank/new?way=ai")
+                    expect(pg).to_have_url(base + "/setup/start")
+                    expect(pg.get_by_text("Your Anthropic key is saved")).to_be_visible()
+                    pg.get_by_role("button", name="Open a bank I already have").click()
+                    expect(pg.get_by_role("heading", name="Open a bank you have")).to_be_visible()
+                    expect(pg.get_by_role("radio", name="Start a new bank")).to_have_count(0)
                 finally:
                     ctx.close()
                 # The Pipeline: the Planner's box is off its recommended model, so it carries the mark.
@@ -3608,7 +3608,7 @@ def main() -> int:
                     expect(pg.locator(".agents-table [role=switch]")).to_have_count(0)
                 finally:
                     ctx.close()
-            run.check("desktop states, answers faked: Setup's first question follows the AI choice; the Pipeline box's mark", desktop_states_faked)
+            run.check("desktop states, answers faked: the first screen goes straight in, with a key or without; the Pipeline box's mark", desktop_states_faked)
 
             def quiz_draft_added_from_in_progress():
                 page.goto(base + "/banks/Stand-in%20bank/drafts")

@@ -1090,7 +1090,7 @@ export interface FileQuestion { number: number; name: string; kind: string; cate
 export const bringInApi = {
   read: (bank: string, xml: string) => call<{ questions: FileQuestion[] }>("POST", `${bankPath(bank)}/bring-in/read`, { xml }),
   check: (bank: string, xml: string, numbers: number[]) =>
-    call<{ checked: { number: number; works: boolean; words: string }[] }>("POST", `${bankPath(bank)}/bring-in/check`, { xml, numbers }),
+    call<{ checked: { number: number; tried: boolean; works: boolean; words: string }[] }>("POST", `${bankPath(bank)}/bring-in/check`, { xml, numbers }),
   add: (bank: string, xml: string, numbers: number[], category: string | null) =>
     call<{ paths: Record<string, string> }>("POST", `${bankPath(bank)}/bring-in/add`, { xml, numbers, category }),
 };
@@ -1237,8 +1237,8 @@ export type WebMode = "ask" | "on" | "off";
 export interface SettingsView {
   setup_done: boolean;
   ai: { providers: ProviderState[]; setup: Record<string, { model: string; effort: string }> };
-  github: { login: string | null; problem: string | null };
-  banks: { name: string; path: string; layout: string; default: boolean }[];
+  github: { login: string | null; problem: string | null; asking?: boolean };   // asking: GitHub hasn't said yet who is signed in
+  banks: { name: string; path: string; layout: string; default: boolean; here?: boolean }[];   // here: on this computer only (agents/computer_banks.py)
   banks_problem: string | null;   // the list of banks exists but can't be read: nothing is saved over it
   stack: { url: string; idems_url: string; is_idems: boolean; edinburgh_url: string; is_edinburgh: boolean };
   /* The open bank (agents/open_bank.py): the shared questions and plans the Planner and the AI author start
@@ -1284,7 +1284,8 @@ export interface FolderCheck {
   can_save?: boolean | null;
   name?: string;
 }
-export interface Job { state: "running" | "done" | "failed"; message?: string; taken?: boolean; bank?: FolderCheck & { name: string } }
+export interface Job { state: "running" | "done" | "failed"; message?: string; taken?: boolean; bank?: FolderCheck & { name: string };
+  published?: { drafts: number; issues: number; left: string[] } }
 export interface AssistantRow {
   agent: string; name: string; role: string; model: string; effort: string; efforts: string[];
   recommended: { model: string; effort: string };
@@ -1322,6 +1323,11 @@ export const settingsApi = {
   addBank: (path: string, name: string) => call<FolderCheck & { name: string }>("POST", "/api/settings/banks", { path, name }),
   removeBank: (name: string) => call<{ removed: string }>("DELETE", `/api/settings/banks/${encodeURIComponent(name)}`),
   makeDefault: (name: string) => call<{ default: string }>("POST", `/api/settings/banks/${encodeURIComponent(name)}/default`),
+  /* Banks on this computer only, with no account: the example (`first`, the question to open), a new empty one, and one put on GitHub. */
+  exampleBank: () => call<{ name: string; path: string; first: string }>("POST", "/api/settings/banks/example"),
+  bankHere: (name: string) => call<{ name: string; path: string }>("POST", "/api/settings/banks/here", { name }),
+  publishBank: (name: string, owner: string, repo: string, isPrivate: boolean) =>
+    call<{ job: string }>("POST", `/api/settings/banks/${encodeURIComponent(name)}/publish`, { owner, repo, private: isPrivate }),
   cloneBank: (repo: string, folder: string, name: string) => call<{ job: string }>("POST", "/api/settings/banks/clone", { repo, folder, name }),
   createBank: (owner: string, name: string, isPrivate: boolean, folder: string) =>
     call<{ job: string }>("POST", "/api/settings/banks/create", { owner, name, private: isPrivate, folder }),

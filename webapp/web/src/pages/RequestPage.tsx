@@ -104,7 +104,7 @@ export function RequestPage() {
       <div className="page page--narrow stack">
         <BackLink to={issuesHref} label="Issues" />
         <h1 className="t-h1">Issue #{number}</h1>
-        <p className="row-s muted" role="status"><span className="spinner" aria-hidden="true" />Reading the issue from GitHub…</p>
+        <p className="row-s muted" role="status"><span className="spinner" aria-hidden="true" />Reading the issue…</p>
       </div>
     );
   }
@@ -234,7 +234,7 @@ export function RequestPage() {
             {failed("edit")}
             <div className="btn-group">
               <Button kind="primary" size="sm" loading={busy === "edit"} loadingLabel="Saving…" disabled={!editing.title.trim()}
-                onClick={() => write("edit", () => workApi.change(bank, number, { title: editing.title, body: editing.body }), "Saved on GitHub.", () => setEditing(null))}>Save</Button>
+                onClick={() => write("edit", () => workApi.change(bank, number, { title: editing.title, body: editing.body }), "Saved.", () => setEditing(null))}>Save</Button>
               <Button kind="quiet" size="sm" onClick={() => setEditing(null)}>Cancel</Button>
             </div>
           </div>
@@ -290,7 +290,7 @@ export function RequestPage() {
         <div className="field">
           <label className="label" htmlFor="new-comment">Add a comment</label>
           <textarea id="new-comment" className="textarea" rows={3} value={comment} onChange={(e) => setComment(e.target.value)}
-            placeholder="Everyone on this bank sees it, on GitHub too." />
+            placeholder="Everyone on this bank sees it." />
         </div>
         {failed("comment")}
         <div>
