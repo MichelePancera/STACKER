@@ -5,7 +5,7 @@
  *
  * From the top:
  *   - the head: the bank's name, its layout, since when it exists, how many people work on it, its
- *     page on GitHub; its ways out (next/overview.json): See the questions, Download for Moodle,
+ *     page on GitHub; its ways out (next/overview.json): Bring in from Moodle, Download for Moodle,
  *     Quizzes, Your materials; on an empty bank, the two roads to a first question instead;
  *   - with an AI key, the box to say what you want (components/AskBox.tsx): the chat's first message;
  *   - four figures: questions, versions, drafts open, changes this year;

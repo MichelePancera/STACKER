@@ -4,7 +4,7 @@ page: questions
 ---
 # The bank's questions
 
-This page lists every question in your [bank](../glossary.md#bank). **Questions** in the top bar opens it, in the last bank you used, and so does **See the questions** on the bank's [Overview](overview.md).
+This page lists every question in your [bank](../glossary.md#bank). **Questions** in the top bar opens it, in the last bank you used, and so does a category on the bank's [Overview](overview.md).
 
 ![The bank's questions, grouped by category, with Waiting for you on top and a Status column showing open drafts and version counts.](../assets/screens/questions.png)
 

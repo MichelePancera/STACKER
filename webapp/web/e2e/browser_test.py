@@ -440,7 +440,7 @@ def main() -> int:
                 expect(settings.get_by_role("button", name="Save")).to_be_disabled()
                 if args.axe:
                     run.axe("overview")
-                page.get_by_role("link", name="See the questions").click()
+                page.get_by_role("link", name="Questions", exact=True).click()
                 expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/questions$"))
             run.check("overview: figures, categories, a year of activity, a description saved as the README", overview_page)
 
@@ -2858,7 +2858,7 @@ def main() -> int:
                 expect(win.get_by_role("menu")).to_have_count(0)
                 # The app's page changes; the chat in the window follows what is on screen.
                 page.locator(".brand").click()   # the last bank's Overview, since 2026-11-09
-                page.get_by_role("link", name="See the questions").click()
+                page.get_by_role("link", name="Questions", exact=True).click()
                 pick("Sum of two integers")
                 expect(win.locator(".chat-sees")).to_contain_text("Sum of two integers")
                 # Back into the app: the window closes, the same chat is in the dock with the text typed.

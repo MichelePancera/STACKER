@@ -26,7 +26,7 @@ The **Overview** is a [bank](../glossary.md#bank)'s main page. The bank's name a
 
 ## Buttons
 
-- **See the questions**, the filled button: opens [the bank's questions](questions.md).
+- **See the questions**, while there is no AI key: opens [the bank's questions](questions.md).
 - **Bring in from Moodle**: your own questions from a Moodle XML file, [analyzed](analysis.md) as they arrive.
 - **Download for Moodle**: the same menu as on [Questions](questions.md): all questions, one category, and your Moodles' import pages.
 - **Quizzes** opens [Quizzes](quizzes.md), and **Your materials** opens [Your materials](materials.md).
@@ -39,7 +39,7 @@ If someone else saved the description after you opened it, yours isn't saved: co
 
 ## Next
 
-Open the bank's questions with **See the questions**: [The bank's questions](questions.md).
+Open the bank's questions with **Questions** in the top bar: [The bank's questions](questions.md).
 
 ## See also
 
