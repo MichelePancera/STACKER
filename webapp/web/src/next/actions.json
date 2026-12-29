@@ -4,6 +4,11 @@
   "next_bar_lead": "Done.",
 
   "verbs": {
+    "try_the_example": { "label": "Try the example bank", "icon": "eye" },
+    "bring_in_questions": { "label": "Bring in my questions from Moodle", "icon": "upload" },
+    "write_a_first_question": { "label": "Write a question", "icon": "edit" },
+    "open_a_bank": { "label": "Open a bank I already have", "icon": "book" },
+
     "write_with_ai": { "label": "Write it with the AI", "icon": "chat", "to": "new_question", "query": { "way": "ai" } },
     "write_myself": { "label": "Write it myself", "icon": "edit", "to": "new_question", "query": { "way": "write" } },
     "tell_the_chat": { "label": "Tell the chat what you need", "icon": "chat" },

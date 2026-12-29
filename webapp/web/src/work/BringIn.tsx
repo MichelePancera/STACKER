@@ -16,7 +16,7 @@ import { forgetBankWork } from "./workData";
 
 const FROM_FILE = "\u0000file";
 const NEW = "\u0000new";
-const AT_ONCE = 3;             // questions a check asks for: a long file shows its results as they come
+const AT_ONCE = 4;             // questions a check asks for: a long file shows its results as they come
 const words = (e: unknown) => (e instanceof ApiError ? e.detail : String(e));
 
 type Checked = { works: boolean; words: string };
@@ -32,7 +32,9 @@ export function BringInButton({ bank, categories, small = true }: { bank: string
   );
 }
 
-function BringInDialog({ bank, categories, onClose }: { bank: string; categories: string[]; onClose: () => void }) {
+/* `file`: one already chosen (the first run's start, pages/SetupPage.tsx), read at once; `onAdded`: where to go after, instead of the question. */
+export function BringInDialog({ bank, categories, onClose, file: given, onAdded }:
+  { bank: string; categories: string[]; onClose: () => void; file?: File; onAdded?: (paths: string[]) => void }) {
   const [file, setFile] = useState<{ name: string; xml: string } | null>(null);
   const [questions, setQuestions] = useState<FileQuestion[]>([]);
   const [picked, setPicked] = useState<Set<number>>(new Set());
@@ -72,6 +74,9 @@ function BringInDialog({ bank, categories, onClose }: { bank: string; categories
     }
   };
 
+  const begun = useRef(false);
+  useEffect(() => { if (given && !begun.current) { begun.current = true; void read(given); } });
+
   const add = async () => {
     if (!file) return;
     setBusy(true);
@@ -84,7 +89,8 @@ function BringInDialog({ bank, categories, onClose }: { bank: string; categories
       const added = Object.values(paths);
       toast(`${plural(added.length, "question")} added to your bank.`, true);
       onClose();
-      if (added.length === 1) navigate(questionHref(bank, added[0]));
+      if (onAdded) onAdded(added);
+      else if (added.length === 1) navigate(questionHref(bank, added[0]));
     } catch (e) {
       setProblem(words(e));
       setBusy(false);
@@ -122,7 +128,7 @@ function BringInDialog({ bank, categories, onClose }: { bank: string; categories
         {problem ? <ErrorCard title={file ? "That didn't work." : "This file can't be read."} safe={problem} /> : null}
         {questions.length ? (
           <>
-            {waiting ? <p className="small muted" role="status"><span className="spinner" aria-hidden="true" /> Trying each one with STACK: {plural(waiting, "question")} to go.</p> : null}
+            {waiting ? <p className="row-s small muted" role="status"><span className="spinner" aria-hidden="true" />Trying each one with STACK: {plural(waiting, "question")} to go.</p> : null}
             <ul className="bring-in" aria-label="Questions in the file">
               {questions.map((q) => {
                 const result = checked[q.number];

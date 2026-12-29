@@ -73,3 +73,22 @@ def test_the_review_holds_its_draft_for_the_button_and_reads_it_as_it_is_now():
     assert review.failing({}) and check.seen == ["<v2/>"]
     review.open(lambda: "<v3/>", [], None)
     assert review.failing({}) == [], "no engine to check against"
+
+
+def _observed(**changed):
+    route = {"expected_score": "1.0000000", "observed_score": "1", "expected_penalty": "0.0", "observed_penalty": "0",
+             "expected_note": "[ ATInt_true. | 1-0-T ]", "observed_note": "ATInt_true. | 1-0-T", "testcase": "1", "description": ""}
+    return own_tests.in_words(Check(observations=[QtestObservation(**{**asdict(MARK), **route, **changed})]).result)
+
+
+def test_a_route_only_a_newer_stack_can_read_isn_t_a_failing_test():
+    """STACK 4.12 failed most of STACK's own samples, told as "it expects a mark of 1, STACK gives 1" (2026-12-29)."""
+    assert _observed() == []
+    assert _observed(observed_score="0") == ["Test 1: it expects a mark of 1.0000000, STACK gives 0."]
+
+
+def test_a_test_whose_mark_is_right_says_what_does_differ():
+    assert _observed(expected_note="prt1-1-T", observed_note="prt1-2-T") == [
+        "Test 1: its mark is as expected, but it expects the answer note prt1-1-T and STACK gives prt1-2-T."]
+    assert _observed(observed_penalty="0.1") == [
+        "Test 1: its mark is as expected, but it expects a penalty of 0.0 and STACK gives 0.1."]

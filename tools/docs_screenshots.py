@@ -155,7 +155,8 @@ def desktop_settings(page, base):
 
 def desktop_setup(page, base):
     as_desktop(page)
-    page.goto(base + "/setup/ai")
+    page.goto(base + "/setup/start")
+    page.wait_for_timeout(7000)   # its picture plays once
 
 
 def moodle_with_import_page(page, base):

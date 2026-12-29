@@ -1,69 +1,47 @@
 /*
- * The desktop app's first run (desktop step 3; mockup flow 14, desktop.js):
- *   /setup/github → /setup/banks → /setup/ai → /setup/ready
- * GitHub through gh's sign-in (usually already done on a git user's computer), at
- * least one bank, an AI provider or none (one key is enough, Michele 2026-10-08),
- * then Ready. Home sends a person here until Ready has been reached once.
+ * The desktop app's first run: one screen that does something (2026-12-29). Before, four steps came
+ * first (GitHub, banks, AI, Ready) and every way past the second needed a GitHub account.
  *
- * Ready (docs/ui_restructure.md 2.2): what was set up, About STACKER in the same words
- * as ? in the top bar (shell/Overview.tsx, which then doesn't open again by itself), and a
- * Next bar (next/setup.json) whose first button follows the AI choice: Write it with the AI
- * after a key was saved, else Write it myself. Before, "Make my first question" opened New
- * question, which picked the AI road even after "Without AI for now".
+ *   /setup/start   where do you want to start? Each choice ends in the app, with a question on the
+ *                  screen: the example bank, your own questions from Moodle, a question of your own,
+ *                  or a bank you already have. The first three make a bank on this computer
+ *                  (agents/computer_banks.py): no account, no key.
+ *   /setup/banks   the fourth: a folder here, or a bank on GitHub (which signs in there, if need be).
+ *   /setup/ai      an AI key, for whoever has one at hand; it goes back to the start.
+ *
+ * Home sends a person here until one of them has been taken (setup_done), and whenever they have no bank.
+ * The choices are verbs of next/actions.json, listed in next/setup.json.
  */
-import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router";
-import { settingsApi, type SettingsView } from "../api";
-import { NextSteps } from "../components/NextSteps";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { settingsApi, type ApiError, type SettingsView } from "../api";
 import { AlphaTag, BrandMark, Button, EmptyState, ErrorCard, Icon } from "../components/ui";
-import { BankAdder, BanksProblem, ChoiceCards, GitHubSignIn, KeyForm, Mono, OpenBankState, reloadSettings, useDesktopSettings } from "../settings/parts";
+import { nextState, verbOf } from "../components/nextActions";
+import { BankAdder, BanksProblem, ChoiceCards, KeyForm, reloadSettings, useDesktopSettings } from "../settings/parts";
 import { useScreen } from "../chat/useChat";
-import { AboutStacker, markOverviewSeen } from "../shell/Overview";
-import { ABOUT_WORDS, hrefFor, lastBank } from "../shell/pages";
+import { markOverviewSeen } from "../shell/Overview";
+import { hrefFor } from "../shell/pages";
 import { APP_NAME } from "../shell/appName";
+import { BringInDialog } from "../work/BringIn";
 
-/* The AI step's choice: no AI, or one provider's id (webapp/server/settings.py's PROVIDERS). */
-type AiChoice = string;
+const STEPS = ["start", "banks", "ai"] as const;
+type Step = (typeof STEPS)[number];
 
-/*
- * Which road the first question takes: with the AI only when a key is saved and the person
- * didn't choose "Without AI for now" (`chosen` is null when Ready was opened directly, say
- * after a reload: then a saved key decides).
- */
-function firstQuestionWay(keySaved: boolean, chosen: AiChoice | null): "ai" | "write" {
-  return keySaved && chosen !== "none" ? "ai" : "write";
-}
-
-const STEPS = [["github", "GitHub"], ["banks", "Your banks"], ["ai", "AI (optional)"], ["ready", "Ready"]] as const;
-type Step = (typeof STEPS)[number][0];
-
-function Stepper({ step }: { step: Step }) {
-  const at = STEPS.findIndex(([id]) => id === step);
-  return (
-    <ol className="road" aria-label="Setup steps">
-      {STEPS.map(([id, name], i) => (
-        <li key={id} className={`road__step ${i < at ? "is-done" : i === at ? "is-current" : ""}`} aria-current={i === at ? "step" : undefined}>
-          <span className="road__dot" aria-hidden="true" />{name}
-          <span className="sr-only">{i < at ? " (done)" : i === at ? " (current step)" : ""}</span>
-          {i < STEPS.length - 1 ? <span className={`road__line ${i < at ? "is-done" : ""}`} aria-hidden="true" /> : null}
-        </li>
-      ))}
-    </ol>
-  );
-}
+/* The name of the bank made for a person's own questions; one already made is used again. */
+const MINE = "My questions";
 
 export function SetupPage() {
   const params = useParams();
-  const step = (STEPS.some(([id]) => id === params.step) ? params.step : "github") as Step;
+  const step = (STEPS.find((s) => s === params.step) ?? "start") as Step;
   const { view, available, error } = useDesktopSettings();
   const navigate = useNavigate();
-  // What the person chose on the AI step, kept while they move between the steps.
-  const [aiChosen, setAiChosen] = useState<AiChoice | null>(null);
-  useEffect(() => { document.title = `Set up · ${APP_NAME}`; }, []);
+  useEffect(() => { document.title = `Welcome · ${APP_NAME}`; }, []);
   useScreen({ page: "other" });
-  // Ready shows About STACKER, so it won't open by itself over the first bank page as well.
-  useEffect(() => { if (step === "ready") markOverviewSeen(); }, [step]);
+  // The start asks what the person wants to do, so the first bank page doesn't ask it again (shell/Overview.tsx).
+  useEffect(() => { if (available) markOverviewSeen(); }, [available]);
   const go = (to: Step) => navigate(hrefFor("setup", { step: to }));
+  // Setup is marked done first, so Home no longer sends the person back here.
+  const enter = (to: string) => settingsApi.setupDone().then(() => { reloadSettings(); navigate(to, { replace: true }); }, () => navigate(to, { replace: true }));
 
   let body;
   if (error) body = <ErrorCard title="We couldn't read your settings." safe="Nothing was changed." actions={<Button onClick={reloadSettings}>Try again</Button>} details={error.detail} />;
@@ -73,125 +51,145 @@ export function SetupPage() {
     text="This server runs from a developer's .env: its banks and keys come from that file, so there is nothing to set up here."
     actions={<Button kind="primary" to="/">Go to your questions</Button>} />;
   else if (!view) body = <p className="row-s muted" role="status"><span className="spinner" aria-hidden="true" />Opening…</p>;
-  else if (step === "github") {
+  else if (step === "banks") {
     body = (
       <>
-        <div className="stack-s prose">
-          <h1 className="t-display">Write, check and share STACK questions.</h1>
-          <p className="muted">Your questions live in your own banks on GitHub, with every version. This app works on copies of them on this computer and uses your GitHub account to save and share.</p>
-        </div>
-        {view.github.login ? (
-          <>
-            <div className="card card--accent stack-s">
-              <p className="row-s"><span className="ok"><Icon name="check" /></span><b>This computer is signed in to GitHub as @{view.github.login}.</b></p>
-              <p className="small">The app uses the same sign-in as git and the gh tool on this computer.</p>
-            </div>
-            <div className="spread"><span />
-              <Button kind="primary" onClick={() => go("banks")}>Continue as @{view.github.login}</Button></div>
-          </>
-        ) : (
-          <>
-            {view.github.problem ? <ErrorCard title="We can't reach GitHub." safe="Check this computer's internet connection, then try again. If it's working, the details say what went wrong." details={view.github.problem} /> : null}
-            <GitHubSignIn onDone={() => go("banks")} />
-            {/* (review) offline, behind a proxy or with gh broken there was no way on: a bank on this computer still works */}
-            <div className="spread"><span className="muted small">Saving to GitHub and sharing wait until you sign in, in Settings › GitHub.</span>
-              <Button kind="quiet" onClick={() => go("banks")}>Continue without signing in</Button></div>
-          </>
-        )}
-      </>
-    );
-  } else if (step === "banks") {
-    body = (
-      <>
-        <div className="stack-s prose">
-          <h1 className="t-display">Which banks do you use?</h1>
-          <p className="muted">A bank is a GitHub repository of STACK questions, with every version. Add one now; add more any time in Settings.</p>
-        </div>
+        <h1 className="t-display">Open a bank you have</h1>
         <BanksProblem view={view} />
-        {view.banks.length ? (
-          <div className="card stack-s" role="status">
-            {view.banks.map((b) => <p key={b.name} className="row-s"><span className="ok"><Icon name="check" /></span><b>{b.name}</b> <Mono>{b.path}</Mono></p>)}
-          </div>
-        ) : null}
-        <BankAdder view={view} onAdded={() => undefined} />
-        <div className="spread">
-          <Button onClick={() => go("github")}>Back</Button>
-          <Button kind="primary" disabled={!view.banks.length} reason={!view.banks.length ? "Add a bank first" : undefined} onClick={() => go("ai")}>Continue</Button>
-        </div>
+        <BankAdder view={view} ways={["clone", "folder"]} onAdded={(name) => void enter(hrefFor("overview", { bank: name }))} />
+        <div><Button onClick={() => go("start")}>Back</Button></div>
       </>
     );
-  } else if (step === "ai") {
-    body = <AiStep view={view} onBack={() => go("banks")} onNext={(choice) => { setAiChosen(choice); go("ready"); }} />;
-  } else {
-    const saved = view.ai.providers.filter((p) => p.saved).map((p) => p.name);
-    // Setup is marked done first, so Home no longer sends the person back here.
-    const finish = (to: string) => settingsApi.setupDone().then(() => { reloadSettings(); navigate(to); }, () => navigate(to));
-    const bank = lastBank(view.banks);
-    const way = firstQuestionWay(saved.length > 0, aiChosen);
-    const write = (w: "ai" | "write") => (bank ? () => void finish(hrefFor("new_question", { bank }, { way: w })) : false);
-    body = (
-      <>
-        <h1 className="t-display">You're set up.</h1>
-        {/* About STACKER first, then the way on: what was set up is a recap, after them. */}
-        <section className="card stack" aria-labelledby="setup-about-h">
-          <h2 className="t-h3" id="setup-about-h">{ABOUT_WORDS.title}</h2>
-          <AboutStacker />
-        </section>
-        {bank ? <NextSteps page="setup" state={way === "ai" ? "ready_ai" : "ready_by_hand"}
-          on={{ write_with_ai: write("ai"), write_myself: write("write") }} /> : null}
-        <div className="spread">
-          <Button onClick={() => go("ai")}>Back</Button>
-          <Button kind={bank ? "quiet" : "primary"} onClick={() => void finish("/")}>Look around first</Button>
-        </div>
-        <section className="stack-s" aria-labelledby="setup-done-h">
-          <h2 className="t-h3" id="setup-done-h">What you set up</h2>
-          <dl className="kv card">
-            <dt>GitHub</dt><dd>{view.github.login ? `@${view.github.login}` : "not signed in"}</dd>
-            <dt>Banks</dt><dd>{view.banks.map((b) => b.name).join(", ") || "none yet"}</dd>
-            <dt>AI</dt><dd>{saved.length ? `${saved.join(" and ")} key` : "none yet (optional)"}</dd>
-            {/* The shared questions and plans the assistants start from (agents/open_bank.py): without it they
-                plan and write from scratch, so a missing one is said here rather than nowhere. The app copies
-                it by itself; Try again if that failed (settings/parts.tsx's OpenBankState). */}
-            {view.open_bank ? <><dt>Open bank</dt><dd><OpenBankState bank={view.open_bank} /></dd></> : null}
-            <dt>Checked with</dt><dd>{view.stack.is_idems ? "IDEMS's STACK server" : view.stack.is_edinburgh ? "Edinburgh's STACK server" : view.stack.url} <span className="muted small">(change it in Settings › STACK)</span></dd>
-            <dt>Your settings and logs</dt><dd><Mono>{view.computer.data_dir}</Mono></dd>
-          </dl>
-        </section>
-      </>
-    );
-  }
+  } else if (step === "ai") body = <AiStep view={view} onDone={() => go("start")} />;
+  else body = <Start view={view} go={go} enter={enter} />;
   return (
-    <div className="page page--setup">
+    <div className={step === "start" && view ? "page page--setup page--start" : "page page--setup"}>
       <div className="stack-l">
         <div className="row-s setup-brand"><span className="brand"><BrandMark /><span className="brand__name">{APP_NAME}</span></span><AlphaTag /></div>
-        {available === false ? null : <Stepper step={step} />}
         {body}
       </div>
     </div>
   );
 }
 
-// The parent's view, already loaded: a view of its own would be empty on the first render, so a saved key looked unchosen (review).
-function AiStep({ view, onBack, onNext }: { view: SettingsView; onBack: () => void; onNext: (choice: AiChoice) => void }) {
+function Start({ view, go, enter }: { view: SettingsView; go: (to: Step) => void; enter: (to: string) => Promise<void> }) {
+  const [busy, setBusy] = useState("");              // the verb being done
+  const [problem, setProblem] = useState("");
+  const [bringing, setBringing] = useState<{ bank: string; file: File } | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const start = (verb: string, work: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(verb);
+    setProblem("");
+    work().catch((e) => setProblem((e as ApiError).detail ?? String(e))).finally(() => setBusy(""));
+  };
+  const mine = async () => {
+    const made = view.banks.find((b) => b.here && b.name === MINE)?.name ?? (await settingsApi.bankHere(MINE)).name;
+    reloadSettings();
+    return made;
+  };
+  const acts: Record<string, () => void> = {
+    try_the_example: () => start("try_the_example", async () => {
+      const bank = await settingsApi.exampleBank();
+      await enter(hrefFor("question", { bank: bank.name, path: bank.first }));
+    }),
+    bring_in_questions: () => file.current?.click(),
+    write_a_first_question: () => start("write_a_first_question", async () => { await enter(hrefFor("new_question", { bank: await mine() })); }),
+    open_a_bank: () => go("banks"),
+  };
+  const state = nextState("setup", "start");
+  const keys = view.ai.providers.filter((p) => p.saved).map((p) => p.short);
+  return (
+    <div className="start">
+      <div className="stack-l start__main">
+        <div className="stack-s">
+          <h1 className="start__title">Maths questions that mark the answer, and say why.</h1>
+          <p className="muted">{state?.say}</p>
+        </div>
+        <BanksProblem view={view} />
+        {problem ? <ErrorCard title="That didn't work." safe={problem} /> : null}
+        <div className="start__ways">
+          {[state?.primary ?? "", ...(state?.actions ?? [])].map((id) => {
+            const verb = verbOf(id);
+            const first = id === state?.primary;
+            return verb ? (
+              <button key={id} type="button" className={first ? "way way--first" : "way"} disabled={!!busy && busy !== id} aria-busy={busy === id || undefined} onClick={acts[id]}>
+                <span className="way__icon" aria-hidden="true">{busy === id ? <span className="spinner" /> : <Icon name={verb.icon ?? "chev-right"} />}</span>
+                <span className="way__words"><b>{verb.label}</b><span className="small">{busy === id ? "Making the bank on this computer…" : WAY_SAYS[id]}</span></span>
+              </button>
+            ) : null;
+          })}
+        </div>
+        <input ref={file} type="file" accept=".xml" className="sr-only" tabIndex={-1} aria-label="The Moodle XML file"
+          onChange={(e) => {
+            const chosen = e.target.files?.[0];
+            e.target.value = "";
+            if (chosen) start("bring_in_questions", async () => { setBringing({ bank: await mine(), file: chosen }); });
+          }} />
+        <p className="small muted start__foot">
+          {keys.length ? <><span className="ok"><Icon name="check" /></span> Your {keys.join(" and ")} key is saved: the AI assistants are ready. </>
+            : <>Have a key for an AI provider? <button type="button" className="linklike" onClick={() => go("ai")}>Add it now</button>. It can wait: nothing here needs one.</>}
+          {" "}<Link to={hrefFor("settings", { section: "keys" })}>Settings</Link>
+        </p>
+      </div>
+      <ShowsHow />
+      {bringing ? (
+        <BringInDialog bank={bringing.bank} categories={[""]} file={bringing.file} onClose={() => setBringing(null)}
+          onAdded={() => void enter(hrefFor("overview", { bank: bringing.bank }))} />
+      ) : null}
+    </div>
+  );
+}
+
+/* What each choice does, under its name. */
+const WAY_SAYS: Record<string, string> = {
+  try_the_example: "Thirteen questions to answer and take apart. Nothing to set up.",
+  bring_in_questions: "Choose a Moodle XML file. STACK tries every question in it.",
+  write_a_first_question: "In a new bank, on this computer.",
+  open_a_bank: "In a folder here, or on GitHub.",
+};
+
+/*
+ * What a STACK question does, in one look: a wrong answer gets the reason, a right one its mark. A picture of
+ * the example's first question, with STACK's own words for this mistake; it plays once (still for whoever asks
+ * for less motion: styles/start.css).
+ */
+function ShowsHow() {
+  return (
+    <figure className="shows" aria-label="A student's wrong answer to an integral gets the reason it is wrong; the second try is right.">
+      <div aria-hidden="true">
+        <p className="shows__ask">Find <span className="shows__int">∫</span> (<i>x</i> − 3)<sup>4</sup> d<i>x</i></p>
+        <div className="shows__try shows__try--1">
+          <span className="shows__box"><span className="shows__typed">(x-3)^5</span></span>
+          <div className="shows__said shows__said--wrong">
+            <b>Not yet.</b> The derivative of your answer should be <span className="shows__maths">(<i>x</i> − 3)<sup>4</sup></span>. In fact it is <span className="shows__maths"><b>5</b>(<i>x</i> − 3)<sup>4</sup></span>, so you must have done something wrong.
+          </div>
+        </div>
+        <div className="shows__try shows__try--2">
+          <span className="shows__box"><span className="shows__typed">(x-3)^5/5+c</span></span>
+          <div className="shows__said shows__said--right"><Icon name="check" /> <b>Correct answer, well done.</b></div>
+        </div>
+      </div>
+    </figure>
+  );
+}
+
+function AiStep({ view, onDone }: { view: SettingsView; onDone: () => void }) {
   // The providers offered here: those the first run offers, and one whose key is already saved.
   const offered = view.ai.providers.filter((p) => p.first_run || p.saved);
-  const already = offered.find((p) => p.saved)?.id;
-  const [choice, setChoice] = useState<AiChoice>(already ?? "none");
+  const [choice, setChoice] = useState(offered.find((p) => p.saved)?.id ?? offered[0]?.id ?? "");
   const setup = offered.find((p) => p.id === choice) ?? null;
-  const saved = !!setup?.saved;
   return (
     <>
       <div className="stack-s prose">
-        <h1 className="t-display">Do you want the AI assistants?</h1>
-        <p className="muted">The Planner and the AI author run on your own key with one AI provider. They're optional: everything else works without them.</p>
+        <h1 className="t-display">Add an AI key</h1>
+        <p className="muted">The assistants that plan and write questions with you run on your own key with one AI provider, who bills you for what they use. Everything else works without one.</p>
       </div>
-      <ChoiceCards label="AI provider" value={choice} onChange={setChoice} items={[
-        { id: "none", title: "Without AI for now", text: "Write and edit by hand, check with STACK, add to your bank. Add a key any time in Settings." },
-        ...offered.map((p) => ({ id: p.id, title: p.name, text: `One ${p.short} key runs every assistant.` })),
-      ]} />
+      <ChoiceCards label="AI provider" value={choice} onChange={setChoice}
+        items={offered.map((p) => ({ id: p.id, title: p.name, text: `One ${p.short} key runs every assistant.` }))} />
       {setup ? (
         <div className="card card--pad-l stack">
-          {saved ? <p className="row-s" role="status"><span className="ok"><Icon name="check" /></span><b>Works. Your computer keeps it safely.</b></p> : <KeyForm provider={setup} onSaved={() => undefined} />}
+          {setup.saved ? <p className="row-s" role="status"><span className="ok"><Icon name="check" /></span><b>Works. Your computer keeps it safely.</b></p> : <KeyForm provider={setup} onSaved={() => undefined} />}
           <dl className="kv small">
             <dt>Planner, AI author, Guide</dt><dd>{setup.main}</dd>
             <dt>Reference picker</dt><dd>{setup.small} <span className="muted">(a small, fast model is enough)</span></dd>
@@ -199,11 +197,7 @@ function AiStep({ view, onBack, onNext }: { view: SettingsView; onBack: () => vo
           <p className="muted small">Change the models any time on the Assistants page, and add another provider's key in Settings › AI keys.</p>
         </div>
       ) : null}
-      <div className="spread">
-        <Button onClick={onBack}>Back</Button>
-        {choice === "none" ? <Button kind="primary" onClick={() => onNext("none")}>Continue without AI</Button>
-          : <Button kind="primary" disabled={!saved} reason={!saved ? "Check and save the key first" : undefined} onClick={() => onNext(choice)}>Continue</Button>}
-      </div>
+      <div>{setup?.saved ? <Button kind="primary" onClick={onDone}>Continue</Button> : <Button onClick={onDone}>Back</Button>}</div>
     </>
   );
 }

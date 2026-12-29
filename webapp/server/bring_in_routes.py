@@ -15,6 +15,7 @@ The file travels with each call and nothing of it is kept here. Every write is a
 (standing rule, 2026-09-29).
 """
 
+from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -61,10 +62,18 @@ def bring_in_routes(guard: Callable, browser_of: Callable) -> APIRouter:
     @router.post("/api/banks/{bank_name}/bring-in/check")
     def check(bank_name: str, body: ChosenBody, allowed=Depends(guard("bank.read", "bank"))):
         chosen = [q for q in found_in(body.xml) if q.number in body.numbers and not q.problem][:MOST_CHECKED_AT_ONCE]
-        client, checked = guide_work._client(), []
-        for q in chosen:
-            words = guide_work.check(q.xml, client)
-            checked.append({"number": q.number, "works": words.startswith("It works"), "words": words})
+        client = guide_work._client()
+
+        def tried(q):
+            try:
+                words = guide_work.check(q.xml, client)
+            except Exception as problem:  # noqa: BLE001 - one broken question never ends the round for the others
+                words = f"It couldn't be checked: {problem}"
+            return {"number": q.number, "works": words.startswith("It works"), "words": words}
+
+        # At once, as the Guide's own check does: one after the other took 11 s a question (2026-12-29).
+        with ThreadPoolExecutor(guide_work.CHECKS_AT_ONCE) as pool:
+            checked = list(pool.map(tried, chosen))
         return {"checked": checked}
 
     @router.post("/api/banks/{bank_name}/bring-in/add")

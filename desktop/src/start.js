@@ -28,6 +28,8 @@ const byId = (id) => document.getElementById(id);
 
 if (!shown) {
   byId("starting").hidden = false;
+  // A new app's first start is slow while the computer checks its files: said, so nobody thinks it is stuck.
+  setTimeout(() => { byId("starting-says").textContent = "Still starting. The first time takes longer, while your computer checks the new app."; }, 9000);
 } else {
   byId("problem").hidden = false;
   byId("problem-title").textContent = shown.title;

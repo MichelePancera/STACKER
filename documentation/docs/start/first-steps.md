@@ -1,13 +1,13 @@
 ---
-description: "Your first half hour after Setup: find your way, try a question as a student, write one, and get it into Moodle."
+description: "Your first half hour: find your way, try a question as a student, write one, and get it into Moodle."
 ---
 # First steps
 
-Once [Setup](../pages/setup.md) is done, the app opens your bank. These steps show you around.
+The app opens on [one screen](../pages/setup.md) that asks where you want to start. **Try the example bank** puts a question in front of you at once; these steps work in it, or in a bank of your own.
 
-1. **Say what you want.** Once an AI key is set up, your bank's [Overview](../pages/overview.md) asks "What would you like to do?": type it, or pick an example. What the app is, and when a question goes to the open bank, is in About STACKER, which Setup's last step showed. **?** at the top right opens it again, with a **Documentation** link to the help for the page you are on.
-2. **Look around your bank.** [Questions](../pages/questions.md) lists the bank's questions by [category](../glossary.md#category). **Waiting for you**, at the top, shows what needs you, such as a review that is ready. An empty bank offers **Write it with the AI**, **Write it myself** and **Tell the chat what you need**.
-3. **Try a question as a student.** Open a question. Its student preview works as in Moodle: type an answer, press **Check**, and see the mark and the feedback. Try another [variant](../glossary.md#variant) to see other numbers.
+1. **Try a question as a student.** The example's first question says how to get it wrong: type that, press **Check**, and read what STACK says. The student preview works as in Moodle. Try another [variant](../glossary.md#variant) to see other numbers.
+2. **Say what you want.** Once an AI key is set up, your bank's [Overview](../pages/overview.md) asks "What would you like to do?": type it, or pick an example. What the app is, and when a question goes to the open bank, is in About STACKER: **?** at the top right opens it, with a **Documentation** link to the help for the page you are on.
+3. **Look around your bank.** [Questions](../pages/questions.md) lists the bank's questions by [category](../glossary.md#category). **Waiting for you**, at the top, shows what needs you, such as a review that is ready. An empty bank offers **Write it with the AI**, **Write it myself** and **Tell the chat what you need**.
 4. **Write your first question.** Press **+ New question**, then:
     - **With the AI**: describe the question, click **Make the question**, then try it and add it to your bank. See [Write a question with the AI](../tasks/write-with-ai.md).
     - **Write it myself**: a blank form laid out like Moodle's. See [Write a question by hand](../tasks/write-by-hand.md).
@@ -15,7 +15,7 @@ Once [Setup](../pages/setup.md) is done, the app opens your bank. These steps sh
 6. **Get it into Moodle.** **Download for Moodle** gives you a file, which you import on your Moodle's import page. See [Get questions into Moodle](../tasks/get-into-moodle.md).
 
 !!! tip "Ask the chat"
-    The chat on the right of every page talks with the assistants. Ask it anything about the app, or about your bank: "what is waiting for me?", "how do I make a quiz?".
+    With an AI key, the chat on the right of every page talks with the assistants. Ask it anything about the app, or about your bank: "what is waiting for me?", "how do I make a quiz?".
 
 ## Next
 

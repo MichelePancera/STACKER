@@ -28,7 +28,8 @@ import { startCloseIssue, startDeleteIssue, useBackground } from "../work/deleti
 import { useScreen } from "../chat/useChat";
 import { hrefFor } from "../shell/pages";
 import { NewRequestDialog, StartWorkingDialog } from "../work/dialogs";
-import { PeopleMenu, WorkFlag } from "../work/parts";
+import { useOnThisComputer } from "../settings/parts";
+import { onTheWeb, PeopleMenu, WorkFlag } from "../work/parts";
 import { goingBatchOf, openSubIssues, TodoHead, useBankBatches, useRunAsBatch } from "../work/todo";
 import { requestHref, sinceWords, useRequests } from "../work/workData";
 import { APP_NAME } from "../shell/appName";
@@ -42,6 +43,7 @@ export function RequestsPage() {
   const batches = useBankBatches(bank);
   const asBatch = useRunAsBatch(bank);
   const toast = useToast();
+  const here = useOnThisComputer(bank);
   const [dialog, setDialog] = useState<null | { kind: "new" } | { kind: "start"; request: RequestItem }>(null);
   useEffect(() => { document.title = `Issues · ${bank} · ${APP_NAME}`; }, [bank]);
   useScreen({ page: "requests", bank_name: bank });
@@ -92,7 +94,7 @@ export function RequestsPage() {
     body = <ErrorCard title="We couldn't read the issues from GitHub." safe="Nothing was changed; every issue is still there."
       actions={<Button onClick={reload}>Try again</Button>} details={`${error.status || "no answer"}: ${error.detail}`} />;
   } else if (!data) {
-    body = <><p className="row-s muted" role="status"><span className="spinner" aria-hidden="true" />Reading the issues from GitHub…</p><SkeletonRows n={3} /></>;
+    body = <><p className="row-s muted" role="status"><span className="spinner" aria-hidden="true" />Reading the issues…</p><SkeletonRows n={3} /></>;
   } else if (!requests.length) {
     body = state === "open" ? null : <p className="muted">No closed issues.</p>;
   } else {
@@ -105,7 +107,7 @@ export function RequestsPage() {
           <Link to={requestHref(bank, r.number)}><b>{r.title}</b></Link>
           <br />
           <span className="muted small">
-            {r.url ? <a href={r.url} target="_blank" rel="noreferrer" className="on-github" title="Open it on GitHub">#{r.number} on GitHub ↗</a> : <>#{r.number}</>}
+            {onTheWeb(r.url) ? <a href={r.url} target="_blank" rel="noreferrer" className="on-github" title="Open it on GitHub">#{r.number} on GitHub ↗</a> : <>#{r.number}</>}
             {" "}· opened by {r.opened_by === me ? "you" : r.opened_by} · {sinceWords(r.opened)}
             {r.parent && !child ? <> · part of <Link to={requestHref(bank, r.parent.number)}>#{r.parent.number}</Link></> : null}
             {r.sub_total ? <> · {r.sub_done} of {plural(r.sub_total, "sub-issue")} done</> : null}
@@ -156,7 +158,8 @@ export function RequestsPage() {
         {/* A close or delete that didn't go through: said here, where it happened. */}
         <BackgroundNotes bank={bank} what="issue" />
         {body}
-        <p className="muted small">An issue is the bank's GitHub issue: what's needed, and who is on it. “Working on it” is GitHub's assignee: a soft flag, never a lock.</p>
+        <p className="muted small">{here ? "An issue says what's needed. It is kept with this bank, on this computer."
+          : "An issue is the bank's GitHub issue: what's needed, and who is on it. “Working on it” is GitHub's assignee: a soft flag, never a lock."}</p>
       </div>
       {dialog?.kind === "new" ? (
         <NewRequestDialog bank={bank} onClose={() => setDialog(null)}

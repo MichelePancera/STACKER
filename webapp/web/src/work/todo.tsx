@@ -20,21 +20,23 @@ import { Link, useNavigate } from "react-router";
 import { ApiError, batchApi, type AtWorkHere, type BatchBrief, type DraftItem } from "../api";
 import { hrefFor, pageById } from "../shell/pages";
 import { Freshness } from "../components/Freshness";
+import { useOnThisComputer } from "../settings/parts";
 import { forgetBankWork, type Loaded } from "./workData";
 
 /* An In progress or Issues page's head: its name (the top bar says it too, but the page reads on its own), the bank, its next steps. */
 export function TodoHead({ page, bank, list, children }:
   { page: "drafts" | "requests"; bank: string; list?: Loaded<unknown>; children?: ReactNode }) {
+  const here = useOnThisComputer(bank);
   return (
     <div className="page-head todo-head">
       <div className="page-head__title">
         <h1 className="t-h1">{pageById(page).label}</h1>
         {/* Issues are the bank's GitHub issues, said where the page is named (Michele, 2026-11-01: the blind team never read the footnote). */}
         <p className="muted small row-s">
-          <span>In {bank}{page === "requests" ? " · from GitHub" : ""}</span>
+          <span>In {bank}{page === "requests" && !here ? " · from GitHub" : ""}</span>
           {/* The list shows at once (remembered) and is read again in the background; the button asks now (Michele, 2026-11-09). */}
           {list?.data ? <Freshness at={list.readAt} refreshing={list.refreshing} failed={list.refreshFailed?.detail}
-            onRefresh={() => forgetBankWork(bank)} label="Read it again from GitHub" title="When this list was read from GitHub" /> : null}
+            onRefresh={() => forgetBankWork(bank)} label={here ? "Read it again" : "Read it again from GitHub"} title={here ? "When this list was read" : "When this list was read from GitHub"} /> : null}
         </p>
       </div>
       {children}

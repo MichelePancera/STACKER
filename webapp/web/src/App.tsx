@@ -54,7 +54,8 @@ function Home() {
   const desktop = useDesktopSettings();
   useScreen({ page: "home" });
   useEffect(() => { document.title = APP_NAME; }, []);
-  if (desktop.view && !desktop.view.setup_done) return <Navigate to="/setup/github" replace />;
+  // The first run, and a person with no bank left: the start makes or opens one (pages/SetupPage.tsx).
+  if (desktop.view && !desktop.view.banks_problem && (!desktop.view.setup_done || !desktop.view.banks.length)) return <Navigate to="/setup/start" replace />;
   if (error) {
     return (
       <div className="page">
@@ -68,10 +69,7 @@ function Home() {
     return (
       <div className="page">
         <EmptyState title="No question bank is set up yet."
-          text={desktop.available
-            ? <>A bank is a folder of questions kept on GitHub, with every version.</>
-            : <>A bank is a folder of questions kept online. README step 3 sets one up; the banks this app can open are listed in <code>question_banks.json</code>.</>}
-          actions={desktop.available ? <Button kind="primary" icon="plus" to="/settings/banks">Add a bank</Button> : undefined} />
+          text={<>A bank is a folder of questions kept online. README step 3 sets one up; the banks this app can open are listed in <code>question_banks.json</code>.</>} />
       </div>
     );
   }

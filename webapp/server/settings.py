@@ -23,6 +23,9 @@ THE ROUTES (all under /api/settings, all through guard()):
   POST /banks/inspect         {path}: is this folder a bank?
   POST /banks, DELETE /banks/{name}, POST /banks/{name}/default
   POST /banks/clone, POST /banks/create   (jobs: GET /jobs/{id})
+  POST /banks/example         the example bank, on this computer: no account, no network
+  POST /banks/here            {name}: a new, empty bank on this computer
+  POST /banks/{name}/publish  {owner, repo, private}: one of those put on GitHub (a job)
   PUT  /stack, POST /stack/test
   GET  /open-bank             the open bank's view alone (what Setup asks while a copy runs: no GitHub call)
   PUT  /open-bank             {url}: the open bank's address (OPEN_BANK_URL; blank: IDEMS's), copied at once
@@ -53,10 +56,12 @@ from dotenv import dotenv_values, set_key, unset_key
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from agents import (agent_registry, agent_settings, batch, community_banks, model_registry, moodle_sites, open_bank, pipelines, web_access,
-                    question_banks, reporting)
+from agents import (agent_registry, agent_settings, batch, community_banks, computer_banks, local_github, model_registry,
+                    moodle_sites, open_bank, pipelines, question_banks, reporting, web_access)
 from agents.question_banks import BankInfo
 from agents.app_name import APP_NAME
+from webapp.server.foundations import LOCAL_WORKSPACE_ID
+from webapp.server.run_host import CREATED, ENDED_STATES, WAITING_FOR_USER
 from webapp.server.update_check import UpdateCheck
 
 APP_VERSION = "0.4.0"   # the same as desktop/package.json (a test checks)
@@ -319,6 +324,7 @@ class GitHubLogin:
         self.url = "https://github.com/login/device"
         self.output = []
         self.state = "waiting"
+        self.told = False   # the settings asked GitHub again after "done"
         self._printed = threading.Event()
         threading.Thread(target=self._follow, daemon=True).start()
 
@@ -388,13 +394,15 @@ def inspect_folder(path: str, gh: Gh) -> dict:
         remote = _git(["remote", "get-url", "origin"], cwd=folder)
     except OSError as problem:
         raise HTTPException(502, f"The app couldn't start git, so it can't look inside the folder: {problem}")
-    match = _GITHUB_REMOTE.search(remote.stdout.strip()) if remote.returncode == 0 else None
-    if not match:
+    address = remote.stdout.strip() if remote.returncode == 0 else ""
+    match = _GITHUB_REMOTE.search(address)
+    here = local_github.is_ours(address) and os.path.isdir(address)   # a bank on this computer only
+    if not match and not here:
         return {"state": "nogithub", "path": folder}
-    repo = f"{match.group(1)}/{match.group(2)}"
+    repo = "" if here else f"{match.group(1)}/{match.group(2)}"
     layout = "gitsync" if os.path.isdir(os.path.join(folder, "top")) else "native"
     return {"state": "found", "path": folder, "repo": repo, "layout": layout,
-            "count": _count_questions(folder, layout), "can_save": gh.can_save(repo),
+            "count": _count_questions(folder, layout), "can_save": True if here else gh.can_save(repo),
             "name": os.path.basename(folder)}
 
 
@@ -416,10 +424,46 @@ class DesktopSettings:
         self.login: Optional[GitHubLogin] = None
         self.jobs = {}
         self.lock = threading.Lock()
+        self.example_lock = threading.Lock()   # two quick clicks make one example bank
+        self._github = None                    # (login, problem), as GitHub last said; None while it hasn't answered
+        self._github_answered: Optional[threading.Event] = None   # None: never asked
+        self._github_lock = threading.Lock()
         self.banks_lock = threading.Lock()   # the list of banks is read, changed and written back: one change at a time
 
     def path(self, name: str) -> str:
         return os.path.join(self.data_dir, name)
+
+    def ask_github(self) -> None:
+        """Ask GitHub, in the background, who this computer is signed in as; github() answers it when it comes."""
+        answered = threading.Event()
+        with self._github_lock:
+            self._github, self._github_answered = None, answered
+
+        def ask():
+            try:
+                answer = self.gh.login_name()
+            except Exception as problem:  # noqa: BLE001 - the page says it; the other settings still show
+                answer = (None, str(problem)[:300] or "gh couldn't reach GitHub")
+            with self._github_lock:
+                if self._github_answered is answered:   # else asked again since (signed in or out): that answer counts
+                    self._github = answer
+            answered.set()
+
+        threading.Thread(target=ask, name="who-on-github", daemon=True).start()
+
+    def github(self, wait: float) -> Optional[tuple]:
+        """
+        (login, problem), or None when GitHub hasn't answered within `wait` seconds. Every page that shows a setting
+        waited for GitHub, the first screen of all among them: two seconds online, twenty offline (2026-12-29).
+        """
+        if self._github_answered is None:
+            self.ask_github()
+        with self._github_lock:
+            answer, answered = self._github, self._github_answered
+        if answer is None and wait and answered.wait(wait):
+            with self._github_lock:
+                answer = self._github
+        return answer
 
     def write_setting(self, name: str, value: Optional[str]) -> None:
         """One line of settings.env, and the same value in this process's environment; None removes it."""
@@ -541,6 +585,16 @@ class CreateBody(BaseModel):
     folder: str
 
 
+class HereBody(BaseModel):
+    name: str
+
+
+class PublishBody(BaseModel):
+    owner: str
+    repo: str
+    private: bool = True
+
+
 class StackBody(BaseModel):
     url: Optional[str] = None   # None: IDEMS's STACK server
 
@@ -610,6 +664,17 @@ class ReportingBody(BaseModel):
 
 # --- The routes -------------------------------------------------------------------------------
 
+# How long the settings wait for GitHub to say who is signed in, before they show without it.
+GITHUB_PATIENCE_SECONDS = 1.0
+
+NO_GIT = ("The app couldn't start git, which keeps every version of your questions. On a Mac, open Terminal, type "
+          "xcode-select --install, choose Install, and try again when it has finished. On Linux, install git.")
+
+
+def bank_folder() -> str:
+    """Where a new or copied bank goes unless the person picks another folder."""
+    return os.path.join(os.path.expanduser("~"), "Documents", "STACK banks")
+
 
 def _banks() -> list:
     """
@@ -643,7 +708,8 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
         request.app.state.browsers.clear()
 
     def summary(request: Request) -> dict:
-        login, problem = settings.gh.login_name()
+        who = settings.github(wait=GITHUB_PATIENCE_SECONDS)
+        login, problem = who or (None, None)
         banks, banks_problem = _banks_or_problem()
         recommended = agent_settings.recommended_for_keys(os.environ)
         stack_url = os.environ.get("STACK_API_URL") or settings.idems_stack_url
@@ -656,8 +722,11 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
                               for pid, spec in PROVIDERS.items()],
                 "setup": {agent: {"model": s.model, "effort": s.effort} for agent, s in recommended.items()},
             },
-            "github": {"login": login, "problem": problem},
-            "banks": [{"name": b.name, "path": b.path, "layout": b.layout, "default": i == 0}
+            # `asking`: GitHub hasn't answered yet, so "not signed in" isn't known either; the page asks again.
+            "github": {"login": login, "problem": problem, "asking": who is None},
+            # `here`: on this computer only, not on GitHub (agents/computer_banks.py).
+            "banks": [{"name": b.name, "path": b.path, "layout": b.layout, "default": i == 0,
+                       "here": computer_banks.is_on_this_computer(b.path)}
                       for i, b in enumerate(banks)],
             "banks_problem": banks_problem,
             "stack": {"url": stack_url, "idems_url": settings.idems_stack_url,
@@ -678,7 +747,7 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
             "computer": {"version": APP_VERSION, "data_dir": settings.data_dir,
                          "logs": settings.path("logs"),
                          # Where a copied or new bank goes unless the person picks another folder.
-                         "bank_folder": os.path.join(os.path.expanduser("~"), "Documents", "STACK banks")},
+                         "bank_folder": bank_folder()},
         }
 
     @router.get("")
@@ -723,7 +792,8 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
 
     @router.get("/github")
     def github(allowed=Depends(read)):
-        login, problem = settings.gh.login_name()
+        settings.ask_github()
+        login, problem = settings.github(wait=25) or (None, "GitHub didn't answer.")
         return {"login": login, "problem": problem}
 
     @router.post("/github/login")
@@ -742,6 +812,9 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
     def github_login_state(allowed=Depends(read)):
         if settings.login is None:
             raise HTTPException(404, "No sign-in has been started.")
+        if settings.login.state == "done" and not settings.login.told:
+            settings.login.told = True
+            settings.ask_github()   # who they are now, before the page reads the settings again
         return settings.login.as_dict()
 
     @router.post("/github/logout")
@@ -752,6 +825,7 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
         out = settings.gh.logout(login)
         if out.returncode != 0:
             raise HTTPException(502, (out.stderr or out.stdout).strip()[:300] or "gh couldn't sign out.")
+        settings.ask_github()
         return {"login": None}
 
     @router.get("/github/repos")
@@ -865,6 +939,66 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
             added = add_bank(inspect_folder(folder, settings.gh), body.name)
             forget_bank_cache(request)
             return {"bank": added}
+
+        return {"job": settings.start_job(work)}
+
+    # --- Banks on this computer only: no account needed (agents/computer_banks.py) ---
+
+    def made_here(request: Request, name: str, make: Callable) -> dict:
+        """The bank `make(its name)` writes, in the person's list; when git can't, what stopped it, in words."""
+        taken, free, number = {b.name.strip().lower() for b in _banks()}, name, 2
+        while free.lower() in taken:
+            free, number = f"{name} {number}", number + 1
+        try:
+            folder = make(free)
+        except FileNotFoundError:
+            raise HTTPException(502, NO_GIT) from None
+        except (RuntimeError, OSError) as problem:
+            words = str(problem)
+            raise HTTPException(502, NO_GIT if "xcode-select" in words or "xcrun" in words else words[-500:]) from None
+        added = add_bank({"path": folder, "layout": "native"}, free)
+        forget_bank_cache(request)
+        return {"name": added["name"], "path": added["path"]}
+
+    @router.post("/banks/example", status_code=201)
+    def example_bank(request: Request, allowed=Depends(write)):
+        """The example bank, made once: while it is in the list, asking again answers that one."""
+        with settings.example_lock:
+            home = settings.path("example_bank")
+            for bank in _banks():
+                if os.path.normcase(os.path.dirname(os.path.abspath(bank.path))) == os.path.normcase(os.path.abspath(home)):
+                    return {"name": bank.name, "path": bank.path, "first": computer_banks.EXAMPLE_FIRST}
+            made = made_here(request, computer_banks.EXAMPLE_NAME, lambda name: computer_banks.make_example(
+                os.path.join(home, name), settings.path("previews")))
+            return {**made, "first": computer_banks.EXAMPLE_FIRST}
+
+    @router.post("/banks/here", status_code=201)
+    def bank_here(body: HereBody, request: Request, allowed=Depends(write)):
+        name = " ".join(body.name.split())
+        if not name or len(name) > 80 or any(sign in name for sign in '\\/:*?"<>|') or name.strip(".") != name:
+            raise HTTPException(422, 'Give the bank a name, without \\ / : * ? " < > | or a dot at the ends.')
+        return made_here(request, name, lambda name: computer_banks.make(name, os.path.join(bank_folder(), name)))
+
+    @router.post("/banks/{name}/publish", status_code=202)
+    def publish_bank(name: str, body: PublishBody, request: Request, allowed=Depends(write)):
+        """Put a bank of this computer on GitHub, with its drafts and issues."""
+        bank = next((b for b in _banks() if b.name == name), None)
+        if bank is None:
+            raise HTTPException(404, f"There's no bank called {name!r} here.")
+        if not computer_banks.is_on_this_computer(bank.path):
+            raise HTTPException(409, "This bank is on GitHub already.")
+        if not re.fullmatch(r"[A-Za-z0-9._-]{1,100}", body.repo) or not re.fullmatch(r"[A-Za-z0-9-]{1,39}", body.owner):
+            raise HTTPException(422, "Use only letters, digits, dots, dashes and underscores in the name.")
+        if any(s["state"] not in ENDED_STATES + (CREATED, WAITING_FOR_USER) for s in request.app.state.host.list(LOCAL_WORKSPACE_ID)):
+            raise HTTPException(409, "An assistant is working: wait until it has finished, or stop it, then try again.")
+
+        def work():
+            try:
+                done = computer_banks.publish(bank.path, f"{body.owner}/{body.repo}", body.private, settings.gh)
+            except computer_banks.NameTaken:
+                return {"taken": True}
+            forget_bank_cache(request)
+            return {"published": done}
 
         return {"job": settings.start_job(work)}
 
