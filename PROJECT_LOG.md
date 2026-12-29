@@ -22,6 +22,16 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 — Drop it in the box: a document where one asks
+
+**Why.** Documents became quizzes from New question > From a document. But a newcomer's first box is the Overview's, and it took words only; the Guide, given a sheet in the chat, had no way to open the document's page.
+
+**Now** the Overview's box takes a file as the chat does (drop, paste, the paperclip), and the Guide has `questions_from`: it starts reading the document and opens its page, where the questions fill in. Tried live with a PDF sheet and "Make a quiz out of this for Friday": the page was open in seconds, with ten questions on it. The person still chooses which are made, so nothing big is billed by a misread wish.
+
+**Other options.** A drop that goes straight to the document's page, without the Guide: no, since somebody may drop a sheet to ask about it. Having the Guide make the questions too: no, the list is the moment a misread formula is caught.
+
+**Also:** a message with files shows them as files. It showed the line the assistant is sent, `[Material "private/…": read it with read_material]`.
+
 ## 2026-12-29 — Copy that: a pipeline of your own, changed in place and saved as a file
 
 **Why.** Michele: "make the pipelines as editable as possible (creating new ones) and saveable", later as repositories of their own. The Assistants page could show and choose a pipeline, not change one. The models and instructions belonged to the person, the same in every pipeline.

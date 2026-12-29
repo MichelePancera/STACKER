@@ -4,7 +4,7 @@ page: document
 ---
 # Questions from a document
 
-Give STACKER an exercise sheet, a chapter or your notes, and it lists the questions they can give. You choose, and it makes them. Start from [New question](new_question.md), **From a document**, or from [Your materials](materials.md), **Make questions from this**.
+Give STACKER an exercise sheet, a chapter or your notes, and it lists the questions they can give. You choose, and it makes them. Start from [New question](new_question.md), **From a document**, or from [Your materials](materials.md), **Make questions from this**. You can also drop it in the box on [the Overview](overview.md) or attach it in [the chat](conversation.md), and say what you want.
 
 The list fills in while the AI reads. You can leave the page and come back: **From a document** lists the documents read before.
 
