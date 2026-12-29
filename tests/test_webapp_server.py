@@ -511,7 +511,7 @@ def test_a_hand_edit_is_built_checked_and_downloaded(tmp_path, monkeypatch):
         connection_error=None, passed=True, observations=[], messages=[])))
     validated = client.post(f"/api/sittings/{sitting_id}/edits/validate", json={"seq": seq, "sections": sections})
     assert validated.json() == {"passed": True, "unreachable": False, "messages": [], "observations": [],
-                                "failing_tests": []}
+                                "failing_tests": [], "variants": [], "alike": []}   # one version of it: nothing to list
     assert "What is 2+2?" in checked[0]
 
     download = client.post(f"/api/sittings/{sitting_id}/edits/export", json={"seq": seq, "sections": sections})
