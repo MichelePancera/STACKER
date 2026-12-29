@@ -22,6 +22,61 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 - Close the window, keep the work
+
+One of the six conditions for giving the app to people outside IDEMS was that it never loses work nor says what isn't so.
+Nothing tested that on purpose, so there is now a test that does what goes wrong in real life:
+`webapp/web/e2e/break_test.py`. It closes the window in the middle of a word, presses twice, takes the network away, opens
+one question in two windows, gives a question a name of slashes and emoji. After each it asks if the work is still there, and
+if what the page says matches what is in the bank's own git, read without the app.
+
+**What it found.** Typing not saved was lost with the window: only the browser's "leave?" stood in between, and a computer
+that goes off doesn't ask. Now the form of a question, a new question, a plan, and the boxes where one writes a wish or a message
+keep what is in them on the computer (`editor/keptEdits.ts`, `shell/useTyped.ts`), and it is back at the next opening.
+
+**Brought back at once, not offered.** A question "do you want your changes back?" is one more thing to answer, and the answer is
+nearly always yes. They come back as what they are, unsaved, with a line that says so and a way to throw them away.
+
+**Why not save a draft by itself**, the other way: a draft is in the bank's repository, where colleagues see it, and it is made when
+the person asks (the rule of 2026-09-29). This stays on their computer.
+
+**Only the parts that were changed are kept**, each with what it was changed from. So a colleague's change to another part isn't
+undone, and one to the same part is named: "look at Question text before you save".
+
+Also found: a double click on what opens a dialog closed the dialog, since the second press fell outside it. The warning for two
+windows named a branch; it now says where the other version came from. And after one Quick question the form of Write it
+myself opened for ever with the chat taking half its width: opened by the app for a message, it was remembered as the person's choice.
+
+What held without a change: no network never reads as saved, pressing twice makes one draft and one version, the second window
+never writes over the first in silence.
+
+## 2026-12-29 - Rest the pointer: everything says what it does
+
+Michele: "on everything possible in the app, above all what can be clicked or the areas where one edits, if I leave the
+cursor there a small explanation should appear of what it is and what it does."
+
+**What it is.** About 450 lines in one file, `webapp/web/src/shell/control_hints.json`, by the name a control has on
+screen, shown by the tooltip the app already had for its words (`shell/WordHints.tsx`; which line, `shell/explain.ts`). A
+name may hold `*`, so "Move * up" serves every rule. STACK's options say what changes for the student.
+
+**Why one file by name**, and not a text beside each button. The other two ways were a `title` on every control, which is
+some 900 edits spread over the pages, worded differently each time and seen late and small in the browser's own way; and
+asking the Guide, which costs and takes seconds. By name, the same act is explained in the same words everywhere, and
+the lines can be read over in one sitting, or changed, or one day translated, without opening a page's code. The price is
+that a renamed button loses its line, so a test finds it.
+
+**The test.** The browser test looks at every control on screen twice a second during its whole run, dialogs and menus
+too, and fails if one has nothing to say. It writes what each one says in `explained.txt` beside the photos: a pattern can
+answer for a button it wasn't written for, and only reading them over shows that.
+
+**A wrong line is worse than none**, so each was checked against the code. One was backwards: moving a rule up gives it
+less weight, not more, because where two disagree the lower one wins.
+
+**What says nothing more:** a choice whose own text already explains it, and an icon of three words or more, which shows its name.
+
+Also: a second checkout whose `node_modules` is a link now gets its fonts (`vite.config.ts`), so the browser test can be
+run there; before, every page of it had a false error.
+
 ## 2026-12-29 - Improve: there is always a next draft
 
 Michele: a question made with Quick stays without a plan; how does one improve it afterwards, and give it one? Perhaps an

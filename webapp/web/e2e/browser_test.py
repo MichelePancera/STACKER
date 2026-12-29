@@ -158,6 +158,11 @@ class Run:
     def __init__(self, page: Page, shots):
         self.page, self.shots, self.failures, self.errors = page, shots, [], []
         self.only = None  # --only: the checks to run
+        # Every control seen anywhere in the run, with what it says when the pointer rests on it (shell/explain.ts): looked at twice a
+        # second, so a dialog or a menu that opens for one step counts too. Kept beside the photos, to read the lines over.
+        self.explained = set()
+        page.expose_function("__heardExplained", lambda found: self.explained.update(found))
+        page.add_init_script("if (window === window.top) setInterval(() => { const f = window.__explained?.() ?? []; if (f.length) window.__heardExplained(f); }, 500);")
         page.on("pageerror", lambda e: self.errors.append(f"page error: {e}"))
         # A resource that failed to load is named by its address, so a check can tell an expected one from the rest.
         page.on("console", lambda m: self.errors.append(f"console: {m.text}" + (f" ({m.location.get('url', '')})" if "Failed to load resource" in m.text else ""))
@@ -182,6 +187,8 @@ class Run:
             self.failures.append(f"{name}: the page scrolls sideways by {over}px")
         for err in self.errors:
             self.failures.append(f"{name}: {err[:300]}")
+        if self.shots:
+            (self.shots / "explained.txt").write_text("\n".join(sorted(self.explained)), encoding="utf-8")
         print(("ok    " if not any(f.startswith(name + ":") for f in self.failures) else "FAIL  ") + name)
 
     def shot(self, name: str) -> None:
@@ -3950,6 +3957,20 @@ def main() -> int:
                     print(f"      not visited (they need something the run didn't make): {', '.join(not_visited)}")
                 assert not failed, "; ".join(failed)
             run.check("every page has a way forward", way_forward)
+
+            def every_control_is_explained():
+                """Michele, 2026-12-29: the pointer resting on anything one can press or fill in says what it is and does."""
+                page.goto(base + "/banks/Stand-in%20bank/questions")
+                page.mouse.move(2, 400)
+                page.get_by_role("banner").get_by_role("link", name="New question").hover()
+                expect(page.get_by_role("tooltip")).to_contain_text("Starts a new question", timeout=5_000)
+                page.mouse.move(2, 400)
+                expect(page.get_by_role("tooltip")).to_have_count(0)
+                # An assistant's name has its line a moment after the page opens: silent is what never had one.
+                spoke = {line.rpartition(" | ")[0] for line in run.explained if not line.endswith(" | ")}
+                silent = sorted({line[:-3] for line in run.explained if line.endswith(" | ")} - spoke)
+                assert not silent, f"{len(silent)} with no line in shell/control_hints.json: " + "; ".join(silent[:20])
+            run.check("every control says what it does when the pointer rests on it", every_control_is_explained)
 
             browser.close()
     finally:

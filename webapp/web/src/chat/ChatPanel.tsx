@@ -21,6 +21,7 @@
  * ended, the chat beside another page offers the same next steps as its page (next/chat.json).
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useTyped } from "../shell/useTyped";
 import { markTerms } from "../shell/WordHints";
 import { api, ApiError, settingsApi, type Finding, type FindingVerdict, type ImageText, type Observation, type SittingState } from "../api";
 import { ModeSelect } from "../components/Modes";
@@ -126,7 +127,7 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
   useSharingAfterAdd(sitting);
   const now = useNow(!!state && state.state !== "finished" && state.state !== "stopped" && state.state !== "crashed");
   const offset = useServerOffset(state);
-  const [composerText, setComposerText] = useState("");
+  const [composerText, setComposerText] = useTyped(`chat|${inputId}`);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   // Kept here, with the text, so a redraw of the foot (the sitting's state changing) keeps them.
   const attachments = useAttachments([], bank);
@@ -142,7 +143,7 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
     };
     window.addEventListener(ASK_FOR_CHANGES_EVENT, take);
     return () => window.removeEventListener(ASK_FOR_CHANGES_EVENT, take);
-  }, [reviewOnPage, sittingId]);
+  }, [reviewOnPage, sittingId, setComposerText]);
 
   // Follow the newest line, unless the person has scrolled up to read.
   const body = useRef<HTMLDivElement>(null);

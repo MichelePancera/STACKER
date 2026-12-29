@@ -375,13 +375,16 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const hostedByPage = hosts > 0;
   const besideAnother = pageId === "conversation" && !hostedByPage;
   const railHere = !FULL_PAGES.has(pageId) || besideAnother;
-  const railed = railHere && !(besideAnother ? openBeside === pathname : EDITOR_PAGES.has(pageId) ? openOnEditor : openInFull);
+  // Opened by the app for a message, on an editor page: for that address only. It was remembered as the person's own choice, and
+  // after one Quick question every blank form opened with half its width gone (the whole browser run, 2026-12-29).
+  const railed = railHere && !(besideAnother ? openBeside === pathname : EDITOR_PAGES.has(pageId) ? openOnEditor || openBeside === pathname + search : openInFull);
   // For the page on screen when it is called (whereRef: compose runs after a move too).
   const setRailed = useCallback((next: boolean) => {
     const { pathname: now, search: query } = whereRef.current;
     const at = pageAt(now, query)?.page.id ?? "";
     if (at === "conversation") setOpenBeside(next ? "" : now);
     else if (EDITOR_PAGES.has(at)) {
+      setOpenBeside("");
       setOpenOnEditor(!next);
       try { localStorage.setItem(EDITOR_OPEN_KEY, next ? "0" : "1"); } catch { /* fine: not remembered */ }
     } else {
@@ -408,7 +411,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       if (!live) startNew();
     }
     if (!hostedByPage) setPanelOpen(true);
-    if (!hostedByPage && !["plan", "batch"].includes(pageAt(now, query)?.page.id ?? "")) setRailed(false);
+    const at = pageAt(now, query)?.page.id ?? "";
+    if (!hostedByPage && EDITOR_PAGES.has(at)) setOpenBeside(now + query);
+    else if (!hostedByPage && !["plan", "batch"].includes(at)) setRailed(false);
     setComposeAsked((n) => n + 1);
     return null;
   }, [hostedByPage, setPanelOpen, setRailed, conversation, subject, live, waitsForYou, startNew]);

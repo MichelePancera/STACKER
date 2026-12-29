@@ -103,6 +103,20 @@ def _history(root: str, since: datetime.date) -> list:
     return sorted(rows, key=lambda row: row[0], reverse=True)
 
 
+def change_words(subject: str) -> str:
+    """
+    A commit's subject as a teacher reads it in Latest changes: a question by its name, not its file's path, and no commit
+    number ("Human edit: algebra/expand_a_square/expand_a_square.xml" -> "Edited by hand: Expand a square").
+    """
+    def name(found: re.Match) -> str:
+        words = re.sub(r"[_-]+", " ", found.group(1)).strip()
+        return words[:1].upper() + words[1:]
+
+    said = re.sub(r"(?:[\w.-]+/)*([\w.-]+)\.xml\b", name, subject)
+    said = re.sub(r"^Human edit:", "Edited by hand:", said)
+    return re.sub(r"^(Put back as it was) at [0-9a-f]{7,40}\b", r"\1 in an earlier version", said)
+
+
 def _first_change(root: str) -> Optional[str]:
     """The day the bank began: its first commit on main (None when unknown)."""
     try:
@@ -136,6 +150,6 @@ def activity(bank_root: str, today: Optional[datetime.date] = None) -> dict:
         "since": since.isoformat(),
         "days": days,
         "people": [{"name": name, "changes": n} for name, n in ranked],
-        "recent": [{"date": day, "author": author, "subject": subject} for day, author, subject in rows[:RECENT_CHANGES]],
+        "recent": [{"date": day, "author": author, "subject": change_words(subject)} for day, author, subject in rows[:RECENT_CHANGES]],
         "started": _first_change(root),
     }

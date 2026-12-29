@@ -8,10 +8,13 @@
  * button, a label, a heading, a tab or a road step: the text of the element under the pointer, or
  * of one of its few closest parents, is the word itself. Words inside a sentence are not.
  *
+ * And every control (a button, a link, a box to fill in): what it is and does, from shell/explain.ts. The browser's own
+ * `title` is shown this way too, so an explanation always looks the same and comes as soon.
+ *
  * Mounted once, in the shell: no page marks its words. A click, a key or a scroll hides the line.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { api } from "../api";
+import { controlAt, explanationOf, readAssistants, roleOf } from "./explain";
 import words from "./hints.json";
 
 const WAIT_MS = 700;
@@ -21,19 +24,9 @@ const LONGEST = 40;  // longer text is a sentence, not a word
 const HINTS = new Map(Object.entries(words).filter(([word]) => !word.startsWith("_"))
   .map(([word, hint]) => [word.toLowerCase(), hint]));
 
-/* The assistants' names and roles, read once; until then (or if the read fails) only hints.json. */
-let assistants: Map<string, string> | null = null;
-function readAssistants() {
-  if (assistants) return;
-  assistants = new Map();
-  api.agents().then((r) => {
-    for (const a of r.agents) if (a.role) assistants!.set(a.name.toLowerCase(), `${a.name}: ${a.role}.`);
-  }, () => undefined);
-}
-
 function hintFor(text: string): string | undefined {
   const word = text.trim().replace(/\s+/g, " ").toLowerCase();
-  return HINTS.get(word) ?? assistants?.get(word);
+  return HINTS.get(word) ?? roleOf(word);
 }
 
 /* The element under the pointer, or a close parent, whose whole text is a word with a hint. */
@@ -76,23 +69,44 @@ export function markTerms(text: string, key: string | number): ReactNode[] {
   return out;
 }
 
+/* What the pointer rests on: a control with its line, else a word of ours. */
+function under(target: EventTarget | null): { at: Element; hint: string } | null {
+  const control = controlAt(target);
+  const hint = control ? explanationOf(control) : "";
+  if (control && hint) return { at: control, hint };
+  const titled = target instanceof Element ? target.closest<HTMLElement>("[title], [data-title]") : null;
+  const said = titled && !titled.closest("iframe") ? titled.title || titled.dataset.title : "";
+  return (titled && said ? { at: titled, hint: said } : null) ?? wordAt(target);
+}
+
+/* The browser would show the same `title` a second time, later and in its own way: put aside while ours is up. */
+function titlesAside(at: Element): () => void {
+  const aside = [at.closest<HTMLElement>("[title]"), ...at.querySelectorAll<HTMLElement>("[title]")].filter((e): e is HTMLElement => !!e?.title);
+  aside.forEach((e) => { e.dataset.title = e.title; e.removeAttribute("title"); });
+  return () => aside.forEach((e) => { if (!e.title && e.dataset.title) e.title = e.dataset.title; delete e.dataset.title; });
+}
+
 export function WordHints() {
-  const [shown, setShown] = useState<{ hint: string; left: number; top: number } | null>(null);
-  const under = useRef<Element | null>(null);
+  const [shown, setShown] = useState<{ hint: string; left: number; top: number; above: boolean } | null>(null);
+  const resting = useRef<Element | null>(null);
   useEffect(() => {
     readAssistants();
-    let timer = 0;
-    const hide = () => { window.clearTimeout(timer); under.current = null; setShown(null); };
+    let timer = 0, putBack = () => {};
+    const hide = () => { window.clearTimeout(timer); putBack(); putBack = () => {}; resting.current = null; setShown(null); };
     const over = (e: MouseEvent) => {
-      const found = wordAt(e.target);
-      if (found?.at === under.current) return;
+      const found = under(e.target);
+      if ((found?.at ?? null) === resting.current) return;
       hide();
       if (!found) return;
-      under.current = found.at;
+      resting.current = found.at;
+      putBack = titlesAside(found.at);
       timer = window.setTimeout(() => {
         const box = found.at.getBoundingClientRect();
-        // Below the word, kept inside the window (the line is at most 320 px wide).
-        setShown({ hint: found.hint, left: Math.max(8, Math.min(box.left, window.innerWidth - 328)), top: box.bottom + 6 });
+        // Below it, kept inside the window (the line is at most 320 px wide). A tall box (the text of a question) or one at the foot
+        // of the window: above it, never over what one is writing.
+        const above = box.height > 90 || box.bottom > window.innerHeight - 90;
+        setShown({ hint: found.hint, left: Math.max(8, Math.min(box.left, window.innerWidth - 328)), above: above && box.top > 60,
+          top: above && box.top > 60 ? box.top - 6 : Math.min(box.bottom + 6, window.innerHeight - 80) });
       }, WAIT_MS);
     };
     document.addEventListener("mouseover", over);
@@ -107,5 +121,5 @@ export function WordHints() {
       window.removeEventListener("scroll", hide, true);
     };
   }, []);
-  return shown ? <div className="word-hint" role="tooltip" style={{ left: shown.left, top: shown.top }}>{shown.hint}</div> : null;
+  return shown ? <div className={`word-hint${shown.above ? " is-above" : ""}`} role="tooltip" style={{ left: shown.left, top: shown.top }}>{shown.hint}</div> : null;
 }

@@ -200,7 +200,7 @@ function One({ q, n, last, bank, run, busy, act, opened, toggle, move }: {
       <div className="an-row">
         <span className="set-one__n" aria-hidden="true">{n}</span>
         <div className="an-row__what">
-          <h2 className="set-one__name">{isWritten(q) ? <button type="button" className="linklike" aria-expanded={opened} onClick={toggle}>{inline(q.name)}</button> : inline(q.name)}</h2>
+          <h2 className="set-one__name">{isWritten(q) ? <button type="button" className="linklike" data-explain="A question here" aria-expanded={opened} onClick={toggle}>{inline(q.name)}</button> : inline(q.name)}</h2>
           {!isWritten(q) ? <span className="small muted">{inline(q.asks)}</span> : opened ? null : <span className="doc-text">{inline(q.text || q.asks)}</span>}
           {working ? <span className="small row-s" role="status">{q.state === "waiting" ? <span className="an-dot" aria-hidden="true" /> : <span className="pulse pulse--live" aria-hidden="true" />}
             <span>{q.state === "waiting" ? "Waiting its turn" : q.said || (isWritten(q) ? "Changing it" : "Starting")}</span></span> : null}

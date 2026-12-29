@@ -508,7 +508,7 @@ function AddSlot({ questions, used, onAdd }: {
               <label className="check small"><input type="checkbox" checked={allShownTicked}
                 onChange={(e) => tick(choices.map((q) => q.path), e.target.checked)} />
                 <span>All {choices.length} shown</span></label>
-              <ul className="quiz-picker__list">
+              <ul className="quiz-picker__list" data-explain="Pick this question">
                 {choices.map((q) => (
                   <li key={q.path}>
                     <label className="check"><input type="checkbox" checked={picked.has(q.path)}

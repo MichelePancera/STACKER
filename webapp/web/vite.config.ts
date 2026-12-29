@@ -11,7 +11,7 @@
  *   CORS. They are a public library: nothing private is opened up.
  */
 import react from "@vitejs/plugin-react";
-import { cpSync, createReadStream, existsSync, statSync } from "node:fs";
+import { cpSync, createReadStream, existsSync, realpathSync, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { defineConfig, type Plugin } from "vite";
@@ -46,6 +46,8 @@ const api = process.env.WEBAPP_API ?? "http://127.0.0.1:8000";
 
 export default defineConfig({
   plugins: [react(), selfHostedMathJax()],
-  server: { host: "127.0.0.1", port: 5173, strictPort: true, proxy: { "/api": api, "/stackjs": api, "/help": api } },
+  server: { host: "127.0.0.1", port: 5173, strictPort: true, proxy: { "/api": api, "/stackjs": api, "/help": api },
+    // In a second checkout node_modules may be a link to the first one's: its fonts are served from where they really are.
+    fs: { allow: [import.meta.dirname, realpathSync(path.resolve(import.meta.dirname, "node_modules"))] } },
   preview: { host: "127.0.0.1", port: 4173, strictPort: true, proxy: { "/api": api, "/stackjs": api, "/help": api } },
 });

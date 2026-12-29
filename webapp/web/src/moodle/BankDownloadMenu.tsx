@@ -46,8 +46,8 @@ export function BankDownloadMenu({ bank, questions, gitsync }: { bank: string; q
   const items: MenuEntry[] = [
     ...(gitsync ? [{ note: "This bank is linked to Moodle: gitsync's own tool brings its questions to your course. A download is for another course." }] : []),
     { label: "Which questions" },
-    { text: "All questions", hint: String(questions.length), icon: "download", onSelect: () => start({ kind: "questions", bank, category: "" }) },
-    ...categories.map((c) => ({ text: c.name, hint: String(c.count), onSelect: () => start({ kind: "questions", bank, category: c.name }) })),
+    { text: "All questions", hint: String(questions.length), explain: "Download all", icon: "download", onSelect: () => start({ kind: "questions", bank, category: "" }) },
+    ...categories.map((c) => ({ text: c.name, hint: String(c.count), explain: "Download a category", onSelect: () => start({ kind: "questions", bank, category: c.name }) })),
     { note: "To download only some, tick them in the list." },
     // One Moodle: "Open your import page ↗". Several: each by name, under one heading (Michele, 2026-11-09).
     ...(moodles.length === 1 ? ["sep" as const, { text: verbLabel("open_import_page"), onSelect: () => openImportPage(moodles[0].import_url) }]

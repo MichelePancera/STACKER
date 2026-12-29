@@ -36,6 +36,7 @@
  * Starting joins the tab's chat: a chat that only waits for you ends (the page says so first,
  * in one line); one whose assistant is still working must be stopped or waited for first.
  */
+import { useTyped } from "../shell/useTyped";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, ApiError, batchApi, documentApi, setApi, workApi, type SetRow } from "../api";
@@ -81,7 +82,7 @@ export function NewQuestionPage() {
   const remembered = localStorage.getItem(LAST_ROAD);
   // Until the person picks: the AI road with a key, by hand without one (and while it isn't known yet, the AI).
   const road: RoadChoice = changePath ? "ai" : picked ?? (aiReady === false || remembered === "write" ? "write" : "ai");
-  const [description, setDescription] = useState(search.get("describe") ?? ""); // the words of a question to plan, from the chat
+  const [description, setDescription] = useTyped(`new|${bank}|${search.get("change") ?? ""}`, search.get("describe") ?? ""); // the words of a question to plan, from the chat
   const [pickedCategory, setCategory] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<ApiError | null>(null);
@@ -111,6 +112,8 @@ export function NewQuestionPage() {
   const guideWaits = chatLive && chatState!.state === "waiting_for_user" && talkingTo(chatState) === "concierge";
   const chatWith = NAMES[talkingTo(chatState)] ?? "assistant";
 
+  /* Started: its words are sent, and the next question begins with an empty box. */
+  const go = (to: string) => { setDescription(""); navigate(to); };
   /* `goOn`: straight to the finished question; false: the plan is agreed first. */
   const startWriting = (goOn: boolean) => {
     setBusy(true);
@@ -121,7 +124,7 @@ export function NewQuestionPage() {
       .then((s) => {
         if (!changePath) rememberNewCategory(bank, category);
         chat.adopt(s.id);
-        navigate(hrefFor("conversation", { bank, sitting: s.id }));
+        go(hrefFor("conversation", { bank, sitting: s.id }));
       }, (e) => { setFailure(e instanceof ApiError ? e : new ApiError(0, String(e))); setBusy(false); });
   };
   /* At once: the Guide writes or changes it itself, checked by STACK, with no practice
@@ -141,7 +144,7 @@ export function NewQuestionPage() {
     setBusy(false);
     if (refused) { setFailure(new ApiError(0, refused)); return; }
     if (!changePath) rememberNewCategory(bank, category);
-    navigate(changePath ? hrefFor("question", { bank, path: changePath }) : hrefFor("blank_question", { bank }, { writing: moodleFile ? undefined : 1 }));
+    go(changePath ? hrefFor("question", { bank, path: changePath }) : hrefFor("blank_question", { bank }, { writing: moodleFile ? undefined : 1 }));
     compose("its conversation");
   };
   const startSeveral = async () => {
@@ -164,7 +167,7 @@ export function NewQuestionPage() {
     // From here the batch's page says what is wrong and offers it again (Choose documents, Talk to the Coordinator).
     if (attachments.materials.length) await batchApi.setSources(bank, number, attachments.materials).catch(() => undefined);
     await chat.forNewWork().then((id) => batchApi.talk(bank, number, id)).then((st) => chat.adopt(st.id)).catch(() => undefined);
-    navigate(hrefFor("batch", { bank, number }));
+    go(hrefFor("batch", { bank, number }));
   };
   /* Several, made together on one page of their own (agents/question_set.py): Careful shows the list first. Another
      pipeline builds a question in its own way, so its several are a batch. One document alone is read on its own page. */
@@ -176,12 +179,12 @@ export function NewQuestionPage() {
     try {
       if (attachments.materials.length) {
         const { run } = await documentApi.begin(bank, attachments.materials[0], wish, "");
-        navigate(hrefFor("document", { bank, run }));
+        go(hrefFor("document", { bank, run }));
         return;
       }
       const { run } = await setApi.begin(bank, wish, category, !atOnce);
       rememberNewCategory(bank, category);
-      navigate(hrefFor("set", { bank, run }));
+      go(hrefFor("set", { bank, run }));
     } catch (e) { setFailure(e instanceof ApiError ? e : new ApiError(0, String(e))); setBusy(false); }
   };
   /* The page's one button: what it starts is the way picked above it. */

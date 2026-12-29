@@ -260,7 +260,7 @@ export function BatchPage() {
               <datalist id="batch-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
               {/* Said, not only offered while typing: three testers thought they had to invent one (2026-12-28). */}
               {categories.length ? (
-                <div className="row-s" role="group" aria-label="Categories in your bank"><span className="muted small">In your bank:</span>
+                <div className="row-s" role="group" aria-label="Categories in your bank" data-explain="Put them here"><span className="muted small">In your bank:</span>
                   {categories.slice(0, 8).map((c) => <Button key={c} size="sm" kind="quiet" onClick={() => setCategory(c)}>{c}</Button>)}
                 </div>
               ) : null}

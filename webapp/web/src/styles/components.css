@@ -798,3 +798,14 @@ button.an-count[aria-pressed="true"] { border-color: var(--accent); background: 
 .live-ready { animation: live-ready 1.1s var(--ease) both; border-radius: var(--r-card); }
 @keyframes live-arrive { from { opacity: 0; transform: translateY(6px); } }
 @keyframes live-ready { from { opacity: .3; box-shadow: 0 0 0 4px var(--success); } 60% { box-shadow: 0 0 0 4px var(--success-soft); } to { box-shadow: 0 0 0 4px transparent; } }
+
+/* Movement in the rest of the app: short, and only to show where a thing came from (Michele, 2026-12-29). What opens rises or
+   unfolds, what changes state changes colour softly, nothing moves by itself. Off with "reduce motion", by the rule above. */
+.scrim { animation: fade-in .14s ease-out; }
+.dialog { animation: live-arrive .18s var(--ease); }
+.menu { animation: menu-in .12s ease-out; }
+details[open] > summary ~ * { animation: fade-in .2s ease-out; }
+.banner, .msg:last-child { animation: live-arrive .22s var(--ease); }
+.badge, .qrow { transition: background-color .2s var(--ease), color .2s var(--ease); }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } }

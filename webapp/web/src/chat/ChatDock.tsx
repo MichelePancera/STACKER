@@ -165,7 +165,7 @@ export function ChatDock({ hosted, onEditByHand, buildOnPage, reviewOnPage }: {
         <ul className="chat-past__list">
           {past.list.map((c) => (
             <li key={c.id}>
-              <button type="button" className="chat-past__item" aria-current={c.id === chat.conversation?.id || undefined} onClick={() => openOne(c.id)}>
+              <button type="button" className="chat-past__item" data-explain="A conversation" aria-current={c.id === chat.conversation?.id || undefined} onClick={() => openOne(c.id)}>
                 <span className="chat-past__title">{c.title || "A conversation with no messages"}</span>
                 <span className="row-s small muted">{whenWords(c.updated_at)}{c.live ? <Badge tone="accent">Running</Badge> : null}
                   {c.id === chat.conversation?.id ? <span>· this one</span> : null}</span>

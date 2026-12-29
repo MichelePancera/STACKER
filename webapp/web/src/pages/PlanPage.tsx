@@ -38,6 +38,8 @@ import { useChat, useScreen } from "../chat/useChat";
 import { labelFor, stepsBackTo, useCameFrom } from "../shell/backTrail";
 import { useLeaveGuard } from "../shell/leaveGuard";
 import { hrefFor } from "../shell/pages";
+import { BroughtBackLine } from "../editor/BroughtBack";
+import { useKeptEdits } from "../editor/keptEdits";
 import { editReducer, isChanged, type Box, type EditAction } from "../editor/editState";
 import { EditorSection } from "../editor/EditorSection";
 import { ProseBox } from "../editor/fields";
@@ -86,6 +88,12 @@ export function PlanPage() {
     reactDispatch(action);
     if (action.type !== "load" && action.type !== "saved") setSaved(null); // a new edit makes the last "Saved." old news
   }, []);
+  // What was typed here and never saved, kept on this computer (editor/keptEdits.ts).
+  // By its headings too: the boxes go by place, and another shape would put a text under another heading.
+  const keptId = view ? `${bank}|plan|${path}|${asked ?? ""}|${view.sections.map((s) => s.head).join("/")}` : "";
+  const kept = useKeptEdits(keptId, boxes);
+  const { bringBack } = kept;
+  useEffect(() => { if (keptId) bringBack(boxesNow.current, dispatch); }, [keptId, bringBack, dispatch]);
   const show = useCallback((v: PlanView) => {
     setView(v);
     dispatch({ type: "load", sections: boxesFrom(v.sections) });
@@ -121,6 +129,7 @@ export function PlanPage() {
     try {
       const r = await planApi.save(bank, path, on.branch, on.base, sent, chat.conversation?.id ?? null);
       setConflict(null);
+      kept.forget();
       const stored = boxesFrom(r.sections);
       if (sameShape(view.sections, r.sections)) {
         dispatch({ type: "saved", sent: sent.map((s, i) => ({ label: labelOf(i), body: s.body })), stored });
@@ -310,6 +319,8 @@ export function PlanPage() {
             </div>
           </div>
         ) : null}
+        {kept.back && dirty ? <BroughtBackLine at={kept.back.at} clashes={kept.back.clashes} names={Object.fromEntries(view.sections.map((s, i) => [labelOf(i), `“${s.head}”`]))}
+          onThrowAway={() => { dispatch({ type: "restoreAll" }); kept.forget(); }} /> : null}
         {failure ? (
           <ErrorCard title="We couldn't save the plan." safe={<>{failure.detail} Your changes are still in the boxes; nothing was lost.</>}
             actions={<Button size="sm" onClick={() => setFailure(null)}>OK</Button>} />
@@ -350,7 +361,7 @@ export function PlanPage() {
       {guard.asking ? (
         <Dialog title={changes === 1 ? "You have 1 unsaved change" : `You have ${changes} unsaved changes`} onClose={guard.stay}
           foot={<>
-            <Button kind="quiet" onClick={() => { dispatch({ type: "restoreAll" }); guard.leave(); }}>Throw them away</Button>
+            <Button kind="quiet" onClick={() => { dispatch({ type: "restoreAll" }); kept.forget(); guard.leave(); }}>Throw them away</Button>
             <Button onClick={guard.stay}>Keep editing</Button>
             <Button kind="primary" loading={busy} loadingLabel="Saving…" onClick={() => save(undefined, guard.leave)}>Save</Button>
           </>}>

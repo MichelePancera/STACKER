@@ -37,6 +37,8 @@ import { NextSteps } from "../components/NextSteps";
 import { verbLabel } from "../components/nextActions";
 import { BackLink, Badge, Button, Dialog, ErrorCard, Icon, MenuButton, Road, useToast, type RoadEnd } from "../components/ui";
 import { editReducer, isChanged, nameIn, sectionsOf, type Box, type EditAction } from "../editor/editState";
+import { BroughtBackLine } from "../editor/BroughtBack";
+import { useKeptEdits } from "../editor/keptEdits";
 import { EditorSection } from "../editor/EditorSection";
 import { formChangesSettled } from "../editor/forms";
 import { CodeBox, CommitInput, CommitTextarea, Field, ReadOnly } from "../editor/fields";
@@ -48,6 +50,7 @@ import { rememberRoad } from "../components/NewRoads";
 import { rememberNewCategory } from "../work/newCategory";
 import { useAllFields } from "../editor/whichForm";
 import { WordsForm } from "../editor/WordsForm";
+import type { ShortFormData } from "../api";
 import { EMPTY_FORM, hasWords, ShortForm, type ShortFormState } from "../editor/ShortForm";
 import { formWords, hasQuestionText, undefinedAnswers } from "../editor/words";
 import { MoodleDownload, useMoodleDownload } from "../moodle/MoodleDownload";
@@ -178,6 +181,16 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   // written while that is on its way stays, and a save waits for it: it took the old name (found 2026-12-29).
   const placing = useRef<{ done: Promise<void>; end: () => void } | null>(null);
   const started = useRef("");
+  // The short form, on a blank question: what the person wrote in it, and the question it makes.
+  const [shortPicked, setShort] = useState(true);
+  const [shortForm, setShortForm] = useState(EMPTY_FORM);
+  const named = useRef(!!search.get("name"));   // by the person: until then its text names it
+  // What was typed here and never saved, kept on this computer (editor/keptEdits.ts).
+  const shortWords = blank && !copying && hasWords(shortForm);
+  const kept = useKeptEdits<{ short: boolean; form: ShortFormData; name: string; cat: string }>(
+    blank ? `${bank}|new|${copying}|${search.get("draft") ?? ""}` : `${bank}|${path}`, boxes,
+    shortWords ? { short: shortPicked, form: shortForm, name: search.get("name") ?? "", cat: search.get("cat") ?? "" } : undefined);
+  const { bringBack } = kept;
   useEffect(() => {
     if (!opened || !sitting.id) return;
     // A blank question is made once per visit: its path arriving must not make another.
@@ -203,6 +216,13 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
           setBlankPath(r.relative_path);
           placing.current?.end();
           if (placed) return;   // the page is as the person has it
+          const back = await bringBack(boxesNow.current, dispatch);
+          if (back?.extra) {
+            setShort(back.extra.short);
+            setShortForm(back.extra.form);
+            if (back.extra.name) named.current = true;
+            place({ name: back.extra.name, cat: back.extra.cat || (search.get("cat") ?? "") });
+          } else if (back) setShort(false);   // written in all the fields
           if (copying) return;   // written already: nothing to unfold for it
           const first = (kind: string) => fields.sections.map((s) => nameIn(s.label, kind)).find(Boolean);
           const input = first("INPUT"), prt = first("PRT");
@@ -211,18 +231,15 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
         .catch((e) => { setLoadError(e); placing.current?.end(); });
       return;
     }
-    api.previewVersion(sitting.id, bank, path, opened.index).then((r) => load(r.seq)).catch((e) => setLoadError(e));
+    api.previewVersion(sitting.id, bank, path, opened.index).then((r) => load(r.seq)).then(() => { if (started.current === which) return bringBack(boxesNow.current, dispatch); }).catch((e) => setLoadError(e));
     // `which` names what was asked for; it is checked above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened, sitting.id, bank, path, load, search]);
 
-  // The short form, on a blank question: what the person wrote in it, and the question it makes.
-  const [shortPicked, setShort] = useState(true);
   const moodleFile = useMoodleDownload();
   // A question already written opens on its words, until the person picks All the fields; the choice is remembered.
   const [allFields, showFields] = useAllFields();
   const short = blank && shortPicked && !copying;   // saved or added, the page goes on as that question's own editor
-  const [shortForm, setShortForm] = useState(EMPTY_FORM);
   const [shortWaits, setShortWaits] = useState("Write the question first");
   const filled = useRef("");
   const onMade = useCallback((made: ShortFormState) => {
@@ -231,7 +248,6 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
     dispatch({ type: "fill", sections: made.sections });
     filled.current = JSON.stringify(sectionsOf(boxesNow.current));
   }, [dispatch]);
-  const named = useRef(!!search.get("name"));   // by the person: until then its text names it
   const place = (change: { name?: string; cat?: string }) => {
     const next = new URLSearchParams(search);
     for (const [k, v] of Object.entries(change)) { if (v) next.set(k, v); else next.delete(k); }
@@ -331,6 +347,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       await settle(r.seq!, sent);
       setOnDraft(true);
       setJustAdded(false);
+      kept.forget();
       if (blank) {
         toast("Saved as a draft · just now", true);
         // Saved on the way out (the unsaved-changes dialog): leave, as asked. It used to move to
@@ -359,6 +376,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const afterAdded = async (seq: number, sent: Section[]) => {
     forgetBankListing(bank);
     setFailure(null);
+    kept.forget();
     if (blank) {
       await settle(seq, sent).catch(() => {});   // so the page doesn't say "not saved yet" while the next one loads
       // In the bank now as version 1: on to its own editor, as a save does (this address would
@@ -425,7 +443,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       if (at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement) { at.blur(); at.focus(); }
       formChangesSettled().then(() => window.setTimeout(() => { if (dirtyNow.current || boxesNow.current.some(isChanged)) saveRef.current(); }));
     };
-    const onLeave = (e: BeforeUnloadEvent) => { if (changes) e.preventDefault(); };
+    const onLeave = (e: BeforeUnloadEvent) => { if (changes || shortNow.current) e.preventDefault(); };
     window.addEventListener("keydown", onKey);
     window.addEventListener("beforeunload", onLeave);
     return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("beforeunload", onLeave); };
@@ -654,7 +672,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             {previewPlace === "window" ? <Button size="sm" icon="eye" onClick={() => keptWindows?.bringBack(PREVIEW_ID)}>Bring the preview back</Button> : null}
             {short ? null : <Button size="sm" loading={checkNow?.running} loadingLabel="Checking…" onClick={runCheck} disabled={buildFails}>Check with STACK</Button>}
             <Button size="sm" loading={busy === "save"} loadingLabel="Saving…" disabled={!dirty || !!saveWait || (short && !!shortWaits)}
-              reason={dirty ? saveWait : undefined} title="Ctrl+S" onClick={() => save()}>Save draft</Button>
+              reason={dirty ? saveWait : undefined} onClick={() => save()}>Save draft</Button>
             {atWork.sitting ? <Button kind="quiet" size="sm" to={hrefFor("conversation", { bank, sitting: atWork.sitting })}>Open its conversation</Button> : null}
           </div>
           {ended ? null : steps}
@@ -671,6 +689,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
         {showRoad ? <div className="road-row"><Road current={roadAt} passed={roadAt === "check"} made="hand" end={end} /></div> : null}
         {ended ? steps : null}
         {ended ? <DescriptionCheck bank={bank} checks={descriptionChecks} /> : null}
+        {kept.back && (dirty || shortWords) ? <BroughtBackLine at={kept.back.at} clashes={kept.back.clashes}
+          onThrowAway={() => { dispatch({ type: "restoreAll" }); setShortForm(EMPTY_FORM); kept.forget(); }} /> : null}
         {failure ? (
           <ErrorCard title={`We couldn't ${failure.what}.`}
             safe={refusalLine(failure.error.detail, "Your edits are still here; nothing was lost.")}
@@ -808,7 +828,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       {guard.asking ? (
         <Dialog title={short ? "This question isn't saved" : changes === 1 ? "You have 1 unsaved change" : `You have ${changes} unsaved changes`} onClose={guard.stay}
           foot={<>
-            <Button kind="quiet" onClick={() => { dispatch({ type: "restoreAll" }); guard.leave(); }}>{short ? "Throw it away" : "Throw them away"}</Button>
+            <Button kind="quiet" onClick={() => { dispatch({ type: "restoreAll" }); kept.forget(); guard.leave(); }}>{short ? "Throw it away" : "Throw them away"}</Button>
             <Button onClick={guard.stay}>Keep editing</Button>
             {short && shortWaits ? null : <Button kind="primary" loading={busy === "save"} loadingLabel="Saving…"
               onClick={() => save(undefined, guard.leave)}>Save draft</Button>}
@@ -893,7 +913,7 @@ function ChoiceDialog({ options, action, onChoose, onClose, from, current }: {
           ))}
         </fieldset>
       ) : (
-        <p>{option.branch_name ? `The draft ${option.branch_name}` : "Your bank"} holds a different version from the one you started editing
+        <p>{option.branch_name ? "This question's draft was saved from somewhere else meanwhile: another window, or a colleague. It" : "Your bank"} holds a different version from the one you started editing
           {!option.branch_name && from && current && from !== current ? `: you started from version ${from}, and the current one is version ${current}.`
             : from ? ` (version ${from}).` : " (a newer one, or you opened an older version)."}</p>
       )}

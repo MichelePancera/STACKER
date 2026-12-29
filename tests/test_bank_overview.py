@@ -110,3 +110,11 @@ def test_the_settings_routes_read_and_save_and_say_why_a_save_was_refused(tmp_pa
     bad = client.put("/api/banks/Bank/settings", json={"settings": {"stack_version": "4.11.1"}, "opened_as": wanted})
     assert bad.status_code == 422 and "10-digit" in bad.json()["detail"]
     assert client.get("/api/banks/Bank/settings").json()["settings"] == wanted
+
+
+def test_latest_changes_name_the_question_not_its_file():
+    from agents.bank_overview import change_words
+
+    assert change_words("Human edit: algebra/expand_a_square/expand_a_square.xml") == "Edited by hand: Expand a square"
+    assert change_words("Put back as it was at 0123456789ab") == "Put back as it was in an earlier version"
+    assert change_words("Changed from the chat: use x/2 instead") == "Changed from the chat: use x/2 instead"

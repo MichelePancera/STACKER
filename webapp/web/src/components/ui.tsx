@@ -215,6 +215,8 @@ export interface MenuItem {
   hintBelow?: boolean;
   icon?: string;
   checked?: boolean;
+  /* Its line in shell/control_hints.json, where its text is somebody's content. */
+  explain?: string;
   onSelect: () => void;
 }
 export type MenuEntry = MenuItem | "sep" | { label: string } | { note: string };
@@ -254,6 +256,7 @@ export function MenuButton({ id, button, items, right }:
             if ("note" in it) return <div className="menu__note muted small" key={i}>{it.note}</div>;
             return (
               <button type="button" key={i} className={it.hintBelow ? "menu__item menu__item--stacked" : "menu__item"}
+                data-explain={it.explain}
                 role={it.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={it.checked}
                 onClick={() => { backToButton(); it.onSelect(); }}>
                 {it.icon ? <Icon name={it.icon} /> : null}
@@ -337,6 +340,8 @@ export function BackLink({ to, label, always }: { to: string; label: string; alw
 export function Dialog({ title, children, foot, onClose, blocking, alert, wide }:
   { title: string; children: ReactNode; foot?: ReactNode; onClose: () => void; blocking?: boolean; alert?: boolean; wide?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
+  const since = useRef(0);   // a double click on what opens it: the second press fell outside it and closed it at once
+  useEffect(() => { since.current = Date.now(); }, []);
   useEffect(() => {
     const doc = box.current?.ownerDocument ?? document;
     const opener = doc.activeElement as HTMLElement | null;
@@ -363,7 +368,7 @@ export function Dialog({ title, children, foot, onClose, blocking, alert, wide }
     else if (!e.shiftKey && at === all.length - 1) { e.preventDefault(); all[0].focus(); }
   };
   return (
-    <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget && !blocking) onClose(); }}>
+    <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget && !blocking && Date.now() - since.current > 500) onClose(); }}>
       <div className={wide ? "dialog dialog--wide" : "dialog"} role={alert ? "alertdialog" : "dialog"} aria-modal="true" aria-labelledby="dlg-title" ref={box} onKeyDown={onKey}>
         <div className="dialog__head">
           <h2 className="t-h2" id="dlg-title">{title}</h2>

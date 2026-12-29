@@ -10,6 +10,7 @@
  * With Analyze picked, the same box asks which questions instead, and opens the analysis's own page
  * (pages/AnalysisPage.tsx), where the report fills in.
  */
+import { useTyped } from "../shell/useTyped";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { analysisApi, ApiError, type AnalysisRow, type QuestionItem } from "../api";
@@ -66,7 +67,7 @@ function Ask({ bank }: { bank: string }) {
   const compose = useCompose();
   const [mode] = useMode();
   const [planFirst, setPlanFirst] = usePlanFirst();
-  const [text, setText] = useState("");
+  const [text, setText] = useTyped(`ask|${bank}`);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);

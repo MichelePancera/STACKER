@@ -14,6 +14,9 @@ The app opens on [one screen](../pages/setup.md) that asks where you want to sta
 5. **Put it in your bank.** **Add to bank** checks it on STACK and makes it the bank's version.
 6. **Get it into Moodle.** **Download for Moodle** gives you a file, which you import on your Moodle's import page. See [Get questions into Moodle](../tasks/get-into-moodle.md).
 
+!!! tip "What does this do?"
+    Rest the pointer on a button, a link or a box to fill in: after a moment a line says what it is and what it does. In the full form of a question, it says so for each of STACK's settings.
+
 !!! tip "Ask the chat"
     With an AI key, the chat on the right of every page talks with the assistants. Ask it anything about the app, or about your bank: "what is waiting for me?", "how do I make a quiz?".
 

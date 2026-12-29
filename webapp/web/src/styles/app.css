@@ -433,6 +433,10 @@ body.is-resizing iframe { pointer-events: none; }
 .word-hint { position: fixed; z-index: 1000; max-width: 320px; padding: 6px 10px; border: 1px solid var(--border-strong);
   border-radius: var(--r-control); background: var(--surface); color: var(--ink); box-shadow: var(--shadow);
   font-size: var(--fs-small); line-height: 1.4; pointer-events: none; }
+.word-hint { animation: hint-in 120ms ease-out; pointer-events: none; }
+.word-hint.is-above { transform: translateY(-100%); animation-name: hint-in-above; }
+@keyframes hint-in { from { opacity: 0; transform: translateY(-3px); } }
+@keyframes hint-in-above { from { opacity: 0; transform: translateY(calc(-100% + 3px)); } }
 
 /* The Coordinator's suggested changes on a batch's question row (issue #45). */
 .batch-suggested { margin-top: 6px; padding: var(--s2); background: var(--sunken); border-radius: var(--r-control); }

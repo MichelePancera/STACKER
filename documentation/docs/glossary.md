@@ -3,7 +3,7 @@ description: The app's words, STACK's and git's, one line each, with links to ST
 ---
 # Glossary
 
-The words you meet in the app, one line each. In the app, the same line shows when the pointer rests on a word. For STACK's own words, the full story is in [STACK's documentation](https://docs.stack-assessment.org/en/Authoring/).
+The words you meet in the app, one line each. In the app, the same line shows when the pointer rests on a word; buttons and boxes have a line of their own. For STACK's own words, the full story is in [STACK's documentation](https://docs.stack-assessment.org/en/Authoring/).
 
 ## Words on the screen
 
