@@ -243,7 +243,7 @@ export function QuestionPage() {
         add_to_bank: <AddToBank target={{ kind: "draft", bank, branch: draftBranch }} titles={set.length ? set.map(nameInSet) : [title]} announce={set.length > 1}
           label={set.length ? `Add all ${set.length} to bank` : undefined}
           share={{ bank, paths: set.length ? set : [path] }}
-          closes={draftItem?.requests.filter((r) => r.closes).map((r) => r.number) ?? []}
+          reading={!draftsKnown} closes={draftItem?.requests.filter((r) => r.closes).map((r) => r.number) ?? []}
           others={draftItem ? draftItem.working.filter((login) => login !== me).map((login) => personName(login, me)) : []}
           onDone={(result) => {
             setDescriptionChecks(descriptionChecksOf(result).filter((c) => c.path === path));

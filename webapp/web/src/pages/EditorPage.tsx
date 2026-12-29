@@ -587,7 +587,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
         add_to_bank: (
           <AddToBank target={target({ sections: sectionsForAdd, bank })}
             titles={[title]} disabled={addReason} announce={false} share={bank && path ? { bank, paths: [path] } : undefined}
-            closes={confirm.closes} others={confirm.others.map((login) => personName(login, drafts.data?.me ?? ""))}
+            reading={intoDraft && !drafts.data && !drafts.error} closes={confirm.closes} others={confirm.others.map((login) => personName(login, drafts.data?.me ?? ""))}
             warning={undefinedNames.length ? <p>{`${undefinedNames[0]} isn't defined in Question variables, so students' answers would be compared with the bare name ${undefinedNames[0]}.`}</p> : undefined}
             onDone={(result) => {
               if (result.kind !== "edit") return;

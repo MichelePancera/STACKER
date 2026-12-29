@@ -25,7 +25,7 @@
  *   { kind: "review", sitting, review }        the AI review's question (the "decide: add" command)
  *   { kind: "batch", bank, n, position }       a batch row whose add stopped on an error
  */
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   api, ApiError, batchApi, workApi,
   type BatchView, type Command, type DraftHolds, type SaveChoice, type Section,
@@ -56,6 +56,8 @@ export interface AddToBankProps {
   titles?: string[];
   /* The issues it closes: said in the confirm. */
   closes?: number[];
+  /* Whether `closes` and `others` are still being read: a press waits for them, so none is closed unsaid. */
+  reading?: boolean;
   /* Other people working on it (their names as the page shows them): said in the confirm. */
   others?: string[];
   /* Anything else worth a second look before it goes in: said in the confirm. */
@@ -140,10 +142,11 @@ async function perform(target: AddTarget, anyway: boolean): Promise<AddResult> {
   }
 }
 
-export function AddToBank({ target, titles = [], closes = [], others = [], warning, disabled, kind = "primary", size, label,
+export function AddToBank({ target, titles = [], closes = [], others = [], reading = false, warning, disabled, kind = "primary", size, label,
   announce = true, onDone, onRefused, onAdding, share }: AddToBankProps) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pressed, setPressed] = useState(false);
   const [problem, setProblem] = useState("");
   /* What a quiz's check found, listed under the refusal's words (else the person sees no reason). */
   const [problems, setProblems] = useState<string[]>([]);
@@ -198,7 +201,8 @@ export function AddToBank({ target, titles = [], closes = [], others = [], warni
       },
     ).finally(() => { setBusy(false); onAdding?.(false); });
   };
-  const click = () => { setProblem(""); setProblems([]); setCanForce(false); if (hasSomethingToSay) setAsking(true); else add(); };
+  const click = () => { setProblem(""); setProblems([]); setCanForce(false); if (hasSomethingToSay) setAsking(true); else if (reading) setPressed(true); else add(); };
+  useEffect(() => { if (pressed && !reading) { setPressed(false); click(); } }); // the press that waited, with what was read
   const problemList = problems.length ? <ul className="small">{problems.map((p) => <li key={p}>{p}</li>)}</ul> : null;
   const anywayButton = canForce
     ? <Button kind="secondary" size="sm" onClick={() => add(true)} loading={busy} loadingLabel="Adding…">Add anyway</Button> : null;
@@ -206,7 +210,7 @@ export function AddToBank({ target, titles = [], closes = [], others = [], warni
   return (
     <span className="add-to-bank">
       <Button kind={kind} size={size} icon="check" onClick={click} disabled={!!disabled} reason={disabled}
-        loading={busy && !asking} loadingLabel="Checking and adding…">{name}</Button>
+        loading={pressed || (busy && !asking)} loadingLabel="Checking and adding…">{name}</Button>
       {/* What the wait is (the walk round of 2026-10-30: "Adding…" for up to half a minute, and nothing more). */}
       {busy && !asking ? <span className="muted small" role="status">STACK checks it, then it goes into your bank: up to half a minute.</span> : null}
       {/* The bank's default says Community: said beside the button, since one click adds it so. */}

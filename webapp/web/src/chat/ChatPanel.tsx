@@ -1205,7 +1205,7 @@ function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand, w
           {review.build_passed ? (
             <AddToBank target={{ kind: "review", sitting: conversation.id, review: review.id, send: conversation.command, bank: bank ?? undefined }}
               kind={plannerObjects ? "secondary" : undefined}
-              disabled={addReason} closes={closes} announce={false} share={bank && path ? { bank, paths: [path] } : undefined} />
+              disabled={addReason} closes={closes ?? []} reading={!closes} announce={false} share={bank && path ? { bank, paths: [path] } : undefined} />
           ) : null}
           {toFix.length ? (
             <Button kind="primary" onClick={sendFixes} disabled={!waiting} loading={busy === "fix"} loadingLabel="Sending…"
@@ -1259,21 +1259,21 @@ function useReviewFolded(review: string | number, atFirst: boolean): [boolean, (
  * The issues adding this draft closes, said in Add to bank's confirm: only for a sitting that
  * began from an issue, read from the bank's drafts (the 5-second store To do uses).
  */
-function useIssuesItCloses(conversation: ConversationData, bank: string, branch: string): number[] {
+function useIssuesItCloses(conversation: ConversationData, bank: string, branch: string): number[] | null {
   // Any question on a draft: the draft says which issues it closes. Not only one whose first message names
   // an issue: a batch question's first message is the Coordinator's, and its dialog lost "It closes issue #N" (2026-12-04).
   const onDraft = useMemo(() => originOf(conversation.events).how === "draft", [conversation.events]);
-  const [closes, setCloses] = useState<number[]>([]);
+  const [closes, setCloses] = useState<number[] | null>(null);   // null: not read yet
   useEffect(() => {
     if (!onDraft || !bank || !branch) return;
     let live = true;
     readDrafts(bank).then(({ drafts }) => {
       const draft = drafts.find((d) => d.branch === branch);
       if (live) setCloses((draft?.requests ?? []).filter((r) => r.closes).map((r) => r.number));
-    }, () => undefined);
+    }, () => { if (live) setCloses([]); });
     return () => { live = false; };
   }, [onDraft, bank, branch]);
-  return closes;
+  return onDraft && bank && branch ? closes : [];
 }
 
 /*

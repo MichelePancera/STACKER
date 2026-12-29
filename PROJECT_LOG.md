@@ -40,6 +40,9 @@ Mended from that run:
 
 One remark was the test's fault: the computer's window for choosing a file isn't part of the page, so to the tester the click did nothing. They are told now.
 
+**"It closes issue #N" could go unsaid.** The question about sharing, asked at every add, had been giving the page time to read which issue a draft closes. Asked
+once a bank, a quick press closed the issue without a word. The press now waits for that reading (`reading` in `work/AddToBank.tsx`); the browser test found it.
+
 **A quiz half made was lost** when its window closed, while a question and a plan were not. It comes back, with Throw it away beside it (`webapp/web/e2e/break_test.py`).
 
 ## 2026-12-29 - The question is the teacher's: Improve works around it, and the wait has a road

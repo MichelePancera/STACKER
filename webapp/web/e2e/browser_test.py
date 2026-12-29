@@ -2065,7 +2065,9 @@ def main() -> int:
                 expect(page.get_by_role("link", name="Squares", exact=True)).to_be_visible(timeout=30_000)
                 page.goto(address)
                 page.get_by_role("button", name="Add all 3 to bank").click(timeout=30_000)
-                page.get_by_role("alertdialog").get_by_role("button", name="Add all 3 to bank").click()
+                # Who can find them is asked once a bank (2026-12-29): an earlier check may have answered it.
+                if not page.evaluate("Object.keys(localStorage).some(k => k.startsWith('stack-authoring.private-in.'))"):
+                    page.get_by_role("alertdialog").get_by_role("button", name="Add all 3 to bank").click()
                 expect(page.get_by_role("link", name="Make a quiz of them")).to_be_visible(timeout=60_000)
                 expect(page.get_by_role("button", name="Download all for Moodle")).to_be_visible()
                 run.shot("set-added")
@@ -2840,7 +2842,7 @@ def main() -> int:
                     expect(page.get_by_role("region", name="Waiting for you").locator(".work-card").filter(
                         has_text=f"The batch for issue #{parent} ")).to_have_text(
                         re.compile(rf"The batch for issue #{parent} has questions to review"), timeout=15_000)
-                    # A question's review: Add to bank asks who can find it, and says the issue it closes.
+                    # A question's review: Add to bank says the issue it closes, even pressed before that is read (2026-12-29).
                     page.goto(base + f"/banks/Stand-in%20bank/requests/{parent}/batch")
                     page.get_by_role("link", name="Review Q1").click()
                     add = page.locator("main").get_by_role("button", name="Add to bank").first
