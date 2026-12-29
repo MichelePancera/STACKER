@@ -17,7 +17,9 @@ THE ROUTES (POST, JSON):
 - /api/forms/prt {name, body, change?}: one PRT's form (prt_form()).
 - /api/forms/keyed {kind, body, change?, input_names, prt_names}: one
   INPUT or QTEST section's form (keyed_form()).
-Both answer 422 with plain words when the text doesn't read as that kind of
+- /api/forms/short {text, values, only_if, boxes, solution}: a new question's
+  short form, made into the editor's sections by code (agents/short_form.py).
+The first two answer 422 with plain words when the text doesn't read as that kind of
 section; the page then shows the plain text box so it can be repaired.
 
 ALSO HERE: question_settings(), the question's own settings as the file has
@@ -34,6 +36,7 @@ from xml.etree import ElementTree
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from agents import editor_store, short_form
 from agents.keyed_form import keyed_form
 from agents.prt_form import prt_form
 from agents.prt_qtest_format import effective_question_penalty
@@ -57,6 +60,14 @@ class KeyedFormBody(BaseModel):
     prt_names: list[str] = []
 
 
+class ShortFormBody(BaseModel):
+    text: str = Field(max_length=20_000)
+    values: dict[str, str] = {}
+    only_if: str = Field(default="", max_length=2_000)
+    boxes: list[dict] = Field(default=[], max_length=short_form.MOST_BOXES)
+    solution: str = Field(default="", max_length=20_000)
+
+
 def form_routes(guard: Callable) -> APIRouter:
     router = APIRouter()
 
@@ -73,6 +84,12 @@ def form_routes(guard: Callable) -> APIRouter:
             return keyed_form(body.kind, body.body, body.change, body.input_names, body.prt_names)
         except (ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
             raise HTTPException(422, f"This section can't be shown as a form: {exc}") from exc
+
+    @router.post("/api/forms/short")
+    def short(body: ShortFormBody, allowed=Depends(guard("question.edit", "workspace"))):
+        """The short form of a new question (agents/short_form.py): the sections it makes, or what to change. No AI."""
+        form = body.model_dump()
+        return {"names": short_form.names(form), **short_form.build(form, editor_store.StackApiClient())}
 
     return router
 

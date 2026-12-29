@@ -44,6 +44,7 @@ import { CodeBox, CommitInput, Field, ReadOnly } from "../editor/fields";
 import { OptionsForm, SettingField, settingsEdit } from "../editor/SettingsForm";
 import { InputSection, QuestionTests } from "../editor/KeyedSection";
 import { PrtSection } from "../editor/PrtSection";
+import { EMPTY_FORM, hasWords, ShortForm, type ShortFormState } from "../editor/ShortForm";
 import { formWords, hasQuestionText, undefinedAnswers } from "../editor/words";
 import { MoodleDownload } from "../moodle/MoodleDownload";
 import { handedOverPreview, previewKey } from "../preview/previewMemory";
@@ -81,6 +82,9 @@ function refusalLine(detail: string, keep: string): string {
  * question shaped as Moodle's form starts one (agents/new_question.py). Its first Save
  * draft makes its draft in the bank, and the page moves to that draft's own editor; Add to
  * bank moves it there too, with its Next bar.
+ * It opens on the short form (editor/ShortForm.tsx, 2026-12-29): text, right answer, usual
+ * mistakes; code writes the sections below, which "All the fields" shows. Once something is
+ * changed there, the short form can't be gone back to: it would write over it.
  * With &draft=<path> (Start working on this on an issue), the draft already exists with
  * an empty question at <path>, and the first save fills that one in.
  */
@@ -186,6 +190,20 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened, sitting.id, bank, path, load]);
 
+  // The short form, on a blank question: what the person wrote in it, and the question it makes.
+  const [short, setShort] = useState(blank);
+  const [shortForm, setShortForm] = useState(EMPTY_FORM);
+  const [shortWaits, setShortWaits] = useState("Write the question first");
+  const filled = useRef("");
+  const onMade = useCallback((made: ShortFormState) => {
+    setShortWaits(made.waits);
+    if (!made.sections) return;
+    dispatch({ type: "fill", sections: made.sections });
+    filled.current = JSON.stringify(sectionsOf(boxesNow.current));
+  }, [dispatch]);
+  const shortNow = useRef(false);
+  shortNow.current = short && hasWords(shortForm);
+
   const sections = useMemo(() => sectionsOf(boxes), [boxes]);
   const key = useMemo(() => JSON.stringify(sections), [sections]);
   const changes = boxes.filter(isChanged).length;
@@ -228,7 +246,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const [sending, setSending] = useState(false);
   // Any way out with unsaved changes asks first; the boxes are read at the moment of the move
   // (boxesNow), so a save or "Throw them away" just before it lets it through.
-  const guard = useLeaveGuard(() => boxesNow.current.some(isChanged));
+  const guard = useLeaveGuard(() => boxesNow.current.some(isChanged) || shortNow.current);
 
   // Back where you came from: a step back through the history (the page comes back as it was
   // left), else its address; opened by address, the question (or, for a new one, your questions).
@@ -423,6 +441,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
    */
   const linked = layout === "gitsync";
   const state = justAdded && !dirty ? (linked ? "added_linked" : "added")
+    : short && (shortWaits || !dirty) ? "short"
     : blank && !dirty ? "blank"
       // An AI conversation on this draft: the way on is back to its Planner, not Add to bank (issue #63).
       : atWork.sitting ? "with_ai"
@@ -458,6 +477,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const addReason = busy === "save" ? "Saving the draft…"
     : busy === "add" ? "Adding…"
       : addWaits(atWork) ? addWaits(atWork)
+      : short && shortWaits ? shortWaits
       : buildFails ? "Fix what doesn't build first"
         : !written ? "Write the question text first"
           : checkFailed ? "Fix what STACK's check found first"
@@ -511,7 +531,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       : preview.for === key && preview.prepared ? <span className="build-chip build-chip--ok"><Icon name="check" />STACK accepts it</span>
         : <span className="build-chip build-chip--busy">Building…</span>;
 
-  const known = new Set(["QUESTIONVARIABLES", "QUESTIONTEXT", "GENERALFEEDBACK", "QUESTIONNOTE", "PENALTY", "SETTINGS"]);
+  const known = new Set(["QUESTIONVARIABLES", "QUESTIONTEXT", "GENERALFEEDBACK", "QUESTIONNOTE", "PENALTY", "SETTINGS", "DEPLOYED"]);
   const others = boxes.filter((b) => !known.has(b.label) && !nameIn(b.label, "INPUT") && !nameIn(b.label, "PRT") && !nameIn(b.label, "QTEST"));
   const typeInto = (label: string) => (body: string) => dispatch({ type: "type", label, body });
   const leave = (label: string) => (before: string) => dispatch({ type: "record", label, before });
@@ -541,6 +561,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   };
   const readOnlyNote = <p className="readonly-note">Shown as the file has it. Changing it here comes in a later step.</p>;
   const settingsNow = settingsEdit(box("SETTINGS"), dispatch);
+  // The variants the short form made, until they are in the file.
+  const seeds = box("DEPLOYED")?.body.split(" ").filter(Boolean) ?? settings.deployed_seeds;
 
   return (
     <div className="page editor-page">
@@ -550,7 +572,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             <DoneLink onBack={goBack} to={backTo} />
             <h1 className="t-h2">{title}</h1>
             {badge}
-            {dirty ? <>
+            {dirty && !short ? <>
               <span className="muted small">{changes === 1 ? "1 section changed" : `${changes} sections changed`}</span>
               <Button kind="quiet" size="sm" onClick={() => dispatch({ type: "restoreAll" })}>All back to last save</Button>
             </> : null}
@@ -562,8 +584,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
           <div className="btn-group">
             {previewPlace === "hidden" ? <Button size="sm" icon="eye" onClick={() => setPreviewHidden(false)}>Show preview</Button> : null}
             {previewPlace === "window" ? <Button size="sm" icon="eye" onClick={() => keptWindows?.bringBack(PREVIEW_ID)}>Bring the preview back</Button> : null}
-            <Button size="sm" loading={checkNow?.running} loadingLabel="Checking…" onClick={runCheck} disabled={buildFails}>Check with STACK</Button>
-            <Button size="sm" loading={busy === "save"} loadingLabel="Saving…" disabled={!dirty || !!saveWait}
+            <Button size="sm" loading={checkNow?.running} loadingLabel="Checking…" onClick={runCheck} disabled={buildFails || (short && !!shortWaits)}>Check with STACK</Button>
+            <Button size="sm" loading={busy === "save"} loadingLabel="Saving…" disabled={!dirty || !!saveWait || (short && !!shortWaits)}
               reason={dirty ? saveWait : undefined} onClick={() => save()}>Save draft</Button>
             {atWork.sitting ? <Button kind="quiet" size="sm" to={hrefFor("conversation", { bank, sitting: atWork.sitting })}>Open its conversation</Button> : null}
           </div>
@@ -583,7 +605,16 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
 
       <div className={previewShown ? "editor" : "editor editor--solo"}>
         <div className="editor__form">
-          <div className="ed-sections">
+          {blank ? (
+            <div className="row-s short-form__which" role="radiogroup" aria-label="Which form">
+              <button type="button" className="mode" role="radio" aria-checked={short} disabled={!short && key !== filled.current && dirty}
+                title={!short && key !== filled.current && dirty ? "You changed the fields themselves: the short form would write over them" : undefined}
+                onClick={() => setShort(true)}>Short form</button>
+              <button type="button" className="mode" role="radio" aria-checked={!short} onClick={() => setShort(false)}>All the fields</button>
+              <span className="muted small">{short ? "No AI: STACK makes the question as you write." : "As in Moodle's own form."}</span>
+            </div>
+          ) : null}
+          {short ? <ShortForm value={shortForm} onChange={setShortForm} onMade={onMade} /> : <div className="ed-sections">
             {sec("general", "General", "name, category, default mark", [item ? categoryOf(item) : "", settings.name || "no name"].filter(Boolean).join(" · "), <>
               <div className="grid-form">
                 <ReadOnly plain label="Category" value={item ? categoryOf(item) : ""} />
@@ -649,11 +680,11 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
                 onAdd={() => { const label = addTest(); setOpen((all) => ({ ...all, tests: true })); return label; }} />,
               tests.map((t) => t.label))}
             {sec("deployed", "Deployed variants", "the fixed random variants students get, if any",
-              settings.deployed_seeds.length ? `${settings.deployed_seeds.length}` : "none",
-              <><p className="hint">{settings.deployed_seeds.length ? `Seeds: ${settings.deployed_seeds.join(", ")}.` : "None: STACK picks a random variant for each student."}</p>{readOnlyNote}</>)}
+              seeds.length ? `${seeds.length}` : "none",
+              <><p className="hint">{seeds.length ? `Seeds: ${seeds.join(", ")}.` : "None: STACK picks a random variant for each student."}</p>{readOnlyNote}</>)}
             {others.map((b) => sec(`other-${b.label}`, b.label, "a section this form doesn't know", "",
               <CodeBox value={b.body} onType={typeInto(b.label)} onLeave={leave(b.label)} label={b.label} />, [b.label]))}
-          </div>
+          </div>}
         </div>
         {previewShown ? (
           <div className="editor__side">

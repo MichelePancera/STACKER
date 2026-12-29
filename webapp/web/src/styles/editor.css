@@ -145,3 +145,11 @@
 .plan-page .ed-sec > summary .fold__sum { font-style: italic; }
 .plan-saved { display: inline-flex; align-items: center; gap: 6px; color: var(--success); }
 .plan-saved .icon { width: 16px; height: 16px; }
+
+/* The short form of a new question (editor/ShortForm.tsx). */
+.short-form__which { margin-bottom: var(--s3); }
+.short-form__numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s2); }
+.short-form__numbers .input { flex: 1; min-width: 0; }
+.short-form__pair { display: grid; grid-template-columns: 1fr 1.6fr auto; gap: var(--s2); align-items: center; }
+.short-form__pair .field-error { grid-column: 1 / -1; }
+.short-form__option { display: grid; grid-template-columns: auto 1fr 1.4fr auto; gap: var(--s2); align-items: center; }

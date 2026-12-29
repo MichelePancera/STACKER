@@ -1,6 +1,8 @@
 {
   "_about": "The hand editor's states (pages/EditorPage.tsx; docs/ui_restructure.md 4.2 and 8.7). + New question › Write it myself (blank_question) uses this file too. Until something is added the steps sit in the head, beside the form's own tools (Check with STACK, Save draft, which aren't next steps): Add to bank is the one filled button, drawn off with its reason in words while it can't add yet. After Add, a Next bar. {reason}: why it doesn't build, in the form's words; {name}: the model answer's name (ta1); {number}: the version it became. An older version of the bank's, opened unchanged (older): no Download for Moodle, which would give the older version while the bank holds the newer; its way on is Add to bank, which puts it back, or the current one in the bank.",
 
+  "_short": "The short form of a blank question (editor/ShortForm.tsx), until what is written makes a question.",
+  "short": { "ends": false, "say": "Write the text and the right answer: the question is made as you type.", "primary": "add_to_bank" },
   "blank": { "ends": false, "say": "Start with the question text and the model answer: ta1, in Question variables.", "primary": "add_to_bank" },
   "no_text": { "ends": false, "say": "A question needs its text before it goes in your bank: write it in Question text.", "primary": "add_to_bank" },
   "doesnt_build": { "ends": false, "say": "Doesn't build yet: {reason}", "primary": "add_to_bank" },

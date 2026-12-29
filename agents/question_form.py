@@ -572,8 +572,9 @@ def _formulas(form: Form, body: str) -> str:
     return _INJECTION.sub(plain, body)
 
 
-def parse_form(source, input_types=TYPES) -> Form:
-    """The form read (a reply's text, or merge's result). FormProblem lists everything that doesn't read, by label."""
+def parse_form(source, input_types=TYPES, person: bool = False) -> Form:
+    """The form read (a reply's text, or merge's result). FormProblem lists everything that doesn't read, by label.
+    `person`: somebody filled it in themselves (agents/short_form.py), so a small model's slips aren't looked for."""
     source = split(source) if isinstance(source, str) else source
     problems, form, boxes = [], Form(source=source), {}
     seen = {label for label, _ in source}
@@ -707,7 +708,7 @@ def parse_form(source, input_types=TYPES) -> Form:
     elif form.text and "[[input:" not in form.text:
         form.text = _placed(form)
     _each_text(form, lambda text: _formulas(form, _own_names(form, text)))
-    problems += _incomplete(form, seen)
+    problems += _incomplete(form, seen, person)
     if problems:
         raise FormProblem(list(dict.fromkeys(problems)))
     return form
@@ -774,7 +775,7 @@ def _each_text(form: Form, change) -> None:
             option.feedback, option.when_right = change(option.feedback), change(option.when_right)
 
 
-def _incomplete(form: Form, seen: set) -> list:
+def _incomplete(form: Form, seen: set, person: bool = False) -> list:
     """What a form that reads still lacks, by label."""
     problems = []
     if not form.text:
@@ -805,7 +806,7 @@ def _incomplete(form: Form, seen: set) -> list:
     placed = set(re.findall(r"\[\[input:(ans\d+)\]\]", form.text))
     for name in sorted(placed - {b.name for b in form.boxes}):
         problems.append(f"BOX {name}: missing, and TEXT has its box.")
-    return problems + _undefined(form) + _follow_problems(form) + _misread(form)
+    return problems + _undefined(form) + _follow_problems(form) + ([] if person else _misread(form))
 
 
 # What a text asks a number to be rounded to, in the languages of the banks.

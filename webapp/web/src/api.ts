@@ -242,6 +242,15 @@ export interface Fields {
   settings: QuestionSettings;
 }
 
+/* The short form of "Write it myself" (agents/short_form.py), as the person writes it, and what it makes. */
+export type ShortBox = {
+  kind: "expression" | "choice"; answer: string; check: string; otherwise: string; nearly: string;
+  mistakes: { answer: string; says: string }[]; options: { text: string; right: boolean; says: string }[];
+};
+export type ShortFormData = { text: string; values: Record<string, string>; only_if: string; boxes: ShortBox[]; solution: string };
+export type ShortProblem = { where: "text" | "numbers" | "only_if" | "answer" | "check" | "mistake" | "option" | "solution" | "stack" | "form"; box: number; number: number; says: string };
+export type ShortFormMade = { names: string[]; sections?: Section[]; seeds?: string[]; variants?: number; notes?: string[]; problems?: ShortProblem[] };
+
 /* "Check with STACK": the question builds, its question tests run. */
 export interface CheckResult {
   passed: boolean;
@@ -755,6 +764,7 @@ export const api = {
 
   /* The hand editor: the question on record `seq` (the server looks the record up; the page only names it). */
   fields: (sitting: string, seq: number) => call<Fields>("GET", `/api/sittings/${sitting}/records/${seq}/fields`),
+  shortForm: (form: ShortFormData) => call<ShortFormMade>("POST", "/api/forms/short", form),
   build: (sitting: string, seq: number, sections: Section[]) =>
     call<{ xml: string; new_sections: Section[] }>("POST", `/api/sittings/${sitting}/edits/build`, { seq, sections }),
   check: (sitting: string, seq: number, sections: Section[]) =>

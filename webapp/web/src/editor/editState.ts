@@ -22,6 +22,7 @@ export interface Box {
 
 export type EditAction =
   | { type: "load"; sections: Section[] }
+  | { type: "fill"; sections: Section[] }
   | { type: "type"; label: string; body: string }
   | { type: "record"; label: string; before: string }
   | { type: "change"; label: string; body: string }
@@ -39,6 +40,10 @@ export function editReducer(boxes: Box[], action: EditAction): Box[] {
   switch (action.type) {
     case "load":
       return action.sections.map((s) => ({ label: s.label, body: s.body, saved: s.body, history: [] }));
+    case "fill": { // the short form made the whole question (editor/ShortForm.tsx): its sections and no others
+      const saved = new Map(boxes.map((b) => [b.label, b.saved]));
+      return action.sections.map((s) => ({ label: s.label, body: s.body, saved: saved.get(s.label) ?? null, history: [] }));
+    }
     case "type": // typing: the text changes, the history waits until the box is left
       return update(boxes, action.label, (b) => ({ ...b, body: action.body }));
     case "record": // the box was left: what it held when entered becomes one undo step

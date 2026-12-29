@@ -107,6 +107,7 @@ from agents.moodle_export import import_safe_file
 from agents.interface_decision import DECISION_MARKER
 from agents.navigation_request import NAVIGATION_MARKER, NavigationRequest
 from agents.question_banks import resolve_bank
+from agents.seed_choice import with_deployed_seeds
 from agents.session import new_session, use_session
 from webapp.server import foundations
 from webapp.server.conversations import (
@@ -2086,8 +2087,13 @@ def _bank_settings_of(request: Request, bank_name: Optional[str]) -> dict:
 def _edited(request: Request, sitting_id: str, body: EditBody) -> dict:
     """The editor store for record `body.seq`, holding the page's sections."""
     editor = _editor_for(_question_record(request, sitting_id, body.seq), body.seq)
-    editor["labels"] = [section.label for section in body.sections]
-    editor["values"] = [section.body for section in body.sections]
+    # The variants the short form chose (agents/short_form.py) aren't a section of the question's fields: they go in the file.
+    for section in body.sections:
+        if section.label == "DEPLOYED":
+            editor["base_xml"] = with_deployed_seeds(editor["base_xml"], re.findall(r"\d+", section.body))
+    sections = [section for section in body.sections if section.label != "DEPLOYED"]
+    editor["labels"] = [section.label for section in sections]
+    editor["values"] = [section.body for section in sections]
     editor["extra"] = body.extra
     return editor
 
