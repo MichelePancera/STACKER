@@ -191,3 +191,17 @@ def test_markdown_in_a_markdown_field_is_not_markdown_as_typed():
     assert not any("question text: Markdown as typed" in line for line in problems), problems
     assert any("worked solution: Markdown as typed" in line for line in problems), problems
     assert text_problems("<p>in **radians**</p>", markdown=True) == []
+
+
+def test_a_root_the_engine_turned_into_a_power_is_told_not_blocked():
+    """3*sqrt(8) showed as 3·2^{3/2} to a teacher who had asked for (6+3√8)/3 (blind test T17, 2026-12-29)."""
+    from agents.display_check import split_display_problems
+
+    class Shows:
+        def render(self, xml):
+            return {"questionrender": r"<p>\(\frac{3\cdot 2^{\frac{3}{2}}+6}{3}\)</p>"}, None
+    lines = display_problems("<text>a: 3*sqrt(8);</text>", Shows(), ["1"])
+    assert "a root shown as a power: `2^{\\frac{3}{2}}`" in lines[0]
+    blocking, told = split_display_problems(lines)
+    assert blocking == [] and told == lines
+    assert display_problems("<text>a: 2^(3/2);</text>", Shows(), ["1"]) == [], "a question on powers means them"

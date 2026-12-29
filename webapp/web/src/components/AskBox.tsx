@@ -1,5 +1,6 @@
 /*
- * The Overview's box: say what you want in your own words, pick how it should work, and it starts.
+ * The Overview's box: say what you want in your own words, pick how it should work, and it starts. The words come first
+ * since 2026-12-29: "choosing among four names before I had typed anything" was what a judge of simplicity thought about most.
  *
  * A newcomer's first screen was a dashboard: figures, settings, a calendar, and nothing that said
  * how to start (2026-12-28). What is typed here is the first message of the chat beside the page, so
@@ -39,7 +40,6 @@ export function AskBox({ bank, questions }: { bank: string; questions: QuestionI
   return (
     <section className="ask-box card" aria-label="What would you like to do?">
       <h2 className="t-h2">What would you like to do?</h2>
-      <ModePicker few />
       {mode === ANALYZE ? <WhichQuestions bank={bank} questions={questions} /> : <Ask bank={bank} />}
     </section>
   );
@@ -104,6 +104,7 @@ function Ask({ bank }: { bank: string }) {
         <AttachButton attachments={attachments} disabled={sending} />
         <Button kind="primary" loading={sending} disabled={(!text.trim() && !attached) || attachments.reading} onClick={() => { void ask(); }}>Ask</Button>
       </div>
+      <ModePicker few />
       {plans ? <PlanFirst on={planFirst} onChange={setPlanFirst} /> : null}
       <AttachmentList attachments={attachments} />
       {/* One quiet line. Two testers who wanted no AI found the last of them only as New question's fourth choice (2026-12-29). */}
@@ -155,6 +156,7 @@ function WhichQuestions({ bank, questions, free }: { bank: string; questions: Qu
         </select>
         <Button kind={free ? "secondary" : "primary"} loading={busy} loadingLabel="Starting…" onClick={() => { void start(); }}>Analyze</Button>
       </div>
+      {free ? null : <ModePicker few />}
       {free ? null : <label className="row-s small"><input type="checkbox" checked={withAI} onChange={(e) => setRead(e.target.checked)} />
         <span>Have the AI try answers on each question and say what is missing. Without it, STACK only checks them, for free.
           {empty.length ? ` Your ${empty.join(" and ")} account is out of credit, so it would stop there.` : ""}</span></label>}

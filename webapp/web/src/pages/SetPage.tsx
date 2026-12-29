@@ -27,7 +27,8 @@ const isAtWork = (q: SetQuestion) => AT_WORK.includes(q.state);
 const isWritten = (q: SetQuestion) => q.versions.length > 0;
 
 /* "about 2 minutes", never a precise number nobody can keep. */
-const waitWords = (seconds: number) => (seconds <= 45 ? "less than a minute left" : seconds <= 90 ? "about a minute left" : `about ${Math.round(seconds / 60)} minutes left`);
+/* No countdown under two minutes: "less than a minute left" stood there while one took three attempts (T07, 2026-12-29). */
+const waitWords = (seconds: number) => (seconds < 120 ? "each takes a minute or so" : `about ${Math.round(seconds / 60)} minutes for them all`);
 
 export function SetPage() {
   const { bank = "", run = "" } = useParams();
@@ -71,6 +72,7 @@ export function SetPage() {
   const listed = inSet.filter((q) => !isWritten(q) && !isAtWork(q));
   const failed = listed.filter((q) => q.state === "failed");
   const working = inSet.filter(isAtWork);
+  const ready = written.filter((q) => !isAtWork(q));   // one being changed isn't, though it is written
   const thinking = view.talk.some((t) => t.state === "thinking");
   // In the bank as it is now: added from here, or from another page (then the bank's list says it).
   const isIn = (q: SetQuestion) => q.in_bank === q.now || (!q.in_bank && !!listing?.questions.some((one) => one.path === q.file));
@@ -102,8 +104,8 @@ export function SetPage() {
         {working.length ? (
           <>
             <p className="row-s"><span className="pulse pulse--live" aria-hidden="true" />
-              <span>{written.length} of {inSet.length} written, {waitWords(view.wait_s)}. {written.length ? "Try the ones that are ready." : "You can leave this page: they go on."}</span></p>
-            <div className="doc-bar" aria-hidden="true"><span style={{ width: `${Math.max(4, Math.round((100 * written.length) / Math.max(1, inSet.length)))}%` }} /></div>
+              <span>{ready.length} of {inSet.length} ready, {waitWords(view.wait_s)}. {ready.length ? "Try the ones that are ready." : "You can leave this page: they go on."}</span></p>
+            <div className="doc-bar" aria-hidden="true"><span style={{ width: `${Math.max(4, Math.round((100 * ready.length) / Math.max(1, inSet.length)))}%` }} /></div>
           </>
         ) : null}
       </div>

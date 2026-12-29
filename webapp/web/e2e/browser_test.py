@@ -568,7 +568,7 @@ def main() -> int:
                 head = page.locator(".qtitle-row")
                 expect(head.get_by_text("Never reviewed", exact=True)).to_be_visible()
                 page.get_by_role("button", name="Mark as reviewed").click()
-                expect(head.get_by_text("Reviewed by a person", exact=True)).to_be_visible(timeout=15_000)
+                expect(head.get_by_text("Approved by a person", exact=True)).to_be_visible(timeout=15_000)
                 expect(page.get_by_role("button", name="Mark as reviewed")).to_have_count(0)
                 run.shot("question-reviewed")
             run.check("question: Mark as reviewed marks the bank's version, and the button goes (#28)", mark_reviewed_road)

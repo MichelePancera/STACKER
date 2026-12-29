@@ -93,6 +93,8 @@ export function DraftsPage() {
   // when it is already a Waiting line (its plan or its review is ready).
   const live = chat.sitting;
   const question = live?.state?.conversation.question;
+  // The Guide writes a question at once (Lightning): it has no draft yet, and "Nothing in progress" read as a failure (T17, 2026-12-29).
+  const guideAtWork = live?.state?.state === "working" && live.state.talking_to === "concierge";
   const inTable = new Set((data?.drafts ?? []).map((d) => d.branch));
   const writing: WorkLine | null = live?.id && live.state && !ENDED.has(live.state.state) && live.state.conversation.phase !== "ended"
     && question?.relative_path && question.bank_name
@@ -125,7 +127,7 @@ export function DraftsPage() {
   // The head's steps. When something waits, the first Waiting card is the page's filled step instead; and
   // nothing is said while the Waiting lines are still being read (an issue of yours may join them).
   const headState = waiting.lines.length || justAdded || waiting.loading ? null
-    : data && !drafts.length ? (batches.length || openSets.length ? "batch_going" : "empty") : data ? "nothing_for_you" : null;
+    : data && !drafts.length ? (batches.length || openSets.length ? "batch_going" : guideAtWork ? "guide_at_work" : "empty") : data ? "nothing_for_you" : null;
 
   const table = (rows: DraftItem[], caption: string) => (
     <div className="table-wrap">

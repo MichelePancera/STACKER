@@ -66,6 +66,9 @@ _MATHS = re.compile(r"\\\((.*?)\\\)|\\\[(.*?)\\\]", re.S)
 # A coefficient 0, 1 or -1 printed before a letter, inside the maths: "1 v_1", "-1x", "(-1) e_2", "0x"
 # (2026-11-24, from Ben Davies's render sweep). Not after a letter, digit, `_`, `.` or `^` (x_1 v, 10x, e^-1 x).
 _UNIT_COEFFICIENT = re.compile(r"(?<![\w.^\-−])(?:\(\s*[-−]\s*1\s*\)|[-−]?\s*[01])\s*·?\s*(?=[A-Za-z])")
+# `3·2^{3/2}` where the question wrote 3*sqrt(8): Maxima simplifies a root of a number to a power (a judge of
+# simplicity asked for (6+3√8)/3 and read 3·2^{3/2}+6, 2026-12-29). Looked for only when the source has a sqrt.
+_ROOT_AS_POWER = re.compile(r"\d\s*\}?\s*\^\s*\{?\s*\{?\s*\\frac\s*\{\s*-?\d+\s*\}\s*\{\s*2\s*\}\s*\}?")
 # A LaTeX line break straight before an injected value: `\\{@v@}` (Ben Davies's kit: it shows a column
 # vector as {-5}\{3}). Read in the source, where the CASText is still as written.
 _BREAK_BEFORE_VALUE = re.compile(r"\\\\\{@")
@@ -85,6 +88,8 @@ _ADVICE = {
     "a coefficient 0 or ±1 printed": "Let the engine write the term: {@a*x@} prints x for a = 1 and -x for a = -1, "
                                      "and a 0 term drops out; draw coefficients that make sense, or show the term "
                                      "only when it is there.",
+    "a root shown as a power": "Show it as a root: {@ev(3*sqrt(8), simp=false)@} keeps it as written, and so does "
+                               "LaTeX with the number alone injected, \\sqrt{{@n@}}.",
     "a line break straight before a value": "Put a space between `\\\\` and `{@`.",
 }
 _INPUT_NAMES = re.compile(r"<input>\s*<name>\s*([^<\s]+)\s*</name>")
@@ -219,6 +224,10 @@ def display_problems(xml: str, client, seeds: list, first_render: dict = None, f
             for problem in text_problems(data.get(field, ""), markdown=field in markdown):
                 kind = problem.split(":")[0]
                 found.setdefault((field, kind), f"Variant {seed}, {label}: {problem}.")
+            root = _ROOT_AS_POWER.search(data.get(field, "") or "") if "sqrt" in (xml or "") else None
+            if root:
+                found.setdefault((field, "a root shown as a power"),
+                                 f"Variant {seed}, {label}: a root shown as a power: `{root.group(0)}`.")
         solution = _readable(data.get("questionsamplesolutiontext", ""))
         if _SCRIPTS.search(solution) and not _SCRIPTS.search(_readable(data.get("questionrender", ""))):
             found.setdefault(("questionsamplesolutiontext", "another script than the question"),
@@ -235,7 +244,7 @@ def display_problems(xml: str, client, seeds: list, first_render: dict = None, f
 # bloccare la build, dovrebbe risultare come passata, ma con un messaggio allo user"): told, never blocking. The
 # others show the student a broken text (a value never printed, Maxima or Markdown as typed, lost LaTeX, an open
 # delimiter, a box not on the page) and still fail the round.
-COSMETIC_KINDS = ("a sign written twice", "a bare negative factor", "a coefficient 0 or ±1 printed")
+COSMETIC_KINDS = ("a sign written twice", "a bare negative factor", "a coefficient 0 or ±1 printed", "a root shown as a power")
 
 
 def _lines(found: dict) -> list:
