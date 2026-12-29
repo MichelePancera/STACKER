@@ -42,6 +42,7 @@ DISCARD_DRAFT = "discard_draft"
 CHECK_QUESTIONS, CHANGE_BANK, BRING_IN = "check_questions", "change_bank", "bring_in"
 TOOL_NAMES = frozenset({WRITE_NOW, CHECK_QUESTION, PUT_BACK, DISCARD_DRAFT, CHECK_QUESTIONS, CHANGE_BANK, BRING_IN, several_now.WRITE_SEVERAL,
                         "try_answer", "show_question"})
+AT_ONCE = frozenset({WRITE_NOW, several_now.WRITE_SEVERAL})  # write with no plan: not offered where one is wanted (agents/modes.py)
 CHECKS_AT_ONCE = 3       # STACK runs on the person's own computer, which they are using
 CHECKS_PER_CALL = 60     # about a minute; the rest is said, and checked by calling again
 MAX_CALLS = 3  # the Author's rounds: the first, then two on what the checks found

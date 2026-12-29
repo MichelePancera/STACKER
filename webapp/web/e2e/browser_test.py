@@ -219,6 +219,13 @@ def confirm_add_private(page: Page) -> None:
     dialog.get_by_role("button", name="Add to bank").click()
 
 
+def plan_first(page: Page) -> None:
+    """New question, once described: Deep, with the plan shown first (components/Modes.tsx, 2026-12-29)."""
+    page.get_by_role("radio", name="Deep").click()
+    page.get_by_role("checkbox", name=re.compile("Show me the plan first")).check()
+    page.get_by_role("button", name=re.compile("^Make the (question|change)$")).click()
+
+
 def frame(page: Page):
     # The page's own preview: a kept one waiting off screen sits outside <main> (shell/Keep.tsx).
     return page.frame_locator("main iframe.preview-iframe")
@@ -343,7 +350,7 @@ def main() -> int:
                 page.evaluate("localStorage.setItem('last-bank', 'Stand-in bank')")   # "/" pinned to the first bank
                 page.goto(base + "/")
                 # The Overview's own box asks it (2026-12-28): no window over it, also the first time.
-                expect(page.get_by_role("form", name="What would you like to do?")).to_be_visible()
+                expect(page.get_by_role("region", name="What would you like to do?")).to_be_visible()
                 page.wait_for_timeout(800)
                 expect(first).to_have_count(0)
                 # On the questions, the first time, a window does (never over one question, opened from a link);
@@ -438,7 +445,7 @@ def main() -> int:
                 page.locator('input[type="file"][accept^="image/*"]').set_input_files(
                     os.path.join(REPO, "evals", "files", "T04", "question_from_chat.xml"))
                 expect(page.get_by_role("button", name="Put it right")).to_be_enabled()
-                expect(page.get_by_role("button", name="Show me the plan first")).to_have_count(0)
+                expect(page.get_by_role("radiogroup", name="How should it work?")).to_have_count(0)
                 run.shot("new-question-moodle-file")
             run.check("New question: a Moodle file is put right, by one button", mend_a_file)
 
@@ -463,7 +470,7 @@ def main() -> int:
             # --- What would you like to do?: the Overview's box is the chat's first message (2026-12-28) ---
             def ask_box():
                 page.goto(base + "/banks/Stand-in%20bank")
-                box = page.get_by_role("form", name="What would you like to do?")
+                box = page.get_by_role("region", name="What would you like to do?")
                 expect(box.get_by_role("button", name="Ask")).to_be_disabled()
                 box.get_by_role("button", name=re.compile("^What is in this bank")).click()
                 expect(box.get_by_role("textbox")).to_have_value("What is in this bank, and what is missing?")
@@ -1315,9 +1322,9 @@ def main() -> int:
             def ai_road():
                 page.goto(base + "/banks/Stand-in%20bank/questions")
                 page.get_by_role("link", name="New question").click()
-                expect(page.get_by_role("radio", name=re.compile("With the AI"))).to_have_attribute("aria-checked", "true")
+                expect(page.get_by_role("radio", name="One question")).to_have_attribute("aria-checked", "true")
                 page.get_by_label("What question do you want?").fill("Students factorise a monic quadratic with two whole-number roots")
-                page.get_by_role("button", name="Show me the plan first").click()
+                plan_first(page)
                 expect(page).to_have_url(re.compile(r"/ai/[0-9a-f]+$"))
                 made["ai_url"] = page.url
                 expect(page.locator(".msg--you").last).to_contain_text("factorise a monic quadratic")
@@ -1482,7 +1489,7 @@ def main() -> int:
                     expect(p2.locator(".chat-past")).to_have_count(0)
                     p2.goto(base + "/banks/Stand-in%20bank/new")
                     p2.get_by_label("What question do you want?").fill("Expand a square")
-                    p2.get_by_role("button", name="Show me the plan first").click()
+                    plan_first(p2)
                     expect(p2.get_by_text("The Planner asked you something. Answer in the chat beside this page.")).to_be_visible(timeout=30_000)
                     # Regression (2026-10-31): coming from the rail, the dock and this column both asked for the
                     # chat at once, and it ended parked off screen; the column must hold it.
@@ -1638,7 +1645,7 @@ def main() -> int:
                 # A question with no draft open (the check above added its draft); this one leaves a draft on it.
                 page.goto(base + "/banks/Stand-in%20bank/new?change=calculus/parabola_crossing/parabola_crossing.xml")
                 page.get_by_label("What should change?").fill("Ask for both crossing points.")
-                page.get_by_role("button", name="Show me the plan first").click()
+                plan_first(page)
                 expect(page.get_by_role("heading", level=1)).to_contain_text("Changing: ", timeout=15_000)
                 expect(page.locator(".qtitle-row")).to_contain_text("Changing a question in your bank")
                 expect(page.locator(".preview-frame__bar .badge")).to_have_text("In your bank: the draft starts from it", timeout=15_000)
@@ -1650,7 +1657,7 @@ def main() -> int:
             def ai_stop():
                 page.goto(base + "/banks/Stand-in%20bank/new")
                 page.get_by_label("What question do you want?").fill("Expand a square")
-                page.get_by_role("button", name="Show me the plan first").click()
+                plan_first(page)
                 expect(page.get_by_role("button", name="Build it")).to_be_visible(timeout=30_000)
                 conversation = page.url
                 page.goto(base + "/banks/Stand-in%20bank/questions")
@@ -1701,7 +1708,7 @@ def main() -> int:
                 # with the AI): the second gets a chat of its own, and the first goes on in the top bar's list.
                 page.goto(base + "/banks/Stand-in%20bank/new")
                 page.get_by_label("What question do you want?").fill("Expand a cube")
-                page.get_by_role("button", name="Show me the plan first").click()
+                plan_first(page)
                 expect(page.get_by_role("button", name="Build it")).to_be_visible(timeout=30_000)
                 # The chat's handle works on this page too (2026-11-29: its grid held the column at a
                 # fixed width, so a drag here changed nothing).
@@ -1719,7 +1726,7 @@ def main() -> int:
                 page.goto(base + "/banks/Stand-in%20bank/new")
                 expect(page.get_by_text("Your other question goes on in its own chat")).to_be_visible(timeout=15_000)
                 page.get_by_label("What question do you want?").fill("Factorise a difference of two squares")
-                page.get_by_role("button", name="Show me the plan first").click()
+                plan_first(page)
                 expect(page).not_to_have_url(first)
                 expect(page).to_have_url(re.compile(r"/ai/[0-9a-f]+$"))
                 second = page.url
@@ -1753,7 +1760,7 @@ def main() -> int:
                 expect(text).to_have_value(re.compile("Esercizio 1"))
                 text.fill("Esercizio 1. Calcola l'integrale di x^2 tra 0 e 1.")
                 run.shot("photo-attached")
-                page.get_by_role("button", name="Show me the plan first").click()
+                plan_first(page)
                 expect(page).to_have_url(re.compile(r"/ai/[0-9a-f]+$"))
                 you = page.locator(".msg--you").last
                 expect(you).to_contain_text('[Image "esercizio.png", transcribed by AI]')
@@ -1768,11 +1775,56 @@ def main() -> int:
                 """2026-12-28: the fast way is one click on New question: the Guide gets the description and writes at once."""
                 page.goto(base + "/banks/Stand-in%20bank/new?way=ai")
                 page.get_by_label("What question do you want?").fill("Expand a square, small numbers")
+                page.get_by_role("radio", name="Lightning").click()
+                expect(page.get_by_text("Show me the plan first")).to_have_count(0)   # Lightning has none
                 run.shot("new-lightning")
-                page.get_by_role("button", name="Lightning: 1 to 4 minutes").click()
+                page.get_by_role("button", name="Make the question").click()
                 expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/questions"), timeout=15_000)
                 expect(page.locator(".chat-dock .msg--you").last).to_contain_text(re.compile(r"Write this question now.*Expand a square, small numbers"), timeout=15_000)
             run.check("New question: Lightning sends the description to the Guide, to be written at once", lightning_road)
+
+            def analyze_a_category():
+                """2026-12-29: Analyze on the Overview checks a category and fills in its own page."""
+                page.goto(base + "/banks/Stand-in%20bank")
+                page.get_by_role("radio", name="Analyze").click()
+                page.get_by_label("Which questions?").select_option(index=1)
+                page.get_by_role("checkbox", name=re.compile("Have the AI try")).uncheck()
+                page.get_by_role("button", name="Analyze", exact=True).click()
+                expect(page).to_have_url(re.compile(r"/analysis/"), timeout=15_000)
+                expect(page.get_by_role("button", name="Stop", exact=True)).to_have_count(0, timeout=60_000)
+                expect(page.locator(".an-legend")).to_be_visible()
+                expect(page.get_by_role("button", name="Have the AI try them")).to_be_visible()
+                run.shot("analysis")
+                run.axe("analysis")
+                page.goto(base + "/banks/Stand-in%20bank")
+                expect(page.get_by_text("Earlier:")).to_be_visible(timeout=15_000)
+                page.get_by_role("radio", name="Lightning").click()
+            run.check("Analyze: a category is checked on its own page, and is found again on the Overview", analyze_a_category)
+
+            def from_a_document():
+                """2026-12-29: a sheet's exercises listed, one corrected, one left out, the rest made in one draft."""
+                page.goto(base + "/banks/Stand-in%20bank/new?way=document")
+                page.locator(".doc-drop input[type=file]").set_input_files({"name": "Sheet 3.txt", "mimeType": "text/plain",
+                    "buffer": b"Sheet 3\n1. Expand \\((x+2)^2\\).\n2. Factorise \\(x^2-9\\).\n3. Prove that 2 is prime.\n4. Solve \\(2x=6\\).\n"})
+                page.get_by_role("button", name="Find the questions").click()
+                expect(page).to_have_url(re.compile(r"/documents/"), timeout=15_000)
+                found = page.get_by_role("region", name="The questions found")
+                expect(found.locator(".an-row")).to_have_count(3, timeout=20_000)
+                expect(page.get_by_text("A computer can't mark these (1)")).to_be_visible()
+                run.shot("document")
+                run.axe("document")
+                found.get_by_role("button", name=re.compile("^Change Expand")).click()
+                page.get_by_label("Name", exact=True).fill("Square of a sum")
+                page.get_by_role("button", name="Keep the change").click()
+                expect(found.get_by_text("Square of a sum")).to_be_visible()
+                found.get_by_role("checkbox", name=re.compile("Make it: Solve")).uncheck()
+                page.get_by_role("button", name="Make the 2 questions").click()
+                expect(page.get_by_text("2 of 2 made")).to_be_visible(timeout=60_000)
+                page.get_by_role("link", name="Look at them, and add them").click()
+                expect(page).to_have_url(re.compile(r"square_sum.*v=draft|Sheet"), timeout=15_000)
+                page.goto(base + "/banks/Stand-in%20bank/new?way=document")
+                expect(page.get_by_text("Read before:")).to_be_visible(timeout=15_000)
+            run.check("From a document: its exercises are listed, and the ticked ones made in one draft", from_a_document)
 
             def a_set_in_one_draft():
                 """2026-12-28: questions written together are one draft: gone through, one left out, printed and added together."""
@@ -1820,9 +1872,11 @@ def main() -> int:
                 shared.get_by_role("button", name="Remove foglio.txt").click()
                 page.get_by_role("alertdialog").get_by_role("button", name="Remove").click()
                 expect(shared).to_have_count(0, timeout=30_000)
-                page.get_by_role("link", name="Make a question from this").first.click()
+                expect(page.get_by_role("link", name="Make questions from this").first).to_have_attribute(
+                    "href", re.compile(r"way=document&material=private%2Fappunti\.md"))
+                page.goto(base + "/banks/Stand-in%20bank/new?way=ai&material=private%2Fappunti.md")
                 expect(page.locator(".chip--file", has_text="appunti.md")).to_be_visible()
-                page.get_by_role("button", name="Show me the plan first").click()
+                plan_first(page)
                 expect(page.locator(".msg--you").last).to_contain_text('[Material "private/appunti.md": read it with read_material]', timeout=15_000)
                 expect(page.get_by_role("button", name=re.compile("Attach from your materials"))).to_be_visible(timeout=30_000)
                 end_the_run()
@@ -2452,8 +2506,8 @@ def main() -> int:
                 # batch, with the Coordinator beside it to agree the list; no question is made yet.
                 page.goto(base + "/banks/Stand-in%20bank/new")
                 page.get_by_role("radio", name=re.compile("^Several together")).click()
-                go = page.get_by_role("button", name="Agree the list first")
-                expect(page.get_by_role("button", name=re.compile("^Lightning"))).to_be_disabled()
+                page.get_by_role("radio", name="Deep").click()
+                go = page.get_by_role("button", name="Make the questions")
                 expect(go).to_be_disabled()
                 page.get_by_label("Which questions do you want?").fill("Two questions on circles: the radius, and the centre.")
                 run.shot("new-several")
@@ -2955,7 +3009,7 @@ def main() -> int:
             def plan_follows_the_planner():
                 page.goto(base + "/banks/Stand-in%20bank/new?way=ai")   # earlier checks picked Write it myself, which is remembered
                 page.get_by_label("What question do you want?").fill("Students factorise a monic quadratic with two whole-number roots")
-                page.get_by_role("button", name="Show me the plan first").click()
+                plan_first(page)
                 expect(page).to_have_url(re.compile(r"/ai/[0-9a-f]+$"))
                 expect(page.get_by_role("button", name="Build it")).to_be_visible(timeout=30_000)
                 expect(page.get_by_text("The Planner saved the plan.")).to_be_visible()  # its save_plan_draft

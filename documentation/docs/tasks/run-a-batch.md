@@ -4,7 +4,7 @@ description: "How to run an issue with several questions as a batch: sub-issues,
 # Run a batch
 
 !!! tip "Up to 8 questions, in a hurry?"
-    On **+ New question**, **Several together**, press **Lightning: two or three minutes**, or ask the Guide in the chat ("four questions on derivatives, getting harder"). They come together in one draft, checked by STACK, with no list or plan to agree and no issue. Then "the same three in French" makes translated copies. A batch, below, plans, tries and reviews each one.
+    On **+ New question**, **Several together**, pick **Lightning** and press **Make the questions**, or ask the Guide in the chat ("four questions on derivatives, getting harder"). They come together in one draft, checked by STACK, with no list or plan to agree and no issue. Then "the same three in French" makes translated copies. A batch, below, plans, tries and reviews each one.
 
 A [batch](../glossary.md#batch) runs an issue's questions together: one Planner for each sub-issue, a few at a time, with the Coordinator keeping them in step and checking the final reviews against each other.
 
@@ -17,7 +17,7 @@ flowchart TD
   C[Coordinator] -. steers and checks .-> P1 & P2 & P3
 ```
 
-1. **Say what you want.** Press **+ New question**, pick **Several together**, describe the set (or attach an exercise sheet) and press **Agree the list first**. It makes an issue for the set in your bank, and [the batch's page](../pages/batch.md) opens with the Coordinator proposing the list.
+1. **Say what you want.** Press **+ New question**, pick **Several together**, describe the set (or attach an exercise sheet) and with **Deep** picked, press **Make the questions**. It makes an issue for the set in your bank, and [the batch's page](../pages/batch.md) opens with the Coordinator proposing the list.
 2. **Or start from an issue** that is already there, with a sub-issue for each question: press **Run as a batch** on it, on [Issues](../pages/requests.md) or [its page](../pages/request.md). You can also ask the Guide in the chat.
 3. **Agree the list.** Talk to the Coordinator in the chat beside the list: which questions, and which follows which. To work from a document (a chapter, an exercise sheet), add it on [Materials](../pages/materials.md) or drop it in the chat, then name it under **Choose documents** or tell the Coordinator.
 4. **Agree the batch plan**, if you want one. The Coordinator writes it when you ask: what every question shares, then a row for each question with its aim and, from a document, its pages. Every Planner reads it. You can change it with **Edit the batch plan**.

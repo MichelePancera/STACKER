@@ -55,6 +55,7 @@ from typing import Iterator, Optional
 
 from agents.event_stream import EventStream
 from agents.finding_board import FindingBoard
+from agents.modes import Way
 from agents.own_tests import ReviewTests
 
 _EXPERIMENTS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "experiments")
@@ -128,6 +129,8 @@ class Session:
     # The open review's draft, so Add to bank can run its own tests on the
     # version that would go in (agents/own_tests.py), shared the same way.
     review_tests: ReviewTests = field(default_factory=ReviewTests, compare=False, repr=False)
+    # The way of working the person picked for what they last asked (agents/modes.py); none: the pipeline in use.
+    way: Way = field(default_factory=Way, compare=False, repr=False)
 
 
 def new_session(

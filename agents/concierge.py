@@ -82,7 +82,7 @@ from agents.instructions_tool import EDIT_INSTRUCTIONS, edit_instructions_tool, 
 from agents.show_page_tool import (CHANGE_DISPLAY, SHOW_PAGE, change_display_tool, execute_change_display, execute_show_page,
                                    show_page_tool)
 from agents.app_docs import READ_APP_DOCS, READ_APP_DOCS_TOOL, execute as execute_read_app_docs
-from agents import analysis_chat, guide_work, web_access
+from agents import analysis_chat, guide_work, modes, web_access
 from agents.assistant_switch import SWITCH_ASSISTANT, execute_switch_assistant, switch_assistant_tool
 from agents.rules import RULE_TOOL_NAMES, execute_rule_tool, read_rules_tool, remember_rule_tool, with_rules
 from agents.issue_context import readable_text
@@ -95,6 +95,7 @@ from agents.question_bank import (
     read_question_file_at_commit, read_question_file_on_branch, questions_changed_on_branch, read_question_metadata, read_question_plan, read_repo_file, view_issue,
     write_repo_file,
 )
+from agents.getting_on import getting_on
 from agents.question_banks import BankInfo, list_known_banks, resolve_bank
 from agents import own_tests
 from agents import quiz as quizzes
@@ -453,7 +454,9 @@ def build_concierge_tools() -> list:
         on_question("read_question_description", "A question's current description. Empty if none is recorded yet."),
         on_question("read_question_file", "A question's raw STACK XML."),
         on_question("read_question_metadata", "A question's append-only history log."),
-        *guide_work.tools(bank, question_path, user_language),
+        # A way of working that plans first (Deep, Small steps) has no tool that writes at once (agents/modes.py).
+        *[tool for tool in guide_work.tools(bank, question_path, user_language)
+          if not (tool["name"] in guide_work.AT_ONCE and modes.plans_first())],
         {
             "name": "preview_question",
             "description": (
@@ -1683,7 +1686,7 @@ def concierge_turn(
         system_prompt=build_concierge_system_prompt(),
         user_message=user_message,
         tools=build_concierge_tools(),
-        tool_executor=tool_executor,
+        tool_executor=getting_on(tool_executor),
         conversation_history=conversation_history,
         agent_label="concierge",
         max_tool_rounds=MAX_TOOL_ROUNDS,

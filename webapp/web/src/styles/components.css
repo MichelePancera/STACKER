@@ -653,3 +653,73 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 /* A table in a message: its words wrap to the chat's width. */
 .msg__text .table-wrap { margin: var(--s1) 0; }
 .msg__text .dtable th, .msg__text .dtable td { white-space: normal; padding: 6px 8px; vertical-align: top; overflow-wrap: break-word; }
+
+/* --- How should it work? (components/Modes.tsx) ------------------------------------------------ */
+.modes { display: flex; flex-direction: column; gap: var(--s1); }
+.modes__row { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.mode {
+  display: inline-flex; align-items: center; gap: 4px; padding: 6px 14px; font: inherit; font-weight: 600; cursor: pointer;
+  color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+}
+.mode:hover { border-color: var(--accent); }
+.mode[aria-checked="true"], .mode[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent-soft); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.mode--more { font-weight: 400; border-color: transparent; background: none; text-decoration: underline; }
+.mode-select { font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 3px 8px; }
+
+/* --- An analysis (pages/AnalysisPage.tsx) ------------------------------------------------------ */
+.an-parts { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); list-style: none; margin: 0; padding: 0; font-size: var(--fs-small); }
+.an-part { display: inline-flex; align-items: center; gap: 6px; }
+.an-part--waiting, .an-part--stopped { color: var(--muted); }
+.an-part--done .icon { color: var(--success); }
+.an-dot { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--border-strong); flex: none; }
+/* How the set stands: one bar, its parts growing as the questions are checked. */
+.an-standing { display: flex; gap: 2px; height: 14px; border-radius: var(--r-pill); overflow: hidden; background: var(--sunken); }
+.an-standing__part { min-width: 6px; transition: flex-grow .5s var(--ease); }
+.an-standing__part, .an-swatch { background: var(--an, var(--border)); }
+.is-fix { --an: var(--danger); } .is-doubt { --an: #d99021; } .is-better { --an: var(--draft); }
+.is-fixed { --an: var(--accent); } .is-fine { --an: var(--success); } .is-waiting { --an: var(--border); }
+.an-legend { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); }
+.an-count { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 1px solid var(--border); border-radius: var(--r-pill);
+  background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-small); }
+button.an-count { cursor: pointer; }
+button.an-count:hover { border-color: var(--accent); }
+button.an-count[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.an-count.is-plain { border-color: transparent; }
+.an-swatch { width: 10px; height: 10px; border-radius: 3px; }
+.an-row { display: flex; align-items: flex-start; gap: var(--s2); }
+.an-row > input { margin-top: 5px; flex: none; }
+.an-row + .an-row, .stack-s + .stack-s > .an-row { border-top: 0; }
+.an-row__what { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.an-typed { padding: 1px 6px; border-radius: var(--r-control); background: var(--sunken); }
+.an-look { padding-left: var(--s4); border-left: 3px solid var(--accent-soft); }
+.an-folded > summary { cursor: pointer; padding: var(--s1) 0; }
+.an-folded > summary > span { display: inline; }
+.an-fixlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.an-fixlist > li { display: flex; align-items: flex-start; gap: var(--s2); }
+.an-fixlist > li > :first-child { margin-top: 5px; flex: none; }
+.an-fixlist .is-done > .icon { color: var(--success); }
+.an-fixlist .is-failed > .icon { color: var(--danger); }
+.an-bar { position: sticky; bottom: var(--s2); z-index: 2; border-color: var(--accent); box-shadow: 0 4px 16px rgb(0 0 0 / 12%); }
+.an-bar > p { flex: 1; }
+@media (prefers-reduced-motion: reduce) { .an-standing__part { transition: none; } }
+.an-now { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
+.an-diff { margin: var(--s1) 0 0; padding: var(--s2); max-height: 16rem; overflow: auto; white-space: pre-wrap; background: var(--sunken); border-radius: var(--r-control); }
+.an-diff .is-gone { color: var(--muted); text-decoration: line-through; }
+
+/* Questions from a document (components/FromDocument.tsx, pages/DocumentPage.tsx) */
+.doc-drop { display: flex; flex-direction: column; align-items: center; gap: var(--s2); padding: var(--s5) var(--s4); border: 2px dashed var(--border-strong); border-radius: var(--r-card); background: var(--sunken); text-align: center; transition: border-color .15s, background .15s; }
+.doc-drop.is-over { border-color: var(--accent); background: var(--accent-soft); }
+.doc-drop .select { max-width: 24rem; }
+.doc-pages { max-width: 10rem; }
+.doc-bar { height: 4px; border-radius: var(--r-pill); background: var(--sunken); overflow: hidden; }
+.doc-bar > span { display: block; height: 100%; background: var(--accent); transition: width .6s var(--ease); }
+.doc-choices { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); padding-bottom: var(--s3); border-bottom: 1px solid var(--border); }
+.doc-choices .input { width: 12rem; }
+.doc-choices label { white-space: nowrap; }
+.doc-more { flex-wrap: nowrap; }
+.doc-more .input { flex: 1; }
+.doc-more .btn { flex: none; }
+.doc-text { white-space: pre-line; }
+.doc-line { animation: doc-in .3s var(--ease); }
+@keyframes doc-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .doc-line { animation: none; } .doc-bar > span { transition: none; } }

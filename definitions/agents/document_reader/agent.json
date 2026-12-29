@@ -1,0 +1,21 @@
+{
+  "title": "Document reader",
+  "role": "reads a teacher's document (an exercise sheet, a chapter, notes) and lists the questions it can give",
+  "order": 30,
+  "default": {
+    "model": "claude-haiku-5-5",
+    "effort": "medium"
+  },
+  "xai_only": {
+    "model": "grok-4.6",
+    "effort": "medium"
+  },
+  "can_switch_off": false,
+  "placeholders": {},
+  "hands_to": [
+    {
+      "to": "author",
+      "what": "each exercise the teacher keeps, word for word, with what the student enters"
+    }
+  ]
+}

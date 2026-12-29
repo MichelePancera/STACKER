@@ -1,0 +1,21 @@
+{
+  "title": "Marking judge",
+  "role": "a second opinion on every answer the analysis reviewer says was marked unfairly: only what holds is reported",
+  "order": 29,
+  "default": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium"
+  },
+  "xai_only": {
+    "model": "grok-4.6",
+    "effort": "medium"
+  },
+  "can_switch_off": false,
+  "placeholders": {},
+  "hands_to": [
+    {
+      "to": "concierge",
+      "what": "the disputed marks that hold, for the analysis report"
+    }
+  ]
+}

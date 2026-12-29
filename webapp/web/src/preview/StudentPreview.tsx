@@ -48,9 +48,11 @@ interface Props {
   questionKey?: string;
   /* What is shown, always said (Michele, 2026-10-23): a draft, your edit, or the bank's version. */
   showing?: { text: string; draft: boolean };
+  /* Shown inside a list, not as the page's own preview: no "Own window" and "Hide". */
+  inPlace?: boolean;
 }
 
-export function StudentPreview({ prepared: given, error, onRetry, onExpired, versionKey, questionKey, showing }: Props) {
+export function StudentPreview({ prepared: given, error, onRetry, onExpired, versionKey, questionKey, showing, inPlace }: Props) {
   // The version on screen, kept while the page finds out what it shows (Back from the editor
   // asks for the versions again): no blank bar, no skeleton, until another version is shown.
   // Only for the same question: another question's version is dropped at once (a skeleton).
@@ -241,7 +243,7 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
             ) : null}
           </div>
         ) : null}
-        <PreviewBarActions />
+        {inPlace ? null : <PreviewBarActions />}
         </div>
       </div>
       {body ? <div className="preview-frame__body">{body}</div> : null}

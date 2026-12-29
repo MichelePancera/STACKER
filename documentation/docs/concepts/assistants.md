@@ -53,7 +53,7 @@ The shortest way to a question is to ask for it in the chat, in your own words a
 - **"Add it"** puts the draft in your bank, after the same check as **Add to bank**.
 - **It can go online**: read a page you name, or search the web. It asks you the first time ([Settings › Internet](../pages/settings.md#internet)); so do the Planner and the Coordinator.
 
-A new question made this way is on your screen before the practice students have tried it. They try it then, in about a minute, while you look, and one line in the chat says what they found. Doubts about the marking are listed; smaller remarks, about the feedback or the display, are folded. Tick the ones you agree with and click **Put right what is ticked**: nobody has checked them, and they can be wrong. A question you only changed is not tried again. For a plan first and a review, use **+ New question**, then **Make the question**: that is the road below.
+A new question made this way is on your screen before the practice students have tried it. They try it then, in about a minute, while you look, and one line in the chat says what they found. Doubts about the marking are listed; smaller remarks, about the feedback or the display, are folded. Tick the ones you agree with and click **Put right what is ticked**: nobody has checked them, and they can be wrong. A question you only changed is not tried again. For a plan first and a review, pick **Deep**: that is the road below.
 
 ## A question's road
 
@@ -65,15 +65,20 @@ A new question made this way is on your screen before the practice students have
 
 Nothing goes into your bank unless you press **Add to bank**, or ask for it in the chat; either way, STACK checks it and runs its own tests first.
 
-## Two pipelines
+## The four ways to work
 
-A pipeline is a way of planning and building a question: which assistants run, and the code between them. There are three, and the [Assistants](../pages/pipeline.md) page shows each:
+Wherever you ask the AI for something, **How should it work?** offers the same choice. It goes with that request, and the one you picked last is picked again.
 
-- **Ours**, the default: everything above.
-- **Small steps**: the same road, cut into small steps each checked by code, so that each step can run on a small model. Small steps' Planner (four small assistants: the plan drafter, router, listener and voice) plans with you one question at a time; the Maxima author, the text author, the blind solver and the diagnostician build; the Variants designer can say first which draws make a fair exercise. With the variants-as-a-list tool on, the Variants chooser decides how the variants are made (drawn in Maxima, or a list) and the Variants writer writes the list, by hand or in Python, with the conditions every variant meets; code leaves out the ones that fail and says which. The review stays the Planner's. A change to a question already in your bank goes to ours.
-- **Ben system (demonstration)**: Ben Davies's toolkit inside STACKER. His planner, author, reviewer and enricher, with his own instructions and checks; STACKER's review, students and bank around them. No Moodle.
+| | What it does | How long | Good for |
+|---|---|---|---|
+| **Lightning** | The Guide has it written, changed or answered at once; STACK checks it, and the practice students try a new question while you look. No plan. Up to 8 questions together. | About a minute | Most things |
+| **Deep** | Everything on this page: a plan, the build, the two students, a review. | 3 to 10 minutes | A question that must be right, or hard to describe |
+| **Small steps** | Deep's road, cut into small steps that code checks, so that each can run on a small, cheap model. | Longer | Low cost, or a model on your own computer |
+| **Analyze** | Checks a group of questions and [says](../pages/analysis.md) what is wrong and what is missing, then makes the fixes you choose. | A minute for a few questions | A bank you have, or one from Moodle |
 
-**Use this one** on the Assistants page chooses the pipeline your next questions use.
+Under **More…** are **Ben system (demonstration)**, Ben Davies's toolkit inside STACKER (his planner, author, reviewer and enricher, with his own instructions and checks; STACKER's review, students and bank around them), and any [pipeline](../pages/pipeline.md) of your own.
+
+In Small steps, the Planner is four small assistants (the plan drafter, router, listener and voice), and the Maxima author, the text author, the blind solver and the diagnostician build. The Variants designer can say first which draws make a fair exercise. With the variants-as-a-list tool on, the Variants chooser decides how the variants are made (drawn in Maxima, or a list) and the Variants writer writes the list, by hand or in Python, with the conditions every variant meets; code leaves out the ones that fail and says which. The review stays the Planner's. A change to a question already in your bank goes to Deep.
 
 ## Changing what they do
 

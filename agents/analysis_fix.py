@@ -1,0 +1,209 @@
+"""
+What the person chose in an analysis, put right at once (Michele, 2026-12-29: "analyze gives a report and possibly
+corresponding actions"). Beside the handover to a batch (agents/analysis_handover.py: an issue, a Planner and a build
+each), this is Lightning's road for the same list: each question changed as asked and nothing else, a missing one
+written, a few at a time, all in ONE draft that is read one after the other and added to the bank with one click.
+No issue is made, and nothing goes into the bank.
+
+THE SECOND LOOK. A finding that began with an answer STACK marked wrongly is checked with that same answer on the
+changed question: the page says "(x+2)^2 no longer gets full marks", not only "changed". When it still does, the
+Author gets it back once.
+
+CONTRACT: fix(run, bank) starts it for what is chosen now (an AnalyzeError in words when nothing is); alive(run);
+stop(run): the questions being written are finished, no other is started; view(run) -> {"running", "branch",
+"items": [{key, path, file, title, new, state, said, checked}]}. A question fixed gets the decision "fixed", so it
+leaves the list of what is chosen; one that failed stays chosen and says why. The list itself is agents/written_list.py.
+"""
+
+import dataclasses
+import os
+import re
+import threading
+
+from agents import bank_analysis
+from agents.bank_analysis import AnalyzeError
+from agents.written_list import WrittenList
+
+FILE = "fixes.json"
+_list = WrittenList(FILE, "analysis")
+alive, stop = _list.alive, _list.stop
+
+
+def view(run: str) -> dict:
+    folder, _ = bank_analysis._load(run)
+    return _list.view(run, folder)
+
+
+def fix(run: str, bank) -> None:
+    from agents import analysis_handover
+    folder, info = bank_analysis._load(run)
+    cannot = analysis_handover.can_hand_over(info)
+    if cannot:
+        raise AnalyzeError(cannot)
+    items = {_key(item): item for item in analysis_handover.fix_items(run)}
+    if not items:
+        raise AnalyzeError("Nothing is chosen yet: tick what should be put right.")
+    saving, draft = threading.Lock(), []
+
+    def one(line: dict) -> dict:
+        item = items[line["key"]]
+        return (_write if item["kind"] == "new" else _change)(run, folder, bank, item, saving, draft)
+    _list.start(run, folder, [_listed(item, info) for item in items.values()], one)
+
+
+def _key(item: dict) -> str:
+    return item["id"] if item["kind"] == "new" else item["path"]
+
+
+def _listed(item: dict, info: dict) -> dict:
+    from agents.analysis_run import question_file, question_title
+    new = item["kind"] == "new"
+    return {"key": _key(item), "path": "" if new else item["path"], "file": "" if new else question_file(item["path"], info), "new": new,
+            "title": item["title"].removeprefix("New: ") if new else question_title(info, item["path"])}
+
+
+# --- one question -------------------------------------------------------------------------------------------------
+
+def _tries(folder: str, path: str) -> list:
+    """The answers STACK marked as the reader says it shouldn't, on this question."""
+    for reading in bank_analysis._jsonl(os.path.join(folder, "review.jsonl")):
+        if reading["path"] == path:
+            return [t for t in reading.get("tries", []) if t.get("finding")]
+    return []
+
+
+def _now_true(what: list) -> list:
+    """What a fix that passed STACK's checks settles, from the kinds of finding it was asked to put right."""
+    said = {"the model answer doesn't get full marks": "The model answer gets full marks now",
+            "its own test cases fail": "Its own test cases pass now", "doesn't run in STACK": "It runs in STACK now",
+            "the syntax hint is itself a right answer": "The hint no longer gives the answer away"}
+    return [said[kind] for kind in dict.fromkeys(line.split(":", 1)[0] for line in what) if kind in said] or ["Changed, and STACK's checks pass"]
+
+
+def _typed(tried: dict) -> str:
+    return ", ".join(tried.get("typed") or [value for _, value in tried["answers"]])
+
+
+def _second_look(xml: str, tries: list) -> tuple:
+    """(what the page says of each answer tried again, the ones still marked wrongly)."""
+    from agents import guide_work
+    if not tries:
+        return [], []
+    asked = [{"answers": [tuple(pair) for pair in t["answers"]], "expected": t["expected"], "why": t.get("why", "")} for t in tries]
+    said, still = [], []
+    for before, now in zip(tries, bank_analysis.try_answers(xml, asked, guide_work._client())):
+        if now["outcome"].startswith("not graded"):
+            continue
+        if now["finding"]:
+            still.append(now)
+        else:
+            said.append({"a wrong answer gets full marks": f"{_typed(before)} no longer gets full marks",
+                         "a wrong answer gets no feedback": f"{_typed(before)} now gets feedback",
+                         "a right answer is marked wrong": f"{_typed(before)} now gets full marks",
+                         "a right answer is refused as invalid": f"{_typed(before)} is accepted now"}
+                        .get(before["finding"], f"{_typed(before)} is marked as it should be"))
+    return said, still
+
+
+def _change(run: str, folder: str, bank, item: dict, saving, draft: list) -> dict:
+    from agents import guide_work
+    from agents.human_edit import describe_fields_change, fields_text_from_xml
+    from agents.analysis_run import question_file, question_title
+    _, info = bank_analysis._load(run)
+    path = question_file(item["path"], info)
+    place = guide_work._place_to_change(path, {}, bank)
+    request = ("An analysis found this in the question. Put each right:\n" + "\n".join(f"- {line}" for line in item["what"])
+               + "\nWhere one is a matter of taste, or already right, leave it as it is.")
+    title, old = question_title(info, item["path"]), place.current_xml
+    result = guide_work._written(request, bank, title, old, only_that=True)
+    if not result.succeeded:
+        raise ValueError(guide_work._not_written(result))
+    chosen = {line.split(":", 1)[0] for line in item["what"]}
+    tries = [t for t in _tries(folder, item["path"]) if t["finding"] in chosen]
+    said, still = _second_look(result.final_xml, tries)
+    if still:
+        again = guide_work._written(request + "\n\nChanged once already, but STACK still marks these as before:\n" + "\n".join(
+            f"- {t['finding']}: {t['outcome']}" for t in still), bank, title, result.final_xml, only_that=True)
+        if again.succeeded:
+            said_again, still_again = _second_look(again.final_xml, tries)
+            if len(still_again) < len(still):
+                result, said, still = again, said_again, still_again
+    changed = describe_fields_change(fields_text_from_xml(old), fields_text_from_xml(result.final_xml))
+    if not changed:
+        raise ValueError("The AI found nothing to change in it. Look at it yourself, or say it is fine.")
+    branch = _save(folder, bank, path, result.final_xml, place, "Put right after the analysis: " + title, saving, draft)
+    for finding in _findings_chosen(run, item["path"]):
+        bank_analysis.decide(run, finding, item["path"], "fixed")
+    return {"said": "; ".join(f"{_typed(t)} is still marked as before: look at it yourself" for t in still), "checked": said or ([] if still else _now_true(item["what"])),
+            "file": path, "branch": branch, "changed": changed[:8000]}
+
+
+def _write(run: str, folder: str, bank, item: dict, saving, draft: list) -> dict:
+    from agents import guide_work
+    from agents.human_edit import SaveTarget
+    from agents.new_question import file_name_for, save_path_for
+    from agents.question_bank import reserved_new_question_path
+    from agents.question_settings import apply_settings
+    title = item["title"].removeprefix("New: ")
+    request = "\n".join(filter(None, [item["request"], item["why"] and f"Why the set needs it: {item['why']}", _like_the_set(run)]))
+    result = guide_work._written(request, bank, title)
+    if not result.succeeded:
+        raise ValueError(guide_work._not_written(result))
+    xml = apply_settings(result.final_xml, f"NAME: {' '.join(title.split())}")
+    category = _category(run, folder, item["group"])
+    with reserved_new_question_path(save_path_for(category, file_name_for(title, set())), bank_root=bank.path, layout=bank.layout) as path:
+        branch = _save(folder, bank, path, xml, SaveTarget(branch_name=None, current_xml=""), f"Written after the analysis: {title}", saving, draft)
+    bank_analysis.decide(run, item["id"], "", "fixed")
+    return {"said": "", "checked": ["Written, and its own tests pass"], "file": path, "branch": branch}
+
+
+def _like_the_set(run: str) -> str:
+    """One of the set's questions, so that a new one is in its language and wording, not in an example's."""
+    from agents.bank_analysis import AnalyzeError
+    from agents.human_edit import fields_text_from_xml
+    _, info = bank_analysis._load(run)
+    for question in info["questions"][:5]:
+        try:
+            with open(question["xml"], encoding="utf-8", errors="replace") as f:
+                fields = fields_text_from_xml(f.read())
+        except (OSError, ValueError, AnalyzeError):
+            continue
+        found = re.search(r"^QUESTIONTEXT:\s*(.+?)(?=^[A-Z][A-Z ]+:|\Z)", fields, re.M | re.S)
+        if found:
+            return "Write everything the student reads in the language of the set. One of its questions reads:\n" + found.group(1).strip()[:500]
+    return ""
+
+
+def _category(run: str, folder: str, group: str) -> str:
+    """Where a missing question goes: the folder its group's questions are in, else the one most of the set is in."""
+    _, info = bank_analysis._load(run)
+    mine = next((g["paths"] for g in bank_analysis.run_groups(folder) if g["id"] == group), None) or [q["path"] for q in info["questions"]]
+    folders = [p.rpartition("/")[0] for p in mine]
+    return max(folders, key=folders.count) if folders else ""
+
+
+def _findings_chosen(run: str, path: str) -> list:
+    from agents.analysis_handover import BATCH_CHOICE
+    folder, _ = bank_analysis._load(run)
+    latest = {(d["finding"], d["path"]): d["choice"] for d in bank_analysis._jsonl(os.path.join(folder, "decisions.jsonl"))}
+    return [finding for (finding, where), choice in latest.items() if where == path and choice == BATCH_CHOICE]
+
+
+def _save(folder: str, bank, path: str, xml: str, place, message: str, saving, draft: list) -> str:
+    """On the draft the question has already, else on the one draft this run's fixes share."""
+    from agents import guide_work
+    from agents.human_edit import open_session_for_save
+    from agents.question_bank import commit_progress
+    with saving:
+        if place.branch_name:
+            session = open_session_for_save(place, path, bank_root=bank.path, layout=bank.layout)
+        elif draft:
+            session = dataclasses.replace(draft[0], relative_path=path)
+        else:
+            session = open_session_for_save(place, path, bank_root=bank.path, layout=bank.layout)
+        commit_progress(session, path, xml, message[:140])
+        if not place.branch_name:
+            draft[:] = [session]   # it knows its pull request now
+            _list.keep(folder, branch=session.branch_name)
+        guide_work._saved_in(bank.name)
+        return session.branch_name

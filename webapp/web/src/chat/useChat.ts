@@ -30,7 +30,8 @@ export interface ChatState {
   /* The sitting the panel streams: the live one (its state, thinking in flight, commands). */
   sitting: ConversationData | null;
   /* Send a typed message; resolves to the server's refusal in words, or null when it went. */
-  send: (text: string, images?: ImageText[], materials?: string[]) => Promise<string | null>;
+  /* `mode`: how it should work, when not the one picked (components/Modes.tsx). */
+  send: (text: string, images?: ImageText[], materials?: string[], mode?: string) => Promise<string | null>;
   /* The conversation's id, made now when there is none yet (free). */
   ensure: () => Promise<string>;
   /* Where a new question with the AI goes: this conversation, or a fresh one when a Planner (or the

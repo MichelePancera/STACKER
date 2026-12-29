@@ -233,7 +233,8 @@ def search(words: str) -> str:
     """
     The sections that use the most of `words`, best first. A rare word counts
     for more than a common one ("reports" over "off", which half the pages
-    use), and a word in a section's heading three times over.
+    use), and a word in a section's heading three times over. Past three uses a word adds
+    nothing: a long section that says "off" six times is no more about it.
     """
     wanted = [w for w in re.findall(r"[a-z0-9]+", (words or "").lower()) if w not in _STOP and len(w) > 1]
     if not wanted:
@@ -248,7 +249,7 @@ def search(words: str) -> str:
     scored = []
     for path, title, anchor, heading, section in sections:
         lowered, head = section.lower(), heading.lower()
-        score = sum(weight[w] * (len(re.findall(rf"\b{re.escape(w)}", lowered)) + 3 * (w in head)) for w in wanted)
+        score = sum(weight[w] * (min(3, len(re.findall(rf"\b{re.escape(w)}", lowered))) + 3 * (w in head)) for w in wanted)
         if score:
             place = f"{path}#{anchor}" if anchor else path
             scored.append((score, place, f"{title} › {heading}" if heading else title, section.strip()))

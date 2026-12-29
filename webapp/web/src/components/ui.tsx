@@ -96,6 +96,7 @@ interface ButtonProps {
   label?: string;
   expanded?: boolean;
   haspopup?: "menu";
+  submit?: boolean;   // it sends the form it is in
   className?: string;
   to?: string;
   /* A hint on hover, as a plain button's title: never the only place something is said. */
@@ -115,7 +116,7 @@ export function Button(p: ButtonProps) {
   const el = p.to ? (
     <Link className={cls} to={p.to} aria-label={p.label} title={p.title}>{inner}</Link>
   ) : (
-    <button type="button" className={cls} onClick={p.loading ? undefined : p.onClick}
+    <button type={p.submit && !p.loading ? "submit" : "button"} className={cls} onClick={p.loading ? undefined : p.onClick}
       disabled={p.disabled && !p.loading} aria-disabled={p.loading || undefined}
       aria-label={p.label} aria-expanded={p.expanded} aria-haspopup={p.haspopup}
       aria-describedby={reasonId} title={p.title}>

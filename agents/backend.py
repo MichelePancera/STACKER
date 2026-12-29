@@ -521,6 +521,8 @@ def mark_stopped(stop: BaseException, agent_label: str, model: str, usage: dict,
 @dataclass(frozen=True)
 class ImageInput:
     """
+    Or, to a Claude model only (reads_pdf below), some pages of a PDF.
+
     One image sent with a user message: its bytes and its media type
     ("image/png" or "image/jpeg", the two every image-reading model in
     agents/model_registry.py takes). Only the image reader sends these
@@ -657,6 +659,17 @@ class AgentBackend(ABC):
         raise NotImplementedError
 
 
+PDF = "application/pdf"
+
+
+def reads_pdf(agent: str) -> bool:
+    """Whether this agent's model takes a PDF's pages as they are: Claude's do, called through the app itself."""
+    from agents import client_models
+    from agents.agent_settings import live_settings
+    return (client_models.current_hub() is None
+            and model_registry.provider(live_settings().get(agent).model) == model_registry.ANTHROPIC)
+
+
 def _anthropic_user_content(user_message: str, images: Optional[list]):
     """
     This turn's user content: the plain text, or, with images, Anthropic's
@@ -665,8 +678,9 @@ def _anthropic_user_content(user_message: str, images: Optional[list]):
     """
     if not images:
         return user_message
+    # A few pages of a PDF (agents/document_run.py) go as they are: the model sees formulas and scans, not only their text.
     blocks = [
-        {"type": "image", "source": {"type": "base64", "media_type": image.media_type,
+        {"type": "document" if image.media_type == PDF else "image", "source": {"type": "base64", "media_type": image.media_type,
                                      "data": base64.b64encode(image.data).decode("ascii")}}
         for image in images
     ]

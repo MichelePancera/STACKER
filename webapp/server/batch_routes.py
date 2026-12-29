@@ -51,7 +51,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from agents import batch as batches
-from agents import orchestrator
+from agents import modes, orchestrator
 from agents.run_context import use_run
 from webapp.server import foundations
 from webapp.server.conversations import add_sitting, joining_conversation
@@ -80,6 +80,8 @@ class RunHostPlanners(batches.PlannerHost):
         host = self.state.host
         account, workspace = start.owner or (foundations.LOCAL_ACCOUNT_ID, foundations.LOCAL_WORKSPACE_ID)
         sitting_id = host.create(account, workspace, pipeline=pipeline)
+        if start.pipeline:
+            host.sitting(sitting_id).run.session.way.mode = start.pipeline
         if start.before_start is not None:
             start.before_start(sitting_id)
         sender = {"orchestrator": orchestrator.AGENT, "guide": HANDED_BY_THE_GUIDE}.get(start.sender)
@@ -303,10 +305,10 @@ def batch_routes(guard: Callable) -> APIRouter:
         return shown(request, found(bank_name, number).id)
 
     @router.post(base, status_code=201)
-    def make_batch(bank_name: str, number: int, request: Request, allowed=Depends(write)):
-        """Run this request as a batch: read from GitHub, nothing written there."""
+    def make_batch(bank_name: str, number: int, request: Request, mode: str = "", allowed=Depends(write)):
+        """Run this request as a batch: read from GitHub, nothing written there. `mode`: agents/modes.py."""
         try:
-            batch = batches.create(bank_name, number)
+            batch = batches.create(bank_name, number, pipeline=mode if modes.known(mode) and mode != modes.LIGHTNING else "")
         except (ValueError, RuntimeError) as problem:
             raise words(problem) from problem
         return shown(request, batch.id)
@@ -486,6 +488,8 @@ def batch_routes(guard: Callable) -> APIRouter:
         with joining_conversation(request, allowed.account, body.conversation_id) as conversation:
             pipeline = request.app.state.orchestrator_pipeline(batch.id)
             sitting_id = host.create(allowed.account.id, allowed.workspace.id, pipeline=pipeline)
+            if batch.pipeline:
+                host.sitting(sitting_id).run.session.way.mode = batch.pipeline
             if conversation is not None:
                 add_sitting(request.app.state, conversation, sitting_id, first_message=f"Batch #{number}: {batch.title}")
             host.start(sitting_id)

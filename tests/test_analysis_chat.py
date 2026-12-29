@@ -1,80 +1,53 @@
 """
-agents/analysis_chat.py (2026-12-01): the Analysis pipeline in the app's chat. The Guide gets the `analyze` tool only
-while the Analysis pipeline is in use; the check and the model's parts run in threads; no model and no engine here.
+agents/analysis_chat.py: Analyze in the app's chat. The Guide gets the `analyze` tool only while that is the way of
+working; one `start` runs it all and opens its page. No model and no engine here.
 """
 
-import re
-import time
 from types import SimpleNamespace
 
 import pytest
 
 from agents import analysis_chat as chat
+from agents import analysis_run as runs
 from agents import bank_analysis as a
-from agents.author_fields import FIELDS_FORMAT_EXAMPLE
-from agents.question_fields_bridge import apply_fields_to_xml
-
-XML = apply_fields_to_xml("", FIELDS_FORMAT_EXAMPLE, "Worked example")
 
 
 @pytest.fixture
-def run(tmp_path, monkeypatch):
-    """A run of a small bank (a folder here, the bank's resolution left out), in a home of its own."""
-    home = tmp_path / "runs"
-    monkeypatch.setenv(a.HOME_ENV, str(home))
-    for name in ("q1", "q2", "q3"):
-        folder = tmp_path / "b" / "questions" / "U1" / name
-        folder.mkdir(parents=True)
-        (folder / f"{name}.xml").write_text(XML, encoding="utf-8")
-    return re.search(r"Run `([^`]+)`", a.start(path=str(tmp_path / "b"))).group(1)
+def started(monkeypatch):
+    """What start asked for, in order; a set of `total` questions."""
+    did = SimpleNamespace(total=3, calls=[])
+    monkeypatch.setattr(runs, "begin", lambda bank, only, ai, outline: did.calls.append(("begin", bank, only, ai)) or "r1")
+    monkeypatch.setattr(runs, "view", lambda run: {"total": did.total})
+    monkeypatch.setattr(runs, "go", lambda run, ai=None: did.calls.append(("go", ai)))
+    monkeypatch.setattr("agents.show_page_tool.execute_show_page", lambda target, who: did.calls.append(("show", target["page"], target["run"])))
+    return did
 
 
-def _wait(run, part):
-    for _ in range(200):
-        if not chat.running(run, part):
-            return
-        time.sleep(0.05)
-
-
-def test_the_guide_has_the_tool_only_while_the_analysis_pipeline_is_in_use(monkeypatch):
+def test_the_guide_has_the_tool_only_while_it_is_the_way_of_working(monkeypatch):
     from agents.concierge import build_concierge_tools
     monkeypatch.setenv("PIPELINE", "standard")
     assert chat.ANALYZE not in {t["name"] for t in build_concierge_tools()}
     monkeypatch.setenv("PIPELINE", "analysis")
     tools = {t["name"]: t for t in build_concierge_tools()}
-    assert chat.ANALYZE in tools and "Start fixing" in tools[chat.ANALYZE]["description"]
+    assert "handover only on their own" in tools[chat.ANALYZE]["description"]
 
 
-def test_the_check_runs_as_a_thread_of_the_server_and_says_what_is_new(run, monkeypatch):
-    monkeypatch.setattr("agents.authoring_loop.check_with_engine", lambda xml, client, root, say=None: SimpleNamespace(
-        check_result=SimpleNamespace(passed=True, messages=[], connection_error=""), warnings=[],
-        observation=SimpleNamespace(problems=[])))
-    first = chat.execute({"action": "check", "run": run})
-    _wait(run, "check")
-    said = chat.execute({"action": "check", "run": run})
-    assert "3/3 checked" in first + said and "Done." in said
+def test_start_runs_it_all_and_opens_its_page(started):
+    said = chat.execute({"action": "start", "bank_name": "Bank", "only": ["U1"]})
+    assert started.calls == [("begin", "Bank", ["U1"], False), ("go", True), ("show", "analysis", "r1")]
+    assert "the AI reads them" in said
 
 
-def test_the_organizer_s_call_is_made_by_the_app_and_its_groups_kept(run):
-    def ask(agent, words, overview):
-        assert agent == "bank_organizer" and "CODE'S PROPOSAL" in overview
-        return "GROUP | G1 | sequence | Unit 1 | Differentiate\n- U1/q1\n- U1/q2\n- U1/q3\n"
-    assert "1 group" in chat.organize_in_app(run, ask=ask)
-    assert "GROUP | G1 | sequence | Unit 1 | Differentiate" in chat.execute({"action": "groups", "run": run})
+def test_many_questions_wait_for_a_yes_before_the_ai_is_paid_for(started):
+    started.total = chat.ASK_FIRST_ABOVE + 1
+    assert "ask first" in chat.execute({"action": "start", "bank_name": "Bank"}) and ("go", True) not in started.calls
+    chat.execute({"action": "start", "bank_name": "Bank", "ai": True})
+    assert ("go", True) in started.calls
 
 
-def test_the_ai_parts_run_in_the_background_and_say_how_they_ended(run, monkeypatch):
-    monkeypatch.setattr(a, "read_in_app", lambda run_name, client, describe="none": f"read, {describe}")
-    monkeypatch.setattr(a, "gaps_in_app", lambda run_name, outline="": "2 gaps")
-    assert chat.execute({"action": "run_ai", "run": run}).startswith("Nothing asked")
-    said = chat.execute({"action": "run_ai", "run": run, "reading": True, "describe": "missing", "gaps": True})
-    assert "the reading of each question" in said and "what is missing" in said
-    _wait(run, "reading"), _wait(run, "gaps")
-    status = chat.execute({"action": "ai_status", "run": run})
-    assert "- reading: read, missing" in status and "- gaps: 2 gaps" in status
-
-
-def test_refusals_come_back_in_words(run):
+def test_refusals_come_back_in_words(monkeypatch, tmp_path):
+    monkeypatch.setenv(a.HOME_ENV, str(tmp_path))
     assert chat.execute({"action": "start"}).startswith("Error: say which bank")
     assert chat.execute({"action": "summary", "run": "nope"}).startswith("Error: There is no analysis called 'nope'")
-    assert chat.execute({"action": "dance", "run": run}).startswith("Error: action is one of")
+    assert chat.execute({"action": "stop", "run": "nope"}).startswith("Error: There is no analysis")
+    assert chat.execute({"action": "dance"}).startswith("Error: action is one of")

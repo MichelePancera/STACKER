@@ -8,6 +8,7 @@
   "placeholders": {"bank_list": "the list of your banks"},
   "hands_to": [
     {"to": "planner", "what": "one question"},
-    {"to": "orchestrator", "what": "an issue with several questions"}
+    {"to": "orchestrator", "what": "an issue with several questions"},
+    {"to": "document_reader", "what": "a document of the person's, to list its questions"}
   ]
 }

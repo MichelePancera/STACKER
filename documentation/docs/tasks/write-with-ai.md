@@ -5,7 +5,7 @@ description: How to write a question with the AI, step by step. You describe it,
 
 You describe the question; the app plans it, writes it, tests it with STACK and lets two practice students try it. You need an AI key. Only the messages to the AI cost money.
 
-In a hurry? Click **Lightning: 1 to 4 minutes** on [New question](../pages/new_question.md), or ask for it in the chat: the Guide writes it at once and STACK checks it, without a plan; the practice students try it afterwards, while you look ([Ask the Guide](../concepts/assistants.md#ask-the-guide)).
+In a hurry? Pick **Lightning** on [New question](../pages/new_question.md), or ask in the chat: it is written at once and STACK checks it, without a plan; the practice students try it afterwards, while you look ([Ask the Guide](../concepts/assistants.md#ask-the-guide)). The steps below are **Deep**'s.
 
 ```mermaid
 flowchart LR
@@ -13,10 +13,10 @@ flowchart LR
   Try -- Ask for changes --> Made
 ```
 
-1. **Start.** Click **+ New question** in the top bar and choose **With the AI** ([New question](../pages/new_question.md)). You can also click **Write it with the AI** on an empty bank, or ask for the question in the chat.
-2. **Describe it.** Write it as you would to a colleague. You can attach a photo of a paper exercise, or a file from [Your materials](../pages/materials.md). Choose where it goes in your bank.
-3. **Make the question.** The app makes a [draft](../glossary.md#draft), opens [Writing with the AI](../pages/conversation.md) and works by itself, usually for 3 to 10 minutes. It decides what you left out and says so in the plan. What the practice students find wrong it fixes, at most twice. You can leave the page.
-    - Rather agree the plan before anything is written? Click **Show me the plan first**. The Planner asks what's unclear. Answer in the chat beside the page. When the page says "The plan is ready", read the plan card. To change the plan, reply in the chat, or use **Edit the plan** to change it by hand ([A plan](../pages/plan.md)). Then click **Build it**.
+1. **Start.** Click **+ New question** in the top bar and choose **One question** ([New question](../pages/new_question.md)). You can also click **Write it with the AI** on an empty bank, or ask for the question in the chat.
+2. **Describe it.** Write it as you would to a colleague. You can attach a photo of a paper exercise, or a file from [Your materials](../pages/materials.md). Choose where it goes in your bank, and pick **Deep**.
+3. **Make the question.** Untick **Show me the plan first, and wait for me** if you want only the finished question. The app makes a [draft](../glossary.md#draft), opens [Writing with the AI](../pages/conversation.md) and works by itself, usually for 3 to 10 minutes. It decides what you left out and says so in the plan. What the practice students find wrong it fixes, at most twice. You can leave the page.
+    - With **Show me the plan first, and wait for me** ticked, nothing is written until you agree the plan. The Planner asks what's unclear. Answer in the chat beside the page. When the page says "The plan is ready", read the plan card. To change the plan, reply in the chat, or use **Edit the plan** to change it by hand ([A plan](../pages/plan.md)). Then click **Build it**.
     - While it is being written you can send a note to the AI author or the Planner. If you write to the Planner before that, the plan is yours again: it waits for your **Build it**.
 4. **Review.** The Tricky student and the Typical student have tried it blind, and the Planner says what it thinks:
     - for each answer whose mark differs from the plan's, answer **Should this answer get full marks?** with **Yes** or **No**;

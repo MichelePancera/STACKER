@@ -133,7 +133,7 @@ export function MaterialsPage() {
         // One file: New question opens with it picked. Several: New question, to pick from them there.
         added.length === 1
           ? <NextSteps page="materials" state="added_one" vars={{ file: added[0].filename }} params={{ bank }}
-              on={{ write_with_ai: hrefFor("new_question", { bank }, { way: "ai", material: added[0].name }) }} />
+              on={{ questions_from_it: hrefFor("new_question", { bank }, { way: "document", material: added[0].name }) }} />
           : <NextSteps page="materials" state="added_some" vars={{ count: added.length }} params={{ bank }}
               on={{ write_with_ai: hrefFor("new_question", { bank }, { way: "ai" }) }} />
       ) : null}
@@ -144,7 +144,7 @@ export function MaterialsPage() {
       {items === null && !failure ? <SkeletonRows n={3} /> : null}
       {items && !items.length ? (
         <EmptyState title="No materials yet."
-          text="Add the notes or exercise sheets you teach from, then ask the AI author to make a question from one." />
+          text="Add the notes or exercise sheets you teach from, then have questions made from them." />
       ) : null}
 
       {items && items.length ? <MaterialSearch bank={bank} /> : null}
@@ -165,11 +165,11 @@ export function MaterialsPage() {
                 <div className="btn-group">
                   <Button size="sm" kind="quiet" expanded={shown === m.name} onClick={() => setShown(shown === m.name ? null : m.name)}>
                     {shown === m.name ? "Hide text" : "Show text"}</Button>
-                  <Link className="btn btn--sm" to={hrefFor("new_question", { bank }, { way: "ai", material: m.name })}>Make a question from this</Link>
+                  <Link className="btn btn--sm" to={hrefFor("new_question", { bank }, { way: "document", material: m.name })}>Make questions from this</Link>
                   <Button size="sm" kind="quiet" icon="trash" label={`Remove ${m.filename}`} onClick={() => { setRemoveProblem(null); setRemoving(m); }}>Remove</Button>
                 </div>
                 {m.state === "no_text" ? (
-                  <p className="small muted mat-row__note">This looks like scanned pages, so the assistants can't read it. Add a text version, the LaTeX source, or photos of the pages.</p>
+                  <p className="small muted mat-row__note">This looks like scanned pages: a Claude model can still make questions from them, but in a conversation the assistants can't read them.</p>
                 ) : null}
                 {shown === m.name ? <MaterialText bank={bank} name={m.name} /> : null}
               </div>

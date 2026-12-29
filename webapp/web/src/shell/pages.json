@@ -96,6 +96,10 @@
       "screen": "ai", "agent": "conversation", "road": "ai" },
     { "id": "materials", "path": "/banks/:bank/materials", "place": "questions", "level": "basic", "label": "Your materials", "parent": "questions",
       "screen": "materials", "agent": "materials" },
+    { "id": "document", "path": "/banks/:bank/documents/:run", "place": "questions", "level": "basic", "label": "Questions from a document", "parent": "questions",
+      "screen": "document", "agent": "document" },
+    { "id": "analysis", "path": "/banks/:bank/analysis/:run", "place": "questions", "level": "basic", "label": "Analysis", "parent": "questions",
+      "screen": "analysis", "agent": "analysis" },
 
     { "id": "drafts", "path": "/banks/:bank/drafts", "place": "in_progress", "level": "basic", "label": "In progress", "parent": null,
       "screen": "drafts", "agent": "drafts" },

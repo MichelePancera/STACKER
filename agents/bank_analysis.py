@@ -50,7 +50,7 @@ from typing import Optional
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The two model parts are app agents (definitions/agents/<name>/, 2026-12-01): their words are on the Agents page, a
 # person's own copy of a part wins (agents/definitions.py), and the skill's subagents read the same text.
-REVIEWER_AGENT, GAPS_AGENT = "analysis_reviewer", "gaps_reader"
+REVIEWER_AGENT, GAPS_AGENT, JUDGE_AGENT = "analysis_reviewer", "gaps_reader", "marking_judge"
 
 
 def agent_words(agent: str) -> str:
@@ -629,20 +629,56 @@ def check_next(run: str, client, count: int = 12, workers: int = 4, home: Option
     return "\n".join(lines)
 
 
-def work(run: str, client, workers: int = 0, home: Optional[str] = None) -> None:
+# The first look's variants (Michele, 2026-12-29: "Give the user a fast result"). A check's time grows with a
+# question's variants, and forty library questions had 27 each on average: the first answers came after a minute and a
+# half. Three show most faults; every variant is then tried on what passed.
+FIRST_LOOK = 3
+
+now_checking: dict = {}   # run -> the questions on STACK at this moment, for the page to name
+
+
+def left_to_try(info: dict, results: dict) -> list:
+    """The questions that passed a first look on a few variants, whose others were not tried yet."""
+    return [q for q in info["questions"] if results.get(q["path"], {}).get("first_look") and results[q["path"]]["level"] < 2]
+
+
+def work(run: str, client, workers: int = 0, home: Optional[str] = None, stopped=lambda: False,
+         first_look: int = 0) -> None:
     """
     Check every question of the run not checked yet, `workers` at once, until none is left: the background worker's
     job (`check` starts it), so the engine never waits for the chat. A record is written as each question ends.
+    `stopped()`: asked before each question; true, no other is checked. `first_look`: on that many variants at most,
+    the shortest questions first; called again without it, the ones that passed are tried on all their variants.
     """
     folder, info = _load(run, home)
     results_path = os.path.join(folder, "results.jsonl")
     done = _results(folder)
     todo = [q for q in info["questions"] if q["path"] not in done]
-    lock = threading.Lock()
+    if first_look:
+        todo.sort(key=lambda q: os.path.getsize(q["xml"]))
+    else:
+        todo += left_to_try(info, done)
+    lock, busy = threading.Lock(), now_checking.setdefault(run, set())
 
     def one(q):
-        record = check_sorted(q["path"], q["xml"], q["plan"], client, info.get("version_root") or None,
-                              info.get("max_seeds") or 0)
+        if stopped():
+            return
+        most = info.get("max_seeds") or 0
+        with lock:
+            busy.add(q["path"])
+        try:
+            variants = min(most or first_look, first_look) if first_look else most
+            record = check_sorted(q["path"], q["xml"], q["plan"], client, info.get("version_root") or None, variants)
+            if first_look and variants != most and record["level"] != -1:
+                with open(q["xml"], encoding="utf-8") as f:
+                    xml = f.read()
+                if cap_seeds(xml, first_look) != xml:
+                    record["first_look"] = True
+            elif q["path"] in done:
+                record["all_variants"] = True
+        finally:
+            with lock:
+                busy.discard(q["path"])
         with lock:
             _append(results_path, record)
 
@@ -655,11 +691,10 @@ def _worker_file(folder: str) -> str:
 
 
 def _worker_alive(folder: str) -> bool:
-    # In the app the worker is a thread of the server (agents/analysis_chat.py): alive while the thread is.
-    from agents import analysis_chat
-    run = os.path.basename(os.path.normpath(folder))
-    if run in analysis_chat._THREADS and "check" in analysis_chat._THREADS[run]:
-        return analysis_chat.running(run, "check")
+    # In the app the worker is a thread of the server (agents/analysis_run.py).
+    from agents import analysis_run
+    if analysis_run.alive(os.path.basename(os.path.normpath(folder))):
+        return True
     if not os.path.isfile(_worker_file(folder)):
         return False
     with open(_worker_file(folder), encoding="utf-8") as f:
@@ -940,6 +975,7 @@ _LINE = re.compile(r"^(QUALITY|PROBLEMS|TRY|TEACHING|UNDERSTANDING)\s*\|(.*)$", 
 def read_reply(text: str) -> dict:
     """One question's reply as data, or ValueError saying what to fix (the reviewer is asked again)."""
     found = {"quality": None, "reason": "", "problems": [], "tries": [], "teaching": [], "understanding": None}
+    unread = 0   # TRY lines that don't read: a question isn't asked again for one of them
     for tag, rest in _LINE.findall(text or ""):
         cells = [c.strip() for c in rest.split("|")]
         if tag == "QUALITY":
@@ -951,15 +987,13 @@ def read_reply(text: str) -> dict:
             found["problems"] = [] if said.lower().rstrip(".") in ("", "none") else \
                 [p.strip() for p in said.split(";") if p.strip()]
         elif tag == "TRY":
-            if len(cells) < 2 or cells[1].lower() not in ("right", "wrong"):
-                raise ValueError("a TRY line is `TRY | ans1=<answer>; ans2=<answer> | right or wrong | why`")
-            answers = []
-            for part in cells[0].split(";"):
-                if "=" not in part:
-                    raise ValueError(f"in a TRY line, `{part.strip()}` isn't `<input>=<answer>`")
-                name, value = part.split("=", 1)
-                answers.append((name.strip(), value.strip()))
-            found["tries"].append({"answers": answers, "expected": cells[1].lower(),
+            verdict = re.match(r"(right|wrong)\b(?!.*\b(?:right|wrong)\b)", cells[1].lower()) if len(cells) > 1 else None
+            answers = [tuple(p.strip() for p in part.split("=", 1)) for part in cells[0].split(";") if part.strip()]
+            boxes = [pair[0] for pair in answers]
+            if not verdict or any(len(pair) < 2 for pair in answers) or len(set(boxes)) < len(boxes):
+                unread += 1
+                continue
+            found["tries"].append({"answers": answers, "expected": verdict.group(1),
                                    "why": cells[2] if len(cells) > 2 else ""})
         elif tag == "TEACHING":
             if len(cells) < 2:
@@ -971,11 +1005,34 @@ def read_reply(text: str) -> dict:
             if verdict not in ("yes", "partly", "no"):
                 raise ValueError("UNDERSTANDING starts with yes, partly or no")
             found["understanding"] = {"verdict": verdict, "text": cells[1] if len(cells) > 1 else ""}
+    if unread and not found["tries"]:
+        raise ValueError("a TRY line is `TRY | ans1=<answer>; ans2=<answer> | right or wrong | why`, each box once, the "
+                         "third part the one word right or wrong")
     if found["quality"] is None:
         raise ValueError("the line `QUALITY | <1 to 5> | <a short reason>` is missing")
     if found["understanding"] is None:
         raise ValueError("the line `UNDERSTANDING | yes, partly or no | ...` is missing")
     return found
+
+
+def _without_result(answer: str, key: str) -> str:
+    """
+    A reviewer's try with its own result written after it ("a+(n-1)*d=ta1") is the answer before the sign: typed whole
+    it is an equation, which the box rightly doesn't take, and it was reported as a right answer marked wrong
+    (2026-12-04, seen 2026-12-29). A question whose key is an equation keeps it whole.
+    """
+    sign = r"(?<![<>:=#])=(?!=)"
+    return answer if re.search(sign, str(key)) else re.split(sign, str(answer), maxsplit=1)[0].strip() or answer
+
+
+def _names_in(text: str) -> set:
+    return set(re.findall(r"[A-Za-z_]\w*", str(text)))
+
+
+# The variants a reviewer's answer is tried on: enough to tell "always" from "by chance", and a question with 80 of
+# them doesn't hold up the others (2026-12-29).
+TRIED_ON = 6
+_reading_file = threading.Lock()   # review.jsonl, written by several readers' replies side by side
 
 
 def try_answers(xml: str, tries: list, client) -> list:
@@ -984,9 +1041,13 @@ def try_answers(xml: str, tries: list, client) -> list:
     comes back with `outcome` (what the engine did) and `finding` ("" when it behaves as it should):
     - "a right answer is marked wrong": expected right, short of full marks on some variant;
     - "a right answer is refused as invalid": expected right, the box refuses it;
-    - "a wrong answer gets full marks": expected wrong, full marks from every tree that reads it on some variant;
+    - "a wrong answer gets full marks": expected wrong, full marks from every tree that reads it on every variant;
+    - "a usual mistake is right on some variants": the same on a few of them, where the draw makes the mistake right;
     - "a wrong answer gets no feedback": expected wrong, marked down, and the branch it ends on says nothing.
-    Answers are written in the question's own variable names (ans1=2*ta1), so they hold on every variant.
+    Answers are written in the question's own variable names (ans1=2*ta1), so they hold on every variant. A plain
+    number in a question that draws its numbers holds on one variant at most: right on a few by chance, it was
+    reported as a wrong answer with full marks (two of three findings, first run on the page, 2026-12-29), so
+    that is not reported from one.
     """
     from agents.qtest_observation import (Attempt, _FIRST_CASE, _as_written, _observation_xml, _outcome, _reads,
                                           attempts)
@@ -1001,12 +1062,15 @@ def try_answers(xml: str, tries: list, client) -> list:
     # The model answers alone go first, as a control: where they fall short too, a try says nothing about the
     # try (a tree that fails everything on some draw), so nothing is reported from it.
     tried = [Attempt("the model answers", list(model_answers.items()), "model")]
+    tries = [dict(item, answers=[(n, _without_result(v, model_answers.get(n, ""))) for n, v in item["answers"]])
+             for item in tries]
     for item in tries:
         given = dict(item["answers"])
         tried.append(Attempt(item.get("why") or "a reviewer's answer",
                              [(n, given.get(n, v)) for n, v in model_answers.items()]
                              + [(n, v) for n, v in given.items() if n not in model_answers], "author"))
     variables = model.question_variables.content if model.question_variables else ""
+    drawn = set(re.findall(r"([A-Za-z_]\w*)\s*:", variables))
     reply, error = client.test(_observation_xml(xml, tried, [p.name for p in model.prts],
                                                 display_variables(variables), _as_written(model)))
     if error is not None or not reply:
@@ -1047,22 +1111,64 @@ def try_answers(xml: str, tries: list, client) -> list:
         route = {note for _, prts in per_seed for p in readers for note in ((prts.get(p) or (0, 0, "", ()))[3])}
         looked_at = [branch_of[n] for n in route if n in branch_of and any(_reads(branch_of[n][2], name)
                                                                            for name in names)]
+        if any(re.fullmatch(r"_\w*tmp|.*CT:\{#.*", str(v).strip()) for entered, _ in per_seed for n, v, _, _ in entered if n in names):
+            # STACK's own working text in place of the answer: what was written didn't come out, so nothing was
+            # tried. It was reported as "a right answer is refused" (three of fifteen, 2026-12-29).
+            graded.append(dict(item, outcome="not graded: the answer didn't work out to a value", finding=""))
+            continue
         typed = ", ".join(f"{name} typed as {value}" for name, value, _, _ in per_seed[0][0] if name in names)
         outcome = typed + ": " + ("refused as invalid" if invalid else
                    f"full marks on all {len(per_seed)} variants" if not short_somewhere else
                    f"short of full marks on {sum(1 for s in scores if any(x is None or x < 1.0 for x in s))} "
                    f"of {len(per_seed)} variants, ending at {', '.join(sorted(n for n in notes if n)) or 'no note'}")
         finding = ""
+        # A plain number in a question that draws its own: where it is right, or not, is chance (see above).
+        by_chance = len(per_seed) > 1 and "rand" in variables and not any(_names_in(v) & drawn for _, v in item["answers"])
         if item["expected"] == "right":
             finding = ("a right answer is refused as invalid" if invalid else
-                       "a right answer is marked wrong" if short_somewhere else "")
+                       "a right answer is marked wrong" if short_somewhere and not by_chance else "")
         elif not invalid:
-            if full_somewhere:
+            if not short_somewhere:
                 finding = "a wrong answer gets full marks"
+            elif full_somewhere:
+                finding = "" if by_chance else "a usual mistake is right on some variants"
             elif looked_at and not any(feedback for feedback, _, _ in looked_at):
                 finding = "a wrong answer gets no feedback"
-        graded.append(dict(item, outcome=outcome, finding=finding))
+        full = sum(1 for s in scores if all(x == 1.0 for x in s))
+        graded.append(dict(item, outcome=outcome, finding=finding, typed=[v for n, v, _, _ in per_seed[0][0] if n in names],
+                           full=full, variants=len(per_seed), invalid=invalid))
     return graded
+
+
+# The findings that say a mark is unfair: a second opinion settles them before the person reads any.
+DISPUTED = ("a right answer is marked wrong", "a right answer is refused as invalid", "a wrong answer gets full marks",
+            "a usual mistake is right on some variants")
+_VERDICT = re.compile(r"^\W*(\d+)\s*\|\s*(unfair|fair)\s*\|\s*(.+?)\s*$", re.M | re.I)
+
+
+def second_opinion(xml: str, tries: list, ask) -> list:
+    """
+    The disputed answers judged again by another agent, which sees the question and what STACK gave each. The first
+    reader, sure of a fault and wrong, is the costliest thing a report can hold: of its fifteen disputes over forty
+    questions about half contradicted themselves or the question's own instructions (2026-12-29). One judged fair
+    loses its finding and keeps why (`settled`); one that holds gets the judge's sentence. No verdict, no change.
+    """
+    disputed = [t for t in tries if t.get("finding") in DISPUTED]
+    if not disputed:
+        return tries
+    lines = [f"{n} | typed: {', '.join(t.get('typed') or [v for _, v in t['answers']])} (in {', '.join(a for a, _ in t['answers'])})"
+             f" | STACK: {t['outcome']} | the reviewer: it is {t['expected']}; {t['why']}" for n, t in enumerate(disputed, 1)]
+    try:
+        reply = ask(JUDGE_AGENT, agent_words(JUDGE_AGENT), f"THE QUESTION:\n{_as_model_reads(xml)}\n\nTHE ANSWERS:\n" + "\n".join(lines))
+    except AnalyzeError:
+        return tries   # no key for the judge's model: the first reading stands, as before there was one
+    said = {int(n): (verdict.lower(), why) for n, verdict, why in _VERDICT.findall(reply or "")}
+    changed = {}
+    for n, t in enumerate(disputed, 1):
+        verdict, why = said.get(n, ("", ""))
+        if verdict:
+            changed[id(t)] = dict(t, why=why) if verdict == "unfair" else dict(t, finding="", settled=why)
+    return [changed.get(id(t), t) for t in tries]
 
 
 def _dismissed_path(info: dict, home: Optional[str]) -> str:
@@ -1077,11 +1183,14 @@ def _dismissed(info: dict, home: Optional[str]) -> list:
         return json.load(f)
 
 
-def review_apply(run: str, client, by: str = "", count: int = 10, home: Optional[str] = None) -> str:
+def review_apply(run: str, client, by: str = "", count: int = 10, home: Optional[str] = None, judge=None,
+                 reply: str = "") -> str:
     """
     Read the subagents' replies, grade every answer they proposed (try_answers), and keep each question's reading in
     review.jsonl. A reply that doesn't follow the rubric is listed to ask again; teaching suggestions the person
-    said are not for this course are dropped.
+    said are not for this course are dropped. `judge`: ask(agent, system, message) for the second opinion on the
+    marks disputed (second_opinion), or None. `reply`: only this reply's file, for the app, which applies each as it
+    comes, several side by side.
     """
     folder, info = _load(run, home)
     out = os.path.join(folder, "review")
@@ -1092,7 +1201,7 @@ def review_apply(run: str, client, by: str = "", count: int = 10, home: Optional
         keys = json.load(f)
     replies = {}
     for name in sorted(os.listdir(out)):
-        if name.startswith("reply_") and name.endswith(".md"):
+        if name.startswith("reply_") and name.endswith(".md") and (not reply or os.path.basename(reply) == name):
             with open(os.path.join(out, name), encoding="utf-8") as f:
                 text = f.read()
             marks = list(_BLOCK.finditer(text))
@@ -1105,12 +1214,13 @@ def review_apply(run: str, client, by: str = "", count: int = 10, home: Optional
     to_describe = set(json.load(open(describe_path, encoding="utf-8"))) if os.path.isfile(describe_path) else set()
     kept, refused, checked_findings, described = 0, {}, Counter(), 0
     waiting = [(k, r) for k, r in sorted(replies.items()) if keys.get(k) and keys[k] not in done]
-    for key, reply in waiting:
-        if kept >= max(1, count):
+    ready = []
+    for key, text in waiting:
+        if len(ready) >= max(1, count):
             break   # a few a call, as `check`: each call is a progress line in the chat
         path = keys.get(key)
         try:
-            reading = read_reply(reply)
+            reading = read_reply(text)
         except ValueError as why:
             refused[key] = f"{path}: {why}"
             continue
@@ -1119,21 +1229,26 @@ def review_apply(run: str, client, by: str = "", count: int = 10, home: Optional
         if path in to_describe:
             from agents.question_description import description_in
             try:
-                description = description_in(reply, _as_model_reads(xml),
+                description = description_in(text, _as_model_reads(xml),
                                              r"^(QUALITY|PROBLEMS|TRY|TEACHING|UNDERSTANDING)\s*\|")
             except ValueError as why:
                 refused[key] = f"{path}: its description: {why}"
                 continue
             reading["description_file"] = write_description(folder, by_path[path], description, by)
             described += 1
+        ready.append((path, xml, reading))
+    for path, xml, reading in ready:
         try:
-            reading["tries"] = try_answers(xml, reading["tries"][:4], client)
+            reading["tries"] = try_answers(cap_seeds(xml, TRIED_ON), reading["tries"][:4], client)
+            if judge:
+                reading["tries"] = second_opinion(xml, reading["tries"], judge)
         except Exception as error:  # noqa: BLE001 - a question the engine can't take keeps its reading, ungraded
             reading["tries"] = [dict(t, outcome=f"not graded: {type(error).__name__}", finding="")
                                 for t in reading["tries"]]
         reading["teaching"] = [t for t in reading["teaching"][:3] if t["rule"].lower() not in dismissed]
         checked_findings.update(t["finding"] for t in reading["tries"] if t["finding"])
-        _append(os.path.join(folder, "review.jsonl"), {"path": path, "by": by, **reading})
+        with _reading_file:
+            _append(os.path.join(folder, "review.jsonl"), {"path": path, "by": by, **reading})
         kept += 1
     with open(os.path.join(out, "retry.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(f"{k}: {why}" for k, why in sorted(refused.items())) + ("\n" if refused else ""))
@@ -1440,6 +1555,25 @@ def _examples(paths: list, n: int = 3) -> str:
     return ", ".join(f"`{p}`" for p in paths[:n]) + (f" and {len(paths) - n} more" if len(paths) > n else "")
 
 
+def _finding_ids(folder: str, order: list, write: bool) -> dict:
+    """
+    "track|kind" -> F1, F2...: worst first the first time, and never another finding's afterwards. Findings are read
+    while the analysis still runs, and one numbered again by each new result would leave the person's choice on
+    whatever took its number.
+    """
+    path, ids = os.path.join(folder, "finding_ids.json"), {}
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8") as f:
+            ids = json.load(f)
+    new = [key for key in (f"{g['track']}|{g['kind']}" for g in order) if key not in ids]
+    last = max([int(i[1:]) for i in ids.values()], default=0)
+    ids.update({key: f"F{number}" for number, key in enumerate(new, last + 1)})
+    if new and write:
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(ids, f, ensure_ascii=False, indent=1)
+    return ids
+
+
 def findings(run: str, home: Optional[str] = None, write: bool = True) -> list:
     """
     Every finding, grouped by kind, worst first, each with an id (F1, F2...) the guided fix uses:
@@ -1477,7 +1611,7 @@ def findings(run: str, home: Optional[str] = None, write: bool = True) -> list:
                 # Graded on STACK, so what the marking does is certain; whether the reviewer's answer was really
                 # right (or wrong) is still its claim (the calculus trial, 2026-11-30: a "right" answer with 3
                 # decimals where the question asks for 2). Listed apart, never counted; the person judges.
-                feedback_only = t["finding"] == "a wrong answer gets no feedback"
+                feedback_only = t["finding"] in ("a wrong answer gets no feedback", "a usual mistake is right on some variants")
                 add("teaching" if feedback_only else "tried", t["finding"], path,
                     f"{answers} (the reviewer: {t['expected']}{', ' + t['why'] if t.get('why') else ''}): "
                     f"{t['outcome']}", weight=0.5 if feedback_only else 1.2)
@@ -1497,9 +1631,9 @@ def findings(run: str, home: Optional[str] = None, write: bool = True) -> list:
                 add("group", f"{group_id}: {issue['kind']}", path,
                     f"{issue['what']}. Change: {issue['change']}", weight=0.6)
     order = sorted(groups.values(), key=lambda g: (-g["real"], -g["weight"], -len(g["paths"]), g["kind"]))
-    listed = []
-    for number, group in enumerate(order, 1):
-        listed.append({"id": f"F{number}", "kind": group["kind"], "track": group["track"], "real": group["real"],
+    listed, ids = [], _finding_ids(folder, order, write)
+    for group in order:
+        listed.append({"id": ids[f"{group['track']}|{group['kind']}"], "kind": group["kind"], "track": group["track"], "real": group["real"],
                        "paths": group["paths"], "example": group["paths"][0],
                        "detail": group["details"][group["paths"][0]], "details": group["details"]})
     if write:
@@ -1597,7 +1731,10 @@ def summary(run: str, home: Optional[str] = None) -> str:
     checked = f"{len(results)} of {total}" if len(results) < total else str(total)
     lines = [f"## {info['name']}: {checked} questions analysed", ""]
     headline = (f"**{real} need fixing** ({counts.get(3, 0)} fail STACK's checks, {counts.get(2, 0)} grade wrongly), "
-                if real else "**None needs fixing.** ")
+                if real else "**None fails STACK's checks.** ")
+    doubted = {p for f in findings(run, home, write=False) if f["track"] == "tried" for p in f["paths"]}
+    if doubted:
+        headline += f"**{len(doubted)} may mark an answer wrongly** (below, for you to judge). "
     headline += f"{counts.get(1, 0)} have warnings only, {counts.get(0, 0)} are clean."
     if counts.get(HOUSE_RULES):
         headline += f" {counts[HOUSE_RULES]} break only our house rule."
@@ -2179,20 +2316,35 @@ def _model_of(agent: str) -> str:
         return agent
 
 
-def read_in_app(run: str, client, describe: str = "none", ask=None, at_once: int = 4,
+def _has_judge() -> bool:
+    """Whether the analysis pipeline has the marking judge: one without it (a person's older copy) works as before."""
+    from agents import pipelines
+    try:
+        return JUDGE_AGENT in pipelines.analysis_pipeline(PIPELINE).agents
+    except pipelines.PipelineProblem:
+        return False
+
+
+def read_in_app(run: str, client, describe: str = "none", ask=None, at_once: int = 0,
                 home: Optional[str] = None) -> str:
     """
     The model's reading made by the app: the batches (review_batches), one call each, `at_once` at a time, each reply
     written where a subagent would write it, then review_apply over them all. A reply that doesn't read is asked
-    once more, with what to fix.
+    once more, with what to fix. `at_once` 0: the pipeline's `readers_at_once`. Two questions a call: the waiting is
+    the model's, so many short calls end sooner than a few long ones, and the page has something to show sooner
+    (ten calls of four, four at once: 264 s for forty questions, 2026-12-29).
     """
     ask = ask or ask_agent
-    review_batches(run, describe=describe, home=home)
+    at_once = at_once or pipeline_settings()["readers_at_once"] or READERS_AT_ONCE
+    review_batches(run, size=2, describe=describe, home=home)
     folder, _ = _load(run, home)
     out = os.path.join(folder, "review")
     with open(os.path.join(out, "instructions.md"), encoding="utf-8") as f:
         rubric = f.read()
     batches = sorted(os.path.join(out, n) for n in os.listdir(out) if re.match(r"batch_\d+\.md$", n))
+
+    by = _model_of(REVIEWER_AGENT)
+    judge = ask if _has_judge() else None
 
     def one(batch: str) -> None:
         reply_path = reply_of(batch)
@@ -2202,14 +2354,16 @@ def read_in_app(run: str, client, describe: str = "none", ask=None, at_once: int
             text = ask(REVIEWER_AGENT, rubric, f.read())
         with open(reply_path, "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
+        # Graded as it comes: the page shows each question's findings, not all of them at the end.
+        review_apply(run, client, by=by, count=10 ** 6, home=home, judge=judge, reply=reply_path)
 
     # Each call carries this chat's session, so it uses the person's model for the agent, as docs_reader and
     # students do; a bare pool thread would see the default session and its default model (tester D, 2026-12-04).
     with ThreadPoolExecutor(max_workers=max(1, at_once)) as pool:
         for future in [pool.submit(contextvars.copy_context().run, one, batch) for batch in batches]:
             future.result()
-    by = _model_of(REVIEWER_AGENT)
-    said = review_apply(run, client, by=by, count=10 ** 6, home=home)
+    said = review_apply(run, client, by=by, count=10 ** 6, home=home, judge=judge)
+    said = f"{len(_jsonl(os.path.join(folder, 'review.jsonl')))} questions' answers graded in all. " + said
     retry_path = os.path.join(out, "retry.md")
     if os.path.isfile(retry_path) and open(retry_path, encoding="utf-8").read().strip():
         with open(retry_path, encoding="utf-8") as f:
@@ -2229,7 +2383,7 @@ def read_in_app(run: str, client, describe: str = "none", ask=None, at_once: int
                         problems + "\nReply again, in the format asked.")
             with open(os.path.join(out, "reply_retry.md"), "w", encoding="utf-8", newline="\n") as f:
                 f.write(again)
-            said = review_apply(run, client, by=by, count=10 ** 6, home=home)
+            said = review_apply(run, client, by=by, count=10 ** 6, home=home, judge=judge)
     return said
 
 
@@ -2242,9 +2396,14 @@ def gaps_in_app(run: str, outline: str = "", ask=None, home: Optional[str] = Non
     out = os.path.join(folder, "gaps")
     with open(os.path.join(out, "instructions.md"), encoding="utf-8") as f:
         rubric = f.read()
-    for scope, _group in _scopes(folder):
+
+    def one(scope: str) -> None:
         with open(os.path.join(out, f"scope_{scope}.md"), encoding="utf-8") as f:
             text = ask(GAPS_AGENT, rubric, f.read())
         with open(os.path.join(out, f"reply_{scope}.md"), "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for future in [pool.submit(contextvars.copy_context().run, one, scope) for scope, _group in _scopes(folder)]:
+            future.result()
     return gaps_apply(run, home=home)

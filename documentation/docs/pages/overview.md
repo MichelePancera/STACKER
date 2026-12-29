@@ -9,7 +9,8 @@ The **Overview** is a [bank](../glossary.md#bank)'s main page. The bank's name a
 ## What it shows
 
 - **The bank's name**, its layout ("one folder per question", or "Moodle gitsync layout" for a bank [linked to Moodle](../glossary.md#linked-to-moodle)), when it started, how many people changed it this year, and **On GitHub ↗**.
-- **What would you like to do?**, once you have an AI key: write what you want in your own words and press **Ask**. It opens the chat beside the page with your words as the first message, and the [Guide](../concepts/assistants.md) does it: writes a question, finds one, checks one, or answers. The examples under the box fill it in; nothing is sent until you press **Ask**. A new question asked for here is written by [Lightning](new_question.md): at once, up to 8 together, with no plan. The two links under the box open [New question](new_question.md), for one question or for several, when you would rather agree a plan first.
+- **What would you like to do?**, once you have an AI key: pick [how it should work](../concepts/assistants.md#the-four-ways-to-work), write what you want in your own words and press **Ask**. It opens the chat beside the page with your words as the first message, and the [Guide](../concepts/assistants.md) does it: writes a question, finds one, checks one, or answers. The examples under the box fill it in; nothing is sent until you press **Ask**.
+- With **Analyze** picked, the box asks which questions instead: the whole bank or a category. **Analyze** opens [the analysis](analysis.md), which fills in at once. Untick "Have the AI try answers" for STACK's check alone, which is free. **What should they cover?** takes a syllabus or a level, for what is missing. Your earlier analyses are listed under it.
 - **Four figures**: how many questions (and in how many [categories](../glossary.md#category)), how many [versions](../glossary.md#version) in all, how many questions have a [draft](../glossary.md#draft) open (with **See In progress**), and how many changes reached the bank this year.
 - **About this bank**: the bank's description. It is the bank's README file, the same one GitHub shows on the bank's page, so everyone who opens the bank sees the same description. A long one is folded: **Show all** unfolds it.
 - **Questions by category**: a bar for each top category, the most questions first. Pointing at a bar lists its subcategories. A bar opens [the bank's questions](questions.md) with that category shown.
@@ -24,9 +25,10 @@ The **Overview** is a [bank](../glossary.md#bank)'s main page. The bank's name a
 ## Buttons
 
 - **See the questions**, the filled button: opens [the bank's questions](questions.md).
+- **Bring in from Moodle**: your own questions from a Moodle XML file, [analyzed](analysis.md) as they arrive.
 - **Download for Moodle**: the same menu as on [Questions](questions.md): all questions, one category, and your Moodles' import pages.
 - **Quizzes** opens [Quizzes](quizzes.md), and **Your materials** opens [Your materials](materials.md).
-- In a bank with no questions yet, **Write it with the AI** and **Write it myself** start the first one instead (the AI one is the filled button once you have an AI key).
+- In a bank with no questions yet, **Bring in from Moodle** comes first, then [**From a document**](document.md), **Write it with the AI** and **Write it myself**.
 - **Edit**, on About this bank (or **Write a description** when there is none yet): the description becomes a text box. You write it in Markdown: `# a heading`, `**bold**`, `- a list`, `[a link](https://…)`. **Save** puts it in the bank, on GitHub, in your name. **Cancel** leaves it as it was.
 
 - **Save**, under Settings: puts the settings in the bank, on GitHub, in your name. It works once you change something. **Use STACK …** picks the version found in the bank's questions; **Undo changes** goes back to the saved settings.

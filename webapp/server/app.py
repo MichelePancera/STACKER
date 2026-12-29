@@ -79,7 +79,7 @@ from pydantic import BaseModel
 from agents import (agent_registry, agent_settings, attachments, bank_settings, definitions, editor_store, materials, new_question,
                     own_tests, question_banks, reference_files, reporting, rules)
 from agents import batch as batches
-from agents import bring_in, guide_work, work
+from agents import bring_in, guide_work, modes, work
 from agents import description_keeper
 from agents import pipelines
 from agents import orchestrator
@@ -130,6 +130,8 @@ from webapp.server.preview import (READY_AT_ONCE, PreviewStore, StackApiUpstream
                                    open_for_preview, preview_routes, stack_is_local, stackjs_routes)
 from webapp.server.run_host import (ENDED_STATES, CommandRefused, InProcessRunHost, RunHost, conversation_state,
                                     hand_edit_refused)
+from webapp.server.analysis_routes import analysis_routes
+from webapp.server.document_routes import document_routes
 from webapp.server.batch_routes import RunHostPlanners, batch_routes, notice_batches_after_a_restart
 
 # The plain dev server's conversations (create_app's conversations_dir): under
@@ -410,6 +412,8 @@ class MessageBody(BaseModel):
     text: str = ""
     images: list[ImageText] = []
     materials: list[str] = []
+    # The way of working picked beside the box (agents/modes.py): "lightning" or a pipeline's name; "": as before.
+    mode: str = ""
 
 
 class NewQuestionBody(BaseModel):
@@ -433,6 +437,8 @@ class NewQuestionBody(BaseModel):
     # Make the question / Make the change: straight to the finished draft (agents/batch.py's go_on); not given,
     # the plan is agreed first.
     go_on: bool = False
+    # The way of working picked for it (agents/modes.py): a pipeline's name; "": the pipeline in use.
+    mode: str = ""
 
 
 class BlankBody(BaseModel):
@@ -1294,6 +1300,8 @@ def create_app(
         require(request, allowed.account, "bank.write", _bank_thing(request, allowed.account, body.bank_name))
         if not request.app.state.has_ai_key():
             raise HTTPException(422, new_question.NO_AI_KEY)
+        if not modes.known(body.mode):
+            raise HTTPException(422, f"There's no way of working called {body.mode!r}.")
         description = body.description.strip()
         if not description and not body.images and not body.materials:
             raise HTTPException(422, "Say what to change first." if body.change_path else "Describe the question first.")
@@ -1315,6 +1323,7 @@ def create_app(
             started = work.start_question(work.Start(
                 body.bank_name, save_path, message, mode="EDIT" if change else "NEW", change=change, go_on=body.go_on,
                 title=name_source[:80], owner=(allowed.account.id, allowed.workspace.id),
+                pipeline=body.mode if body.mode != modes.LIGHTNING else "",
                 before_start=joined_by(request, conversation, name_source)), host=request.app.state.planners)
         return request.app.state.host.state(started.sitting)
 
@@ -1888,6 +1897,8 @@ def create_app(
 
     app.include_router(form_routes(guard))
     app.include_router(batch_routes(guard))
+    app.include_router(document_routes(guard))  # questions made from a document (agents/document_run.py)
+    app.include_router(analysis_routes(guard))  # a bank's questions looked at as a set (agents/analysis_run.py)
 
     # --- a question's plan, edited by hand (webapp/server/plan_routes.py) ---
 

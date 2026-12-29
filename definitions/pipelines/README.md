@@ -42,7 +42,9 @@ The blocks (code: `agents/pipelines.py`, `BUILD_BLOCKS`):
 
 - `analysis` (in an `analyze` key, 2026-12-01): a set of questions analysed, not a question built
   (`agents/bank_analysis.py`): the check every build gives a question, then, on the person's yes, the analysis
-  reviewer's reading and the gaps reader's suggestions, a report and a guided fix. Ours is `analysis/`.
+  reviewer's reading and the gaps reader's suggestions, a report and a guided fix. With
+  `marking_judge` among its agents, each mark the reviewer calls unfair gets a second opinion (2026-12-29).
+  Ours is `analysis/`.
 
 A pipeline only wires blocks and assistants that exist: a person's own code
 never runs from a pipeline file (plan §5.2).

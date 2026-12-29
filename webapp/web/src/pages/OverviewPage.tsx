@@ -31,6 +31,7 @@ import { api, ApiError, type BankActivity, type BankOverview, type BankSettings,
   type FeedbackPlacement, type QuestionItem, type SharingDefault } from "../api";
 import { categoryOf, NO_CATEGORY, plural, shortDate, useBankQuestions, useBanks } from "../bankData";
 import { AskBox } from "../components/AskBox";
+import { BringInButton } from "../work/BringIn";
 import { Markdown } from "../components/Markdown";
 import { NextSteps } from "../components/NextSteps";
 import { Button, ErrorCard, Icon, SkeletonRows, useToast } from "../components/ui";
@@ -122,7 +123,8 @@ export function OverviewPage() {
         </div>
         {listing ? (
           <NextSteps page="overview" state={empty ? (aiReady ? "empty_with_ai" : "empty") : aiReady ? "at_rest_with_ai" : "at_rest"} params={{ bank }}
-            on={{ download_for_moodle: questions.length ? <BankDownloadMenu bank={bank} questions={questions} gitsync={gitsync} /> : false }} />
+            on={{ download_for_moodle: questions.length ? <BankDownloadMenu bank={bank} questions={questions} gitsync={gitsync} /> : false,
+              bring_in: <BringInButton bank={bank} categories={[...new Set(questions.map((q) => q.category))].sort()} /> }} />
         ) : null}
       </header>
 
@@ -131,7 +133,7 @@ export function OverviewPage() {
           actions={<Button onClick={retryList}>Try again</Button>} details={listError.detail} />
       ) : null}
 
-      {aiReady && !empty ? <AskBox bank={bank} /> : null}
+      {aiReady && !empty ? <AskBox bank={bank} questions={questions} /> : null}
 
       <Figures questions={questions} activity={activity} loading={loading} bank={bank} />
 

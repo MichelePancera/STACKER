@@ -1,0 +1,5 @@
+{
+  "_about": "The questions found in a document (pages/DocumentPage.tsx). Its own buttons act on it: Stop, Read the rest, Find more, and the filled one, in turn: Make the questions, then Look at them and add them, then Make a quiz of them, which goes to the quiz editor. So no step stands in its head.",
+
+  "shown": { "ends": false }
+}

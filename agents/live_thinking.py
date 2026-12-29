@@ -36,6 +36,7 @@ showing both.
 """
 
 import contextlib
+import contextvars
 import html
 import re
 import time
@@ -94,10 +95,25 @@ def showing_the_question():
         stream.clear_live_thinking()
 
 
+_hearing: contextvars.ContextVar = contextvars.ContextVar("hearing_the_answer", default=None)
+
+
+@contextlib.contextmanager
+def hearing_the_answer(heard):
+    """`heard(answer so far)` for each piece of the answers streamed in here: a list shown as it is written."""
+    token = _hearing.set(heard)
+    try:
+        yield
+    finally:
+        _hearing.reset(token)
+
+
 def update_live_answer(answer_so_far: str) -> None:
     """The answer a call has streamed so far (the backends call it for each piece): shown only inside showing_the_question."""
     from agents import first_look
     first_look.look(answer_so_far)
+    if _hearing.get() is not None:
+        _hearing.get()(answer_so_far)
     stream = current_session().events
     if stream not in _questions:
         return

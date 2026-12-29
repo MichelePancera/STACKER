@@ -49,6 +49,8 @@ nav:
           - pages/new_question.md
           - pages/blank_question.md
           - pages/conversation.md
+          - pages/document.md
+          - pages/analysis.md
           - pages/materials.md
           - pages/quizzes.md
           - pages/quiz.md
@@ -72,6 +74,8 @@ nav:
       - tasks/write-with-ai.md
       - tasks/write-by-hand.md
       - tasks/change-a-question.md
+      - tasks/sheet-to-quiz.md
+      - tasks/look-over-a-bank.md
       - tasks/get-into-moodle.md
       - tasks/make-a-quiz.md
       - tasks/work-with-colleagues.md

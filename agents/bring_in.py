@@ -28,8 +28,8 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from typing import Optional
 
-MOST_QUESTIONS = 200
-MOST_BYTES = 10_000_000
+MOST_QUESTIONS = 2000   # a whole course: the first thing a newcomer does is bring in the bank they have (2026-12-29)
+MOST_BYTES = 60_000_000
 _FILE_ID = re.compile(r"^[0-9a-f]{12}$")
 _OPENING = re.compile(r"<question\b[^>]*\btype\s*=")
 _WHOLE = re.compile(r"<question\b[^>]*>.*?</question>", re.S)
@@ -84,7 +84,7 @@ def _parsed(xml: str):
 def found_in(xml: str) -> list:
     """Every question of a Moodle XML file. ValueError, in words for the person, for a file that holds none."""
     if len(xml.encode("utf-8")) > MOST_BYTES:
-        raise ValueError("The file is over 10 MB. Export a category at a time from Moodle.")
+        raise ValueError("The file is over 60 MB. Export a category at a time from Moodle.")
     if not _OPENING.search(xml):
         raise ValueError("This isn't a Moodle XML file with questions in it. In Moodle: Question bank > Export > Moodle XML format.")
     if re.search(r"<!(DOCTYPE|ENTITY)", xml[:2000], re.I):
@@ -132,7 +132,7 @@ def keep(name: str, xml: str) -> str:
     """Hold an attached file; the line about it that goes with the person's message."""
     file_id = hashlib.sha256(xml.encode("utf-8")).hexdigest()[:12]
     if len(xml.encode("utf-8")) > MOST_BYTES:
-        raise ValueError(f"{name} is over 10 MB. Export a category at a time from Moodle.")
+        raise ValueError(f"{name} is over 60 MB. Export a category at a time from Moodle.")
     os.makedirs(_folder(), exist_ok=True)
     with open(os.path.join(_folder(), file_id + ".xml"), "w", encoding="utf-8", newline="") as f:
         f.write(xml)

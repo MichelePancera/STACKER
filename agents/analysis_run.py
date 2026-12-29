@@ -1,0 +1,347 @@
+"""
+An analysis that runs by itself, and what its page shows while it does (Michele, 2026-12-29: "we want to make analysis
+pipeline actually useful and very complete").
+
+Before, the Guide led an analysis step by step in the chat (check, organize, run the parts, ask for news, summary), and
+the person read a long text at the end. Now one press starts it, the app runs the steps in their order, and the report
+fills in on a page of its own (webapp/server/analysis_routes.py, pages/AnalysisPage.tsx). The engine is the same as the
+`analyze` skill's (agents/bank_analysis.py): this module only runs it and arranges what it found.
+
+THE CONTRACT
+- begin(bank, only, ai, outline) -> the run's name. go(run): start it, or carry it on after a stop or a restart: what
+  is done stays done. stop(run): nothing new starts (a call already sent comes back and is kept). alive(run).
+- PARTS, in order: the free check on STACK, first on a few variants of each question so that something shows in
+  seconds, then on every variant of those that passed; with `ai`, the groups, then side by side the reading of each question, the
+  review of each group, and what is missing. One that fails says why and the others go on.
+- view(run) -> what the page draws, at any moment. `fix`: STACK's own checks fail. `doubt`: an answer the reviewer calls
+  right loses marks on STACK (or the opposite): what the marking did is certain, who is right is the person's to say.
+  `better`: suggestions. The headline counts questions, each once, under the worst it has.
+- What the person picks is bank_analysis's decide(), and "Fix them" is analysis_handover's hand_over(), both as before.
+"""
+
+import contextvars
+import json
+import os
+import re
+import threading
+from typing import Callable, Optional
+
+from agents import bank_analysis
+from agents.whole_files import read_whole, replace_whole
+
+PARTS = ("check", "variants", "groups", "reading", "group_review", "missing")
+WAITING, RUNNING, DONE, FAILED, STOPPED = "waiting", "running", "done", "failed", "stopped"
+_STATE_FILE = "auto.json"
+
+_lock = threading.Lock()
+_threads: dict = {}   # run -> its thread
+_named: dict = {}     # a run's folder -> its questions' names
+_stops: dict = {}     # run -> the Event that stops it
+
+
+class Stopped(Exception):
+    """The person pressed Stop: no new call is made."""
+
+
+# --- the run's own state -----------------------------------------------------------------------------------------
+
+def _state(folder: str) -> dict:
+    try:
+        return json.loads(read_whole(os.path.join(folder, _STATE_FILE)))
+    except (OSError, ValueError):
+        return {"ai": False, "outline": "", "parts": {}}
+
+
+def _keep(folder: str, change: Callable[[dict], None]) -> dict:
+    """The state changed and written whole, one writer at a time (four parts run side by side)."""
+    with _lock:
+        state = _state(folder)
+        change(state)
+        path = os.path.join(folder, _STATE_FILE)
+        with open(path + ".new", "w", encoding="utf-8", newline="\n") as f:
+            json.dump(state, f, ensure_ascii=False, indent=1)
+        replace_whole(path + ".new", path)
+        return state
+
+
+def alive(run: str) -> bool:
+    thread = _threads.get(run)
+    return bool(thread and thread.is_alive())
+
+
+# --- running it --------------------------------------------------------------------------------------------------
+
+def begin(bank: str, only: Optional[list] = None, ai: bool = False, outline: str = "") -> str:
+    """Choose the questions, and start. AnalyzeError in words when there is none."""
+    said = bank_analysis.start(bank=bank, only=only or [])
+    run = re.search(r"Run `([^`]+)`", said).group(1)
+    folder, _ = bank_analysis._load(run)
+    _keep(folder, lambda s: s.update(ai=bool(ai), outline=outline.strip(), parts={}))
+    go(run)
+    return run
+
+
+def go(run: str, ai: Optional[bool] = None) -> None:
+    """Start it, or carry it on; `ai`: the parts that use the person's AI wanted from now on."""
+    folder, _ = bank_analysis._load(run)
+    if ai is not None:
+        _keep(folder, lambda s: s.update(ai=ai))
+    with _lock:
+        if alive(run):
+            return
+        stop_event = _stops[run] = threading.Event()
+        context = contextvars.copy_context()
+        thread = _threads[run] = threading.Thread(target=context.run, args=(_all, run, folder, stop_event), daemon=True)
+        thread.start()
+
+
+def stop(run: str) -> None:
+    bank_analysis._load(run)   # AnalyzeError for a run there isn't
+    if run in _stops:
+        _stops[run].set()
+
+
+def _all(run: str, folder: str, stopping: threading.Event) -> None:
+    from agents.run_context import use_run
+
+    def ask(agent: str, system: str, message: str) -> str:
+        if stopping.is_set():
+            raise Stopped()
+        return bank_analysis.ask_agent(agent, system, message)
+
+    def part(name: str, work: Callable[[], str]) -> None:
+        if (_state(folder)["parts"].get(name) or {}).get("state") == DONE:
+            return
+        if stopping.is_set():
+            _keep(folder, lambda s: s["parts"].update({name: {"state": STOPPED, "said": ""}}))
+            return
+        _keep(folder, lambda s: s["parts"].update({name: {"state": RUNNING, "said": ""}}))
+        try:
+            said, how = work() or "", DONE
+            if stopping.is_set() and _left(folder, name):
+                how = STOPPED
+        except Stopped:
+            said, how = "", STOPPED
+        except bank_analysis.AnalyzeError as problem:
+            said, how = str(problem), FAILED
+        except Exception as problem:  # noqa: BLE001 - said on the page; the other parts go on
+            said, how = str(problem)[:300] or type(problem).__name__, FAILED
+        _keep(folder, lambda s: s["parts"].update({name: {"state": how, "said": said}}))
+
+    def side_by_side(*parts) -> None:
+        threads = [threading.Thread(target=contextvars.copy_context().run, args=(part, *p), daemon=True) for p in parts]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+    def check() -> str:
+        client = _client()
+        bank_analysis.work(run, client, stopped=stopping.is_set, first_look=bank_analysis.FIRST_LOOK)
+        return ""
+
+    def every_variant() -> str:
+        # Half as many at once: the AI's answers are being tried meanwhile, and it is the person's own computer.
+        client = _client()
+        at_once = max(1, bank_analysis.default_workers(getattr(client, "base_url", "")) // 2)
+        bank_analysis.work(run, client, workers=at_once, stopped=stopping.is_set)
+        return ""
+
+    def on_stack() -> None:
+        part("check", check)
+        if not _state(folder)["ai"]:
+            part("variants", every_variant)
+
+    def with_ai() -> None:
+        from agents import group_review
+        from agents.analysis_chat import organize_in_app
+        outline = _state(folder).get("outline", "")
+        part("groups", lambda: organize_in_app(run, outline, ask=ask))
+        side_by_side(("reading", lambda: bank_analysis.read_in_app(run, _client(), ask=ask)),
+                     ("group_review", lambda: group_review.group_in_app(run, ask=ask)),
+                     ("missing", lambda: bank_analysis.gaps_in_app(run, outline, ask=ask)))
+
+    with use_run("analysis", run_id=run):   # every call's cost under this run's name in the journal
+        checking = threading.Thread(target=contextvars.copy_context().run, args=(on_stack,), daemon=True)
+        checking.start()
+        # The AI's parts may be asked for while the check is on its way: they start then, beside it.
+        while checking.is_alive() and not _state(folder)["ai"]:
+            checking.join(0.3)
+        if _state(folder)["ai"]:
+            with_ai()
+        checking.join()
+        # With the AI, its answers are tried before the other variants: they say more, and both wait on STACK.
+        part("variants", every_variant)
+
+
+def _client():
+    from agents.stack_api_client import StackApiClient
+    return StackApiClient()
+
+
+def _left(folder: str, part: str) -> bool:
+    """Whether a stopped part of the check still has something to do."""
+    with open(os.path.join(folder, "run.json"), encoding="utf-8") as f:
+        info = json.load(f)
+    results = bank_analysis._results(folder)
+    return (part == "check" and len(results) < len(info["questions"])
+            or part == "variants" and bool(bank_analysis.left_to_try(info, results)))
+
+
+# --- what the page shows -----------------------------------------------------------------------------------------
+
+FIX, DOUBT, BETTER = "fix", "doubt", "better"
+
+
+def _level(finding: dict) -> str:
+    # A wrong answer told nothing is a suggestion; a fault the model only names stays one too: nobody checked it.
+    return FIX if finding["real"] else DOUBT if finding["track"] == "tried" else BETTER
+
+
+def _title(finding: dict) -> str:
+    kind = re.sub(r"^(teaching|G[\d.]+): ", "", finding["kind"])
+    return kind[:1].upper() + kind[1:]
+
+
+def _much_alike(one: str, other: str) -> bool:
+    a, b = (set(re.findall(r"\w{4,}", text.lower())) for text in (one, other))
+    return bool(a and b) and len(a & b) / min(len(a), len(b)) >= 0.6
+
+
+def _missing(folder: str, decided: dict) -> list:
+    """What is missing, once each: a group's gap that says what the whole set's already said isn't said again."""
+    kept = []
+    for gap in sorted(bank_analysis._gaps(folder)["gaps"], key=lambda g: bool(g["group"])):
+        if any(_much_alike(gap["what"], other["what"]) for other in kept):
+            continue
+        kept.append({"id": gap["id"], "what": gap["what"][:1].upper() + gap["what"][1:], "why": gap["why"], "group": gap["group"],
+                     "similar": [f["title"] for f in gap.get("found", [])], "decision": decided.get((gap["id"], ""), "")})
+    return kept
+
+
+def _words(fix: int, doubt: int, better: int, fine: int, checked: int, total: int, fixed: int = 0) -> str:
+    if not checked:
+        return "Nothing checked yet."
+    parts = [f"{fix} to fix"] if fix else []
+    parts += [f"{doubt} where a right answer may lose marks, or a wrong one get them"] if doubt else []
+    parts += [f"{better} that could be better"] if better else []
+    parts += [f"{fixed} put right in your draft"] if fixed else []
+    parts += [f"{fine} with nothing to say"] if fine else []
+    lead = f"So far, of {checked} of {total}: " if checked < total else f"Of {total}: "
+    return lead + ", ".join(parts) + "."
+
+
+def question_title(info: dict, path: str) -> str:
+    """The question's own name, else its file's, in words."""
+    from agents.analysis_handover import _question_name
+    return _question_name(info, path) or path.rpartition("/")[2].replace("_", " ")
+
+
+def _titles(folder: str, info: dict) -> dict:
+    """Every question's name, read once: a run's copies don't change, and a big bank's page asks every two seconds."""
+    if folder not in _named:
+        _named[folder] = {q["path"]: question_title(info, q["path"]) for q in info["questions"]}
+    return _named[folder]
+
+
+def question_file(path: str, info: dict) -> str:
+    """The question's own .xml in the bank, as the app's pages name it."""
+    return f"{path}/{path.rsplit('/', 1)[-1]}.xml" if info.get("layout") == "native" else f"{path}.xml"
+
+
+def cost(run: str) -> float:
+    from agents.pipeline_usage_log import journal_totals_since
+    return round(journal_totals_since("", run_id=run)[1], 3)
+
+
+def view(run: str) -> dict:
+    """The analysis as its page draws it now (the module docstring)."""
+    from agents import analysis_fix, analysis_handover
+    folder, info = bank_analysis._load(run)
+    # Asked before the files are read: a run that ends in between is shown running, and read again two seconds later.
+    # The other way round its last part looked stopped, for good: the page asks no more of a run that isn't going.
+    going = alive(run)
+    state, results = _state(folder), bank_analysis._results(folder)
+    names, titles, tried = bank_analysis.short_names(info), _titles(folder, info), {}
+    good = set()   # the reader's 4 or 5: "works and teaches its point", or a small flaw
+    for reading in bank_analysis._jsonl(os.path.join(folder, "review.jsonl")):
+        if (reading.get("quality") or 0) >= 4:
+            good.add(reading["path"])
+        for t in reading.get("tries", []):
+            if t.get("finding") and t.get("typed"):
+                tried.setdefault((t["finding"], reading["path"]), []).append(
+                    {"typed": ", ".join(t["typed"]), "said": t["expected"], "why": t.get("why", ""), "full": t["full"],
+                     "variants": t["variants"], "invalid": t["invalid"]})
+    decided = {(d["finding"], d["path"]): d["choice"]
+               for d in bank_analysis._jsonl(os.path.join(folder, "decisions.jsonl"))}
+    listed, worst, settled = [], {}, {}
+    rank = {FIX: 3, DOUBT: 2, BETTER: 1}
+    for finding in bank_analysis.findings(run):
+        if finding["track"] in ("group", "understanding"):
+            continue   # a group's are under its group; "checks understanding: partly" is no finding to act on
+        level = _level(finding)
+        for path in finding["paths"]:
+            choice = decided.get((finding["id"], path), "")
+            settled[path] = settled.get(path) or choice == "fixed"
+            if choice in ("fixed", "skipped"):
+                continue   # put right in a draft, or the person says it is fine: no longer counted
+            if finding["track"] == "teaching" and path in good:
+                continue   # listed, not counted: a reader asked for ideas has one for every question (24 of 40, none fine)
+            if rank[level] > rank.get(worst.get(path), 0):
+                worst[path] = level
+        listed.append({"id": finding["id"], "title": _title(finding), "level": level, "questions": [
+            {"path": p, "file": question_file(p, info), "name": titles[p], "where": p.rpartition("/")[0],
+             "tried": tried.get((finding["kind"], p), []), "detail": bank_analysis.plain_words(finding["details"][p]),
+             "decision": decided.get((finding["id"], p), "")} for p in finding["paths"]]})
+    counted = {level: sum(1 for w in worst.values() if w == level) for level in rank}
+    unchecked = sum(1 for r in results.values() if r["level"] == -1)
+    fixed = sum(1 for p, done in settled.items() if done and p not in worst)
+    fine = max(0, sum(1 for p, r in results.items() if p not in worst and r["level"] != -1) - fixed)
+    reviewed = bank_analysis._group_review(folder)
+    # The questions with more variants than the first look tries; none, and that part isn't worth a line.
+    many = sum(1 for r in results.values() if r.get("first_look") or r.get("all_variants"))
+    parts = []
+    for name in PARTS if state["ai"] else PARTS[:2]:
+        if name == "variants" and len(results) == len(info["questions"]) and not many:
+            continue
+        now = state["parts"].get(name) or {"state": WAITING, "said": ""}
+        # A part left running by a restart of the app isn't running: it waits for Go on.
+        how = STOPPED if now["state"] in (RUNNING, WAITING) and not going else now["state"]
+        parts.append({"id": name, "state": how, "said": now["said"] if how == FAILED else ""})
+    handed = analysis_handover._read_json(os.path.join(folder, analysis_handover.HANDOVER_FILE), {})
+    return {
+        "run": run, "bank": info["name"], "only": info.get("only") or [], "created": info["created"],
+        "total": len(info["questions"]), "checked": len(results), "unchecked": unchecked,
+        "read": len(bank_analysis._jsonl(os.path.join(folder, "review.jsonl"))),
+        "many_variants": many, "variants_left": len(bank_analysis.left_to_try(info, results)),
+        "now": [titles[p] for p in list(bank_analysis.now_checking.get(run, ())) if p in titles] if going else [],
+        "ai": state["ai"], "running": going, "stopping": going and _stops[run].is_set(), "parts": parts,
+        "headline": _words(counted[FIX], counted[DOUBT], counted[BETTER], fine, len(results), len(info["questions"]), fixed),
+        "counts": {**counted, "fine": fine, "fixed": fixed}, "level_of": worst,
+        "questions": [{"path": q["path"], "file": question_file(q["path"], info), "name": titles[q["path"]],
+                       "where": q["path"].rpartition("/")[0], "checked": q["path"] in results} for q in info["questions"]],
+        "findings": listed, "missing": _missing(folder, decided),
+        "groups": [{"id": g["id"], "title": g.get("title", ""), "goal": g.get("goal", ""), "kind": g.get("kind", ""),
+                    "questions": [names.get(p, p) for p in g.get("paths", [])],
+                    "works": (reviewed.get(g["id"]) or {}).get("ok", ""),
+                    "issues": [{"what": i["what"], "change": i["change"]} for i in (reviewed.get(g["id"]) or {}).get("issues", [])]}
+                   for g in bank_analysis.run_groups(folder)],
+        "chosen": len(analysis_handover.fix_items(run)) if decided else 0,
+        "cannot_fix_here": analysis_handover.can_hand_over(info),
+        "handed_over": handed.get("issue") if handed.get("done") else None,
+        "fixes": analysis_fix.view(run), "cost_usd": cost(run),
+    }
+
+
+def listing(bank: str) -> list:
+    """This bank's analyses, newest first: {run, created, total, checked, only, running}."""
+    root, found = bank_analysis.analyze_home(), []
+    for name in os.listdir(root) if os.path.isdir(root) else []:
+        try:
+            folder, info = bank_analysis._load(name)
+        except (bank_analysis.AnalyzeError, OSError, ValueError):
+            continue
+        if info.get("kind") == "configured" and info.get("name") == bank:
+            found.append({"run": name, "created": info["created"], "total": len(info["questions"]),
+                          "checked": len(bank_analysis._results(folder)), "only": info.get("only") or [], "running": alive(name)})
+    return sorted(found, key=lambda r: r["created"], reverse=True)

@@ -1,14 +1,19 @@
 /*
  * Bring in from Moodle (2026-12-28; agents/bring_in.py): the person's own questions, from a Moodle XML
- * file, into the bank. Choose the file, see what is in it while STACK tries each question, pick where
- * they go, add. One that doesn't work can still come in (it is theirs, and in use), or go to the
- * Guide, with the file, to be put right first.
+ * file, into the bank. Choose the file, see what is in it, pick where they go, add; then they are
+ * analyzed, on a page of their own that fills in at once (2026-12-29: a newcomer brings in the bank
+ * they have, and the first thing the app does with it is say how it stands).
+ *
+ * A few questions are tried with STACK here, before they come in: one that doesn't work can go to the
+ * Guide, with the file, to be put right first. A whole course isn't: the analysis checks it a moment later.
  */
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { ApiError, bringInApi, type FileQuestion } from "../api";
+import { analysisApi, ApiError, bringInApi, type FileQuestion } from "../api";
 import { forgetBankListing, plural, questionHref } from "../bankData";
 import { useAiReady } from "../chat/aiParts";
+import { READ_UNASKED } from "../components/AskBox";
+import { hrefFor } from "../shell/pages";
 import { useCompose } from "../chat/chatWindow";
 import { useChat } from "../chat/useChat";
 import { Badge, Button, Dialog, ErrorCard, useToast } from "../components/ui";
@@ -16,16 +21,18 @@ import { forgetBankWork } from "./workData";
 
 const FROM_FILE = "\u0000file";
 const NEW = "\u0000new";
+const TRIED_HERE = 12;         // more than these: the analysis checks them instead
 const AT_ONCE = 3;             // questions a check asks for: a long file shows its results as they come
 const words = (e: unknown) => (e instanceof ApiError ? e.detail : String(e));
 
 type Checked = { works: boolean; words: string };
 
-export function BringInButton({ bank, categories, small = true }: { bank: string; categories: string[]; small?: boolean }) {
+/* `kind` and `size` as NextSteps gives them: filled when it is a page's first step. */
+export function BringInButton({ bank, categories, kind = "quiet", size }: { bank: string; categories: string[]; kind?: "primary" | "secondary" | "quiet"; size?: "sm" }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size={small ? "sm" : undefined} kind="quiet" icon="plus" onClick={() => setOpen(true)}
+      <Button size={size} kind={kind} icon="download" onClick={() => setOpen(true)}
         title="Your own questions, from a Moodle XML file">Bring in from Moodle</Button>
       {open ? <BringInDialog bank={bank} categories={categories} onClose={() => setOpen(false)} /> : null}
     </>
@@ -41,6 +48,7 @@ function BringInDialog({ bank, categories, onClose }: { bank: string; categories
   const [typed, setTyped] = useState("");
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
+  const [analyze, setAnalyze] = useState(true);
   const input = useRef<HTMLInputElement>(null);
   const live = useRef(true);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
@@ -62,7 +70,7 @@ function BringInDialog({ bank, categories, onClose }: { bank: string; categories
       const ours = found.filter((q) => !q.problem).map((q) => q.number);
       setPicked(new Set(ours));
       if (found.some((q) => q.category)) setChoice(FROM_FILE);
-      for (let at = 0; at < ours.length && live.current; at += AT_ONCE) {
+      for (let at = 0; ours.length <= TRIED_HERE && at < ours.length && live.current; at += AT_ONCE) {
         const now = await bringInApi.check(bank, xml, ours.slice(at, at + AT_ONCE));
         if (!live.current) return;
         setChecked((all) => ({ ...all, ...Object.fromEntries(now.checked.map((c) => [c.number, c])) }));
@@ -83,6 +91,16 @@ function BringInDialog({ bank, categories, onClose }: { bank: string; categories
       forgetBankWork(bank);
       const added = Object.values(paths);
       toast(`${plural(added.length, "question")} added to your bank.`, true);
+      if (analyze) {
+        try {
+          // The run names a question by its file without .xml, or by the folder of its own it sits in.
+          const only = categories.length ? added.map((p) => { const parts = p.replace(/\.xml$/, "").split("/"); return (parts.at(-1) === parts.at(-2) ? parts.slice(0, -1) : parts).join("/"); }) : [];
+          const { run } = await analysisApi.begin(bank, only, aiReady && added.length <= READ_UNASKED, "");
+          onClose();
+          navigate(hrefFor("analysis", { bank, run }));
+          return;
+        } catch { /* they are in the bank: Analyze is one press away on the Overview */ }
+      }
       onClose();
       if (added.length === 1) navigate(questionHref(bank, added[0]));
     } catch (e) {
@@ -101,7 +119,8 @@ function BringInDialog({ bank, categories, onClose }: { bank: string; categories
     compose("its conversation");
   };
 
-  const waiting = questions.filter((q) => !q.problem && !checked[q.number]).length;
+  const come = questions.filter((q) => !q.problem).length;
+  const waiting = come > TRIED_HERE ? 0 : questions.filter((q) => !q.problem && !checked[q.number]).length;
   const can = picked.size > 0 && (choice !== NEW || !!typed.trim());
   return (
     <Dialog title="Bring in from Moodle" onClose={onClose} blocking={busy} foot={
@@ -122,6 +141,7 @@ function BringInDialog({ bank, categories, onClose }: { bank: string; categories
         {problem ? <ErrorCard title={file ? "That didn't work." : "This file can't be read."} safe={problem} /> : null}
         {questions.length ? (
           <>
+            <p className="small"><b>{plural(come, "STACK question")}</b>{come < questions.length ? `, and ${questions.length - come} of other kinds, which stay out` : ""}.</p>
             {waiting ? <p className="small muted" role="status"><span className="spinner" aria-hidden="true" /> Trying each one with STACK: {plural(waiting, "question")} to go.</p> : null}
             <ul className="bring-in" aria-label="Questions in the file">
               {questions.map((q) => {
@@ -160,6 +180,8 @@ function BringInDialog({ bank, categories, onClose }: { bank: string; categories
                   placeholder="algebra / linear equations" autoComplete="off" spellCheck={false} />
               </div>
             ) : null}
+            <label className="row-s"><input type="checkbox" checked={analyze} onChange={(e) => setAnalyze(e.target.checked)} />
+              <span>Then analyze them<span className="small muted">{aiReady && picked.size <= READ_UNASKED ? ": STACK checks each one and the AI tries answers on it" : ": STACK checks each one, for free"}</span></span></label>
           </>
         ) : null}
       </div>

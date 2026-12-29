@@ -75,6 +75,7 @@ from agents.backend import AgentBackend
 from agents.definitions import agent_prompt
 from agents.issue_context import READ_ISSUE_TOOL, execute_read_issue_tool, readable_text
 from agents.materials import MATERIAL_TOOL_NAMES, READ_MATERIAL_TOOL, SEARCH_MATERIALS_TOOL, execute_material_tool, names_line
+from agents.modes import picked_pipeline
 from agents.navigation_request import NavigationRequest, parse_navigation_request
 from agents.progress_log import emit
 from agents.rules import with_rules
@@ -588,7 +589,7 @@ def hand_over(handoff: BatchHandoff) -> tuple:
     navigation request that ended the talk or None).
     """
     try:
-        batch = batches.create(handoff.bank_name, handoff.issue)
+        batch = batches.create(handoff.bank_name, handoff.issue, pipeline=picked_pipeline())
         execute_show_page({"page": "batch", "bank_name": batch.bank_name, "number": batch.issue}, AGENT)
         with use_run(f"batch #{batch.issue}", run_id=batch.orchestrator_run):
             result = run_orchestrator_session(batch.id, make_backend(), user_language=handoff.user_language)

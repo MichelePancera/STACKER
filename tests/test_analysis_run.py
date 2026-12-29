@@ -1,0 +1,157 @@
+"""agents/analysis_run.py and its page's routes: an analysis runs by itself, fills in as it goes, and can be stopped and carried on."""
+
+import json
+import threading
+import time
+from types import SimpleNamespace
+
+import pytest
+
+from agents import analysis_run as runs
+from agents import bank_analysis as a
+from agents.author_fields import FIELDS_FORMAT_EXAMPLE
+from agents.question_fields_bridge import apply_fields_to_xml
+
+XML = apply_fields_to_xml("", FIELDS_FORMAT_EXAMPLE, "Worked example")
+GROUPS = "GROUP | G1 | sequence | Unit 1 | Differentiate\n- U1/q1\n- U1/q2\n- U1/q3\n"
+
+
+@pytest.fixture
+def bank(tmp_path, monkeypatch):
+    """Three questions in a folder, the engine and the AI stood in for."""
+    monkeypatch.setenv(a.HOME_ENV, str(tmp_path / "runs"))
+    for name in ("q1", "q2", "q3"):
+        folder = tmp_path / "b" / "questions" / "U1" / name
+        folder.mkdir(parents=True)
+        (folder / f"{name}.xml").write_text(XML, encoding="utf-8")
+    monkeypatch.setattr("agents.authoring_loop.check_with_engine", lambda xml, client, root, say=None: SimpleNamespace(
+        check_result=SimpleNamespace(passed=True, messages=[], connection_error=""), warnings=[],
+        observation=SimpleNamespace(problems=[])))
+    real = a.resolve_source
+    monkeypatch.setattr(a, "resolve_source", lambda bank="", path="": {**real("", str(tmp_path / "b")), "name": bank, "kind": "configured"})
+    # A configured bank's questions are read from its main with git: here, from the folder.
+    choose, mark = a.select_questions, a.mark_descriptions
+    monkeypatch.setattr(a, "select_questions", lambda source, *rest: choose({**source, "kind": "path"}, *rest))
+    monkeypatch.setattr(a, "mark_descriptions", lambda source, questions: mark({**source, "kind": "path"}, questions))
+    return tmp_path
+
+
+def _ended(run):
+    for _ in range(200):
+        if not runs.alive(run):
+            return runs.view(run)
+        time.sleep(0.05)
+    raise AssertionError("it never ended")
+
+
+def test_the_free_check_runs_alone_unless_the_ai_is_asked_for(bank, monkeypatch):
+    monkeypatch.setattr(a, "ask_agent", lambda *_: pytest.fail("nothing may be billed"))
+    shown = _ended(runs.begin("Bank"))
+    assert (shown["checked"], shown["total"], shown["ai"]) == (3, 3, False)
+    assert [(p["id"], p["state"]) for p in shown["parts"]] == [("check", runs.DONE), ("variants", runs.DONE)]
+    assert shown["headline"] == "Of 3: 3 with nothing to say."
+
+
+def test_a_first_look_on_a_few_variants_then_every_variant_of_what_passed(bank, monkeypatch):
+    seeds = "".join(f"<deployedseed>{n}</deployedseed>" for n in range(1, 21))
+    for name in ("q1", "q2"):
+        path = bank / "b" / "questions" / "U1" / name / f"{name}.xml"
+        path.write_text(XML.replace("</question>", seeds + f"<!-- {name} --></question>", 1), encoding="utf-8")
+    tried = []
+
+    def check(xml, client, root, say=None):
+        tried.append((("q1" in xml) and "q1" or ("q2" in xml) and "q2" or "q3", xml.count("<deployedseed>")))
+        bad = ["The model answers don't get full marks"] if "q1" in xml else []
+        return SimpleNamespace(check_result=None if bad else SimpleNamespace(passed=True, messages=[], connection_error=""),
+                               warnings=[], observation=SimpleNamespace(problems=bad))
+    monkeypatch.setattr("agents.authoring_loop.check_with_engine", check)
+    shown = _ended(runs.begin("Bank"))
+    counts = [(q, n) for q, n in tried if q != "q3"]
+    assert sorted(counts[:2]) == [("q1", a.FIRST_LOOK), ("q2", a.FIRST_LOOK)], "all of them first, on a few variants"
+    assert [q for q, n in counts[2:]] == ["q2"] and counts[2][1] >= 20, "the one that failed isn't tried again"
+    assert [(p["id"], p["state"]) for p in shown["parts"]] == [("check", runs.DONE), ("variants", runs.DONE)]
+    assert (shown["checked"], shown["many_variants"], shown["variants_left"], shown["now"]) == (3, 3, 0, [])
+
+
+def test_a_part_that_fails_says_why_and_the_others_go_on(bank, monkeypatch):
+    def ask(agent, *_):
+        if agent == "bank_organizer":
+            return GROUPS
+        raise a.AnalyzeError("No key for this one.")
+    monkeypatch.setattr(a, "ask_agent", ask)
+    shown = _ended(runs.begin("Bank", ai=True))
+    states = {p["id"]: (p["state"], p["said"]) for p in shown["parts"]}
+    assert states["check"][0] == states["groups"][0] == runs.DONE and shown["groups"][0]["title"] == "Unit 1"
+    assert states["reading"] == (runs.FAILED, "No key for this one.") == states["missing"]
+
+
+def test_stopped_nothing_more_is_asked_and_go_on_does_only_what_is_left(bank, monkeypatch):
+    asked, let_go = [], threading.Event()
+
+    def ask(agent, *_):
+        asked.append(agent)
+        let_go.wait(5)
+        return GROUPS if agent == "bank_organizer" else ""
+    monkeypatch.setattr(a, "ask_agent", ask)
+    run = runs.begin("Bank", ai=True)
+    while not asked:
+        time.sleep(0.01)
+    runs.stop(run)
+    assert runs.view(run)["stopping"]
+    let_go.set()
+    shown = _ended(run)
+    assert asked == ["bank_organizer"], "the call already sent is kept, and no other is made"
+    assert {p["id"]: p["state"] for p in shown["parts"]}["reading"] == runs.STOPPED
+    runs.go(run)
+    _ended(run)
+    assert asked.count("bank_organizer") == 1 and len(asked) > 1
+
+
+def test_what_is_missing_is_said_once(tmp_path):
+    (tmp_path / "gaps.json").write_text(json.dumps({"covered": {}, "gaps": [
+        {"what": "finding which term has a given value", "why": "w", "group": "G1"},
+        {"what": "Finding which term has a given value of n", "why": "w", "group": ""},
+        {"what": "Geometric sequence nth term", "why": "w", "group": "G1"}]}), encoding="utf-8")
+    said = runs._missing(str(tmp_path), {("M3", ""): "batch"})
+    assert [(m["id"], m["group"], m["decision"]) for m in said] == [("M2", "", ""), ("M3", "G1", "batch")]
+
+
+def test_the_headline_never_says_all_is_well_over_an_answer_marked_wrongly():
+    assert runs._words(0, 2, 0, 1, 3, 3) == ("Of 3: 2 where a right answer may lose marks, or a wrong one get them, "
+                                             "1 with nothing to say.")
+    assert runs._words(1, 0, 0, 0, 1, 3).startswith("So far, of 1 of 3: 1 to fix")
+
+
+# --- the routes -------------------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def client(bank, tmp_path):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from webapp.server.analysis_routes import analysis_routes
+    app = FastAPI()
+    app.state.has_ai_key = lambda: False
+    app.include_router(analysis_routes(lambda *_: (lambda: SimpleNamespace())))
+    return TestClient(app)
+
+
+def test_the_page_starts_one_chooses_and_reads_it_back(client):
+    base = "/api/banks/Bank/analyses"
+    made = client.post(base, json={"only": ["U1/q1"]})
+    assert made.status_code == 201 and made.json()["total"] == 1
+    run = made.json()["run"]
+    _ended(run)
+    assert [r["run"] for r in client.get(base).json()["analyses"]] == [run]
+    assert client.get(f"{base}/{run}").json()["checked"] == 1
+    assert "attachment" in client.get(f"{base}/{run}/report").headers["content-disposition"]
+    assert client.post(f"{base}/{run}/choose", json={"finding": "F9", "path": "*"}).status_code == 422
+
+
+def test_another_bank_s_analysis_and_the_ai_without_a_key_are_refused(client):
+    run = client.post("/api/banks/Bank/analyses", json={}).json()["run"]
+    _ended(run)
+    assert client.get(f"/api/banks/Other/analyses/{run}").status_code == 404
+    assert client.get("/api/banks/Bank/analyses/nope").status_code == 404
+    refused = client.post("/api/banks/Bank/analyses", json={"ai": True})
+    assert refused.status_code == 422 and "AI key" in refused.json()["detail"]

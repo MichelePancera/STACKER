@@ -43,6 +43,7 @@ from typing import Optional
 
 from agents import agent_registry
 from agents.code_tools import CODE_TOOLS
+from agents.modes import picked_pipeline
 
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PIPELINES_DIR = os.path.join(_PROJECT_ROOT, "definitions", "pipelines")
@@ -392,6 +393,12 @@ IN_USE_FILE = "in_use.txt"
 
 
 def chosen_name() -> str:
+    """The pipeline this session works with: the one picked for the request (agents/modes.py), else the one in use."""
+    return picked_pipeline() or in_use_name()
+
+
+def in_use_name() -> str:
+    """The pipeline in use, whatever a request picked for itself."""
     try:
         with open(os.path.join(my_pipelines_dir(), IN_USE_FILE), encoding="utf-8") as file:
             picked = file.read().strip()

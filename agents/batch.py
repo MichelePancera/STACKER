@@ -114,7 +114,9 @@ from dataclasses import asdict, dataclass, field
 from typing import Callable, Optional
 
 from agents import planner_verdict
+from agents.pipeline_usage_log import journal_totals_since
 from agents.progress_log import emit
+from agents.whole_files import replace_whole
 
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BATCHES_DIR_ENV = "BATCHES_DIR"
@@ -189,6 +191,9 @@ SMALL_BATCH = 6                 # that goes on by itself: every plan builds as s
 MAX_BUILDS_ALONE = 4            # and never more builds than this without the person: the students always find something
 AUTO_ANSWERS_PER_QUESTION = 1   # one that goes on by itself: "you decide" to a Planner that asks all the same, then it waits
 YOU_DECIDE = "You decide what is still open, say what you assumed, and write the plan."  # BatchPage.tsx's You decide too
+# A question that has cost this much isn't sent back by itself again: it waits in its review, for the person to say.
+# Never a stop: the dearest of the 47 questions on record had cost $1.23, the usual one $0.45 (Michele, 2026-12-29).
+ASK_ABOVE_USD = 3.0
 AUTO_FIXES_PER_QUESTION = 2     # a batch that goes on by itself: fixes of what the students found, then the person decides
 COORDINATION_KEPT = 30          # the Coordinator's notes kept on the batch for its page
 
@@ -296,6 +301,8 @@ class Batch:
     # One question started on its own (agents/work.py, the one road, issue #46): the scheduler follows it
     # like any batch's, with no orchestrator, trial, cross-check or request to close, and no page.
     single: bool = False
+    # The way of working picked for it (agents/modes.py): a pipeline's name; "": the pipeline in use.
+    pipeline: str = ""
     # The batch plan (PLAN_START): its text, how many times it was saved, by whom last, and the version the
     # person approved (0: none). An approval holds only for the version the person saw, as for plans (A13).
     plan_text: str = ""
@@ -389,7 +396,7 @@ class BatchStore:
             with self._files:
                 with open(path + ".new", "w", encoding="utf-8") as f:
                     f.write(text)
-                os.replace(path + ".new", path)
+                replace_whole(path + ".new", path)
 
     def update(self, batch_id: str, change: Callable[[Batch], object]):
         """Load the batch, change it, save it, under the one lock; answers what `change` answered."""
@@ -462,6 +469,7 @@ class PlannerStart:
     change: bool = False           # Change with the AI: a fresh draft on a question already in the bank
     owner: tuple = ()              # (account id, workspace id) of the person; () for the app's own
     before_start: Optional[Callable[[str], None]] = None  # given the sitting's id before its first message
+    pipeline: str = ""             # the way of working picked for it (agents/modes.py); "": the pipeline in use
 
 
 class PlannerHost:
@@ -921,11 +929,11 @@ def _read_request(bank, number: int) -> dict:
     return read_request(bank, number, [])
 
 
-def create(bank_name: str, issue: int) -> Batch:
+def create(bank_name: str, issue: int, pipeline: str = "") -> Batch:
     """
     The batch of request `issue`, read from GitHub: its questions are its open
     sub-issues, in order. Nothing is written on GitHub. The one already going
-    for this request, if there is one.
+    for this request, if there is one. `pipeline`: the way of working picked for it (agents/modes.py).
     """
     batches = store()
     existing = batches.for_issue(bank_name, issue)
@@ -936,7 +944,7 @@ def create(bank_name: str, issue: int) -> Batch:
     questions = [BatchQuestion(title=s["title"], issue=int(s["number"]))
                  for s in request.get("sub_requests") or [] if s.get("state") != "CLOSED"]
     batch = Batch(id=uuid.uuid4().hex[:12], bank_name=bank.name, issue=issue, title=request.get("title") or "",
-                  created_at=_now(), questions=questions, orchestrator_run=uuid.uuid4().hex[:12])
+                  created_at=_now(), questions=questions, orchestrator_run=uuid.uuid4().hex[:12], pipeline=pipeline)
     batches.save(batch)
     return batch
 
@@ -1754,6 +1762,7 @@ def _fix_found(batch: Batch, position: int, view: Optional[dict], host: PlannerH
     defects = [f for f in review.get("findings") or [] if f.get("verdict") == "defect"]
     if (not batch.go_on or q.outcome or q.adding or not something_to_fix(review) or q.auto_fixes >= AUTO_FIXES_PER_QUESTION
             or int(review.get("round") or 1) >= MAX_BUILDS_ALONE
+            or journal_totals_since(q.started_at, run_id=q.run_id)[1] >= ASK_ABOVE_USD
             or view.get("state") != "waiting_for_user" or taken_over(q, view)):
         return False
     if not host.fix_found(q.sitting, _fix_message(defects) if defects else SEND_IT_BACK):
@@ -1966,7 +1975,7 @@ def _start_question(batch: Batch, position: int, host: PlannerHost) -> None:
     store().save(batch)  # the draft is kept before its Planner starts: a failure there never makes a second (A6)
     try:
         q.sitting = host.start_planner(PlannerStart(batch.bank_name, q.path, q.branch, _first_message(batch, q, body),
-                                                    q.run_id))
+                                                    q.run_id, pipeline=batch.pipeline))
     except Exception as problem:  # said on its row; Try again starts a Planner on the same draft
         q.sitting, q.started_at = "", ""
         q.problem = f"Its Planner couldn't start: {problem}"

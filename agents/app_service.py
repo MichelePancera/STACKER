@@ -1063,6 +1063,10 @@ def _screen_where(screen: dict) -> str:
         return f"the batch page of issue #{number} in bank '{bank}': its questions, their stages and plans"
     if page == "drafts":
         return f"In progress in bank '{bank}': its drafts, work not in the bank yet"
+    if page == "document":
+        return f"the questions found in one of the person's documents, for bank '{bank}'"
+    if page == "analysis":
+        return f"an analysis of bank '{bank}': what is wrong and missing in its questions"
     if page == "materials":
         return f"the materials of bank '{bank}'"
     if page == "quizzes":
@@ -1125,6 +1129,10 @@ def screen_seen(screen: Optional[dict]) -> str:
         return f"Issue #{number}"
     if page == "drafts":
         return f"Drafts in {bank}"
+    if page == "document":
+        return f"Questions from a document, for {bank}"
+    if page == "analysis":
+        return f"Analysis of {bank}"
     if page == "materials":
         return f"Materials in {bank}"
     if page == "quizzes":

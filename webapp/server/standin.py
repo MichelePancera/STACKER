@@ -1113,6 +1113,55 @@ class StandinGitHub:
         real(["git", "fetch", "--quiet", "--prune", "origin"], cwd)
 
 
+def _document_reader(message: str, _files: list) -> str:
+    """The document reader on the stand-in: an exercise per line of the page that starts with a number ("1. Expand...")."""
+    pages = re.split(r"^--- Page (\d+) ---$", message, flags=re.M)[1:]
+    names = {"Expand": "Expand a square", "Solve": "Solve an equation", "For": "Exactly one solution", "Simplify": "Simplify a fraction", "Factorise": "Factorise a difference"}
+    said = []
+    for page, text in zip(pages[::2], pages[1::2]):
+        for number, words in re.findall(r"^(\d+)[.)] (.+)$", text, re.M):
+            no = words.startswith(("Prove", "Sketch"))
+            said.append(f"=== QUESTION\nNAME: {names.get(words.split()[0], ' '.join(words.split()[:4]))}\nPLACE: Exercise {number}, page {page}\n"
+                        f"FIT: {'no | it takes a proof or a drawing' if no else 'yes'}\nSTUDENT: the answer, as an expression\nTEXT:\n{words}\n")
+    return "".join(said) or "NONE"
+
+
+def _made_at_once(request: str, bank, title: str, *_, **__):
+    """A question from a document on the stand-in: one of the bank's, a moment later."""
+    from types import SimpleNamespace
+    from agents.question_bank import read_question_file
+    from agents.question_banks import resolve_bank
+    time.sleep(1)
+    ready = read_question_file("algebra/expand_a_square/expand_a_square.xml", bank_root=resolve_bank("Stand-in bank").path)
+    return SimpleNamespace(succeeded=True, final_xml=ready)
+
+
+def _analysis_reader(agent: str, _instructions: str, message: str) -> str:
+    """
+    The analysis's assistants on the stand-in: fixed answers in the shape each writes, about the questions it was
+    given. STACK marks what they type for real, so the report's page can be tested and photographed whole.
+    """
+    if agent == "bank_organizer":
+        paths = re.findall(r"^- ([^:\n]+): ", message, re.M)
+        return "GROUP | G1 | set | Algebra | Expand, factorise and solve.\n" + "".join(f"- {p}\n" for p in paths)
+    if agent == "marking_judge":
+        return "\n".join(f"{n} | unfair | The question asks for the expanded form, and this isn't expanded."
+                         for n in re.findall(r"^(\d+) \| typed", message, re.M))
+    if agent == "group_reviewer":
+        return "\n".join(f"{mark}\nOK | The questions go from easier to harder and share one notation."
+                         for mark in re.findall(r"^=== \S+", message, re.M))
+    if agent == "gaps_reader":
+        return ("GAP | Complete the square | The set solves quadratics but never rewrites one. | Quadratics; rewrites; an expression; school\n"
+                "GAP | Linear inequalities | Every question is an equation, so no solution set is ever asked. | Inequalities; solves; an inequality; school")
+    said = []
+    for mark, text in re.findall(r"^(=== A\d+)\n(.*?)(?=^=== A|\Z)", message, re.M | re.S):
+        square = re.search(r"square", text[:400], re.I)
+        said.append(f"{mark}\nQUALITY | {3 if square else 5} | It works.\nPROBLEMS | none\n"
+                    + ("TRY | ans1=(x+2)^2 | wrong | not expanded\nTEACHING | \"Expand\" | Say what form the answer takes | clear wording\n" if square else "")
+                    + "UNDERSTANDING | partly | It could ask why the method works.")
+    return "\n".join(said)
+
+
 # --- The server ---------------------------------------------------------------------------------
 
 
@@ -1231,6 +1280,13 @@ def create_standin_app(folder: str, stack_down: bool = False, stream_seconds: fl
     os.environ["MOODLE_IMPORT_URL"] = moodle_import_url.strip()
     # The batches (agents/batch.py, session 5) in the stand-in's folder, gone when it stops.
     os.environ["BATCHES_DIR"] = os.path.join(folder, "batches")
+    os.environ["STACKER_ANALYZE_HOME"] = os.path.join(folder, "analyses")  # not beside the person's own analyses
+    os.environ["STACKER_DOCUMENTS_HOME"] = os.path.join(folder, "documents")
+    from agents import bank_analysis, document_run, guide_work
+    bank_analysis.ask_agent = _analysis_reader
+    document_run.ask = _document_reader
+    written = guide_work._written
+    guide_work._written = lambda request, *rest, **more: (_made_at_once if "from the teacher's document" in request else written)(request, *rest, **more)
 
     from agents import editor_store
     from agents.session import new_session

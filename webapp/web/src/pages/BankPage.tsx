@@ -177,8 +177,8 @@ export function BankPage() {
     body = (
       <section className="start-card" aria-label="Your first question">
         {aiReady
-          ? <NextSteps page="questions" state="empty_with_ai" params={{ bank }} on={{ tell_the_chat: tellTheChat }} />
-          : <NextSteps page="questions" state="empty" params={{ bank }} on={{ tell_the_chat: tellTheChat }} />}
+          ? <NextSteps page="questions" state="empty_with_ai" params={{ bank }} on={{ tell_the_chat: tellTheChat, bring_in: <BringInButton bank={bank} categories={[]} /> }} />
+          : <NextSteps page="questions" state="empty" params={{ bank }} on={{ tell_the_chat: tellTheChat, bring_in: <BringInButton bank={bank} categories={[]} /> }} />}
         {tellRefused && tellRefused.bank === bank && chat.live
           ? <p className="muted small" role="status">{tellRefused.why}{elsewhereHref ? <> <Link to={elsewhereHref}>Open it</Link></> : null}</p>
           : null}
@@ -207,7 +207,7 @@ export function BankPage() {
     <div className="page">
       <BankHead bank={bank} tab="questions" extra={listing ? (
         <>
-          <BringInButton bank={bank} categories={[...new Set(all.map((q) => q.category))].sort()} />
+          <BringInButton bank={bank} size="sm" categories={[...new Set(all.map((q) => q.category))].sort()} />
           {all.length ? <BankDownloadMenu bank={bank} questions={all} gitsync={banks?.find((b) => b.name === bank)?.layout === "gitsync"} /> : null}
         </>
       ) : null} />

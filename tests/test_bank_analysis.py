@@ -256,7 +256,8 @@ def test_the_report_counts_only_real_problems_and_lists_the_rest_apart(tmp_path,
     assert "1 questions' answers graded" in applied and "1 replies to ask again" in applied
     assert "checked: a right answer is marked wrong: 1" in applied
     report = a.summary(run, home)
-    assert report.startswith("## b: 2 questions analysed\n\n**None needs fixing.**")
+    assert "None fails STACK's checks" in report.splitlines()[2] and "1 may mark an answer wrongly" in report.splitlines()[2]
+    assert report.startswith("## b: 2 questions analysed")
     assert "1 break only our house rule" in report
     assert "### Fix first" not in report, "no question here fails a check or has a grading problem"
     tried = report.split("### Answers that may be marked wrongly")[1].split("\n\n")[0]
@@ -683,10 +684,29 @@ def test_the_app_s_own_calls_write_the_replies_and_apply_them(tmp_path, home, mo
     def ask(agent, system, message):
         asked.append((agent, "UNDERSTANDING" in system or "GAP |" in system))
         return REPLY if agent == "analysis_reviewer" else GAPS_REPLY
-    assert "1 questions' answers graded" in a.read_in_app(run, _Engine(), ask=ask, home=home)
+    assert "1 questions' answers graded in all" in a.read_in_app(run, _Engine(), ask=ask, home=home)
     monkeypatch.setattr("agents.similar_questions.default_index", lambda: _Index())
     assert "2 gaps suggested" in a.gaps_in_app(run, ask=ask, home=home)
+    asked = [each for each in asked if each[0] != "marking_judge"]   # a mark in dispute has its second opinion
     assert asked == [("analysis_reviewer", True), ("gaps_reader", True)], "each agent gets its own instructions"
+
+
+def test_a_disputed_mark_is_told_only_when_a_second_reader_agrees(monkeypatch):
+    tries = [dict(answers=[("ans1", "1/3")], expected="right", why="right: but not rounded", typed=["1/3"], outcome="short", finding="a right answer is marked wrong"),
+             dict(answers=[("ans1", "x+1")], expected="wrong", why="w", typed=["x+1"], outcome="full marks", finding="a wrong answer gets full marks"),
+             dict(answers=[("ans1", "0")], expected="wrong", why="w", typed=["0"], outcome="short", finding="a wrong answer gets no feedback")]
+    asked = []
+
+    def ask(agent, system, message):
+        asked.append((agent, message))
+        return "1 | fair | The text asks for two decimals.\n2 | unfair | x+1 is not a solution."
+    kept = a.second_opinion(XML, tries, ask)
+    assert [t["finding"] for t in kept] == ["", "a wrong answer gets full marks", "a wrong answer gets no feedback"]
+    assert kept[0]["settled"] == "The text asks for two decimals." and kept[1]["why"] == "x+1 is not a solution."
+    assert asked[0][0] == "marking_judge" and "3 |" not in asked[0][1], "only what is disputed is asked"
+    a.second_opinion(XML, tries[2:], ask)
+    assert len(asked) == 1, "nothing disputed, nothing asked"
+    assert a.second_opinion(XML, tries, lambda *_: "I agree") == tries, "no verdict, no change"
 
 
 def test_the_reader_s_calls_use_the_person_s_session_not_the_default(tmp_path, home, monkeypatch):
@@ -812,3 +832,44 @@ def test_a_report_page_keeps_underscores_in_code_and_nests_examples():
     assert "<ol><li><strong>Kind</strong>: 1 question (F1)<ul><li><code>Course_quiz_6_3</code>: wrong</li></ul>" \
            "</li><li><strong>Other</strong>" in page.replace("\n", "")
     assert '<p class="note">Not counted.</p>' in page
+
+
+def test_a_try_written_with_its_result_is_graded_as_the_answer_before_the_sign():
+    """The reviewer wrote "a+(n-1)*d=ta1" for "right"; typed whole it is an equation, and was reported as a fault (2026-12-04)."""
+    assert a._without_result("a+(n-1)*d=ta1", "ta1") == "a+(n-1)*d"
+    assert a._without_result("x=2", "x=ta1") == "x=2" and a._without_result("x<=2", "x<=3") == "x<=2"
+    assert a._without_result("2*ta1", "ta1") == "2*ta1"
+
+
+def test_a_finding_keeps_its_number_while_the_analysis_goes_on(tmp_path):
+    """The person chooses F1 while worse findings still arrive: F1 must stay what they chose."""
+    first = a._finding_ids(str(tmp_path), [{"track": "check", "kind": "a sign"}, {"track": "teaching", "kind": "units"}], True)
+    later = a._finding_ids(str(tmp_path), [{"track": "check", "kind": "a wrong key"}, {"track": "teaching", "kind": "units"},
+                                           {"track": "check", "kind": "a sign"}], True)
+    assert first == {"check|a sign": "F1", "teaching|units": "F2"} and later == {**first, "check|a wrong key": "F3"}
+
+
+def test_a_plain_number_right_by_chance_is_no_finding_and_a_mistake_right_on_a_few_variants_is_another_one():
+    """Two of the first three findings on the page were `4`, wrong in general and right where the draw said 4 (2026-12-29)."""
+    class Some(_Engine):
+        def test(self, xml):
+            reply, error = super().test(xml)
+            for case in reply["results"]["1"]["outcomes"].values():   # variant 1: the answer happens to be right
+                case["outcomes"]["prt_ans1"]["score"] = 1.0
+            return reply, error
+    drawn = XML.replace("<questionvariables>\n      <text>", "<questionvariables>\n      <text>k:rand(5);", 1)
+    drawn = drawn if drawn != XML else re.sub(r"(<questionvariables>\s*<text>(?:<!\[CDATA\[)?)", r"\1k:rand(5);", XML, count=1)
+    tries = [{"answers": [("ans1", value)], "expected": "wrong", "why": "a slip"} for value in ("4", "k")]
+    number, mistake = a.try_answers(drawn, tries, Some())
+    assert number["finding"] == ""
+    assert mistake["finding"] == "a usual mistake is right on some variants" and (mistake["full"], mistake["variants"]) == (1, 2)
+
+
+def test_one_try_that_does_not_read_does_not_lose_the_reading():
+    # Regression (2026-12-29): the small model wrote 13 of 40 readings with a TRY line of its own shape, and each was thrown away.
+    end = "QUALITY | 4 | fine\nUNDERSTANDING | no | a drill\n"
+    kept = a.read_reply("TRY | ans1=2*ta1; | wrong, no feedback | doubles it\nTRY | ans1=ta1=right; ans1=ta2=wrong | both | x\n" + end)["tries"]
+    assert kept == [{"answers": [("ans1", "2*ta1")], "expected": "wrong", "why": "doubles it"}]
+    for odd in ("TRY | ans1=ta1 | marked right, should be wrong | x\n", "TRY | ans1=ta1; ans1=2 | right | x\n"):
+        with pytest.raises(ValueError, match="each box once"):
+            a.read_reply(odd + end)

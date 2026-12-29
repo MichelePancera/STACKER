@@ -633,9 +633,9 @@ export const api = {
      `changePath`: Change with the AI, a fresh draft on this question already in the bank (no issue
      filed). The server refuses without an AI key (422, in words). */
   newQuestion: (bank: string, category: string, description: string, images: ImageText[] = [], materials: string[] = [],
-    conversationId: string | null = null, changePath: string | null = null, goOn = false) =>
+    conversationId: string | null = null, changePath: string | null = null, goOn = false, mode = "") =>
     call<SittingState>("POST", "/api/new-question", { bank_name: bank, category, description, images, materials,
-      conversation_id: conversationId, go_on: goOn, ...(changePath ? { change_path: changePath } : {}) }),
+      conversation_id: conversationId, go_on: goOn, mode, ...(changePath ? { change_path: changePath } : {}) }),
   /* The rules: every layer; save the person's own; save the bank's (a commit to its main), from the text opened. */
   rules: (bank: string) => call<RulesLayers>("GET", `/api/banks/${encodeURIComponent(bank)}/rules`),
   saveMyRules: (bank: string, text: string, openedAs: string, forBank = "") =>
@@ -821,7 +821,7 @@ export type HistoryEvent = EventItem & { sitting: string };
 
 /* What is on screen, as the page tells the server (free: nothing goes to an agent until the next message). */
 export type ScreenPage = "home" | "overview" | "bank" | "question" | "editor" | "plan" | "ai" | "new" | "requests" | "request" | "drafts"
-  | "materials" | "rules" | "agents" | "pipeline" | "settings" | "quizzes" | "quiz" | "batch" | "other";
+  | "materials" | "document" | "analysis" | "rules" | "agents" | "pipeline" | "settings" | "quizzes" | "quiz" | "batch" | "other";
 export interface Screen {
   page: ScreenPage;
   bank_name?: string;
@@ -846,9 +846,83 @@ export const chatApi = {
   history: (id: string) => call<{ events: HistoryEvent[] }>("GET", `/api/conversations/${id}/history`),
   screen: (id: string, screen: Screen) => call<{ sees: string }>("PUT", `/api/conversations/${id}/screen`, screen),
   /* A message: a reply to the live sitting when it waits for one, or a new sitting when none is live. */
-  message: (id: string, text: string, images: ImageText[] = [], materials: string[] = []) =>
+  message: (id: string, text: string, images: ImageText[] = [], materials: string[] = [], mode = "") =>
     call<{ conversation: ChatConversation; state: SittingState }>("POST", `/api/conversations/${id}/messages`,
-      { text, images, materials, client_id: clientId() }),
+      { text, images, materials, mode, client_id: clientId() }),
+};
+
+// --- Analyze: a bank's questions looked at as a set (webapp/server/analysis_routes.py) ------
+export interface AnalysisTried { typed: string; said: "right" | "wrong"; why: string; full: number; variants: number; invalid: boolean }
+export interface AnalysisQuestion { path: string; file: string; name: string; where: string; tried: AnalysisTried[]; detail: string; decision: string }
+/* Questions being written side by side, a line each (agents/written_list.py). */
+export interface Written { running: boolean; branch: string; items: WrittenLine[] }
+export interface WrittenLine {
+  key: string; path: string; file: string; title: string; new: boolean; state: "waiting" | "writing" | "done" | "failed"; said: string; checked: string[]; changed?: string;   // the lines changed, as a diff
+}
+export interface AnalysisFinding { id: string; title: string; level: "fix" | "doubt" | "better"; questions: AnalysisQuestion[] }
+export interface AnalysisPart { id: "check" | "variants" | "groups" | "reading" | "group_review" | "missing"; state: "waiting" | "running" | "done" | "failed" | "stopped"; said: string }
+export interface AnalysisView {
+  run: string; bank: string; only: string[]; created: string; total: number; checked: number; unchecked: number; read: number;
+  ai: boolean; running: boolean; stopping: boolean; parts: AnalysisPart[]; headline: string;
+  many_variants: number; variants_left: number; now: string[];   // the questions STACK is working on at this moment
+  counts: { fix: number; doubt: number; better: number; fine: number; fixed: number };
+  level_of: Record<string, AnalysisFinding["level"]>;
+  questions: { path: string; file: string; name: string; where: string; checked: boolean }[];
+  fixes: Written;
+  findings: AnalysisFinding[];
+  missing: { id: string; what: string; why: string; group: string; similar: string[]; decision: string }[];
+  groups: { id: string; title: string; goal: string; kind: string; questions: string[]; works: string; issues: { what: string; change: string }[] }[];
+  chosen: number; cannot_fix_here: string; handed_over: number | null; cost_usd: number;
+}
+export interface AnalysisRow { run: string; created: string; total: number; checked: number; only: string[]; running: boolean }
+
+const analysesPath = (bank: string, run = "") => `/api/banks/${encodeURIComponent(bank)}/analyses${run ? `/${encodeURIComponent(run)}` : ""}`;
+
+export const analysisApi = {
+  list: (bank: string) => call<{ analyses: AnalysisRow[] }>("GET", analysesPath(bank)),
+  begin: (bank: string, only: string[], ai: boolean, outline: string) => call<AnalysisView>("POST", analysesPath(bank), { only, ai, outline }),
+  view: (bank: string, run: string) => call<AnalysisView>("GET", analysesPath(bank, run)),
+  go: (bank: string, run: string, ai?: boolean) => call<AnalysisView>("POST", `${analysesPath(bank, run)}/go`, { ai: ai ?? null }),
+  stop: (bank: string, run: string) => call<AnalysisView>("POST", `${analysesPath(bank, run)}/stop`),
+  /* `fine`: the person says it is fine as it is (or takes that back). */
+  choose: (bank: string, run: string, finding: string, path: string, on: boolean, fine = false) =>
+    call<AnalysisView>("POST", `${analysesPath(bank, run)}/choose`, { finding, path, on, fine }),
+  question: (bank: string, run: string, path: string) =>
+    call<{ xml: string }>("GET", `${analysesPath(bank, run)}/question?path=${encodeURIComponent(path)}`),
+  fixNow: (bank: string, run: string) => call<AnalysisView>("POST", `${analysesPath(bank, run)}/fix-now`),
+  fixStop: (bank: string, run: string) => call<AnalysisView>("POST", `${analysesPath(bank, run)}/fix-stop`),
+  fix: (bank: string, run: string) => call<{ number: number }>("POST", `${analysesPath(bank, run)}/fix`),
+  reportHref: (bank: string, run: string) => `${analysesPath(bank, run)}/report`,
+};
+
+// --- Questions from a document of the teacher's (webapp/server/document_routes.py) ----------
+export interface DocumentQuestion {
+  id: string; name: string; place: string; page: number; fit: "yes" | "partly" | "no"; why: string;
+  student: string; text: string; answer: string; picked: boolean; made: boolean;
+}
+export interface DocumentView {
+  run: string; bank: string; material: string; name: string; created: string; total_pages: number; vary: boolean; category: string;
+  running: boolean; stopping: boolean; pages_read: number; pages_asked: number;
+  parts: { id: string; wish: string; first: number; last: number; state: "waiting" | "running" | "done" | "failed" | "stopped"; said: string }[];
+  questions: DocumentQuestion[]; to_make: number; making: Written; cost_usd: number;
+}
+export interface DocumentRow { run: string; name: string; material: string; created: string; questions: number; running: boolean }
+
+const documentsPath = (bank: string, run = "") => `/api/banks/${encodeURIComponent(bank)}/documents${run ? `/${encodeURIComponent(run)}` : ""}`;
+
+export const documentApi = {
+  list: (bank: string) => call<{ documents: DocumentRow[] }>("GET", documentsPath(bank)),
+  begin: (bank: string, material: string, wish: string, pages: string) => call<DocumentView>("POST", documentsPath(bank), { material, wish, pages }),
+  view: (bank: string, run: string) => call<DocumentView>("GET", documentsPath(bank, run)),
+  go: (bank: string, run: string) => call<DocumentView>("POST", `${documentsPath(bank, run)}/go`),
+  stop: (bank: string, run: string) => call<DocumentView>("POST", `${documentsPath(bank, run)}/stop`),
+  more: (bank: string, run: string, wish: string) => call<DocumentView>("POST", `${documentsPath(bank, run)}/more`, { wish }),
+  /* The person's tick or correction; id "*": every question. */
+  question: (bank: string, run: string, id: string, changes: { picked?: boolean; name?: string; text?: string; student?: string }) =>
+    call<DocumentView>("POST", `${documentsPath(bank, run)}/question`, { id, ...changes }),
+  settle: (bank: string, run: string, changes: { vary?: boolean; category?: string }) => call<DocumentView>("POST", `${documentsPath(bank, run)}/settle`, changes),
+  make: (bank: string, run: string) => call<DocumentView>("POST", `${documentsPath(bank, run)}/make`),
+  makeStop: (bank: string, run: string) => call<DocumentView>("POST", `${documentsPath(bank, run)}/make-stop`),
 };
 
 // --- Requests and drafts: the bank's GitHub issues and pull requests (issue #5) -----------
@@ -1085,7 +1159,8 @@ export const batchApi = {
   /* The bank's batches: the way back to one from the In progress tab. */
   list: (bank: string) => call<{ batches: BatchBrief[]; here?: Record<string, AtWorkHere> }>("GET", `/api/banks/${encodeURIComponent(bank)}/batches`),
   get: (bank: string, n: number) => call<BatchView>("GET", batchPath(bank, n)),
-  make: (bank: string, n: number) => call<BatchView>("POST", batchPath(bank, n)),
+  /* `mode`: the way of working picked for it (components/Modes.tsx). */
+  make: (bank: string, n: number, mode = "") => call<BatchView>("POST", batchPath(bank, n) + (mode ? `?mode=${encodeURIComponent(mode)}` : "")),
   start: (bank: string, n: number, category: string, goOn: boolean) =>
     call<BatchView>("POST", `${batchPath(bank, n)}/start`, { category, go_on: goOn }),
   /* It goes on by itself, or each plan waits for the person again. */

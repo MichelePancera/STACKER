@@ -23,7 +23,7 @@ PAGES_JSON = Path(__file__).resolve().parent.parent / "webapp" / "web" / "src" /
 PLACE_OF = {
     "overview": "Overview",
     "questions": "Questions", "question": "Questions", "editor": "Questions", "plan": "Questions",
-    "new_question": "Questions", "blank_question": "Questions", "conversation": "Questions", "materials": "Questions",
+    "new_question": "Questions", "blank_question": "Questions", "conversation": "Questions", "materials": "Questions", "analysis": "Questions", "document": "Questions",
     "requests": "Issues", "request": "Issues", "batch": "Issues", "drafts": "In progress",
     "quizzes": "Questions", "quiz": "Questions", "quiz_editor": "Questions",
     "rules": "Assistants", "agents": "Assistants", "pipeline": "Assistants", "documentation": "Assistants",

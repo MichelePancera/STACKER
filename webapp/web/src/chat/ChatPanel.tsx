@@ -23,6 +23,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { markTerms } from "../shell/WordHints";
 import { api, ApiError, settingsApi, type Finding, type FindingVerdict, type ImageText, type Observation, type SittingState } from "../api";
+import { ModeSelect } from "../components/Modes";
 import { Button, Dialog, Icon } from "../components/ui";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { draftHref, editHref, planHref, useBankQuestions } from "../bankData";
@@ -845,7 +846,7 @@ function CopyMessage({ text }: { text: string }) {
 }
 
 /* A line of a message: **bold**, `code`, and STACK's words with their hover line (shell/WordHints.tsx). */
-function inline(text: string, line = text): ReactNode[] {
+export function inline(text: string, line = text): ReactNode[] {
   const out: ReactNode[] = [];
   // \x60 is the backquote: written so, the file's backquotes all pair up as template strings, which
   // the word check (tests/test_page_registry.py) relies on to tell words on screen from code.
@@ -1604,7 +1605,8 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
         why={attachments.reading ? "It goes as soon as the file is read." : "It goes as soon as the answer is here."} /> : null}
       {error}
       <div className="composer__row">
-        <span className="composer__tools"><AttachButton attachments={attachments} disabled={busy} /><MaterialPicker bank={bank} attachments={attachments} /><span className="small muted">{enterSends() ? "Enter sends, Shift+Enter new line" : "Ctrl+Enter sends"}</span></span>
+        <span className="composer__tools"><AttachButton attachments={attachments} disabled={busy} /><MaterialPicker bank={bank} attachments={attachments} />
+          {who === "concierge" ? <ModeSelect /> : null}<span className="small muted">{enterSends() ? "Enter sends" : "Ctrl+Enter sends"}</span></span>
         {/* Never the filled button in a review: that is Add to bank (one obvious step, walk S1 #2). */}
         <Button kind="secondary" size="sm" icon="send" className="composer__send" loading={busy} loadingLabel="Sending…" onClick={submit}
           disabled={!!sendWhy} reason={sendWhy}>

@@ -57,6 +57,7 @@ from agents import (agent_registry, agent_settings, batch, community_banks, mode
                     question_banks, reporting)
 from agents.question_banks import BankInfo
 from agents.app_name import APP_NAME
+from agents.whole_files import replace_whole
 from webapp.server.update_check import UpdateCheck
 
 APP_VERSION = "0.4.0"   # the same as desktop/package.json (a test checks)
@@ -449,7 +450,7 @@ class DesktopSettings:
         temporary = self.path(name) + ".new"
         with open(temporary, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
-        os.replace(temporary, self.path(name))
+        replace_whole(temporary, self.path(name))
 
     def assistants(self) -> dict:
         return self._read_json(ASSISTANTS_FILE)

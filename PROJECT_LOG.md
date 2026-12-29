@@ -22,6 +22,51 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 — From a document: an exercise sheet goes in, a quiz comes out
+
+**Why.** Michele asked for a way to give the app "a text containing questions and produce quizzes", and more: documents the agents read, "then do whatever given that context". Until then a PDF attached to the chat was read by an assistant as text: formulas lost, scans unreadable, one question at a time.
+
+**What changed.**
+- *A list first, the questions after* (`agents/document_run.py`, `pages/DocumentPage.tsx`). New question › **From a document**: the exercises are listed with their formulas drawn, the teacher ticks, corrects a misreading, and only then they are written. Reading costs less than a cent; writing, about three cents each. A three-page sheet: 12 exercises listed in 13 seconds, the 10 a computer can mark written and tried on STACK in 93 seconds, all ten passing, $0.27 in all.
+- *The pages themselves, not their text*: a Claude model gets the PDF's own pages, so formulas, tables and scans are read as seen. Another provider gets the text, and says so when there is none. Word's equations, which were dropped without a word ("Solve  = 0"), are now LaTeX (`agents/word_equations.py`).
+- *Three pages a call, eight calls at once*, plus the next page, because an exercise may go over it. A wish ("ten questions on what this explains") reads up to 24 pages together: cut in pieces, each piece would give ten.
+- *What can't be marked is folded away with its reason*, not dropped: a proof, a drawing. Part of an exercise can be: the stationary points of a sketch.
+- *Everything in one draft*, then **Make a quiz of them**. The lines being written and the shared draft are now two small modules (`agents/written_list.py`, `agents/one_draft.py`); an analysis's repairs use the first too.
+
+**Bug found on the way.** One question out of ten came out in Italian from an English sheet: its example in the library was Italian. The reader now names the language and the request repeats it; a question an analysis adds is shown one of the set's.
+
+**Other options.** *The Coordinator's batch, which already reads documents*: kept for what needs a plan for each question; for a sheet it is an issue, a conversation and an hour. *Writing straight away, without the list*: rejected, a formula misread is one click here and a wrong question there. *One call for the whole document*: the first question would show after the last page.
+
+## 2026-12-29 — Analyze: a course from Moodle, read while you make coffee
+
+**Why.** Michele: "first time users will probably first import question banks from moodle then analyze them. Give the user a fast result, make it clear what is happening and what is being found, give a nicely readable and interactive report." An analysis was a conversation with the Guide, six steps long, ending in a long text.
+
+**What changed.**
+- *One press, one page.* Analyze on the Overview, or **Then analyze them** when questions come in from Moodle, opens a page that fills in by itself (`agents/analysis_run.py`, `pages/AnalysisPage.tsx`). The engine is the `analyze` skill's, unchanged: the two can't drift apart.
+- *First results in seconds.* STACK tries three variants of each question, the shortest questions first, then every variant of those that passed (`FIRST_LOOK`). Forty library questions have 27 variants each on average: before, 8 were checked after 100 seconds; now the first after 10 and all after 37, on the same computer.
+- *The page says what is going on at this moment*, by the questions' names. A page that only says "running" reads as stuck.
+- *Three kinds, never mixed*: to fix (STACK's own checks fail), for you to judge (the mark is certain, whether it is fair isn't), could be better (folded). A suggestion on a question that works is listed and not counted: every question had one, so none was "fine".
+- *A second opinion on every disputed mark* (`marking_judge`, app only). Of the first fifteen answers "marked unfairly", about half contradicted the question's own instructions or themselves. Only what a second reader confirms is shown, with its reason. What it confirmed on forty questions: one that gives full marks for typing 1, one that accepts the unfactorised expression, one whose key is another part's answer.
+- *Put them right, from the page* (`agents/analysis_fix.py`): each question ticked is changed, only as asked, and the answer that was marked wrongly is tried again on the new version. All in one draft. Two repairs and a new question took 57 seconds. **Plan each one instead** keeps the longer road, through a batch.
+- *Three of the four readers are on Haiku.* Compared on the same forty questions: the small model's reviews of groups and gaps were as good or more precise for a thirteenth of the price ($0.03 against $0.36), and its reading of the questions, with the judge on Sonnet, cost $0.26 against $0.68. The organizer stays on Sonnet: on Haiku it copied the folders instead of grouping by topic. Low effort was tried for the reader and found fewer real faults. An analysis of forty questions with the AI now costs about $0.30, not $1.10.
+- *Up to 60 questions the AI joins by itself; above, it waits to be asked.*
+
+**Bugs found on the way.** A file being replaced can't be read or written on Windows for a moment: a part was lost, and once the AI's parts were skipped (`agents/whole_files.py`). STACK's inner names (`_ct2_tmp`) were reported as right answers refused. A plain number right by chance on one variant was reported as a wrong answer with full marks. A run that ended while the page read it looked stopped for good. One line in an odd shape threw away a whole reading.
+
+**Other options.** *Fewer variants for good*: rejected, a fault on variant 14 is a fault. *Showing every dispute with a confidence*: rejected, a list that is half wrong isn't read twice. *A page the Guide fills in from the chat*: the chat can still start one, but the work no longer needs it.
+
+## 2026-12-29 — Four ways to work, and you can tell which
+
+**Why.** Michele used Lightning without knowing it was Lightning, and asked: "so the main options should be lightning, deep, small steps, analyze for now? ... extremely clear and available to the users, the UI is getting crowded".
+
+**What changed.**
+- *One picker, the same everywhere* (`components/Modes.tsx`): the Overview's box, New question, the chat. One line says what the chosen way does and how long it takes. Ben's pipeline and a person's own are under **More…**.
+- *A mode is Lightning or a pipeline's name* (`agents/modes.py`), kept on the conversation and on a batch, so the same request started again after a restart is built the same way. The pipeline set in Settings is what applies when nothing is picked.
+- *A guard on spending when something goes wrong* (`agents/getting_on.py`): work that repeats itself without getting on is stopped with what it has. It looks at progress, not at an amount: Michele feared that a cap "could stop legitimate runs".
+- *New question lost three controls* that the picker made needless.
+
+**Other options.** *A different interface for each way*: only Analyze got its own page; the other three make the same thing, a question, and differ in how. *A setting instead of a picker*: it was one, and nobody knew it was there.
+
 ## 2026-12-29 — Lightning you can watch
 
 **Why.** Michele asked the front page for "a question about simplifying fractions with radicals" and looked at one line for 3 minutes and 43 seconds: "there is no question plan, no edit by hand and no thinking. Was I using fast mode?" It was: the Guide took the fast road without saying so. Behind the line there were four attempts, three rounds of STACK's tests and the author's thinking, all dropped by the chat. Then "put right what is ticked" took another three and a half minutes, changed nothing, and the Guide said STACK can't tell 11-4 from 7.

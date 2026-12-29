@@ -231,9 +231,12 @@
     { id: "moodle", col: "G", row: 20, kind: "code", lines: ["Moodle export file", "(no connection)"],
       what: "export_to_moodle writes an import-safe file into moodle_exports/ and links to the person's own import page. The person imports it.",
       file: "agents/moodle_export.py" },
+    { id: "document", col: "S", row: 21, kind: "code", lines: ["From a document", "list · choose · make"],
+      what: "New question's From a document: the document reader lists the exercises of a PDF, Word or text file while it reads (3 pages a call, 8 calls at once); the person ticks and corrects; each ticked one is written by the Author as Lightning writes, four at a time, all in one draft; then a quiz of them.",
+      file: "agents/document_run.py · agents/written_list.py · agents/one_draft.py · definitions/agents/document_reader/" },
     { id: "analysis", col: "S", row: 20, kind: "code", lines: ["Analyze a set", "check · reading · gaps"],
       what: "The Analysis pipeline, ours with an analysis in front, chosen like any other (2026-12-01): a bank, part of one, a folder or a Moodle export, checked as a build checks a question (16 at once in the background), read by the analysis reviewer (its proposed answers graded on STACK) and, on a yes, the gaps reader; a report in plain words, then a guided fix on copies. The analyze skill and the MCP tool drive it.",
-      file: "definitions/pipelines/analysis/ · agents/bank_analysis.py · definitions/agents/analysis_reviewer/ · definitions/agents/gaps_reader/ · definitions/agents/bank_organizer/ · definitions/agents/group_reviewer/ · definitions/skills/analyze/" },
+      file: "definitions/pipelines/analysis/ · agents/bank_analysis.py · definitions/agents/analysis_reviewer/ · definitions/agents/gaps_reader/ · definitions/agents/marking_judge/ · definitions/agents/bank_organizer/ · definitions/agents/group_reviewer/ · definitions/skills/analyze/" },
     { id: "providers", col: "A", row: 21, kind: "agent", lines: ["Model providers"],
       what: "Anthropic (Opus 5.5 / 4.8, Sonnet 5.5 / 5, Haiku 5.5 / 4.5), xAI (Grok 4.6, Grok 4.20), DeepSeek V4 Pro, four OpenRouter models, a self-hosted Qwen. Each agent's model is its own setting.",
       file: "agents/model_registry.py · agents/pricing.py" }

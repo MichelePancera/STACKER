@@ -4,7 +4,10 @@
   "next_bar_lead": "Done.",
 
   "verbs": {
+    "bring_in": { "label": "Bring in from Moodle", "icon": "download" },
     "write_with_ai": { "label": "Write it with the AI", "icon": "chat", "to": "new_question", "query": { "way": "ai" } },
+    "questions_from_it": { "label": "Make questions from it", "icon": "bolt", "to": "new_question", "query": { "way": "document" } },
+    "from_document": { "label": "From a document", "icon": "file", "to": "new_question", "query": { "way": "document" } },
     "write_myself": { "label": "Write it myself", "icon": "edit", "to": "new_question", "query": { "way": "write" } },
     "tell_the_chat": { "label": "Tell the chat what you need", "icon": "chat" },
     "new_question": { "label": "New question", "icon": "plus", "to": "new_question" },

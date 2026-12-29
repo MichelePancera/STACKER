@@ -16,7 +16,7 @@ Every edit starts as a [draft](../glossary.md#draft) (moving and deleting change
 
 1. On the question, click **Change with the AI**.
 2. Say what should change, as you would to a colleague, and click **Make the change** ([New question](../pages/new_question.md)). It takes about a minute.
-3. When the changed question is ready, try it and click **Add to bank**. For a big change, **Change and test it** also has the practice students try the result. To agree the change before anything is written, click **Show me the plan first** instead ([Writing with the AI](../pages/conversation.md)).
+3. When the changed question is ready, try it and click **Add to bank**. For a big change, pick **Deep** first: the practice students try the result too, and you can agree the plan before anything is written ([Writing with the AI](../pages/conversation.md)).
 
 Or, with the question open, ask for it in the chat ("smaller numbers", "add a hint"). The Guide changes a draft at once and shows it; say "add it" when it is right ([Ask the Guide](../concepts/assistants.md#ask-the-guide)).
 

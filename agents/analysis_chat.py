@@ -1,35 +1,27 @@
 """
-The Analysis pipeline in the app's chat (Michele, 2026-12-01: "we want to be able to use it as any other pipeline"):
-when it is the pipeline in use, the Guide gets one more tool, `analyze`, the same steps as the `analyze` skill and
-the MCP tool (agents/bank_analysis.py's `step`), with the model calls made by the app (its backend: the person's model
-choice for each agent, their key, the cost log) instead of the person's subagents.
+Analyze in the app's chat (Michele, 2026-12-01: "we want to be able to use it as any other pipeline"): while it is the
+way of working picked (agents/modes.py) or the pipeline in use, the Guide gets one more tool, `analyze`.
 
-WHAT RUNS IN THE BACKGROUND, so the chat keeps answering: the free check (a thread of the server's own: the packaged
-app has no Python to start a worker process with) and the model's parts (the reading, the group reviews, the gaps),
-each in a thread that carries the chat's session (its model choices). `check` and `ai_status` say what is new.
+One `start` does the whole analysis (agents/analysis_run.py) and opens its page, which fills in as it goes; the Guide
+then talks about what was found, and about what to fix. Until 2026-12-29 the Guide led every step itself, each a call
+and a line in the chat, and nothing but its lines showed how far it was.
 
 WHAT IT ACTS ON: a configured bank, by name (as every bank tool of the Guide). A folder or a Moodle export on the
 person's own computer is the skill's (a hosted server must not read paths the person types).
 """
 
 import os
-import threading
-from typing import Optional
 
 from agents import bank_analysis
 
 ANALYZE = "analyze"
-_ACTIONS = ("start", "runs", "status", "check", "stop", "organize", "groups", "run_ai", "ai_status", "bank_view",
-            "summary", "finding", "decide", "handover_preview", "handover", "finish")
-
-# run -> {part: thread}, and run -> {part: what it said when it ended}
-_THREADS: dict = {}
-_SAID: dict = {}
-_LOCK = threading.Lock()
+_ACTIONS = ("start", "runs", "summary", "finding", "decide", "groups", "go", "stop", "handover_preview", "handover")
+# Over this many questions the parts that use the person's AI wait for their yes: the free check starts by itself.
+ASK_FIRST_ABOVE = 60
 
 
 def in_use() -> bool:
-    """Whether the pipeline in use is an analysis pipeline (agents/pipelines.py)."""
+    """Whether this session works with an analysis pipeline (agents/pipelines.py)."""
     from agents import pipelines
     try:
         return pipelines.chosen().kind == "analysis"
@@ -42,72 +34,32 @@ def tool(bank_property: dict) -> dict:
     return {
         "name": ANALYZE,
         "description": (
-            "Analyse a bank's questions as a whole made of groups (the Analysis pipeline). In order: start (the bank, "
-            "`only` to narrow); check (the free check runs on in the background; call again for news, one short line "
-            "to the person each time); organize (the bank organizer proposes groups, each a sequence or a set; show "
-            "them with groups; the person's changes go back with groups and `text`); then ask the person, in one "
-            "message, which parts that use their AI to run, and run_ai with them (all in the background; ai_status "
-            "for news); summary once the check and the parts are done; finding and decide (choice batch: fix it in "
-            "the batch); handover_preview, and handover only on the person's own \"Start fixing\"; then the batch is "
-            "the Coordinator's. Never present a fault the reading didn't confirm on STACK as a fact."),
+            "Look at a bank's questions as a set: what is wrong, what may mark a right answer wrongly, what could be "
+            "better, what is missing. start does it all by itself and opens its page, where the person follows it and "
+            "ticks what to fix: say so in a line, and wait for nothing. summary: what it has found, now or at the end, "
+            "when they ask. finding, decide (choice batch: to fix): when they choose in the chat instead of on the "
+            "page. go, stop: carry it on, stop it. handover_preview, and handover only on their own \"fix them\": an "
+            "issue and its batch, for the Coordinator. Never present as a fact a fault nobody checked on STACK."),
         "input_schema": {
             "type": "object",
             "required": ["action"],
             "properties": {
                 "action": {"type": "string", "enum": list(_ACTIONS)},
                 "bank_name": bank_property,
-                "run": {"type": "string", "description": "The run's name, from start."},
+                "run": {"type": "string", "description": "The run's name, from start or runs."},
                 "only": {"type": "array", "items": {"type": "string"},
-                         "description": "start: only the questions whose path matches (a glob or a folder)."},
-                "outline": {"type": "string", "description": "organize, run_ai: the course's outline, as text."},
+                         "description": "start: only the questions whose path matches (a folder, or a glob)."},
+                "ai": {"type": "boolean", "description": (
+                    f"start, go: also the parts that use their AI (each question read, groups, what is missing). By "
+                    f"itself up to {ASK_FIRST_ABOVE} questions; for more, only once they said yes.")},
+                "outline": {"type": "string", "description": "start: the course's outline, if they gave one."},
                 "text": {"type": "string", "description": "groups: the person's edited groups, in the format shown."},
-                "reading": {"type": "boolean", "description": "run_ai: the analysis reviewer reads each question."},
-                "describe": {"type": "string", "enum": ["none", "missing", "all"],
-                             "description": "run_ai, with reading: description files for none, the missing, all."},
-                "group_review": {"type": "boolean", "description": "run_ai: a group reviewer for each group."},
-                "gaps": {"type": "boolean", "description": "run_ai: what is missing, in the whole set and each group."},
                 "finding": {"type": "string", "description": "finding, decide: F1..., or a missing question M1..."},
                 "path": {"type": "string", "description": "decide: a question's path, or * for all of the finding's."},
                 "choice": {"type": "string", "enum": list(bank_analysis.CHOICES)},
-                "how": {"type": "string", "enum": ["list", "replies", "gaps"], "description": "finish: what to give."},
             },
         },
     }
-
-
-def _in_thread(run: str, part: str, work) -> None:
-    """`work()` in a thread carrying this chat's session (its model choices); its last words kept for ai_status."""
-    from agents.session import current_session, use_session
-    session = current_session()
-
-    def body():
-        try:
-            with use_session(session):
-                said = work()
-        except bank_analysis.AnalyzeError as problem:
-            said = f"stopped: {problem}"
-        except Exception as problem:  # noqa: BLE001 - said in the chat; the server stays up
-            said = f"stopped: {type(problem).__name__}: {str(problem)[:200]}"
-        with _LOCK:
-            _SAID.setdefault(run, {})[part] = str(said)
-    thread = threading.Thread(target=body, name=f"analysis-{part}-{run}", daemon=True)
-    with _LOCK:
-        _THREADS.setdefault(run, {})[part] = thread
-    thread.start()
-
-
-def running(run: str, part: str) -> bool:
-    with _LOCK:
-        thread = _THREADS.get(run, {}).get(part)
-    return bool(thread and thread.is_alive())
-
-
-def _spawn_check(run: str, home: Optional[str], workers: int) -> int:
-    """The check's worker as a thread of this server (bank_analysis.check's `spawn`); its pid is the server's."""
-    from agents.stack_api_client import StackApiClient
-    client = StackApiClient()
-    _in_thread(run, "check", lambda: bank_analysis.work(run, client, workers, home) or "checked")
-    return os.getpid()
 
 
 def organize_in_app(run: str, outline: str = "", ask=None) -> str:
@@ -126,61 +78,38 @@ def organize_in_app(run: str, outline: str = "", ask=None) -> str:
     return review_groups.organizer_apply(run)
 
 
-def run_ai(run: str, tool_input: dict) -> str:
-    """The parts that use the person's AI, each in the background, all at once, none waiting for another."""
-    from agents.stack_api_client import StackApiClient
-    started = []
-    if tool_input.get("reading"):
-        client = StackApiClient()
-        _in_thread(run, "reading", lambda: bank_analysis.read_in_app(run, client, tool_input.get("describe") or "none"))
-        started.append("the reading of each question")
-    if tool_input.get("group_review"):
-        from agents import group_review
-        _in_thread(run, "group_review", lambda: group_review.group_in_app(run))
-        started.append("a group reviewer for each group")
-    if tool_input.get("gaps"):
-        _in_thread(run, "gaps", lambda: bank_analysis.gaps_in_app(run, tool_input.get("outline") or ""))
-        started.append("what is missing, in the whole set and each group")
-    if not started:
-        return "Nothing asked: say which of reading, group_review and gaps to run."
-    return "Started in the background: " + "; ".join(started) + ". `ai_status` for news."
-
-
-def ai_status(run: str) -> str:
-    """Which of the model's parts are still running, and what the finished ones said."""
-    lines = []
-    for part in ("reading", "group_review", "gaps"):
-        with _LOCK:
-            said = _SAID.get(run, {}).get(part)
-            started = part in _THREADS.get(run, {})
-        if running(run, part):
-            lines.append(f"- {part}: running")
-        elif said is not None:
-            lines.append(f"- {part}: {said}")
-        elif started:
-            lines.append(f"- {part}: ended")
-    return "\n".join(lines) or "None of the model's parts was started."
+def _start(tool_input: dict) -> str:
+    from agents import analysis_run
+    from agents.show_page_tool import execute_show_page
+    bank = tool_input.get("bank_name")
+    if not bank:
+        return "Error: say which bank (bank_name)."
+    run = analysis_run.begin(bank, tool_input.get("only") or [], ai=False, outline=tool_input.get("outline") or "")
+    total = analysis_run.view(run)["total"]
+    wanted = tool_input.get("ai")
+    with_ai = total <= ASK_FIRST_ABOVE if wanted is None else bool(wanted)
+    if with_ai:
+        analysis_run.go(run, ai=True)
+    execute_show_page({"page": "analysis", "bank_name": bank, "run": run}, "concierge")
+    return (f"Run `{run}`: {total} questions, on its page now, which fills in by itself. "
+            + ("STACK checks them (free) and the AI reads them." if with_ai else
+               f"The free check on STACK is running. The parts that use their AI are not: with {total} questions, ask "
+               f"first, or they press Read them with the AI on the page."))
 
 
 def execute(tool_input: dict) -> str:
     """The `analyze` tool, as the Guide calls it. Refusals come back in words."""
-    action = tool_input.get("action", "")
-    run = tool_input.get("run", "")
+    from agents import analysis_run
+    action, run = tool_input.get("action", ""), tool_input.get("run", "")
     try:
         if action == "start":
-            if not tool_input.get("bank_name"):
-                return "Error: say which bank (bank_name)."
-            return bank_analysis.start(bank=tool_input["bank_name"], only=tool_input.get("only") or [])
-        if action == "check":
-            return bank_analysis.check(run, wait=45, spawn=_spawn_check)
-        if action == "organize":
-            return organize_in_app(run, tool_input.get("outline", ""))
-        if action == "run_ai":
-            return run_ai(run, tool_input)
-        if action == "ai_status":
-            return ai_status(run)
+            return _start(tool_input)
+        if action == "go":
+            analysis_run.go(run, tool_input.get("ai"))
+            return "Going on. Its page shows how far it is."
         if action == "stop":
-            return "The check stops when the app does; the groups and results so far are kept."
+            analysis_run.stop(run)
+            return "Stopping: what is done is kept, and `go` carries it on."
         if action not in _ACTIONS:
             return f"Error: action is one of {', '.join(_ACTIONS)}."
         return bank_analysis.step({**tool_input, "bank": tool_input.get("bank_name", "")}, None)

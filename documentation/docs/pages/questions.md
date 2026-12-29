@@ -54,10 +54,11 @@ Moving and deleting change the bank on GitHub for everyone, so they can take a f
 
 ### Bring in from Moodle
 
-For a file Moodle exported, or one an AI chat or a colleague gave you. Choose the **Moodle XML file**: the dialog lists its questions, and says which ones aren't STACK questions and stay out. STACK checks each of them, for free.
+For a file Moodle exported, or one an AI chat or a colleague gave you. Choose the **Moodle XML file**: the dialog lists its questions, and says which ones aren't STACK questions and stay out.
 
 - **Add** puts the ticked ones in your bank as one change, in the category you choose. If you leave the category alone, each keeps the one the file gives it.
-- For a question that doesn't pass, the dialog shows what STACK says, with **Put it right with the AI**: the Guide mends it and shows it to you as a draft.
+- **Then analyze them**, ticked unless you change it: [the analysis](analysis.md) of what you brought in opens and fills in.
+- Up to twelve questions are checked by STACK in the dialog itself, for free. For one that doesn't pass, the dialog shows what STACK says, with **Put it right with the AI**: the Guide mends it and shows it to you as a draft.
 
 You can also attach the file in the chat and say what you want done with it.
 

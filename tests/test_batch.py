@@ -1641,6 +1641,20 @@ def test_what_the_students_found_is_sent_to_be_fixed_twice_then_waits_for_the_pe
     assert (shown["stage_words"], shown["can_add"], shown["why_not_add"]) == ("Something to fix", False, "It has something to fix.")
 
 
+def test_a_question_that_cost_far_more_than_any_other_waits_for_the_person_instead_of_going_round_again(world, host, monkeypatch):
+    """Michele, 2026-12-29: costs mustn't run away when something is wrong, and no real run may be stopped."""
+    spent = {"usd": batches.ASK_ABOVE_USD}
+    monkeypatch.setattr(batches, "journal_totals_since", lambda *_, **__: (9, spent["usd"]))
+    batch_id = _going_on(world, host)
+    host.plan_locked("s1")
+    host.review_said("s1", "One real problem.", round=1, findings=[DEFECT])
+    batches.tick(batch_id, host)
+    assert not getattr(host, "fixed", []) and batches.view(batch_id, host)["questions"][0]["stage_words"] == "Something to fix"
+    spent["usd"] = 1.23  # the dearest real one so far goes on as before
+    batches.tick(batch_id, host)
+    assert len(host.fixed) == 1
+
+
 def test_a_passed_draft_its_planner_would_change_first_is_never_added_with_the_rest(world, host):
     """Found walking the app (2026-12-28): full marks for an area of 0, "Suggested decision: REJECT", and Add offered."""
     batch_id = _running_batch(world, host)

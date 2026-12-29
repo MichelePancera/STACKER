@@ -33,6 +33,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import { ApiError, chatApi, type ChatConversation, type ChatConversationItem, type EventItem, type HistoryEvent, type ImageText, type Screen } from "../api";
+import { useMode } from "../components/Modes";
 import { bankOf, pageAt } from "../shell/pages";
 import { isLive, useConversation } from "./conversation";
 import { aboutSomethingElse, subjectOf } from "./subject";
@@ -252,7 +253,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     return making.current;
   }, [sendScreen]);
 
-  const send = useCallback(async (text: string, images: ImageText[] = [], materials: string[] = []) => {
+  const [picked] = useMode();
+  const send = useCallback(async (text: string, images: ImageText[] = [], materials: string[] = [], mode = picked) => {
     try {
       const id = await ensure();
       // The bank it was said from: what a chat with no question is about (chat/subject.ts).
@@ -265,14 +267,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           return next;
         });
       }
-      const r = await chatApi.message(id, text, images, materials);
+      const r = await chatApi.message(id, text, images, materials, mode);
       setConversation((cur) => (cur && cur.id !== r.conversation.id ? cur : r.conversation));
       return null;
     } catch (e) {
       refresh();
       return words(e);
     }
-  }, [ensure, refresh]);
+  }, [ensure, refresh, picked]);
 
   const adopt = useCallback((sittingId: string) => {
     setAdopted(sittingId);

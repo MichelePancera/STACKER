@@ -221,14 +221,26 @@ def pdf_pages(data: bytes) -> list:
 
 
 def docx_text(data: bytes) -> str:
-    """A Word file's text, a line per paragraph (its document.xml, read with the standard library)."""
+    """A Word file's text, a line per paragraph, its equations in LaTeX (its document.xml, read with the standard library)."""
+    from agents.word_equations import M, latex_of
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             root = ElementTree.fromstring(archive.read("word/document.xml"))
     except (zipfile.BadZipFile, KeyError, ElementTree.ParseError) as error:
         raise MaterialRefused("This file isn't a readable Word document.") from error
     w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
-    return "\n".join("".join(node.text or "" for node in paragraph.iter(f"{w}t")) for paragraph in root.iter(f"{w}p"))
+
+    def said(node) -> str:
+        if node.tag == f"{w}t":
+            return node.text or ""
+        if node.tag in (f"{w}tab", f"{w}br"):
+            return " "
+        if node.tag == f"{M}oMath":
+            return f"\\({latex_of(node)}\\)"
+        if node.tag == f"{w}p":
+            return ""   # a paragraph inside another (a text box) has its own line
+        return "".join(said(child) for child in node)
+    return "\n".join("".join(said(child) for child in paragraph) for paragraph in root.iter(f"{w}p"))
 
 
 def text_pages(text: str) -> list:

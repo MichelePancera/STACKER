@@ -89,6 +89,33 @@ def run_batch(page, base):
 # Settings and Setup belong to the desktop app: outside it they only say so. Their answers are
 # faked in this browser, as the browser test fakes them (its desktop_states_faked), so nothing
 # reaches a real server's settings. What the pictures show: one AI key saved, IDEMS's STACK.
+def analysis(page, base):
+    """Analyze, chosen in the Overview's box, run on the whole bank."""
+    page.goto(base + BANK)
+    page.get_by_role("radio", name="Analyze").click()
+    page.get_by_role("button", name="Analyze", exact=True).click()
+    page.wait_for_selector(".an-legend", timeout=30_000)
+    page.get_by_role("button", name="Stop").wait_for(state="hidden", timeout=180_000)
+
+
+SHEET = """Exercise sheet 3: quadratics
+1. Expand and simplify \\((x-5)^2\\).
+2. Solve \\(2x^2-7x+3=0\\).
+3. For which values of \\(k\\) does \\(x^2+kx+9=0\\) have exactly one solution?
+4. Prove that the square of an odd number is odd.
+5. Simplify \\(\\frac{x^2-9}{x^2+5x+6}\\).
+6. Sketch the graph of \\(y=x^2-4\\).
+"""
+
+
+def document(page, base):
+    """From a document: a sheet's exercises, listed to choose from."""
+    page.goto(base + BANK + "/new?way=document")
+    page.locator(".doc-drop input[type=file]").set_input_files({"name": "Exercise sheet 3.txt", "mimeType": "text/plain", "buffer": SHEET.encode()})
+    page.get_by_role("button", name="Find the questions").click()
+    page.locator(".doc-more").wait_for(timeout=30_000)
+
+
 def _providers():
     """
     Every AI key Settings holds, as the server lists them (webapp/server/settings.py), with Anthropic's
@@ -198,6 +225,8 @@ SHOTS = [
     ("rules", f"{BANK}/rules", None),
     ("settings", None, desktop_settings),
     ("setup", None, desktop_setup),
+    ("analysis", None, analysis),
+    ("document", None, document),
     ("batch", None, run_batch),
     ("conversation", None, start_ai_question),
 ]

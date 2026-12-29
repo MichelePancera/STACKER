@@ -52,6 +52,7 @@ class Start:
     go_on: bool = False            # the person asked for the finished question: no stop at the plan (batch.go_on)
     replacing: str = ""            # the sitting this one replaces in its conversation (stopped by joining it)
     before_start: Optional[Callable[[str], None]] = None  # given the sitting's id before its first message
+    pipeline: str = ""             # the way of working picked for it (agents/modes.py); "": the pipeline in use
 
 
 @dataclass
@@ -173,12 +174,14 @@ def _start(start: Start, host, store, marked: bool) -> Started:
                 item.state = batches.RUNNING
             if item.single:
                 item.go_on = start.go_on
+                item.pipeline = start.pipeline or item.pipeline
         else:
             q = batches.BatchQuestion(title=start.title or _name_of(start.path), issue=start.issue,
                                       mode=start.mode, path=start.path, branch=start.branch)
             item = batches.Batch(id=uuid.uuid4().hex[:12], bank_name=start.bank_name, issue=start.issue,
                                  title=q.title, created_at=batches._now(), state=batches.RUNNING,
-                                 started_at=batches._now(), single=True, go_on=start.go_on, questions=[q])
+                                 started_at=batches._now(), single=True, go_on=start.go_on, pipeline=start.pipeline,
+                                 questions=[q])
             position = 1
         q.run_id = q.run_id or uuid.uuid4().hex[:12]
         q.started_at, q.person_mark = batches._now(), 0
@@ -188,7 +191,8 @@ def _start(start: Start, host, store, marked: bool) -> Started:
         try:
             sitting = host.start_planner(batches.PlannerStart(
                 start.bank_name, start.path or q.path, start.branch or q.branch, start.first_message, q.run_id,
-                sender=start.sender, change=start.change, owner=start.owner, before_start=start.before_start))
+                sender=start.sender, change=start.change, owner=start.owner, before_start=start.before_start,
+                pipeline=item.pipeline))
         except Exception as problem:
             if held is None:
                 store.remove(item.id)  # nothing started: no item left behind

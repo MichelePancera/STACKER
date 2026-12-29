@@ -1,22 +1,23 @@
 /*
- * + New question: two roads, both first-class (plan 3.3; mockup screens/ai.js, "new").
+ * + New question: say what you want, and how it should work.
  *
- *   /banks/<bank>/new                  pick a road (?way=ai, ?way=several or ?way=write picks it for you)
- *   /banks/<bank>/new?change=<path>    Change with the AI: the same road, for a question in the bank
+ *   /banks/<bank>/new                  (?way=several, ?way=document, ?way=write open it that way; ?describe= fills the box)
+ *   /banks/<bank>/new?change=<path>    Change with the AI: the same page, for a question in the bank
  *
- * - Write it myself: a blank form shaped like Moodle's (the editor, /new/write). Nothing
- *   is saved until Save draft; no AI key needed, nothing charged.
- * - With the AI: the description and the category, then Make the question: the draft is made in
- *   your bank, planned, built and tried by the practice students with nobody asked anything, and
- *   its page shows the finished question (go_on, agents/batch.py). Show me the plan first agrees
- *   the plan with the Planner before anything is written. Michele, 2026-12-28: a question described
- *   in full opened on "is that the right topic?".
- * - Several together, Lightning: the Guide writes them all at once into one draft (agents/several_now.py).
- * - Several together (?way=several; Michele, 2026-12-28: a newcomer started five questions one by one, each
- *   with its own chat): the description of the set becomes an issue, run as a batch, and the Coordinator
- *   opens beside it to agree the list. No question is written before Start there.
- * - Change with the AI (?change=): what should change, then Make the change: a fresh draft of
- *   that question, no issue filed (POST /api/new-question's change_path). Only with the AI.
+ * With the AI there is one box, one choice and one button (Michele, 2026-12-29: "the UI is getting crowded"; the page
+ * had three cards, three buttons and a paragraph on each):
+ *
+ * - How should it work (components/Modes.tsx): Lightning, Deep, Small steps, or another pipeline. Not Analyze, which
+ *   makes no question.
+ * - Lightning: the Guide writes it at once (agents/guide_work.py), several in one draft (agents/several_now.py).
+ * - Any other way: planned, built and tried by the practice students. "Show me the plan first" agrees the plan with the
+ *   Planner before anything is written; without it, straight to the finished question (go_on, agents/batch.py).
+ *   Several: the description becomes an issue, run as a batch, and the Coordinator agrees the list first.
+ * - A change (?change=): the same choice; a fresh draft of that question, no issue filed (POST /api/new-question's
+ *   change_path).
+ * - From a document (components/FromDocument.tsx): an exercise sheet or a chapter, its questions listed to choose from.
+ * - Write it myself: a blank form shaped like Moodle's (the editor, /new/write). Nothing is saved until Save draft; no
+ *   AI key needed, nothing charged.
  *
  * The category starts as the last one used for a new question in this bank, else the top
  * (work/newCategory.ts; both roads, and the issue's Start dialog too).
@@ -35,7 +36,7 @@
  * in one line); one whose assistant is still working must be stopped or waited for first.
  */
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import { api, ApiError, batchApi, workApi } from "../api";
 import { markOverviewSeen } from "../shell/Overview";
 import { editHref, useBankQuestions } from "../bankData";
@@ -46,6 +47,8 @@ import { isLive } from "../chat/conversation";
 import { nameFromPath, talkingTo } from "../chat/transcript";
 import { useCompose } from "../chat/chatWindow";
 import { useChat, useScreen } from "../chat/useChat";
+import { FromDocument } from "../components/FromDocument";
+import { ANALYZE, LIGHTNING, ModePicker, useMode } from "../components/Modes";
 import { NextSteps } from "../components/NextSteps";
 import { BackLink, Button, ErrorCard } from "../components/ui";
 import { useDesktopSettings } from "../settings/parts";
@@ -54,12 +57,13 @@ import { lastNewCategory, rememberNewCategory } from "../work/newCategory";
 import { forgetBankWork } from "../work/workData";
 import { APP_NAME } from "../shell/appName";
 
-type RoadChoice = "ai" | "several" | "write";
+type RoadChoice = "ai" | "several" | "document" | "write";
 
 const NAMES: Record<string, string> = { planner: "Planner", concierge: "Guide", orchestrator: "Coordinator" };
 
 /* The road this browser picked last time on + New question: it is picked again on the next visit. */
 const LAST_ROAD = "stack-authoring.new-question-road";
+const PLAN_FIRST = "stack-authoring.plan-first";
 
 export function NewQuestionPage() {
   const bank = useParams().bank ?? "";
@@ -77,8 +81,8 @@ export function NewQuestionPage() {
   const changePath = search.get("change");
   const changing = changePath ? listing?.questions.find((q) => q.path === changePath) ?? null : null;
   const asked = search.get("way");
-  const [picked, setPickedNow] = useState<RoadChoice | null>(asked === "ai" || asked === "several" || asked === "write" ? asked : null);
-  const setPicked = (choice: RoadChoice) => { setPickedNow(choice); localStorage.setItem(LAST_ROAD, choice === "several" ? "ai" : choice); };
+  const [picked, setPickedNow] = useState<RoadChoice | null>(ROADS.find((r) => r === asked) ?? null);
+  const setPicked = (choice: RoadChoice) => { setPickedNow(choice); localStorage.setItem(LAST_ROAD, choice === "write" ? choice : "ai"); };
   const remembered = localStorage.getItem(LAST_ROAD);
   // Until the person picks: the AI road with a key, by hand without one (and while it isn't known yet, the AI).
   const road: RoadChoice = changePath ? "ai" : picked ?? (aiReady === false || remembered === "write" ? "write" : "ai");
@@ -87,10 +91,12 @@ export function NewQuestionPage() {
   const [pickedCategory, setCategory] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<ApiError | null>(null);
-  // Another way of working than ours is named where it will be used: a tester who had just chosen Ben Davies's saw no sign of it here (2026-12-28).
-  const [way, setWay] = useState("");
-  useEffect(() => { api.agents().then((a) => setWay(a.pipeline.name === "standard" ? "" : a.pipeline.title), () => undefined); }, []);
-  // "Make a question from this" on the Materials page arrives with ?material=<name>.
+  const [mode] = useMode(ANALYZE);
+  const atOnce = mode === LIGHTNING;
+  // The plan is agreed first, unless the person said to go straight to the question the last time.
+  const [planFirst, setPlanFirstNow] = useState(localStorage.getItem(PLAN_FIRST) !== "no");
+  const setPlanFirst = (on: boolean) => { setPlanFirstNow(on); localStorage.setItem(PLAN_FIRST, on ? "yes" : "no"); };
+  // "Make questions from this" on the Materials page arrives with ?material=<name>.
   const fromMaterial = search.get("material");
   const attachments = useAttachments(fromMaterial ? [fromMaterial] : [], bank);
   const dropZone = pasteAndDrop(attachments);
@@ -118,7 +124,7 @@ export function NewQuestionPage() {
     setFailure(null);
     // The new sitting joins the tab's chat (made now, free, if there is none yet).
     chat.forNewWork().then((conversationId) => api.newQuestion(bank, changePath ? "" : category, description, attachments.images,
-      attachments.materials, conversationId, changePath, goOn))
+      attachments.materials, conversationId, changePath, goOn, mode))
       .then((s) => {
         if (!changePath) rememberNewCategory(bank, category);
         chat.adopt(s.id);
@@ -139,7 +145,7 @@ export function NewQuestionPage() {
       : `Write this question now${category ? `, in the category “${category}”` : ""}: ${words}`;
     await chat.forNewWork();
     if (chatLive && talkingTo(chatState) !== "concierge") chat.startNew();
-    const refused = await chat.send(said, attachments.images, attachments.materials);
+    const refused = await chat.send(said, attachments.images, attachments.materials, LIGHTNING);
     setBusy(false);
     if (refused) { setFailure(new ApiError(0, refused)); return; }
     if (!changePath) rememberNewCategory(bank, category);
@@ -156,7 +162,7 @@ export function NewQuestionPage() {
     try {
       ({ number } = await workApi.newRequest(bank, setTitle(words || read[0] || attachments.materials[0] || ""),
         [words, ...read, attachments.materials.length ? `From: ${attachments.materials.join(", ")}` : ""].filter(Boolean).join("\n\n")));
-      await batchApi.make(bank, number);
+      await batchApi.make(bank, number, mode);
     } catch (e) {
       setFailure(e instanceof ApiError ? e : new ApiError(0, String(e)));
       setBusy(false);
@@ -167,6 +173,12 @@ export function NewQuestionPage() {
     if (attachments.materials.length) await batchApi.setSources(bank, number, attachments.materials).catch(() => undefined);
     await chat.forNewWork().then((id) => batchApi.talk(bank, number, id)).then((st) => chat.adopt(st.id)).catch(() => undefined);
     navigate(hrefFor("batch", { bank, number }));
+  };
+  /* The page's one button: what it starts is the way picked above it. */
+  const start = () => {
+    if (atOnce || moodleFile) void startQuick();
+    else if (road === "several") void startSeveral();
+    else startWriting(!planFirst);
   };
   const openForm = () => {
     rememberNewCategory(bank, category);
@@ -213,17 +225,17 @@ export function NewQuestionPage() {
       </div>
       {steps}
       {changePath ? null : (
-        <div className="choice-cards" role="radiogroup" aria-label="How do you want to write it?">
-          <RoadCard id="ai" current={road} onPick={setPicked} title="With the AI"
-            text={aiReady === false ? "Needs an AI key, which isn't set up here yet. Describe it; the AI writes and tests it."
-              : "Describe it in your own words; the AI writes and tests it."} />
-          <RoadCard id="several" current={road} onPick={setPicked} title="Several together"
-            text="Describe a set, or attach an exercise sheet: at once, or with a list you agree first." />
-          <RoadCard id="write" current={road} onPick={setPicked} title="Write it myself"
-            text="A form like Moodle's, with a live preview. Nothing charged." />
+        <div className="spread">
+          <div className="modes__row" role="radiogroup" aria-label="What do you want to do?">
+            <Road id="ai" current={road} onPick={setPicked}>One question</Road>
+            <Road id="several" current={road} onPick={setPicked}>Several together</Road>
+            <Road id="document" current={road} onPick={setPicked}>From a document</Road>
+            <Road id="write" current={road} onPick={setPicked}>Write it myself</Road>
+          </div>
+          <BringInButton bank={bank} size="sm" categories={categories} />
         </div>
       )}
-      {changePath ? null : <div className="row-s"><span className="small muted">Have it in Moodle already?</span><BringInButton bank={bank} categories={categories} /></div>}
+      {road === "document" ? <FromDocument bank={bank} material={fromMaterial} aiReady={aiReady} /> : <>
       <section className="card card--pad-l stack-l" aria-label={withAI ? (changePath ? "What should change" : "Describe it") : "Start from"}>
         {withAI ? (
           <div className="field">
@@ -257,6 +269,16 @@ export function NewQuestionPage() {
             </select>
           </div>
         )}
+        {withAI && !moodleFile ? (
+          <div className="field">
+            <span className="label" aria-hidden="true">How should it work?</span>
+            <ModePicker without={ANALYZE} />
+            {atOnce || road === "several" ? null : (
+              <label className="row-s"><input type="checkbox" checked={planFirst} onChange={(e) => setPlanFirst(e.target.checked)} />
+                <span>Show me the plan first, and wait for me</span></label>
+            )}
+          </div>
+        ) : null}
       </section>
       {failure ? (
         <ErrorCard title={changePath ? "We couldn't start the change." : "We couldn't start the new question."}
@@ -266,33 +288,17 @@ export function NewQuestionPage() {
         <div className="spread">
           <div className="stack-s">
             <p className="muted small" role={busy ? "status" : undefined}>
-              {busy ? (changePath ? "Starting…"
-                : road === "several" ? "Starting: the set gets its page, then the Coordinator reads your description."
-                : "Starting: its draft is made first.")
-                : road === "several" ? "Lightning: up to 8 questions in two or three minutes, in one draft, checked by STACK; practice students try them while you look. Agree the list first: the Coordinator proposes it, then each question is planned, tried and mended; it makes an issue for the set in your bank."
-                : moodleFile ? "STACK checks the question in the file, and the AI puts right what stops it: about a minute. It goes into your bank only when you add it."
-                : changePath ? "Make the change: about a minute, checked by STACK. Change and test it: 3 to 10 minutes, tried by practice students too. Your bank keeps its version until you add the new one."
-                  : "Lightning: 1 to 4 minutes, no plan, checked by STACK; practice students try it while you look. Make the question: 3 to 10 minutes, planned, tried and mended before you see it. It goes into your bank only when you add it."}
+              {busy ? "Starting…"
+                : moodleFile ? "STACK checks the question in the file, and the AI puts right what stops it: about a minute."
+                : road === "several" && !atOnce ? "The Coordinator proposes the list first. It makes an issue for the set in your bank."
+                : changePath ? "Your bank keeps its version until you add the new one."
+                : "Nothing goes into your bank until you add it."}
             </p>
-            {way && !moodleFile ? <p className="small" role="note">Planned and written with <b>{way}</b>, except by Lightning{changePath ? " or Make the change" : ""}. <Link to={hrefFor("pipeline")}>Another way of working</Link></p> : null}
             {chatLine ? <p className="small" role="note">{chatLine}</p> : null}
           </div>
-          {/* Without a key the hand road is the filled one; the AI road's button stays, off, with the reason beside it. */}
-          <div className="row-s">
-            {busy || moodleFile ? null
-              : road === "several" ? <Button disabled={!!startWhy} onClick={() => { void startSeveral(); }} title="The Coordinator proposes the list; once you agree, each question is planned, tried by practice students and reviewed">Agree the list first</Button>
-              : <>
-                <Button kind="quiet" disabled={!!startWhy} onClick={() => startWriting(false)} title="The Planner shows you its plan, and asks what is unclear, before anything is written">Show me the plan first</Button>
-                {changePath
-                  ? <Button disabled={!!startWhy} onClick={() => startWriting(true)} title="Planned, then tried by practice students and reviewed: 3 to 10 minutes">Change and test it</Button>
-                  : <Button icon="bolt" disabled={!!startWhy} onClick={() => { void startQuick(); }} title="One assistant writes it at once and STACK checks it; the practice students try it afterwards">Lightning: 1 to 4 minutes</Button>}
-              </>}
-            <Button kind={aiReady === false && !changePath ? "secondary" : "primary"} disabled={!!startWhy} reason={startWhy}
-              loading={busy} loadingLabel="Starting…" icon={road === "several" ? "bolt" : undefined}
-              title={road === "several" ? "One assistant writes them all at once and STACK checks them; the practice students try them afterwards" : undefined}
-              onClick={road === "several" || changePath || moodleFile ? () => { void startQuick(); } : () => startWriting(true)}>
-              {road === "several" ? "Lightning: two or three minutes" : changePath ? "Make the change" : moodleFile ? "Put it right" : "Make the question"}</Button>
-          </div>
+          <Button kind={aiReady === false && !changePath ? "secondary" : "primary"} disabled={!!startWhy} reason={startWhy}
+            loading={busy} loadingLabel="Starting…" icon={atOnce && !moodleFile ? "bolt" : undefined} onClick={start}>
+            {moodleFile ? "Put it right" : changePath ? "Make the change" : road === "several" ? "Make the questions" : "Make the question"}</Button>
         </div>
       ) : (
         <div className="spread">
@@ -300,12 +306,13 @@ export function NewQuestionPage() {
           <Button kind="primary" onClick={openForm}>Open the form</Button>
         </div>
       )}
+      </>}
     </div>
   );
 }
 
-/* The cards, in the order they are drawn. */
-const ROADS: RoadChoice[] = ["ai", "several", "write"];
+/* The choices, in the order they are drawn. */
+const ROADS: RoadChoice[] = ["ai", "several", "document", "write"];
 
 /* A set's title, from how it was described: its first sentence, cut at a word ("Five questions on parabolas…"). */
 function setTitle(text: string): string {
@@ -314,14 +321,13 @@ function setTitle(text: string): string {
   return `${first.slice(0, 70).replace(/\s+\S*$/, "")}…`;
 }
 
-function RoadCard({ id, current, onPick, title, text }: { id: RoadChoice; current: RoadChoice; onPick: (r: RoadChoice) => void; title: string; text: string }) {
+function Road({ id, current, onPick, children }: { id: RoadChoice; current: RoadChoice; onPick: (r: RoadChoice) => void; children: string }) {
   const on = id === current;
   const step = (by: number) => onPick(ROADS[(ROADS.indexOf(id) + by + ROADS.length) % ROADS.length]);
   return (
-    <button type="button" className="choice" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} onClick={() => onPick(id)}
+    <button type="button" className="mode" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} onClick={() => onPick(id)}
       onKeyDown={(e) => { if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) { e.preventDefault(); step(e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1); } }}>
-      <span className="choice__title"><span className="radio-dot" aria-hidden="true" />{title}</span>
-      <span className="muted small">{text}</span>
+      {children}
     </button>
   );
 }

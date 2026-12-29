@@ -3,7 +3,7 @@
  * top bar (docs/ui_restructure.md 2.4 P14, 8.9):
  *
  *   /banks/<bank>/new-quiz                     a new quiz
- *   /banks/<bank>/new-quiz?questions=a.xml,…   a new quiz starting with these questions (Questions'
+ *   /banks/<bank>/new-quiz?questions=a.xml,…&name=…   a new quiz starting with these questions (Questions'
  *                                              "Make a quiz from these", a finished batch)
  *   /banks/<bank>/quizzes/<quiz>/edit          a change to one (its open draft's version when there is one)
  *
@@ -153,7 +153,7 @@ export function QuizEditorPage() {
       const start = view ? view.edit
         // One page each, as "New page: Every question" (questionsperpage 1) says, in the settings and the
         // steps file (the walk round of 2026-10-30: every slot was on page 1).
-        : { ...NEW_QUIZ, settings: { ...f.defaults }, slots: ticked.map((question, i) => ({ question, maxmark: 1, page: i + 1 })) };
+        : { ...NEW_QUIZ, name: new URLSearchParams(search).get("name") ?? "", settings: { ...f.defaults }, slots: ticked.map((question, i) => ({ question, maxmark: 1, page: i + 1 })) };
       setBase(start);
       setRows(rowsFrom(start));
       setOnDraft(!!view?.draft);

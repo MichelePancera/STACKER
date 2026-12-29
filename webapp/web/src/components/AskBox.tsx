@@ -1,17 +1,26 @@
 /*
- * The Overview's box: say what you want in your own words, and the chat does it.
+ * The Overview's box: say what you want in your own words, pick how it should work, and it starts.
  *
  * A newcomer's first screen was a dashboard: figures, settings, a calendar, and nothing that said
  * how to start (2026-12-28). What is typed here is the first message of the chat beside the page, so
- * there is one way of asking, not two: the Guide writes a question at once, finds one, checks one or
- * explains. The examples only fill the box; nothing is sent, or billed, before Ask.
+ * there is one way of asking, not two; the mode picked goes with it (components/Modes.tsx). The
+ * examples only fill the box; nothing is sent, or billed, before Ask.
+ *
+ * With Analyze picked, the same box asks which questions instead, and opens the analysis's own page
+ * (pages/AnalysisPage.tsx), where the report fills in.
  */
-import { useRef, useState } from "react";
-import { Link } from "react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { analysisApi, ApiError, type AnalysisRow, type QuestionItem } from "../api";
 import { useCompose } from "../chat/chatWindow";
 import { useChat } from "../chat/useChat";
-import { ABOUT_WORDS, hrefFor } from "../shell/pages";
-import { Button, Icon } from "./ui";
+import { shortDate } from "../bankData";
+import { hrefFor } from "../shell/pages";
+import { ANALYZE, ModePicker, useMode } from "./Modes";
+import { Button } from "./ui";
+
+/* Above this many, the AI's reading is not ticked unasked: it is a call or more for each question. */
+export const READ_UNASKED = 60;
 
 const EXAMPLES = [
   "Write a question on the derivative of a product, with random numbers",
@@ -19,7 +28,18 @@ const EXAMPLES = [
   "What is in this bank, and what is missing?",
 ];
 
-export function AskBox({ bank }: { bank: string }) {
+export function AskBox({ bank, questions }: { bank: string; questions: QuestionItem[] }) {
+  const [mode] = useMode();
+  return (
+    <section className="ask-box card" aria-label="What would you like to do?">
+      <h2 className="t-h2">What would you like to do?</h2>
+      <ModePicker />
+      {mode === ANALYZE ? <WhichQuestions bank={bank} questions={questions} /> : <Ask />}
+    </section>
+  );
+}
+
+function Ask() {
   const chat = useChat();
   const compose = useCompose();
   const [text, setText] = useState("");
@@ -44,10 +64,9 @@ export function AskBox({ bank }: { bank: string }) {
   };
 
   return (
-    <form className="ask-box card" aria-label="What would you like to do?" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
-      <label className="t-h2" htmlFor="ask-box">What would you like to do?</label>
+    <form className="stack-s" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
       <div className="ask-box__row">
-        <textarea id="ask-box" ref={box} className="textarea" rows={2} value={text}
+        <textarea id="ask-box" aria-label="Say it in your own words" ref={box} className="textarea" rows={2} value={text}
           placeholder="Describe a question you need, or ask anything about your bank"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(); } }} />
@@ -60,9 +79,55 @@ export function AskBox({ bank }: { bank: string }) {
             onClick={() => { setText(example); box.current?.focus(); }}>{example}</button>
         ))}
       </div>
-      <p className="small muted"><Icon name="bolt" /> New questions asked for here are written by <b>Lightning</b>: at once, up to 8 together, with no plan.
-        To agree a plan first: <Link to={hrefFor("new_question", { bank })}>{ABOUT_WORDS.first.one}</Link>
-        {" · "}<Link to={hrefFor("new_question", { bank }, { way: "several" })}>{ABOUT_WORDS.first.several}</Link></p>
+      {problem ? <p className="ask-box__problem small" role="alert">{problem}</p> : null}
+    </form>
+  );
+}
+
+/* Analyze: the whole bank or one of its categories, and it starts. */
+function WhichQuestions({ bank, questions }: { bank: string; questions: QuestionItem[] }) {
+  const navigate = useNavigate();
+  const [category, setCategory] = useState("");
+  const [read, setRead] = useState<boolean | null>(null);
+  const [outline, setOutline] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [earlier, setEarlier] = useState<AnalysisRow[]>([]);
+  useEffect(() => { analysisApi.list(bank).then((r) => setEarlier(r.analyses), () => setEarlier([])); }, [bank]);
+  // A category counts the ones inside it too, as the analysis does (agents/bank_analysis.py's _matches, which reads folders: "a / b" is a/b).
+  const inside = (c: string) => questions.filter((q) => !c || q.category === c || q.category.startsWith(`${c} / `)).length;
+  const categories = useMemo(() => [...new Set(questions.map((q) => q.category).filter(Boolean))].sort(), [questions]);
+  const many = inside(category);
+  const withAI = read ?? many <= READ_UNASKED;
+
+  const start = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const { run } = await analysisApi.begin(bank, category ? [category.split(" / ").join("/")] : [], withAI, outline.trim());
+      navigate(hrefFor("analysis", { bank, run }));
+    } catch (e) { setProblem(e instanceof ApiError ? e.detail : String(e)); setBusy(false); }
+  };
+
+  return (
+    <form className="stack-s" onSubmit={(e) => { e.preventDefault(); void start(); }}>
+      <div className="ask-box__row">
+        <select className="select" aria-label="Which questions?" value={category} onChange={(e) => setCategory(e.target.value)}>
+          <option value="">{`The whole bank (${questions.length})`}</option>
+          {categories.map((c) => <option key={c} value={c}>{`${c} (${inside(c)})`}</option>)}
+        </select>
+        <Button kind="primary" loading={busy} loadingLabel="Starting…" onClick={() => { void start(); }}>Analyze</Button>
+      </div>
+      <label className="row-s small"><input type="checkbox" checked={withAI} onChange={(e) => setRead(e.target.checked)} />
+        <span>Have the AI try answers on each question and say what is missing. Without it, STACK only checks them, for free.</span></label>
+      {withAI ? <input className="input" aria-label="What should they cover?" value={outline} onChange={(e) => setOutline(e.target.value)}
+        placeholder="What should they cover? A syllabus, a level (optional)" /> : null}
+      {earlier.length ? (
+        <p className="small muted">Earlier: {earlier.slice(0, 3).map((r, n) => (
+          <span key={r.run}>{n ? " · " : ""}<Link to={hrefFor("analysis", { bank, run: r.run })}>
+            {`${r.only.join(", ") || "the whole bank"}, ${shortDate(r.created)}`}</Link>{r.running ? " (running)" : ""}</span>
+        ))}</p>
+      ) : null}
       {problem ? <p className="ask-box__problem small" role="alert">{problem}</p> : null}
     </form>
   );

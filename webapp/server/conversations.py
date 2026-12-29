@@ -45,12 +45,14 @@ from typing import Callable, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
+from agents import modes
 from agents.app_service import earlier_messages_note, screen_note, screen_seen
 from agents.display_projection import project_event
 from agents.event_stream import ERROR, FINISHED
 from agents.interface_decision import DECISION_MARKER
 from agents.navigation_request import NAVIGATION_MARKER
 from agents.ui_bridge import CHAT_PROMPT
+from agents.whole_files import replace_whole
 from webapp.server import foundations
 from webapp.server.foundations import Thing
 from webapp.server.run_host import ENDED_STATES, REPLY, STOP, STOPPING, WAITING_FOR_USER, CommandRefused, _why_not
@@ -64,7 +66,7 @@ EARLIER_MESSAGES_ON = True
 TITLE_CHARS = 60
 # The pages a Screen can name (the contract's list); anything else is refused.
 SCREEN_PAGES = ("home", "overview", "bank", "question", "editor", "plan", "ai", "new", "requests", "request", "drafts",
-                "materials", "rules", "agents", "pipeline", "settings", "quizzes", "quiz", "batch", "other")
+                "materials", "document", "rules", "agents", "pipeline", "settings", "quizzes", "quiz", "batch", "analysis", "other")
 NO_KEY = "No AI key is set up. Add one in Settings → AI keys."
 
 # Ids that may become a folder name: ours are 12 hex characters; this only keeps "..\" and the like out.
@@ -130,7 +132,7 @@ class ConversationStore:
             temporary = path + ".tmp"
             with open(temporary, "w", encoding="utf-8") as handle:
                 json.dump(conversation, handle, ensure_ascii=False, indent=1)
-            os.replace(temporary, path)
+            replace_whole(temporary, path)
 
     def read(self, workspace_id: str, conversation_id: str) -> Optional[dict]:
         """The conversation, None when there is none (or its file can't be read)."""
@@ -398,6 +400,20 @@ GUIDE_HAND_OVER = "[From the app] The Guide handed this question to you, on its 
 GUIDE_HAND_OVER_NEW = "[From the app] The Guide handed you a new question; the person asked: {request}"
 
 
+def _picked(host, sitting_id: str, mode: str, state: dict) -> str:
+    """
+    The way of working picked with a message to a live sitting: the Guide's sitting takes it, and the note tells the
+    Guide when it changed. A Planner's or the Coordinator's conversation keeps the way it was started with.
+    """
+    if not mode or state.get("talking_to") not in ("concierge", None, ""):
+        return ""
+    way = host.sitting(sitting_id).run.session.way
+    if way.mode == mode:
+        return ""
+    was, way.mode = way.mode, mode
+    return modes.note(mode) or (modes.BACK_TO_LIGHTNING if modes.note(was) else "")
+
+
 def guide_starter(state, conversation_id: str, owner: tuple) -> Callable:
     """
     Where a Guide sitting of this conversation starts the questions it hands
@@ -419,7 +435,7 @@ def guide_starter(state, conversation_id: str, owner: tuple) -> Callable:
                    else GUIDE_HAND_OVER) + (USER_LANGUAGE_NOTE.format(language=language) if language else "")
         started = work.start_question(work.Start(
             decision.bank_name, path, message, branch=decision.resume_branch or "", sender="guide", owner=owner,
-            mode="EDIT" if decision.resume_branch else "NEW", title=request[:80],
+            mode="EDIT" if decision.resume_branch else "NEW", title=request[:80], pipeline=modes.picked_pipeline(),
             before_start=(lambda sitting_id: add_sitting(state, conversation, sitting_id)) if conversation else None),
             host=state.planners)
         return started.sitting
@@ -590,6 +606,9 @@ def conversations_routes(guard: Callable, with_riders: Callable, message_body) -
         if text.startswith((NAVIGATION_MARKER, DECISION_MARKER)):
             # Refused here, before a new sitting: its first message would otherwise be dropped silently.
             raise HTTPException(422, "A message can't start with the interface's own markers ([[interface-…]]).")
+        mode = getattr(body, "mode", "")
+        if not modes.known(mode):
+            raise HTTPException(422, f"There's no way of working called {mode!r}.")
         current = current_sitting(host, conversation)
         workspace_id = conversation["workspace_id"]
         thing = Thing("sitting", current, workspace_id) if current else Thing("conversation", conversation["id"], workspace_id)
@@ -608,9 +627,10 @@ def conversations_routes(guard: Callable, with_riders: Callable, message_body) -
             # The screen note only when it says something new since the agent last heard.
             told_note = screen_note(conversation.get("told"))
             fresh = note if note and note != told_note else ""
+            said = _picked(host, current, mode, sitting)
             # A command id of its own each time: the conversation's own record above is what
             # makes a retry apply once, and the sitting must not remember a refusal under the page's id.
-            host.command(current, REPLY, {"text": message_text, "note": fresh}, f"message-{uuid.uuid4().hex}")
+            host.command(current, REPLY, {"text": message_text, "note": "\n\n".join(filter(None, [fresh, said]))}, f"message-{uuid.uuid4().hex}")
 
             def change(c: dict) -> None:
                 if fresh:
@@ -637,7 +657,11 @@ def conversations_routes(guard: Callable, with_riders: Callable, message_body) -
         if note:
             parts.append(note)
             lines.append(("interface", "selection_note", note))
+        if modes.note(mode):
+            parts.append(modes.note(mode))
+            lines.append(("interface", "selection_note", modes.note(mode)))
         sitting_id = host.create(allowed.account.id, allowed.workspace.id)
+        host.sitting(sitting_id).run.session.way.mode = mode
         # The questions it hands over start through the one road, in this conversation (issue #46).
         from agents.work import set_question_starter
         set_question_starter(host.sitting(sitting_id).run.session,

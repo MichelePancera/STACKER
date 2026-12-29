@@ -26,7 +26,8 @@ def test_the_page_lists_every_assistant_part_by_part(tmp_path, bank):
                                            "variant_mode", "variant_writer", "variants", "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader",
                                            "plan_router", "plan_listener", "plan_drafter", "plan_voice", "plan_reader",
                                            "ben_planner", "ben_author", "ben_reviewer", "ben_enricher", "description_keeper",
-                                           "analysis_reviewer", "gaps_reader", "bank_organizer", "group_reviewer"]
+                                           "analysis_reviewer", "gaps_reader", "bank_organizer", "group_reviewer",
+                                           "marking_judge", "document_reader"]
     planner = next(a for a in agents if a["agent"] == "planner")
     assert planner["name"] == "Planner" and planner["placeholders"] == {"cheat_sheet_list": "the names of the STACK reference sheets"}
     # The parts are the files, in order, with the app's own text; nobody has a copy yet.
@@ -44,7 +45,7 @@ def test_the_pipeline_page_shows_the_pipeline_in_use(tmp_path, bank, monkeypatch
     """Several pipelines (agents/pipelines.py, 2026-11-02): ours by default, with exactly its own boxes and arrows."""
     reply = _client(tmp_path, bank).get("/api/agents").json()["pipeline"]
     assert reply["name"] == "standard" and reply["problem"] == ""
-    assert reply["agents"] == ["concierge", "orchestrator", "planner", "retriever", "docs_finder", "docs_reader", "author",
+    assert reply["agents"] == ["concierge", "document_reader", "orchestrator", "planner", "retriever", "docs_finder", "docs_reader", "author",
                                "breaker", "student", "description_keeper"]
     # The description keeper (2026-11-29): reached from the Planner, whose description it checks after a hand edit.
     assert ("planner", "description_keeper") in {(a["from"], a["to"]) for a in reply["arrows"]}
@@ -61,7 +62,7 @@ def test_the_pipeline_page_shows_the_pipeline_in_use(tmp_path, bank, monkeypatch
     monkeypatch.setenv("PIPELINE", "small_steps")
     every = _client(tmp_path, bank).get("/api/agents").json()
     reply = every["pipeline"]
-    assert reply["title"] == "Small steps (work in progress)" and "maxima" in reply["agents"] and reply["in_use"]
+    assert reply["title"] == "Small steps" and "maxima" in reply["agents"] and reply["in_use"]
     assert {"from": "planner", "to": "maxima", "what": "each new round, after the review"} in reply["arrows"]
     # Small steps' Planner takes the Concierge's question, not ours' (the file's arrows_without).
     pairs = {(a["from"], a["to"]) for a in reply["arrows"]}

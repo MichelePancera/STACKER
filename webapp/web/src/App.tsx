@@ -27,6 +27,8 @@ import { BatchPage } from "./pages/BatchPage";
 import { BankPage } from "./pages/BankPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { ConversationPage } from "./pages/ConversationPage";
+import { AnalysisPage } from "./pages/AnalysisPage";
+import { DocumentPage } from "./pages/DocumentPage";
 import { MaterialsPage } from "./pages/MaterialsPage";
 import { QuizPage, QuizzesPage } from "./pages/QuizzesPage";
 import { QuizEditorPage } from "./pages/QuizEditor";
@@ -95,6 +97,8 @@ const VIEWS: Record<string, ReactElement> = {
   blank_question: <EditorPage blank />,
   conversation: <ConversationPage />,
   materials: <MaterialsPage />,
+  document: <DocumentPage />,
+  analysis: <AnalysisPage />,
   drafts: <DraftsPage />,
   requests: <RequestsPage />,
   request: <RequestPage />,
