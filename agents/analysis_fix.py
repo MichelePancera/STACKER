@@ -9,6 +9,9 @@ THE SECOND LOOK. A finding that began with an answer STACK marked wrongly is che
 changed question: the page says "(x+2)^2 no longer gets full marks", not only "changed". When it still does, the
 Author gets it back once.
 
+THE PLAN. In an Improve run (agents/improve.py) each question's plan goes with its change, and a question with nothing to
+change but no plan gets the plan alone.
+
 CONTRACT: fix(run, bank) starts it for what is chosen now (an AnalyzeError in words when nothing is); alive(run);
 stop(run): the questions being written are finished, no other is started; view(run) -> {"running", "branch",
 "items": [{key, path, file, title, new, state, said, checked}]}. A question fixed gets the decision "fixed", so it
@@ -20,7 +23,7 @@ import os
 import re
 import threading
 
-from agents import bank_analysis
+from agents import bank_analysis, improve
 from agents.bank_analysis import AnalyzeError
 from agents.written_list import WrittenList
 
@@ -41,14 +44,21 @@ def fix(run: str, bank) -> None:
     if cannot:
         raise AnalyzeError(cannot)
     items = {_key(item): item for item in analysis_handover.fix_items(run)}
+    for path in improve.wanted(_state(folder)):   # nothing to change in it, but it has no plan yet
+        items.setdefault(path, {"kind": "plan", "path": path, "title": "", "what": []})
     if not items:
         raise AnalyzeError("Nothing is chosen yet: tick what should be put right.")
     saving, draft = threading.Lock(), []
 
     def one(line: dict) -> dict:
         item = items[line["key"]]
-        return (_write if item["kind"] == "new" else _change)(run, folder, bank, item, saving, draft)
+        return {"new": _write, "plan": _only_plan}.get(item["kind"], _change)(run, folder, bank, item, saving, draft)
     _list.start(run, folder, [_listed(item, info) for item in items.values()], one)
+
+
+def _state(folder: str) -> dict:
+    from agents.analysis_run import _state as kept
+    return kept(folder)
 
 
 def _key(item: dict) -> str:
@@ -131,11 +141,28 @@ def _change(run: str, folder: str, bank, item: dict, saving, draft: list) -> dic
     changed = describe_fields_change(fields_text_from_xml(old), fields_text_from_xml(result.final_xml))
     if not changed:
         raise ValueError("The AI found nothing to change in it. Look at it yourself, or say it is fine.")
-    branch = _save(folder, bank, path, result.final_xml, place, "Put right after the analysis: " + title, saving, draft)
+    plan, of_plan = improve.plan_after(run, bank, item["path"], path, place.branch_name, old, result.final_xml)
+    branch = _save(folder, bank, path, result.final_xml, place, ("Improved: " if _state(folder).get("improve") else "Put right after the analysis: ") + title,
+                   saving, draft, plan)
+    if plan and item["path"] in improve.wanted(_state(folder)):
+        improve.plan_done(run, item["path"])
     for finding in _findings_chosen(run, item["path"]):
         bank_analysis.decide(run, finding, item["path"], "fixed")
-    return {"said": "; ".join(f"{_typed(t)} is still marked as before: look at it yourself" for t in still), "checked": said or ([] if still else _now_true(item["what"])),
+    return {"said": "; ".join(f"{_typed(t)} is still marked as before: look at it yourself" for t in still), "checked": (said or ([] if still else _now_true(item["what"]))) + ([of_plan] if of_plan else []),
             "file": path, "branch": branch, "changed": changed[:8000]}
+
+
+def _only_plan(run: str, folder: str, bank, item: dict, saving, draft: list) -> dict:
+    """A question with nothing to put right, but no plan: the plan alone, written from it."""
+    from agents import guide_work
+    from agents.analysis_run import question_file, question_title
+    _, info = bank_analysis._load(run)
+    path = question_file(item["path"], info)
+    place = guide_work._place_to_change(path, {}, bank)
+    plan = improve.plan_for(place.current_xml)
+    branch = _save(folder, bank, path, place.current_xml, place, "Its plan, written from it: " + question_title(info, item["path"]), saving, draft, plan)
+    improve.plan_done(run, item["path"])
+    return {"said": "", "checked": ["Its plan is written; the question is as it was"], "file": path, "branch": branch}
 
 
 def _write(run: str, folder: str, bank, item: dict, saving, draft: list) -> dict:
@@ -189,7 +216,7 @@ def _findings_chosen(run: str, path: str) -> list:
     return [finding for (finding, where), choice in latest.items() if where == path and choice == BATCH_CHOICE]
 
 
-def _save(folder: str, bank, path: str, xml: str, place, message: str, saving, draft: list) -> str:
+def _save(folder: str, bank, path: str, xml: str, place, message: str, saving, draft: list, plan: str = "") -> str:
     """On the draft the question has already, else on the one draft this run's fixes share."""
     from agents import guide_work
     from agents.human_edit import open_session_for_save
@@ -201,7 +228,7 @@ def _save(folder: str, bank, path: str, xml: str, place, message: str, saving, d
             session = dataclasses.replace(draft[0], relative_path=path)
         else:
             session = open_session_for_save(place, path, bank_root=bank.path, layout=bank.layout)
-        commit_progress(session, path, xml, message[:140])
+        commit_progress(session, path, xml, message[:140], **({"plan_content": plan.rstrip() + "\n"} if plan else {}))
         if not place.branch_name:
             draft[:] = [session]   # it knows its pull request now
             _list.keep(folder, branch=session.branch_name)

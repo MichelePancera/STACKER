@@ -806,6 +806,11 @@ def _analysis_reader(agent: str, _instructions: str, message: str) -> str:
                 + "MISTAKE | Losing a sign when a bracket is opened | 1 | not answered | Only that it is wrong; say which term is off.\n"
                 "STRONG | Every question has random numbers, so it can be done again.\n"
                 "ADVICE | understanding | 1 | #1 asks for a result and never for a reason. | Show a wrong solution and ask which line is wrong.")
+    if agent == "description_keeper":   # a question's plan, written from it (agents/improve.py)
+        return "\n".join(f"{name}: {words}" for name, words in (
+            ("GOAL", "The student expands a square."), ("DESCRIPTION", "One box takes the expanded form."), ("STRUCTURE", "Single part."),
+            ("RANDOMIZATION", "One whole number."), ("ANSWER TESTS", "Equal to the expansion, and expanded."), ("FEEDBACK", "The missing middle term."),
+            ("IMPLEMENTATION NOTES", "Nothing notable beyond the above."), ("KEYWORDS", "algebra, expand, square")))
     if agent == "gaps_reader":
         return ("GAP | Complete the square | The set solves quadratics but never rewrites one. | Quadratics; rewrites; an expression; school\n"
                 "GAP | Linear inequalities | Every question is an equation, so no solution set is ever asked. | Inequalities; solves; an inequality; school")
@@ -951,6 +956,8 @@ def create_standin_app(folder: str, stack_down: bool = False, stream_seconds: fl
     def at_once(request, bank, title, old_xml="", **more):
         if "stand-in change:" in request:
             return _changed_at_once(request, old_xml)
+        if request.startswith("An analysis found this"):   # agents/analysis_fix.py, from Analyze and from Improve
+            return _changed_at_once("stand-in change: Write it without brackets.", old_xml)
         if "from the teacher's document" in request or "It is one of a set" in request:
             return _made_at_once(request, bank, title)
         return written(request, bank, title, old_xml, **more)

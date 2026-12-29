@@ -294,3 +294,14 @@ def test_a_variable_named_as_a_maxima_setting_is_renamed_and_the_setting_itself_
 def test_a_setting_used_as_one_is_left_alone():
     fields = "QUESTIONVARIABLES:\nnumer: true;\nsimp:false;\na: 1;\n"
     assert fix_forbidden_names(fields) == (fields, [])
+
+
+def test_a_formula_with_doubled_backslashes_is_mended_and_nothing_else():
+    """Improve on Haiku, 2026-12-29: `\\\\({@a@}\\\\,y\\\\)` in a feedback, which no page draws and STACK's checks pass."""
+    from agents.forbidden_names import single_backslashes
+    fields = ("QUESTIONTEXT:\n<p>\\(\\begin{pmatrix}1\\\\(2)\\end{pmatrix}\\) and \\[a\\\\[2pt]b\\]</p>\n\n"
+              'QUESTIONVARIABLES:\ns: "\\\\(x\\\\)";\n\nPRT prt1:\nNODE 0:\nFALSEFEEDBACK: <p>In \\\\({@a@}\\\\,y\\\\), divide by \\({@a@}\\).</p>\n')
+    mended, count = single_backslashes(fields)
+    assert count == 1
+    assert mended == fields.replace("In \\\\({@a@}\\\\,y\\\\)", "In \\({@a@}\\,y\\)")
+    assert single_backslashes(mended) == (mended, 0)

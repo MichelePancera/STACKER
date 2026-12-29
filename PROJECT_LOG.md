@@ -22,6 +22,35 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 - Improve: there is always a next draft
+
+Michele: a question made with Quick stays without a plan; how does one improve it afterwards, and give it one? Perhaps an
+Improve button on every question, that makes the improvements there are, on batches too, with some of Analyze's checks.
+
+**What it is.** A button on a question's page, on its draft, and on the questions ticked in the list. It opens the
+analysis page about those questions: what could be better, already ticked; untick, press, and the changes are on a draft.
+A question with no plan gets one, written from it as it is after the changes; one that has a plan gets it brought up to date.
+
+**Why a button and not a fifth mode**, which was Michele's first idea: a mode says how the next thing you ask is done, and
+is picked before there is a question. Improving is something done TO a question, so it belongs where the question is.
+
+**Why it is an analysis inside** (`agents/improve.py` is small, over `analysis_run` and `analysis_fix`): the reader, the
+judge of doubtful marks, the second look at each answer after the change were all there and measured. Another engine
+would have been a second opinion to keep in step. Three differences: it reads the draft, not only the bank; no groups and
+nothing about what a set is missing; what it finds comes ticked, since pressing Improve already says "do it".
+
+**Not everything comes ticked.** Asked for ideas, the reader has one for every question. If those were ticked, no question
+would ever be finished, and each press would change it again. On a question the reader calls good, an idea is listed
+without its tick; a mark that is wrong, or a mistake that gets no answer, is always ticked.
+
+**The plan is written last**, from the question after its changes. Written by the reader, before them (Analyze can do
+that already), it would describe the question that was. If it can't be written, the change is kept and the line says so.
+
+**Tried on Haiku**, three questions of the testers' bank: 18 s to look, 47 s to change all three and write their plans,
+1.4 cents. The changes were what a teacher would ask for (feedback for a subtraction in place of a sum). It also wrote
+`\\(` for `\(` in two feedbacks of three, which no page draws and no check of STACK's sees: code now mends it in what a
+student reads (`forbidden_names.single_backslashes`), for every build, and leaves Maxima's strings alone.
+
 ## 2026-12-29 - The page that fills in is the page you edit
 
 Michele, trying a Quick question: two minutes of looking at nothing, though it had passed STACK's tests after 1:15. They

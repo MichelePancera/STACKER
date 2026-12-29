@@ -1918,6 +1918,24 @@ def main() -> int:
                 page.get_by_role("radio", name="Quick").click()
             run.check("Analyze: a category is checked on its own page, and is found again on the Overview", analyze_a_category)
 
+            def improve_a_question():
+                """2026-12-29: Improve on a question: what is found comes ticked, is put right in a draft, and the question gets its plan."""
+                page.goto(base + "/banks/Stand-in%20bank/questions/algebra/expand_a_square/expand_a_square.xml")
+                page.get_by_role("button", name="Improve", exact=True).click()
+                expect(page).to_have_url(re.compile(r"/analysis/"), timeout=20_000)
+                expect(page.get_by_role("heading", level=1, name=re.compile("^Improve “"))).to_be_visible()
+                go = page.get_by_role("button", name="Improve it")
+                expect(go).to_be_enabled(timeout=90_000)
+                expect(page.get_by_role("checkbox", name=re.compile("^Put right")).first).to_be_checked()
+                run.shot("improve")
+                run.axe("improve")
+                go.click()
+                expect(page.get_by_role("heading", name="Improved", exact=True)).to_be_visible(timeout=90_000)
+                run.shot("improved")
+                page.get_by_role("link", name="Look at it, and add it").click()
+                expect(page).to_have_url(re.compile(r"expand_a_square.*v=draft"), timeout=15_000)
+            run.check("Improve: a question's faults come ticked, and are put right in a draft", improve_a_question)
+
             def from_a_document():
                 """2026-12-29: a sheet's exercises listed, one corrected, one left out, the rest made in one draft."""
                 page.goto(base + "/banks/Stand-in%20bank/new?way=document")

@@ -1,5 +1,5 @@
 ---
-description: "The report of an analysis: how a bank's questions, or a part of them, stand: what fails, which answers may be marked wrongly, what could be better and what is missing, with the fixes made from the page. Analyze opens it, and so does bringing questions in from Moodle."
+description: "The report of an analysis, and Improve, which does the same for one question or a few: how a bank's questions, or a part of them, stand: what fails, which answers may be marked wrongly, what could be better and what is missing, with the fixes made from the page. Analyze opens it, and so does bringing questions in from Moodle."
 page: analysis
 ---
 # An analysis
@@ -34,6 +34,16 @@ The page fills in while the work goes on. You can leave it and come back: the Ov
 - **Stop** and **Carry on**: what is done is kept. **Try the rest again**, when a part failed: the reason is under the parts.
 - **Copy the conclusion**, once the analysis has finished: how the questions stand in one paragraph, to paste into an email.
 - **Save the report**: a page to keep or send, in your downloads, for somebody who has never used STACKER: the conclusion, a line for each question with how it stands and why, the set as teaching, what is missing, and which parts didn't finish.
+
+## Improve: one question, or a few
+
+**Improve**, on [a question's page](question.md), on its draft or on the questions you ticked in [the list](questions.md), opens this same page about those questions only. It reads each as it stands now: its draft when it has one, else the bank's version.
+
+1. STACK checks it, on every random variant, and the AI types the answers a student might give, right and wrong. For one question this takes less than half a minute.
+2. What could be better is listed, already ticked. Untick what you don't want, or say **It's fine**. An idea for a question that already works well is listed without a tick. When there is nothing, it says "It works well: nothing needs changing."
+3. **Improve it** makes the ticked changes, and only those. They come as a draft, with **What changed**; your bank stays as it is until you add it.
+
+**The plan.** A question made with Quick, or brought in from Moodle, has no [plan](../glossary.md#plan). **It has no plan** is ticked for it: one is written from the question as it is after the changes, and saved with it. From then on you can carry on with it as with a Careful question. A question that has a plan gets it brought up to date with what changed.
 
 !!! note "You decide"
     The AI can be wrong about what is right. Nothing is changed until you tick it, and nothing goes into your bank until you add the draft.

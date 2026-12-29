@@ -3,6 +3,7 @@ An analysis of a bank's questions, on its page (agents/analysis_run.py; Michele,
 
   GET  /api/banks/{bank}/analyses                  the bank's analyses, newest first
   POST /api/banks/{bank}/analyses {only, ai, outline}   start one; answers what its page shows
+  POST /api/banks/{bank}/analyses/improve {questions}   the same on these questions, as they stand now (agents/improve.py)
   GET  /api/banks/{bank}/analyses/{run}            what the page shows now
   POST .../{run}/go {ai}   .../{run}/stop          carry it on (with the AI's parts, or as it was); stop it
   POST .../{run}/choose {finding, path, on}        fix this (a finding's question, "*" for all of them; a missing question)
@@ -20,7 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
-from agents import analysis_fix, analysis_handover, analysis_report, analysis_run, bank_analysis
+from agents import analysis_fix, analysis_handover, analysis_report, analysis_run, bank_analysis, improve
 from agents.app_service import new_user_session
 from agents.new_question import NO_AI_KEY
 from agents.question_banks import resolve_bank
@@ -31,6 +32,10 @@ class BeginBody(BaseModel):
     only: list[str] = []
     ai: bool = False
     outline: str = ""
+
+
+class ImproveBody(BaseModel):
+    questions: list[str]
 
 
 class GoBody(BaseModel):
@@ -80,6 +85,13 @@ def analysis_routes(guard: Callable) -> APIRouter:
             run = in_words(lambda: analysis_run.begin(bank_name, body.only, body.ai, body.outline))
         return analysis_run.view(run)
 
+    @router.post(base + "/improve", status_code=201)
+    def begin_improve(bank_name: str, body: ImproveBody, request: Request, allowed=Depends(write)):
+        needs_key(request, True)
+        with use_session(new_user_session()):
+            run = in_words(lambda: improve.begin(bank_name, body.questions))
+        return analysis_run.view(run)
+
     @router.get(base + "/{run}")
     def shown(bank_name: str, run: str, request: Request, allowed=Depends(read)):
         return analysis_run.view(of_bank(bank_name, run))
@@ -100,6 +112,9 @@ def analysis_routes(guard: Callable) -> APIRouter:
     @router.post(base + "/{run}/choose")
     def choose(bank_name: str, run: str, body: ChooseBody, request: Request, allowed=Depends(read)):
         of_bank(bank_name, run)
+        if body.finding == improve.PLAN:
+            in_words(lambda: improve.choose_plan(run, body.path, body.on))
+            return analysis_run.view(run)
         in_words(lambda: bank_analysis.decide(run, body.finding, body.path, ("skipped" if body.on else "later") if body.fine else "batch" if body.on else "later"))
         return analysis_run.view(run)
 

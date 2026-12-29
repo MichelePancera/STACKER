@@ -4,5 +4,5 @@
   "empty_with_ai": { "ends": false, "say": "Your bank has no questions yet.", "primary": "bring_in", "actions": ["write_with_ai", "write_myself", "tell_the_chat"] },
   "empty": { "ends": false, "say": "Your bank has no questions yet.", "primary": "bring_in", "actions": ["write_myself", "write_with_ai", "tell_the_chat"] },
 
-  "ticked": { "ends": false, "say": "{ticked} ticked", "primary": "download_for_moodle", "actions": ["make_quiz", "print_sheet", "move_to", "delete"] }
+  "ticked": { "ends": false, "say": "{ticked} ticked", "primary": "download_for_moodle", "actions": ["improve", "make_quiz", "print_sheet", "move_to", "delete"] }
 }

@@ -1437,7 +1437,7 @@ def read_branch_plan(session: EditingSession, relative_path: str) -> str:
     return _plan_or_nothing(text)
 
 
-def read_plan_at(bank_root: str, layout: str, relative_path: str, ref: Optional[str]) -> str:
+def read_plan_at(bank_root: str, layout: str, relative_path: str, ref: Optional[str], fetch: bool = True) -> str:
     """
     The plan file of `relative_path` at `ref`: "" for none, or only the
     placeholder. Built for the web app's plan editor, which reads either a
@@ -1451,12 +1451,14 @@ def read_plan_at(bank_root: str, layout: str, relative_path: str, ref: Optional[
     the local one: a fetch moves only origin/<branch>, so after someone
     else pushed to the draft the local branch is stale, and a save checked
     against it would overwrite their push (second review of 2026-10-13).
+    `fetch=False`: the bank was fetched a moment ago, for several questions at once.
     """
     root_folder = _layout_for(layout).root_folder
     plan_relative = _validate_relative_path(_description_path_for(relative_path), layout=layout)
     path = f"{root_folder}/{plan_relative}"
     if ref in (None, "", "main", "origin/main"):
-        _run(["git", "fetch", "origin", "main"], cwd=bank_root)
+        if fetch:
+            _run(["git", "fetch", "origin", "main"], cwd=bank_root)
         revisions = ["origin/main"]
     elif _is_strictly_behind(ref, f"origin/{ref}", bank_root):
         revisions = [f"origin/{ref}"]

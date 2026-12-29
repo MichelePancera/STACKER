@@ -112,7 +112,7 @@ from agents.author_fields import parse_author_fields
 from agents.backend import AgentBackend
 from agents.fields_tidy import tidy_fields
 from agents.edit_apply import apply_edits, describe_apply_failures
-from agents.forbidden_names import fix_forbidden_names
+from agents.forbidden_names import fix_forbidden_names, single_backslashes
 from agents.materials import names_line
 from agents.pipeline_steps import OUR_LOCAL_CHECKS, Draft, run_checks
 from agents.progress_log import emit
@@ -391,6 +391,9 @@ def check_fields(candidate_fields: str, existing_fields: str, topic: str, existi
     the bank sweep of 2026-11-03, parentheses in 10 finished questions).
     """
     say = say or emit  # read now, not when the module loads, so a test that replaces emit is heard
+    candidate_fields, doubled = single_backslashes(candidate_fields)
+    if doubled:
+        say("pipeline", "tidied", f"Code tidied the fields: the doubled backslashes of {doubled} formula{'s' if doubled > 1 else ''}")
     candidate_fields, name_fixes = fix_forbidden_names(candidate_fields)
     for fix in name_fixes:
         say("pipeline", "name_fixed", fix)

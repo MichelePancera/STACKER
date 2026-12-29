@@ -48,6 +48,7 @@ import { putFirst } from "../preview/readyQueue";
 import { PreviewPlace } from "../preview/previewPlace";
 import { hrefFor, pageById, type RoadMade, nameThisAddress } from "../shell/pages";
 import { AddToBank } from "../work/AddToBank";
+import { ImproveButton } from "../work/Improve";
 import { DescriptionCheck, descriptionChecksOf } from "../work/DescriptionCheck";
 import { SharingToggle } from "../work/sharing";
 import { CarryOnButton } from "../chat/aiParts";
@@ -230,7 +231,7 @@ export function QuestionPage() {
     item?.open_branches.length
       ? <NextSteps page="question" state="draft_open" params={{ bank, path }} on={{ download_for_moodle: download }} />
       : <NextSteps page="question" state="bank" params={{ bank, path }}
-          on={{ edit, change_with_ai: hrefFor("new_question", { bank }, { change: path }), download_for_moodle: download,
+          on={{ edit, change_with_ai: hrefFor("new_question", { bank }, { change: path }), improve: <ImproveButton bank={bank} paths={[path]} />, download_for_moodle: download,
                 mark_reviewed: item && item.review?.state !== "reviewed" ? markReviewed : false }} />
   ) : view === "old" ? (
     <NextSteps page="question" state="old_version" params={{ bank, path }} on={{ edit, restore_version: restore }} />
@@ -250,6 +251,7 @@ export function QuestionPage() {
             navigate(questionHref(bank, path), { replace: true });
           }} />,
         carry_on_with_ai: <CarryOnButton bank={bank} branch={draftBranch} path={path} />,
+        improve: <ImproveButton bank={bank} paths={set.length ? set : [path]} />,
         edit,
         // The draft's own file, before it is in the bank: a teacher in a hurry wants it in Moodle now (blind test, 2026-12-28).
         download_for_moodle: <MoodleDownload target={{ kind: "questions", bank, paths: set.length ? set : [path], branch: draftBranch }} />,

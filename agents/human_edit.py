@@ -430,14 +430,21 @@ def save_targets_for_question(relative_path: str, bank_root: str, layout: str = 
     bank first (one fetch), so a session opened from elsewhere since the
     UI last looked is not missed; the reads after that are local.
     """
+    return save_targets_for_questions([relative_path], bank_root=bank_root, layout=layout)[relative_path]
+
+
+def save_targets_for_questions(relative_paths: list, bank_root: str, layout: str = "native") -> dict:
+    """{path: its save targets}, the bank downloaded and its drafts listed once for them all."""
     fetch_bank(bank_root=bank_root)
-    branches = [
-        session.branch_name
+    changed = {
+        session.branch_name: questions_changed_on_branch(session.branch_name, bank_root=bank_root, layout=layout, fetch=False)
         for session in list_unfinished_sessions(bank_root=bank_root, layout=layout, fetch=False)
-        if relative_path in questions_changed_on_branch(
-            session.branch_name, bank_root=bank_root, layout=layout, fetch=False,
-        )
-    ]
+    }
+    return {path: _targets(path, [branch for branch, paths in changed.items() if path in paths], bank_root, layout)
+            for path in relative_paths}
+
+
+def _targets(relative_path: str, branches: list, bank_root: str, layout: str) -> list:
     if not branches:
         return [SaveTarget(branch_name=None, current_xml=_xml_at_ref("origin/main", relative_path, bank_root, layout))]
     return [

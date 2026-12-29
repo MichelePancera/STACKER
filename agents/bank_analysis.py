@@ -529,8 +529,20 @@ def _results(folder: str) -> dict:
     return {r["path"]: r for r in _jsonl(os.path.join(folder, "results.jsonl"))}
 
 
+def _given_questions(given: list, run_dir: str) -> list:
+    """Questions handed over as they are, [(path, XML, its file in the bank)], such as those on a draft (agents/improve.py)."""
+    found = []
+    for path, xml, _file in given:
+        target = os.path.join(run_dir, "source", *path.split("/")) + ".xml"
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, "w", encoding="utf-8", newline="\n") as f:
+            f.write(xml)
+        found.append((path, target, ""))
+    return found
+
+
 def start(bank: str = "", path: str = "", only: Optional[list] = None, limit: int = 0, max_seeds: int = 0,
-          home: Optional[str] = None) -> str:
+          home: Optional[str] = None, given: Optional[list] = None) -> str:
     """Choose the questions and open a run. Returns what was chosen and the run's name."""
     source = resolve_source(bank, path)
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -542,7 +554,7 @@ def start(bank: str = "", path: str = "", only: Optional[list] = None, limit: in
         run = f"{_slug(source['name']).lower()}-{stamp}-{number}"
     folder = os.path.join(home or analyze_home(), run)
     os.makedirs(folder)
-    questions = select_questions(source, folder, only, limit)
+    questions = _given_questions(given, folder) if given else select_questions(source, folder, only, limit)
     if not questions:
         shutil.rmtree(folder, ignore_errors=True)
         narrowed = f" matching {', '.join(only)}" if only else ""
@@ -552,6 +564,8 @@ def start(bank: str = "", path: str = "", only: Optional[list] = None, limit: in
     info = {**source, "run": run, "only": only or [], "limit": limit, "max_seeds": max(0, max_seeds),
             "created": datetime.datetime.now().isoformat(timespec="seconds"),
             "questions": [{"path": p, "xml": x, "plan": d} for p, x, d in questions]}
+    for question, (_, _, file) in zip(info["questions"], given or []):
+        question["file"] = file
     mark_descriptions(source, info["questions"])
     write_json(os.path.join(folder, "run.json"), info)
     folders = Counter(q[0].rsplit("/", 1)[0] if "/" in q[0] else "(top)" for q in questions)

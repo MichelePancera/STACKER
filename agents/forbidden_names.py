@@ -121,6 +121,30 @@ def _spans(text: str) -> list:
     return spans
 
 
+# Ordinary maths first, so that a matrix's own `\\\\` followed by a bracket is never taken for a doubled delimiter.
+_MATHS_OR_DOUBLED = re.compile(r"(?<!\\)\\\(.*?(?<!\\)\\\)|(?<!\\)\\\[.*?(?<!\\)\\\]|(?P<doubled>(?<!\\)\\\\(?:\(.*?\\\\\)|\[.*?\\\\\]))", re.S)
+
+
+def single_backslashes(text: str) -> tuple:
+    r"""
+    (the fields, how many formulas were mended): in what a student reads, `\\(x\\,y\\)` is written as `\(x\,y\)`. A model that
+    escapes its backslashes, as inside a JSON string, leaves a formula no page draws, and STACK's checks pass it (Improve on
+    Haiku, 2026-12-29: two feedbacks of three). Maxima is left alone: in its strings a backslash is doubled by right.
+    """
+    mended = 0
+
+    def one(match) -> str:
+        nonlocal mended
+        if not match.group("doubled"):
+            return match.group(0)
+        mended += 1
+        return match.group(0).replace("\\\\", "\\")
+    for start, end, kind, _ in reversed(_spans(text)):
+        if kind == _CASTEXT:
+            text = text[:start] + _MATHS_OR_DOUBLED.sub(one, text[start:end]) + text[end:]
+    return text, mended
+
+
 def _maxima_stretches(text: str) -> list:
     """(start, end, where) of the Maxima in the fields text, CASText's injections included."""
     stretches = []

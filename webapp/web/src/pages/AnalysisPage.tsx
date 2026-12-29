@@ -9,6 +9,9 @@
  * or ticks it; what is ticked is put right together, at once and in one draft (agents/analysis_fix.py), or, for a
  * longer road, planned as a batch.
  *
+ * IMPROVE (work/Improve.tsx) opens this same page on one question or a few: what is found comes ticked, with the plan of
+ * a question that has none, and one button makes the changes. No groups, no batch: it is about these questions, not a set.
+ *
  * What STACK found, and what an AI only thinks, are never mixed: "To fix" is STACK's own checks; in "For you to judge"
  * the marking is certain and who is right isn't; the rest is suggestions, folded.
  */
@@ -17,7 +20,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import {
   analysisApi, api, ApiError, type AnalysisFinding, type AnalysisPart, type AnalysisQuestion, type AnalysisTeaching, type AnalysisTried, type AnalysisView, type Prepared,
 } from "../api";
-import { editHref, shortDate } from "../bankData";
+import { draftHref, editHref, questionHref, shortDate } from "../bankData";
 import { useAiReady } from "../chat/aiParts";
 import { useScreen } from "../chat/useChat";
 import { inline } from "../chat/ChatPanel";
@@ -46,6 +49,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 interface Acts {
   bank: string; run: string; busy: string; open: string; setOpen: (path: string) => void;
   choose: (finding: string, path: string, on: boolean, fine?: boolean) => void;
+  improve: AnalysisView["improve"];
 }
 
 export function AnalysisPage() {
@@ -61,11 +65,15 @@ export function AnalysisPage() {
   const [open, setOpen] = useState("");
   const aiReady = useAiReady();
   useScreen({ page: "analysis", bank_name: bank });
-  useEffect(() => { document.title = `Analysis of ${bank} · ${APP_NAME}`; }, [bank]);
+  const improving = view?.improve ? (view.total === 1 ? `Improve “${view.questions[0].name}”` : `Improve ${view.total} questions`) : "";
+  useEffect(() => { document.title = `${improving || `Analysis of ${bank}`} · ${APP_NAME}`; }, [bank, improving]);
 
   const load = useCallback(() => analysisApi.view(bank, run).then((v) => { setView(v); setFailure(null); }, (e: ApiError) => setFailure(e)), [bank, run]);
   useEffect(() => { setView(null); void load(); }, [load]);
   const running = !!view?.running;
+  // One question alone: it stands open beside what is said of it, there is nothing to pick.
+  const alone = view?.improve && view.total === 1 ? view.questions[0].path : "";
+  useEffect(() => { if (alone) setOpen(alone); }, [alone]);
   const atWork = running || !!view?.fixes.running;
   useEffect(() => {
     if (!atWork) return;
@@ -103,6 +111,7 @@ export function AnalysisPage() {
   if (!view) return <div className="page page--narrow"><p className="muted" role="status">Opening the analysis…</p></div>;
 
   const acts: Acts = { bank, run, busy, open, setOpen: (path) => setOpen(path === open ? "" : path),
+    improve: view.improve,
     choose: (finding, path, on, fine) => { void act(finding, () => analysisApi.choose(bank, run, finding, path, on, fine)); } };
   const stopped = !running && view.parts.some((p) => p.state === "stopped" || p.state === "failed");
   const shown = view.findings.filter((f) => !only || f.level === only);
@@ -110,29 +119,31 @@ export function AnalysisPage() {
 
   return (
     <div className="page page--narrow stack-l">
-      <BackLink to={hrefFor("overview", { bank })} label="Overview" />
+      {!view.improve ? <BackLink to={hrefFor("overview", { bank })} label="Overview" />
+        : view.total === 1 ? <BackLink to={view.improve.drafts.length ? draftHref(bank, view.questions[0].file) : questionHref(bank, view.questions[0].file)} label="Question" />
+        : <BackLink to={hrefFor("questions", { bank })} label="Questions" />}
       <div className="spread">
         <div>
-          <h1 className="t-h1">Analysis of {bank}</h1>
-          <p className="muted small">{view.only.length && view.only.length < 3 ? `${chosenWords(view.only)} · ` : ""}{plural(view.total, "question")} · {shortDate(view.created)}
+          <h1 className="t-h1">{improving || `Analysis of ${bank}`}</h1>
+          <p className="muted small">{view.only.length && view.only.length < 3 ? `${chosenWords(view.only)} · ` : ""}{view.improve ? "" : `${plural(view.total, "question")} · `}{shortDate(view.created)}
             {view.cost_usd >= 0.005 ? ` · AI cost so far $${view.cost_usd.toFixed(2)}` : ""}</p>
         </div>
         <div className="btn-group">
           {running ? <Button kind="stop" size="sm" icon="stop" loading={view.stopping} loadingLabel="Stopping…" onClick={() => act("stop", () => analysisApi.stop(bank, run))}>Stop</Button>
             : stopped ? <Button size="sm" loading={busy === "go"} onClick={() => act("go", () => analysisApi.go(bank, run))}>{view.parts.some((p) => p.state === "failed") ? "Try the rest again" : "Carry on"}</Button> : null}
-          {view.conclusion && !running ? <Button size="sm" icon="copy" onClick={() => { navigator.clipboard?.writeText(view.conclusion).then(() => toast("Copied: how they stand, in one paragraph for an email.", true), () => undefined); }}>Copy the conclusion</Button> : null}
-          {view.checked ? <a className="btn btn--sm" href={analysisApi.reportHref(bank, run)} onClick={() => toast("The report is on its way to your downloads.", true)}><Icon name="download" /><span>Save the report</span></a> : null}
+          {view.conclusion && !running && !view.improve ? <Button size="sm" icon="copy" onClick={() => { navigator.clipboard?.writeText(view.conclusion).then(() => toast("Copied: how they stand, in one paragraph for an email.", true), () => undefined); }}>Copy the conclusion</Button> : null}
+          {view.checked && !view.improve ? <a className="btn btn--sm" href={analysisApi.reportHref(bank, run)} onClick={() => toast("The report is on its way to your downloads.", true)}><Icon name="download" /><span>Save the report</span></a> : null}
         </div>
       </div>
 
       <section className="card card--pad stack" aria-label="How they stand">
-        {view.checked ? <h2 className="t-h2">{verdict(view)}</h2> : null}
+        {view.checked ? <h2 className="t-h2">{view.improve ? improveVerdict(view) : verdict(view)}</h2> : null}
         <ul className="an-parts">{stepsOf(view).map((p) => <Part key={p.id} part={p} view={view} />)}</ul>
         {[...new Set(view.parts.map((p) => p.said).filter(Boolean))].map((said) => (
           // One cause, such as a key that ran out, stops several parts: said once, with the parts it stopped.
           <p className="small field-error" key={said}><Icon name="alert" /><span>{view.parts.filter((p) => p.said === said).map((p) => PART_WORDS[p.id]).join(", ")}: {said}</span></p>
         ))}
-        <Standing view={view} only={only} setOnly={setOnly} />
+        {!view.improve ? <Standing view={view} only={only} setOnly={setOnly} /> : null}
         {running ? <Now view={view} /> : null}
         {view.unchecked ? <p className="small muted">{plural(view.unchecked, "question")} couldn't be checked: STACK didn't answer.</p> : null}
         {!view.ai ? (
@@ -146,16 +157,16 @@ export function AnalysisPage() {
 
       {view.fixes.items.length ? (
         <WrittenList label="What is being put right" bank={bank} made={view.fixes} stop={() => { void act("fixStop", () => analysisApi.fixStop(bank, run)); }}
-          title={(done, of) => (view.fixes.running ? `Putting right: ${done} of ${of} done` : `${done} of ${of} put right`)} />
+          title={(done, of) => view.improve ? (view.fixes.running ? of === 1 ? "Improving it" : `Improving: ${done} of ${of} done` : of === 1 && done ? "Improved" : `${done} of ${of} improved`) : (view.fixes.running ? `Putting right: ${done} of ${of} done` : `${done} of ${of} put right`)} />
       ) : null}
 
-      {shown.some(isOpen) ? (
+      {shown.some(isOpen) && !view.improve ? (
         <div className="modes__row" role="group" aria-label="How to list them">
           <button type="button" className="mode" aria-pressed={!byQuestion} onClick={() => setByQuestion(false)}>By problem</button>
           <button type="button" className="mode" aria-pressed={byQuestion} onClick={() => setByQuestion(true)}>By question</button>
         </div>
       ) : null}
-      {byQuestion ? <ByQuestion findings={shown} acts={acts} /> : LEVELS.map((level) => {
+      {byQuestion || view.improve ? <ByQuestion findings={shown} acts={acts} plans={only ? [] : view.improve?.plans} questions={view.questions} /> : LEVELS.map((level) => {
         const found = shown.filter((f) => f.level === level.id && isOpen(f));
         if (!found.length) return null;
         const list = found.map((f) => <Finding key={f.id} finding={f} acts={acts} />);
@@ -163,7 +174,7 @@ export function AnalysisPage() {
           ? <Folded key={level.id} title={`${level.title} (${found.length})`} says={level.says}>{list}</Folded>
           : <section key={level.id} className="stack" aria-label={level.title}><div><h2 className="t-h2">{level.title}</h2><p className="small muted">{level.says}</p></div>{list}</section>;
       })}
-      {!running && view.checked && !view.findings.some(isOpen) ? <p className="muted">Nothing is left to settle in these questions.</p> : null}
+      {!running && view.checked && !view.improve && !view.findings.some(isOpen) ? <p className="muted">Nothing is left to settle in these questions.</p> : null}
 
       {!only && view.teaching ? <Teaching study={view.teaching} acts={acts} /> : null}
 
@@ -195,13 +206,13 @@ export function AnalysisPage() {
       {problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{problem}</span></p> : null}
       {view.chosen && !view.fixes.running ? (
         <div className="an-bar card card--pad spread">
-          <p className="small">{view.cannot_fix_here || "The AI changes only what was found and STACK checks each one. They come in one draft: your bank stays as it is until you add them."}</p>
+          <p className="small">{view.cannot_fix_here || (view.improve && view.total === 1 ? "The AI changes only what is ticked, and STACK checks it. It comes as a draft: your bank stays as it is until you add it." : "The AI changes only what was found and STACK checks each one. They come in one draft: your bank stays as it is until you add them.")}{view.improve && running ? " It is still looking: more may come." : ""}</p>
           <div className="btn-group">
-            <Button kind="quiet" size="sm" disabled={!!view.cannot_fix_here} loading={busy === "batch"} loadingLabel="Making the list…" onClick={() => { void asBatch(); }}
-              title="A batch: you agree a plan with the AI for each question, practice students try it, and you review it. Slower. It makes an issue in your bank.">Go through them one by one</Button>
-            <Button kind="primary" icon="bolt" disabled={!!view.cannot_fix_here || aiReady === false} reason={aiReady === false ? "It needs an AI key" : undefined}
+            {view.improve ? null : <Button kind="quiet" size="sm" disabled={!!view.cannot_fix_here} loading={busy === "batch"} loadingLabel="Making the list…" onClick={() => { void asBatch(); }}
+              title="A batch: you agree a plan with the AI for each question, practice students try it, and you review it. Slower. It makes an issue in your bank.">Go through them one by one</Button>}
+            <Button kind="primary" icon="bolt" disabled={!!view.cannot_fix_here || aiReady === false || (!!view.improve && running)} reason={aiReady === false ? "It needs an AI key" : undefined}
               loading={busy === "fixNow"} loadingLabel="Starting…" onClick={() => act("fixNow", () => analysisApi.fixNow(bank, run))}>
-              {view.chosen === 1 ? "Put it right with the AI" : `Put the ${view.chosen} right with the AI`}</Button>
+              {view.improve ? (view.total === 1 ? "Improve it" : `Improve ${view.chosen === view.total ? "them all" : `these ${view.chosen}`}`) : view.chosen === 1 ? "Put it right with the AI" : `Put the ${view.chosen} right with the AI`}</Button>
           </div>
         </div>
       ) : null}
@@ -226,6 +237,19 @@ function verdict(view: AnalysisView): string {
   return `${nothing}${better ? `, ${better} could be better` : ""}${halfDone ? " \u00b7 the AI's part isn't done" : ""}.`;
 }
 
+/* What an Improve answers first: whether there is anything to improve at all. */
+function improveVerdict(view: AnalysisView): string {
+  const things = view.findings.flatMap((f) => f.questions.filter((q) => q.decision === "batch")).length;
+  const plans = view.improve?.plans.filter((p) => p.state === "write").length ?? 0;
+  const done = view.fixes.items.some((i) => i.state === "done");
+  if (things) return `${plural(things, "thing")} to improve${plans && !view.running ? `, and ${plans === 1 ? "a plan" : `${plans} plans`} to write` : ""}${view.running ? " so far" : ""}.`;
+  if (view.running) return "Looking for what could be better.";
+  if (view.unchecked) return "STACK couldn't check all of it.";
+  if (view.parts.some((p) => p.state !== "done")) return "It stopped before it was done.";
+  const good = done ? "The changes are made" : view.total === 1 ? "It works well: nothing needs changing" : "They work well: nothing needs changing";
+  return plans && !done ? `${good}. Only ${plans === 1 ? "its plan is" : "their plans are"} missing.` : `${good}.`;
+}
+
 /* Settled: put right in the draft, or fine as the person says. */
 const isSettled = (q: AnalysisQuestion) => q.decision === "fixed" || q.decision === "skipped";
 const isOpen = (f: AnalysisFinding) => f.questions.some((q) => !isSettled(q));
@@ -238,7 +262,7 @@ function stepsOf(view: AnalysisView): AnalysisPart[] {
 }
 
 function Part({ part, view }: { part: AnalysisPart; view: AnalysisView }) {
-  const count = part.id === "check" ? ` ${view.checked} of ${view.total}` : part.id === "variants" && part.state !== "waiting" ? ` ${view.many_variants - view.variants_left} of ${view.many_variants}`
+  const count = view.total === 1 ? "" : part.id === "check" ? ` ${view.checked} of ${view.total}` : part.id === "variants" && part.state !== "waiting" ? ` ${view.many_variants - view.variants_left} of ${view.many_variants}`
     : part.id === "reading" && view.read ? ` ${view.read} of ${view.total}` : "";
   return (
     <li className={`an-part an-part--${part.state}`}>
@@ -363,14 +387,15 @@ function Look({ q, acts }: { q: AnalysisQuestion; acts: Acts }) {
   return (
     <div className="an-look stack-s">
       <StudentPreview prepared={prepared} error={error} onRetry={again} onExpired={again} versionKey={`${run}:${q.path}`} startSeed={q.seed} inPlace />
-      <Link className="small" to={hrefFor("question", { bank, path: q.file })}>Open it in your bank</Link>{" · "}
+      {acts.improve?.drafts.includes(q.path) ? <Link className="small" to={draftHref(bank, q.file)}>Open its draft</Link> : <Link className="small" to={hrefFor("question", { bank, path: q.file })}>Open it in your bank</Link>}{" · "}
       <Link className="small" to={editHref(bank, q.file)}>Edit it yourself</Link>
     </div>
   );
 }
 
 /* The same findings, a card for each question: everything said of it in one place. */
-function ByQuestion({ findings, acts }: { findings: AnalysisFinding[]; acts: Acts }) {
+function ByQuestion({ findings, acts, plans = [], questions }: { findings: AnalysisFinding[]; acts: Acts;
+  plans?: { path: string; state: string }[]; questions: AnalysisView["questions"] }) {
   const [all, setAll] = useState(false);
   const cards = useMemo(() => {
     const found = new Map<string, { q: AnalysisQuestion; said: { f: AnalysisFinding; q: AnalysisQuestion }[] }>();
@@ -380,8 +405,13 @@ function ByQuestion({ findings, acts }: { findings: AnalysisFinding[]; acts: Act
       if (!found.has(q.path)) found.set(q.path, { q, said: [] });
       found.get(q.path)!.said.push({ f, q });
     }
+    // A question with nothing to say of it but no plan (Improve): a card with that alone.
+    for (const p of plans) {
+      const q = questions.find((one) => one.path === p.path);
+      if (q && p.state !== "done" && !found.has(p.path)) found.set(p.path, { q: { path: q.path, file: q.file, name: q.name, where: q.where, tried: [], detail: "", seed: null, decision: "" }, said: [] });
+    }
     return [...found.values()];
-  }, [findings]);
+  }, [findings, plans, questions]);
   const some = 20;
   return (
     <div className="stack">
@@ -393,8 +423,17 @@ function ByQuestion({ findings, acts }: { findings: AnalysisFinding[]; acts: Act
               <h3 className="t-h3">{q.name}{q.where ? <span className="small muted"> · {q.where}</span> : null}</h3>
               <Button kind="quiet" size="sm" expanded={opened} onClick={() => acts.setOpen(q.path)}>{opened ? "Close" : "Look at it"}</Button>
             </div>
-            {opened ? <Look q={q} acts={acts} /> : null}
+            {opened && !acts.improve ? <Look q={q} acts={acts} /> : null}
             {said.map(({ f, q: one }) => <Row key={f.id} finding={f} q={one} acts={acts} />)}
+            {plans.filter((p) => p.path === q.path && p.state !== "done").map((p) => (
+              <label className="an-row" key="plan">
+                <input type="checkbox" checked={p.state === "write"} disabled={acts.busy === "PLAN"} onChange={(e) => acts.choose("PLAN", p.path, e.target.checked)} />
+                <span className="an-row__what"><b className="small">It has no plan</b>
+                  <span className="small muted">One is written from the question: what it practises, its parts, what counts as right. With it, you and the AI can carry on with it as with a Careful one.</span></span>
+              </label>
+            ))}
+            {/* An Improve is read for what it would change: the question to try stands under that. */}
+            {opened && acts.improve ? <Look q={q} acts={acts} /> : null}
           </div>
         );
       })}

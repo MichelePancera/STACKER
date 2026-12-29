@@ -922,14 +922,18 @@ export interface AnalysisView {
   missing: { id: string; what: string; why: string; group: string; similar: string[]; decision: string }[];
   groups: { id: string; title: string; goal: string; kind: string; questions: string[]; works: string; issues: { what: string; change: string }[] }[];
   chosen: number; cannot_fix_here: string; handed_over: number | null; cost_usd: number;
+  /* Improve: the questions with no plan (one is written unless unticked), and those read on their draft. */
+  improve: { plans: { path: string; name: string; state: "write" | "later" | "done" }[]; drafts: string[] } | null;
 }
-export interface AnalysisRow { run: string; created: string; total: number; checked: number; only: string[]; running: boolean }
+export interface AnalysisRow { run: string; created: string; total: number; checked: number; only: string[]; running: boolean; improve?: boolean }
 
 const analysesPath = (bank: string, run = "") => `/api/banks/${encodeURIComponent(bank)}/analyses${run ? `/${encodeURIComponent(run)}` : ""}`;
 
 export const analysisApi = {
   list: (bank: string) => call<{ analyses: AnalysisRow[] }>("GET", analysesPath(bank)),
   begin: (bank: string, only: string[], ai: boolean, outline: string) => call<AnalysisView>("POST", analysesPath(bank), { only, ai, outline }),
+  /* The same on these questions as they stand now, each on its draft when it has one; what is found comes ticked (agents/improve.py). */
+  improve: (bank: string, questions: string[]) => call<AnalysisView>("POST", `${analysesPath(bank)}/improve`, { questions }),
   view: (bank: string, run: string) => call<AnalysisView>("GET", analysesPath(bank, run)),
   go: (bank: string, run: string, ai?: boolean) => call<AnalysisView>("POST", `${analysesPath(bank, run)}/go`, { ai: ai ?? null }),
   stop: (bank: string, run: string) => call<AnalysisView>("POST", `${analysesPath(bank, run)}/stop`),

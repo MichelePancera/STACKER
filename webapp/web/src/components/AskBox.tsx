@@ -165,7 +165,7 @@ function WhichQuestions({ bank, questions, free }: { bank: string; questions: Qu
       {earlier.length ? (
         <p className="small muted">Earlier: {earlier.slice(0, 3).map((r, n) => (
           <span key={r.run}>{n ? " · " : ""}<Link to={hrefFor("analysis", { bank, run: r.run })}>
-            {`${chosenWords(r.only) || "the whole bank"}, ${shortDate(r.created)}`}</Link>{r.running ? " (running)" : ""}</span>
+            {`${r.improve ? `improving ${r.total === 1 ? "one question" : `${r.total} questions`}` : chosenWords(r.only) || "the whole bank"}, ${shortDate(r.created)}`}</Link>{r.running ? " (running)" : ""}</span>
         ))}</p>
       ) : null}
       {problem ? <p className="ask-box__problem small" role="alert">{problem}</p> : null}

@@ -38,6 +38,7 @@ import { Button, EmptyState, ErrorCard, Icon, SkeletonRows, Tags } from "../comp
 import { BankDownloadMenu } from "../moodle/BankDownloadMenu";
 import { PrintSheet } from "../moodle/PrintSheet";
 import { MoodleDownload } from "../moodle/MoodleDownload";
+import { ImproveButton } from "../work/Improve";
 import { BankHead } from "../work/parts";
 import { BackgroundNotes, DeleteDialog, MoveDialog } from "../work/bankDialogs";
 import { useBackground } from "../work/deleting";
@@ -232,6 +233,7 @@ export function BankPage() {
             <NextSteps page="questions" state="ticked" vars={{ ticked: plural(ticked.length, "question") }} params={{ bank }}
               on={{
                 download_for_moodle: <MoodleDownload target={{ kind: "questions", bank, paths: ticked }} />,
+                improve: <ImproveButton bank={bank} paths={ticked} />,
                 print_sheet: <PrintSheet size="sm" target={{ bank, paths: ticked }} />,
                 // The quiz editor starts with them in it: their paths, comma-separated, in one ?questions=.
                 make_quiz: hrefFor("new_quiz", { bank }, { questions: ticked.join(",") }),

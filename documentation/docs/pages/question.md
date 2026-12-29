@@ -27,16 +27,17 @@ What the head offers depends on what you are looking at:
 
 | You are looking at | It says | Buttons |
 |---|---|---|
-| The bank's version | | **Edit** (filled), **Change with the AI**, **Download for Moodle**, **Mark as reviewed** (while it isn't) |
+| The bank's version | | **Edit** (filled), **Change with the AI**, **Improve**, **Download for Moodle**, **Mark as reviewed** (while it isn't) |
 | An older version | | **Restore this version** (filled), **Edit**, which opens that version in [the editor](editor.md) |
 | The bank's version, with a draft open | "A draft of this question is open." | **See the draft**, **Download for Moodle** |
-| The draft | "Draft · not in your bank yet" | **Add to bank** (filled), **Edit**, **Carry on with the AI**, **Download for Moodle** |
+| The draft | "Draft · not in your bank yet" | **Add to bank** (filled), **Edit**, **Improve**, **Carry on with the AI**, **Download for Moodle** |
 | A draft with only its plan | "Only the plan so far: the question isn't written yet." | **Carry on with the AI** (filled), **Write it myself** (**Edit** for a question already in the bank), **Its plan** |
 | A draft with nothing written | "Nothing is written on this draft yet." | **Write it myself** (or **Edit**), **Carry on with the AI** |
 
 - **Restore this version** puts the older version shown on a draft, as it was. The bank changes only when you press **Add to bank**.
 - **Edit** opens the version shown in [the editor](editor.md).
 - **Change with the AI** opens [New question](new_question.md), set up to change this question.
+- **Improve** looks for what could be better in the question as it stands, and lists it already ticked: a right answer marked wrong, a usual mistake that gets no feedback, unclear words, a missing [plan](../glossary.md#plan). You untick what you don't want, then **Improve it** makes the changes on a draft. When there is nothing to improve, it says so. See [An analysis](analysis.md#improve-one-question-or-a-few). It needs an AI key.
 - **Carry on with the AI** starts the Planner on the draft and opens [Writing with the AI](conversation.md). It needs an AI key. If it can't start, it says why beside the button. While an assistant is already on the draft, for example in a batch, the button is **Open it** and goes to that conversation.
 - **Download for Moodle** gives this question as a file to import into Moodle.
 - **Mark as reviewed** records that you looked at the bank's version shown and approve it: one change to the bank, made as you, so your team sees it. It shows only while that version isn't reviewed. If the bank has a newer version than the one on your screen, nothing is marked and the page says so: look at the new one first. A question added with **Add to bank** is marked by that already.

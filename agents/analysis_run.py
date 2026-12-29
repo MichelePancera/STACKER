@@ -16,9 +16,12 @@ THE CONTRACT
 - view(run) -> what the page draws, at any moment. `fix`: STACK's own checks fail. `doubt`: an answer the reviewer calls
   right loses marks on STACK (or the opposite): what the marking did is certain, who is right is the person's to say.
   `better`: suggestions. The headline counts questions, each once, under the worst it has.
+- An IMPROVE run (agents/improve.py) is the same on questions handed over one by one: only the parts one question needs,
+  and what they find is ticked as each part ends.
 - What the person picks is bank_analysis's decide(), and "Fix them" is analysis_handover's hand_over(), both as before.
 """
 
+import contextlib
 import contextvars
 import os
 import re
@@ -29,6 +32,7 @@ from agents import bank_analysis
 from agents.whole_files import read_json, write_json
 
 PARTS = ("check", "variants", "groups", "reading", "group_review", "missing", "teaching")
+IMPROVE_PARTS = ("check", "variants", "reading")
 WAITING, RUNNING, DONE, FAILED, STOPPED = "waiting", "running", "done", "failed", "stopped"
 _STATE_FILE = "auto.json"
 
@@ -67,12 +71,13 @@ def alive(run: str) -> bool:
 
 # --- running it --------------------------------------------------------------------------------------------------
 
-def begin(bank: str, only: Optional[list] = None, ai: bool = False, outline: str = "") -> str:
-    """Choose the questions, and start. AnalyzeError in words when there is none."""
-    said = bank_analysis.start(bank=bank, only=only or [])
+def begin(bank: str, only: Optional[list] = None, ai: bool = False, outline: str = "", given: Optional[list] = None,
+          improve: Optional[dict] = None) -> str:
+    """Choose the questions, and start. AnalyzeError in words when there is none. `given`, `improve`: agents/improve.py."""
+    said = bank_analysis.start(bank=bank, only=only or [], given=given)
     run = re.search(r"Run `([^`]+)`", said).group(1)
     folder, _ = bank_analysis._load(run)
-    _keep(folder, lambda s: s.update(ai=bool(ai), outline=outline.strip(), parts={}))
+    _keep(folder, lambda s: s.update(ai=bool(ai), outline=outline.strip(), parts={}, improve=improve))
     go(run)
     return run
 
@@ -98,7 +103,9 @@ def stop(run: str) -> None:
 
 
 def _all(run: str, folder: str, stopping: threading.Event) -> None:
+    from agents import improve
     from agents.run_context import use_run
+    improving, ticking = bool(_state(folder).get("improve")), threading.Lock()
 
     def ask(agent: str, system: str, message: str) -> str:
         if stopping.is_set():
@@ -123,6 +130,9 @@ def _all(run: str, folder: str, stopping: threading.Event) -> None:
         except Exception as problem:  # noqa: BLE001 - said on the page; the other parts go on
             from agents.run_status import reason_in_words
             said, how = reason_in_words(problem), FAILED
+        if improving and name in IMPROVE_PARTS:
+            with contextlib.suppress(bank_analysis.AnalyzeError), ticking:
+                improve.tick(run)
         _keep(folder, lambda s: s["parts"].update({name: {"state": how, "said": said}}))
 
     def side_by_side(*parts) -> None:
@@ -150,6 +160,9 @@ def _all(run: str, folder: str, stopping: threading.Event) -> None:
             part("variants", every_variant)
 
     def with_ai() -> None:
+        if improving:
+            part("reading", lambda: bank_analysis.read_in_app(run, _client(), ask=ask))
+            return
         from agents import group_review, teaching_study
         from agents.analysis_chat import organize_in_app
         outline = _state(folder).get("outline", "")
@@ -267,6 +280,9 @@ def _titles(folder: str, info: dict) -> dict:
 
 def question_file(path: str, info: dict) -> str:
     """The question's own .xml in the bank, as the app's pages name it."""
+    known = next((q["file"] for q in info["questions"] if q["path"] == path and q.get("file")), "")
+    if known:
+        return known
     return f"{path}/{path.rsplit('/', 1)[-1]}.xml" if info.get("layout") == "native" else f"{path}.xml"
 
 
@@ -344,7 +360,7 @@ def view(run: str) -> dict:
     # The questions with more variants than the first look tries; none, and that part isn't worth a line.
     many = sum(1 for r in results.values() if r.get("first_look") or r.get("all_variants"))
     parts = []
-    for name in PARTS if state["ai"] else PARTS[:2]:
+    for name in IMPROVE_PARTS if state.get("improve") else PARTS if state["ai"] else PARTS[:2]:
         # An analysis from before the study, or a pipeline of the person's own without it: no line waiting for ever.
         if name == "teaching" and not state["parts"].get(name) and not (going and bank_analysis.has_agent("teaching_reader")):
             continue
@@ -355,7 +371,11 @@ def view(run: str) -> dict:
         how = STOPPED if now["state"] in (RUNNING, WAITING) and not going else now["state"]
         parts.append({"id": name, "state": how, "said": now["said"] if how == FAILED else ""})
     handed = analysis_handover._read_json(os.path.join(folder, analysis_handover.HANDOVER_FILE), {})
+    improving = state.get("improve")
+    chosen = {item.get("path") or item["id"] for item in analysis_handover.fix_items(run)} if decided else set()
     shown = {
+        "improve": improving and {"plans": [{"path": p, "name": titles.get(p, p), "state": how} for p, how in improving["plans"].items()],
+                                  "drafts": improving["drafts"]},
         "run": run, "bank": info["name"], "only": info.get("only") or [], "created": info["created"],
         "total": len(info["questions"]), "checked": len(results), "unchecked": unchecked,
         "read": len(bank_analysis._jsonl(os.path.join(folder, "review.jsonl"))),
@@ -372,7 +392,7 @@ def view(run: str) -> dict:
                     "works": (reviewed.get(g["id"]) or {}).get("ok", ""),
                     "issues": [{"what": i["what"], "change": i["change"]} for i in (reviewed.get(g["id"]) or {}).get("issues", [])]}
                    for g in bank_analysis.run_groups(folder)],
-        "chosen": len(analysis_handover.fix_items(run)) if decided else 0,
+        "chosen": len(chosen | {p for p, how in (improving or {"plans": {}})["plans"].items() if how == "write"}),
         "cannot_fix_here": analysis_handover.can_hand_over(info),
         "handed_over": handed.get("issue") if handed.get("done") else None,
         "fixes": analysis_fix.view(run), "cost_usd": cost(run),
@@ -390,5 +410,6 @@ def listing(bank: str) -> list:
             continue
         if info.get("kind") == "configured" and info.get("name") == bank:
             found.append({"run": name, "created": info["created"], "total": len(info["questions"]),
-                          "checked": len(bank_analysis._results(folder)), "only": info.get("only") or [], "running": alive(name)})
+                          "checked": len(bank_analysis._results(folder)), "only": info.get("only") or [], "running": alive(name),
+                          "improve": bool(_state(folder).get("improve"))})
     return sorted(found, key=lambda r: r["created"], reverse=True)
