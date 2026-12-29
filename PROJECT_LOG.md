@@ -22,6 +22,18 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 — Small steps is one form now
+
+**Why.** Small steps cut the author's work into many calls. On Haiku that was 20 to 79 calls, three minutes and $0.043 a question, and 11 of 17 plans passed. Most failures were between the steps: one assistant not knowing what another had named. Michele asked for it to need as small a model as possible, and allowed rethinking it whole.
+
+**What.** A small model fills in one short form with what a teacher decides: the values, the text, the right answers, the usual mistakes, the solution. Code computes it in STACK on hundreds of draws, picks the variants, and writes the boxes, the marking and the tests (`agents/question_form.py`, `agents/form_build.py`). What is wrong goes back one field at a time, and a blind solver tries two variants.
+
+**Measured, one run a plan.** Haiku, ten plans: all passed the first time, 4 calls, 25 seconds, $0.004 each (Deep's author on the same ten: 9 passed, 75 seconds, $0.017). These are the plans it was mended on; the seven others on Haiku wait for API credit, so how it does on plans it has never seen isn't known. gpt-oss-20b, which one ordinary graphics card holds: 8 of the 10 and 3 of the 7 passed, but read by hand only about 6 and 2 were good, so it isn't recommended yet. Passing STACK's checks is not being right on so small a model; code now also refuses a value the student is never told, an answer printed in the text, and a solution STACK can't show.
+
+**Other ways considered.** Mending the old chain: its seams were the problem. Three forms at once: no better than two. Starting from a solved library question: 5 of 8 against 6, and the model copied its tags. One run each, so hints only.
+
+**Going back.** Nothing was removed: the first version is whole as "Small steps, first version" (`small_steps_v1`).
+
 ## 2026-12-29 — The short form: a text and its right answer are a question, with no AI
 
 **Why.** A blind tester with a question in mind, and no AI, met Moodle's form: Maxima, `ta1`, PRT, AlgEquiv, the same answer written in two places. They asked for "a simple form of question text and correct answer". Write it myself was the app's hardest road, and the only one for a person with no key.

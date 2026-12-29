@@ -95,7 +95,7 @@ def _slip(answer: str) -> str:
 
 def _unknown(answer: str, known: set, none: str = "x") -> str:
     """The letter an answer is written in, for a check that needs one (factored in t): x when it is there."""
-    letters = [n for n in re.findall(r"(?<![\w%])[a-zA-Z](?!\w)(?!\s*\()", answer) if n not in known]
+    letters = [n for n in re.findall(r"(?<![a-zA-Z_%])[a-zA-Z](?!\w)(?!\s*\()", answer) if n not in known]
     return "x" if "x" in letters else letters[0] if letters else none
 
 
@@ -325,10 +325,8 @@ def build(form: dict, client) -> dict:
         return {"problems": [{"where": "stack", "box": 0, "number": 0, "says": "STACK isn't answering, so the question can't be made yet."}]}
     probe = question_form.read_probe((data or {}).get("questionrender", ""))
     if probe is None:
-        from agents.form_build import FormBuild
-        reader = object.__new__(FormBuild)
-        reader.client = client
-        return {"problems": _in_words(reader._unread(read) or ["BOX ans1: STACK can't read the answer: write it as you'd type it, 2*x+1."])}
+        from agents.form_build import unread
+        return {"problems": _in_words(unread(read, client) or ["BOX ans1: STACK can't read the answer: write it as you'd type it, 2*x+1."])}
     problems = question_form.probe_problems(read, probe, rows, VARIANTS)
     chosen = question_form.choose_rows(read, probe, rows, VARIANTS)
     if problems or not chosen:

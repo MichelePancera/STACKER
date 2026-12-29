@@ -144,7 +144,7 @@ class FormBuild:
             raise _Unreachable(error)
         probe = question_form.read_probe((data or {}).get("questionrender", ""))
         if probe is None:
-            one.problems = self._unread(form) or [
+            one.problems = unread(form, self.client) or [
                 f"STACK's Maxima can't read the form's expressions: {_short(error or 'no answer', 500)}"]
             return one
         wanted = self.settings["variants"]
@@ -167,21 +167,6 @@ class FormBuild:
         one.chosen, one.numeric = chosen, numeric
         first_look.look(self._write(one), whole=True)
         return one
-
-    def _unread(self, form) -> list:
-        """Which of the form's expressions STACK's Maxima can't read, one render each: its own message names a line of code's."""
-        named = [("ONLY IF", c) for c in form.conditions] + [("COMPUTED", f"{n}: {e}") for n, e in form.computed]
-        for box in form.boxes:
-            named += [(f"BOX {box.name}, ANSWER", box.answer)] if box.answer else []
-            named += [(f"BOX {box.name}, MISTAKE {k}", m.expression) for k, m in enumerate(box.mistakes, 1)]
-            named += [(f"BOX {box.name}, OPTION {k}", o.right) for k, o in enumerate(box.options, 1)]
-        found = []
-        for label, code in named:
-            _data, error = self.client.render(check_xml(f'fp_x: is(1 = 1);\nfp_y: lambda([], {code.replace(": ", " = ", 1)});',
-                                                        "fp_x", "FORMREPORT"))
-            if error is not None:
-                found.append(f"{label}: `{code}` doesn't read as Maxima: {_short(re.sub(r'<[^>]+>', '', error), 200)}")
-        return found[:4]
 
     def _write(self, one: _Try, follow_tests: bool = True) -> str:
         """The question written from the form, and the checks every build gets before STACK's."""
@@ -392,6 +377,22 @@ def _answers(reply: str, boxes: list) -> dict:
     if not answers and len(lines) == len(boxes) and all(len(line) < 80 and "I can" not in line for line in lines):
         answers = {box.name: line for box, line in zip(boxes, lines)}
     return {name: re.sub(r"^(?:matrix\()?\s*\[\s*(\[.*\])\s*\]\s*\)?$", r"matrix(\1)", value) for name, value in answers.items()}
+
+
+def unread(form, client) -> list:
+    """Which of the form's expressions STACK's Maxima can't read, one render each: its own message names a line of code's."""
+    named = [("ONLY IF", c) for c in form.conditions] + [("COMPUTED", f"{n}: {e}") for n, e in form.computed]
+    for box in form.boxes:
+        named += [(f"BOX {box.name}, ANSWER", box.answer)] if box.answer else []
+        named += [(f"BOX {box.name}, MISTAKE {k}", m.expression) for k, m in enumerate(box.mistakes, 1)]
+        named += [(f"BOX {box.name}, OPTION {k}", o.right) for k, o in enumerate(box.options, 1)]
+    found = []
+    for label, code in named:
+        _data, error = client.render(check_xml(f'fp_x: is(1 = 1);\nfp_y: lambda([], {code.replace(": ", " = ", 1)});',
+                                                    "fp_x", "FORMREPORT"))
+        if error is not None:
+            found.append(f"{label}: `{code}` doesn't read as Maxima: {_short(re.sub(r'<[^>]+>', '', error), 200)}")
+    return found[:4]
 
 
 def _twice(warnings: list) -> list:
