@@ -20,6 +20,7 @@ import re
 import threading
 import weakref
 
+from agents.question_assembler import cdata
 from agents.session import current_session
 
 _TEXT = re.compile(r"^QUESTIONTEXT:[ \t]*\n?(.*?)(?=^[A-Z][A-Z ]*(?: \w+)?:)", re.S | re.M)
@@ -72,7 +73,7 @@ def small_question(text: str, variables: str) -> str:
     text = re.sub(r"\[\[(?:validation|feedback):\w+\]\]", "", text)
 
     def part(content: str) -> str:
-        return "<![CDATA[" + content.replace("]]>", "]]]]><![CDATA[>") + "]]>"
+        return cdata(content)
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<quiz><question type="stack"><name><text>First look</text></name>'
             f'<questiontext format="html"><text>{part(text)}</text></questiontext>'
             '<generalfeedback format="html"><text></text></generalfeedback><stackversion><text></text></stackversion>'

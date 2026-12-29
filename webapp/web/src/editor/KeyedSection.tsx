@@ -194,10 +194,12 @@ const WHOLE_TREE_OUTCOMES: [string, string][] = [
   ["BAIL", "the tree stops on an error"],
 ];
 
-/* "NODE0-T" -> "node 1, true", "NULL" -> its words; anything else (an override) as written. */
+/* "NODE0-T" -> "node 1, true", "NULL" -> its words; "NOTE=[ prt1-1-F | prt1-2-T ]", a note kept as its file has it; anything else as written. */
 function expectWords(value: string): string {
   const m = /^NODE(\d+)-([TF])$/.exec(value.trim());
   const whole = WHOLE_TREE_OUTCOMES.find(([v]) => v === value.trim());
+  const note = /^NOTE=(.*?)(?: SCORE=| PENALTY=|$)/.exec(value.trim());
+  if (note) return note[1] ? `the answer note ${note[1]}` : "no answer note";
   return m ? `ends at node ${Number(m[1]) + 1}, ${m[2] === "T" ? "true" : "false"}` : whole ? whole[1] : value;
 }
 

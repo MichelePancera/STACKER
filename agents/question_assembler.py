@@ -54,6 +54,12 @@ from agents.prt_qtest_format import (
 )
 
 
+def cdata(content: str) -> str:
+    """`content` as CDATA. A `]]>` inside it, as in `l[k[1]]>0`, would close the section early and break the whole
+    file (2026-12-29): it is split over two sections, which every reader joins again."""
+    return "<![CDATA[" + content.replace("]]>", "]]]]><![CDATA[>") + "]]>"
+
+
 def _cdata_wrap_if_needed(content: str) -> str:
     """
     Wrap `content` in `<![CDATA[...]]>` if it contains a literal `<`, `>`,
@@ -65,7 +71,7 @@ def _cdata_wrap_if_needed(content: str) -> str:
     if not content.strip():
         return content
     if re.search(r"[<>&]", content):
-        return f"<![CDATA[{content}]]>"
+        return cdata(content)
     return content
 
 
@@ -379,7 +385,7 @@ def ensure_cdata_wrapped(xml: str) -> str:
         if content.strip().startswith("<![CDATA["):
             return match.group(0)
         if re.search(r"[<>&]", content):
-            return f"<{tag}><![CDATA[{content}]]></{tag}>"
+            return f"<{tag}>{cdata(content)}</{tag}>"
         return match.group(0)
 
     return _TEXT_OR_VALUE_BLOCK.sub(_fix, xml)

@@ -46,6 +46,7 @@ appears (same "don't build for a hypothetical" stance as the rest of this work).
 """
 
 import html
+import re
 from dataclasses import replace
 from typing import Optional
 from xml.etree import ElementTree
@@ -72,6 +73,7 @@ from agents.question_writer import (
     remove_input,
     remove_input_option,
     remove_prt,
+    keep_untouched_qtests,
     set_flat_field,
     set_input_field,
     set_prt_from_spec,
@@ -124,8 +126,8 @@ def render_fields_view(model: QuestionModel, answertests: Optional[dict] = None)
     for prt in model.prts:
         if not prt_spec_is_faithful(prt):
             raise ValueError(
-                f"PRT '{prt.name}' can't be represented as an editable fields spec — "
-                f"editing this question through the fields interface isn't supported yet."
+                f"This question can't be changed here: something in its tree {prt.name} would be lost. "
+                f"Change it in Moodle, then bring it in again."
             )
         prt_parts.append(render_prt_spec(prt))
 
@@ -137,8 +139,8 @@ def render_fields_view(model: QuestionModel, answertests: Optional[dict] = None)
         spec = render_qtest_spec(i, qtest, model.prts, question_penalty=question_penalty)
         if spec is None:
             raise ValueError(
-                f"Qtest {i} can't be represented as an editable spec (a non-conventional "
-                f"answer note) — editing this question through the fields interface isn't supported yet."
+                f"This question can't be changed here: its test {i} expects an answer note of several lines, "
+                f"which would be lost. Change it in Moodle, then bring it in again."
             )
         qtest_parts.append(spec)
 
@@ -166,11 +168,11 @@ def _split_prts(prt_spec: str) -> dict:
     return {label[len("PRT "):]: body for label, body in iter_top_level_blocks(prt_spec, {"PRT"})}
 
 
-def _set_qtests(xml: str, qtest_spec: str, prt_spec: str, question_penalty: str, question_variables: str = "") -> str:
+def _set_qtests(xml: str, qtest_spec: str, prt_spec: str, question_penalty: str, question_variables: str = "",
+                was: Optional[tuple] = None) -> str:
     """
-    Replace the question's qtest cases with the ones in `qtest_spec` (qtests are
-    fully judgment — no plumbing to preserve — so they're regenerated wholesale).
-    Expands the lean spec into real XML, then hands the surgery itself to
+    Replace the question's qtest cases with the ones in `qtest_spec`. `was`: the (qtest spec, PRT spec, penalty) before
+    the edit, so what it didn't change stays as the file has it (keep_untouched_qtests, 2026-12-29). Expands the lean spec into real XML, then hands the surgery itself to
     agents/question_writer.py's set_qtest_blocks(), which knows where to put the
     cases whether the question had none, one contiguous run, or (since
     2026-07-28) scattered ones with another element in between — the layout that
@@ -182,9 +184,15 @@ def _set_qtests(xml: str, qtest_spec: str, prt_spec: str, question_penalty: str,
     # qtest of a Moodle-made PRT expects e.g. "prt1-pass"), never scores.
     # `question_variables` says which recipes are sent as written (a number
     # shown with its zeros, agents/prt_qtest_format.py's display_variables).
-    _, qtest_xml = expand_prt_qtest_spec(prt_spec, qtest_spec, notes_only=True, question_penalty=question_penalty,
-                                         question_variables=question_variables)
-    return set_qtest_blocks(xml, ensure_cdata_wrapped(qtest_xml))
+    # The trees' own faults aren't this step's to refuse: set_prt_from_spec and insert_prt already looked at them.
+    def written(tests: str, trees: str, penalty: str) -> str:
+        _, made = expand_prt_qtest_spec(trees, tests, notes_only=True, question_penalty=penalty,
+                                        question_variables=question_variables, check_build_rules=False)
+        return ensure_cdata_wrapped(made)
+    qtest_xml = written(qtest_spec, prt_spec, question_penalty)
+    if was is not None and was[0].strip():
+        qtest_xml = keep_untouched_qtests(xml, written(*was), qtest_xml)
+    return set_qtest_blocks(xml, qtest_xml)
 
 
 def _extract_option_elements(xml: str) -> str:
@@ -339,6 +347,7 @@ def _graft_fields_into_xml(
 
     # 4. The penalty, when the author set a new one; every qtest's expected
     #    penalty follows it, so the qtests are rewritten too.
+    before = (old_fields.qtest_spec, old_fields.prt_spec, question_penalty)
     penalty_changed = bool(new_fields.penalty) and new_fields.penalty != old_fields.penalty
     if penalty_changed:
         xml = set_question_penalty(xml, new_fields.penalty)
@@ -347,9 +356,26 @@ def _graft_fields_into_xml(
     # 5. Qtests, replaced as a whole run when anything about them changed.
     if penalty_changed or old_fields.qtest_spec.strip() != new_fields.qtest_spec.strip():
         xml = _set_qtests(xml, new_fields.qtest_spec, new_fields.prt_spec, question_penalty,
-                          new_fields.question_variables)
+                          new_fields.question_variables, was=before)
 
     return xml
+
+
+def _parse_edit(text: str, old_model: Optional[QuestionModel], has_inputs: bool) -> AuthorFields:
+    """The edited fields. An input element STACK doesn't know is refused only when the edit brings it: one the question
+    already had (40 questions of our own banks) blocked every change to it, its words included (2026-12-29)."""
+    try:
+        return parse_author_fields(text, needs_input=has_inputs)
+    except ValueError:
+        if old_model is None:
+            raise
+        fields = parse_author_fields(text, known_keys_only=False, needs_input=has_inputs)
+        had = {inp.name: {opt.tag for opt in inp.options} for inp in old_model.inputs}
+        known = {inp.name: set(inp.options) - had.get(inp.name, set()) for inp in fields.inputs}
+        bare = replace(fields, inputs=[replace(inp, options={k: v for k, v in inp.options.items() if k in known[inp.name]})
+                                       for inp in fields.inputs])
+        parse_author_fields(format_author_fields(bare), needs_input=has_inputs)   # what is left is the edit's own
+        return fields
 
 
 def apply_fields_to_xml(old_xml: str, new_fields_text: str, question_title: str) -> str:
@@ -378,12 +404,13 @@ def apply_fields_to_xml(old_xml: str, new_fields_text: str, question_title: str)
     also still raises: the graft attempt gives up on it, and the regenerate
     fallback then hits the same bad spec and reports it.
     """
-    new_fields = parse_author_fields(new_fields_text)  # validates the edit; raises ValueError
-    if not old_xml.strip():
+    old_model = parse_question_xml(old_xml) if old_xml.strip() else None
+    has_inputs = old_model is None or bool(old_model.inputs)
+    new_fields = _parse_edit(new_fields_text, old_model, has_inputs)  # validates the edit; raises ValueError
+    if old_model is None:
         return assemble_xml(new_fields, question_title, penalty=new_fields.penalty or NEW_QUESTION_PENALTY)
 
-    old_model = parse_question_xml(old_xml)
-    old_fields = parse_author_fields(render_fields_view(old_model), known_keys_only=False)
+    old_fields = parse_author_fields(render_fields_view(old_model), known_keys_only=False, needs_input=has_inputs)
     # An edit keeps the question's penalty unless the fields set one (a missing
     # <penalty> stays missing: STACK's 0.1); new questions default to 0.
     question_penalty = effective_question_penalty(old_model.option("penalty"))
@@ -392,4 +419,8 @@ def apply_fields_to_xml(old_xml: str, new_fields_text: str, question_title: str)
         xml = _graft_fields_into_xml(old_xml, old_fields, new_fields, question_penalty)
     except ValueError:
         xml = _regenerate_preserving_options(old_xml, new_fields, question_title)
+        lost = len(re.findall(r"<file\b", old_xml)) - len(re.findall(r"<file\b", xml))
+        if lost > 0:   # a new question without its pictures is worse than no change (2026-12-29)
+            raise ValueError(f"This change can't be written without losing {'a picture' if lost == 1 else f'{lost} pictures'} "
+                             "of this question, so it isn't made. Change it in Moodle, then bring it in again.")
     return apply_settings(xml, new_fields.settings)  # last, on whichever road wrote it; what it leaves out stays

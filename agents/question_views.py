@@ -172,9 +172,9 @@ def _expected_node_ref(
     `prt_spec` (the PRT as the edit will hand it back; None when it can't
     be edited as a spec), with `question_penalty` the question's own. The
     note is read either as a branch of `prt` that carries it (a custom
-    note, 2026-09-29) or by STACK's own `<prt>-<n>-<T|F>` convention; None
-    when it is neither — the signal that this qtest can't be represented as
-    a lean spec and must be preserved as-is.
+    note, 2026-09-29) or by STACK's own `<prt>-<n>-<T|F>` convention; any
+    other is written whole, `NOTE=...`. None only for one of several lines: that
+    qtest can't be represented as a lean spec and must be preserved as-is.
     """
     note = expected.answer_note
     # The two outcomes that are not a branch: the input rejected the value,
@@ -187,11 +187,15 @@ def _expected_node_ref(
     ref = _node_ref_from_custom_note(note, prt)
     if ref is None:
         prefix = f"{expected.prt_name}-"
-        if not note.startswith(prefix) or not (note.endswith("-T") or note.endswith("-F")):
-            return None
         middle = note[len(prefix):-2]  # the "<n>" between "<prt>-" and "-T"/"-F"
-        if not middle.isdigit() or int(middle) < 1:
-            return None
+        if not (note.startswith(prefix) and note.endswith(("-T", "-F")) and middle.isdigit() and int(middle) >= 1):
+            if "\n" in note.strip():
+                return None
+            # A whole route or a note of somebody's own, with its marks (2026-12-29: 28 questions of STACK's library
+            # couldn't be edited by hand for one of these).
+            marks = [f"{key}={value.strip()}" for key, value in (("SCORE", expected.score), ("PENALTY", expected.penalty))
+                     if value and value.strip()]
+            return " ".join([f"NOTE={note.strip()}", *marks])
         ref = f"NODE{int(middle) - 1}-{note[-1]}"  # the note is 1-based; the spec's NODE ref is 0-based
     branch = ref[-1]
     node_index = int(ref[len("NODE"):ref.index("-")])

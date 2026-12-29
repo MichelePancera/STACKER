@@ -199,7 +199,7 @@ def _parse_input_block(name: str, body: str, known_keys_only: bool = True) -> In
     return InputSpec(name=name, type=type_value, tans=tans_value, answertest=answertest_value, options=options)
 
 
-def parse_author_fields(text: str, known_keys_only: bool = True) -> AuthorFields:
+def parse_author_fields(text: str, known_keys_only: bool = True, needs_input: bool = True) -> AuthorFields:
     """
     Parse the Author's flat fields-text response into an
     AuthorFields. Raises ValueError with a specific, actionable message on
@@ -210,6 +210,7 @@ def parse_author_fields(text: str, known_keys_only: bool = True) -> AuthorFields
 
     `known_keys_only=False` reads a question already in the bank: one that
     holds an invented input element must still open, to be fixed.
+    `needs_input=False` reads one with nothing to answer (STACK's "information items": only text, 2026-12-29).
     """
     blocks = list(iter_top_level_blocks(text, _TOP_LEVEL_KEYWORDS))
     if not blocks:
@@ -265,7 +266,7 @@ def parse_author_fields(text: str, known_keys_only: bool = True) -> AuthorFields
     ]
     if missing_required:
         raise ValueError(f"Response is missing required section(s): {', '.join(missing_required)}.")
-    if not inputs_by_name:
+    if needs_input and not inputs_by_name:
         raise ValueError("Response has no INPUT section — every question needs at least one input.")
     if known_keys_only:
         parse_settings(values.get("settings", ""))  # an unknown setting is said now, not by STACK refusing the question

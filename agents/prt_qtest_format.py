@@ -248,6 +248,8 @@ class QtestExpectSpec:
         case, using node_index + branch (and any score/penalty override).
       - "bail": the tree bailed out on a runtime error in the feedback
         variables.
+      - "note": any other note STACK can match, as written: a whole route,
+        "[ prt1-1-T | prt1-2-F ]" (2026-12-29).
       - "null": the input rejected the value, so no PRT ran (STACK's "NULL"
         note, with no score or penalty; see _parse_expect_value).
     node_index/branch are only meaningful when kind == "node".
@@ -258,6 +260,7 @@ class QtestExpectSpec:
     branch: str = "T"  # "T" or "F"
     score: Optional[str] = None
     penalty: Optional[str] = None
+    note: str = ""
 
 
 @dataclass
@@ -535,6 +538,8 @@ def format_prt_spec_body(spec: PrtSpec) -> str:
 # shorthand (node 0 implied) that a single-node PRT — the common case under
 # the "grade with one AlgEquiv-on-a-flag node" convention — only ever needs.
 _EXPECT_NODE_REF = re.compile(r"^(?:NODE(\d+)-)?([TF])\b\s*(.*)$")
+# STACK also matches a whole route, "[ prt1-1-T | prt1-2-F ]", and any note somebody typed: kept as it is.
+_EXPECT_NOTE = re.compile(r"^NOTE=(.*?)(?:\s+SCORE=(\S+))?(?:\s+PENALTY=(\S+))?$")
 _EXPECT_OVERRIDE = re.compile(r"([A-Z]+)=(\S+)")
 _QTEST_INPUT_PREFIX = "INPUT "
 _QTEST_EXPECT_PREFIX = "EXPECT "
@@ -554,6 +559,10 @@ def _parse_expect_value(prt_name: str, value: str) -> QtestExpectSpec:
     # error bails the tree, producing STACK's "<prt>-bail" answer note.
     if v == "BAIL":
         return QtestExpectSpec(prt_name=prt_name, kind="bail")
+    as_written = _EXPECT_NOTE.match(v)
+    if as_written:
+        return QtestExpectSpec(prt_name=prt_name, kind="note", note=as_written.group(1).strip(),
+                               score=as_written.group(2), penalty=as_written.group(3))
     match = _EXPECT_NODE_REF.match(v)
     if not match:
         raise ValueError(
@@ -571,8 +580,9 @@ def _parse_expect_value(prt_name: str, value: str) -> QtestExpectSpec:
     )
 
 
-def parse_qtest_spec(body: str) -> QtestCaseSpec:
-    """Parse one test case's spec body (everything after its 'QTEST <n>:' header) into a QtestCaseSpec."""
+def parse_qtest_spec(body: str, needs_input: bool = True) -> QtestCaseSpec:
+    """Parse one test case's spec body (everything after its 'QTEST <n>:' header) into a QtestCaseSpec.
+    `needs_input=False`: an edited question's own test, which may answer nothing."""
     spec = QtestCaseSpec()
     for key, value in _iter_kv_blocks(body):
         if key == "DESCRIPTION":
@@ -594,7 +604,7 @@ def parse_qtest_spec(body: str) -> QtestCaseSpec:
                 f"Unrecognized line in a QTEST block: '{key}:' — expected DESCRIPTION, "
                 f"INPUT <input name>, or EXPECT <prt name>."
             )
-    if not spec.inputs:
+    if needs_input and not spec.inputs:
         raise ValueError("A QTEST block has no INPUT line — every test case needs at least one.")
     # No EXPECT line (2026-10-21): the build tries the answer and writes what
     # the engine does as the expectation (agents/qtest_observation.py).
@@ -919,6 +929,8 @@ def _expected_block(
     elif expect.kind == "null":
         # No PRT ran: STACK matches an empty score/penalty to "no score".
         score, penalty, note = "", "", "NULL"
+    elif expect.kind == "note":
+        score, penalty, note = expect.score or "", expect.penalty or "", expect.note
     else:
         if prt is not None:
             score, penalty = _derive_expectation(expect, prt, question_penalty)
@@ -1260,7 +1272,7 @@ def expand_prt_qtest_spec(
     display_names = display_variables(question_variables)
     for testcase_number, (label, body) in enumerate(qtest_blocks, start=1):
         qtest_xmls.append(build_qtest_xml(
-            testcase_number, parse_qtest_spec(body), prts_by_name, note_prts_by_name, question_penalty,
+            testcase_number, parse_qtest_spec(body, needs_input=not notes_only), prts_by_name, note_prts_by_name, question_penalty,
             display_names=display_names,
         ))
 

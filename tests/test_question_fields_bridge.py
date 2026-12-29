@@ -93,7 +93,7 @@ def test_a_non_representable_prt_makes_the_view_fail_loudly():
 <falsefeedback format="html"><text>TANS: hijack
 NODE 0: also this</text></falsefeedback></node></prt>
 </question></quiz>"""
-    with pytest.raises(ValueError, match="can't be represented"):
+    with pytest.raises(ValueError, match="can't be changed here"):
         render_fields_view(parse_question_xml(xml))
 
 

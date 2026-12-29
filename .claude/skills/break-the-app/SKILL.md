@@ -12,6 +12,8 @@ Read the change or area first and ask **what does this code take for granted?** 
 - **The outside fails**: STACK down or slow, no internet, a wrong or empty key, the AI's answer cut short or nonsense, GitHub refusing, a full disk (simulate it, never fill the disk).
 - **Two at once**: two windows on one question, two people on one draft, a batch and a hand edit, the bank changed underneath.
 - **Odd wishes** to the assistant: something the app wasn't made for, a contradiction, "undo everything", a question about another question.
+- **What a hand edit touches**: `python tools/one_word_trip.py <folder of Moodle XML>` changes one word in every part of
+  every question and lists what else moved. A minute or two for STACK's whole library; it must stay at the five it can't open.
 - **Is it true?** When the app says saved, merged or passed, look in the bank's git. A false "done" is worse than a crash.
 
 For each failure ask: did they lose work? were they told, in their words, what happened and what to do? could they go on?

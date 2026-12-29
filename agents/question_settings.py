@@ -127,6 +127,14 @@ def apply_settings(xml: str, body: str) -> str:
     """`xml` with the settings `body` writes; every other byte as it was."""
     for key, value in parse_settings(body).items():
         found = _element(xml, key)
+        if found is None:   # there, but spelled <matrixparens/>: opened, or a second one would be added (2026-12-29)
+            closed = re.search(rf"<{key}(\s[^>]*?)?\s*/>", xml)
+            if closed:
+                if value == (NONE if key == "matrixparens" else ""):
+                    continue
+                inside = "<text></text>" if key in _WITH_TEXT else ""
+                xml = f"{xml[:closed.start()]}<{key}{closed.group(1) or ''}>{inside}</{key}>{xml[closed.end():]}"
+                found = _element(xml, key)
         if found is not None:
             if read_setting(xml, key) != value:
                 xml = xml[:found.start("value")] + _write(key, value) + xml[found.end("value"):]

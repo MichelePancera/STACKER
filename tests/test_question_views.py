@@ -220,9 +220,9 @@ def test_qtests_from_a_real_question_are_faithful():
         assert qtest_spec_is_faithful(i, qtest)
 
 
-def test_a_qtest_with_a_non_conventional_answer_note_is_not_representable():
+def test_a_qtest_with_a_note_of_its_own_is_written_whole():
     # An imported answer note that doesn't follow <prt>-<n>-<T|F> can't become a
-    # NODE ref — render returns None and faithfulness is False (preserve as-is).
+    # NODE ref: since 2026-12-29 it is kept as written, with its marks (before, the question couldn't be edited).
     xml = """<?xml version="1.0" encoding="UTF-8"?>
 <quiz><question type="stack">
 <name><text>q</text></name>
@@ -238,15 +238,22 @@ def test_a_qtest_with_a_non_conventional_answer_note_is_not_representable():
 </qtest>
 </question></quiz>"""
     model = parse_question_xml(xml)
-    assert render_qtest_spec(1, model.qtests[0]) is None
-    assert qtest_spec_is_faithful(1, model.qtests[0]) is False
+    whole = "EXPECT prt1: NOTE=my-custom-note SCORE=1.0000000 PENALTY=0.0000000"
+    assert render_qtest_spec(1, model.qtests[0]).endswith(whole)
+    assert qtest_spec_is_faithful(1, model.qtests[0]) is True
     # Since 2026-09-29, given the PRTs (as the fields view always does), the
     # note is read as the branch that carries it, and written back the same.
     assert render_qtest_spec(1, model.qtests[0], model.prts).endswith("EXPECT prt1: NODE0-T")
     assert qtest_spec_is_faithful(1, model.qtests[0], model.prts) is True
-    # A note that no branch of the PRT carries still can't be represented.
+    # A note that no branch of the PRT carries is written whole too, and so is a route of several nodes.
     orphan = parse_question_xml(xml.replace("<trueanswernote>my-custom-note</trueanswernote>", ""))
-    assert render_qtest_spec(1, orphan.qtests[0], orphan.prts) is None
+    assert render_qtest_spec(1, orphan.qtests[0], orphan.prts).endswith(whole)
+    route = parse_question_xml(xml.replace("<expectedanswernote>my-custom-note<", "<expectedanswernote>[ prt1-1-F | prt1-2-T ]<"))
+    assert "NOTE=[ prt1-1-F | prt1-2-T ] SCORE=" in render_qtest_spec(1, route.qtests[0], route.prts)
+    assert qtest_spec_is_faithful(1, route.qtests[0], route.prts) is True
+    # An empty one too.
+    empty = parse_question_xml(xml.replace("<expectedanswernote>my-custom-note<", "<expectedanswernote><"))
+    assert qtest_spec_is_faithful(1, empty.qtests[0]) is True
 
 
 def test_a_shared_custom_note_is_read_as_the_branch_where_the_tree_stops():

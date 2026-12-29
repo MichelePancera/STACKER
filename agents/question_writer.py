@@ -83,6 +83,12 @@ def _splice(xml: str, start: int, end: int, replacement: str) -> str:
     return xml[:start] + replacement + xml[end:]
 
 
+# A picture put in the text through Moodle travels beside it: <text>...</text><file name="graph.png" ...>...</file>.
+# Until 2026-12-29 no writer knew, so one word changed in such a text sent the whole question to the last resort
+# (question_fields_bridge), which wrote it again without its pictures: 119 of the 2,599 questions of STACK's library.
+_FILES = r"(?:<file\b[^>]*?(?:/>|>.*?</file>)\s*)*"
+
+
 def _rich_text_match(xml: str, tag: str):
     """
     Locate the one rich-text element `<tag ...><text>INNER</text></tag>` and
@@ -92,13 +98,24 @@ def _rich_text_match(xml: str, tag: str):
     means the document isn't the shape we think it is — fail loud rather than
     edit the wrong one).
     """
-    pattern = re.compile(rf"<{tag}\b[^>]*>\s*<text>(.*?)</text>\s*</{tag}>", re.DOTALL)
+    pattern = re.compile(rf"<{tag}\b[^>]*>\s*<text>(.*?)</text>\s*{_FILES}</{tag}>", re.DOTALL)
     matches = list(pattern.finditer(xml))
     if not matches:
         return None
     if len(matches) > 1:
         raise ValueError(f"Expected exactly one <{tag}> element, found {len(matches)} — refusing to guess which to edit.")
     return matches[0]
+
+
+def _open_empty_text(xml: str, tag: str) -> str:
+    """
+    `xml` with its one empty `<tag/>`, `<tag></tag>` or `<tag><text/></tag>` spelled `<tag><text></text></tag>`,
+    ready to be filled. STACK's own files use all three; before 2026-12-29 none was recognised, and writing a
+    question note added a second <questionnote> beside the empty one (384 questions of STACK's library).
+    """
+    xml = re.sub(rf"(<{tag}(?:\s[^>]*?)?)\s*/>", lambda m: f"{m.group(1)}>\n<text></text>\n</{tag}>", xml)
+    xml = re.sub(rf"(<{tag}(?:\s[^>]*)?>)\s*</{tag}>", lambda m: f"{m.group(1)}\n<text></text>\n</{tag}>", xml)
+    return re.sub(rf"(<{tag}(?:\s[^>]*)?>\s*)<text\s*/>", r"\g<1><text></text>", xml)
 
 
 def _rich_text_inner_span(xml: str, tag: str):
@@ -123,6 +140,9 @@ def set_flat_field(xml: str, field: str, new_content: str) -> str:
         raise ValueError(f"Unknown flat field '{field}'. Known: {', '.join(sorted(_FLAT_FIELD_TAGS))}.")
     tag = _FLAT_FIELD_TAGS[field]
     span = _rich_text_inner_span(xml, tag)
+    if span is None:
+        xml = _open_empty_text(xml, tag)
+        span = _rich_text_inner_span(xml, tag)
     if span is None:
         raise ValueError(f"This question has no <{tag}> element to edit.")
     return _splice(xml, span[0], span[1], _cdata_wrap_if_needed(new_content))
@@ -222,7 +242,7 @@ def _scalar_inner_span(segment: str, tag: str):
 
 def _feedback_inner_span(segment: str, tag: str):
     """(start, end) of the inner of `<tag ...><text>...</text></tag>` in `segment`, or None if absent."""
-    m = re.search(rf"<{tag}\b[^>]*>\s*<text>(.*?)</text>\s*</{tag}>", segment, re.DOTALL)
+    m = re.search(rf"<{tag}\b[^>]*>\s*<text>(.*?)</text>\s*{_FILES}</{tag}>", segment, re.DOTALL)
     return m.span(1) if m is not None else None
 
 
@@ -263,8 +283,8 @@ def _node_field_edits(segment: str, old_node, new_node):
         kind = _value_edit(getattr(old_node, attr).strip(), getattr(new_node, attr).strip())
         if kind == "same":
             continue
-        if kind == "structural":
-            return None
+        # First feedback on a branch, or the last taken away: the element is there, empty or not (2026-12-29;
+        # before, the whole tree was written again for it).
         span = _feedback_inner_span(segment, tag)
         if span is None:
             return None
@@ -290,6 +310,8 @@ def _splice_prt_judgment(block: str, old_spec, new_spec):
     """
     if len(old_spec.nodes) != len(new_spec.nodes):
         return None
+    for _, tag in _NODE_FEEDBACK_SPLICE:
+        block = _open_empty_text(block, tag)
     # A change to one of Moodle's settings (see agents/prt_qtest_format.py's
     # MOODLE SETTINGS) is not spliced: the rebuild carries every setting now,
     # so it is lossless, and it keeps this splicer to the judgment fields.
@@ -368,8 +390,35 @@ def set_prt_from_spec(xml: str, prt_name: str, new_spec_body: str) -> str:
             )
 
     # Fallback: rebuild the whole PRT from the new spec, settings included.
-    prt_xml, _ = expand_prt_qtest_spec(f"PRT {prt_name}:\n{new_spec_body}", "")
-    return _splice(xml, start, end, ensure_cdata_wrapped(prt_xml))
+    # What the tree already had wrong (a test without its options, no way to full marks: 9 questions of STACK's
+    # library) never blocks a change to something else in it: only a fault this edit brings is refused.
+    was_wrong = original_prt is not None and _build_rule_broken(prt_name, render_prt_spec_body(original_prt))
+    prt_xml, _ = expand_prt_qtest_spec(f"PRT {prt_name}:\n{new_spec_body}", "", check_build_rules=not was_wrong)
+    return _splice(xml, start, end, _with_feedback_files(ensure_cdata_wrapped(prt_xml), block))
+
+
+def _build_rule_broken(prt_name: str, spec_body: str) -> bool:
+    try:
+        expand_prt_qtest_spec(f"PRT {prt_name}:\n{spec_body}", "")
+    except ValueError:
+        return True
+    return False
+
+
+def _with_feedback_files(new_block: str, old_block: str) -> str:
+    """The rebuilt PRT with the pictures of the old one's feedback, on the nodes still there: the spec has no place for them."""
+    def name_of(node: str) -> str:
+        found = re.search(r"<name>\s*(.*?)\s*</name>", node, re.DOTALL)
+        return found.group(1) if found else ""
+    old_nodes = {name_of(old_block[s:e]): old_block[s:e] for s, e in _node_spans(old_block)}
+    for start, end in reversed(_node_spans(new_block)):
+        node, before = new_block[start:end], old_nodes.get(name_of(new_block[start:end]), "")
+        for _, tag in _NODE_FEEDBACK_SPLICE:
+            element = re.search(rf"<{tag}\b[^>]*>\s*<text>.*?</text>\s*({_FILES})</{tag}>", before, re.DOTALL)
+            if element and element.group(1).strip():
+                node = node.replace(f"</{tag}>", element.group(1).rstrip() + f"\n</{tag}>", 1)
+        new_block = _splice(new_block, start, end, node)
+    return new_block
 
 
 # --- Structural edits: insert and remove, not only replace (step 3c) ------
@@ -725,6 +774,95 @@ def remove_prt(xml: str, prt_name: str) -> str:
 
 
 # --- Qtests: replace the whole run of cases ------------------------------
+
+
+def _leaf(block: str, tag: str) -> str:
+    """The raw text inside a test's `<tag>`, "" when it is missing or empty."""
+    span = _scalar_inner_span(block, tag)
+    return block[span[0]:span[1]].strip() if span else ""
+
+
+def _set_leaf(block: str, tag: str, raw: str) -> str:
+    """`block` with `raw` inside its `<tag>`, which is opened, or added at the end, when it has none."""
+    block = re.sub(rf"<{tag}\s*/>", f"<{tag}></{tag}>", block, count=1)
+    span = _scalar_inner_span(block, tag)
+    if span:
+        return _splice(block, span[0], span[1], raw)
+    close = block.rindex("</")
+    return f"{block[:close].rstrip()}\n    <{tag}>{raw}</{tag}>\n  {block[close:]}"
+
+
+_CASE_PARTS = {"testinput": ("value",), "expected": ("expectedscore", "expectedpenalty", "expectedanswernote")}
+
+
+def _case_part(case: str, tag: str, name: str):
+    """The case's `<testinput>` or `<expected>` called `name`: (start, end), or None."""
+    return next(((s, e) for s, e in _element_spans(case, tag) if _leaf(case[s:e], "name") == name), None)
+
+
+def _kept_case(original: str, was: str, now: str) -> str:
+    """The test as its file has it (`original`), with only what differs between `was` and `now` changed."""
+    names = {tag: [_leaf(now[s:e], "name") for s, e in _element_spans(now, tag)] for tag in _CASE_PARTS}
+    same_shape = all(names[tag] == [_leaf(case[s:e], "name") for s, e in _element_spans(case, tag)]
+                     for tag in _CASE_PARTS for case in (was, original))
+    result = original if same_shape else now   # an input or a tree more or fewer: the new shape, with the old parts
+    for tag, leaves in _CASE_PARTS.items():
+        for name in names[tag]:
+            old, before, new = _case_part(original, tag, name), _case_part(was, tag, name), _case_part(now, tag, name)
+            if not (old and before):
+                continue
+            part = original[old[0]:old[1]]
+            for leaf in leaves:
+                written = _leaf(now[new[0]:new[1]], leaf)
+                if written != _leaf(was[before[0]:before[1]], leaf):
+                    part = _set_leaf(part, leaf, written)
+            at = _case_part(result, tag, name)
+            result = _splice(result, at[0], at[1], part)
+    if _leaf(was, "description") != _leaf(now, "description") and same_shape:
+        if "<description" in result:
+            result = _set_leaf(result, "description", _leaf(now, "description"))
+        else:
+            result = result.replace("</testcase>", f"</testcase>\n  <description>{_leaf(now, 'description')}</description>", 1)
+    return _set_leaf(result, "testcase", _leaf(original, "testcase"))
+
+
+def keep_untouched_qtests(xml: str, was_xml: str, now_xml: str) -> str:
+    """
+    The tests of `now_xml` (made from the edited spec), each written as the question's own file has it but for what the
+    edit changed. `was_xml` is the same made from the spec before the edit, so a difference between the two is the
+    edit's, never our way of writing a test. Before 2026-12-29 one word in one test's description wrote every test of
+    the question again: `ev(ta1,simp)` became `CT:{#ev(ta1,simp)#}`, and an empty expected penalty a 0.1.
+    """
+    def cases(text: str) -> list:
+        return [text[s:e] for s, e in _element_spans(text, "qtest")]
+
+    def content(case: str) -> str:
+        return re.sub(r"<testcase>.*?</testcase>", "", case, count=1, flags=re.DOTALL)
+
+    originals, was, now = cases(xml), cases(was_xml), cases(now_xml)
+    if len(originals) != len(was):
+        return now_xml
+    # Which old test each one comes from: the one it equals (another was removed above it), else the one in its place.
+    origin = {}
+    for i, case in enumerate(now):
+        same = [j for j, old in enumerate(was) if j not in origin.values() and content(old) == content(case)]
+        if same:
+            origin[i] = i if i in same else same[0]
+    for i in range(len(now)):
+        if i not in origin and i < len(was) and i not in origin.values():
+            origin[i] = i
+    taken = {_leaf(originals[j], "testcase") for j in origin.values()}
+    written = []
+    for i, case in enumerate(now):
+        if i in origin:
+            written.append(_kept_case(originals[origin[i]], was[origin[i]], case))
+            continue
+        number = i + 1
+        while str(number) in taken:
+            number += 1
+        taken.add(str(number))
+        written.append(_set_leaf(case, "testcase", str(number)))
+    return "\n".join(written)
 
 
 def set_qtest_blocks(xml: str, qtest_xml: str) -> str:
