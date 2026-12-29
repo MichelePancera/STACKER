@@ -22,6 +22,14 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 — Each mode says what it is on its own button
+
+**Why.** Every tester of the day listed "Lightning / Deep / Small steps / Analyze" among the words not understood, although a line under the buttons explains the one picked: the other three are explained only by picking them.
+
+**What.** Two words on each button: Lightning at once, Deep with care, Small steps small models, Analyze check questions. The same in the chat's list. The names stay Michele's.
+
+**Other ways considered.** One button with a menu: fewer things on the page, but Michele asked for the four to be in sight. A line under every button: a paragraph to read before the first word is typed.
+
 ## 2026-12-29 — Community or private is asked once, and an empty AI account is said before asking
 
 **Why.** A tester who only changed a sentence was asked "Community or private?" on adding it, and feared for the colleague's question. Two others wrote their wish, sent it, and only then read that the AI account was empty.

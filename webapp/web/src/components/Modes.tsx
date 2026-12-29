@@ -13,16 +13,17 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { api } from "../api";
 import { Icon } from "./ui";
 
-export interface Mode { id: string; name: string; says: string }
+/* `short`: what it is in two words, on the button itself: every tester of 2026-12-29 listed the four names among the words not understood. */
+export interface Mode { id: string; name: string; says: string; short?: string }
 
 export const LIGHTNING = "lightning";
 export const ANALYZE = "analysis";
 
 export const MODES: Mode[] = [
-  { id: LIGHTNING, name: "Lightning", says: "At once: it writes, changes or answers, and STACK checks it. About a minute, up to 8 questions together." },
-  { id: "standard", name: "Deep", says: "The same with more care: a plan, practice students who try it, a review. 3 to 10 minutes." },
-  { id: "small_steps", name: "Small steps", says: "Like Deep, for small, cheap models: they fill in one short form, and code writes the question from it. New." },
-  { id: ANALYZE, name: "Analyze", says: "Checks a group of questions: a report on what is wrong and what is missing, then the fixes you choose." },
+  { id: LIGHTNING, name: "Lightning", short: "at once", says: "At once: it writes, changes or answers, and STACK checks it. About a minute, up to 8 questions together." },
+  { id: "standard", name: "Deep", short: "with care", says: "The same with more care: a plan, practice students who try it, a review. 3 to 10 minutes." },
+  { id: "small_steps", name: "Small steps", short: "small models", says: "Like Deep, for small, cheap models: they fill in one short form, and code writes the question from it. New." },
+  { id: ANALYZE, name: "Analyze", short: "check questions", says: "Checks a group of questions: a report on what is wrong and what is missing, then the fixes you choose." },
 ];
 
 const KEY = "stack-authoring.mode";
@@ -75,7 +76,7 @@ export function ModePicker({ without, label = "How should it work?" }: { without
         }}>
         {shown.map((m) => (
           <button type="button" role="radio" key={m.id} className="mode" aria-checked={m.id === mode} tabIndex={m.id === mode ? 0 : -1}
-            onClick={() => setMode(m.id)}>{m.id === LIGHTNING ? <Icon name="bolt" /> : null}{m.name}</button>
+            onClick={() => setMode(m.id)}>{m.id === LIGHTNING ? <Icon name="bolt" /> : null}{m.name}{m.short ? <span className="mode__short">{m.short}</span> : null}</button>
         ))}
         {more || !isOurs(mode) ? null : <button type="button" className="mode mode--more" onClick={() => setMore(true)}>More…</button>}
       </div>
@@ -107,7 +108,7 @@ export function ModeSelect() {
   return (
     <select className="mode-select" aria-label="How should it work?" value={mode} title={all.find((m) => m.id === mode)?.says}
       onChange={(e) => setMode(e.target.value)}>
-      {all.map((m) => <option key={m.id} value={m.id}>{m.id === LIGHTNING ? "⚡ " : ""}{m.name}</option>)}
+      {all.map((m) => <option key={m.id} value={m.id}>{m.id === LIGHTNING ? "⚡ " : ""}{m.name}{m.short ? `, ${m.short}` : ""}</option>)}
     </select>
   );
 }
