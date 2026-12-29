@@ -17,6 +17,7 @@ The person sees the text and one variant's values as soon as a form reads (agent
 """
 
 import contextvars
+import html
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Optional
@@ -223,7 +224,7 @@ class FormBuild:
         data, _error = self.client.render(xml)
         problems = []
         for label, key in (("TEXT", "questionrender"), ("SOLUTION", "questionsamplesolutiontext")):
-            shown = re.sub(r"<[^>]+>", " ", (data or {}).get(key) or "")
+            shown = html.unescape(re.sub(r"<[^>]+>", " ", (data or {}).get(key) or ""))
             fault = re.search(r"Rendering of text content failed\.?[^@]*|\{@.{0,80}|(?<![\w.])@\w+\(.{0,80}", shown, re.S)
             if fault:
                 problems.append(f"{label}: STACK can't show it as written: {_short(' '.join(fault.group(0).split()), 250)}")

@@ -255,6 +255,19 @@ def _greek(text: str) -> str:
     return text
 
 
+def _whole_matrix(text: str) -> str:
+    """`matrix([[a,b],[c,d]])`, other languages' way, as Maxima's `matrix([a,b],[c,d])`: left alone it is one row of lists."""
+    for start in [m.end() for m in re.finditer(r"\bmatrix\(\s*(?=\[\s*\[)", text)][::-1]:
+        depth = 0
+        for at in range(start, len(text)):
+            depth += (text[at] == "[") - (text[at] == "]")
+            if not depth:
+                if re.match(r"\s*\)", text[at + 1:]):
+                    text = text[:start] + text[start + 1:at] + text[at + 1:]
+                break
+    return text
+
+
 def _maxima(text: str) -> str:
     """A cell of Maxima as written: ticks, a last `;`, and unicode signs with one reading mended."""
     text = _greek(re.sub(r"/\*.*?\*/|\(\*.*?\*\)", "", text or "", flags=re.S)).strip().strip("`").strip().rstrip(";$").strip()
@@ -279,6 +292,7 @@ def _maxima(text: str) -> str:
         piece = re.sub(r"\)\s*\(", ")*(", piece)
         pieces[i] = re.sub(r"\)\s*(?=(?!(?:and|or|then|else|elseif|do|thru|step|while|in|for|unless)\b)[A-Za-z])", ")*", piece)
     text = "".join(pieces)
+    text = _whole_matrix(text)
     # `a in {1, 2}`, as mathematics writes it.
     text = re.sub(rf"\b({_NAME})\s+in\s+[\[{{]([^\[\]{{}}]*)[\]}}]", r"member(\1, [\2])", text)
     return re.sub(r"\s*\n\s*", " ", text)
@@ -322,6 +336,11 @@ def _cells(line: str, count: int) -> list:
     return cells + [""] * (count - len(cells))
 
 
+def _barred(line: str) -> str:
+    """`a = 1..5` and `a: 1..5`, as `a | 1..5`."""
+    return line if "|" in line else re.sub(rf"^\s*({_NAME})\s*(?::=|=|:)\s*(?=\S)", r"\1 | ", _greek(line))
+
+
 def _value(line: str) -> Value:
     name, spec = _cells(_greek(line), 2)
     spec = spec.split("|")[0].strip().rstrip(";").replace("−", "-").replace("–", "-")
@@ -330,6 +349,7 @@ def _value(line: str) -> Value:
         spec = re.sub(r"\(\s*((?:not|except|but|excluding|without|step)\b[^()]*)\)", r"\1", spec)
         spec = re.sub(r"(?:\s*(?:\([^()]*[A-Za-zµ°][^()]*\)|\bintegers?\b|\bwhole numbers?\b|%))+$", "", spec)
         spec = re.sub(r"\b(\d+(?:\.\d+)?)[eE]-(\d)\b", lambda m: f"{float(m.group(0)):.12f}".rstrip("0"), spec)
+    spec = re.sub(r"^(?:any(?: number)? |integers? )?(?:from|between)\s+(-?[\d.]+)\s+(?:to|and)\s+(-?[\d.]+)", r"\1..\2", spec, flags=re.I)
     if "∪" in spec or re.search(r"\bor\b|\band\b", spec):   # (-5..-1) ∪ (1..5)
         spec = "one of " + re.sub(r"\s*(?:∪|\bor\b|\band\b)\s*", ", ", re.sub(r"[(){}\[\]]", "", spec))
     if not re.fullmatch(_NAME, name) or _RESERVED.match(name):
@@ -501,6 +521,8 @@ def _castext(body: str) -> str:
     body = re.sub(r"\{\(@((?:(?!@\}|\{@|\n).)*)@\}\)", r"({@\1@})", body)
     body = re.sub(r"(?<![{\w@])@([A-Za-z]\w*)@(?![}\w@])", r"{@\1@}", re.sub(r"(?<![{\w@])@([A-Za-z]\w*)@(?=[A-Za-z]\b)", r"{@\1@}", body))
     body = re.sub(r"(?<![{\w])@(ev\((?:(?!@|\n).)*\))\s*@(?!\})", r"{@\1@}", body)
+    body = re.sub(r"\{@\s*([A-Za-z]\w*)\s*\}@", r"{@\1@}", body)
+    body = re.sub(r"\\n(?![A-Za-z])", " ", body)   # a line break written as two characters
     body = re.sub(r"\[(?:insert|type|enter|put)\b[^\[\]\n]*\bbox\b[^\[\]\n]*\](?!\])", "", body, flags=re.I)
     # Dollars for maths, around a value's own maths or alone; `{@if ... "th"}` without its closing @.
     body = re.sub(r"\{@((?:(?!@\}|\{@|\n).)*?\")\}", r"{@\1@}", body)
@@ -517,6 +539,24 @@ def _castext(body: str) -> str:
     text = _NAMED.sub(r"\1 = {@\2@}", math_comparisons(plain_markup(body.strip())[0])[0])
     # Words chosen by an `if`, printed as words, not as a product of letters.
     return re.sub(r"\\\(\s*(\{@\s*if\b[^@]*\"[^@]*@\})\s*\\\)", r"\1", text)
+
+
+def _split_products(form: Form) -> None:
+    """`ax` with `a` a value: the product a*x. Left alone, STACK took it for a letter of its own and the answer was wrong."""
+    known = {v.name for v in form.values} | {n for n, _ in form.computed} | {b.ta for b in form.boxes}
+    held = {n for n in known if len(n) == 1}
+
+    def split(code: str) -> str:
+        for name in names_in(code) - known - _SYMBOLS:
+            if 1 < len(name) < 4 and name.isalpha() and set(name) & held and set(name) <= held | set("xyztnk"):
+                code = re.sub(rf"(?<![\w%]){name}(?![\w(])", "(" + "*".join(name) + ")" if "^" in code else "*".join(name), code)
+        return code
+    form.computed = [(n, split(e)) for n, e in form.computed]
+    form.conditions = [split(c) for c in form.conditions]
+    for box in form.boxes:
+        box.answer = split(box.answer or "")
+        for mistake in box.mistakes:
+            mistake.expression = split(mistake.expression)
 
 
 def _free_letters(form: Form) -> None:
@@ -597,7 +637,7 @@ def parse_form(source, input_types=TYPES) -> Form:
 
     for label, body in source:
         if label == "VALUES":
-            for line in _lines(body):
+            for line in map(_barred, _lines(body)):
                 name, spec = _cells(line, 2)
                 if name in later:
                     continue   # COMPUTED says what it is
@@ -614,7 +654,7 @@ def parse_form(source, input_types=TYPES) -> Form:
             for line in _lines(body):
                 if _remark(line):
                     continue
-                cells = _cells(_greek(line), 3) if "|" in line else [c.strip() for c in _greek(line).split(":", 1)] + [""]
+                cells = _cells(_greek(_barred(line)), 3)
 
                 def computed(_text, cells=cells):
                     if len(cells) < 2 or not re.fullmatch(_NAME, cells[0]) or _RESERVED.match(cells[0]):
@@ -701,6 +741,7 @@ def parse_form(source, input_types=TYPES) -> Form:
     form.boxes = [boxes[name] for name in sorted(boxes, key=lambda n: int(n[3:]))]
     for box in form.boxes:
         _tidy_box(form, box)
+    _split_products(form)
     _free_letters(form)
     if len(form.boxes) == 1 and form.text and "[[input:" not in form.text:
         form.text += "<p>" + _with_tags(f"[[{form.boxes[0].name}]]") + "</p>"
@@ -1299,7 +1340,7 @@ def choose_rows(form: Form, probe: Probe, rows: list, wanted: int) -> list:
 _E = r"\{@\s*(?P<e>(?:(?!@\}).)+?)\s*@\}"
 _SIGN = re.compile(r"(?P<sign>[-+])\s*" + _E)
 _TIMES = re.compile(r"(?P<sign>\\cdot|\\times|·|×)\s*" + _E)
-_POWER = re.compile(_E + r"(?P<power>\s*\^)")
+_POWER = re.compile(r"(?<!_)(?<!_\{)" + _E + r"(?P<power>\s*\^)")
 _COEFFICIENT = re.compile(_E + r"(?P<letter>[xyzuvwtnk](?![A-Za-z])|\\(?:sin|cos|tan|ln|log|sqrt|lambda|theta)\b)")
 
 

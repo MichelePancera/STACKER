@@ -31,13 +31,15 @@ def test_the_ways_a_value_is_written(written, items):
 
 @pytest.mark.parametrize("written, read", [
     ("2x+1", "2*x+1"), ("(x+1)(x-2)", "(x+1)*(x-2)"), ("a ≠ 0", "a # 0"), ("a#b & c>0", "a#b and c>0"), ("det(A)", "determinant(A)"),
-    ("a#b#c", "a # b and a # c and b # c"), ("λ + 1", "lam + 1"), ("(* note *) a", "a"), ("a in {1, 2}", "member(a, [1, 2])")])
+    ("a#b#c", "a # b and a # c and b # c"), ("λ + 1", "lam + 1"),
+    ("matrix([[a,b],[c,d]])/2", "matrix([a,b],[c,d])/2"), ("matrix([a,b],[c,d])", "matrix([a,b],[c,d])"), ("(* note *) a", "a"), ("a in {1, 2}", "member(a, [1, 2])")])
 def test_maxima_as_people_write_it_is_mended(written, read):
     assert q._maxima(written) == read
 
 
 @pytest.mark.parametrize("written, read", [
     (r"\\({@a@}\\)", r"\({@a@}\)"), (r"\(@a@x+@b@\)", r"\({@a@}x+{@b@}\)"), (r"\(@ev(a*x,simp=false)@\)", r"\({@ev(a*x,simp=false)@}\)"),
+    (r"\({@m}@\)", r"\({@m@}\)"), (r"an.\n(exact)", "an. (exact)"), (r"\(x \ne 0\)", r"\(x \ne 0\)"),
     ("[Insert an answer box below]", ""), (r"\({@a@}<p>", r"\({@a@}\)<p>")])
 def test_a_text_s_slips_are_mended(written, read):
     assert q._castext(written) == read
@@ -87,9 +89,26 @@ def test_what_does_not_read_is_named_by_its_label(change, said):
     assert said in _problems(FORM.replace("b | 1..10\n", "b | 1..10\nc | 1..4\n").replace(*change))
 
 
+def test_a_product_of_two_letters_is_a_product():
+    """`2ax+b`, as people type it, was right on `ax`, a letter of its own: the question passed and marked the right answer wrong."""
+    form = q.parse_form(FORM.replace("ANSWER: diff(fx, x)", "ANSWER: 2ax+b"))
+    assert form.boxes[0].answer == "2*a*x+b"
+
+
+def test_values_with_an_equals_sign_or_a_colon():
+    form = q.parse_form(FORM.replace("a | -5..5 not 0\nb | 1..10", "a = 2, 3\nb: from 1 to 10").replace("fx | ", "fx = "))
+    assert [len(v.items) for v in form.values] == [2, 10] and form.computed[0] == ("fx", "a*x^2+b*x")
+
+
 def test_a_mistake_that_is_any_other_is_the_otherwise():
     form = q.parse_form(FORM.replace("OTHERWISE: <p>Differentiate term by term.</p>", "MISTAKE: any other | 0 | <p>Look again.</p>"))
     assert len(form.boxes[0].mistakes) == 1 and form.boxes[0].otherwise == "<p>Look again.</p>"
+
+
+def test_a_limit_of_an_integral_gets_no_brackets():
+    """`\\int_{@p@}^{@q@}` with p = -4 printed `\\int_\\left(-4\\right)^2`, which no browser draws (2026-12-29)."""
+    text = r"\(\int_{@p@}^{@q@} x\,dx + {@p@}^2\)"
+    assert q.mend_signs(text, {"p": "nn", "q": ".."}).startswith(r"\(\int_{@p@}^{@q@}")
 
 
 def test_only_the_fields_replied_change():
