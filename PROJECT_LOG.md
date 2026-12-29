@@ -22,6 +22,22 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29: Said once, done everywhere: the settings of a whole set
+
+The exacting tester (T08, on Haiku) asked at every visit for no "well done" and for 9x without a dot, and never got either. "Everywhere" was sent
+to the AI as a change to each question's text, but both are settings of the question, outside its text.
+
+- **The set's assistant now writes such wishes as settings** (`SETTINGS:` in its reply), and the code puts them in every question already written, as
+  a new version, and in every one written later. No other AI call. Tried on real STACK, where the dot goes, and on Haiku with four requests
+  (praise and dot; decimal comma and round brackets in matrices; two with no settings in them): right in all four, under a cent.
+- Considered: a change to every question by the AI, as before (slow, paid for each question, and it hadn't worked); a menu of settings on the set's page
+  (one more thing on a page being made lighter); changing the defaults for everybody (still Michele's to choose).
+- **A drawing written inside the signs of a formula** showed its raw code. The code takes it out.
+- **"Its mark is as expected"**, a note for the machine, no longer reaches a question's card.
+
+The same round, T12 found Add an assistant, used it and went back, in 1.4 minutes: still "partly", but no longer lost. T08 is still "partly", before
+these changes.
+
 ## 2026-12-29: To each their own change, and what the third round of newcomers met
 
 Four testers on Haiku. T17 (a tired teacher, one exercise) did it whole for the first time. The others did part of it.

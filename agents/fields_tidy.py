@@ -30,7 +30,7 @@ still reads every render for signs.
 import re
 
 from agents.castext_tidy import (language_problems, math_comparisons, names_that_can_be_negative,
-                                 parenthesised_negatives, plain_markup)
+                                 parenthesised_negatives, plain_markup, plots_out_of_maths)
 from agents.maxima_tidy import tidy
 from agents.numcheck_block import with_numcheck
 
@@ -107,6 +107,8 @@ def _maxima(code: str, where: str, fixes: list, problems: list) -> str:
 def _castext(text: str, signed: set) -> tuple:
     text, fixes = math_comparisons(text)
     text, more = plain_markup(text)
+    fixes += more
+    text, more = plots_out_of_maths(text)
     fixes += more
     text, more = parenthesised_negatives(text, signed)
     return text, fixes + more

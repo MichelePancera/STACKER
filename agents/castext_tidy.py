@@ -121,6 +121,15 @@ _KEEP_VALUE = {"ev", "float", "expand", "ratsimp", "fullratsimp", "factor", "sim
 _ROUNDINGS = {"floor", "ceiling", "round", "fix", "truncate"}
 
 
+_PLOT_IN_MATHS = re.compile(r"\\[(\[]\s*(\{@\s*plot\s*\((?:(?!@\}).)*@\})\s*\\[)\]]", re.S)
+
+
+def plots_out_of_maths(text: str) -> tuple:
+    """(text, fixes). A plot is a picture: between \\( and \\) the student reads "\\({" where it should be (T08 on Haiku, 2026-12-29)."""
+    text, found = _PLOT_IN_MATHS.subn(r"\1", text)
+    return text, ["took a plot out of the maths signs"] if found else []
+
+
 def names_that_can_be_negative(variables: str) -> set:
     """
     The question variables that can be negative on some variant, read from their Maxima without

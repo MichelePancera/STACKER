@@ -305,3 +305,31 @@ def test_a_question_can_be_put_first():
     assert s.read_reply("=== ADD\nNAME: A\nAFTER: 0\nASKS: b\n")["do"][0][1]["after"] == s.FIRST
     assert s.read_reply("=== ADD\nNAME: A\nAFTER: first\nASKS: b\n")["do"][0][1]["after"] == s.FIRST
     assert s.read_reply("=== ADD\nNAME: A\nASKS: b\n")["do"][0][1]["after"] == 0
+
+
+def test_a_setting_for_the_whole_set_reaches_every_question_without_the_ai(made):
+    """T08, 2026-12-29: "no praise" and "9x, not 9·x", asked at five visits, never reached any."""
+    run, _ = _begun(made)
+    asked = len(made.asked)
+    made.answers.append("SAY: Done.\nSETTINGS: MULTIPLICATIONSIGN: onum\nPRTCORRECT: Correct.\nSPEED: 3\nNAME: Hacked\n")
+    s.say(run, made.bank, "no praise, no dot", "")
+    shown = _ended(run)
+    assert len(made.asked) == asked and [q["now"] for q in shown["questions"]] == [2] * 3
+    for q in shown["questions"]:
+        xml = s.question(run, made.bank, q["id"])
+        assert "<multiplicationsign>onum<" in xml and "<![CDATA[Correct.]]>" in xml
+    made.answers.append("=== ADD\nNAME: Sum four\nASKS: add letters\n")
+    s.say(run, made.bank, "one more", "")
+    last = _ended(run)["questions"][-1]
+    assert "<multiplicationsign>onum<" in s.question(run, made.bank, last["id"]), "a new one gets them too"
+
+
+def test_what_stack_has_no_setting_for_is_left_out():
+    assert s.read_settings("MULTIPLICATIONSIGN: star; PRTCORRECT: Right.; NAME: X") == {"prtcorrect": "Right."}
+    assert s.read_settings("") == {}
+
+
+def test_an_answer_note_s_name_isn_t_told_to_the_teacher(monkeypatch):
+    monkeypatch.setattr(guide_work, "_failing_tests", lambda _r: ["Test 2: its mark is as expected, but it expects the answer note a and STACK gives b.",
+                                                                  "Test 3: expected 0, got 1."])
+    assert s._notes(SimpleNamespace(as_shown=[])) == ["Look at its marking: Test 3: expected 0, got 1."]

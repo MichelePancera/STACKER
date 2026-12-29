@@ -228,3 +228,12 @@ def test_maths_between_dollars_goes_in_stacks_own_brackets_and_money_stays():
     for fine in ("a pen is $5 and a book $7", "$5-$7", r"\(\$5\) and \(\$7\)", "<p>$5</p><p>7$</p>",
                  "[[jsxgraph]]var a = `$x$`;[[/jsxgraph]]", ""):
         assert dollar_maths(fine) == (fine, []), fine
+
+
+def test_a_plot_is_taken_out_of_the_maths_signs():
+    from agents.castext_tidy import plots_out_of_maths
+    plot = "{@plot([x^2,[discrete,[[1,2]]]],[x,-6,6])@}"
+    assert plots_out_of_maths(f"<p>\\({plot}\\)</p>")[0] == f"<p>{plot}</p>"
+    assert plots_out_of_maths(f"\\[ {plot} \\]") == (plot, ["took a plot out of the maths signs"])
+    kept = f"<p>{plot} \\({{@a@}}\\)</p>"
+    assert plots_out_of_maths(kept) == (kept, [])

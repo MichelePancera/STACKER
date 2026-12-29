@@ -329,8 +329,38 @@ def _saved(run: str, bank, q: dict, xml: str, message: str) -> tuple:
 def _notes(result) -> list:
     """What a teacher should look at in a question that passed: it is said on its card, never hidden."""
     from agents import guide_work
-    return ([f"Look at its marking: {line}" for line in guide_work._failing_tests(result)]
+    # An answer note's name that changed, with the right mark, is nothing a teacher can use (T08: "internal marking text").
+    return ([f"Look at its marking: {line}" for line in guide_work._failing_tests(result) if "its mark is as expected" not in line]
             + [f"{guide_work._loose_words(one)} gets full marks on some variant" for one in getattr(result, "as_shown", None) or []])
+
+
+def read_settings(text: str) -> dict:
+    """{key: value} of what holds for every question of the set, as the assistant wrote it: what STACK doesn't have is left out."""
+    from agents.question_settings import OPTIONS, STANDARD_FEEDBACK, parse_settings
+    kept, allowed = {}, {key for key, *_ in OPTIONS + STANDARD_FEEDBACK}
+    for line in re.split(r"[\n;]", text or ""):
+        with contextlib.suppress(ValueError):
+            kept.update({key: value for key, value in parse_settings(line.strip(" -*`")).items() if key in allowed})
+    return kept
+
+
+def _with_settings(xml: str, settings: dict) -> str:
+    from agents.question_settings import apply_settings
+    return apply_settings(xml, "\n".join(f"{key.upper()}: {value}" for key, value in settings.items())) if settings else xml
+
+
+def _setter(settings: dict, what: str) -> Callable:
+    """The set's settings on a question already written: by code, at once and for nothing. "No praise", asked three times
+    of a small model, never reached STACK's own "Correct answer, well done." (T08, 2026-12-29)."""
+    def act(run: str, question: str, bank, _doing: dict) -> None:
+        q = _by_hand(run, question, bank)
+        old = _xml(run, q)
+        new = _with_settings(old, settings)
+        if new == old:
+            return
+        path, xml = _saved(run, bank, q, new, f"{q['name']}: {what}")
+        _add_version(run, question, xml, what, _changed(old, new), file=path)
+    return act
 
 
 def _request(state: dict, q: dict) -> str:
@@ -358,7 +388,7 @@ def _write_one(run: str, question: str, bank, doing: dict) -> None:
         raise ValueError("STACK isn't answering, so it couldn't be checked. Try again when it does." if result.stopped_reason == "api_unreachable" else
                          "It didn't pass STACK's checks after three tries. Try again, or say it another way. The last problem: "
                          + " ".join((result.last_feedback or "").split())[:300])
-    path, xml = _saved(run, bank, {**q, "file": ""}, result.final_xml, f"{state['name']}: {q['name']}")
+    path, xml = _saved(run, bank, {**q, "file": ""}, _with_settings(result.final_xml, _read(run).get("settings")), f"{state['name']}: {q['name']}")
     _add_version(run, question, xml, "Written", file=path, notes=_notes(result), findings=[], tried=False)
     if state["deep"] or near:   # started from another question, it can end up being that one
         _make_it_fit(run, question, bank, doing)
@@ -444,7 +474,7 @@ def _mend_one(run: str, question: str, bank, doing: dict) -> None:
 # --- the one box -------------------------------------------------------------------------------------------------
 
 _BLOCK = re.compile(r"^=+ *(ADD|CHANGE|REMOVE|ORDER|WRITE|BACK)\b[ \t]*(.*?)[ \t=]*$", re.M)
-_FIELD = re.compile(r"^\**(SAY|NAME|SHARED|LANGUAGE|ASKS|AFTER)\**:\**[ \t]*", re.M)
+_FIELD = re.compile(r"^\**(SAY|NAME|SHARED|SETTINGS|LANGUAGE|ASKS|AFTER)\**:\**[ \t]*", re.M)
 
 
 def _fields(text: str) -> dict:
@@ -478,9 +508,9 @@ def _each_its_own(numbers: list, body: str) -> list:
 
 
 def read_reply(answer: str) -> dict:
-    """{say, name, shared, language, do: [("add", {name, asks, after}) | ("change", which, words) | ("remove", [n]) | ("order", [n]) | ("back", [n]) | ("write",)]}; `which`: [n], or "all"."""
+    """{say, name, shared, settings, language, do: [("add", {name, asks, after}) | ("change", which, words) | ("remove", [n]) | ("order", [n]) | ("back", [n]) | ("write",)]}; `which`: [n], or "all"."""
     marks = list(_BLOCK.finditer(answer))
-    found = {"say": "", "name": "", "shared": "", "language": "", **_fields(answer[:marks[0].start()] if marks else answer), "do": []}
+    found = {"say": "", "name": "", "shared": "", "settings": "", "language": "", **_fields(answer[:marks[0].start()] if marks else answer), "do": []}
     if not marks and not found["say"]:
         found["say"] = answer.strip()
     for mark, after in zip(marks, marks[1:] + [None]):
@@ -533,7 +563,8 @@ def _message(run: str, words: str, about: str, at: int) -> str:
     state, lines = _read(run), []
     questions = _in_set(state)
     if questions:
-        lines += [f"THE SET: {state['name']}", state["shared"] and f"Shared: {state['shared']}", state["language"] and f"Language: {state['language']}"]
+        lines += [f"THE SET: {state['name']}", state["shared"] and f"Shared: {state['shared']}", state["language"] and f"Language: {state['language']}",
+                  state.get("settings") and "Settings: " + "; ".join(f"{k.upper()}: {v}" for k, v in state["settings"].items())]
     else:
         lines.append("THE SET: no questions yet.")
     for n, q in enumerate(questions, start=1):
@@ -636,6 +667,7 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
     def ids(numbers) -> list:
         return numbered if numbers == "all" else [numbered[n - 1] for n in dict.fromkeys(numbers) if 0 < n <= len(numbered)]
     new, changes, couldnt = [], {}, []
+    settings = read_settings(reply["settings"])
     before = _in_set(_read(run))
     waits = any(q["state"] == LISTED for q in before)   # a list still waiting for the teacher's yes: nothing in it starts by itself
     gone = [question for kind, *rest in reply["do"] if kind == "remove" for question in ids(rest[0])]
@@ -647,6 +679,8 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
         for key in ("shared", "language"):
             if reply[key]:
                 state[key] = _rules_only(reply[key])[:1500] if key == "shared" else " ".join(reply[key].split())[:30]
+        if settings:
+            state["settings"] = {**(state.get("settings") or {}), **settings}
         again, added_now = _said_again(state, to_add, gone), 0
         for kind, *rest in reply["do"]:
             if kind == "add":
@@ -692,6 +726,8 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
                 except (ValueError, RuntimeError, OSError) as problem:
                     couldnt.append(f"“{q['name']}” is as it was: {problem}")
     what = " ".join(words.split())
+    if settings:   # one not written yet gets them when it is; one being written, right after
+        _queue(run, bank, [q["id"] for q in _in_set(state) if q["versions"] or q["state"] in AT_WORK], _setter(settings, "The set's settings"))
     for question, change in changes.items():
         _queue(run, bank, [question], _changer(change, what if len(what) <= 90 else what[:88].rsplit(" ", 1)[0] + "…"))
     if any(kind == "write" for kind, *_ in reply["do"]) and not first:   # "go on": the list as it is after all this

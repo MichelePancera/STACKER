@@ -21,7 +21,7 @@ With **Lightning** the questions are written at once. With **Deep** you see the 
 
 ## Buttons
 
-- **The box** at the foot takes anything you want to say: "all shorter", "question 2 harder", "two more on the discriminant", "leave out the last", "in French", "undo that". It starts on **All questions**. With a question open, it is about that one; the **x** beside its number makes it about all of them. When there is nothing to change, the question says so and stays as it was. A change STACK refuses leaves it as it was too, with **Try again** beside the reason. You can also ask: "why does 1/2 get half marks?"
+- **The box** at the foot takes anything you want to say: "all shorter", "question 2 harder", "two more on the discriminant", "leave out the last", "in French", "undo that". It starts on **All questions**. What STACK has a setting for, such as "no praise" or "3x, not 3·x", is set on every question at once. With a question open, it is about that one; the **x** beside its number makes it about all of them. When there is nothing to change, the question says so and stays as it was. A change STACK refuses leaves it as it was too, with **Try again** beside the reason. You can also ask: "why does 1/2 get half marks?"
 - **Try it** opens a question to be answered as a student would, and **Close** closes it.
 - **Edit it by hand** opens [the editor](editor.md). Your change is kept here as a version like the others.
 - **Versions**: what each change did, and **Go back to it**. **Undo the last change**, under the three dots, is the quick way.

@@ -10,8 +10,8 @@ starting here.
 
 - **The exacting author (T08) is the weakest place**: 2 out of 5 for simple. Several questions are now a set on one page
   (2026-12-29), and what that tester found in it was put right the same day; see the last T08 in the scoreboard.
-- **STACK's own "Correct answer, well done."** and the way decimals are typed clash with a teacher's taste (T08): one setting for a bank's
-  usual feedback, or a rule of the bank that the Author follows. Michele's to choose.
+- **STACK's own "Correct answer, well done."** and the way decimals are typed clash with a teacher's taste (T08). In a set, saying it once
+  changes every question (2026-12-29, not tried by a tester since). For a whole bank, a setting or a rule: Michele's to choose.
 - **Ben Davies's way (T13)** can be chosen in the browser since the evening's testers, and one question on completing
   the square was planned and built with it from the browser. The tester chose it and left while his planner was thinking, with no
   word on how long it takes: two to three minutes, and the plan is long.
@@ -20,7 +20,7 @@ starting here.
 - **A review can go back to Build by itself**, and the raw thinking text is read as an error (T11).
 - **Lightning that has to mend takes twice as long** (80 to 120 seconds against 40). To try: show the question as soon
   as STACK builds it, and mend it while the person looks.
-- **T12, a pipeline of one's own**: partly, twice. Add an assistant is now at the top; not tried since. They also couldn't tell Rules, Instructions
+- **T12, a pipeline of one's own**: partly, three times. Add an assistant is at the top and was found (2026-12-29). They also couldn't tell Rules, Instructions
   and a pipeline of one's own apart, and wanted to see a rule at work without a run of 3 to 10 minutes.
 - **After Add to bank the chat still says "It is not in the bank yet"** above the green Done (T17, 2026-12-29).
 - **The whole form** (All the fields, Edit) still has five buttons; the short form and a draft's page have the ones that matter (T17, 2026-12-29).
