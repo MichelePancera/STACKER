@@ -21,7 +21,7 @@ export const ANALYZE = "analysis";
 export const MODES: Mode[] = [
   { id: LIGHTNING, name: "Lightning", says: "At once: it writes, changes or answers, and STACK checks it. About a minute, up to 8 questions together." },
   { id: "standard", name: "Deep", says: "The same with more care: a plan, practice students who try it, a review. 3 to 10 minutes." },
-  { id: "small_steps", name: "Small steps", says: "Like Deep, cut into small steps, so that small, cheap models can do it. New, and slower." },
+  { id: "small_steps", name: "Small steps", says: "Like Deep, for small, cheap models: they fill in one short form, and code writes the question from it. New." },
   { id: ANALYZE, name: "Analyze", says: "Checks a group of questions: a report on what is wrong and what is missing, then the fixes you choose." },
 ];
 
@@ -81,6 +81,21 @@ export function ModePicker({ without, label = "How should it work?" }: { without
       </div>
       <p className="small muted" role="status">{now?.says ?? ""}</p>
     </div>
+  );
+}
+
+const PLAN_FIRST = "stack-authoring.plan-first";
+
+/* Whether the plan is agreed before anything is written: yes, unless the person said otherwise the last time. */
+export function usePlanFirst(): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(localStorage.getItem(PLAN_FIRST) !== "no");
+  return [on, (now) => { setOn(now); localStorage.setItem(PLAN_FIRST, now ? "yes" : "no"); }];
+}
+
+export function PlanFirst({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="row-s"><input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
+      <span>Show me the plan first, and wait for me</span></label>
   );
 }
 

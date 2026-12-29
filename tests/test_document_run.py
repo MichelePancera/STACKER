@@ -170,3 +170,13 @@ def test_the_pages_of_a_pdf_reach_claude_as_a_document():
     from agents.backend import PDF, ImageInput, _anthropic_user_content
     content = _anthropic_user_content("read", [ImageInput(b"%PDF", PDF)])
     assert content[0]["type"] == "document" and content[0]["source"]["media_type"] == PDF and content[1]["text"] == "read"
+
+
+def test_the_guide_opens_the_documents_page(sheet, monkeypatch):
+    """2026-12-29: a sheet attached in the chat, "make a quiz of it": its page, and the Guide writes nothing itself."""
+    from agents import guide_work
+    shown = []
+    monkeypatch.setattr("agents.show_page_tool.execute_show_page", lambda target, agent: shown.append(target))
+    reply = guide_work.execute("questions_from", {"material": sheet.name, "wish": "", "pages": "1-3"}, BANK)
+    assert shown == [{"page": "document", "bank_name": "Bank", "run": d.listing("Bank")[0]["run"]}] and "page is open" in reply
+    assert guide_work.execute("questions_from", {"material": "private/none.txt"}, BANK).startswith("Error")

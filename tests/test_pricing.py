@@ -171,10 +171,12 @@ def test_sonnet_5_is_at_its_standard_rate_which_is_the_launch_price():
 
 
 @pytest.mark.parametrize("model, input_price, output_price", [
+    ("claude-sonnet-5-6", 2.00, 10.00),
+    ("claude-opus-5-6", 4.00, 20.00),
     ("claude-sonnet-5-5", 2.00, 10.00),
     ("claude-opus-5-5", 4.00, 20.00),
 ])
-def test_the_5_5_models_read_the_cache_at_half_the_usual_discount(model, input_price, output_price):
+def test_the_5_5_and_5_6_models_read_the_cache_at_half_the_usual_discount(model, input_price, output_price):
     """
     Sonnet 5.5 and Opus 5.5 (Anthropic's pricing page, 2026-10-14): list
     price, cache writes at the usual 1.25x/2x, but cache reads at 0.05x of

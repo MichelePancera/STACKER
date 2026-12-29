@@ -97,7 +97,7 @@ def test_every_agent_folder_is_registered_and_the_order_is_the_pipelines():
                                       "plan_router", "plan_listener", "plan_drafter", "plan_voice", "plan_reader",
                                       "ben_planner", "ben_author", "ben_reviewer", "ben_enricher", "description_keeper",
                                       "analysis_reviewer", "gaps_reader", "bank_organizer", "group_reviewer",
-                                      "marking_judge", "document_reader")
+                                      "marking_judge", "document_reader", "examiner", "own_reader")
 
 
 def test_every_list_of_agents_comes_from_the_registry():
@@ -152,7 +152,8 @@ def test_the_pipeline_arrows_join_every_agent_from_the_concierge():
                 todo.extend(arrows.get(name, []))
         assert reached == set(pipeline.agents), pipeline.name
         assert set(arrows) == set(pipeline.agents), pipeline.name
-    assert set().union(*(p.agents for p in ours)) == set(agent_registry.names())
+    # The person's own readers are in a pipeline of theirs, never in ours (2026-12-29).
+    assert set().union(*(p.agents for p in ours)) | {pipelines.OWN_READER} == set(agent_registry.names())
     assert all(what for agent in agent_registry.AGENTS for _, what in agent.hands_to)
 
 

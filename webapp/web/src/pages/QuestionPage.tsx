@@ -272,7 +272,7 @@ export function QuestionPage() {
                   {count ? <Badge tone="success">{`In your bank · v${count}`}</Badge> : null}
                   {/* Whether the bank's current version was reviewed (#28). */}
                   {item ? <ReviewBadge review={item.review} /> : null}
-                  <span className="muted small">{item ? item.idnumber || "no idnumber" : ""}</span>
+                  <span className="muted small">{item ? item.idnumber ?? "" : ""}</span>
                   {item ? <Tags tags={item.tags} inline /> : null}
                 </div>
                 {item ? <p className="muted small">{categoryOf(item)}</p> : null}

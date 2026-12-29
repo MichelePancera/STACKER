@@ -27,6 +27,9 @@ A Moodle file they attached (its `from_file`): to say what is wrong,
 `check_questions`; to put a question right, `write_now` with `from_file`;
 to have its questions in the bank, `bring_in`.
 
+A document of theirs (a sheet, a chapter, notes, a photo) they want
+questions from, or its exercises as a quiz: `questions_from`, at once.
+
 "Which of my questions have problems?": `check_questions`, then say the
 ones that don't work and what is wrong, and offer to put them right.
 

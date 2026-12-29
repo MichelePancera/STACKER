@@ -14,7 +14,7 @@ The quiz editor changes a [quiz](../glossary.md#quiz) by hand. It is laid out li
 - **General**: **Name** (renaming changes the name students see; the quiz's files keep theirs) and **Description** (optional).
 - **Questions**: the **Total of marks** and the **Maximum grade**, then the slots in order. Each slot shows its number, its question and category, and its mark. On every slot but the first: **Requires the previous question to be answered first**.
   - Between slots: **Add page break** or **Remove page break**, and **Add a section heading here**. A heading has its box, **Shuffle** and **Remove heading**. Each new page shows "Page N".
-  - A random slot: how many, **random from** a category or "the whole bank", **Include subcategories**, and how many questions it can draw from. Moodle never gives a random pick a question already in the attempt.
+  - A random slot: how many, **random from** a category (with **Include subcategories**) or "the whole bank", and how many questions it can draw from. Moodle never gives a random pick a question already in the attempt.
 - **Settings**, in the order of Moodle's quiz form; a new quiz starts from Moodle's defaults:
   - **Timing**: **Open the quiz**, **Close the quiz**, **Time limit (minutes)**, and with a limit **When time expires** and the grace period;
   - **Grade**: **Grade to pass**, **Attempts allowed**, **Grading method**;

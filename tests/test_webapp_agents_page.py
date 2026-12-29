@@ -27,7 +27,7 @@ def test_the_page_lists_every_assistant_part_by_part(tmp_path, bank):
                                            "plan_router", "plan_listener", "plan_drafter", "plan_voice", "plan_reader",
                                            "ben_planner", "ben_author", "ben_reviewer", "ben_enricher", "description_keeper",
                                            "analysis_reviewer", "gaps_reader", "bank_organizer", "group_reviewer",
-                                           "marking_judge", "document_reader"]
+                                           "marking_judge", "document_reader", "examiner", "own_reader"]
     planner = next(a for a in agents if a["agent"] == "planner")
     assert planner["name"] == "Planner" and planner["placeholders"] == {"cheat_sheet_list": "the names of the STACK reference sheets"}
     # The parts are the files, in order, with the app's own text; nobody has a copy yet.
@@ -56,22 +56,24 @@ def test_the_pipeline_page_shows_the_pipeline_in_use(tmp_path, bank, monkeypatch
 
     # Every pipeline comes too (2026-11-09: the page shows any of them, and says which one is in use).
     every = _client(tmp_path, bank).get("/api/agents").json()
-    assert [(p["name"], p["in_use"]) for p in every["pipelines"]] == [("standard", True), ("analysis", False), ("ben_demo", False), ("small_steps", False), ("small_steps_v1", False)]
+    assert [(p["name"], p["in_use"]) for p in every["pipelines"]] == [("standard", True), ("analysis", False), ("ben_demo", False), ("finest", False), ("small_steps", False), ("small_steps_v1", False)]
     assert every["pipelines_problem"] == ""
 
     monkeypatch.setenv("PIPELINE", "small_steps")
     every = _client(tmp_path, bank).get("/api/agents").json()
     reply = every["pipeline"]
-    assert reply["title"] == "Small steps" and "maxima" in reply["agents"] and reply["in_use"]
-    assert {"from": "planner", "to": "maxima", "what": "each new round, after the review"} in reply["arrows"]
+    assert reply["title"] == "Small steps" and "form_filler" in reply["agents"] and reply["in_use"]
+    assert {"from": "planner", "to": "form_filler", "what": "each new round, after the review"} in reply["arrows"]
     # Small steps' Planner takes the Concierge's question, not ours' (the file's arrows_without).
     pairs = {(a["from"], a["to"]) for a in reply["arrows"]}
     assert ("concierge", "plan_drafter") in pairs and ("concierge", "planner") not in pairs
     # How it plans and builds, in words, and the code between the assistants.
-    assert reply["plan"]["title"] == "Small steps' Planner" and reply["build"]["title"] == "Small steps"
-    assert any("at most 3 rounds" in step for step in reply["build"]["steps"])
-    assert "Tidy the Maxima" in [tool["title"] for tool in reply["tools"]]
-    assert [p["in_use"] for p in every["pipelines"]] == [False, False, False, True], "ours stays first"
+    assert reply["plan"]["title"] == "Small steps' Planner" and reply["build"]["title"] == "One form"
+    assert any("at most 5 rounds" in step for step in reply["build"]["steps"])
+    assert [p["name"] for p in every["pipelines"] if p["in_use"]] == ["small_steps"]
+    # Its first version stays whole, one choice away.
+    first = next(p for p in every["pipelines"] if p["name"] == "small_steps_v1")
+    assert "maxima" in first["agents"] and "Tidy the Maxima" in [tool["title"] for tool in first["tools"]]
 
     monkeypatch.setenv("PIPELINE", "nonesuch")
     reply = _client(tmp_path, bank).get("/api/agents").json()["pipeline"]
@@ -87,7 +89,7 @@ def test_a_broken_pipeline_of_the_person_s_own_leaves_ours_on_the_page(tmp_path,
     monkeypatch.setenv("PIPELINE", "broken")
     reply = _client(tmp_path, bank).get("/api/agents").json()
     assert reply["pipeline"]["name"] == "standard" and "can't be read as JSON" in reply["pipeline"]["problem"]
-    assert [p["name"] for p in reply["pipelines"]] == ["standard", "analysis", "ben_demo", "small_steps", "small_steps_v1"]
+    assert [p["name"] for p in reply["pipelines"]] == ["standard", "analysis", "ben_demo", "finest", "small_steps", "small_steps_v1"]
     assert "can't be read as JSON" in reply["pipelines_problem"]
 
 

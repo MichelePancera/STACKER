@@ -17,15 +17,21 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.5rem var(--font-ui); }
-.bar { height: 56px; display: flex; align-items: center; padding: 0 24px; border-bottom: 1px solid var(--border); background: var(--surface); }
-.brand { font-weight: 600; }
+/* Starting: the mark, its bridge laid stone by stone while the server comes up. */
+.starting { display: grid; justify-items: center; gap: 12px; margin-top: calc(50vh - 180px); text-align: center; }
+.mark { width: 88px; height: 88px; }
+.mark rect { fill: var(--accent); }
+.tile { fill: var(--on-accent); animation: lay 2.4s ease-in-out infinite both; }
+.tile:nth-of-type(2) { animation-delay: .12s; } .tile:nth-of-type(3) { animation-delay: .24s; } .tile:nth-of-type(4) { animation-delay: .36s; }
+.tile:nth-of-type(5) { animation-delay: .48s; } .tile:nth-of-type(6) { animation-delay: .6s; } .tile:nth-of-type(7) { animation-delay: .72s; }
+@keyframes lay { 0%, 8% { opacity: .15; } 25%, 80% { opacity: 1; } 100% { opacity: .15; } }
+.name { font-size: 1.5rem; line-height: 2rem; font-weight: 700; }
 .page { max-width: 640px; margin: 64px auto; padding: 0 16px; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 24px; display: grid; gap: 12px; }
 .card--error { border-left: 4px solid var(--danger); }
-.card[hidden], [hidden] { display: none !important; }
+[hidden] { display: none !important; }
 h1 { font-size: 1.125rem; line-height: 1.625rem; margin: 0; }
 p { margin: 0; }
-.row { display: flex; align-items: center; gap: 10px; }
 .muted { color: var(--muted); }
 .small { font-size: .875rem; line-height: 1.25rem; }
 .mono { font-family: var(--font-mono); overflow-wrap: anywhere; }
@@ -35,6 +41,4 @@ p { margin: 0; }
 .btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn--primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; flex: none; }
-@keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tile { animation: none; } }

@@ -18,7 +18,8 @@ starting here.
 - **A review can go back to Build by itself**, and the raw thinking text is read as an error (T11).
 - **Lightning that has to mend takes twice as long** (80 to 120 seconds against 40). To try: show the question as soon
   as STACK builds it, and mend it while the person looks.
-- **Never run**: T12, a pipeline of one's own.
+- **T12, a pipeline of one's own**: run once on 2026-12-29 (partly: no way to add an assistant; the AI account ran dry). Since then a
+  person can add readers of their own. Run it again with credit.
 - **The closing check on the recommended models** (`teamstand --ai recommended`) was one set of three by Lightning: 41
   seconds, $0.31, all three working. The long road and a batch were tried on Haiku only.
 - **The browser's tab crashed three times** on a long Lightning run ("Page crashed", Chrome with no window), the fraction
@@ -34,6 +35,10 @@ starting here.
 - The multiplication sign is a dot in school algebra ("4·x"), where it is usually left out: Michele's choice to make,
   for a bank or for everybody.
 - The app is in English only. "Everything in French" translates the questions, not the app.
+- **Nothing warns before the AI account runs dry** (T12, T17): the message now says whose it is and what needs no AI, but only once it has
+  happened.
+- **Two doors to the same thing** (T17): New question, the Overview's box and the chat all start a question. Which one to press first isn't said.
+- Analysis asks for the AI by default when there is a key: a person who wanted none was surprised (T06).
 - Ben Davies's pipeline: several questions at once share his one `project/` folder; his kit runs one agent at a time.
 
 ## Said by testers in November, not checked since
@@ -45,6 +50,6 @@ starting here.
 
 ## Projects: designed with Michele first, one at a time
 
-1. Pipelines a person makes: copy ours, add agents, arrows and checks, try, use. T12.
+1. Pipelines a person makes: copy, change, add readers, save and bring in are done (2026-12-29). Left: assistants in other places of the graph.
 2. Bring your own bank: any repo, or Moodle itself (#86; a Moodle file comes in since 2026-12-28).
 3. Later, not now: point at a repo that holds a pipeline and use it. Ben Davies's (T13) is the first example.

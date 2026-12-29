@@ -17,6 +17,7 @@ import "./styles/questions.css";
 import "./styles/road.css";
 import "./styles/todo.css";
 import "./styles/moodle.css";
+import "./styles/start.css";
 import { App } from "./App";
 import { applyTextSize, applyTheme } from "./settings/theme";
 import { applyRememberedWidths } from "./components/ResizeHandle";

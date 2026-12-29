@@ -1502,7 +1502,7 @@ def _plan_build_and_review(
         # The first round of a new question whose plan the Planner started from a similar question
         # (agents/plan_origin.py): its question as it is, or proposed whole with what changed.
         start = _start_from_origin(session, relative_path, metadata, plan_text) \
-            if round_number == 1 and block == "author" and not branch_fields.strip() else {}
+            if round_number == 1 and block in ("author", "finest") and not branch_fields.strip() else {}
         build_result = build_call(
             author_backend, plan_text,
             question_title=_question_name(session, relative_path),
@@ -1536,8 +1536,9 @@ def _plan_build_and_review(
         # this draft, free. The board starts empty for every review.
         findings, replays, silent = [], [], []
         if build_result.succeeded and current_xml:
-            findings, student_responses, silent = run_students(current_xml, stack_api_client,
-                                                               students.build_backends())
+            # A Finest build's exam takes the students' place (agents/finest.py), not that of the person's own readers.
+            findings, student_responses, silent = run_students(current_xml, stack_api_client, students.build_backends(),
+                                                               only_readers=bool(build_result.exam))
             all_responses.extend(student_responses)
             replays = replay_kept(current_xml, stack_api_client, kept_findings(metadata))
         current_session().findings.open(round_number, as_records(findings))

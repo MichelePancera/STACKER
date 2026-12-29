@@ -627,11 +627,11 @@ def quiz_problems(quiz: Quiz, bank_questions, layout: str = "native", quiz_folde
         wanted[(r.category, r.includesubcategories)] = wanted.get((r.category, r.includesubcategories), 0) + r.randomcount
     for (category, subcategories), count in wanted.items():
         pool = {p for p in bank_questions if in_category(p, category, subcategories, layout)}
-        label = f"'{category}'" if category else "the bank's top"
+        label = f"Category '{category}'" if category else "The whole bank" if subcategories else "The bank's top, outside any category,"
         if not pool:
-            problems.append(f"There's no question in category {label} to pick from.")
+            problems.append(f"{label} has no question to pick from.")
         elif len(pool - fixed) < count:
-            problems.append(f"Category {label} has {len(pool - fixed)} question(s) not already in the quiz, "
+            problems.append(f"{label} has {len(pool - fixed)} question(s) not already in the quiz, "
                             f"fewer than the {count} random one(s) asked for.")
 
     # Settings: values Moodle's form offers.

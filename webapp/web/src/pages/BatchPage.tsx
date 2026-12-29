@@ -44,6 +44,7 @@ import { batchProgress, STAGE_TONE, titleWords } from "../work/batchParts";
 import { HostedChat, PlanCard } from "./ConversationPage";
 import { APP_NAME } from "../shell/appName";
 import { hrefFor } from "../shell/pages";
+import { onTheWeb } from "../work/parts";
 
 // How often the page reads the batch again while it runs: often enough that each row's "now" line
 // follows its Planner step by step (Michele, 2026-10-23: "live updates, pretty frequent").
@@ -609,7 +610,7 @@ function QuestionRow({ bank, number, q, serverTime, busy, started, running, onBu
         <h3 className="bq__title">{page ? <Link to={page}>Q{q.position}. {titleWords(q.title)}</Link> : <>Q{q.position}. {titleWords(q.title)}</>}</h3>
         <p className="muted small row-s">
           {q.issue ? <Link to={requestHref(bank, q.issue)}>Issue #{q.issue}</Link> : null}
-          {q.pr_url ? <a className="on-github" href={q.pr_url} target="_blank" rel="noreferrer" title="Its draft on GitHub">
+          {onTheWeb(q.pr_url) ? <a className="on-github" href={q.pr_url} target="_blank" rel="noreferrer" title="Its draft on GitHub">
             On GitHub ↗<span className="sr-only"> (opens GitHub)</span></a> : null}
           {q.mode === "EDIT" ? <span>Changes {q.path}</span> : null}
           {q.follows.length ? <span>Follows {q.follows.map((p) => `Q${p}`).join(", ")}</span> : null}

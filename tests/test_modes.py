@@ -23,7 +23,7 @@ def _nothing_chosen(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("mode, pipeline", [("", "standard"), (modes.LIGHTNING, "standard"), ("standard", "standard"),
-                                            ("small_steps", "small_steps"), ("analysis", "analysis")])
+                                            ("small_steps", "small_steps"), ("finest", "finest"), ("analysis", "analysis")])
 def test_a_request_works_with_the_pipeline_picked_for_it(mode, pipeline):
     with _in(mode):
         assert pipelines.chosen_name() == pipeline
@@ -43,7 +43,7 @@ def test_only_the_ways_that_plan_first_take_the_guide_its_writing_at_once():
     for mode in ("", modes.LIGHTNING, "analysis"):
         with _in(mode):
             assert at_once <= _tools()
-    for mode in ("standard", "small_steps"):
+    for mode in ("standard", "small_steps", "finest"):
         with _in(mode):
             found = _tools()
             assert not at_once & found and {"start_new_question", "start_work_on_question", "check_question"} <= found

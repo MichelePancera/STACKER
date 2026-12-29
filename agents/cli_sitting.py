@@ -795,7 +795,7 @@ def _review_text(review: dict) -> str:
         for finding in findings:
             planner = finding.get("planner_verdict") or "not judged yet"
             reason = f" ({finding['planner_reason']})" if finding.get("planner_reason") else ""
-            lines.append(f"- {finding.get('number')} ({agent_registry.title(finding.get('student', ''))}): saw "
+            lines.append(f"- {finding.get('number')} ({finding.get('student_title') or agent_registry.title(finding.get('student', ''))}): saw "
                          f"{finding.get('what_happened')}; says {finding.get('why_wrong')}. Planner: {planner}{reason}; "
                          f"the person: {finding.get('person_verdict') or '-'}")
         lines.append("The person can overrule a verdict: `judge` with defect or not_a_defect (\"\" goes back to the "

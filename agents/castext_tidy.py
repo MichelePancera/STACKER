@@ -592,6 +592,30 @@ SWALLOWED_TAG = re.compile(r"(?<!CDATA)\[(?=\[\[\s*/?\s*(?:input|validation|feed
                            r"hint|reveal|comment|todo|facts|jsxgraph|geogebra|parsons|commonstring|adapt\w*)\b)")
 
 
+_CHOICE_TAG = re.compile(r"\[\[\s*(?:#\s*)?(/\s*if|if|elif|else)\b[^\]]*\]\]")
+
+
+def closed_choices(text: str) -> tuple:
+    """
+    (text, fixes): an empty [[else]] for each [[if]] with an [[elif]] and none. STACK prints "false" (or "als", what is
+    left once it takes two quotes off) when no branch holds: students read it at the end of a feedback (2026-12-29, STACK
+    4.13; with no [[elif]], it prints nothing, as it should).
+    """
+    out, at, open_ifs, added = [], 0, [], 0
+    for tag in _CHOICE_TAG.finditer(text or ""):
+        kind = tag.group(1).replace(" ", "")
+        if kind == "if":
+            open_ifs.append(set())
+        elif kind == "/if" and open_ifs:
+            if open_ifs.pop() == {"elif"}:
+                out += [text[at:tag.start()], "[[else]]"]
+                at, added = tag.start(), added + 1
+        elif open_ifs:
+            open_ifs[-1].add(kind)
+    return "".join(out) + (text or "")[at:], (["an empty `[[else]]` after an `[[elif]]` with none (STACK prints \"false\" there)"]
+                                              if added else [])
+
+
 def plain_markup(text: str) -> tuple:
     """(text, fixes): `@q@` outside an injection -> `{@q@}`, `**bold**` -> `<b>bold</b>` (never inside {@ @})."""
     fixes, parts, at = [], [], 0
@@ -602,7 +626,8 @@ def plain_markup(text: str) -> tuple:
     grouped = _GROUP_OPEN.sub(r"{{@\1@}", unescaped)
     if grouped != unescaped:
         fixes.append("a LaTeX group's brace taken for the value's: `{@a@ ...` written `{{@a@} ...`")
-    text = grouped
+    text, closed = closed_choices(grouped)
+    fixes += closed
     for match in list(_INJECTIONS.finditer(text or "")) + [None]:
         outside = (text or "")[at:match.start() if match else len(text or "")]
         mended = _BARE_INJECTION.sub(r"{@\1@}", outside)

@@ -107,7 +107,7 @@ function OneCheck({ bank, ask, named, onApplied }: { bank: string; ask: Descript
             : <span className="eyebrow">Would be removed</span>}
         </div>
       ))}
-      <p className="muted small">Nothing changes unless you apply it. Apply is one change to your bank on GitHub.</p>
+      <p className="muted small">Nothing changes unless you apply it. Apply is one change to your bank.</p>
       <div className="row-s">
         <Button kind="secondary" size="sm" icon="check" onClick={apply} loading={busy} loadingLabel="Applying…">{verbLabel("apply_description")}</Button>
         <Button kind="quiet" size="sm" onClick={() => setDone("left")} disabled={busy}>{verbLabel("leave_it")}</Button>

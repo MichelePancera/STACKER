@@ -19,6 +19,7 @@ cost at least for now". And the agents' thinking already shows in the chat
 working and on what, and doesn't repeat the thinking.
 """
 
+import os
 from typing import Optional
 
 import anthropic
@@ -117,8 +118,10 @@ _BUILD_STEPS = {
     ("stack_api", "check_passed"): "The draft passed STACK's checks; the Planner is reviewing it",
     ("breaker", "trying"): _STUDENTS_TRYING,
     ("student", "trying"): _STUDENTS_TRYING,
+    ("own_reader", "trying"): _STUDENTS_TRYING,
     ("breaker", "time_up"): "The students' minute is up; they are writing what they found",
     ("student", "time_up"): "The students' minute is up; they are writing what they found",
+    ("own_reader", "time_up"): "The students' minute is up; they are writing what they found",
 }
 
 
@@ -230,6 +233,29 @@ def _which_command(text: str) -> str:
     return f" (`{' '.join(words)}`)" if words else ""
 
 
+# The AI services by the address their calls go to: (host ends with, its name, the variable its key is kept in).
+_SERVICES = (("anthropic.com", "Anthropic (Claude)", "ANTHROPIC_API_KEY"), ("x.ai", "xAI (Grok)", "XAI_API_KEY"),
+             ("openrouter.ai", "OpenRouter", "OPENROUTER_API_KEY"), ("openai.com", "OpenAI", "OPENAI_API_KEY"),
+             ("deepseek.com", "DeepSeek", "DEEPSEEK_API_KEY"))
+
+
+def _out_of_credit(exc) -> str:
+    """
+    Whose account is empty, the ways on, and what needs no AI. "Top it up on the provider's website, then start a new
+    session" left a newcomer stuck (blind tester, 2026-12-29): which provider, and was the work lost?
+    """
+    host = getattr(getattr(getattr(exc, "request", None), "url", None), "host", "") or ""
+    empty = next((service for service in _SERVICES if host == service[0] or host.endswith("." + service[0])), None)
+    others = [name for _, name, env in _SERVICES if os.environ.get(env, "").strip() and (empty is None or env != empty[2])]
+    whose = f"Your {empty[1]} account" if empty else "The account behind the AI key"
+    ways = "Top it up on their website and ask again"
+    # Only when it is known which one is empty: otherwise "you also have a key for" could name the empty one.
+    if empty and others:
+        ways += f", or choose a model from {' or '.join(others)} in Settings: you have a key for it"
+    return (f"{whose} is out of credit, so the AI stopped here. {ways}. What was saved is still there. Writing a question "
+            "yourself, checking it with STACK and downloading it for Moodle need no AI.")
+
+
 def describe_crash(exc: BaseException) -> str:
     """
     What a crashed run's error means and what to do about it, in plain
@@ -248,8 +274,7 @@ def describe_crash(exc: BaseException) -> str:
         return ("The AI service refused the API key: it may be mistyped, expired or revoked. "
                 "Check the key in your .env file, then restart the app.")
     if "credit" in lowered and any(isinstance(exc, sdk.APIStatusError) for sdk in sdk_errors):
-        return ("The account behind the API key is out of credit. Top it up on the provider's "
-                "website, then start a new session.")
+        return _out_of_credit(exc)
     if any(isinstance(exc, sdk.PermissionDeniedError) for sdk in sdk_errors):
         return ("The AI service refused the request: this API key isn't allowed to use that model. "
                 "Pick another model in the ⚙️ settings, or check the account.")

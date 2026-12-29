@@ -26,13 +26,15 @@ The keys you have saved, each "Kept safely by this computer", with **Check** (it
 
 ### Banks
 
-Each [bank](../glossary.md#bank): its name (**default** for the one that opens first), its folder, and its layout ("one folder per question", or "Moodle Gitsync layout" for a bank [linked to Moodle](../glossary.md#linked-to-moodle)). Its buttons: **Open folder**, **Make default**, and **Remove from the app**, which leaves its folder and the bank on GitHub untouched.
+Each [bank](../glossary.md#bank): its name (**default** for the one that opens first), its folder, and its layout ("one folder per question", or "Moodle Gitsync layout" for a bank [linked to Moodle](../glossary.md#linked-to-moodle)). "on this computer only" marks a bank that isn't on GitHub. Its buttons: **Open folder**, **Make default**, **Put on GitHub** (a bank on this computer only), and **Remove from the app**, which leaves its folder and the bank on GitHub untouched.
 
 **Add a bank** (here, or at the foot of the bank switcher's menu in the top bar) offers three ways:
 
-- **Use a bank already on this computer**: type or **Choose…** the folder, then **Look inside**. It says how many questions it found, whether you can save to it, and its layout; **Add this bank** adds it without moving or changing anything.
-- **Copy a bank from GitHub**: pick one of the repositories your account can open, its name in the app and the folder to copy it into, then **Copy it**.
-- **Start a new bank**: choose the owner (you or an organization), the name, **Private** or **Public**, and its folder, then **Create it**.
+- **Start a new bank**: **On this computer** needs only a name, and no account. **On GitHub**, choose the owner (you or an organization), the name, **Private** or **Public**, and its folder, then **Create it**.
+- **Copy a bank from GitHub**: pick one of the repositories your account can open, its name in the app and the folder to copy it into, then **Copy it**. Not signed in yet, you sign in here first.
+- **Use a folder on this computer**: type or **Choose…** the folder, then **Look inside**. It says how many questions it found, whether you can save to it, and its layout; **Add this bank** adds it without moving or changing anything.
+
+**Put on GitHub** makes a repository there, private unless you choose **Public**, and takes the bank to it whole: every question with every version, its drafts and its issues. The bank's folder stays where it is, and from then on it is a bank like any other on GitHub.
 
 #### Open bank
 
@@ -52,7 +54,7 @@ STACK banks their communities shared (statistics, calculus, linear algebra and o
 
 ### GitHub
 
-Signed in, it shows your GitHub name, and **Sign out on this computer** (git and the gh tool sign out too). Not signed in, **Sign in with GitHub** gives you a code: **Copy** it, **Open GitHub**, type it there and allow access; the app carries on by itself. Saving and sharing need GitHub.
+Signed in, it shows your GitHub name, and **Sign out on this computer** (git and the gh tool sign out too). Not signed in, **Sign in with GitHub** gives you a code: **Copy** it, **Open GitHub**, type it there and allow access; the app carries on by itself. A bank on GitHub needs it to save and share; a bank on this computer only doesn't.
 
 ### Moodle
 

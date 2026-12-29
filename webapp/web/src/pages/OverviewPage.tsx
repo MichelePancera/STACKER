@@ -30,7 +30,7 @@ import { Link, useParams } from "react-router";
 import { api, ApiError, type BankActivity, type BankOverview, type BankSettings, type BankSettingsView,
   type FeedbackPlacement, type QuestionItem, type SharingDefault } from "../api";
 import { categoryOf, NO_CATEGORY, plural, shortDate, useBankQuestions, useBanks } from "../bankData";
-import { AskBox } from "../components/AskBox";
+import { AskBox, CheckBox } from "../components/AskBox";
 import { BringInButton } from "../work/BringIn";
 import { Markdown } from "../components/Markdown";
 import { NextSteps } from "../components/NextSteps";
@@ -82,7 +82,8 @@ export function OverviewPage() {
     return () => window.removeEventListener(BANK_CHANGED, changed);
   }, [bank]);
   const { banks } = useBanks();
-  const aiReady = useAiReady() === true;
+  const ready = useAiReady();
+  const [aiReady, keyless] = [ready === true, ready === false];
   const gitsync = banks?.find((b) => b.name === bank)?.layout === "gitsync";
   useEffect(() => { document.title = `${bank} · ${APP_NAME}`; }, [bank]);
   useScreen({ page: "overview", bank_name: bank });
@@ -109,7 +110,7 @@ export function OverviewPage() {
     <div className="page ov">
       <header className="ov-head">
         <div className="ov-head__title">
-          <p className="eyebrow">Question bank · {gitsync ? "Moodle gitsync layout" : "one folder per question"}</p>
+          <p className="eyebrow">Question bank{gitsync ? " · synced with Moodle" : ""}</p>
           <h1 className="ov-head__name">{bank}</h1>
           <p className="ov-head__meta small muted">
             {activity?.started ? <span>Started {shortDate(activity.started)}</span> : null}
@@ -133,7 +134,7 @@ export function OverviewPage() {
           actions={<Button onClick={retryList}>Try again</Button>} details={listError.detail} />
       ) : null}
 
-      {aiReady && !empty ? <AskBox bank={bank} questions={questions} /> : null}
+      {!questions.length ? null : aiReady ? <AskBox bank={bank} questions={questions} /> : keyless ? <CheckBox bank={bank} questions={questions} /> : null}
 
       <Figures questions={questions} activity={activity} loading={loading} bank={bank} />
 
@@ -213,7 +214,7 @@ function About({ bank, overview }: { bank: string; overview: ReturnType<typeof u
     if (!open) return;
     setBusy(true);
     api.saveDescription(bank, open.text, open.openedAs).then(
-      (next) => { overview.replace(next); setEditing(null); setProblem(null); toast("Saved: the bank's description, on GitHub too.", true); },
+      (next) => { overview.replace(next); setEditing(null); setProblem(null); toast("Saved: the bank's description.", true); },
       (e) => setProblem(e instanceof ApiError ? e.detail : String(e)),
     ).finally(() => setBusy(false));
   };
@@ -378,7 +379,7 @@ function Settings({ bank }: { bank: string }) {
       (next) => {
         setView({ bank, data: { ...data, settings: next.settings } });
         setChoice(null); setProblem(null);
-        toast("Saved: this bank's settings, on GitHub too.", true);
+        toast("Saved: this bank's settings.", true);
       },
       (e) => setProblem({ detail: e instanceof ApiError ? e.detail : String(e), conflict: e instanceof ApiError && e.status === 409 }),
     ).finally(() => setBusy(false));
@@ -393,7 +394,9 @@ function Settings({ bank }: { bank: string }) {
 
   return (
     <section className="card card--pad-l ov-settings" aria-labelledby="ov-settings">
-      <div className="card__head"><h2 className="t-h2" id="ov-settings">Settings</h2><span className="small muted">for everyone in this bank</span></div>
+      {/* Folded: set once a year, and a newcomer met three long choices before their first question (2026-12-29). */}
+      <details>
+      <summary className="ov-settings__summary"><h2 className="t-h2" id="ov-settings">Settings</h2><span className="small muted">for everyone in this bank</span></summary>
       {!data || !shown ? (
         failed ? (
           <div className="row-s"><p className="muted small">The bank's settings couldn't be read. Nothing was changed.</p>
@@ -458,6 +461,7 @@ function Settings({ bank }: { bank: string }) {
           </div>
         </div>
       )}
+      </details>
     </section>
   );
 }

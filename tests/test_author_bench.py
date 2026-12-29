@@ -111,21 +111,9 @@ def test_a_crashing_build_is_recorded_and_the_others_go_on(tmp_path, monkeypatch
 def test_a_dry_run_of_small_steps_builds_with_its_own_agents(tmp_path, monkeypatch, name, calls):
     """--pipeline small_steps (2026-11-02), and its one form (2026-12-29): the same plans, that pipeline's block; scripted, free."""
     from agents.pipelines import get
-    from agents.stack_api_client import StackApiCheckResult
+    from tests.form_example import FormEngine
 
-    class Engine:
-        def render(self, xml):
-            # Each variant its own draw, as on STACK: alike ones go back to the core (2026-11-03).
-            seed = xml.split("<deployedseed>")[1].split("<")[0] if "<deployedseed>" in xml else ""
-            return {"questionrender": f"<p>Differentiate (variant {seed})</p>", "questionsamplesolutiontext": ""}, None
-
-        def test(self, xml):
-            return None, "no engine in the tests"
-
-        def check_question(self, xml):
-            return StackApiCheckResult(passed=True, messages=["All checks passed."])
-
-    monkeypatch.setattr(bench, "StackApiClient", Engine)
+    monkeypatch.setattr(bench, "StackApiClient", FormEngine)
     commit = _bank(tmp_path, _METADATA)
     out = tmp_path / "out"
     out.mkdir()

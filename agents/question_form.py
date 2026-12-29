@@ -833,6 +833,11 @@ def _misread(form: Form) -> list:
     if given and not needed & given:
         problems.append("COMPUTED: no ANSWER uses the VALUES: every variant has the same right answers. Write them with the "
                         "names in VALUES, not with numbers of one variant.")
+    shown = used.union(*[names_in(m.group(2)) for b in form.boxes for o in b.options for m in _INJECTION.finditer(o.text)] or [set()])
+    unseen = [v.name for v in form.values if v.name in needed and v.name not in shown]
+    if unseen and used & given:
+        problems.append(f"TEXT: the right answers depend on {', '.join(f'`{n}`' for n in unseen)}, and the student is never told: "
+                        f"show it, `{{@{unseen[0]}@}}`, or an expression made from it.")
     if any(b.type == "matrix" for b in form.boxes) and re.search(r"\bmatrix\s*\(", text):
         problems.append("TEXT: a matrix box is a grid of boxes: leave out how to type `matrix(...)`.")
     typed = [b for b in form.boxes if b.type in ("algebraic", "numerical")]

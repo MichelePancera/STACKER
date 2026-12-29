@@ -5,7 +5,7 @@ description: "How to turn an exercise sheet, a chapter or notes (PDF, Word, LaTe
 
 You have a sheet of exercises and want it in Moodle, marked by the computer, with new numbers for each student.
 
-1. **Give it the document.** Press **+ New question**, then **From a document**. Drop the file, or choose one of [your materials](../pages/materials.md). For a long book, say which pages, such as 4-9.
+1. **Give it the document.** Press **+ New question**, then **From a document**. Drop the file, or choose one of [your materials](../pages/materials.md). (Or drop it in the box on the Overview and write "make a quiz of this": the Guide opens the list for you.) For a long book, say which pages, such as 4-9.
 2. **Say what you want, if it isn't the exercises.** Leave **What should it make?** empty for the exercises in it. Or write, for example, "ten short questions on what these pages explain".
 3. **Press Find the questions.** [The list](../pages/document.md) fills in as the pages are read.
 4. **Choose.** Untick what you don't want. Where a formula was misread, press **Change** and put it right.

@@ -158,7 +158,8 @@ _STEPS = [
          tool="variant_lists"),
     Step("tidy_castext", "Tidy the text",
          "Adds an answer box's missing validation or feedback tag, and names a value printed after a sign when it "
-         "can be negative (x - -5). A [ typed right before a tag gets a space: STACK would lose the tag.",
+         "can be negative (x - -5). A [ typed right before a tag gets a space: STACK would lose the tag. "
+         "An [[elif]] with no [[else]] gets an empty one: STACK would print \"false\".",
          "mends", "mends", "agents.fields_tidy", "tidy_fields", {"author": _AUTHOR},
          tool="tidy_castext", when="on a new question"),
     Step("tidy_tags", "Tidy the answer box tags",
@@ -277,6 +278,17 @@ _STEPS = [
     Step("deploy_seeds", "The variants students get",
          "The variants just checked become the ones students get, each with its own note.",
          "mends", "engine", "agents.seed_choice", "deploy_checked_seeds", {"author": _AUTHOR, "one_form": _FORM, "small_steps": _WRITER}),
+    # --- The exam (Finest) ---
+    Step("sit_exam", "The exam typed",
+         "Every answer the examiner wrote is typed into its variant, and the mark and the feedback are kept. An "
+         "answer of an earlier exam is typed again into each new version, where the right answers are the same.",
+         "calls_stack", "engine", "agents.exam", "Room", {"finest": "examiner"}),
+    Step("dispute", "Only the marks in doubt",
+         "The marks that aren't what the examiner expected go to the marking judge; those it doesn't uphold are dropped.",
+         "records", "engine", "agents.exam", "dispute", {"finest": "examiner>marking_judge"}),
+    Step("best_version", "The best version kept",
+         "Of the versions that pass STACK, the one with the fewest faults is the question, the latest on a tie.",
+         "records", "after", "agents.finest", "best_version", {"finest": _AFTER}),
     # --- After the build ---
     Step("read_back", "The draft read back as a plan",
          "Code reads the draft back as a plan (values drawn, each box, what counts as right, the scores), so the "
@@ -298,6 +310,8 @@ _STEPS = [
 # the commit can't be switched off.
 HOUSE_RULES = {"integration_constant", "silent_marks", "form_only", "matrix_feedback", "answers_too_early",
                "unknown_functions", "unseen_marks"}
+# Finest's build is the AI author's, and more after it (agents/finest.py): every step of the author's is there too.
+_STEPS = [replace(step, at={**step.at, "finest": step.at["author"]}) if "author" in step.at else step for step in _STEPS]
 STEPS = {step.name: replace(step, can_switch_off=step.name in HOUSE_RULES) for step in _STEPS}
 
 # The local checks run from the list, in order (authoring_loop.local_checks, between reading the fields and
@@ -336,6 +350,10 @@ ORDER = {
                     *SMALL_STEPS_FINAL, "assembly", "stamp", "unseen_marks", "seeds_left_out", "dropped_test",
                     "engine_check", "syntax_hints", "display", "deploy_seeds", "read_back", "summary", "commit"],
 }
+
+
+ORDER["finest"] = [name for step in ORDER["author"]
+                   for name in ((["sit_exam", "dispute", "best_version"] if step == "read_back" else []) + [step])]
 
 
 def run_checks(names: list, draft: Draft, off=()) -> list:

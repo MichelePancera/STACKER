@@ -17,7 +17,7 @@ This page starts a question, or several together, with the AI or by hand. **+ Ne
     - **Lightning**: written at once, and STACK checks it. About a minute.
     - **Deep**: a plan, practice students who try it, a review. 3 to 10 minutes.
     - **Small steps**: like Deep, cut into small steps for small, cheap models.
-    - **More…**: Ben Davies's way, and [pipelines](pipeline.md) of your own.
+    - **More…**: Finest (the best question the app can make, slower and dearer), Ben Davies's way, and [pipelines](pipeline.md) of your own.
 - **Show me the plan first, and wait for me** (Deep and Small steps): ticked, the Planner asks what is unclear and shows you its [plan](../glossary.md#plan), and nothing is written until you press **Build it**. Unticked, it goes on by itself to the finished question.
 - **From a document**: a file dropped in, or one of your materials. **What should it make?** is empty for the exercises in it, or says what you want instead; **Pages** says which, for a long one.
 - **Question name** (Write it myself): optional, and can be changed later.

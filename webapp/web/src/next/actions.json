@@ -5,6 +5,11 @@
 
   "verbs": {
     "bring_in": { "label": "Bring in from Moodle", "icon": "download" },
+    "try_the_example": { "label": "Try the example bank", "icon": "eye" },
+    "bring_in_questions": { "label": "Bring in my questions from Moodle", "icon": "upload" },
+    "write_a_first_question": { "label": "Write a question", "icon": "edit" },
+    "open_a_bank": { "label": "Open a bank I already have", "icon": "book" },
+
     "write_with_ai": { "label": "Write it with the AI", "icon": "chat", "to": "new_question", "query": { "way": "ai" } },
     "questions_from_it": { "label": "Make questions from it", "icon": "bolt", "to": "new_question", "query": { "way": "document" } },
     "from_document": { "label": "From a document", "icon": "file", "to": "new_question", "query": { "way": "document" } },

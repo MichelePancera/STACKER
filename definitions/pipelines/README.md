@@ -36,7 +36,11 @@ The blocks (code: `agents/pipelines.py`, `BUILD_BLOCKS`):
 - `author`: the AI author writes the whole question (`agents/retrieved_authoring.py`),
   from the lines the docs finder and readers quote with the `docs_reader` tool
   on, or from the sheets the Reference picker chooses with it off. No settings.
-- `small_steps`: the Maxima author, the text author, the blind solver and the
+- `one_form`: Small steps since 2026-12-29 (`agents/form_build.py`): the form filler fills in one short form
+  (`agents/question_form.py`), code computes it in STACK, picks the variants and writes the question; the blind solver
+  tries two variants. Settings: `rounds` (times what is wrong goes back), `candidates` (forms asked at once, the
+  first STACK accepts kept), `variants` (the most students get), `input_types`, `otherwise`. No code tools.
+- `small_steps`: its first version, kept as the `small_steps_v1` pipeline: the Maxima author, the text author, the blind solver and the
   diagnostician, with code between them (`agents/small_steps.py`, design in
   `docs/small_steps_pipeline.md`). Settings: `core_rounds` and `check_rounds`
   (how many times each loop may go round), `input_types` (the answer boxes it
@@ -46,6 +50,12 @@ The blocks (code: `agents/pipelines.py`, `BUILD_BLOCKS`):
   `core_candidates` (how many cores the Maxima author is asked for at once, the first
   the engine accepts on its own kept; 1 when unset).
   Calls the code tool `tidy_maxima`.
+
+- `finest` (`agents/finest.py`, 2026-12-29): the AI author's build, then its exam (`agents/exam.py`): an
+  examiner who never sees the marking writes what students type and what each answer deserves, code types it,
+  and the marking judge settles the disagreements; the author mends and improves its question from it, and a
+  second exam follows. Settings: `exam_variants` (variants each exam is written on), `better_rounds` (rounds of
+  STACK's checks each new version may take), `mend_rounds` (times what the exam still finds goes back).
 
 - `analysis` (in an `analyze` key, 2026-12-01): a set of questions analysed, not a question built
   (`agents/bank_analysis.py`): the check every build gives a question, then, on the person's yes, the analysis

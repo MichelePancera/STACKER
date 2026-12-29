@@ -1,5 +1,52 @@
 # The Small steps pipeline
 
+## 0. One form (2026-12-29): what Small steps is now
+
+Everything from "Status" down is the first version, kept whole as the
+`small_steps_v1` pipeline ("Small steps, first version" on the Assistants page).
+
+**The idea.** The model writes only what a teacher decides, once, on one short
+labelled form (`definitions/agents/form_filler/2_form.md`). Code does the rest
+(`agents/question_form.py`, `agents/form_build.py`):
+
+1. Reads the form, mending what has one reading (`2x`, `≠`, `det(A)`, a bracket
+   left open, `\\\\(`), and names the rest by the form's own labels.
+2. Computes it in one STACK render on hundreds of draws, and keeps the variants
+   where every condition holds, every mistake differs from the answer, exactly
+   one option is right.
+3. Writes the variables, boxes, PRTs (follow-through included) and test cases.
+4. Runs the checks of every build, then renders the text and the worked solution
+   and refuses one that prints an error.
+5. Sends back only the fields that are wrong, and asks for a fresh form beside
+   the mend; the better one goes on.
+6. A blind solver answers two variants. Where it never agrees, the form filler
+   looks again, keeps or mends; a kept one is noted for the review.
+
+**Why it won.** The first version made 20 to 79 calls a question, and most
+failures were between the steps: one author not knowing what another named. One
+reply has no such seams.
+
+**Measured** (one run a plan; "passed" is STACK's checks and the blind solver):
+
+| Pipeline, model | Plans | Passed | First time | Calls | $ each | Seconds |
+|---|---|---|---|---|---|---|
+| First version, Haiku 5.5 low | 10 + 7 | 11 of 17 | 9 | 20-79 | 0.043 | 182 |
+| Ours, Haiku 5.5 low | 10 | 9 of 10 | 3 | | 0.017 | 75 |
+| **One form, Haiku 5.5 low** | 10 | 10 of 10 | 10 | 4 | 0.004 | 25 |
+@@OSS@@
+
+Not a fair last word: the form was mended on the first ten plans, so its 10 of 10
+is a figure on plans it had seen. The seven others were run on gpt-oss-20b only: the Haiku
+credit had run out. **Passing is not being right on so small a model.** Read by
+hand, three of the first four held-out passes of gpt-oss-20b were poor (vectors
+shown as single numbers, the answer printed in the text, a wrong formula in the
+solution). Code now refuses the first two and asks about the third.
+
+**Tried and left out.** Three candidates at once on gpt-oss-20b: no better than two
+(6 of 10 both). A solved question from STACK's library shown beside the plan
+(`nearest_question`): 5 of 8, against 6 of 8 without; the model copied STACK's
+own tags in place of the form's. One run each, so a hint, not a proof.
+
 Status: **the build is built and measured** (2026-11-02, §4); **lighter agents
 agreed, being built** (§6), **the plan for the next steps in §7**. The Planner, the review and the Guide are ours, unchanged;
 thinking them over comes after the build (Michele: "when the author is done we test it,

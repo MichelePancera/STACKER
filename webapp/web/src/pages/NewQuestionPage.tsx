@@ -48,7 +48,7 @@ import { nameFromPath, talkingTo } from "../chat/transcript";
 import { useCompose } from "../chat/chatWindow";
 import { useChat, useScreen } from "../chat/useChat";
 import { FromDocument } from "../components/FromDocument";
-import { ANALYZE, LIGHTNING, ModePicker, useMode } from "../components/Modes";
+import { ANALYZE, LIGHTNING, ModePicker, PlanFirst, useMode, usePlanFirst } from "../components/Modes";
 import { NextSteps } from "../components/NextSteps";
 import { BackLink, Button, ErrorCard } from "../components/ui";
 import { useDesktopSettings } from "../settings/parts";
@@ -63,7 +63,6 @@ const NAMES: Record<string, string> = { planner: "Planner", concierge: "Guide", 
 
 /* The road this browser picked last time on + New question: it is picked again on the next visit. */
 const LAST_ROAD = "stack-authoring.new-question-road";
-const PLAN_FIRST = "stack-authoring.plan-first";
 
 export function NewQuestionPage() {
   const bank = useParams().bank ?? "";
@@ -94,8 +93,7 @@ export function NewQuestionPage() {
   const [mode] = useMode(ANALYZE);
   const atOnce = mode === LIGHTNING;
   // The plan is agreed first, unless the person said to go straight to the question the last time.
-  const [planFirst, setPlanFirstNow] = useState(localStorage.getItem(PLAN_FIRST) !== "no");
-  const setPlanFirst = (on: boolean) => { setPlanFirstNow(on); localStorage.setItem(PLAN_FIRST, on ? "yes" : "no"); };
+  const [planFirst, setPlanFirst] = usePlanFirst();
   // "Make questions from this" on the Materials page arrives with ?material=<name>.
   const fromMaterial = search.get("material");
   const attachments = useAttachments(fromMaterial ? [fromMaterial] : [], bank);
@@ -274,8 +272,7 @@ export function NewQuestionPage() {
             <span className="label" aria-hidden="true">How should it work?</span>
             <ModePicker without={ANALYZE} />
             {atOnce || road === "several" ? null : (
-              <label className="row-s"><input type="checkbox" checked={planFirst} onChange={(e) => setPlanFirst(e.target.checked)} />
-                <span>Show me the plan first, and wait for me</span></label>
+              <PlanFirst on={planFirst} onChange={setPlanFirst} />
             )}
           </div>
         ) : null}
