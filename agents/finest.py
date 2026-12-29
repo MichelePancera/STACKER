@@ -16,6 +16,8 @@ A locked plan in, a BuildResult out, as every build block (agents/build_blocks.p
    The version with the fewest faults is the question; a later one wins a tie.
 
 A change to a question already there is made, examined and mended (steps 1, 2, 4); nothing else is improved unasked.
+Measured 2026-12-29 (the log): steps 2 to 4 made the question better on 5 of 5, read blind; the exam found no unfair
+mark in any of them, so what it gives is the feedback read back, and the assurance.
 The practice students don't try it afterwards: the exam did, and what it leaves goes to the review (BuildResult.exam).
 """
 
@@ -23,6 +25,7 @@ from typing import Optional
 
 from agents import exam
 from agents.authoring_loop import propose_and_validate_question
+from agents.guide_work import _failing_tests, _loose_words
 from agents.progress_log import emit
 from agents.retrieved_authoring import _WRITE_INSTRUCTION, BuildResult, build_question, tell_warnings
 
@@ -44,8 +47,9 @@ _READ_AGAIN = """\
 The question is written and passes STACK's checks. Below is how it came out: read it as its teacher, and as a student who got it wrong. Then change it:
 1. Mend every fault listed, at its cause, and add a test case that would catch it again.
 2. For each answer of the exam: does the feedback fit the mistake that was made? A mistake met with general words gets a branch of its own; words that don't fit are put right.
-3. Whatever else falls short of the list above: the text, the worked solution, the values drawn.
-Keep what is already good, word for word. Change the values drawn or what is asked only for a fault or a poor variant. Nothing longer than it needs to be."""
+3. The list of variants: two that are nearly the same, one much harder than the others, or too few that need what the question is for: change the draw.
+4. Whatever else falls short of the list above, in the text and the worked solution as they are displayed. Cut what a student would skip.
+A mistake few students make needs no branch. Keep what is already good, word for word, and what is asked as it is."""
 
 _MEND = """\
 The question passes STACK's checks, but its exam found the faults below. Mend each at its cause, add a test case that would catch it again, and change nothing else."""
@@ -66,7 +70,6 @@ def _bill(responses: list):
 
 def _left(result, client) -> list:
     """What the build's checks only tell a review: its own tests that end elsewhere, a clumsy display, a way round it."""
-    from agents.guide_work import _failing_tests, _loose_words
     from agents.qtest_observation import as_shown_with_full_marks
     return ([f"A test case of its own disagrees: {line}" for line in _failing_tests(result)]
             + [f"{_loose_words(one)} gets full marks on some variant: a fault, if the text asks to change its form."
@@ -179,7 +182,7 @@ def build_finest(author_backend, plan: str, *, question_title: str, settings: di
         _level(versions, ask)
     except Exception as error:  # noqa: BLE001 - a question that passed is never lost to a step that improves it
         emit("pipeline", "finest_short", f"It could not be made better any further ({type(error).__name__}: {error}); the last good version is kept.")
-    return best_version(built, versions, client)
+    return best_version(built, versions)
 
 
 def _level(versions: list, ask) -> None:
@@ -191,10 +194,12 @@ def _level(versions: list, ask) -> None:
         version.take(version.room.sit_again([s for s in versions[-1].sittings if (s.seed, s.answers()) not in met]), ask)
 
 
-def best_version(built, versions: list, client) -> BuildResult:
+def best_version(built, versions: list) -> BuildResult:
     """The best version, as the build's result."""
     versions = [v for v in versions if v.sittings] or versions[:1]   # one no exam has seen proves nothing
-    counts = [len(v.upheld) + len(_left(v.result, client)) for v in versions]
+    # A warning (a way no test case reaches) is worth mending, not worth going back to an earlier version for: B46's
+    # better version lost to its first draft that way (2026-12-29).
+    counts = [len(v.upheld) + len(_failing_tests(v.result)) for v in versions]
     best = versions[max(i for i, n in enumerate(counts) if n == min(counts))]
     if best.result is not built:
         for name in ("final_xml", "final_fields", "observations", "warnings"):

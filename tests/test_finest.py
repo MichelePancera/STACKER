@@ -167,6 +167,12 @@ def test_what_the_second_exam_finds_goes_back_alone_and_the_fairest_version_is_k
     assert mend.startswith(finest._MEND) and "change nothing else" in mend and finest.EXCELLENT not in mend
 
 
+def test_a_warning_is_mended_but_never_brings_back_an_earlier_version(built, monkeypatch):
+    monkeypatch.setattr(finest, "_left", lambda result, client: [] if result.final_xml == "v1" else ["no test case reaches a way"])
+    assert built.run({"v1": FAIR, "v2": FAIR}).final_xml == "v2"
+    assert "no test case reaches a way" in built.said.again[1][1]
+
+
 def test_a_fault_left_is_told_to_the_review(built):
     result = built.run({"v1": UNFAIR, "v2": UNFAIR, "v3": UNFAIR})
     assert result.final_xml == "v3" and "Still marked unfairly" in result.exam and "ans1=x*6" in result.exam
