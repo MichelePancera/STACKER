@@ -6,7 +6,8 @@ know which blocks exist, and the AI author's own block
 (agents/retrieved_authoring.py) stays exactly as it was.
 
 - "author": build_question, unchanged.
-- "small_steps": agents/small_steps.py. A plan it can't build yet (an answer
+- "one_form": agents/form_build.py, Small steps since 2026-12-29: one short form, the rest code's.
+- "small_steps": agents/small_steps.py, its first version (the small_steps_v1 pipeline). A plan it can't build yet (an answer
   box it doesn't make) goes to the AI author, and the review is told so.
   With the AI author switched off, no agent builds anything in either block:
   the person writes by hand and the build only checks their draft, as before.
@@ -62,17 +63,21 @@ def build(
         from agents.ben_pipeline import build_ben
         return build_ben(plan, question_title=question_title, settings=settings, existing_xml=existing_xml,
                          backends=step_backends, bank_root=author_options.get("bank_root"))
-    if block == "small_steps" and live_settings().get("author").enabled:
-        from agents.small_steps import build_small_steps
-        defaults = {name: default for name, (_kind, default) in BUILD_BLOCKS["small_steps"].items()}
-        # The sheets the Planner named reach the docs finder as a hint, as they reach ours' Retriever.
-        cache = author_options.get("reference_cache")
-        result, why = build_small_steps(
-            plan, question_title=question_title, settings={**defaults, **(settings or {})},
-            existing_fields=existing_fields, instruction=instruction,
-            stack_api_client=author_options.get("stack_api_client"), bank_root=author_options.get("bank_root"),
-            backends=step_backends, suggested_sheets=cache.suggested_sheets() if cache is not None else None,
-        )
+    if block in ("one_form", "small_steps") and live_settings().get("author").enabled:
+        defaults = {name: default for name, (_kind, default) in BUILD_BLOCKS[block].items()}
+        options = dict(question_title=question_title, settings={**defaults, **(settings or {})},
+                       existing_fields=existing_fields, instruction=instruction,
+                       stack_api_client=author_options.get("stack_api_client"), bank_root=author_options.get("bank_root"),
+                       backends=step_backends)
+        if block == "one_form":
+            from agents.form_build import build_form
+            result, why = build_form(plan, **options)
+        else:
+            from agents.small_steps import build_small_steps
+            # The sheets the Planner named reach the docs finder as a hint, as they reach ours' Retriever.
+            cache = author_options.get("reference_cache")
+            result, why = build_small_steps(
+                plan, suggested_sheets=cache.suggested_sheets() if cache is not None else None, **options)
         if result is not None:
             return result
         fallback = build_question(author_backend, plan, question_title=question_title, existing_fields=existing_fields,

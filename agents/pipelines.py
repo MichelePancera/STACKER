@@ -83,6 +83,17 @@ BUILD_BLOCKS = {
         # accepted, so models are compared on the Maxima author's step alone, at a fraction of a build's cost.
         "stop_after_core": ("flag", False),
     },
+    # Small steps since 2026-12-29 (agents/form_build.py): one short form filled in by a small model, the rest code's.
+    "one_form": {
+        # Rounds in all: the first form, then what is wrong mended, field by field.
+        "rounds": ("int", 5),
+        # Forms asked at once, the first STACK accepts kept.
+        "candidates": ("int", 2),
+        # Variants students get, chosen by code; fewer when the values allow fewer.
+        "variants": ("int", 10),
+        "input_types": ("types", list(SMALL_STEPS_TYPES)),
+        "otherwise": ("block", "author"),
+    },
     # Ben Davies's kit (agents/ben_pipeline.py): his author's validation rounds, and his reviewer's REVISE rounds.
     "ben": {
         "author_rounds": ("int", 3),
@@ -337,6 +348,7 @@ def block_agents(block: str) -> tuple:
     """The assistants a block calls (the planning and review around it are the pipeline's own)."""
     return {"author": ("retriever", "author"),
             "small_steps": ("maxima", "writer", "solver", "diagnostician"),
+            "one_form": ("form_filler", "solver"),
             "planner": ("planner",),
             "small_planner": ("plan_router", "plan_listener", "plan_drafter", "plan_voice"),
             "ben": ("ben_author", "ben_reviewer", "ben_enricher"),
@@ -433,7 +445,7 @@ def build_for(pipeline: Pipeline, new_question: bool) -> str:
     for what it can't build. Small steps builds new questions only (a question
     already in the bank goes to the AI author, which keeps what it doesn't change).
     """
-    if pipeline.block == "small_steps" and not new_question:
+    if pipeline.block in ("small_steps", "one_form") and not new_question:
         return pipeline.setting("otherwise")
     return pipeline.block
 
@@ -517,8 +529,24 @@ BLOCK_WORDS = {
                    "for another round."),
         ],
     },
+    "one_form": {
+        "title": "One form",
+        "steps": [
+            (None, "The form filler answers once, on one short form, with what a teacher decides: the values that may be drawn, "
+                   "the text, the right answers and how each is checked, the usual mistakes, the worked solution. Forms "
+                   "asked at once: {candidates}; the first STACK accepts is kept."),
+            (None, "Code does the rest: it computes the form on hundreds of draws in STACK's Maxima, keeps up to {variants} good "
+                   "variants, all different, and writes the answer boxes, the marking and the test cases."),
+            (None, "The checks of every build, then STACK's own. What is wrong goes back named by its line of the form, and "
+                   "only that line is written again (at most {rounds} rounds)."),
+            (None, "The blind solver answers two variants from what a student sees; when it never finds the right answer, the "
+                   "form filler looks at its own again."),
+            (None, "It makes these answer boxes: {input_types}. A question with any other, and a change to a question "
+                   "already in the bank, go to {otherwise}."),
+        ],
+    },
     "small_steps": {
-        "title": "Small steps",
+        "title": "Small steps, first version",
         "steps": [
             ("variants", "The variants designer first says which draws make a fair exercise; code checks the Maxima "
                          "author's draws against it on 50 variants."),

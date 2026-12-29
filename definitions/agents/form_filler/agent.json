@@ -1,0 +1,15 @@
+{
+  "title": "Form filler",
+  "role": "fills in one short form with what a teacher decides about a question: the values, the text, the right answers, the usual mistakes, the worked solution; code writes the rest (Small steps)",
+  "order": 9,
+  "default": {"model": "claude-haiku-5-5", "effort": "low"},
+  "xai_only": {"model": "grok-4.6", "effort": "low"},
+  "can_switch_off": false,
+  "placeholders": {"input_types": "the answer boxes this pipeline builds"},
+  "hands_to": [
+    {"to": "solver", "what": "the question as a student sees it, once STACK accepts it"},
+    {"to": "breaker", "what": "a draft that passes STACK"},
+    {"to": "student", "what": "a draft that passes STACK"},
+    {"to": "planner", "what": "the build, for the review"}
+  ]
+}
