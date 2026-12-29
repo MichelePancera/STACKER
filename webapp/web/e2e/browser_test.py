@@ -1943,7 +1943,7 @@ def main() -> int:
                 expect(page.get_by_role("button", name="Add all 3 to bank")).to_be_visible(timeout=60_000)
                 address = page.url
                 page.goto(base + "/banks/Stand-in%20bank/drafts")
-                expect(page.get_by_role("link", name="Squares")).to_be_visible(timeout=30_000)
+                expect(page.get_by_role("link", name="Squares", exact=True)).to_be_visible(timeout=30_000)
                 page.goto(address)
                 page.get_by_role("button", name="Add all 3 to bank").click(timeout=30_000)
                 page.get_by_role("alertdialog").get_by_role("button", name="Add all 3 to bank").click()
@@ -1955,9 +1955,9 @@ def main() -> int:
             def a_set_asked_in_the_chat():
                 """The Guide opens the same page (agents/several_now.py); its draft is gone through on the question's page too."""
                 page.goto(base + "/banks/Stand-in%20bank/questions")
-                expect(page.locator(".chat-rail, .chat-dock").first).to_be_visible(timeout=15_000)   # drawn, or the click below closes it
-                if not page.locator(".chat-dock textarea").is_visible():
-                    page.get_by_role("banner").get_by_role("button", name="Chat").click()
+                expect(page.locator(".chat-rail, .chat-dock").first).to_be_visible(timeout=15_000)   # drawn first
+                if page.locator(".chat-rail").is_visible():   # never the top bar's Chat: over an open chat it closes it, for every later check
+                    page.locator(".chat-rail").click()
                 page.locator(".chat-dock textarea").fill("set: Circle radius, Circle centre, Circle area")
                 page.keyboard.press("Enter")
                 expect(page).to_have_url(re.compile(r"/sets/asked-in-the-chat"), timeout=60_000)

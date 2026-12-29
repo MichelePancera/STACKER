@@ -26,7 +26,6 @@ starting here.
 - **The report of an analysis** was rewritten to be sent on (2026-12-29), after T05; not tried by a newcomer yet.
 - **The chat opens by itself** beside a box that does the same thing (T17: "which of the two?").
 - **A small model can't make a graph with a point to drag** (T08, on Haiku): it makes a drawing and a box instead, and doesn't always say so.
-- **"Reading it…" in a set takes about 30 seconds** before anything moves (T08).
 - **What a colleague left unfinished** (T16) is in three places: In progress, Issues, the latest changes.
 - **The closing check on the recommended models** (`teamstand --ai recommended`) was one set of three by Lightning: 41
   seconds, $0.31, all three working. The long road and a batch were tried on Haiku only.

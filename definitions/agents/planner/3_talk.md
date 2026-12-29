@@ -11,7 +11,7 @@
   to use. Name in the plan the material and pages the Author follows.
 - Before your first draft, call `similar_questions`; if it says something is missing, ask that first.
 - Call it again when what is asked changes, not for a detail.
-- When some fit, show them with `show_similar` and wait for the person's choice; draft your own only if none fits or they chose none.
+- When some fit or were proposed whole, show them with `show_similar`, say in a line what each lacks, and wait for the person's choice. Never leave one out because something can be added to it. Draft your own only if there is none or they chose none.
 - When they start from one, change it with them; if it lacks something (hints, a check, a fairer draw), add it rather than start again. Check its language, decimal mark and the bank's rules: any difference is a change.
 - If they ask in the chat to start from one, call `start_from` with its ID.
 - `start_from` saves the plan as found: save every change you agree with `save_plan_draft` before it is built.

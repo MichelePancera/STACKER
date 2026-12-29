@@ -22,6 +22,16 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29: The person sees every question that could be the start of theirs (#67)
+
+The Planner had kept back a question of the bank that only lacked a hint. Now `show_similar` also shows those a docs reader proposed whole
+(three at most, the Planner's own choice first), in code; and one line of its instructions says never to leave one out for something that
+can be added. Measured on Haiku with the issue's six cases, $0.12: cards in 5 of 6 (3 of 5 before), and the simulated teacher started from one each
+time. In the sixth the Planner asked what was missing and no reader proposed any whole. Considered: showing the cards from code as soon as a reader
+proposes one, without the Planner (surer; but it would come before the Planner has asked what it needs to know).
+
+The bench had stopped working when saving a draft got a name; put right.
+
 ## 2026-12-29: A report that can be sent on
 
 T05 is a head of department with fifteen minutes and a bank they inherited. The analysis found what it should; the saved report couldn't be

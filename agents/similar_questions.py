@@ -403,11 +403,16 @@ class SimilarQuestions:
         """
         The cards for show_similar: each plan shown so far that `ids` names (at most MAX_SHOWN, in that order),
         with where it is from, why it fits and how it differs (a reader's words when it proposed it whole), its
-        plan, and its question's XML (`question_xml(entry)`, "" when not on this machine).
+        plan, and its question's XML (`question_xml(entry)`, "" when not on this machine). Those the last search's
+        readers proposed whole come after the named ones, while there is room: the Planner had kept back one that
+        only lacked a hint, which is what starting from it and adding one is for (issue #67).
         """
         reasons = {choice.key: choice for choice in self.wholes_seen}
         cards = []
-        for plan_id in [str(i).strip().strip("`") for i in ids or []][:MAX_SHOWN]:
+        wanted = [str(i).strip().strip("`") for i in ids or []]
+        if wanted:
+            wanted += [choice.key for choice in self.wholes if choice.key in self.shelf]
+        for plan_id in list(dict.fromkeys(wanted))[:MAX_SHOWN]:
             entry = self.shelf.get(plan_id)
             if entry is None:
                 raise ValueError(f"No plan {plan_id!r} was shown. The ids shown: {', '.join(self.shelf) or 'none yet'}.")
@@ -451,8 +456,8 @@ class SimilarQuestions:
         entries = {entry.id: entry for entry, _score in self.proposals}
         parts = []
         if self.wholes:
-            parts.append("PROPOSED WHOLE (a docs reader's proposal; offer it to the person, and with their yes "
-                         "call start_from with its id):\n\n" + "\n\n".join(
+            parts.append("PROPOSED WHOLE (a docs reader's proposal; show every one with show_similar, saying what it "
+                         "lacks: the person decides):\n\n" + "\n\n".join(
                              f"{entries[c.key].title} — FROM: {c.source}\nID: {c.key}\nWHY: {c.reason}\n"
                              f"DIFFERS: {c.differences}\n\n{c.text.strip()}"
                              for c in self.wholes if c.key in entries))

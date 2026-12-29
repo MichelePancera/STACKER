@@ -322,6 +322,17 @@ def test_show_similar_puts_the_plans_it_names_on_cards_with_why_and_what_differs
     assert said.startswith("Shown to the user as cards: “Diff of one power”.")
 
 
+def test_a_plan_proposed_whole_is_shown_even_when_the_planner_leaves_it_out():
+    """Issue #67: the Planner judged one unfit for a missing hint, and the person never saw it."""
+    similar, _docs = _reading_similar(lambda m: "WHOLE\nWHY: fits\nDIFFERS: no hint")
+    similar.search("derivative of a power")
+    whole = [choice.key for choice in similar.wholes]
+    assert len(whole) > 1, "two proposed whole, or this shows nothing"
+    assert [card["id"] for card in similar.candidates(whole[1:2])][:2] == [whole[1], whole[0]], "the named one first"
+    assert len(similar.candidates(whole)) == len(whole), "none twice"
+    assert similar.candidates([]) == []
+
+
 def test_a_draft_written_out_from_a_plan_proposed_whole_is_known_to_come_from_it():
     """The open bank test (O4 on Sonnet): "adapted from the library question Int_exp_1", saved by hand: code keeps
     where it came from, so the author starts from that question."""

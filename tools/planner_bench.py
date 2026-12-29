@@ -299,7 +299,7 @@ def talk_ours(case: dict, bank_root: str, teacher, original: str, model: str, dr
         shown[:] = cards
         return ", ".join(f"“{c['title']}”" for c in cards)
 
-    def planner_saves(plan: str, ready: bool = False):
+    def planner_saves(plan: str, ready: bool = False, name: str = ""):
         # As the planning session's _planner_saves: a draft taken from a plan proposed whole keeps its origin.
         save_draft(plan, ready)
         if saved["origin"] is None and similar is not None:
