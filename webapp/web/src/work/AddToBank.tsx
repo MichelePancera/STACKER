@@ -218,7 +218,8 @@ export function AddToBank({ target, titles = [], closes = [], others = [], warni
             {others.length ? <p>{peopleWords(others)}</p> : null}
             {warning ? <div>{warning}</div> : null}
             {share ? <SharingChoice value={shareChoice} onChange={setPicked} disabled={busy} bank={share.bank} /> : null}
-            <p className="muted small">STACK checks it first; if the check doesn't pass, nothing changes.</p>
+            <p className="muted small" role={busy ? "status" : undefined}>{busy ? "STACK checks it, then it goes into your bank: up to half a minute."
+              : "STACK checks it first; if the check doesn't pass, nothing changes."}</p>
             {problem ? <div className="field-error" role="alert"><Icon name="alert" /><span>{problem}{problemList}{anywayButton}</span></div> : null}
           </div>
         </Dialog>

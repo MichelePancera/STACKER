@@ -153,8 +153,9 @@
 .short-form__which + .short-form__which { margin-top: calc(-1 * var(--s3)); }
 .short-form__which + .short-form__which .mode { min-height: 28px; padding: 2px 12px; font-size: var(--fs-small); }
 .short-form h2.label { font-size: inherit; margin: 0; }
-.short-form__numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s2); }
+.short-form__numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s2); }
 .short-form__numbers .input { flex: 1; min-width: 0; }
+.short-form__range { white-space: nowrap; }
 .short-form__pair { display: grid; grid-template-columns: 1fr 1.6fr auto; gap: var(--s2); align-items: center; }
 .short-form__pair .field-error { grid-column: 1 / -1; }
 .short-form__option { display: grid; grid-template-columns: auto 1fr 1.4fr auto; gap: var(--s2); align-items: center; }

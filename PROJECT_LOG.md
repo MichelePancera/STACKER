@@ -22,6 +22,14 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 — The short form keeps the maths in a question's name
+
+**Why.** Two newcomers wrote a question by hand on the one-page form: 4 and 6 clicks, under a minute each (20 clicks and two minutes in October). What stopped them for a moment: "Simplify 6/√12…" was named "Simplify 6 12 by removing the square root from"; the range "2..9" looked like a hint, not a value; and the wait after Add to bank said nothing.
+
+**What.** The name reads LaTeX as one would type it (6/√12) and never ends on "from"; the range is said in words beside its box; the dialog says STACK is checking and how long that takes.
+
+**Other ways considered.** Asking for the name again: it is the one thing nobody wants to think of first. Hiding four of the five buttons above the form, as the second tester would like: written in `evals/next.md`, since those buttons are the same on every editor and it needs its own round.
+
 ## 2026-12-29 — A pipeline's settings say what they do; nobody thinks while it's your turn
 
 **Why.** The whole browser test, read by its pictures and not only its verdicts. On Assistants, Small steps' new form asked for "Candidates" and called the number of variants "The variants designer first" (another block's setting with the same name); Finest showed three code names too. In the chat, "Planner is thinking…" stayed on under a question that was waiting for the person's answer.

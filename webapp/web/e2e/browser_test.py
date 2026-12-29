@@ -2279,9 +2279,14 @@ def main() -> int:
                 add = page.get_by_role("button", name="Add to bank", exact=True)
                 expect(page.get_by_role("radio", name="Short form")).to_have_attribute("aria-checked", "true", timeout=15_000)
                 expect(add).to_be_disabled()
+                # Its name keeps the maths of its text ("Simplify 6 12" for 6/√12 before: a tester, 2026-12-29), and follows it.
+                page.get_by_label("What the student reads").fill(r"Simplify \(\frac{6}{\sqrt{12}}\).")
+                page.keyboard.press("Tab")
+                expect(page.get_by_role("heading", level=1)).to_have_text("Simplify 6/√12", timeout=15_000)
                 page.get_by_label("What the student reads").fill("Double {a}.")
                 page.keyboard.press("Tab")
                 expect(page.get_by_role("heading", level=1)).to_have_text("Double a", timeout=15_000)   # named by its text
+                expect(page.get_by_text("from 2 to 9")).to_be_visible()   # the range is a value, said beside its box
                 expect(page.get_by_text("Write the right answer.")).to_be_visible(timeout=15_000)
                 # Left before it makes a question: it can't be a draft yet, so only staying and leaving are offered.
                 page.get_by_role("link", name="Done editing").click()

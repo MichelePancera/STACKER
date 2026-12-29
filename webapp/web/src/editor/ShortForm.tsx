@@ -32,6 +32,12 @@ const CHECKS: { id: string; label: string; number?: string; near?: boolean }[] =
 /* What the form gives the page: the question's sections when it reads, or why not yet. */
 export interface ShortFormState { sections: Section[] | null; waits: string }
 
+/* A range said beside its box: "2..9" alone was taken for a hint, not a value (a tester, 2026-12-29). */
+function rangeWords(values: string) {
+  const range = values.match(/^\s*(-?\d+)\s*\.\.\s*(-?\d+)\s*(?:not\s+(.+?))?\s*$/);
+  return range ? <span className="small muted short-form__range">from {range[1]} to {range[2]}{range[3] ? `, not ${range[3]}` : ""}</span> : null;
+}
+
 export function ShortForm({ value, onChange, onMade, onTextLeft }: {
   value: ShortFormData; onChange: (f: ShortFormData) => void; onMade: (s: ShortFormState) => void; onTextLeft?: (text: string) => void;
 }) {
@@ -100,6 +106,7 @@ export function ShortForm({ value, onChange, onMade, onTextLeft }: {
                 <label key={n} className="row-s"><code>{n}</code>
                   <input className="input" aria-label={`Values of ${n}`} value={value.values[n] ?? "2..9"} placeholder="2..9"
                     onChange={(e) => set({ values: { ...value.values, [n]: e.target.value } })} />
+                  {rangeWords(value.values[n] ?? "2..9")}
                   {names.includes(n) ? null : (
                     <Button size="sm" kind="quiet" icon="trash" onClick={() => set({ values: Object.fromEntries(Object.entries(value.values).filter(([k]) => k !== n)) })}>Remove {n}</Button>
                   )}

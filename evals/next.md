@@ -14,12 +14,17 @@ starting here.
 - **Ben Davies's way (T13)** can be chosen in the browser since the evening's testers, and one question on completing
   the square was planned and built with it from the browser. The tester chose it and left while his planner was thinking, with no
   word on how long it takes: two to three minutes, and the plan is long.
-- **An unworked fraction such as (9-7)/63** gets full marks where lowest terms are asked.
+- **An unworked fraction such as (9-7)/63** gets full marks where lowest terms are asked. Fixed on 2026-12-29 in what Small steps and the short
+  form make; the AI author of Deep still has to be tried on it.
 - **A review can go back to Build by itself**, and the raw thinking text is read as an error (T11).
 - **Lightning that has to mend takes twice as long** (80 to 120 seconds against 40). To try: show the question as soon
   as STACK builds it, and mend it while the person looks.
 - **T12, a pipeline of one's own**: run once on 2026-12-29 (partly: no way to add an assistant; the AI account ran dry). Since then a
   person can add readers of their own. Run it again with credit.
+- **The five buttons over a question being written** (T17, 2026-12-29): Done editing, Check with STACK, Save draft, Add to bank, Download for
+  Moodle. "Whether I must press all of them." To try: Add to bank alone, the others behind ⋯ until there is a reason for them.
+- **Four entrances to the same thing** on the Overview, and four mode names nobody understands before reading their lines (every tester).
+- **What a colleague left unfinished** (T16) is in three places: In progress, Issues, the latest changes.
 - **The closing check on the recommended models** (`teamstand --ai recommended`) was one set of three by Lightning: 41
   seconds, $0.31, all three working. The long road and a batch were tried on Haiku only.
 - **The browser's tab crashed three times** on a long Lightning run ("Page crashed", Chrome with no window), the fraction
@@ -37,7 +42,6 @@ starting here.
 - The app is in English only. "Everything in French" translates the questions, not the app.
 - **Nothing warns before the AI account runs dry** (T12, T17): the message now says whose it is and what needs no AI, but only once it has
   happened.
-- **Two doors to the same thing** (T17): New question, the Overview's box and the chat all start a question. Which one to press first isn't said.
 - Analysis asks for the AI by default when there is a key: a person who wanted none was surprised (T06).
 - Ben Davies's pipeline: several questions at once share his one `project/` folder; his kit runs one agent at a time.
 
