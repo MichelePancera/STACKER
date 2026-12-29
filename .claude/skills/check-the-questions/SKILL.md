@@ -15,7 +15,7 @@ Read `../improve-stacker/ground_rules.md` and `AUTHORING_RULES.md`.
 | Why do builds fail? | `tools/failure_kinds.py <runs>`: free |
 | Is the whole road right? | `/live-test`, one question |
 
-Billed ones: one case first, read what went in and what came out, then the rest. `--dry-run` is free only for `standard` and `small_steps`.
+Billed ones: one case first, read what went in and what came out, then the rest. `--dry-run` is free only for `standard`, `small_steps` and `small_steps_v1`.
 B67, B68, B70 to B76 and B80 of `bank_cases.json` are held out: measure on them, never mend against them.
 
 **Then look at the questions themselves**, at least three, as a student: open the preview, answer rightly in an unusual form, make the typical

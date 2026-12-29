@@ -16,6 +16,8 @@ one word of it.
 - check_questions: the same for a category or the whole bank ("which of my questions have problems?"). No AI call.
 - bring_in: questions of a Moodle file the person attached, into the bank (agents/bring_in.py); write_now and
   check_questions read that file too. No AI call.
+- questions_from: a document they attached or keep in their materials, read into a list of the questions it can give,
+  on a page where they tick the ones to make (agents/document_run.py). The reader's calls, in the background.
 - change_bank: the bank's description and settings, what its Overview page saves. No AI call.
 
 WHY THE AUTHOR WRITES AND NOT THE GUIDE: the fields format, the house rules and the checks are the Author's; a second
@@ -40,7 +42,8 @@ WRITE_NOW, CHECK_QUESTION = "write_now", "check_question"
 PUT_BACK = "put_back"
 DISCARD_DRAFT = "discard_draft"
 CHECK_QUESTIONS, CHANGE_BANK, BRING_IN = "check_questions", "change_bank", "bring_in"
-TOOL_NAMES = frozenset({WRITE_NOW, CHECK_QUESTION, PUT_BACK, DISCARD_DRAFT, CHECK_QUESTIONS, CHANGE_BANK, BRING_IN, several_now.WRITE_SEVERAL,
+QUESTIONS_FROM = "questions_from"
+TOOL_NAMES = frozenset({WRITE_NOW, CHECK_QUESTION, PUT_BACK, DISCARD_DRAFT, CHECK_QUESTIONS, CHANGE_BANK, BRING_IN, QUESTIONS_FROM, several_now.WRITE_SEVERAL,
                         "try_answer", "show_question"})
 AT_ONCE = frozenset({WRITE_NOW, several_now.WRITE_SEVERAL})  # write with no plan: not offered where one is wanted (agents/modes.py)
 CHECKS_AT_ONCE = 3       # STACK runs on the person's own computer, which they are using
@@ -116,6 +119,15 @@ def tools(bank: dict, question_path: dict, user_language: dict) -> list:
              "bank_name": bank, "from_file": from_file,
              "numbers": {"type": "array", "items": {"type": "integer"}, "description": "Which of its questions; leave out for all the STACK ones."},
              "category": {"type": "string", "description": "Where they go; leave out to keep the file's own categories."}}}},
+        {"name": QUESTIONS_FROM,
+         "description": "Questions from a document of the user's (a sheet, a chapter, notes, a photo): reads it in the background and "
+                        "opens a page that fills with the questions it can give, where they tick the ones to make, then get "
+                        "a quiz of them. Use it when they want the document's exercises, or questions on what it says.",
+         "input_schema": {"type": "object", "required": ["bank_name", "material"], "properties": {
+             "bank_name": bank, "material": {"type": "string", "description": 'Its name in their materials, as in [Material "..."].'},
+             "wish": {"type": "string", "description": "What they want from it, in their words (\"ten questions on the theory\"). "
+                      "Leave out when they want its own exercises."},
+             "pages": {"type": "string", "description": "Only these pages, such as 3-5, if they said so."}}}},
         {"name": CHANGE_BANK,
          "description": "The bank's own description and settings, the same for everyone who uses it: read them (give only "
                         "bank_name), or change what the user asked to change. Saved straight away in the bank.",
@@ -188,18 +200,23 @@ def _question(tool_input: dict, bank) -> tuple:
     return place.current_xml, f"draft '{place.branch_name}'" if place.branch_name else "in the bank"
 
 
+# How check() begins when STACK never tried the question: nothing is known of it (webapp/server/bring_in_routes.py).
+NOT_TRIED = "STACK isn't answering, so it couldn't be checked"
+
+
 def check(xml: str, client) -> str:
     """STACK's word on the question, for the Guide to pass on."""
     from agents import own_tests
     result = client.check_question(xml)
     if result.connection_error:
-        return f"STACK isn't answering, so it couldn't be checked: {result.connection_error}"
+        return f"{NOT_TRIED}: {result.connection_error}"
     if not result.passed:
         return "It does NOT pass. STACK says:\n" + "\n".join(f"- {m}" for m in result.messages)
     failing = own_tests.in_words(result)
     if failing:
         return "It builds, but some of its own question tests fail:\n" + "\n".join(f"- {line}" for line in failing)
-    return "It works: it builds, and every one of its question tests ends where it says, on the variants tried."
+    return ("It works: it builds, and every one of its question tests ends where it says, on the variants tried."
+            + "".join(f"\n- {line}" for line in own_tests.listed(xml)))
 
 
 def execute(tool_name: str, tool_input: dict, bank) -> str:
@@ -217,6 +234,8 @@ def execute(tool_name: str, tool_input: dict, bank) -> str:
             return check_questions(tool_input, bank)
         if tool_name == BRING_IN:
             return bring_in(tool_input, bank)
+        if tool_name == QUESTIONS_FROM:
+            return questions_from(tool_input, bank)
         if tool_name == CHANGE_BANK:
             return change_bank(tool_input, bank)
         xml, where = _question(tool_input, bank)
@@ -281,6 +300,17 @@ def bring_in(tool_input: dict, bank) -> str:
     left = [f"{q.number}. {q.name}: {q.problem or 'not chosen'}" for q in found if q.number not in paths]
     return (f"Added {many} to the bank, as they were in the file (not checked):\n" + "\n".join(paths.values())
             + ("\nLeft out:\n" + "\n".join(left) if left else ""))
+
+
+def questions_from(tool_input: dict, bank) -> str:
+    """A document's questions, listed on their own page as the reader finds them (agents/document_run.py)."""
+    from agents import document_run
+    from agents.show_page_tool import execute_show_page
+    run = document_run.begin(bank, str(tool_input.get("material") or "").strip(), str(tool_input.get("wish") or "").strip(),
+                             str(tool_input.get("pages") or "").strip())
+    execute_show_page({"page": "document", "bank_name": bank.name, "run": run}, "concierge")
+    return ("The page is open and fills by itself in a few seconds. There they untick what they don't want and press Make the "
+            "questions; the quiz is one click after that. Say so in a line; don't list or write the questions yourself.")
 
 
 def change_bank(tool_input: dict, bank) -> str:

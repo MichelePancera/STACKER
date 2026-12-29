@@ -22,6 +22,11 @@ not the student's account of it.
 Each student is a piece (issue #27): its prompt parts and agent.json under
 definitions/agents/<name>/, model, effort and an on/off switch in Settings >
 Assistants. Switched off, it doesn't run; with both off, nothing here runs.
+
+READERS OF THE PERSON'S OWN (2026-12-29). A pipeline of theirs can have more
+(agents/pipelines.py's `readers`): a name, and what to look for in their own
+words ("language too hard for 14-year-olds"). Each runs beside the students,
+as blind, on the `own_reader` assistant, and reports the same way.
 """
 import contextvars
 import json
@@ -116,10 +121,15 @@ class StudentFinding:
     answers: dict = field(default_factory=dict)
     engine: str = ""   # the answers re-submitted by the code, its reply word for word
     about: str = ""    # "marking", "feedback" or "display" (ABOUT), as the student said
+    who: str = ""      # a reader of the person's own: the name they gave it; "" for a student
+
+    @property
+    def title(self) -> str:
+        from agents import agent_registry
+        return self.who or agent_registry.title(self.student)
 
     def describe(self) -> str:
-        from agents import agent_registry
-        lines = [f"{self.number} ({agent_registry.title(self.student)}), variant {self.variant}"
+        lines = [f"{self.number} ({self.title}), variant {self.variant}"
                  + (f", about the {self.about}" if self.about else "")]
         if self.answers:
             lines.append(f"  Submitted: {json.dumps(self.answers, ensure_ascii=False)}")
@@ -251,13 +261,14 @@ def _tries_text(tries: list) -> str:
     return "\n".join(lines) or "- (no answer tried)"
 
 
-def _run_one(student: str, xml: str, client, backend) -> tuple:
+def _run_one(student: str, xml: str, client, backend, reader: Optional[dict] = None) -> tuple:
     """
     (findings, responses, silence) of one student on `xml`; never raises.
     `responses`: every call it made (two when it was asked again), for the
     cost. `silence` is "" when it reported, else why it didn't (it failed, or it
     stopped without report_findings even when asked once more): the review
     is told, so a silence is never read as a clean pass (B3, 2026-10-22).
+    `reader`: one of the person's own, {"name", "looks_for"}.
     """
     question = BlindQuestion(xml, client)
     tools_executor = student_tool_executor(question)
@@ -286,7 +297,8 @@ def _run_one(student: str, xml: str, client, backend) -> tuple:
         return f"Error: unknown tool '{name}'."
 
     from agents import agent_registry
-    title = agent_registry.title(student)
+    title = reader["name"] if reader else agent_registry.title(student)
+    prompt = agent_prompt(student, looks_for=reader["looks_for"]) if reader else agent_prompt(student)
     emit(student, "trying", "Trying the question as a student…", title=title)
     try:
         shown = question.show(1)
@@ -299,7 +311,7 @@ def _run_one(student: str, xml: str, client, backend) -> tuple:
         try:
             # stop_when, not terminal_tools: a refused report must leave the student its turn.
             responses.append(backend.generate(
-                system_prompt=agent_prompt(student), user_message=start, agent_label=student,
+                system_prompt=prompt, user_message=start, agent_label=student,
                 tools=STUDENT_TOOLS + [REPORT_FINDINGS_TOOL], tool_executor=execute,
                 stop_when=lambda: reported["findings"] is not None or reported["late"],
                 max_tool_rounds=MAX_TOOL_ROUNDS,
@@ -313,12 +325,14 @@ def _run_one(student: str, xml: str, client, backend) -> tuple:
             else:
                 emit(student, "retry", "The student stopped without reporting; asking it to report.", title=title)
             responses.append(backend.generate(
-                system_prompt=agent_prompt(student),
+                system_prompt=prompt,
                 user_message=(REPORT_IN_TIME if reported["late"] else REPORT_NOW).format(tries=_tries_text(tries)),
                 agent_label=student, tools=[REPORT_FINDINGS_TOOL], tool_executor=execute,
                 terminal_tools={REPORT_FINDINGS}, max_tool_rounds=1,
             ))
         findings = _findings_from(student, reported["findings"], question, _typed(tries))
+        for finding in findings:
+            finding.who = title if reader else ""
     except Exception as error:  # noqa: BLE001 - a student is advice: the review goes on without it
         if type(error).__name__ == "RunStopped":
             raise
@@ -338,22 +352,25 @@ def students_on() -> list:
     return [name for name in STUDENTS if settings.get(name).enabled]
 
 
-def run_students(xml: str, client, backends: dict) -> tuple:
+def run_students(xml: str, client, backends: dict, only_readers: bool = False) -> tuple:
     """
-    (findings, responses, silent): every student switched on tries `xml`, at
+    (findings, responses, silent): every student switched on, and every reader of the person's own (alone
+    with `only_readers`, where an exam takes the students' place: agents/finest.py), tries `xml`, at
     the same time, each in its own copy of the run's context (Stop, notes and
     the cost journal follow it). Findings are numbered F1, F2, ... across
     both. `silent`: a line (SILENT_LINE) for each student that reported
     nothing, for findings_text. `backends`: {student name: AgentBackend},
     built by the caller.
     """
-    names = [name for name in students_on() if name in backends]
-    if not names or not xml:
+    from agents.pipelines import OWN_READER, readers_at_work
+    runs = [(name, None) for name in ([] if only_readers else students_on()) if name in backends]
+    runs += [(OWN_READER, reader) for reader in readers_at_work() if OWN_READER in backends]
+    if not runs or not xml:
         return [], [], []
-    pool = ThreadPoolExecutor(max_workers=len(names))
+    pool = ThreadPoolExecutor(max_workers=len(runs))
     try:
-        futures = [pool.submit(contextvars.copy_context().run, _run_one, name, xml, client, backends[name])
-                   for name in names]
+        futures = [pool.submit(contextvars.copy_context().run, _run_one, name, xml, client, backends[name], reader)
+                   for name, reader in runs]
         # Stop ends this step at once (issue #40: it waited minutes for the students' calls in flight).
         # What they reported is already in the log; the ones still trying stop at their next check.
         pending = set(futures)
@@ -365,11 +382,11 @@ def run_students(xml: str, client, backends: dict) -> tuple:
         pool.shutdown(wait=False, cancel_futures=True)
     from agents import agent_registry
     findings, responses, silent = [], [], []
-    for name, (found, made, silence) in zip(names, results):
+    for (name, reader), (found, made, silence) in zip(runs, results):
         findings.extend(found)
         responses.extend(response for response in made if response is not None)
         if silence:
-            silent.append(SILENT_LINE.format(title=agent_registry.title(name), why=silence))
+            silent.append(SILENT_LINE.format(title=reader["name"] if reader else agent_registry.title(name), why=silence))
     for index, finding in enumerate(findings, start=1):
         finding.number = f"F{index}"
     return findings, responses, silent
@@ -399,14 +416,15 @@ def findings_text(findings: list, replays: Optional[list] = None, silent: Option
 
 def as_records(findings: list) -> list:
     """The findings as plain dicts, for the review_ready record and the review screen (with each student's name)."""
-    from agents import agent_registry
-    return [{**asdict(finding), "student_title": agent_registry.title(finding.student)} for finding in findings]
+    return [{**asdict(finding), "student_title": finding.title} for finding in findings]
 
 
 def build_backends() -> dict:
-    """{student: its backend} for the students switched on (agents/backend_router.py, live settings like every agent)."""
+    """{student: its backend} for the students switched on, and for the person's own readers when the pipeline has some
+    (agents/backend_router.py, live settings like every agent)."""
     from agents.backend_router import build_backend
-    return {name: build_backend(agent_name=name) for name in students_on()}
+    from agents.pipelines import OWN_READER, readers_at_work
+    return {name: build_backend(agent_name=name) for name in [*students_on(), *([OWN_READER] if readers_at_work() else [])]}
 
 
 # --- Confirmed findings, kept in the question's log and re-run on later builds -------------

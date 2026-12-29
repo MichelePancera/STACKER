@@ -875,3 +875,17 @@ def test_a_sum_of_fractions_shown_in_pieces_and_an_unreduced_answer_are_tried():
                 return {"inputs": {"ans1": {"inputentered": typed, "inputstatus": "score"}}, "outcomes": {"prt1": {"score": score, "penalty": 0}}}
             return {"results": {"1": {"outcomes": {"9301": case("7/36", 1), str(number): case("(14)/(72)", 1)}}}}, None
     assert as_shown_with_full_marks(xml, Engine()) == [UNREDUCED]
+
+
+def test_a_matching_question_s_model_answer_is_a_matching_and_not_a_proof():
+    """STACK's own sample, 2026-12-29: read as a proof, "the model answer gets 0" on a newcomer's first report."""
+    xml = _as_type("parsons").replace("</questionvariables>", "/* stack_include(\"contribl://matchlib.mac\") */</questionvariables>", 1)
+    tried = attempts(xml if "matchlib" in xml else xml + "<!-- matchlib.mac -->")
+    assert tried[0].inputs[0][1].startswith("if length(ta1) > 2 then match_answer(first(ta1), second(ta1), third(ta1))")
+    assert not any("swapped" in a.label for a in tried)
+
+
+def test_an_example_asked_for_has_many_right_answers():
+    kinds = lambda xml: {a.kind for a in attempts(xml)}
+    assert "stray_letter" in kinds(_TWO_PARTS)
+    assert "stray_letter" not in kinds(_TWO_PARTS + "<!-- Give an example of an odd function -->")

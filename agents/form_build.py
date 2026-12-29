@@ -338,6 +338,8 @@ class FormBuild:
                 reply = self._call("solver", "The question, as you see it:\n\n" + view)
             except Exception:  # noqa: BLE001 - the solver is a check: its failure stops nothing
                 return {}
+            if not reply.strip():
+                return {}
             answers = _answers(reply, boxes)
             # A box it can't answer lacks something: a matrix the text never shows (2026-12-29).
             silent = {box.name: f'nothing ("{_short(" ".join(reply.split()), 200)}")' for box in boxes if box.name not in answers}

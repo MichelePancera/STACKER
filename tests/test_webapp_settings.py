@@ -11,6 +11,7 @@ import json
 import os
 import re
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -462,7 +463,7 @@ def test_a_folder_already_on_the_computer_becomes_a_bank(client, tmp_path):
     assert added.status_code == 201
     assert added.json()["name"] == "Linear algebra"   # the name chosen, not the folder's (2026-10-08)
     banks = client.get("/api/settings").json()["banks"]
-    assert banks == [{"name": "Linear algebra", "path": folder, "layout": "native", "default": True}]
+    assert banks == [{"name": "Linear algebra", "path": folder, "layout": "native", "default": True, "here": False}]
     with open(question_banks._config_path(), encoding="utf-8") as f:
         assert json.load(f) == [{"name": "Linear algebra", "path": folder}]
     assert client.get("/api/banks").json()["banks"][0]["name"] == "Linear algebra"   # the browser sees it
@@ -711,7 +712,7 @@ def test_choosing_models_per_assistant_reaches_every_new_sitting(client, tmp_pat
                                                    "plan_router", "plan_listener", "plan_drafter", "plan_voice", "plan_reader",
                                            "ben_planner", "ben_author", "ben_reviewer", "ben_enricher", "description_keeper",
                                            "analysis_reviewer", "gaps_reader", "bank_organizer", "group_reviewer",
-                                           "marking_judge", "document_reader"]
+                                           "marking_judge", "document_reader", "examiner", "own_reader"]
     saved = client.put("/api/settings/assistants", json={
         "agents": {"planner": {"model": "claude-opus-4-8", "effort": "high"}}, "author_enabled": False, "cache_ttl": "5m"})
     assert saved.status_code == 200
@@ -877,25 +878,20 @@ def test_this_computer_no_longer_says_new_versions_are_installed_by_hand():
     assert "by hand" not in computer
 
 
-def test_setup_s_first_question_follows_the_ai_choice():
+def test_the_first_screen_needs_no_account_and_no_key():
     """
-    The code finding of 2026-10-30 (docs/ui_restructure.md 2.4 P2): Ready's "Make my first question"
-    opened New question, which picked the AI road even after "Without AI for now". Ready's Next bar
-    now opens the road chosen: Write it with the AI only with a key saved and AI chosen.
+    Until 2026-12-29 every way past Setup's second step needed a GitHub account. Now each choice of its one screen
+    ends in the app, and the first of them is the example bank.
     """
-    steps = json.loads((WEB_SRC / "next" / "setup.json").read_text(encoding="utf-8"))
-    verbs = json.loads((WEB_SRC / "next" / "actions.json").read_text(encoding="utf-8"))["verbs"]
-    assert steps["ready_ai"]["primary"] == "write_with_ai" and steps["ready_by_hand"]["primary"] == "write_myself"
-    assert "write_with_ai" not in [steps["ready_by_hand"].get("primary"), *steps["ready_by_hand"].get("actions", [])]
+    start = json.loads((WEB_SRC / "next" / "setup.json").read_text(encoding="utf-8"))["start"]
+    assert start["primary"] == "try_the_example"
     page = _code("pages/SetupPage.tsx")
-    assert 'return keySaved && chosen !== "none" ? "ai" : "write";' in page
-    assert 'onNext={(choice) => { setAiChosen(choice); go("ready"); }}' in page
-    assert '() => onNext("none")' in page
-    # Each button says which road in the address, so New question can't pick another.
-    assert 'hrefFor("new_question", { bank }, { way: w })' in page
-    assert verbs["write_with_ai"]["label"] and verbs["write_myself"]["label"]
-    # Ready shows the ? dialog's words, and the dialog then doesn't open by itself again.
-    assert "<AboutStacker />" in page and "markOverviewSeen()" in page
+    for verb in [start["primary"], *start["actions"]]:
+        assert re.search(rf"\b{verb}: \(\) =>", page), f"{verb} does nothing"
+        assert re.search(rf'\b{verb}: "', page), f"{verb} has no line under it"
+    before_github = page[page.index("const acts"):page.index("open_a_bank: () =>")]
+    assert "github" not in before_github.lower()
+    assert "markOverviewSeen()" in page   # the start asked what the person wants: the first bank page doesn't again
 
 
 def test_setup_s_alpha_tag_sits_in_the_brand_row():
@@ -1000,3 +996,61 @@ def test_the_one_time_code_is_read_in_both_of_ghs_wordings():
     for line in ("! First copy your one-time code: ABCD-1234", "! One-time code (447E-F748) copied to clipboard"):
         assert _DEVICE_CODE.search(line), line
     assert _DEVICE_CODE.search("! One-time code (447E-F748) copied to clipboard").group(1) == "447E-F748"
+
+
+# --- The first run with no account (2026-12-29) ------------------------------------------------------------
+
+
+def test_the_settings_dont_wait_for_github(client, gh, monkeypatch):
+    """The first screen of all waited for `gh api user`: two seconds online, twenty offline."""
+    answer = threading.Event()
+
+    def slow():
+        answer.wait(10)
+        return "someone", None
+
+    monkeypatch.setattr(gh, "login_name", slow)
+    monkeypatch.setattr(settings_module, "GITHUB_PATIENCE_SECONDS", 0.05)
+    client.app.state.desktop_settings.ask_github()
+    started = time.monotonic()
+    view = client.get("/api/settings").json()
+    assert time.monotonic() - started < 5
+    assert view["github"] == {"login": None, "problem": None, "asking": True}, "not known yet, which isn't 'not signed in'"
+    answer.set()
+    client.app.state.desktop_settings.github(wait=5)
+    assert client.get("/api/settings").json()["github"] == {"login": "someone", "problem": None, "asking": False}
+
+
+def test_a_bank_on_this_computer_needs_no_account(client, gh, tmp_path, monkeypatch):
+    gh.logged_out = True
+    monkeypatch.setattr(settings_module, "bank_folder", lambda: str(tmp_path / "banks"))
+    made = client.post("/api/settings/banks/here", json={"name": " My  questions "})
+    assert made.status_code == 201 and made.json()["name"] == "My questions"
+    again = client.post("/api/settings/banks/here", json={"name": "My questions"}).json()
+    assert again["name"] == "My questions 2", "a name in use is numbered, not refused: the person asked for a bank"
+    banks = client.get("/api/settings").json()["banks"]
+    assert [(b["name"], b["here"]) for b in banks] == [("My questions", True), ("My questions 2", True)]
+    found = client.post("/api/settings/banks/inspect", json={"path": made.json()["path"]}).json()
+    assert (found["state"], found["repo"], found["can_save"]) == ("found", "", True), "removed from the list, it can be added again"
+    assert client.post("/api/settings/banks/here", json={"name": "a/b"}).status_code == 422
+    assert client.post("/api/settings/banks/here", json={"name": "  "}).status_code == 422
+
+
+def test_no_git_is_said_in_words(client, monkeypatch):
+    def no_git(*_args, **_kwargs):
+        raise FileNotFoundError("git")
+    monkeypatch.setattr(settings_module.computer_banks, "make", no_git)
+    said = client.post("/api/settings/banks/here", json={"name": "Mine"})
+    assert said.status_code == 502 and "xcode-select --install" in said.json()["detail"]
+
+
+def test_publish_says_when_the_name_is_in_use_and_refuses_a_bank_on_github(client, gh, tmp_path, monkeypatch):
+    monkeypatch.setattr(settings_module, "bank_folder", lambda: str(tmp_path / "banks"))
+    client.post("/api/settings/banks/here", json={"name": "Mine"})
+    gh.run = lambda args, **_: subprocess.CompletedProcess(args, 1, "", "Name already exists on this account")
+    job = client.post("/api/settings/banks/Mine/publish", json={"owner": "someone", "repo": "mine"}).json()["job"]
+    assert _wait_job(client, job) == {"state": "done", "taken": True}
+    folder = _git_repo(str(tmp_path / "online"), "https://github.com/school/algebra.git")
+    client.post("/api/settings/banks", json={"path": folder, "name": "Online"})
+    assert client.post("/api/settings/banks/Online/publish", json={"owner": "someone", "repo": "x"}).status_code == 409
+    assert client.post("/api/settings/banks/Mine/publish", json={"owner": "some one", "repo": "x"}).status_code == 422

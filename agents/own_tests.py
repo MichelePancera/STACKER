@@ -33,13 +33,29 @@ A batch row's "Add to bank again" redoes an add the person already made,
 so it isn't asked again.
 """
 import threading
+import xml.etree.ElementTree as ElementTree
 from typing import Callable, Optional
 
 from agents.qtest_confirm import apply_confirmed_expectations
+from agents.stack_api_client import _scores_differ, answer_note_matches
 
 # What the refusal says above the list; the person can fix it or add it anyway.
 REFUSAL = ("Its own tests don't all pass, so it wasn't added: each one below disagrees with what the "
            "question does, so one of the two is wrong.")
+
+
+def _only_the_engine_is_older(observation) -> bool:
+    """
+    The test holds, but this STACK can't tell: it expects a whole route of answer notes ("[ ATInt_true. | 1-0-T ]",
+    STACK 4.13 on), which 4.11 and 4.12 compare with the last note alone. Mark and penalty are as expected and the
+    route is the one taken. Most of STACK's own sample questions were told "it expects a mark of 1, STACK gives 1"
+    by a 4.12 server when brought in from a file (2026-12-29).
+    """
+    expected = (getattr(observation, "expected_note", "") or "").strip()
+    observed = [note.strip() for note in (getattr(observation, "observed_note", "") or "").split("|") if note.strip()]
+    return ("|" in expected or expected[:1] in ("[", "(")) and answer_note_matches(expected, observed) \
+        and not _scores_differ(observation.expected_score, observation.observed_score) \
+        and not _scores_differ(getattr(observation, "expected_penalty", None), getattr(observation, "observed_penalty", None))
 
 
 def in_words(result) -> list:
@@ -50,14 +66,39 @@ def in_words(result) -> list:
     """
     lines = [] if result.passed else [str(message) for message in getattr(result, "messages", None) or []]
     for observation in getattr(result, "observations", None) or []:
+        if not observation.invalid and _only_the_engine_is_older(observation):
+            continue
         name = f"Test {observation.testcase}"
         if getattr(observation, "description", ""):
             name += f" (“{observation.description}”)"
         if observation.invalid:
             lines.append(f"{name}: the answer it enters isn't accepted by its box.")
+        elif not _scores_differ(observation.expected_score, observation.observed_score):
+            # The mark is right: what differs is the way there, or the penalty.
+            told = ("a penalty of", observation.expected_penalty, observation.observed_penalty) \
+                if answer_note_matches(observation.expected_note, [n.strip() for n in observation.observed_note.split("|")]) \
+                else ("the answer note", observation.expected_note or "(none)", observation.observed_note or "(none)")
+            lines.append(f"{name}: its mark is as expected, but it expects {told[0]} {told[1]} and STACK gives {told[2]}.")
         else:
             lines.append(f"{name}: it expects a mark of {observation.expected_score}, "
                          f"STACK gives {observation.observed_score}.")
+    return lines
+
+
+def listed(xml: str, most: int = 15) -> list:
+    """The question's own tests as the person would name them: what is typed, and the mark it should get. Read, not run."""
+    try:
+        tests = ElementTree.fromstring(xml).findall(".//qtest")
+    except ElementTree.ParseError:
+        return []
+    lines = []
+    for test in tests[:most]:
+        typed = ", ".join(f"{one.findtext('name')} = {one.findtext('value')}" for one in test.findall("testinput"))
+        marks = ", ".join(f"{one.findtext('name')} {one.findtext('expectedscore') or 'no mark'}" for one in test.findall("expected"))
+        said = (test.findtext("description") or "").strip()
+        lines.append(f"Test {test.findtext('testcase')}{f' ({said})' if said else ''}: {typed or 'nothing typed'}; expected {marks}")
+    if len(tests) > most:
+        lines.append(f"and {len(tests) - most} more tests")
     return lines
 
 

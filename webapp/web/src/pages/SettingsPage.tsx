@@ -18,7 +18,7 @@ import { BackLink, Button, Dialog, EmptyState, ErrorCard, Icon, useToast } from 
 import { forgetKeptRenders, PREVIEW_LANGUAGE_KEY } from "../preview/previewMemory";
 import { stackServerChanged } from "../preview/readyQueue";
 import {
-  BankAdder, BanksProblem, Field, GitHubSignIn, KeyForm, Mono, OpenBankState, OpenFolder, aKey, reloadSettings,
+  BankAdder, BanksProblem, Field, KeyForm, Mono, OpenBankState, OpenFolder, PutOnGitHub, WithGitHub, aKey, reloadSettings,
   useDesktopSettings, useId,
 } from "../settings/parts";
 import { TEXT_SIZES, THEME_KEY, applyTheme, chooseTextSize, currentTextSize, currentTheme, type Theme } from "../settings/theme";
@@ -195,6 +195,7 @@ function Banks({ view }: { view: SettingsView }) {
     setSearchParams((p) => { p.delete("add"); return p; }, { replace: true }); // a reload doesn't reopen it
   }, [searchParams, setSearchParams]);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [putting, setPutting] = useState<string | null>(null);   // the bank going to GitHub
   const [problem, setProblem] = useState<string | null>(null);
   const act = (p: Promise<unknown>, done: string) => p.then(() => { reloadSettings(); toast(done, true); }, (e) => setProblem((e as ApiError).detail));
   return (
@@ -205,16 +206,17 @@ function Banks({ view }: { view: SettingsView }) {
           {view.banks.map((b) => (
             <div key={b.name} className="set-row">
               <div><b>{b.name}</b>{b.default ? <span className="muted small"> default</span> : null}<br /><Mono>{b.path}</Mono><br />
-                <span className="muted small">{b.layout === "gitsync" ? "Moodle Gitsync layout" : "one folder per question"}</span></div>
+                <span className="muted small">{b.layout === "gitsync" ? "Moodle Gitsync layout" : "one folder per question"}{b.here ? " · on this computer only" : ""}</span></div>
               <div className="row-s set-row__actions">
                 <OpenFolder path={b.path} />
+                {b.here ? <Button size="sm" onClick={() => setPutting(b.name)}>Put on GitHub</Button> : null}
                 {!b.default ? <Button size="sm" onClick={() => void act(settingsApi.makeDefault(b.name), `${b.name} opens first now.`)}>Make default</Button> : null}
                 <Button size="sm" kind="quiet" onClick={() => setRemoving(b.name)}>Remove from the app</Button>
               </div>
             </div>
           ))}
         </div>
-      ) : <EmptyState title="No banks yet." text="Add the folder of a bank you cloned, copy one from GitHub, or start a new one." />}
+      ) : <EmptyState title="No banks yet." text="Start a new one, copy one from GitHub, or add a folder." />}
       {problem ? <ErrorCard title="That didn't work." safe={problem} /> : null}
       {adding ? <BankAdder view={view} onAdded={(name) => { setAdding(false); toast(`Added ${name}.`, true); }} />
         : <div><Button icon="plus" onClick={() => setAdding(true)}>Add a bank</Button></div>}
@@ -222,8 +224,13 @@ function Banks({ view }: { view: SettingsView }) {
       {view.community_banks ? <CommunityBanks start={view.community_banks} /> : null}
       {removing ? (
         <Dialog alert title={`Remove ${removing} from the app?`} onClose={() => setRemoving(null)}
-          foot={<><Button onClick={() => setRemoving(null)}>Cancel</Button><Button kind="danger" onClick={() => { void act(settingsApi.removeBank(removing), `Removed ${removing}. Its folder and its bank on GitHub aren't touched.`); setRemoving(null); }}>Remove</Button></>}>
-          <p>The app stops showing it. Its folder on this computer and the bank on GitHub aren't touched; you can add it again any time.</p>
+          foot={<><Button onClick={() => setRemoving(null)}>Cancel</Button><Button kind="danger" onClick={() => { void act(settingsApi.removeBank(removing), `Removed ${removing}. Its folder isn't touched.`); setRemoving(null); }}>Remove</Button></>}>
+          <p>The app stops showing it. Its folder on this computer isn't touched, nor the bank on GitHub if it has one; you can add it again any time.</p>
+        </Dialog>
+      ) : null}
+      {putting ? (
+        <Dialog title={`Put ${putting} on GitHub`} onClose={() => setPutting(null)}>
+          <PutOnGitHub view={view} bank={putting} onDone={(said) => { setPutting(null); toast(said, true); }} />
         </Dialog>
       ) : null}
     </>
@@ -402,8 +409,8 @@ function GitHub({ view }: { view: SettingsView }) {
   if (!view.github.login) {
     return (
       <>
-        {view.github.problem ? <ErrorCard title="We can't reach GitHub." safe="Check this computer's internet connection. If it's working, the details say what went wrong." details={view.github.problem} /> : <p className="muted">Not signed in. Saving and sharing need GitHub.</p>}
-        <GitHubSignIn onDone={() => toast("Signed in to GitHub.", true)} />
+        <p className="muted">GitHub is where a bank goes to be shared, with colleagues or with your other computer. A bank on this computer only doesn't need it.</p>
+        <WithGitHub view={view}>{null}</WithGitHub>
       </>
     );
   }

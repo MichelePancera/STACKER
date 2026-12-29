@@ -415,8 +415,11 @@ function RandomSlotFields({ slot, questions, idPrefix, onChange }: {
   const categories = categoriesOf(questions);
   // Counted as Moodle draws: the category itself, its subcategories too when ticked (before, a
   // subcategory named "calculus / derivatives" was never counted under "calculus").
-  const inCategory = (questions ?? []).filter((q) => !slot.category || q.category === slot.category
-    || (slot.includesubcategories && isUnder(q.category, slot.category))).length;
+  const inCategory = (questions ?? []).filter((q) => (q.category || "") === slot.category
+    || (slot.includesubcategories && (!slot.category || isUnder(q.category, slot.category)))).length;
+  // The whole bank is every category. It said 6 questions to draw from, then the quiz was refused with none
+  // in the bank's top (2026-12-29). An older quiz that draws from the top alone still shows its box.
+  const whole = !slot.category && !!slot.includesubcategories;
   return (
     <div className="stack-s">
       <div className="row-s">
@@ -425,14 +428,14 @@ function RandomSlotFields({ slot, questions, idPrefix, onChange }: {
           value={slot.randomcount} onChange={(e) => onChange({ randomcount: Math.max(1, Number(e.target.value) || 1) })} />
         <label htmlFor={`${idPrefix}-c`}>random from</label>
         <select id={`${idPrefix}-c`} className="select input--sm" value={slot.category}
-          onChange={(e) => onChange({ category: e.target.value })}>
+          onChange={(e) => onChange(e.target.value ? { category: e.target.value } : { category: "", includesubcategories: true })}>
           <option value="">the whole bank</option>
           {categories.includes(slot.category) || !slot.category ? null : <option value={slot.category}>{slot.category}</option>}
           {categories.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
       </div>
-      <label className="check small"><input type="checkbox" checked={!!slot.includesubcategories}
-        onChange={(e) => onChange({ includesubcategories: e.target.checked })} /><span>Include subcategories</span></label>
+      {whole ? null : <label className="check small"><input type="checkbox" checked={!!slot.includesubcategories}
+        onChange={(e) => onChange({ includesubcategories: e.target.checked })} /><span>Include subcategories</span></label>}
       {questions ? <span className="muted small">{inCategory} question{inCategory === 1 ? "" : "s"} to draw from.
         Moodle never gives a random pick a question already in the attempt.</span> : null}
     </div>
@@ -465,7 +468,7 @@ function AddSlot({ questions, used, onAdd }: {
     if (kind === "question") {
       onAdd((questions ?? []).filter((q) => picked.has(q.path)).map((q) => ({ question: q.path, title: q.title, maxmark: 1 })));
     } else {
-      onAdd([{ category, randomcount: count, includesubcategories: false, maxmark: 1 }]);
+      onAdd([{ category, randomcount: count, includesubcategories: !category, maxmark: 1 }]);
     }
     close();
   };

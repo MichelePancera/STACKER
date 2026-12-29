@@ -1247,10 +1247,19 @@ def _survey_bank(bank_root: str, layout: str) -> str:
     sessions = list_unfinished_sessions(bank_root=bank_root, layout=layout)
     issues = list_open_issues(bank_root=bank_root)
 
+    def about(session) -> str:
+        # What the draft changes. A branch holds the whole bank: the Guide told a person their draft of four
+        # questions held ten, six of them "not mine" (a tester, 2026-12-29).
+        try:
+            changed = questions_changed_on_branch(session.branch_name, bank_root=bank_root, layout=layout, fetch=False)
+        except RuntimeError:  # its branch can't be read: the title still says which it is
+            changed = []
+        return str(changed or "(none committed yet)")
+
     parts = ["QUESTIONS:", "\n".join(questions) if questions else "(none yet)", "", "UNFINISHED SESSIONS:"]
     parts.append(
         "\n".join(
-            f"branch={s.branch_name} title={s.title!r} questions={s.relative_paths or '(none committed yet)'}"
+            f"branch={s.branch_name} title={s.title!r} questions={about(s)}"
             for s in sessions
         )
         if sessions else "(none)"

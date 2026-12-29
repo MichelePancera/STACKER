@@ -47,7 +47,7 @@ export function NewRequestDialog({ bank, parent, onClose, onMade }:
         {problem ? <ErrorCard title="We couldn't create the issue." safe={<>{problem.detail} What you typed is still here.</>} /> : null}
         <p className="muted small">
           {parent ? <>A part of issue #{parent.number}, “{parent.title}”. </> : null}
-          An issue asks for a question. Anyone working on this bank sees it and can pick it up. It is kept on the bank's GitHub.
+          An issue asks for a question. Anyone working on this bank sees it and can pick it up. It is kept with the bank.
         </p>
         <div className="field">
           <label className="label" htmlFor="req-title">What's needed, in a line</label>
@@ -218,7 +218,7 @@ export function StartWorkingDialog({ bank, request, onClose }:
   return (
     <Dialog title="Start working on this issue?" onClose={onClose} blocking={busy} foot={
       <>
-        <span className="muted small grow" role={busy ? "status" : undefined}>{busy ? "Making the draft on GitHub: about 10 to 20 seconds." : ""}</span>
+        <span className="muted small grow" role={busy ? "status" : undefined}>{busy ? "Making the draft: up to 20 seconds." : ""}</span>
         <Button kind="quiet" onClick={onClose} disabled={busy}>Cancel</Button>
         <Button kind="primary" onClick={start} loading={busy} loadingLabel="Starting…" disabled={!!startWhy} reason={startWhy}>Start working on it</Button>
       </>
@@ -267,7 +267,7 @@ export function StartWorkingDialog({ bank, request, onClose }:
           {what === "EDIT" ? <QuestionPicker questions={questions} chosen={path} onChoose={setPath} /> : null}
         </fieldset>
         <label className="check"><input type="checkbox" checked={closes} onChange={(e) => setCloses(e.target.checked)} />
-          <span>Adding this to the bank closes the issue<br /><span className="muted small">GitHub then closes issue #{request.number} by itself. Leave it off when more questions are needed for it.</span></span></label>
+          <span>Adding this to the bank closes the issue<br /><span className="muted small">Issue #{request.number} then closes by itself. Leave it off when more questions are needed for it.</span></span></label>
         <fieldset className="stack-s plain-fieldset">
           <legend className="label">How do you want to write it?</legend>
           <label className="check"><input type="radio" name="road" checked={road === "ai"} onChange={() => setRoad("ai")} disabled={!!aiWhy} />

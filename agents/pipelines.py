@@ -23,6 +23,8 @@ A person's own code never runs from one (docs/webapp_plan.md §5.2). The
 blocks, each with its contract (a locked plan in, a BuildResult out):
 
 - "author": the Reference picker and the AI author (agents/retrieved_authoring.py).
+- "finest": the AI author's build, then an exam written blind and typed by code,
+  what the author makes of it, and an exam again (agents/finest.py).
 - "small_steps": the Maxima author, the text author, the blind solver and the
   diagnostician, with code between them (agents/small_steps.py).
 - "ben": Ben Davies's author, his checks, his reviewer and (switched on) his
@@ -100,6 +102,15 @@ BUILD_BLOCKS = {
         "variants": ("int", 10),
         "input_types": ("types", list(SMALL_STEPS_TYPES)),
         "otherwise": ("block", "author"),
+    },
+    # Finest (agents/finest.py): the AI author's build, then its exam, what the author makes of it, and a last mend.
+    "finest": {
+        # Variants each exam is written on.
+        "exam_variants": ("int", 3),
+        # The rounds of STACK's checks each new version may take.
+        "better_rounds": ("int", 3),
+        # Times a fault the exam still finds goes back.
+        "mend_rounds": ("int", 1),
     },
     # Ben Davies's kit (agents/ben_pipeline.py): his author's validation rounds, and his reviewer's REVISE rounds.
     "ben": {
@@ -179,6 +190,9 @@ class Pipeline:
     # This pipeline's own choice for an assistant, {agent: {"model", "effort", "on"}}, each key optional: what it
     # leaves out stays as the person set it (agents/agent_settings.py's LiveSettings puts it over their settings).
     assistants: dict = field(default_factory=dict)
+    # Readers of the person's own (2026-12-29), [{"name", "looks_for"}]: each reads every draft that passes, blind like the
+    # practice students and beside them (agents/students.py), and what it finds goes to the review.
+    readers: tuple = ()
 
     def setting(self, name: str):
         return self.settings[name]
@@ -266,6 +280,38 @@ def _assistants(given, agents: tuple, path: str) -> dict:
     return chosen
 
 
+OWN_READER = "own_reader"      # the assistant that runs each of them (definitions/agents/own_reader/)
+MOST_READERS = 4               # each is one more AI call for every draft, and more to judge in the review
+
+
+def _readers(given, path: str) -> tuple:
+    """A pipeline file's `readers`, checked: a name each, and what it looks for."""
+    if not isinstance(given, list) or not all(isinstance(one, dict) and not set(one) - {"name", "looks_for"} for one in given):
+        raise PipelineProblem(f'{path}: readers is a list of {{"name", "looks_for"}}')
+    if len(given) > MOST_READERS:
+        raise PipelineProblem(f"{path}: at most {MOST_READERS} readers of your own")
+    readers = []
+    for one in given:
+        name, looks_for = (" ".join(str(one.get("name") or "").split()), str(one.get("looks_for") or "").strip())
+        if not name or not looks_for:
+            raise PipelineProblem(f"{path}: a reader needs a name, and what it looks for")
+        if len(name) > 60 or len(looks_for) > 4000:
+            raise PipelineProblem(f"{path}: a reader's name has at most 60 characters, and what it looks for 4,000")
+        if name.casefold() in {r["name"].casefold() for r in readers}:
+            raise PipelineProblem(f"{path}: two readers are called {name}")
+        readers.append({"name": name, "looks_for": looks_for})
+    return tuple(readers)
+
+
+def readers_at_work() -> tuple:
+    """The readers of the pipeline this session works with; none in Lightning, or for a pipeline that can't be read."""
+    try:
+        name = at_work()
+        return get(name).readers if name else ()
+    except PipelineProblem:
+        return ()
+
+
 def _read(name: str, path: str, ours: bool) -> Pipeline:
     try:
         with open(path, encoding="utf-8") as f:
@@ -318,6 +364,12 @@ def _read(name: str, path: str, ours: bool) -> Pipeline:
         if not all(end in agents for end in ends):
             raise PipelineProblem(f"{path}: an arrow left out is {{\"from\", \"to\"}} between two of its agents, not {arrow!r}")
         dropped.append(ends)
+    readers = _readers(data.get("readers") or [], path)
+    if readers and OWN_READER not in agents:
+        # Its box is there because the readers are: a file never has to name it.
+        agents = [*agents, OWN_READER]
+        if "author" in agents:
+            extra.append(("author", OWN_READER, "a draft that passes STACK"))
     analysis = _analysis_block(data, path, tuple(agents)) if "analyze" in data else {}
     return Pipeline(
         name=name, title=str(data["title"]), description=str(data.get("description", "")),
@@ -325,7 +377,7 @@ def _read(name: str, path: str, ours: bool) -> Pipeline:
         ours=ours, path=path, extra_arrows=tuple(extra), dropped_arrows=tuple(dropped),
         plan_block=plan_block, plan_settings=plan_settings,
         kind="analysis" if "analyze" in data else "build", analysis_settings=analysis,
-        assistants=_assistants(data.get("assistants") or {}, tuple(agents), path),
+        assistants=_assistants(data.get("assistants") or {}, tuple(agents), path), readers=readers,
     )
 
 
@@ -385,6 +437,7 @@ def block_agents(block: str) -> tuple:
     return {"author": ("retriever", "author"),
             "small_steps": ("maxima", "writer", "solver", "diagnostician"),
             "one_form": ("form_filler", "solver"),
+            "finest": ("retriever", "author", "examiner", "marking_judge"),
             "planner": ("planner",),
             "small_planner": ("plan_router", "plan_listener", "plan_drafter", "plan_voice"),
             "ben": ("ben_author", "ben_reviewer", "ben_enricher"),
@@ -628,6 +681,19 @@ BLOCK_WORDS = {
                    "already in the bank, go to {otherwise}."),
         ],
     },
+    "finest": {
+        "title": "Finest",
+        "steps": [
+            (None, "The AI author writes the whole question as in Deep, on a stronger model, told what makes a question excellent; STACK checks it."),
+            (None, "The exam: the examiner sees what a student sees, never the marking, and writes on {exam_variants} variants "
+                   "what students will type, right and wrong, and what each answer deserves. Code types it all."),
+            (None, "Where STACK marks otherwise, the marking judge says who is wrong. Only what it upholds is a fault."),
+            (None, "The author reads its question as it came out (each answer, its mark, the feedback it met, the worked "
+                   "solutions, every variant's values), mends the faults and improves the teaching."),
+            ("mend_rounds", "Another exam on other variants, and the first one typed again. What is still unfair goes back, at most {mend_rounds} time(s); the version with the fewest faults is kept."),
+            (None, "The exam takes the place of the practice students; the review reads it."),
+        ],
+    },
     "small_steps": {
         "title": "Small steps, first version",
         "steps": [
@@ -732,6 +798,7 @@ def view(pipeline: Pipeline, in_use: str = "") -> dict:
         "build": block_view(pipeline.block, pipeline.settings),
         "tools": [{"name": tool, "title": CODE_TOOLS[tool].title, "what": CODE_TOOLS[tool].what} for tool in pipeline.tools],
         "assistants": pipeline.assistants,
+        "readers": list(pipeline.readers),
         # What a person can change in one of their own (agents/my_pipelines.py).
         **({} if pipeline.ours else {"edit": {
             "plan": settings_to_edit(pipeline.plan_block, pipeline.plan_settings, PLAN_BLOCKS),

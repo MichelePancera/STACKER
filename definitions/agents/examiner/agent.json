@@ -1,0 +1,13 @@
+{
+  "title": "Examiner",
+  "role": "in Finest, writes what students will type and what each answer deserves, before seeing how the question marks it",
+  "order": 31,
+  "default": {"model": "claude-sonnet-5-5", "effort": "medium"},
+  "xai_only": {"model": "grok-4.6", "effort": "medium"},
+  "can_switch_off": false,
+  "placeholders": {},
+  "hands_to": [
+    {"to": "marking_judge", "what": "each answer STACK marks otherwise than it should, in its eyes"},
+    {"to": "author", "what": "the exam: every answer typed, its mark and the feedback it met"}
+  ]
+}

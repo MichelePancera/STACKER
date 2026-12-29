@@ -70,3 +70,19 @@ From 4.16.0 STACK also gives each question an ATLAS id there (`<prescribedmetada
 > Seen on `stackmaths/stackapi:2026111800-latest`; `simp:false` is not affected.
 
 Checked on `dev` of 24 December: the change log has no entry about it. Search the tracker before filing.
+
+> **An `[[if]]` with an `[[elif]]` and no `[[else]]` prints "false" when no test holds**
+>
+> With `n:3;` in the question variables, `A[[if test="n=1"]]one[[elif test="n=2"]]two[[/if]]B` shows `AfalseB`. Without the `[[elif]]` it shows `AB`,
+> as expected. An empty `[[else]]` is a way round it. In feedback, students read a stray "false" at the end.
+>
+> Seen on the STACK-API with STACK 4.13.0; not tried on later versions.
+
+STACKER adds the empty `[[else]]` itself since 2026-12-29 (`agents/castext_tidy.py`'s `closed_choices`). Try it on 4.15 before filing.
+
+> **Library question "test_2_rectangle": the teacher's answer to part 3 is the longer side**
+>
+> In `stacklibrary/Topics/Algebra/test_2_rectangle.xml`, part 3 asks for the length of the shorter side. The tree marks `-rn` right (the shorter side), but the
+> input's model answer is `rp`, the longer one: students are shown a wrong "correct answer", and typing it gets no marks.
+
+Checked in our copy of the library. STACKER's example bank keeps the question as it is, and says one of its questions has a mistake.

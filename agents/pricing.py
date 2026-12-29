@@ -60,6 +60,8 @@ discipline already used between this file and agents/agent_settings.py.
 # (price per 1M input tokens, price per 1M output tokens), in USD
 PRICE_PER_MILLION_TOKENS = {
     "claude-sonnet-5": (2.00, 10.00),   # the launch price became standard; no rise to $3/$15 (see docstring)
+    "claude-sonnet-5-6": (2.00, 10.00),   # Anthropic's list, read 2026-12-29: the 5.6 models cost what the 5.5 do
+    "claude-opus-5-6": (4.00, 20.00),
     "claude-sonnet-5-5": (2.00, 10.00),
     "claude-opus-5-5": (4.00, 20.00),
     "claude-opus-4-8": (5.00, 25.00),
@@ -143,6 +145,8 @@ OPENAI_CACHE_STYLE = "openai"
 
 CACHE_STYLE_BY_MODEL = {
     "claude-sonnet-5": ANTHROPIC_CACHE_STYLE,
+    "claude-sonnet-5-6": ANTHROPIC_CACHE_STYLE,
+    "claude-opus-5-6": ANTHROPIC_CACHE_STYLE,
     "claude-sonnet-5-5": ANTHROPIC_CACHE_STYLE,
     "claude-opus-5-5": ANTHROPIC_CACHE_STYLE,
     "claude-opus-4-8": ANTHROPIC_CACHE_STYLE,
@@ -207,6 +211,8 @@ CACHE_READ_MULTIPLIER = 0.1
 # Anthropic models whose cache read is not the usual 0.1x (its pricing page,
 # 2026-10-14: "0.05x the base input price" on these two). Writes are unchanged.
 CACHE_READ_MULTIPLIER_BY_MODEL = {
+    "claude-sonnet-5-6": 0.05,
+    "claude-opus-5-6": 0.05,
     "claude-sonnet-5-5": 0.05,
     "claude-opus-5-5": 0.05,
 }
