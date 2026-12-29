@@ -34,7 +34,10 @@ starting here.
 ## Known, not fixed
 
 - When a Planner decides to give a question up, the page asks only whether to delete the draft: there is no "no, go on".
-- "Add to bank" takes about 30 seconds; the quiz form is long.
+- "Add to bank" takes about 30 seconds.
+- The categories of the question list start closed (Michele, 2026-10-08): two runs of T16 expected to see the questions. His to decide, for a small bank.
+- Write it myself still shows the other roads and the two forms over it, to somebody who has already chosen (T17).
+- After Add to bank nothing says "ready for students": the next step is Download for Moodle or a quiz (T17).
 - Words not understood: Planner, Coordinator, Issue, sub-issue, PRT, node, "Form only", "Silent marks".
 - After a restart, a finished question is a draft to add, but its review can't be opened again.
 - The multiplication sign is a dot in school algebra ("4·x"), where it is usually left out: Michele's choice to make,
