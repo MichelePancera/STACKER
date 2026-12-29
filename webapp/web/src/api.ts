@@ -995,7 +995,7 @@ export interface FileQuestion { number: number; name: string; kind: string; cate
 export const bringInApi = {
   read: (bank: string, xml: string) => call<{ questions: FileQuestion[] }>("POST", `${bankPath(bank)}/bring-in/read`, { xml }),
   check: (bank: string, xml: string, numbers: number[]) =>
-    call<{ checked: { number: number; works: boolean; words: string }[] }>("POST", `${bankPath(bank)}/bring-in/check`, { xml, numbers }),
+    call<{ checked: { number: number; tried: boolean; works: boolean; words: string }[] }>("POST", `${bankPath(bank)}/bring-in/check`, { xml, numbers }),
   add: (bank: string, xml: string, numbers: number[], category: string | null) =>
     call<{ paths: Record<string, string> }>("POST", `${bankPath(bank)}/bring-in/add`, { xml, numbers, category }),
 };

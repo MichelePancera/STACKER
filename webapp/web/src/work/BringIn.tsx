@@ -19,7 +19,7 @@ const NEW = "\u0000new";
 const AT_ONCE = 4;             // questions a check asks for: a long file shows its results as they come
 const words = (e: unknown) => (e instanceof ApiError ? e.detail : String(e));
 
-type Checked = { works: boolean; words: string };
+type Checked = { tried: boolean; works: boolean; words: string };
 
 export function BringInButton({ bank, categories, small = true }: { bank: string; categories: string[]; small?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -39,6 +39,7 @@ export function BringInDialog({ bank, categories, onClose, file: given, onAdded 
   const [questions, setQuestions] = useState<FileQuestion[]>([]);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [checked, setChecked] = useState<Record<number, Checked>>({});
+  const [trying, setTrying] = useState(false);
   const [choice, setChoice] = useState(categories[0] ?? NEW);
   const [typed, setTyped] = useState("");
   const [problem, setProblem] = useState("");
@@ -52,6 +53,21 @@ export function BringInDialog({ bank, categories, onClose, file: given, onAdded 
   const compose = useCompose();
   const aiReady = useAiReady() === true;
 
+  /* STACK's word on each, a few at a time. It stops when STACK answers for none of them: the rest would only wait too. */
+  const tryEach = async (xml: string, numbers: number[]) => {
+    setTrying(true);
+    try {
+      for (let at = 0; at < numbers.length && live.current; at += AT_ONCE) {
+        const now = await bringInApi.check(bank, xml, numbers.slice(at, at + AT_ONCE));
+        if (!live.current) return;
+        setChecked((all) => ({ ...all, ...Object.fromEntries(now.checked.map((c) => [c.number, c])) }));
+        if (now.checked.length && now.checked.every((c) => !c.tried)) return;
+      }
+    } finally {
+      if (live.current) setTrying(false);
+    }
+  };
+
   const read = async (chosen: File) => {
     setProblem("");
     setQuestions([]);
@@ -64,11 +80,7 @@ export function BringInDialog({ bank, categories, onClose, file: given, onAdded 
       const ours = found.filter((q) => !q.problem).map((q) => q.number);
       setPicked(new Set(ours));
       if (found.some((q) => q.category)) setChoice(FROM_FILE);
-      for (let at = 0; at < ours.length && live.current; at += AT_ONCE) {
-        const now = await bringInApi.check(bank, xml, ours.slice(at, at + AT_ONCE));
-        if (!live.current) return;
-        setChecked((all) => ({ ...all, ...Object.fromEntries(now.checked.map((c) => [c.number, c])) }));
-      }
+      await tryEach(xml, ours);
     } catch (e) {
       if (live.current) setProblem(words(e));
     }
@@ -107,7 +119,8 @@ export function BringInDialog({ bank, categories, onClose, file: given, onAdded 
     compose("its conversation");
   };
 
-  const waiting = questions.filter((q) => !q.problem && !checked[q.number]).length;
+  const untried = questions.filter((q) => !q.problem && !checked[q.number]?.tried).map((q) => q.number);
+  const tryAgain = () => { if (file) { setProblem(""); tryEach(file.xml, untried).catch((e: unknown) => { if (live.current) setProblem(words(e)); }); } };
   const can = picked.size > 0 && (choice !== NEW || !!typed.trim());
   return (
     <Dialog title="Bring in from Moodle" onClose={onClose} blocking={busy} foot={
@@ -128,7 +141,13 @@ export function BringInDialog({ bank, categories, onClose, file: given, onAdded 
         {problem ? <ErrorCard title={file ? "That didn't work." : "This file can't be read."} safe={problem} /> : null}
         {questions.length ? (
           <>
-            {waiting ? <p className="row-s small muted" role="status"><span className="spinner" aria-hidden="true" />Trying each one with STACK: {plural(waiting, "question")} to go.</p> : null}
+            {trying ? <p className="row-s small muted" role="status"><span className="spinner" aria-hidden="true" />Trying each one with STACK: {plural(untried.length, "question")} to go.</p>
+              : untried.length ? (
+                <div className="row-s small" role="status">
+                  <span>STACK, the question engine, isn't answering: {plural(untried.length, "question")} not tried. You can add them all the same.</span>
+                  <Button size="sm" onClick={tryAgain}>Try again</Button>
+                </div>
+              ) : null}
             <ul className="bring-in" aria-label="Questions in the file">
               {questions.map((q) => {
                 const result = checked[q.number];
@@ -139,9 +158,10 @@ export function BringInDialog({ bank, categories, onClose, file: given, onAdded 
                         onChange={() => setPicked((all) => { const next = new Set(all); if (!next.delete(q.number)) next.add(q.number); return next; })} />
                       <span className="bring-in__name">{q.name}</span>
                       {q.problem ? <span className="muted small">{q.problem}</span>
-                        : result ? <Badge tone={result.works ? "success" : "warning"}>{result.works ? "Works" : "Has a problem"}</Badge> : null}
+                        : result?.tried ? <Badge tone={result.works ? "success" : "warning"}>{result.works ? "Works" : "Has a problem"}</Badge>
+                          : trying ? null : <span className="muted small">Not tried</span>}
                     </label>
-                    {result && !result.works ? (
+                    {result?.tried && !result.works ? (
                       <div className="bring-in__problem small">
                         <details><summary>What STACK says</summary><p className="bring-in__words">{result.words}</p></details>
                         {aiReady ? <Button size="sm" kind="quiet" onClick={() => { void putRight(q); }}>Put it right with the AI</Button> : null}

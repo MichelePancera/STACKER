@@ -5,7 +5,8 @@ Bringing questions in from a Moodle XML file, the routes (2026-12-28). The work 
         What the file holds: {"questions": [{number, name, kind, category, problem}]}. Changes nothing.
         422, in words, for a file that can't be read.
     POST /api/banks/{bank}/bring-in/check   {xml, numbers}
-        STACK's word on those questions: {"checked": [{number, works, words}]}. The page asks for a few at a
+        STACK's word on those questions: {"checked": [{number, tried, works, words}]}; `tried` is false
+        when STACK didn't answer, which says nothing about the question. The page asks for a few at a
         time, so a long file shows its results as they come. Free; changes nothing.
     POST /api/banks/{bank}/bring-in/add     {xml, numbers, category}
         Those questions into the bank, one commit on main as the person; `category` null keeps the file's own.
@@ -64,16 +65,17 @@ def bring_in_routes(guard: Callable, browser_of: Callable) -> APIRouter:
         chosen = [q for q in found_in(body.xml) if q.number in body.numbers and not q.problem][:MOST_CHECKED_AT_ONCE]
         client = guide_work._client()
 
-        def tried(q):
+        def try_it(q):
             try:
                 words = guide_work.check(q.xml, client)
+                tried = not words.startswith(guide_work.NOT_TRIED)
             except Exception as problem:  # noqa: BLE001 - one broken question never ends the round for the others
-                words = f"It couldn't be checked: {problem}"
-            return {"number": q.number, "works": words.startswith("It works"), "words": words}
+                words, tried = f"It couldn't be checked: {problem}", False
+            return {"number": q.number, "tried": tried, "works": words.startswith("It works"), "words": words}
 
         # At once, as the Guide's own check does: one after the other took 11 s a question (2026-12-29).
         with ThreadPoolExecutor(guide_work.CHECKS_AT_ONCE) as pool:
-            checked = list(pool.map(tried, chosen))
+            checked = list(pool.map(try_it, chosen))
         return {"checked": checked}
 
     @router.post("/api/banks/{bank_name}/bring-in/add")
