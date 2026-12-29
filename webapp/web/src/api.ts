@@ -184,6 +184,12 @@ export interface Version {
   commit: string;
 }
 
+/* What is different between a version and the one before it (agents/version_changes.py). `others`: what the parts don't show, by name. */
+export interface VersionChanges {
+  number: number; against: number; others: string[];
+  parts: { name: string; how: "changed" | "added" | "removed"; lines: ["=" | "-" | "+" | "…", string][] }[];
+}
+
 export interface Prepared {
   preview_id: string;
   seeds: number[];
@@ -635,6 +641,8 @@ export const api = {
   saveBankSettings: (bank: string, settings: BankSettings, openedAs: BankSettings) =>
     call<{ settings: BankSettings }>("PUT", `/api/banks/${encodeURIComponent(bank)}/settings`, { settings, opened_as: openedAs }),
   questions: (bank: string) => call<{ questions: QuestionItem[] }>("GET", `/api/banks/${encodeURIComponent(bank)}/questions`),
+  versionChanges: (bank: string, path: string, index: number) =>
+    call<VersionChanges>("GET", `/api/banks/${encodeURIComponent(bank)}/versions/changes?path=${encodeURIComponent(path)}&index=${index}`),
   versions: (bank: string, path: string) =>
     call<{ versions: Version[] }>("GET", `/api/banks/${encodeURIComponent(bank)}/versions?path=${encodeURIComponent(path)}`),
   refresh: (bank: string) => call<{ refreshed: boolean }>("POST", `/api/banks/${encodeURIComponent(bank)}/refresh`),

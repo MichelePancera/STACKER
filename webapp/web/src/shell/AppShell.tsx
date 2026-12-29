@@ -103,7 +103,7 @@ function TopBar({ onHelp }: { onHelp: () => void }) {
               ...banks.map((b) => ({
                 text: b.name,
                 hint: b.layout === "gitsync" ? "linked to Moodle" : "",
-                checked: b.name === current,
+                checked: b.name === current, explain: "One of your banks",
                 onSelect: () => switchTo(b.name),
               })),
               // The way to another bank: Settings > Banks with its adder already open (desktop only,

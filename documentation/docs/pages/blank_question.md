@@ -4,7 +4,7 @@ page: blank_question
 ---
 # A new question, by hand
 
-You reach this page from **+ New question** › **Write it myself**, from **write a question yourself** on the [Overview](overview.md), or from **Write it myself** on a draft with nothing written in it. It has two forms, and no AI in either. (With **Quick**, the AI fills it in: [below](#while-the-ai-writes-it).)
+You reach this page from **+ New question** › **Write it myself**, from **Write it myself, without AI** on the [Overview](overview.md), or from **Write it myself** on a draft with nothing written in it. It has two forms, and no AI in either. (With **Quick**, the AI fills it in: [below](#while-the-ai-writes-it).)
 
 - **Short form**: you write the text and the right answer, and the question is made as you type.
 - **All the fields**: [the editor](editor.md), laid out like Moodle's own form, for what the short form can't say.

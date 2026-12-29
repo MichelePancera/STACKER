@@ -115,7 +115,7 @@ function Ask({ bank }: { bank: string }) {
           <button type="button" className="ask-box__example" key={name} title={words}
             onClick={() => { setText(words); box.current?.focus(); }}>{name}</button>
         ))}
-        <Link className="ask-box__own" to={hrefFor("new_question", { bank }, { way: "write" })}>Write one yourself, without AI</Link>
+        <Link className="ask-box__own" to={hrefFor("new_question", { bank }, { way: "write" })}>Write it myself, without AI</Link>
       </div>
       {problem ? <p className="ask-box__problem small" role="alert">{problem}</p> : null}
     </form>

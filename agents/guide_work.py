@@ -743,7 +743,8 @@ def _saved(path: str, branch: str, xml: str, result, bank, changed: str = "", ne
     parts = [f"Done: '{path}' is a draft (branch_name '{branch}', for your tools, never for the user), NOT in the bank. Checked: STACK builds it"
              + (". " if failing else ", and its own question tests (the right answer, other ways to write it, usual mistakes) end where they say. ")
              + "It is on the user's screen now, to try. Say in two or three lines what you made or changed, naming any choice you "
-             "made for them; then that they can add it to the bank (merge_branch_to_main, when they say so), ask for "
+             "made for them (not that it isn't in the bank yet: the page says so, and the words would stay when it is); "
+             "then that they can add it to the bank (merge_branch_to_main, when they say so), ask for "
              "another change" + (". Practice students are trying it now, and the chat shows what they find by itself: don't "
                                  "announce a result, or offer to start them." if tried else
                                  ", or have it tested by practice students (start_work_on_question).")]

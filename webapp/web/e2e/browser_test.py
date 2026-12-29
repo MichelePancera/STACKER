@@ -1281,6 +1281,16 @@ def main() -> int:
                 expect(page).to_have_url(re.compile(r"/questions/algebra/expand_a_square/expand_a_square\.xml"))
                 expect(page.get_by_role("button", name=re.compile(r"^Version 2 of 2 · current"))).to_be_visible()
                 expect(frame(page).locator(".frame-content[data-shown] > .que")).to_contain_text("Multiply out")
+                # What this version changed, and that nothing else did (tester T28, 2026-12-29).
+                page.get_by_role("button", name=re.compile(r"^Version 2 of 2")).click()
+                page.get_by_role("menuitem", name="What changed in version 2").click()
+                compared = page.get_by_role("dialog", name="Version 2, against version 1")
+                expect(compared.locator(".is-now").first).to_contain_text("Multiply out", timeout=15_000)
+                expect(compared.locator(".is-before").first).to_contain_text("Expand")
+                expect(compared).to_contain_text("Nothing else is different.")
+                expect(compared).not_to_contain_text("INSERTSTARS")   # STACK's defaults, written out at the save
+                run.shot("version-changes")
+                compared.get_by_role("button", name="Close").last.click()
             run.check("editor: leaving with unsaved changes asks, by Done editing, the top bar or Back; the bank has version 2", editor_leave)
 
             def editor_just_the_words():
@@ -3958,6 +3968,19 @@ def main() -> int:
                 assert not failed, "; ".join(failed)
             run.check("every page has a way forward", way_forward)
 
+            def given_up_by_mistake():
+                """2026-12-29: a Planner that took "never mind" for giving up left only Yes and No, and both threw the work away."""
+                page.goto(base + "/banks/Stand-in%20bank/new?way=ai")
+                page.get_by_label("What question do you want?").fill("Factorise a quadratic, never mind the sign")
+                plan_first(page)
+                expect(page.get_by_text("Give this question up?").first).to_be_visible(timeout=60_000)
+                expect(page.get_by_role("button", name="Put it back as it was")).to_have_count(0)   # it was nothing before
+                run.shot("given-up")
+                page.get_by_role("button", name="Keep the draft", exact=True).first.click()
+                expect(page.get_by_text(re.compile("Kept as a draft")).first).to_be_visible(timeout=30_000)
+                expect(page.get_by_text("Discarded.")).to_have_count(0)
+            run.check("given up by mistake: the draft can be kept", given_up_by_mistake)
+
             def every_control_is_explained():
                 """Michele, 2026-12-29: the pointer resting on anything one can press or fill in says what it is and does."""
                 page.goto(base + "/banks/Stand-in%20bank/questions")
@@ -3966,6 +3989,19 @@ def main() -> int:
                 expect(page.get_by_role("tooltip")).to_contain_text("Starts a new question", timeout=5_000)
                 page.mouse.move(2, 400)
                 expect(page.get_by_role("tooltip")).to_have_count(0)
+                # A small scroll under a still pointer took the line away for good: it must come back once the page is still.
+                page.goto(base + "/banks/Stand-in%20bank/edit/algebra/expand_a_square/expand_a_square.xml")
+                page.get_by_role("button", name="Check with STACK").hover()
+                box = page.locator("#sec-in-ans1")
+                expect(box).to_be_visible()
+                if not box.evaluate("e => e.open"):
+                    box.locator("summary").first.click()
+                kind = box.get_by_label("Input type")
+                kind.scroll_into_view_if_needed()
+                kind.hover()
+                kind.evaluate("e => { let p = e.parentElement; while (p && !(p.scrollHeight > p.clientHeight + 9 && getComputedStyle(p).overflowY !== 'visible')) p = p.parentElement; (p ?? document.scrollingElement).scrollBy(0, 4); }")
+                expect(page.get_by_role("tooltip")).to_contain_text("What the student uses", timeout=5_000)
+                page.mouse.move(2, 400)
                 # An assistant's name has its line a moment after the page opens: silent is what never had one.
                 spoke = {line.rpartition(" | ")[0] for line in run.explained if not line.endswith(" | ")}
                 silent = sorted({line[:-3] for line in run.explained if line.endswith(" | ")} - spoke)

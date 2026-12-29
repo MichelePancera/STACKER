@@ -28,7 +28,7 @@ told to, so the plan file is on the draft's branch from the first draft and
 the plan editor can open it. Replay runs only decision tools
 (agents/replay_backend.py), so ScriptedPlanner runs this one itself.
 
-TWO SCENARIOS (`scenario`):
+THE SCENARIOS (`scenario`):
 - "main": the person describes the question, presses Build it ("start"),
   the build passes with ONE mark to confirm (test 4: the expanded form gets
   full marks, because the plan only asks for the right value), and the
@@ -38,9 +38,11 @@ TWO SCENARIOS (`scenario`):
   the Planner sends the draft back (REJECT, the mark judged a "bug", the
   plan revised to require a factorised answer), round 2 builds a draft
   that checks the form with NO marks to confirm, and Add to bank merges it.
+- "given up": the description says "never mind", the Planner takes it as
+  giving the question up, and the page asks what becomes of the draft.
 - "auto" (the stand-in server): "main", unless the person's description,
   their first message to the Planner, contains the word "change" or
-  "changes", in which case "changes". The two share everything up to the
+  "changes", in which case "changes" ("never mind": "given up"). The first two share everything up to the
   first review, so the choice can wait until then.
 
 A sitting that leaves the script (another message where the script
@@ -56,7 +58,7 @@ from agents.new_question import new_question_pipeline
 from agents.replay_backend import Cassette, ReplayBackend
 from agents.stack_api_client import QtestObservation, StackApiCheckResult, qtest_descriptions
 
-SCENARIOS = ("main", "changes")
+SCENARIOS = ("main", "changes", "given up")
 
 # What the person says in each scenario (tests and the browser test send these).
 DESCRIPTION = ("Students factorise a monic quadratic with two distinct positive whole-number roots, "
@@ -320,7 +322,11 @@ def scripted_records(scenario: str, opening: bool = True) -> list:
     if scenario not in SCENARIOS:
         raise ValueError(f"scenario must be one of {SCENARIOS}, not {scenario!r}")
     records = _shared_until_review(opening)
-    if scenario == "main":
+    if scenario == "given up":
+        records = [*([_entry("planner", PLANNER_OPENING)] if opening else []),
+                   _entry("planner", "All right, I'll stop here.", tool_calls=(("abandon_session", {}),),
+                          about="the person's description, taken as giving up")]
+    elif scenario == "main":
         # Add to bank is a button (no Planner call); the description comes after it.
         records.append(_entry("planner", DESCRIPTION_MAIN, about="after Add to bank: the final description"))
     else:
@@ -364,7 +370,7 @@ class _ChosenByDescription(Cassette):
         self.opening = opening
 
     def choose(self, description: str) -> None:
-        self.scenario = "changes" if re.search(r"\bchanges?\b", description, re.IGNORECASE) else "main"
+        self.scenario = "given up" if re.search(r"\bnever mind\b", description, re.IGNORECASE) else "changes" if re.search(r"\bchanges?\b", description, re.IGNORECASE) else "main"
         self.records = scripted_records(self.scenario, self.opening)
 
 

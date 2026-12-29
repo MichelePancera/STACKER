@@ -839,28 +839,36 @@ def _confirm_before_build_round(round_number: int, changed_settings: list) -> No
         raise QuestionSwitchRequested(request)
 
 
-def _ask_delete_branch() -> bool:
+# What to do with the draft of a question given up.
+DELETE, PUT_BACK, KEEP = "delete", "put back", "keep"
+
+
+def _ask_give_up() -> str:
     """
-    Plain yes/no confirmation for whether an abandoned session's branch
-    should be deleted outright — a simple binary choice, not the kind of
-    nuanced intent Concierge/Planner need to interpret in free conversation,
-    so this follows the same lightweight input()-plus-word-check pattern
-    already used by this file's own save-path confirmation, rather than
-    spinning up another agent call for it.
+    What becomes of the draft when the Planner has understood that the person
+    gives the question up: DELETE, PUT_BACK (as it was before this session) or
+    KEEP. A fixed question, not another agent call.
+
+    KEEP (2026-12-29) is the way out of a misunderstanding: until then both
+    answers threw this session's work away. It is also what any answer that
+    isn't one of the other two means, since it is the one that loses nothing.
     """
     answer = input(
-        "\nThis session's branch will be kept, but reverted to what it looked like "
-        "before this session started — discarding only this session's own commits, "
-        "not any earlier work already on the branch. Delete the whole branch instead? "
-        "(yes/no): "
-    ).strip().lower()
-    return answer in ("yes", "y")
+        "\nGive this question up? Yes: delete its draft. No: put the draft back as it was before this "
+        "conversation. Keep: leave everything as it is, to go on later. (yes/no): "
+    ).strip().lower().rstrip(".")
+    if answer in ("yes", "y", "delete the draft"):
+        return DELETE
+    return PUT_BACK if answer in ("no", "n", "put it back as it was") else KEEP
 
 
 def _handle_abandon(
-    session: Optional[EditingSession], relative_path: str, original_content: str,
-) -> None:
+    session: Optional[EditingSession], relative_path: str, original_content: str, said: str = "Run abandoned.",
+) -> bool:
     """
+    True when the person kept the draft after all: nothing is touched, and the
+    caller ends the session as PAUSE does. Otherwise:
+
     Close the session's PR without merging, then either delete the branch
     outright (the user's explicit choice) or discard only THIS session's
     own commits by reverting the XML back to `original_content` — what it
@@ -898,11 +906,15 @@ def _handle_abandon(
     down afterward, fixes that while keeping the exact same end state.
     """
     if session is None:
-        return
-    if _ask_delete_branch():
-        should_delete = True
-    else:
-        should_delete = False
+        emit("pipeline", "abandoned", said)
+        return False
+    choice = _ask_give_up()
+    if choice == KEEP:
+        emit("pipeline", "paused", "Kept after all: branch and PR left open, resumable later.")
+        return True
+    emit("pipeline", "abandoned", said)  # only now: until the answer, nothing was given up
+    should_delete = choice == DELETE
+    if not should_delete:
         _, metadata, _ = read_session_files(session, relative_path)
         metadata = append_entry(metadata, MetadataEntry(
             sequence=next_sequence(metadata), agent="user",
@@ -921,6 +933,7 @@ def _handle_abandon(
         emit("pipeline", "branch_deleted", "Branch deleted, per your choice.")
     else:
         emit("pipeline", "branch_kept", "Branch left in place, reverted to its pre-session content.")
+    return False
 
 
 # What the Guide is told when its hand-over couldn't start the Planner (the one road, issue #46).
@@ -1417,11 +1430,11 @@ def _plan_build_and_review(
     )
     all_responses.extend(planning_responses)
     if plan_text is None:
-        emit("pipeline", "abandoned", "Planning session abandoned before any plan was approved.")
-        _handle_abandon(session, relative_path, original_content)
+        kept = _handle_abandon(session, relative_path, original_content,
+                               "Planning session abandoned before any plan was approved.")
         return PlannedPipelineResult(
             succeeded=False, final_xml=None, final_plan=None,
-            stopped_reason="abandoned_during_planning", rounds_used=0,
+            stopped_reason="paused" if kept else "abandoned_during_planning", rounds_used=0,
             all_responses=all_responses, relative_path=relative_path,
         )
 
@@ -1612,11 +1625,11 @@ def _plan_build_and_review(
             review_decision.decision = "REJECT"
 
         if review_decision.decision == "ABANDON":
-            emit("pipeline", "abandoned", f"Run abandoned after round {round_number}.")
-            _handle_abandon(session, relative_path, original_content)
+            kept = _handle_abandon(session, relative_path, original_content,
+                                   f"Run abandoned after round {round_number}.")
             return PlannedPipelineResult(
                 succeeded=False, final_xml=current_xml, final_plan=plan_text,
-                stopped_reason="abandoned_after_review", rounds_used=round_number,
+                stopped_reason="paused" if kept else "abandoned_after_review", rounds_used=round_number,
                 all_responses=all_responses, relative_path=relative_path,
             )
 

@@ -7,7 +7,10 @@ No issue is made, and nothing goes into the bank.
 
 THE SECOND LOOK. A finding that began with an answer STACK marked wrongly is checked with that same answer on the
 changed question: the page says "(x+2)^2 no longer gets full marks", not only "changed". When it still does, the
-Author gets it back once.
+Author gets it back once, and if it still does the finding stays chosen: never told as put right (tester T29, 2026-12-29).
+
+WHAT THE PERSON SAID NO TO. The same fault can sit in two findings, one ticked and one taken away: the Author is told what was
+taken away, and the code looks at the words those findings quote from the question: gone, they are asked back once, then said.
 
 THE PLAN. In an Improve run (agents/improve.py) each question's plan goes with its change, and a question with nothing to
 change but no plan gets the plan alone.
@@ -115,6 +118,33 @@ def _second_look(xml: str, tries: list) -> tuple:
     return said, still
 
 
+# Under the first of these a wrong answer that EQUALS the right one is a matter of its form, which AlgEquiv can't see. Haiku's
+# own invention, is(equal(ans1 - expand(ans1), 0)), is always true (tester T29, 2026-12-29).
+_OF_FORM = ("If that answer is equal to the right one, its form is what is wrong: keep the node that compares the values, and where it is "
+            "true go to a node with STACK's own test of the form: Expanded, FacForm, LowestTerms or EqualComAss. Never write a test of the "
+            "form yourself in the feedback variables: is(equal(...)) can't see one.")
+
+
+def _declined(run: str, path: str) -> list:
+    """The findings on this question that the person took away or said are fine: [(its line, the words it quotes)]."""
+    folder, _ = bank_analysis._load(run)
+    latest = {(d["finding"], d["path"]): d["choice"] for d in bank_analysis._jsonl(os.path.join(folder, "decisions.jsonl"))}
+    found = []
+    for finding in bank_analysis.findings(run):
+        if latest.get((finding["id"], path)) not in ("later", "skipped", "not_for_this_course"):
+            continue
+        detail = " ".join(((finding.get("details") or {}).get(path) or finding.get("detail") or "").split())
+        quoted = re.match(r'"(.{4,}?)": ', detail)
+        found.append((f"{finding['kind']}: {detail[:400]}", quoted.group(1) if quoted else ""))
+    return found
+
+
+def _taken_out(declined: list, old: str, new: str) -> list:
+    """The declined findings whose quoted words were in the question and are there no more."""
+    flat = [" ".join(text.split()) for text in (old, new)]
+    return [(line, words) for line, words in declined if words and words in flat[0] and words not in flat[1]]
+
+
 def _change(run: str, folder: str, bank, item: dict, saving, draft: list) -> dict:
     from agents import guide_work
     from agents.human_edit import describe_fields_change, fields_text_from_xml
@@ -124,6 +154,12 @@ def _change(run: str, folder: str, bank, item: dict, saving, draft: list) -> dic
     place = guide_work._place_to_change(path, {}, bank)
     request = ("An analysis found this in the question. Put each right:\n" + "\n".join(f"- {line}" for line in item["what"])
                + "\nWhere one is a matter of taste, or already right, leave it as it is.")
+    if any(line.startswith("a wrong answer gets full marks") for line in item["what"]):
+        request += "\n" + _OF_FORM
+    declined = _declined(run, item["path"])
+    if declined:
+        request += ("\n\nThe teacher said NO to these: leave what they are about exactly as it is, even where a line above names it too:\n"
+                    + "\n".join(f"- {line}" for line, _ in declined))
     title, old = question_title(info, item["path"]), place.current_xml
     result = guide_work._written(request, bank, title, old, only_that=True)
     if not result.succeeded:
@@ -131,13 +167,20 @@ def _change(run: str, folder: str, bank, item: dict, saving, draft: list) -> dic
     chosen = {line.split(":", 1)[0] for line in item["what"]}
     tries = [t for t in _tries(folder, item["path"]) if t["finding"] in chosen]
     said, still = _second_look(result.final_xml, tries)
-    if still:
-        again = guide_work._written(request + "\n\nChanged once already, but STACK still marks these as before:\n" + "\n".join(
-            f"- {t['finding']}: {t['outcome']}" for t in still), bank, title, result.final_xml, only_that=True)
+    fields = fields_text_from_xml(old)
+    taken = _taken_out(declined, fields, fields_text_from_xml(result.final_xml))
+    if still or taken:
+        back = "\n\nChanged once already, but"
+        if still:
+            back += " STACK still marks these as before:\n" + "\n".join(f"- {t['finding']}: {t['outcome']}" for t in still)
+        if taken:
+            back += ("\n\nAnd" if still else "") + " these were to stay as they were. Put them back word for word:\n" + "\n".join(f"- {words}" for _, words in taken)
+        again = guide_work._written(request + back, bank, title, result.final_xml, only_that=True)
         if again.succeeded:
             said_again, still_again = _second_look(again.final_xml, tries)
-            if len(still_again) < len(still):
-                result, said, still = again, said_again, still_again
+            taken_again = _taken_out(declined, fields, fields_text_from_xml(again.final_xml))
+            if len(still_again) + len(taken_again) < len(still) + len(taken):
+                result, said, still, taken = again, said_again, still_again, taken_again
     changed = describe_fields_change(fields_text_from_xml(old), fields_text_from_xml(result.final_xml))
     if not changed:
         raise ValueError("The AI found nothing to change in it. Look at it yourself, or say it is fine.")
@@ -146,9 +189,13 @@ def _change(run: str, folder: str, bank, item: dict, saving, draft: list) -> dic
                    saving, draft, plan)
     if plan and item["path"] in improve.wanted(_state(folder)):
         improve.plan_done(run, item["path"])
+    not_yet = {t["finding"] for t in still}
+    kinds = {finding["id"]: finding["kind"] for finding in bank_analysis.findings(run)}
     for finding in _findings_chosen(run, item["path"]):
-        bank_analysis.decide(run, finding, item["path"], "fixed")
-    return {"said": "; ".join(f"{_typed(t)} is still marked as before: look at it yourself" for t in still), "checked": (said or ([] if still else _now_true(item["what"]))) + ([of_plan] if of_plan else []),
+        if kinds.get(finding) not in not_yet:
+            bank_analysis.decide(run, finding, item["path"], "fixed")
+    alas = [f"NOT put right: {_typed(t)} is still marked as before" for t in still] + [f"You said no to changing “{words}”, and it changed all the same" for _, words in taken]
+    return {"said": "; ".join(alas) + (". Look at it before you add it" if alas else ""), "checked": (said or ([] if still else _now_true(item["what"]))) + ([of_plan] if of_plan else []),
             "file": path, "branch": branch, "changed": changed[:8000]}
 
 

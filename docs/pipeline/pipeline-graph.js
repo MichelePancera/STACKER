@@ -191,7 +191,7 @@
       what: "APPROVE after a failed build becomes REJECT. APPROVE is refused while a verdict is missing or one says 'bug', and while a student's finding has no verdict or stands as a defect (the person's verdict wins over the Planner's). An invalid input can't be 'intended'. A confirmed finding goes to the Author word for word and into the question's log.",
       file: "agents/planner.py · agents/interface_decision.py" },
     { id: "pauseab", col: "CB", row: 16, kind: "code", lines: ["PAUSE · ABANDON"],
-      what: "PAUSE: nothing is touched; branch and PR stay open to resume. ABANDON: asks whether to delete the branch; if not, a commit restores the content from before the sitting; the PR is closed.",
+      what: "PAUSE: nothing is touched; branch and PR stay open to resume. ABANDON: asks what becomes of the draft. Keep: as PAUSE. Put back: a commit restores the content from before the sitting, and the PR is closed. Delete: the PR is closed and the branch deleted.",
       file: "agents/planned_authoring.py (_handle_abandon)" },
     { id: "prstate", col: "G", row: 16, kind: "git", lines: ["PR kept open", "or closed"],
       what: "gh pr close, and git branch delete if the person said yes.",

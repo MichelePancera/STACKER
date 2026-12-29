@@ -7,6 +7,7 @@ server: a real git bank, a stand-in GitHub, no network.
 """
 
 import os
+import re
 import subprocess
 from types import SimpleNamespace
 
@@ -198,6 +199,28 @@ def test_a_draft_is_marked_and_never_counted_as_a_bank_version(tmp_path, monkeyp
     client = _client(tmp_path)
     listed = client.get("/api/banks/Bank/versions", params={"path": RELATIVE_PATH}).json()["versions"]
     assert [(v["number"], v["draft"], v["latest"]) for v in listed] == [(3, True, False), (2, False, True), (1, False, False)]
+
+
+def test_what_changed_between_two_versions_names_everything_that_moved():
+    from pathlib import Path
+    from agents.version_changes import changes
+    before = (Path(__file__).parent.parent / "evals/files/T28/calculus_1_export.xml").read_text(encoding="utf-8")
+    before = '<?xml version="1.0" encoding="UTF-8"?>\n<quiz>\n' + next(
+        "<question type=\"stack\">" + part.split("</question>")[0] + "</question>" for part in before.split("<question type=\"stack\">")[1:]) + "\n</quiz>"
+    assert changes(before, before) == {"parts": [], "others": []}
+
+    text = re.search(r"<questiontext[^>]*>\s*<text>(?:<!\[CDATA\[)?(.{20})", before, re.S).group(1)
+    one = changes(before, before.replace(text, "Look here. " + text, 1))
+    assert [(p["name"], p["how"]) for p in one["parts"]] == [("question text", "changed")] and one["others"] == []
+    assert {sign for sign, _ in one["parts"][0]["lines"]} >= {"-", "+"}
+
+    # A default left out, which the bank writes out at the first save, is no change.
+    from agents.moodle_import_defaults import make_import_safe
+    assert make_import_safe(before) != before and changes(before, make_import_safe(before)) == {"parts": [], "others": []}
+
+    # What the parts of the editor don't show is named, never passed over.
+    tagged = before.replace("</question>", "<deployedseed>7</deployedseed></question>")
+    assert changes(before, tagged) == {"parts": [], "others": ["deployed variants"]}
 
 
 # --- the whole road on the stand-in server: real git, a stand-in GitHub -------------------------

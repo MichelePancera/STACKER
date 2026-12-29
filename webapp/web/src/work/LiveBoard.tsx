@@ -51,6 +51,33 @@ function Tried({ line }: { line: string }) {
     {all ? "full marks" : none ? "no marks" : marks.map((m) => `${Math.round(m * 100)}%`).join(", ")}</Badge></>;
 }
 
+/* What the author is thinking: its last thought, in one calm place. All of it is for whoever asks: a page of it, scrolling, was read
+   as "something I should follow" (evals T17, 2026-12-29). */
+function Thinking({ text }: { text: string }) {
+  const thoughts = text.split("\n").filter((l) => l.trim());
+  const last = thoughts[thoughts.length - 1];
+  if (!last) return null;
+  return (
+    <div className="stack-s live-thought">
+      <p key={thoughts.length}>{inline(last)}</p>
+      {thoughts.length > 1 ? <details><summary className="small">All it thought so far</summary><Lines text={text} /></details> : null}
+    </div>
+  );
+}
+
+/*
+ * What STACK found in the last try, as a teacher would say it: the answer typed and the mark it got. From the checks' own words
+ * (agents/stack_api_client.py: "input 'ans1': entered '2*x' (...)", "got score 0.5 (expected 1)"); "" when they say something else.
+ */
+export function wrongInWords(wrong: string): string {
+  const first = wrong.split(/; ?Seed \d+:|; variant /)[0];
+  const typed = [...first.matchAll(/input '\w+': entered '([^']*)'/g)].map((m) => m[1]).filter(Boolean);
+  const mark = /got score ([\d.]+) \(expected ([\d.]+)\)/.exec(first);
+  if (!typed.length || !mark) return "";
+  const said = (m: string) => (Number(m) >= 1 ? "full marks" : Number(m) === 0 ? "no marks" : `${Math.round(Number(m) * 100)}% of the marks`);
+  return `The answer ${typed.join(" and ")} gets ${said(mark[1])}, and should get ${said(mark[2])}.`;
+}
+
 /* What has happened so far, in order, each with what there is to see of it. */
 function stepsOf(work: Work): Item[] {
   const items: Item[] = [];
@@ -61,12 +88,13 @@ function stepsOf(work: Work): Item[] {
   }
   if (work.wrong) {
     items.push({ id: "mending", name: "Putting it right", state: "mending", hint: "STACK found something wrong in the last try, and the author is mending it",
-      show: <><p><b>What STACK found</b></p><Lines text={work.wrong.split("; variant ")[0].replace(/ Fix the model answer or the grading\.$/, "")} />
-        {work.thinking ? <><p><b>What the author makes of it</b></p><Lines text={work.thinking} /></> : null}</> });
+      show: <><p>{wrongInWords(work.wrong) || "STACK didn't accept something in the last version."} The author is putting it right: it often takes one more try.</p>
+        <Thinking text={work.thinking} />
+        <details><summary className="small">What STACK said, word for word</summary><Lines text={work.wrong.split("; variant ")[0].replace(/ Fix the model answer or the grading\.$/, "")} /></details></> });
   } else if (work.attempt) {
     const done = work.parts.length > 0 && work.parts.every((p) => p.done);
     items.push({ id: "writing", name: done ? "Written" : work.parts.length ? "Writing it" : "Thinking it out", state: done ? "done" : "now", hint: "What the author is thinking as it writes",
-      show: work.thinking ? <Lines text={work.thinking} /> : <p className="muted">{done ? "Every part is written." : "The author is working the question out. Its parts fill in below as they are written."}</p> });
+      show: work.thinking ? <Thinking text={work.thinking} /> : <p className="muted">{done ? "Every part is written." : "The author is working the question out. Its parts fill in below as they are written."}</p> });
   }
   if (work.trying || work.tried.length) {
     items.push({ id: "tried", name: work.trying ? "Trying answers" : `${work.tried.length} answer${work.tried.length > 1 ? "s" : ""} tried`, state: work.trying ? "now" : "done",
@@ -86,7 +114,7 @@ function stepsOf(work: Work): Item[] {
   }
   if (work.reading) {
     items.push({ id: "reading", name: "The Planner is checking it", state: "now", hint: "It reads the question against the plan and settles the students' doubts",
-      show: work.judged.length ? <Lines text={work.judged.join("\n")} /> : <><p className="muted">It reads the question against the plan, and settles the students' doubts.</p><Lines text={work.thinking} /></> });
+      show: work.judged.length ? <Lines text={work.judged.join("\n")} /> : <><p className="muted">It reads the question against the plan, and settles the students' doubts.</p><Thinking text={work.thinking} /></> });
   }
   return items;
 }
@@ -128,7 +156,7 @@ function FormSoFar({ work }: { work: Work }) {
       <div className="row-s short-form__which" role="radiogroup" aria-label="Which form">
         <button type="button" className="mode" role="radio" aria-checked={!allFields} onClick={() => showFields(false)} title="The text, the right answer, what each answer is told, the worked solution">Just the words</button>
         <button type="button" className="mode" role="radio" aria-checked={allFields} onClick={() => showFields(true)} title="Every field, as in Moodle's own form">All the fields</button>
-        <span className="muted small">You can change it as soon as it's written.</span>
+        <span className="muted small">You can change it as soon as it's written: one to three minutes. It goes on if you leave this page.</span>
       </div>
       {!parts.length ? (
         <div className="ed-sections live-waiting" aria-hidden="true">{["Question text", "Question variables", "The right answer and its marking", "Worked solution"].map((name) => (

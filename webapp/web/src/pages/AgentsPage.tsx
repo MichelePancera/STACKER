@@ -33,6 +33,7 @@ import { Badge, BackLink, Button, Dialog, ErrorCard, Icon, SkeletonRows, useToas
 import { useChat, useScreen } from "../chat/useChat";
 import { LeaveDialog } from "../shell/LeaveDialog";
 import { useLeaveGuard } from "../shell/leaveGuard";
+import { useKeptTexts } from "../shell/useTyped";
 import { hrefFor, useLastBank } from "../shell/pages";
 import { DocumentationPanel } from "./DocumentationPanel";
 import { EffortShown, ModelShown, OnShown, useAssistants } from "../settings/assistants";
@@ -63,10 +64,10 @@ export function AgentsPage() {
   const [title, setTitle] = useState("");
   const [failure, setFailure] = useState<ApiError | null>(null);
   // Unsaved text per part path; a part not in here shows what the assistant reads.
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useKeptTexts(`instructions|${pipeline}`);
   // The text each draft started from: Save sends it, so a change made meanwhile (an assistant's,
   // from the chat) is refused rather than overwritten unseen.
-  const [openedFrom, setOpenedFrom] = useState<Record<string, string>>({});
+  const [openedFrom, setOpenedFrom] = useKeptTexts(`instructions from|${pipeline}`);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [resetting, setResetting] = useState<AgentPart | null>(null);

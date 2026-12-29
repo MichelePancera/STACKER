@@ -85,6 +85,7 @@ export function PeopleMenu({ id, people, me, assigned, onToggle, label = "Assign
     ? [{ label: "Working on it" }, ...people.map((login) => ({
         text: personName(login, me) === "You" ? `You (${login})` : login,
         checked: assigned.includes(login),
+        explain: "Somebody in this bank",
         onSelect: () => onToggle(login, !assigned.includes(login)),
       }))]
     : [{ label: "Nobody can be assigned here" }];

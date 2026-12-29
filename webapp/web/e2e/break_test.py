@@ -285,6 +285,24 @@ def main() -> int:
                 page.reload()
                 expect(page.get_by_label("What question do you want?")).to_have_value("A long description", timeout=30_000)
             check("the page reloaded with a message half written: it is still in its box", chat_closed)
+
+            def rules_closed(context):
+                page = context.new_page()
+                for address, words in ((f"{BANK}/rules?layer=mine", "Always write vectors in bold."), (f"http://127.0.0.1:{VITE_PORT}/agents", "Be kind.")):
+                    page.goto(address)
+                    box = page.locator("main textarea").first
+                    expect(box).to_be_visible(timeout=30_000)
+                    box.fill(words)
+                    page.wait_for_timeout(300)
+                    page.close(run_before_unload=False)
+                    page = context.new_page()
+                    page.goto(address)
+                    expect(page.locator("main textarea").first).to_have_value(words, timeout=30_000)
+                    page.get_by_role("button", name="Discard changes").first.click()
+                    page.wait_for_timeout(300)
+                    page.reload()
+                    expect(page.locator("main textarea").first).not_to_have_value(words, timeout=30_000)
+            check("rules and an assistant's instructions, closed while typing: the words are back, and can be thrown away", rules_closed)
             browser.close()
     finally:
         stop(processes, folder)

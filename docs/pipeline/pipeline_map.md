@@ -324,7 +324,7 @@ After a build that passed, before `review_ready`:
   - `keep_draft=false` → a revert commit;
   - then the loop runs again.
 - **PAUSE:** nothing touched; the branch and PR stay open. `keep_draft` is forced true.
-- **ABANDON** (`_handle_abandon`): asks whether to delete the branch; if not, a revert commit; then `close_pr`, and `delete_branch` on yes.
+- **ABANDON** (`_handle_abandon`): asks what becomes of the draft (`_ask_give_up`). Keep: nothing is touched, and the session ends as PAUSE. Put back: a revert commit, then `close_pr`. Delete: `close_pr` and `delete_branch`.
 - **Then** back to the Concierge (`describe_session_outcome`, `describe_session_greeting`).
 
 ## Human steps

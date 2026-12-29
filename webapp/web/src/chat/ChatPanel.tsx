@@ -1570,11 +1570,12 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
     if (state.prompt_kind === "yes_no") {
       return (
         <div className="stack-s">
-          <p className="small"><b>The assistant asks a yes or no question</b> (above).</p>
+          <p className="small"><b>Give this question up?</b> Your bank isn't changed, whatever you choose.</p>
           <div className="btn-group">
-            <Button onClick={() => command({ type: "reply", text: "yes" })} loading={busy}>Yes</Button>
-            <Button onClick={() => command({ type: "reply", text: "no" })} disabled={busy}>No</Button>
-            {stopButton}
+            <Button kind="primary" onClick={() => command({ type: "reply", text: "Keep the draft" })} loading={busy}>Keep the draft</Button>
+            {originOf(sitting!.events).how !== "new"   // a new question was nothing before
+              ? <Button onClick={() => command({ type: "reply", text: "Put it back as it was" })} disabled={busy}>Put it back as it was</Button> : null}
+            <Button onClick={() => command({ type: "reply", text: "Delete the draft" })} disabled={busy}>Delete the draft</Button>
           </div>
           {error}
         </div>

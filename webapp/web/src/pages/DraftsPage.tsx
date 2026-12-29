@@ -87,6 +87,12 @@ export function DraftsPage() {
       .then(() => forgetBankWork(bank), (e: ApiError) => setProblem(e))
       .finally(() => setBusy(""));
   };
+  // A draft made meanwhile (Improve, a colleague) comes in by itself: a tester pressed Refresh to find theirs (T29, 2026-12-29).
+  const readAgain = draftList.reload;
+  useEffect(() => {
+    const timer = window.setInterval(() => { if (!document.hidden) readAgain(); }, 20_000);
+    return () => window.clearInterval(timer);
+  }, [readAgain]);
   const justAdded = added?.bank === bank ? added.what : null;
 
   // The question this tab's chat is writing with the AI author, while its work is open; not twice

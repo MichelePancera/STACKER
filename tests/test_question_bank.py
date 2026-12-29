@@ -1019,7 +1019,7 @@ def test_abandoning_a_session_that_keeps_its_branch_survives_the_prs_worktree_re
         return real_run(args, cwd)
 
     monkeypatch.setattr(question_bank, "_run", fake_run)
-    monkeypatch.setattr("agents.planned_authoring._ask_delete_branch", lambda: False)
+    monkeypatch.setattr("agents.planned_authoring._ask_give_up", lambda: "put back")
 
     write_question(bank, "algebra/roots/roots.xml", QUESTION)
     session = started_session(bank, "algebra/roots/roots.xml")

@@ -50,6 +50,7 @@ import { hrefFor, pageById, type RoadMade, nameThisAddress } from "../shell/page
 import { AddToBank } from "../work/AddToBank";
 import { ImproveButton } from "../work/Improve";
 import { DescriptionCheck, descriptionChecksOf } from "../work/DescriptionCheck";
+import { VersionChangesDialog } from "../work/VersionChanges";
 import { SharingToggle } from "../work/sharing";
 import { CarryOnButton } from "../chat/aiParts";
 import { QuestionWork } from "../work/QuestionWork";
@@ -160,6 +161,7 @@ export function QuestionPage() {
 
   // Its draft went into the bank from here: a Next bar until the person goes elsewhere.
   const [discarding, setDiscarding] = useState(false);
+  const [comparing, setComparing] = useState<Version | null>(null);
   // Written in the short form, it arrives here just added (pages/EditorPage.tsx).
   const [addedFor, setAddedFor] = useState((arrived as { added?: number } | null)?.added ? `${bank}|${path}` : "");
   // The questions that went in with it, for Download for Moodle: a tester added four and was given one (2026-12-28).
@@ -288,16 +290,20 @@ export function QuestionPage() {
                   <MenuButton
                     id="versions"
                     right
-                    items={menuVersions.map((v) => ({
+                    items={[...menuVersions.map((v) => ({
                       text: v.draft ? "Draft · not in your bank yet" : `Version ${v.number}${v.latest ? " · current" : ""}`,
                       hint: shortDate(v.date),
                       checked: v.draft ? !!shown.draft : v.number === shown.number,
                       onSelect: () => pickVersion(v),
-                    }))}
+                    })), ...(shown.number > 1 ? ["sep" as const, {
+                      text: shown.draft ? "What changed in this draft" : `What changed in version ${shown.number}`, icon: "eye", explain: "What changed",
+                      onSelect: () => setComparing(shown),
+                    }] : [])]}
                     button={(open, toggle) => (
                       <Button size="sm" kind="quiet" icon="clock" onClick={toggle} expanded={open} haspopup="menu">
                         {shown.draft ? "Draft · not in your bank yet"
                           : isLatest ? `Version ${shown.number} of ${count} · current` : `Version ${shown.number} of ${count}`}
+                        <Icon name="chev-down" />
                       </Button>
                     )}
                   />
@@ -306,6 +312,7 @@ export function QuestionPage() {
                   shown={shown ? { words: shown.draft ? "The draft, not in your bank yet" : `Version ${shown.number}${isLatest ? ", the current one" : ""}`, commit: shown.commit } : null}
                   draftUrl={onDraft ? draftItem?.url : undefined} draftBranch={view === "draft" ? null : draftItem?.branch}
                   discard={view === "draft" && draftBranch ? () => setDiscarding(true) : undefined} />
+                {comparing ? <VersionChangesDialog bank={bank} path={path} index={comparing.index} draft={comparing.draft} onClose={() => setComparing(null)} /> : null}
                 {discarding && draftBranch ? <DiscardDraftDialog bank={bank} branch={draftBranch} name={title} onlyPath={newInSet ? path : ""} onClose={() => setDiscarding(false)}
                   onStarted={() => navigate(newInSet ? draftHref(bank, nextInSet) : item ? questionHref(bank, path) : hrefFor("questions", { bank }))} /> : null}
               </div>

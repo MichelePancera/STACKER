@@ -246,6 +246,23 @@ def test_discard_and_yes_deletes_the_branch(sitting_bank, tmp_path):
         "pr_closed", "branch_deleted", "question_session_ended"]
 
 
+def test_a_question_given_up_by_mistake_can_be_kept(sitting_bank, tmp_path):
+    """The Planner misread "leave it" as giving up: both answers threw the work away (2026-12-29)."""
+    bank, github = sitting_bank
+    sitting = _Sitting(tmp_path)
+    sitting.plan_and_build(DESCRIPTION)
+
+    assert sitting.run.send_decision(InterfaceDecision("ABANDON"), said="Discard")
+    assert sitting.next_prompt() == "yes_no"
+    assert sitting.run.reply("Keep the draft")
+    result = sitting.finish()
+
+    assert result.stopped_reason == "paused"
+    (pr,) = github.prs.values()
+    assert pr["state"] == "OPEN" and pr["headRefName"] in _remote_branches(bank)
+    assert not sitting.records("abandoned")
+
+
 def test_ask_for_changes_builds_a_second_round_then_adds_it(sitting_bank, tmp_path):
     bank, _ = sitting_bank
     sitting = _Sitting(tmp_path)

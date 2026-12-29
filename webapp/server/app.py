@@ -1700,6 +1700,29 @@ def create_app(
             raise HTTPException(502, f"Couldn't read the question's versions: {exc}") from exc
         return {"versions": listed_versions(found)}
 
+    @app.get("/api/banks/{bank_name}/versions/changes")
+    def version_changes(bank_name: str, path: str, index: int, request: Request,
+                        allowed: Allowed = Depends(guard("bank.read", "bank"))):
+        """
+        What is different between the version at `index` (its place in /versions) and the one before it: for a draft, the
+        bank's current one. {"number", "against", "parts", "others"} (agents/version_changes.py).
+        """
+        from agents.question_bank import read_version_xml
+        from agents.version_changes import changes
+        try:
+            found = _browser(request, allowed.workspace).versions(bank_name, path)
+            listed = listed_versions(found)
+            if not 0 <= index < len(listed):
+                raise HTTPException(404, "That version isn't there any more. Open the question again.")
+            before = next((v for v in listed[index + 1:] if not v["draft"]), None)
+            if before is None:
+                raise HTTPException(404, "It is the first version: there is nothing before it.")
+            bank = resolve_bank(bank_name)
+            read = [read_version_xml(found[i], path, bank_root=bank.path, layout=bank.layout) for i in (before["index"], index)]
+            return {"number": listed[index]["number"], "against": before["number"], **changes(*read)}
+        except (RuntimeError, ValueError) as exc:
+            raise HTTPException(502, f"Couldn't compare the two versions: {exc}") from exc
+
     @app.post("/api/banks/{bank_name}/review")
     def review(bank_name: str, body: ReviewBody, request: Request, allowed: Allowed = Depends(guard("bank.write", "bank"))):
         """

@@ -11,7 +11,8 @@
  * And every control (a button, a link, a box to fill in): what it is and does, from shell/explain.ts. The browser's own
  * `title` is shown this way too, so an explanation always looks the same and comes as soon.
  *
- * Mounted once, in the shell: no page marks its words. A click, a key or a scroll hides the line.
+ * Mounted once, in the shell: no page marks its words. A click or a key hides the line. A scroll under the pointer
+ * hides it too, and the wait starts again: the line comes once the page is still. A scroll elsewhere (a chat being written) changes nothing.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { controlAt, explanationOf, readAssistants, roleOf } from "./explain";
@@ -91,7 +92,7 @@ export function WordHints() {
   const resting = useRef<Element | null>(null);
   useEffect(() => {
     readAssistants();
-    let timer = 0, putBack = () => {};
+    let timer = 0, putBack = () => {}, again = () => {};
     const hide = () => { window.clearTimeout(timer); putBack(); putBack = () => {}; resting.current = null; setShown(null); };
     const over = (e: MouseEvent) => {
       const found = under(e.target);
@@ -100,7 +101,12 @@ export function WordHints() {
       if (!found) return;
       resting.current = found.at;
       putBack = titlesAside(found.at);
+      wait(found);
+    };
+    const wait = (found: { at: Element; hint: string }) => {
+      window.clearTimeout(timer);
       timer = window.setTimeout(() => {
+        if (!found.at.matches(":hover")) return hide();   // scrolled away, or gone from the page
         const box = found.at.getBoundingClientRect();
         // Below it, kept inside the window (the line is at most 320 px wide). A tall box (the text of a question) or one at the foot
         // of the window: above it, never over what one is writing.
@@ -108,17 +114,23 @@ export function WordHints() {
         setShown({ hint: found.hint, left: Math.max(8, Math.min(box.left, window.innerWidth - 328)), above: above && box.top > 60,
           top: above && box.top > 60 ? box.top - 6 : Math.min(box.bottom + 6, window.innerHeight - 80) });
       }, WAIT_MS);
+      again = () => wait(found);
+    };
+    const scrolled = (e: Event) => {
+      if (!resting.current || !(e.target instanceof Node) || !e.target.contains(resting.current)) return;
+      setShown(null);
+      again();
     };
     document.addEventListener("mouseover", over);
     document.addEventListener("mousedown", hide, true);
     document.addEventListener("keydown", hide, true);
-    window.addEventListener("scroll", hide, true);
+    window.addEventListener("scroll", scrolled, true);
     return () => {
       hide();
       document.removeEventListener("mouseover", over);
       document.removeEventListener("mousedown", hide, true);
       document.removeEventListener("keydown", hide, true);
-      window.removeEventListener("scroll", hide, true);
+      window.removeEventListener("scroll", scrolled, true);
     };
   }, []);
   return shown ? <div className={`word-hint${shown.above ? " is-above" : ""}`} role="tooltip" style={{ left: shown.left, top: shown.top }}>{shown.hint}</div> : null;

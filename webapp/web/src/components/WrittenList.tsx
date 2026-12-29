@@ -31,7 +31,9 @@ export function WrittenList({ label, title, bank, made, stop, next }: {
             {i.state === "writing" ? <span className="pulse pulse--live" aria-hidden="true" /> : i.state === "done" ? <Icon name="check" /> : i.state === "failed" ? <Icon name="alert" /> : <span className="an-dot" aria-hidden="true" />}
             <span className="an-row__what">
               <span>{i.state === "done" ? <Link to={hrefFor("question", { bank, path: i.file }, { v: "draft" })}>{i.title}</Link> : <b>{i.title}</b>}{i.new ? <span className="small muted"> · new</span> : null}</span>
-              <span className="small muted">{[...i.checked, shared.includes(i.said) ? "Not done" : i.said].filter(Boolean).join(". ") || (i.state === "waiting" ? "Waiting its turn" : i.state === "writing" ? "Reading the question…" : "")}</span>
+              <span className="small muted">{[...i.checked, shared.includes(i.said) ? "Not done" : i.state === "done" ? "" : i.said].filter(Boolean).join(". ") || (i.state === "waiting" ? "Waiting its turn" : i.state === "writing" ? "Reading the question…" : "")}</span>
+              {/* Done, but not all of it: in its own line, or it reads as one more thing that went well. */}
+              {i.state === "done" && i.said ? <span className="small an-notyet"><Icon name="alert" /><span>{i.said}.</span></span> : null}
               {i.changed ? <details className="small"><summary>What changed</summary><pre className="an-diff">{i.changed.split("\n").filter((l) => /^[+-](?![+-]{2})/.test(l)).map((line, n) => <span key={n} className={line.startsWith("+") ? "is-added" : line.startsWith("-") ? "is-gone" : undefined}>{line}{"\n"}</span>)}</pre></details> : null}
             </span>
           </li>

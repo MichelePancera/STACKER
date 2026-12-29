@@ -353,7 +353,8 @@ function Row({ finding, q, acts, name }: { finding: AnalysisFinding; q: Analysis
         </div>
         <div className="btn-group">
           {name ? <Button kind="quiet" size="sm" expanded={opened} onClick={() => acts.setOpen(`${finding.id} ${q.path}`)}>{opened ? "Close" : "Look at it"}</Button> : null}
-          <Button kind="quiet" size="sm" disabled={acts.busy === finding.id} onClick={() => acts.choose(finding.id, q.path, true, true)}>It's fine</Button>
+          {/* In an Improve everything comes ticked: taking the tick away says it, and two ways to say one thing were read as two things. */}
+          {acts.improve ? null : <Button kind="quiet" size="sm" disabled={acts.busy === finding.id} onClick={() => acts.choose(finding.id, q.path, true, true)}>It's fine</Button>}
         </div>
       </div>
       {opened ? <Look q={q} acts={acts} /> : null}
@@ -366,7 +367,7 @@ function Tried({ t }: { t: AnalysisTried }) {
   const got = t.invalid ? "is refused by the box" : t.full === t.variants ? "gets full marks" : t.full === 0 ? "loses marks"
     : `gets full marks on ${t.full} of ${t.variants} variants`;
   return (
-    <span className="small"><code className="an-typed">{t.typed}</code> {got}. <span className="muted">The AI says it is {t.said}{t.why ? <>: {inline(t.why)}</> : null}.</span></span>
+    <span className="small"><code className="an-typed">{t.typed}</code> {got}. <span className="muted">The AI says it is {t.said}{t.why ? <>: {inline(t.why.replace(/[.\s]+$/, ""))}</> : null}.</span></span>
   );
 }
 
@@ -428,8 +429,8 @@ function ByQuestion({ findings, acts, plans = [], questions }: { findings: Analy
             {plans.filter((p) => p.path === q.path && p.state !== "done").map((p) => (
               <label className="an-row" key="plan">
                 <input type="checkbox" checked={p.state === "write"} disabled={acts.busy === "PLAN"} onChange={(e) => acts.choose("PLAN", p.path, e.target.checked)} />
-                <span className="an-row__what"><b className="small">It has no plan</b>
-                  <span className="small muted">One is written from the question: what it practises, its parts, what counts as right. With it, you and the AI can carry on with it as with a Careful one.</span></span>
+                <span className="an-row__what"><b className="small">Write its plan</b>
+                  <span className="small muted">A page in plain words beside the question: what it practises, what changes, what counts as right. For you and your colleagues, and for the AI the next time it changes it. Students never see it.</span></span>
               </label>
             ))}
             {/* An Improve is read for what it would change: the question to try stands under that. */}

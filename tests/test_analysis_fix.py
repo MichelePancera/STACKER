@@ -80,6 +80,23 @@ def test_an_answer_still_marked_wrongly_goes_back_once_and_is_then_said(chosen, 
     item = _done(chosen.run)["fixes"]["items"][0]
     assert len(chosen.asked) == 2 and "STACK still marks these as before" in chosen.asked[1]
     assert item["checked"] == [] and "still marked as before" in item["said"]
+    # Never counted as put right: it stays chosen (tester T29, 2026-12-29).
+    view = runs.view(chosen.run)
+    assert view["counts"]["fixed"] == 0 and view["chosen"] == 1
+
+
+def test_what_the_person_said_no_to_is_told_and_asked_back(chosen, monkeypatch):
+    """One fault in two findings, one ticked and one taken away: the values changed all the same (tester T29, 2026-12-29)."""
+    a.decide(chosen.run, chosen.finding, "U1/q2", "later")
+    words = "a: rand(5)"
+    monkeypatch.setattr(analysis_fix, "_declined", lambda run, path: [(f'teaching: more variety: "{words}": try 9', words)])
+    versions = [f"QUESTIONVARIABLES: {words}", "QUESTIONVARIABLES: a: rand(9)", f"QUESTIONVARIABLES: {words}; b: 1"]
+    monkeypatch.setattr("agents.human_edit.fields_text_from_xml", lambda xml: versions[min(xml.count("<!--"), 2)])
+    _marks(monkeypatch)
+    analysis_fix.fix(chosen.run, BANK)
+    item = _done(chosen.run)["fixes"]["items"][0]
+    assert "said NO" in chosen.asked[0] and "Put them back word for word" in chosen.asked[1] and words in chosen.asked[1]
+    assert item["said"] == ""
 
 
 def test_one_that_fails_says_why_and_stays_chosen(chosen, monkeypatch):

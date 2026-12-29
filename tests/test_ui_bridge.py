@@ -207,5 +207,5 @@ def test_every_prompt_in_the_pipeline_has_the_kind_its_answer_needs():
         ("planning_session.py", "You: ", "chat"),
         ("planning_session.py", "You: ", "chat"),
         ("planned_authoring.py", "Press Enter to conti", "build_pause"),
-        ("planned_authoring.py", "\\nThis session's bra", "yes_no"),
+        ("planned_authoring.py", "\\nGive this question", "yes_no"),
     ])

@@ -22,6 +22,44 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 - No means no: what Improve may not touch, and what a version changed
+
+Three new testers on Haiku (T17, T28, T29; `evals/`). All three did part of what they set out to do, with no error of the app, and each
+found something that mattered.
+
+**Improve did what the person had refused.** The reader had found one thing twice: "the numbers are too tame" stood alone, and also
+inside a longer remark. The tester took the tick off the first, left the second, and the values changed. Now what was taken away is told to the
+AI author ("the teacher said NO to these"), and the code looks for itself: if words the refused remark quotes from the question are gone, they
+are asked back once, and if they still are, the page says so.
+
+**It said "fixed" of what it had not fixed.** The answer STACK marked wrongly is tried again after the change, and the page did say "still marked as
+before", in grey, at the end of a line of good news, while the finding was counted as settled. It stays chosen now, and the line stands by itself. Why
+Haiku failed at it: it wrote its own test of whether an answer is expanded, one that is always true. It is told which of STACK's answer tests see a form.
+
+**What changed between two versions.** A lecturer who has used STACK for years brought in a course, changed one sentence, and could not see that
+nothing else had moved. The version menu now ends with "What changed in version 2": the lines, part by part, and what else is different by name
+(`agents/version_changes.py`). "Nothing else is different" is said only after comparing the whole file. Not a comparison of the XML itself: a save writes
+STACK's defaults out in full, and forty such lines would hide the one that matters.
+
+**The wait, read.** The author's thinking scrolled by as it came, and was read as something to follow. Now there is its last thought, with the rest
+one click away; and what STACK found wrong is a sentence ("The answer x+2 gets half the marks, and should get full marks"), its own words folded under it. Taking
+the thoughts away altogether was the other choice: Michele wants something to look at while waiting, and one line does that.
+
+## 2026-12-29 - Never mind: a question given up by mistake is kept
+
+When the Planner took something the person wrote for giving the question up, the page showed Yes and No under a sentence about
+branches and commits, and both answers threw away what that conversation had made. Now it asks "Give this question up?" with what each
+button does: **Keep the draft** (nothing is touched, as Finish later), **Put it back as it was** (only where there was something
+before), **Delete the draft**. An answer that is none of these keeps the draft: it is the one that loses nothing.
+
+Other ways considered: asking the Planner again if it is sure (a billed call to a model that has just misunderstood), and going back into
+the same conversation, which has ended by then; carrying on from the draft is one click and does the same.
+
+Also, from looking at photos of the pages: an explanation taken away by a small scroll never came back while the pointer stayed
+still, and now it does once the page stops; Send in the chat had fallen on a line of its own; the versions of a question look like
+the menu they are; the Guide no longer says "not in the bank yet", words that stayed in the chat after the question had been added.
+Unsaved rules and instructions are kept on the computer too, as questions and plans are (`useKeptTexts`, `shell/useTyped.ts`).
+
 ## 2026-12-29 - Close the window, keep the work
 
 One of the six conditions for giving the app to people outside IDEMS was that it never loses work nor says what isn't so.

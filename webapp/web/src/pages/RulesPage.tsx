@@ -26,6 +26,7 @@ import { BackLink, Badge, Button, ErrorCard, Icon, SkeletonRows, useToast } from
 import { useChat, useScreen } from "../chat/useChat";
 import { LeaveDialog } from "../shell/LeaveDialog";
 import { useLeaveGuard } from "../shell/leaveGuard";
+import { useKeptTexts } from "../shell/useTyped";
 import { hrefFor } from "../shell/pages";
 import { OnGitHub } from "../work/parts";
 import { APP_NAME } from "../shell/appName";
@@ -59,7 +60,7 @@ export function RulesPage() {
   const tab = (TABS.find((l) => l.id === params.get("layer"))?.id ?? "mine") as Tab;
   const [data, setData] = useState<RulesLayers | null>(null);
   const [failure, setFailure] = useState<ApiError | null>(null);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useKeptTexts(`rules|${bank}`);
   const [scope, setScope] = useState("");   // My rules: "" for every bank, or a bank's name
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ key: string; text: string } | null>(null);
@@ -79,7 +80,7 @@ export function RulesPage() {
     const before = shownRef.current;
     shownRef.current = r;
     setData(r);
-    setDrafts((d) => Object.fromEntries(Object.entries(d).filter(([k, v]) => before && v !== savedText(before, k))));
+    setDrafts((d) => Object.fromEntries(Object.entries(d).filter(([k, v]) => !before || v !== savedText(before, k))));
   }, []);
   const load = useCallback(() => {
     api.rules(bank).then((r) => { setFailure(null); showLayers(r); }, (e: ApiError) => setFailure(e));
@@ -96,9 +97,9 @@ export function RulesPage() {
   // Save sends it as opened_as, so a rule an assistant saved meanwhile is refused, not overwritten
   // unseen. Taken from the layers as they are at Save, a re-read landing in between (after the
   // chat's save) matched the new rule, and the typed text replaced it (build 1, 2026-10-30).
-  const openedAs = useRef<Record<string, string>>({});
+  const [openedAs, setOpenedAs] = useKeptTexts(`rules from|${bank}`);
   const startDraft = (k: string, text: string) => {
-    if (drafts[k] === undefined && data) openedAs.current[k] = savedText(data, k);
+    if (drafts[k] === undefined && data) { const now = savedText(data, k); setOpenedAs((o) => ({ ...o, [k]: now })); }
     setDrafts((d) => ({ ...d, [k]: text }));
   };
 
@@ -110,14 +111,14 @@ export function RulesPage() {
       shownRef.current = r;
       setData(r);
       setDrafts((d) => without(d, k));
-      delete openedAs.current[k];
+      setOpenedAs((o) => without(o, k));
       show(done(r), true);
     }, (e: ApiError) => setProblem({ key: k, text: e.detail })).finally(() => setBusy(null));
   };
   const save = () => {
     if (!data || !unsavedKey(key)) return;
     const text = draftOf(key);
-    const opened = openedAs.current[key] ?? savedText(data, key);
+    const opened = openedAs[key] ?? savedText(data, key);
     if (key === "bank") {
       act(key, () => api.saveBankRules(bank, text, opened),
         (r) => (r.proposal ? "Proposed: it applies once someone who can change the bank accepts it."
@@ -160,7 +161,7 @@ export function RulesPage() {
       {problem && problem.key === key ? <p className="field-error" role="alert"><Icon name="alert" /><span>{problem.text}</span></p> : null}
     </>
   );
-  const discard = () => { setProblem(null); setDrafts((d) => without(d, key)); delete openedAs.current[key]; };
+  const discard = () => { setProblem(null); setDrafts((d) => without(d, key)); setOpenedAs((o) => without(o, key)); };
   const banks = data ? Object.keys(data.mine_by_bank) : [];
 
   return (

@@ -22,7 +22,6 @@ starting here.
   as STACK builds it, and mend it while the person looks.
 - **T12, a pipeline of one's own**: partly, three times. Add an assistant is at the top and was found (2026-12-29). They also couldn't tell Rules, Instructions
   and a pipeline of one's own apart, and wanted to see a rule at work without a run of 3 to 10 minutes.
-- **After Add to bank the chat still says "It is not in the bank yet"** above the green Done (T17, 2026-12-29).
 - **The whole form** (All the fields, Edit) still has five buttons; the short form and a draft's page have the ones that matter (T17, 2026-12-29).
 - **The report of an analysis** was rewritten to be sent on (2026-12-29), after T05; not tried by a newcomer yet.
 - **The chat opens by itself** beside a box that does the same thing (T17: "which of the two?").
@@ -36,7 +35,6 @@ starting here.
 
 ## Known, not fixed
 
-- When a Planner decides to give a question up, the page asks only whether to delete the draft: there is no "no, go on".
 - "Add to bank" takes about 30 seconds.
 - The categories of the question list start closed (Michele, 2026-10-08): two runs of T16 expected to see the questions. His to decide, for a small bank.
 - Words not understood: Planner, Coordinator, Issue, sub-issue, PRT, node, "Form only", "Silent marks".
