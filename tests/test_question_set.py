@@ -142,6 +142,12 @@ def test_a_change_that_fails_leaves_the_question_as_it_was(made):
     s.say(run, made.bank, "break it", "q1")
     q = _ended(run)["questions"][0]
     assert q["state"] == "ready" and q["now"] == 1 and "as it was" in q["said"]
+    made.bad = set()
+    s.try_again(run, made.bank, "q1")   # one click, the same words
+    q = _ended(run)["questions"][0]
+    assert q["now"] == 2 and not q["said"] and "break it" in made.asked[-1][0] and not q["again"]
+    with pytest.raises(s.SetError):
+        s.try_again(run, made.bank, "q1")
 
 
 def test_what_the_students_doubt_is_put_right_once_in_deep(made, monkeypatch):
@@ -285,3 +291,17 @@ def test_nothing_to_change_is_no_failure_and_what_is_left_out_is_told(made, monk
 def test_names_and_shared_rules_are_kept_clean():
     assert s._plain_name(r"Factorise \(x^2 + bx + c\) and x^{3}, x^10") == "Factorise x² + bx + c and x³, x^10"
     assert s._rules_only("No praise. Deep mode: show the plan for each question first and wait for the user's yes before writing. Use y.") == "No praise. Use y."
+
+
+def test_changes_for_several_questions_in_one_block_go_each_to_its_own():
+    """T08, 2026-12-29: 4 and 5 became question 1, and all three ended with "4. NAME: Drag point to vertex"."""
+    said = s.read_reply("SAY: Ok.\n=== CHANGE 1, 4, 5\nNAME: Vertex\nASKS: find the vertex\n4. NAME: Drag\nASKS: drag a point\n5. NAME: Fence\nASKS: two parts\n")
+    assert [(one[1], "Drag" in one[2]) for one in said["do"]] == [([1], False), ([4], True), ([5], False)]
+    assert "4." not in said["do"][0][2]
+    assert s.read_reply("=== CHANGE 2, 3\n1. make it shorter\n2. add a hint\n")["do"] == [("change", [2, 3], "1. make it shorter\n2. add a hint")]
+
+
+def test_a_question_can_be_put_first():
+    assert s.read_reply("=== ADD\nNAME: A\nAFTER: 0\nASKS: b\n")["do"][0][1]["after"] == s.FIRST
+    assert s.read_reply("=== ADD\nNAME: A\nAFTER: first\nASKS: b\n")["do"][0][1]["after"] == s.FIRST
+    assert s.read_reply("=== ADD\nNAME: A\nASKS: b\n")["do"][0][1]["after"] == 0

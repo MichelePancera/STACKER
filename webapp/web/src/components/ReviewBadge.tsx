@@ -6,7 +6,7 @@
  * change, made on GitHub, in Moodle through gitsync or by an agent outside a review, clears it.
  * Shown only, never blocking (Michele, 2026-11-11).
  *
- *   Reviewed by the AI, Approved by a person
+ *   Reviewed by the AI, Added by a person
  *                          the version in the bank is the one approved, and by whom (when, on hover): "Reviewed" alone
  *                          left a careful person wondering who had looked at what they had just added (2026-12-29)
  *   Changed since review   approved once, changed since
@@ -15,8 +15,9 @@
 import type { QuestionReview } from "../api";
 import { shortDate } from "../bankData";
 
-/* Pressing Add to bank approves it: "Reviewed by a person" was read as a claim nobody had earned (T17, 2026-12-29). */
-const verb = (review: QuestionReview) => (review.by.includes("planner") ? "Reviewed" : "Approved");
+/* A person who pressed Add to bank did that, and no more: "Reviewed by a person", then "Approved by a person", were read
+   as claims nobody had earned (T17, twice, 2026-12-29). */
+const verb = (review: QuestionReview) => (review.by.includes("planner") ? "Reviewed" : "Added");
 const whose = (review: QuestionReview) => review.by.map((who) => (who === "planner" ? "the AI" : "a person")).join(" and ");
 
 function whoReviewed(review: QuestionReview): string {

@@ -31,6 +31,7 @@ from typing import Callable, Optional
 from agents.whole_files import read_whole, replace_whole
 
 AGENT = "set_editor"
+FIRST = -1   # "after" of a question that comes before the others
 HOME_ENV = "STACKER_SETS_HOME"
 AT_ONCE = 4             # as agents/written_list.py: the wait is the AI's, not this computer's
 WRITTEN_UNASKED = 12    # a longer list waits for the teacher: nobody wants 40 questions, or their cost, by one sentence
@@ -45,6 +46,14 @@ _works: dict = {}
 
 class SetError(ValueError):
     """What can't be done with this set, in words for the person."""
+
+
+class DidNotPass(ValueError):
+    """A change STACK refused, with what it was, so that one click tries it again."""
+
+    def __init__(self, said: str, words: str, what: str):
+        super().__init__(said)
+        self.again = {"words": words, "what": what}
 
 
 class NothingToChange(ValueError):
@@ -267,15 +276,15 @@ def _on(run: str, question: str, bank, act: Callable, stopping: threading.Event)
     with _lock:
         turn = work.questions.setdefault(question, threading.Lock())
     with turn:
-        def settled(said: str, calm: bool = False) -> None:
+        def settled(said: str, calm: bool = False, again: Optional[dict] = None) -> None:
             def put(state: dict) -> None:
                 q = _of(state, question)
-                q.update(state=READY if q["versions"] else FAILED, said=said, calm=calm)
+                q.update(state=READY if q["versions"] else FAILED, said=said, calm=calm, again=again)
             _change(run, put)
         if stopping.is_set():
             settled("" if _of(_read(run), question)["versions"] else "Not started: you pressed Stop.")
             return
-        _put(run, question, state=WRITING, said="", calm=False)
+        _put(run, question, state=WRITING, said="", calm=False, again=None)
         started = time.monotonic()
         try:
             with _seen_working(run, question) as doing:
@@ -284,7 +293,7 @@ def _on(run: str, question: str, bank, act: Callable, stopping: threading.Event)
         except NothingToChange as fine:
             settled(str(fine), calm=True)
         except Exception as problem:  # noqa: BLE001 - said on its card; the others go on
-            settled(reason_in_words(problem))
+            settled(reason_in_words(problem), again=getattr(problem, "again", None))
 
 
 def _queue(run: str, bank, questions: list, act: Callable) -> None:
@@ -399,7 +408,7 @@ def _changer(words: str, what: str) -> Callable:
                  + (f"\nFor the whole set: {shared}" if shared else ""))
         result = guide_work._written(words + asked, bank, q["name"], old, only_that=True)
         if not result.succeeded:
-            raise ValueError("That change didn't pass STACK's checks, so the question is as it was. Say it another way, or change it by hand.")
+            raise DidNotPass("That change didn't pass STACK's checks, so the question is as it was. Try again, say it another way, or edit it by hand.", words, what)
         changed = _changed(old, result.final_xml)
         if not changed:
             raise NothingToChange("Nothing needed changing here. If something should, say it more exactly.")
@@ -452,6 +461,22 @@ def _plain_name(name: str) -> str:
     return " ".join(name.split())[:90]
 
 
+_NUMBERED = re.compile(r"^[ \t]*\**(?:question[ \t]+)?(\d+)\**[.):][ \t]*(?=\**NAME\**:)", re.M | re.I)
+
+
+def _each_its_own(numbers: list, body: str) -> list:
+    """[(numbers, what changes)]. A small model changes several in one block, "=== CHANGE 1, 4" and under it "1. NAME: ..",
+    "4. NAME: ..": taken whole, each of them became the first one and ended with the other's name (T08, 2026-12-29)."""
+    marks = list(_NUMBERED.finditer(body))
+    if not marks:
+        return [(numbers, body)]
+    said = [([int(mark.group(1))], body[mark.end():after.start() if after else len(body)].strip()) for mark, after in zip(marks, marks[1:] + [None])]
+    ahead = body[:marks[0].start()].strip()   # the first one's, with its number only in the heading
+    named = {n for one, _ in said for n in one}
+    first = [n for n in numbers if n not in named][:1] if "NAME" in ahead else numbers
+    return ([(first, ahead)] if ahead and first else []) + said
+
+
 def read_reply(answer: str) -> dict:
     """{say, name, shared, language, do: [("add", {name, asks, after}) | ("change", which, words) | ("remove", [n]) | ("order", [n]) | ("back", [n]) | ("write",)]}; `which`: [n], or "all"."""
     marks = list(_BLOCK.finditer(answer))
@@ -466,10 +491,11 @@ def read_reply(answer: str) -> dict:
             said = _fields(body)
             if said.get("name") and said.get("asks"):
                 near = re.search(r"\d+", said.get("after", "") or rest)
+                first = near and not int(near.group()) or re.match(r"(?:the )?(?:first|start|beginning)", said.get("after", ""), re.I)
                 found["do"].append(("add", {"name": _plain_name(said["name"]), "asks": said["asks"],
-                                            "after": int(near.group()) if near else 0}))
+                                            "after": FIRST if first else int(near.group()) if near else 0}))
         elif kind == "change" and body:
-            found["do"].append(("change", "all" if re.search(r"\ball\b", rest, re.I) else numbers, body))
+            found["do"] += [("change", "all" if one is numbers and re.search(r"\ball\b", rest, re.I) else one, said) for one, said in _each_its_own(numbers, body)]
         elif kind in ("remove", "order", "back") and numbers:
             found["do"].append((kind, numbers))
         elif kind == "write":
@@ -629,20 +655,22 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
                     _of(state, again[added_now - 1]).update(name=rest[0]["name"], asks=rest[0]["asks"])
                     continue
                 after = ids([rest[0]["after"]])
-                at = next((i + 1 for i, q in enumerate(state["questions"]) if after and q["id"] == after[0]), None)
+                at = 0 if rest[0]["after"] == FIRST else next((i + 1 for i, q in enumerate(state["questions"]) if after and q["id"] == after[0]), None)
                 new.append(_added(state, _new(rest[0]["name"], rest[0]["asks"]), at))
             elif kind == "order":
                 _ordered(state, ids(rest[0]))
             elif kind == "change":
+                whole, several = _fields(rest[1]), len(ids(rest[0])) > 1
+                # One question's whole description, given for several of them, would make them all that one: the teacher's words instead.
+                change = words if several and whole.get("asks") else rest[1]
                 for question in ids(rest[0]):
                     q = _of(state, question)
-                    if q["versions"] or q["state"] in AT_WORK:
-                        changes[question] = "\n".join(filter(None, [changes.get(question), rest[1]]))
+                    if whole.get("name") and not several:
+                        q["name"] = _plain_name(whole["name"])
+                    if q["versions"] or q["state"] in AT_WORK:   # without the labels, which ended up in the question's text
+                        changes[question] = "\n".join(filter(None, [changes.get(question), change if several else whole.get("asks") or change]))
                     else:   # not written yet: said again whole, or with what they added
-                        whole = _fields(rest[1])
-                        q["asks"] = whole.get("asks") or f"{q['asks']}\n{rest[1]}"
-                        if whole.get("name") and rest[0] != "all" and len(rest[0]) == 1:
-                            q["name"] = _plain_name(whole["name"])
+                        q["asks"] = (not several and whole.get("asks")) or f"{q['asks']}\n{change}"
                         if q["state"] == FAILED:
                             new.append(question)
     state = _change(run, settle)
@@ -739,6 +767,14 @@ def try_them(run: str, bank, question: str = "*") -> None:
     if not students.students_on():
         raise SetError("The practice students are switched off (Assistants).")
     _queue(run, bank, [q for q in _written_ids(run, question) if question != "*" or not _of(_read(run), q)["tried"]], _try_one)
+
+
+def try_again(run: str, bank, question: str) -> None:
+    """The change STACK refused, once more, in the same words."""
+    again = _of(_read(run), question).get("again")
+    if not again:
+        raise SetError("There is no change to try again: say below what should be different.")
+    _queue(run, bank, [question], _changer(again["words"], again["what"]))
 
 
 def mend(run: str, bank, question: str) -> None:

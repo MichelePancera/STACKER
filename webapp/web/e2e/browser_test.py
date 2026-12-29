@@ -568,7 +568,7 @@ def main() -> int:
                 head = page.locator(".qtitle-row")
                 expect(head.get_by_text("Never reviewed", exact=True)).to_be_visible()
                 page.get_by_role("button", name="Mark as reviewed").click()
-                expect(head.get_by_text("Approved by a person", exact=True)).to_be_visible(timeout=15_000)
+                expect(head.get_by_text("Added by a person", exact=True)).to_be_visible(timeout=15_000)
                 expect(page.get_by_role("button", name="Mark as reviewed")).to_have_count(0)
                 run.shot("question-reviewed")
             run.check("question: Mark as reviewed marks the bank's version, and the button goes (#28)", mark_reviewed_road)
@@ -2215,7 +2215,7 @@ def main() -> int:
                 tool.click()
                 expect(tool).to_be_checked(checked=not was)
                 # A reader of one's own: named, told what to look for, its box in the graph, and there after a reload.
-                page.get_by_role("button", name="Add a reader").click()
+                page.get_by_role("button", name="Add an assistant").click()   # from the top: its form opens down there
                 page.get_by_label("New reader: name").fill("Plain language")
                 expect(page.get_by_role("button", name="Add this reader")).to_be_disabled()
                 page.get_by_label("New reader: what it looks for").fill("Words a 14-year-old wouldn't understand.")

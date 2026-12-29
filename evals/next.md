@@ -20,8 +20,9 @@ starting here.
 - **A review can go back to Build by itself**, and the raw thinking text is read as an error (T11).
 - **Lightning that has to mend takes twice as long** (80 to 120 seconds against 40). To try: show the question as soon
   as STACK builds it, and mend it while the person looks.
-- **T12, a pipeline of one's own**: run once on 2026-12-29 (partly: no way to add an assistant; the AI account ran dry). Since then a
-  person can add readers of their own. Run it again with credit.
+- **T12, a pipeline of one's own**: partly, twice. Add an assistant is now at the top; not tried since. They also couldn't tell Rules, Instructions
+  and a pipeline of one's own apart, and wanted to see a rule at work without a run of 3 to 10 minutes.
+- **After Add to bank the chat still says "It is not in the bank yet"** above the green Done (T17, 2026-12-29).
 - **The whole form** (All the fields, Edit) still has five buttons; the short form and a draft's page have the ones that matter (T17, 2026-12-29).
 - **The report of an analysis** was rewritten to be sent on (2026-12-29), after T05; not tried by a newcomer yet.
 - **The chat opens by itself** beside a box that does the same thing (T17: "which of the two?").

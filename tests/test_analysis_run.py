@@ -263,6 +263,10 @@ def test_a_broken_rule_is_said_as_a_fault_not_as_praise():
         "No worked solution that follows the variant; the feedback doesn't name the mistake"
 
 
+def test_a_detail_is_said_without_tags_or_the_readers_mark():
+    assert reports.everyday('scored 2: "<p>Solve</p>" leaves 1 < x > 0 alone..') == '"Solve" leaves 1 < x > 0 alone.'
+
+
 def test_the_same_gap_with_an_example_after_it_is_listed_once():
     assert runs._much_alike("Factorise a quadratic into two linear factors", "Factorise a quadratic. Write x^2+5x+6 as a product of two brackets.")
     assert not runs._much_alike("Find the slope of a tangent", "Integrate a polynomial. Find the slope too.")

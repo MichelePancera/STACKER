@@ -8,6 +8,7 @@ A set of questions made together, on its page (agents/question_set.py; Michele, 
   POST .../{run}/say {words, about}               the one box, of the set or of one question
   POST .../{run}/write   .../{run}/stop           write what is listed or failed; stop
   POST .../{run}/try {id}   .../{run}/mend {id}   the practice students ("*": all); what they found put right
+  POST .../{run}/again {id}                        the change STACK refused, once more
   POST .../{run}/added                            the page added the draft to the bank
   POST .../{run}/out {id, out}   .../{run}/order {ids}   .../{run}/describe {id, name, asks}   .../{run}/back {id, n}
 
@@ -116,6 +117,10 @@ def set_routes(guard: Callable) -> APIRouter:
     @router.post(base + "/{run}/mend")
     def mend(bank_name: str, run: str, body: OneBody, request: Request, allowed=Depends(write)):
         return act(bank_name, run, lambda bank: question_set.mend(run, bank, body.id), request)
+
+    @router.post(base + "/{run}/again")
+    def again(bank_name: str, run: str, body: OneBody, request: Request, allowed=Depends(write)):
+        return act(bank_name, run, lambda bank: question_set.try_again(run, bank, body.id), request)
 
     @router.post(base + "/{run}/out")
     def out(bank_name: str, run: str, body: OneBody, request: Request, allowed=Depends(write)):

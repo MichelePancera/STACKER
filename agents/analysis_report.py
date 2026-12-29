@@ -26,6 +26,7 @@ def everyday(text: str) -> str:
     """Without the names STACK's files use, which mean nothing to who only reads what is wrong."""
     for name, word in _EVERYDAY:
         text = re.sub(name, word, text)
+    text = re.sub(r"</?[a-zA-Z][^<>]*>", "", re.sub(r"^scored \d: ", "", text))   # the page's tags, and a mark nobody was told the scale of
     return re.sub(r"(?<!\.)\.\.(?!\.)", ".", text)
 
 

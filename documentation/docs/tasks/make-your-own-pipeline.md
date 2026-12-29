@@ -20,7 +20,7 @@ A change that couldn't run is not saved, and the page says why.
 
 An assistant you add, for something you always look at yourself: words too hard for your students, a notation your course doesn't use, a context that isn't yours.
 
-1. In a pipeline of your own, under **Change how it works**, find **Your own readers** and press **Add a reader**.
+1. In a pipeline of your own, press **Add an assistant** at the top (or **Add a reader**, under **Your own readers** further down).
 2. Give it a name, and say in your words what it looks for: *words or sentences a 14-year-old wouldn't understand, in the text and in the feedback*.
 3. Press **Add this reader**. Its box appears among the assistants, where you choose its model.
 

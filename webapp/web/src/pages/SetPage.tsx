@@ -205,7 +205,8 @@ function One({ q, n, last, bank, run, busy, act, opened, toggle, move }: {
           {working ? <span className="small row-s" role="status">{q.state === "waiting" ? <span className="an-dot" aria-hidden="true" /> : <span className="pulse pulse--live" aria-hidden="true" />}
             <span>{q.state === "waiting" ? "Waiting its turn" : q.said || (isWritten(q) ? "Changing it" : "Starting")}</span></span> : null}
           {q.look && !opened ? <span className="set-look">{inline(q.look)}</span> : null}
-          {!working && q.said ? <span className={q.calm ? "small set-note" : "small field-error"}><Icon name={q.calm ? "info" : "alert"} /><span>{q.said}</span></span> : null}
+          {!working && q.said ? <span className={q.calm ? "small set-note" : "small field-error"}><Icon name={q.calm ? "info" : "alert"} /><span>{q.said}</span>
+            {q.again ? <Button size="sm" loading={busy === `again ${q.id}`} loadingLabel="Starting…" onClick={() => act(`again ${q.id}`, () => setApi.again(bank, run, q.id))}>Try again</Button> : null}</span> : null}
           {!working ? q.notes.map((note) => <span className="small set-note" key={note}><Icon name="info" /><span>{inline(note)}.</span></span>) : null}
           {doubts && !opened && !working ? <span className="small set-note"><Icon name="info" /><span>The practice students doubt {doubts === 1 ? "a mark" : `${doubts} marks`}: open it to see.</span></span> : null}
         </div>

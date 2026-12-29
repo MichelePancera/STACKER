@@ -65,6 +65,8 @@ export function PipelineActions({ pipeline, inUse, using, use, opened, removed }
         )}
         <Button size="sm" icon="copy" loading={busy === "copy"} loadingLabel="Copying…" onClick={copy}>
           {pipeline.ours ? "Make a copy to change" : "Make a copy"}</Button>
+        {/* What it adds is at the foot of a long page, under the drawing, where two testers never got (T12, 2026-12-29). */}
+        {pipeline.ours || pipeline.kind === "analysis" ? null : <Button size="sm" icon="plus" onClick={toReaders}>Add an assistant</Button>}
         {pipeline.ours ? null : <>
           <Button size="sm" kind="quiet" icon="download" loading={busy === "save"} onClick={save}>Save as a file</Button>
           <Button size="sm" kind="quiet" icon="trash" loading={busy === "remove"} onClick={() => setAsking(true)}>Delete</Button>
@@ -221,6 +223,12 @@ export function OwnSettings({ pipeline, models, change }: { pipeline: PipelineVi
  * pupils", 2026-12-29). A new one is kept here until it has a name and something to look for; then it is saved.
  */
 const MOST_READERS = 4;   // agents/pipelines.py's
+const READERS = "own-readers", ADD_READER = "add-reader";
+
+function toReaders() {
+  document.getElementById(READERS)?.scrollIntoView({ block: "center" });
+  document.getElementById(ADD_READER)?.querySelector("button")?.click();   // its form open, the cursor in its name
+}
 
 function Readers({ pipeline, change }: { pipeline: PipelineView; change: ChangeIt }) {
   const readers = pipeline.readers ?? [];
@@ -231,7 +239,7 @@ function Readers({ pipeline, change }: { pipeline: PipelineView; change: ChangeI
     void change({ readers: [...readers, { name: fresh.name.trim(), looks_for: fresh.looks_for.trim() }] }).then(() => setFresh(null));
   };
   return (
-    <section className="card stack-s" aria-label="Your own readers">
+    <section id={READERS} className="card stack-s" aria-label="Your own readers">
       <h3 className="pipe-how__h">Your own readers</h3>
       <p className="muted small">An assistant you add. It reads every question that passes STACK as a student would, looks for what you say here,
         and what it finds goes to the review. For something the AI author should do from the start, change its instructions instead.</p>
@@ -255,7 +263,7 @@ function Readers({ pipeline, change }: { pipeline: PipelineView; change: ChangeI
           </div>
         </div>
       ) : readers.length < MOST_READERS ? (
-        <div><Button size="sm" icon="plus" onClick={() => setFresh({ name: "", looks_for: "" })}>Add a reader</Button></div>
+        <div id={ADD_READER}><Button size="sm" icon="plus" onClick={() => setFresh({ name: "", looks_for: "" })}>Add a reader</Button></div>
       ) : null}
     </section>
   );

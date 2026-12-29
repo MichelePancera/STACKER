@@ -22,6 +22,21 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29: To each their own change, and what the third round of newcomers met
+
+Four testers on Haiku. T17 (a tired teacher, one exercise) did it whole for the first time. The others did part of it.
+
+- **Different changes said at once for several questions got mixed up**: the small model wrote them in one block, numbered inside, and the code gave
+  the whole block to each question, so 4 and 5 became question 1, with a stray "4. NAME:" in the text. The code now reads the numbers inside; a
+  description written for one question is never given to several; the labels never reach the Author. The instructions ask for a block each, too.
+- **A change STACK refused has Try again**, with the same words; before, a red line stayed there three visits long. Retrying by itself was the other option:
+  it had already tried three times, and a fourth costs without the person knowing.
+- **"Put it first"** is possible for a new question.
+- **Add an assistant** is at the top of a pipeline of one's own: the button was at the foot of a long page, and twice nobody found it.
+- **An analysis that is running says "Still looking" first**; "Nothing to fix so far" was read as the answer, twice.
+- **Added by a person**, no longer "Approved by": pressing Add to bank is all they had done.
+- Still Michele's to choose: the dot in "4·x", which this tester raised at every visit.
+
 ## 2026-12-29: The person sees every question that could be the start of theirs (#67)
 
 The Planner had kept back a question of the bank that only lacked a hint. Now `show_similar` also shows those a docs reader proposed whole

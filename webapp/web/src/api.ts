@@ -966,7 +966,7 @@ export const documentApi = {
 export interface SetFinding { number: string; student_title: string; about: string; answers: Record<string, string>; what_happened: string; why_wrong: string }
 export interface SetQuestion {
   id: string; name: string; asks: string; out: boolean; file: string; now: number; in_bank: number; tried: boolean;
-  state: "listed" | "waiting" | "writing" | "trying" | "ready" | "failed"; said: string; calm?: boolean; look: string; text: string;   // look: while it is written; text: as a student reads it
+  state: "listed" | "waiting" | "writing" | "trying" | "ready" | "failed"; said: string; calm?: boolean; again?: object | null; look: string; text: string;   // look: while it is written; text: as a student reads it
   versions: { n: number; from?: number; what: string; changed: string; at: string }[]; notes: string[]; findings: SetFinding[];
 }
 export interface SetView {
@@ -991,6 +991,7 @@ export const setApi = {
   stop: (bank: string, run: string) => call<SetView>("POST", `${setsPath(bank, run)}/stop`),
   tryThem: (bank: string, run: string, id: string) => call<SetView>("POST", `${setsPath(bank, run)}/try`, { id }),
   mend: (bank: string, run: string, id: string) => call<SetView>("POST", `${setsPath(bank, run)}/mend`, { id }),
+  again: (bank: string, run: string, id: string) => call<SetView>("POST", `${setsPath(bank, run)}/again`, { id }),
   out: (bank: string, run: string, id: string, out: boolean) => call<SetView>("POST", `${setsPath(bank, run)}/out`, { id, out }),
   order: (bank: string, run: string, ids: string[]) => call<SetView>("POST", `${setsPath(bank, run)}/order`, { ids }),
   describe: (bank: string, run: string, id: string, name: string, asks: string) => call<SetView>("POST", `${setsPath(bank, run)}/describe`, { id, name, asks }),

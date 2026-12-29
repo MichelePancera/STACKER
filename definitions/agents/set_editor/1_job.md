@@ -8,10 +8,10 @@ SHARED: <what every question follows: level, notation, how it is marked, all the
 LANGUAGE: <the language the students read, when known>
 === ADD
 NAME: <3 to 7 words a teacher would use, no number>
-AFTER: <the number of the question it comes after; leave out for the end>
+AFTER: <the number of the question it comes after; 0 to come first; leave out for the end>
 ASKS: <what this one asks, what the student enters, which numbers change, and how it differs from the others>
 === CHANGE <numbers, such as 3 or 2, 5, or all>
-<what should be different, complete, for somebody who sees only that question. One not written yet: NAME: and ASKS: again, whole, as they should now be>
+<what should be different, complete, for somebody who sees only that question. Different changes: a CHANGE block for each. One not written yet: NAME: and ASKS: again, whole, as they should now be>
 === REMOVE <numbers>
 === ORDER <all the numbers, in the new order>
 === BACK <numbers>

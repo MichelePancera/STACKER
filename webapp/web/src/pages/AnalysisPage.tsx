@@ -210,10 +210,12 @@ function verdict(view: AnalysisView): string {
   if (said.length) return `${said.join(", ")}${view.running ? " so far" : ""}.`;
   // Never "nothing to fix" over questions STACK did not answer for.
   if (view.unchecked) return view.unchecked >= view.checked ? "STACK couldn't check these questions." : "Nothing to fix in those STACK could check.";
-  const nothing = fixed ? "Nothing is left to fix" : view.running ? "Nothing to fix so far" : "Nothing to fix";
+  // While it runs, that it runs comes first: "Nothing to fix so far" was read as the answer (T05, twice).
+  if (view.running) return `Still looking: nothing to fix so far${better ? `, ${better} could be better` : ""}.`;
+  const nothing = fixed ? "Nothing is left to fix" : "Nothing to fix";
   // "Nothing to fix." over a suggestion, or over an AI that had stopped, read as a contradiction (blind tester, 2026-12-29).
   const halfDone = view.ai && !view.running && view.parts.some((p) => p.state !== "done");
-  return `${nothing}${better ? `, ${better} could be better` : ""}${view.running ? " \u00b7 the AI is still looking" : ""}${halfDone ? " \u00b7 the AI's part isn't done" : ""}.`;
+  return `${nothing}${better ? `, ${better} could be better` : ""}${halfDone ? " \u00b7 the AI's part isn't done" : ""}.`;
 }
 
 /* Settled: put right in the draft, or fine as the person says. */
