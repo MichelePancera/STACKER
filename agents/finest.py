@@ -104,6 +104,8 @@ def _examined(version, plan: str, variants: int, skip: int, ask, before: list = 
     chosen = exam.spread(len(version.room.seeds), variants, skip)
     emit("examiner", "writing_exam", "Writing what students will type, right and wrong, without seeing how it marks…")
     written, version.remarks = exam.write_exam(version.room, plan, chosen, ask)
+    met = {(s.seed, s.answers()) for s in before}
+    written = [s for s in written if (s.seed, s.answers()) not in met]
     emit("pipeline", "sitting_exam", f"Typing {len(written)} answers into the question"
          + (f", and {len(before)} from before" if before else "") + "…")
     version.take(version.room.sit_again(list(before)) + version.room.sit_all(written), ask)
@@ -174,13 +176,24 @@ def build_finest(author_backend, plan: str, *, question_title: str, settings: di
                 break
             versions.append(_Version(mended, client))
             versions[-1].take(versions[-1].room.sit_again(last.sittings), ask)
+        _level(versions, ask)
     except Exception as error:  # noqa: BLE001 - a question that passed is never lost to a step that improves it
         emit("pipeline", "finest_short", f"It could not be made better any further ({type(error).__name__}: {error}); the last good version is kept.")
     return best_version(built, versions, client)
 
 
+def _level(versions: list, ask) -> None:
+    """Every version sits the same exam, when the last one still has faults: an earlier one met fewer answers."""
+    if not versions[-1].upheld:
+        return
+    for version in versions[:-1]:
+        met = {(s.seed, s.answers()) for s in version.sittings}
+        version.take(version.room.sit_again([s for s in versions[-1].sittings if (s.seed, s.answers()) not in met]), ask)
+
+
 def best_version(built, versions: list, client) -> BuildResult:
     """The best version, as the build's result."""
+    versions = [v for v in versions if v.sittings] or versions[:1]   # one no exam has seen proves nothing
     counts = [len(v.upheld) + len(_left(v.result, client)) for v in versions]
     best = versions[max(i for i, n in enumerate(counts) if n == min(counts))]
     if best.result is not built:
@@ -194,7 +207,9 @@ def best_version(built, versions: list, client) -> BuildResult:
 
 
 def _for_the_review(version) -> str:
-    """The exam in the review's summary."""
+    """The exam in the review's summary; "" when there was none, and the practice students try it as usual."""
+    if not version.sittings:
+        return ""
     fair = [s for i, s in enumerate(version.sittings) if i not in version.upheld]
     faults = _faults(version)
     return (f"ITS EXAM ({len(version.sittings)} answers written by an examiner who didn't see the marking, typed by code; "

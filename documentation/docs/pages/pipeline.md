@@ -1,16 +1,16 @@
 ---
-description: The Assistants page shows each pipeline, ours, Small steps and the Ben system demonstration, as boxes and arrows, how it plans and builds, which one is in use, and where you switch each assistant on or off and choose its model and thinking effort.
+description: The Assistants page shows each pipeline, ours, Small steps, Finest and the Ben system demonstration, as boxes and arrows, how it plans and builds, which one is in use, and where you switch each assistant on or off and choose its model and thinking effort.
 page: pipeline
 ---
 # Assistants
 
-The Assistants page shows the [assistants](../glossary.md#assistants) that write questions with you, how each one passes the work on, and the code between them. There are four pipelines, four ways of working: **Deep**, **Analyze**, **Small steps** and **Ben system (demonstration)** (see [The assistants](../concepts/assistants.md#the-four-ways-to-work)). Open it from **Settings** (the gear): **Assistants**, under For experts. Its tabs are **Assistants**, **Instructions**, **Reference pages** and **Rules**.
+The Assistants page shows the [assistants](../glossary.md#assistants) that write questions with you, how each one passes the work on, and the code between them. There are five pipelines, five ways of working: **Deep**, **Analyze**, **Small steps**, **Finest** and **Ben system (demonstration)** (see [The assistants](../concepts/assistants.md#the-four-ways-to-work)). Open it from **Settings** (the gear): **Assistants**, under For experts. Its tabs are **Assistants**, **Instructions**, **Reference pages** and **Rules**.
 
 ![The seven assistants as boxes joined by arrows, each box with its on/off switch, its model and its thinking effort.](../assets/screens/pipeline.png)
 
 ## What it shows
 
-- **A tab for each pipeline**: **Deep**, **Analyze**, **Small steps**, **Ben system (demonstration)**, and any you [made yourself](../tasks/make-your-own-pipeline.md). The one new questions use is marked **In use**. Opening a tab only shows that pipeline; it changes nothing. Under the tabs, what the pipeline does in a sentence, and whether it is in use.
+- **A tab for each pipeline**: **Deep**, **Analyze**, **Small steps**, **Finest**, **Ben system (demonstration)**, and any you [made yourself](../tasks/make-your-own-pipeline.md). The one new questions use is marked **In use**. Opening a tab only shows that pipeline; it changes nothing. Under the tabs, what the pipeline does in a sentence, and whether it is in use.
 - **The boxes**: one per assistant, from left to right in the order the work flows, joined by arrows. Each arrow says what passes along it. An arrow over the top skips an assistant; one underneath goes back to an earlier one.
 - **The canvas** the boxes sit on: at 100% they run past the right edge. Scroll the wheel over it to zoom in or out where the pointer is, and drag it to move around.
 - **In each box**, in the desktop app:
@@ -92,6 +92,16 @@ Small steps cuts the AI author's work into small steps, each checked by code, so
 - **Building**: the Maxima author writes the variables, the right answers and the mistakes; the text author writes what the student reads; the blind solver answers a variant as a student would; the diagnostician says whose a failure is. Code writes the answer boxes, the PRTs and the test cases.
 - **What stays ours**: the review after the build is the Planner's, as in ours. A change to a question already in your bank, and a question with an answer box Small steps can't make yet, are planned and built by ours.
 - A plan you change by hand while Small steps' Planner talks with you is kept as you wrote it, and **Build it** builds it: the Planner can't read a plan edited by hand yet.
+
+## Finest
+
+For a question that has to be as good as it gets, when cost and time come second. Planning and the review are Deep's; the build is different.
+
+- **Writing**: a stronger AI author writes the question, told what an excellent one is.
+- **The exam**: the examiner sees what a student sees and never how the question marks. It writes what students will type, right and wrong, and what each answer deserves; STACKER types it all into STACK. When a mark isn't the one expected, the marking judge says who is wrong.
+- **Reading it again**: the author reads every answer with its mark and the feedback the student got, mends what is unfair and improves the teaching. Then comes a second exam, on other variants, and the version with the fewest faults is kept.
+- **What is different**: the exam takes the place of the practice students. It costs about three times Deep or more, and needs a key for Claude to work as it was measured.
+- A change to a question you already have is made, examined and mended; nothing else is improved unasked.
 
 ## Ben system (demonstration)
 

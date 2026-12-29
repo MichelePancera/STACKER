@@ -711,7 +711,7 @@ def test_choosing_models_per_assistant_reaches_every_new_sitting(client, tmp_pat
                                                    "plan_router", "plan_listener", "plan_drafter", "plan_voice", "plan_reader",
                                            "ben_planner", "ben_author", "ben_reviewer", "ben_enricher", "description_keeper",
                                            "analysis_reviewer", "gaps_reader", "bank_organizer", "group_reviewer",
-                                           "marking_judge", "document_reader"]
+                                           "marking_judge", "document_reader", "examiner"]
     saved = client.put("/api/settings/assistants", json={
         "agents": {"planner": {"model": "claude-opus-4-8", "effort": "high"}}, "author_enabled": False, "cache_ttl": "5m"})
     assert saved.status_code == 200

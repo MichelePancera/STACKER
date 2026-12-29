@@ -47,6 +47,12 @@ The blocks (code: `agents/pipelines.py`, `BUILD_BLOCKS`):
   the engine accepts on its own kept; 1 when unset).
   Calls the code tool `tidy_maxima`.
 
+- `finest` (`agents/finest.py`, 2026-12-29): the AI author's build, then its exam (`agents/exam.py`): an
+  examiner who never sees the marking writes what students type and what each answer deserves, code types it,
+  and the marking judge settles the disagreements; the author mends and improves its question from it, and a
+  second exam follows. Settings: `exam_variants` (variants each exam is written on), `better_rounds` (rounds of
+  STACK's checks each new version may take), `mend_rounds` (times what the exam still finds goes back).
+
 - `analysis` (in an `analyze` key, 2026-12-01): a set of questions analysed, not a question built
   (`agents/bank_analysis.py`): the check every build gives a question, then, on the person's yes, the analysis
   reviewer's reading and the gaps reader's suggestions, a report and a guided fix. With

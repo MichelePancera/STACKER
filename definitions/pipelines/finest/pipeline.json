@@ -7,7 +7,6 @@
     {"from": "planner", "to": "docs_finder", "what": "the approved plan and the sheets it suggests, with the docs reader on"},
     {"from": "docs_reader", "to": "author", "what": "the lines quoted for the question, a failure or its question"},
     {"from": "author", "to": "examiner", "what": "a question that passes STACK, as a student sees it"},
-    {"from": "examiner", "to": "marking_judge", "what": "only the marks that aren't what it expected"},
     {"from": "marking_judge", "to": "author", "what": "the marks that are unfair, to mend"}
   ],
   "arrows_without": [{"from": "marking_judge", "to": "concierge"}],
