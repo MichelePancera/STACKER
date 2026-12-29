@@ -6,6 +6,7 @@ know which blocks exist, and the AI author's own block
 (agents/retrieved_authoring.py) stays exactly as it was.
 
 - "author": build_question, unchanged.
+- "finest": agents/finest.py, the AI author's build examined and made better.
 - "small_steps": agents/small_steps.py. A plan it can't build yet (an answer
   box it doesn't make) goes to the AI author, and the review is told so.
   With the AI author switched off, no agent builds anything in either block:
@@ -62,6 +63,12 @@ def build(
         from agents.ben_pipeline import build_ben
         return build_ben(plan, question_title=question_title, settings=settings, existing_xml=existing_xml,
                          backends=step_backends, bank_root=author_options.get("bank_root"))
+    if block == "finest" and live_settings().get("author").enabled:
+        from agents.finest import build_finest
+        given = {name: default for name, (_kind, default) in BUILD_BLOCKS["finest"].items()} | (settings or {})
+        return build_finest(author_backend, plan, question_title=question_title, settings=given,
+                            existing_fields=existing_fields, existing_xml=existing_xml, instruction=instruction,
+                            code_tools=_author_tools(settings), steps_off=author_steps_off(settings), **author_options)
     if block == "small_steps" and live_settings().get("author").enabled:
         from agents.small_steps import build_small_steps
         defaults = {name: default for name, (_kind, default) in BUILD_BLOCKS["small_steps"].items()}

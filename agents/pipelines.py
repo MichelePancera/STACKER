@@ -23,6 +23,8 @@ A person's own code never runs from one (docs/webapp_plan.md §5.2). The
 blocks, each with its contract (a locked plan in, a BuildResult out):
 
 - "author": the Reference picker and the AI author (agents/retrieved_authoring.py).
+- "finest": the AI author's build, then an exam written blind and typed by code,
+  what the author makes of it, and an exam again (agents/finest.py).
 - "small_steps": the Maxima author, the text author, the blind solver and the
   diagnostician, with code between them (agents/small_steps.py).
 - "ben": Ben Davies's author, his checks, his reviewer and (switched on) his
@@ -89,6 +91,15 @@ BUILD_BLOCKS = {
         # core (the Maxima author's variables, answers and mistakes, with the text author's question text) is
         # accepted, so models are compared on the Maxima author's step alone, at a fraction of a build's cost.
         "stop_after_core": ("flag", False),
+    },
+    # Finest (agents/finest.py): the AI author's build, then its exam, what the author makes of it, and a last mend.
+    "finest": {
+        # Variants each exam is written on.
+        "exam_variants": ("int", 3),
+        # The rounds of STACK's checks each new version may take.
+        "better_rounds": ("int", 3),
+        # Times a fault the exam still finds goes back.
+        "mend_rounds": ("int", 1),
     },
     # Ben Davies's kit (agents/ben_pipeline.py): his author's validation rounds, and his reviewer's REVISE rounds.
     "ben": {
@@ -373,6 +384,7 @@ def block_agents(block: str) -> tuple:
     """The assistants a block calls (the planning and review around it are the pipeline's own)."""
     return {"author": ("retriever", "author"),
             "small_steps": ("maxima", "writer", "solver", "diagnostician"),
+            "finest": ("retriever", "author", "examiner", "marking_judge"),
             "planner": ("planner",),
             "small_planner": ("plan_router", "plan_listener", "plan_drafter", "plan_voice"),
             "ben": ("ben_author", "ben_reviewer", "ben_enricher"),
@@ -598,6 +610,19 @@ BLOCK_WORDS = {
             (None, "The AI author writes the whole question: variables, text, answer boxes, grading, feedback and tests."),
             (None, "Code checks the reply and STACK's engine checks the question; a failure goes back to the AI author "
                    "for another round."),
+        ],
+    },
+    "finest": {
+        "title": "Finest",
+        "steps": [
+            (None, "The AI author writes the whole question as in Deep, on a stronger model, told what makes a question excellent; STACK checks it."),
+            (None, "The exam: the examiner sees what a student sees, never the marking, and writes on {exam_variants} variants "
+                   "what students will type, right and wrong, and what each answer deserves. Code types it all."),
+            (None, "Where STACK marks otherwise, the marking judge says who is wrong. Only what it upholds is a fault."),
+            (None, "The author reads its question as it came out (each answer, its mark, the feedback it met, the worked "
+                   "solutions, every variant's values), mends the faults and improves the teaching."),
+            ("mend_rounds", "Another exam on other variants, and the first one typed again. What is still unfair goes back, at most {mend_rounds} time(s); the version with the fewest faults is kept."),
+            (None, "The exam takes the place of the practice students; the review reads it."),
         ],
     },
     "small_steps": {

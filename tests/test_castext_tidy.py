@@ -205,3 +205,14 @@ def test_a_tag_right_after_a_bracket_gets_a_space():
     assert plain_markup(fixed) == (fixed, [])
     for fine in ("[[input:ans1]] [[validation:ans1]]", "<![CDATA[[[if test='true']]x[[/if]]]]>", "{@[[[1,2]]]@}"):
         assert plain_markup(fine) == (fine, []) and not SWALLOWED_TAG.search(fine)
+
+
+def test_a_choice_with_no_else_never_prints_false():
+    """STACK shows "false" or "als" when no branch of an [[if]]..[[elif]] holds (a feedback of 2026-12-29 ended with it)."""
+    one = '[[if test="a"]]A[[elif test="b"]]B[[/if]]'
+    text, fixes = plain_markup(f"<p>{one} x</p>")
+    assert text == '<p>[[if test="a"]]A[[elif test="b"]]B[[else]][[/if]] x</p>' and "else" in fixes[0]
+    nested = f'[[if test="c"]]{one}[[elif test="d"]]D[[else]]E[[/if]]'
+    assert plain_markup(nested)[0].count("[[else]]") == 2
+    for fine in ('[[if test="a"]]A[[/if]]', '[[if test="a"]]A[[elif test="b"]]B[[else]]C[[/if]]', "no tags", "[[/if]]"):
+        assert plain_markup(fine) == (fine, [])

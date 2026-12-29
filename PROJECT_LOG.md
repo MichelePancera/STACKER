@@ -22,6 +22,22 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 — Finest: the best question we can make
+
+**Why.** Michele asked for a pipeline that maximises the quality of the final question. Deep's questions are right but plain: most wrong answers get the same general words, and some variants let a wrong method score.
+
+**What it is.** Deep's plan and review with another build (`agents/finest.py`, `agents/exam.py`). The author is Opus 5.6 and is told what an excellent question is. An examiner who never sees the marking writes what students type and what each answer deserves. Code types it, and the marking judge settles disagreements. The author reads every mark and feedback and improves the question once. A second exam follows on other variants, and the version with the fewest faults is kept. The exam takes the practice students' place.
+
+**Measured** against Deep on five plans, read blind by one reader, a Claude: 8.2 against 4.5 out of 10. Feedback of its own for 175 of 194 mistakes, against 42 of 176 (four plans). Cost: $1 to $1.4 against $0.09 to $0.27. Time: 6 to 10 minutes against 1 to 2. **It is not finished:** the sixth plan wasn't built, and three of the five were cut short, because the API credit ran out; for two of those what was read is the first draft.
+
+The strong author with the brief gives most of the gain. The exam and the rereading add about 0.7 points, on 5 of 5. The exams found no unfair mark, so what helps is the author reading its own feedback.
+
+**Options considered.** Not tried: two authors with a choice between them, a second examiner, a separate proofreader. Rejected: letting a warning bring back an earlier version, which lost one plan's better one.
+
+**Found on the way.** STACK prints "false" or "als" when no branch of an `[[if]]..[[elif]]` holds and there is no `[[else]]`. `tidy_castext` now adds the empty `[[else]]`, in ours, Small steps and Finest.
+
+**Still weak:** variants too alike or uneven, long worked solutions, large trees. To try: the same brief for Deep's author, which on one plan made better feedback at the same price. The wording for the agents is DRAFT for Michele.
+
 ## 2026-12-29 — The first report must not cry wolf
 
 **Why.** I walked the first run as a new person with no key: the example bank, then Analyze, which works with STACK alone. The report was there in seconds, with four questions "to fix". They are STACK's own samples, so I tried each by hand. One is really wrong: *The sides of a rectangle* asks for the shorter side, and its model answer is the longer one. Three were ours to put right.

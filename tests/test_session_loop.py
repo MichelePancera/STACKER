@@ -614,6 +614,24 @@ def test_a_change_to_a_bank_question_goes_to_the_ai_author_in_the_small_steps_pi
     assert result.succeeded is True and len(ours) == 1
 
 
+@pytest.mark.parametrize("draft", ["", "QUESTIONTEXT:\nx"])
+def test_finest_builds_new_questions_and_changes_and_its_exam_takes_the_students_place(monkeypatch, draft):
+    import agents.planned_authoring as pa
+    monkeypatch.setenv("PIPELINE", "finest")
+    built = [BuildResult(succeeded=True, final_xml="<quiz>v1</quiz>", final_fields="F", stopped_reason="passed", exam=exam)
+             for exam in ("ITS EXAM", "")]
+    decisions = [ParsedPlannerDecision(decision=what, plan_changed=False, keep_draft=True, revised_plan="",
+                                       feedback_to_author="Smaller numbers." if what == "REJECT" else "") for what in ("REJECT", "APPROVE")]
+    ours, tried, blocks = _qtest_session_harness(monkeypatch, [], decisions, []), [], []
+    monkeypatch.setattr(pa, "read_current_draft", lambda session, relative_path: ("<quiz/>" if draft else "", "", draft, None))
+    monkeypatch.setattr(pa, "build_with_block", lambda block, *a, **k: blocks.append(block) or built.pop(0))
+    monkeypatch.setattr(pa, "run_students", lambda *a: tried.append(len(blocks)) or ([], [], []))
+    decision = ParsedConciergeDecision(mode="EDIT", bank_name="Test bank", relative_path="algebra/roots.xml")
+    assert _run_one_question_session(decision, object(), object(), object(), object()).succeeded
+    assert blocks == ["finest", "finest"] and ours == []
+    assert tried == [2], "only the build with no exam is tried by the practice students"
+
+
 def test_a_rejected_bug_verdict_reaches_the_next_build_as_feedback(monkeypatch):
     """
     The other verdict's effect: a REJECT with a 'bug' verdict must hand the

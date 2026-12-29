@@ -230,6 +230,23 @@ class BlindQuestion:
             lines.append(f"Feedback below the question: {_as_text(self._without_prt_names(general))}")
         return "\n".join(lines)
 
+    def marks(self, answers: dict, seed: int) -> Optional[tuple]:
+        """
+        For code, never for an agent (it names the PRTs): (PRT -> its score, the feedback a student reads, whether STACK
+        marked it) of these answers on this seed; None when STACK doesn't answer. agents/exam.py types an exam with it.
+        """
+        sent, error = self._answers(answers)
+        if error:
+            return {}, error, False
+        reply, error = self.__ask("grade", self.__body(seed, sent))
+        if error is not None:
+            return None
+        if not reply.get("isgradable", True):
+            return {}, "", False
+        shown = [_as_text(self._without_prt_names(text)) for text in (reply.get("prts") or {}).values()]
+        return ({prt: float(score or 0) for prt, score in (reply.get("scores") or {}).items() if prt != "total"},
+                "\n".join(text for text in shown if text), True)
+
     def submit(self, answers: dict, variant: Optional[int] = None) -> str:
         """The answers marked, as Moodle shows them; the worked solution the first time a variant is submitted."""
         seed, error = self._seed(variant)

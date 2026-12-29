@@ -173,6 +173,9 @@ class BuildResult:
     # (agents/plan_origin.py's changed_share), and so whether the question is a variant of it or a new one.
     changed_from_origin: Optional[float] = None
     variant_or_new: str = ""
+    # The exam a Finest build gave its question (agents/finest.py), in words for the review; "" for a build without
+    # one. With it the practice students don't try the question again.
+    exam: str = ""
 
 
 # Above the checks that ran as the person's own code (agent-facing wording: DRAFT for Michele, 2026-11-26).
@@ -324,6 +327,9 @@ def summarize_build_result(build_result: BuildResult, plan: str = "", notes: str
 
     if build_result.succeeded and build_result.warnings:
         lines.append(f"\n{WARNINGS_HEADING}\n" + "\n".join(f"- {line}" for line in build_result.warnings))
+
+    if build_result.exam:
+        lines.append(f"\n{build_result.exam}")
 
     if students:
         lines.append(f"\n{students}")
