@@ -11,7 +11,7 @@ starting here.
 - **The exacting author (T08) is the weakest place**: 2 out of 5 for simple. Several questions are now a set on one page
   (2026-12-29), and what that tester found in it was put right the same day; see the last T08 in the scoreboard.
 - **STACK's own "Correct answer, well done."** and the way decimals are typed clash with a teacher's taste (T08). In a set, saying it once
-  changes every question (2026-12-29, not tried by a tester since). For a whole bank, a setting or a rule: Michele's to choose.
+  changes every question (2026-12-29; seen working in one run, and made surer after the next). For a whole bank, a setting or a rule: Michele's to choose.
 - **Ben Davies's way (T13)** can be chosen in the browser since the evening's testers, and one question on completing
   the square was planned and built with it from the browser. The tester chose it and left while his planner was thinking, with no
   word on how long it takes: two to three minutes, and the plan is long.

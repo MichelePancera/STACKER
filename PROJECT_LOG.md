@@ -22,6 +22,19 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29: Said and not done
+
+The same tester with true waits. The set's assistant answered "Question 4 is removed and replaced", and nothing had happened: the small model had
+left out the signs its answer needs, "REMOVE: 4" stayed in what the teacher read, and the replacement had no text at all.
+
+- **An act without its signs is read** when it stands alone on its line. **One half written is asked again, once**, and if it is still not whole the
+  answer says that part wasn't done. Another option was a stricter format (JSON): the list could no longer show while it is being written.
+- **A change asked while a question is being written, when that writing fails**, now writes the question again with the change. Before, the card said only
+  "It isn't written yet", over the real reason, and it stayed so for the rest of the test.
+- **A setting can be said of one question** ("question 2: no dot"), put on by code.
+- **Instructions**: "no praise" and "no dot" are settings, also when a new set is asked for; an expression with numbers given as an example doesn't
+  fix the numbers. On Haiku, with the tester's own words: a new set 3 of 3, replace and put back 3 of 3, one question's dot 4 of 5.
+
 ## 2026-12-29: The tester who came back days later, after a few seconds
 
 T08 reported questions "being written for days", twice. They were not stuck: Haiku took 80 to 95 seconds on each, and the test's own pause

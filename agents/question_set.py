@@ -56,6 +56,10 @@ class DidNotPass(ValueError):
         self.again = {"words": words, "what": what}
 
 
+class NotWritten(ValueError):
+    """There is no question to do this to: its writing failed, and its card goes on saying why."""
+
+
 class NothingToChange(ValueError):
     """The question is as it was asked to be already: said on its card, and no failure."""
 
@@ -284,12 +288,15 @@ def _on(run: str, question: str, bank, act: Callable, stopping: threading.Event)
         if stopping.is_set():
             settled("" if _of(_read(run), question)["versions"] else "Not started: you pressed Stop.")
             return
+        before = _of(_read(run), question)["said"]
         _put(run, question, state=WRITING, said="", calm=False, again=None)
         started = time.monotonic()
         try:
             with _seen_working(run, question) as doing:
                 act(run, question, bank, doing)
             _put(run, question, state=READY, seconds=round(time.monotonic() - started))
+        except NotWritten:
+            settled(before)
         except NothingToChange as fine:
             settled(str(fine), calm=True)
         except Exception as problem:  # noqa: BLE001 - said on its card; the others go on
@@ -353,6 +360,8 @@ def _setter(settings: dict, what: str) -> Callable:
     """The set's settings on a question already written: by code, at once and for nothing. "No praise", asked three times
     of a small model, never reached STACK's own "Correct answer, well done." (T08, 2026-12-29)."""
     def act(run: str, question: str, bank, _doing: dict) -> None:
+        if not _of(_read(run), question)["versions"]:
+            raise NotWritten
         q = _by_hand(run, question, bank)
         old = _xml(run, q)
         new = _with_settings(old, settings)
@@ -388,7 +397,7 @@ def _write_one(run: str, question: str, bank, doing: dict) -> None:
         raise ValueError("STACK isn't answering, so it couldn't be checked. Try again when it does." if result.stopped_reason == "api_unreachable" else
                          "It didn't pass STACK's checks after three tries. Try again, or say it another way. The last problem: "
                          + " ".join((result.last_feedback or "").split())[:300])
-    path, xml = _saved(run, bank, {**q, "file": ""}, _with_settings(result.final_xml, _read(run).get("settings")), f"{state['name']}: {q['name']}")
+    path, xml = _saved(run, bank, {**q, "file": ""}, _with_settings(result.final_xml, {**(_read(run).get("settings") or {}), **(_of(_read(run), question).get("settings") or {})}), f"{state['name']}: {q['name']}")
     _add_version(run, question, xml, "Written", file=path, notes=_notes(result), findings=[], tried=False)
     if state["deep"] or near:   # started from another question, it can end up being that one
         _make_it_fit(run, question, bank, doing)
@@ -428,8 +437,13 @@ def _make_it_fit(run: str, question: str, bank, doing: dict) -> None:
 
 
 def _changer(words: str, what: str) -> Callable:
-    def act(run: str, question: str, bank, _doing: dict) -> None:
+    def act(run: str, question: str, bank, doing: dict) -> None:
         from agents import guide_work
+        if not _of(_read(run), question)["versions"]:
+            # Asked while it was being written, and that failed: written again with it. It said "It isn't written yet", over the reason (T08).
+            _change(run, lambda now: _of(now, question).update(asks=f"{_of(now, question)['asks']}\n{words}"))
+            _write_one(run, question, bank, doing)
+            return
         q = _by_hand(run, question, bank)
         old = _xml(run, q)
         # Without it, putting right what a practice student doubted undid a rule of the teacher's (T08, 2026-12-29).
@@ -473,7 +487,10 @@ def _mend_one(run: str, question: str, bank, doing: dict) -> None:
 
 # --- the one box -------------------------------------------------------------------------------------------------
 
-_BLOCK = re.compile(r"^=+ *(ADD|CHANGE|REMOVE|ORDER|WRITE|BACK)\b[ \t]*(.*?)[ \t=]*$", re.M)
+_ACTS = "ADD|CHANGE|REMOVE|ORDER|WRITE|BACK"
+# Without its "===" too, alone on its line: "REMOVE: 4" stayed in what the teacher read, and nothing was removed (T08, 2026-12-29).
+_BLOCK = re.compile(rf"^(?:=+ *|(?=(?:{_ACTS}):?[ \t]*(?:all|[\d, \t]*)$))({_ACTS})\b[ \t:]*(.*?)[ \t=]*$", re.M)
+_OWN_SETTINGS = re.compile(r"^\**SETTINGS\**:.*(?:\n(?!NAME|ASKS|AFTER)[A-Z]+:.*)*\n?", re.M)
 _FIELD = re.compile(r"^\**(SAY|NAME|SHARED|SETTINGS|LANGUAGE|ASKS|AFTER)\**:\**[ \t]*", re.M)
 
 
@@ -508,9 +525,10 @@ def _each_its_own(numbers: list, body: str) -> list:
 
 
 def read_reply(answer: str) -> dict:
-    """{say, name, shared, settings, language, do: [("add", {name, asks, after}) | ("change", which, words) | ("remove", [n]) | ("order", [n]) | ("back", [n]) | ("write",)]}; `which`: [n], or "all"."""
+    """{say, name, shared, settings, language, do: [("add", {name, asks, after}) | ("change", which, words) | ("remove", [n]) | ("order", [n]) | ("back", [n]) | ("set", which, {key: value}) | ("write",)],
+    lost: a part of it can't be done as it is written}; `which`: [n], or "all"."""
     marks = list(_BLOCK.finditer(answer))
-    found = {"say": "", "name": "", "shared": "", "settings": "", "language": "", **_fields(answer[:marks[0].start()] if marks else answer), "do": []}
+    found = {"say": "", "name": "", "shared": "", "settings": "", "language": "", **_fields(answer[:marks[0].start()] if marks else answer), "do": [], "lost": False}
     if not marks and not found["say"]:
         found["say"] = answer.strip()
     for mark, after in zip(marks, marks[1:] + [None]):
@@ -525,12 +543,19 @@ def read_reply(answer: str) -> dict:
                 first = near and not int(near.group()) or re.match(r"(?:the )?(?:first|start|beginning)", said.get("after", ""), re.I)
                 found["do"].append(("add", {"name": _plain_name(said["name"]), "asks": said["asks"],
                                             "after": FIRST if first else int(near.group()) if near else 0}))
+            else:
+                found["lost"] = True
         elif kind == "change" and body:
-            found["do"] += [("change", "all" if one is numbers and re.search(r"\ball\b", rest, re.I) else one, said) for one, said in _each_its_own(numbers, body)]
+            for one, said in _each_its_own(numbers, body):
+                which = "all" if one is numbers and re.search(r"\ball\b", rest, re.I) else one
+                own, said = read_settings("\n".join(m.group().split(":", 1)[1] for m in _OWN_SETTINGS.finditer(said))), _OWN_SETTINGS.sub("", said).strip()
+                found["do"] += ([("set", which, own)] if own else []) + ([("change", which, said)] if said else [])
         elif kind in ("remove", "order", "back") and numbers:
             found["do"].append((kind, numbers))
         elif kind == "write":
             found["do"].append(("write",))
+        else:
+            found["lost"] = True
     return found
 
 
@@ -638,13 +663,19 @@ def _hear(run: str, bank, words: str, about: str, at: int, stopping: threading.E
             _work(run).doing["list"] = [q["name"] for kind, *rest in read_reply(answer[:max(0, answer.rfind("==="))])["do"] if kind == "add" for q in rest]
     try:
         with hearing_the_answer(heard):
-            reply = read_reply(ask(_message(run, words, about, at)))
+            message = _message(run, words, about, at)
+            answer = ask(message)
+            reply = read_reply(answer)
+            if reply["lost"] and not stopping.is_set():   # said as done and not done: asked once to write it again
+                again = read_reply(ask(f"{message}\n\nYOU ANSWERED:\n{answer[:4000]}\n\nThat can't be read: an ADD needs its NAME and ASKS, a CHANGE, "
+                                       "REMOVE, ORDER or BACK its numbers. Answer again, whole, in the form you were given."))
+                reply = again if again["do"] else reply
         if stopping.is_set():
             answered(state="failed", answer="Stopped: nothing was changed.")
             return
         if first and not any(kind == "add" for kind, *_ in reply["do"]):
             raise SetError(reply["say"] or "The AI listed no questions. Say it another way: the topic, how many, the level.")
-        couldnt = _do(run, bank, reply, words, first)
+        couldnt = _do(run, bank, reply, words, first) + (["Part of that wasn't done: say again what is missing."] if reply["lost"] else [])
         answered(state="done", answer=" ".join([reply["say"], *couldnt]).strip())
     except Exception as problem:  # noqa: BLE001 - said under what they asked; the set stays as it was
         answered(state="failed", answer=reason_in_words(problem))
@@ -669,6 +700,7 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
         return numbered if numbers == "all" else [numbered[n - 1] for n in dict.fromkeys(numbers) if 0 < n <= len(numbered)]
     new, changes, couldnt = [], {}, []
     settings = read_settings(reply["settings"])
+    own: dict = {}   # {question: the settings said for it alone}
     before = _in_set(_read(run))
     waits = any(q["state"] == LISTED for q in before)   # a list still waiting for the teacher's yes: nothing in it starts by itself
     gone = [question for kind, *rest in reply["do"] if kind == "remove" for question in ids(rest[0])]
@@ -694,6 +726,10 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
                 new.append(_added(state, _new(rest[0]["name"], rest[0]["asks"]), at))
             elif kind == "order":
                 _ordered(state, ids(rest[0]))
+            elif kind == "set":
+                for question in ids(rest[0]):
+                    q = _of(state, question)
+                    q["settings"] = own[question] = {**(q.get("settings") or {}), **rest[1]}
             elif kind == "change":
                 whole, several = _fields(rest[1]), len(ids(rest[0])) > 1
                 # One question's whole description, given for several of them, would make them all that one: the teacher's words instead.
@@ -727,8 +763,9 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
                 except (ValueError, RuntimeError, OSError) as problem:
                     couldnt.append(f"“{q['name']}” is as it was: {problem}")
     what = " ".join(words.split())
-    if settings:   # one not written yet gets them when it is; one being written, right after
-        _queue(run, bank, [q["id"] for q in _in_set(state) if q["versions"] or q["state"] in AT_WORK], _setter(settings, "The set's settings"))
+    for q in _in_set(state):   # one not written yet gets them when it is; one being written, right after
+        if (settings or q["id"] in own) and (q["versions"] or q["state"] in AT_WORK):
+            _queue(run, bank, [q["id"]], _setter({**settings, **own.get(q["id"], {})}, "The set's settings" if q["id"] not in own else "Its settings"))
     for question, change in changes.items():
         _queue(run, bank, [question], _changer(change, what if len(what) <= 90 else what[:88].rsplit(" ", 1)[0] + "…"))
     if any(kind == "write" for kind, *_ in reply["do"]) and not first:   # "go on": the list as it is after all this

@@ -43,7 +43,7 @@ def made(world, monkeypatch, tmp_path):  # noqa: F811
 
 
 def _ended(run):
-    for _ in range(600):
+    for _ in range(3000):   # a minute: twelve seconds were too few on a busy computer
         if not s.alive(run):
             return s.view(run)
         time.sleep(0.02)
@@ -308,6 +308,37 @@ def test_labels_said_on_one_line_are_not_left_on_the_card(made):
     s.say(run, made.bank, "write the first one again", "")
     q = _ended(run)["questions"][0]
     assert (q["name"], q["asks"]) == ("Sum of two", "The student adds two numbers.") and q["versions"]
+
+
+def test_acts_without_their_signs_are_read_and_one_half_written_is_asked_again(made):
+    """T08, 2026-12-29: "REMOVE: 4" and "ADD" stayed in the answer, which said it was done; nothing was."""
+    read = s.read_reply("SAY: Replaced.\nREMOVE: 4\nADD")
+    assert read["say"] == "Replaced." and read["do"] == [("remove", [4])] and read["lost"]
+    assert not s.read_reply("SAY: Add a point.\nCHANGE the sign yourself\n")["do"], "words are not an act"
+    run, _ = _begun(made)
+    made.answers += ["SAY: Replaced.\nREMOVE: 3\nADD", "SAY: Replaced.\n=== REMOVE 3\n=== ADD\nNAME: Sum four\nASKS: add letters\n"]
+    s.say(run, made.bank, "another one for the third", "")
+    shown = _ended(run)
+    assert _names(shown) == ["Sum one", "Sum two", "Sum four"] and "YOU ANSWERED" in made.messages[-1]
+
+
+def test_a_change_asked_while_it_failed_to_be_written_writes_it_again_with_it(made):
+    run, _ = _begun(made)
+    s._change(run, lambda state: state["questions"][0].update(versions=[], now=0, state=s.WRITING, said="The reason."))   # as when it failed with the change in line
+    s._queue(run, made.bank, ["q1"], s._setter({"multiplicationsign": "onum"}, "x"))
+    q = _ended(run)["questions"][0]
+    assert (q["state"], q["said"]) == ("failed", "The reason."), "a setting has nothing to be put on, and the reason stays"
+    s._queue(run, made.bank, ["q1"], s._changer("accept none", "accept none"))
+    q = _ended(run)["questions"][0]
+    assert q["state"] == "ready" and "accept none" in made.asked[-1][0] and "add two numbers" in made.asked[-1][0]
+
+
+def test_a_setting_said_of_one_question_is_put_on_that_one(made):
+    run, _ = _begun(made)
+    made.answers.append("SAY: Ok.\n=== CHANGE 2\nSETTINGS: MULTIPLICATIONSIGN: onum\n")
+    asked = len(made.asked)
+    s.say(run, made.bank, "2: no dot", "q2")
+    assert [q["now"] for q in _ended(run)["questions"]] == [1, 2, 1] and len(made.asked) == asked
 
 
 def test_a_question_can_be_put_first():
