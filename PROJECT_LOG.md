@@ -43,6 +43,9 @@ One remark was the test's fault: the computer's window for choosing a file isn't
 **"It closes issue #N" could go unsaid.** The question about sharing, asked at every add, had been giving the page time to read which issue a draft closes. Asked
 once a bank, a quick press closed the issue without a word. The press now waits for that reading (`reading` in `work/AddToBank.tsx`); the browser test found it.
 
+**The built program too.** The server folder was built (210 MB, 139 of them git and gh) and passed `packaging/check_build.py`. On an empty home, a script brought the same
+three questions in and downloaded them again: no field of theirs was lost or changed, and what was added is the defaults the file had left out. Not tried: the installer, and a computer without this one's programs.
+
 **A quiz half made was lost** when its window closed, while a question and a plan were not. It comes back, with Throw it away beside it (`webapp/web/e2e/break_test.py`).
 
 ## 2026-12-29 - The question is the teacher's: Improve works around it, and the wait has a road
