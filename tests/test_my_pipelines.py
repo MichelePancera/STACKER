@@ -237,3 +237,16 @@ def test_a_reader_needs_a_name_and_something_to_look_for(wrong):
     name = my_pipelines.copy("standard").name
     with pytest.raises(PipelineProblem):
         my_pipelines.change(name, {"readers": wrong})
+
+
+def test_every_setting_a_person_can_change_has_words_of_its_own():
+    """2026-12-29: Small steps' page asked for "Candidates", and for the variants of a question as "The variants designer first"."""
+    from agents import pipelines
+    for blocks in (pipelines.PLAN_BLOCKS, pipelines.BUILD_BLOCKS, pipelines.ANALYSIS_BLOCKS):
+        for block, kinds in blocks.items():
+            shown = pipelines.settings_to_edit(block, {name: default for name, (_, default) in kinds.items()}, blocks)
+            for setting in shown:
+                name = setting["name"]
+                assert name in pipelines.SETTING_WORDS, f"{block}: {name} shows its code name"
+                if name == "variants" and setting["kind"] != "flag":
+                    assert "designer" not in setting["label"], block

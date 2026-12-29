@@ -1777,10 +1777,12 @@ def main() -> int:
                 plan_first(page)
                 expect(page).to_have_url(re.compile(r"/ai/[0-9a-f]+$"))
                 you = page.locator(".msg--you").last
-                expect(you).to_contain_text('[Image "esercizio.png", transcribed by AI]')
+                expect(you).to_contain_text("esercizio.png: the text read from it")   # folded, not as the line the AI is sent
+                you.locator("summary").click()
                 expect(you).to_contain_text("Calcola l'integrale di x^2")
                 expect(page.get_by_role("button", name="Build it")).to_be_visible(timeout=30_000)
                 expect(page.get_by_role("button", name=re.compile("Attach a photo"))).to_be_visible()
+                expect(page.locator(".thinking-live__label")).to_have_count(0)   # it waits for you: nobody is thinking
                 end_the_run()
                 expect(page.locator(".run-pill")).to_have_count(0, timeout=15_000)
             run.check("photo road: an image on New question is read, corrected and sent as text", photo_road)
@@ -1817,8 +1819,6 @@ def main() -> int:
 
             def from_a_document():
                 """2026-12-29: a sheet's exercises listed, one corrected, one left out, the rest made in one draft."""
-                page.goto(base + "/banks/Stand-in%20bank/materials")
-                expect(page.get_by_text("No materials yet.")).to_be_visible(timeout=15_000)
                 page.goto(base + "/banks/Stand-in%20bank/new?way=document")
                 page.locator(".doc-drop input[type=file]").set_input_files({"name": "Sheet 3.txt", "mimeType": "text/plain",
                     "buffer": b"Sheet 3\n1. Expand \\((x+2)^2\\).\n2. Factorise \\(x^2-9\\).\n3. Prove that 2 is prime.\n4. Solve \\(2x=6\\).\n"})
@@ -2080,10 +2080,10 @@ def main() -> int:
             # instructions, saved as a file and brought back, used wherever something is asked, deleted. ---
             def own_pipeline_road():
                 page.goto(base + "/pipeline")
-                page.get_by_role("tab", name="Small steps").click()
-                expect(page.get_by_role("tab", name="Small steps")).to_have_attribute("aria-selected", "true")
+                page.get_by_role("tab", name="Small steps, first version").click()
+                expect(page.get_by_role("tab", name="Small steps, first version")).to_have_attribute("aria-selected", "true")
                 page.get_by_role("button", name="Make a copy to change").click()
-                expect(page.get_by_role("tab", name="My Small steps")).to_have_attribute("aria-selected", "true")
+                expect(page.get_by_role("tab", name="My Small steps, first version")).to_have_attribute("aria-selected", "true")
                 name = page.get_by_role("textbox", name="Its name")
                 name.fill("Slow and sure")
                 name.press("Enter")
@@ -2474,20 +2474,14 @@ def main() -> int:
                 run.shot("start-working")
                 dialog.get_by_role("button", name="Start working on it").click()
                 expect(page).to_have_url(re.compile(r"/new/write\?.*draft="), timeout=30_000)
-                expect(page.locator("#sec-in-ans1")).to_be_visible(timeout=15_000)
-                page.get_by_label("Model answer", exact=True).fill("3")
-                page.keyboard.press("Tab")
-                page.get_by_role("button", name="Node 1: open its form").click()
-                page.get_by_label("TAns", exact=True).fill("3")
-                page.keyboard.press("Tab")
-                # Words before the answer box: since 2026-10-30 a question with no text can't go in the bank,
-                # and this draft is added later ("in progress: … Add to bank").
-                text = page.get_by_role("textbox", name="Question text", exact=True)
-                text.fill("<p>How many distinct eigenvalues can a symmetric 3x3 matrix have at most?</p>" + text.input_value())
-                page.keyboard.press("Tab")
-                expect(page.locator(".build-chip--ok")).to_be_visible(timeout=15_000)
-                page.get_by_role("button", name="Save draft").click()
-                expect(page).to_have_url(re.compile(r"/edit/"), timeout=30_000)
+                # The short form, as for any question written by hand (2026-12-29); the issue gave it its name.
+                page.get_by_label("What the student reads").fill("How many distinct eigenvalues can a symmetric 3x3 matrix have at most?")
+                page.get_by_label("The right answer", exact=True).last.fill("3")
+                expect(page.get_by_role("heading", level=1)).to_have_text("Diagonalise a symmetric 3x3 matrix")
+                save = page.get_by_role("button", name="Save draft")
+                expect(save).to_be_enabled(timeout=20_000)
+                save.click()
+                expect(page).to_have_url(re.compile(r"v=draft"), timeout=30_000)   # its own page, on the draft
                 run.errors[:] = [e for e in run.errors if "422" not in e]
                 page.goto(base + "/banks/Stand-in%20bank/drafts")
                 # The issue by its title once the issues are read (team run 4), "Issue #N" until then.

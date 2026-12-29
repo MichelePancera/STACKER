@@ -22,6 +22,14 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 — A pipeline's settings say what they do; nobody thinks while it's your turn
+
+**Why.** The whole browser test, read by its pictures and not only its verdicts. On Assistants, Small steps' new form asked for "Candidates" and called the number of variants "The variants designer first" (another block's setting with the same name); Finest showed three code names too. In the chat, "Planner is thinking…" stayed on under a question that was waiting for the person's answer.
+
+**What.** Each setting has its sentence, and a test fails when a new one has none. The thinking row goes once the run waits for the person. Four browser checks followed the app: a sent photo is folded in the chat, an issue started by hand opens the short form.
+
+**Other ways considered.** Renaming the setting in the pipeline file: people's own copies already hold the old name. Clearing the thought on the server when a turn ends: the page can also join a run already waiting, so the page has to know anyway.
+
 ## 2026-12-29 — A worked solution STACK can't show no longer passes
 
 **Why.** STACK calls a question fine, and runs its tests, even when a text of it comes out as "Rendering of text content failed". A Small steps build passed that way: every student would have read STACK's error in place of the solution. No pipeline looked.

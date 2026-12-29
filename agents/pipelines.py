@@ -750,7 +750,14 @@ SETTING_WORDS = {
     "review_rounds": "Rounds of the reviewer",
     "questions_at_once": "Questions checked at once (0: as many as STACK takes)",
     "readers_at_once": "Batches read at once",
+    "rounds": "Rounds of mending, the first form included",
+    "candidates": "Forms asked at once, the first good one kept",
+    "exam_variants": "Variants each exam is written on",
+    "better_rounds": "Rounds of STACK's checks for each new version",
+    "mend_rounds": "Times a fault the exam still finds goes back",
 }
+# "variants" means a different thing in each block that has it, so its words go by its kind too.
+_VARIANTS_WORDS = {"count": "Variants checked of each question (0: all)", "int": "Variants a student may get"}
 # Settings for measuring, not for a person's page.
 _NOT_SHOWN = {"stop_after_core"}
 
@@ -759,9 +766,8 @@ def settings_to_edit(block: str, settings: dict, blocks: dict) -> list:
     """A block's settings as the page edits them: each with its words, its kind, its value and what it can be."""
     choices = {"types": list(SMALL_STEPS_TYPES),
                "block": [{"name": b, "title": BLOCK_WORDS[b]["title"]} for b in BUILD_BLOCKS if b != block]}
-    # "variants" is a flag of Small steps and a count of the analysis: one name, two sentences.
     return [{"name": name, "kind": kind, "value": settings[name], "choices": choices.get(kind, []),
-             "label": "Variants checked of each question (0: all)" if (name, kind) == ("variants", "count")
+             "label": _VARIANTS_WORDS[kind] if name == "variants" and kind in _VARIANTS_WORDS
              else SETTING_WORDS.get(name, name.replace("_", " ").capitalize())}
             for name, (kind, _) in blocks[block].items() if name in settings and name not in _NOT_SHOWN]
 

@@ -251,7 +251,8 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
                 live={row.kind === "quick" ? (quickLive.length === 1 && quickLive[0] === row ? live : null) : row.kind === "build" && row.steps.some((s) => s.state === "current") && liveInBuild ? live : null} />
             ))}
             {quickLive.length ? null
-              : (live && !liveInBuild) || (!live && turnRunning) || (liveInBuild && turnRunning) ? (
+              // Once the run waits for you nobody is thinking, whatever thinking came last (2026-12-29).
+              : state?.state !== "waiting_for_user" && ((live && !liveInBuild) || (!live && turnRunning) || (liveInBuild && turnRunning)) ? (
               <div className="msg"><Monogram who={thinker} />
                 <div className="msg__main"><LiveThinking who={thinker} text={live?.text ?? ""} said={liveInBuild} seconds={thinkingSeconds}
                   activity={state?.activity ?? ""} /></div></div>
