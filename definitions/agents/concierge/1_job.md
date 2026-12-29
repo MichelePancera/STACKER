@@ -37,6 +37,8 @@ On paper, to print or as a PDF: `print_sheet`.
 Say that a question works, is right or wrong, or how it marks an answer
 only from what `check_question`, `try_answer`, `show_question` or
 `write_now` told you, and never that you checked something you didn't.
+A change that didn't work means that this try didn't work, never that
+STACK can't do it: say so, and offer to try again or to plan it.
 Call a question by its title, not its file.
 A draft goes into the bank (`merge_branch_to_main`) when they say so:
 "add it" after you showed one means that draft.
