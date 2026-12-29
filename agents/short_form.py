@@ -36,8 +36,10 @@ MOST_BOXES = 6
 
 _NAME = r"[A-Za-z][A-Za-z0-9_]*"
 _BRACED = re.compile(r"(?<!\{)\{\s*(" + _NAME + r")\s*\}(?!\})")
-# LaTeX's own groups, \\frac{x}{2}: single braces after a command are LaTeX's, double ones hold a number that changes.
-_GROUPS = re.compile(r"\\[a-zA-Z]+(?:\[[^\]]*\])?(?:\{(?:[^{}]|\{\{?[^{}]*\}\}?)*\})+")
+_NAMED = re.compile(r"\{\s*(" + _NAME + r")\s*\}")
+_COMMAND = re.compile(r"\\(?:[a-zA-Z]+(?:\[[^\]]*\])?|.)", re.S)
+# Commands that take nothing in braces: what follows them is the person's.
+_BARE = {"cdot", "times", "div", "pm", "mp", "le", "leq", "ge", "geq", "ne", "neq", "lt", "gt", "to", "quad", "left", "right"}
 _DOUBLE = re.compile(r"\{\{\s*(" + _NAME + r")\s*\}\}")
 _BOX = re.compile(r"\[\[\s*ans\d+\s*\]\]")
 _MARKED = re.compile(r"\$\$?.+?\$\$?|\\\(.+?\\\)|\\\[.+?\\\]", re.S)
@@ -49,6 +51,56 @@ _LATEX = {"sin": r"\sin", "cos": r"\cos", "tan": r"\tan", "ln": r"\ln", "log": r
 _RAISED = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
 
 
+def _closing(text: str, at: int) -> int:
+    """Where the brace opened at `at` closes, or -1."""
+    depth = 0
+    for i in range(at, len(text)):
+        if text[i] in "{}" and (i == 0 or text[i - 1] != "\\"):
+            depth += 1 if text[i] == "{" else -1
+            if not depth:
+                return i
+    return -1
+
+
+def _values(text: str, show, inside: bool = False) -> str:
+    """
+    The text with each number that changes put as `show` says. {a} is one, in LaTeX too, except where the braces are LaTeX's own:
+    around the whole of what a command takes, \\frac{x}{2}, and in there after ^ or _. Two braces, {{a}}, are always one.
+    `\\frac{{a}+{a}\\sqrt{8}}{{a}}` once kept its letters above the line (blind tester, 2026-12-29).
+    """
+    out, i = [], 0
+    while i < len(text):
+        command = _COMMAND.match(text, i)
+        if command:
+            out.append(command.group(0))
+            i = command.end()
+            while command.group(0)[1].isalpha() and command.group(0)[1:] not in _BARE and text[i:i + 1] == "{":
+                end = _closing(text, i)
+                if end < 0:
+                    break
+                taken = text[i + 1:end]
+                out.append("{" + (taken if re.fullmatch(_NAME, taken.strip()) else _values(taken, show, True)) + "}")
+                i = end + 1
+                if command.group(0) == "\\end" or (command.group(0) == "\\begin" and taken not in ("array", "tabular")):
+                    break   # \\begin{cases} takes its name only
+            continue
+        double, single = _DOUBLE.match(text, i), _NAMED.match(text, i)
+        raised = i > 0 and text[i - 1] in "^_"
+        if double:
+            out.append("{" + show(double.group(1)) + "}")
+            i = double.end()
+        elif single and raised:
+            out.append(single.group(0) if inside else "{" + show(single.group(1)) + "}")
+            i = single.end()
+        elif single:
+            out.append(show(single.group(1)))
+            i = single.end()
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
+
+
 def names(form: dict) -> list:
     """The numbers that change: the names in braces, in the order they are written, text first."""
     said = [str(form.get("text") or ""), str(form.get("solution") or "")]
@@ -58,9 +110,7 @@ def names(form: dict) -> list:
                  for k in ("answer", "text", "says")]
     found = []
     for text in said:
-        # LaTeX's groups left out, each {{a}} in them kept.
-        found += _BRACED.findall(_GROUPS.sub(lambda m: "".join(f"{{{n}}}" for n in _DOUBLE.findall(m.group(0))),
-                                             _DOUBLE.sub(r"{{\1}}", text)).replace("{{", "{").replace("}}", "}"))
+        _values(text, lambda name: found.append(name) or "")
     return list(dict.fromkeys(found))
 
 
@@ -107,15 +157,7 @@ def _alone(text: str, match: re.Match) -> bool:
 
 def _shown(text: str) -> str:
     """{a} as a value to show, inside maths; |x| safe from the form's own bars."""
-    held = []
-
-    def hold(match: re.Match) -> str:
-        held.append(_DOUBLE.sub(r"{{@\1@}}", match.group(0)))
-        return f"\0{len(held) - 1}\0"
-    text = _GROUPS.sub(hold, text)
-    text = re.sub(r"([\^_])" + _BRACED.pattern, r"\1{{@\2@}}", _DOUBLE.sub(r"{{@\1@}}", text))
-    text = _BRACED.sub(r"{@\1@}", text)
-    return re.sub("\0(\\d+)\0", lambda m: held[int(m.group(1))], text).replace("|", r"\vert ")
+    return _values(text, lambda name: "{@" + name + "@}").replace("|", r"\vert ")
 
 
 def _in_maths(piece: str) -> str:

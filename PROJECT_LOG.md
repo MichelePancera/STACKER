@@ -22,6 +22,23 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29: Top and bottom: a number that changes, above and below the line
+
+Three more blind testers (T05, T16, T17), again with the AI account empty.
+
+- **A defect.** In the short form `\frac{{a}+{a}\sqrt{8}}{{a}}` kept the letter a above the line and the number below it;
+  with spaces inside the braces it lost both. LaTeX's groups were found with a pattern, which can't follow braces inside
+  braces. They are read one by one now (`_values` in `agents/short_form.py`), once for showing and for finding the names,
+  which were two patterns that had to agree. `\frac{x}{2}` and `e^{x}` inside a fraction stay LaTeX's. Considered: taking every
+  `{a}` as a number, simpler to explain, but it breaks every LaTeX fraction a teacher pastes.
+- **"Nothing to fix." stood over a suggestion and an AI that had stopped.** The line now says "1 could be better" and
+  that the AI's part isn't done; the saved report says which parts didn't finish.
+- **A finding opens on the variant where it was seen.** A stray "+1x" was looked for on a variant that had none.
+- With the account known to be empty, Analyze no longer ticks the AI by itself, and says why.
+- "Put it right" says "with the AI". Questions go into a quiz in the order they were ticked, not the bank's.
+- Left as it is: the categories of the question list start closed, which Michele chose on 2026-10-08. A tester expected
+  to see the questions at once.
+
 ## 2026-12-29: Verdict first: the analysis says whether they are all right
 
 Two blind testers (T05, T06) used the version with the AI account empty. T05 asked for a review of a bank and got the

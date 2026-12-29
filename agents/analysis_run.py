@@ -227,6 +227,25 @@ def _words(fix: int, doubt: int, better: int, fine: int, checked: int, total: in
     return lead + ", ".join(parts) + "."
 
 
+_ON_SEED = re.compile(r"\b(?:variant|seed) (\d+)\b", re.I)
+
+
+def _seed_of(detail: str):
+    """The variant a finding was seen on, so the question opens there: on another it may look right (blind tester, 2026-12-29)."""
+    found = _ON_SEED.search(detail or "")
+    return int(found.group(1)) if found else None
+
+
+def not_done(run: str) -> str:
+    """For the saved report: the parts that were asked for and didn't end, so it never reads as the whole story."""
+    left = [_PART_SAYS[p["id"]] for p in view(run)["parts"] if p["state"] != DONE]
+    return f"**Not in this report**, because it didn't finish: {', '.join(left)}." if left else ""
+
+
+_PART_SAYS = {"check": "STACK's check of every question", "variants": "every random variant", "groups": "the questions by topic",
+              "reading": "the answers the AI types into each question", "group_review": "the review of each group", "missing": "what is missing"}
+
+
 def question_title(info: dict, path: str) -> str:
     """The question's own name, else its file's, in words."""
     from agents.analysis_handover import _question_name
@@ -288,6 +307,7 @@ def view(run: str) -> dict:
         listed.append({"id": finding["id"], "title": _title(finding), "level": level, "questions": [
             {"path": p, "file": question_file(p, info), "name": titles[p], "where": p.rpartition("/")[0],
              "tried": tried.get((finding["kind"], p), []), "detail": bank_analysis.plain_words(finding["details"][p]),
+             "seed": _seed_of(finding["details"][p]),
              "decision": decided.get((finding["id"], p), "")} for p in finding["paths"]]})
     counted = {level: sum(1 for w in worst.values() if w == level) for level in rank}
     unchecked = sum(1 for r in results.values() if r["level"] == -1)

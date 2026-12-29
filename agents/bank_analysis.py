@@ -1733,7 +1733,8 @@ def summary(run: str, home: Optional[str] = None) -> str:
     doubted = {p for f in findings(run, home, write=False) if f["track"] == "tried" for p in f["paths"]}
     if doubted:
         headline += f"**{len(doubted)} may mark an answer wrongly** (below, for you to judge). "
-    headline += f"{counts.get(1, 0)} have warnings only, {counts.get(0, 0)} are clean."
+    some, clean = counts.get(1, 0), counts.get(0, 0)
+    headline += f"{some} {'has' if some == 1 else 'have'} warnings only, {clean} {'is' if clean == 1 else 'are'} clean."
     if counts.get(HOUSE_RULES):
         headline += f" {counts[HOUSE_RULES]} break only our house rule."
     if counts.get(-1):

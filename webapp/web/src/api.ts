@@ -889,7 +889,7 @@ export const chatApi = {
 
 // --- Analyze: a bank's questions looked at as a set (webapp/server/analysis_routes.py) ------
 export interface AnalysisTried { typed: string; said: "right" | "wrong"; why: string; full: number; variants: number; invalid: boolean }
-export interface AnalysisQuestion { path: string; file: string; name: string; where: string; tried: AnalysisTried[]; detail: string; decision: string }
+export interface AnalysisQuestion { path: string; file: string; name: string; where: string; tried: AnalysisTried[]; detail: string; seed: number | null; decision: string }
 /* Questions being written side by side, a line each (agents/written_list.py). */
 export interface Written { running: boolean; branch: string; items: WrittenLine[] }
 export interface WrittenLine {

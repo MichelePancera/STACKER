@@ -50,15 +50,17 @@ interface Props {
   showing?: { text: string; draft: boolean };
   /* Shown inside a list, not as the page's own preview: no "Own window" and "Hide". */
   inPlace?: boolean;
+  /* The variant to open on, when something was seen on that one (an analysis's finding). */
+  startSeed?: number | null;
 }
 
-export function StudentPreview({ prepared: given, error, onRetry, onExpired, versionKey, questionKey, showing, inPlace }: Props) {
+export function StudentPreview({ prepared: given, error, onRetry, onExpired, versionKey, questionKey, showing, inPlace, startSeed }: Props) {
   // The version on screen, kept while the page finds out what it shows (Back from the editor
   // asks for the versions again): no blank bar, no skeleton, until another version is shown.
   // Only for the same question: another question's version is dropped at once (a skeleton).
   const [version, setVersion] = useState(versionKey);
   const [held, setHeld] = useState<Prepared | null>(given);
-  const [seed, setSeed] = useState<number | null>(null);
+  const [seed, setSeed] = useState<number | null>(startSeed ?? null);
   const [language, setLanguage] = useState<string | null>(null);
   // Whether the frame has shown this version once: until then, a skeleton; after, a new
   // variant or language swaps in place behind the old one (no flash).

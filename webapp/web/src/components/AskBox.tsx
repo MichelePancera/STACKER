@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { analysisApi, ApiError, type AnalysisRow, type QuestionItem } from "../api";
 import { AttachButton, AttachmentList, pasteAndDrop, useAttachments } from "../chat/attachments";
-import { EmptyAccount } from "../chat/aiParts";
+import { EmptyAccount, useEmptyAccounts } from "../chat/aiParts";
 import { useCompose } from "../chat/chatWindow";
 import { useChat } from "../chat/useChat";
 import { shortDate } from "../bankData";
@@ -133,7 +133,8 @@ function WhichQuestions({ bank, questions, free }: { bank: string; questions: Qu
   const inside = (c: string) => questions.filter((q) => !c || q.category === c || q.category.startsWith(`${c} / `)).length;
   const categories = useMemo(() => [...new Set(questions.map((q) => q.category).filter(Boolean))].sort(), [questions]);
   const many = inside(category);
-  const withAI = !free && (read ?? many <= READ_UNASKED);
+  const empty = useEmptyAccounts();
+  const withAI = !free && (read ?? (many <= READ_UNASKED && !empty.length));
 
   const start = async () => {
     setBusy(true);
@@ -154,7 +155,8 @@ function WhichQuestions({ bank, questions, free }: { bank: string; questions: Qu
         <Button kind={free ? "secondary" : "primary"} loading={busy} loadingLabel="Starting…" onClick={() => { void start(); }}>Analyze</Button>
       </div>
       {free ? null : <label className="row-s small"><input type="checkbox" checked={withAI} onChange={(e) => setRead(e.target.checked)} />
-        <span>Have the AI try answers on each question and say what is missing. Without it, STACK only checks them, for free.</span></label>}
+        <span>Have the AI try answers on each question and say what is missing. Without it, STACK only checks them, for free.
+          {empty.length ? ` Your ${empty.join(" and ")} account is out of credit, so it would stop there.` : ""}</span></label>}
       {withAI ? <input className="input" aria-label="What should they cover?" value={outline} onChange={(e) => setOutline(e.target.value)}
         placeholder="What should they cover? A syllabus, a level (optional)" /> : null}
       {earlier.length ? (

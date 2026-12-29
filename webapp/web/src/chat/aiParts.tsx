@@ -34,7 +34,7 @@ export function useAiReady(): boolean | null {
  * Said beside a box where one asks the AI, when an account is known to be empty: two testers in a row wrote their wish, sent
  * it, and only then read that nobody would answer (2026-12-29). Read when the box shows and each time a run ends.
  */
-export function EmptyAccount({ bank }: { bank: string }) {
+export function useEmptyAccounts(): string[] {
   const chat = useChat();
   const [empty, setEmpty] = useState<string[]>([]);
   useEffect(() => {
@@ -42,6 +42,11 @@ export function EmptyAccount({ bank }: { bank: string }) {
     chatApi.aiAccount().then((r) => { if (live) setEmpty(r.empty); }).catch(() => undefined);
     return () => { live = false; };
   }, [chat.live]);
+  return empty;
+}
+
+export function EmptyAccount({ bank }: { bank: string }) {
+  const empty = useEmptyAccounts();
   if (!empty.length) return null;
   return (
     <p className="status-line status-line--warn small" role="status"><Icon name="alert" /><span>

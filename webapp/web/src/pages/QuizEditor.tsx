@@ -466,7 +466,9 @@ function AddSlot({ questions, used, onAdd }: {
   });
   const add = () => {
     if (kind === "question") {
-      onAdd((questions ?? []).filter((q) => picked.has(q.path)).map((q) => ({ question: q.path, title: q.title, maxmark: 1 })));
+      // In the order they were ticked: a teacher ticks them in the order of the test (2026-12-29).
+      const byPath = new Map((questions ?? []).map((q) => [q.path, q]));
+      onAdd([...picked].flatMap((path) => byPath.get(path) ?? []).map((q) => ({ question: q.path, title: q.title, maxmark: 1 })));
     } else {
       onAdd([{ category, randomcount: count, includesubcategories: !category, maxmark: 1 }]);
     }

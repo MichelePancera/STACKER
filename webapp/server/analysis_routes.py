@@ -134,7 +134,7 @@ def analysis_routes(guard: Callable) -> APIRouter:
     @router.get(base + "/{run}/report", response_class=HTMLResponse)
     def report(bank_name: str, run: str, request: Request, allowed=Depends(read)):
         folder, info = bank_analysis._load(of_bank(bank_name, run))
-        page = bank_analysis.report_page(bank_analysis.summary(run), f"Analysis of {info['name']}", info["created"][:10])
+        page = bank_analysis.report_page(f"{bank_analysis.summary(run)}\n\n{analysis_run.not_done(run)}", f"Analysis of {info['name']}", info["created"][:10])
         return HTMLResponse(page, headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
                                            "Content-Disposition": f'attachment; filename="{run}.html"'})
 

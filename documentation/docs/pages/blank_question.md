@@ -15,7 +15,7 @@ You reach this page from **+ New question** › **Write it myself**, from **writ
 
 - **What the student reads**: the question, as you would write it on the board. A line is a paragraph.
     - A name in braces is a **number that changes** from student to student: `Solve {a}x + {b} = {c}.` The button **Insert a number that changes** puts the first one where the cursor is.
-    - Maths is found by itself. To say where it is, put it between dollars, in LaTeX: `$\sqrt{x}$`. Inside LaTeX's own braces, write a number that changes with two: `$\frac{{a}}{2}$`.
+    - Maths is found by itself. To say where it is, put it between dollars, in LaTeX: `$\sqrt{x}$`. There too `{a}` is a number that changes: `$\frac{{a}x+1}{2}$`. Alone in LaTeX's own braces it needs its own pair: `$\frac{{a}}{2}$`, since `$\frac{a}{2}$` is the letter a.
     - With more than one answer, `[[ans1]]` and `[[ans2]]` say where each box goes. Without them the box comes at the end.
 - **The numbers that change**: what each can be. A range (`2..9`, `-5..5 not 0`), a list (`2, 3, 5`), or worked out from the others (`a*b`). **Leave some out** takes a condition, such as `b # c` (b different from c).
 - **The right answer**: **They type it** or **They choose it**.

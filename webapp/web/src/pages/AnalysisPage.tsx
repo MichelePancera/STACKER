@@ -192,7 +192,7 @@ export function AnalysisPage() {
               title="A batch: you agree a plan with the AI for each question, practice students try it, and you review it. Slower. It makes an issue in your bank.">Go through them one by one</Button>
             <Button kind="primary" icon="bolt" disabled={!!view.cannot_fix_here || aiReady === false} reason={aiReady === false ? "It needs an AI key" : undefined}
               loading={busy === "fixNow"} loadingLabel="Starting…" onClick={() => act("fixNow", () => analysisApi.fixNow(bank, run))}>
-              {view.chosen === 1 ? "Put it right" : `Put the ${view.chosen} right`}</Button>
+              {view.chosen === 1 ? "Put it right with the AI" : `Put the ${view.chosen} right with the AI`}</Button>
           </div>
         </div>
       ) : null}
@@ -202,13 +202,16 @@ export function AnalysisPage() {
 
 /* The answer to "are they all right?", before the bar: only what must be fixed and what only the person can judge. */
 function verdict(view: AnalysisView): string {
-  const { fix, doubt, fixed } = view.counts;
+  const { fix, doubt, better, fixed } = view.counts;
   const of = view.checked < view.total ? `the ${view.checked} checked so far` : view.total === 1 ? "one question" : `${view.total}`;
   const said = [fix ? `${fix} of ${of} ${fix === 1 ? "needs" : "need"} fixing` : "", doubt ? `${doubt}${fix ? "" : ` of ${of}`} for you to judge` : ""].filter(Boolean);
   if (said.length) return `${said.join(", ")}.`;
   // Never "nothing to fix" over questions STACK did not answer for.
   if (view.unchecked) return view.unchecked >= view.checked ? "STACK couldn't check these questions." : "Nothing to fix in those STACK could check.";
-  return fixed ? "Nothing is left to fix." : view.checked < view.total ? "Nothing to fix so far." : "Nothing to fix.";
+  const nothing = fixed ? "Nothing is left to fix" : view.checked < view.total ? "Nothing to fix so far" : "Nothing to fix";
+  // "Nothing to fix." over a suggestion, or over an AI that had stopped, read as a contradiction (blind tester, 2026-12-29).
+  const halfDone = view.ai && !view.running && view.parts.some((p) => p.state !== "done");
+  return `${nothing}${better ? `, ${better} could be better` : ""}${halfDone ? " \u00b7 the AI's part isn't done" : ""}.`;
 }
 
 /* Settled: put right in the draft, or fine as the person says. */
@@ -346,7 +349,7 @@ function Look({ q, acts }: { q: AnalysisQuestion; acts: Acts }) {
   const again = () => setRound((r) => r + 1);
   return (
     <div className="an-look stack-s">
-      <StudentPreview prepared={prepared} error={error} onRetry={again} onExpired={again} versionKey={`${run}:${q.path}`} inPlace />
+      <StudentPreview prepared={prepared} error={error} onRetry={again} onExpired={again} versionKey={`${run}:${q.path}`} startSeed={q.seed} inPlace />
       <Link className="small" to={hrefFor("question", { bank, path: q.file })}>Open it in your bank</Link>{" · "}
       <Link className="small" to={editHref(bank, q.file)}>Edit it yourself</Link>
     </div>

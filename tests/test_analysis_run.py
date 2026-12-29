@@ -207,3 +207,17 @@ def test_a_refusal_for_credit_is_said_in_plain_words_not_as_the_providers_error(
 def test_a_coefficient_printed_is_said_so_a_teacher_understands():
     said = a.plain_words("question text: a coefficient 0 or ±1 printed: `2x+1x`")
     assert said == "the question text prints a coefficient 1 or 0 that should not show: `2x+1x`"
+
+
+def test_the_question_opens_on_the_variant_where_the_problem_was_seen():
+    assert runs._seed_of("Variant 4021, question text: a sign written twice: `+-3`.") == 4021
+    assert runs._seed_of("The model answers don't get full marks: variant 7: prt1 0") == 7 and runs._seed_of("no worked solution") is None
+
+
+def test_the_saved_report_says_what_did_not_finish(bank, monkeypatch):
+    def refuse(*_):
+        raise a.AnalyzeError("No key for this one.")
+    monkeypatch.setattr(a, "ask_agent", refuse)
+    left = runs.not_done(_ended(runs.begin("Bank", ai=True))["run"])
+    assert "what is missing" in left and "STACK's check" not in left
+    assert runs.not_done(_ended(runs.begin("Bank"))["run"]) == ""

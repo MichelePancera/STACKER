@@ -24,14 +24,14 @@ The page fills in while the work goes on. You can leave it and come back: the Ov
 
 ## Buttons
 
-- **Look at it**: opens the question in place, to try as a student, with links to open it in your bank and to edit it yourself, which needs no AI.
+- **Look at it**: opens the question in place, to try as a student, on the variant where the problem was seen, with links to open it in your bank and to edit it yourself, which needs no AI.
 - **It's fine**: you judged it. It leaves the list and is no longer counted; **Put it back**, at the foot of the page, returns it.
 - The **box** beside a finding or a missing question chooses it; **Tick all** chooses all of one problem.
-- **Put the 5 right**: the AI changes each chosen question, and only what was found, a few at a time; a missing one is written. STACK checks each. An answer that was marked wrongly is tried again on the changed question, and the line says how it is marked now; **What changed** shows the lines that changed. They come in one [draft](../glossary.md#draft); **Look at them, and add them** opens it.
+- **Put the 5 right with the AI**: the AI changes each chosen question, and only what was found, a few at a time; a missing one is written. STACK checks each. An answer that was marked wrongly is tried again on the changed question, and the line says how it is marked now; **What changed** shows the lines that changed. They come in one [draft](../glossary.md#draft); **Look at them, and add them** opens it.
 - **Go through them one by one**: makes an [issue](requests.md) and [a batch](batch.md) of what you chose, with a plan, practice students and a review for each question.
 - **Have the AI try them**: adds the AI's part to an analysis that only used STACK.
 - **Stop** and **Carry on**: what is done is kept. **Try the rest again**, when a part failed: the reason is under the parts.
-- **Save the report**: the report as a page to keep or send, in your downloads.
+- **Save the report**: the report as a page to keep or send, in your downloads. It says which parts didn't finish.
 
 !!! note "You decide"
     The AI can be wrong about what is right. Nothing is changed until you tick it, and nothing goes into your bank until you add the draft.

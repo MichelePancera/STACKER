@@ -36,7 +36,8 @@ def test_a_text_and_an_answer_are_a_whole_question():
 
 
 @pytest.mark.parametrize("text, found", [
-    ("Add {a} and {b}", ["a", "b"]), (r"Find $\frac{x}{2}$", []), (r"Find $\frac{{{t}}}{2}$", ["t"]), (r"Find $\frac{{t}}{2} + {k}$", ["k", "t"])])
+    ("Add {a} and {b}", ["a", "b"]), (r"Find $\frac{x}{2}$", []), (r"Find $\frac{{{t}}}{2}$", ["t"]), (r"Find $\frac{{t}}{2} + {k}$", ["k", "t"]),
+    (r"Find $\frac{{a}x+1}{ {b} }$", ["a", "b"]), (r"Find $\frac{e^{x}}{2}$", [])])
 def test_the_numbers_that_change_are_the_names_in_braces(text, found):
     assert sorted(s.names({"text": text})) == found
 
@@ -55,7 +56,13 @@ def test_an_answer_as_people_write_it(written, read):
     ("Differentiate f(x) = {a}x^2 with respect to x.", r"<p>Differentiate \(f(x) = {@a@}x^2\) with respect to \(x\).</p>"),
     ("Tom has {n} apples & eats 2", r"<p>Tom has \({@n@}\) apples &amp; eats 2</p>"),
     (r"Find $\sqrt{x}$ at {a}", r"<p>Find \(\sqrt{x}\) at \({@a@}\)</p>"),
-    ("One\nTwo", "<p>One</p><p>Two</p>")])
+    ("One\nTwo", "<p>One</p><p>Two</p>"),
+    # 2026-12-29, a blind tester: the letters stayed above the line, and spaces inside the braces lost the lot.
+    (r"$\frac{{a}+{a}\sqrt{8}}{{a}}$", r"<p>\(\frac{{@a@}+{@a@}\sqrt{8}}{{@a@}}\)</p>"),
+    (r"$\frac{ {a}+{a}\sqrt{8} }{ {a} }$", r"<p>\(\frac{ {@a@}+{@a@}\sqrt{8} }{ {@a@} }\)</p>"),
+    (r"$\frac{a}{2} + \frac{e^{x}}{{b}}$", r"<p>\(\frac{a}{2} + \frac{e^{x}}{{@b@}}\)</p>"),
+    (r"$3\cdot{a}, x^{n}$", r"<p>\(3\cdot{@a@}, x^{{@n@}}\)</p>"),
+    (r"$\begin{cases}{a}x\\ \{{b}\}\end{cases}$", r"<p>\(\begin{cases}{@a@}x\\ \{{@b@}\}\end{cases}\)</p>")])
 def test_the_maths_in_a_line_is_found(written, shown):
     assert s.rich(written) == shown
 
