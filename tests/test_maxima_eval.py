@@ -154,6 +154,6 @@ def test_at_most_five_lines_are_run():
 
 
 def test_the_tool_is_for_small_steps_and_the_ai_author():
-    """Both blocks since 2026-11-29 (Michele: Small steps' tools, for any pipeline to turn on or not)."""
+    """Every block of ours since 2026-11-29 (Michele: Small steps' tools, for any pipeline to turn on or not)."""
     tool = CODE_TOOLS["maxima_eval"]
-    assert tool.module == "agents/maxima_eval.py" and tool.blocks == ("small_steps", "author")
+    assert tool.module == "agents/maxima_eval.py" and tool.blocks == ("small_steps", "author", "finest")

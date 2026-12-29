@@ -100,7 +100,7 @@ For a question that has to be as good as it gets, when cost and time come second
 - **Writing**: a stronger AI author writes the question, told what an excellent one is.
 - **The exam**: the examiner sees what a student sees and never how the question marks. It writes what students will type, right and wrong, and what each answer deserves; STACKER types it all into STACK. When a mark isn't the one expected, the marking judge says who is wrong.
 - **Reading it again**: the author reads every answer with its mark and the feedback the student got, mends what is unfair and improves the teaching. Then comes a second exam, on other variants, and the version with the fewest faults is kept.
-- **What is different**: the exam takes the place of the practice students. It costs about three times Deep or more, and needs a key for Claude to work as it was measured.
+- **What is different**: the exam takes the place of the practice students. It takes 6 to 10 minutes and 1 to 1.5 dollars, about five times Deep, and needs a key for Claude to work as it was measured.
 - A change to a question you already have is made, examined and mended; nothing else is improved unasked.
 
 ## Ben system (demonstration)

@@ -137,7 +137,8 @@ _STEPS = [
          tool="variant_lists"),
     Step("tidy_castext", "Tidy the text",
          "Adds an answer box's missing validation or feedback tag, and names a value printed after a sign when it "
-         "can be negative (x - -5). A [ typed right before a tag gets a space: STACK would lose the tag.",
+         "can be negative (x - -5). A [ typed right before a tag gets a space: STACK would lose the tag. "
+         "An [[elif]] with no [[else]] gets an empty one: STACK would print \"false\".",
          "mends", "mends", "agents.fields_tidy", "tidy_fields", {"author": _AUTHOR},
          tool="tidy_castext", when="on a new question"),
     Step("tidy_tags", "Tidy the answer box tags",

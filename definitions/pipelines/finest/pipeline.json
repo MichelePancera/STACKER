@@ -1,6 +1,6 @@
 {
   "title": "Finest",
-  "description": "For a question that has to be as good as it gets. After Deep's plan, a stronger AI author writes it; an examiner who can't see the marking types what students would, right and wrong; and the author mends and improves it until the marks are fair. About 8 minutes and 1 dollar a question.",
+  "description": "For a question that has to be as good as it gets. After Deep's plan, a stronger AI author writes it; an examiner who can't see the marking types what students would, right and wrong; and the author mends and improves it until the marks are fair. About 6 to 10 minutes and 1 to 1.5 dollars a question.",
   "agents": ["concierge", "document_reader", "orchestrator", "planner", "retriever", "docs_finder", "docs_reader", "author", "examiner", "marking_judge", "description_keeper"],
   "arrows": [
     {"from": "planner", "to": "description_keeper", "what": "the description it wrote, checked against a hand edit once it is added to the bank"},
