@@ -22,6 +22,22 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 — Analyze: a part could read a file another part was writing
+
+**Why.** One test in the whole suite failed, then one time in three alone: "what is missing" stopped with "Expecting value: line 1 column 1". The parts of an analysis run side by side since this night, and one read `run.json` just when another had emptied it to write it again. A person would have seen a part of their report fail for no reason, now and then.
+
+**What.** Every file of a run that parts share is written whole or not at all (`write_json`, `read_json` in `agents/whole_files.py`, each writer with a temporary of its own); the last line of a list still being written is left for the next reading; two parts numbering the findings do it one after the other. Tests with two writers and a reader on the same file.
+
+**Other ways considered.** One lock for the whole run: the check is another process when the skill starts it, and a lock doesn't cross. Trying again on a bad read: it hides the empty file and leaves the lost numbers.
+
+## 2026-12-29 — The short form has one button to press
+
+**Why.** The last tester, on five buttons over the form: "it is unclear which one I need, or whether I must press all of them".
+
+**What.** Once what is written makes a question, a line says "Add to bank checks it with STACK, then puts it in your bank", beside Save draft and Add to bank. Check with STACK and Download for Moodle are behind the dots, and the three steps of the road (Write, Check with STACK, In your bank) are gone from this form, where there is only one thing to do. The whole form keeps everything in sight.
+
+**Other ways considered.** The same on the whole form: whoever works there often checks many times before adding; first see whether the short form's testers stop asking.
+
 ## 2026-12-29 — The short form keeps the maths in a question's name
 
 **Why.** Two newcomers wrote a question by hand on the one-page form: 4 and 6 clicks, under a minute each (20 clicks and two minutes in October). What stopped them for a moment: "Simplify 6/√12…" was named "Simplify 6 12 by removing the square root from"; the range "2..9" looked like a hint, not a value; and the wait after Add to bank said nothing.

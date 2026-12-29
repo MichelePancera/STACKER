@@ -21,8 +21,8 @@ starting here.
   as STACK builds it, and mend it while the person looks.
 - **T12, a pipeline of one's own**: run once on 2026-12-29 (partly: no way to add an assistant; the AI account ran dry). Since then a
   person can add readers of their own. Run it again with credit.
-- **The five buttons over a question being written** (T17, 2026-12-29): Done editing, Check with STACK, Save draft, Add to bank, Download for
-  Moodle. "Whether I must press all of them." To try: Add to bank alone, the others behind ⋯ until there is a reason for them.
+- **The five buttons over a question being written** (T17, 2026-12-29): "whether I must press all of them." The short form now has Add to bank
+  and Save draft, the rest behind ⋯. The whole form (All the fields, Edit) still has them all.
 - **Four entrances to the same thing** on the Overview, and four mode names nobody understands before reading their lines (every tester).
 - **What a colleague left unfinished** (T16) is in three places: In progress, Issues, the latest changes.
 - **The closing check on the recommended models** (`teamstand --ai recommended`) was one set of three by Lightning: 41

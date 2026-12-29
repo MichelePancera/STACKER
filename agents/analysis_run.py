@@ -20,14 +20,13 @@ THE CONTRACT
 """
 
 import contextvars
-import json
 import os
 import re
 import threading
 from typing import Callable, Optional
 
 from agents import bank_analysis
-from agents.whole_files import read_whole, replace_whole
+from agents.whole_files import read_json, write_json
 
 PARTS = ("check", "variants", "groups", "reading", "group_review", "missing")
 WAITING, RUNNING, DONE, FAILED, STOPPED = "waiting", "running", "done", "failed", "stopped"
@@ -47,7 +46,7 @@ class Stopped(Exception):
 
 def _state(folder: str) -> dict:
     try:
-        return json.loads(read_whole(os.path.join(folder, _STATE_FILE)))
+        return read_json(os.path.join(folder, _STATE_FILE))
     except (OSError, ValueError):
         return {"ai": False, "outline": "", "parts": {}}
 
@@ -57,10 +56,7 @@ def _keep(folder: str, change: Callable[[dict], None]) -> dict:
     with _lock:
         state = _state(folder)
         change(state)
-        path = os.path.join(folder, _STATE_FILE)
-        with open(path + ".new", "w", encoding="utf-8", newline="\n") as f:
-            json.dump(state, f, ensure_ascii=False, indent=1)
-        replace_whole(path + ".new", path)
+        write_json(os.path.join(folder, _STATE_FILE), state)
         return state
 
 
@@ -181,8 +177,7 @@ def _client():
 
 def _left(folder: str, part: str) -> bool:
     """Whether a stopped part of the check still has something to do."""
-    with open(os.path.join(folder, "run.json"), encoding="utf-8") as f:
-        info = json.load(f)
+    info = read_json(os.path.join(folder, "run.json"))
     results = bank_analysis._results(folder)
     return (part == "check" and len(results) < len(info["questions"])
             or part == "variants" and bool(bank_analysis.left_to_try(info, results)))

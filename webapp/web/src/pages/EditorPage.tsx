@@ -36,7 +36,7 @@ import { api, ApiError, type CheckResult, type Fields, type Prepared, type SaveC
 import { categoryOf, draftHref, editHref, fallbackTitle, versionWords, forgetBankListing, questionHref, useBankQuestions, useBanks } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
 import { verbLabel } from "../components/nextActions";
-import { BackLink, Badge, Button, Dialog, ErrorCard, Icon, Road, useToast, type RoadEnd } from "../components/ui";
+import { BackLink, Badge, Button, Dialog, ErrorCard, Icon, MenuButton, Road, useToast, type RoadEnd } from "../components/ui";
 import { editReducer, isChanged, nameIn, sectionsOf, type Box, type EditAction } from "../editor/editState";
 import { EditorSection } from "../editor/EditorSection";
 import { formChangesSettled } from "../editor/forms";
@@ -49,7 +49,7 @@ import { NewRoads } from "../components/NewRoads";
 import { rememberNewCategory } from "../work/newCategory";
 import { EMPTY_FORM, hasWords, ShortForm, type ShortFormState } from "../editor/ShortForm";
 import { formWords, hasQuestionText, undefinedAnswers } from "../editor/words";
-import { MoodleDownload } from "../moodle/MoodleDownload";
+import { MoodleDownload, useMoodleDownload } from "../moodle/MoodleDownload";
 import { handedOverPreview, previewKey } from "../preview/previewMemory";
 import { StudentPreview } from "../preview/StudentPreview";
 import { stepsBackTo, useCameFrom } from "../shell/backTrail";
@@ -197,6 +197,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
 
   // The short form, on a blank question: what the person wrote in it, and the question it makes.
   const [shortPicked, setShort] = useState(true);
+  const moodleFile = useMoodleDownload();
   const short = blank && shortPicked;   // saved or added, the page goes on as that question's own editor
   const [shortForm, setShortForm] = useState(EMPTY_FORM);
   const [shortWaits, setShortWaits] = useState("Write the question first");
@@ -462,6 +463,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const linked = layout === "gitsync";
   const state = justAdded && !dirty ? (linked ? "added_linked" : "added")
     : short && (shortWaits || !dirty) ? "short"
+    : short && !buildFails && written ? "short_ready"
     : blank && !dirty ? "blank"
       // An AI conversation on this draft: the way on is back to its Planner, not Add to bank (issue #63).
       : atWork.sitting ? "with_ai"
@@ -504,7 +506,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             : !dirty && !onDraft && !older ? "Nothing to add: no change from the bank's version"
               : undefined;
   const roadAt = justAdded && !dirty ? "bank" : checkPassed ? "check" : "write";
-  const showRoad = blank || dirty || onDraft || justAdded;
+  // The short form has one thing to do: the road's three steps are for the whole form.
+  const showRoad = !short && (blank || dirty || onDraft || justAdded);
   // The Next bar's way back: not when it would lead where another step already goes (the
   // question: Open it in your bank; New question: Write another).
   const fromPage = cameFrom ? pageAt(cameFrom.path.split(/[?#]/)[0])?.page.id : undefined;
@@ -604,12 +607,21 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
           <div className="btn-group">
             {previewPlace === "hidden" ? <Button size="sm" icon="eye" onClick={() => setPreviewHidden(false)}>Show preview</Button> : null}
             {previewPlace === "window" ? <Button size="sm" icon="eye" onClick={() => keptWindows?.bringBack(PREVIEW_ID)}>Bring the preview back</Button> : null}
-            <Button size="sm" loading={checkNow?.running} loadingLabel="Checking…" onClick={runCheck} disabled={buildFails || (short && !!shortWaits)}>Check with STACK</Button>
+            {short ? null : <Button size="sm" loading={checkNow?.running} loadingLabel="Checking…" onClick={runCheck} disabled={buildFails}>Check with STACK</Button>}
             <Button size="sm" loading={busy === "save"} loadingLabel="Saving…" disabled={!dirty || !!saveWait || (short && !!shortWaits)}
               reason={dirty ? saveWait : undefined} onClick={() => save()}>Save draft</Button>
             {atWork.sitting ? <Button kind="quiet" size="sm" to={hrefFor("conversation", { bank, sitting: atWork.sitting })}>Open its conversation</Button> : null}
           </div>
           {ended ? null : steps}
+          {state === "short_ready" ? (
+            <MenuButton id="short-more" right items={[
+              { text: "Check with STACK, without adding it", icon: "check", onSelect: runCheck },
+              { text: verbLabel("download_for_moodle"), icon: "download", onSelect: () => moodleFile.start({ kind: "edit", sitting: sitting.id!, seq: record.seq, sections: ready }) },
+            ]} button={(open, toggle) => (
+              <button type="button" className="icon-btn" aria-label="More for this question" title="More" aria-haspopup="menu" aria-expanded={open} onClick={toggle}><Icon name="more" /></button>
+            )} />
+          ) : null}
+          {moodleFile.shown}
         </div>
         {showRoad ? <div className="road-row"><Road current={roadAt} passed={roadAt === "check"} made="hand" end={end} /></div> : null}
         {ended ? steps : null}

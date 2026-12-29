@@ -1,6 +1,7 @@
 """agents/analysis_run.py and its page's routes: an analysis runs by itself, fills in as it goes, and can be stopped and carried on."""
 
 import json
+import os
 import threading
 import time
 from types import SimpleNamespace
@@ -155,3 +156,37 @@ def test_another_bank_s_analysis_and_the_ai_without_a_key_are_refused(client):
     assert client.get("/api/banks/Bank/analyses/nope").status_code == 404
     refused = client.post("/api/banks/Bank/analyses", json={"ai": True})
     assert refused.status_code == 422 and "AI key" in refused.json()["detail"]
+
+
+def test_a_file_of_the_run_is_never_read_half_written(tmp_path):
+    """2026-12-29: the gaps' part read run.json while the reading's part was writing it, and the part failed with "Expecting value: line 1 column 1"."""
+    from agents.whole_files import read_json, write_json
+    folder = tmp_path / "a-run"
+    folder.mkdir()
+    path, stop, wrong = str(folder / "run.json"), threading.Event(), []
+    write_json(path, {"n": 0, "questions": ["q"] * 3000})
+
+    def write(who):
+        n = 0
+        while not stop.is_set():
+            n += 1
+            write_json(path, {"n": n, "who": who, "questions": ["q"] * 3000})
+
+    writers = [threading.Thread(target=write, args=(who,)) for who in range(2)]
+    for writer in writers:
+        writer.start()
+    try:
+        for _ in range(150):
+            if len(read_json(path)["questions"]) != 3000:
+                wrong.append("short")
+    finally:
+        stop.set()
+        for writer in writers:
+            writer.join()
+    assert not wrong and os.listdir(folder) == ["run.json"], "no temporary left behind"
+
+
+def test_a_line_still_being_written_is_left_for_the_next_reading(tmp_path):
+    path = tmp_path / "results.jsonl"
+    path.write_text('{"path": "a"}\n{"path": "b', encoding="utf-8")
+    assert a._jsonl(str(path)) == [{"path": "a"}]

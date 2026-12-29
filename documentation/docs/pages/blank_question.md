@@ -43,7 +43,7 @@ Nothing is red, and the form doesn't say whether STACK accepts it until your fir
 
 ## Buttons
 
-The same as in [the editor](editor.md): **Check with STACK**, **Save draft**, **Add to bank** and **Download for Moodle**.
+On the short form, **Add to bank** is all you need: it checks the question with STACK, then puts it in your bank. **Save draft** keeps it for later. Behind **⋯**: **Check with STACK, without adding it**, and **Download for Moodle**. On **All the fields**, the same buttons as in [the editor](editor.md).
 
 - **Save draft**: the first save makes the question's [draft](../glossary.md#draft) in your bank, and the page moves to that draft (from the short form, to its page; from All the fields, to its editor). Nothing is saved before it.
 - **Add to bank**: adds the question straight away. STACK checks it first and runs its own [question tests](../glossary.md#question-tests) on every variant the check tries. From the short form you land on [the question's page](question.md), as students see it, with its Next bar; from All the fields, on the question's editor. From then on **Edit** opens all its fields: the short form is only for a new question.

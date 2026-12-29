@@ -47,6 +47,8 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from typing import Optional
 
+from agents.whole_files import read_json, write_json
+
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The two model parts are app agents (definitions/agents/<name>/, 2026-12-01): their words are on the Agents page, a
 # person's own copy of a part wins (agents/definitions.py), and the skill's subagents read the same text.
@@ -499,15 +501,15 @@ def _run_dir(run: str, home: Optional[str] = None) -> str:
 
 def _load(run: str, home: Optional[str] = None) -> tuple:
     folder = _run_dir(run, home)
-    with open(os.path.join(folder, "run.json"), encoding="utf-8") as f:
-        return folder, json.load(f)
+    return folder, read_json(os.path.join(folder, "run.json"))
 
 
 def _jsonl(path: str) -> list:
     if not os.path.isfile(path):
         return []
     with open(path, encoding="utf-8") as f:
-        return [json.loads(line) for line in f if line.strip()]
+        # A last line with no end is still being written by another part of the run: read the next time.
+        return [json.loads(line) for line in f if line.strip() and line.endswith("\n")]
 
 
 def _append(path: str, row: dict) -> None:
@@ -544,8 +546,7 @@ def start(bank: str = "", path: str = "", only: Optional[list] = None, limit: in
             "created": datetime.datetime.now().isoformat(timespec="seconds"),
             "questions": [{"path": p, "xml": x, "plan": d} for p, x, d in questions]}
     mark_descriptions(source, info["questions"])
-    with open(os.path.join(folder, "run.json"), "w", encoding="utf-8", newline="\n") as f:
-        json.dump(info, f, ensure_ascii=False, indent=1)
+    write_json(os.path.join(folder, "run.json"), info)
     folders = Counter(q[0].rsplit("/", 1)[0] if "/" in q[0] else "(top)" for q in questions)
     where = ", ".join(f"{name} ({n})" for name, n in folders.most_common(5))
     more = f", and {len(folders) - 5} more folders" if len(folders) > 5 else ""
@@ -697,8 +698,7 @@ def _worker_alive(folder: str) -> bool:
         return True
     if not os.path.isfile(_worker_file(folder)):
         return False
-    with open(_worker_file(folder), encoding="utf-8") as f:
-        pid = json.load(f).get("pid", 0)
+    pid = read_json(_worker_file(folder)).get("pid", 0)
     from agents.question_bank import _process_alive
     return bool(pid) and _process_alive(pid)
 
@@ -734,8 +734,7 @@ def check(run: str, wait: int = 60, workers: int = 0, home: Optional[str] = None
     if start_count < total and not _worker_alive(folder):
         workers = workers or default_workers()
         pid = (spawn or _spawn_worker)(run, home, workers)
-        with open(_worker_file(folder), "w", encoding="utf-8", newline="\n") as f:
-            json.dump({"pid": pid, "workers": workers, "started": time.time(), "checked_then": start_count}, f)
+        write_json(_worker_file(folder), {"pid": pid, "workers": workers, "started": time.time(), "checked_then": start_count})
     deadline = time.time() + max(0, wait)
     while time.time() < deadline:
         checked = len(_results(folder))
@@ -750,8 +749,7 @@ def _news(folder: str, info: dict) -> str:
     reported_path = os.path.join(folder, "reported.json")
     reported = {"count": 0, "kinds": []}
     if os.path.isfile(reported_path):
-        with open(reported_path, encoding="utf-8") as f:
-            reported = json.load(f)
+        reported = read_json(reported_path)
     rows = _jsonl(os.path.join(folder, "results.jsonl"))
     results = {r["path"]: r for r in rows}
     total, known, names = len(info["questions"]), set(reported["kinds"]), short_names(info)
@@ -764,8 +762,7 @@ def _news(folder: str, info: dict) -> str:
     left = total - len(results)
     if left:
         if os.path.isfile(_worker_file(folder)):
-            with open(_worker_file(folder), encoding="utf-8") as f:
-                worker = json.load(f)
+            worker = read_json(_worker_file(folder))
             done_since = len(results) - worker.get("checked_then", 0)
             if done_since > 0:
                 each = (time.time() - worker["started"]) / done_since
@@ -775,8 +772,7 @@ def _news(folder: str, info: dict) -> str:
                              "it again where it stopped.")
     else:
         lines.append("Done. Next: `bank_view`, then the model's reading if the person wants it.")
-    with open(reported_path, "w", encoding="utf-8", newline="\n") as f:
-        json.dump({"count": len(rows), "kinds": sorted(known)}, f)
+    write_json(reported_path, {"count": len(rows), "kinds": sorted(known)})
     return "\n".join(lines)
 
 
@@ -928,16 +924,13 @@ def review_batches(run: str, size: int = 0, describe: str = "none", home: Option
     to_describe = sorted(q["path"] for q in wanted
                          if describe == "all" or (describe == "missing" and not q.get("described")))
     info["describe"] = describe
-    with open(os.path.join(folder, "run.json"), "w", encoding="utf-8", newline="\n") as f:
-        json.dump(info, f, ensure_ascii=False, indent=1)
-    with open(os.path.join(out, "describe.json"), "w", encoding="utf-8", newline="\n") as f:
-        json.dump(to_describe, f, ensure_ascii=False, indent=1)
+    write_json(os.path.join(folder, "run.json"), info)
+    write_json(os.path.join(out, "describe.json"), to_describe)
     keys = {f"A{n:04d}": q["path"] for n, q in enumerate(wanted, 1)}
     # No size given: split so up to READERS_AT_ONCE subagents read at once (8 questions: 8 batches of 1, not one
     # subagent alone; Michele, 2026-12-01: "cant this be parallelized?"). Same tokens, the rubric once a batch more.
     size = size or min(20, max(1, -(-len(keys) // (pipeline_settings()["readers_at_once"] or READERS_AT_ONCE))))
-    with open(os.path.join(out, "keys.json"), "w", encoding="utf-8", newline="\n") as f:
-        json.dump(keys, f, ensure_ascii=False, indent=1)
+    write_json(os.path.join(out, "keys.json"), keys)
     by_path = {q["path"]: q for q in wanted}
     items, batches = list(keys.items()), []
     for number, first in enumerate(range(0, len(items), size), 1):
@@ -1179,8 +1172,7 @@ def _dismissed(info: dict, home: Optional[str]) -> list:
     path = _dismissed_path(info, home)
     if not os.path.isfile(path):
         return []
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
+    return read_json(path)
 
 
 def review_apply(run: str, client, by: str = "", count: int = 10, home: Optional[str] = None, judge=None,
@@ -1197,8 +1189,7 @@ def review_apply(run: str, client, by: str = "", count: int = 10, home: Optional
     keys_path = os.path.join(out, "keys.json")
     if not os.path.isfile(keys_path):
         raise AnalyzeError("No batches were written for this run: `review_batches` first.")
-    with open(keys_path, encoding="utf-8") as f:
-        keys = json.load(f)
+    keys = read_json(keys_path)
     replies = {}
     for name in sorted(os.listdir(out)):
         if name.startswith("reply_") and name.endswith(".md") and (not reply or os.path.basename(reply) == name):
@@ -1304,8 +1295,7 @@ def run_groups(folder: str) -> list:
     path = os.path.join(folder, "groups.json")
     if not os.path.isfile(path):
         return []
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
+    data = read_json(path)
     return data if isinstance(data, list) else data.get("groups", [])
 
 
@@ -1469,8 +1459,7 @@ def gaps_apply(run: str, home: Optional[str] = None, index=None) -> str:
         gap["id"] = f"M{number}"
         found = index.propose(request_search_text(gap["request"]), k=3, exclude=same) if index is not None else []
         gap["found"] = [{"id": e.id, "title": e.title, "where": where_from(e)} for e, _score in found[:2]]
-    with open(os.path.join(folder, "gaps.json"), "w", encoding="utf-8", newline="\n") as f:
-        json.dump({"gaps": gaps, "covered": covered, "searched": index is not None}, f, ensure_ascii=False, indent=1)
+    write_json(os.path.join(folder, "gaps.json"), {"gaps": gaps, "covered": covered, "searched": index is not None})
     filled = sum(1 for g in gaps if g["found"])
     said = (f"{len(gaps)} gaps suggested in {len(replies) - len(unread)} scope(s); for {filled} a similar question "
             "already exists" + ("" if index is not None or not gaps else
@@ -1484,8 +1473,7 @@ def _gaps(folder: str) -> dict:
     path = os.path.join(folder, "gaps.json")
     if not os.path.isfile(path):
         return {"gaps": [], "covered": {}}
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
+    data = read_json(path)
     if not isinstance(data.get("covered"), dict):   # a gaps.json from before groups: the whole set's
         data["covered"] = {"": data.get("covered") or ""}
     for number, gap in enumerate(data.get("gaps", []), 1):
@@ -1518,8 +1506,7 @@ def _group_review(folder: str) -> dict:
     path = os.path.join(folder, "group_review.json")
     if not os.path.isfile(path):
         return {}
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
+    return read_json(path)
 
 
 def _group_lines(folder: str, results: dict, shown: dict) -> list:
@@ -1555,7 +1542,15 @@ def _examples(paths: list, n: int = 3) -> str:
     return ", ".join(f"`{p}`" for p in paths[:n]) + (f" and {len(paths) - n} more" if len(paths) > n else "")
 
 
+_ids_lock = threading.Lock()   # two parts of a run number findings at once: one after the other, or the same number goes to two
+
+
 def _finding_ids(folder: str, order: list, write: bool) -> dict:
+    with _ids_lock:
+        return _number_findings(folder, order, write)
+
+
+def _number_findings(folder: str, order: list, write: bool) -> dict:
     """
     "track|kind" -> F1, F2...: worst first the first time, and never another finding's afterwards. Findings are read
     while the analysis still runs, and one numbered again by each new result would leave the person's choice on
@@ -1563,14 +1558,12 @@ def _finding_ids(folder: str, order: list, write: bool) -> dict:
     """
     path, ids = os.path.join(folder, "finding_ids.json"), {}
     if os.path.isfile(path):
-        with open(path, encoding="utf-8") as f:
-            ids = json.load(f)
+        ids = read_json(path)
     new = [key for key in (f"{g['track']}|{g['kind']}" for g in order) if key not in ids]
     last = max([int(i[1:]) for i in ids.values()], default=0)
     ids.update({key: f"F{number}" for number, key in enumerate(new, last + 1)})
     if new and write:
-        with open(path, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(ids, f, ensure_ascii=False, indent=1)
+        write_json(path, ids)
     return ids
 
 
@@ -1637,8 +1630,7 @@ def findings(run: str, home: Optional[str] = None, write: bool = True) -> list:
                        "paths": group["paths"], "example": group["paths"][0],
                        "detail": group["details"][group["paths"][0]], "details": group["details"]})
     if write:
-        with open(os.path.join(folder, "findings.json"), "w", encoding="utf-8", newline="\n") as f:
-            json.dump(listed, f, ensure_ascii=False, indent=1)
+        write_json(os.path.join(folder, "findings.json"), listed)
     return listed
 
 
@@ -2034,8 +2026,7 @@ def decide(run: str, finding_id: str, path: str, choice: str, note: str = "", ho
         if rule not in dismissed:
             target = _dismissed_path(info, home)
             os.makedirs(os.path.dirname(target), exist_ok=True)
-            with open(target, "w", encoding="utf-8", newline="\n") as f:
-                json.dump(dismissed + [rule], f, ensure_ascii=False, indent=1)
+            write_json(target, dismissed + [rule])
     decided = {(d["finding"], d["path"]) for d in _jsonl(os.path.join(folder, "decisions.jsonl"))}
     every = findings(run, home, write=False)
     left = sum(1 for f in every for p in f["paths"] if (f["id"], p) not in decided)
@@ -2368,8 +2359,7 @@ def read_in_app(run: str, client, describe: str = "none", ask=None, at_once: int
     if os.path.isfile(retry_path) and open(retry_path, encoding="utf-8").read().strip():
         with open(retry_path, encoding="utf-8") as f:
             problems = f.read()
-        with open(os.path.join(out, "keys.json"), encoding="utf-8") as f:
-            keys = json.load(f)
+        keys = read_json(os.path.join(out, "keys.json"))
         wanted = {line.split(":", 1)[0].strip() for line in problems.splitlines() if line.strip()}
         blocks = []
         for batch in batches:

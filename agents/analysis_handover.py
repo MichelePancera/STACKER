@@ -33,12 +33,12 @@ And writes one: handover.json, what `hand_over` made, so a second "Start fixing"
 """
 
 import datetime
-import json
 import os
 import re
 from typing import Callable, Optional
 from urllib.parse import quote
 
+from agents.whole_files import read_json, write_json
 from agents.bank_analysis import AnalyzeError, _jsonl, _load
 
 # The decision that sends a finding or a gap to the batch (bank_analysis's decide; the lead adds it to its CHOICES).
@@ -62,8 +62,7 @@ def _read_json(path: str, empty):
     """A JSON file of the run, or `empty` when it isn't there."""
     if not os.path.isfile(path):
         return empty
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
+    return read_json(path)
 
 
 def _cut(text: str, most: int) -> str:
@@ -334,8 +333,7 @@ def _said(bank_name: str, issue: int, count: int, again: bool = False) -> str:
 
 
 def _save(folder: str, record: dict) -> None:
-    with open(os.path.join(folder, HANDOVER_FILE), "w", encoding="utf-8", newline="\n") as f:
-        json.dump(record, f, ensure_ascii=False, indent=1)
+    write_json(os.path.join(folder, HANDOVER_FILE), record)
 
 
 def hand_over(run: str, home: Optional[str] = None, **seams) -> dict:

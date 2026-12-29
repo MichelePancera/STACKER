@@ -3,6 +3,8 @@
 
   "_short": "The short form of a blank question (editor/ShortForm.tsx), until what is written makes a question.",
   "short": { "ends": false, "say": "Write the text and the right answer: the question is made as you type.", "primary": "add_to_bank" },
+  "_short_ready": "What is written makes a question. One button does it all, said in a line; Check with STACK and Download for Moodle wait behind the dots (a tester, 2026-12-29: \"whether I must press all of them\").",
+  "short_ready": { "ends": false, "say": "Add to bank checks it with STACK, then puts it in your bank.", "primary": "add_to_bank" },
   "blank": { "ends": false, "say": "Start with the question text and the model answer: ta1, in Question variables.", "primary": "add_to_bank" },
   "no_text": { "ends": false, "say": "A question needs its text before it goes in your bank: write it in Question text.", "primary": "add_to_bank" },
   "doesnt_build": { "ends": false, "say": "Doesn't build yet: {reason}", "primary": "add_to_bank" },
