@@ -233,9 +233,10 @@ def provider_key_names() -> set:
 
 
 def every_assistant_on_haiku() -> None:
-    """This process's recommended settings, all on HAIKU."""
-    from agents.agent_settings import recommend_only
-    recommend_only(HAIKU)
+    """This process's recommended settings, all on HAIKU, and no other model called whatever a tester picks."""
+    from agents import agent_settings
+    agent_settings.recommend_only(HAIKU)
+    agent_settings.ONLY_MODEL = HAIKU
 
 
 def team_environment(login: str, environ=None, project_env=None, ai: str = "grok") -> None:

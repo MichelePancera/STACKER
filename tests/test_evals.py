@@ -11,7 +11,7 @@ def _look(title):
 
 def test_every_objective_can_be_given_to_its_tester_and_tells_them_nothing_of_the_check():
     found = evals.tasks()
-    assert len(found) >= 14
+    assert len(found) >= 25
     for task in found.values():
         told = evals.persona(task)          # fails when the persona's file or its "Who you are" is missing
         assert evals.visits(task)[0] in told and task["check"] not in told and int(task["par"]) > 0

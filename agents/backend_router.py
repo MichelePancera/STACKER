@@ -288,4 +288,5 @@ def build_backend(
     stand_ins = _STAND_INS.get()
     if stand_ins and agent_name in stand_ins:
         return stand_ins[agent_name]
-    return RoutingBackend(agent_name=agent_name, model=model, effort=effort, api_key=api_key)
+    from agents import agent_settings
+    return RoutingBackend(agent_name=agent_name, model=model and (agent_settings.ONLY_MODEL or model), effort=effort, api_key=api_key)

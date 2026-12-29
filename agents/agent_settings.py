@@ -264,6 +264,11 @@ ONE_KEY_MODELS = {
 }
 
 
+# The one model this process may call, whatever a pipeline, a person or the code picks; "" for any. For a server of testers,
+# who are free to press everything: Finest's own models are Opus, and Small steps climbs to bigger ones (2026-12-29).
+ONLY_MODEL = ""
+
+
 def recommend_only(model: str) -> None:
     """This process's recommended settings, all on `model` (in place: every reader holds the same dict)."""
     from agents import model_registry
@@ -406,6 +411,8 @@ class LiveSettings:
         own = self._by_agent[agent_name]
         choice = {key: value for key, value in choices.get(agent_name, {}).items()
                   if key not in self._said_here.get(agent_name, ())}
+        if ONLY_MODEL:
+            own, choice = replace(own, model=ONLY_MODEL), {**choice, "model": ONLY_MODEL}
         if not choice:
             return own
         model, effort = own.model, choice.get("effort", own.effort)

@@ -320,8 +320,17 @@ def test_on_haiku_only_the_anthropic_key_stays_and_every_assistant_is_on_haiku(m
     from agents.agent_settings import RECOMMENDED
     for name, setting in list(RECOMMENDED.items()):
         monkeypatch.setitem(RECOMMENDED, name, setting)     # put back after the test
+    from agents import agent_settings
+    from agents.backend_router import build_backend
+    monkeypatch.setattr(agent_settings, "ONLY_MODEL", "")
     teamstand.every_assistant_on_haiku()
     assert {setting.model for setting in recommended_for_keys(environ).values()} == {teamstand.HAIKU}
+    # Whatever a tester picks: Finest's own models, a model in Settings, Small steps' bigger ones (2026-12-29).
+    live = agent_settings.LiveSettings(agent_settings.RECOMMENDED)
+    monkeypatch.setattr(live, "_pipelines_choices", lambda: {"author": {"model": "claude-opus-5-6", "effort": "medium"}})
+    live.set_model("planner", "claude-sonnet-5-6")
+    assert {live.get(name).model for name in ("author", "planner", "concierge")} == {teamstand.HAIKU}
+    assert build_backend(agent_name="author", model="claude-opus-5-6")._resolve_model() == teamstand.HAIKU
 
 
 def test_on_the_recommended_models_the_same_key_stays_and_no_assistant_is_moved():
