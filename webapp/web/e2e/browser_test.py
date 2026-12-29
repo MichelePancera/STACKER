@@ -414,7 +414,7 @@ def main() -> int:
                 about.get_by_label("The bank's description").fill(
                     "# Algebra first\n\nFor the **first year**, unit by unit.\n\n- warm-ups\n- [STACK](https://stack-assessment.org)")
                 about.get_by_role("button", name="Save").click()
-                expect(page.get_by_text("Saved: the bank's description, on GitHub too.")).to_be_visible(timeout=30_000)
+                expect(page.get_by_text("Saved: the bank's description.")).to_be_visible(timeout=30_000)
                 expect(about.get_by_role("heading", name="Algebra first")).to_be_visible()
                 expect(about.locator("strong")).to_have_text("first year")
                 expect(about.get_by_role("link", name="STACK")).to_have_attribute("target", "_blank")
@@ -431,7 +431,7 @@ def main() -> int:
                 settings.get_by_role("radio", name=re.compile("^All together after the question")).check()
                 run.shot("overview-settings")
                 settings.get_by_role("button", name="Save").click()
-                expect(page.get_by_text("Saved: this bank's settings, on GitHub too.")).to_be_visible(timeout=30_000)
+                expect(page.get_by_text("Saved: this bank's settings.")).to_be_visible(timeout=30_000)
                 expect(version).to_have_value("2026010500")
                 expect(settings.get_by_role("button", name="Save")).to_be_disabled()
                 if args.axe:
@@ -576,7 +576,7 @@ def main() -> int:
                 expect(page).to_have_url(re.compile(r"/banks/Stand-in%20gitsync%20bank$"))
                 expect(page.locator(".bank-switch--home")).to_have_attribute("aria-current", "page")
                 expect(page.get_by_role("heading", level=1)).to_have_text("Stand-in gitsync bank")
-                expect(page.get_by_text("Question bank · Moodle gitsync layout")).to_be_visible()
+                expect(page.get_by_text("Question bank · synced with Moodle")).to_be_visible()
                 page.goto(base + "/banks/Stand-in%20bank/materials")
                 switch_to("Stand-in gitsync bank")
                 expect(page).to_have_url(re.compile(r"/banks/Stand-in%20gitsync%20bank$"))
