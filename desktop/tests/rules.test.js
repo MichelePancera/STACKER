@@ -21,6 +21,16 @@ test("a folder on this computer's own disks, on Windows and on a Mac", () => {
     assert.equal(rules.isLocalPath(no, "darwin"), false, String(no));
 });
 
+test("a computer whose Downloads can't be found still opens the app", () => {
+  const without = (...gone) => (name) => {
+    if (gone.includes(name)) throw new Error(`Failed to get '${name}' path`);
+    return `C:\\Users\\me\\${name}`;
+  };
+  assert.equal(rules.downloadsFolder(without()), "C:\\Users\\me\\downloads");
+  assert.equal(rules.downloadsFolder(without("downloads")), "C:\\Users\\me\\home");
+  assert.equal(rules.downloadsFolder(without("downloads", "home")), "");
+});
+
 test("only this launch's server is the app", () => {
   assert.ok(rules.isAppUrl(`http://127.0.0.1:${PORT}/`, PORT));
   assert.ok(rules.isAppUrl(`http://127.0.0.1:${PORT}/questions/a.xml?x=1#y`, PORT));
