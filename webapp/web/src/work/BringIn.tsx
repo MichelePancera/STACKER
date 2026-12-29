@@ -12,7 +12,6 @@ import { useNavigate } from "react-router";
 import { analysisApi, ApiError, bringInApi, type FileQuestion } from "../api";
 import { forgetBankListing, plural, questionHref } from "../bankData";
 import { useAiReady } from "../chat/aiParts";
-import { READ_UNASKED } from "../components/AskBox";
 import { hrefFor } from "../shell/pages";
 import { useCompose } from "../chat/chatWindow";
 import { useChat } from "../chat/useChat";
@@ -112,7 +111,7 @@ export function BringInDialog({ bank, categories, onClose, file: given, onAdded 
         try {
           // The run names a question by its file without .xml, or by the folder of its own it sits in.
           const only = categories.length ? added.map((p) => { const parts = p.replace(/\.xml$/, "").split("/"); return (parts.at(-1) === parts.at(-2) ? parts.slice(0, -1) : parts).join("/"); }) : [];
-          const { run } = await analysisApi.begin(bank, only, aiReady && added.length <= READ_UNASKED, "");
+          const { run } = await analysisApi.begin(bank, only, false, "");
           onClose();
           const page = hrefFor("analysis", { bank, run });
           if (onAdded) onAdded(added, page); else navigate(page);
@@ -208,7 +207,7 @@ export function BringInDialog({ bank, categories, onClose, file: given, onAdded 
               </div>
             ) : null}
             <label className="row-s"><input type="checkbox" checked={analyze} onChange={(e) => setAnalyze(e.target.checked)} />
-              <span>Then analyze them<span className="small muted">{aiReady && picked.size <= READ_UNASKED ? ": STACK checks each one and the AI tries answers on it" : ": STACK checks each one, for free"}</span></span></label>
+              <span>Then analyze them<span className="small muted">{": STACK tries each one, for free, and you see what to fix"}</span></span></label>
           </>
         ) : null}
       </div>

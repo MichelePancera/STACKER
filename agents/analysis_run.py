@@ -121,7 +121,8 @@ def _all(run: str, folder: str, stopping: threading.Event) -> None:
         except bank_analysis.AnalyzeError as problem:
             said, how = str(problem), FAILED
         except Exception as problem:  # noqa: BLE001 - said on the page; the other parts go on
-            said, how = str(problem)[:300] or type(problem).__name__, FAILED
+            from agents.run_status import reason_in_words
+            said, how = reason_in_words(problem), FAILED
         _keep(folder, lambda s: s["parts"].update({name: {"state": how, "said": said}}))
 
     def side_by_side(*parts) -> None:

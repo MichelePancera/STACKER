@@ -280,13 +280,13 @@ def describe_crash(exc: BaseException) -> str:
                 "Pick another model in the ⚙️ settings, or check the account.")
     if any(isinstance(exc, sdk.RateLimitError) for sdk in sdk_errors):
         return ("The AI service is limiting how many requests this account can make, and it was "
-                "still busy after several tries. Wait a minute or two, then start a new session.")
+                "still busy after several tries. Wait a minute or two, then ask again.")
     if any(isinstance(exc, sdk.APIConnectionError) for sdk in sdk_errors):
-        return ("Couldn't reach the AI service. Check the internet connection, then start a new "
-                "session.")
+        return ("Couldn't reach the AI service. Check the internet connection, then ask "
+                "again.")
     if any(isinstance(exc, sdk.InternalServerError) for sdk in sdk_errors):
         return ("The AI service is having problems right now (overloaded or down), and it still "
-                "was after several tries. Wait a few minutes, then start a new session.")
+                "was after several tries. Wait a few minutes, then ask again.")
     if isinstance(exc, ResponseCutOffError):
         return ("An agent's reply grew too long and was cut off before it finished, so it couldn't "
                 "be used. Starting again usually works; if it keeps happening, ask for a smaller "
@@ -310,6 +310,17 @@ def describe_crash(exc: BaseException) -> str:
     return ("Something went wrong inside the agents, and the run stopped. Everything committed "
             "before this stays on its branch. Start a new session to carry on; if it happens "
             "again, the details below say where.")
+
+
+def reason_in_words(exc: BaseException) -> str:
+    """
+    Why one piece of a longer piece of work failed (a part of an analysis, a question of a list), for its line on the
+    page. A provider's refusal is said as describe_crash says it: a newcomer met its error code and request id three
+    times on one page (blind tester, 2026-12-29). Anything else keeps its own words, which our own errors write to be read.
+    """
+    if isinstance(exc, (anthropic.APIError, openai.APIError, ResponseCutOffError, EmptyFinalReplyError)):
+        return describe_crash(exc)
+    return str(exc).removeprefix("Error: ")[:600] or type(exc).__name__
 
 
 # How a question's session ended, for the summary when a sitting finishes.

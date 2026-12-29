@@ -15,6 +15,9 @@ export function WrittenList({ label, title, bank, made, stop, next }: {
 }) {
   const { items, running } = made;
   const done = items.filter((i) => i.state === "done");
+  // One cause, such as an account that ran out, fails many lines: said once, under them.
+  const failed = items.filter((i) => i.state === "failed" && i.said);
+  const shared = [...new Set(failed.map((i) => i.said))].filter((said) => failed.filter((i) => i.said === said).length > 1);
   return (
     <section className="card card--pad stack-s an-fixes" aria-label={label}>
       <div className="spread">
@@ -27,12 +30,13 @@ export function WrittenList({ label, title, bank, made, stop, next }: {
             {i.state === "writing" ? <span className="pulse pulse--live" aria-hidden="true" /> : i.state === "done" ? <Icon name="check" /> : i.state === "failed" ? <Icon name="alert" /> : <span className="an-dot" aria-hidden="true" />}
             <span className="an-row__what">
               <span>{i.state === "done" ? <Link to={hrefFor("question", { bank, path: i.file }, { v: "draft" })}>{i.title}</Link> : <b>{i.title}</b>}{i.new ? <span className="small muted"> · new</span> : null}</span>
-              <span className="small muted">{[...i.checked, i.said].filter(Boolean).join(". ") || (i.state === "waiting" ? "Waiting its turn" : i.state === "writing" ? "Reading the question…" : "")}</span>
+              <span className="small muted">{[...i.checked, shared.includes(i.said) ? "Not done" : i.said].filter(Boolean).join(". ") || (i.state === "waiting" ? "Waiting its turn" : i.state === "writing" ? "Reading the question…" : "")}</span>
               {i.changed ? <details className="small"><summary>What changed</summary><pre className="an-diff">{i.changed.split("\n").filter((l) => /^[+-](?![+-]{2})/.test(l)).map((line, n) => <span key={n} className={line.startsWith("+") ? "is-added" : line.startsWith("-") ? "is-gone" : undefined}>{line}{"\n"}</span>)}</pre></details> : null}
             </span>
           </li>
         ))}
       </ul>
+      {shared.map((said) => <p className="small field-error" key={said}><Icon name="alert" /><span>{said}</span></p>)}
       {done.length && !running ? next ?? (
         <div className="spread"><p className="small muted">In one draft, not in your bank yet.</p>
           <Button kind="primary" to={hrefFor("question", { bank, path: done[0].file }, { v: "draft" })}>{done.length === 1 ? "Look at it, and add it" : "Look at them, and add them"}</Button></div>

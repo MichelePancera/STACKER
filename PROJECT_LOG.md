@@ -22,6 +22,26 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29: Verdict first: the analysis says whether they are all right
+
+Two blind testers (T05, T06) used the version with the AI account empty. T05 asked for a review of a bank and got the
+provider's error, with its code and request id, three times on one page and again on every fix. The bar gave counts, but
+nothing answered "are they all right?".
+
+- **A refusal is said in our words, once.** `reason_in_words` (`agents/run_status.py`) gives a part or a line that
+  failed the same sentence the chat gives; our own errors keep their words. In a list of written questions, a cause
+  shared by several lines is said under them. The other way, hiding the error behind "details", would have kept a
+  text nobody can use.
+- **A line on top**: "2 of 6 need fixing", "Nothing to fix so far". It never says so over questions STACK didn't answer for.
+- **"Nothing to say" only once the AI has looked.** Before, it was said of questions still waiting for it; until then
+  they "pass STACK's checks".
+- **Names**: Every random variant tried, Sorted by topic, Carry on or Try the rest again, Go through them one by one.
+  "Plan each one instead" was not understood, and "Go on" didn't say on to what.
+- **Edit it yourself**, beside the question, for who has no AI or doesn't want it. Saving the report says where it went.
+- **Bringing in from Moodle no longer starts the AI.** The box was ticked, and the AI's part came with it: a cost
+  nobody had asked for. STACK's check stays ticked, since it is free; the AI is one press away on the page that opens.
+- A private question says who sees it: the people who work on the bank.
+
 ## 2026-12-29 — Each mode says what it is on its own button
 
 **Why.** Every tester of the day listed "Lightning / Deep / Small steps / Analyze" among the words not understood, although a line under the buttons explains the one picked: the other three are explained only by picking them.

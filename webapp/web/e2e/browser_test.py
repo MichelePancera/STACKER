@@ -1839,6 +1839,7 @@ def main() -> int:
                 expect(page).to_have_url(re.compile(r"/analysis/"), timeout=15_000)
                 expect(page.get_by_role("button", name="Stop", exact=True)).to_have_count(0, timeout=60_000)
                 expect(page.locator(".an-legend")).to_be_visible()
+                expect(page.get_by_role("heading", name=re.compile("need.* fixing|for you to judge|Nothing to fix"))).to_be_visible()
                 expect(page.get_by_role("button", name="Have the AI try them")).to_be_visible()
                 run.shot("analysis")
                 run.axe("analysis")

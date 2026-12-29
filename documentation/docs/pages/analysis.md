@@ -4,7 +4,7 @@ page: analysis
 ---
 # An analysis
 
-An analysis looks at many questions together and says how they stand, then puts right what you choose. Start one from [the Overview](overview.md): pick **Analyze**, choose the whole [bank](../glossary.md#bank) or one [category](../glossary.md#category), press **Analyze**. Questions you [bring in from Moodle](questions.md) are analyzed as they arrive, unless you untick **Then analyze them**. You can also ask in the chat: "is this bank any good?".
+An analysis looks at many questions together and says how they stand, then puts right what you choose. Start one from [the Overview](overview.md): pick **Analyze**, choose the whole [bank](../glossary.md#bank) or one [category](../glossary.md#category), press **Analyze**. Questions you [bring in from Moodle](questions.md) are checked on STACK as they arrive, for free, unless you untick **Then analyze them**. You can also ask in the chat: "is this bank any good?".
 
 The page fills in while the work goes on. You can leave it and come back: the Overview lists your earlier analyses under **Analyze**.
 
@@ -12,8 +12,8 @@ The page fills in while the work goes on. You can leave it and come back: the Ov
 
 ## What it shows
 
-- **How far it is**: **Checked on STACK**, which is free, then what the AI does if you asked for it: **Groups reviewed**, **What is missing**, **Tried by the AI**. STACK first tries three [variants](../glossary.md#variant) of each question, so the first results show in seconds; **Every variant** then goes through the others. A line under the bar says what is going on at this moment. The AI's cost so far is at the top.
-- **How they stand**: one bar, with a count of each kind. Press a count to see only those; press it again for all.
+- **How far it is**: **Checked on STACK**, which is free, then what the AI does if you asked for it: **Sorted by topic**, **Groups reviewed**, **What is missing**, **Tried by the AI**. STACK first tries three [variants](../glossary.md#variant) of each question, so the first results show in seconds; **Every random variant tried** then goes through the others. A line under the bar says what is going on at this moment. The AI's cost so far is at the top.
+- **How they stand**: a line that says how many need fixing, then one bar, with a count of each kind. Press a count to see only those; press it again for all.
 - **To fix**: STACK's own checks fail on these, such as a model answer that doesn't get full marks.
 - **For you to judge**: the AI typed an answer into the question and STACK marked it in a way the AI finds wrong, such as `(x+2)^2` with full marks where the question says to expand. The mark is certain. A second AI reads each of these and leaves out the ones that don't hold; whether the rest are fair, you say.
 - **Could be better** (folded): suggestions, on questions that work.
@@ -24,14 +24,14 @@ The page fills in while the work goes on. You can leave it and come back: the Ov
 
 ## Buttons
 
-- **Look at it**: opens the question in place, to try as a student, and a link to it in your bank.
+- **Look at it**: opens the question in place, to try as a student, with links to open it in your bank and to edit it yourself, which needs no AI.
 - **It's fine**: you judged it. It leaves the list and is no longer counted; **Put it back**, at the foot of the page, returns it.
 - The **box** beside a finding or a missing question chooses it; **Tick all** chooses all of one problem.
 - **Put the 5 right**: the AI changes each chosen question, and only what was found, a few at a time; a missing one is written. STACK checks each. An answer that was marked wrongly is tried again on the changed question, and the line says how it is marked now; **What changed** shows the lines that changed. They come in one [draft](../glossary.md#draft); **Look at them, and add them** opens it.
-- **Plan each one instead**: makes an [issue](requests.md) and [a batch](batch.md) of what you chose, with a plan, practice students and a review for each question.
+- **Go through them one by one**: makes an [issue](requests.md) and [a batch](batch.md) of what you chose, with a plan, practice students and a review for each question.
 - **Have the AI try them**: adds the AI's part to an analysis that only used STACK.
-- **Stop** and **Go on**: what is done is kept.
-- **Save the report**: the report as a page to keep or send.
+- **Stop** and **Carry on**: what is done is kept. **Try the rest again**, when a part failed: the reason is under the parts.
+- **Save the report**: the report as a page to keep or send, in your downloads.
 
 !!! note "You decide"
     The AI can be wrong about what is right. Nothing is changed until you tick it, and nothing goes into your bank until you add the draft.

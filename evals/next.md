@@ -23,7 +23,7 @@ starting here.
   person can add readers of their own. Run it again with credit.
 - **The five buttons over a question being written** (T17, 2026-12-29): "whether I must press all of them." The short form now has Add to bank
   and Save draft, the rest behind ⋯. The whole form (All the fields, Edit) still has them all.
-- **Four entrances to the same thing** on the Overview, and four mode names nobody understands before reading their lines (every tester).
+- **Four entrances to the same thing** on the Overview (every tester); the four mode names carry a word each since 2026-12-29 ("at once", "with care"), not tried by a newcomer yet.
 - **What a colleague left unfinished** (T16) is in three places: In progress, Issues, the latest changes.
 - **The closing check on the recommended models** (`teamstand --ai recommended`) was one set of three by Lightning: 41
   seconds, $0.31, all three working. The long road and a batch were tried on Haiku only.
@@ -43,7 +43,6 @@ starting here.
 - **An AI account that has run dry** is said beside the boxes since 2026-12-29, once one call was refused. Before the first refusal nothing
   can be said: no provider tells an app what is left on a pay-as-you-go key.
 - **"Reviewed" by itself** (T19): adding by hand marks the question reviewed, and a careful person wondered who had reviewed it.
-- Analysis asks for the AI by default when there is a key: a person who wanted none was surprised (T06).
 - Ben Davies's pipeline: several questions at once share his one `project/` folder; his kit runs one agent at a time.
 
 ## Said by testers in November, not checked since

@@ -190,3 +190,20 @@ def test_a_line_still_being_written_is_left_for_the_next_reading(tmp_path):
     path = tmp_path / "results.jsonl"
     path.write_text('{"path": "a"}\n{"path": "b', encoding="utf-8")
     assert a._jsonl(str(path)) == [{"path": "a"}]
+
+
+def test_a_refusal_for_credit_is_said_in_plain_words_not_as_the_providers_error():
+    """Blind tester, 2026-12-29: the page showed "Error code: 400 - {...request_id...}", three times over."""
+    import anthropic
+    import httpx
+    from agents.run_status import reason_in_words
+    refused = anthropic.BadRequestError("Error code: 400 - credit balance is too low, request_id req_1", body=None, response=httpx.Response(
+        400, request=httpx.Request("POST", "https://api.anthropic.com/v1/messages")))
+    said = reason_in_words(refused)
+    assert "out of credit" in said and "400" not in said and "req_1" not in said
+    assert reason_in_words(RuntimeError("Error: STACK did not answer.")) == "STACK did not answer."
+
+
+def test_a_coefficient_printed_is_said_so_a_teacher_understands():
+    said = a.plain_words("question text: a coefficient 0 or ±1 printed: `2x+1x`")
+    assert said == "the question text prints a coefficient 1 or 0 that should not show: `2x+1x`"

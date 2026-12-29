@@ -3,7 +3,7 @@
  * (components/Modes.tsx; Michele, 2026-12-29). It runs on the server (agents/analysis_run.py) and this page fills in as
  * it goes: leaving the page stops nothing.
  *
- * From the top: how far it is, with Stop or Go on; how the set stands, one bar whose parts are also its filters; then
+ * From the top: how far it is, with Stop or Carry on; how the set stands, one bar whose parts are also its filters; then
  * what to do about it, by problem or by question. A question opens in place, to try as a student, beside what was
  * found: nobody can say whether `(x+2)^2` deserves the mark without seeing what was asked. The person says "It's fine",
  * or ticks it; what is ticked is put right together, at once and in one draft (agents/analysis_fix.py), or, for a
@@ -17,11 +17,11 @@ import { Link, useNavigate, useParams } from "react-router";
 import {
   analysisApi, api, ApiError, type AnalysisFinding, type AnalysisPart, type AnalysisQuestion, type AnalysisTried, type AnalysisView, type Prepared,
 } from "../api";
-import { shortDate } from "../bankData";
+import { editHref, shortDate } from "../bankData";
 import { useAiReady } from "../chat/aiParts";
 import { useScreen } from "../chat/useChat";
 import { inline } from "../chat/ChatPanel";
-import { BackLink, Button, ErrorCard, Icon } from "../components/ui";
+import { BackLink, Button, ErrorCard, Icon, useToast } from "../components/ui";
 import { WrittenList } from "../components/WrittenList";
 import { chosenWords } from "../components/AskBox";
 import { StudentPreview } from "../preview/StudentPreview";
@@ -29,7 +29,7 @@ import { APP_NAME } from "../shell/appName";
 import { hrefFor } from "../shell/pages";
 
 const PART_WORDS: Record<AnalysisPart["id"], string> = {
-  check: "Checked on STACK", variants: "Every variant", groups: "Put in groups", reading: "Tried by the AI", group_review: "Groups reviewed", missing: "What is missing",
+  check: "Checked on STACK", variants: "Every random variant tried", groups: "Sorted by topic", reading: "Tried by the AI", group_review: "Groups reviewed", missing: "What is missing",
 };
 /* The parts in the order they tend to end, for the eye; making the groups and reviewing them is one step to the person. */
 const STEPS: AnalysisPart["id"][] = ["check", "groups", "group_review", "missing", "reading", "variants"];
@@ -50,6 +50,7 @@ interface Acts {
 export function AnalysisPage() {
   const { bank = "", run = "" } = useParams();
   const navigate = useNavigate();
+  const toast = useToast();
   const [view, setView] = useState<AnalysisView | null>(null);
   const [failure, setFailure] = useState<ApiError | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -113,12 +114,13 @@ export function AnalysisPage() {
         </div>
         <div className="btn-group">
           {running ? <Button kind="stop" size="sm" icon="stop" loading={view.stopping} loadingLabel="Stopping…" onClick={() => act("stop", () => analysisApi.stop(bank, run))}>Stop</Button>
-            : stopped ? <Button size="sm" loading={busy === "go"} onClick={() => act("go", () => analysisApi.go(bank, run))}>Go on</Button> : null}
-          {view.checked ? <a className="btn btn--sm" href={analysisApi.reportHref(bank, run)}><Icon name="download" /><span>Save the report</span></a> : null}
+            : stopped ? <Button size="sm" loading={busy === "go"} onClick={() => act("go", () => analysisApi.go(bank, run))}>{view.parts.some((p) => p.state === "failed") ? "Try the rest again" : "Carry on"}</Button> : null}
+          {view.checked ? <a className="btn btn--sm" href={analysisApi.reportHref(bank, run)} onClick={() => toast("The report is on its way to your downloads.", true)}><Icon name="download" /><span>Save the report</span></a> : null}
         </div>
       </div>
 
       <section className="card card--pad stack" aria-label="How they stand">
+        {view.checked ? <h2 className="t-h2">{verdict(view)}</h2> : null}
         <ul className="an-parts">{stepsOf(view).map((p) => <Part key={p.id} part={p} view={view} />)}</ul>
         {[...new Set(view.parts.map((p) => p.said).filter(Boolean))].map((said) => (
           // One cause, such as a key that ran out, stops several parts: said once, with the parts it stopped.
@@ -187,7 +189,7 @@ export function AnalysisPage() {
           <p className="small">{view.cannot_fix_here || "The AI changes only what was found and STACK checks each one. They come in one draft: your bank stays as it is until you add them."}</p>
           <div className="btn-group">
             <Button kind="quiet" size="sm" disabled={!!view.cannot_fix_here} loading={busy === "batch"} loadingLabel="Making the list…" onClick={() => { void asBatch(); }}
-              title="Makes an issue in your bank and a batch: a plan, practice students and a review for each">Plan each one instead</Button>
+              title="A batch: you agree a plan with the AI for each question, practice students try it, and you review it. Slower. It makes an issue in your bank.">Go through them one by one</Button>
             <Button kind="primary" icon="bolt" disabled={!!view.cannot_fix_here || aiReady === false} reason={aiReady === false ? "It needs an AI key" : undefined}
               loading={busy === "fixNow"} loadingLabel="Starting…" onClick={() => act("fixNow", () => analysisApi.fixNow(bank, run))}>
               {view.chosen === 1 ? "Put it right" : `Put the ${view.chosen} right`}</Button>
@@ -196,6 +198,17 @@ export function AnalysisPage() {
       ) : null}
     </div>
   );
+}
+
+/* The answer to "are they all right?", before the bar: only what must be fixed and what only the person can judge. */
+function verdict(view: AnalysisView): string {
+  const { fix, doubt, fixed } = view.counts;
+  const of = view.checked < view.total ? `the ${view.checked} checked so far` : view.total === 1 ? "one question" : `${view.total}`;
+  const said = [fix ? `${fix} of ${of} ${fix === 1 ? "needs" : "need"} fixing` : "", doubt ? `${doubt}${fix ? "" : ` of ${of}`} for you to judge` : ""].filter(Boolean);
+  if (said.length) return `${said.join(", ")}.`;
+  // Never "nothing to fix" over questions STACK did not answer for.
+  if (view.unchecked) return view.unchecked >= view.checked ? "STACK couldn't check these questions." : "Nothing to fix in those STACK could check.";
+  return fixed ? "Nothing is left to fix." : view.checked < view.total ? "Nothing to fix so far." : "Nothing to fix.";
 }
 
 /* Settled: put right in the draft, or fine as the person says. */
@@ -238,11 +251,13 @@ function Now({ view }: { view: AnalysisView }) {
 /* The set in one bar: how many of each, and pressing one shows only those. */
 function Standing({ view, only, setOnly }: { view: AnalysisView; only: Level | null; setOnly: (l: Level | null) => void }) {
   const c = view.counts;
+  // "Nothing to say" only once the AI has looked: until then a question has only passed STACK's checks.
+  const looked = view.ai && view.parts.find((p) => p.id === "reading")?.state === "done";
   const waiting = view.total - c.fix - c.doubt - c.better - c.fixed - c.fine;
   const kinds: { id: string; n: number; says: string; level?: Level }[] = [
     { id: "fix", n: c.fix, says: "to fix", level: "fix" }, { id: "doubt", n: c.doubt, says: "for you to judge", level: "doubt" },
     { id: "better", n: c.better, says: "could be better", level: "better" }, { id: "fixed", n: c.fixed, says: "put right in your draft" },
-    { id: "fine", n: c.fine, says: view.ai || view.running ? "nothing to say" : "pass STACK's checks" }, { id: "waiting", n: waiting, says: view.running ? "still to check" : "not checked" },
+    { id: "fine", n: c.fine, says: looked ? "nothing to say" : "pass STACK's checks" }, { id: "waiting", n: waiting, says: view.running ? "still to check" : "not checked" },
   ];
   return (
     <div className="stack-s" role="group" aria-label={view.headline}>
@@ -332,7 +347,8 @@ function Look({ q, acts }: { q: AnalysisQuestion; acts: Acts }) {
   return (
     <div className="an-look stack-s">
       <StudentPreview prepared={prepared} error={error} onRetry={again} onExpired={again} versionKey={`${run}:${q.path}`} inPlace />
-      <Link className="small" to={hrefFor("question", { bank, path: q.file })}>Open it in your bank</Link>
+      <Link className="small" to={hrefFor("question", { bank, path: q.file })}>Open it in your bank</Link>{" · "}
+      <Link className="small" to={editHref(bank, q.file)}>Edit it yourself</Link>
     </div>
   );
 }

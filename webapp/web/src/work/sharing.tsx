@@ -185,7 +185,7 @@ export function SharingToggle({ bank, path }: { bank: string; path: string }) {
           {waiting && !waiting.has_description ? " It has no description in your bank, so it goes without one." : ""}
           {waiting?.state === "sent" && waiting.pull_request
             ? <> <a href={waiting.pull_request} target="_blank" rel="noreferrer">See it on GitHub ↗</a></> : null}</span>
-      ) : null}
+      ) : <span className="muted">Only the people who work on this bank see it.</span>}
       {now === "community" && (waiting?.state === "not_sent" || waiting?.state === "waiting")
         ? <Button size="sm" kind="quiet" icon={waiting.state === "waiting" ? "upload" : "refresh"} onClick={again}>
             {waiting.state === "waiting" ? "Send now" : "Send again"}</Button> : null}

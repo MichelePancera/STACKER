@@ -1659,6 +1659,9 @@ _REFUSES = re.compile(r"the input refuses (\w+) \(([^)]*)\)")
 _TRIED = re.compile(r"^.+? \(the reviewer: (right|wrong)(?:, ([^)]*))?\): (\w+) typed as (.*?): (.*)$")
 
 
+_UNIT_PRINTED = re.compile(r"(?:(\w[\w ]*): )?a coefficient 0 or ±1 printed: (`[^`]*`)")
+
+
 def plain_words(detail: str) -> str:
     """STACK's message as one plain phrase: what went wrong, in a line a teacher reads at a glance."""
     text = re.sub(r"\s+", " ", detail or "").strip()
@@ -1691,6 +1694,9 @@ def plain_words(detail: str) -> str:
     if unseen:
         return f"no test reaches a route that gives marks ({unseen.group(1)})"
     text = re.sub(r"^(Seed|Variant) \d+[:,]\s*", "", text)
+    unit = _UNIT_PRINTED.search(text)
+    if unit:
+        return f"the {unit.group(1) or 'question'} prints a coefficient 1 or 0 that should not show: {unit.group(2)}"
     first = re.split(r"(?<=[a-z0-9)`])[.;] ", text, maxsplit=1)[0]
     return first if len(first) <= 150 else first[:147].rstrip() + "..."
 

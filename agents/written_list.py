@@ -129,9 +129,8 @@ class WrittenList:
             with use_session(dataclasses.replace(here, events=Heard(), log_path=None)):
                 done = work(item)
             put(**{"state": DONE, "said": "", **done})
-        except (ValueError, RuntimeError, OSError) as problem:
-            put(state=FAILED, said=str(problem).removeprefix("Error: ")[:600])
         except Exception as problem:  # noqa: BLE001 - said on its line; the others go on
-            put(state=FAILED, said=f"{type(problem).__name__}: {str(problem)[:300]}")
+            from agents.run_status import reason_in_words
+            put(state=FAILED, said=reason_in_words(problem))
         finally:
             doing.pop((run, key), None)
