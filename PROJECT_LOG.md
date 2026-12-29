@@ -22,6 +22,14 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 — A worked solution STACK can't show no longer passes
+
+**Why.** STACK calls a question fine, and runs its tests, even when a text of it comes out as "Rendering of text content failed". A Small steps build passed that way: every student would have read STACK's error in place of the solution. No pipeline looked.
+
+**What.** The one check every road goes through (`StackApiClient.check_question`: builds, Lightning, Check with STACK, Add to bank, Analyze) now refuses it and says which text and why. Tried on the real STACK with `{@first(u)@}` on a number.
+
+**Other ways considered.** Only in Small steps, where it was found: the fault has nothing to do with who wrote the question. A warning in place of a refusal: nobody means to show students an error.
+
 ## 2026-12-29 — One page for two steps, and the bank's history folded
 
 **Why.** A judge of simplicity wrote a question by hand in a minute and a half and still counted "two steps for what could be one": a page asked the name and the category, then **Open the form**. And the Overview showed "many panels no one needs to do one task". Another tester had said the same the night before.

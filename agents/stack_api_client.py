@@ -82,6 +82,9 @@ def _as_dict(value) -> dict:
     return value if isinstance(value, dict) else {}
 
 
+_FIELD_WORDS = {"questionrender": "the question text", "questionsamplesolutiontext": "the worked solution (general feedback)"}
+
+
 def _find_leftover_castext(rendered_fields: dict) -> list:
     """
     Scan already-rendered text fields for leftover CASText delimiters. This
@@ -96,6 +99,12 @@ def _find_leftover_castext(rendered_fields: dict) -> list:
         if text and _LEFTOVER_CASTEXT_PATTERN.search(text):
             snippet = text[:200].replace("\n", " ")
             issues.append(f"Leftover unevaluated CASText found in '{field_name}': {snippet}...")
+        # STACK prints its error where the text would be and calls the question fine: a worked solution went out
+        # as "Rendering of text content failed" with every test passing (2026-12-29).
+        failed = re.search(r"Rendering of text content failed.{0,400}", text or "", re.S)
+        if failed:
+            where = _FIELD_WORDS.get(field_name, field_name)
+            issues.append(f"STACK can't show {where}: {' '.join(re.sub(r'<[^>]+>', ' ', failed.group(0)).split())[:300]}")
     return issues
 
 

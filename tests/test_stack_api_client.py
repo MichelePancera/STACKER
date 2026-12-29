@@ -863,6 +863,13 @@ def test_a_failed_null_expectation_is_an_observation_not_a_failure(monkeypatch):
     assert result.observations[0].expected_note == "NULL"
 
 
+def test_a_worked_solution_stack_cannot_show_is_refused():
+    """Every test passed and students would have read STACK's error in place of the solution (2026-12-29)."""
+    said = stack_api_client._find_leftover_castext({"questionrender": "<p>Fine</p>", "questionsamplesolutiontext":
+        '<p>First</p><span class="error">Rendering of text content failed. <b>apply</b>: found u evaluates to 1</span>'})
+    assert said == ["STACK can't show the worked solution (general feedback): Rendering of text content failed. apply : found u evaluates to 1"]
+
+
 def test_leftover_castext_inside_a_jsxgraph_frame_is_refused(monkeypatch):
     """
     /render sends a [[jsxgraph]] block's page apart, in `iframes`; a `{@a@}`
