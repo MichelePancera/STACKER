@@ -280,3 +280,17 @@ def test_the_copy_of_the_student_readable_names_leaves_out_settings():
     from agents.stack_forbidden_names import STUDENT_READABLE
     assert {"mu", "tau", "theta", "tan"} <= STUDENT_READABLE
     assert not {"simp", "logexpand", "logabs", "a", "n", "ta1"} & STUDENT_READABLE
+
+
+def test_a_variable_named_as_a_maxima_setting_is_renamed_and_the_setting_itself_is_not():
+    fields = ("QUESTIONVARIABLES:\nnumer: if c=1 then p*x+1 else x;\nta: ev(float(1/3), numer);\nsimp: false;\n\n"
+              "QUESTIONTEXT: <p>{@numer@}</p>\n")
+    fixed, fixes = fix_forbidden_names(fields)
+    assert "numer_1: if c=1" in fixed and "{@numer_1@}" in fixed, "numer: x^2 turns every value of the question into a decimal"
+    assert "ev(float(1/3), numer)" in fixed and "simp: false;" in fixed
+    assert len(fixes) == 1 and "Maxima's own settings" in fixes[0]
+
+
+def test_a_setting_used_as_one_is_left_alone():
+    fields = "QUESTIONVARIABLES:\nnumer: true;\nsimp:false;\na: 1;\n"
+    assert fix_forbidden_names(fields) == (fields, [])

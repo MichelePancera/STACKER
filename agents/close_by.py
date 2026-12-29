@@ -55,7 +55,9 @@ def look(name: str, say=None) -> str:
         from agents.similar_questions import where_from
         say("pipeline", "close_by", f"Looked in the banks: {len(found)} close to it", console=False,
             found=[f"{entry.title} ({where_from(entry).split(' (')[0]})" for entry in found],
-            used=fields[0].title if fields else "")
+            used=fields[0].title if fields else "",
+            # For the work panel: what each asks, in its own first words.
+            cards=[{"title": entry.title, "where": where_from(entry).split(" (")[0], "asks": entry.description[:240]} for entry in found])
     if not fields:
         return ""
     return (f"A QUESTION IN THE BANKS CLOSE TO THIS ONE, “{fields[0].title}”: it works in STACK. Where it fits the request, start "

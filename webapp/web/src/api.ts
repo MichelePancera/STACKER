@@ -441,6 +441,8 @@ export interface EventItem {
 }
 
 export interface LiveThinking { agent: string; text: string }
+/* One part of the question being written (agents/draft_parts.py): its label in the fields, and whether it is finished. */
+export interface DraftPart { label: string; text: string; done: boolean }
 
 /* An attached image as a message carries it: its name and its text (plan decision 41: agents read text only). */
 export type ImageText = { name: string; text: string };
@@ -681,6 +683,8 @@ export const api = {
   /* Reports to the project (agents/reporting.py): file a drafted one, close a filed one. */
   fileReport: (repo: string, title: string, body: string) =>
     call<{ number: number; url: string }>("POST", "/api/reports/file", { repo, title, body }),
+  /* The address of a new issue on the project's GitHub, filled in for the person to read and send. */
+  blankReport: (about: string, details: string) => call<{ url: string }>("POST", "/api/reports/blank", { about, details }),
   closeReport: (repo: string, number: number) => call<{ closed: number }>("POST", "/api/reports/close", { repo, number }),
   /* The assistants' own instructions, part by part; keep your own copy of a part, or go back to the app's. */
   /* With a pipeline's name, as its assistants read them; saved with it, they are that pipeline's own. */

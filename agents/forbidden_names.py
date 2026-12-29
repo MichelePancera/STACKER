@@ -179,6 +179,29 @@ def _set_at_top_level(text: str) -> set:
     return found
 
 
+def _settings_as_variables(text: str, names: list) -> dict:
+    """
+    {Maxima setting the question uses as a variable of its own: [(start, end) of its uses as a setting still, ev(x, numer)]}.
+    `numer: p*x+1` turns Maxima's decimals on: 1/5 becomes 0.2, the input refuses a decimal, and every answer of those
+    variants is left unmarked (a Quick question on limits, 2026-12-29: three rounds, and nobody could see why).
+    """
+    from agents.maxima_tidy import SETTINGS, _SETTING_VALUES
+    own = {}
+    for name, _, is_assignment, start, _ in names:
+        value = re.match(r"\s*:\s*([^;$\n]*)", text[start + len(name):])
+        if is_assignment and name in SETTINGS and value and value.group(1).strip() not in _SETTING_VALUES:
+            own[name] = set()
+    for name, _, _, start, _ in names:
+        if name in own:
+            depth, at = 0, start - 1
+            while at >= 0 and (depth or text[at] != "(") and text[at] not in ";\n":
+                depth += {")": 1, "(": -1}.get(text[at], 0)
+                at -= 1
+            if at >= 0 and text[at] == "(" and re.search(r"\bev\s*$", text[:at]):
+                own[name].add(start)
+    return own
+
+
 def _unused_name(base: str, text: str) -> str:
     """base_1, base_2, ...: the first that neither appears in the text nor is forbidden."""
     used = set(_IDENTIFIER.findall(text))
@@ -210,6 +233,15 @@ def fix_forbidden_names(text: str) -> tuple:
                          if found == name and not is_call]
         fixes.append(f"The build renamed the variable `{name}` to `{new_name}` everywhere: STACK lets students type "
                      f"{name}, which would show them its value.")
+    # A variable named as one of Maxima's settings changes how Maxima works for the whole question.
+    for name, as_setting in sorted(_settings_as_variables(text, names).items()):
+        if name in assigned or name in inputs:
+            continue
+        new_name = _unused_name(name, text)
+        replacements += [(start, len(name), new_name) for found, is_call, _, start, _ in names
+                         if found == name and not is_call and start not in as_setting]
+        fixes.append(f"The build renamed the variable `{name}` to `{new_name}` everywhere: {name} is one of Maxima's own "
+                     "settings, and giving it a value changes how the whole question is worked out.")
     # random(n) is Maxima's; rand(n) is STACK's own, seeded by the variant, with the same arguments.
     calls = [(start, len("random"), "rand") for name, is_call, _, start, _ in names if name == "random" and is_call]
     if calls:

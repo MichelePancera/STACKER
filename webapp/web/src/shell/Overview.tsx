@@ -15,6 +15,7 @@ import { Link, useLocation } from "react-router";
 import { useAiReady } from "../chat/aiParts";
 import { useChat } from "../chat/useChat";
 import { Button, Dialog } from "../components/ui";
+import { ReportLink } from "./Broken";
 import { ABOUT_WORDS, bankOf, hrefFor, pageAt } from "./pages";
 
 const SEEN_KEY = "overview-seen";
@@ -69,6 +70,7 @@ export function AboutStacker() {
       <p>{ABOUT_WORDS.custom}</p>
       <p className="muted"><b>{ABOUT_WORDS.sharing_title}.</b> {ABOUT_WORDS.sharing}</p>
       <p><a href={helpFor(pathname, search)} target="_blank" rel="noopener">{ABOUT_WORDS.docs} ↗</a></p>
+      <p><ReportLink about="">{ABOUT_WORDS.report}</ReportLink></p>
     </>
   );
 }

@@ -49,6 +49,10 @@ import { BatchSwitcher, useBatchView } from "../work/BatchSwitcher";
 import { BackLink, Badge, Button, ErrorCard, Road, type RoadEnd } from "../components/ui";
 import { MoodleDownload } from "../moodle/MoodleDownload";
 import { SharingToggle } from "../work/sharing";
+import { usePreparedRecord } from "../preview/usePreparedRecord";
+import { LiveBoard } from "../work/LiveBoard";
+import { useLiveWorkShown, useWork } from "../work/liveWorkState";
+import { Guarded } from "../shell/Broken";
 import { StudentPreview } from "../preview/StudentPreview";
 import { Keep } from "../shell/Keep";
 import { hrefFor } from "../shell/pages";
@@ -177,6 +181,9 @@ export function ConversationPage() {
   const lookSeq = draftSeq !== null ? null : [...(events ?? [])].reverse().find((e) => e.has_xml && e.event === "first_look")?.seq ?? null;
   const previewSeq = draftSeq ?? lookSeq ?? openedSeq;
   const preview = usePreparedRecord(sittingId, previewSeq);
+  const work = useWork(ours ?? null);
+  const panel = useLiveWorkShown(inChat ? ours ?? null : null);
+  const onPanel = panel === "question" || (panel === "work" && draftSeq === null);
   // Similar questions the Planner found in the banks (chat/SimilarQuestions.tsx), and the one whose
   // question the page's preview shows instead of the draft (See the question), if any.
   const similar = useMemo(() => similarOf(events ?? []), [events]);
@@ -299,6 +306,8 @@ export function ConversationPage() {
           {/* The review's answers to confirm, the students' findings and the decision, here rather than in the chat. */}
           {ours ? <ReviewOnPage conversation={ours} /> : null}
 
+          {inChat && ours && work ? <Guarded><LiveBoard sitting={ours} work={work} narrow /></Guarded> : null}
+
           <div ref={previewRef} className="preview-anchor" />
           {looked ? (
             <PreviewPlace title={looked.title}>
@@ -306,7 +315,7 @@ export function ConversationPage() {
                 onExpired={lookedPreview.retry} versionKey={`similar:${similar!.seq}:${looked.id}`}
                 showing={{ text: `A similar question: “${looked.title}”, not your draft`, draft: false }} />
             </PreviewPlace>
-          ) : previewSeq === null ? (
+          ) : onPanel ? null : previewSeq === null ? (
             <section className="preview-frame" aria-label="The draft">
               <div className="preview-frame__bar"><span className="eyebrow">The draft</span></div>
               <div className="preview-frame__body"><p className="muted">The question's text and values appear here a few seconds after it starts being written, and the whole draft as soon as it passes STACK's tests.</p></div>
@@ -453,24 +462,6 @@ function usePreparedXml(xml: string) {
     );
     return () => { live = false; };
   }, [key, xml]);
-  const current = state.key === key;
-  return { prepared: current ? state.prepared : null, error: current ? state.error : null, retry: () => setRound((r) => r + 1) };
-}
-
-/* The question on record `seq` of the sitting, prepared for the student preview. */
-function usePreparedRecord(sittingId: string, seq: number | null) {
-  const [state, setState] = useState<{ prepared: Prepared | null; error: ApiError | null; key: string }>({ prepared: null, error: null, key: "" });
-  const [round, setRound] = useState(0);
-  const key = seq === null ? "" : `${sittingId}|${seq}|${round}`;
-  useEffect(() => {
-    if (seq === null) return;
-    let live = true;
-    api.prepare(sittingId, seq).then(
-      (prepared) => live && setState({ prepared, error: null, key }),
-      (error) => live && setState({ prepared: null, error: error instanceof ApiError ? error : new ApiError(0, String(error)), key }),
-    );
-    return () => { live = false; };
-  }, [key, sittingId, seq]);
   const current = state.key === key;
   return { prepared: current ? state.prepared : null, error: current ? state.error : null, retry: () => setRound((r) => r + 1) };
 }

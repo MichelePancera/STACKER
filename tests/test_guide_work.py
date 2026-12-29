@@ -94,6 +94,16 @@ def test_what_doesnt_pass_is_not_saved_and_the_guide_hears_why(world):
     assert guide_work._places(RELATIVE_PATH, "", world.bank)[0].branch_name is None
 
 
+def test_a_new_question_that_doesnt_pass_is_kept_as_a_draft_that_says_so(world):
+    """2026-12-29: three tries at a limit failed and the question was thrown away, with nothing for the lecturer to mend."""
+    _in_the_bank(world)
+    world.passes = False
+    reply = guide_work.execute("write_now", {"category": "algebra", "name": "Add two numbers", "request": "add"}, world.bank)
+    assert reply.startswith("It does NOT work yet") and "ta1 is not defined" in reply
+    assert guide_work._places("algebra/add_two_numbers.xml", "", world.bank)[0].branch_name
+    assert list_question_files(world.bank.path) == [RELATIVE_PATH], "never into the bank"
+
+
 def test_a_draft_an_assistant_is_working_on_is_left_alone(world):
     _in_the_bank(world)
     guide_work.use_draft_guard(lambda branch: "The AI is working on this draft right now.")

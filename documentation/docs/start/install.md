@@ -65,4 +65,6 @@ Settings, banks list, conversations, preview cache (`previews`) and logs: `%APPD
 - **"Your settings file can't be read."**: the window says what is wrong; **Show the file** opens its folder.
 - **"STACKER's server stopped."**: **Start again**.
 
-For a bug report, use **Copy details for a bug report** in [Settings › This computer](../pages/settings.md#this-computer). It leaves out your keys.
+Something wrong? Press **?** at the top right, then **Report a problem**: a report opens in your browser with the version already in it, and nothing is sent until you press the button there. If a page ever stops working, the rest of the app stays: it says so, with **Open the page again** and **Report it**.
+
+To tell somebody by email instead, use **Copy details for a bug report** in [Settings › This computer](../pages/settings.md#this-computer). It leaves out your keys.

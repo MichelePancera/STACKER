@@ -24,7 +24,7 @@ This page starts a question, or several together, with the AI or by hand. **+ Ne
 
 ## Buttons
 
-- **Make the question**: starts it, the way you picked. With Quick the chat shows [the work as it goes](../concepts/assistants.md#ask-the-guide), and the question opens as a [draft](../glossary.md#draft). With Careful, [Writing with the AI](conversation.md) opens.
+- **Make the question**: starts it, the way you picked. With Quick [the editor opens and fills in as the question is written](blank_question.md#while-the-ai-writes-it); it is then a [draft](../glossary.md#draft), for you to change or add. With Careful, [Writing with the AI](conversation.md) opens.
 - **Make the questions** (Several together): opens [one page](set.md) where they are written side by side, and where you try them, change them and add them together. With Quick the writing starts at once; with Careful you see the list first. Small steps, and a pipeline of your own, make an [issue](requests.md) for the set and open [its batch's page](batch.md) instead.
 - **Made before** (Several together): the sets you made last, to go back to.
 - **Find the questions** (From a document): lists [the questions the document can give](document.md), for you to choose from. Nothing is written before that.

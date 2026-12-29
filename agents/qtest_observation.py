@@ -708,7 +708,12 @@ def _missed_line(seed, typed, prts: dict, case: dict, must_score: list, prt_inpu
         if outcome is not None and outcome[0] == 1.0:
             continue
         if outcome is None:
-            parts.append(f"{prt} did not run")
+            # What was typed there and why the input refused it: told only "did not run", the Author changed the marking
+            # three times over a model answer that came out as 0.2 (a Quick question on limits, 2026-12-29).
+            refused = [f"{name} = {_shown(name, value, parsons_inputs)}" + (f", refused: {errors}" if errors else f", {status.lower()}")
+                       for name, value, status, errors in typed
+                       if name in prt_inputs.get(prt, set()) and (errors or status.lower() in ("invalid", "blank", ""))]
+            parts.append(f"{prt} did not run" + (f" (the model answer typed there: {'; '.join(refused)})" if refused else ""))
             continue
         where = nodes.get((prt, outcome[2]), (outcome[2], ""))[0]
         values = ", ".join(f"{name} = {_shown(name, value, parsons_inputs)}"

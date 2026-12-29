@@ -764,3 +764,36 @@ button.an-count[aria-pressed="true"] { border-color: var(--accent); background: 
 .doc-line { animation: doc-in .3s var(--ease); }
 @keyframes doc-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .doc-line { animation: none; } .doc-bar > span { transition: none; } }
+
+/* The work as it happens, at the top of the page (work/LiveWork.tsx). */
+.live-work__text p { margin: 0 0 var(--s2); }
+.live-work__cards, .live-work__tried { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.live-work__cards li { padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r-card); display: grid; gap: 2px; }
+.live-work__cards p { margin: 0; }
+.live-work__tried li { display: flex; justify-content: space-between; gap: var(--s3); overflow-wrap: anywhere; font-size: var(--fs-small); border-bottom: 1px dashed var(--border); padding-bottom: 4px; }
+/* A question being written (work/LiveBoard.tsx). Teal: under way; green: done, it works; amber: being put right. */
+.live-work { background: var(--surface); border: 1px solid var(--accent); border-radius: var(--r-card); overflow: hidden; }
+.live-work__head { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); background: var(--accent-soft); }
+.live-work__head > b { flex: 1; }
+.live-work__body { display: grid; gap: var(--s3); padding: var(--s3); }
+.live-steps { display: grid; gap: var(--s2); }
+.live-work .live-steps { margin-bottom: 0; }
+.live-steps__row { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s2); }
+.live-step { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border: 1px solid var(--border); border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-small); cursor: pointer; animation: live-arrive .35s var(--ease) both; transition: background .25s var(--ease), border-color .25s var(--ease); }
+.live-step:hover, .live-step[aria-expanded="true"] { border-color: currentColor; }
+.live-step--done { color: var(--success); background: var(--success-soft); border-color: transparent; }
+.live-step--now { color: var(--accent-ink); background: var(--accent-soft); border-color: var(--accent); }
+.live-step--mending { color: var(--warning); background: var(--warning-soft); border-color: var(--warning); }
+.live-steps__show { max-height: 30vh; overflow: auto; padding: var(--s3) var(--s4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); animation: live-arrive .25s var(--ease) both; }
+.live-steps__show > :last-child { margin-bottom: 0; }
+.live-form { border: 0; margin: 0; padding: 0; min-width: 0; }
+.live-form .is-arriving, .live-form .card { animation: live-arrive .4s var(--ease) both; }
+.live-form .is-writing { box-shadow: inset 3px 0 0 var(--accent); }
+.live-form :disabled { opacity: 1; color: inherit; cursor: default; }
+.live-form .ed-sec__tools, .live-form button.btn { display: none; }
+.live-done, .live-now { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-small); }
+.live-done { color: var(--success); } .live-now { color: var(--accent-ink); }
+.live-waiting__row { display: grid; grid-template-columns: minmax(140px, 1fr) 2fr; align-items: center; gap: var(--s3); padding: 12px var(--s3); color: var(--muted); }
+.live-ready { animation: live-ready 1.1s var(--ease) both; border-radius: var(--r-card); }
+@keyframes live-arrive { from { opacity: 0; transform: translateY(6px); } }
+@keyframes live-ready { from { opacity: .3; box-shadow: 0 0 0 4px var(--success); } 60% { box-shadow: 0 0 0 4px var(--success-soft); } to { box-shadow: 0 0 0 4px transparent; } }

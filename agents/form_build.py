@@ -22,7 +22,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Optional
 
-from agents import first_look, question_form
+from agents import draft_parts, first_look, question_form
 from agents.agent_settings import live_settings
 from agents.authoring_loop import RoundFailure, check_fields, check_with_engine
 from agents.definitions import agent_prompt
@@ -165,7 +165,9 @@ class FormBuild:
         numeric = {box.name for at, box in enumerate(form.boxes)
                    if all(not question_form.names_in(row[at]) - {"matrix"} for row in answers if at < len(row))}
         one.chosen, one.numeric = chosen, numeric
-        first_look.look(self._write(one), whole=True)
+        fields = self._write(one)
+        first_look.look(fields, whole=True)
+        draft_parts.written(fields)
         return one
 
     def _write(self, one: _Try, follow_tests: bool = True) -> str:

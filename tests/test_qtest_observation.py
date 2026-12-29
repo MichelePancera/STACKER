@@ -889,3 +889,11 @@ def test_an_example_asked_for_has_many_right_answers():
     kinds = lambda xml: {a.kind for a in attempts(xml)}
     assert "stray_letter" in kinds(_TWO_PARTS)
     assert "stray_letter" not in kinds(_TWO_PARTS + "<!-- Give an example of an odd function -->")
+
+
+def test_a_tree_that_did_not_run_says_what_was_typed_and_why_it_was_refused():
+    from agents.qtest_observation import _missed_line
+    typed = (("ans1", "0.2", "Invalid", "Your answer contains floating point numbers."),)
+    line = _missed_line("3", typed, {"prt1": None}, {}, ["prt1"], {"prt1": {"ans1"}}, {}, set())
+    assert line == ("variant 3: prt1 did not run (the model answer typed there: ans1 = 0.2, "
+                    "refused: Your answer contains floating point numbers.)")

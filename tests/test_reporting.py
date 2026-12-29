@@ -311,3 +311,19 @@ def test_a_fix_that_isnt_trivial_stays_in_the_issue_and_the_setting_turns_pull_r
     github.ran.clear()
     assert "pull request" not in execute_report_tool({**LESSON, "title": "Another lesson"}, "planner")
     assert not any(args[:2] == ["pr", "create"] for args in github.ran)
+
+
+def test_a_report_by_hand_is_a_filled_in_issue_that_never_names_a_bank(monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+    text = lambda url: parse_qs(urlsplit(url).query)["body"][0]
+    monkeypatch.setattr(reporting, "_names_a_bank", lambda t: "Algebra" if "Algebra" in t else "")
+    url = reporting.blank_issue_url("The question page stopped working", "TypeError: x is undefined", "0.4.0")
+    assert url.startswith(f"https://github.com/{MAIN_REPO}/issues/new?")
+    assert "TypeError: x is undefined" in text(url) and "STACKER 0.4.0" in text(url)
+    assert "Algebra" not in text(reporting.blank_issue_url("", "no such bank: Algebra", "0.4.0"))
+
+
+def test_the_page_gets_that_address_from_the_server(tmp_path, monkeypatch):
+    client = _client(tmp_path, monkeypatch)
+    answer = client.post("/api/reports/blank", json={"about": "", "details": ""})
+    assert answer.status_code == 200 and answer.json()["url"].startswith("https://github.com/")

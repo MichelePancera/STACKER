@@ -45,6 +45,7 @@ import { MessagesBank, PATH_IN_TEXT, QUOTED, QuestionPath, QuestionTitle } from 
 import { useOwnWindow } from "../shell/Keep";
 import { useChatWindow } from "./chatWindow";
 import { useChat } from "./useChat";
+import { useLiveWorkShown } from "../work/liveWorkState";
 import { enterSends, isSendKey } from "./enterKey";
 import {
   clock, duration, nameFromPath, originOf, PUT_RIGHT, rowsOf, similarOf, type QuestionEnding, type Row, type Step, type Thought,
@@ -713,7 +714,9 @@ function QuickCard({ row, now, live, bank, running, planFirst }: {
   planFirst?: (running: boolean) => void;
 }) {
   const [picked, setPicked] = useState<boolean | null>(null);
-  const open = picked ?? (running && !row.of);
+  // The work is over the page meanwhile (work/LiveWork.tsx): here only its line, unless opened.
+  const onPanel = useLiveWorkShown(useChat().sitting) !== "" && running;
+  const open = picked ?? (running && !row.of && !onPanel);
   const started = row.startedAt ? Date.parse(row.startedAt) : NaN;
   const ended = row.endedAt ? Date.parse(row.endedAt) : running ? now : NaN;
   const seconds = Number.isFinite(started) && Number.isFinite(ended) ? Math.max(0, (ended - started) / 1000) : null;
@@ -729,7 +732,7 @@ function QuickCard({ row, now, live, bank, running, planFirst }: {
           <b className="small">{running || row.of ? row.title : "How it was written"}</b></p>
         {running && step ? <p className="small muted" role="status">{step.text}</p> : null}
         {open ? <>
-          {text ? <div className="quick-question" aria-live="off">
+          {text && !onPanel ? <div className="quick-question" aria-live="off">
             {text.split("\n").map((line, i) => <p key={i}>{inline(line)}</p>)}
             {text.includes("\\square") ? <p className="small muted">STACK puts its values where the boxes □ are.</p> : null}
           </div> : null}

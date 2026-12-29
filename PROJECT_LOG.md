@@ -22,6 +22,41 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 - The page that fills in is the page you edit
+
+Michele, trying a Quick question: two minutes of looking at nothing, though it had passed STACK's tests after 1:15. They
+asked to see it made, field by field, outside the chat. The first version was a panel over every page, with names of its
+own; it pushed the page down, went away at the end, and another page opened. Michele's next idea was better: "the page of
+the work in progress should then become the normal editing and preview".
+
+So there is no new page. New question with Quick opens the empty editor (`/new/write?writing=1`,
+`pages/WritingPage.tsx`, `work/LiveBoard.tsx`), and the author's parts fill its form in, locked; the preview beside it
+goes from the text to the text with values to the question itself, as soon as it passes. The draft saved, the address
+becomes that question's editor and the form unlocks. A question asked for in the chat opens it too, unless the person is
+in the middle of something else (then the pill at the top leads there). In a planned conversation the same board stands
+in the page. Colours mean one thing each: teal under way, green done, amber being put right; the movements are short, and
+off for whoever turned animations off in their system.
+
+*Why it could be done cheaply:* the Author already writes the editor's own sections, one labelled part after another
+(`agents/draft_parts.py` only splits the streamed answer), so the editor's forms draw them as they are.
+
+*Not chosen:* a page of its own in the page list (one more place to learn), and letting people edit while the author
+writes (its next try would write over them).
+
+**What watching it found, on Haiku:**
+
+- One wrong label took the whole window down, chat and top bar too, for React Router's "Hey developer" screen. A page
+  that breaks now leaves everything else standing and says so in plain words, with **Report it**: an issue filled in on
+  the project's GitHub, for the person to read and send (`shell/Broken.tsx`). **?** has **Report a problem** too. It is a
+  link and not a form that files by itself, since a tester may have no GitHub sign-in in the app, and it is public.
+- "Limit of a rational function at infinity" failed three times and was thrown away. The question had a variable named
+  `numer`: in Maxima that is the switch for decimals, so 1/5 became 0.2, the input refused it, and the marking didn't
+  run. The build now renames such a variable (`agents/forbidden_names.py`), and "did not run" says what was typed and why
+  STACK refused it. The same question passed at the first try, in 43 seconds.
+- A new question that fails its last try is kept as a draft, on the screen, saying what is wrong. Until now nothing
+  STACK didn't pass was saved; but the people we hope for know STACK, and mend in a minute what the AI couldn't. Add to
+  bank refuses it as any other. A failed *change* still leaves the question as it was.
+
 ## 2026-12-29 - A hand edit touches what the hand touched
 
 The first testers outside IDEMS will bring questions of their own, and the one thing they won't forgive is a question

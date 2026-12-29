@@ -20,7 +20,7 @@ import { useChat } from "../chat/useChat";
 import type { ConversationData } from "../chat/conversation";
 import { TEXT_SIZES, THEME_KEY, applyTheme, chooseTextSize, type Theme } from "../settings/theme";
 import { stepsBackTo, useCameFrom } from "./backTrail";
-import { hrefFor, lastBank } from "./pages";
+import { hrefFor, lastBank, pageAt } from "./pages";
 import { forgetBankWork } from "../work/workData";
 
 export interface PageTarget {
@@ -102,6 +102,9 @@ function rememberFollowed(sitting: string, seq: number) {
   } catch { /* storage blocked: a reload may follow the last move again, harmlessly */ }
 }
 
+/* The Guide starts writing a new question itself (agents/guide_work.py), on its own and not one of a set. */
+const beginsToWrite = (e: EventItem) => e.event === "guide_working" && !!e.details?.card && !!e.details?.new && !e.details?.of_set;
+
 /* Written after this tab opened (server clock; whole seconds, so a second's slack). */
 function writtenSinceLoad(event: EventItem): boolean {
   if (serverOffset == null || !event.timestamp) return false;
@@ -132,12 +135,22 @@ export function useFollowAgentNavigation(other?: ConversationData | null) {
     if (!sitting?.id || serverOffset == null) return;
     const id = sitting.id;
     const done = handled.current.get(id) ?? followedUpTo(id);
-    const fresh = sitting.events.filter((e) => e.event === "show_page" && e.seq > done && writtenSinceLoad(e));
+    const writingPage = new URLSearchParams(location.search).has("writing");
+    const fresh = sitting.events.filter((e) => (e.event === "show_page" || beginsToWrite(e)) && e.seq > done && writtenSinceLoad(e));
     if (!fresh.length) return;
     const last = fresh[fresh.length - 1]; // several at once: only where the agent left the screen matters
     handled.current.set(id, last.seq);
     rememberFollowed(id, last.seq);
     const target = (last.details?.target ?? {}) as PageTarget;
+    if (beginsToWrite(last)) {
+      // A question asked for in the chat fills in on the editor's page, unless the person is in the middle of something else.
+      const on = pageAt(location.pathname, location.search)?.page.id ?? "";
+      const at = bankInAddress(location.pathname) ?? lastBank(banks);
+      if (at && !writingPage && ["overview", "questions", "question", "new_question"].includes(on)) navigate(hrefFor("blank_question", { bank: at }, { writing: 1 }));
+      return;
+    }
+    // The page that filled in is that question's editor now: the same form, unlocked.
+    if (writingPage && target.page === "question" && target.draft) target.page = "editor";
     if (target.page === "back") {
       const steps = from ? stepsBackTo(from) : null;
       if (steps != null) navigate(steps);

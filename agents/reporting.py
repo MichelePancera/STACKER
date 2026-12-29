@@ -34,6 +34,7 @@ UNDER THE HOOD, every report:
 """
 
 import os
+import platform
 import subprocess
 import urllib.parse
 from typing import Optional
@@ -289,6 +290,14 @@ def new_issue_url(repo: str, title: str, body: str) -> str:
     """GitHub's new-issue page with the title and text filled in: the person files it themselves."""
     query = urllib.parse.urlencode({"title": title, "body": body})
     return f"https://github.com/{repo}/issues/new?{query}"
+
+
+def blank_issue_url(about: str, details: str, version: str) -> str:
+    """A report by hand, from the ? window or a page that stopped working. Error words that name a bank stay out: it is public."""
+    body = "What I was doing:\n\n\nWhat happened, and what I expected:\n\n\n"
+    if details.strip() and not _names_a_bank(details):
+        body += f"What the app said:\n```\n{details.strip()[:3000]}\n```\n\n"
+    return new_issue_url(main_repo(), about, f"{body}{APP_NAME} {version}, {platform.system()} {platform.release()}")
 
 
 def file_issue(repo: str, title: str, body: str, same_as: int = 0) -> tuple:

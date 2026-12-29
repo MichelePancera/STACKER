@@ -23,7 +23,9 @@ one word of it.
 WHY THE AUTHOR WRITES AND NOT THE GUIDE: the fields format, the house rules and the checks are the Author's; a second
 writer would need them all in the Guide's instructions, on every message of every chat, and would drift from them.
 
-WHAT NEVER HAPPENS HERE: nothing is saved that STACK doesn't pass, and nothing goes into the bank.
+WHAT NEVER HAPPENS HERE: nothing goes into the bank; a change STACK doesn't pass is not saved over what was there. A NEW
+question that still fails after the last try is kept, as a draft on the screen that says what is wrong (2026-12-29: it was
+thrown away, and a lecturer who knows STACK mends in a minute what the AI couldn't); Add to bank refuses it as any other.
 """
 
 import contextlib
@@ -353,14 +355,14 @@ def change_bank(tool_input: dict, bank) -> str:
 
 
 @contextlib.contextmanager
-def _saying_so(what: str, new: bool = False):
+def _saying_so(what: str, new: bool = False, name: str = ""):
     """
     While the Author works the chat shows it, as a build is shown: each attempt, STACK's word, the thinking, the
     question as it is written (the page draws one card from guide_working to guide_worked). It was one line, "Still
     on it…", and Michele looked at that for four minutes (2026-12-29). `new`: a new question, which can still be planned first.
     """
     from agents.live_thinking import showing_the_question
-    emit("concierge", "guide_working", what, card=True, new=new)
+    emit("concierge", "guide_working", what, card=True, new=new, name=name)
     try:
         with showing_the_question():
             yield
@@ -708,8 +710,19 @@ def _not_written(result) -> str:
     if result.stopped_reason == "api_unreachable":
         return "Error: STACK isn't answering, so nothing could be checked or saved. Tell the user; try again later."
     return ("Error: it was written but doesn't pass STACK's checks after three tries, so nothing was saved. Offer the "
-            "full road (start_new_question or start_work_on_question), where it is planned first. The last problem:\n"
+            "full road (start_new_question or start_work_on_question), where it is planned first, without naming a tool to the user. "
+            "The last problem:\n"
             + (result.last_feedback or "")[:1500])
+
+
+def _kept_unfinished(path: str, branch: str, xml: str, result, bank) -> str:
+    """A new question that doesn't pass yet, kept and shown: what the Guide says of it."""
+    _show(path, branch, xml, bank)
+    return (f"It does NOT work yet: after three tries STACK's checks still fail. It is kept as a draft all the same ('{path}', branch_name "
+            f"'{branch}', for your tools, never for the user), on the user's screen now, NOT in the bank. Say so first, then in one plain line what is "
+            "wrong, as a teacher would say it: no name of a tool, a tree or a variable. Then offer: they put it right by hand (Edit on its "
+            "page), you try again with what they tell you (write_now with relative_path), or it is planned first "
+            "(start_work_on_question). What STACK says:\n" + (result.last_feedback or "")[:1500])
 
 
 def _show(path: str, branch: str, xml: str, bank) -> None:
@@ -783,18 +796,20 @@ def _new(request: str, name: str, category: str, language: str, bank, theirs: st
                     "put right everything that stops it (its STACK syntax, what is missing from it).\nSTACK says of it: " + check(theirs, _client()))
     elif language:
         request += f"\n\nWrite everything the student reads in the language the request asks for, else in {language}."
-    with _saying_so("Putting your question right…" if theirs else "Writing the question…", new=not theirs):
+    with _saying_so("Putting your question right…" if theirs else "Writing the question…", new=not theirs, name=name):
         if not theirs:
             near = close_by.look(name, emit)
             request = f"{request}\n\n{near}" if near else request
         result = _written(request, bank, name, theirs)
-    if not result.succeeded:
+    if not result.succeeded and (result.stopped_reason == "api_unreachable" or not result.final_xml):
         return _not_written(result)
     xml = apply_settings(result.final_xml, f"NAME: {' '.join(name.split())}")
     with reserved_new_question_path(wanted, bank_root=bank.path, layout=bank.layout) as path:
         session = open_session_for_save(SaveTarget(branch_name=None, current_xml=""), path, bank_root=bank.path,
                                         layout=bank.layout)
-        commit_progress(session, path, xml, f"Written from the chat: {name[:100]}")
+        commit_progress(session, path, xml, f"Written from the chat: {name[:100]}" + ("" if result.succeeded else " (doesn't pass yet)"))
+    if not result.succeeded:
+        return _kept_unfinished(path, session.branch_name, xml, result, bank)
     changed = ""
     if theirs:  # their own question put right: the original beside the new one, line by line (blind test, 2026-12-28)
         with contextlib.suppress(Exception):  # a file too broken to be read has no lines to compare

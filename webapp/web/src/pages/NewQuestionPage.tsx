@@ -141,7 +141,7 @@ export function NewQuestionPage() {
     setBusy(false);
     if (refused) { setFailure(new ApiError(0, refused)); return; }
     if (!changePath) rememberNewCategory(bank, category);
-    navigate(changePath ? hrefFor("question", { bank, path: changePath }) : hrefFor("questions", { bank }));
+    navigate(changePath ? hrefFor("question", { bank, path: changePath }) : hrefFor("blank_question", { bank }, { writing: moodleFile ? undefined : 1 }));
     compose("its conversation");
   };
   const startSeveral = async () => {

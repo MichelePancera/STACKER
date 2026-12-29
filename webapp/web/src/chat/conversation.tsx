@@ -12,7 +12,7 @@
  * the state the server answers with.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, ApiError, type Command, type EventItem, type LiveThinking, type SittingState } from "../api";
+import { api, ApiError, type Command, type DraftPart, type EventItem, type LiveThinking, type SittingState } from "../api";
 
 const NO_EVENTS: EventItem[] = [];
 const STREAM_KINDS = ["message", "thinking", "tool_call", "status", "waiting", "error", "finished"];
@@ -24,6 +24,8 @@ export interface ConversationData {
   id: string;
   events: EventItem[];
   live: LiveThinking | null;
+  /* The question being written, part by part (agents/draft_parts.py). */
+  draft: DraftPart[];
   state: SittingState | null;
   /* The stream or the state couldn't be read; the page says so and keeps what it has. */
   trouble: string | null;
@@ -38,6 +40,7 @@ export function useConversation(id: string | null): ConversationData | null {
   // Tagged with their sitting: on a change of sitting, the first render must not show the last one's.
   const [owned, setOwned] = useState<{ id: string | null; events: EventItem[] }>({ id: null, events: [] });
   const [live, setLive] = useState<LiveThinking | null>(null);
+  const [draft, setDraft] = useState<DraftPart[]>([]);
   const [state, setState] = useState<SittingState | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
   const seen = useRef(new Set<number>());
@@ -59,6 +62,7 @@ export function useConversation(id: string | null): ConversationData | null {
     seen.current = new Set();
     setOwned({ id, events: [] });
     setLive(null);
+    setDraft([]);
     setState(null);
     setTrouble(null);
     readState();
@@ -75,6 +79,9 @@ export function useConversation(id: string | null): ConversationData | null {
     for (const kind of STREAM_KINDS) source.addEventListener(kind, add);
     source.addEventListener("live_thinking", (e) => {
       try { setLive(JSON.parse((e as MessageEvent).data)); } catch { setLive(null); }
+    });
+    source.addEventListener("live_draft", (e) => {
+      try { setDraft(JSON.parse((e as MessageEvent).data)); } catch { setDraft([]); }
     });
     // The server closes the stream every few minutes on purpose, and the browser reopens it
     // within a second (from the last id it saw): say "Reconnecting" only if that takes longer,
@@ -114,8 +121,8 @@ export function useConversation(id: string | null): ConversationData | null {
   // It goes on by itself (Make the question): what waits is the app's own next step, a few seconds, never the person.
   const ownState = useMemo(() => (!state || state.id !== id ? null
     : state.conversation.on_its_own && state.state === "waiting_for_user" ? { ...state, state: "working" as const } : state), [state, id]);
-  return useMemo(() => (id ? { id, events, live, state: ownState, trouble, send, command } : null),
-    [id, events, live, ownState, trouble, send, command]);
+  return useMemo(() => (id ? { id, events, live, draft, state: ownState, trouble, send, command } : null),
+    [id, events, live, draft, ownState, trouble, send, command]);
 }
 
 /* Whether the sitting is still going: started and not over. */

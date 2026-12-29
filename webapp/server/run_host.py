@@ -317,6 +317,7 @@ class RunHost:
     def events_after(self, sitting_id: str, seq: int) -> list: raise NotImplementedError
     def wait_for_news(self, sitting_id: str, after_seq: int, live_version: int, timeout: float) -> bool: raise NotImplementedError
     def live_thinking(self, sitting_id: str) -> tuple: raise NotImplementedError
+    def live_draft(self, sitting_id: str) -> list: raise NotImplementedError
     def state(self, sitting_id: str) -> dict: raise NotImplementedError
     def crash_text(self, sitting_id: str) -> str: raise NotImplementedError
     def record(self, sitting_id: str, seq: int) -> Optional[dict]: raise NotImplementedError
@@ -708,6 +709,11 @@ class InProcessRunHost(RunHost):
         run = self.sitting(sitting_id).run
         version = run.session.events.live_version
         return version, live_thinking_for_browser(run.live_thinking())
+
+    def live_draft(self, sitting_id: str) -> list:
+        """The question being written, part by part (agents/draft_parts.py)."""
+        run = self.sitting(sitting_id).run
+        return run.session.events.live_draft() if run.working else []
 
     def record(self, sitting_id: str, seq: int) -> Optional[dict]:
         """The transcript record at event `seq` of the sitting, None when there is none there (or it isn't a record)."""

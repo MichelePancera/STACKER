@@ -17,7 +17,7 @@
  *   /settings/assistants -> /pipeline (an assistant's on/off, model and effort are set there)
  */
 import { useEffect, type ReactElement } from "react";
-import { createBrowserRouter, Navigate, Outlet, RouterProvider, type RouteObject } from "react-router";
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, useSearchParams, type RouteObject } from "react-router";
 import { Button, EmptyState, ErrorCard, ToastProvider } from "./components/ui";
 import { ChatProvider } from "./chat/ChatProvider";
 import { useScreen } from "./chat/useChat";
@@ -44,9 +44,11 @@ import { PlanPage } from "./pages/PlanPage";
 import { QuestionPage } from "./pages/QuestionPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SetupPage } from "./pages/SetupPage";
+import { WritingPage } from "./pages/WritingPage";
 import { useDesktopSettings } from "./settings/parts";
 import { useBanks } from "./bankData";
 import { AppShell } from "./shell/AppShell";
+import { BrokenApp, BrokenPage } from "./shell/Broken";
 import { devStop, hrefFor, lastBank, PAGES, REDIRECTS } from "./shell/pages";
 import { SittingProvider } from "./sitting";
 import { APP_NAME } from "./shell/appName";
@@ -84,6 +86,11 @@ function NotFound() {
   return <div className="page"><EmptyState title="There is no page here." actions={<Button to="/">Go to your questions</Button>} /></div>;
 }
 
+/* The empty editor: for the person to fill in, or filling in by itself while an assistant writes (pages/WritingPage.tsx). */
+function BlankQuestion() {
+  return useSearchParams()[0].get("writing") ? <WritingPage /> : <EditorPage blank />;
+}
+
 /* Each page of the list (by its id) and the view that draws it. */
 const VIEWS: Record<string, ReactElement> = {
   home: <Home />,
@@ -93,7 +100,7 @@ const VIEWS: Record<string, ReactElement> = {
   editor: <EditorPage />,
   plan: <PlanPage />,
   new_question: <NewQuestionPage />,
-  blank_question: <EditorPage blank />,
+  blank_question: <BlankQuestion />,
   conversation: <ConversationPage />,
   materials: <MaterialsPage />,
   document: <DocumentPage />,
@@ -143,11 +150,12 @@ function Shell() {
 
 const router = createBrowserRouter([{
   element: <Shell />,
-  children: [
+  errorElement: <BrokenApp />,
+  children: [{ errorElement: <BrokenPage />, children: [
     ...REDIRECTS.map((r): RouteObject => ({ path: r.from, element: <Navigate to={hrefFor(r.to)} replace /> })),
     ...ROUTES,
     { path: "*", element: <NotFound /> },
-  ],
+  ] }],
 }]);
 
 export function App() {

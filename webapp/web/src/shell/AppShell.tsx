@@ -59,10 +59,8 @@ import { useRecordBackTrail } from "./backTrail";
 import { useScrollToTopOnNewPage } from "./scrollReset";
 import { useFollowAgentNavigation, useFollowBankChanges, useFollowDisplayChanges } from "./agentNavigation";
 import { ShellAreaTabs } from "./AreaTabs";
-import {
-  ABOUT_WORDS, hrefFor, lastBank, navFor, pageAt, PLACES, placeLabel, rememberBank, useLastBank,
-  type PlaceEntry,
-} from "./pages";
+import { useWork } from "../work/liveWorkState";
+import { ABOUT_WORDS, bankOf, hrefFor, lastBank, navFor, pageAt, placeLabel, PLACES, rememberBank, type PlaceEntry, useLastBank } from "./pages";
 import { CHAT_WIDTH, ResizeHandle } from "../components/ResizeHandle";
 import { APP_NAME } from "./appName";
 
@@ -284,8 +282,10 @@ function RunPill() {
   const chatWindow = useChatWindow();
   const compose = useCompose();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const { banks } = useBanks();
   const conversation = chat.sitting;
+  const being = useWork(conversation);
   const [problem, setProblem] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const state = conversation?.state ?? null;
@@ -312,8 +312,9 @@ function RunPill() {
   if (waiting && plainChat(state) && chat.panelOpen && !chat.railed) return null;
   const { short, full } = pillWords(state);
   const dot = state.state === "stopping" ? "pulse--idle" : waiting ? "pulse--wait" : "pulse--live";
-  const work = workPageOf(conversation.id, state);
-  const away = !!work && pathname !== work.href;
+  const writing = being && state.talking_to === "concierge" ? hrefFor("blank_question", { bank: bankOf(pathname) ?? lastBank(banks) ?? "" }, { writing: 1 }) : null;
+  const work = writing ? { href: writing, what: "the question being written" } : workPageOf(conversation.id, state);
+  const away = !!work && pathname + (writing ? search : "") !== work.href;
   const open = () => {
     if (away) navigate(work!.href);
     // After the move, so the chat's place on the new page is drawn before the cursor goes in.

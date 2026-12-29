@@ -127,7 +127,7 @@ from webapp.server.sheet_routes import sheet_routes
 from webapp.server.overview_routes import overview_routes
 from webapp.server.sharing_routes import sharing_routes
 from webapp.server.requests_routes import requests_routes
-from webapp.server.settings import AGENT_ROLES
+from webapp.server.settings import AGENT_ROLES, APP_VERSION
 from webapp.server.preview import (READY_AT_ONCE, PreviewStore, StackApiUpstream, WidgetPages, from_this_machine, make_ready,
                                    open_for_preview, preview_routes, stack_is_local, stackjs_routes)
 from webapp.server.run_host import (ENDED_STATES, CommandRefused, InProcessRunHost, RunHost, conversation_state,
@@ -358,6 +358,13 @@ class RulesOrderBody(BaseModel):
     """The person's order of the layers of rules, first to last (agents/rules.py LAYERS)."""
 
     order: list[str]
+
+
+class BlankReportBody(BaseModel):
+    """What a report by hand starts from: which piece stopped working and the error's words, both "" from the ? window."""
+
+    about: str = Field("", max_length=200)
+    details: str = Field("", max_length=6000)
 
 
 class ReportBody(BaseModel):
@@ -1268,6 +1275,11 @@ def create_app(
         if repo != reporting.main_repo():
             raise HTTPException(422, "Reports from the chat go only to the project's own repository.")
 
+    @app.post("/api/reports/blank")
+    def blank_report(body: BlankReportBody, allowed: Allowed = Depends(guard("account.read", "workspace"))):
+        """The address of a new issue on the project's repo, filled in: the person reads it and sends it on GitHub."""
+        return {"url": reporting.blank_issue_url(body.about, body.details, APP_VERSION)}
+
     @app.post("/api/reports/file")
     def file_report(body: ReportBody, request: Request, allowed: Allowed = Depends(guard("account.read", "workspace"))):
         """File a drafted report on the project's repo (the person pressed File this issue)."""
@@ -1988,7 +2000,7 @@ async def _event_stream(request: Request, host: RunHost, sitting_id: str, after:
         sitting.attached += 1
     try:
         deadline = time.monotonic() + stream_seconds
-        live_version = None
+        live_version, draft = None, []
         # Come back within a second, not the browser's default 3-5: closing every
         # `stream_seconds` is routine, and the page shows a gap only if it lasts.
         yield format_sse_event(retry=RECONNECT_MILLISECONDS)
@@ -2006,6 +2018,10 @@ async def _event_stream(request: Request, host: RunHost, sitting_id: str, after:
                 if live is not None or live_version is not None:
                     yield format_sse_event(data_str=json.dumps(live), event="live_thinking")
                 live_version = version
+                written = host.live_draft(sitting_id)
+                if written != draft:
+                    draft = written
+                    yield format_sse_event(data_str=json.dumps(draft), event="live_draft")
             remaining = deadline - time.monotonic()
             if remaining <= 0 or await request.is_disconnected():
                 return

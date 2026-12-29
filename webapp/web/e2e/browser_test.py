@@ -1870,9 +1870,22 @@ def main() -> int:
                 expect(page.get_by_text("Show me the plan first")).to_have_count(0)   # Quick has none
                 run.shot("new-lightning")
                 page.get_by_role("button", name="Make the question").click()
-                expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank/questions"), timeout=15_000)
+                expect(page).to_have_url(re.compile(r"/new/write\?writing=1"), timeout=15_000)   # the editor, filling in (work/LiveBoard.tsx)
+                page.locator(".run-pill__text, .chat-toggle, .chat-rail button").first.click()
                 expect(page.locator(".chat-dock .msg--you").last).to_contain_text(re.compile(r"Write this question now.*Expand a square, small numbers"), timeout=15_000)
             run.check("New question: Quick sends the description to the Guide, to be written at once", lightning_road)
+
+            def a_broken_page_leaves_the_app_standing():
+                """2026-12-29: one wrong label took the whole window down, chat included."""
+                page.route("**/api/banks/*/quizzes", lambda route: route.fulfill(json={"quizzes": [None], "problems": []}))
+                page.goto(base + "/banks/Stand-in%20bank/quizzes")
+                expect(page.get_by_text("This page stopped working.")).to_be_visible(timeout=15_000)
+                expect(page.get_by_role("link", name=re.compile("Report it"))).to_have_attribute("href", re.compile(r"^https://github\.com/.*/issues/new"))
+                expect(page.get_by_role("link", name=re.compile("New question"))).to_be_visible()
+                run.shot("broken-page")
+                page.unroute("**/api/banks/*/quizzes")
+                run.errors.clear()   # made on purpose
+            run.check("a page that breaks leaves the rest standing, and can be reported", a_broken_page_leaves_the_app_standing)
 
             def analyze_a_category():
                 """2026-12-29: Analyze on the Overview checks a category and fills in its own page."""

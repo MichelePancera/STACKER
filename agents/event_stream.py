@@ -82,6 +82,7 @@ class EventStream:
         self._events = []   # every Event, in order
         self._records = []  # the transcript's records, in order: the log file's content
         self._live = None   # (agent, thinking so far) while a call streams its thinking
+        self._draft = []    # the question being written, part by part: [{"label", "text", "done"}] (agents/draft_parts.py)
         self._live_version = 0
 
     # --- adding ---------------------------------------------------------------
@@ -166,6 +167,21 @@ class EventStream:
         """Goes up each time the thinking in flight changes: enough for a watcher to notice."""
         with self._changed:
             return self._live_version
+
+    # --- the question being written ------------------------------------------
+
+    def set_live_draft(self, parts: list) -> None:
+        """The parts of the question written so far in the call under way (replaces the last look); [] when none is."""
+        with self._changed:
+            if parts == self._draft:
+                return
+            self._draft = parts
+            self._live_version += 1
+            self._changed.notify_all()
+
+    def live_draft(self) -> list:
+        with self._changed:
+            return self._draft
 
     # --- waiting for news -----------------------------------------------------
 

@@ -46,6 +46,7 @@ import { PrtSection } from "../editor/PrtSection";
 import { NameAndPlace, nameFrom } from "../editor/NameAndPlace";
 import { rememberRoad } from "../components/NewRoads";
 import { rememberNewCategory } from "../work/newCategory";
+import { useAllFields } from "../editor/whichForm";
 import { WordsForm } from "../editor/WordsForm";
 import { EMPTY_FORM, hasWords, ShortForm, type ShortFormState } from "../editor/ShortForm";
 import { formWords, hasQuestionText, undefinedAnswers } from "../editor/words";
@@ -66,7 +67,6 @@ import { addWaits, saveWaits, sendWaits, SENT_TO_PLANNER, useDraftAtWork } from 
 import { personName, useDrafts } from "../work/workData";
 import { APP_NAME } from "../shell/appName";
 
-const FIELDS_KEY = "stack-authoring.editor-form";
 
 /* The blank form's "version": a question that isn't in the bank yet. */
 const BLANK_VERSION: Version = { index: -1, number: 0, latest: false, draft: false, label: "", date: "", ref_label: "", subject: "", commit: "" };
@@ -220,11 +220,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const [shortPicked, setShort] = useState(true);
   const moodleFile = useMoodleDownload();
   // A question already written opens on its words, until the person picks All the fields; the choice is remembered.
-  const [allFields, setAllFields] = useState(() => { try { return localStorage.getItem(FIELDS_KEY) === "fields"; } catch { return false; } });
-  const showFields = (all: boolean) => {
-    setAllFields(all);
-    try { localStorage.setItem(FIELDS_KEY, all ? "fields" : "words"); } catch { /* this page only */ }
-  };
+  const [allFields, showFields] = useAllFields();
   const short = blank && shortPicked && !copying;   // saved or added, the page goes on as that question's own editor
   const [shortForm, setShortForm] = useState(EMPTY_FORM);
   const [shortWaits, setShortWaits] = useState("Write the question first");

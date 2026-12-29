@@ -110,8 +110,9 @@ def hearing_the_answer(heard):
 
 def update_live_answer(answer_so_far: str) -> None:
     """The answer a call has streamed so far (the backends call it for each piece): shown only inside showing_the_question."""
-    from agents import first_look
+    from agents import draft_parts, first_look
     first_look.look(answer_so_far)
+    draft_parts.follow(answer_so_far)
     if _hearing.get() is not None:
         _hearing.get()(answer_so_far)
     stream = current_session().events
@@ -153,6 +154,7 @@ def clear_live_thinking() -> None:
     logged one).
     """
     stream = current_session().events
+    stream.set_live_draft([])
     written = _questions.get(stream)
     if written:
         from agents.progress_log import emit

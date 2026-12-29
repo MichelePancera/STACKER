@@ -105,7 +105,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
-from agents import first_look
+from agents import draft_parts, first_look
 from agents.answer_probes import unseen_mark_problems
 from agents.api_check_log import log_check
 from agents.author_fields import parse_author_fields
@@ -438,6 +438,8 @@ def check_with_engine(candidate_xml: str, stack_api_client, bank_root: Optional[
     candidate_xml = stamp_stack_version(candidate_xml, settings_for(bank_root)["stack_version"])
     observation = observe_qtests(candidate_xml, stack_api_client)
     candidate_xml = observation.xml
+    if observation.table:   # what each answer got, for the work panel
+        say("stack_api", "answers_tried", observation.table, console=False)
     warnings = list(getattr(observation, "warnings", []) or [])
     if missed_before is not None:
         missed_before |= set(getattr(observation, "missed_tests", set()) or set())
@@ -655,6 +657,7 @@ def propose_and_validate_question(
                 if note not in name_fixes:
                     name_fixes.append(note)
             first_look.look(candidate_fields, whole=True)
+            draft_parts.written(candidate_fields)
             fixes = checked.name_fixes + checked.tidied
             if problems:
                 problem_text = "\n".join(f"- {p}" for p in problems)
@@ -740,6 +743,9 @@ def propose_and_validate_question(
                 candidate_xml = without_the_builds_tests(candidate_xml, existing_xml)
             # The variants just tested become the ones students get (issue #60, agents/seed_choice.py).
             candidate_xml = deploy_checked_seeds(candidate_xml, stack_api_client)
+            # On show at once, whatever is still touched up or reviewed after it (2026-12-29: a Quick question had
+            # passed at 1:15 and came on the screen at 2:20).
+            emit("stack_api", "passed_draft", "It works in STACK.", console=False, xml=candidate_xml)
             return AuthoringResult(
                 succeeded=True, rounds_used=round_number, final_xml=candidate_xml,
                 final_fields=candidate_fields, stopped_reason="passed", history=history,
