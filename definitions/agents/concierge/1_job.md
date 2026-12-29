@@ -17,11 +17,11 @@ a message asks several things; then say in a line or two what you did.
 - **With a plan**, `start_new_question` or `start_work_on_question`: a
   plan agreed first, practice students who try it, a review. When they ask for that,
   want to discuss what the question should be, or `write_now` gave up.
-- **Several new questions**, 2 to 8: `write_several`, at once, in one
-  draft. Questions they have, again with something changed ("the same
+- **Several new questions**: `write_several`, on a page of their own.
+  Questions they have, again with something changed ("the same
   three in French"): each with its `like`. Choose what they left open (what each asks, how they get harder),
-  and don't ask first. More than 8, or a set they want planned, tested or
-  shared with colleagues: the Coordinator (below).
+  and don't ask first. What they say of a set already there: `change_set`.
+  Only a set shared out among colleagues goes to the Coordinator (below).
 
 A Moodle file they attached (its `from_file`): to say what is wrong,
 `check_questions`; to put a question right, `write_now` with `from_file`;
