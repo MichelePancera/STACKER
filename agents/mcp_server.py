@@ -167,14 +167,16 @@ TOOLS = [
                      "order: start (choose the questions: `bank` or `path`, narrowed by `only` and `limit`), check "
                      "(runs on in the background; call again until done; each answer is a progress line), bank_view, "
                      "organize and organize_apply (the bank organizer's groups; groups shows or takes them as text), "
-                     "review_batches and review_apply (the model's reading, its answers graded on STACK), group_review and "
-                     "group_review_apply (each group reviewed: a sequence in order, or a set), gaps_brief and gaps_apply, summary, "
+                     "review_batches and review_apply (the model's reading, its answers graded on STACK), judge and judge_apply (a second opinion on the marks disputed), group_review and "
+                     "group_review_apply (each group reviewed: a sequence in order, or a set), gaps_brief and gaps_apply, "
+                     "study and study_apply (the whole set as teaching, after the group reviews), summary, "
                      "report (the same as a page, report.html), then the guided fix: finding, working_copy, recheck, decide, finish. Also runs and status. "
                      "Nothing reaches a bank: `finish` gives a file of the fixed questions."),
      "inputSchema": {"type": "object", "required": ["action"], "properties": {
          "action": {"type": "string", "enum": ["start", "runs", "status", "check", "stop", "bank_view", "review_batches",
                                                "review_apply", "summary", "report", "finding", "working_copy", "recheck",
-                                               "decide", "finish", "gaps_brief", "gaps_apply", "organize",
+                                               "decide", "finish", "gaps_brief", "gaps_apply", "study",
+                                               "study_apply", "judge", "judge_apply", "organize",
                                                "organize_apply", "groups", "group_review", "group_review_apply",
                                                "handover_preview", "handover"]},
          "run": {"type": "string", "description": "The run's name, from start (every action but start and runs)."},
@@ -200,7 +202,7 @@ TOOLS = [
                     "description": "decide: batch, fix it in the batch the analysis hands over; or fixed, skipped, later, not_for_this_course."},
          "note": {"type": "string", "description": "decide: the person's words, kept with the decision."},
          "reset": {"type": "boolean", "description": "working_copy: start again from the original."},
-         "outline": {"type": "string", "description": "organize, gaps_brief: the course's outline, a file's path or the text."},
+         "outline": {"type": "string", "description": "organize, gaps_brief, study: the course's outline, a file's path or the text."},
          "text": {"type": "string", "description": "groups: the person's edited groups, in the format `groups` shows."},
          "how": {"type": "string", "enum": ["list", "export", "copy", "replies", "gaps"],
                  "description": ("finish: export, the fixed questions in one file; copy, over the originals, only "

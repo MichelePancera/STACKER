@@ -161,6 +161,15 @@ def page(view: dict) -> str:
                     + "".join(f"<p>{safe(why)}</p>" for why in row["why"]) + "</td></tr>")
     body.append("</tbody></table><p class=\"muted small\">To fix: STACK shows the fault. To judge: a right answer may lose marks, or a wrong one get them; the AI "
                 "can be wrong about which is right. Could be better: it works.</p>")
+    study = view.get("teaching")
+    if study:
+        body.append(f"<h2>The set as teaching</h2><p>{safe(_plain(study['picture']))}</p><p class=\"muted small\">An AI's reading of the whole set, for a teacher to weigh.</p>"
+                    "<h3>What the questions ask of a student</h3><ul>" + "".join(f"<li>{safe(a['says'].capitalize())}: {a['n']} of {study['total']}</li>" for a in study["asks"]) + "</ul>")
+        for title_, items in (("What would improve it most", [f"{safe(_plain(a['what']))} <b>To do:</b> {safe(_plain(a['change']))}" + (f" <span class=\"muted small\">({safe(_listed(list(map(_plain, a['where']))))})</span>" if a["where"] else "") for a in study["advice"]]),
+                              ("Usual mistakes, and what the student is told", [f"{safe(_plain(m['what']))}: <b>{'answered' if m['answered'] else 'not answered'}</b>. {safe(_plain(m['told']))}" for m in study["mistakes"]]),
+                              ("What it does well", [safe(_plain(s)) for s in study["strong"]])):
+            if items:
+                body.append(f"<h3>{title_}</h3><ul>" + "".join(f"<li>{i}</li>" for i in items) + "</ul>")
     missing = [m for m in view["missing"] if m["decision"] not in ("fixed", "skipped")]
     if missing:
         body.append("<h2>What is missing</h2><ul>" + "".join(f"<li><b>{safe(_plain(m['what']))}</b> <span class=\"muted\">{safe(_plain(m['why']))}</span></li>" for m in missing) + "</ul>")

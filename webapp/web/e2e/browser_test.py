@@ -1888,6 +1888,18 @@ def main() -> int:
                 expect(page.get_by_role("button", name="Have the AI try them")).to_be_visible()
                 run.shot("analysis")
                 run.axe("analysis")
+                # The AI's part: the set as teaching opens what it says, with advice to tick (2026-12-29).
+                page.get_by_role("button", name="Have the AI try them").click()
+                teaching = page.get_by_role("region", name="As teaching")
+                expect(teaching.get_by_text("Carry out a known method")).to_be_visible(timeout=90_000)
+                tick = teaching.get_by_role("checkbox", name=re.compile("Show a wrong solution"))
+                tick.click()   # not check(): the tick shows once the server has it
+                expect(tick).to_be_checked(timeout=15_000)
+                expect(page.get_by_role("button", name="Put it right with the AI")).to_be_visible(timeout=15_000)
+                teaching.get_by_text(re.compile("^Usual mistakes")).click()
+                expect(teaching.get_by_text("not answered")).to_be_visible()
+                run.shot("analysis-teaching")
+                run.axe("analysis-teaching")
                 page.goto(base + "/banks/Stand-in%20bank")
                 expect(page.get_by_text("Earlier:")).to_be_visible(timeout=15_000)
                 page.get_by_role("radio", name="Quick").click()

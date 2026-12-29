@@ -47,7 +47,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from typing import Optional
 
-from agents.whole_files import read_json, write_json
+from agents.whole_files import read_json, write_json, write_text
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The two model parts are app agents (definitions/agents/<name>/, 2026-12-01): their words are on the Agents page, a
@@ -346,6 +346,9 @@ def check_one(relative: str, xml_path: str, plan_path: str, client, bank_root: O
     return record
 
 
+_RUNTIME_ERROR = re.compile(r"errors at runtime")
+
+
 def check_sorted(relative: str, xml_path: str, plan_path: str, client, bank_root: Optional[str] = None,
                  max_seeds: int = 0) -> dict:
     """
@@ -356,6 +359,8 @@ def check_sorted(relative: str, xml_path: str, plan_path: str, client, bank_root
     record = check_one(relative, xml_path, plan_path, client, bank_root, own_tests_only=True, max_seeds=max_seeds)
     if record["level"] == 2 and all(_HOUSE_RULE.search(m) for m in record["failed"]):
         record["level"] = HOUSE_RULES
+    elif record["level"] == 2 and any(_RUNTIME_ERROR.search(m) for m in record["failed"]):
+        record["level"] = 3   # it doesn't grade wrongly: on some variants it doesn't work at all
     return record
 
 
@@ -456,6 +461,8 @@ def first_finding(record) -> str:
 # The kinds of finding, in plain words, so the chat says "7 questions: the syntax hint is a right answer" once
 # instead of 7 lines. Read from the community banks' 1,551 results (2026-11-30). First match wins.
 KINDS = [
+    # Named before the model answer, which gets no marks only because nothing runs (the planted course, 2026-12-29).
+    (r"errors at runtime", "the question stops with an error"),
     (r"Render failed|did not run the test|upgrade/validation error|the check crashed", "doesn't run in STACK"),
     (r"model answers don't get full marks", "the model answer doesn't get full marks"),
     (r"test case\(s\) failed|engine failed this case", "its own test cases fail"),
@@ -1117,10 +1124,15 @@ def try_answers(xml: str, tries: list, client) -> list:
         finding = ""
         # A plain number in a question that draws its own: where it is right, or not, is chance (see above).
         by_chance = len(per_seed) > 1 and "rand" in variables and not any(_names_in(v) & drawn for _, v in item["answers"])
-        if item["expected"] == "right":
+        # The variables are put in as they are drawn, so a coefficient drawn as 1 or 0 is typed `1*x`, as no student
+        # writes it: a right answer that falls short only there says nothing (7-5 of the planted course, 2026-12-29).
+        ours = full_somewhere and all(
+            any(_UNTIDY.search(str(v)) for n, v, _, _ in entered if n in names)
+            for (entered, _), s in zip(per_seed, scores) if any(x is None or x < 1.0 for x in s))
+        if item["expected"] == "right" and not ours:
             finding = ("a right answer is refused as invalid" if invalid else
                        "a right answer is marked wrong" if short_somewhere and not by_chance else "")
-        elif not invalid:
+        elif item["expected"] != "right" and not invalid:
             if not short_somewhere:
                 finding = "a wrong answer gets full marks"
             elif full_somewhere:
@@ -1132,6 +1144,8 @@ def try_answers(xml: str, tries: list, client) -> list:
                            full=full, variants=len(per_seed), invalid=invalid))
     return graded
 
+
+_UNTIDY = re.compile(r"(?<![\w.^*/])[01]\)?\*|\^1(?![\d.])|\^0(?![\d.])")
 
 # The findings that say a mark is unfair: a second opinion settles them before the person reads any.
 DISPUTED = ("a right answer is marked wrong", "a right answer is refused as invalid", "a wrong answer gets full marks",
@@ -1146,15 +1160,27 @@ def second_opinion(xml: str, tries: list, ask) -> list:
     questions about half contradicted themselves or the question's own instructions (2026-12-29). One judged fair
     loses its finding and keeps why (`settled`); one that holds gets the judge's sentence. No verdict, no change.
     """
-    disputed = [t for t in tries if t.get("finding") in DISPUTED]
-    if not disputed:
+    message = _dispute(xml, tries)
+    if not message:
         return tries
-    lines = [f"{n} | typed: {', '.join(t.get('typed') or [v for _, v in t['answers']])} (in {', '.join(a for a, _ in t['answers'])})"
-             f" | STACK: {t['outcome']} | the reviewer: it is {t['expected']}; {t['why']}" for n, t in enumerate(disputed, 1)]
     try:
-        reply = ask(JUDGE_AGENT, agent_words(JUDGE_AGENT), f"THE QUESTION:\n{_as_model_reads(xml)}\n\nTHE ANSWERS:\n" + "\n".join(lines))
+        reply = ask(JUDGE_AGENT, agent_words(JUDGE_AGENT), message)
     except AnalyzeError:
         return tries   # no key for the judge's model: the first reading stands, as before there was one
+    return _judged(tries, reply)
+
+
+def _dispute(xml: str, tries: list) -> str:
+    """What the judge reads about one question: its fields and its disputed answers, numbered; "" with none."""
+    disputed = [t for t in tries if t.get("finding") in DISPUTED]
+    lines = [f"{n} | typed: {', '.join(t.get('typed') or [v for _, v in t['answers']])} (in {', '.join(a for a, _ in t['answers'])})"
+             f" | STACK: {t['outcome']} | the reviewer: it is {t['expected']}; {t['why']}" for n, t in enumerate(disputed, 1)]
+    return f"THE QUESTION:\n{_as_model_reads(xml)}\n\nTHE ANSWERS:\n" + "\n".join(lines) if lines else ""
+
+
+def _judged(tries: list, reply: str) -> list:
+    """The tries with the judge's verdicts on the disputed ones, in the order _dispute numbered them."""
+    disputed = [t for t in tries if t.get("finding") in DISPUTED]
     said = {int(n): (verdict.lower(), why) for n, verdict, why in _VERDICT.findall(reply or "")}
     changed = {}
     for n, t in enumerate(disputed, 1):
@@ -1162,6 +1188,65 @@ def second_opinion(xml: str, tries: list, ask) -> list:
         if verdict:
             changed[id(t)] = dict(t, why=why) if verdict == "unfair" else dict(t, finding="", settled=why)
     return [changed.get(id(t), t) for t in tries]
+
+
+def judge_brief(run: str, home: Optional[str] = None) -> str:
+    """The disputed answers for ONE judge (the skill's second opinion): instructions, and a block a question."""
+    folder, info = _load(run, home)
+    out = os.path.join(folder, "judge")
+    os.makedirs(out, exist_ok=True)
+    by_path, blocks, keys = {q["path"]: q for q in info["questions"]}, [], {}
+    for reading in _jsonl(os.path.join(folder, "review.jsonl")):
+        question = by_path.get(reading["path"])
+        if question is None or reading.get("judged"):
+            continue
+        with open(question["xml"], encoding="utf-8") as f:
+            message = _dispute(f.read(), reading.get("tries", []))
+        if message:
+            keys[f"J{len(keys) + 1}"] = reading["path"]
+            blocks.append(f"=== J{len(keys)}\n{message}")
+    reply = os.path.join(out, "reply.md")
+    if os.path.isfile(reply):
+        os.remove(reply)
+    write_json(os.path.join(out, "keys.json"), keys)
+    if not blocks:
+        return "No disputed answers: nothing to judge."
+    with open(os.path.join(out, "instructions.md"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(agent_words(JUDGE_AGENT) + "\n\nSeveral questions, each a block `=== J1`: repeat its `=== J1` line, then its "
+                "numbers' lines.\n")
+    batch = os.path.join(out, "disputes.md")
+    with open(batch, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n\n".join(blocks) + "\n")
+    return (f"{len(blocks)} questions with disputed answers. One subagent: read {os.path.join(out, 'instructions.md')} and "
+            f"{batch}; write the answer to {reply}. Then `judge_apply`.")
+
+
+def judge_apply(run: str, home: Optional[str] = None) -> str:
+    """Read the judge's reply into review.jsonl: a mark it finds fair is no longer a finding, and keeps why."""
+    folder, _ = _load(run, home)
+    out = os.path.join(folder, "judge")
+    reply = os.path.join(out, "reply.md")
+    if not os.path.isfile(reply):
+        raise AnalyzeError("No reply from the judge yet: `judge`, then its subagent.")
+    keys = read_json(os.path.join(out, "keys.json"))
+    with open(reply, encoding="utf-8") as f:
+        text = f.read()
+    said = {mark: body for mark, body in re.findall(r"^=== (J\d+)[^\n]*\n(.*?)(?=^=== J|\Z)", text, re.M | re.S)}
+    verdicts = {path: said[key] for key, path in keys.items() if key in said and _VERDICT.search(said[key])}
+    path = os.path.join(folder, "review.jsonl")
+    before = after = 0
+    with _reading_file:
+        readings = _jsonl(path)
+        for reading in readings:
+            if reading["path"] in verdicts:
+                before += sum(t.get("finding") in DISPUTED for t in reading["tries"])
+                reading["tries"] = _judged(reading["tries"], verdicts[reading["path"]])
+                reading["judged"] = True
+                after += sum(t.get("finding") in DISPUTED for t in reading["tries"])
+        write_text(path, "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in readings))
+    left = [key for key in keys if keys[key] not in verdicts]
+    return (f"{before} disputed answers judged: {after} hold, {before - after} settled as marked fairly."
+            + (f" Ask again: {', '.join(left)}." if left else ""))
 
 
 def _dismissed_path(info: dict, home: Optional[str]) -> str:
@@ -1361,17 +1446,12 @@ def gaps_brief(run: str, outline: str = "", home: Optional[str] = None) -> str:
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "instructions.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write(agent_words(GAPS_AGENT))
-    given = ""
-    if outline.strip():
-        given = os.path.expanduser(outline.strip())
-        if os.path.isfile(given):
-            with open(given, encoding="utf-8", errors="replace") as f:
-                given = f.read()
+    given = outline_text(outline)
     lines = []
     for scope, group in _scopes(folder):
         text = overview(run, home, group)
-        if given.strip():
-            text += "\n\nTHE COURSE'S OUTLINE (from the teacher):\n" + given.strip()
+        if given:
+            text += "\n\nTHE COURSE'S OUTLINE (from the teacher):\n" + given
         name = os.path.join(out, f"scope_{scope}.md")
         with open(name, "w", encoding="utf-8", newline="\n") as f:
             f.write(text + "\n")
@@ -1482,9 +1562,14 @@ def _gaps(folder: str) -> dict:
     return data
 
 
+def _ended(text: str) -> str:
+    """A reader's sentence with one full stop at its end, whether it wrote it or not."""
+    return text.strip().rstrip(".") + ("" if text.strip()[-1:] in "?!" else ".")
+
+
 def _gap_line(gap: dict) -> str:
     found = ", ".join(f"{f['title']} ({f['where'].split(' (')[0]})" for f in gap.get("found", []))
-    return (f"**{gap['what'][0].upper() + gap['what'][1:]}**: {gap['why']}. "
+    return (f"**{gap['what'][0].upper() + gap['what'][1:]}**: {_ended(gap['why'])} "
             + (f"Similar: {found}." if found else "Nothing similar: a new question.") + f" ({gap['id']})")
 
 
@@ -1509,12 +1594,13 @@ def _group_review(folder: str) -> dict:
     return read_json(path)
 
 
-def _group_lines(folder: str, results: dict, shown: dict) -> list:
+def _group_lines(folder: str, results: dict, shown: dict, ids: Optional[dict] = None) -> list:
     """The report's By group section: each group with its goal, its questions' state, its sequence and its gaps."""
     groups = run_groups(folder)
     if not groups:
         return []
     reviewed, gaps = _group_review(folder), _gaps(folder)
+    study = _study_module().load_study(folder)
     lines = ["", "### By group"]
     for group in groups:
         paths = group.get("paths", [])
@@ -1522,18 +1608,32 @@ def _group_lines(folder: str, results: dict, shown: dict) -> list:
         depth = group["id"].count(".")
         lines += ["", f"{'#' * min(6, 4 + depth)} {group['id']} {group.get('title', '')}",
                   f"_{group.get('goal', '')}_ " + f"{_questions(len(paths))}, {real} to fix."]
+        if len(paths) <= 20:   # the reviewers speak of "question 2"
+            lines.append("In order: " + ", ".join(f"{n}. `{shown.get(p, p).rsplit('/', 1)[-1]}`" for n, p in enumerate(paths, 1)))
+        lines += _study_module().group_lines(study, group)
         found = reviewed.get(group["id"], {})
         if found.get("ok"):
             lines.append(f"Works: {found['ok']}")
         for issue in found.get("issues", []):
             where = ", ".join(str(n) for n in issue.get("positions", []))
             at = f" (questions {where})" if where else ""
-            lines.append(f"- Group review, {issue['kind']}{at}: {issue['what']}. Change: {issue['change']}")
-        if gaps["covered"].get(group["id"]):
+            name = (ids or {}).get(f"{group['id']}: {issue['kind']}", "") if where else ""
+            lines.append(f"- {issue['kind'].capitalize()}{at}: {_ended(issue['what'])} To do: {_ended(issue['change'])}"
+                         + (f" ({name})" if name else ""))
+        if gaps["covered"].get(group["id"]) and not found.get("ok"):
             lines.append(f"Covered well: {gaps['covered'][group['id']]}")
         for gap in [g for g in gaps["gaps"] if g["group"] == group["id"]]:
             lines.append(f"- Missing: {_gap_line(gap)}")
     return lines
+
+
+def outline_text(outline: str) -> str:
+    """The course's outline as the teacher gave it: a file's path (its text is read) or the text itself."""
+    given = os.path.expanduser((outline or "").strip())
+    if given and os.path.isfile(given):
+        with open(given, encoding="utf-8", errors="replace") as f:
+            given = f.read()
+    return given.strip()
 
 
 # --- stage 5: the report for the chat ---------------------------------------------------------------------------
@@ -1623,6 +1723,9 @@ def findings(run: str, home: Optional[str] = None, write: bool = True) -> list:
             for path in issue.get("paths", []):
                 add("group", f"{group_id}: {issue['kind']}", path,
                     f"{issue['what']}. Change: {issue['change']}", weight=0.6)
+    for advice in _study_module().study_findings(folder):
+        for path in advice["paths"]:
+            add("study", advice["kind"], path, advice["detail"], weight=0.7)
     order = sorted(groups.values(), key=lambda g: (-g["real"], -g["weight"], -len(g["paths"]), g["kind"]))
     listed, ids = [], _finding_ids(folder, order, write)
     for group in order:
@@ -1653,10 +1756,11 @@ def short_names(info: dict) -> dict:
 
 
 _TEST_FAILED = re.compile(r"Test case (\d*), PRT '([^']+)': got score (\S+) \(expected (\S+)\)")
+_STOPS = re.compile(r"(?:On (\d+ of \d+) variants )?[Tt]he engine reported: This question generated the following errors at runtime\. (.*)")
 _MODEL_SHORT = re.compile(r"variant (\S+): (\w+) (did not run|[\d.]+)")
 _REFUSES = re.compile(r"the input refuses (\w+) \(([^)]*)\)")
 # A tried answer's detail, as findings() writes it: "<answers> (the reviewer: right, why): ans1 typed as x: outcome".
-_TRIED = re.compile(r"^.+? \(the reviewer: (right|wrong)(?:, ([^)]*))?\): (\w+) typed as (.*?): (.*)$")
+_TRIED = re.compile(r"^.+? \(the reviewer: (right|wrong)(?:, (.*?))?\): (\w+) typed as (.*?): (.*)$")
 
 
 _UNIT_PRINTED = re.compile(r"(?:(\w[\w ]*): )?a coefficient 0 or ±1 printed: (`[^`]*`)")
@@ -1670,6 +1774,15 @@ def plain_words(detail: str) -> str:
         number, prt, got, expected = test.groups()
         got = "nothing (it didn't run)" if got == "None" else got
         return f"its test {number or ''} expects {prt} to give {expected}; it gives {got}".replace("test  ", "test ")
+    stops = _STOPS.search(text)
+    if stops:
+        where, what = stops.groups()
+        what = re.sub(r"The field .*? generated the following error: .*|Fix the .*$", "", what)
+        # STACK's parser speaks to programmers: `Expected ")", "LIST SEP", ... received ";"`.
+        lost = re.search(r"Expected .*?received \"(.*?)\"\. \(At about line (\d+)", what)
+        if lost:
+            what = f"its variables don't read near line {lost.group(2)}: something is missing before `{lost.group(1)}`"
+        return f"STACK stops with an error{f' on {where} variants' if where else ''}: {what.strip().rstrip('. ')[:140]}"
     if text.startswith("The model answers don't get full marks"):
         refuses = _REFUSES.search(text)
         if refuses:
@@ -1689,7 +1802,7 @@ def plain_words(detail: str) -> str:
     if tried:
         verdict, why, box, typed, outcome = tried.groups()
         outcome = re.sub(r"short of full marks on (\d+ of \d+) variants.*", r"less than full marks on \1 variants", outcome)
-        return f"{box} = `{typed}` (the reviewer: {verdict}{', ' + why if why else ''}): {outcome}"
+        return f"{box} = `{typed}` (the reviewer: {verdict}{', ' + why.rstrip('.') if why else ''}): {outcome}"
     unseen = re.search(r"no test case reaches them.*?:\s*(\w+: node .+?)(?:\s+Add a test|$)", text)
     if unseen:
         return f"no test reaches a route that gives marks ({unseen.group(1)})"
@@ -1741,6 +1854,8 @@ def summary(run: str, home: Optional[str] = None) -> str:
         headline += f" {counts[-1]} couldn't be checked: STACK didn't answer."
     lines.append(headline)
     listed = findings(run, home)
+    # The set as teaching comes first: what it is, before what is wrong in single questions (Michele, 2026-12-29).
+    lines += _study_module().study_lines(folder, shown, {f["kind"]: f["id"] for f in listed if f["track"] == "study"})
 
     def numbered(title, note, group):
         if not group:
@@ -1767,23 +1882,28 @@ def summary(run: str, home: Optional[str] = None) -> str:
     numbered("Answers that may be marked wrongly",
              "Graded on STACK; whether the reviewer's answer is really right is yours to judge.",
              [f for f in listed if f["track"] == "tried"])
+    named = next((f for f in listed if f["track"] == "model"), None)
+    if named:   # each question's own: a wrong worked solution was one line of "10 questions, e.g." (2026-12-29)
+        lines += ["", "### Other faults the AI reader names",
+                  f"_Read in the question, not run on STACK: check each before you act on it._ ({named['id']})"]
+        for path in named["paths"][:12]:
+            said = re.sub(r"^scored \d: ", "", re.sub(r"\s+", " ", named["details"][path]))
+            lines.append(f"- `{shown.get(path, path)}`: {said if len(said) <= 320 else said[:317].rstrip() + '...'}")
+        if len(named["paths"]) > 12:
+            lines.append(f"- and {len(named['paths']) - 12} more questions: `finding` {named['id']} lists them.")
     brief("Worth a look", "Not counted: they work, but could be better.",
           [f for f in listed if not f["real"] and f["track"] == "check"])
     brief("Teaching", "Not counted: suggestions.", [f for f in listed if f["track"] == "teaching"],
           label=lambda f: f["kind"].replace("teaching: ", ""))
     review = _jsonl(os.path.join(folder, "review.jsonl"))
-    if review:
+    if review and not _study_module().load_study(folder):   # the study says it better, for the set whole
         verdicts = Counter((r.get("understanding") or {}).get("verdict", "?") for r in review)
         lines += ["", "### Does it check understanding?",
                   f"Yes {verdicts.get('yes', 0)} · partly {verdicts.get('partly', 0)} · no {verdicts.get('no', 0)} "
                   f"(of {len(review)} read)."]
         for r in [r for r in review if (r.get("understanding") or {}).get("verdict") in ("no", "partly")][:3]:
             lines.append(f"- `{shown.get(r['path'], r['path'])}`: {r['understanding']['text']}")
-    brief("The model's view", "Not checked: faults it names in questions it scored 3 or below.",
-          [f for f in listed if f["track"] == "model"])
-    brief("Groups", "Not counted: what the group reviewers found, group by group (each group's are also under By group).",
-          [f for f in listed if f["track"] == "group"])
-    lines += _group_lines(folder, results, shown)
+    lines += _group_lines(folder, results, shown, {f["kind"]: f["id"] for f in listed if f["track"] == "group"})
     lines += _gap_lines(folder)
     view = os.path.join(folder, "bank_view.md")
     if os.path.isfile(view):
@@ -2171,7 +2291,7 @@ def finish(run: str, how: str = "list", home: Optional[str] = None) -> str:
 # --- one step, by name: the MCP tool and the command both call this --------------------------------------------
 
 ACTIONS = ("start", "runs", "status", "check", "stop", "bank_view", "review_batches", "review_apply", "summary", "report",
-           "finding", "working_copy", "recheck", "decide", "finish", "gaps_brief", "gaps_apply",
+           "finding", "working_copy", "recheck", "decide", "finish", "gaps_brief", "gaps_apply", "study", "study_apply", "judge", "judge_apply",
            # The bank organizer's groups (agents/review_groups.py), each group's sequence (agents/group_review.py),
            # and the fixes handed to a batch (agents/analysis_handover.py): Michele's design of 2026-12-01.
            "organize", "organize_apply", "groups", "group_review", "group_review_apply", "handover_preview", "handover")
@@ -2200,6 +2320,10 @@ def step(args: dict, client) -> str:
         "finish": lambda: finish(run, args.get("how") or "list"),
         "gaps_brief": lambda: gaps_brief(run, args.get("outline", "")),
         "gaps_apply": lambda: gaps_apply(run),
+        "judge": lambda: judge_brief(run),
+        "judge_apply": lambda: judge_apply(run),
+        "study": lambda: _study_module().study_brief(run, args.get("outline", "")),
+        "study_apply": lambda: _study_module().study_apply(run),
         "organize": lambda: _groups_module().organizer_brief(run, args.get("outline", "")),
         "organize_apply": lambda: _groups_module().organizer_apply(run),
         "groups": lambda: _groups_step(run, args.get("text", "")),
@@ -2221,6 +2345,11 @@ def _groups_module():
 def _group_review_module():
     from agents import group_review
     return group_review
+
+
+def _study_module():
+    from agents import teaching_study
+    return teaching_study
 
 
 def _groups_step(run: str, text: str) -> str:
@@ -2285,7 +2414,10 @@ def main(argv: Optional[list] = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    # Through the module's own name: run as a script this file is `__main__`, and a refusal raised by the other parts
+    # (agents.bank_analysis's AnalyzeError) would be another class, shown as a traceback instead of its sentence.
+    from agents import bank_analysis as _this
+    raise SystemExit(_this.main())
 
 
 # --- the app's own calls (2026-12-01): the same steps, the model calls made by the app (for the analysis pipeline run
@@ -2314,11 +2446,11 @@ def _model_of(agent: str) -> str:
         return agent
 
 
-def _has_judge() -> bool:
-    """Whether the analysis pipeline has the marking judge: one without it (a person's older copy) works as before."""
+def has_agent(agent: str) -> bool:
+    """Whether the analysis pipeline has the marking judge, or the teaching reader: one without it (a person's older copy) works as before."""
     from agents import pipelines
     try:
-        return JUDGE_AGENT in pipelines.analysis_pipeline(PIPELINE).agents
+        return agent in pipelines.analysis_pipeline(PIPELINE).agents
     except pipelines.PipelineProblem:
         return False
 
@@ -2342,7 +2474,7 @@ def read_in_app(run: str, client, describe: str = "none", ask=None, at_once: int
     batches = sorted(os.path.join(out, n) for n in os.listdir(out) if re.match(r"batch_\d+\.md$", n))
 
     by = _model_of(REVIEWER_AGENT)
-    judge = ask if _has_judge() else None
+    judge = ask if has_agent(JUDGE_AGENT) else None
 
     def one(batch: str) -> None:
         reply_path = reply_of(batch)

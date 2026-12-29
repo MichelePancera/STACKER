@@ -71,7 +71,8 @@ from agents.question_banks import list_known_banks
 # more request on a closing sentence. Also written into the history as the
 # Concierge's reply: it is what the user saw, and Claude's API rejects an
 # empty assistant message when the history is replayed on their return.
-HANDOFF_ACKNOWLEDGEMENT = "Starting work on {path} — over to the Planner."
+HANDED_OVER = "over to the Planner."
+HANDOFF_ACKNOWLEDGEMENT = "Starting work on {path} — " + HANDED_OVER
 BATCH_ACKNOWLEDGEMENT = "Issue #{issue} goes to the Coordinator, as a batch."
 GOODBYE_ACKNOWLEDGEMENT = "Done for now — see you next time."
 
@@ -86,6 +87,21 @@ def _said_by_person(message: str) -> str:
     """`message` without what the app put in front of it (what is on their screen, the report of a return)."""
     message = re.sub(r"\A\s*\[SYSTEM REPORT.*?\[END OF REPORT\]", "", message, flags=re.S)
     return re.sub(r"\A\s*(?:\[Interface note:.*?\]\s*?(?:\n|\Z)\s*)+", "", message, flags=re.S).strip()
+
+
+def _said_lately(history: list, message: str) -> str:
+    """What the person said to come to this hand-over, `message` last: a question asked back ("Which category?") is answered "algebra,
+    yes go ahead", and that alone was the Planner's request. Not what they said before an earlier hand-over, nor more than five messages."""
+    said = [_said_by_person(message)]
+    for earlier in reversed(history):
+        content = earlier.get("content")
+        if not isinstance(content, str) or len(said) == 5 or HANDED_OVER in content:
+            break
+        if earlier.get("role") == "user":
+            said.append(_said_by_person(content))
+            if content.lstrip().startswith("[SYSTEM REPORT"):
+                break
+    return "\n".join(filter(None, reversed(said)))
 
 
 def _describe_available_banks() -> str:
@@ -273,7 +289,7 @@ def run_concierge_session(
         if outcome.decision is not None and outcome.decision.mode == "NEW" and not outcome.decision.request:
             # A small model leaves the request out of the hand-over: the Planner then asked what the question should be
             # about, of somebody who had just said it (T13, T21, 2026-12-29). Their own message is the request.
-            outcome.decision.request = _said_by_person(message)
+            outcome.decision.request = _said_lately(conversation_history, message)
         conversation_history.append({"role": "user", "content": message})
         conversation_history.append({"role": "assistant", "content": reply})
         return response

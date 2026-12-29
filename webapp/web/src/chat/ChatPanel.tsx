@@ -1460,7 +1460,11 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
   // it too, unread (T25, 2026-12-29). It stays in the box, and the page says so.
   const [held, setHeld] = useState(false);
   const stopped = state?.state === "stopping" || state?.state === "stopped";
-  if (stopped && queued) { setQueued(false); setHeld(true); }
+  const [wasStopped, setWasStopped] = useState(stopped);   // at the moment it stops: what is written to a stopped one later goes
+  if (stopped !== wasStopped) {
+    setWasStopped(stopped);
+    if (stopped && queued) { setQueued(false); setHeld(true); }
+  }
   // Similar questions wait for the person's choice on the question's page (chat/SimilarQuestions.tsx):
   // no Build it beside them, one decision at a time (it comes back after the choice).
   const events = sitting?.events;

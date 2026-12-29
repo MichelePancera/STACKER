@@ -771,7 +771,7 @@ def test_the_report_has_each_group_with_its_sequence_and_its_gaps(tmp_path, home
     report = a.summary(run, home)
     by_group = report.split("### By group")[1]
     assert "#### G1 Derivatives\n_Differentiate polynomials_ 3 questions, 1 to fix." in by_group
-    assert "- Group review, order (questions 2, 3): q3 is easier than q2. Change: swap them" in by_group
+    assert "- Order (questions 2, 3): q3 is easier than q2. To do: swap them" in by_group
     assert "- Missing: **A proof**: never explained. Nothing similar: a new question. (M1)" in by_group
     assert "##### G1.1 Pairs" in by_group, "a subgroup one level deeper"
     reviewed = next(f for f in a.findings(run, home, write=False) if f["track"] == "group")
@@ -873,3 +873,61 @@ def test_one_try_that_does_not_read_does_not_lose_the_reading():
     for odd in ("TRY | ans1=ta1 | marked right, should be wrong | x\n", "TRY | ans1=ta1; ans1=2 | right | x\n"):
         with pytest.raises(ValueError, match="each box once"):
             a.read_reply(odd + end)
+
+
+# --- the planted course (2026-12-29): twelve questions, six faults put in; what the report got wrong -----------------
+
+RUNTIME = ("The model answers don't get full marks; variant 4: prt1 did not run. On 2 of 10 variants the engine reported: This question "
+           "generated the following errors at runtime. Division by zero. The field \"Question variables\" generated the following error: "
+           "Division by zero.. Fix the question's variables, which stop with that error.")
+
+
+def test_a_question_that_stops_with_an_error_fails_stack_and_says_so(tmp_path, home, monkeypatch):
+    monkeypatch.setattr("agents.authoring_loop.check_with_engine", _engine({"STOPS": (True, [RUNTIME], [])}))
+    bank = _bank(tmp_path / "b", {"a": XML + "<!--STOPS-->"})
+    run = re.search(r"Run `([^`]+)`", a.start(path=bank, home=home)).group(1)
+    a.check_next(run, client=None, home=home)
+    report = a.summary(run, home)
+    assert "1 fail STACK's checks, 0 grade wrongly" in report and "**The question stops with an error**" in report
+    assert "STACK stops with an error on 2 of 10 variants: Division by zero" in report
+    assert a.plain_words(RUNTIME.replace("On 2 of 10 variants the", "The").replace(
+        "Division by zero. The field", 'Error(s) in question-variables: Expected ")", "]", received ";". (At about line 6 character 30.). The field')) \
+        == "STACK stops with an error: its variables don't read near line 6: something is missing before `;`"
+
+
+def test_a_reason_with_brackets_in_it_is_told_whole():
+    assert a.plain_words("ans=ev((k1+k2)/2,simp) (the reviewer: right, v = (k1+k2)/2 solves it.): ans typed as 2: short of full marks on 6 of 6 "
+                         "variants, ending at 1-0-F") == "ans = `2` (the reviewer: right, v = (k1+k2)/2 solves it): less than full marks on 6 of 6 variants"
+
+
+def test_a_coefficient_typed_as_one_times_x_is_our_way_of_writing_not_the_question_s_fault():
+    untidy = lambda typed: bool(a._UNTIDY.search(typed))  # noqa: E731
+    assert untidy("7*x*y+1*x^2*y") and untidy("(-1)*x") and untidy("0*x+3") and untidy("x^1+2")
+    assert not untidy("21*x") and not untidy("x^12") and not untidy("2.1*x") and not untidy("7*x*y-2*x^2*y")
+
+
+def test_the_skill_s_second_opinion_settles_the_marks_disputed(tmp_path, home):
+    bank = _bank(tmp_path / "b", {"q": XML, "r": XML})
+    run = re.search(r"Run `([^`]+)`", a.start(path=bank, home=home)).group(1)
+    folder = tmp_path / "runs" / run
+    assert a.judge_brief(run, home) == "No disputed answers: nothing to judge."
+    tried = {"answers": [["ans1", "x+x"]], "expected": "right", "why": "expanded", "outcome": "short of full marks on 6 of 6 variants",
+             "finding": "a right answer is marked wrong"}
+    for path in ("q", "r"):
+        a._append(str(folder / "review.jsonl"), {"path": path, "tries": [tried, dict(tried, finding="")]})
+    assert a.judge_brief(run, home).startswith("2 questions with disputed answers")
+    assert "=== J2" in (folder / "judge" / "disputes.md").read_text(encoding="utf-8")
+    with pytest.raises(a.AnalyzeError, match="No reply from the judge"):
+        a.judge_apply(run, home)
+    (folder / "judge" / "reply.md").write_text("=== J1\n1 | fair | It isn't collected.\n=== J2\n1 | unfair | x+x is right.\n", encoding="utf-8")
+    assert a.judge_apply(run, home) == "2 disputed answers judged: 1 hold, 1 settled as marked fairly."
+    first, second = a._jsonl(str(folder / "review.jsonl"))
+    assert first["tries"][0]["finding"] == "" and first["tries"][0]["settled"] == "It isn't collected."
+    assert second["tries"][0]["finding"] and second["tries"][0]["why"] == "x+x is right."
+
+
+def test_a_refusal_from_another_part_is_a_sentence_at_the_command_line(tmp_path):
+    import sys
+    done = subprocess.run([sys.executable, "-m", "agents.bank_analysis", "study", "--run", "nothing-here"], capture_output=True, text=True,
+                          cwd=a.PROJECT_ROOT, env={**os.environ, "STACKER_ANALYZE_HOME": str(tmp_path)})
+    assert done.returncode == 1 and "Traceback" not in done.stderr and done.stdout.strip()

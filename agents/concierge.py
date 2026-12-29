@@ -1079,7 +1079,12 @@ def _print_sheet(tool_input: dict, bank: BankInfo) -> str:
         if not paths:
             return "Error: name the questions (relative_paths) or a quiz."
         in_bank = set(list_question_files(bank_root=bank.path, layout=bank.layout))
-        drafted = [p for p in paths if guide_work.has_a_draft(p, bank)]
+        # GitHub is asked once for them all: asked for each, twenty questions took half a minute.
+        held = in_bank
+        if len(paths) > 1:
+            with contextlib.suppress(RuntimeError, ValueError, OSError):
+                held = in_bank - set(_held_by_drafts(bank)[0])
+        drafted = [p for p in paths if (len(paths) == 1 or p not in held) and guide_work.has_a_draft(p, bank)]
         missing = [p for p in paths if p not in in_bank and p not in drafted]
         if missing:
             return f"Error: not in the bank, nor a draft: {', '.join(missing)}. survey_bank lists its questions."

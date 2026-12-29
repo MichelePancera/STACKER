@@ -51,7 +51,7 @@ import { EMPTY_FORM, hasWords, ShortForm, type ShortFormState } from "../editor/
 import { formWords, hasQuestionText, undefinedAnswers } from "../editor/words";
 import { MoodleDownload, useMoodleDownload } from "../moodle/MoodleDownload";
 import { handedOverPreview, previewKey } from "../preview/previewMemory";
-import { StudentPreview } from "../preview/StudentPreview";
+import { notAnswering, StudentPreview, type Drawn } from "../preview/StudentPreview";
 import { stepsBackTo, useCameFrom } from "../shell/backTrail";
 import { Keep, useKeptWindows } from "../shell/Keep";
 import { useLeaveGuard } from "../shell/leaveGuard";
@@ -192,7 +192,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
     setAddedNumber(added ?? 0);
     setDescriptionChecks([]);  // they were about the question added before
     if (blank) {
-      api.blank(sitting.id, bank, search.get("cat") ?? "", search.get("name") ?? "", search.get("draft") ?? "", copying)
+      api.blank(sitting.id, bank, search.get("cat") ?? "", search.get("name") ?? "", search.get("draft") ?? "", copying, search.get("at") ?? "")
         .then(async (r) => {
           const placed = !!placing.current;
           if (started.current !== which) return;   // named or placed again meanwhile: the last one counts
@@ -263,7 +263,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const versionKey = previewKey(bank, path, search.get("v") ?? "");
   const handed = useMemo(() => blank ? null : handedOverPreview(versionKey), [blank, versionKey]);
   const preview = useEditPreview(sitting.id, record?.seq ?? null, sections, key, addSections, handed);
-  const [drawn, setDrawn] = useState<boolean | null>(null);
+  const [drawn, setDrawn] = useState<Drawn>(null);
 
   // A blank form nobody has touched shows no build chip: a green "Builds" on an empty question read as
   // approval of it (polish A5, 2026-10-30). The first edit or the first Check with STACK brings it back,
@@ -427,7 +427,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       // A box keeps its words until it is left, and the hand is still in it: left and entered again, so they are saved too.
       const at = document.activeElement;
       if (at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement) { at.blur(); at.focus(); }
-      window.setTimeout(() => { if (dirtyNow.current) saveRef.current(); });
+      formChangesSettled().then(() => window.setTimeout(() => { if (dirtyNow.current || boxesNow.current.some(isChanged)) saveRef.current(); }));
     };
     const onLeave = (e: BeforeUnloadEvent) => { if (changes) e.preventDefault(); };
     window.addEventListener("keydown", onKey);
@@ -587,6 +587,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
     : checkNow?.running ? <span className="build-chip build-chip--busy"><span className="spinner" aria-hidden="true" />Checking…</span>
     : buildFails ? <span className="build-chip build-chip--bad"><Icon name="alert" />Doesn't build</span>
       // Put together is not accepted: STACK had refused to draw it, under this green tick (T25, 2026-12-29).
+      : preview.for === key && (previewDrawn ? drawn === "no answer" : preview.prepareError && notAnswering(preview.prepareError)) ? <span className="build-chip build-chip--busy"><Icon name="alert" />STACK isn't answering</span>
       : preview.for === key && (preview.prepareError || previewDrawn && drawn === false) ? <span className="build-chip build-chip--bad"><Icon name="alert" />STACK can't show it</span>
       : preview.for === key && preview.prepared && !previewDrawn ? <span className="build-chip build-chip--ok"><Icon name="check" />Builds</span>
       : preview.for === key && drawn ? <span className="build-chip build-chip--ok"><Icon name="check" />STACK accepts it</span>

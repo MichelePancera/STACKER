@@ -12,7 +12,7 @@ THE CONTRACT
   is done stays done. stop(run): nothing new starts (a call already sent comes back and is kept). alive(run).
 - PARTS, in order: the free check on STACK, first on a few variants of each question so that something shows in
   seconds, then on every variant of those that passed; with `ai`, the groups, then side by side the reading of each question, the
-  review of each group, and what is missing. One that fails says why and the others go on.
+  review of each group, and what is missing; then, with the groups reviewed, the whole set studied as teaching. One that fails says why and the others go on.
 - view(run) -> what the page draws, at any moment. `fix`: STACK's own checks fail. `doubt`: an answer the reviewer calls
   right loses marks on STACK (or the opposite): what the marking did is certain, who is right is the person's to say.
   `better`: suggestions. The headline counts questions, each once, under the worst it has.
@@ -28,7 +28,7 @@ from typing import Callable, Optional
 from agents import bank_analysis
 from agents.whole_files import read_json, write_json
 
-PARTS = ("check", "variants", "groups", "reading", "group_review", "missing")
+PARTS = ("check", "variants", "groups", "reading", "group_review", "missing", "teaching")
 WAITING, RUNNING, DONE, FAILED, STOPPED = "waiting", "running", "done", "failed", "stopped"
 _STATE_FILE = "auto.json"
 
@@ -150,13 +150,15 @@ def _all(run: str, folder: str, stopping: threading.Event) -> None:
             part("variants", every_variant)
 
     def with_ai() -> None:
-        from agents import group_review
+        from agents import group_review, teaching_study
         from agents.analysis_chat import organize_in_app
         outline = _state(folder).get("outline", "")
         part("groups", lambda: organize_in_app(run, outline, ask=ask))
         side_by_side(("reading", lambda: bank_analysis.read_in_app(run, _client(), ask=ask)),
                      ("group_review", lambda: group_review.group_in_app(run, ask=ask)),
                      ("missing", lambda: bank_analysis.gaps_in_app(run, outline, ask=ask)))
+        if bank_analysis.has_agent(teaching_study.STUDY_AGENT):
+            part("teaching", lambda: teaching_study.study_in_app(run, outline, ask=ask))
 
     with use_run("analysis", run_id=run):   # every call's cost under this run's name in the journal
         checking = threading.Thread(target=contextvars.copy_context().run, args=(on_stack,), daemon=True)
@@ -246,7 +248,8 @@ def _seed_of(detail: str):
 
 # For the saved report (analysis_report.py): what each part would have said.
 PART_SAYS = {"check": "STACK's check of every question", "variants": "every random variant", "groups": "the questions by topic",
-              "reading": "the answers the AI types into each question", "group_review": "the review of each group", "missing": "what is missing"}
+              "reading": "the answers the AI types into each question", "group_review": "the review of each group", "missing": "what is missing",
+              "teaching": "the set as teaching"}
 
 
 def question_title(info: dict, path: str) -> str:
@@ -265,6 +268,22 @@ def _titles(folder: str, info: dict) -> dict:
 def question_file(path: str, info: dict) -> str:
     """The question's own .xml in the bank, as the app's pages name it."""
     return f"{path}/{path.rsplit('/', 1)[-1]}.xml" if info.get("layout") == "native" else f"{path}.xml"
+
+
+def _teaching(folder: str, names: dict, known: dict) -> Optional[dict]:
+    """The study of the set as teaching for the page, or None while there is none (agents/teaching_study.py)."""
+    from agents import teaching_study
+    study = teaching_study.load_study(folder)
+    if not study:
+        return None
+    return {"picture": study["picture"], "total": len(study["demand"]),
+            "asks": [{"says": teaching_study.DEMAND_WORDS[kind], "n": n} for kind, n in teaching_study.demand_counts(study, every=True)],
+            "mistakes": [{"what": m["what"], "answered": m["answered"], "told": m["told"], "where": [names.get(p, p) for p in m["paths"]]}
+                         for m in study["mistakes"]],
+            "strong": study["strong"], "learns": study["learns"],
+            # With an id where it names its questions: the person can have the AI do it. The rest is theirs to do.
+            "advice": [{"id": "", "decision": "", **known.get(teaching_study.advice_kind(a), {}), "kind": a["kind"], "what": a["what"],
+                        "change": a["change"], "where": [names.get(p, p) for p in a["paths"]]} for a in study["advice"]]}
 
 
 def cost(run: str) -> float:
@@ -294,7 +313,12 @@ def view(run: str) -> dict:
                for d in bank_analysis._jsonl(os.path.join(folder, "decisions.jsonl"))}
     listed, worst, settled = [], {}, {}
     rank = {FIX: 3, DOUBT: 2, BETTER: 1}
+    advice = {}   # advice on the course is no remark on a question: it has its own place, and counts for none
     for finding in bank_analysis.findings(run):
+        if finding["track"] == "study":
+            choices = {decided.get((finding["id"], p), "") for p in finding["paths"]}
+            advice[finding["kind"]] = {"id": finding["id"], "decision": choices.pop() if len(choices) == 1 else ""}
+            continue
         if finding["track"] in ("group", "understanding"):
             continue   # a group's are under its group; "checks understanding: partly" is no finding to act on
         level = _level(finding)
@@ -321,6 +345,9 @@ def view(run: str) -> dict:
     many = sum(1 for r in results.values() if r.get("first_look") or r.get("all_variants"))
     parts = []
     for name in PARTS if state["ai"] else PARTS[:2]:
+        # An analysis from before the study, or a pipeline of the person's own without it: no line waiting for ever.
+        if name == "teaching" and not state["parts"].get(name) and not (going and bank_analysis.has_agent("teaching_reader")):
+            continue
         if name == "variants" and len(results) == len(info["questions"]) and not many:
             continue
         now = state["parts"].get(name) or {"state": WAITING, "said": ""}
@@ -339,7 +366,7 @@ def view(run: str) -> dict:
         "counts": {**counted, "fine": fine, "fixed": fixed}, "level_of": worst,
         "questions": [{"path": q["path"], "file": question_file(q["path"], info), "name": titles[q["path"]],
                        "where": q["path"].rpartition("/")[0], "checked": q["path"] in results} for q in info["questions"]],
-        "findings": listed, "missing": _missing(folder, decided),
+        "findings": listed, "missing": _missing(folder, decided), "teaching": _teaching(folder, titles, advice),
         "groups": [{"id": g["id"], "title": g.get("title", ""), "goal": g.get("goal", ""), "kind": g.get("kind", ""),
                     "questions": [names.get(p, p) for p in g.get("paths", [])],
                     "works": (reviewed.get(g["id"]) or {}).get("ok", ""),

@@ -705,6 +705,11 @@ button.an-count[aria-pressed="true"] { border-color: var(--accent); background: 
 .an-bar { position: sticky; bottom: var(--s2); z-index: 2; border-color: var(--accent); box-shadow: 0 4px 16px rgb(0 0 0 / 12%); }
 .an-bar > p { flex: 1; }
 @media (prefers-reduced-motion: reduce) { .an-standing__part { transition: none; } }
+.an-asks { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); max-width: 560px; }
+.an-asks li { display: grid; grid-template-columns: minmax(0, 1fr) 160px 2.5ch; align-items: center; gap: var(--s3); }
+.an-asks__bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.an-asks__bar i { display: block; height: 100%; background: var(--accent); }
+.an-asks b { text-align: right; }
 .an-now { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
 .an-diff { margin: var(--s1) 0 0; padding: var(--s2); max-height: 16rem; overflow: auto; white-space: pre-wrap; background: var(--sunken); border-radius: var(--r-control); }
 .an-diff .is-gone { color: var(--muted); text-decoration: line-through; }

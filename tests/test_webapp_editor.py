@@ -574,6 +574,11 @@ def test_tags_id_number_and_variants_are_changed_by_hand_and_nothing_else_is(sta
     assert with_details(xml, now) == xml, "left as they are, the file is the same byte for byte"
     assert details_of(with_details(xml, {"TAGS": "", "DEPLOYED": ""}))["TAGS"] == ""
     assert details_of(with_details(xml, {"DEPLOYED": "2, 5 - 8"}))["DEPLOYED"] == "2 5 6 7 8", "a range, as people write one"
+    pictured = xml.replace("<questiondescription format=\"html\">", "<questiondescription format=\"markdown\">").replace(
+        "</questiondescription>", '<file name="graph.png" encoding="base64">AAAA</file></questiondescription>')
+    changed = with_details(pictured, {"DESCRIPTION": "Tests it."})
+    assert pictured != xml and details_of(changed)["DESCRIPTION"] == "Tests it."
+    assert 'name="graph.png"' in changed and '<questiondescription format="markdown">' in changed, "its words alone change"
     body["DEPLOYED"] = "3 x"
     refused = client.post(f"/api/sittings/{sitting}/edits/build", json={"seq": seq, "sections": [{"label": k, "body": v} for k, v in body.items()]})
     assert refused.status_code == 422 and "whole numbers" in refused.text
@@ -591,5 +596,11 @@ def test_a_copy_starts_as_the_question_it_copies_with_its_own_name_and_no_id_num
     assert any(s["label"].startswith("PRT ") for s in fields["sections"])
     saved = client.post(f"/api/sittings/{sitting}/edits/save", json={"seq": seq, "sections": fields["sections"]})
     assert saved.status_code == 200 and saved.json()["saved"], saved.text  # as it is: a copy is worth saving before it is changed
+    path = "algebra/sum_of_two_integers/sum_of_two_integers.xml"
+    commits = [v["commit"] for v in client.get("/api/banks/Stand-in bank/versions", params={"path": path}).json()["versions"]]
+    copies = [client.post(f"/api/sittings/{sitting}/blank", json={"bank_name": "Stand-in bank", "name": "Old", "copy_path": path, "copy_commit": commit}).json()["seq"]
+              for commit in (commits[0], commits[-1])]
+    now, first = (client.get(f"/api/sittings/{sitting}/records/{n}/fields").json()["sections"] for n in copies)
+    assert now != first, "a copy of the version on screen"
     gone = client.post(f"/api/sittings/{sitting}/blank", json={"bank_name": "Stand-in bank", "name": "X", "copy_path": "nowhere/x.xml"})
     assert gone.status_code == 422

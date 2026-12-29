@@ -74,7 +74,7 @@ from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.sse import format_sse_event
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from agents import (agent_registry, agent_settings, attachments, bank_settings, definitions, editor_store, materials, model_registry, new_question,
                     own_tests, question_banks, reference_files, reporting, rules)
@@ -450,7 +450,7 @@ class BlankBody(BaseModel):
     + New question written by hand: the bank, the category, and a name for it.
     `draft_path`: the empty question of a draft already made for it (Start
     working on this on a request), which the first save fills in. `copy_path`:
-    a question of the bank to start from (Make a copy); the name is then its own.
+    a question of the bank to start from (Make a copy), as it was at `copy_commit`; the name is then its own.
     """
 
     bank_name: str
@@ -458,6 +458,7 @@ class BlankBody(BaseModel):
     name: str = ""
     draft_path: str = ""
     copy_path: str = ""
+    copy_commit: str = Field("", pattern=r"^[0-9a-f]{0,40}$")
 
 
 class PreviewBody(BaseModel):
@@ -1367,7 +1368,7 @@ def create_app(
                     raise ValueError("That draft isn't open in this bank any more.")
                 made["relative_path"] = body.draft_path
             if body.copy_path:
-                made.update(new_question.as_copy(body.bank_name, body.copy_path, body.name))
+                made.update(new_question.as_copy(body.bank_name, body.copy_path, body.name, body.copy_commit))
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(422, str(exc)) from exc
         run = request.app.state.host.sitting(sitting_id).run

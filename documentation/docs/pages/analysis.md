@@ -12,13 +12,14 @@ The page fills in while the work goes on. You can leave it and come back: the Ov
 
 ## What it shows
 
-- **How far it is**: **Checked on STACK**, which is free, then what the AI does if you asked for it: **Sorted by topic**, **Groups reviewed**, **What is missing**, **Tried by the AI**. STACK first tries three [variants](../glossary.md#variant) of each question, so the first results show in seconds; **Every random variant tried** then goes through the others. A line under the bar says what is going on at this moment. The AI's cost so far is at the top.
+- **How far it is**: **Checked on STACK**, which is free, then what the AI does if you asked for it: **Sorted by topic**, **Groups reviewed**, **What is missing**, **Tried by the AI**, **Studied as teaching**. STACK first tries three [variants](../glossary.md#variant) of each question, so the first results show in seconds; **Every random variant tried** then goes through the others. A line under the bar says what is going on at this moment. The AI's cost so far is at the top.
 - **How they stand**: a line that says how many need fixing, then one bar, with a count of each kind. Press a count to see only those; press it again for all.
 - **To fix**: STACK's own checks fail on these, such as a model answer that doesn't get full marks.
 - **For you to judge**: the AI typed an answer into the question and STACK marked it in a way the AI finds wrong, such as `(x+2)^2` with full marks where the question says to expand. The mark is certain. A second AI reads each of these and leaves out the ones that don't hold; whether the rest are fair, you say.
 - **Could be better** (folded): suggestions, on questions that work.
+- **As teaching**: the AI's study of the whole set, for you to weigh; it counts as no fault. What a student does in it; how many questions ask to remember a fact, carry out a known method, choose a method, explain, or model a situation; what would improve it most, with a box where the AI can do it; which usual mistakes get an answer that speaks to them; and what the set does well.
 - **What is missing**: questions that would make the set more complete, each with the reason.
-- **Group by group** (folded): how the questions go together, and what a reviewer says of each group.
+- **Group by group** (folded): how the questions go together, and what a reviewer says of each group, and what a student who does it can do.
 
 **By problem** lists each problem with its questions; **By question** lists each question with all that was said of it.
 
@@ -32,7 +33,7 @@ The page fills in while the work goes on. You can leave it and come back: the Ov
 - **Have the AI try them**: adds the AI's part to an analysis that only used STACK.
 - **Stop** and **Carry on**: what is done is kept. **Try the rest again**, when a part failed: the reason is under the parts.
 - **Copy the conclusion**, once the analysis has finished: how the questions stand in one paragraph, to paste into an email.
-- **Save the report**: a page to keep or send, in your downloads, for somebody who has never used STACKER: the conclusion, a line for each question with how it stands and why, what is missing, and which parts didn't finish.
+- **Save the report**: a page to keep or send, in your downloads, for somebody who has never used STACKER: the conclusion, a line for each question with how it stands and why, the set as teaching, what is missing, and which parts didn't finish.
 
 !!! note "You decide"
     The AI can be wrong about what is right. Nothing is changed until you tick it, and nothing goes into your bank until you add the draft.

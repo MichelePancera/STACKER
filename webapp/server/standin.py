@@ -799,6 +799,13 @@ def _analysis_reader(agent: str, _instructions: str, message: str) -> str:
     if agent == "group_reviewer":
         return "\n".join(f"{mark}\nOK | The questions go from easier to harder and share one notation."
                          for mark in re.findall(r"^=== \S+", message, re.M))
+    if agent == "teaching_reader":
+        numbers = re.findall(r"^(\d+)\. ", message, re.M)
+        return (f"PICTURE | {len(numbers)} short exercises: the student is told the method and carries it out.\nDEMAND | procedure | 1-{len(numbers)}\n"
+                + "".join(f"LEARNS | {g} | Carry out the method on new numbers. | That they can choose it.\n" for g in re.findall(r"^=== (\S+)", message, re.M))
+                + "MISTAKE | Losing a sign when a bracket is opened | 1 | not answered | Only that it is wrong; say which term is off.\n"
+                "STRONG | Every question has random numbers, so it can be done again.\n"
+                "ADVICE | understanding | 1 | #1 asks for a result and never for a reason. | Show a wrong solution and ask which line is wrong.")
     if agent == "gaps_reader":
         return ("GAP | Complete the square | The set solves quadratics but never rewrites one. | Quadratics; rewrites; an expression; school\n"
                 "GAP | Linear inequalities | Every question is an equation, so no solution set is ever asked. | Inequalities; solves; an inequality; school")

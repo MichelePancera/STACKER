@@ -123,13 +123,18 @@ def _xml(run: str, q: dict, n: int = 0) -> str:
 
 
 def _text(xml: str) -> str:
-    """The question as a student reads it on one variant, for its card; "" when STACK can't say."""
+    """What a question's card shows of it."""
+    return _whole_text(xml)[:1200]
+
+
+def _whole_text(xml: str) -> str:
+    """The question as a student reads it on one variant; "" when STACK can't say."""
     from agents import guide_work
     from agents.review_checks import _as_text
     with contextlib.suppress(Exception):   # only to read the set at a glance
         data, error = guide_work._client().render(xml)
         if error is None:
-            return _read_at_a_glance(_as_text((data or {}).get("questionrender", "")))[:1200]
+            return _read_at_a_glance(_as_text((data or {}).get("questionrender", "")))
     return ""
 
 
@@ -351,7 +356,10 @@ def read_settings(text: str) -> dict:
     return kept
 
 
-_NO_PRAISE = re.compile(r"\b(?:no|not|never|without|senza|niente|nessun|pas de|sans|ohne|kein|sin)\b[^.;:\n]{0,25}(?:praise|well done|compliment|complimenti|f[ée]licitation|bravo|\blob\b|elogi)", re.I)
+# A few words between, and none that turns it round: "No decimals, praise the right answers", "Don't forget to praise".
+_NO_PRAISE = re.compile(r"""(?:\b(?:no|not|never|without|senza|niente|nessun|non|pas de|sans|ohne|kein|sin)|n['’]t)\b
+                        (?:\s+(?!forget|fail|omit|only|but\b|and\b|then\b|dimentic|oubli|vergess|olvid|ma\b|mais\b|aber\b|pero\b)[^\s,.;:]+){0,4}?
+                        [\s"'“‘«]+(?:correct\ answer,\s*)?(?:praise|well\ done|compliment|f[ée]licitation|bravo|lob\b|elogi)""", re.I | re.X)
 _RIGHT = {"it": "Giusto.", "fr": "Correct.", "de": "Richtig.", "es": "Correcto.", "pt": "Certo."}
 
 
@@ -364,7 +372,16 @@ def _praise_off(said: str, language: str) -> dict:
 
 def _with_settings(xml: str, settings: dict) -> str:
     from agents.question_settings import apply_settings
+    if settings.get("decimals") == ",":   # a comma asked for is a comma accepted, as where a question is first put together (question_assembler.py)
+        xml = re.sub(r"<input>.*?</input>", lambda box: _taking_decimals(box[0]), xml, flags=re.S)
     return apply_settings(xml, "\n".join(f"{key.upper()}: {value}" for key, value in settings.items())) if settings else xml
+
+
+def _taking_decimals(box: str) -> str:
+    if not re.search(r"<type>\s*numerical\s*</type>", box):
+        return box
+    now, there = re.subn(r"<forbidfloat>.*?</forbidfloat>|<forbidfloat\s*/>", "<forbidfloat>0</forbidfloat>", box)
+    return now if there else box.replace("</input>", "<forbidfloat>0</forbidfloat>\n</input>")
 
 
 def _setter(settings: dict, what: str) -> Callable:
@@ -387,9 +404,23 @@ KEEP_IT = ("The teacher gave this exercise as it is. Keep its data exactly: thes
            "one variant. Only its layout may change, for what STACK can mark:")
 
 
-def _numbers(text: str) -> list:
-    """The numbers in a text, by size: signs are written in too many ways ("- 3y", "+(-3)")."""
-    return [n.replace(",", ".").rstrip("0").rstrip(".") if re.search(r"[.,]", n) else n.lstrip("0") or "0" for n in re.findall(r"\d+(?:[.,]\d+)?", text)]
+def _numbers(text: str) -> dict:
+    """{a number as written: the ways to read it, each a set of plain ones}, by size: signs are written in too many ways ("- 3y",
+    "+(-3)"). 3,4 is one number or two (a point's, "P(3,4)"), and 1,000 a thousand too."""
+    def plain(n: str) -> str:
+        whole, _, part = n.partition(".")
+        part = part.rstrip("0")
+        return (whole.lstrip("0") or "0") + (f".{part}" if part else "")
+    found = {}
+    for n in re.findall(r"\d+(?:[.,]\d+)*", text.replace("{,}", ",")):
+        parts = re.split(r"[.,]", n)
+        ways = [{plain(".".join(parts))}] if len(parts) < 3 else []
+        if len(parts) > 1 and len(parts[0]) < 4 and all(len(part) == 3 for part in parts[1:]):
+            ways.append({plain("".join(parts))})
+        if "," in n:
+            ways.append({plain(part) for part in n.split(",")})
+        found[n] = ways
+    return found
 
 
 def _lost(given: str, shown: str) -> list:
@@ -397,19 +428,31 @@ def _lost(given: str, shown: str) -> list:
     on the sheet was P(0, 0) in the question, under "STACK's checks pass" (T15, 2026-12-29). [] when the question can't be read."""
     if not given or not shown:
         return []
-    there = _numbers(shown)
-    return [n for n in dict.fromkeys(_numbers(given)) if n not in there]
+    there = {n for ways in _numbers(shown).values() for way in ways for n in way}
+    return [n for n, ways in _numbers(given).items() if not any(way <= there for way in ways)]
+
+
+# What a teacher says to have other numbers than the exercise's: from then on it is where the question starts, not what it must show.
+_OTHER_DATA = re.compile(r"\d|\b(?:random\w*|numbers?|values?|variants?|data|casual\w*|numer[oi]|valor[ei]|dati|nombres?|chiffres?|al[ée]atoires?|valeurs?|donn[ée]es|zahl(?:en)?|werte|zuf[äa]llig\w*|n[úu]meros?|valores|aleatori\w*)\b", re.I)
+
+
+def _said_of_the_data(q: dict, change: str, given: str) -> None:
+    """A question not written yet is asked otherwise: the exercise given stays as it is, unless the change is of its data."""
+    if given:
+        q["given"] = given
+    elif q.get("given") and _OTHER_DATA.search(change):
+        q["asks"], q["given"] = f"{q['asks']}\nThe exercise it starts from, changed as said here: {q['given']}", ""
 
 
 def _keep_its_data(result, q: dict, request: str, bank):
     """(the question, the numbers still missing): written again once when it doesn't show the teacher's own data."""
     from agents import guide_work
-    lost = _lost(q.get("given", ""), _text(result.final_xml))
+    lost = _lost(q.get("given", ""), _whole_text(result.final_xml)) if q.get("given") else []
     if not lost:
         return result, []
     again = guide_work._written(f"{request}\n\nThe question is written, but it doesn't show these numbers of the teacher's: {', '.join(lost)}. Put the "
                                 "teacher's data back everywhere: text, variables, answers, marking, tests and worked solution.", bank, q["name"], result.final_xml)
-    left = _lost(q["given"], _text(again.final_xml)) if again.succeeded else lost
+    left = _lost(q["given"], _whole_text(again.final_xml)) if again.succeeded else lost
     return (again, left) if len(left) < len(lost) else (result, lost)
 
 
@@ -790,6 +833,7 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
                         changes[question] = "\n".join(filter(None, [changes.get(question), change if several else whole.get("asks") or change]))
                     else:   # not written yet: said again whole, or with what they added
                         q["asks"] = (not several and whole.get("asks")) or f"{q['asks']}\n{change}"
+                        _said_of_the_data(q, change, "" if several else whole.get("given", ""))
                         if q["state"] == FAILED:
                             new.append(question)
     state = _change(run, settle)

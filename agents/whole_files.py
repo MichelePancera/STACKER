@@ -38,10 +38,15 @@ def read_whole(path: str) -> str:
 
 
 def write_json(path: str, data) -> None:
-    """`data` in the file whole or not at all: another part of the same run may be reading it. Its own temporary, so two writers never share one."""
+    """`data` in the file whole or not at all: another part of the same run may be reading it."""
+    write_text(path, json.dumps(data, ensure_ascii=False, indent=1))
+
+
+def write_text(path: str, text: str) -> None:
+    """The same for a text. Its own temporary, so two writers never share one."""
     temporary = f"{path}.{os.getpid()}-{threading.get_ident()}.new"
     with open(temporary, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(data, f, ensure_ascii=False, indent=1)
+        f.write(text)
     replace_whole(temporary, path)
 
 

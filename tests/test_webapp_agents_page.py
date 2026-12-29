@@ -27,7 +27,7 @@ def test_the_page_lists_every_assistant_part_by_part(tmp_path, bank):
                                            "plan_router", "plan_listener", "plan_drafter", "plan_voice", "plan_reader",
                                            "ben_planner", "ben_author", "ben_reviewer", "ben_enricher", "description_keeper",
                                            "analysis_reviewer", "gaps_reader", "bank_organizer", "group_reviewer",
-                                           "marking_judge", "document_reader", "set_editor", "examiner", "own_reader"]
+                                           "marking_judge", "teaching_reader", "document_reader", "set_editor", "examiner", "own_reader"]
     planner = next(a for a in agents if a["agent"] == "planner")
     assert planner["name"] == "Planner" and planner["placeholders"] == {"cheat_sheet_list": "the names of the STACK reference sheets"}
     # The parts are the files, in order, with the app's own text; nobody has a copy yet.

@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import {
-  analysisApi, api, ApiError, type AnalysisFinding, type AnalysisPart, type AnalysisQuestion, type AnalysisTried, type AnalysisView, type Prepared,
+  analysisApi, api, ApiError, type AnalysisFinding, type AnalysisPart, type AnalysisQuestion, type AnalysisTeaching, type AnalysisTried, type AnalysisView, type Prepared,
 } from "../api";
 import { editHref, shortDate } from "../bankData";
 import { useAiReady } from "../chat/aiParts";
@@ -30,10 +30,10 @@ import { forgetBankWork } from "../work/workData";
 import { hrefFor } from "../shell/pages";
 
 const PART_WORDS: Record<AnalysisPart["id"], string> = {
-  check: "Checked on STACK", variants: "Every random variant tried", groups: "Sorted by topic", reading: "Tried by the AI", group_review: "Groups reviewed", missing: "What is missing",
+  check: "Checked on STACK", variants: "Every random variant tried", groups: "Sorted by topic", reading: "Tried by the AI", group_review: "Groups reviewed", missing: "What is missing", teaching: "Studied as teaching",
 };
 /* The parts in the order they tend to end, for the eye; making the groups and reviewing them is one step to the person. */
-const STEPS: AnalysisPart["id"][] = ["check", "groups", "group_review", "missing", "reading", "variants"];
+const STEPS: AnalysisPart["id"][] = ["check", "groups", "group_review", "missing", "reading", "teaching", "variants"];
 type Level = AnalysisFinding["level"];
 const LEVELS: { id: Level; title: string; says: string }[] = [
   { id: "fix", title: "To fix", says: "STACK's own checks fail on these." },
@@ -165,6 +165,8 @@ export function AnalysisPage() {
       })}
       {!running && view.checked && !view.findings.some(isOpen) ? <p className="muted">Nothing is left to settle in these questions.</p> : null}
 
+      {!only && view.teaching ? <Teaching study={view.teaching} acts={acts} /> : null}
+
       {!only && view.missing.length ? <Missing view={view} acts={acts} /> : null}
 
       {!only && view.groups.length ? (
@@ -173,6 +175,7 @@ export function AnalysisPage() {
             <div className="card card--pad stack-s" key={g.id}>
               <h3 className="t-h3">{g.title}</h3>
               <p className="small muted">{g.goal} {plural(g.questions.length, "question")}{g.kind === "sequence" ? ", in order" : ""}.</p>
+              {view.teaching?.learns[g.id] ? <p className="small">A student who does it can: {inline(view.teaching.learns[g.id].can)} <span className="muted">It doesn't show: {inline(view.teaching.learns[g.id].unseen)}</span></p> : null}
               {g.works ? <p className="small">{inline(g.works)}</p> : null}
               {g.issues.length ? <ul className="small">{g.issues.map((i, n) => <li key={n}>{inline(i.what)} <span className="muted">{inline(i.change)}</span></li>)}</ul> : null}
             </div>
@@ -256,6 +259,7 @@ function Now({ view }: { view: AnalysisView }) {
     at("reading") && "The AI is typing answers a student might give, right and wrong. STACK marks them, and a second reader looks at every mark that seems unfair.",
     at("group_review") && "The AI is reading each group as a set: the order, the repeats.",
     at("missing") && "The AI is looking for what these questions don't cover yet.",
+    at("teaching") && "The AI is studying the whole set as teaching: what a student learns from it, and what is never asked.",
   ].filter((l): l is string => !!l);
   return <ul className="an-now small muted" aria-live="off">{lines.map((l) => <li key={l}>{l}</li>)}</ul>;
 }
@@ -396,6 +400,45 @@ function ByQuestion({ findings, acts }: { findings: AnalysisFinding[]; acts: Act
       })}
       {cards.length > some && !all ? <Button onClick={() => setAll(true)}>{`Show all ${cards.length}`}</Button> : null}
     </div>
+  );
+}
+
+/* The set as a course: what it asks of a student, what would improve it most, which usual mistakes get an answer. */
+function Teaching({ study, acts }: { study: AnalysisTeaching; acts: Acts }) {
+  return (
+    <section className="stack" aria-label="As teaching">
+      <div><h2 className="t-h2">As teaching</h2><p className="small muted">The AI's reading of the whole set, for you to weigh. It counts as no fault.</p></div>
+      <div className="card card--pad stack-s">
+        <p>{inline(study.picture)}</p>
+        <h3 className="t-h3">What the questions ask of a student</h3>
+        <ul className="an-asks small">{study.asks.map((a) => (
+          <li key={a.says} className={a.n ? "" : "muted"}><span>{a.says[0].toUpperCase() + a.says.slice(1)}</span>
+            <span className="an-asks__bar" aria-hidden="true"><i style={{ width: `${(100 * a.n) / Math.max(1, study.total)}%` }} /></span><b>{a.n}</b></li>
+        ))}</ul>
+      </div>
+      {study.advice.length ? (
+        <div className="card card--pad stack-s">
+          <h3 className="t-h3">What would improve it most</h3>
+          {study.advice.map((a) => (
+            <div className="an-row" key={a.change}>
+              {a.id && a.decision !== "fixed" ? <input type="checkbox" aria-label={`Have the AI do it: ${a.change}`} checked={a.decision === "batch"} disabled={acts.busy === a.id}
+                onChange={(e) => acts.choose(a.id, "*", e.target.checked)} /> : <Icon name={a.decision === "fixed" ? "check" : "info"} />}
+              <div className="an-row__what">
+                <span>{inline(a.what)}</span>
+                <span className="small"><b>To do:</b> {inline(a.change)}</span>
+                {a.where.length ? <span className="small muted">{a.where.slice(0, 4).join(", ")}{a.where.length > 4 ? ` and ${a.where.length - 4} more` : ""}</span> : null}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {study.mistakes.length ? (
+        <Folded title={`Usual mistakes, and what the student is told (${study.mistakes.length})`} says={`${study.mistakes.filter((m) => m.answered).length} of ${study.mistakes.length} get an answer that speaks to them.`}>
+          <ul className="small">{study.mistakes.map((m) => <li key={m.what}>{inline(m.what)}: <b>{m.answered ? "answered" : "not answered"}</b>. <span className="muted">{inline(m.told)}</span></li>)}</ul>
+        </Folded>
+      ) : null}
+      {study.strong.length ? <Folded title={`What it does well (${study.strong.length})`} says=""><ul className="small">{study.strong.map((s) => <li key={s}>{inline(s)}</li>)}</ul></Folded> : null}
+    </section>
   );
 }
 

@@ -344,14 +344,36 @@ def test_a_setting_said_of_one_question_is_put_on_that_one(made):
 def test_an_exercise_given_keeps_its_numbers_or_its_card_says_so(made, monkeypatch):
     """T15, 2026-12-29: the sheet said P(-1, 4), the question P(0, 0), and the page "STACK's checks pass"."""
     assert s._lost("P(-1, 4) and Q(2, 0)", r"\(P(0, 0)\) and \(Q(3, -4)\)") == ["1", "2"] and not s._lost("half of 3,50 is 07", r"3.5 \cdot 7")
+    assert not s._lost("P(3,4), Q(1, 2), 1,000 and 0,5", r"\(P\left(3 , 4\right)\), \(Q(1,2)\), \(1000\), \(0{,}5\)"), "a comma is read in every way"
+    assert s._lost("P(3,4)", "P(3, 5)") == ["3,4"]
     shown = iter(["Add 3+4", "Add 12+30", "Add 12+30"])
-    monkeypatch.setattr(s, "_text", lambda xml: next(shown, "Add 12+30"))
+    monkeypatch.setattr(s, "_whole_text", lambda xml: next(shown, "Add 12+30"))
     run = s.begin_with(made.bank, "Sheet", [("Sum", "exercise 1 of the sheet", "", "Work out 12 + 30.")])
     q = _ended(run)["questions"][0]
     assert not q["notes"] and s.KEEP_IT in made.asked[0][0] and "12, 30" in made.asked[1][0] and len(made.asked) == 2
-    monkeypatch.setattr(s, "_text", lambda xml: "Add 3+4")
+    monkeypatch.setattr(s, "_whole_text", lambda xml: "Add 3+4")
     q = _ended(s.begin_with(made.bank, "Sheet", [("Sum", "exercise 1", "", "Work out 12 + 30.")]))["questions"][0]
     assert q["notes"] == ["Not the data you gave: it doesn't show 12, 30"]
+
+
+def test_the_teacher_can_change_the_data_of_an_exercise_they_gave():
+    """The request held the change and "keep its data exactly", and the check put the old numbers back."""
+    q = {"asks": "Solve it", "given": "Solve 3x+5=20"}
+    s._said_of_the_data(q, "a shorter text", "")
+    assert q["given"] == "Solve 3x+5=20"
+    s._said_of_the_data(q, "use random numbers", "")
+    assert not q["given"] and "Solve 3x+5=20" in q["asks"]
+    s._said_of_the_data(q, "", "Solve 2x=4")
+    assert q["given"] == "Solve 2x=4"
+
+
+def test_a_comma_for_the_whole_set_opens_its_number_boxes_to_it():
+    from agents.question_settings import read_setting
+    box = "<question type=\"stack\">\n<input>\n<type>{}</type>\n{}</input>\n</question>"
+    for inside in ("<forbidfloat>1</forbidfloat>\n", ""):
+        xml = s._with_settings(box.format("numerical", inside), {"decimals": ","})
+        assert xml.count("<forbidfloat>0</forbidfloat>") == 1 and read_setting(xml, "decimals") == ","
+    assert "<forbidfloat>1<" in s._with_settings(box.format("algebraic", "<forbidfloat>1</forbidfloat>\n"), {"decimals": ","})
 
 
 def test_the_page_says_what_came_of_it_whatever_the_answer_claimed(made):
@@ -401,6 +423,8 @@ def test_no_praise_among_the_rules_is_the_setting_too():
     """T08, 2026-12-29: Haiku kept "no praise" as a rule of the set, and every question still said "well done"."""
     assert s._praise_off("Feedback short, no exclamation marks, no praise.", "English") == {"prtcorrect": "Correct."}
     assert s._praise_off("Senza troppi complimenti.", "Italian") == {"prtcorrect": "Giusto."}
+    assert s._praise_off("Don't praise a right answer", "") == s._praise_off("never say 'Correct answer, well done'", "") == {"prtcorrect": "Correct."}
+    assert s._praise_off("No decimals, praise the right answers", "") == s._praise_off("Do not forget to praise a right answer", "") == {}
     assert s._praise_off("Praise a right answer. No decimals.", "") == {} == s._praise_off("Bravo is the name in the text", "")
 
 

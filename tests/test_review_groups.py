@@ -192,7 +192,7 @@ def test_the_organizer_gets_its_words_the_set_code_s_proposal_and_the_outline(tm
     outline = tmp_path / "outline.txt"
     outline.write_text("1. Linear systems. 2. Matrices.", encoding="utf-8")
     said = rg.organizer_brief(run, outline=str(outline), home=home)
-    assert "reply.md" in said and "`organizer_apply`" in said
+    assert "reply.md" in said and "`organize_apply`" in said
     folder = f"{home}/{run}/groups"
     view = open(f"{folder}/overview.md", encoding="utf-8").read()
     assert all(f"- {p}" in view for p in PATHS), "every path, exactly as the reply must copy it"

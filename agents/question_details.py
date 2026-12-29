@@ -13,6 +13,8 @@ import re
 from typing import Callable
 from xml.etree import ElementTree
 
+from agents.question_assembler import cdata
+
 IDNUMBER, DESCRIPTION, SPECIFIC, TAGS, DEPLOYED = "IDNUMBER", "DESCRIPTION", "SPECIFICFEEDBACK", "TAGS", "DEPLOYED"
 LABELS = (IDNUMBER, DESCRIPTION, SPECIFIC, TAGS, DEPLOYED)
 
@@ -35,7 +37,7 @@ def details_of(xml: str) -> dict:
 
 
 def _html(tag: str) -> Callable:
-    return lambda value: f'<{tag} format="html">\n<text>' + (f"<![CDATA[{value}]]>" if value.strip() else "") + f"</text>\n</{tag}>"
+    return lambda value: f'<{tag} format="html">\n<text>' + (cdata(value) if value.strip() else "") + f"</text>\n</{tag}>"
 
 
 def _tags(value: str) -> str:
@@ -74,13 +76,15 @@ def with_details(xml: str, details: dict) -> str:
             if seeds != now[DEPLOYED].split():
                 xml = with_deployed_seeds(xml, seeds)
             continue
-        if "]]>" in value:
-            raise ValueError("The characters ]]> can't be in this text: they would end it early in the file.")
         tag, write = _WRITTEN[label]
         element = write(value)
         whole = re.compile(rf"<{tag}\b[^>]*?(?:/>|>.*?</{tag}>)", re.S)
-        if whole.search(xml):
-            xml = whole.sub(lambda _: element, xml, count=1)
+        there = whole.search(xml)
+        words = there and tag in ("questiondescription", "specificfeedback") and re.search(r"<text>.*?</text>|<text\s*/>", there[0], re.S)
+        if words:   # its words alone: the pictures in it are files beside them, and it keeps its format
+            element = there[0].replace(words[0], re.search(r"<text>.*</text>", element, re.S)[0], 1)
+        if there:
+            xml = xml[:there.start()] + element + xml[there.end():]
         elif element:
             at = re.search(r"[ \t]*<input>", xml) or re.search(r"[ \t]*</question>", xml)
             xml = xml[:at.start()] + element + "\n" + xml[at.start():]

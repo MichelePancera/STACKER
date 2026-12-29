@@ -53,8 +53,12 @@ interface Props {
   /* The variant to open on, when something was seen on that one (an analysis's finding). */
   startSeed?: number | null;
   /* Told what STACK answered for the question on screen: true, it drew it; false, it refused it; null, not known yet. */
-  onDrawn?: (drawn: boolean | null) => void;
+  onDrawn?: (drawn: Drawn) => void;
 }
+export type Drawn = boolean | "no answer" | null;
+
+/* Nobody answered, STACK or the app's server: that says nothing about the question. */
+export const notAnswering = (error: ApiError) => error.status === 0 || error.status === 503;
 
 export function StudentPreview({ prepared: given, error, onRetry, onExpired, versionKey, questionKey, showing, inPlace, startSeed, onDrawn }: Props) {
   // The version on screen, kept while the page finds out what it shows (Back from the editor
@@ -130,7 +134,7 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
   const current = render.key === key;
   const reply = current ? render.reply : null;
   const renderError = error ?? (current ? render.error : null);
-  const drawn = renderError ? false : reply ? true : null;
+  const drawn: Drawn = renderError ? (notAnswering(renderError) ? "no answer" : false) : reply ? true : null;
   useEffect(() => { onDrawn?.(drawn); }, [drawn, onDrawn]);
 
   // The frame asks; this page answers, for the preview it holds.
@@ -209,7 +213,7 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
   };
 
   let body;
-  if (renderError?.status === 503 || renderError?.status === 0) {
+  if (renderError && notAnswering(renderError)) {
     body = <ErrorCard
       title={renderError.status === 0 ? "The app's server isn't answering, so we can't show the question." : "STACK, the question engine, isn't answering right now, so we can't show the question."}
       safe="Your questions are safe."

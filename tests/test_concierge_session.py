@@ -236,6 +236,14 @@ def test_a_request_left_out_of_the_hand_over_is_what_the_person_said(monkeypatch
     assert run_concierge_session(backend).decision.request == "The volume of a cube, with [0, 5] for the side"
 
 
+def test_a_request_left_out_holds_what_was_said_before_the_question_asked_back(monkeypatch):
+    monkeypatch.setattr("agents.question_bank.list_question_files", lambda bank_root=None, layout="native": [])
+    backend = ToolCallingBackend([([], "Which category?"), ([("start_new_question", {"bank_name": _bank_name(), "category": "algebra", "name": "Cube"})], "")])
+    typed = iter(["The volume of a cube", "algebra, yes go ahead"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(typed))
+    assert run_concierge_session(backend).decision.request == "The volume of a cube\nalgebra, yes go ahead"
+
+
 def test_finishing_returns_no_decision_so_the_caller_stops_looping(monkeypatch):
     backend = ToolCallingBackend([([("finish_session", {})], "Goodbye.")])
     typed = iter(["I'm done for today"])

@@ -305,7 +305,7 @@ def organizer_brief(run: str, outline: str = "", home: Optional[str] = None) -> 
     with open(os.path.join(out, "overview.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n\n".join(parts) + "\n")
     return (f"For one subagent: read {os.path.join(out, 'instructions.md')} and {os.path.join(out, 'overview.md')}; "
-            f"write the answer to {os.path.join(out, 'reply.md')}. Then `organizer_apply`.")
+            f"write the answer to {os.path.join(out, 'reply.md')}. Then `organize_apply`.")
 
 
 def _summary(info: dict, groups: list, note: str = "", who: str = "The organizer's note") -> str:

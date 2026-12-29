@@ -138,6 +138,18 @@ def test_a_translated_question_prints_from_its_draft_when_asked(sheet, bank, sta
     assert row["branch"] == "*" and "from_drafts true" not in said
 
 
+def test_printing_many_questions_asks_github_once(sheet, bank, standin_github, monkeypatch):
+    name = _configure_native_bank(bank)
+    execute, _ = build_tool_executor()
+    asked = []
+    monkeypatch.setattr("agents.guide_work.has_a_draft", lambda path, bank: asked.append(path) or True)
+    monkeypatch.setattr("agents.concierge._held_by_drafts", lambda bank: ({LIMIT: ["question-edit/x"]}, []))
+    from agents.question_bank import list_question_files
+    others = [p for p in list_question_files(bank_root=bank) if p != LIMIT]
+    said = execute("print_sheet", {"bank_name": name, "relative_paths": [LIMIT, *others]})
+    assert others and asked == [LIMIT] and "from_drafts true" in said, "only the one a draft holds is looked into"
+
+
 def test_the_sheets_own_words_follow_its_questions(sheet):
     """Blind test, 2026-12-28: "Name" and "Date" over questions in French."""
     page = sheet({"q": LIMIT, "sheet_language": "fr"}).text

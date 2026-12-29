@@ -22,6 +22,57 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 - A hand edit touches what the hand touched
+
+The first testers outside IDEMS will bring questions of their own, and the one thing they won't forgive is a question
+coming back different from how they left it. So every part of every question of STACK's own library (2,599 questions)
+was changed by one word, as the editor does it, and everything else in the file compared.
+
+In and out untouched was already perfect. One changed word was not: about 38,000 differences nobody had asked for.
+
+- **Pictures vanished** from 119 questions. A picture put in through Moodle is a `<file>` beside the `<text>`; no
+  precise writer knew, each gave up, and the last resort wrote the question again without it, saying nothing. The
+  writers now step over the files, a rebuilt tree keeps its nodes' pictures, and the last resort refuses, in plain
+  words, a change that would lose one.
+- **One word in one test rewrote every test** (`ev(ta1,simp)` into `CT:{#ev(ta1,simp)#}`, expected penalties filled
+  in, cases renumbered). The tests are still made from the short form, but twice, before the edit and after it: only
+  where the two differ is the file changed. Considered instead: keeping each test's raw text next to its short form.
+  It would have put plumbing in what the assistants read.
+- **A note or a feedback written where the element was there but empty** (`<text/>`) added a second element (384
+  questions). Empty elements are opened now, whichever of the three ways they are spelled.
+- **45 questions couldn't be edited at all**: tests that expect a whole route, `[ prt1-1-T | prt1-2-F ]` (now
+  `NOTE=...`, written as it is), pages with nothing to answer, and an odd fault anywhere in the question, which
+  blocked every change to it. A fault already there no longer blocks; one the edit brings is still refused.
+- `l[k[1]]>0` in a text ended its CDATA section early and broke the file.
+
+After: no unasked difference in STACK's library, nor in the 9,330 questions of the banks on this computer (copies
+included). Five questions of the library stay closed to editing, unit tests whose descriptions look like our own keys;
+the editor says so. `tests/test_hand_edit_touches_only.py` holds one case of each, and `tools/one_word_trip.py`
+makes the whole trip again, on any folder, in a minute or two.
+
+## 2026-12-29: The course, not only its questions
+
+Michele: Analyze is not only for finding faults in single questions; it should study the quizzes and the questions as teaching, from much higher up.
+Until now it looked at a question, at a group's order, and at what to add: nobody said what a student learns by doing it all.
+
+- **The teaching reader** (`definitions/agents/teaching_reader/`, `agents/teaching_study.py`) reads the whole set once, after the group reviewers: what each
+  question asks of the student (a fact, a known method, a choice, a reason, a situation; the code does the counting), what each group teaches and doesn't show,
+  which usual mistakes get an answer that speaks to them, and at most six pieces of advice, the one that helps most first. It opens the report, before
+  the faults. It is told what the marking says to a wrong answer, STACK's own messages included: without them it would have said "only that it is wrong"
+  of questions where STACK explains the form. The other option was to ask more of the group reviewer: cheaper, but it sees one group, and the best
+  advice of the first trial was about two groups that never meet (expanding and factorising).
+- **It counts as no fault.** It is one reader's judgement, said as such; mixing it with "to fix" would make every sound course look broken.
+- In the app too, on the analysis's page and in the saved report. A person's own analysis pipeline without it works as before.
+
+Tried on a course of twelve questions of STACK's library with six faults put in, by the skill, on the subscription (no API cost). **All six were found**, and
+some that were the library's own. What the report got wrong, now mended:
+
+- **A question that stops with an error was "a model answer that doesn't get full marks"**: its marking has nothing to answer for. It fails STACK, and says where.
+- **Three of seven "marked wrongly" were ours.** One was STACKER typing `1*x^2*y` where the draw is 1, as no student writes. For the others the skill now has the
+  second opinion the app already had (`judge`, `judge_apply`): what it left was all well founded.
+- **A wrong worked solution was the tenth of "10 questions, e.g."**: each question's own faults are now listed.
+- "Question 11" meant nothing to who reads; what a group's reviewer said was there twice; a refusal at the command line was a traceback.
+
 ## 2026-12-29: By hand, without AI
 
 Michele: it must be convenient for people who edit without AI too. The road was walked as such a person would walk it, and this was in the way.
@@ -43,6 +94,11 @@ Then two testers did it, a teacher and a STACK expert, on two new objectives (T2
   they noticed, another wouldn't. One worked out in several steps is not shown as a box but said, since changing it there would be wrong.
 - **"Next, if true" and "Next, if false"**: both were "Next", and the expert changed the wrong one. The score, the penalty and the mode too.
 - **Variants as people write them**: 1, 2, 3 or 1-10.
+
+Before going out, everything of these two days not yet published was read again as a reviewer would, and thirteen faults came out of our own
+mending: a picture lost with a word changed in the feedback, "P(3,4)" read as 3.4 and a right question written again, a comma accepted in a new question
+and not in a set, "no decimals, praise them" taken for no praise, Make a copy taking the bank's version under a draft. Each has its test. Reading what is
+about to be published costs a few minutes and none of these showed in 25 testers: it stays a step before every publication.
 
 ## 2026-12-29: Quick and Careful
 

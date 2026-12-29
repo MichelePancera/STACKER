@@ -817,7 +817,10 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
                 if errors and broken:
                     problem += (f". The engine reported: {errors}" if len(broken) == len(per_seed)
                                 else f". On {len(broken)} of {len(per_seed)} variants the engine reported: {errors}")
-                problem += ". Fix the model answer or the grading."
+                # Nothing ran on the variants that missed, and on no other: the marking has nothing to answer for.
+                problem += (". Fix the question's variables, which stop with that error."
+                            if errors and not invalid and len(short) == len(broken)
+                            else ". Fix the model answer or the grading.")
                 typed_blank = {name for name, recipe in attempt.inputs if "then EMPTYANSWER else" in recipe}
                 if any(name in typed_blank and value in ("", "EMPTYANSWER")
                        for seed_entered in entered for name, value, _, _ in seed_entered):

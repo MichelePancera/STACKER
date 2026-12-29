@@ -74,9 +74,9 @@ export function rightAnswer(variables: string, input: { label: string; body: str
   const starts = [...variables.matchAll(new RegExp(`(?:^|[;$\\n])[ \\t]*${name}[ \\t]*:(?!=)[ \\t]*`, "g"))];
   if (starts.length !== 1) return null;
   const from = starts[0].index + starts[0][0].length;
-  const length = variables.slice(from).search(/[;$\n]|$/);
+  const length = variables.slice(from).search(/[;$]|$/);
   const value = variables.slice(from, from + length).trimEnd();
-  if (!value || /["\[]|\/\*/.test(value)) return null;
+  if (!value || /["\[\n]|\/\*/.test(value)) return null;   // over several lines, it is a calculation
   return { value, with: (now) => ({ label: "QUESTIONVARIABLES", body: variables.slice(0, from) + now.trim().replace(/[;$\s]+$/, "") + variables.slice(from + value.length) }) };
 }
 

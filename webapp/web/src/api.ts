@@ -743,8 +743,8 @@ export const api = {
   transcribe: (filename: string, data: string) => call<ImageText>("POST", "/api/transcribe", { filename, data }),
   /* + New question by hand: a blank question on this tab's sitting, for the editor. */
   /* `draftPath`: the empty question of a draft made from a request, which the first save fills in. */
-  blank: (sitting: string, bank: string, category: string, name: string, draftPath = "", copyPath = "") =>
-    call<{ seq: number; relative_path: string }>("POST", `/api/sittings/${sitting}/blank`, { bank_name: bank, category, name, draft_path: draftPath, copy_path: copyPath }),
+  blank: (sitting: string, bank: string, category: string, name: string, draftPath = "", copyPath = "", copyCommit = "") =>
+    call<{ seq: number; relative_path: string }>("POST", `/api/sittings/${sitting}/blank`, { bank_name: bank, category, name, draft_path: draftPath, copy_path: copyPath, copy_commit: copyCommit }),
   /* Put one version of a bank question on the sitting, for a preview: no issue, branch or PR. */
   previewVersion: (sitting: string, bank: string, path: string, index: number) =>
     call<{ seq: number }>("POST", `/api/sittings/${sitting}/preview`, { bank_name: bank, relative_path: path, index }),
@@ -897,7 +897,14 @@ export interface WrittenLine {
   key: string; path: string; file: string; title: string; new: boolean; state: "waiting" | "writing" | "done" | "failed"; said: string; checked: string[]; changed?: string;   // the lines changed, as a diff
 }
 export interface AnalysisFinding { id: string; title: string; level: "fix" | "doubt" | "better"; questions: AnalysisQuestion[] }
-export interface AnalysisPart { id: "check" | "variants" | "groups" | "reading" | "group_review" | "missing"; state: "waiting" | "running" | "done" | "failed" | "stopped"; said: string }
+/* The set studied as teaching (agents/teaching_study.py). */
+export interface AnalysisTeaching {
+  picture: string; total: number; asks: { says: string; n: number }[]; strong: string[];
+  learns: Record<string, { can: string; unseen: string }>;
+  mistakes: { what: string; answered: boolean; told: string; where: string[] }[];
+  advice: { id: string; decision: string; kind: string; what: string; change: string; where: string[] }[];
+}
+export interface AnalysisPart { id: "check" | "variants" | "groups" | "reading" | "group_review" | "missing" | "teaching"; state: "waiting" | "running" | "done" | "failed" | "stopped"; said: string }
 export interface AnalysisView {
   run: string; bank: string; only: string[]; created: string; total: number; checked: number; unchecked: number; read: number;
   ai: boolean; running: boolean; stopping: boolean; parts: AnalysisPart[]; headline: string; conclusion: string;
@@ -907,6 +914,7 @@ export interface AnalysisView {
   questions: { path: string; file: string; name: string; where: string; checked: boolean }[];
   fixes: Written;
   findings: AnalysisFinding[];
+  teaching: AnalysisTeaching | null;
   missing: { id: string; what: string; why: string; group: string; similar: string[]; decision: string }[];
   groups: { id: string; title: string; goal: string; kind: string; questions: string[]; works: string; issues: { what: string; change: string }[] }[];
   chosen: number; cannot_fix_here: string; handed_over: number | null; cost_usd: number;
