@@ -68,10 +68,11 @@ from agents.backend import AgentResponse  # noqa: E402
 from agents.plan_form import PlanForm  # noqa: E402
 from agents.plan_reader import compare, fidelity, form_from_xml  # noqa: E402
 from agents.pricing import response_cost_usd  # noqa: E402
+from tools import only_haiku  # noqa: E402
 
 RESULTS_DIR = os.path.join(PROJECT_ROOT, "experiments", "planner_bench")
 TEACHER_PROMPT_PATH = os.path.join(PROJECT_ROOT, "tools", "planner_bench", "teacher.md")
-REFERENCE_MODEL = "glm-5.3-flash"            # the model of the Small steps loops
+REFERENCE_MODEL = only_haiku.HAIKU          # glm-5.3-flash until 2026-12-29 (tools/only_haiku.py)
 TEACHER_MODEL = "claude-haiku-5-5"           # the instrument: fixed, whatever the Planner's model
 TEACHER_LABEL = "simulated_teacher"
 MAX_TURNS = 8
@@ -876,7 +877,9 @@ def main():
                         help="ours as the app ran until 2026-11-26 (before), with its tools (tools), or now")
     parser.add_argument("--dry-run", action="store_true", help="scripted Planner and teacher: free")
     parser.add_argument("--label", default="")
+    only_haiku.add_option(parser)
     args = parser.parse_args()
+    only_haiku.keep(parser, args, [args.model, args.teacher_model, args.reader_model, args.others_model])
     if args.review and not args.build:
         parser.error("--review reviews a build: give --build too")
 

@@ -233,15 +233,9 @@ def provider_key_names() -> set:
 
 
 def every_assistant_on_haiku() -> None:
-    """This process's recommended settings, all on HAIKU (in place: every reader holds the same dict)."""
-    from dataclasses import replace
-
-    from agents import model_registry
-    from agents.agent_settings import RECOMMENDED
-    levels = model_registry.effort_levels(HAIKU)
-    for name, setting in list(RECOMMENDED.items()):
-        effort = setting.effort if not levels or setting.effort in levels else model_registry.default_effort(HAIKU)
-        RECOMMENDED[name] = replace(setting, model=HAIKU, effort=effort or setting.effort)
+    """This process's recommended settings, all on HAIKU."""
+    from agents.agent_settings import recommend_only
+    recommend_only(HAIKU)
 
 
 def team_environment(login: str, environ=None, project_env=None, ai: str = "grok") -> None:
@@ -381,9 +375,12 @@ def main(argv=None) -> None:
     parser.add_argument("--port", type=int, default=8991)
     parser.add_argument("--pages", default="",
                         help="the built pages to serve (webapp/web/dist by default; the API alone without them)")
-    parser.add_argument("--ai", choices=sorted(AI_KEYS), default="grok", help="the one AI every assistant runs on (billed)")
+    parser.add_argument("--ai", choices=sorted(AI_KEYS), default="haiku", help="the one AI every assistant runs on (billed)")
+    parser.add_argument("--dear", action="store_true", help="with --ai recommended: Michele named those models for this run")
     parser.add_argument("--costs", action="store_true", help="print what the AI has cost each person, and stop")
     args = parser.parse_args(argv)
+    if args.ai == "recommended" and not args.dear:
+        parser.error("--ai recommended runs Opus and Sonnet: only when Michele named them for this run (--dear); else --ai haiku")
 
     try:
         if args.costs:

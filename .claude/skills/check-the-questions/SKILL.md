@@ -26,7 +26,7 @@ Would a teacher use it tomorrow without touching it?
 a pass rate moves by chance: compare kinds of failure instead, and give the counts, not only percentages.
 
 **A mistake an agent makes twice**: code that prevents it, if code can; otherwise one line in its prompt, as a draft for Michele.
-Don't add rules only Haiku needs: check the line also helps, or at least doesn't hurt, the recommended model.
+Don't add rules only Haiku needs. Every billed run is on Haiku; if a line should also be checked on Sonnet or Opus, ask Michele first (`--dear`).
 
 ## Ben Davies's pipeline
 

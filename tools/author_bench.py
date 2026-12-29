@@ -23,7 +23,7 @@ report for a look.
 
     python tools/author_bench.py --dry-run           # free: a scripted Author, the real checks and engine
     python tools/author_bench.py --label baseline    # billed: the recommended Author on every case
-    python tools/author_bench.py --label trial --cases A4 --models claude-sonnet-5-5
+    python tools/author_bench.py --label trial --cases A4
 
 ANOTHER PIPELINE (2026-11-02): --pipeline builds with that pipeline's block
 (agents/build_blocks.py), e.g. Small steps, to compare it with ours on the
@@ -32,8 +32,8 @@ model (the ladder), and --step-models sets one agent's model and keeps the
 others' recommended ones, to find one step's floor:
 
     python tools/author_bench.py --pipeline small_steps --dry-run
-    python tools/author_bench.py --pipeline small_steps --label ladder --models claude-sonnet-5-5,claude-haiku-5-5
-    python tools/author_bench.py --pipeline small_steps --label writer-floor --step-models writer=qwen3.8-27b
+    python tools/author_bench.py --pipeline small_steps --label ladder --dear --models claude-sonnet-5-5,claude-haiku-5-5
+    python tools/author_bench.py --pipeline small_steps --label writer-floor --dear --step-models writer=qwen3.8-27b
 
 ROUNDS WITH A SIMULATED TEACHER (2026-11-05, Michele's idea): a question
 that fails goes back to the Planner and the person, whose indications may
@@ -75,6 +75,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import agents.authoring_loop as authoring_loop  # noqa: E402
 from agents.agent_settings import RECOMMENDED  # noqa: E402
+from tools import only_haiku  # noqa: E402
 from agents.author_fields import FIELDS_FORMAT_EXAMPLE  # noqa: E402
 from agents.backend import AgentResponse  # noqa: E402
 from agents.backend_router import build_backend  # noqa: E402
@@ -703,6 +704,7 @@ def main():
                              "answer to where it got stuck (tools/author_bench/simulated_user.md)")
     parser.add_argument("--user-model", default="",
                         help="the simulated teacher's model (default: the Planner's recommended one)")
+    only_haiku.add_option(parser)
     args = parser.parse_args()
     args.pipeline_spec = get_pipeline(args.pipeline)
     if args.settings:
@@ -728,6 +730,7 @@ def main():
     if args.dry_run and args.pipeline_spec.block not in SCRIPTED_BLOCKS:
         parser.error(f"--dry-run has no scripted agents for the {args.pipeline_spec.block} block "
                      f"({args.pipeline}), so its real models would run and be billed: leave --dry-run out to run it for real")
+    only_haiku.keep(parser, args, [*(args.models or "").split(","), *args.escalate.split(","), *args.step_models_map.values(), args.user_model])
     args.models = _models_asked(args.models, args.pipeline_spec.block, args.dry_run)
 
     with open(args.cases_file, encoding="utf-8") as f:

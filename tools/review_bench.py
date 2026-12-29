@@ -32,7 +32,7 @@ next to them in the .md this writes: "did it find this?" can be said in too
 many ways to check by string.
 
     python tools/review_bench.py --label baseline
-    python tools/review_bench.py --label trial --models claude-sonnet-5-5 --cases C3
+    python tools/review_bench.py --label trial --cases C3
     python tools/review_bench.py --label no-facts --without-new-facts   # the summary before 2026-10-20 (evening)
     python tools/review_bench.py --label students --students            # the two students try each draft first
 
@@ -57,6 +57,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from agents.agent_settings import RECOMMENDED  # noqa: E402
+from tools import only_haiku  # noqa: E402
 from agents.answer_probes import answer_probes  # noqa: E402
 from agents.stack_api_client import StackApiClient  # noqa: E402
 from agents.author import _tool_executor  # noqa: E402
@@ -78,7 +79,7 @@ from agents.students import STUDENTS, StudentFinding, as_records, findings_text,
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CASES_PATH = os.path.join(PROJECT_ROOT, "tools", "review_bench", "cases.json")
 RESULTS_DIR = os.path.join(PROJECT_ROOT, "experiments", "review_bench")
-DEFAULT_MODELS = ["grok-4.6", "claude-sonnet-5-5", "claude-opus-5-5"]
+DEFAULT_MODELS = [only_haiku.HAIKU]
 # The tools that only read: everything else is refused (see the module docstring).
 _READ_ONLY_TOOLS = {READ_REFERENCE_FILE_TOOL["name"]}
 
@@ -266,7 +267,9 @@ def main():
                         help="strip the draft read back as a plan, and the tests compared with the plan's")
     parser.add_argument("--students", action="store_true", help="the two students try each draft first (billed)")
     parser.add_argument("--students-from", default="", help="reuse the students' findings saved by an earlier run")
+    only_haiku.add_option(parser)
     args = parser.parse_args()
+    only_haiku.keep(parser, args, args.models.split(","))
 
     with open(CASES_PATH, encoding="utf-8") as f:
         doc = json.load(f)

@@ -20,7 +20,8 @@ before and after each area. Everything a person can do today must still be possi
    otherwise directly. A project in `next.md` is not a fix: write its design in one page, with a
    recommendation, and stop there for Michele.
 4. **Measure again**: the same two tasks, personas and models.
-5. **Close with one check on the recommended models**: one question through the road you changed.
+5. **Everything billed runs on Haiku.** Sonnet and Opus only when Michele names them for that run (2026-12-29: $16 of checks nobody had asked for);
+   the benches and the test server refuse them without `--dear`. Close with one question through the road you changed, on Haiku.
 6. **Write the round** in `evals/rounds/<date>.md`: the numbers before and after, what changed (commits), what
    got worse, what Michele must decide, the cost and the time. Update `next.md`. Add a log entry for each decision.
 

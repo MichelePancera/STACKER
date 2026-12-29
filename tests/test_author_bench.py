@@ -397,3 +397,25 @@ def test_a_dry_run_refuses_a_pipeline_it_has_no_scripted_agents_for(monkeypatch,
     with pytest.raises(SystemExit):
         bench.main()
     assert "billed" in capsys.readouterr().err
+
+
+def test_a_dear_model_is_refused_unless_michele_named_it(monkeypatch, capsys):
+    """2026-12-29: a night of checks on Opus and Sonnet cost $16 nobody had agreed to."""
+    from agents import agent_settings
+    from tools import only_haiku
+    from webapp.server import teamstand
+    monkeypatch.setattr(bench, "_run_case_safely", lambda *args: pytest.fail("a build started"))
+    for argv in (["--models", "claude-sonnet-5-5"], ["--pipeline", "small_steps", "--step-models", "writer=claude-opus-5-6"]):
+        monkeypatch.setattr(sys, "argv", ["author_bench.py", *argv])
+        with pytest.raises(SystemExit):
+            bench.main()
+        assert "--dear" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        teamstand.main(["--team", "x", "--user", "ana", "--ai", "recommended"])
+    assert "--dear" in capsys.readouterr().err
+    before = dict(agent_settings.RECOMMENDED)
+    try:
+        only_haiku.keep(None, type("Args", (), {"dear": False}), ["", only_haiku.HAIKU])
+        assert {s.model for s in agent_settings.RECOMMENDED.values()} == {only_haiku.HAIKU}
+    finally:
+        agent_settings.RECOMMENDED.update(before)

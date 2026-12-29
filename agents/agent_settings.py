@@ -264,6 +264,15 @@ ONE_KEY_MODELS = {
 }
 
 
+def recommend_only(model: str) -> None:
+    """This process's recommended settings, all on `model` (in place: every reader holds the same dict)."""
+    from agents import model_registry
+    levels = model_registry.effort_levels(model)
+    for name, setting in list(RECOMMENDED.items()):
+        effort = setting.effort if not levels or setting.effort in levels else model_registry.default_effort(model)
+        RECOMMENDED[name] = replace(setting, model=model, effort=effort or setting.effort)
+
+
 def _one_key_set(provider: str) -> dict:
     """Every assistant on one provider's models: see ONE_KEY_MODELS."""
     main, small, small_effort = ONE_KEY_MODELS[provider]
