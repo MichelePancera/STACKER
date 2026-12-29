@@ -10,7 +10,7 @@ The Assistants page shows the [assistants](../glossary.md#assistants) that write
 
 ## What it shows
 
-- **A tab for each pipeline**: **Deep**, **Analyze**, **Small steps**, **Ben system (demonstration)**, and any you made yourself. The one new questions use is marked **In use**. Opening a tab only shows that pipeline; it changes nothing. Under the tabs, what the pipeline does in a sentence, and whether it is in use.
+- **A tab for each pipeline**: **Deep**, **Analyze**, **Small steps**, **Ben system (demonstration)**, and any you [made yourself](../tasks/make-your-own-pipeline.md). The one new questions use is marked **In use**. Opening a tab only shows that pipeline; it changes nothing. Under the tabs, what the pipeline does in a sentence, and whether it is in use.
 - **The boxes**: one per assistant, from left to right in the order the work flows, joined by arrows. Each arrow says what passes along it. An arrow over the top skips an assistant; one underneath goes back to an earlier one.
 - **The canvas** the boxes sit on: at 100% they run past the right edge. Scroll the wheel over it to zoom in or out where the pointer is, and drag it to move around.
 - **In each box**, in the desktop app:
@@ -31,8 +31,8 @@ The Assistants page shows the [assistants](../glossary.md#assistants) that write
     - under each check the build runs on the AI author's fields (nothing out of place, forbidden names, functions called rightly, +c, silent marks, form-only full marks, matrix feedback, answers read too early), **Its code**, folded: the code, **Ours** or **Yours**, and an assistant's proposed change if there is one. In the desktop app you can change it; elsewhere a change to the code is a pull request to the project.
 - **How it works**, under the boxes: what no box shows.
     - **Planning** and **Building**: how the pipeline plans a question with you and how it builds it, step by step, each with **Its settings** folded underneath (how many rounds, which answer boxes, ...).
-    - **Code between the assistants**: the code tools the pipeline turns on. They use no model: they mend or check what an assistant wrote, for example **Tidy the Maxima**.
-- **Who passes what**: the same arrows as a list, for example "**Guide** → **Planner**: one question". An arrow that can't run while an assistant is off says so. You can't change the arrows here; a pipeline's own file adds or leaves out arrows.
+    - **Code between the assistants**, folded: the code tools the pipeline turns on. They use no model: they mend or check what an assistant wrote, for example **Tidy the Maxima**.
+- **Who passes what**, folded: the same arrows as a list, for example "**Guide** → **Planner**: one question". An arrow that can't run while an assistant is off says so. You can't change the arrows here.
 - **For all assistants**, folded, in the desktop app: prompt caching, **Back to recommended** and the batch limit.
 
 Outside the desktop app the boxes have no switch and no menus, because the server's own settings file chooses the models.
@@ -58,7 +58,15 @@ The jobs: the **Guide** answers in the chat and hands work on; the **Coordinator
 ## Buttons
 
 - A pipeline's tab: shows its boxes, arrows and how it works.
-- **Use this one**, under a pipeline that isn't in use: from then on, the questions you start are planned and built with it (**Make the question** and **Show me the plan first**; Lightning is always the Guide's).
+- **Use this one**, under a pipeline that isn't in use: from then on, the questions you start are planned and built with it, and it is chosen wherever **How should it work?** is asked. Lightning, chosen there, has no pipeline.
+- **Make a copy to change**: a pipeline of your own, marked **Yours**, that starts as this one. See [Make your own way of working](../tasks/make-your-own-pipeline.md).
+- **Bring one in…**, beside the tabs: adds a pipeline saved as a file.
+- In a pipeline of your own:
+    - its **name** and **what it is for**, saved when you leave the box;
+    - in each assistant's box, its model, effort and switch **in this pipeline**. **As usual** leaves your own settings;
+    - **Instructions**, in a box: what the assistant is told in this pipeline only;
+    - **Change how it works**, under the boxes: the settings of how it plans and builds, the code between the assistants and the house rules, each with a tick;
+    - **Save as a file**, to keep it or give it to somebody, and **Delete**.
 - A **mark** on a box or an arrow: opens its side panel; **Close**, or Escape, shuts it.
 - **Change it**, under a list: the list in plain lines, one entry a line. **Save as yours** keeps your copy, used on this computer from the next check; a list that isn't in the right shape is not saved, and the panel says what is wrong. **Back to ours** deletes your copy. You can also ask the Guide in the chat to change a list; it shows the change with **Undo**.
 - **Change the code**, under **Its code**, in the desktop app: the check's code in a box. **Save as yours** keeps your copy only if it loads and answers on every sample draft in a few seconds; then it says where yours finds something different from ours on those drafts. Your copy runs instead of ours on this computer; if it stops on a draft during a build, ours checks that draft and the progress says so, and the Planner is told which checks ran as your code. **Back to ours** deletes your copy.

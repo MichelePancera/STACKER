@@ -76,11 +76,12 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.sse import format_sse_event
 from pydantic import BaseModel
 
-from agents import (agent_registry, agent_settings, attachments, bank_settings, definitions, editor_store, materials, new_question,
+from agents import (agent_registry, agent_settings, attachments, bank_settings, definitions, editor_store, materials, model_registry, new_question,
                     own_tests, question_banks, reference_files, reporting, rules)
 from agents import batch as batches
 from agents import bring_in, guide_work, modes, work
 from agents import description_keeper
+from agents.api_keys import missing_key_message
 from agents import pipelines
 from agents import orchestrator
 from agents import quiz as quizzes
@@ -132,6 +133,7 @@ from webapp.server.run_host import (ENDED_STATES, CommandRefused, InProcessRunHo
                                     hand_edit_refused)
 from webapp.server.analysis_routes import analysis_routes
 from webapp.server.document_routes import document_routes
+from webapp.server.pipeline_routes import pipeline_routes
 from webapp.server.batch_routes import RunHostPlanners, batch_routes, notice_batches_after_a_restart
 
 # The plain dev server's conversations (create_app's conversations_dir): under
@@ -961,7 +963,7 @@ def create_app(
     # reads it instead of the app's; Back to default deletes it. Changing it for everyone is a
     # pull request to the project, as the reports do.
 
-    def agent_view(agent: str) -> dict:
+    def agent_view(agent: str, pipeline: str = "") -> dict:
         name, role = AGENT_ROLES[agent]
         info = agent_registry.BY_NAME[agent]
         return {"agent": agent, "name": name, "role": role,
@@ -970,7 +972,7 @@ def create_app(
                 "hands_to": [{"to": to, "what": what} for to, what in info.hands_to],
                 "placeholders": definitions.PLACEHOLDERS.get(agent, {}),
                 "parts": [{"name": part.name, "path": part.path, "text": part.text, "default": part.default,
-                           "changed": part.changed} for part in definitions.agent_parts(agent)]}
+                           "changed": part.changed, "whose": part.whose} for part in definitions.agent_parts(agent, pipeline=pipeline)]}
 
     def known_agent(agent: str) -> str:
         if agent not in AGENT_ROLES:
@@ -996,21 +998,24 @@ def create_app(
         and ours, and choose one), and why the person's own couldn't be read ("" when they could):
         a broken file of theirs leaves ours on the page.
         """
-        try:
-            found, problem = pipelines.load(), ""
-        except pipelines.PipelineProblem as error:
-            found, problem = pipelines.load_ours(), str(error)
+        found, problems = pipelines.load_each()
         # Ours (the default) first, then the app's others, then the person's own: folder order put Small steps first.
         ordered = sorted(found.values(), key=lambda p: (p.name != pipelines.DEFAULT, not p.ours))
-        return [pipelines.view(p, in_use) for p in ordered], problem
+        return [pipelines.view(p, in_use) for p in ordered], " ".join(problems)
+
+    def models_view() -> list:
+        """Every model a pipeline of the person's own can give an assistant, and whether its key is here."""
+        return [{"id": m, "name": model_registry.spec(m).display_name, "efforts": list(model_registry.spec(m).effort_levels),
+                 "ready": not missing_key_message(m)} for m in model_registry.selectable_ids()]
 
     @app.get("/api/agents")
-    def agents_instructions(request: Request, allowed: Allowed = Depends(guard("account.read", "workspace"))):
+    def agents_instructions(request: Request, pipeline: str = "", allowed: Allowed = Depends(guard("account.read", "workspace"))):
         """Every assistant with its instructions, part by part, as this person's assistants read them,
-        the pipeline in use (the Pipeline page shows its assistants only), and every pipeline there is."""
+        the pipeline in use (the Pipeline page shows its assistants only), and every pipeline there is.
+        With `pipeline`, the instructions as that pipeline's assistants read them."""
         in_use = pipeline_view()
         found, problem = every_pipeline(in_use["name"])
-        return {"agents": [agent_view(agent) for agent in AGENT_ROLES], "pipeline": in_use,
+        return {"agents": [agent_view(agent, pipeline) for agent in AGENT_ROLES], "pipeline": in_use, "models": models_view(),
                 "pipelines": found, "pipelines_problem": problem}
 
     @app.put("/api/pipeline")
@@ -1023,15 +1028,18 @@ def create_app(
             raise HTTPException(422, str(problem)) from None
 
     @app.put("/api/agents/{agent}/part")
-    def save_agent_part(agent: str, path: str, body: RulesBody, request: Request,
+    def save_agent_part(agent: str, path: str, body: RulesBody, request: Request, pipeline: str = "",
                         allowed: Allowed = Depends(guard("account.read", "workspace"))):
         """
         Keep the person's own copy of one part. Refused, with nothing written, when
         the part changed since they opened it (409), or when the edit drops something
         the app fills in or breaks the worked example (422, the message says which).
+        With `pipeline`, the text of a pipeline of theirs, read only when it is the one at work.
         """
         try:
-            definitions.save_my_part(known_agent(agent), path, body.text, opened_as=body.opened_as)
+            definitions.save_my_part(known_agent(agent), path, body.text, opened_as=body.opened_as, pipeline=pipeline)
+        except pipelines.PipelineProblem as problem:
+            raise HTTPException(404, str(problem)) from None
         except KeyError:
             raise HTTPException(404, "There's no such part of this assistant's instructions.") from None
         except definitions.PartChanged:
@@ -1039,17 +1047,21 @@ def create_app(
                                      "Copy it, reload the page to see the change, then make yours again.") from None
         except definitions.PartRefused as refused:
             raise HTTPException(422, str(refused)) from None
-        return agent_view(agent)
+        return agent_view(agent, pipeline)
 
     @app.delete("/api/agents/{agent}/part")
-    def reset_agent_part(agent: str, path: str, request: Request,
+    def reset_agent_part(agent: str, path: str, request: Request, pipeline: str = "",
                          allowed: Allowed = Depends(guard("account.read", "workspace"))):
         """Back to the app's own text: the person's copy of the part is deleted."""
         try:
-            definitions.reset_my_part(known_agent(agent), path)
+            definitions.reset_my_part(known_agent(agent), path, pipeline=pipeline)
         except KeyError:
             raise HTTPException(404, "There's no such part of this assistant's instructions.") from None
-        return agent_view(agent)
+        except pipelines.PipelineProblem as problem:
+            raise HTTPException(404, str(problem)) from None
+        except definitions.PartRefused as refused:
+            raise HTTPException(422, str(refused)) from None
+        return agent_view(agent, pipeline)
 
     # --- The agents' reference material, with the person's own pages (agents/reference_files.py) ---
     #
@@ -1898,6 +1910,7 @@ def create_app(
     app.include_router(form_routes(guard))
     app.include_router(batch_routes(guard))
     app.include_router(document_routes(guard))  # questions made from a document (agents/document_run.py)
+    app.include_router(pipeline_routes(guard))  # a person's own pipelines (agents/my_pipelines.py)
     app.include_router(analysis_routes(guard))  # a bank's questions looked at as a set (agents/analysis_run.py)
 
     # --- a question's plan, edited by hand (webapp/server/plan_routes.py) ---

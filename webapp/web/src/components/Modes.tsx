@@ -27,9 +27,9 @@ export const MODES: Mode[] = [
 
 const KEY = "stack-authoring.mode";
 const heard = new Set<() => void>();
-const picked = () => localStorage.getItem(KEY) ?? LIGHTNING;
+export const pickedMode = () => localStorage.getItem(KEY) ?? LIGHTNING;
 
-function pickMode(id: string) {
+export function pickMode(id: string) {
   localStorage.setItem(KEY, id);
   heard.forEach((tell) => tell());
 }
@@ -38,7 +38,7 @@ const listen = (tell: () => void) => { heard.add(tell); return () => { heard.del
 
 /* The mode picked, everywhere the same; `without`: one that makes no sense here (then Lightning). */
 export function useMode(without?: string): [string, (id: string) => void] {
-  const mode = useSyncExternalStore(listen, picked);
+  const mode = useSyncExternalStore(listen, pickedMode);
   return [mode === without ? LIGHTNING : mode, pickMode];
 }
 

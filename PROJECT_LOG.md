@@ -22,6 +22,26 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 — Copy that: a pipeline of your own, changed in place and saved as a file
+
+**Why.** Michele: "make the pipelines as editable as possible (creating new ones) and saveable", later as repositories of their own. The Assistants page could show and choose a pipeline, not change one. The models and instructions belonged to the person, the same in every pipeline.
+
+**One door: a copy.** Every pipeline of a person's starts as a copy of one that works (`agents/my_pipelines.py`). An empty new pipeline was rejected: it would be a half-made thing to finish, with errors until the last piece. Choosing the planning and building blocks separately was left out too: Small steps and Deep already are the combinations we have tried, and each is one copy away.
+
+**What a pipeline now holds.** Its own model, effort and switch for each assistant (`assistants`), and its own text of any instruction (`instructions/`), beside its settings, tools and house rules. They win over the person's settings only while that pipeline works; what is said in the conversation wins over both. Lightning belongs to no pipeline, so a slow pipeline in use never slows it. The alternative, switching the person's settings when a pipeline is chosen, would have changed every other way of working as well.
+
+**A model whose key is missing** is passed over, not refused: a pipeline from a colleague should run on what you have, and its box says so.
+
+**One file, no code.** Saved, a pipeline is one JSON file, easier to send than a zip and readable in a diff. The folder on disk is already what a repository would hold. Every change is read back as a build reads it before it is kept.
+
+**Use this one** now also picks it where **How should it work?** is asked. Before, one in use and another picked beside the box could disagree.
+
+**Less on the page.** The arrows' list and the code tools are folded; the canvas already shows them.
+
+**Also mended.** A tick on a document's questions showed only after the server answered. Two browser checks still expected older words, and the test copy of the app borrowed its packages through a link that the test server refuses.
+
+**Left.** An assistant that doesn't exist yet can't be added, and the arrows can't be redrawn: both need the code that calls them.
+
 ## 2026-12-29 — Keeping up with the STACKs: 4.13 to 4.15, and a skill that follows it
 
 **Why.** Michele asked for STACK's new features and documentation to be checked, now and from now on. Our copies stood at 4.13.0; STACK is at 4.15.0.

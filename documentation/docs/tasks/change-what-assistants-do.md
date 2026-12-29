@@ -40,6 +40,10 @@ Say what you want in your own words, for example "from now on, write the worked 
 !!! note "You decide"
     What the assistants follow. They change your copy of their instructions or of a reference page, and the bank's rules, only when you ask in your own words. A rule they only noticed goes to My rules, and the chat says so, with **Undo**. A change to the bank's rules is always a proposal that someone accepts.
 
+## For one way of working only
+
+The changes above hold whichever way you work. To change one way only, or keep several, [make your own way of working](make-your-own-pipeline.md).
+
 ## See also
 
 - [Assistants](../pages/pipeline.md), [Instructions](../pages/agents.md), [Reference pages](../pages/documentation.md), [Rules](../pages/rules.md)
