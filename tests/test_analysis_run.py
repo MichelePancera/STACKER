@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from agents import analysis_report as reports
 from agents import analysis_run as runs
 from agents import bank_analysis as a
 from agents.author_fields import FIELDS_FORMAT_EXAMPLE
@@ -218,6 +219,50 @@ def test_the_saved_report_says_what_did_not_finish(bank, monkeypatch):
     def refuse(*_):
         raise a.AnalyzeError("No key for this one.")
     monkeypatch.setattr(a, "ask_agent", refuse)
-    left = runs.not_done(_ended(runs.begin("Bank", ai=True))["run"])
+    left = reports.page(_ended(runs.begin("Bank", ai=True))).split("Not in this report")[1]
     assert "what is missing" in left and "STACK's check" not in left
-    assert runs.not_done(_ended(runs.begin("Bank"))["run"]) == ""
+    whole = _ended(runs.begin("Bank"))
+    assert "Not in this report" not in reports.page(whole) and "isn't complete" not in whole["conclusion"]
+
+
+def _view(**given):
+    """What the page shows of three questions: one an answer is marked unfairly in, one that could be better, one with nothing."""
+    q = lambda path, **more: {"path": path, "name": path.title(), "where": "calculus", "decision": "", "detail": "", "tried": [], **more}
+    return {"bank": "B", "only": [], "created": "2026-12-29T10:00", "total": 3, "checked": 3, "unchecked": 0, "running": False, "ai": True,
+            "parts": [{"id": "check", "state": "done"}, {"id": "reading", "state": "done"}], "groups": [], "missing": [],
+            "counts": {"fix": 0, "doubt": 1, "better": 1, "fixed": 0, "fine": 1}, "level_of": {"limit": "doubt", "sum": "better"},
+            "questions": [{**q(p), "checked": True} for p in ("sum", "square", "limit")],
+            "findings": [{"title": "A wrong answer gets full marks", "level": "doubt", "questions": [q("limit", tried=[
+                {"typed": r"\(\frac{2x}{x}\)", "said": "wrong", "why": "<b>GENERALFEEDBACK</b> says 2, prt1 node 0 doesn't", "full": 3, "variants": 3, "invalid": False}])]},
+                {"title": "A wrong answer gets no feedback", "level": "better", "questions": [q("sum"), q("limit")]}], **given}
+
+
+def test_the_report_has_a_line_for_each_question_the_worst_first_in_plain_words():
+    """T05, 2026-12-29: a head of department couldn't forward it: jargon, and no line saying how each question stands."""
+    rows = reports.standing(_view())
+    assert [(r["name"], r["level"]) for r in rows] == [("Limit", "doubt"), ("Sum", "better"), ("Square", "fine")]
+    assert rows[0]["why"] == ["A wrong answer gets full marks. “(2x)/x” gets full marks, and the AI says it is wrong: worked solution says 2, check 1 of the marking doesn't"]
+    page = reports.page(_view())
+    assert "GENERALFEEDBACK" not in page and "frac" not in page and page.index("In short") < page.index("How each question stands") < page.index("<td>Limit")
+
+
+def test_the_conclusion_can_be_pasted_as_it_is():
+    said = reports.conclusion(_view())
+    assert "3 questions of B were checked on 29 December 2026" in said and "None is broken." in said and "a teacher should look: Limit." in said
+    assert "isn't complete" in reports.conclusion(_view(running=True)) and "\n" not in said
+    assert reports.conclusion(_view(checked=0)) == ""
+
+
+def test_a_name_with_markup_is_shown_not_run():
+    view = _view(bank="<script>x</script>")
+    assert "<script>" not in reports.page(view)
+
+
+def test_a_broken_rule_is_said_as_a_fault_not_as_praise():
+    assert runs._title({"kind": "teaching: worked solution follows the variant; feedback names the mistake"}) == \
+        "No worked solution that follows the variant; the feedback doesn't name the mistake"
+
+
+def test_the_same_gap_with_an_example_after_it_is_listed_once():
+    assert runs._much_alike("Factorise a quadratic into two linear factors", "Factorise a quadratic. Write x^2+5x+6 as a product of two brackets.")
+    assert not runs._much_alike("Find the slope of a tangent", "Integrate a polynomial. Find the slope too.")

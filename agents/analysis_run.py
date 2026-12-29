@@ -196,11 +196,19 @@ def _level(finding: dict) -> str:
 
 def _title(finding: dict) -> str:
     kind = re.sub(r"^(teaching|G[\d.]+): ", "", finding["kind"])
+    # The reader names the rule that is broken, and a rule by itself reads as praise (T05's report, 2026-12-29).
+    kind = "; ".join(_BROKEN.get(rule.strip().lower(), rule.strip()) for rule in kind.split(";"))
     return kind[:1].upper() + kind[1:]
 
 
+_BROKEN = {"feedback names the mistake": "the feedback doesn't name the mistake", "worked solution follows the variant": "no worked solution that follows the variant",
+           "randomisation changes the outcome": "the variants all come out alike", "one step a part": "one part asks for several steps",
+           "clear wording": "the wording could be clearer", "faults the model names (not checked)": "other remarks by the AI, not checked"}
+
+
 def _much_alike(one: str, other: str) -> bool:
-    a, b = (set(re.findall(r"\w{4,}", text.lower())) for text in (one, other))
+    # Their first sentence: what follows is an example, and "Factorise a quadratic. Write x^2..." was listed beside "Factorise a quadratic into...".
+    a, b = (set(re.findall(r"\w{4,}", re.split(r"[.:;]\s", text)[0].lower())) for text in (one, other))
     return bool(a and b) and len(a & b) / min(len(a), len(b)) >= 0.6
 
 
@@ -236,13 +244,8 @@ def _seed_of(detail: str):
     return int(found.group(1)) if found else None
 
 
-def not_done(run: str) -> str:
-    """For the saved report: the parts that were asked for and didn't end, so it never reads as the whole story."""
-    left = [_PART_SAYS[p["id"]] for p in view(run)["parts"] if p["state"] != DONE]
-    return f"**Not in this report**, because it didn't finish: {', '.join(left)}." if left else ""
-
-
-_PART_SAYS = {"check": "STACK's check of every question", "variants": "every random variant", "groups": "the questions by topic",
+# For the saved report (analysis_report.py): what each part would have said.
+PART_SAYS = {"check": "STACK's check of every question", "variants": "every random variant", "groups": "the questions by topic",
               "reading": "the answers the AI types into each question", "group_review": "the review of each group", "missing": "what is missing"}
 
 
@@ -271,7 +274,7 @@ def cost(run: str) -> float:
 
 def view(run: str) -> dict:
     """The analysis as its page draws it now (the module docstring)."""
-    from agents import analysis_fix, analysis_handover
+    from agents import analysis_fix, analysis_handover, analysis_report
     folder, info = bank_analysis._load(run)
     # Asked before the files are read: a run that ends in between is shown running, and read again two seconds later.
     # The other way round its last part looked stopped, for good: the page asks no more of a run that isn't going.
@@ -306,7 +309,7 @@ def view(run: str) -> dict:
                 worst[path] = level
         listed.append({"id": finding["id"], "title": _title(finding), "level": level, "questions": [
             {"path": p, "file": question_file(p, info), "name": titles[p], "where": p.rpartition("/")[0],
-             "tried": tried.get((finding["kind"], p), []), "detail": bank_analysis.plain_words(finding["details"][p]),
+             "tried": tried.get((finding["kind"], p), []), "detail": analysis_report.everyday(bank_analysis.plain_words(finding["details"][p])),
              "seed": _seed_of(finding["details"][p]),
              "decision": decided.get((finding["id"], p), "")} for p in finding["paths"]]})
     counted = {level: sum(1 for w in worst.values() if w == level) for level in rank}
@@ -325,7 +328,7 @@ def view(run: str) -> dict:
         how = STOPPED if now["state"] in (RUNNING, WAITING) and not going else now["state"]
         parts.append({"id": name, "state": how, "said": now["said"] if how == FAILED else ""})
     handed = analysis_handover._read_json(os.path.join(folder, analysis_handover.HANDOVER_FILE), {})
-    return {
+    shown = {
         "run": run, "bank": info["name"], "only": info.get("only") or [], "created": info["created"],
         "total": len(info["questions"]), "checked": len(results), "unchecked": unchecked,
         "read": len(bank_analysis._jsonl(os.path.join(folder, "review.jsonl"))),
@@ -347,6 +350,7 @@ def view(run: str) -> dict:
         "handed_over": handed.get("issue") if handed.get("done") else None,
         "fixes": analysis_fix.view(run), "cost_usd": cost(run),
     }
+    return {**shown, "conclusion": analysis_report.conclusion(shown)}
 
 
 def listing(bank: str) -> list:

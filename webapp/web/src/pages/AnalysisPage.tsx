@@ -115,6 +115,7 @@ export function AnalysisPage() {
         <div className="btn-group">
           {running ? <Button kind="stop" size="sm" icon="stop" loading={view.stopping} loadingLabel="Stopping…" onClick={() => act("stop", () => analysisApi.stop(bank, run))}>Stop</Button>
             : stopped ? <Button size="sm" loading={busy === "go"} onClick={() => act("go", () => analysisApi.go(bank, run))}>{view.parts.some((p) => p.state === "failed") ? "Try the rest again" : "Carry on"}</Button> : null}
+          {view.conclusion && !running ? <Button size="sm" icon="copy" onClick={() => { navigator.clipboard?.writeText(view.conclusion).then(() => toast("Copied: how they stand, in one paragraph for an email.", true), () => undefined); }}>Copy the conclusion</Button> : null}
           {view.checked ? <a className="btn btn--sm" href={analysisApi.reportHref(bank, run)} onClick={() => toast("The report is on its way to your downloads.", true)}><Icon name="download" /><span>Save the report</span></a> : null}
         </div>
       </div>
@@ -205,13 +206,14 @@ function verdict(view: AnalysisView): string {
   const { fix, doubt, better, fixed } = view.counts;
   const of = view.checked < view.total ? `the ${view.checked} checked so far` : view.total === 1 ? "one question" : `${view.total}`;
   const said = [fix ? `${fix} of ${of} ${fix === 1 ? "needs" : "need"} fixing` : "", doubt ? `${doubt}${fix ? "" : ` of ${of}`} for you to judge` : ""].filter(Boolean);
-  if (said.length) return `${said.join(", ")}.`;
+  // While the AI still tries answers, what is said can change: a head of department nearly passed on "Nothing to fix" (T05, 2026-12-29).
+  if (said.length) return `${said.join(", ")}${view.running ? " so far" : ""}.`;
   // Never "nothing to fix" over questions STACK did not answer for.
   if (view.unchecked) return view.unchecked >= view.checked ? "STACK couldn't check these questions." : "Nothing to fix in those STACK could check.";
-  const nothing = fixed ? "Nothing is left to fix" : view.checked < view.total ? "Nothing to fix so far" : "Nothing to fix";
+  const nothing = fixed ? "Nothing is left to fix" : view.running ? "Nothing to fix so far" : "Nothing to fix";
   // "Nothing to fix." over a suggestion, or over an AI that had stopped, read as a contradiction (blind tester, 2026-12-29).
   const halfDone = view.ai && !view.running && view.parts.some((p) => p.state !== "done");
-  return `${nothing}${better ? `, ${better} could be better` : ""}${halfDone ? " \u00b7 the AI's part isn't done" : ""}.`;
+  return `${nothing}${better ? `, ${better} could be better` : ""}${view.running ? " \u00b7 the AI is still looking" : ""}${halfDone ? " \u00b7 the AI's part isn't done" : ""}.`;
 }
 
 /* Settled: put right in the draft, or fine as the person says. */

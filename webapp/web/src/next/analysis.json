@@ -1,5 +1,5 @@
 {
-  "_about": "An analysis of a bank's questions (pages/AnalysisPage.tsx), what Analyze opens. Its own buttons act on it: Stop, Go on, Read them with the AI, Save the report, and, once something is ticked, the filled Fix the chosen, which makes an issue and its batch and goes there. So no step stands in its head.",
+  "_about": "An analysis of a bank's questions (pages/AnalysisPage.tsx), what Analyze opens. Its own buttons act on it: Stop, Go on, Read them with the AI, Copy the conclusion, Save the report, and, once something is ticked, the filled Fix the chosen, which makes an issue and its batch and goes there. So no step stands in its head.",
 
   "shown": { "ends": false }
 }

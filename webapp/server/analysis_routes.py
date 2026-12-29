@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
-from agents import analysis_fix, analysis_handover, analysis_run, bank_analysis
+from agents import analysis_fix, analysis_handover, analysis_report, analysis_run, bank_analysis
 from agents.app_service import new_user_session
 from agents.new_question import NO_AI_KEY
 from agents.question_banks import resolve_bank
@@ -133,8 +133,7 @@ def analysis_routes(guard: Callable) -> APIRouter:
 
     @router.get(base + "/{run}/report", response_class=HTMLResponse)
     def report(bank_name: str, run: str, request: Request, allowed=Depends(read)):
-        folder, info = bank_analysis._load(of_bank(bank_name, run))
-        page = bank_analysis.report_page(f"{bank_analysis.summary(run)}\n\n{analysis_run.not_done(run)}", f"Analysis of {info['name']}", info["created"][:10])
+        page = analysis_report.page(analysis_run.view(of_bank(bank_name, run)))
         return HTMLResponse(page, headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
                                            "Content-Disposition": f'attachment; filename="{run}.html"'})
 

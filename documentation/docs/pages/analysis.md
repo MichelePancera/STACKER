@@ -31,7 +31,8 @@ The page fills in while the work goes on. You can leave it and come back: the Ov
 - **Go through them one by one**: makes an [issue](requests.md) and [a batch](batch.md) of what you chose, with a plan, practice students and a review for each question.
 - **Have the AI try them**: adds the AI's part to an analysis that only used STACK.
 - **Stop** and **Carry on**: what is done is kept. **Try the rest again**, when a part failed: the reason is under the parts.
-- **Save the report**: the report as a page to keep or send, in your downloads. It says which parts didn't finish.
+- **Copy the conclusion**, once the analysis has finished: how the questions stand in one paragraph, to paste into an email.
+- **Save the report**: a page to keep or send, in your downloads, for somebody who has never used STACKER: the conclusion, a line for each question with how it stands and why, what is missing, and which parts didn't finish.
 
 !!! note "You decide"
     The AI can be wrong about what is right. Nothing is changed until you tick it, and nothing goes into your bank until you add the draft.
