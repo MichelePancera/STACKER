@@ -41,7 +41,13 @@ export function SetPage() {
   useScreen({ page: "set", bank_name: bank, run });
   useEffect(() => { document.title = `${view?.name ?? "Questions"} · ${APP_NAME}`; }, [view?.name]);
 
-  const load = useCallback((fresh = false) => setApi.view(bank, run, fresh).then((v) => { setView(v); setFailure(null); }, (e: ApiError) => setFailure(e)), [bank, run]);
+  // An answer that was asked for before the one on screen says how the set was: it is dropped, or a change would seem undone.
+  const asked = useRef(0), onScreen = useRef(0);
+  const load = useCallback((fresh = false) => {
+    const mine = ++asked.current;
+    return setApi.view(bank, run, fresh).then((v) => { if (mine > onScreen.current) { onScreen.current = mine; setView(v); setFailure(null); } },
+      (e: ApiError) => { if (mine > onScreen.current) setFailure(e); });
+  }, [bank, run]);
   useEffect(() => { setView(null); setOpen(""); void load().then(() => load(true)); }, [load]);
   const running = !!view?.running;
   useEffect(() => {
@@ -53,7 +59,7 @@ export function SetPage() {
   const act = async (what: string, go: () => Promise<SetView>) => {
     setBusy(what);
     setProblem("");
-    try { setView(await go()); return true; } catch (e) { setProblem(e instanceof ApiError ? e.detail : String(e)); return false; } finally { setBusy(""); }
+    try { const now = await go(); onScreen.current = ++asked.current; setView(now); return true; } catch (e) { setProblem(e instanceof ApiError ? e.detail : String(e)); return false; } finally { setBusy(""); }
   };
 
   if (failure && !view) {
@@ -199,7 +205,7 @@ function One({ q, n, last, bank, run, busy, act, opened, toggle, move }: {
           {working ? <span className="small row-s" role="status">{q.state === "waiting" ? <span className="an-dot" aria-hidden="true" /> : <span className="pulse pulse--live" aria-hidden="true" />}
             <span>{q.state === "waiting" ? "Waiting its turn" : q.said || (isWritten(q) ? "Changing it" : "Starting")}</span></span> : null}
           {q.look && !opened ? <span className="set-look">{inline(q.look)}</span> : null}
-          {!working && q.said ? <span className="small field-error"><Icon name="alert" /><span>{q.said}</span></span> : null}
+          {!working && q.said ? <span className={q.calm ? "small set-note" : "small field-error"}><Icon name={q.calm ? "info" : "alert"} /><span>{q.said}</span></span> : null}
           {!working ? q.notes.map((note) => <span className="small set-note" key={note}><Icon name="info" /><span>{inline(note)}.</span></span>) : null}
           {doubts && !opened && !working ? <span className="small set-note"><Icon name="info" /><span>The practice students doubt {doubts === 1 ? "a mark" : `${doubts} marks`}: open it to see.</span></span> : null}
         </div>
@@ -282,9 +288,9 @@ function Said({ talk }: { talk: SetView["talk"] }) {
             {(all ? talk : talk.slice(-1)).map((t, n) => (
         <div key={n} className="small">
           <div className="set-you muted"><p title={all ? undefined : t.you}>You: {t.you}</p>
-            {n === 0 && talk.length > 1 ? <button type="button" className="linklike" onClick={() => setAll(!all)}>{all ? "Only the last" : `Earlier (${talk.length - 1})`}</button> : null}</div>
+            {n === 0 && (talk.length > 1 || t.answer.length > 170) ? <button type="button" className="linklike" onClick={() => setAll(!all)}>{all ? "Less" : talk.length > 1 ? `All (${talk.length})` : "All of it"}</button> : null}</div>
           {t.state === "thinking" ? <p className="row-s"><span className="pulse pulse--live" aria-hidden="true" /><span>Reading it… usually under half a minute</span></p>
-            : t.state === "failed" ? <p className="field-error"><Icon name="alert" /><span>{t.answer}</span></p> : <p>{inline(t.answer || "Done.")}</p>}
+            : t.state === "failed" ? <p className="field-error"><Icon name="alert" /><span>{t.answer}</span></p> : <p className="set-answer">{inline(t.answer || "Done.")}</p>}
         </div>
       ))}
     </div>
@@ -300,12 +306,12 @@ function Box({ about, number, forget, any, sending, send }: {
   const go = () => { const said = words.trim(); if (said && !sending) void send(said).then((ok) => { if (ok) { setWords(""); box.current?.focus(); } }); };
   return (
     <form className="set-box" onSubmit={(e) => { e.preventDefault(); go(); }}>
-      {about ? <span className="set-about small">Question {number}<IconButton icon="x" label="Say it of all the questions instead" onClick={forget} /></span> : null}
+      {about ? <span className="set-about small">Question {number}<IconButton icon="x" label="Say it of all the questions instead" onClick={forget} /></span> : any ? <span className="set-about set-about--all small">All questions</span> : null}
       <label className="sr-only" htmlFor="set-say">{about ? `What to change in question ${number}` : "What to change in the questions"}</label>
       <textarea id="set-say" ref={box} className="textarea" rows={1} value={words} onChange={(e) => setWords(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); go(); } }}
-        placeholder={about ? "What should change in it? Easier numbers, a hint, in French…" : any ? "What should change? All shorter, question 2 harder, two more on…" : "Which questions do you want?"} />
-      <Button submit icon="send" loading={sending} loadingLabel="Sending…" disabled={!words.trim()}>{any ? "Change" : "Make them"}</Button>
+        placeholder={about ? "Change something in it, or ask: easier numbers, a hint, why is this wrong?" : any ? "Change something, or ask: all shorter, question 2 harder, two more on…" : "Which questions do you want?"} />
+      <Button submit icon="send" loading={sending} loadingLabel="Sending…" disabled={!words.trim()}>{any ? "Send" : "Make them"}</Button>
     </form>
   );
 }

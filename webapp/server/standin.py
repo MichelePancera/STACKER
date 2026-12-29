@@ -759,6 +759,8 @@ def _set_editor(message: str) -> str:
     if "no questions yet" in message:
         names = ("Expand a square", "Factorise a difference", "Solve an equation")
         return "SAY: Three questions, easier first.\nNAME: Squares\n" + "".join(f"=== ADD\nNAME: {n}\nASKS: {n}, with small numbers.\n" for n in names)
+    if words.startswith("Is this the question I asked for?"):   # question_set._make_it_fit
+        return "SAY: It is what you asked."
     if words.startswith("leave out"):
         return f"SAY: Left out.\n=== REMOVE {about.group(1)}"
     if words.startswith("add"):

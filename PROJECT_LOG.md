@@ -22,6 +22,46 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29: A report that can be sent on
+
+T05 is a head of department with fifteen minutes and a bank they inherited. The analysis found what it should; the saved report couldn't be
+forwarded: finding numbers, "GENERALFEEDBACK", the same question under four headings, no line saying how each one stands.
+
+- **The report starts with a paragraph to paste into an email**, then a line for each question, the worst first, with why; then what is
+  missing, the groups, and what didn't finish. **Copy the conclusion** gives the paragraph alone (`agents/analysis_report.py`).
+- **Written by code from what the page shows**, so the two can't disagree and it costs nothing. The AI could write a better paragraph; it could also
+  say what nobody found, in the one text the person sends on without reading the rest.
+- **Formulas as typed in an email**, (x+1)/x: the page has no script to draw them, on purpose.
+- **A rule isn't a finding**: "Worked solution follows the variant" was listed as a fault and read as praise. It now says what is wrong.
+- **A draft without a plan shows no road**: it said "Check with STACK (current step)" over a question the AI had just had checked, and nothing in the draft
+  tells the two cases apart. Add to bank checks it anyway.
+- **Back from the instructions of a pipeline of one's own** goes to that pipeline; coming from Settings it went to the AI keys.
+- The whole browser test had not been run for some days, and 25 checks failed: most were one check that closed the chat for all those after
+  it; two found the back link above and the missing words on the Overview.
+
+## 2026-12-29: The question you asked for, and less alarm on the way to it
+
+The exacting author's second visit to a set, a newcomer (T17) and an analysis (T05), all on Haiku, and what they met.
+
+- **A set reads each question beside what was asked**, once, when it was written with Deep or started from another question. Asked for
+  the vertex of a parabola, the Author had written where it crosses the axis: STACK passed it and the practice students liked it, since
+  neither knows what the teacher wanted. Not for Lightning's own questions: a call and some seconds each, for a fault not seen there.
+- **A change keeps to what was asked before.** Putting right a doubt of a practice student had undone a rule of the teacher's; the Author
+  now gets both.
+- **"Undo that" in the box** goes back a version; before, the assistant wrote the old question again, not quite the same.
+- **A question left out is told to the assistant as left out**: "the one I dropped" was taken for the one with its number since.
+- **How to work isn't a rule of the questions**: "wait for my yes" was kept as one, and the assistant said for five visits that nothing
+  was written.
+- **An attempt that fails is one calm line**, with what was wrong folded under it: a newcomer read STACK's red text as their own mistake,
+  while the AI was already mending it. Hiding it altogether was the other option; people who write STACK want to read it.
+- **A draft's page shows four buttons**, Discard among the three dots. **An analysis still running** says "so far".
+- **The worked solution stays open, and the answer typed stays, while a question is edited** (#87).
+- **What Haiku writes wrong again and again is mended by code** instead of costing an attempt: `none` for the end of a tree, backslashes
+  doubled in an edit, a random place in a list that STACK can't work out with simplifying off; and one false alarm on fractions is gone.
+- **An older answer from the server no longer replaces a newer one** on a set's page, where a change could look undone.
+- **Does the Guide remember what it is told?** (#81) Ten things said, three times each, on Haiku: right 30 times out of 30, for $0.05.
+  `tools/remember_check.py` asks again after a change to its instructions.
+
 ## 2026-12-29: What an exacting author found in a set, put right
 
 A tester who corrects everything (T08, on Haiku) went through a set of ten questions over five visits: 68 clicks, 2 out of 5 for simple.

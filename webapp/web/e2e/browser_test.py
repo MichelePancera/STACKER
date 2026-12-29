@@ -583,7 +583,7 @@ def main() -> int:
                 expect(page).to_have_url(re.compile(r"/banks/Stand-in%20gitsync%20bank$"))
                 expect(page.locator(".bank-switch--home")).to_have_attribute("aria-current", "page")
                 expect(page.get_by_role("heading", level=1)).to_have_text("Stand-in gitsync bank")
-                expect(page.get_by_text("Question bank · synced with Moodle")).to_be_visible()
+                expect(page.get_by_text("Synced with Moodle")).to_be_visible()
                 page.goto(base + "/banks/Stand-in%20bank/materials")
                 switch_to("Stand-in gitsync bank")
                 expect(page).to_have_url(re.compile(r"/banks/Stand-in%20gitsync%20bank$"))
@@ -1153,6 +1153,24 @@ def main() -> int:
                 text.fill(text.input_value().replace("Expand", "Multiply out"))
                 text.press("Tab")
             run.check("editor: typing follows in the preview, a box's own Undo", editor_types_and_undoes)
+
+            def editor_tries_the_worked_solution():
+                """Issue #87: the worked solution read as it is written, beside a student's answer, with nothing saved."""
+                shown = frame(page).locator(".frame-content[data-shown]")
+                shown.get_by_text("Worked solution").click()
+                answer = shown.locator(".que input").first
+                answer.fill("7")
+                box = page.get_by_role("textbox", name="General feedback", exact=True)
+                if not box.is_visible():
+                    page.locator("#sec-general-fb > summary").click()
+                before = box.input_value()
+                box.fill(before + "<p>Look at the signs.</p>")
+                expect(shown.locator('[data-fold="solution"][open]').get_by_text("Look at the signs.")).to_be_visible(timeout=20_000)
+                expect(shown.locator(".que input").first).to_have_value("7")
+                box.fill(before)
+                box.press("Tab")
+                expect(shown.get_by_text("Look at the signs.")).to_have_count(0, timeout=20_000)
+            run.check("editor: the worked solution stays open, and the answer typed, while it is changed", editor_tries_the_worked_solution)
 
             def editor_preview_in_own_window():
                 # The window shows the editor's preview: it follows the unsaved edits, and comes back.
@@ -1878,7 +1896,7 @@ def main() -> int:
 
             def a_set_on_one_page():
                 """2026-12-29: several questions on one page: written at once, tried in place, changed from one box, undone, ordered, added together."""
-                page.goto(base + "/banks/Stand-in%20bank/new")
+                page.goto(base + "/banks/Stand-in%20bank/new?way=ai")
                 page.get_by_role("radio", name=re.compile("^Several together")).click()
                 page.get_by_role("radio", name="Lightning").click()
                 go = page.get_by_role("button", name="Make the questions")
@@ -1904,7 +1922,7 @@ def main() -> int:
                 page.keyboard.press("Enter")
                 expect(cards.nth(1).get_by_text("2 versions, this is the last")).to_be_visible(timeout=30_000)
                 expect(cards.nth(0).get_by_text("2 versions")).to_have_count(0)
-                expect(page.get_by_role("log")).to_contain_text("Changed.")
+                expect(page.get_by_role("log", name="What you asked")).to_contain_text("Changed.")   # the chat beside it has a log too
                 cards.nth(1).get_by_text("2 versions").click()
                 run.shot("set-versions")
                 cards.nth(1).get_by_role("button", name="Go back to version 1").click()
@@ -1937,6 +1955,7 @@ def main() -> int:
             def a_set_asked_in_the_chat():
                 """The Guide opens the same page (agents/several_now.py); its draft is gone through on the question's page too."""
                 page.goto(base + "/banks/Stand-in%20bank/questions")
+                expect(page.locator(".chat-rail, .chat-dock").first).to_be_visible(timeout=15_000)   # drawn, or the click below closes it
                 if not page.locator(".chat-dock textarea").is_visible():
                     page.get_by_role("banner").get_by_role("button", name="Chat").click()
                 page.locator(".chat-dock textarea").fill("set: Circle radius, Circle centre, Circle area")
@@ -1946,7 +1965,8 @@ def main() -> int:
                 page.goto(base + "/banks/Stand-in%20bank/questions/algebra/circle_radius.xml?v=draft")
                 row = page.get_by_role("navigation", name="Written together")
                 expect(row.get_by_role("link")).to_have_count(2, timeout=30_000)
-                page.get_by_role("button", name="Discard…").click()
+                page.get_by_role("button", name="More for this question").click()
+                page.get_by_role("menuitem", name="Discard…").click()
                 page.get_by_role("alertdialog").get_by_role("button", name="Leave it out").click()
                 expect(page.get_by_role("button", name="Add all 2 to bank")).to_be_visible(timeout=60_000)
             run.check("a set asked for in the chat opens its page, and is one draft", a_set_asked_in_the_chat)
@@ -2142,6 +2162,7 @@ def main() -> int:
                 # It opens at 100%, or, for a graph more than twice as wide as the canvas (ours since the docs desk
                 # joined, with the chat open), at the step that fits, never below 60% (PipelinePage.tsx, 2026-11-09).
                 expect(level).to_have_text(re.compile(r"^(100|[6-9]\d)%$"))
+                page.locator(".pipe-view").evaluate("(e) => e.scrollIntoView({ block: 'center' })")   # the mouse works on what is on screen
                 canvas = page.locator(".pipe-view").bounding_box()
                 assert boxes.last.bounding_box()["x"] > canvas["x"] + canvas["width"], "the graph should run past the canvas"
                 page.get_by_role("button", name="Show all").click()
@@ -2156,9 +2177,10 @@ def main() -> int:
                 page.mouse.wheel(0, -300)
                 expect(level).not_to_have_text(f"{shown}%")
                 before = stage.get_attribute("style")
-                page.mouse.move(canvas["x"] + 6, canvas["y"] + 6)
+                canvas = page.locator(".pipe-view").bounding_box()
+                page.mouse.move(canvas["x"] + 6, canvas["y"] + 40)
                 page.mouse.down()
-                page.mouse.move(canvas["x"] + 206, canvas["y"] + 46, steps=5)
+                page.mouse.move(canvas["x"] + 206, canvas["y"] + 80, steps=5)
                 page.mouse.up()
                 assert stage.get_attribute("style") != before, "a drag should move the graph"
                 page.locator(".pipe-node").filter(has_text="Planner").get_by_role("link", name="Planner", exact=True).click()
@@ -2335,7 +2357,7 @@ def main() -> int:
             run.check("documentation: a page found, switched off and on, a page of your own added and deleted", documentation_road)
 
             def hand_road():
-                page.goto(base + "/banks/Stand-in%20bank/new")
+                page.goto(base + "/banks/Stand-in%20bank/new?way=ai")
                 page.get_by_role("radio", name=re.compile("Write it myself")).click()
                 page.get_by_label("Question name").fill("Double a number")
                 page.keyboard.press("Tab")
@@ -2420,7 +2442,7 @@ def main() -> int:
             run.check("new question: the category starts as the last one used in this bank", new_category_remembered)
 
             def blank_form_calm():
-                page.goto(base + "/banks/Stand-in%20bank/new")
+                page.goto(base + "/banks/Stand-in%20bank/new?way=ai")
                 page.get_by_role("radio", name=re.compile("Write it myself")).click()
                 page.get_by_label("Question name").fill("Triple a number")
                 page.keyboard.press("Tab")
@@ -2490,7 +2512,7 @@ def main() -> int:
 
             def blank_leave_saves():
                 # Regression (S3): on a new question, the leave dialog's Save draft saved but never left.
-                page.goto(base + "/banks/Stand-in%20bank/new")
+                page.goto(base + "/banks/Stand-in%20bank/new?way=ai")
                 page.get_by_role("radio", name=re.compile("Write it myself")).click()
                 page.get_by_label("Question name").fill("Halve a number")
                 page.keyboard.press("Tab")
@@ -2727,7 +2749,7 @@ def main() -> int:
             def several_together_opens_a_batch():
                 # New question's Several together, with a pipeline that builds its own way: an issue run as a
                 # batch, with the Coordinator beside it to agree the list; no question is made yet.
-                page.goto(base + "/banks/Stand-in%20bank/new")
+                page.goto(base + "/banks/Stand-in%20bank/new?way=ai")
                 page.get_by_role("radio", name=re.compile("^Several together")).click()
                 page.get_by_role("radio", name="Small steps").click()
                 go = page.get_by_role("button", name="Make the questions")
@@ -3283,16 +3305,17 @@ def main() -> int:
                 expect(page.locator(".preview-frame__bar .badge")).to_have_text("Draft · not in your bank yet", timeout=15_000)
                 # A hand draft: Add to bank on its page, and its road (Write by hand done, Check now).
                 expect(page.locator("main").get_by_role("button", name="Add to bank")).to_be_visible()
-                expect(page.get_by_role("list", name="Where this question is")).to_contain_text("Check with STACK")
+                expect(page.get_by_role("list", name="Where this question is")).to_have_count(0)   # no plan: nothing says it is still to check
                 expect(page.locator("main .btn--primary:visible")).to_have_count(1)
                 run.shot("draft-stands")
-                # The draft's own Moodle file, and Discard beside it, asked about once (2026-12-28).
+                # The draft's own Moodle file, and Discard under the three dots, asked about once (2026-12-28).
                 with page.expect_download() as got:
                     page.locator("main").get_by_role("button", name="Download for Moodle").click()
                 assert got.value.suggested_filename.endswith(".xml"), got.value.suggested_filename
                 expect(page.get_by_role("dialog", name=re.compile("^Downloaded"))).to_be_visible()   # it opens after the file
                 page.keyboard.press("Escape")
-                page.locator("main").get_by_role("button", name="Discard…").click()
+                page.get_by_role("button", name="More for this question").click()
+                page.get_by_role("menuitem", name="Discard…").click()
                 sure = page.get_by_role("alertdialog", name="Discard the draft?")
                 expect(sure).not_to_contain_text("branch")
                 sure.get_by_role("button", name="Cancel").click()

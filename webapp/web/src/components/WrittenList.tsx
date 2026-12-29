@@ -24,6 +24,7 @@ export function WrittenList({ label, title, bank, made, stop, next }: {
         <h2 className="t-h2 row-s">{running ? <span className="pulse pulse--live" aria-hidden="true" /> : <Icon name="bolt" />}{title(done.length, items.length)}</h2>
         {running ? <Button kind="stop" size="sm" icon="stop" onClick={stop}>Stop</Button> : null}
       </div>
+      {running ? <p className="small muted">Usually one to three minutes each, a few at once. You can leave this page: they go on, and wait for you here in a draft.</p> : null}
       <ul className="an-fixlist" role="status">
         {items.map((i) => (
           <li key={i.key} className={`is-${i.state}`}>

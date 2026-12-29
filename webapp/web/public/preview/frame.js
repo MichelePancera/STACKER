@@ -57,7 +57,9 @@
   }
 
   // --- Show a render reply --------------------------------------------------------------
-  function show(reply, seed, showId, prefix) {
+  // `about`: which question this is a version of. The same one again (an edit in the editor) keeps what was open
+  // and, on the same variant, what was typed: so the worked solution is read again as it is changed (issue #87).
+  function show(reply, seed, showId, prefix, about) {
     var mine = ++latest;
     var inputs = reply.questioninputs || {};
     var names = Object.keys(inputs);
@@ -78,7 +80,7 @@
       '<p class="validity" role="alert" hidden></p>' +
       '<div class="row small"><button type="button" class="btn btn--quiet btn--sm" data-do="fill">Fill in correct answers</button>' +
       '<button type="button" class="btn btn--quiet btn--sm" data-do="reset">Start again</button></div>' +
-      (solution.trim() ? '<details class="fold"><summary>Worked solution <span class="fold__sum">what students see after answering</span></summary><div class="fold__body que">' + solution + "</div></details>" : "") +
+      (solution.trim() ? '<details class="fold" data-fold="solution"><summary>Worked solution <span class="fold__sum">what students see after answering</span></summary><div class="fold__body que">' + solution + "</div></details>" : "") +
       teacherView(reply, seed, names);
 
     // The new question is built and typeset out of sight, then swapped in: no flash.
@@ -86,17 +88,34 @@
     stage.appendChild(next);
     typeset(next, function () {
       if (mine !== latest) { if (next.parentNode) stage.removeChild(next); return; }
+      if (current && about && current.about === about) keepWhatWasThere(stage.querySelector(".frame-content[data-shown]"), next, current.seed === seed);
       Array.prototype.slice.call(stage.children).forEach(function (old) { if (old !== next) stage.removeChild(old); });
       next.style.position = ""; next.style.visibility = ""; next.style.left = ""; next.style.right = "";
       next.setAttribute("data-shown", "");
       next.setAttribute("data-seed", String(seed));
-      current = { reply: reply, seed: seed, inputs: names, prefix: prefix, showId: showId };
+      current = { reply: reply, seed: seed, inputs: names, prefix: prefix, showId: showId, about: about };
       // The interactive parts (JSXGraph, Parsons) start once the question is on the page (stackjs.js).
       StackJs.forget();
       StackJs.create(reply.iframes, next, widgetChanged);
       wire(next);
       sendHeight();
       tell({ type: "shown" });
+    });
+  }
+
+  function keepWhatWasThere(old, next, sameVariant) {
+    if (!old) return;
+    Array.prototype.slice.call(old.querySelectorAll("details.fold[open]")).forEach(function (fold) {
+      var same = next.querySelector('details.fold[data-fold="' + fold.getAttribute("data-fold") + '"]');
+      if (same) same.open = true;
+    });
+    if (!sameVariant) return;
+    fields(old).forEach(function (el) {   // `current` is still the old one: its fields, by its prefix
+      Array.prototype.slice.call(next.querySelectorAll(".que [name]")).forEach(function (to) {
+        if (to.getAttribute("name") !== el.getAttribute("name") || to.type !== el.type) return;
+        if (el.type === "checkbox" || el.type === "radio") { if (to.value === el.value) to.checked = el.checked; }
+        else if (el.value) to.value = el.value;
+      });
     });
   }
 
@@ -111,7 +130,7 @@
       return "<tr><th scope=\"row\"><code>" + esc(name) + "</code></th><td><code>" + esc(typed) + "</code></td></tr>";
     }).join("");
     var note = reply.questionnote ? "<dt>Question note</dt><dd>" + reply.questionnote + "</dd>" : "";
-    return '<details class="fold"><summary>Teacher\'s view <span class="fold__sum">variant number, note and the teacher\'s answers</span></summary><div class="fold__body">' +
+    return '<details class="fold" data-fold="teacher"><summary>Teacher\'s view <span class="fold__sum">variant number, note and the teacher\'s answers</span></summary><div class="fold__body">' +
       '<dl class="kv small"><dt>Variant number</dt><dd>' + esc(seed) + "</dd>" + note + "</dl>" +
       (rows ? '<table class="teacher-table"><caption class="sr-only">Teacher\'s answers</caption><thead><tr><th scope="col">Answer box</th><th scope="col">Teacher\'s answer</th></tr></thead><tbody>' + rows + "</tbody></table>" : "") +
       "</div></details>";
@@ -260,7 +279,7 @@
   window.addEventListener("message", function (event) {
     if (event.source !== window.parent) return;
     var m = event.data || {};
-    if (m.type === "show" && m.reply) show(m.reply, m.seed, m.showId, String(m.prefix || ""));
+    if (m.type === "show" && m.reply) show(m.reply, m.seed, m.showId, String(m.prefix || ""), String(m.about || ""));
     // A reply for a render no longer on screen (a new variant swapped in meanwhile) is dropped.
     else if (m.type === "validated" && current && m.showId === current.showId) validated(String(m.inputName || ""), m.reply || {});
     else if (m.type === "graded" && current && m.showId === current.showId) graded(m.reply || {});

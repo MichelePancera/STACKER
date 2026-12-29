@@ -17,11 +17,11 @@ You can leave the page: the writing goes on. **Several together** lists the sets
 - **Anything to look at** in a question that passed STACK's checks: a mark that isn't what its own test says, or what the practice students doubt.
 - **What you asked last**, and what was done about it, above the box.
 
-With **Lightning** the questions are written at once. With **Deep** you see the list first, and can correct it in the box or by hand: nothing is written until you press **Write the questions** or say "go on". Then each is written, tried by practice students, and put right once if they doubt its marking.
+With **Lightning** the questions are written at once. With **Deep** you see the list first, and can correct it in the box or by hand: nothing is written until you press **Write the questions** or say "go on". Each one, once written, is read beside what you asked, and brought back to it if it asks for something else; so is a question that was started from another one. Then each is written, tried by practice students, and put right once if they doubt its marking.
 
 ## Buttons
 
-- **The box** at the foot takes anything you want to say: "all shorter", "question 2 harder", "two more on the discriminant", "leave out the last", "in French". With a question open, it is about that one; the **x** beside its number makes it about all of them. You can also ask: "why does 1/2 get half marks?"
+- **The box** at the foot takes anything you want to say: "all shorter", "question 2 harder", "two more on the discriminant", "leave out the last", "in French", "undo that". It starts on **All questions**. With a question open, it is about that one; the **x** beside its number makes it about all of them. When there is nothing to change, the question says so and stays as it was. You can also ask: "why does 1/2 get half marks?"
 - **Try it** opens a question to be answered as a student would, and **Close** closes it.
 - **Edit it by hand** opens [the editor](editor.md). Your change is kept here as a version like the others.
 - **Versions**: what each change did, and **Go back to it**. **Undo the last change**, under the three dots, is the quick way.

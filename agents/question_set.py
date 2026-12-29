@@ -47,6 +47,10 @@ class SetError(ValueError):
     """What can't be done with this set, in words for the person."""
 
 
+class NothingToChange(ValueError):
+    """The question is as it was asked to be already: said on its card, and no failure."""
+
+
 # --- the run's own folder ----------------------------------------------------------------------------------------
 
 def home() -> str:
@@ -263,20 +267,22 @@ def _on(run: str, question: str, bank, act: Callable, stopping: threading.Event)
     with _lock:
         turn = work.questions.setdefault(question, threading.Lock())
     with turn:
-        def settled(said: str) -> None:
+        def settled(said: str, calm: bool = False) -> None:
             def put(state: dict) -> None:
                 q = _of(state, question)
-                q.update(state=READY if q["versions"] else FAILED, said=said)
+                q.update(state=READY if q["versions"] else FAILED, said=said, calm=calm)
             _change(run, put)
         if stopping.is_set():
             settled("" if _of(_read(run), question)["versions"] else "Not started: you pressed Stop.")
             return
-        _put(run, question, state=WRITING, said="")
+        _put(run, question, state=WRITING, said="", calm=False)
         started = time.monotonic()
         try:
             with _seen_working(run, question) as doing:
                 act(run, question, bank, doing)
             _put(run, question, state=READY, seconds=round(time.monotonic() - started))
+        except NothingToChange as fine:
+            settled(str(fine), calm=True)
         except Exception as problem:  # noqa: BLE001 - said on its card; the others go on
             settled(reason_in_words(problem))
 
@@ -345,6 +351,8 @@ def _write_one(run: str, question: str, bank, doing: dict) -> None:
                          + " ".join((result.last_feedback or "").split())[:300])
     path, xml = _saved(run, bank, {**q, "file": ""}, result.final_xml, f"{state['name']}: {q['name']}")
     _add_version(run, question, xml, "Written", file=path, notes=_notes(result), findings=[], tried=False)
+    if state["deep"] or near:   # started from another question, it can end up being that one
+        _make_it_fit(run, question, bank, doing)
     if state["deep"]:
         _try_one(run, question, bank, doing)
         if any(f["about"] == "marking" for f in _of(_read(run), question)["findings"]):
@@ -352,17 +360,49 @@ def _write_one(run: str, question: str, bank, doing: dict) -> None:
                 _mend_one(run, question, bank, doing)
 
 
+def _make_it_fit(run: str, question: str, bank, doing: dict) -> None:
+    """
+    The set's assistant reads the question beside what was asked, once. Asked for the vertex of a parabola, the Author
+    wrote where one crosses the axis, STACK passed it, the practice students liked it, and the teacher met it three
+    visits long (T08 on Haiku, 2026-12-29). What still doesn't fit is said on the card.
+    """
+    from agents.human_edit import fields_text_from_xml
+    state = _read(run)
+    q = _of(state, question)
+    doing["said"] = "Reading it beside what you asked"
+    try:
+        reply = read_reply(ask("\n".join(filter(None, [
+            f"THE SET: {state['name']}", state["shared"] and f"Shared: {state['shared']}", f"1. {q['name']}: {q['asks']} (written)",
+            f"Question 1 as it is written, whole:\n{fields_text_from_xml(_xml(run, q))[:9000]}",
+            "THE TEACHER SAYS, of question 1:\nIs this the question I asked for? CHANGE it only if it asks for something else, leaves out "
+            "something I asked for, or marks against what I said; say what, exactly. If it is what I asked, change nothing."]))))
+    except Exception:  # noqa: BLE001 - a second look, never what stops a question
+        return
+    wrong = "\n".join(rest[1] for kind, *rest in reply["do"] if kind == "change")
+    if not wrong:
+        return
+    doing["said"] = "Bringing it back to what you asked"
+    try:
+        _changer("It isn't the question that was asked for. " + wrong, "Brought back to what you asked")(run, question, bank, doing)
+    except ValueError:
+        _change(run, lambda now: _of(now, question)["notes"].append("It may not be all you asked for: " + " ".join((reply["say"] or wrong).split())[:240].rstrip(".")))
+
+
 def _changer(words: str, what: str) -> Callable:
     def act(run: str, question: str, bank, _doing: dict) -> None:
         from agents import guide_work
         q = _by_hand(run, question, bank)
         old = _xml(run, q)
-        result = guide_work._written(words, bank, q["name"], old, only_that=True)
+        # Without it, putting right what a practice student doubted undid a rule of the teacher's (T08, 2026-12-29).
+        shared = _read(run)["shared"]
+        asked = (f"\n\nChange only that. The teacher had asked for this, which holds wherever the words above don't change it: {q['asks']}"
+                 + (f"\nFor the whole set: {shared}" if shared else ""))
+        result = guide_work._written(words + asked, bank, q["name"], old, only_that=True)
         if not result.succeeded:
             raise ValueError("That change didn't pass STACK's checks, so the question is as it was. Say it another way, or change it by hand.")
         changed = _changed(old, result.final_xml)
         if not changed:
-            raise ValueError("Nothing was changed: say more exactly what should be different.")
+            raise NothingToChange("Nothing needed changing here. If something should, say it more exactly.")
         path, xml = _saved(run, bank, q, result.final_xml, f"{q['name']}: {what}")
         _add_version(run, question, xml, what, changed, file=path, notes=_notes(result), findings=[], tried=False)
     return act
@@ -387,14 +427,14 @@ def _mend_one(run: str, question: str, bank, doing: dict) -> None:
     _put(run, question, state=WRITING)
     said = "\n".join(f"- {f['what_happened']} {f['why_wrong']}" + (f" Typed: {json.dumps(f['answers'], ensure_ascii=False)}; STACK: {f['engine'][:300]}"
                                                                     if f["answers"] else "") for f in findings)
-    _changer("Practice students tried the question and reported this. They can be wrong: work out what each answer deserves, "
+    _changer("Practice students tried the question and reported this. They can be wrong, and don't know what the teacher asked for: work out what each answer deserves, "
              "put right what is really wrong, and leave the rest as it is.\n" + said, "Put right after the practice students")(run, question, bank, doing)
     _put(run, question, tried=True)
 
 
 # --- the one box -------------------------------------------------------------------------------------------------
 
-_BLOCK = re.compile(r"^=+ *(ADD|CHANGE|REMOVE|ORDER|WRITE)\b[ \t]*(.*?)[ \t=]*$", re.M)
+_BLOCK = re.compile(r"^=+ *(ADD|CHANGE|REMOVE|ORDER|WRITE|BACK)\b[ \t]*(.*?)[ \t=]*$", re.M)
 _FIELD = re.compile(r"^\**(SAY|NAME|SHARED|LANGUAGE|ASKS|AFTER)\**:\**[ \t]*", re.M)
 
 
@@ -405,8 +445,15 @@ def _fields(text: str) -> dict:
     return said
 
 
+def _plain_name(name: str) -> str:
+    """A question's name as a page shows it: no LaTeX, and x² rather than x^2, which looks unfinished to a mathematician."""
+    name = re.sub(r"\\[()]|\$", "", name)
+    name = re.sub(r"\^\{?([0-9])\}?(?![0-9])", lambda power: "⁰¹²³⁴⁵⁶⁷⁸⁹"[int(power.group(1))], name)
+    return " ".join(name.split())[:90]
+
+
 def read_reply(answer: str) -> dict:
-    """{say, name, shared, language, do: [("add", {name, asks, after}) | ("change", which, words) | ("remove", [n]) | ("order", [n]) | ("write",)]}; `which`: [n], or "all"."""
+    """{say, name, shared, language, do: [("add", {name, asks, after}) | ("change", which, words) | ("remove", [n]) | ("order", [n]) | ("back", [n]) | ("write",)]}; `which`: [n], or "all"."""
     marks = list(_BLOCK.finditer(answer))
     found = {"say": "", "name": "", "shared": "", "language": "", **_fields(answer[:marks[0].start()] if marks else answer), "do": []}
     if not marks and not found["say"]:
@@ -419,11 +466,11 @@ def read_reply(answer: str) -> dict:
             said = _fields(body)
             if said.get("name") and said.get("asks"):
                 near = re.search(r"\d+", said.get("after", "") or rest)
-                found["do"].append(("add", {"name": " ".join(re.sub(r"\\[()]|\$", "", said["name"]).split())[:90], "asks": said["asks"],
+                found["do"].append(("add", {"name": _plain_name(said["name"]), "asks": said["asks"],
                                             "after": int(near.group()) if near else 0}))
         elif kind == "change" and body:
             found["do"].append(("change", "all" if re.search(r"\ball\b", rest, re.I) else numbers, body))
-        elif kind in ("remove", "order") and numbers:
+        elif kind in ("remove", "order", "back") and numbers:
             found["do"].append((kind, numbers))
         elif kind == "write":
             found["do"].append(("write",))
@@ -449,6 +496,10 @@ def _in_set(state: dict) -> list:
     return [q for q in state["questions"] if not q["out"]]
 
 
+_STATE_WORDS = {LISTED: "not written yet", WAITING: "waiting to be written", WRITING: "being written", TRYING: "being tried by practice students",
+                READY: "written", FAILED: "not written: it failed"}
+
+
 def _message(run: str, words: str, about: str, at: int) -> str:
     """The set as it is now, what was said before, and what the teacher says."""
     from agents.first_look import text_and_variables
@@ -460,7 +511,7 @@ def _message(run: str, words: str, about: str, at: int) -> str:
     else:
         lines.append("THE SET: no questions yet.")
     for n, q in enumerate(questions, start=1):
-        lines.append(f"{n}. {q['name']}: {q['asks']}" + ("" if q["versions"] else " (not written yet)"))
+        lines.append(f"{n}. {q['name']}: {q['asks']}" + f" ({_STATE_WORDS[q['state']]}{', version ' + str(q['now']) + ' of ' + str(len(q['versions'])) if len(q['versions']) > 1 else ''})")
         if not q["versions"]:
             continue
         fields = fields_text_from_xml(_xml(run, q))
@@ -469,6 +520,9 @@ def _message(run: str, words: str, about: str, at: int) -> str:
         elif not about:
             found = text_and_variables(fields, whole=True)
             lines.append(f"   Its text: {' '.join((found[0] if found else '').split())[:500]}")
+    out = [q["name"] for q in state["questions"] if q["out"]]
+    if out:   # "the one I dropped" was taken for the question that had its number since, and that one went (T08, 2026-12-29)
+        lines.append(f"LEFT OUT by the teacher, with no number: {'; '.join(out)}")
     before = [t for t in state["talk"][:at] if t["answer"]][-4:]
     if before:
         lines.append("SAID BEFORE:\n" + "\n".join(f"Teacher: {t['you'][:500]}\nYou: {t['answer'][:500]}" for t in before))
@@ -540,6 +594,15 @@ def _hear(run: str, bank, words: str, about: str, at: int, stopping: threading.E
         _work(run).doing.pop("list", None)
 
 
+_HOW_TO_WORK = re.compile(r"[^.\n]*\b(?:deep mode|(?:show|with) (?:me |the user )?(?:the|a) plan|wait for (?:my|me|the user|the teacher|their|a yes))\b[^.\n]*\.?", re.I)
+
+
+def _rules_only(shared: str) -> str:
+    """What every question follows, without how the work goes: "wait for my yes before writing" kept as a rule had the
+    assistant say for five visits that nothing was written (T08, 2026-12-29). The page asks for the yes."""
+    return " ".join(_HOW_TO_WORK.sub("", shared).split())
+
+
 def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
     """What the assistant said, done; what couldn't be, in words. Its numbers are those of the list it was given."""
     numbered = [q["id"] for q in _in_set(_read(run))]
@@ -557,7 +620,7 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
             state["name"] = " ".join(reply["name"].split())[:80]
         for key in ("shared", "language"):
             if reply[key]:
-                state[key] = " ".join(reply[key].split())[:1500 if key == "shared" else 30]
+                state[key] = _rules_only(reply[key])[:1500] if key == "shared" else " ".join(reply[key].split())[:30]
         again, added_now = _said_again(state, to_add, gone), 0
         for kind, *rest in reply["do"]:
             if kind == "add":
@@ -579,7 +642,7 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
                         whole = _fields(rest[1])
                         q["asks"] = whole.get("asks") or f"{q['asks']}\n{rest[1]}"
                         if whole.get("name") and rest[0] != "all" and len(rest[0]) == 1:
-                            q["name"] = " ".join(whole["name"].split())[:90]
+                            q["name"] = _plain_name(whole["name"])
                         if q["state"] == FAILED:
                             new.append(question)
     state = _change(run, settle)
@@ -590,6 +653,16 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
                     leave_out(run, bank, question, True)
                 except (ValueError, RuntimeError, OSError) as problem:
                     couldnt.append(f"“{_of(state, question)['name']}” is still there: {problem}")
+        elif kind == "back":
+            for question in ids(rest[0]):
+                q = _of(_read(run), question)
+                was = q["versions"][q["now"] - 1].get("from", 0) if q["versions"] else 0
+                try:
+                    if not was:
+                        raise SetError("there is no version before this one.")
+                    back_to(run, bank, question, was)
+                except (ValueError, RuntimeError, OSError) as problem:
+                    couldnt.append(f"“{q['name']}” is as it was: {problem}")
     what = " ".join(words.split())
     for question, change in changes.items():
         _queue(run, bank, [question], _changer(change, what if len(what) <= 90 else what[:88].rsplit(" ", 1)[0] + "…"))
@@ -629,7 +702,7 @@ def begin(bank, wish: str, category: str = "", deep: bool = False) -> str:
 
 def begin_with(bank, name: str, questions: list, shared: str = "", language: str = "", category: str = "", deep: bool = False) -> str:
     """The list is known: `questions` [(name, what it asks, the question it starts from or "")]."""
-    run = _begun(bank, name, category, deep, shared=shared, language=language)
+    run = _begun(bank, name, category, deep, shared=_rules_only(shared), language=language)
     new = []
     _change(run, lambda state: new.extend(_added(state, _new(*one)) for one in questions))
     if not deep:
@@ -762,10 +835,6 @@ def view(run: str) -> dict:
     return {**{k: state[k] for k in ("bank", "name", "shared", "category", "deep", "branch", "created", "talk")}, "run": run, "running": going,
             "stopping": going and _work(run).halting,
             "questions": shown, "listing": doing.get("list") or [], "wait_s": round(each * -(-left // AT_ONCE)), "cost_usd": cost(run)}
-
-
-_STATE_WORDS = {LISTED: "not written yet", WAITING: "waiting to be written", WRITING: "being written", TRYING: "being tried by practice students",
-                READY: "written", FAILED: "not written: it failed"}
 
 
 def described(run: str, bank: str) -> str:

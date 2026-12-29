@@ -246,8 +246,9 @@ export function DiscardDraftDialog({ bank, branch, name, others = [], onlyPath =
   );
 }
 
-export function QuestionMenu({ bank, path, planTo, shown, draftUrl, draftBranch }: {
+export function QuestionMenu({ bank, path, planTo, shown, draftUrl, draftBranch, discard }: {
   bank: string; path: string; planTo: string; shown?: { words: string; commit: string } | null; draftUrl?: string; draftBranch?: string | null;
+  discard?: () => void;   // on the draft's own page, which asks about it itself (one of a set is only left out)
 }) {
   const navigate = useNavigate();
   const { listing } = useBankQuestions(bank);
@@ -262,7 +263,8 @@ export function QuestionMenu({ bank, path, planTo, shown, draftUrl, draftBranch 
   };
   const items: MenuEntry[] = [{ text: verbLabel("its_plan"), icon: "plan", onSelect: () => navigate(planTo) },
     { text: "Details", icon: "info", onSelect: () => setDialog("details") }];
-  if (draftBranch) items.push({ text: "Discard the draft…", icon: "undo", onSelect: () => setDialog("discard") });
+  if (discard) items.push({ text: verbLabel("discard_draft"), icon: "trash", onSelect: discard });
+  else if (draftBranch) items.push({ text: "Discard the draft…", icon: "undo", onSelect: () => setDialog("discard") });
   // Moving and deleting are for a question in the bank (a new question's draft isn't there yet).
   if (item) {
     items.push("sep",

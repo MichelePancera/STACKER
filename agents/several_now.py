@@ -22,7 +22,7 @@ def tools(bank: dict, user_language: dict) -> list:
             "name": {"type": "string", "description": "The set's name, 2 to 6 words."},
             "category": {"type": "string", "description": "An existing category, as the bank writes it."},
             "shared": {"type": "string", "description": "What all of them follow: the level, the notation, how they are marked, "
-                       "everything the user said of the set, in their words."},
+                       "everything the user said of the set, in their words. Not how to work (a plan first, wait for a yes): the page does that."},
             "questions": {"type": "array", "items": {"type": "object", "required": ["name", "request"], "properties": {
                 "name": {"type": "string", "description": "A short title a teacher would give it."},
                 "request": {"type": "string", "description": "What this one asks, and how it differs from the others. Not its number on a sheet."},

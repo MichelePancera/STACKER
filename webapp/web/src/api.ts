@@ -900,7 +900,7 @@ export interface AnalysisFinding { id: string; title: string; level: "fix" | "do
 export interface AnalysisPart { id: "check" | "variants" | "groups" | "reading" | "group_review" | "missing"; state: "waiting" | "running" | "done" | "failed" | "stopped"; said: string }
 export interface AnalysisView {
   run: string; bank: string; only: string[]; created: string; total: number; checked: number; unchecked: number; read: number;
-  ai: boolean; running: boolean; stopping: boolean; parts: AnalysisPart[]; headline: string;
+  ai: boolean; running: boolean; stopping: boolean; parts: AnalysisPart[]; headline: string; conclusion: string;
   many_variants: number; variants_left: number; now: string[];   // the questions STACK is working on at this moment
   counts: { fix: number; doubt: number; better: number; fine: number; fixed: number };
   level_of: Record<string, AnalysisFinding["level"]>;
@@ -966,7 +966,7 @@ export const documentApi = {
 export interface SetFinding { number: string; student_title: string; about: string; answers: Record<string, string>; what_happened: string; why_wrong: string }
 export interface SetQuestion {
   id: string; name: string; asks: string; out: boolean; file: string; now: number; in_bank: number; tried: boolean;
-  state: "listed" | "waiting" | "writing" | "trying" | "ready" | "failed"; said: string; look: string; text: string;   // look: while it is written; text: as a student reads it
+  state: "listed" | "waiting" | "writing" | "trying" | "ready" | "failed"; said: string; calm?: boolean; look: string; text: string;   // look: while it is written; text: as a student reads it
   versions: { n: number; from?: number; what: string; changed: string; at: string }[]; notes: string[]; findings: SetFinding[];
 }
 export interface SetView {

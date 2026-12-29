@@ -246,3 +246,42 @@ def test_the_guide_is_told_the_questions_by_their_numbers(made):
     assert "2. Sum two (written, algebra/sum_two.xml)" in note and run in note
     assert "Sum two" not in screen_note({"page": "set", "bank_name": "Other", "run": run}), "another bank's set isn't told"
     assert "a set of questions" in screen_note({"page": "set", "bank_name": "Bank", "run": "gone"})
+
+
+def test_a_question_that_is_not_the_one_asked_for_is_brought_back_once(made):
+    """T08 on Haiku, 2026-12-29: asked for a vertex, it wrote where the parabola crosses the axis, and nobody said so."""
+    run, _ = _begun(made, deep=True)
+    made.answers += ["SAY: It asks for something else.\n=== CHANGE 1\nask for the vertex\n", "SAY: Fine.", "SAY: Fine."]
+    s.write(run, made.bank)
+    shown = _ended(run)
+    assert sorted(q["now"] for q in shown["questions"]) == [1, 1, 2]
+    mended = next(request for request, old in made.asked if "ask for the vertex" in request)
+    assert "The teacher had asked for this" in mended and "whole numbers only" in mended
+
+
+def test_before_the_last_change_is_put_back_not_written_again(made):
+    run, _ = _begun(made)
+    made.answers += ["=== CHANGE 1\nsmaller\n", "SAY: As it was.\n=== BACK 1\n", "=== BACK 2\n"]
+    s.say(run, made.bank, "smaller", "q1")
+    assert _ended(run)["questions"][0]["now"] == 2
+    asked = len(made.asked)
+    s.say(run, made.bank, "as it was before", "q1")
+    assert _ended(run)["questions"][0]["now"] == 1 and len(made.asked) == asked
+    s.say(run, made.bank, "undo in the second")
+    assert "no version before" in _ended(run)["talk"][-1]["answer"]
+
+
+def test_nothing_to_change_is_no_failure_and_what_is_left_out_is_told(made, monkeypatch):
+    run, _ = _begun(made)
+    s.leave_out(run, made.bank, "q2", True)
+    monkeypatch.setattr(s, "_changed", lambda old, new: "")
+    made.answers.append("=== CHANGE 1\nno praise\n")
+    s.say(run, made.bank, "no praise anywhere")
+    q = _ended(run)["questions"][0]
+    assert q["calm"] and "Nothing needed changing" in q["said"] and q["state"] == "ready"
+    assert "LEFT OUT by the teacher, with no number: Sum two" in made.messages[-1] and "(written)" in made.messages[-1]
+
+
+def test_names_and_shared_rules_are_kept_clean():
+    assert s._plain_name(r"Factorise \(x^2 + bx + c\) and x^{3}, x^10") == "Factorise x² + bx + c and x³, x^10"
+    assert s._rules_only("No praise. Deep mode: show the plan for each question first and wait for the user's yes before writing. Use y.") == "No praise. Use y."

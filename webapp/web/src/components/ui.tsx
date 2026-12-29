@@ -311,11 +311,12 @@ export function ErrorCard({ title, safe, actions, details }: { title: string; sa
 
 /* The back link at the top of a page: to the page you came from, named after it (issue #23).
    `to` and `label` are where it goes when there was no previous page inside the app (just
-   opened, or the address typed or pasted); `label` also names `to` when you did come from there. */
-export function BackLink({ to, label }: { to: string; label: string }) {
+   opened, or the address typed or pasted); `label` also names `to` when you did come from there.
+   `always`: to `to` wherever you came from, for a page that is part of another. */
+export function BackLink({ to, label, always }: { to: string; label: string; always?: boolean }) {
   const from = useCameFrom();
   const navigate = useNavigate();
-  if (!from) return <Link className="back-link" to={to} aria-label={`Back to ${label}`}><Icon name="chev-left" />{label}</Link>;
+  if (!from || always) return <Link className="back-link" to={to} aria-label={`Back to ${label}`}><Icon name="chev-left" />{label}</Link>;
   const name = pageOf(from.path.split(/[?#]/)[0]) === pageOf(to.split(/[?#]/)[0]) ? label : labelFor(from.path);
   const onClick = (e: React.MouseEvent) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // a new tab or window: the plain address

@@ -188,7 +188,7 @@ export function AgentsPage() {
 
   return (
     <div className="page stack-l">
-      {title ? <BackLink to={hrefFor("pipeline", {}, { view: pipeline })} label={title} /> : <BackLink to="/" label="Overview" />}
+      {title ? <BackLink to={hrefFor("pipeline", {}, { view: pipeline })} label={title} always /> : <BackLink to="/" label="Overview" />}
       <div className="page-head">
         <div className="page-head__title">
           <h1 className="t-h1">{docs ? "Reference pages" : title ? `Instructions in ${title}` : "Instructions"}</h1>

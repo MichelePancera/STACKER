@@ -194,7 +194,7 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
     const showId = ++nextShow.current;
     shows.current.set(showId, { previewId, seed: seedShown, language: languageShown });
     shows.current.delete(showId - 20); // only the last few renders can still be on screen
-    post({ type: "show", reply, seed: seedShown, showId, prefix: RENDER_INPUTS_PREFIX });
+    post({ type: "show", reply, seed: seedShown, showId, prefix: RENDER_INPUTS_PREFIX, about: version });
     // `reply` is new for each render; its variant and language came with it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [frameLoads, reply, post]);

@@ -996,13 +996,13 @@ function BuildCard({ row, now, live, stopping }: { row: Extract<Row, { kind: "bu
 function StepView({ step, live, stopping }: { step: Step; live: { agent: string; text: string } | null; stopping: boolean }) {
   return (
     <li className={`step step--${step.state}`}>
-      <span className="step__icon" aria-hidden="true">{step.state === "done" ? "✓" : step.state === "failed" ? "✕" : ""}</span>
+      <span className="step__icon" aria-hidden="true">{step.state === "done" ? "✓" : step.state === "failed" ? "✕" : step.state === "again" ? "↻" : ""}</span>
       <div>
         <span>{step.text}</span>
         <span className="sr-only">{step.state === "current" ? " (under way)" : step.state === "failed" ? " (failed)" : step.state === "done" ? " (done)" : ""}</span>
         {step.quote ? <StepQuote text={step.quote} /> : null}
         {step.thought ? <ThoughtFold thought={step.thought} /> : null}
-        {step.detail ? <details className="thinking"><summary>Show</summary><div className="thinking__text">{step.detail}</div></details> : null}
+        {step.detail ? <details className="thinking"><summary>{step.fold ?? "Show"}</summary><div className="thinking__text">{step.detail}</div></details> : null}
         {step.state === "current" && stopping ? <p className="small muted">Stopping after this step</p> : null}
         {live && !stopping ? <div style={{ marginTop: 6 }}><LiveThinking who={live.agent === "retriever" ? "retriever" : "author"} text={live.text} /></div> : null}
       </div>

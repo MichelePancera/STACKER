@@ -22,9 +22,11 @@ starting here.
   as STACK builds it, and mend it while the person looks.
 - **T12, a pipeline of one's own**: run once on 2026-12-29 (partly: no way to add an assistant; the AI account ran dry). Since then a
   person can add readers of their own. Run it again with credit.
-- **The five buttons over a question being written** (T17, 2026-12-29): "whether I must press all of them." The short form now has Add to bank
-  and Save draft, the rest behind ⋯. The whole form (All the fields, Edit) still has them all.
-- **Four entrances to the same thing** on the Overview (every tester); the four mode names carry a word each since 2026-12-29 ("at once", "with care"), not tried by a newcomer yet.
+- **The whole form** (All the fields, Edit) still has five buttons; the short form and a draft's page have the ones that matter (T17, 2026-12-29).
+- **The report of an analysis** was rewritten to be sent on (2026-12-29), after T05; not tried by a newcomer yet.
+- **The chat opens by itself** beside a box that does the same thing (T17: "which of the two?").
+- **A small model can't make a graph with a point to drag** (T08, on Haiku): it makes a drawing and a box instead, and doesn't always say so.
+- **"Reading it…" in a set takes about 30 seconds** before anything moves (T08).
 - **What a colleague left unfinished** (T16) is in three places: In progress, Issues, the latest changes.
 - **The closing check on the recommended models** (`teamstand --ai recommended`) was one set of three by Lightning: 41
   seconds, $0.31, all three working. The long road and a batch were tried on Haiku only.

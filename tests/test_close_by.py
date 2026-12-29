@@ -41,3 +41,11 @@ def test_without_an_index_or_with_a_broken_one_the_question_is_written_as_before
         raise OSError("mid-pull")
     monkeypatch.setattr("agents.similar_questions.default_index", broken)
     assert close_by.look("Fractions") == ""
+
+
+def test_one_word_of_two_is_not_close(banks, monkeypatch):
+    """T08 on Haiku, 2026-12-29: for "Vertex of a parabola" the Author got, and wrote, where one crosses the axis."""
+    axis = SimpleNamespace(title="Where a parabola crosses the axis", words="graph roots")
+    monkeypatch.setattr("agents.similar_questions.default_index", lambda: SimpleNamespace(propose=lambda words, k: [(axis, 1.0)]))
+    assert close_by.look("Vertex of a parabola") == ""
+    assert "crosses" in close_by.look("Where a parabola crosses")

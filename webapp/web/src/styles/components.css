@@ -513,6 +513,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 .step__icon { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; margin-top: 2px; }
 .step--done .step__icon { background: var(--success); color: var(--surface); }
 .step--failed .step__icon { background: var(--danger); color: var(--surface); }
+.step--again .step__icon { background: var(--sunken); color: var(--muted); }
 .step--current .step__icon { border: 2px solid var(--accent); }
 .step--current .step__icon::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.6s var(--ease) infinite; }
 .step--pending .step__icon { border: 2px solid var(--border-strong); }
@@ -733,6 +734,8 @@ button.an-count[aria-pressed="true"] { border-color: var(--accent); background: 
 .set-you { display: flex; gap: var(--s3); justify-content: space-between; align-items: baseline; }
 .set-said:not(.is-all) .set-you p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .set-you button { flex: none; }
+.set-said:not(.is-all) .set-answer { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.set-about--all { padding-right: var(--s2); min-height: 28px; background: var(--sunken); color: var(--muted); }
 .set-said p { margin: 0; }
 
 /* Questions from a document (components/FromDocument.tsx, pages/DocumentPage.tsx) */

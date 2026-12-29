@@ -24,8 +24,9 @@ export interface Thought { seconds: number | null; text: string }
 /* Where a plan is: its question and the draft's branch (the plan editor opens it there). */
 export interface PlanPlace { bank: string; path: string; branch: string }
 
-export type StepState = "done" | "failed" | "current" | "pending";
-export interface Step { key: string; state: StepState; text: string; quote?: string; thought?: Thought; detail?: string }
+/* "again": an attempt that wasn't right yet, with another one after it. Nothing for the person to do, so never a red cross. */
+export type StepState = "done" | "failed" | "again" | "current" | "pending";
+export interface Step { key: string; state: StepState; text: string; quote?: string; thought?: Thought; detail?: string; fold?: string }   // fold: what the closed detail is called
 /* A note the person sent while the build ran (agents/agent_notes.py): who it is for, and whether that agent has read it. */
 export interface BuildNote { key: string; number: number; to: "author" | "planner"; text: string; read: boolean;
   /* Who sent it: the person, or the orchestrator of a batch (session 5). */
@@ -165,6 +166,15 @@ function addStep(steps: Step[], e: EventItem, attempts: { n: number; of: number 
     const last = steps[steps.length - 1];
     if (last && last.state === "current") last.state = state;
   };
+  /* A red cross and STACK's code for each attempt read as a crash (T17, 2026-12-29: "would have closed the page"):
+     one calm line, what was wrong folded in it. */
+  const tryAgain = (why: string, words: string) => {
+    const last = steps[steps.length - 1];
+    const attempt = attempts.n || 1;
+    const said = { state: "again" as const, text: `Attempt ${attempt}: ${why}, so the AI is putting it right`, detail: words, fold: "What was wrong" };
+    if (last?.state === "current") Object.assign(last, said);
+    else steps.push({ key, ...said });
+  };
   const d = e.details ?? {};
   const message = (e.text ?? "").replace(/^(FAILED|PASSED|UNREACHABLE):\s*/, "");
   // The students (agents/students.py): any agent that tries the passing draft, named by its own title.
@@ -210,8 +220,7 @@ function addStep(steps: Step[], e: EventItem, attempts: { n: number; of: number 
       steps.push({ key, state: "current", text: `Attempt ${attempts.n || 1}${attempts.of ? ` of ${attempts.of}` : ""} · writing the draft` });
       return;
     case "author/invalid_response": case "author/invalid_fields": case "author/scope_violation": case "author/empty_diff":
-      finishCurrent("failed");
-      steps.push({ key, state: "failed", text: "The draft couldn't be used as it was, so the AI author tries again", quote: e.text });
+      tryAgain("not a complete question yet", (e.text ?? "").replace(/^not a usable question yet:\s*/, ""));
       return;
     case "stack_api/observing":
       finishCurrent();
@@ -222,8 +231,7 @@ function addStep(steps: Step[], e: EventItem, attempts: { n: number; of: number 
       steps.push({ key, state: "current", text: "Testing the draft with STACK" });
       return;
     case "stack_api/check_failed":
-      finishCurrent("failed");
-      steps.push({ key, state: "failed", text: "STACK found a problem: the AI author gets STACK's words and tries again", quote: message });
+      tryAgain("STACK found something wrong", message);
       return;
     case "stack_api/check_passed":
       finishCurrent();

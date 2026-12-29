@@ -7,7 +7,8 @@ surds, rationalise denominator" (2026-12-29).
 
 HOW. The same index as the Planner's (agents/similar_questions.py), kept ready by the server, so a look costs no AI and
 no wait. Its scores are relative (the best of a bad lot scores 1), so a question counts only when it holds at least
-half of the request's own words. The Author gets the closest one whole, to start from where it fits; the chat names
+half of the request's own words, and two of them when there are two: for "Vertex of a parabola" one word brought a
+question on where a parabola crosses the axis, and the Author wrote that one (T08 on Haiku, 2026-12-29). The Author gets the closest one whole, to start from where it fits; the chat names
 what was found. Nothing found, or no index yet: the question is written as before.
 """
 
@@ -27,9 +28,9 @@ def close_to(name: str, bank=None) -> list:
     if index is None:
         return []
 
-    def share(entry) -> float:
-        return len(wanted & set(_words(f"{entry.title} {search_text(entry)}"))) / len(wanted)
-    return [entry for entry, _ in index.propose(name, k=3 * MOST) if share(entry) >= LEAST_SHARE][:MOST]
+    least = max(min(2, len(wanted)), LEAST_SHARE * len(wanted))
+    return [entry for entry, _ in index.propose(name, k=3 * MOST)
+            if len(wanted & set(_words(f"{entry.title} {search_text(entry)}"))) >= least][:MOST]
 
 
 def fields_of(entry) -> str:

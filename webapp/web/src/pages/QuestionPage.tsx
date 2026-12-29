@@ -253,7 +253,6 @@ export function QuestionPage() {
         edit,
         // The draft's own file, before it is in the bank: a teacher in a hurry wants it in Moodle now (blind test, 2026-12-28).
         download_for_moodle: <MoodleDownload target={{ kind: "questions", bank, paths: set.length ? set : [path], branch: draftBranch }} />,
-        discard_draft: () => setDiscarding(true),
       }} />
   ) : view === "plan_only" && draftBranch ? (
     <NextSteps page="question" state="draft_plan_only" params={{ bank, path }} on={unwrittenSteps(draftBranch)} />
@@ -302,7 +301,8 @@ export function QuestionPage() {
                 ) : null}
                 <QuestionMenu bank={bank} path={path} planTo={planHref(bank, path, onDraft ? draftBranch : null)}
                   shown={shown ? { words: shown.draft ? "The draft, not in your bank yet" : `Version ${shown.number}${isLatest ? ", the current one" : ""}`, commit: shown.commit } : null}
-                  draftUrl={onDraft ? draftItem?.url : undefined} draftBranch={view === "draft" ? null : draftItem?.branch} />
+                  draftUrl={onDraft ? draftItem?.url : undefined} draftBranch={view === "draft" ? null : draftItem?.branch}
+                  discard={view === "draft" && draftBranch ? () => setDiscarding(true) : undefined} />
                 {discarding && draftBranch ? <DiscardDraftDialog bank={bank} branch={draftBranch} name={title} onlyPath={newInSet ? path : ""} onClose={() => setDiscarding(false)}
                   onStarted={() => navigate(newInSet ? draftHref(bank, nextInSet) : item ? questionHref(bank, path) : hrefFor("questions", { bank }))} /> : null}
               </div>
@@ -370,10 +370,12 @@ export function QuestionPage() {
 
 /* The draft on this question: the one on `branch` when the version shown names it, else the first that changes it. */
 /* Where a draft stands on its road, from what it holds (see the page's road note above). */
-function roadOf(holds: string[]): { made: RoadMade; current: string } {
+function roadOf(holds: string[]): { made: RoadMade; current: string } | null {
   const written = holds.includes("questions");
   if (holds.includes("plan")) return { made: "ai", current: written ? "review" : "build" };
-  return { made: "hand", current: written ? "check" : "write" };
+  // Written, with no plan: whether STACK has checked it isn't in the draft, and "Check with STACK (current step)" over one
+  // the AI had just checked read as something left to do (T17, 2026-12-29). Add to bank checks it anyway.
+  return written ? null : { made: "hand", current: "write" };
 }
 
 /*
