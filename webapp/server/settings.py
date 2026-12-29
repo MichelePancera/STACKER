@@ -510,6 +510,8 @@ def apply_assistants(session, settings: DesktopSettings) -> None:
         session.settings.set_enabled(agent, on)
     if data.get("cache_ttl") in agent_settings.CACHE_TTLS:
         session.settings.set_cache_ttl(data["cache_ttl"])
+    # Their usual choice, not something said in this conversation: a pipeline's own models go over it.
+    session.settings.settled()
 
 
 # --- Request bodies -------------------------------------------------------------------------

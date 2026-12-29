@@ -1,0 +1,32 @@
+---
+description: How to make your own way of working (a pipeline) from one that exists, change its models, instructions and checks, use it, save it as a file and bring it to another computer or person.
+---
+# Make your own way of working
+
+Deep, Small steps and the others are [pipelines](../pages/pipeline.md): which assistants run, on which models, what they are told, and what is checked between them. You can copy any of them and change the copy. The first one stays as it was.
+
+1. Open **Settings** (the gear at the top right), then **Assistants** under For experts.
+2. Open the tab of the way of working closest to what you want, and press **Make a copy to change**. The copy opens in a tab of its own, marked **Yours**.
+3. Give it a name, and say what it is for: both show where you choose how to work.
+4. Change what you want. Each change is saved at once:
+    - **in a box**: that assistant's model, thinking effort and switch. **As usual** means your own settings.
+    - **Instructions**, in a box: what that assistant is told. Your words count in this way of working only.
+    - **Change how it works**, under the boxes: how many rounds, which answer boxes, the code between the assistants, the house rules.
+5. Press **Use this one**. It is then chosen wherever **How should it work?** is asked; to go back, choose another there.
+
+A change that couldn't run is not saved, and the page says why.
+
+## Keep it, or give it to somebody
+
+- **Save as a file** puts everything in one file: the models, the settings and the instructions. It holds no keys and no questions.
+- **Bring one in…**, beside the tabs, opens such a file. It is added as one of yours, and nothing uses it until you press **Use this one**. Look at its instructions first: they are somebody else's words to your assistants.
+- A model in it whose key you don't have is passed over: that assistant runs on your usual one, and its box says so.
+
+!!! note "You decide"
+    A pipeline can only use what STACKER has: its assistants, its checks and its tools. It can't bring code with it.
+
+## See also
+
+- [Assistants](../pages/pipeline.md), for every button on the page
+- [The four ways to work](../concepts/assistants.md#the-four-ways-to-work)
+- [Change what the assistants do](change-what-assistants-do.md), for every way of working at once

@@ -357,20 +357,63 @@ class LiveSettings:
     """
 
     def __init__(self, defaults: dict):
-        self._lock = threading.Lock()
+        # Reentrant: a setter reads what the agent runs on now (get) while it holds the lock.
+        self._lock = threading.RLock()
         self._by_agent = dict(defaults)
         self._cache_ttl = DEFAULT_CACHE_TTL
+        # What was changed during this session, agent -> {"model", "effort", "on"}: it wins over the pipeline's choice.
+        self._said_here = {}
+        # The session's way of working (agents/session.py puts it here): which pipeline's choices count.
+        self.way = None
 
     def get(self, agent_name: str) -> AgentSetting:
         """The settings `agent_name` should use right now."""
         require_known_agent(agent_name)
         with self._lock:
-            return self._by_agent[agent_name]
+            return self._now(agent_name, self._pipelines_choices())
 
     def all(self) -> dict:
         """Every agent's current settings, as a plain snapshot dict."""
         with self._lock:
-            return dict(self._by_agent)
+            choices = self._pipelines_choices()
+            return {agent: self._now(agent, choices) for agent in self._by_agent}
+
+    def settled(self) -> None:
+        """What was set so far is the person's usual choice (their Settings), so a pipeline's own goes over it."""
+        with self._lock:
+            self._said_here = {}
+
+    def _pipelines_choices(self) -> dict:
+        """The models, efforts and switches of the pipeline at work, {agent: {...}} (agents/pipelines.py)."""
+        from agents import pipelines
+        return pipelines.assistants_of(pipelines.at_work(self.way.mode if self.way else ""))
+
+    def _now(self, agent_name: str, choices: dict) -> AgentSetting:
+        """
+        What `agent_name` runs on: what was said in this session, else the pipeline's choice, else the person's
+        settings. A pipeline's model whose key isn't here is passed over (one brought in from somebody else), and an
+        effort the model doesn't have becomes the model's own default, so the two never disagree.
+        """
+        own = self._by_agent[agent_name]
+        choice = {key: value for key, value in choices.get(agent_name, {}).items()
+                  if key not in self._said_here.get(agent_name, ())}
+        if not choice:
+            return own
+        model, effort = own.model, choice.get("effort", own.effort)
+        if "model" in choice:
+            from agents.api_keys import missing_key_message
+            if missing_key_message(choice["model"]):
+                effort = own.effort
+            else:
+                model = choice["model"]
+        levels = model_registry.effort_levels(model)
+        if levels and effort not in levels:
+            effort = model_registry.default_effort(model)
+        return AgentSetting(model=model, effort=effort, enabled=choice.get("on", own.enabled))
+
+    def _say(self, agent_name: str, setting: AgentSetting, *what: str) -> None:
+        self._by_agent[agent_name] = setting
+        self._said_here.setdefault(agent_name, set()).update(what)
 
     def set_effort(self, agent_name: str, effort: str) -> bool:
         """
@@ -391,7 +434,7 @@ class LiveSettings:
         """
         require_known_agent(agent_name)
         with self._lock:
-            current = self._by_agent[agent_name]
+            current = self.get(agent_name)
             valid_levels = model_registry.effort_levels(current.model)
             if not valid_levels:
                 raise ValueError(
@@ -405,7 +448,7 @@ class LiveSettings:
                 )
             if current.effort == effort:
                 return False
-            self._by_agent[agent_name] = replace(current, effort=effort)
+            self._say(agent_name, replace(self._by_agent[agent_name], effort=effort), "effort")
         # Outside the lock: emit() writes to a file, and nothing about that
         # needs to hold up another thread's read.
         #
@@ -459,7 +502,7 @@ class LiveSettings:
             )
         snapped_from = None
         with self._lock:
-            current = self._by_agent[agent_name]
+            current = self.get(agent_name)
             if current.model == model:
                 return False
             new_effort = current.effort
@@ -467,7 +510,7 @@ class LiveSettings:
             if valid_levels and current.effort not in valid_levels:
                 new_effort = model_registry.default_effort(model)
                 snapped_from = current.effort
-            self._by_agent[agent_name] = replace(current, model=model, effort=new_effort)
+            self._say(agent_name, replace(self._by_agent[agent_name], model=model, effort=new_effort), "model", "effort")
         emit(
             agent_name, "model_changed",
             f"model {current.model} -> {model}",
@@ -508,10 +551,10 @@ class LiveSettings:
                 f"have a real on/off switch."
             )
         with self._lock:
-            current = self._by_agent[agent_name]
+            current = self.get(agent_name)
             if current.enabled == enabled:
                 return False
-            self._by_agent[agent_name] = replace(current, enabled=enabled)
+            self._say(agent_name, replace(self._by_agent[agent_name], enabled=enabled), "on")
         emit(
             agent_name, "enabled_changed",
             f"{'enabled' if enabled else 'disabled'} (applies from this agent's next step)",
@@ -574,8 +617,7 @@ class LiveSettings:
         with self._lock:
             for agent_name, setting in RECOMMENDED.items():
                 self._by_agent[agent_name] = setting
-        # cache TTL takes its own lock, so set it outside the one above
-        # (the lock is not reentrant).
+            self._said_here = {}
         self.set_cache_ttl(DEFAULT_CACHE_TTL)
 
 

@@ -22,7 +22,14 @@ A pipeline file says:
 | `plan` | how a question is planned with the person (optional; ours' Planner when left out): `block` is `planner` or `small_planner` (Small steps' Planner, in the app's chat since 2026-11-09, for new questions), the rest its settings |
 | `steps_off` | the house rules it switches off (optional; none when left out): checks of what makes a good question, not of what STACK needs to run it (`agents/pipeline_steps.py`'s `HOUSE_RULES`). The build skips them and tells the Planner what wasn't checked; the Pipeline page marks them. |
 | `analyze` | besides `plan` and `build`, for a pipeline that also analyses a set of questions (2026-12-01): `block` is `analysis`, the rest its settings: `questions_at_once` (0: up to 16 on a STACK-API on this computer, 2 on another), `variants` (0: all of each question's), `readers_at_once` (1 to 10). Ours is `analysis/`, chosen like any other: the Guide then gets the `analyze` tool (`agents/analysis_chat.py`); the `analyze` skill reads the same settings (`agents/bank_analysis.py`) |
+| `assistants` | its own choice for some of its assistants (optional, 2026-12-29): `{"<agent>": {"model", "effort", "on"}}`, each key optional; put over the person's settings while this pipeline works, and passed over when the model's key isn't there |
+| `based_on` | in a person's own, the pipeline of ours it was copied from |
 | `arrows`, `arrows_without` | the arrows of the Assistants page this pipeline adds (`from`, `to`, `what`), and the assistants' own arrows it doesn't use (`from`, `to`) |
+
+Beside the file, `instructions/<agent>/<part>.md` (the same path as in
+`definitions/agents/`) is this pipeline's own text of a part, read instead of the
+app's and the person's. The app makes, changes, saves and brings in a person's
+own (`agents/my_pipelines.py`, the Assistants page).
 
 The blocks (code: `agents/pipelines.py`, `BUILD_BLOCKS`):
 

@@ -28,14 +28,19 @@
  * waits for you or you can step in there); the mark opens a side panel with that place's steps, in
  * groups, each with its kind, and the moments with what you can do. All of it comes from the list the
  * build runs (agents/pipeline_steps.py), never from words written here.
+ * Since 2026-12-29 any pipeline can be copied, and the copy changed right here, saved as a file and brought in
+ * elsewhere (pages/MyPipeline.tsx, agents/my_pipelines.py): in one of the person's own, a box's switch, model and
+ * effort are that pipeline's, and so are the instructions its name opens.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
-import { api, ApiError, settingsApi, type AgentInstructions, type PipelineBlock, type PipelineInUse, type PipelinePlace,
+import { api, ApiError, pipelineApi, settingsApi, type AgentInstructions, type AssistantModel, type PipelineBlock, type PipelineInUse, type PipelinePlace,
   type PipelineView } from "../api";
 import { DefaultChip } from "../components/DefaultChip";
+import { pickMode } from "../components/Modes";
 import { verbLabel } from "../components/nextActions";
 import { CheckListBox } from "./CheckListEditor";
+import { BringIn, OwnPicks, OwnSettings, OwnWords, PipelineActions, TheirPicks, type ChangeIt } from "./MyPipeline";
 import { StepCodeBox } from "./StepCodeEditor";
 import { BackLink, Badge, Button, ErrorCard, Icon, IconButton, SkeletonRows } from "../components/ui";
 import { useChat, useScreen } from "../chat/useChat";
@@ -83,7 +88,7 @@ function inPipeline(agents: AgentInstructions[], pipeline: PipelineView): AgentI
   });
 }
 
-type Loaded = { agents: AgentInstructions[]; inUse: PipelineInUse; all: PipelineView[]; problem: string };
+type Loaded = { agents: AgentInstructions[]; inUse: PipelineInUse; all: PipelineView[]; problem: string; models: AssistantModel[] };
 
 export function PipelinePage() {
   const [params, setParams] = useSearchParams();
@@ -94,12 +99,14 @@ export function PipelinePage() {
   // The place whose side panel is open: a box ("author") or an arrow ("author>planner"), issue #66.
   const [opened, setOpened] = useState<string | null>(null);
   const assistants = useAssistants();
+  // The instructions counted in the boxes are the shown pipeline's own, when it has some.
+  const viewed = params.get("view") ?? "";
   const load = useCallback(() => {
-    api.agents().then((r) => {
+    api.agents(viewed).then((r) => {
       setFailure(null);
-      setData({ agents: r.agents, inUse: r.pipeline, all: r.pipelines ?? [], problem: r.pipelines_problem ?? "" });
+      setData({ agents: r.agents, inUse: r.pipeline, all: r.pipelines ?? [], problem: r.pipelines_problem ?? "", models: r.models ?? [] });
     }, (e: ApiError) => setFailure(e));
-  }, []);
+  }, [viewed]);
   useEffect(load, [load]);
   // A part changed from the chat changes a box's "yours" count.
   const chat = useChat();
@@ -110,25 +117,42 @@ export function PipelinePage() {
 
   // The pipeline shown: the one ?view= names (a link to it), else the one in use.
   const inUse = data?.inUse ?? null;
-  const shown: PipelineView | null = data ? (data.all.find((p) => p.name === params.get("view")) ?? data.inUse) : null;
+  const shown: PipelineView | null = data ? (data.all.find((p) => p.name === viewed) ?? data.inUse) : null;
   const agents = data && shown ? inPipeline(data.agents, shown) : null;
   const show = (name: string) => {
     setChooseProblem("");
     setOpened(null);
-    setParams(name === inUse?.name ? {} : { view: name }, { replace: true });
+    setParams({ view: name }, { replace: true });
   };
   // Use this one: new questions plan and build with it (the desktop app keeps it in settings.env, a browser's server in my_pipelines/in_use.txt).
-  const use = (name: string) => {
+  // It is picked wherever something is asked of the AI too (components/Modes.tsx): "use this one" and then
+  // choosing it again beside the box would be the same thing said twice.
+  const use = async (name: string) => {
     setChoosing(true);
     setChooseProblem("");
-    (assistants.available ? settingsApi.setPipeline : settingsApi.usePipeline)(name).then(() => {
-      setChoosing(false);
-      setParams({}, { replace: true });
+    try {
+      await (assistants.available ? settingsApi.setPipeline : settingsApi.usePipeline)(name);
+      pickMode(name);
       load();
-    }, (e: ApiError) => { setChoosing(false); setChooseProblem(e.detail); });
+    } catch (e) {
+      setChooseProblem((e as ApiError).detail);
+    } finally {
+      setChoosing(false);
+    }
+  };
+  // A change to one of the person's own: what the server kept takes its place; a refusal says why and changes nothing.
+  const change: ChangeIt = async (changes) => {
+    if (!shown) return;
+    setChooseProblem("");
+    try {
+      const kept = await pipelineApi.change(shown.name, changes);
+      setData((d) => d && { ...d, all: d.all.map((p) => (p.name === kept.name ? kept : p)), inUse: d.inUse.name === kept.name ? { ...kept, problem: "" } : d.inUse });
+    } catch (e) {
+      setChooseProblem((e as ApiError).detail);
+    }
   };
 
-  const on = (agent: string) => assistants.row(agent)?.enabled ?? true;
+  const on = (agent: string) => shown?.assistants[agent]?.on ?? assistants.row(agent)?.enabled ?? true;
   const name = (agent: string) => agents?.find((a) => a.agent === agent)?.name ?? agent;
   const plan = agents ? layOut(agents) : null;
   // The code and the moments on each box and arrow (agents/pipeline_steps.py's view).
@@ -171,28 +195,24 @@ export function PipelinePage() {
       {data && shown && inUse ? (
         <section className="stack-s" aria-label="Pipelines">
           {/* A tab per pipeline (ours first): any of them can be looked at; the one in use is marked. */}
+          <div className="pipe-tabs">
           {data.all.length > 1 ? (
             <div className="tabs" role="tablist" aria-label="Pipelines">
               {data.all.map((p) => (
                 <button key={p.name} type="button" role="tab" className="tab" aria-selected={p.name === shown.name}
                   onClick={() => show(p.name)}>
-                  {p.title}{p.in_use ? <Badge tone="success">In use</Badge> : null}
+                  {p.title}{p.in_use ? <Badge tone="success">In use</Badge> : p.ours ? null : <Badge plain>Yours</Badge>}
                 </button>
               ))}
             </div>
           ) : null}
+          <BringIn opened={show} />
+          </div>
           <div className="pipe-about" role={data.all.length > 1 ? "tabpanel" : undefined} aria-label={shown.title}>
-            <p className="prose">{shown.description}</p>
-            {shown.in_use ? (
-              <p className="muted small">In use: questions you start from now on are planned and built with it.</p>
-            ) : (
-              <div className="row-s">
-                {assistants.available === null || assistants.available === undefined ? null : (
-                  <Button size="sm" kind="primary" loading={choosing} loadingLabel="Saving…" onClick={() => use(shown.name)}>
-                    Use this one</Button>
-                )}
-                <span className="muted small">Not in use: new questions use {inUse.title}.</span>
-              </div>
+            {shown.ours ? <p className="prose">{shown.description}</p> : <OwnWords pipeline={shown} change={change} />}
+            {assistants.available === null || assistants.available === undefined ? null : (
+              <PipelineActions key={shown.name} pipeline={shown} inUse={inUse.title} using={choosing} use={use} opened={show}
+                removed={() => { setParams({}, { replace: true }); if (!viewed) load(); }} />
             )}
             {chooseProblem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{chooseProblem}</span></p> : null}
             {data.problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{data.problem}</span></p> : null}
@@ -208,7 +228,7 @@ export function PipelinePage() {
           <div className={openedPlace ? "pipe-split is-open" : "pipe-split"}>
             <div className="pipe-split__graph">
               <Canvas key={shown.name}>
-                <Graph cols={plan.cols} arrows={plan.arrows} offAgents={agents.filter((a) => !on(a.agent)).map((a) => a.agent).join(",")}
+                <Graph pipeline={shown} models={data?.models ?? []} change={change} cols={plan.cols} arrows={plan.arrows} offAgents={agents.filter((a) => !on(a.agent)).map((a) => a.agent).join(",")}
                   assistants={assistants} places={places} opened={opened} onOpen={setOpened} placeName={placeName}
                   top={skips ? skips * LANE + 20 : 12} bottom={backs ? backs * LANE + 24 : 24} right={plan.aside ? 28 : 0} />
               </Canvas>
@@ -217,8 +237,9 @@ export function PipelinePage() {
           </div>
           <MarksKey listed={shown.steps?.listed ?? false} />
           <HowItWorks pipeline={shown} />
-          <section className="stack-s" aria-labelledby="arrows-h">
-            <h2 className="t-h3" id="arrows-h">Who passes what</h2>
+          <OwnSettings key={shown.name} pipeline={shown} models={data?.models ?? []} change={change} />
+          <details className="stack-s pipe-fold">
+            <summary><h2 className="t-h3">Who passes what</h2></summary>
             <ul className="pipe-arrows">
               {plan.arrows.map((a) => (
                 <li key={`${a.from}-${a.to}`} className={on(a.from) && on(a.to) ? "" : "is-off"}>
@@ -227,10 +248,8 @@ export function PipelinePage() {
                 </li>
               ))}
             </ul>
-            <p className="muted small">The arrows can't be changed here yet: they show how the app passes the work along today.
-              A pipeline's own file (definitions/pipelines/) adds or leaves out arrows; changing them here is still to come
-              (the editable pipeline).</p>
-          </section>
+            <p className="muted small">The arrows can't be changed here yet: they show how the app passes the work along.</p>
+          </details>
           <ForAllAssistants assistants={assistants} />
         </>
       ) : null}
@@ -248,14 +267,15 @@ function HowItWorks({ pipeline }: { pipeline: PipelineView }) {
     <section className="stack" aria-labelledby="how-h">
       <h2 className="t-h3" id="how-h">How it works</h2>
       <div className="pipe-how">
-        {pipeline.organize ? <BlockCard heading="Organizing" block={pipeline.organize} /> : null}
-        {pipeline.analyze ? <BlockCard heading="Analysing" block={pipeline.analyze} /> : null}
-        <BlockCard heading="Planning" block={pipeline.plan} />
-        <BlockCard heading="Building" block={pipeline.build} />
+        {pipeline.organize ? <BlockCard own={!pipeline.ours} heading="Organizing" block={pipeline.organize} /> : null}
+        {pipeline.analyze ? <BlockCard own={!pipeline.ours} heading="Analysing" block={pipeline.analyze} /> : null}
+        <BlockCard own={!pipeline.ours} heading="Planning" block={pipeline.plan} />
+        <BlockCard own={!pipeline.ours} heading="Building" block={pipeline.build} />
       </div>
-      {pipeline.tools.length ? (
-        <div className="stack-s">
-          <h3 className="pipe-how__h">Code between the assistants</h3>
+      {/* In one of the person's own they are switches, below (OwnSettings). */}
+      {pipeline.tools.length && pipeline.ours ? (
+        <details className="stack-s pipe-fold">
+          <summary><h3 className="pipe-how__h">Code between the assistants <span className="muted">({pipeline.tools.length})</span></h3></summary>
           <p className="muted small">No model: code that mends or checks what an assistant wrote, turned on by this pipeline.</p>
           <dl className="pipe-code">
             {pipeline.tools.map((tool) => (
@@ -265,20 +285,20 @@ function HowItWorks({ pipeline }: { pipeline: PipelineView }) {
               </div>
             ))}
           </dl>
-        </div>
+        </details>
       ) : null}
     </section>
   );
 }
 
-function BlockCard({ heading, block }: { heading: string; block: PipelineBlock }) {
+function BlockCard({ heading, block, own }: { heading: string; block: PipelineBlock; own: boolean }) {
   return (
     <article className="card stack-s" aria-label={`${heading}: ${block.title}`}>
       <h3 className="pipe-how__h">{heading} · {block.title}</h3>
       <ol className="pipe-steps">
         {block.steps.map((step, i) => <li key={i}>{step}</li>)}
       </ol>
-      {block.settings.length ? (
+      {block.settings.length && !own ? (
         <details className="small">
           <summary>Its settings</summary>
           <ul className="pipe-settings">
@@ -294,7 +314,8 @@ function BlockCard({ heading, block }: { heading: string; block: PipelineBlock }
  * The boxes in their columns, with the arrows drawn over them from where the boxes are in the graph
  * (measured after each render and whenever a box changes size).
  */
-function Graph({ cols, arrows, offAgents, assistants, places, opened, onOpen, placeName, top, bottom, right }: {
+function Graph({ pipeline, models, change, cols, arrows, offAgents, assistants, places, opened, onOpen, placeName, top, bottom, right }: {
+  pipeline: PipelineView; models: AssistantModel[]; change: ChangeIt;
   cols: AgentInstructions[][]; arrows: Arrow[]; offAgents: string; assistants: Assistants;
   places: Map<string, PipelinePlace>; opened: string | null; onOpen: (at: string) => void; placeName: (at: string) => string;
   top: number; bottom: number; right: number;
@@ -445,7 +466,7 @@ function Graph({ cols, arrows, offAgents, assistants, places, opened, onOpen, pl
       {cols.map((col, i) => (
         <div key={i} className="pipe__col">
           {col.map((a) => (
-            <Node key={a.agent} agent={a} assistants={assistants} place={places.get(a.agent)} open={opened === a.agent}
+            <Node key={a.agent} pipeline={pipeline} models={models} change={change} agent={a} assistants={assistants} place={places.get(a.agent)} open={opened === a.agent}
               onOpen={onOpen}
               ref={(el) => { if (el) nodes.current.set(a.agent, el); else nodes.current.delete(a.agent); }} />
           ))}
@@ -593,14 +614,17 @@ function Canvas({ children }: { children: ReactNode }) {
 
 /* One assistant's box: its name (to its instructions), its switch, what it does (or what
    happens while it is off), its model and effort, and how many of its parts are your own. */
-function Node({ agent, assistants, place, open, onOpen, ref }: {
+function Node({ pipeline, models, change, agent, assistants, place, open, onOpen, ref }: {
+  pipeline: PipelineView; models: AssistantModel[]; change: ChangeIt;
   agent: AgentInstructions; assistants: Assistants; place?: PipelinePlace; open: boolean; onOpen: (at: string) => void;
   ref: (el: HTMLElement | null) => void;
 }) {
-  const row = assistants.row(agent.agent);
-  const off = row ? !row.enabled : false;
-  const mine = agent.parts.filter((p) => p.changed).length;
-  const href = hrefFor("agents", {}, { agent: agent.agent });
+  // In one of the person's own pipelines, the box is the pipeline's; elsewhere, what they set for everything.
+  const own = !pipeline.ours, row = own ? null : assistants.row(agent.agent);
+  const said = pipeline.assistants[agent.agent];
+  const off = !(said?.on ?? assistants.row(agent.agent)?.enabled ?? true);
+  const mine = agent.parts.filter((p) => (own ? p.whose === "pipeline" : p.changed)).length;
+  const href = hrefFor("agents", {}, own ? { agent: agent.agent, pipeline: pipeline.name } : { agent: agent.agent });
   return (
     <article ref={ref} className={off ? "pipe-node is-off" : "pipe-node"} aria-label={`${agent.name}${off ? ", off" : ""}`}>
       <div className="spread">
@@ -608,6 +632,8 @@ function Node({ agent, assistants, place, open, onOpen, ref }: {
         {row ? <OnOff row={row} assistants={assistants} /> : null}
       </div>
       <p className="muted small pipe-node__role">{off ? <>Off: {agent.off_means}</> : agent.role}</p>
+      {own ? <OwnPicks agent={agent.agent} name={agent.name} canSwitchOff={!!agent.can_switch_off} pipeline={pipeline} models={models}
+        assistants={assistants} change={change} /> : <TheirPicks agent={agent.agent} pipeline={pipeline} models={models} />}
       {row ? (
         <div className="pipe-node__picks">
           <ModelPick row={row} assistants={assistants} />
@@ -617,8 +643,8 @@ function Node({ agent, assistants, place, open, onOpen, ref }: {
       {row ? <DefaultChip changed={offRecommended(row)} label="Your choice"
         onReset={() => assistants.change(row.agent, { model: row.recommended.model, effort: row.recommended.effort })} /> : null}
       <div className="spread">
-        <Link className="small" to={href} aria-label={`Instructions for the ${agent.name}${mine ? `, ${mine} of them yours` : ""}`}>
-          Instructions{mine ? ` · ${mine} yours` : ""}</Link>
+        <Link className="small" to={href} aria-label={`Instructions for the ${agent.name}${mine ? `, ${mine} of them ${own ? "this pipeline's" : "yours"}` : ""}`}>
+          Instructions{mine ? ` · ${mine} ${own ? "its own" : "yours"}` : ""}</Link>
         {place ? <PlaceMark place={place} title={agent.name} open={open} onOpen={onOpen} inBox /> : null}
       </div>
     </article>

@@ -132,6 +132,11 @@ class Session:
     # The way of working the person picked for what they last asked (agents/modes.py); none: the pipeline in use.
     way: Way = field(default_factory=Way, compare=False, repr=False)
 
+    def __post_init__(self):
+        # The settings follow the way of working: a pipeline can have its own models (agents/agent_settings.py).
+        if hasattr(self.settings, "way"):
+            self.settings.way = self.way
+
 
 def new_session(
     api_key: Optional[str] = None,

@@ -19,6 +19,10 @@
  * (docs/ui_restructure.md 9 Q3; the table still shows them side by side, Michele 2026-10-23).
  * A name opens its parts. The table lists the pipeline in use's assistants (agents/pipelines.py,
  * 2026-11-02), as the Pipeline page does; another one's still opens from its address.
+ *
+ *   /agents?agent=planner&pipeline=my_deep            the same, in a pipeline of the person's own (2026-12-29)
+ *
+ * There a copy is that pipeline's: its assistants read it, and no other's. Kept in the pipeline's folder.
  */
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -35,7 +39,8 @@ import { EffortShown, ModelShown, OnShown, useAssistants } from "../settings/ass
 import { APP_NAME } from "../shell/appName";
 
 /* A part's address in the page: its path, which is also where its file lives. */
-const partHref = (agent: string, path: string) => hrefFor("agents", {}, { agent, part: path });
+const partHref = (agent: string, path: string, pipeline: string) =>
+  hrefFor("agents", {}, pipeline ? { agent, part: path, pipeline } : { agent, part: path });
 
 /* "STACK: Question text" -> ["STACK", "Question text"]; a part outside a folder has no group. */
 const splitName = (name: string): [string, string] => {
@@ -53,6 +58,9 @@ export function AgentsPage() {
   const [params, setParams] = useSearchParams();
   const [agents, setAgents] = useState<AgentInstructions[] | null>(null);
   const [inUse, setInUse] = useState<string[] | null>(null);
+  // One of the person's own pipelines, when its instructions are the ones on screen: its name in the address, its title.
+  const pipeline = params.get("pipeline") ?? "";
+  const [title, setTitle] = useState("");
   const [failure, setFailure] = useState<ApiError | null>(null);
   // Unsaved text per part path; a part not in here shows what the assistant reads.
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -67,9 +75,14 @@ export function AgentsPage() {
   const assistants = useAssistants();
 
   const load = useCallback(() => {
-    api.agents().then((r) => { setFailure(null); setAgents(r.agents); setInUse(r.pipeline.agents); },
-      (e: ApiError) => setFailure(e));
-  }, []);
+    api.agents(pipeline).then((r) => {
+      const own = r.pipelines.find((p) => p.name === pipeline && !p.ours);
+      setFailure(null);
+      setAgents(r.agents);
+      setInUse((own ?? r.pipeline).agents);
+      setTitle(own?.title ?? "");
+    }, (e: ApiError) => setFailure(e));
+  }, [pipeline]);
   useEffect(load, [load]);
   // An assistant changed the person's copy of a part from the chat: read the parts again
   // (a part being edited keeps its draft; its Save then refuses to overwrite the change unseen).
@@ -86,6 +99,8 @@ export function AgentsPage() {
   const agent = agents?.find((a) => a.agent === params.get("agent")) ?? agents?.[0];
   const part = agent?.parts.find((p) => p.path === params.get("part")) ?? agent?.parts[0];
   const draft = part ? drafts[part.path] ?? part.text : "";
+  // Changed here: this pipeline's own words when one is on screen, else the person's copy.
+  const isOwn = (p: AgentPart) => (pipeline ? p.whose === "pipeline" : p.changed);
   const unsaved = (p: AgentPart) => drafts[p.path] !== undefined && drafts[p.path] !== p.text;
   // A reference page's draft counts only while its tab is on screen (leaving the tab drops it).
   const dirty = !!agents?.some((a) => a.parts.some(unsaved)) || (docs && docsDirty);
@@ -120,17 +135,18 @@ export function AgentsPage() {
     if (!agent || !part || !unsaved(part)) return;
     setBusy(true);
     setProblem(null);
-    api.saveAgentPart(agent.agent, part.path, draft, openedFrom[part.path] ?? part.text).then((next) => {
+    api.saveAgentPart(agent.agent, part.path, draft, openedFrom[part.path] ?? part.text, pipeline).then((next) => {
       replace(next, part.path);
       const now = next.parts.find((p) => p.path === part.path);
-      show(now?.changed ? `${part.name}: your copy is saved. ${agent.name} reads it from now on.` : `${part.name} is the app's again.`, true);
+      show(pipeline ? (now && isOwn(now) ? `${part.name}: saved in ${title}.` : `${part.name} is as in every other pipeline again.`)
+        : now?.changed ? `${part.name}: your copy is saved. ${agent.name} reads it from now on.` : `${part.name} is the app's again.`, true);
     }, (e: ApiError) => setProblem(e.detail)).finally(() => setBusy(false));
   };
 
   const reset = (p: AgentPart) => {
     if (!agent) return;
     setResetting(null);
-    api.resetAgentPart(agent.agent, p.path).then((next) => { replace(next, p.path); show(`${p.name} is back to the app's.`, true); },
+    api.resetAgentPart(agent.agent, p.path, pipeline).then((next) => { replace(next, p.path); show(`${p.name} is back to ${pipeline ? "what the others read" : "the app's"}.`, true); },
       (e: ApiError) => setProblem(e.detail));
   };
 
@@ -172,11 +188,14 @@ export function AgentsPage() {
 
   return (
     <div className="page stack-l">
-      <BackLink to="/" label="Overview" />
+      {title ? <BackLink to={hrefFor("pipeline", {}, { view: pipeline })} label={title} /> : <BackLink to="/" label="Overview" />}
       <div className="page-head">
         <div className="page-head__title">
-          <h1 className="t-h1">{docs ? "Reference pages" : "Instructions"}</h1>
-          {docs ? null : (
+          <h1 className="t-h1">{docs ? "Reference pages" : title ? `Instructions in ${title}` : "Instructions"}</h1>
+          {docs ? null : title ? (
+            <p className="muted prose">What each assistant is told when <b>{title}</b> is the one working. What you change here
+              is kept in it, goes with it when you save it as a file, and changes no other way of working.</p>
+          ) : (
             <p className="muted prose">What each assistant is told, part by part. Change any part for yourself: your copy is
               kept on this computer, and the assistant reads it instead of the app's, in every bank. Back to default undoes
               it. A part left blank is switched off. Your rules and each bank's rules come after these:
@@ -197,7 +216,8 @@ export function AgentsPage() {
           <AssistantsTable agents={inUse ? agents.filter((a) => inUse.includes(a.agent) || a.agent === agent.agent) : agents}
             current={agent.agent} assistants={assistants}
             unsaved={(a) => a.parts.some(unsaved)}
-            open={(id) => { setProblem(null); setParams({ agent: id }, { replace: true }); }} />
+            own={isOwn} pipelines={!!title}
+            open={(id) => { setProblem(null); setParams(pipeline ? { agent: id, pipeline } : { agent: id }, { replace: true }); }} />
 
           <div className="stack-s">
             <h2 className="t-h2">{agent.name}'s instructions</h2>
@@ -211,11 +231,11 @@ export function AgentsPage() {
                 return (
                   <span key={p.path} className="agents-parts__item">
                     {newGroup ? <span className="agents-parts__group">{group}</span> : null}
-                    <Link to={partHref(agent.agent, p.path)} replace aria-current={p.path === part?.path ? "page" : undefined}
+                    <Link to={partHref(agent.agent, p.path, pipeline)} replace aria-current={p.path === part?.path ? "page" : undefined}
                       className={group ? "agents-parts__in-group" : undefined} onClick={() => setProblem(null)}>
                       <span>{short}</span>
                       {!p.text.trim() ? <span className="muted small"> off</span> : null}
-                      {p.changed ? <Badge tone="accent" plain>yours</Badge> : null}
+                      {isOwn(p) ? <Badge tone="accent" plain>{title ? "its own" : "yours"}</Badge> : null}
                       {unsaved(p) ? <><span className="rules-tab__dot" aria-hidden="true" /><span className="sr-only">, not saved</span></> : null}
                     </Link>
                   </span>
@@ -227,10 +247,13 @@ export function AgentsPage() {
               <section className="set-section card card--pad-l" aria-labelledby="part-h">
                 <div className="spread">
                   <h2 className="t-h3" id="part-h">{part.name}</h2>
-                  {part.changed ? <DefaultChip changed onReset={() => setResetting(part)} busy={busy} /> : <Badge plain>The app's</Badge>}
+                  {isOwn(part) ? <DefaultChip changed onReset={() => setResetting(part)} busy={busy} label={title ? "This pipeline's" : undefined} />
+                    : <Badge plain>{part.changed ? "Your copy" : "The app's"}</Badge>}
                 </div>
                 <p className="hint">
-                  {part.changed ? <>{agent.name} reads your copy of this part, in every bank.</>
+                  {title ? (isOwn(part) ? <>{agent.name} reads these words in {title} only.</>
+                    : <>{agent.name} reads what it reads everywhere. Change it and save, for {title} only.</>)
+                    : part.changed ? <>{agent.name} reads your copy of this part, in every bank.</>
                     : <>{agent.name} reads the app's text. Change it and save to keep your own copy.</>}
                   {!draft.trim() ? <> <b>Blank: switched off.</b> {agent.name} won't get this part.</> : null}
                 </p>
@@ -253,7 +276,7 @@ export function AgentsPage() {
                     <Button kind="primary" disabled={!unsaved(part)} loading={busy} loadingLabel="Saving…" onClick={save}>Save</Button>
                   </div>
                 </div>
-                <p className="muted small">{unsaved(part) ? "Not saved yet." : part.changed ? "Saved: your copy." : "The app's text."}
+                <p className="muted small">{unsaved(part) ? "Not saved yet." : isOwn(part) ? (title ? `Saved in ${title}.` : "Saved: your copy.") : part.changed ? "Your copy." : "The app's text."}
                   {" "}File: <code>definitions/agents/{part.path}</code></p>
               </section>
             ) : null}
@@ -263,9 +286,10 @@ export function AgentsPage() {
 
       <LeaveDialog guard={guard} />
       {resetting ? (
-        <Dialog alert title={`Put ${resetting.name} back to the app's?`} onClose={() => setResetting(null)}
+        <Dialog alert title={title ? `Put ${resetting.name} back to what the others read?` : `Put ${resetting.name} back to the app's?`} onClose={() => setResetting(null)}
           foot={<><Button onClick={() => setResetting(null)}>Cancel</Button><Button kind="danger" onClick={() => reset(resetting)}>Back to default</Button></>}>
-          <p>Your copy of this part is deleted and {agent?.name} reads the app's text again. Download your copy first if you
+          <p>{title ? <>{title}'s words for this part are deleted, and {agent?.name} reads there what it reads everywhere.</>
+            : <>Your copy of this part is deleted and {agent?.name} reads the app's text again.</>} Download your copy first if you
             may want it back.</p>
         </Dialog>
       ) : null}
@@ -279,15 +303,17 @@ export function AgentsPage() {
  * server's .env sets them): they are changed in the assistant's box on the Pipeline page. Then how
  * many of its parts are your own copy.
  */
-function AssistantsTable({ agents, current, assistants, unsaved, open }: {
+function AssistantsTable({ agents, current, assistants, unsaved, own, pipelines, open }: {
+  own: (p: AgentPart) => boolean; pipelines: boolean;
   agents: AgentInstructions[]; current: string; assistants: ReturnType<typeof useAssistants>;
   unsaved: (a: AgentInstructions) => boolean; open: (agent: string) => void;
 }) {
-  const shown = assistants.available === true;
+  // In a pipeline of the person's own, its boxes have their models: the usual ones here would mislead.
+  const shown = assistants.available === true && !pipelines;
   const dot = <><span className="rules-tab__dot" aria-hidden="true" /><span className="sr-only">, not saved</span></>;
   return (
     <div className="stack-s">
-      {assistants.available === false ? <p className="muted small">Models and efforts: as this server's .env sets them.</p>
+      {assistants.available === false && !pipelines ? <p className="muted small">Models and efforts: as this server's .env sets them.</p>
         : shown ? <p className="muted small">Whether each one is on, its model and its thinking effort are changed in its box
           on the <Link to={hrefFor("pipeline")}>Assistants page</Link>.</p> : null}
       {assistants.problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{assistants.problem}</span></p> : null}
@@ -304,7 +330,7 @@ function AssistantsTable({ agents, current, assistants, unsaved, open }: {
             {agents.map((a) => {
               const row = assistants.row(a.agent);
               const off = row ? !row.enabled : false;
-              const mine = a.parts.filter((p) => p.changed).length;
+              const mine = a.parts.filter(own).length;
               return (
                 <tr key={a.agent} className={[a.agent === current ? "is-current" : "", off ? "is-off" : ""].join(" ")}>
                   <th scope="row">
@@ -324,7 +350,7 @@ function AssistantsTable({ agents, current, assistants, unsaved, open }: {
                       label={a.agent === current ? `${a.name}: open below` : `Edit ${a.name}'s instructions`}>
                       {a.agent === current ? "Open below" : "Edit"}
                     </Button>
-                    {mine ? <span className="muted small"> {mine} yours</span> : null}
+                    {mine ? <span className="muted small"> {mine} {pipelines ? "its own" : "yours"}</span> : null}
                     {unsaved(a) ? dot : null}
                   </td>
                 </tr>

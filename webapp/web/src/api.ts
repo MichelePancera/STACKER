@@ -457,7 +457,8 @@ export type RulesLayers = {
 };
 /* One part of an assistant's instructions (agents/definitions.py): `text` is what the assistant
    reads, the person's own copy when `changed`, else the app's `default`. */
-export type AgentPart = { name: string; path: string; text: string; default: string; changed: boolean };
+export type AgentPart = { name: string; path: string; text: string; default: string; changed: boolean;
+  whose?: "app" | "yours" | "pipeline" };   // whose text it is (agents/definitions.py)
 /* The agents' reference material (agents/reference_files.py): a folder's pages, and one page in full. */
 /* `title`: the page's own title (a cheat-sheet's, its first heading, an example's name), "" if none; to find it by. */
 export type ReferencePageItem = { path: string; title?: string; changed: boolean; added: boolean; off: boolean };
@@ -491,7 +492,26 @@ export type PipelineView = {
   build: PipelineBlock;
   tools: { name: string; title: string; what: string }[];   // the code between the assistants it turns on
   steps?: PipelineSteps;                  // the code on each box and arrow, and the person's moments (issue #66)
+  /* Its own choice for some assistants, over the person's settings (agents/pipelines.py, 2026-12-29). */
+  assistants: Record<string, PipelineAssistant>;
+  /* What can be changed, in one of the person's own (agents/my_pipelines.py), and the folder it is kept in. */
+  edit?: { plan: PipelineSetting[]; build: PipelineSetting[]; analyze: PipelineSetting[]; tools: PipelineOption[]; rules: PipelineOption[] };
+  folder?: string;
 };
+export type PipelineAssistant = { model?: string; effort?: string; on?: boolean };
+export type PipelineSetting = {
+  name: string; label: string; kind: "int" | "count" | "flag" | "types" | "models" | "block"; value: unknown;
+  choices: string[] | { name: string; title: string }[];
+};
+export type PipelineOption = { name: string; title: string; what: string; on: boolean };
+/* What a change sends: only what changed; a null puts an assistant's choice back to the person's usual one. */
+export type PipelineChange = {
+  title?: string; description?: string; plan?: Record<string, unknown>; build?: Record<string, unknown>; analyze?: Record<string, unknown>;
+  tools?: string[]; steps_off?: string[];
+  assistants?: Record<string, { model?: string | null; effort?: string | null; on?: boolean | null }>;
+};
+/* A model a pipeline can give an assistant; `ready`: its key is here. */
+export type AssistantModel = { id: string; name: string; efforts: string[]; ready: boolean };
 /* The steps on the pipeline's arrows (agents/pipeline_steps.py, issue #66). */
 export type PipelineStep = {
   name: string; title: string; what: string;
@@ -651,10 +671,11 @@ export const api = {
     call<{ number: number; url: string }>("POST", "/api/reports/file", { repo, title, body }),
   closeReport: (repo: string, number: number) => call<{ closed: number }>("POST", "/api/reports/close", { repo, number }),
   /* The assistants' own instructions, part by part; keep your own copy of a part, or go back to the app's. */
-  agents: () => call<{ agents: AgentInstructions[]; pipeline: PipelineInUse; pipelines: PipelineView[]; pipelines_problem: string }>(
-    "GET", "/api/agents"),
-  saveAgentPart: (agent: string, path: string, text: string, openedAs: string) =>
-    call<AgentInstructions>("PUT", `/api/agents/${encodeURIComponent(agent)}/part?path=${encodeURIComponent(path)}`,
+  /* With a pipeline's name, as its assistants read them; saved with it, they are that pipeline's own. */
+  agents: (pipeline = "") => call<{ agents: AgentInstructions[]; pipeline: PipelineInUse; pipelines: PipelineView[]; pipelines_problem: string;
+    models: AssistantModel[] }>("GET", `/api/agents${pipeline ? `?pipeline=${encodeURIComponent(pipeline)}` : ""}`),
+  saveAgentPart: (agent: string, path: string, text: string, openedAs: string, pipeline = "") =>
+    call<AgentInstructions>("PUT", `/api/agents/${encodeURIComponent(agent)}/part?path=${encodeURIComponent(path)}&pipeline=${encodeURIComponent(pipeline)}`,
       { text, opened_as: openedAs }),
   stepCode: (step: string) => call<StepCode>("GET", `/api/step-code/${encodeURIComponent(step)}`),
   saveStepCode: (step: string, source: string) =>
@@ -665,8 +686,8 @@ export const api = {
   saveCheckList: (name: string, value: unknown) =>
     call<CheckList>("PUT", `/api/check-lists/${encodeURIComponent(name)}`, { value }),
   resetCheckList: (name: string) => call<CheckList>("DELETE", `/api/check-lists/${encodeURIComponent(name)}`),
-  resetAgentPart: (agent: string, path: string) =>
-    call<AgentInstructions>("DELETE", `/api/agents/${encodeURIComponent(agent)}/part?path=${encodeURIComponent(path)}`),
+  resetAgentPart: (agent: string, path: string, pipeline = "") =>
+    call<AgentInstructions>("DELETE", `/api/agents/${encodeURIComponent(agent)}/part?path=${encodeURIComponent(path)}&pipeline=${encodeURIComponent(pipeline)}`),
   /* The reference pages: your own copy of one (blank switches it off), one you add, back to the app's. */
   referencePages: () => call<{ folders: ReferenceFolder[] }>("GET", "/api/reference"),
   referencePage: (path: string) => call<ReferencePage>("GET", `/api/reference/page?path=${encodeURIComponent(path)}`),
@@ -1276,6 +1297,15 @@ export interface AssistantsView {
   cache_ttl: string;
   cache_ttls: string[];
 }
+
+/* A person's own pipelines (webapp/server/pipeline_routes.py). */
+export const pipelineApi = {
+  copy: (name: string) => call<PipelineView>("POST", "/api/pipelines", { copy_of: name }),
+  bringIn: (text: string) => call<PipelineView & { left_out: string }>("POST", "/api/pipelines/bring", { text }),
+  change: (name: string, changes: PipelineChange) => call<PipelineView>("PATCH", `/api/pipelines/${encodeURIComponent(name)}`, changes),
+  remove: (name: string) => call<{ removed: string }>("DELETE", `/api/pipelines/${encodeURIComponent(name)}`),
+  file: (name: string) => call<unknown>("GET", `/api/pipelines/${encodeURIComponent(name)}/file`).then((data) => JSON.stringify(data, null, 2) + "\n"),
+};
 
 export const settingsApi = {
   isDesktop: () => call<{ desktop?: boolean }>("GET", "/api/me").then((me) => !!me.desktop),
