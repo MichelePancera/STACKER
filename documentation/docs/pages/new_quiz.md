@@ -20,7 +20,7 @@ The same form as [the quiz editor](quiz_editor.md): **General**, **Questions**, 
 
 - **Questions from the bank** and **Random questions**: add slots, as in [the quiz editor](quiz_editor.md#buttons).
 - **Make the quiz**: checks the quiz and saves it as a draft. It stays off until the quiz has a name ("Give the quiz a name first."). If the check finds problems, they are listed and nothing is saved.
-- **Cancel**: goes back where you came from, for example to Questions with your questions still ticked. Leaving with unsaved changes asks first.
+- **Cancel**: goes back where you came from, for example to Questions with your questions still ticked. Leaving with unsaved changes asks first. If the window closes by itself, what you did is back when you open this page again, with **Throw it away** beside it.
 
 !!! note "You decide"
     The name, the questions, their order and the settings are yours. The quiz goes into the bank only when you press **Add to bank** on its page.

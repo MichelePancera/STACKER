@@ -28,6 +28,8 @@ import { useScreen } from "../chat/useChat";
 import { stepsBackTo, useCameFrom } from "../shell/backTrail";
 import { LeaveDialog } from "../shell/LeaveDialog";
 import { useLeaveGuard } from "../shell/leaveGuard";
+import { useKeptTexts } from "../shell/useTyped";
+import { BroughtBackLine } from "../editor/BroughtBack";
 import { hrefFor, pageById } from "../shell/pages";
 import { markQuizSaved } from "../moodle/justSaved";
 import { APP_NAME } from "../shell/appName";
@@ -136,6 +138,10 @@ export function QuizEditorPage() {
   const [onDraft, setOnDraft] = useState(false);
   const [loadFailure, setLoadFailure] = useState<ApiError | null>(null);
   const [dirty, setDirty] = useState(false);
+  /* What isn't saved yet, kept on this computer: a closed window doesn't lose it. `start`: the quiz it was made on. */
+  const [kept, setKept] = useKeptTexts(`quiz|${bank}|${stem ?? `new ${tickedKey}`}`);
+  const [start, setStart] = useState("");
+  const [back, setBack] = useState<{ at: string; changed: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveFailure, setSaveFailure] = useState<{ message: string; problems: string[] } | null>(null);
 
@@ -145,7 +151,7 @@ export function QuizEditorPage() {
   // `current`: whether this read is still the page's. A read that lands after a newer one, or after
   // the person started editing on it, would put the quiz back as it was read: in the development
   // build every effect runs twice, and the second read undid the first move (browser test, 2026-10-30).
-  const load = (current: () => boolean = () => true) => {
+  const load = (current: () => boolean = () => true, bringBack = true) => {
     setLoadFailure(null);
     Promise.all([api.quizForm(bank), stem ? api.quiz(bank, stem) : Promise.resolve(null)]).then(([f, view]) => {
       if (!current()) return;
@@ -154,8 +160,13 @@ export function QuizEditorPage() {
         // One page each, as "New page: Every question" (questionsperpage 1) says, in the settings and the
         // steps file (the walk round of 2026-10-30: every slot was on page 1).
         : { ...NEW_QUIZ, name: new URLSearchParams(search).get("name") ?? "", settings: { ...f.defaults }, slots: ticked.map((question, i) => ({ question, maxmark: 1, page: i + 1 })) };
-      setBase(start);
-      setRows(rowsFrom(start));
+      const asRead = JSON.stringify(start);
+      const mine = bringBack && kept.edit ? JSON.parse(kept.edit) as QuizEdit : null;
+      setStart(asRead);
+      setBase(mine ?? start);
+      setRows(rowsFrom(mine ?? start));
+      setDirty(!!mine);
+      setBack(mine ? { at: kept.at, changed: kept.start !== asRead } : null);
       setOnDraft(!!view?.draft);
     }, (e: ApiError) => { if (current()) setLoadFailure(e); });
   };
@@ -164,6 +175,12 @@ export function QuizEditorPage() {
     load(() => live);
     return () => { live = false; };
   }, [bank, stem, tickedKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!base || !start) return;
+    const edit = JSON.stringify(quizFrom(base, rows));
+    setKept((was) => (!dirty ? (was.edit ? {} : was) : was.edit === edit ? was : { start: was.start ?? start, edit, at: new Date().toISOString() }));
+  }, [dirty, base, rows, start, setKept]);
 
   // A tab closed with changes not saved: the browser's own "leave this page?".
   useEffect(() => {
@@ -226,6 +243,9 @@ export function QuizEditorPage() {
               <NextSteps page="quiz_editor" state={stem ? (onDraft ? "change_draft" : "change") : ticked.length ? "new_from_ticked" : "new"} />
             </div>
           </div>
+
+          {back && dirty ? <BroughtBackLine at={back.at} what="quiz" clashes={back.changed ? ["all"] : []} names={{ all: "all of it" }}
+            onThrowAway={() => { setKept({}); load(() => true, false); }} /> : null}
 
           <section className="card card--pad-l stack" aria-label="General">
             <h2 className="t-h3">General</h2>

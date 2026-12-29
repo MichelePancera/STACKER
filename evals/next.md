@@ -2,6 +2,17 @@
 
 The round's first page to read. Worst for a newcomer first. Delete a line when it is measured as fixed.
 
+## Where the second round stands (2026-12-29, evening)
+
+The aim: the first testers outside IDEMS, university lecturers who already use STACK. Watch these tasks: T17 (clicks),
+T27 (Improve), T28 and T29 (their own questions in and out of Moodle), T30 (an app just installed, empty, no AI).
+
+- **Quick on Haiku** takes 1 to 2 minutes, and up to 4 when STACK refuses a try. The page now shows each step and a clock.
+- **Choosing a way of working**: "Small steps, small models" still puzzles people who don't know what a model is.
+- **Raw STACK text** still shows in an invalid answer's message.
+- **"variant"** is not explained where it first appears.
+- `webapp/web/e2e/break_test.py` tries to lose work on purpose: run it after any change to saving.
+
 ## Where the first big round stopped (2026-12-28)
 
 What was done and why: `PROJECT_LOG.md`, the entries of that day; every run's numbers: `rounds/2026-12-28.md`. The

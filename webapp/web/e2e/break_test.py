@@ -164,6 +164,33 @@ def main() -> int:
                 expect(page.get_by_label("What the student reads")).to_have_value("", timeout=30_000)
             check("a new question by hand, closed half written: it is back, goes in, and the next starts empty", short_form_closed)
 
+            def left_while_adding(context):
+                page = context.new_page()
+                held = []
+                page.route("**/edits/add", lambda route: held.append(route))   # the adding, made to last
+                page.goto(f"{BANK}/new?way=write")
+                page.get_by_label("What the student reads").fill("Double {a} at once.")
+                page.keyboard.press("Tab")
+                page.get_by_label("The right answer", exact=True).last.fill("2*{a}")
+                add = page.get_by_role("button", name="Add to bank", exact=True)
+                expect(add).to_be_enabled(timeout=20_000)
+                add.click()
+                confirm_add_private(page)
+                expect(page.get_by_role("button", name="Checking and adding")).to_be_visible(timeout=20_000)
+                page.locator("header").get_by_role("link", name="Questions", exact=True).click()
+                expect(page.get_by_text("then you go on where you were going")).to_be_visible()
+                if shots:
+                    page.screenshot(path=str(shots / "left-while-adding.png"))
+                page.wait_for_timeout(500)
+                held[0].continue_()
+                expect(page).to_have_url(re.compile(r"/questions/?$"), timeout=30_000)   # on by itself, where they were going
+                expect(page.get_by_text("Double {a} at once").or_(page.get_by_text("Double", exact=False)).first).to_be_visible(timeout=20_000)
+                expect(page.get_by_text("Just added").first).to_be_visible()
+                if shots:
+                    page.screenshot(path=str(shots / "after-adding.png"))
+                assert truth.holds("at once."), "it says it is in the bank, and main hasn't got it"
+            check("another page asked for while a question is being added: it waits, then goes there", left_while_adding)
+
             def twice(context):
                 page, text = question(context, "Solve a linear equation")
                 text.fill(text.input_value() + "<p>Pressed twice.</p>")
@@ -303,6 +330,27 @@ def main() -> int:
                     page.reload()
                     expect(page.locator("main textarea").first).not_to_have_value(words, timeout=30_000)
             check("rules and an assistant's instructions, closed while typing: the words are back, and can be thrown away", rules_closed)
+
+            def quiz_closed(context):
+                page = context.new_page()
+                address = f"{BANK}/new-quiz"
+                page.goto(address)
+                page.get_by_label("Name", exact=True).fill("Half a quiz")
+                page.get_by_label("Description").fill("Before the exam.")
+                page.wait_for_timeout(300)
+                page.close(run_before_unload=False)
+                page = context.new_page()
+                page.goto(address)
+                expect(page.get_by_label("Name", exact=True)).to_have_value("Half a quiz", timeout=30_000)
+                expect(page.get_by_label("Description")).to_have_value("Before the exam.")
+                expect(page.get_by_text("never saved is back")).to_be_visible()
+                page.get_by_role("button", name="Throw it away").click()
+                expect(page.get_by_label("Name", exact=True)).to_have_value("")
+                page.wait_for_timeout(300)
+                page.reload()
+                expect(page.get_by_label("Name", exact=True)).to_have_value("", timeout=30_000)
+                expect(page.get_by_text("never saved is back")).to_have_count(0)
+            check("a quiz, its window closed while making it: it is back, and can be thrown away", quiz_closed)
             browser.close()
     finally:
         stop(processes, folder)

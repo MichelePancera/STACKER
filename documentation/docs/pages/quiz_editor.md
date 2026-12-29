@@ -31,7 +31,7 @@ The quiz editor changes a [quiz](../glossary.md#quiz) by hand. It is laid out li
 - **Random questions**: choose a category and **How many**, then **Add**.
 - **A feedback band**: adds a band of overall feedback.
 - **Save the change**: checks the quiz and saves it as a draft. If the check finds problems, they are listed and nothing is saved.
-- **Cancel**: goes back where you came from. Leaving with unsaved changes asks first.
+- **Cancel**: goes back where you came from. Leaving with unsaved changes asks first. If the window closes by itself, what you did is back when you open this page again, with **Throw it away** beside it.
 
 !!! note "You decide"
     Which questions the quiz holds, their order, marks and settings are yours. Saving never puts the quiz in the bank: you add it from its page.

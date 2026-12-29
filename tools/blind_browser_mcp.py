@@ -125,6 +125,8 @@ class Browser:
     def _watch(self, page):
         page.on("download", self._downloaded)
         page.on("dialog", self._dialog)
+        # The computer's own window for choosing a file isn't in the page: unsaid, the click looked dead (T30, 2026-12-29).
+        page.on("filechooser", lambda _: self.notes.append("The computer's window for choosing a file opened: use `attach` to give it one of yours."))
 
     def _new_window(self, page):
         if page in self.pages:

@@ -197,7 +197,8 @@ class Run:
 
     def axe(self, name: str) -> None:
         # Colours are read once what opens has finished opening: half faded in, any text is pale.
-        self.page.evaluate("Promise.all(document.getAnimations().filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => 0)))")
+        # A second at most: an animation held still never ends, and the whole run waited on it (2026-12-29).
+        self.page.evaluate("Promise.race([new Promise(r => setTimeout(r, 1000)), Promise.all(document.getAnimations().filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => 0)))])")
         self.page.add_script_tag(url=AXE)
         found = self.page.evaluate("axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a','wcag2aa','wcag21a','wcag21aa']}})"
                                    ".then(r => r.violations.map(v => v.id + ' (' + v.impact + ') ' + v.nodes.slice(0,2).map(n => n.target.join(' ')).join(', ')))")

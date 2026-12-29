@@ -83,11 +83,11 @@ export function forgetBankListing(bank: string): void {
   listeners.forEach((told) => told(bank));
 }
 
-/* The questions just brought in from a file, by bank, while the app runs: the list marks them and opens where they are,
+/* The questions just added (from a file, or one written by hand), by bank, while the app runs: the list marks them and opens where they are,
  * so they aren't looked for among the others, or mistaken for one of the same name (tester T28, 2026-12-29). */
 const justAdded = new Map<string, Set<string>>();
 export const justAddedTo = (bank: string): ReadonlySet<string> => justAdded.get(bank) ?? new Set();
-export function rememberAdded(bank: string, paths: string[]): void { justAdded.set(bank, new Set(paths)); }
+export function rememberAdded(bank: string, paths: string[]): void { justAdded.set(bank, new Set([...justAddedTo(bank), ...paths])); }
 
 /*
  * Each question's versions as last read in this run, by bank and path: the question's page shows

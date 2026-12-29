@@ -332,8 +332,7 @@ function QuestionList({ bank, questions, isOpen, canFold, onFold, picked, onPick
                 {/* The row's status: its review (#28, components/ReviewBadge.tsx), a draft open on it, and how many versions the bank holds. */}
                 <span role="cell" className="col-status qrow__status">
                   {going ? <span className="row-s small"><span className="spinner" aria-hidden="true" />Deleting…</span> : <>
-                  {added.has(q.path) ? <Badge tone="accent">Just added</Badge> : null}
-                  <ReviewBadge review={q.review} />
+                  {added.has(q.path) ? <Badge tone="accent">Just added</Badge> : <ReviewBadge review={q.review} />}
                   {q.open_branches.length ? (
                     <Link className="badge badge--draft qrow__draft" to={draftHref(bank, q.path)}
                       title="See the draft: saved, not in your bank yet">Draft open</Link>

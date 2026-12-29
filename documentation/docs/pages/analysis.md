@@ -31,6 +31,7 @@ The page fills in while the work goes on. You can leave it and come back: the Ov
 - **Put the 5 right with the AI**: the AI changes each chosen question, and only what was found, a few at a time; a missing one is written. STACK checks each. An answer that was marked wrongly is tried again on the changed question, and the line says how it is marked now; **What changed** shows the lines that changed. They come in one [draft](../glossary.md#draft); **Look at them, and add them** opens it.
 - **Go through them one by one**: makes an [issue](requests.md) and [a batch](batch.md) of what you chose, with a plan, practice students and a review for each question.
 - **Have the AI try them**: adds the AI's part to an analysis that only used STACK.
+- **See the questions**, after you bring questions in: your list, while the check goes on.
 - **Stop** and **Carry on**: what is done is kept. **Try the rest again**, when a part failed: the reason is under the parts.
 - **Copy the conclusion**, once the analysis has finished: how the questions stand in one paragraph, to paste into an email.
 - **Save the report**: a page to keep or send, in your downloads, for somebody who has never used STACKER: the conclusion, a line for each question with how it stands and why, the set as teaching, what is missing, and which parts didn't finish.

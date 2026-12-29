@@ -8,13 +8,13 @@ function when(iso: string) {
   return at.toDateString() === new Date().toDateString() ? `at ${time}` : `on ${at.toLocaleDateString([], { day: "numeric", month: "long" })} at ${time}`;
 }
 
-export function BroughtBackLine({ at, clashes = [], names = {}, onThrowAway }: { at: string; clashes?: string[]; names?: Record<string, string>; onThrowAway: () => void }) {
+export function BroughtBackLine({ at, clashes = [], names = {}, what = "question", onThrowAway }: { at: string; clashes?: string[]; names?: Record<string, string>; what?: string; onThrowAway: () => void }) {
   const changed = clashes.map((c) => names[c] ?? NAMES[c] ?? c.replace(/^INPUT /, "the box ").replace(/^PRT /, "the marking tree ").replace(/^QTEST /, "question test "));
   return (
     <div className={clashes.length ? "banner banner--warning" : "banner banner--info"} role="status">
       <Icon name={clashes.length ? "alert" : "clock"} />
       <div className="banner__text">What you wrote {when(at)} and never saved is back.
-        {changed.length ? ` The question has changed since then: look at ${changed.join(", ")} before you save.` : null}</div>
+        {changed.length ? ` The ${what} has changed since then: look at ${changed.join(", ")} before you save.` : null}</div>
       <Button size="sm" kind="quiet" onClick={onThrowAway}>Throw it away</Button>
     </div>
   );

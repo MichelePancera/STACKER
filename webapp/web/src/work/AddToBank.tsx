@@ -71,6 +71,8 @@ export interface AddToBankProps {
   onDone?: (result: AddResult) => void;
   /* A refusal the page handles itself (the editor's "which draft?" choice, a 409): true when it did. */
   onRefused?: (error: ApiError) => boolean;
+  /* While it is being added: a page left meanwhile waits for the answer instead of asking about unsaved work. */
+  onAdding?: (now: boolean) => void;
   /*
    * Ask whether it is a Community or a Private question (work/sharing.tsx): the bank, and the questions'
    * paths when the page knows them (a draft's come back from the add). Not given: not asked (a quiz, a batch).
@@ -139,7 +141,7 @@ async function perform(target: AddTarget, anyway: boolean): Promise<AddResult> {
 }
 
 export function AddToBank({ target, titles = [], closes = [], others = [], warning, disabled, kind = "primary", size, label,
-  announce = true, onDone, onRefused, share }: AddToBankProps) {
+  announce = true, onDone, onRefused, onAdding, share }: AddToBankProps) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -176,6 +178,7 @@ export function AddToBank({ target, titles = [], closes = [], others = [], warni
 
   const add = (anyway = false) => {
     setBusy(true);
+    onAdding?.(true);
     setProblem("");
     setProblems([]);
     setCanForce(false);
@@ -193,7 +196,7 @@ export function AddToBank({ target, titles = [], closes = [], others = [], warni
         setProblems(refusalProblems(error));
         setCanForce(offersAnyway(error));
       },
-    ).finally(() => setBusy(false));
+    ).finally(() => { setBusy(false); onAdding?.(false); });
   };
   const click = () => { setProblem(""); setProblems([]); setCanForce(false); if (hasSomethingToSay) setAsking(true); else add(); };
   const problemList = problems.length ? <ul className="small">{problems.map((p) => <li key={p}>{p}</li>)}</ul> : null;

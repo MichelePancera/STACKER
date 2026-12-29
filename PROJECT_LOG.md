@@ -22,6 +22,26 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 - The first quarter hour, on an empty computer
+
+Every tester so far had met an app already set up, with banks and an AI key. The first people outside IDEMS will not. T30 opens the desktop app's own
+server as just installed: a new folder, no key, nobody signed in to GitHub, no variable of this computer that could help (`_first_run` in `tools/evals.py`).
+The other choice was a clean Windows in a sandbox. That tries the installer too, and is still to be done; this one costs nothing and can be run every round.
+
+**A lecturer who knows STACK did it all**: three questions in from Moodle, one written by hand, one file out for Moodle. Twelve clicks, under two minutes, no AI,
+no error of the app; 4 out of 5 for everything but power, since they never opened All the fields. The file was not imported into a Moodle.
+
+Mended from that run:
+- **"This question isn't saved", said of a question on its way in.** Questions was pressed while it was being added. The move now waits, says so, and goes on by itself;
+  if the bank refuses it, the person stays, with the reason. Letting them go at once was the other choice, but a refusal would then have been told to nobody.
+- **The question just written was out of sight**, in a closed "(no category)". It is marked "Just added" and its category is open, as for those brought in.
+- **The analysis after bringing questions in had no way on.** See the questions stands beside Stop; the check goes on meanwhile.
+- The address the app opens its window with, opened in a browser, answered in code. It says to open STACKER from its icon.
+
+One remark was the test's fault: the computer's window for choosing a file isn't part of the page, so to the tester the click did nothing. They are told now.
+
+**A quiz half made was lost** when its window closed, while a question and a plan were not. It comes back, with Throw it away beside it (`webapp/web/e2e/break_test.py`).
+
 ## 2026-12-29 - The question is the teacher's: Improve works around it, and the wait has a road
 
 The same testers again on the mended app (T17, T27, T29, on Haiku). T17 and T27 finished, T29 in part, with no error of the app. The app's

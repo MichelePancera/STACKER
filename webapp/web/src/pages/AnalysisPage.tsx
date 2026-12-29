@@ -20,7 +20,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import {
   analysisApi, api, ApiError, type AnalysisFinding, type AnalysisPart, type AnalysisQuestion, type AnalysisTeaching, type AnalysisTried, type AnalysisView, type Prepared,
 } from "../api";
-import { draftHref, editHref, questionHref, shortDate } from "../bankData";
+import { draftHref, editHref, justAddedTo, questionHref, shortDate } from "../bankData";
 import { useAiReady } from "../chat/aiParts";
 import { useScreen } from "../chat/useChat";
 import { inline } from "../chat/ChatPanel";
@@ -129,6 +129,8 @@ export function AnalysisPage() {
             {view.cost_usd >= 0.005 ? ` · AI cost so far $${view.cost_usd.toFixed(2)}` : ""}</p>
         </div>
         <div className="btn-group">
+          {/* Come here from a file just brought in: the questions are what one wants next, and the check goes on (T30, 2026-12-29). */}
+          {!view.improve && justAddedTo(bank).size ? <Link className="btn btn--sm" to={hrefFor("questions", { bank })}>See the questions</Link> : null}
           {running ? <Button kind="stop" size="sm" icon="stop" loading={view.stopping} loadingLabel="Stopping…" onClick={() => act("stop", () => analysisApi.stop(bank, run))}>Stop</Button>
             : stopped ? <Button size="sm" loading={busy === "go"} onClick={() => act("go", () => analysisApi.go(bank, run))}>{view.parts.some((p) => p.state === "failed") ? "Try the rest again" : "Carry on"}</Button> : null}
           {view.conclusion && !running && !view.improve ? <Button size="sm" icon="copy" onClick={() => { navigator.clipboard?.writeText(view.conclusion).then(() => toast("Copied: how they stand, in one paragraph for an email.", true), () => undefined); }}>Copy the conclusion</Button> : null}

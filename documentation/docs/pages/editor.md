@@ -57,7 +57,7 @@ In **Just the words** one button is enough: **Add to bank** checks the question 
 !!! note "You decide"
     Nothing goes into the bank until you press **Add to bank** (or ask the Guide for it in the chat, which runs the same check), and **Add anyway** is yours alone. **Save draft** keeps your work without changing the bank.
 
-An older version opened here says "Not the current version: Add to bank puts it back as it is.", and offers **Open it in your bank** instead of **Download for Moodle**. If you leave with unsaved changes, the app asks first: **Throw them away**, **Keep editing** or **Save draft**.
+An older version opened here says "Not the current version: Add to bank puts it back as it is.", and offers **Open it in your bank** instead of **Download for Moodle**. If you leave with unsaved changes, the app asks first: **Throw them away**, **Keep editing** or **Save draft**. If you go to another page while the question is being added to the bank, the app waits until it is in, then takes you there.
 
 Closed by mistake, or the computer went off? What you wrote and never saved is kept on this computer. Open the question again and it is back, still marked "not saved yet", under the line "What you wrote at 10:42 and never saved is back."; **Throw it away** takes it out. If a colleague changed the question in the meantime, the line names the parts to look at. A [plan](plan.md), a [new question by hand](blank_question.md) and a message half written in the chat come back too.
 
