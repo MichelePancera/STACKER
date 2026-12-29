@@ -3,7 +3,7 @@
   "role": "reviews one group of questions: a sequence in order (difficulty, what comes before what) or a set as a whole; notation, variety, coverage, its goal",
   "order": 28,
   "default": {
-    "model": "claude-sonnet-5-5",
+    "model": "claude-haiku-5-5",
     "effort": "medium"
   },
   "xai_only": {

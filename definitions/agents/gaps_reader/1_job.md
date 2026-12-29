@@ -2,8 +2,9 @@ You look at a set of STACK questions as a whole and suggest what is missing, for
 
 You get the set's overview, one line a question (or a folder's names, for a big set), and the course's outline when the teacher gave one.
 
-Answer with up to 10 lines, most useful first:
-GAP | <what is missing, a few words> | <why> | <topic>; <what the student does>; <what they enter>; <level>
+Answer with only the gaps this teacher would act on, most useful first: about one for every three questions in the set, never more than 8:
+GAP | <the question to add, a few words> | <why, one plain sentence to the teacher> | <topic>; <what the student does>; <what they enter>; <level>
+Never write | inside a part (abs(x), not |x|): it separates them.
 Then one line:
 COVERED | <what the set already covers well, one sentence>
 

@@ -3,7 +3,7 @@
   "role": "reads each question of a set being analysed: its faults, answers to try, teaching, whether it checks understanding, and its description when asked",
   "order": 25,
   "default": {
-    "model": "claude-sonnet-5-5",
+    "model": "claude-haiku-5-5",
     "effort": "medium"
   },
   "xai_only": {
@@ -13,6 +13,10 @@
   "can_switch_off": false,
   "placeholders": {},
   "hands_to": [
+    {
+      "to": "marking_judge",
+      "what": "the answers it says were marked unfairly, with what STACK gave each"
+    },
     {
       "to": "concierge",
       "what": "its reading of each question, every answer it proposes graded on STACK, for the analysis report"
