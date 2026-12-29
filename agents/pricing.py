@@ -90,6 +90,9 @@ PRICE_PER_MILLION_TOKENS = {
     "glm-5.3-flash": (0.225, 0.75),
     "deepseek-v4.1-flash": (0.0198, 0.396),
     "gpt-oss-120b": (0.037, 0.17),
+    # OpenRouter's listed prices, 2026-12-29.
+    "gpt-oss-20b": (0.03, 0.13),
+    "gemma-4-26b": (0.064, 0.192),
     # The Maxima author's candidates (OpenRouter's hosts, 2026-11-05): the
     # dearest host, like GLM-5.3 Flash above (cheapest: $0.0434/$0.30,
     # $0.075/$0.30 and $0.10/$0.28).
@@ -164,6 +167,8 @@ CACHE_STYLE_BY_MODEL = {
     "glm-5.3-flash": DEEPSEEK_CACHE_STYLE,
     "deepseek-v4.1-flash": DEEPSEEK_CACHE_STYLE,
     "gpt-oss-120b": DEEPSEEK_CACHE_STYLE,
+    "gpt-oss-20b": DEEPSEEK_CACHE_STYLE,
+    "gemma-4-26b": DEEPSEEK_CACHE_STYLE,
     "kimi-k3.1-pro": DEEPSEEK_CACHE_STYLE,
     "deepseek-v4-flash-0731": DEEPSEEK_CACHE_STYLE,
     "minimax-m3.1-flash": DEEPSEEK_CACHE_STYLE,
@@ -223,6 +228,8 @@ DEEPSEEK_CACHE_HIT_PRICE_PER_MILLION = {
     "glm-5.3": 0.26,
     "glm-5.3-flash": 0.225,  # OpenRouter lists no cached rate: priced as uncached
     "deepseek-v4.1-flash": 0.0029,
+    "gpt-oss-20b": 0.03,
+    "gemma-4-26b": 0.064,
     "gpt-oss-120b": 0.037,  # OpenRouter lists no cached rate: priced as uncached
     "kimi-k3.1-pro": 0.20,
     # The same dearest hosts' cached rates.

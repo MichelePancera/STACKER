@@ -12,3 +12,4 @@
 - The solution stands alone and shows each step with the variant's numbers.
 - What the solution or feedback says only in some cases goes in `[[if test='k = 1']]...[[/if]]`.
 - A formula in letters is plain LaTeX, `\(ad - bc\)`; `{@...@}` holds only Maxima.
+- The student sees `{@b@}`, never your letter `b`: the texts, feedback too, speak of the numbers, unless TEXT itself names the letter.

@@ -523,6 +523,24 @@ _SPECS = (
         max_output_tokens=32000,
         **_OPENROUTER,
     ),
+    # Two that one ordinary graphics card holds (added 2026-12-29), tried on Small steps' one form
+    # (agents/form_build.py; the measures: docs/small_steps_pipeline.md).
+    ModelSpec(
+        id="gpt-oss-20b",
+        display_name="gpt-oss-20b (open, via OpenRouter)",
+        wire_model_id="openai/gpt-oss-20b",
+        # Apache-2.0, 16 GB of memory; 131K context, like its bigger sister.
+        max_output_tokens=32000,
+        **_OPENROUTER,
+    ),
+    ModelSpec(
+        id="gemma-4-26b",
+        display_name="Gemma 4 26B (open, via OpenRouter)",
+        wire_model_id="google/gemma-4-26b-a4b-it",
+        # Apache-2.0, 262K context, a mixture of experts: 4B of its 26B work at a time.
+        max_output_tokens=32000,
+        **_OPENROUTER,
+    ),
     # --- OpenAI's models through OpenRouter (added 2026-12-03) ----------------
     # One OpenRouter key reaches them, with OpenRouter's three effort levels.
     # Ids of our own, so the direct and the OpenRouter copy of a model are two

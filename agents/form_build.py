@@ -8,7 +8,8 @@ THE ROAD OF ONE QUESTION (build_form):
 2. Code reads it, computes it on hundreds of draws in one render, picks the variants, writes the question
    (agents/question_form.py), then runs the same checks as every build (agents/authoring_loop.py).
 3. What is wrong goes back named by the form's own labels, and the form filler replies with those fields only;
-   at most `rounds` rounds. The same problem three times running: a fresh form, told what went wrong.
+   at most `rounds` rounds. With more than one candidate, a fresh form, told what went wrong, is asked for beside
+   it, and the better one goes on.
 4. The blind solver answers two variants as a student. Where it disagrees, it is asked again twice; when it never
    finds the right answer, the form filler looks: its answer kept (KEEP, noted for the review) or mended.
 
@@ -141,10 +142,15 @@ class FormBuild:
             raise _Unreachable(error)
         probe = question_form.read_probe((data or {}).get("questionrender", ""))
         if probe is None:
-            one.problems = [f"STACK's Maxima can't read the form's expressions: {_short(error or 'no answer', 500)}"]
+            one.problems = self._unread(form) or [
+                f"STACK's Maxima can't read the form's expressions: {_short(error or 'no answer', 500)}"]
             return one
         wanted = self.settings["variants"]
         one.problems = question_form.probe_problems(form, probe, rows, wanted)
+        twice = [re.match(r"BOX (ans\d+), MISTAKE (\d+): `.*` equals MISTAKE", p) for p in one.problems]
+        if any(twice):   # the same wrong answer named twice: the first says what it is
+            gone = {f"BOX {m.group(1)}, MISTAKE {m.group(2)}" for m in twice if m}
+            return self._look(_Try([(label, body) for label, body in one.source if label not in gone]))
         chosen = question_form.choose_rows(form, probe, rows, wanted)
         if one.problems or not chosen:
             one.problems = one.problems or ["ONLY IF: no variant is left."]
@@ -158,6 +164,21 @@ class FormBuild:
         one.chosen, one.numeric = chosen, numeric
         first_look.look(self._write(one), whole=True)
         return one
+
+    def _unread(self, form) -> list:
+        """Which of the form's expressions STACK's Maxima can't read, one render each: its own message names a line of code's."""
+        named = [("ONLY IF", c) for c in form.conditions] + [("COMPUTED", f"{n}: {e}") for n, e in form.computed]
+        for box in form.boxes:
+            named += [(f"BOX {box.name}, ANSWER", box.answer)] if box.answer else []
+            named += [(f"BOX {box.name}, MISTAKE {k}", m.expression) for k, m in enumerate(box.mistakes, 1)]
+            named += [(f"BOX {box.name}, OPTION {k}", o.right) for k, o in enumerate(box.options, 1)]
+        found = []
+        for label, code in named:
+            _data, error = self.client.render(check_xml(f'fp_x: is(1 = 1);\nfp_y: lambda([], {code.replace(": ", " = ", 1)});',
+                                                        "fp_x", "FORMREPORT"))
+            if error is not None:
+                found.append(f"{label}: `{code}` doesn't read as Maxima: {_short(re.sub(r'<[^>]+>', '', error), 200)}")
+        return found[:4]
 
     def _write(self, one: _Try, follow_tests: bool = True) -> str:
         """The question written from the form, and the checks every build gets before STACK's."""
@@ -205,10 +226,13 @@ class FormBuild:
             return self._engine(self._look(mended))
         count = self.settings["candidates"]
         emit("form_filler", "form", "filling in the form" + (f", {count} at once..." if count > 1 else "..."))
+        return self._best([self._new_form] * count)
+
+    def _best(self, asks: list) -> _Try:
+        """The first form STACK accepts of those asked at once (each a call returning one); else the one with the least wrong."""
         tried, stopped = [], []
-        pool = ThreadPoolExecutor(max_workers=count)
-        try:
-            waiting = [pool.submit(contextvars.copy_context().run, self._new_form) for _ in range(count)]
+        with ThreadPoolExecutor(max_workers=len(asks)) as pool:   # leaving waits: every call is paid for, its cost in this build's
+            waiting = [pool.submit(contextvars.copy_context().run, ask) for ask in asks]
             for done in as_completed(waiting):
                 try:
                     one = self._engine(self._look(done.result()))
@@ -218,16 +242,14 @@ class FormBuild:
                 tried.append(one)
                 if one.passed:
                     break
-        finally:
-            pool.shutdown(wait=True)   # every call is paid for: its cost is in this build's
-        if not tried or len(stopped) * 2 > count:
+        if not tried or len(stopped) * 2 > len(asks):
             raise stopped[0]
         return min(tried, key=lambda one: (len(one.problems), one.checked is None))
 
     def run(self) -> BuildResult:
         self.round = 1
         one = self._start()
-        same, last, solved, tidied = 0, None, False, False
+        solved, tidied = False, False
         while True:
             if one.passed:
                 display = _twice(one.warnings)
@@ -253,15 +275,32 @@ class FormBuild:
                         self.notes.append("A blind student never found the right answer below; the form filler kept it. "
                                           "Worth a look in the review:\n" + "\n".join(wrong))
                 return self._result(one, True, "passed")
+            one = self._without_mistakes(one)
+            if one.passed:
+                continue
             self._failed(one)
             if self.round >= self.settings["rounds"]:
                 return self._result(one, False, "author_failed")
-            same = same + 1 if one.problems == last else 0
-            last = list(one.problems)
             self.round += 1
             emit("form_filler", "mend", f"round {self.round}: mending what was wrong...")
-            one = self._new_form(tuple(last)) if same >= 2 else self._mend(one, one.problems)
-            one = self._engine(self._look(one))
+            wrong, before = list(one.problems), one
+            # A small model often mends badly what it writes well afresh: both at once, the better one kept.
+            asks = [lambda: self._mend(before, wrong)]
+            if self.settings["candidates"] > 1:
+                asks.append(lambda: self._new_form(tuple(wrong)))
+            one = self._best(asks)
+
+    def _without_mistakes(self, one: _Try) -> _Try:
+        """
+        From the second round on, a form wrong only in a usual mistake (it equals the right answer, or can't be computed)
+        goes on without it, noted for the review: a question without that feedback is worth more than no question.
+        """
+        named = [re.match(r"BOX (ans\d+), MISTAKE (\d+): ", p) for p in one.problems]
+        if self.round < 2 or not named or not all(named):
+            return one
+        gone = {f"BOX {m.group(1)}, MISTAKE {m.group(2)}" for m in named}
+        self.notes.append("Left out, for what the form filler wrote for them didn't hold:\n" + "\n".join(one.problems))
+        return self._engine(self._look(_Try([(label, body) for label, body in one.source if label not in gone])))
 
     def _solve(self, one: _Try) -> list:
         """What the blind solver never got right, in words for the form filler; [] when it agrees or can't tell."""
@@ -275,14 +314,17 @@ class FormBuild:
         def attempt(xml: str, view: str, options: dict, teacher: dict) -> dict:
             """box -> the answer that was wrong."""
             try:
-                answers = parse_answers(self._call("solver", "The question, as you see it:\n\n" + view), boxes)
+                reply = self._call("solver", "The question, as you see it:\n\n" + view)
             except Exception:  # noqa: BLE001 - the solver is a check: its failure stops nothing
                 return {}
+            answers = _answers(reply, boxes)
+            # A box it can't answer lacks something: a matrix the text never shows (2026-12-29).
+            silent = {box.name: f'nothing ("{_short(" ".join(reply.split()), 200)}")' for box in boxes if box.name not in answers}
             wrong = {n: f"option {options[n].get(p.strip(), p)}" for n, p in answers.items()
                      if n in teacher and p.strip() in options[n] and p.strip() != teacher[n]}
             typed = {n: p for n, p in answers.items() if n not in teacher and _box(boxes, n).type != "checkbox"}
             scores = _grade(xml, self.client, typed) if typed else None
-            return {**wrong, **{n: f"`{typed[n]}`" for n in typed if scores and scores.get(f"prt_{n}") == 0}}
+            return {**silent, **wrong, **{n: f"`{typed[n]}`" for n in typed if scores and scores.get(f"prt_{n}") == 0}}
 
         def variant(seed) -> list:
             xml = _xml_with_seeds(one.xml, [seed]) if seed else one.xml
@@ -317,6 +359,15 @@ class FormBuild:
             round_failures=self.failures, warnings=one.warnings if passed else [],
             observations=list(getattr(getattr(checked, "check_result", None), "observations", None) or []) if passed else [],
             probes=getattr(getattr(checked, "observation", None), "table", "") if passed else "")
+
+
+def _answers(reply: str, boxes: list) -> dict:
+    """The solver's answers, a small model's ways of writing them included: no `ans1:`, a matrix as a list of lists."""
+    answers = parse_answers(reply, boxes)
+    lines = [line.strip().strip("`") for line in reply.strip().splitlines() if line.strip()]
+    if not answers and len(lines) == len(boxes) and all(len(line) < 80 and "I can" not in line for line in lines):
+        answers = {box.name: line for box, line in zip(boxes, lines)}
+    return {name: re.sub(r"^(?:matrix\()?\s*\[\s*(\[.*\])\s*\]\s*\)?$", r"matrix(\1)", value) for name, value in answers.items()}
 
 
 def _twice(warnings: list) -> list:
