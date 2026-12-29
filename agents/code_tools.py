@@ -33,7 +33,7 @@ CODE_TOOLS = {
               "left open), so the agent fixes one line without spending a round. Also reads a sloppy "
               "answer-test line (`PartFrac, x`) and asks again, free, for options a test can't do without."),
         module="agents/maxima_tidy.py",
-        blocks=("small_steps", "author"),   # ours since 2026-11-03, through agents/fields_tidy.py
+        blocks=("small_steps", "author", "finest"),   # ours since 2026-11-03, through agents/fields_tidy.py
     ),
     "golden_examples": CodeTool(
         name="golden_examples",
@@ -54,7 +54,7 @@ CODE_TOOLS = {
               "asking for one variable in the form it must print, so the slip costs a free retry, not a "
               "round after STACK renders."),
         module="agents/castext_tidy.py",
-        blocks=("small_steps", "author"),
+        blocks=("small_steps", "author", "finest"),
     ),
     # Not code alone: two small agents, the docs finder and reader, with code between them that checks
     # every quoted line is in the documentation (Michele, 2026-11-04). A tool all the same: a pipeline
@@ -69,7 +69,7 @@ CODE_TOOLS = {
               "and code keeps only lines that are really there. It replaces whole sheets and pages: in ours the "
               "Reference picker and read_reference_file, in Small steps the sheets fixed by each job."),
         module="agents/docs_reader.py",
-        blocks=("small_steps", "author"),
+        blocks=("small_steps", "author", "finest"),
     ),
     # The examples read like the documentation (Michele, 2026-11-04), on a switch of their own: either
     # tool works without the other.
@@ -84,7 +84,7 @@ CODE_TOOLS = {
               "(OPEN_BANK_DIR), STACK's own library; or one built locally by tools/build_examples_catalog.py; "
               "without either, nothing is added."),
         module="agents/examples_catalog.py",
-        blocks=("small_steps", "author"),
+        blocks=("small_steps", "author", "finest"),
     ),
     # The open bank (Michele, 2026-11-26): a reader may propose a solved example whole, or name a part of it,
     # instead of quoting lines. Off in both pipelines until the Planner and the Author are told what to do
@@ -97,7 +97,7 @@ CODE_TOOLS = {
               "answer box with its text, input, PRTs and tests) instead of quoting its lines. Code decides when "
               "each is offered: whole only for an example read in one piece, parts only when it has answer boxes."),
         module="agents/docs_reader.py",
-        blocks=("small_steps", "author"),
+        blocks=("small_steps", "author", "finest"),
     ),
     # Michele, 2026-11-05: a link to Maxima "to see whether things run as expected" (23% of the Small steps
     # Maxima author's bench failures were Maxima errors found only when the whole question rendered).
@@ -111,7 +111,7 @@ CODE_TOOLS = {
               "of its own and no round spent; each try is one more turn of the author's call."),
         module="agents/maxima_eval.py",
         # The AI author's block since 2026-11-29 (Michele: what Small steps has, as tools any pipeline may use).
-        blocks=("small_steps", "author"),
+        blocks=("small_steps", "author", "finest"),
     ),
     # 2026-11-05, the bench (571 Small steps builds on GLM-5.3 Flash): 29% of the Maxima author's failures
     # were the grading tests failing on some variant, 20% draws the text author found degenerate. Small

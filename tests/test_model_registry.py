@@ -35,7 +35,7 @@ def test_deepseek_is_offered_and_claude_still_is():
 
 def test_the_current_claude_models_are_offered():
     """Opus, Sonnet and Haiku 5.5 (added 2026-10-19) are in the dropdown, next to the ones they succeed."""
-    for model in ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"):
+    for model in ("claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"):
         assert model in AVAILABLE_MODELS, model
 
 
@@ -61,6 +61,8 @@ def test_every_selectable_model_can_actually_be_priced():
 
 
 @pytest.mark.parametrize("model, expected_provider", [
+    ("claude-opus-5-6", model_registry.ANTHROPIC),
+    ("claude-sonnet-5-6", model_registry.ANTHROPIC),
     ("claude-opus-5-5", model_registry.ANTHROPIC),
     ("claude-sonnet-5-5", model_registry.ANTHROPIC),
     ("claude-haiku-5-5", model_registry.ANTHROPIC),
@@ -88,6 +90,8 @@ def test_provider_mapping(model, expected_provider):
 @pytest.mark.parametrize("model, levels", [
     ("claude-sonnet-5", ("low", "medium", "high", "xhigh", "max")),
     ("claude-opus-4-8", ("low", "medium", "high", "xhigh", "max")),
+    ("claude-opus-5-6", ("low", "medium", "high", "xhigh", "max")),
+    ("claude-sonnet-5-6", ("low", "medium", "high", "xhigh", "max")),
     ("claude-opus-5-5", ("low", "medium", "high", "xhigh", "max")),
     ("claude-sonnet-5-5", ("low", "medium", "high", "xhigh", "max")),
     ("claude-haiku-5-5", ("low", "medium", "high", "xhigh", "max")),  # unlike Haiku 4.5, takes effort

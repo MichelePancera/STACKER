@@ -235,6 +235,26 @@ class ModelSpec:
 # what the UI's dropdown offers (see AVAILABLE_MODELS in agents/agent_settings.py,
 # which is derived from the selectable ones here).
 _SPECS = (
+    # Opus 5.6 and Sonnet 5.6 (added 2026-12-29, for the Finest pipeline): the prices, efforts and refusals of the 5.5
+    # models below. No assistant of the other pipelines moves to them until it is compared.
+    ModelSpec(
+        id="claude-opus-5-6",
+        reads_images=True,
+        display_name="Claude Opus 5.6",
+        provider=ANTHROPIC,
+        effort_levels=CLAUDE_EFFORT_LEVELS,
+        default_effort="medium",
+        supports_cache_ttl=True,
+    ),
+    ModelSpec(
+        id="claude-sonnet-5-6",
+        reads_images=True,
+        display_name="Claude Sonnet 5.6",
+        provider=ANTHROPIC,
+        effort_levels=CLAUDE_EFFORT_LEVELS,
+        default_effort="medium",
+        supports_cache_ttl=True,
+    ),
     # The current Opus (added 2026-10-19). Cheaper than Opus 4.8 ($4/$20 vs
     # $5/$25). Two things it refuses with a 400: turning thinking off, and
     # forcing a tool call (tool_choice "any"/"tool"). The Anthropic backend
