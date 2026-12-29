@@ -112,7 +112,7 @@ const ABOVE: Record<string, [string, string]> = {
 };
 
 export function WordsForm({ boxes, prts, settings, edit, dispatch, name }: {
-  boxes: Box[]; prts: Box[]; settings: QuestionSettings; edit: SettingsEdit; dispatch: (action: EditAction) => void; name: string;
+  boxes: Box[]; prts: Box[]; settings: QuestionSettings; edit: SettingsEdit; dispatch: (action: EditAction) => void; name?: string;
 }) {
   const section = (label: string) => boxes.find((b) => b.label === label);
   const text = section("QUESTIONTEXT"), solution = section("GENERALFEEDBACK");
@@ -153,7 +153,7 @@ export function WordsForm({ boxes, prts, settings, edit, dispatch, name }: {
             hint={isChanged(solution) ? undefined : "Shown after answering."} />
         </section>
       ) : null}
-      <section className="card stack-s"><SettingField label="Question name" name="name" value={name} edit={edit} /></section>
+      {name === undefined ? null : <section className="card stack-s"><SettingField label="Question name" name="name" value={name} edit={edit} /></section>}
     </div>
   );
 }

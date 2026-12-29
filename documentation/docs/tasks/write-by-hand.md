@@ -19,6 +19,10 @@ You write the question yourself, in a short form or in one laid out like Moodle'
 !!! note "You decide"
     The question goes into your bank only when you click **Add to bank**. If its own tests fail, they are listed, and you choose: fix it, or **Add anyway**.
 
+## Start from a question you have
+
+On a question's page, **⋯** › **Make a copy** opens a new question that starts as that one. Give it its name, change its words or any of its fields, and save it. The one you copied stays as it is.
+
 ## When the short form isn't enough
 
 **All the fields**, at the top of the form, shows the same question laid out like Moodle's form, and there you can change everything:

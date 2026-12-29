@@ -59,7 +59,8 @@ async function fetchFile(target: MoodleTarget): Promise<string> {
         ? { paths: target.paths, ...(target.branch ? { branch: target.branch } : {}) }
         : { category: target.category, ...(target.branch ? { branch: target.branch } : {}) });
     case "edit":
-      return api.exportFile(target.sitting, target.seq, await target.sections());
+      const sections = await target.sections();   // first: its number can change while this waits
+      return api.exportFile(target.sitting, target.seq, sections);
     case "quiz":
       return api.quizExport(target.bank, target.quiz, "xml");
   }

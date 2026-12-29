@@ -1108,7 +1108,7 @@ def main() -> int:
                 dialog.locator(".dialog__foot").get_by_role("button", name="Close").click()
                 # Its plan is in "...", with Move and Delete.
                 page.get_by_role("button", name="More for this question").click()
-                expect(page.get_by_role("menuitem")).to_have_text(["Its plan", "Details", "Move to…", "Delete…"])
+                expect(page.get_by_role("menuitem")).to_have_text(["Its plan", "Make a copy", "Details", "Move to…", "Delete…"])
                 run.shot("question-menu")
                 # Details: the file path and the ID number, folded here (the walk round, 2026-10-30).
                 page.get_by_role("menuitem", name="Details").click()
@@ -1218,8 +1218,7 @@ def main() -> int:
             def editor_check_save_add():
                 page.get_by_role("button", name="Check with STACK").click()
                 expect(page.get_by_text("Checked with STACK just now: it builds")).to_be_visible()
-                # Moved on to a box before the save came back: the first-save note doesn't open over it (the walk
-                # round, 2026-10-30); it waits for a save the person stays with.
+                # Saving says so in a line: no dialog to close, on the first save or any other (testers, 2026-12-29).
                 page.get_by_role("button", name="Save draft").click()
                 page.get_by_role("textbox", name="Question text", exact=True).focus()
                 expect(page.locator(".editor-head .badge")).to_have_text("Draft · not in your bank yet")
@@ -1229,8 +1228,8 @@ def main() -> int:
                 prt = page.locator("#sec-prt-prt1")
                 prt.get_by_label("Description (optional)", exact=True).fill("Is it fully expanded?")
                 page.get_by_role("button", name="Save draft").click()
-                expect(page.get_by_role("dialog", name="Saved as a draft")).to_be_visible()
-                page.get_by_role("button", name="Got it").click()
+                expect(page.get_by_text("Your bank keeps its version until Add to bank.").first).to_be_visible()
+                expect(page.get_by_role("dialog", name="Saved as a draft")).to_have_count(0)
                 expect(page.locator(".editor-head .badge")).to_have_text("Draft · not in your bank yet")
                 expect(prt.locator(".dtable--nodes tbody tr").first).to_contain_text("Is it fully expanded?")
                 # It goes in with no more questions (it is in the bank already, so it is private or community already); the page stays
@@ -1322,6 +1321,29 @@ def main() -> int:
                 expect(page.locator(".editor-head .badge")).not_to_have_text("Your edit · not saved yet")
             run.check("editor: Add a question test keeps the question building", editor_adds_a_question_test)
 
+            def editor_copies_a_question():
+                page.goto(base + "/banks/Stand-in%20bank/questions/calculus/parabola_crossing/parabola_crossing.xml")
+                page.get_by_role("button", name="More for this question").click()
+                page.get_by_role("menuitem", name="Make a copy").click()
+                expect(page.get_by_label("Question name")).to_have_value(re.compile(r"\(copy\)$"), timeout=15_000)
+                expect(page.get_by_role("button", name="Save draft")).to_be_enabled(timeout=15_000)
+                expect(page.get_by_role("button", name="All back to last save")).to_have_count(0)   # it emptied a copy
+                page.get_by_role("radio", name="All the fields").click()
+                text = page.get_by_role("textbox", name="Question text", exact=True)
+                expect(text).to_have_value(re.compile("ans1"))
+                text.fill(text.input_value() + "<p>And in the copy.</p>")
+                # Another name for it keeps what was written, before and while its new place is on its way.
+                page.locator("#new-name").fill("A second parabola")
+                page.locator("#new-name").press("Enter")
+                expect(text).to_have_value(re.compile("And in the copy"), timeout=15_000)
+                page.locator("#sec-tags > summary").click()
+                page.get_by_label("Tags", exact=True).fill("parabola, first year")
+                page.keyboard.press("Control+s")   # from inside the box, its last words with it
+                expect(page.locator(".editor-head .badge")).to_have_text("Draft · not in your bank yet", timeout=30_000)
+                expect(page.get_by_role("heading", level=1)).to_have_text("A second parabola")
+                expect(page.locator("#sec-tags")).to_contain_text("parabola, first year")
+            run.check("editor: a copy of a question, renamed, tagged and saved by hand", editor_copies_a_question)
+
             # --- A question's draft (S1): Draft open on its row, See the draft, Add to bank, the Next bar ---
             def question_draft_added():
                 page.goto(base + "/banks/Stand-in%20bank/edit/calculus/parabola_crossing/parabola_crossing.xml")
@@ -1332,9 +1354,6 @@ def main() -> int:
                 page.get_by_role("button", name="Save draft").click()
                 expect(page.locator(".editor-head .badge")).to_have_text("Draft · not in your bank yet", timeout=30_000)
                 page.wait_for_timeout(500)
-                note = page.get_by_role("dialog", name="Saved as a draft")
-                if note.count():
-                    note.get_by_role("button", name="Got it").click()
                 page.goto(base + "/banks/Stand-in%20bank/questions?cat=calculus")
                 open_categories()
                 row = page.locator(".qrow", has=q("Where a parabola crosses the axis"))

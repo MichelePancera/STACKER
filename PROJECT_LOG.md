@@ -22,6 +22,43 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29: By hand, without AI
+
+Michele: it must be convenient for people who edit without AI too. The road was walked as such a person would walk it, and this was in the way.
+
+- **Everything the file holds can be changed**: tags, ID number, description, specific feedback and deployed variants were shown and closed, so a
+  teacher went to Moodle for a tag. They go straight into the file (`agents/question_details.py`) and not into the fields view: the assistants read
+  that, and would have five more things to get wrong.
+- **Make a copy**, in a question's **⋯** menu. A second question much like the first is how most are written; the way was an empty form. The copy
+  has no ID number, since Moodle refuses two alike, and can be saved as it is. "Duplicate" straight into the bank was the other option: one click
+  less, and a bank filling with questions that differ in nothing.
+- **What is written while a new name is on its way stays.** Naming a question makes its file's path again; for that moment anything typed was
+  lost and a save took the old name. True of every question written by hand, and found by a test that types faster than a person.
+- **Ctrl+S saves the box one is in**, its last words too: it saved without them, or did nothing.
+- **The first save says so in a line**, where a dialog opened over the work and had to be closed.
+
+## 2026-12-29: The twelve faults of the whole-app round
+
+What the 25 testers found, put right in order of harm: first where the app said what wasn't so. By code wherever code can tell.
+
+- **An exercise given keeps its numbers** (a set's `GIVEN`): missing ones are asked for once more, then said on its card. STACK's checks can't see it.
+  Tried on Haiku, a second fault came out: an exercise given with its text alone, with no description, was dropped without a word. It is kept.
+- **Under the answer of a set's assistant, what came of it**, question by question. The answer is written before the work; asking the AI to be more
+  careful was the other option, and it had been tried.
+- **"STACK accepts it" only once STACK has drawn it.** Before, the badge looked at the question being put together.
+- **A comma asked for is a comma accepted**: a number box takes decimals when the question sets the decimal comma (on STACK: 8,0 refused, now full marks).
+- **"No praise" among a set's rules is also STACK's setting.** Haiku wrote it in the one place and not the other.
+- **A French sheet from three French drafts** prints whole: `print_sheet` takes each question from its own draft (`from_drafts`), and says when a draft
+  changes a question it printed from the bank. One branch for all of them could never hold three drafts.
+- **In progress** reads its drafts again when the Guide saves one or an analysis puts one right.
+- **Stop keeps a waiting message in the box.** It went as soon as the first had stopped, and the second press of Stop stopped it unread.
+- **The Planner no longer asks what was already said**: a small model leaves the request out of the hand-over, and the person's message is used. Refusing
+  the hand-over until it is there cost another call and could fail again.
+- **Beside a draft**, "Your bank keeps v1 until you add this" in place of "In your bank". A download pressed as the draft goes says what happened.
+
+The tests on GitHub were red for reasons of the machine: no Playwright, no built pages, a newer Streamlit whose test tool redraws one panel at a time.
+One stays unexplained: `test_batch_plan.py` fails there now and then, a different test each time, and never here (12 runs of 12). It now says more when it does.
+
 ## 2026-12-29: Said and not done
 
 The same tester with true waits. The set's assistant answered "Question 4 is removed and replaced", and nothing had happened: the small model had

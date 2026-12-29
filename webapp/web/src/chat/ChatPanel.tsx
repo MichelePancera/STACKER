@@ -1456,6 +1456,11 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
   const [problem, setProblem] = useState<string | null>(null);
   const [queued, setQueued] = useState(false);   // sent too early: it goes when it can (WhenReady)
   const [busy, setBusy] = useState(false);
+  // Stop means everything: a message waiting its turn went as soon as the first had stopped, and a second press stopped
+  // it too, unread (T25, 2026-12-29). It stays in the box, and the page says so.
+  const [held, setHeld] = useState(false);
+  const stopped = state?.state === "stopping" || state?.state === "stopped";
+  if (stopped && queued) { setQueued(false); setHeld(true); }
   // Similar questions wait for the person's choice on the question's page (chat/SimilarQuestions.tsx):
   // no Build it beside them, one decision at a time (it comes back after the choice).
   const events = sitting?.events;
@@ -1580,6 +1585,7 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
     if (sendWhy) { if (who === "concierge" && text.trim()) setQueued(true); return; }
     if (attachments.reading) { setQueued(true); return; }
     setQueued(false);
+    setHeld(false);
     if (!text.trim() && !attachments.images.length && !attachments.materials.length) { setProblem("Type a message first. Nothing was sent."); return; }
     cursorWanted.current = true;
     run(() => reply(text, attachments.images, attachments.materials), () => { setText(""); attachments.clear(); });
@@ -1618,11 +1624,12 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
         <textarea id={inputId} ref={composerRef} className="textarea" rows={3} value={text} disabled={busy}
           placeholder={review ? "What should change?" : phase === "planning" ? `Reply to the ${name}…` : `Message to the ${name}…`}
           aria-invalid={problem === "Type a message first. Nothing was sent." || undefined}
-          onChange={(e) => { setText(e.target.value); setQueued(false); if (problem) setProblem(null); }} onPaste={dropZone.onPaste}
+          onChange={(e) => { setText(e.target.value); setQueued(false); setHeld(false); if (problem) setProblem(null); }} onPaste={dropZone.onPaste}
           onKeyDown={(e) => { if (isSendKey(e)) { e.preventDefault(); submit(); } }} />
       </div>
       {queued ? <WhenReady ready={!sendWhy && !attachments.reading} go={submit}
         why={attachments.reading ? "It goes as soon as the file is read." : "It goes as soon as the answer is here."} /> : null}
+      {held && text.trim() ? <p className="small muted" role="status">Stopped. This message wasn't sent: send it when you want.</p> : null}
       {error}
       <div className="composer__row">
         <span className="composer__tools"><AttachButton attachments={attachments} disabled={busy} /><MaterialPicker bank={bank} attachments={attachments} />

@@ -189,9 +189,18 @@ export function useFollowBankChanges() {
   const chat = useChat();
   const sitting = chat.sitting;
   const handled = useRef(new Map<string, number>());
+  const drafted = useRef(new Map<string, number>());
   useEffect(() => {
     if (!sitting?.id || serverOffset == null) return;
     const done = handled.current.get(sitting.id) ?? -1;
+    // A question the Guide just saved on a draft: In progress reads its drafts again. It said "Nothing in progress"
+    // until Read it again was pressed, when the person had gone there to wait (T11, T17, 2026-12-29).
+    const saved = sitting.events.filter((e) => e.event === "question_preview" && !!e.details?.branch_name && !!e.details?.bank_name
+      && e.seq > (drafted.current.get(sitting.id!) ?? -1) && writtenSinceLoad(e));
+    if (saved.length) {
+      drafted.current.set(sitting.id, saved[saved.length - 1].seq);
+      for (const bank of new Set(saved.map((e) => String(e.details?.bank_name)))) forgetBankWork(bank);
+    }
     const fresh = sitting.events.filter((e) => (e.event === "bank_changed" || e.event === "pr_merged") && e.seq > done && writtenSinceLoad(e));
     if (!fresh.length) return;
     handled.current.set(sitting.id, fresh[fresh.length - 1].seq);

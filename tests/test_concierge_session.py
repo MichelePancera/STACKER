@@ -227,6 +227,15 @@ def test_starting_work_ends_the_stretch_and_returns_the_decision(monkeypatch):
     assert result.decision.mode == "EDIT"
 
 
+def test_a_request_left_out_of_the_hand_over_is_what_the_person_said(monkeypatch):
+    """The Planner asked "What should the question be about?" of somebody who had just said it (T21, 2026-12-29)."""
+    monkeypatch.setattr("agents.question_bank.list_question_files", lambda bank_root=None, layout="native": [])
+    backend = ToolCallingBackend([([("start_new_question", {"bank_name": _bank_name(), "category": "algebra", "name": "Cube"})], "")])
+    typed = iter(["[Interface note: the user is looking at the page 'Overview'.]\n\nThe volume of a cube, with [0, 5] for the side"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(typed))
+    assert run_concierge_session(backend).decision.request == "The volume of a cube, with [0, 5] for the side"
+
+
 def test_finishing_returns_no_decision_so_the_caller_stops_looping(monkeypatch):
     backend = ToolCallingBackend([([("finish_session", {})], "Goodbye.")])
     typed = iter(["I'm done for today"])

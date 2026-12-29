@@ -743,8 +743,8 @@ export const api = {
   transcribe: (filename: string, data: string) => call<ImageText>("POST", "/api/transcribe", { filename, data }),
   /* + New question by hand: a blank question on this tab's sitting, for the editor. */
   /* `draftPath`: the empty question of a draft made from a request, which the first save fills in. */
-  blank: (sitting: string, bank: string, category: string, name: string, draftPath = "") =>
-    call<{ seq: number; relative_path: string }>("POST", `/api/sittings/${sitting}/blank`, { bank_name: bank, category, name, draft_path: draftPath }),
+  blank: (sitting: string, bank: string, category: string, name: string, draftPath = "", copyPath = "") =>
+    call<{ seq: number; relative_path: string }>("POST", `/api/sittings/${sitting}/blank`, { bank_name: bank, category, name, draft_path: draftPath, copy_path: copyPath }),
   /* Put one version of a bank question on the sitting, for a preview: no issue, branch or PR. */
   previewVersion: (sitting: string, bank: string, path: string, index: number) =>
     call<{ seq: number }>("POST", `/api/sittings/${sitting}/preview`, { bank_name: bank, relative_path: path, index }),

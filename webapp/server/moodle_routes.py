@@ -89,7 +89,7 @@ def moodle_routes(guard: Callable, browser_for: Callable) -> APIRouter:
             else:
                 ref, available = "origin/main", list(browser.questions(bank_name))
         except _NotADraft as exc:
-            raise HTTPException(422, f"{exc}, so nothing was downloaded. Read the list again.") from exc
+            raise HTTPException(422, f"{exc}, so nothing was downloaded. Open the question again.") from exc
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(502, f"Couldn't read the bank, so nothing was downloaded: {exc}") from exc
         where = "this draft" if body.branch else "the bank"
@@ -139,7 +139,7 @@ def _draft_questions(browser, bank_name: str, branch: str, root: str, layout: st
     """
     open_branches = {b for branches in browser.open_session_branches(bank_name).values() for b in branches}
     if branch not in open_branches:
-        raise _NotADraft(f"There's no open draft '{branch}' with questions on it")
+        raise _NotADraft(f"That draft isn't open any more (it was added to the bank or discarded)")
     return f"origin/{branch}", question_bank._list_xml_files_on_ref(f"origin/{branch}", root, layout=layout)
 
 

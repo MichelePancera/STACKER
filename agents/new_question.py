@@ -175,6 +175,26 @@ def blank_question(bank_name: str, category: str, name: str, taken: set) -> dict
     }
 
 
+def as_copy(bank_name: str, path: str, name: str) -> dict:
+    """
+    {xml, sections, title} of a new question that starts as the bank's question at `path`, to be changed by hand (Make a
+    copy, 2026-12-29: a second question much like the first is how most are written, and without the AI it began from an
+    empty form). Its ID number is left out: two questions can't share one in Moodle. ValueError when it isn't in the bank.
+    """
+    from agents.human_edit import sections_from_xml
+    from agents.question_bank import read_question_file
+    from agents.question_banks import resolve_bank
+    from agents.question_details import IDNUMBER, with_details
+    from agents.question_settings import apply_settings
+    bank = resolve_bank(bank_name)
+    xml = read_question_file(path, bank_root=bank.path, layout=bank.layout)
+    if not xml.strip():
+        raise ValueError("That question isn't in this bank any more, so there is nothing to copy.")
+    xml = with_details(apply_settings(xml, f"NAME: {name.strip()}") if name.strip() else xml, {IDNUMBER: ""})
+    return {"xml": xml, "sections": [{"label": s.label, "body": s.body} for s in sections_from_xml(xml)],
+            "title": name.strip()}
+
+
 # What counts as content in a question's text: anything left once the HTML tags, the
 # [[input:…]]-style tags and the spaces are taken out, or a picture of some kind.
 _STACK_TAG = re.compile(r"\[\[[^\]]*\]\]")

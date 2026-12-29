@@ -351,6 +351,17 @@ def read_settings(text: str) -> dict:
     return kept
 
 
+_NO_PRAISE = re.compile(r"\b(?:no|not|never|without|senza|niente|nessun|pas de|sans|ohne|kein|sin)\b[^.;:\n]{0,25}(?:praise|well done|compliment|complimenti|f[ée]licitation|bravo|\blob\b|elogi)", re.I)
+_RIGHT = {"it": "Giusto.", "fr": "Correct.", "de": "Richtig.", "es": "Correcto.", "pt": "Certo."}
+
+
+def _praise_off(said: str, language: str) -> dict:
+    """The setting "no praise" is, said only among the rules: there it reaches the feedback the AI writes and not STACK's
+    own "Correct answer, well done.", which the teacher then reads on every question (T08, 2026-12-29)."""
+    code = {"italian": "it", "french": "fr", "german": "de", "spanish": "es", "portuguese": "pt"}.get(language.strip().lower(), language.strip().lower()[:2])
+    return {"prtcorrect": _RIGHT.get(code, "Correct.")} if _NO_PRAISE.search(said) else {}
+
+
 def _with_settings(xml: str, settings: dict) -> str:
     from agents.question_settings import apply_settings
     return apply_settings(xml, "\n".join(f"{key.upper()}: {value}" for key, value in settings.items())) if settings else xml
@@ -570,7 +581,9 @@ def read_reply(answer: str) -> dict:
         numbers = [int(n) for n in re.findall(r"\d+", rest)]
         if kind == "add":
             said = _fields(body)
-            if said.get("name") and said.get("asks"):
+            # An exercise of theirs often comes with its text alone: it says what it asks (two of three were dropped, 2026-12-29).
+            said["asks"] = said.get("asks") or said.get("given", "")
+            if said.get("name") and said["asks"]:
                 near = re.search(r"\d+", said.get("after", "") or rest)
                 first = near and not int(near.group()) or re.match(r"(?:the )?(?:first|start|beginning)", said.get("after", ""), re.I)
                 found["do"].append(("add", {"name": _plain_name(said["name"]), "asks": said["asks"], "given": said.get("given", ""),
@@ -733,6 +746,8 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
         return numbered if numbers == "all" else [numbered[n - 1] for n in dict.fromkeys(numbers) if 0 < n <= len(numbered)]
     new, changes, couldnt = [], {}, []
     settings = read_settings(reply["settings"])
+    if "prtcorrect" not in {**settings, **(_read(run).get("settings") or {})}:
+        settings.update(_praise_off(f"{reply['shared']}\n{words if first else ''}", reply["language"] or _read(run).get("language") or ""))
     own: dict = {}   # {question: the settings said for it alone}
     before = _in_set(_read(run))
     waits = any(q["state"] == LISTED for q in before)   # a list still waiting for the teacher's yes: nothing in it starts by itself

@@ -551,3 +551,44 @@ def test_a_standin_keeps_its_banks_in_the_folder_its_caller_gives(tmp_path):
         assert os.path.basename(made).startswith("stack-standin-") and os.listdir(made) == []
     finally:
         os.rmdir(made)
+
+
+# --- Beside the fields: tags, ID number, description... and a copy (2026-12-29) ---------------------------
+
+
+def test_tags_id_number_and_variants_are_changed_by_hand_and_nothing_else_is(standin):
+    """They were shown "as the file has it": for a tag, a teacher went to Moodle."""
+    client = standin.client if hasattr(standin, "client") else standin
+    sitting, seq, sections = _blank(client)
+    body = {s["label"]: s["body"] for s in sections}
+    assert body["TAGS"] == body["IDNUMBER"] == body["DEPLOYED"] == ""
+    body.update(QUESTIONTEXT="<p>Two?</p><p>[[input:ans1]] [[validation:ans1]]</p><p>[[feedback:prt1]]</p>", QUESTIONVARIABLES="ta1: 2;",
+                TAGS="algebra, first year & more, algebra", IDNUMBER="alg-1", DESCRIPTION="Tests 1 < 2.", DEPLOYED="3, 14")
+    built = client.post(f"/api/sittings/{sitting}/edits/build", json={"seq": seq, "sections": [{"label": k, "body": v} for k, v in body.items()]})
+    assert built.status_code == 200, built.text
+    from agents.question_details import details_of, with_details
+    xml = built.json()["xml"]
+    now = details_of(xml)
+    assert now["TAGS"] == "algebra, first year & more" and now["IDNUMBER"] == "alg-1" and now["DEPLOYED"] == "3 14"
+    assert now["DESCRIPTION"] == "Tests 1 < 2."
+    assert with_details(xml, now) == xml, "left as they are, the file is the same byte for byte"
+    assert details_of(with_details(xml, {"TAGS": "", "DEPLOYED": ""}))["TAGS"] == ""
+    body["DEPLOYED"] = "3 x"
+    refused = client.post(f"/api/sittings/{sitting}/edits/build", json={"seq": seq, "sections": [{"label": k, "body": v} for k, v in body.items()]})
+    assert refused.status_code == 422 and "whole numbers" in refused.text
+
+
+def test_a_copy_starts_as_the_question_it_copies_with_its_own_name_and_no_id_number(standin):
+    client = standin.client if hasattr(standin, "client") else standin
+    path = client.get("/api/banks/Stand-in bank/questions").json()["questions"][0]["path"]
+    sitting = client.post("/api/sittings").json()["id"]
+    made = client.post(f"/api/sittings/{sitting}/blank", json={"bank_name": "Stand-in bank", "category": "geometry", "name": "Another one", "copy_path": path})
+    assert made.status_code == 200, made.text
+    seq = made.json()["seq"]
+    fields = client.get(f"/api/sittings/{sitting}/records/{seq}/fields").json()
+    assert fields["settings"]["name"] == "Another one" and fields["settings"]["idnumber"] == "" and "geometry/" in made.json()["relative_path"]
+    assert any(s["label"].startswith("PRT ") for s in fields["sections"])
+    saved = client.post(f"/api/sittings/{sitting}/edits/save", json={"seq": seq, "sections": fields["sections"]})
+    assert saved.status_code == 200 and saved.json()["saved"], saved.text  # as it is: a copy is worth saving before it is changed
+    gone = client.post(f"/api/sittings/{sitting}/blank", json={"bank_name": "Stand-in bank", "name": "X", "copy_path": "nowhere/x.xml"})
+    assert gone.status_code == 422

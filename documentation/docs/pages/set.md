@@ -15,7 +15,9 @@ You can leave the page: the writing goes on. **Several together** lists the sets
 - **The questions**, in order. Each shows what is going on in it while it is written, then its text as a student reads it. **Try it** opens it, with its answer boxes.
 - **How many are written**, and about how long the rest will take.
 - **Anything to look at** in a question that passed STACK's checks: a mark that isn't what its own test says, or what the practice students doubt.
-- **What you asked last**, and what was done about it, above the box.
+- **What you asked last**, and what was done about it, above the box: under the answer, which questions changed, which stayed as they were and which couldn't be changed, as it happens.
+
+An exercise you give word for word keeps its numbers. If one is missing from what was written, it is written once more, and if it is still missing the question says so.
 
 With **Lightning** the questions are written at once. With **Deep** you see the list first, and can correct it in the box or by hand: nothing is written until you press **Write the questions** or say "go on". Each one, once written, is read beside what you asked, and brought back to it if it asks for something else; so is a question that was started from another one. Then each is written, tried by practice students, and put right once if they doubt its marking.
 

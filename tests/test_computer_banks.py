@@ -120,7 +120,10 @@ def test_every_example_question_has_its_kept_render(home, monkeypatch):
     # The address an installed app asks. With none set, this test and the tool agreed on localhost:3080 and passed,
     # while no installed app found a single render (the packaged app offline, 2026-12-29).
     monkeypatch.setenv("STACK_API_URL", desktop.IDEMS_STACK_API_URL)
-    app = desktop.create_desktop_app(str(home / "data"), "k", 49871, key_store=KeyStore(environ={}), gh=_NoGitHub())
+    pages = home / "pages"   # not the built ones: a machine that never built them runs this test too (GitHub's)
+    pages.mkdir()
+    (pages / "index.html").write_text("<p>the app</p>", encoding="utf-8")
+    app = desktop.create_desktop_app(str(home / "data"), "k", 49871, pages_dir=str(pages), key_store=KeyStore(environ={}), gh=_NoGitHub())
     assert app.state.stack_api.base_url == desktop.IDEMS_STACK_API_URL
     monkeypatch.setattr(app.state.stack_api, "post", _no_stack)
     client = TestClient(app, base_url="http://127.0.0.1:49871", client=("127.0.0.1", 50000))

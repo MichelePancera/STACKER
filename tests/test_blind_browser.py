@@ -4,6 +4,7 @@ import sys
 
 import pytest
 
+pytest.importorskip("playwright", reason="the testers' browser drives Playwright, which the app itself doesn't need")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 import blind_browser_mcp as blind  # noqa: E402
 

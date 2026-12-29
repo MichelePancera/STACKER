@@ -119,6 +119,25 @@ def test_new_questions_print_together_each_from_its_own_draft(sheet, bank, stand
     assert "Print button" in said, said
 
 
+def test_a_translated_question_prints_from_its_draft_when_asked(sheet, bank, standin_github, monkeypatch):
+    """T14, 2026-12-29: the French sheet came out two thirds English, from questions of the bank with a French draft each."""
+    from agents.human_edit import SaveTarget, open_session_for_save
+    from agents.question_bank import commit_progress
+    session = open_session_for_save(SaveTarget(branch_name=None, current_xml=BILINGUAL_XML), LIMIT, bank_root=bank, layout="native")
+    commit_progress(session, LIMIT, PLOT_XML, "another version")
+    monkeypatch.setattr(FakeBrowser, "open_session_branches", lambda self, bank_name: {LIMIT: [session.branch_name]})
+    assert sheet({"q": LIMIT}).text != sheet({"q": LIMIT, "branch": "*"}).text
+
+    name = _configure_native_bank(bank)
+    execute, _ = build_tool_executor()
+    monkeypatch.setattr("agents.guide_work.has_a_draft", lambda path, bank: True)
+    said = execute("print_sheet", {"bank_name": name, "relative_paths": [LIMIT]})
+    assert "from_drafts true" in said and LIMIT in said
+    said = execute("print_sheet", {"bank_name": name, "relative_paths": [LIMIT], "from_drafts": True})
+    row = [r for r in current_session().events.records_from() if r["event"] == "sheet_ready"][-1]
+    assert row["branch"] == "*" and "from_drafts true" not in said
+
+
 def test_the_sheets_own_words_follow_its_questions(sheet):
     """Blind test, 2026-12-28: "Name" and "Date" over questions in French."""
     page = sheet({"q": LIMIT, "sheet_language": "fr"}).text

@@ -26,6 +26,7 @@ import { WrittenList } from "../components/WrittenList";
 import { chosenWords } from "../components/AskBox";
 import { StudentPreview } from "../preview/StudentPreview";
 import { APP_NAME } from "../shell/appName";
+import { forgetBankWork } from "../work/workData";
 import { hrefFor } from "../shell/pages";
 
 const PART_WORDS: Record<AnalysisPart["id"], string> = {
@@ -71,6 +72,10 @@ export function AnalysisPage() {
     const timer = window.setInterval(() => { void load(); }, 2000);
     return () => window.clearInterval(timer);
   }, [atWork, load]);
+
+  // Each question put right is on a draft: In progress reads its drafts again (it stayed empty, T05, 2026-12-29).
+  const putRight = view?.fixes.items.filter((i) => i.state === "done").length ?? 0;
+  useEffect(() => { if (putRight) forgetBankWork(bank); }, [putRight, bank]);
 
   const act = async (what: string, go: () => Promise<AnalysisView>) => {
     setBusy(what);

@@ -269,9 +269,15 @@ def edited_fields_text(editor: dict, live: bool = False) -> str:
     return fields_text_from_sections(sections, extra_text=editor["extra"])
 
 
+def _with_details(editor: dict) -> str:
+    """What the edit is grafted onto: the question opened, with its tags, ID number... as the person changed them (agents/question_details.py)."""
+    from agents.question_details import with_details
+    return with_details(editor["base_xml"], editor.get("details") or {})
+
+
 def edited_xml(editor: dict, live: bool = False) -> str:
     """The edited question as XML — or ValueError, with the same message the Author would get."""
-    return xml_from_fields_text(editor["base_xml"], edited_fields_text(editor, live=live), editor["relative_path"])
+    return xml_from_fields_text(_with_details(editor), edited_fields_text(editor, live=live), editor["relative_path"])
 
 
 def preview_edit(editor: dict, automatic: bool = False, live: bool = False) -> Optional[dict]:
@@ -330,11 +336,11 @@ def built_edit(editor: dict):
     """(xml, fields text) of the edit — or None, with the reason already in the editor's status."""
     try:
         new_fields_text = edited_fields_text(editor)
-        xml = xml_from_fields_text(editor["base_xml"], new_fields_text, editor["relative_path"])
+        xml = xml_from_fields_text(_with_details(editor), new_fields_text, editor["relative_path"])
     except ValueError as exc:
         editor["status"] = ("error", f"Can't build this edit: {exc}")
         return None
-    if xml == editor["base_xml"]:
+    if xml == editor["base_xml"] and not editor.get("a_copy"):
         editor["status"] = ("info", "Nothing changed — nothing to save.")
         return None
     return xml, new_fields_text

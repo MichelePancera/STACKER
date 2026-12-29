@@ -395,3 +395,16 @@ def test_an_answer_note_s_name_isn_t_told_to_the_teacher(monkeypatch):
     monkeypatch.setattr(guide_work, "_failing_tests", lambda _r: ["Test 2: its mark is as expected, but it expects the answer note a and STACK gives b.",
                                                                   "Test 3: expected 0, got 1."])
     assert s._notes(SimpleNamespace(as_shown=[])) == ["Look at its marking: Test 3: expected 0, got 1."]
+
+
+def test_no_praise_among_the_rules_is_the_setting_too():
+    """T08, 2026-12-29: Haiku kept "no praise" as a rule of the set, and every question still said "well done"."""
+    assert s._praise_off("Feedback short, no exclamation marks, no praise.", "English") == {"prtcorrect": "Correct."}
+    assert s._praise_off("Senza troppi complimenti.", "Italian") == {"prtcorrect": "Giusto."}
+    assert s._praise_off("Praise a right answer. No decimals.", "") == {} == s._praise_off("Bravo is the name in the text", "")
+
+
+def test_an_exercise_given_with_its_text_alone_is_added():
+    """Haiku, live, 2026-12-29: "GIVEN: Solve 3x+5=20." with no ASKS; two exercises of a sheet's three were dropped."""
+    (kind, item), = s.read_reply("SAY: One.\n=== ADD\nNAME: An equation\nGIVEN: Solve \\(3x+5=20\\).")["do"]
+    assert kind == "add" and item["given"] == item["asks"] == "Solve \\(3x+5=20\\)."

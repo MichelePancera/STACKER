@@ -104,7 +104,7 @@ def sheet_routes(guard: Callable, browser_for: Callable) -> APIRouter:
     @router.get("/api/banks/{bank_name}/sheet")
     def sheet(bank_name: str, request: Request, allowed=Depends(guard("bank.read", "bank"))):
         """
-        ?q=<path> (repeated) or ?quiz=<its file name>; &branch= a draft; &title=; &language= the version to show of a question in several;
+        ?q=<path> (repeated) or ?quiz=<its file name>; &branch= a draft, or * for each question's own draft where it has one; &title=; &language= the version to show of a question in several;
         &sheet_language= the language the questions are in, for the sheet's own words;
         &variant= 1, 2, ...: each question's variant of that number, going round; &answers=1.
         """
@@ -120,7 +120,7 @@ def sheet_routes(guard: Callable, browser_for: Callable) -> APIRouter:
                 left_out = sum(r.randomcount for r in quiz.randomslots)
                 paths = list(dict.fromkeys(paths))
                 ref = "origin/main"  # a quiz's draft holds the quiz; its questions are the bank's
-            elif asked.get("branch"):
+            elif asked.get("branch") not in (None, "", "*"):
                 ref, available = _draft_questions(browser, bank_name, asked["branch"], root, layout)
                 paths = [p for p in dict.fromkeys(paths) if p in available]
             else:
@@ -135,8 +135,8 @@ def sheet_routes(guard: Callable, browser_for: Callable) -> APIRouter:
                 # had no sheet in common (blind test, 2026-12-28).
                 drafts = browser.open_session_branches(bank_name)
                 for path in paths:
-                    if not questions[path].strip() and drafts.get(path):
-                        questions[path] = _read_questions(root, layout, f"origin/{drafts[path][0]}", [path])[path]
+                    if drafts.get(path) and (asked.get("branch") == "*" or not questions[path].strip()):
+                        questions[path] = _read_questions(root, layout, f"origin/{drafts[path][0]}", [path])[path] or questions[path]
         except _NotADraft as exc:
             raise HTTPException(422, f"{exc}.") from exc
         except ValueError as exc:

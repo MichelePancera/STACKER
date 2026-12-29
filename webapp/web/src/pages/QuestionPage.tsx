@@ -270,7 +270,8 @@ export function QuestionPage() {
               <div className="page-head__title">
                 <h1 className="t-h1">{title}</h1>
                 <div className="row-s">
-                  {count ? <Badge tone="success">{`In your bank · v${count}`}</Badge> : null}
+                  {/* Beside a draft on screen, the bank's version is the other one: "In your bank" and "not in your bank yet" stood side by side. */}
+                  {count ? <Badge tone={view === "draft" ? "" : "success"}>{view === "draft" ? `Your bank keeps v${count} until you add this` : `In your bank · v${count}`}</Badge> : null}
                   {/* Whether the bank's current version was reviewed (#28). */}
                   {item ? <ReviewBadge review={item.review} /> : null}
                   <span className="muted small">{item ? item.idnumber ?? "" : ""}</span>

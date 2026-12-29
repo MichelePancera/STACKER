@@ -51,6 +51,7 @@ as agents/planning_session.py — starting this session at all is the
 go-ahead for its own turns.
 """
 
+import re
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
@@ -79,6 +80,12 @@ def _say(text: str) -> None:
     """Show a fixed line as the Concierge's own message, in the terminal and the UI alike."""
     print(f"\nConcierge: {text}")
     emit("concierge", "message", text, console=False)
+
+
+def _said_by_person(message: str) -> str:
+    """`message` without what the app put in front of it (what is on their screen, the report of a return)."""
+    message = re.sub(r"\A\s*\[SYSTEM REPORT.*?\[END OF REPORT\]", "", message, flags=re.S)
+    return re.sub(r"\A\s*(?:\[Interface note:.*?\]\s*?(?:\n|\Z)\s*)+", "", message, flags=re.S).strip()
 
 
 def _describe_available_banks() -> str:
@@ -263,6 +270,10 @@ def run_concierge_session(
         elif not reply.strip() and outcome.finished:
             reply = GOODBYE_ACKNOWLEDGEMENT
             _say(reply)
+        if outcome.decision is not None and outcome.decision.mode == "NEW" and not outcome.decision.request:
+            # A small model leaves the request out of the hand-over: the Planner then asked what the question should be
+            # about, of somebody who had just said it (T13, T21, 2026-12-29). Their own message is the request.
+            outcome.decision.request = _said_by_person(message)
         conversation_history.append({"role": "user", "content": message})
         conversation_history.append({"role": "assistant", "content": reply})
         return response

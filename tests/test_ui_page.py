@@ -313,6 +313,7 @@ def test_pick_preview_edit_save_and_the_planner_opens_on_it(page, fake_bank):
     at.toggle(key="show_editor").set_value(True).run()
     box = next(area for area in at.text_area if area.label == "QUESTIONTEXT")
     box.input("<p>What is 5+5?</p>").run()
+    at.run()  # Streamlit's newer AppTest redraws only the panel typed in, and shows nothing of the others (red on GitHub, 1.69)
     assert "Your unsaved edit" in _texts(at), "the real-time preview follows the edit"
 
     at.toggle(key="show_chat").set_value(True).run()

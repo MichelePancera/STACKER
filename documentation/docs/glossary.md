@@ -53,6 +53,10 @@ Runs the question on STACK: several variants, and every question test.
 
 STACK accepts the question as it stands. Whether it marks answers right is what Check with STACK and the question tests tell you.
 
+### STACK can't show it
+
+STACK refuses the question as it stands, so no student could open it. The reason is in the preview.
+
 ### Variant
 
 One version of a randomised question: each student gets one, with its own numbers.

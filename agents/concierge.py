@@ -500,7 +500,7 @@ def build_concierge_tools() -> list:
                     "bank_name": bank,
                     "relative_paths": {"type": "array", "items": {"type": "string"}, "description": "The questions, in order; one not in the bank yet is printed from its draft."},
                     "quiz": {"type": "string", "description": "Instead of relative_paths: a quiz, by its name or file name."},
-                    "branch_name": {"type": "string", "description": "With relative_paths: only this draft's versions, by its branch."},
+                    "from_drafts": {"type": "boolean", "description": "True when they want what was just changed or translated: each question is printed from its draft, where it has one."},
                     "title": {"type": "string", "description": "The sheet's title, in the language of its questions."},
                     "language": {"type": "string", "description": "The questions' language as a code (en, fr, it...): the sheet's own words follow it."},
                     "answers": {"type": "boolean", "description": "True when they asked for the answers or solutions too: their page is ticked."},
@@ -1067,7 +1067,9 @@ def _several_to_moodle(paths: list, bank: BankInfo) -> str:
 def _print_sheet(tool_input: dict, bank: BankInfo) -> str:
     """A Print button in the chat (webapp/server/sheet_routes.py draws the sheet when it is pressed)."""
     from agents.question_bank import path_as_the_bank_has_it
-    branch = str(tool_input.get("branch_name") or "").strip()
+    # "*": each question from its own draft (sheet_routes.py). Three translations are three drafts: named by one
+    # branch, the French sheet came out two thirds English (T14, 2026-12-29).
+    branch, unsaid = "*" if tool_input.get("from_drafts") is True else "", ""
     if tool_input.get("quiz"):
         stem = quizzes.resolve_quiz_stem(str(tool_input["quiz"]), bank_root=bank.path, layout=bank.layout)
         quiz, _ = quizzes.read_quiz(stem, bank_root=bank.path, layout=bank.layout, fetch=False)
@@ -1077,16 +1079,21 @@ def _print_sheet(tool_input: dict, bank: BankInfo) -> str:
         if not paths:
             return "Error: name the questions (relative_paths) or a quiz."
         in_bank = set(list_question_files(bank_root=bank.path, layout=bank.layout))
-        missing = [] if branch else [p for p in paths if p not in in_bank and not guide_work.has_a_draft(p, bank)]
+        drafted = [p for p in paths if guide_work.has_a_draft(p, bank)]
+        missing = [p for p in paths if p not in in_bank and p not in drafted]
         if missing:
             return f"Error: not in the bank, nor a draft: {', '.join(missing)}. survey_bank lists its questions."
         what, details = f"{len(paths)} question{'s' if len(paths) != 1 else ''}", {"paths": paths, "branch": branch}
+        in_both = [p for p in drafted if p in in_bank]
+        if in_both and not branch:
+            unsaid = (f"\nPrinted as the bank has them, though a draft changes them: {', '.join(in_both)}. If they want the "
+                      "changed versions, call print_sheet again with from_drafts true.")
     emit("concierge", "sheet_ready", f"{what}, on paper", bank_name=bank.name, **details,
          title=str(tool_input.get("title") or "").strip()[:120], language=str(tool_input.get("language") or "").strip().lower()[:2],
          answers=tool_input.get("answers") is True)
     return ("A Print button is in the chat: it opens the sheet, with “Other numbers” for another version, a tick for the answers"
             f"{' (ticked already)' if tool_input.get('answers') is True else ''}, "
-            "and printing or saving as a PDF. Say so in a line; don't write the questions out.")
+            "and printing or saving as a PDF. Say so in a line; don't write the questions out." + unsaid)
 
 
 def _export_to_moodle(relative_path: str, bank: BankInfo, branch: str = "") -> str:

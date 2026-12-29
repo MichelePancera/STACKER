@@ -84,6 +84,7 @@ from agents import description_keeper
 from agents.api_keys import missing_key_message
 from agents import pipelines
 from agents import orchestrator
+from agents import question_details
 from agents import quiz as quizzes
 from agents.app_service import (
     BankBrowser,
@@ -107,7 +108,6 @@ from agents.moodle_export import import_safe_file
 from agents.interface_decision import DECISION_MARKER
 from agents.navigation_request import NAVIGATION_MARKER, NavigationRequest
 from agents.question_banks import resolve_bank
-from agents.seed_choice import with_deployed_seeds
 from agents.session import new_session, use_session
 from webapp.server import foundations
 from webapp.server.conversations import (
@@ -449,13 +449,15 @@ class BlankBody(BaseModel):
     """
     + New question written by hand: the bank, the category, and a name for it.
     `draft_path`: the empty question of a draft already made for it (Start
-    working on this on a request), which the first save fills in.
+    working on this on a request), which the first save fills in. `copy_path`:
+    a question of the bank to start from (Make a copy); the name is then its own.
     """
 
     bank_name: str
     category: str = ""
     name: str = ""
     draft_path: str = ""
+    copy_path: str = ""
 
 
 class PreviewBody(BaseModel):
@@ -1364,12 +1366,14 @@ def create_app(
                 if not _browser(request, allowed.workspace).open_session_branches(body.bank_name).get(body.draft_path):
                     raise ValueError("That draft isn't open in this bank any more.")
                 made["relative_path"] = body.draft_path
+            if body.copy_path:
+                made.update(new_question.as_copy(body.bank_name, body.copy_path, body.name))
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(422, str(exc)) from exc
         run = request.app.state.host.sitting(sitting_id).run
         run.log("user", "blank_question", f"A new question, written by hand: {made['relative_path']}",
                 relative_path=made["relative_path"], xml=made["xml"], bank_name=body.bank_name,
-                blank_sections=made["sections"], new_question=True)
+                blank_sections=made["sections"], new_question=True, **({"copy_of": body.copy_path} if body.copy_path else {}))
         return {"seq": _last_record_seq(run, "blank_question"), "relative_path": made["relative_path"]}
 
     @app.get("/api/sittings/{sitting_id}/events")
@@ -1423,6 +1427,7 @@ def create_app(
         if record.get("blank_sections"):
             # A blank question shows Moodle's empty form, not what an edit is grafted onto (agents/new_question.py).
             sections = record["blank_sections"]
+        sections = [*sections, *({"label": label, "body": text} for label, text in question_details.details_of(record["xml"]).items())]
         return {"relative_path": record.get("relative_path"), "bank_name": record.get("bank_name"),
                 "event": record.get("event"), "branch_name": record.get("branch_name"),
                 "version_number": record.get("version_number"), "version_count": record.get("version_count"),
@@ -2089,14 +2094,13 @@ def _bank_settings_of(request: Request, bank_name: Optional[str]) -> dict:
 def _edited(request: Request, sitting_id: str, body: EditBody) -> dict:
     """The editor store for record `body.seq`, holding the page's sections."""
     editor = _editor_for(_question_record(request, sitting_id, body.seq), body.seq)
-    # The variants the short form chose (agents/short_form.py) aren't a section of the question's fields: they go in the file.
-    for section in body.sections:
-        if section.label == "DEPLOYED":
-            editor["base_xml"] = with_deployed_seeds(editor["base_xml"], re.findall(r"\d+", section.body))
-    sections = [section for section in body.sections if section.label != "DEPLOYED"]
+    # Its tags, ID number, variants... aren't sections of the question's fields: they go in the file (agents/question_details.py).
+    editor["details"] = {section.label: section.body for section in body.sections if section.label in question_details.LABELS}
+    sections = [section for section in body.sections if section.label not in question_details.LABELS]
     editor["labels"] = [section.label for section in sections]
     editor["values"] = [section.body for section in sections]
     editor["extra"] = body.extra
+    editor["a_copy"] = bool(_question_record(request, sitting_id, body.seq).get("copy_of"))
     return editor
 
 

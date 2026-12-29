@@ -1,5 +1,5 @@
 /*
- * A new question's name and its category, at the foot of the form (pages/EditorPage.tsx): both have a sensible start, the
+ * A new question's name and its category, at the foot of a blank form and the head of a copy (pages/EditorPage.tsx): both have a sensible start, the
  * first words of the text and the category used last, so nobody has to answer them before writing.
  */
 import { useEffect, useMemo, useState } from "react";

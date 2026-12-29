@@ -129,7 +129,7 @@ def test_a_gitsync_banks_categories_are_its_own_moodle_categories(standin):
     ({"paths": []}, 422, "Tick at least one"),
     ({"paths": [SUM, "algebra/nowhere/nowhere.xml"]}, 422, "isn't in the bank"),
     ({"category": "geometry"}, 422, "no question in the category"),
-    ({"paths": [SUM], "branch": "--upload-pack=evil"}, 422, "no open draft"),
+    ({"paths": [SUM], "branch": "--upload-pack=evil"}, 422, "open any more"),
 ], ids=["nothing", "both", "none-ticked", "not-in-bank", "empty-category", "not-a-draft"])
 def test_a_download_that_cant_be_made_is_refused_in_words(standin, body, status, words):
     answer = standin.client.post(f"{BANK}/moodle-export", json=body)

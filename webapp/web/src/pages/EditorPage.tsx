@@ -23,9 +23,8 @@
  * INPUT/QTEST forms are the server's (webapp/server/editor.py). Nothing is saved, sent or
  * billed until Save draft or Add to bank, and no AI runs here.
  *
- * READ-ONLY FOR NOW: the ID number, specific feedback, description, tags and deployed
- * variants are shown as the file has them; the edit goes through the fields view, which
- * doesn't carry them yet.
+ * The ID number, specific feedback, description, tags and deployed variants aren't in the
+ * fields view: they travel as sections of their own (agents/question_details.py).
  *
  * The address names the question and the version opened (?v=3), as the question page's.
  */
@@ -40,7 +39,7 @@ import { BackLink, Badge, Button, Dialog, ErrorCard, Icon, MenuButton, Road, use
 import { editReducer, isChanged, nameIn, sectionsOf, type Box, type EditAction } from "../editor/editState";
 import { EditorSection } from "../editor/EditorSection";
 import { formChangesSettled } from "../editor/forms";
-import { CodeBox, CommitInput, Field, ReadOnly } from "../editor/fields";
+import { CodeBox, CommitInput, CommitTextarea, Field, ReadOnly } from "../editor/fields";
 import { OptionsForm, SettingField, settingsEdit } from "../editor/SettingsForm";
 import { InputSection, QuestionTests } from "../editor/KeyedSection";
 import { PrtSection } from "../editor/PrtSection";
@@ -67,7 +66,6 @@ import { addWaits, saveWaits, sendWaits, SENT_TO_PLANNER, useDraftAtWork } from 
 import { personName, useDrafts } from "../work/workData";
 import { APP_NAME } from "../shell/appName";
 
-const SAVE_NOTE_KEY = "save-draft-note-seen";
 const FIELDS_KEY = "stack-authoring.editor-form";
 
 /* The blank form's "version": a question that isn't in the bank yet. */
@@ -90,6 +88,8 @@ function refusalLine(detail: string, keep: string): string {
  * It opens on the short form (editor/ShortForm.tsx, 2026-12-29): text, right answer, usual
  * mistakes; code writes the sections below, which "All the fields" shows. Once something is
  * changed there, the short form can't be gone back to: it would write over it.
+ * With &copy=<path> (Make a copy, in a question's menu) it starts as that question, under a name of its own, with
+ * Just the words and All the fields in place of the short form.
  * With &draft=<path> (Start working on this on an issue), the draft already exists with
  * an empty question at <path>, and the first save fills that one in.
  */
@@ -100,6 +100,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const [blankPath, setBlankPath] = useState("");
   const path = blank ? blankPath : params["*"] ?? "";
   const [search, setSearch] = useSearchParams();
+  const copying = blank ? search.get("copy") ?? "" : "";
   const location = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
@@ -159,12 +160,23 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   // variables (where ta1 goes), the first input and the first tree, so its model answer and
   // node 1 show at once: the things to fill in first.
   const [open, setOpen] = useState<Record<string, boolean>>({ text: true });
-  const load = useCallback((seq: number) => api.fields(sitting.id!, seq).then((fields) => {
-    setRecord({ seq, fields });
+  // The record's number and the file's path as they are at this moment, for a save that waited (see `placing`).
+  const seqNow = useRef(0);
+  const pathNow = useRef("");
+  if (!blank) pathNow.current = path;
+  const show = useCallback((seq: number, fields: Fields) => { seqNow.current = seq; setRecord({ seq, fields }); }, []);
+  /* `keep` is asked when the fields arrive: what the person wrote meanwhile, to put back over them. */
+  const load = useCallback((seq: number, keep: () => Section[] | null = () => null) => api.fields(sitting.id!, seq).then((fields) => {
+    const kept = keep();
+    show(seq, fields);
     dispatch({ type: "load", sections: fields.sections });
+    if (kept) dispatch({ type: "fill", sections: kept });
     setLoadError(null);
     return fields;
-  }), [sitting.id, dispatch]);
+  }), [sitting.id, dispatch, show]);
+  // A new question's name and category are in its address, and a change of either makes its file's path again. What is
+  // written while that is on its way stays, and a save waits for it: it took the old name (found 2026-12-29).
+  const placing = useRef<{ done: Promise<void>; end: () => void } | null>(null);
   const started = useRef("");
   useEffect(() => {
     if (!opened || !sitting.id) return;
@@ -180,16 +192,23 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
     setAddedNumber(added ?? 0);
     setDescriptionChecks([]);  // they were about the question added before
     if (blank) {
-      api.blank(sitting.id, bank, search.get("cat") ?? "", search.get("name") ?? "", search.get("draft") ?? "")
-        .then((r) => { setBlankPath(r.relative_path); return load(r.seq); })
-        .then((fields) => {
-          // Named or placed after writing began: what was written goes on, in the question of its new name.
-          if (refill.current) { dispatch({ type: "fill", sections: refill.current }); refill.current = null; }
+      api.blank(sitting.id, bank, search.get("cat") ?? "", search.get("name") ?? "", search.get("draft") ?? "", copying)
+        .then(async (r) => {
+          const placed = !!placing.current;
+          if (started.current !== which) return;   // named or placed again meanwhile: the last one counts
+          const fields = await load(r.seq, () => (!placed || !boxesNow.current.some(isChanged) ? null
+            : sectionsOf(boxesNow.current).map((s) => (s.label === "SETTINGS" ? { ...s, body: s.body.replace(/^name:.*\n?/m, "") } : s))));
+          if (started.current !== which) return;
+          pathNow.current = r.relative_path;
+          setBlankPath(r.relative_path);
+          placing.current?.end();
+          if (placed) return;   // the page is as the person has it
+          if (copying) return;   // written already: nothing to unfold for it
           const first = (kind: string) => fields.sections.map((s) => nameIn(s.label, kind)).find(Boolean);
           const input = first("INPUT"), prt = first("PRT");
           setOpen((all) => ({ ...all, vars: true, text: true, ...(input ? { [`in-${input}`]: true } : {}), ...(prt ? { [`prt-${prt}`]: true } : {}) }));
         })
-        .catch((e) => setLoadError(e));
+        .catch((e) => { setLoadError(e); placing.current?.end(); });
       return;
     }
     api.previewVersion(sitting.id, bank, path, opened.index).then((r) => load(r.seq)).catch((e) => setLoadError(e));
@@ -206,7 +225,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
     setAllFields(all);
     try { localStorage.setItem(FIELDS_KEY, all ? "fields" : "words"); } catch { /* this page only */ }
   };
-  const short = blank && shortPicked;   // saved or added, the page goes on as that question's own editor
+  const short = blank && shortPicked && !copying;   // saved or added, the page goes on as that question's own editor
   const [shortForm, setShortForm] = useState(EMPTY_FORM);
   const [shortWaits, setShortWaits] = useState("Write the question first");
   const filled = useRef("");
@@ -216,15 +235,16 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
     dispatch({ type: "fill", sections: made.sections });
     filled.current = JSON.stringify(sectionsOf(boxesNow.current));
   }, [dispatch]);
-  // A new question's name and category are in its address, and a change of either makes its file's path again.
-  const refill = useRef<Section[] | null>(null);
   const named = useRef(!!search.get("name"));   // by the person: until then its text names it
   const place = (change: { name?: string; cat?: string }) => {
     const next = new URLSearchParams(search);
     for (const [k, v] of Object.entries(change)) { if (v) next.set(k, v); else next.delete(k); }
     if (next.toString() === search.toString()) return;
-    refill.current = boxesNow.current.some(isChanged) ? sectionsOf(boxesNow.current).map((s) => (
-      s.label === "SETTINGS" && change.name !== undefined ? { ...s, body: s.body.replace(/^name:.*\n?/m, "") } : s)) : null;
+    if (!placing.current) {
+      let end = () => {};
+      const done = new Promise<void>((resolve) => { end = () => { placing.current = null; resolve(); }; });
+      placing.current = { done, end };
+    }
     setSearch(next, { replace: true });
   };
   const shortNow = useRef(false);
@@ -233,7 +253,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const sections = useMemo(() => sectionsOf(boxes), [boxes]);
   const key = useMemo(() => JSON.stringify(sections), [sections]);
   const changes = boxes.filter(isChanged).length;
-  const dirty = changes > 0;
+  // A copy can be saved as it is: none of it is anywhere yet.
+  const dirty = changes > 0 || (!!copying && !!record && !justAdded);
 
   // --- The preview, built from the edit as it stands.
   const addSections = useCallback((added: Section[]) => dispatch({ type: "add", sections: added }), [dispatch]);
@@ -268,7 +289,6 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const [busy, setBusy] = useState<"save" | "add" | null>(null);
   const [failure, setFailure] = useState<{ what: string; error: ApiError } | null>(null);
   const [choosing, setChoosing] = useState<{ action: "save" | "add"; options: SaveOption[] } | null>(null);
-  const [dialog, setDialog] = useState<"saved-note" | null>(null);
   // Send to the Planner on its way (a hook, so above the page's early returns).
   const [sending, setSending] = useState(false);
   // Any way out with unsaved changes asks first; the boxes are read at the moment of the move
@@ -293,21 +313,23 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   /* The question now on record `seq` becomes the last save; boxes changed since `sent` keep their text. */
   const settle = async (seq: number, sent: Section[]) => {
     const fields = await api.fields(sitting.id!, seq);
-    setRecord({ seq, fields });
+    show(seq, fields);
     dispatch({ type: "saved", sent, stored: fields.sections });
   };
   /* Wait for form changes still on their way (a box left by clicking the button), then what to send. */
-  const ready = async () => { await formChangesSettled(); return sectionsOf(boxesNow.current); };
+  const ready = async () => {
+    await formChangesSettled();
+    while (placing.current) await placing.current.done;
+    return sectionsOf(boxesNow.current);
+  };
+  /* What Add to bank and Download take: its number is read once `ready` has answered. */
+  const target = <T extends object>(more: T) => ({ kind: "edit" as const, sitting: sitting.id!, get seq() { return seqNow.current; }, ...more });
   const save = async (choice?: SaveChoice, then?: () => void) => {
     if (!record || !sitting.id) return;
     setBusy("save");
     setFailure(null);
-    // Where the person was when they pressed Save: the once-per-browser note opens only if they are
-    // still there when the save comes back, never over a box they moved on to (the walk round of
-    // 2026-10-30: it opened about 2.7 s later, over the question-test form).
-    const focusAtSave = document.activeElement;
     const sent = await ready();
-    api.save(sitting.id, record.seq, sent, choice).then(async (r) => {
+    api.save(sitting.id, seqNow.current, sent, choice).then(async (r) => {
       if (!r.saved) { toast(r.status?.message || "Nothing changed: nothing to save."); return; }
       forgetBankListing(bank);
       await settle(r.seq!, sent);
@@ -320,16 +342,12 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
         if (then) { then(); return; }
         // Its draft exists now: carry on in that draft's own editor.
         guard.letGo();
-        navigate(short ? draftHref(bank, path) : editHref(bank, path), { replace: true });
+        navigate(short ? draftHref(bank, pathNow.current) : editHref(bank, pathNow.current), { replace: true });
         return;
       }
       readVersions();
-      toast("Saved as a draft · just now", true);
-      let seen = false;
-      try { seen = !!localStorage.getItem(SAVE_NOTE_KEY); } catch { /* storage blocked: show it */ }
-      const now = document.activeElement;
-      const stillThere = !now || now === document.body || now === focusAtSave;
-      if (!seen && !then && stillThere) setDialog("saved-note");
+      // In a line, not a dialog to close: it opened over the work on the first save (testers, 2026-12-29).
+      toast(inBank ? "Saved as a draft. Your bank keeps its version until Add to bank." : "Saved as a draft · just now", true);
       then?.();
     }).catch((e: ApiError) => { if (!after409("save", e)) setFailure({ what: "save your draft", error: e }); })
       .finally(() => setBusy(null));
@@ -354,7 +372,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       guard.letGo();
       // From the short form, the question as students see it: a tester who had written two lines landed on 22 of
       // Maxima and wondered whether it was saved (2026-12-29). From all the fields, those fields.
-      navigate(short ? questionHref(bank, path) : editHref(bank, path), { replace: true, state: { added: 1 } satisfies Arrived });
+      navigate(short ? questionHref(bank, pathNow.current) : editHref(bank, pathNow.current), { replace: true, state: { added: 1 } satisfies Arrived });
       return;
     }
     await settle(seq, sent);
@@ -393,22 +411,29 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
     setBusy("add");
     setFailure(null);
     const sent = await sectionsForAdd();
-    api.add(sitting.id, record.seq, sent, choice).then((r) => afterAdded(r.seq, sent), (e: ApiError) => { addRefused(e); })
+    api.add(sitting.id, seqNow.current, sent, choice).then((r) => afterAdded(r.seq, sent), (e: ApiError) => { addRefused(e); })
       .finally(() => setBusy(null));
   };
 
   // Ctrl+S saves the draft; leaving the page with unsaved changes asks the browser to check first.
   const saveRef = useRef(save);
-  useEffect(() => { saveRef.current = save; });
+  const dirtyNow = useRef(dirty);
+  useEffect(() => { saveRef.current = save; dirtyNow.current = dirty; });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); if (dirty && !busy) saveRef.current(); }
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "s") return;
+      e.preventDefault();
+      if (busy) return;
+      // A box keeps its words until it is left, and the hand is still in it: left and entered again, so they are saved too.
+      const at = document.activeElement;
+      if (at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement) { at.blur(); at.focus(); }
+      window.setTimeout(() => { if (dirtyNow.current) saveRef.current(); });
     };
-    const onLeave = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); };
+    const onLeave = (e: BeforeUnloadEvent) => { if (changes) e.preventDefault(); };
     window.addEventListener("keydown", onKey);
     window.addEventListener("beforeunload", onLeave);
     return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("beforeunload", onLeave); };
-  }, [dirty, busy]);
+  }, [dirty, changes, busy]);
 
   // The header's height, so the preview column sits below it (--ed-head-h).
   const head = useRef<HTMLDivElement>(null);
@@ -528,7 +553,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       params={{ bank, path }}
       on={{
         add_to_bank: (
-          <AddToBank target={{ kind: "edit", sitting: sitting.id!, seq: record.seq, sections: sectionsForAdd, bank }}
+          <AddToBank target={target({ sections: sectionsForAdd, bank })}
             titles={[title]} disabled={addReason} announce={false} share={bank && path ? { bank, paths: [path] } : undefined}
             closes={confirm.closes} others={confirm.others.map((login) => personName(login, drafts.data?.me ?? ""))}
             warning={undefinedNames.length ? <p>{`${undefinedNames[0]} isn't defined in Question variables, so students' answers would be compared with the bare name ${undefinedNames[0]}.`}</p> : undefined}
@@ -543,7 +568,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
           <Button kind="primary" icon="chat" loading={sending} loadingLabel="Sending…" disabled={!!sendReason}
             reason={sendReason} onClick={sendToPlanner}>{verbLabel("send_to_planner")}</Button>
         ),
-        download_for_moodle: <MoodleDownload target={{ kind: "edit", sitting: sitting.id!, seq: record.seq, sections: ready }} />,
+        download_for_moodle: <MoodleDownload target={target({ sections: ready })} />,
         back_to_origin: backStep,
       }} />
   );
@@ -567,7 +592,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       : preview.for === key && drawn ? <span className="build-chip build-chip--ok"><Icon name="check" />STACK accepts it</span>
         : <span className="build-chip build-chip--busy">Building…</span>;
 
-  const known = new Set(["QUESTIONVARIABLES", "QUESTIONTEXT", "GENERALFEEDBACK", "QUESTIONNOTE", "PENALTY", "SETTINGS", "DEPLOYED"]);
+  const known = new Set(["QUESTIONVARIABLES", "QUESTIONTEXT", "GENERALFEEDBACK", "QUESTIONNOTE", "PENALTY", "SETTINGS", "IDNUMBER", "DESCRIPTION", "SPECIFICFEEDBACK", "TAGS", "DEPLOYED"]);
   const others = boxes.filter((b) => !known.has(b.label) && !nameIn(b.label, "INPUT") && !nameIn(b.label, "PRT") && !nameIn(b.label, "QTEST"));
   const typeInto = (label: string) => (body: string) => dispatch({ type: "type", label, body });
   const leave = (label: string) => (before: string) => dispatch({ type: "record", label, before });
@@ -595,8 +620,18 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
     const n = b && b.body.trim() ? b.body.split("\n").length : 0;
     return n ? `${n} line${n === 1 ? "" : "s"}` : "empty";
   };
-  const readOnlyNote = <p className="readonly-note">Shown as the file has it. Changing it here comes in a later step.</p>;
+  // Beside the question's fields: its tags, ID number, variants... (agents/question_details.py).
+  const detail = (label: string, name: string, stored: string, hint: string, long = false) => {
+    const set = (v: string) => (box(label) ? dispatch({ type: "change", label, body: v }) : v.trim() ? dispatch({ type: "add", sections: [{ label, body: v }] }) : undefined);
+    const value = box(label)?.body ?? stored;
+    return <Field label={name} hint={hint}>{(id, d) => long ? <CommitTextarea id={id} describedBy={d} value={value} onCommit={set} /> : <CommitInput id={id} describedBy={d} value={value} onCommit={set} />}</Field>;
+  };
   const settingsNow = settingsEdit(box("SETTINGS"), dispatch);
+  // A new question's name and place, asked once: at the foot of a blank one, at the head of a copy, whose name is the first thing to change.
+  const nameAndPlace = blank && !search.get("draft") ? (
+    <NameAndPlace name={search.get("name") ?? ""} category={search.get("cat") ?? ""} questions={listing?.questions ?? []}
+      onName={(name) => { named.current = !!name; place({ name }); }} onCategory={(cat) => { rememberNewCategory(bank, cat); place({ cat }); }} />
+  ) : null;
   // The variants the short form made, until they are in the file.
   const seeds = box("DEPLOYED")?.body.split(" ").filter(Boolean) ?? settings.deployed_seeds;
 
@@ -608,7 +643,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             <DoneLink onBack={goBack} to={backTo} />
             <h1 className="t-h2">{title}</h1>
             {badge}
-            {dirty && !short ? <>
+            {changes && !short ? <>
               <span className="muted small">{changes === 1 ? "1 section changed" : `${changes} sections changed`}</span>
               <Button kind="quiet" size="sm" onClick={() => dispatch({ type: "restoreAll" })}>All back to last save</Button>
             </> : null}
@@ -622,14 +657,14 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             {previewPlace === "window" ? <Button size="sm" icon="eye" onClick={() => keptWindows?.bringBack(PREVIEW_ID)}>Bring the preview back</Button> : null}
             {short ? null : <Button size="sm" loading={checkNow?.running} loadingLabel="Checking…" onClick={runCheck} disabled={buildFails}>Check with STACK</Button>}
             <Button size="sm" loading={busy === "save"} loadingLabel="Saving…" disabled={!dirty || !!saveWait || (short && !!shortWaits)}
-              reason={dirty ? saveWait : undefined} onClick={() => save()}>Save draft</Button>
+              reason={dirty ? saveWait : undefined} title="Ctrl+S" onClick={() => save()}>Save draft</Button>
             {atWork.sitting ? <Button kind="quiet" size="sm" to={hrefFor("conversation", { bank, sitting: atWork.sitting })}>Open its conversation</Button> : null}
           </div>
           {ended ? null : steps}
           {state === "short_ready" ? (
             <MenuButton id="short-more" right items={[
               { text: "Check with STACK, without adding it", icon: "check", onSelect: runCheck },
-              { text: verbLabel("download_for_moodle"), icon: "download", onSelect: () => moodleFile.start({ kind: "edit", sitting: sitting.id!, seq: record.seq, sections: ready }) },
+              { text: verbLabel("download_for_moodle"), icon: "download", onSelect: () => moodleFile.start(target({ sections: ready })) },
             ]} button={(open, toggle) => (
               <button type="button" className="icon-btn" aria-label="More for this question" title="More" aria-haspopup="menu" aria-expanded={open} onClick={toggle}><Icon name="more" /></button>
             )} />
@@ -650,7 +685,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
 
       <div className={previewShown ? "editor" : "editor editor--solo"}>
         <div className="editor__form">
-          {blank ? (
+          {blank && !copying ? (
             <div className="row-s short-form__which" role="radiogroup" aria-label="Which form">
               <button type="button" className="mode" role="radio" aria-checked={short} disabled={!short && key !== filled.current && dirty}
                 title={!short && key !== filled.current && dirty ? "You changed the fields themselves: the short form would write over them" : undefined}
@@ -662,22 +697,25 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
                 onClick={() => rememberRoad("ai")}>Make it with the AI instead</Link>}
             </div>
           ) : null}
-          {blank ? null : (
+          {blank && !copying ? null : (
             <div className="row-s short-form__which" role="radiogroup" aria-label="Which form">
               <button type="button" className="mode" role="radio" aria-checked={!allFields} onClick={() => showFields(false)}>Just the words</button>
               <button type="button" className="mode" role="radio" aria-checked={allFields} onClick={() => showFields(true)}>All the fields</button>
               <span className="muted small">{allFields ? "As in Moodle's own form." : "The text, what each answer is told, the worked solution. The marking stays as it is."}</span>
             </div>
           )}
-          {!blank && !allFields ? <WordsForm boxes={boxes} prts={prts} settings={settings} edit={settingsNow} dispatch={dispatch} name={settings.name} />
+          {copying ? nameAndPlace : null}
+          {(!blank || copying) && !allFields ? <WordsForm boxes={boxes} prts={prts} settings={settings} edit={settingsNow} dispatch={dispatch} name={nameAndPlace ? undefined : settings.name} />
             : short ? <ShortForm value={shortForm} onChange={setShortForm} onMade={onMade}
             onTextLeft={(text) => { if (!named.current && !search.get("draft")) place({ name: nameFrom(text) }); }} /> : <div className="ed-sections">
             {sec("general", "General", "name, category, default mark", [item ? categoryOf(item) : "", settings.name || "no name"].filter(Boolean).join(" · "), <>
               <div className="grid-form">
-                <ReadOnly plain label="Category" value={item ? categoryOf(item) : search.get("cat") ?? ""} />
-                <SettingField label="Question name" name="name" value={settings.name} edit={settingsNow} />
+                {nameAndPlace ? null : <>
+                  <ReadOnly plain label="Category" value={item ? categoryOf(item) : search.get("cat") ?? ""} />
+                  <SettingField label="Question name" name="name" value={settings.name} edit={settingsNow} />
+                </>}
                 <SettingField label="Default mark" name="defaultgrade" value={String(Number(settings.defaultmark ?? "1") || 1)} edit={settingsNow} />
-                <ReadOnly label="ID number" value={settings.idnumber} />
+                {detail("IDNUMBER", "ID number", settings.idnumber, "Moodle tells questions apart by it: no two in a category can share one.")}
               </div>
             </>)}
             {sec("vars", "Question variables", "random values and calculations, in Maxima", lines("QUESTIONVARIABLES"), <>
@@ -693,12 +731,12 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
               ["QUESTIONTEXT"])}
             {sec("specific", "Specific feedback", "where each tree's feedback appears",
               settings.specificfeedback?.trim() ? "set" : "empty", <>
-                <ReadOnly label="Specific feedback" value={settings.specificfeedback} />{readOnlyNote}</>)}
+                {detail("SPECIFICFEEDBACK", "Specific feedback", settings.specificfeedback ?? "", "Where a tree's [[feedback:prt1]] can go when it isn't in the question text.", true)}</>, ["SPECIFICFEEDBACK"])}
             {sec("general-fb", "General feedback", "the worked solution students see after answering", lines("GENERALFEEDBACK"),
               textBox("GENERALFEEDBACK", "General feedback"), ["GENERALFEEDBACK"])}
             {sec("description", "Question description", "for teachers: what the question is meant to test",
               settings.questiondescription?.trim() ? "set" : "empty", <>
-                <ReadOnly label="Question description" value={settings.questiondescription} />{readOnlyNote}</>)}
+                {detail("DESCRIPTION", "Question description", settings.questiondescription ?? "", "Only teachers see it.", true)}</>, ["DESCRIPTION"])}
             {sec("note", "Question note", "tells random variants apart", lines("QUESTIONNOTE"),
               textBox("QUESTIONNOTE", "Question note", 2), ["QUESTIONNOTE"])}
             {inputs.map((b) => {
@@ -725,8 +763,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
               </Field>
               <p className="hint">{settings.hints.length ? `${settings.hints.length} hint(s).` : "Hints: none."}</p>
             </>)}
-            {sec("tags", "Tags", "for finding questions", settings.tags.length ? settings.tags.join(" · ") : "none",
-              <><ReadOnly plain label="Tags" value={settings.tags.join(", ")} />{readOnlyNote}</>)}
+            {sec("tags", "Tags", "for finding questions", box("TAGS")?.body.trim() || (box("TAGS") ? "none" : settings.tags.join(", ") || "none"),
+              detail("TAGS", "Tags", settings.tags.join(", "), "With commas between: algebra, first year."), ["TAGS"])}
             {sec("tests", `Question tests (${tests.filter((t) => t.body.trim()).length})`, "answers STACK tries at every check",
               checkNow?.result ? (checkNow.result.passed ? "as expected at the last check" : "the last check failed") : "",
               <QuestionTests tests={tests} prts={prts.filter((p) => p.body.trim()).map((p) => ({ name: nameIn(p.label, "PRT"), body: p.body }))}
@@ -738,14 +776,11 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
               tests.map((t) => t.label))}
             {sec("deployed", "Deployed variants", "the fixed random variants students get, if any",
               seeds.length ? `${seeds.length}` : "none",
-              <><p className="hint">{seeds.length ? `Seeds: ${seeds.join(", ")}.` : "None: STACK picks a random variant for each student."}</p>{readOnlyNote}</>)}
+              detail("DEPLOYED", "Seeds", settings.deployed_seeds.join(" "), "Whole numbers with spaces between: 1 2 3. None: STACK picks a random variant for each student."), ["DEPLOYED"])}
             {others.map((b) => sec(`other-${b.label}`, b.label, "a section this form doesn't know", "",
               <CodeBox value={b.body} onType={typeInto(b.label)} onLeave={leave(b.label)} label={b.label} />, [b.label]))}
           </div>}
-          {blank && !search.get("draft") ? (
-            <NameAndPlace name={search.get("name") ?? ""} category={search.get("cat") ?? ""} questions={listing?.questions ?? []}
-              onName={(name) => { named.current = !!name; place({ name }); }} onCategory={(cat) => { rememberNewCategory(bank, cat); place({ cat }); }} />
-          ) : null}
+          {copying ? null : nameAndPlace}
         </div>
         {previewShown ? (
           <div className="editor__side">
@@ -783,15 +818,6 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
           </>}>
           <p>{short && shortWaits ? "It can't be saved as a draft yet: the form doesn't make a question so far." : short ? "It's only in this page until you save it as a draft."
             : "They're only in this page until you save them as a draft."}</p>
-        </Dialog>
-      ) : null}
-      {dialog === "saved-note" ? (
-        <Dialog title="Saved as a draft" onClose={() => setDialog(null)}
-          foot={<Button kind="primary" onClick={() => { try { localStorage.setItem(SAVE_NOTE_KEY, "1"); } catch { /* fine */ } setDialog(null); }}>Got it</Button>}>
-          <p>Your change is saved as a draft of this question. Every save is kept.</p>
-          <p>Your bank's current version doesn't change until you press <b>Add to bank</b>, so colleagues, downloads and anything else that uses the bank still get the current one.</p>
-          <details className="thinking"><summary>What happens on GitHub? (for the curious)</summary>
-            <div className="thinking__text">Your first save makes a branch and a pull request. Later saves are commits on that branch. Add to bank merges it.</div></details>
         </Dialog>
       ) : null}
       {choosing ? (

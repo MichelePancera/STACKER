@@ -182,7 +182,8 @@ def test_a_change_goes_to_the_planner_or_is_kept_for_the_person(world, host):
     said = batches.send_changes(batch_id, 1, "Use capital letters for matrices.", host)
     assert said.startswith("Sent") and host.sent[-1][0] == "s1" and "capital letters" in host.sent[-1][1]
     assert batches.store().load(batch_id).question(1).auto_changes == 1
-    batches.send_changes(batch_id, 1, "And lambda for eigenvalues.", host)
+    second = batches.send_changes(batch_id, 1, "And lambda for eigenvalues.", host)
+    assert second.startswith("Sent") and batches.store().load(batch_id).question(1).auto_changes == 2, second
     kept = batches.send_changes(batch_id, 1, "A third.", host)
     assert kept.startswith("Not sent") and "already sent" in kept, "two by itself, then the person's"
     assert batches.store().load(batch_id).question(1).suggested == "A third."

@@ -203,6 +203,13 @@ def test_forbidfloat_default_does_not_apply_to_exact_match_answertests():
     assert "<forbidfloat>" not in xml
 
 
+def test_a_number_box_takes_decimals_when_the_question_wants_the_comma():
+    """A question asking for "a comma as the decimal separator" refused 7,5: no float test grades it, so floats stayed forbidden (T23, 2026-12-29)."""
+    box = InputSpec(name="ans1", type="numerical", tans="ta1", answertest="AlgEquiv")
+    assert "<forbidfloat>0</forbidfloat>" in assemble_xml(_minimal_fields(inputs=[box], settings="DECIMALS: ,"), question_title="q")
+    assert "<forbidfloat>" not in assemble_xml(_minimal_fields(inputs=[box]), question_title="q")
+
+
 def test_allowedwords_key_is_normalized_to_the_literal_stack_expects():
     """
     Real bug, live-tested 2026-07-18: Author wrote "ALLOWEDWORDS: lam" —

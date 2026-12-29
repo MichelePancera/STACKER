@@ -267,6 +267,8 @@ export function QuestionMenu({ bank, path, planTo, shown, draftUrl, draftBranch,
   else if (draftBranch) items.push({ text: "Discard the draft…", icon: "undo", onSelect: () => setDialog("discard") });
   // Moving and deleting are for a question in the bank (a new question's draft isn't there yet).
   if (item) {
+    items.splice(1, 0, { text: verbLabel("make_a_copy"), icon: "copy", onSelect: () => navigate(hrefFor("blank_question", { bank },
+      { copy: path, name: `${titles[path]} (copy)`, ...(item.category ? { cat: item.category } : {}) })) });
     items.push("sep",
       { text: verbLabel("move_to"), icon: "chev-right", onSelect: () => setDialog("move") },
       { text: verbLabel("delete"), icon: "trash", onSelect: () => setDialog("delete") });

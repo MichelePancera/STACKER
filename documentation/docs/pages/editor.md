@@ -14,7 +14,7 @@ The editor is where you change a question by hand, in a form laid out like Moodl
     - **Done editing**;
     - the title, and a badge such as "Editing version 3, the current one", "Your edit · not saved yet" or "Draft · not in your bank yet";
     - how many sections you changed, with **All back to last save**;
-    - on the right, **STACK accepts it** or **Doesn't build**.
+    - on the right, **STACK accepts it**, once STACK has drawn it in the preview, **STACK can't show it** or **Doesn't build**. With the preview hidden it says **Builds**: STACK hasn't been asked.
 - **The road**, once you change something: Write → Check with STACK → In your bank.
 - **Just the words**, where a question opens the first time: what students read, what each kind of answer is told, the worked solution and the name, and nothing else. A message is there for each answer the marking tells apart; **A message for a wrong answer** adds the missing one. Under **What STACK says above each message** you can change "Correct answer, well done." or say nothing. Leave what is in `[[ ]]`, `{@ @}` and `\( \)` as it is: the answer boxes, the numbers that change and the maths. The marking stays as it was.
 - **All the fields**, beside it: the whole form, below. The app remembers the one you picked last. Changes made in one show in the other.
@@ -28,7 +28,7 @@ The editor is where you change a question by hand, in a form laid out like Moodl
     - **Question tests**, covered below;
     - **General**: the question's name and its default mark;
     - **Options**: settings for the whole question, such as the shape of matrix brackets, the multiplication sign and the decimal separator, and the words students see after a try, such as "Correct answer, well done.";
-    - the **ID number**, **Specific feedback**, **Question description**, **Tags** and **Deployed variants**: shown as the file has them, and not changed here.
+    - **Tags** (with commas between), **Question description** (only teachers see it), **Specific feedback**, and **Deployed variants**: the numbers of the variants students get, with spaces between; none means a random one for each student. The **ID number** is in **General**.
 - **The preview**, "Preview · follows your edits": the question as a student sees it, built from the form as it stands. When your edit doesn't build, it shows your last edit that did, and why.
 
 ### A potential response tree
@@ -47,7 +47,7 @@ A [potential response tree](../glossary.md#potential-response-tree) is how STACK
 ## Buttons
 
 - **Check with STACK**: runs the question on STACK, on several variants, with every question test. It says "it builds, and its question tests run as expected", or lists what STACK found. A test that expects less than full marks but got a different mark is listed without failing the check. Nothing is saved.
-- **Save draft**: keeps your change as a [draft](../glossary.md#draft). Your bank's current version doesn't change until **Add to bank**, so colleagues and downloads still get it.
+- **Save draft** (or Ctrl+S): keeps your change as a [draft](../glossary.md#draft). Your bank's current version doesn't change until **Add to bank**, so colleagues and downloads still get it.
 - **When the AI is on the draft**: on a question you are [writing with the AI](conversation.md), the filled button is **Send to the Planner**, in place of **Add to bank**. It saves your change on the draft, tells the Planner (it gets exactly what you changed) and opens the conversation, where its answer comes. While the AI author builds or the Planner is thinking, it waits, with "The AI is working on this draft. Send once it's your turn to reply" beside it, and so does **Save draft**; your edits stay in the form. **Open its conversation** goes there without sending anything.
 - **Add to bank**: the filled button. While it can't add, the reason shows beside it: "Write the question text first", "Fix what doesn't build first", "Fix what STACK's check found first", "Nothing to add: no change from the bank's version", or "The Planner is still on this draft: add it from its review". STACK checks the question first and runs its own question tests on every variant the check tries. If a test fails, they are listed, with **Add anyway**. It asks once more when the draft closes an issue, when someone else is working on it, or when the model answer isn't defined in Question variables. The first time a question goes in, it also asks whether it is a [Community question](../glossary.md#community-question) (it goes to the open bank too, with its description, so everyone's search can find it) or a [Private question](../glossary.md#private-question) (it stays in your bank), with **Private question** picked (**Community question** for a question that is one already), until the bank has a default for it ([Overview › Settings](overview.md)).
 - **Download for Moodle**: the question as the form has it now, saved or not, once it builds.

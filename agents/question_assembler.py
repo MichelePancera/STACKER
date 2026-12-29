@@ -48,7 +48,7 @@ from xml.etree import ElementTree
 
 from agents.author_fields import AuthorFields, InputSpec
 from agents.answer_tests import FLOAT_ANSWER_TESTS
-from agents.question_settings import apply_settings
+from agents.question_settings import apply_settings, parse_settings
 from agents.prt_qtest_format import (
     NEW_QUESTION_PENALTY, effective_question_penalty, expand_prt_qtest_spec, inputs_graded_by,
 )
@@ -175,15 +175,16 @@ _HOUSE_INSERTSTARS = "1"
 _TYPED_INPUT_TYPES = ("algebraic", "equiv", "matrix", "varmatrix", "textarea")
 
 
-def _input_block(input_spec: InputSpec, graded_as_float: bool = False) -> str:
+def _input_block(input_spec: InputSpec, graded_as_float: bool = False, decimal_comma: bool = False) -> str:
     """
     One <input> block. `graded_as_float`: a PRT node grades this input with a
-    numerical test (see assemble_xml), so it must accept decimals.
+    numerical test (see assemble_xml), so it must accept decimals. `decimal_comma`: the question sets how a decimal is
+    written, so a number box must take one: "give it with a comma" refused 7,5 and every other decimal (T23, 2026-12-29).
     """
     options = dict(input_spec.options)
     if input_spec.type in _TYPED_INPUT_TYPES and not any(_normalize_option_key(k) == "insertstars" for k in options):
         options["insertstars"] = _HOUSE_INSERTSTARS
-    expects_float = graded_as_float or input_spec.answertest in _ANSWERTESTS_EXPECTING_FLOAT_ANSWERS
+    expects_float = graded_as_float or (decimal_comma and input_spec.type == "numerical") or input_spec.answertest in _ANSWERTESTS_EXPECTING_FLOAT_ANSWERS
     if "forbidfloat" not in options and expects_float:
         options["forbidfloat"] = "0"
     if "showvalidation" in options and _normalize_option_value("showvalidation", options["showvalidation"]) == "0":
@@ -285,8 +286,9 @@ def assemble_xml(fields: AuthorFields, question_title: str, penalty: Optional[st
     if penalty is not None:
         parts.append(f"<penalty>{penalty}</penalty>")
     graded_as_float = inputs_graded_by(fields.prt_spec, FLOAT_ANSWER_TESTS)
+    decimal_comma = parse_settings(fields.settings).get("decimals") == ","
     for input_spec in fields.inputs:
-        parts.append(_input_block(input_spec, graded_as_float=input_spec.name in graded_as_float))
+        parts.append(_input_block(input_spec, input_spec.name in graded_as_float, decimal_comma))
     prt_xml, qtest_xml = expand_prt_qtest_spec(
         fields.prt_spec, fields.qtest_spec, question_penalty=effective_question_penalty(penalty),
         question_variables=fields.question_variables, once_a_hint=True,
