@@ -413,6 +413,26 @@ def _notes(tested: str, seeds: list, client) -> dict:
     return found
 
 
+def variants_shown(xml: str, client, most: int = 12) -> dict:
+    """
+    The variants a question deploys, as its question note tells them apart, for whoever wrote it by hand (tester T27, 2026-12-29:
+    "see all the deployed variants' notes at once, to confirm they differ"). {"variants": [{"seed", "note"}], "alike": [[seeds that
+    come out the same]]}, of the first `most`; nothing when it deploys fewer than two, or STACK can't show them.
+    """
+    seeds = list(dict.fromkeys(int(s) for s in re.findall(r"<deployedseed>\s*(\d+)\s*</deployedseed>", xml)))[:most]
+    if len(seeds) < 2:
+        return {"variants": [], "alike": []}
+    try:
+        found = _notes(xml, seeds, client)
+    except _CannotTest:
+        return {"variants": [], "alike": []}
+    same: dict = {}
+    for seed in seeds:
+        if found[seed][0] is not None:
+            same.setdefault(found[seed][0], []).append(seed)
+    return {"variants": [{"seed": seed, "note": _shown(found[seed][1])[:200]} for seed in seeds], "alike": [group for group in same.values() if len(group) > 1]}
+
+
 # --- Saying why, in plain words ---------------------------------------------------------------------
 
 class _Reader:

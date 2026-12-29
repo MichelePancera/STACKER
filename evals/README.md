@@ -38,6 +38,7 @@ with `webapp/web/dist` copied into it.
   `par` or `check`. Write the objective in a teacher's words, never the app's.
   An objective with `## Visit 1`, `## Visit 2`... is done by someone who comes back: a fresh tester each time, with only their own
   notes. `gaps` is the most minutes to wait before each visit; 0 means while the assistants are still at work.
+  `starts: first run` opens the desktop app as just installed: an empty home, nobody signed in, no key. It can't reach the accounts or keys of whoever runs it.
 - `files/<task>/`: what that tester has on their computer.
 - `eval_runs.jsonl`: one line a run, only added to.
 - `rounds/`: a page for each improvement round (skill `improve-stacker`).

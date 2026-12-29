@@ -17,7 +17,8 @@ With **Quick**, on New question or asked for in the chat, this page fills in by 
 
 - **The form**, locked, in the order the parts are written. **Just the words** and **All the fields** both work meanwhile. The part being written is marked **being written**, the others **written**.
 - **The preview**: first the text, then the text with STACK's values, and the question itself as soon as it works in STACK. You can answer it while the last touches are made.
-- **The steps**, over them: the questions like it found in the banks, the answers tried and the marks they got, STACK's tests. Click one to see what is behind it. Teal is under way, green is done, amber is something STACK found, being put right.
+- **The steps**, over them: the questions like it found in the banks, the writing, and the trying in STACK, with the answers tried and the marks they got. Click one to see what is behind it. Teal is under way, green is done, dashed is still to come. If STACK finds something wrong, the step says what, and that the author is putting it right.
+- **The time** it has taken so far, at the top right.
 
 When it is done the page is that question's [editor](editor.md), unlocked. You can leave meanwhile: the words **Guide working** at the top bring you back, and **Stop** beside them stops it. If it still doesn't pass STACK's tests after three tries, it is kept all the same as a [draft](../glossary.md#draft), and the chat says what is wrong.
 

@@ -72,8 +72,11 @@ class Browser:
 
     def __init__(self, base_url: str, out: str, files_dir: str, pictures: str = "every"):
         self.pictures = pictures
-        self.base = base_url.rstrip("/")
-        self.allowed = {urlparse(self.base).netloc}
+        # The address as given: the desktop app's first one carries a key, and a slash after it spoils it.
+        first_address = urlparse(base_url)
+        self.base = f"{first_address.scheme}://{first_address.netloc}"
+        self.first_address = base_url if first_address.path or first_address.query else self.base + "/"
+        self.allowed = {first_address.netloc}
         self.out = out
         self.files_dir = files_dir
         self.shots = os.path.join(out, "shots")
@@ -98,7 +101,7 @@ class Browser:
         first = self.context.new_page()
         if first not in self.pages:
             self._new_window(first)
-        self.page.goto(self.base + "/")
+        self.page.goto(self.first_address)
         self.page.wait_for_timeout(1500)
 
     @property

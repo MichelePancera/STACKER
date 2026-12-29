@@ -169,6 +169,7 @@ function AfterDownload({ file, target, onClose }: { file: string; target: Moodle
     <Dialog title={`Downloaded ${file}`} onClose={onClose}
       foot={<>{importLink ? null : setIt}<Button kind={importLink ? "quiet" : "primary"} onClick={onClose}>Close</Button>{several ? null : importLink}</>}>
       <p>In Moodle: <b>Question bank › Import › Moodle XML</b>, then this file.</p>
+      <p className="muted small">Moodle adds these as new questions and leaves the ones it already has. What you didn't change here goes back as it came.</p>
       {several ? <div className="stack-s"><p className="muted small">Open the import page of the course it is for:</p>{importLink}</div> : null}
     </Dialog>
   );

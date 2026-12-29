@@ -26,6 +26,14 @@ const SHARING_HINT: Record<Sharing, string> = {
   community: "It goes to the open bank too, with its description, so everyone's search can find it and start from it.",
 };
 
+/*
+ * "Private" said once at Add to bank holds for the bank, on this computer: three testers met the question at every add and wondered
+ * each time what it risked (T17, T27, 2026-12-29). Community is never assumed: that one is always said again, since it leaves the bank.
+ */
+const saidPrivate = (bank: string) => `stack-authoring.private-in.${bank}`;
+export function keepsPrivate(bank: string): boolean { try { return localStorage.getItem(saidPrivate(bank)) === "1"; } catch { return false; } }
+export function rememberPrivate(bank: string): void { try { localStorage.setItem(saidPrivate(bank), "1"); } catch { /* asked again, then */ } }
+
 /* The two choices, Private first (the default). */
 export function SharingChoice({ value, onChange, disabled, bank }:
   { value: Sharing; onChange: (value: Sharing) => void; disabled?: boolean; bank: string }) {
@@ -39,8 +47,8 @@ export function SharingChoice({ value, onChange, disabled, bank }:
           <span>{SHARING_LABEL[option]}<br /><span className="small muted">{SHARING_HINT[option]}</span></span>
         </label>
       ))}
-      <p className="small muted">You can change it later on the question's page. To stop being asked, choose a
-        default for this bank in its <Link to={hrefFor("overview", { bank })}>Overview</Link>, under Settings.</p>
+      <p className="small muted">You can change it later on the question's page. Private is remembered for this bank, and not asked again.
+        A default for everyone is in its <Link to={hrefFor("overview", { bank })}>Overview</Link>, under Settings.</p>
     </fieldset>
   );
 }

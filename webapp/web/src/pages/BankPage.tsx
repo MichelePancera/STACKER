@@ -31,10 +31,10 @@ import { ReviewBadge } from "../components/ReviewBadge";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { type QuestionItem } from "../api";
-import { categoryOf, draftHref, fallbackTitle, plural, questionHref, shortDate, useBankQuestions, useBanks } from "../bankData";
+import { categoryOf, draftHref, fallbackTitle, justAddedTo, plural, questionHref, shortDate, useBankQuestions, useBanks } from "../bankData";
 import { Freshness } from "../components/Freshness";
 import { NextSteps } from "../components/NextSteps";
-import { Button, EmptyState, ErrorCard, Icon, SkeletonRows, Tags } from "../components/ui";
+import { Badge, Button, EmptyState, ErrorCard, Icon, SkeletonRows, Tags } from "../components/ui";
 import { BankDownloadMenu } from "../moodle/BankDownloadMenu";
 import { PrintSheet } from "../moodle/PrintSheet";
 import { MoodleDownload } from "../moodle/MoodleDownload";
@@ -151,7 +151,10 @@ export function BankPage() {
   // A category is open when opened by hand; a bank with one category starts with it open
   // (there is nothing else to choose from), and no previews are rendered ahead for it.
   const openByDefault = cats.length === 1;
-  const isOpenByHand = (c: string) => opened[c] ?? openByDefault;
+  // Questions just brought in: their categories open too, unless they came by the dozen.
+  const added = justAddedTo(bank);
+  const addedCats = new Set(all.filter((q) => added.has(q.path)).map(categoryOf));
+  const isOpenByHand = (c: string) => opened[c] ?? (openByDefault || (added.size <= 12 && addedCats.has(c)));
 
   let body;
   if (loading) {
@@ -272,6 +275,7 @@ function QuestionList({ bank, questions, isOpen, canFold, onFold, picked, onPick
   const md = ["minmax(0, 1fr)", "140px", "150px"].join(" ");
   const span = 3 + (showDates ? 1 : 0);
   const cats = [...new Set(questions.map(categoryOf))].sort();
+  const added = justAddedTo(bank);
   return (
     <div className="qlist" role="table" aria-label={`Questions in ${bank}`}
       style={{ "--qcols": lg, "--qcols-md": md } as React.CSSProperties}>
@@ -305,6 +309,7 @@ function QuestionList({ bank, questions, isOpen, canFold, onFold, picked, onPick
                   {/* Closed, its rows can't show they are being deleted: the head says it. */}
                   {isFolded && rows.length > tickable.length
                     ? <span className="row-s small muted"><span className="spinner" aria-hidden="true" />Deleting {rows.length - tickable.length}…</span> : null}
+                  {isFolded && rows.some((q) => added.has(q.path)) ? <Badge tone="accent">Just added</Badge> : null}
                   {isFolded ? <span className="qgroup__peek">{peek}</span> : null}
                 </button>
               </div>
@@ -327,6 +332,7 @@ function QuestionList({ bank, questions, isOpen, canFold, onFold, picked, onPick
                 {/* The row's status: its review (#28, components/ReviewBadge.tsx), a draft open on it, and how many versions the bank holds. */}
                 <span role="cell" className="col-status qrow__status">
                   {going ? <span className="row-s small"><span className="spinner" aria-hidden="true" />Deleting…</span> : <>
+                  {added.has(q.path) ? <Badge tone="accent">Just added</Badge> : null}
                   <ReviewBadge review={q.review} />
                   {q.open_branches.length ? (
                     <Link className="badge badge--draft qrow__draft" to={draftHref(bank, q.path)}

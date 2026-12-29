@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<quiz>
+  <question type="category">
+    <category>
+      <text>$course$/top/Calculus 1/Week 3 derivatives</text>
+    </category>
+    <info format="html">
+      <text></text>
+    </info>
+    <idnumber></idnumber>
+  </question>
+
+  <question type="stack">
+    <name><text>Derivative of a polynomial</text></name>
+    <questiontext format="html"><text><![CDATA[<p>Differentiate \({@a@}x^3\) with respect to \(x\).</p><p>[[input:ans1]] [[validation:ans1]]</p>]]></text></questiontext>
+    <generalfeedback format="html"><text><![CDATA[]]></text></generalfeedback>
+    <defaultgrade>1</defaultgrade>
+    <penalty>0</penalty>
+    <hidden>0</hidden>
+    <idnumber>TS.DEMO.CAL.01</idnumber>
+    <questionvariables><text><![CDATA[a: 2+rand(4); ta1: 3*a*x^2;]]></text></questionvariables>
+    <specificfeedback format="html"><text><![CDATA[[[feedback:prt1]]]]></text></specificfeedback>
+    <questionnote format="moodle_auto_format"><text></text></questionnote>
+    
+    <input>
+      <name>ans1</name>
+      <type>algebraic</type>
+      <tans>ta1</tans>
+      <boxsize>15</boxsize>
+      <mustverify>1</mustverify>
+      <showvalidation>1</showvalidation>
+    </input>
+    <prt>
+      <name>prt1</name>
+      <value>1.0000000</value>
+      <autosimplify>1</autosimplify>
+      <feedbackvariables><text></text></feedbackvariables>
+      <node>
+        <name>0</name>
+        <answertest>AlgEquiv</answertest>
+        <sans>ans1</sans>
+        <tans>ta1</tans>
+        <truescore>1</truescore>
+        <falsescore>0</falsescore>
+        <truepenalty>0</truepenalty>
+        <falsepenalty>0</falsepenalty>
+        <trueanswernote>prt1-1-T</trueanswernote>
+        <falseanswernote>prt1-1-F</falseanswernote>
+      </node>
+    </prt>
+    <tags><tag><text>calculus</text></tag><tag><text>derivatives</text></tag></tags>
+  </question>
+
+  <question type="stack">
+    <name>
+      <text>Half of 14</text>
+    </name>
+    <questiontext format="moodle_auto_format">
+      <text><![CDATA[<p>What is half of \(14\)?</p><p>[[input:ans1]] [[validation:ans1]]</p>]]></text>
+    </questiontext>
+    <questionvariables>
+      <text>ta1:7;</text>
+    </questionvariables>
+    <input>
+      <name>ans1</name>
+      <type>algebraic</type>
+      <tans>ta1</tans>
+    </input>
+    <prt>
+      <name>prt1</name>
+      <node>
+        <name>0</name>
+        <answertest>AlgEquiv</answertest>
+        <sans>ans1</sans>
+        <tans>ta1</tans>
+        <trueanswernote>prt1-1-T</trueanswernote>
+        <falseanswernote>prt1-1-F</falseanswernote>
+      </node>
+    </prt>
+  </question>
+
+  <question type="category">
+    <category>
+      <text>$course$/top/Calculus 1/Week 4 graphs</text>
+    </category>
+    <info format="html">
+      <text></text>
+    </info>
+    <idnumber></idnumber>
+  </question>
+
+  <question type="stack">
+    <name><text>Where a parabola crosses the axis</text></name>
+    <questiontext format="html"><text><![CDATA[<p>Here is the graph of \(f(x)=x^2-{@a@}\).</p><p>{@plot(x^2-a,[x,-3,3])@}</p><p>At which positive \(x\) does it cross the \(x\)-axis?</p><p>[[input:ans1]] [[validation:ans1]]</p><p><img src="@@PLUGINFILE@@/sketch.png" alt="A sketch of the parabola"></p>]]></text>
+<file name="sketch.png" path="/" encoding="base64">iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAIAAAAt2Q6oAAAB70lEQVR4nO3UccfyUBjH8fvlfF9NRERERMQYERExRkREjBEREWNERMQYERExIiIixoiIiJ4/To7juG+eF3Dewcfld31/gPf7/Xq9ns/n4/G43+9ZlgG32+16vV4ul/P5fDqdjscjcDgc9vv9brfbbrebzSaOY2C9Xq9Wq+VyuVgs5vN5GIbAbDabTqeTyWQ8Ho9GI9/3geFwOBgM+v1+r9frdruu6wKdTqfdbrdarWaz2Wg0bNsG6vV6rVarVquVSqVcLpdKJaBQKOTz+Vwu9/P5fDQ0kKaphgaSJNHQQBRFGhoIgkBDA57naWjAcRwNDViWpaGBYrH4JxrIskxDA8fjUUMDcRxraCAMQw0N+L6voQHXdTU0YNu2hgZKpdKfaEDMQ0UDYh4qGhDzUNGAmIeKBsQ8VDQg5qGiATEPFQ2IefyOBuSmJRqQm5ZoQG5aogG5aYkG5KYlGpCblmhAblqiAblpiQa+aEB9RIEG1EcUaEB9RIEG1EcUaEB9RIEG1EcUaEB9RIEG1EcUaOB7aUCrR5qmgFaPJEkArR5RFAFaPYIgALR6eJ4HaPVwHAfQ6mFZFqDVo1gsAt95mOSZ5JnkmeSZ5JnkmeSZ5JnkmeSZ5JnkmeSZ5JnkmeSZ5JnkmeSZ5JnkmeSZ5DX+K3n/ANUhUMTpKdc4AAAAAElFTkSuQmCC</file></questiontext>
+    <generalfeedback format="html"><text><![CDATA[]]></text></generalfeedback>
+    <defaultgrade>1</defaultgrade>
+    <penalty>0</penalty>
+    <hidden>0</hidden>
+    <idnumber>TS.DEMO.CAL.02</idnumber>
+    <questionvariables><text><![CDATA[ta1: 1+rand(4); a: ta1^2;]]></text></questionvariables>
+    <specificfeedback format="html"><text><![CDATA[[[feedback:prt1]]]]></text></specificfeedback>
+    <questionnote format="moodle_auto_format"><text></text></questionnote>
+    
+    <input>
+      <name>ans1</name>
+      <type>algebraic</type>
+      <tans>ta1</tans>
+      <boxsize>15</boxsize>
+      <mustverify>1</mustverify>
+      <showvalidation>1</showvalidation>
+    </input>
+    <prt>
+      <name>prt1</name>
+      <value>1.0000000</value>
+      <autosimplify>1</autosimplify>
+      <feedbackvariables><text></text></feedbackvariables>
+      <node>
+        <name>0</name>
+        <answertest>AlgEquiv</answertest>
+        <sans>ans1</sans>
+        <tans>ta1</tans>
+        <truescore>1</truescore>
+        <falsescore>0</falsescore>
+        <truepenalty>0</truepenalty>
+        <falsepenalty>0</falsepenalty>
+        <trueanswernote>prt1-1-T</trueanswernote>
+        <falseanswernote>prt1-1-F</falseanswernote>
+      </node>
+    </prt>
+    <tags><tag><text>calculus</text></tag><tag><text>graphs</text></tag></tags>
+  </question>
+</quiz>

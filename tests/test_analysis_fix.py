@@ -126,3 +126,17 @@ def test_left_running_by_a_restart_it_is_not_shown_as_running(chosen):
 
 def test_a_missing_question_is_asked_for_in_the_sets_language(chosen):
     assert analysis_fix._like_the_set(chosen.run).startswith("Write everything the student reads in the language of the set. One of its questions reads:\n")
+
+
+def test_a_change_to_the_question_itself_is_told():
+    """Other numbers or other words are said on the line; a new variable, or a box moved in the text, isn't one (tester T29, 2026-12-29)."""
+    def changed(*parts):
+        return {"parts": [{"name": name, "how": "changed", "lines": lines} for name, lines in parts], "others": []}
+    slip = ("Question variables", [["=", "a: 1+rand(6); ta1: x^2;"], ["+", "slip: x^2+a^2;"]])
+    box = ("Question text", [["-", "<p>Solve it.</p><p>[[input:ans1]]</p>"], ["+", "<p>Solve it.</p> <p>[[input:ans1]] [[feedback:prt1]]</p>"]])
+    assert analysis_fix._itself(changed(slip, box)) == []
+    numbers = ("Question variables", [["-", "a: 2+rand(5); c: a*(1+rand(4));"], ["+", "a: 2+rand(5);"], ["+", "c: a*(1+rand(4))+1;"]])
+    words = ("Question text", [["-", "<p>Solve it.</p>"], ["+", "<p>Solve it in lowest terms.</p>"]])
+    assert analysis_fix._itself(changed(numbers, words)) == ["what students read", "its numbers"]
+    same = ("Question variables", [["-", "a: 2+rand(5); c: 3;"], ["+", "a: 2 + rand(5);"], ["+", "c: 3;"]])
+    assert analysis_fix._itself(changed(same)) == [], "laid out otherwise, the same numbers"

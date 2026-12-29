@@ -32,6 +32,7 @@ import html
 import json
 import os
 import re
+import site
 import subprocess
 import sys
 import tempfile
@@ -263,6 +264,32 @@ def server_environment(ai: str) -> dict:
     return env
 
 
+def _first_run(folder: str) -> dict:
+    """
+    The environment of a computer where STACKER was just installed (`starts: first run`): an empty home, GitHub signed out, no AI key,
+    and Windows' own store of keys out of reach, so that a tester never reads or replaces the keys of whoever runs this.
+    """
+    home = os.path.join(folder, "home")
+    os.makedirs(os.path.join(home, "Documents"))
+    env = {name: value for name, value in os.environ.items() if not re.search(r"(_API_KEY|_TOKEN)$", name)}
+    return {**env, "USERPROFILE": home, "HOME": home, "APPDATA": os.path.join(home, "AppData"), "LOCALAPPDATA": os.path.join(home, "Local"),
+            "GH_CONFIG_DIR": os.path.join(home, "gh"), "PYTHON_KEYRING_BACKEND": "keyring.backends.null.Keyring", "PYTHONUNBUFFERED": "1",
+            "PYTHONUSERBASE": site.getuserbase()}   # this computer's Python packages, which live under APPDATA
+
+
+def _ready_address(log: str, server, seconds: int = 90) -> str:
+    """Where the desktop's server says it opens, from its one ready line (webapp/server/desktop.py)."""
+    until = time.time() + seconds
+    while time.time() < until and server.poll() is None:
+        with open(log, encoding="utf-8", errors="replace") as f:
+            found = re.search(r'"open": "([^"]+)"', f.read())
+        if found:
+            return found.group(1)
+        time.sleep(0.5)
+    with open(log, encoding="utf-8", errors="replace") as f:
+        raise SystemExit("The app didn't start:\n" + f.read()[-1500:])
+
+
 def run(task: dict, out: str, port: int, ai: str, model: str, app: str = REPO) -> dict:
     """
     One tester on one objective. Its line, already added to the record. `app`: the project the server runs
@@ -282,14 +309,20 @@ def run(task: dict, out: str, port: int, ai: str, model: str, app: str = REPO) -
         f.write(persona(task))
     command = [sys.executable, "-m", "webapp.server.teamstand", "--team", team, "--people", "robin", "--user", "robin",
                "--port", str(port), "--ai", ai]
+    fresh = task.get("starts") == "first run"
+    if fresh:   # the desktop app's own server, as the installed app starts it: no team, no bank, nobody signed in
+        ai, command = "none", [sys.executable, "-m", "webapp.server.desktop", "--data-dir", os.path.join(folder, "data")]
+    # the way of working a tester picks is that tester's, not the next one's
+    env = _first_run(folder) if fresh else {**server_environment(ai), "MY_PIPELINES_DIR": os.path.join(folder, "my_pipelines")}
     with open(log, "w", encoding="utf-8") as f:
-        server = subprocess.Popen(command, cwd=app, stdout=f,
-                                  # the way of working a tester picks is that tester's, not the next one's
-                                  env={**server_environment(ai), "MY_PIPELINES_DIR": os.path.join(folder, "my_pipelines")}, stderr=subprocess.STDOUT)
+        server = subprocess.Popen(command, cwd=app, stdout=f, env=env, stderr=subprocess.STDOUT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     files = os.path.join(EVALS, "files", task["id"])     # what this tester has on their computer, if anything
     address = f"http://127.0.0.1:{port}"
     try:
-        _wait_for(address, server, log)
+        if fresh:
+            address = _ready_address(log, server)
+        else:
+            _wait_for(address, server, log)
         tester = {"model": model, "pictures": "look", "files": files if os.path.isdir(files) else ""}
         if len(visits(task)) > 1:
             _several_visits(task, folder, address, **tester)
@@ -299,8 +332,9 @@ def run(task: dict, out: str, port: int, ai: str, model: str, app: str = REPO) -
         server.terminate()
         server.wait(timeout=20)
     from webapp.server.teamstand import team_costs
-    line = record(folder, task["id"], logs=[log], who=task["who"], ai=ai, commit=commit(app), par=int(task["par"]),
-                  app_usd=round(sum(team_costs(team).values()), 4))
+    logs = [log] + glob.glob(os.path.join(folder, "data", "logs", "server.log"))
+    line = record(folder, task["id"], logs=logs, who=task["who"], ai=ai, commit=commit(app), par=int(task["par"]),
+                  app_usd=0.0 if fresh else round(sum(team_costs(team).values()), 4))
     add(line)
     return line
 

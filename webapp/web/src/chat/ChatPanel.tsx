@@ -36,6 +36,7 @@ import { AddToBank } from "../work/AddToBank";
 import { useSharingAfterAdd } from "../work/sharing";
 import { OnGitHub } from "../work/parts";
 import { readDrafts } from "../work/workData";
+import { useNow, useServerOffset } from "./clock";
 import { CarryOnButton, useAiReady } from "./aiParts";
 import { BatchPlanApproval } from "./BatchPlanApproval";
 import { Maths } from "../components/Maths";
@@ -1692,29 +1693,4 @@ function NoteComposer({ inputId, text, setText, composerRef, send, busy, problem
       </div>
     </div>
   );
-}
-
-// --- Time ---------------------------------------------------------------------------------------
-
-/* The time now, ticking once a second while `running`. */
-function useNow(running: boolean): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!running) return;
-    const t = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(t);
-  }, [running]);
-  return now;
-}
-
-/* How far the server's clock is from this browser's (the records carry the server's times). */
-function useServerOffset(state: SittingState | null): number {
-  const [offset, setOffset] = useState(0);
-  const serverTime = state?.server_time;
-  useEffect(() => {
-    if (!serverTime) return;
-    const t = Date.parse(serverTime);
-    if (Number.isFinite(t)) setOffset(t - Date.now());
-  }, [serverTime]);
-  return offset;
 }

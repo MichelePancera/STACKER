@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { analysisApi, ApiError, bringInApi, type FileQuestion } from "../api";
-import { forgetBankListing, plural, questionHref } from "../bankData";
+import { forgetBankListing, plural, questionHref, rememberAdded } from "../bankData";
 import { useAiReady } from "../chat/aiParts";
 import { hrefFor } from "../shell/pages";
 import { useCompose } from "../chat/chatWindow";
@@ -106,6 +106,7 @@ export function BringInDialog({ bank, categories, onClose, file: given, onAdded 
       forgetBankListing(bank);
       forgetBankWork(bank);
       const added = Object.values(paths);
+      rememberAdded(bank, added);
       toast(`${plural(added.length, "question")} added to your bank.`, true);
       if (analyze) {
         try {

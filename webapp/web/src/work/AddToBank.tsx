@@ -34,7 +34,7 @@ import { forgetBankListing, knownInBank } from "../bankData";
 import { verbLabel } from "../components/nextActions";
 import { Button, Dialog, Icon, useToast } from "../components/ui";
 import { forgetBankWork } from "./workData";
-import { applySharing, rememberSharing, SharingChoice, sharingDoneWords, useSharing } from "./sharing";
+import { keepsPrivate, rememberPrivate, applySharing, rememberSharing, SharingChoice, sharingDoneWords, useSharing } from "./sharing";
 import type { Sharing } from "../api";
 
 export type AddTarget =
@@ -159,12 +159,13 @@ export function AddToBank({ target, titles = [], closes = [], others = [], warni
   // Asked once, when the question first goes in (2026-12-29: a tester changing one word was asked it again, and feared for the
   // question). A new version stays what the question is; its page changes that.
   const newVersion = !!share && knownInBank(share.bank, share.paths ?? []);
-  const asksSharing = !!share && bankDefault === "ask" && !newVersion;
+  const asksSharing = !!share && bankDefault === "ask" && !newVersion && !keepsPrivate(share.bank);
   const hasSomethingToSay = closes.length > 0 || others.length > 0 || !!warning || asksSharing;
   // Once it is in the bank: the choice made for its questions (a review's, when the conversation says it went in).
   const afterAdd = (result: AddResult) => {
     if (!share) return;
     const want = shareChoice;
+    if (asksSharing && want === "private") rememberPrivate(share.bank);
     if (target.kind === "review") { rememberSharing(target.sitting, want, before); return; }
     const paths = share.paths ?? (result.kind === "draft" ? result.questions : []);
     applySharing(share.bank, paths, want, before).then((problem) => {

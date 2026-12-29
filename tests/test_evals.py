@@ -81,3 +81,13 @@ def test_a_report_with_its_one_answer_outside_the_list_is_read_too(tmp_path):
     (tmp_path / "report.json").write_text(json.dumps({"id": "T26", "done": "yes", "wrong_turns": 2}), encoding="utf-8")
     row = evals.record(str(tmp_path), "T26")
     assert (row["done"], row["wrong_turns"]) == ("yes", 2)
+
+
+def test_a_first_run_reaches_nobodys_accounts_or_keys(tmp_path, monkeypatch):
+    """The desktop server reads Windows' store of keys and gh's sign-in: a tester's must see neither, nor write there."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "a real one")
+    monkeypatch.setenv("GH_TOKEN", "a real one")
+    env = evals._first_run(str(tmp_path))
+    assert "a real one" not in env.values()
+    assert env["PYTHON_KEYRING_BACKEND"] == "keyring.backends.null.Keyring"
+    assert all(str(tmp_path) in env[name] for name in ("USERPROFILE", "HOME", "APPDATA", "LOCALAPPDATA", "GH_CONFIG_DIR"))

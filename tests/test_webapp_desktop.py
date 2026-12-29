@@ -161,7 +161,8 @@ def test_the_api_refuses_a_request_without_the_launch_key(client):
 
 
 def test_the_open_address_hands_the_window_the_key_and_the_api_then_answers(client):
-    assert client.get("/desktop/open?key=wrong", follow_redirects=False).status_code == 403
+    refused = client.get("/desktop/open?key=wrong", follow_redirects=False)
+    assert refused.status_code == 403 and "from its icon" in refused.text   # words for a person, not JSON
     assert client.get("/desktop/open", follow_redirects=False).status_code == 403
 
     response = client.get(f"/desktop/open?key={KEY}", follow_redirects=False)

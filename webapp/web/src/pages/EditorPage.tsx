@@ -32,7 +32,7 @@ import { PREVIEW_WIDTH, ResizeHandle } from "../components/ResizeHandle";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, ApiError, type CheckResult, type Fields, type Prepared, type SaveChoice, type SaveOption, type Section, type Version, type DescriptionCheckAsk } from "../api";
-import { categoryOf, draftHref, editHref, fallbackTitle, versionWords, forgetBankListing, questionHref, useBankQuestions, useBanks } from "../bankData";
+import { categoryOf, draftHref, editHref, fallbackTitle, versionWords, forgetBankListing, questionHref, rememberName, useBankQuestions, useBanks } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
 import { verbLabel } from "../components/nextActions";
 import { BackLink, Badge, Button, Dialog, ErrorCard, Icon, MenuButton, Road, useToast, type RoadEnd } from "../components/ui";
@@ -240,6 +240,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   // A question already written opens on its words, until the person picks All the fields; the choice is remembered.
   const [allFields, showFields] = useAllFields();
   const short = blank && shortPicked && !copying;   // saved or added, the page goes on as that question's own editor
+  const words = !blank && !allFields;                 // "Just the words" on a question there is: one button, as the short form
   const [shortWaits, setShortWaits] = useState("Write the question first");
   const filled = useRef("");
   const onMade = useCallback((made: ShortFormState) => {
@@ -355,6 +356,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
         if (then) { then(); return; }
         // Its draft exists now: carry on in that draft's own editor.
         guard.letGo();
+        rememberName(pathNow.current, title);
         navigate(short ? draftHref(bank, pathNow.current) : editHref(bank, pathNow.current), { replace: true });
         return;
       }
@@ -384,6 +386,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       setJustAdded(true);
       setAddedNumber(1);
       guard.letGo();
+      rememberName(pathNow.current, title);
       // From the short form, the question as students see it: a tester who had written two lines landed on 22 of
       // Maxima and wondered whether it was saved (2026-12-29). From all the fields, those fields.
       navigate(short ? questionHref(bank, pathNow.current) : editHref(bank, pathNow.current), { replace: true, state: { added: 1 } satisfies Arrived });
@@ -519,9 +522,9 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       : buildFails ? "doesnt_build"
         : !written ? "no_text"
           : undefinedNames.length ? "answer_undefined"
-            : onDraft && !dirty ? "draft"
+            : onDraft && !dirty ? (words ? "words" : "draft")
               : older && !dirty ? "older"
-                : "editing";
+                : words && dirty ? "words" : "editing";
   const ended = state === "added" || state === "added_linked";
   /*
    * Send to the Planner (Michele, 2026-11-25: after editing the AI's draft, the way back to the
@@ -556,7 +559,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
               : undefined;
   const roadAt = justAdded && !dirty ? "bank" : checkPassed ? "check" : "write";
   // The short form has one thing to do: the road's three steps are for the whole form.
-  const showRoad = !short && (blank || dirty || onDraft || justAdded);
+  const showRoad = !short && !words && (blank || dirty || onDraft || justAdded);
   // The Next bar's way back: not when it would lead where another step already goes (the
   // question: Open it in your bank; New question: Write another).
   const fromPage = cameFrom ? pageAt(cameFrom.path.split(/[?#]/)[0])?.page.id : undefined;
@@ -613,10 +616,12 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const leave = (label: string) => (before: string) => dispatch({ type: "record", label, before });
   const change = (label: string) => (body: string) => dispatch({ type: "change", label, body });
   const addTest = () => {
+    // The first test is most often the right answer; one more, a mistake: it ends on the tree's other side.
+    const end = tests.some((t) => /EXPECT \w+: NODE0-T/.test(t.body)) ? "NODE0-F" : "NODE0-T";
     const numbers = tests.map((t) => Number(nameIn(t.label, "QTEST"))).filter((n) => Number.isFinite(n));
     const label = `QTEST ${Math.max(0, ...numbers) + 1}`;
     const body = ["DESCRIPTION: ", ...inputs.map((b) => `INPUT ${nameIn(b.label, "INPUT")}: `),
-      ...prts.filter((p) => p.body.trim()).map((p) => `EXPECT ${nameIn(p.label, "PRT")}: NODE0-T`)].join("\n");
+      ...prts.filter((p) => p.body.trim()).map((p) => `EXPECT ${nameIn(p.label, "PRT")}: ${end}`)].join("\n");
     dispatch({ type: "add", sections: [{ label, body }] });
     return label;
   };
@@ -670,13 +675,13 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
           <div className="btn-group">
             {previewPlace === "hidden" ? <Button size="sm" icon="eye" onClick={() => setPreviewHidden(false)}>Show preview</Button> : null}
             {previewPlace === "window" ? <Button size="sm" icon="eye" onClick={() => keptWindows?.bringBack(PREVIEW_ID)}>Bring the preview back</Button> : null}
-            {short ? null : <Button size="sm" loading={checkNow?.running} loadingLabel="Checking…" onClick={runCheck} disabled={buildFails}>Check with STACK</Button>}
-            <Button size="sm" loading={busy === "save"} loadingLabel="Saving…" disabled={!dirty || !!saveWait || (short && !!shortWaits)}
-              reason={dirty ? saveWait : undefined} onClick={() => save()}>Save draft</Button>
+            {short || state === "words" ? null : <Button size="sm" loading={checkNow?.running} loadingLabel="Checking…" onClick={runCheck} disabled={buildFails}>Check with STACK</Button>}
+            {state === "words" && !dirty ? null : <Button size="sm" loading={busy === "save"} loadingLabel="Saving…" disabled={!dirty || !!saveWait || (short && !!shortWaits)}
+              reason={dirty ? saveWait : undefined} onClick={() => save()}>Save draft</Button>}
             {atWork.sitting ? <Button kind="quiet" size="sm" to={hrefFor("conversation", { bank, sitting: atWork.sitting })}>Open its conversation</Button> : null}
           </div>
           {ended ? null : steps}
-          {state === "short_ready" ? (
+          {state === "short_ready" || state === "words" ? (
             <MenuButton id="short-more" right items={[
               { text: "Check with STACK, without adding it", icon: "check", onSelect: runCheck },
               { text: verbLabel("download_for_moodle"), icon: "download", onSelect: () => moodleFile.start(target({ sections: ready })) },
@@ -877,6 +882,9 @@ function CheckBanner({ check, tests }: { check: { result?: CheckResult; error?: 
       {r.observations.length ? <>
         {" "}{r.observations.length === 1 ? "One test that expects less than full marks got a different mark" : `${r.observations.length} tests that expect less than full marks got a different mark`} (it doesn't fail the check):
         <ul>{r.observations.map((o, i) => <li key={i}>{formWords(o)}</li>)}</ul></> : null}
+      {r.alike.map((same) => <p key={same.join()}><b>Variants {same.slice(0, -1).join(", ")} and {same[same.length - 1]} come out the same.</b> Change one of those seeds, or say what tells them apart in the question note.</p>)}
+      {r.variants.length ? <details><summary>{r.variants.length === 1 ? "Its variant" : `Its ${r.variants.length} variants`}</summary>
+        <ul>{r.variants.map((v) => <li key={v.seed}>{v.seed}: {v.note || "no question note"}</li>)}</ul></details> : null}
     </div></div>
   );
 }

@@ -24,7 +24,7 @@ import { usePreparedRecord } from "../preview/usePreparedRecord";
 import { Guarded } from "../shell/Broken";
 import { setHidden, useHidden, type Work } from "./liveWorkState";
 
-interface Item { id: string; name: string; state: "done" | "now" | "mending"; show: ReactNode; hint: string }
+interface Item { id: string; name: string; state: "done" | "now" | "todo"; show: ReactNode; hint: string }
 
 const nothing = () => undefined;
 
@@ -54,12 +54,14 @@ function Tried({ line }: { line: string }) {
 /* What the author is thinking: its last thought, in one calm place. All of it is for whoever asks: a page of it, scrolling, was read
    as "something I should follow" (evals T17, 2026-12-29). */
 function Thinking({ text }: { text: string }) {
+  // The last one it finished, and that says something: half a sentence, or "Next", told nothing and changed twice a second.
   const thoughts = text.split("\n").filter((l) => l.trim());
-  const last = thoughts[thoughts.length - 1];
+  const whole = text.endsWith("\n") ? thoughts : thoughts.slice(0, -1);
+  const last = [...whole].reverse().find((l) => l.trim().length > 30) ?? (thoughts[thoughts.length - 1]?.length > 30 ? thoughts[thoughts.length - 1] : "");
   if (!last) return null;
   return (
     <div className="stack-s live-thought">
-      <p key={thoughts.length}>{inline(last)}</p>
+      <p key={last}>{inline(last)}</p>
       {thoughts.length > 1 ? <details><summary className="small">All it thought so far</summary><Lines text={text} /></details> : null}
     </div>
   );
@@ -78,7 +80,11 @@ export function wrongInWords(wrong: string): string {
   return `The answer ${typed.join(" and ")} gets ${said(mark[1])}, and should get ${said(mark[2])}.`;
 }
 
-/* What has happened so far, in order, each with what there is to see of it. */
+/*
+ * The road, whole from the start: written, tried in STACK, with the students and the Planner when they are asked. A step begun never
+ * goes back to waiting: a second try is part of trying it. (It grew a chip at a time and jumped from "works" to "testing" and
+ * "putting it right": "a status that moved backwards", evals T17, 2026-12-29.)
+ */
 function stepsOf(work: Work): Item[] {
   const items: Item[] = [];
   if (work.cards.length) {
@@ -86,26 +92,21 @@ function stepsOf(work: Work): Item[] {
       show: <ul className="live-work__cards">{work.cards.map((c) => (
         <li key={c.title + c.where}><b>{c.title}</b><span className="muted small">{c.where}</span>{c.asks ? <p className="small">{inline(asWords(c.asks))}</p> : null}</li>))}</ul> });
   }
-  if (work.wrong) {
-    items.push({ id: "mending", name: "Putting it right", state: "mending", hint: "STACK found something wrong in the last try, and the author is mending it",
-      show: <><p>{wrongInWords(work.wrong) || "STACK didn't accept something in the last version."} The author is putting it right: it often takes one more try.</p>
+  const again = work.attempt > 1;
+  const tried = work.trying || work.testing || again || !!work.wrong || work.tried.length > 0 || work.passed !== null;
+  const written = tried || (work.parts.length > 0 && work.parts.every((p) => p.done));
+  items.push({ id: "writing", name: written ? "Written" : "Writing it", state: written ? "done" : "now", hint: "What the author is thinking as it writes",
+    show: !written && work.thinking ? <Thinking text={work.thinking} /> : <p className="muted">{written ? "Every part is written." : "The author is working the question out. Its parts fill in below as they are written."}</p> });
+  const answers = work.tried.length ? <ul className="live-work__tried">{work.tried.map((l, i) => <li key={i}><Tried line={l} /></li>)}</ul> : null;
+  items.push({ id: "trying", name: work.passed !== null ? "It works in STACK" : tried ? `Trying it in STACK${work.tried.length ? ` · ${work.tried.length} answer${work.tried.length > 1 ? "s" : ""}` : ""}` : "Try it in STACK", state: work.passed !== null ? "done" : tried ? "now" : "todo",
+    hint: "Right answers, other ways to write them and usual mistakes, typed into STACK to see the marks they get; then its tests, on different values",
+    show: work.passed !== null ? <><p className="muted">STACK drew it with different values, and its tests ended where they should. You can try it while the last touches are made.</p>{answers}</>
+      : work.wrong || (again && !work.trying && !work.testing) ? <>
+        <p>{wrongInWords(work.wrong) || "STACK didn't accept something in the last version."} The author is putting it right: it often takes one more try.</p>
         <Thinking text={work.thinking} />
-        <details><summary className="small">What STACK said, word for word</summary><Lines text={work.wrong.split("; variant ")[0].replace(/ Fix the model answer or the grading\.$/, "")} /></details></> });
-  } else if (work.attempt) {
-    const done = work.parts.length > 0 && work.parts.every((p) => p.done);
-    items.push({ id: "writing", name: done ? "Written" : work.parts.length ? "Writing it" : "Thinking it out", state: done ? "done" : "now", hint: "What the author is thinking as it writes",
-      show: work.thinking ? <Thinking text={work.thinking} /> : <p className="muted">{done ? "Every part is written." : "The author is working the question out. Its parts fill in below as they are written."}</p> });
-  }
-  if (work.trying || work.tried.length) {
-    items.push({ id: "tried", name: work.trying ? "Trying answers" : `${work.tried.length} answer${work.tried.length > 1 ? "s" : ""} tried`, state: work.trying ? "now" : "done",
-      hint: "Right answers, other ways to write them and usual mistakes, typed into STACK to see the marks they get",
-      show: work.tried.length ? <ul className="live-work__tried">{work.tried.map((l, i) => <li key={i}><Tried line={l} /></li>)}</ul>
-        : <p className="muted">Right answers, other ways to write them and usual mistakes are typed into STACK, to see what marks they get.</p> });
-  }
-  if (work.testing || work.passed !== null) {
-    items.push({ id: "testing", name: work.testing ? "Testing it in STACK" : "It works in STACK", state: work.testing ? "now" : "done", hint: "STACK draws the question on its variants and runs its tests",
-      show: <p className="muted">{work.testing ? "STACK draws the question with different values and runs its tests." : "STACK drew it with different values, and its tests ended where they should. You can try it while the last touches are made."}</p> });
-  }
+        {answers ? <details><summary className="small">{`${work.tried.length} answer${work.tried.length > 1 ? "s" : ""} tried`}</summary>{answers}</details> : null}
+        {work.wrong ? <details><summary className="small">What STACK said, word for word</summary><Lines text={work.wrong.split("; variant ")[0].replace(/ Fix the model answer or the grading\.$/, "")} /></details> : null}</>
+      : <><p className="muted">{work.testing ? "STACK draws the question with different values and runs its tests." : "Right answers, other ways to write them and usual mistakes are typed into STACK, to see what marks they get."}</p>{answers}</> });
   if (work.students) {
     items.push({ id: "students", name: work.students === "trying" ? "Students are trying it" : work.doubts ? `Students: ${work.doubts} doubt${work.doubts > 1 ? "s" : ""}` : "Students found no fault",
       state: work.students === "trying" ? "now" : "done", hint: "Two AI students answer it: one makes the usual mistakes, one tries odd ways to write a right answer",
@@ -121,7 +122,7 @@ function stepsOf(work: Work): Item[] {
 
 /* The line that says what is happening, for the page's head and for a screen reader. */
 export function doingNow(work: Work): string {
-  return [...stepsOf(work)].reverse().find((i) => i.state !== "done")?.name ?? (work.passed !== null ? "It works in STACK: last touches" : "Checking what was written");
+  return [...stepsOf(work)].reverse().find((i) => i.state === "now")?.name ?? (work.passed !== null ? "It works in STACK: last touches" : "Checking what was written");
 }
 
 const NAMES: Record<string, [string, string]> = {
@@ -156,7 +157,7 @@ function FormSoFar({ work }: { work: Work }) {
       <div className="row-s short-form__which" role="radiogroup" aria-label="Which form">
         <button type="button" className="mode" role="radio" aria-checked={!allFields} onClick={() => showFields(false)} title="The text, the right answer, what each answer is told, the worked solution">Just the words</button>
         <button type="button" className="mode" role="radio" aria-checked={allFields} onClick={() => showFields(true)} title="Every field, as in Moodle's own form">All the fields</button>
-        <span className="muted small">You can change it as soon as it's written: one to three minutes. It goes on if you leave this page.</span>
+        <span className="muted small">You can change it as soon as it's written. It goes on if you leave this page.</span>
       </div>
       {!parts.length ? (
         <div className="ed-sections live-waiting" aria-hidden="true">{["Question text", "Question variables", "The right answer and its marking", "Worked solution"].map((name) => (
@@ -210,16 +211,16 @@ function StepsRow({ work }: { work: Work }) {
   const [picked, setPicked] = useState<string | null>(null);
   const items = stepsOf(work);
   // By itself, only while there is nothing else to look at: the thinking before the first words, and what is being put right.
-  const byItself = work.passed !== null ? null : work.wrong ? "mending" : !work.parts.length ? (work.thinking || !work.cards.length ? "writing" : "banks") : null;
+  const byItself = work.passed !== null ? null : work.wrong ? "trying" : !work.parts.length ? (work.thinking || !work.cards.length ? "writing" : "banks") : null;
   const at = items.find((i) => i.id === (picked ?? byItself)) ?? null;
-  const latest = items[items.length - 1]?.id;
+  const latest = [...items].reverse().find((i) => i.state !== "todo")?.id;
   useEffect(() => { setPicked(null); }, [latest]);
   return (
     <div className="live-steps">
       <ol className="live-steps__row">
         {items.map((i) => (
-          <li key={i.id}><button type="button" className={`live-step live-step--${i.state}`} aria-expanded={i === at} title={i.hint} onClick={() => setPicked(i === at ? "" : i.id)}>
-            {i.state === "done" ? <Icon name="check" /> : <span className={`pulse ${i.state === "mending" ? "pulse--wait" : "pulse--live"}`} aria-hidden="true" />}<span>{i.name}</span></button></li>
+          <li key={i.id}>{i.state === "todo" ? <span className="live-step live-step--todo" title={i.hint}>{i.name}</span> : <button type="button" className={`live-step live-step--${i.state}`} aria-expanded={i === at} title={i.hint} onClick={() => setPicked(i === at ? "" : i.id)}>
+            {i.state === "done" ? <Icon name="check" /> : <span className="pulse pulse--live" aria-hidden="true" />}<span>{i.name}</span></button>}</li>
         ))}
       </ol>
       {at ? <div className="live-steps__show" key={at.id} aria-live="off">{at.show}</div> : null}

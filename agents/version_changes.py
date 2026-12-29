@@ -25,7 +25,7 @@ _SHOWN_BY = {"questiontext": "QUESTIONTEXT", "questionvariables": "QUESTIONVARIA
              **{key: "SETTINGS" for key in KEYS}}
 _NAMES = {**{key: label.lower() for key, label, *_ in [*OPTIONS, *STANDARD_FEEDBACK]}, "name": "name", "tags": "tags", "deployedseed": "deployed variants", "defaultgrade": "default mark", "idnumber": "ID number",
           "specificfeedback": "specific feedback", "questiondescription": "question description", "hint": "hints", "penalty": "penalty",
-          "stackversion": "STACK version", "questiontext": "a picture in the question text, or how the text is stored"}
+          "stackversion": "the STACK version it is marked with (the bank writes it)", "questiontext": "a picture in the question text, or how the text is stored"}
 
 
 def _lines(before: str, after: str) -> list:

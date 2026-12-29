@@ -350,6 +350,7 @@ function Row({ finding, q, acts, name }: { finding: AnalysisFinding; q: Analysis
         <div className="an-row__what">
           {name ? <span><b>{q.name}</b>{q.where ? <span className="small muted"> · {q.where}</span> : null}</span> : <b className="small">{finding.title}</b>}
           {q.tried.length ? q.tried.map((t, i) => <Tried key={i} t={t} />) : <span className="small muted">{inline(q.detail)}</span>}
+          {acts.improve && finding.of_question ? <span className="small muted">This changes the question itself: tick it if you want that.</span> : null}
         </div>
         <div className="btn-group">
           {name ? <Button kind="quiet" size="sm" expanded={opened} onClick={() => acts.setOpen(`${finding.id} ${q.path}`)}>{opened ? "Close" : "Look at it"}</Button> : null}

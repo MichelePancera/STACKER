@@ -12,12 +12,15 @@ Author gets it back once, and if it still does the finding stays chosen: never t
 WHAT THE PERSON SAID NO TO. The same fault can sit in two findings, one ticked and one taken away: the Author is told what was
 taken away, and the code looks at the words those findings quote from the question: gone, they are asked back once, then said.
 
+THE QUESTION ITSELF STAYS: its words, its numbers and its right answer, unless a chosen line asks for just that. Changed all the
+same (sometimes a fault needs it), the page says so, and shows every change without being asked.
+
 THE PLAN. In an Improve run (agents/improve.py) each question's plan goes with its change, and a question with nothing to
 change but no plan gets the plan alone.
 
 CONTRACT: fix(run, bank) starts it for what is chosen now (an AnalyzeError in words when nothing is); alive(run);
 stop(run): the questions being written are finished, no other is started; view(run) -> {"running", "branch",
-"items": [{key, path, file, title, new, state, said, checked}]}. A question fixed gets the decision "fixed", so it
+"items": [{key, path, file, title, new, state, said, checked, changes}]}. A question fixed gets the decision "fixed", so it
 leaves the list of what is chosen; one that failed stays chosen and says why. The list itself is agents/written_list.py.
 """
 
@@ -125,6 +128,26 @@ _OF_FORM = ("If that answer is equal to the right one, its form is what is wrong
             "form yourself in the feedback variables: is(equal(...)) can't see one.")
 
 
+_STAYS = ("What students are asked stays as it is: the question's words, its numbers and its right answer. Change marking, feedback, worked solution, "
+          "hints and tests around it. Only where a line above asks for other words or other numbers, change those, and no more: to rule out a value, "
+          "leave that value out.")
+
+
+def _itself(changes: dict) -> list:
+    """What of the question itself changed, in words: what students read (not its boxes), the values it draws, its right answer."""
+    def lines(name: str, sign: str) -> list:
+        return [text for part in changes.get("parts", []) if part["name"].lower().startswith(name) for how, text in part["lines"] if how == sign]
+
+    def words(sign: str) -> str:
+        return " ".join(re.sub(r"\[\[[^\]]*\]\]|<[^>]*>", " ", " ".join(lines("question text", sign))).split())
+
+    def values(sign: str) -> dict:
+        return dict(re.findall(r"(\w+)\s*:\s*([^;$]+)", " ".join(lines("question variables", sign))))
+    before, now = values("-"), values("+")
+    return (["what students read"] if words("-") != words("+") else []) + (["its numbers"] if any("".join(now.get(name, "").split()) != "".join(value.split())
+                                                                                                 for name, value in before.items()) else [])
+
+
 def _declined(run: str, path: str) -> list:
     """The findings on this question that the person took away or said are fine: [(its line, the words it quotes)]."""
     folder, _ = bank_analysis._load(run)
@@ -148,6 +171,7 @@ def _taken_out(declined: list, old: str, new: str) -> list:
 def _change(run: str, folder: str, bank, item: dict, saving, draft: list) -> dict:
     from agents import guide_work
     from agents.human_edit import describe_fields_change, fields_text_from_xml
+    from agents.version_changes import changes
     from agents.analysis_run import question_file, question_title
     _, info = bank_analysis._load(run)
     path = question_file(item["path"], info)
@@ -156,6 +180,7 @@ def _change(run: str, folder: str, bank, item: dict, saving, draft: list) -> dic
                + "\nWhere one is a matter of taste, or already right, leave it as it is.")
     if any(line.startswith("a wrong answer gets full marks") for line in item["what"]):
         request += "\n" + _OF_FORM
+    request += "\n\n" + _STAYS
     declined = _declined(run, item["path"])
     if declined:
         request += ("\n\nThe teacher said NO to these: leave what they are about exactly as it is, even where a line above names it too:\n"
@@ -181,8 +206,7 @@ def _change(run: str, folder: str, bank, item: dict, saving, draft: list) -> dic
             taken_again = _taken_out(declined, fields, fields_text_from_xml(again.final_xml))
             if len(still_again) + len(taken_again) < len(still) + len(taken):
                 result, said, still, taken = again, said_again, still_again, taken_again
-    changed = describe_fields_change(fields_text_from_xml(old), fields_text_from_xml(result.final_xml))
-    if not changed:
+    if not describe_fields_change(fields_text_from_xml(old), fields_text_from_xml(result.final_xml)):
         raise ValueError("The AI found nothing to change in it. Look at it yourself, or say it is fine.")
     plan, of_plan = improve.plan_after(run, bank, item["path"], path, place.branch_name, old, result.final_xml)
     branch = _save(folder, bank, path, result.final_xml, place, ("Improved: " if _state(folder).get("improve") else "Put right after the analysis: ") + title,
@@ -195,8 +219,10 @@ def _change(run: str, folder: str, bank, item: dict, saving, draft: list) -> dic
         if kinds.get(finding) not in not_yet:
             bank_analysis.decide(run, finding, item["path"], "fixed")
     alas = [f"NOT put right: {_typed(t)} is still marked as before" for t in still] + [f"You said no to changing “{words}”, and it changed all the same" for _, words in taken]
+    different = changes(old, result.final_xml)
+    alas += ["The question itself changed too: " + " and ".join(itself)] if (itself := _itself(different)) else []
     return {"said": "; ".join(alas) + (". Look at it before you add it" if alas else ""), "checked": (said or ([] if still else _now_true(item["what"]))) + ([of_plan] if of_plan else []),
-            "file": path, "branch": branch, "changed": changed[:8000]}
+            "file": path, "branch": branch, "changes": different}
 
 
 def _only_plan(run: str, folder: str, bank, item: dict, saving, draft: list) -> dict:

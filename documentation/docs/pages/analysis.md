@@ -41,7 +41,7 @@ The page fills in while the work goes on. You can leave it and come back: the Ov
 
 1. STACK checks it, on every random variant, and the AI types the answers a student might give, right and wrong. For one question this takes less than half a minute.
 2. What could be better is listed, already ticked. Untick what you don't want: it stays exactly as it is. An idea for a question that already works well is listed without a tick. When there is nothing, it says "It works well: nothing needs changing."
-3. **Improve it** makes the ticked changes, and only those. They come as a draft, with **What changed**; your bank stays as it is until you add it.
+3. **Improve it** makes the ticked changes, and only those. The question itself, its words, its numbers and its right answer, stays as it is unless you tick something that asks to change it: those lines come unticked and say so. The changes come as a draft, with **What changed** under it, and a line in amber if the question itself changed all the same; your bank stays as it is until you add it.
 
 **The plan.** A question made with Quick, or brought in from Moodle, has no [plan](../glossary.md#plan). **Write its plan** is ticked for it: one is written from the question as it is after the changes, and saved with it. From then on you can carry on with it as with a Careful question. A question that has a plan gets it brought up to date with what changed.
 

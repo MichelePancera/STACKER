@@ -60,7 +60,7 @@ from typing import Callable, Optional
 
 from dotenv import dotenv_values
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -357,7 +357,8 @@ def create_desktop_app(data_dir: str, key: str, port: int, pages_dir: str = DEFA
         sign-in, not a thing in a workspace, so it has no guard().
         """
         if not _key_matches(request.query_params.get("key", ""), key):
-            return JSONResponse(status_code=403, content={"detail": f"This address only opens from the {APP_NAME} app."})
+            # Seen by a person who opened the address in a browser: words, not JSON.
+            return HTMLResponse(_ONLY_FROM_THE_APP, status_code=403)
         response = RedirectResponse("/", status_code=303)
         response.set_cookie(cookie, key, httponly=True, samesite="strict", path="/")
         return response
@@ -370,6 +371,12 @@ def create_desktop_app(data_dir: str, key: str, port: int, pages_dir: str = DEFA
     _serve_pages(app, pages_dir)
     return app
 
+
+_ONLY_FROM_THE_APP = f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>{APP_NAME}</title>
+<body style="font: 16px/1.5 system-ui, sans-serif; max-width: 32rem; margin: 20vh auto; padding: 0 1rem">
+<h1 style="font-size: 1.4rem">Open {APP_NAME} from its icon</h1>
+<p>This address works only inside the {APP_NAME} app's own window. Close this page and start {APP_NAME} from
+the desktop or the Start menu: your work is there.</p></body></html>"""
 
 PORT_FILE = "port"   # in the person's folder: the port their app was opened on last
 

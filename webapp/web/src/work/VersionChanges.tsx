@@ -9,6 +9,23 @@ import { Button, Dialog } from "../components/ui";
 
 const SIGNS = { "-": "before", "+": "now" } as const;
 
+/* The parts that changed, before and now. Also in the list of what an Improve did (components/WrittenList.tsx). */
+export function Different({ parts }: { parts: Changes["parts"] }) {
+  return (
+    <>
+      {parts.map((p) => (
+        <section key={p.name} className="stack-s">
+          <h3 className="t-h3 v-change__name">{p.name}{p.how === "changed" ? null : <span className="muted small"> · {p.how}</span>}</h3>
+          <div className="v-change">{p.lines.map(([sign, line], i) => (
+            <p key={i} className={sign === "-" ? "is-before" : sign === "+" ? "is-now" : undefined}>
+              <span aria-hidden="true" className="v-change__sign">{sign === "=" ? "" : sign}</span>
+              {sign === "-" || sign === "+" ? <span className="sr-only">{SIGNS[sign]}: </span> : null}<span>{line}</span></p>))}</div>
+        </section>
+      ))}
+    </>
+  );
+}
+
 export function VersionChangesDialog({ bank, path, index, draft, onClose }:
   { bank: string; path: string; index: number; draft: boolean; onClose: () => void }) {
   const [found, setFound] = useState<Changes | null>(null);
@@ -24,15 +41,7 @@ export function VersionChangesDialog({ bank, path, index, draft, onClose }:
       foot={<Button kind="primary" onClick={onClose}>Close</Button>}>
       <div className="stack">
         {problem ? <p className="field-error" role="alert">{problem}</p> : !found ? <p className="muted" role="status">Comparing the two…</p> : null}
-        {found?.parts.map((p) => (
-          <section key={p.name} className="stack-s">
-            <h3 className="t-h3 v-change__name">{p.name}{p.how === "changed" ? null : <span className="muted small"> · {p.how}</span>}</h3>
-            <div className="v-change">{p.lines.map(([sign, line], i) => (
-              <p key={i} className={sign === "-" ? "is-before" : sign === "+" ? "is-now" : undefined}>
-                <span aria-hidden="true" className="v-change__sign">{sign === "=" ? "" : sign}</span>
-                {sign === "-" || sign === "+" ? <span className="sr-only">{SIGNS[sign]}: </span> : null}<span>{line}</span></p>))}</div>
-          </section>
-        ))}
+        {found ? <Different parts={found.parts} /> : null}
         {found && !same ? <p>{found.others.length ? <><b>{found.parts.length ? "Also different" : "Different"}:</b> {found.others.join(", ")}.</> : <b>Nothing else is different.</b>}</p> : null}
         {same ? <p>The two are the same.</p> : null}
       </div>

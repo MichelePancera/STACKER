@@ -15,7 +15,8 @@ page, with three differences:
 CONTRACT
 - begin(bank, files) -> the run's name: `files` as the bank names them ("Unit/q/q.xml"). AnalyzeError in words.
 - wanted(state) -> the paths a plan will be written for; choose_plan(run, path, on) ticks one or takes it away.
-- tick(run): everything found and not decided yet is ticked. Called as each part ends; never over the person's own word.
+- tick(run): everything found and not decided yet is ticked. Called as each part ends; never over the person's own word, and never
+  what would change the question itself (changes_the_question): that is asked for, not taken away.
 - plan_for(xml) -> a question's plan, written from it: one call. ValueError in words when the AI's answer isn't one.
 - kept_true(plan, before, after) -> the plan after a change, or "" when it still holds.
 """
@@ -88,6 +89,15 @@ def _plan_is(run: str, path: str, how: str) -> None:
     analysis_run._keep(folder, change)
 
 
+# What can only be answered by changing what students are asked. Ticked by itself, a lecturer got other numbers and "in lowest terms" in a
+# question they liked as it was (tester T29, 2026-12-29).
+_OF_THE_QUESTION = ("randomisation changes the outcome", "one step a part", "clear wording")
+
+
+def changes_the_question(finding: dict) -> bool:
+    return any(rule in finding["kind"].lower() for rule in _OF_THE_QUESTION)
+
+
 def tick(run: str) -> None:
     folder, _ = bank_analysis._load(run)
     decided = {(d["finding"], d["path"]) for d in bank_analysis._jsonl(os.path.join(folder, "decisions.jsonl"))}
@@ -97,6 +107,8 @@ def tick(run: str) -> None:
     for finding in bank_analysis.findings(run):
         if finding["track"] not in ("check", "tried", "model", "teaching"):
             continue   # "checks understanding: partly" is a remark, not something to put right
+        if changes_the_question(finding):
+            continue
         for path in finding["paths"]:
             if (finding["id"], path) not in decided and not (path in good and finding["kind"].startswith("teaching: ")):
                 bank_analysis.decide(run, finding["id"], path, "batch")

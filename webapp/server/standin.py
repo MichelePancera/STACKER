@@ -818,7 +818,7 @@ def _analysis_reader(agent: str, _instructions: str, message: str) -> str:
     for mark, text in re.findall(r"^(=== A\d+)\n(.*?)(?=^=== A|\Z)", message, re.M | re.S):
         square = re.search(r"square", text[:400], re.I)
         said.append(f"{mark}\nQUALITY | {3 if square else 5} | It works.\nPROBLEMS | none\n"
-                    + ("TRY | ans1=(x+2)^2 | wrong | not expanded\nTEACHING | \"Expand\" | Say what form the answer takes | clear wording\n" if square else "")
+                    + ("TRY | ans1=(x+2)^2 | wrong | not expanded\nTEACHING | \"Expand\" | Say which term was left out | feedback names the mistake\n" if square else "")
                     + "UNDERSTANDING | partly | It could ask why the method works.")
     return "\n".join(said)
 

@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { Written } from "../api";
 import { hrefFor } from "../shell/pages";
+import { Different } from "../work/VersionChanges";
 import { Button, Icon } from "./ui";
 
 export function WrittenList({ label, title, bank, made, stop, next }: {
@@ -34,7 +35,10 @@ export function WrittenList({ label, title, bank, made, stop, next }: {
               <span className="small muted">{[...i.checked, shared.includes(i.said) ? "Not done" : i.state === "done" ? "" : i.said].filter(Boolean).join(". ") || (i.state === "waiting" ? "Waiting its turn" : i.state === "writing" ? "Reading the question…" : "")}</span>
               {/* Done, but not all of it: in its own line, or it reads as one more thing that went well. */}
               {i.state === "done" && i.said ? <span className="small an-notyet"><Icon name="alert" /><span>{i.said}.</span></span> : null}
-              {i.changed ? <details className="small"><summary>What changed</summary><pre className="an-diff">{i.changed.split("\n").filter((l) => /^[+-](?![+-]{2})/.test(l)).map((line, n) => <span key={n} className={line.startsWith("+") ? "is-added" : line.startsWith("-") ? "is-gone" : undefined}>{line}{"\n"}</span>)}</pre></details> : null}
+              {/* One question: what it changed is there to read, not behind a word nobody pressed (tester T29, 2026-12-29). */}
+              {i.changes?.parts.length ? <details className="small" open={items.length === 1}><summary>What changed</summary>
+                <div className="stack-s an-changes"><Different parts={i.changes.parts} />
+                  <p className="muted">{i.changes.others.length ? `Also different: ${i.changes.others.join(", ")}.` : "Nothing else is different."}</p></div></details> : null}
             </span>
           </li>
         ))}

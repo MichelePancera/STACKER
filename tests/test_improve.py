@@ -33,7 +33,7 @@ def pressed(bank, monkeypatch):  # noqa: F811
         if agent == "description_keeper":
             return PLAN.replace("GOAL:", "**GOAL:**")
         return "\n".join(f"=== {key}\nQUALITY | {3 if first else 5} | It works.\nPROBLEMS | none\n"
-                         "TEACHING | \"Differentiate\" | Say what form the answer takes | clear wording\nUNDERSTANDING | partly | x"
+                         "TEACHING | \"Differentiate\" | Name the slip in the feedback | feedback names the mistake\nUNDERSTANDING | partly | x"
                          for key, first in [(k, "U1/q1" in message.split(k, 1)[1][:200]) for k in __import__("re").findall(r"^=== (A\d+)", message, 8)])
     monkeypatch.setattr(a, "ask_agent", ask)
     monkeypatch.setattr("agents.description_keeper.ask_model", lambda plan, change: {"description": plan + " and new", "why": "it changed"})
@@ -60,6 +60,14 @@ def test_what_is_found_comes_ticked_and_an_idea_for_a_good_question_does_not(pre
     assert said == {"U1/q1": "batch", "U1/q2": ""}
     assert shown["improve"] == {"plans": [{"path": "U1/q2", "name": "Worked example", "state": "write"}], "drafts": ["U1/q1"]}
     assert shown["chosen"] == 2, "one to change, one that only needs its plan"
+
+
+def test_what_would_change_the_question_itself_is_not_ticked():
+    """A lecturer who left everything as it came got other numbers in a question they liked (tester T29, 2026-12-29)."""
+    assert improve.changes_the_question({"kind": "teaching: feedback names the mistake; randomisation changes the outcome"})
+    assert improve.changes_the_question({"kind": "teaching: clear wording"})
+    assert not improve.changes_the_question({"kind": "a wrong answer gets full marks"})
+    assert not improve.changes_the_question({"kind": "teaching: feedback names the mistake"})
 
 
 def test_the_change_goes_on_the_questions_own_draft_and_the_plans_with_them(pressed):

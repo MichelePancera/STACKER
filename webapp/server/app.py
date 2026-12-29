@@ -1505,14 +1505,17 @@ def create_app(
         build round runs (the question builds, its question tests run).
         `passed`; `unreachable` when STACK didn't answer; STACK's `messages`
         when it failed; `observations`: question tests expecting less than
-        full marks whose mark differed (they don't fail the check).
+        full marks whose mark differed (they don't fail the check); once it
+        passes, the `variants` it deploys and which come out `alike`.
         """
+        from agents.seed_choice import variants_shown
         editor = _edited(request, sitting_id, body)
         try:
             xml = edited_xml(editor)
         except ValueError as exc:
             raise HTTPException(422, f"Can't build this edit: {exc}") from exc
-        return _check(xml)
+        checked = _check(xml)
+        return {**checked, **(variants_shown(xml, editor_store.StackApiClient()) if checked["passed"] else {"variants": [], "alike": []})}
 
     @app.post("/api/sittings/{sitting_id}/edits/save")
     def save(sitting_id: str, body: SaveBody, request: Request,

@@ -369,3 +369,18 @@ def test_a_question_with_no_note_keeps_every_variant_that_reads_differently():
             return {**data, "questionnote": "The question note is empty. Please add one.",
                     "questionrender": f"<p>Solve x + {seed % 5} = 0</p>"}, error
     assert _DEPLOYED_SEED.findall(deploy_checked_seeds(no_note, Asking())) == ["1", "2", "3", "4", "5"]
+
+
+def test_the_variants_a_question_deploys_and_the_ones_that_come_out_alike(monkeypatch):
+    """Two seeds that draw the same values give two students one question; the person who typed the seeds is told (tester T27, 2026-12-29)."""
+    from agents import seed_choice
+    xml = "<question type='stack'><questionnote><text>{@a@}</text></questionnote>" + "".join(f"<deployedseed>{s}</deployedseed>" for s in (1, 2, 3)) + "</question>"
+    monkeypatch.setattr(seed_choice, "_notes", lambda tested, seeds, client: {s: (n, n) for s, n in zip(seeds, ("a = {2}", "a = {3}", "a = {2}"))})
+    assert seed_choice.variants_shown(xml, None) == {
+        "variants": [{"seed": 1, "note": "a = 2"}, {"seed": 2, "note": "a = 3"}, {"seed": 3, "note": "a = 2"}], "alike": [[1, 3]]}
+    assert seed_choice.variants_shown(xml.replace("<deployedseed>2</deployedseed><deployedseed>3</deployedseed>", ""), None)["variants"] == []
+
+    def down(*_):
+        raise seed_choice._CannotTest("STACK isn't there")
+    monkeypatch.setattr(seed_choice, "_notes", down)
+    assert seed_choice.variants_shown(xml, None) == {"variants": [], "alike": []}

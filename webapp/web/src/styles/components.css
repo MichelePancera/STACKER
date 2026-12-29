@@ -793,7 +793,8 @@ button.an-count[aria-pressed="true"] { border-color: var(--accent); background: 
 .live-step:hover, .live-step[aria-expanded="true"] { border-color: currentColor; }
 .live-step--done { color: var(--success); background: var(--success-soft); border-color: transparent; }
 .live-step--now { color: var(--accent-ink); background: var(--accent-soft); border-color: var(--accent); }
-.live-step--mending { color: var(--warning); background: var(--warning-soft); border-color: var(--warning); }
+.live-step--todo { color: var(--muted); border-style: dashed; cursor: default; }
+.live-step--todo:hover { border-color: var(--border); }
 .live-steps__show { max-height: 30vh; overflow: auto; padding: var(--s3) var(--s4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); animation: live-arrive .25s var(--ease) both; }
 .live-steps__show > :last-child { margin-bottom: 0; }
 .live-form { border: 0; margin: 0; padding: 0; min-width: 0; }

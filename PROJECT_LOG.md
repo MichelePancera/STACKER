@@ -22,6 +22,38 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-29 - The question is the teacher's: Improve works around it, and the wait has a road
+
+The same testers again on the mended app (T17, T27, T29, on Haiku). T17 and T27 finished, T29 in part, with no error of the app. The app's
+own calls for both rounds cost $0.04.
+
+**Improve changed what students are asked.** On "solve ay = c" it mended the marking, and also changed the numbers so that the answer became a fraction and
+asked for lowest terms: a different question, and the tester rightly refused it. Now the question's words, numbers and right answer stay as they are
+unless a ticked line asks to change them. Lines that can only be met by changing the question ("the variants all come out alike",
+"the wording could be clearer", "one part asks for several steps") come unticked and say so. The code compares the two and says in amber when
+the question itself changed all the same: some faults need it, such as a value that makes a wrong answer right. Refusing such a change outright was the other
+choice, and would have left those faults unmendable. What changed is now open under a single question, part by part, instead of behind a word nobody pressed.
+
+**The wait went backwards.** The steps over the live page grew one at a time, and jumped from "it works" to "testing" to "putting it right".
+Now the whole road stands there from the start (what is like it in the banks, writing, trying in STACK), a step begun is never undone, a second try is part of trying,
+and the time taken so far is at the top. The thought shown is the last whole one: half sentences changing twice a second were noise.
+
+**Working by hand, a STACK expert** wrote a question with a two-step tree, two tests and three variants, and found it faster than Moodle's form. Mended from that run:
+- Check with STACK opens the variants that will be deployed, each with its question note, and says when two come out the same (`variants_shown` in `agents/seed_choice.py`;
+  Small steps already knew how to tell, a person typing seeds was told nothing).
+- A second question test starts from the wrong branch, not from the right one again.
+- The name just given stays while the page of the new question is read: the file's name showed for a second.
+
+**One button that means finished.** On a question opened as Just the words, Check with STACK, Save draft, Add to bank and Download for Moodle stood side by side, over a
+road of three steps; three runs of T17 asked which of them ends it. There is Add to bank now, with a line saying that it checks first; the others are behind the dots,
+and Save draft comes with the first change. All the fields keeps them in sight: whoever works there uses them.
+
+**Private or Community, once.** The question came at every first add, and each time a tester wondered what it risked. "Private" is now remembered for that bank on
+that computer; Community is always asked for, since it leaves the bank. Dropping the question was the other choice, but then nobody would learn that sharing exists.
+
+**What was just brought in** is marked "Just added" in the list, and its categories are open: a lecturer had to look for three questions beside
+others of the same names. The mark lasts until the app is closed; nothing is written in the bank for it.
+
 ## 2026-12-29 - No means no: what Improve may not touch, and what a version changed
 
 Three new testers on Haiku (T17, T28, T29; `evals/`). All three did part of what they set out to do, with no error of the app, and each

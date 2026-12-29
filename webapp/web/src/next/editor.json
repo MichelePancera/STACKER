@@ -12,6 +12,8 @@
   "_with_ai": "A draft an AI conversation is on (work/draftAtWork.ts, issue #63): Send to the Planner is the one filled button (Michele, 2026-11-25: with Save draft, Add to bank and the review's buttons in the chat, the way back to the Planner wasn't clear). It saves the edit, tells the Planner, and opens its conversation. No Add to bank here: that is the review's.",
   "with_ai": { "ends": false, "say": "This draft is being written with the AI. When you're done, send your changes to the Planner.", "primary": "send_to_planner" },
   "editing": { "ends": false, "primary": "add_to_bank", "actions": ["download_for_moodle"] },
+  "_words": "Just the words, on a draft or an edit: as the short form. Four buttons stood here, and three testers asked which one means finished (T17, 2026-12-29).",
+  "words": { "ends": false, "say": "Add to bank checks it with STACK, then puts it in your bank.", "primary": "add_to_bank" },
   "draft": { "ends": false, "primary": "add_to_bank", "actions": ["download_for_moodle"] },
   "older": { "ends": false, "say": "Not the current version: Add to bank puts it back as it is.", "primary": "add_to_bank", "actions": ["open_in_bank"] },
 

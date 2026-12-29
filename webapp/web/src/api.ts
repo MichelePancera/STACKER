@@ -263,6 +263,9 @@ export interface CheckResult {
   unreachable: boolean;
   messages: string[];
   observations: string[];
+  /* The variants it deploys, as the question note tells them apart, and the ones that come out the same (agents/seed_choice.py). */
+  variants: { seed: number; note: string }[];
+  alike: number[][];
 }
 
 /* A save that needs the person's choice first (409): where it can go. */
@@ -906,9 +909,10 @@ export interface AnalysisQuestion { path: string; file: string; name: string; wh
 /* Questions being written side by side, a line each (agents/written_list.py). */
 export interface Written { running: boolean; branch: string; items: WrittenLine[] }
 export interface WrittenLine {
-  key: string; path: string; file: string; title: string; new: boolean; state: "waiting" | "writing" | "done" | "failed"; said: string; checked: string[]; changed?: string;   // the lines changed, as a diff
+  key: string; path: string; file: string; title: string; new: boolean; state: "waiting" | "writing" | "done" | "failed"; said: string; checked: string[]; changes?: Pick<VersionChanges, "parts" | "others">;
 }
-export interface AnalysisFinding { id: string; title: string; level: "fix" | "doubt" | "better"; questions: AnalysisQuestion[] }
+/* `of_question`: putting it right changes what students are asked, so an Improve leaves it unticked. */
+export interface AnalysisFinding { id: string; title: string; level: "fix" | "doubt" | "better"; of_question: boolean; questions: AnalysisQuestion[] }
 /* The set studied as teaching (agents/teaching_study.py). */
 export interface AnalysisTeaching {
   picture: string; total: number; asks: { says: string; n: number }[]; strong: string[];

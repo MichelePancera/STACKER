@@ -310,6 +310,7 @@ def cost(run: str) -> float:
 def view(run: str) -> dict:
     """The analysis as its page draws it now (the module docstring)."""
     from agents import analysis_fix, analysis_handover, analysis_report
+    from agents.improve import changes_the_question
     folder, info = bank_analysis._load(run)
     # Asked before the files are read: a run that ends in between is shown running, and read again two seconds later.
     # The other way round its last part looked stopped, for good: the page asks no more of a run that isn't going.
@@ -347,7 +348,7 @@ def view(run: str) -> dict:
                 continue   # listed, not counted: a reader asked for ideas has one for every question (24 of 40, none fine)
             if rank[level] > rank.get(worst.get(path), 0):
                 worst[path] = level
-        listed.append({"id": finding["id"], "title": _title(finding), "level": level, "questions": [
+        listed.append({"id": finding["id"], "title": _title(finding), "level": level, "of_question": changes_the_question(finding), "questions": [
             {"path": p, "file": question_file(p, info), "name": titles[p], "where": p.rpartition("/")[0],
              "tried": tried.get((finding["kind"], p), []), "detail": analysis_report.everyday(bank_analysis.plain_words(finding["details"][p])),
              "seed": _seed_of(finding["details"][p]),

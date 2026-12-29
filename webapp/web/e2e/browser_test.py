@@ -196,6 +196,8 @@ class Run:
             self.page.screenshot(path=str(self.shots / f"{name}.png"), full_page=True)
 
     def axe(self, name: str) -> None:
+        # Colours are read once what opens has finished opening: half faded in, any text is pale.
+        self.page.evaluate("Promise.all(document.getAnimations().filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => 0)))")
         self.page.add_script_tag(url=AXE)
         found = self.page.evaluate("axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a','wcag2aa','wcag21a','wcag21aa']}})"
                                    ".then(r => r.violations.map(v => v.id + ' (' + v.impact + ') ' + v.nodes.slice(0,2).map(n => n.target.join(' ')).join(', ')))")
@@ -215,15 +217,18 @@ def tiny_png() -> bytes:
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
 
 
-def confirm_add_private(page: Page) -> None:
+def confirm_add_private(page: Page) -> bool:
     """
-    Add to bank asks whether the question is a Community or a Private question, each time, Private picked, until the
-    bank has a default (work/sharing.tsx, 2026-11-29): the dialog's Add to bank, the choice left as it is.
+    Add to bank asks whether the question is a Community or a Private question, Private picked (work/sharing.tsx, 2026-11-29): the
+    dialog's Add to bank, the choice left as it is. Once a bank: Private is remembered (2026-12-29), so later adds don't ask.
     """
+    if page.evaluate("Object.keys(localStorage).some(k => k.startsWith('stack-authoring.private-in.'))"):
+        return False
     dialog = page.get_by_role("alertdialog", name="Add this to your bank?")
     expect(dialog.get_by_role("radio", name=re.compile("^Private question"))).to_be_checked()
     expect(dialog.get_by_role("radio", name=re.compile("^Community question"))).not_to_be_checked()
     dialog.get_by_role("button", name="Add to bank").click()
+    return True
 
 
 def plan_first(page: Page) -> None:
@@ -481,6 +486,25 @@ def main() -> int:
                 dialog.get_by_role("button", name="Cancel").click()
                 expect(dialog).to_have_count(0)
             run.check("Bring in from Moodle: a file's questions listed, one that holds none refused in words", bring_in)
+
+            # What was just brought in is marked in the list, its category open (tester T28, 2026-12-29). The bank's own answer is stood in for: nothing is added.
+            def just_added():
+                there = "algebra/expand_a_square/expand_a_square.xml"
+                page.route("**/bring-in/add", lambda route: route.fulfill(json={"paths": {"1": there}}))
+                page.goto(base + "/banks/Stand-in%20bank/questions")
+                page.get_by_role("button", name="Bring in from Moodle").click()
+                dialog = page.get_by_role("dialog", name="Bring in from Moodle")
+                dialog.get_by_label("The Moodle XML file").set_input_files(os.path.join(REPO, "evals", "files", "T04", "question_from_chat.xml"))
+                dialog.get_by_label("Then analyze them").uncheck()
+                dialog.get_by_role("button", name="Add 1 question").click()
+                expect(page.get_by_role("heading", level=1)).to_have_text("Expand a square")
+                page.unroute("**/bring-in/add")
+                page.get_by_role("link", name="Questions", exact=True).first.click()
+                row = page.get_by_role("row").filter(has=page.get_by_role("link", name="Expand a square", exact=True))
+                expect(row).to_contain_text("Just added")
+                expect(page.get_by_text("Just added", exact=True)).to_have_count(1)
+                run.shot("just-added")
+            run.check("Bring in from Moodle: what was just added is marked, and its category open", just_added)
 
             # --- What would you like to do?: the Overview's box is the chat's first message (2026-12-28) ---
             def ask_box():
@@ -1287,7 +1311,8 @@ def main() -> int:
                 compared = page.get_by_role("dialog", name="Version 2, against version 1")
                 expect(compared.locator(".is-now").first).to_contain_text("Multiply out", timeout=15_000)
                 expect(compared.locator(".is-before").first).to_contain_text("Expand")
-                expect(compared).to_contain_text("Nothing else is different.")
+                # The bank marks a question with its STACK version once somebody has set one, as an earlier check does.
+                expect(compared).to_contain_text(re.compile(r"Nothing else is different\.|Also different: the STACK version it is marked with \(the bank writes it\)\."))
                 expect(compared).not_to_contain_text("INSERTSTARS")   # STACK's defaults, written out at the save
                 run.shot("version-changes")
                 compared.get_by_role("button", name="Close").last.click()
@@ -1314,6 +1339,15 @@ def main() -> int:
                 answer = page.get_by_label("The right answer")
                 expect(answer).to_have_value("x^2+2*a*x+a^2")
                 answer.fill("x^2 + 2*a*x + a^2")
+                # One button says what finished means; the rest is behind the dots (T17, three times, 2026-12-29).
+                head = page.locator(".editor-head")
+                expect(head.get_by_role("button", name="Add to bank", exact=True)).to_be_enabled()
+                expect(head.get_by_role("button", name="Save draft")).to_be_visible()
+                expect(head.get_by_role("button", name="Check with STACK")).to_have_count(0)
+                expect(head.get_by_role("button", name="Download for Moodle")).to_have_count(0)
+                head.get_by_role("button", name="More for this question").click()
+                expect(page.get_by_role("menuitem", name="Download for Moodle")).to_be_visible()
+                page.keyboard.press("Escape")
                 page.get_by_role("radio", name="All the fields").click()
                 expect(page.locator("#sec-vars textarea")).to_have_value("a: 1+rand(6); ta1: x^2 + 2*a*x + a^2;")
                 expect(page.get_by_role("textbox", name="Question text", exact=True)).to_have_value(re.compile("<p>Expand"))
@@ -1856,7 +1890,7 @@ def main() -> int:
             # text when attached, the text checked and corrected, only the text sent. ---
             def photo_road():
                 page.goto(base + "/banks/Stand-in%20bank/new")
-                page.locator('input[type="file"][accept^="image/*"]').set_input_files(
+                page.locator('main#main input[type="file"][accept^="image/*"]').set_input_files(   # the chat beside it has one too
                     {"name": "esercizio.png", "mimeType": "image/png", "buffer": tiny_png()})
                 chip = page.locator(".chip--file", has_text="esercizio.png")
                 expect(chip).to_be_visible()
@@ -3412,10 +3446,10 @@ def main() -> int:
                 # dialog took the cell's no-wrap and ran past it).
                 empty = page.locator("tbody tr", has_text="Double a number")
                 empty.get_by_role("button", name="Add to bank").click()
-                confirm_add_private(page)
-                asked = page.get_by_role("alertdialog", name="Add this to your bank?")
-                expect(asked.get_by_role("alert")).to_contain_text("“Double a number” needs its text", timeout=30_000)
-                asked.get_by_role("button", name="Cancel").click()
+                if confirm_add_private(page):
+                    asked = page.get_by_role("alertdialog", name="Add this to your bank?")
+                    expect(asked.get_by_role("alert")).to_contain_text("“Double a number” needs its text", timeout=30_000)
+                    asked.get_by_role("button", name="Cancel").click()
                 refusal = empty.get_by_role("alert")
                 expect(refusal).to_contain_text("“Double a number” needs its text", timeout=30_000)
                 inside = refusal.evaluate("e => { const cell = e.closest('td').getBoundingClientRect(); const r = e.getBoundingClientRect();"

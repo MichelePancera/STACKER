@@ -83,6 +83,12 @@ export function forgetBankListing(bank: string): void {
   listeners.forEach((told) => told(bank));
 }
 
+/* The questions just brought in from a file, by bank, while the app runs: the list marks them and opens where they are,
+ * so they aren't looked for among the others, or mistaken for one of the same name (tester T28, 2026-12-29). */
+const justAdded = new Map<string, Set<string>>();
+export const justAddedTo = (bank: string): ReadonlySet<string> => justAdded.get(bank) ?? new Set();
+export function rememberAdded(bank: string, paths: string[]): void { justAdded.set(bank, new Set(paths)); }
+
 /*
  * Each question's versions as last read in this run, by bank and path: the question's page shows
  * them while it reads them again, so a question opened before shows at once (2026-11-10). Only a
@@ -213,7 +219,12 @@ export function fileStem(path: string): string {
  * round of 2026-10-30: a draft's plan page was titled in snake_case). The chat's nameFromPath and
  * To do's nameFromFile say it the same way.
  */
+const given = new Map<string, string>();
+/* The name a question was just given, for the pages that open while it is still being read: "Chain rule: (ax+b)^3" was "Chain rule ax b 3" for a second (tester T27, 2026-12-29). */
+export function rememberName(path: string, name: string): void { if (path && name) given.set(path, name); }
 export function fallbackTitle(path: string): string {
+  const known = given.get(path);
+  if (known) return known;
   const words = fileStem(path).replace(/[_-]+/g, " ").trim();
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : "New question";
 }
