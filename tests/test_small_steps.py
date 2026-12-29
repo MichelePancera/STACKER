@@ -399,18 +399,22 @@ def test_a_failure_is_placed_by_its_own_words():
 
 def test_ours_is_the_default_and_both_of_ours_load():
     found = pipelines.load()
-    assert {"standard", "small_steps"} <= set(found)
+    assert {"standard", "small_steps", "small_steps_v1"} <= set(found)
     assert pipelines.chosen().name == "standard" and pipelines.chosen().block == "author"
-    small = found["small_steps"]
+    small = found["small_steps_v1"]
     assert small.block == "small_steps" and small.setting("otherwise") == "author"
     assert {"maxima", "writer", "solver", "diagnostician"} <= set(small.agents)
     assert ("planner", "maxima") in {arrow[:2] for arrow in pipelines.arrows(small)}
+    # Small steps itself is one form since 2026-12-29: its first version stays, whole.
+    form = found["small_steps"]
+    assert form.block == "one_form" and form.setting("otherwise") == "author" and not {"maxima", "writer"} & set(form.agents)
+    assert ("planner", "form_filler") in {arrow[:2] for arrow in pipelines.arrows(form)}
     assert all(a in found["standard"].agents for arrow in pipelines.arrows(found["standard"]) for a in arrow[:2])
 
 
 def test_the_pipeline_in_use_is_a_setting_and_builds_new_questions_only(monkeypatch):
     monkeypatch.setenv("PIPELINE", "small_steps")
-    assert build_blocks.choose(new_question=True) == ("small_steps", pipelines.get("small_steps").settings)
+    assert build_blocks.choose(new_question=True) == ("one_form", pipelines.get("small_steps").settings)
     assert build_blocks.choose(new_question=False) == ("author", {}), "a change to a bank question: the AI author"
     monkeypatch.setenv("PIPELINE", "nonesuch")
     assert build_blocks.choose(new_question=True) == ("author", {}), "an unusable pipeline builds with ours, saying so"
@@ -601,11 +605,11 @@ def test_a_reply_is_sent_back_as_many_times_as_the_block_says():
 
 def test_code_tools_belong_to_no_pipeline_and_a_pipeline_turns_on_those_its_block_calls(tmp_path):
     found = pipelines.load()
-    assert found["small_steps"].tools == ("tidy_maxima", "golden_examples", "tidy_castext", "docs_reader", "examples_reader",
+    assert found["small_steps_v1"].tools == ("tidy_maxima", "golden_examples", "tidy_castext", "docs_reader", "examples_reader",
                                           "maxima_eval", "choose_seeds", "mistake_check"), \
         ("the docente on by default, with its examples (Michele, 2026-11-04), EVAL for the Maxima author, the variants "
          "chosen and the mistakes recomputed (2026-11-05); the nearest question off until measured")
-    assert found["small_steps"].setting("format_retries") == 2 and found["small_steps"].setting("core_candidates") == 3
+    assert found["small_steps_v1"].setting("format_retries") == 2 and found["small_steps_v1"].setting("core_candidates") == 3
     assert found["standard"].tools == ("tidy_maxima", "tidy_castext", "docs_reader", "examples_reader", "whole_examples"), \
         ("ours too: the tidies since 2026-11-03, the desk since the measure of 2026-11-04 (20 of 20 against 17), "
          "and a question proposed whole since the open bank (2026-11-26; off in Small steps, whose steps can't "

@@ -48,7 +48,7 @@ def test_every_one_of_ours_can_be_copied_saved_and_brought_in(name):
 
 
 def test_a_change_is_kept_only_when_it_could_run():
-    name = my_pipelines.copy("small_steps").name
+    name = my_pipelines.copy("small_steps_v1").name
     changed = my_pipelines.change(name, {"title": "Quick and small", "build": {"core_rounds": 5}})
     assert (changed.title, changed.settings["core_rounds"]) == ("Quick and small", 5)
     before = my_pipelines.to_file(name)

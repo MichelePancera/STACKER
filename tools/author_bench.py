@@ -81,7 +81,7 @@ from agents.backend_router import build_backend  # noqa: E402
 from agents.build_blocks import _author_tools, build as build_with_block  # noqa: E402
 from agents.human_edit import fields_text_from_xml  # noqa: E402
 from agents.pipelines import get as get_pipeline  # noqa: E402
-from agents.small_steps import AGENTS as STEP_AGENTS  # noqa: E402
+from agents.small_steps import AGENTS as FIRST_STEP_AGENTS  # noqa: E402
 from agents.pricing import response_cost_usd  # noqa: E402
 from agents.question_banks import resolve_bank  # noqa: E402
 from agents.question_metadata import _FENCED_BODY, _split_entries, entries_since, latest_entry_body  # noqa: E402
@@ -90,13 +90,15 @@ from agents.retrieved_authoring import build_question  # noqa: E402
 from agents.stack_api_client import StackApiClient  # noqa: E402
 from tools.failure_kinds import kind_of  # noqa: E402
 
+# The agents a run may give a model of its own (--step-models): those of Small steps, and of its first version.
+STEP_AGENTS = ("form_filler",) + tuple(FIRST_STEP_AGENTS)
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CASES_PATH = os.path.join(PROJECT_ROOT, "tools", "author_bench", "cases.json")
 RESULTS_DIR = os.path.join(PROJECT_ROOT, "experiments", "author_bench")
 USER_PROMPT_PATH = os.path.join(PROJECT_ROOT, "tools", "author_bench", "simulated_user.md")
 # The build blocks --dry-run has scripted agents for. Any other block builds its own real backends, whatever
 # it is passed: on 2026-12-28 a "free" dry run of ben_demo made Sonnet calls for $0.36.
-SCRIPTED_BLOCKS = ("author", "small_steps")
+SCRIPTED_BLOCKS = ("author", "one_form", "small_steps")
 USER_LABEL = "simulated_user"   # the simulated teacher's cost, apart from the build's agents
 # Characters of the draft the teacher reads (the name is from when it read the bank's original question,
 # until Michele's word that a simulated teacher must not see it, 2026-11-05): a longer draft is cut, and the
@@ -192,12 +194,21 @@ class _ScriptedSteps:
     # Until told (--user-rounds in a dry run): STACK's rand given two arguments, which code refuses before the engine.
     BROKEN_CORE = CORE.replace("rand(10)+1", "rand(1, 10)")
 
+    # Small steps' one form (2026-12-29), the same question again.
+    FORM = ("VALUES:\na | -5..5 not 0\nb | 1..10\nCOMPUTED:\nfx | a*x^2+b*x\n"
+            "TEXT:\n<p>Differentiate \\(f(x) = {@fx@}\\) with respect to \\(x\\). [[ans1]]</p>\n"
+            "BOX ans1: algebraic\nANSWER: diff(fx, x)\nCHECK: equivalent\nRIGHT: <p>Right.</p>\n"
+            "MISTAKE: a*x+b | 0 | <p>Bring the exponent down.</p>\nOTHERWISE: <p>Differentiate term by term.</p>\n"
+            "SOLUTION:\n<p>\\(f'(x) = {@diff(fx, x)@}\\).</p>")
+
     def __init__(self, until_told: bool = False):
         self.until_told = until_told
 
     def generate(self, **kwargs):
         message, label = kwargs.get("user_message", ""), kwargs.get("agent_label")
-        if label == "maxima":
+        if label == "form_filler":
+            text = self.FORM if _told(self.until_told, message) else "I can't write this question yet."
+        elif label == "maxima":
             text = ("CHECK: AlgEquiv\nALSO RIGHT:\nb+2*a*x" if message.startswith("How is")
                     else self.BROKEN_CORE if not _told(self.until_told, message)
                     else self.SHEET if message.startswith("Write the question's sheet")

@@ -707,7 +707,7 @@ def test_the_pipeline_chosen_on_the_pipeline_page_is_kept_in_settings_env(client
 def test_choosing_models_per_assistant_reaches_every_new_sitting(client, tmp_path):
     view = client.get("/api/settings/assistants").json()
     assert [a["agent"] for a in view["agents"]] == ["concierge", "orchestrator", "planner", "retriever", "author", "breaker", "student",
-                                                   "variant_mode", "variant_writer", "variants", "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader",
+                                                   "variant_mode", "variant_writer", "variants", "form_filler", "maxima", "writer", "solver", "diagnostician", "docs_finder", "docs_reader",
                                                    "plan_router", "plan_listener", "plan_drafter", "plan_voice", "plan_reader",
                                            "ben_planner", "ben_author", "ben_reviewer", "ben_enricher", "description_keeper",
                                            "analysis_reviewer", "gaps_reader", "bank_organizer", "group_reviewer",

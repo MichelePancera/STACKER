@@ -65,6 +65,7 @@ class _Try:
         self.chosen, self.numeric = [], set()
         self.checked = None      # EngineChecked, once the engine has seen it
         self.warnings = []
+        self.unreached = []      # right answers the worked solution never comes to
 
     @property
     def passed(self) -> bool:
@@ -158,6 +159,7 @@ class FormBuild:
         one.problems = question_form.mend_shown(form, probe)
         if one.problems:
             return one
+        one.unreached = question_form.unreached(form, probe)
         answers = [cells.split(" & ") for _n, whys, cells, _s in probe.rows if not whys]
         numeric = {box.name for at, box in enumerate(form.boxes)
                    if all(not question_form.names_in(row[at]) - {"matrix"} for row in answers if at < len(row))}
@@ -183,7 +185,8 @@ class FormBuild:
     def _write(self, one: _Try, follow_tests: bool = True) -> str:
         """The question written from the form, and the checks every build gets before STACK's."""
         one.fields = question_form.fields(one.form, one.chosen, one.numeric, follow_tests)
-        checked = check_fields(one.fields, "", self.plan, "", self.title, self.client, (), say=_quiet)
+        checked = check_fields(one.fields, "", self.plan, "", self.title, self.client, (), say=_quiet,
+                               steps_off=self.settings.get("steps_off", ()))
         one.fields, one.problems = checked.fields, list(checked.problems)
         self.notes += [n for n in checked.name_fixes if n not in self.notes]
         if checked.xml is not None:
@@ -203,7 +206,8 @@ class FormBuild:
     def _verdict(self, one: _Try) -> None:
         if one.problems or one.xml is None:
             return
-        one.checked = check_with_engine(one.xml, self.client, self.bank_root, missed_before=self.missed_tests)
+        one.checked = check_with_engine(one.xml, self.client, self.bank_root, missed_before=self.missed_tests,
+                                        steps_off=self.settings.get("steps_off", ()))
         one.xml, one.warnings = one.checked.xml, list(one.checked.warnings)
         result = one.checked.check_result
         one.problems = list(one.checked.observation.problems)
@@ -211,6 +215,19 @@ class FormBuild:
             if result.connection_error:
                 raise _Unreachable(result.connection_error)
             one.problems += list(result.messages)
+        if not one.problems:
+            one.problems = self._unshown(one.xml)
+
+    def _unshown(self, xml: str) -> list:
+        """The texts STACK prints an error in, or code: its own check marks answers and never shows the worked solution."""
+        data, _error = self.client.render(xml)
+        problems = []
+        for label, key in (("TEXT", "questionrender"), ("SOLUTION", "questionsamplesolutiontext")):
+            shown = re.sub(r"<[^>]+>", " ", (data or {}).get(key) or "")
+            fault = re.search(r"Rendering of text content failed\.?[^@]*|\{@.{0,80}|(?<![\w.])@\w+\(.{0,80}", shown, re.S)
+            if fault:
+                problems.append(f"{label}: STACK can't show it as written: {_short(' '.join(fault.group(0).split()), 250)}")
+        return problems
 
     def _failed(self, one: _Try) -> None:
         self.failures.append(RoundFailure(self.round, "\n".join(one.problems)))
@@ -253,12 +270,14 @@ class FormBuild:
         while True:
             if one.passed:
                 display = _twice(one.warnings)
-                if display and not tidied and self.round < self.settings["rounds"]:
-                    # Right but clumsy on the page (a sign twice): one try at the text, kept only if it still passes.
+                asked = one.unreached + (display + ["Put the whole expression in one pair of braces, in TEXT and SOLUTION: "
+                                                    "`{@a*x+b@}`."] if display else [])
+                if asked and not tidied and self.round < self.settings["rounds"]:
+                    # It marks rightly but reads badly (a sign twice, a solution that never gets there): one try at the
+                    # texts, kept only if it still passes.
                     tidied = True
-                    better = self._engine(self._look(self._mend(one, display + [
-                        "Put the whole expression in one pair of braces, in TEXT and SOLUTION: `{@a*x+b@}`."])))
-                    if better.passed and len(_twice(better.warnings)) < len(display):
+                    better = self._engine(self._look(self._mend(one, asked)))
+                    if better.passed and len(_twice(better.warnings)) + len(better.unreached) < len(display) + len(one.unreached):
                         one = better
                 if not solved:
                     solved = True
@@ -274,6 +293,8 @@ class FormBuild:
                     if wrong:
                         self.notes.append("A blind student never found the right answer below; the form filler kept it. "
                                           "Worth a look in the review:\n" + "\n".join(wrong))
+                if one.unreached:
+                    self.notes.append("Worth a look in the review:\n" + "\n".join(one.unreached))
                 return self._result(one, True, "passed")
             one = self._without_mistakes(one)
             if one.passed:

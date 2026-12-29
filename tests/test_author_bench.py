@@ -107,8 +107,9 @@ def test_a_crashing_build_is_recorded_and_the_others_go_on(tmp_path, monkeypatch
     assert (tmp_path / "B3_m_r2.error.txt").exists()
 
 
-def test_a_dry_run_of_the_small_steps_pipeline_builds_with_its_four_agents(tmp_path, monkeypatch):
-    """--pipeline small_steps (2026-11-02): the same plans, built by that pipeline's block; scripted, free."""
+@pytest.mark.parametrize("name, calls", [("small_steps_v1", {"maxima": 2, "writer": 4}), ("small_steps", {"form_filler": 1})])
+def test_a_dry_run_of_small_steps_builds_with_its_own_agents(tmp_path, monkeypatch, name, calls):
+    """--pipeline small_steps (2026-11-02), and its one form (2026-12-29): the same plans, that pipeline's block; scripted, free."""
     from agents.pipelines import get
     from agents.stack_api_client import StackApiCheckResult
 
@@ -129,10 +130,10 @@ def test_a_dry_run_of_the_small_steps_pipeline_builds_with_its_four_agents(tmp_p
     out = tmp_path / "out"
     out.mkdir()
     result = bench.run_case({"id": "X", "commit": commit, "path": "algebra/q"}, "scripted", str(tmp_path), "low",
-                            True, str(out), pipeline=get("small_steps"), step_models={})
-    assert result["succeeded"] and result["pipeline"] == "small_steps" and result["first_time"]
+                            True, str(out), pipeline=get(name), step_models={})
+    assert result["succeeded"] and result["pipeline"] == name and result["first_time"]
     assert result["calls_by_agent"]["author"] == 0
-    assert result["calls_by_agent"]["maxima"] >= 2 and result["calls_by_agent"]["writer"] >= 4
+    assert all(result["calls_by_agent"][agent] >= least for agent, least in calls.items())
     assert (out / "X_scripted.xml").read_text(encoding="utf-8").count("<prt>") == 1
 
 
@@ -217,7 +218,7 @@ def _small_steps_rounds(tmp_path, monkeypatch, teacher, rounds):
     commit = _bank_with_question(tmp_path)
     out = tmp_path / "out"
     out.mkdir()
-    pipeline = get("small_steps")
+    pipeline = get("small_steps_v1")
     pipeline = replace(pipeline, settings={**pipeline.settings, "tools": []})
     result = bench.run_case({"id": "X", "commit": commit, "path": "algebra/q"}, "scripted", str(tmp_path), "low",
                             True, str(out), pipeline=pipeline, step_models={}, user_rounds=rounds,

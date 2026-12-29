@@ -94,6 +94,7 @@ def _check(module, function: str, *args: str) -> Callable:
 
 
 _AUTHOR, _AFTER = "author", "author>planner"
+_FORM, _FORM_AFTER = "form_filler", "form_filler>planner"
 _MAXIMA, _WRITER, _SS_AFTER = "maxima", "writer", "writer>planner"
 
 _STEPS = [
@@ -103,12 +104,32 @@ _STEPS = [
          "that doesn't read, an empty change against a failure, or a change whose text isn't in the draft is sent "
          "back once, free, without using up a round.",
          "sends_back", "reply", "agents.authoring_loop", "read_reply", {"author": _AUTHOR}),
+    # --- The form (Small steps, agents/question_form.py) ---
+    Step("read_form", "Read the form",
+         "The form is read line by line. What has one reading is mended (2x becomes 2*x, dollars become STACK's maths, "
+         "STACK's own test names become the form's words); anything else goes back, naming its line.",
+         "sends_back", "reply", "agents.question_form", "parse_form", {"one_form": _FORM}),
+    Step("compute_form", "Compute it on many draws",
+         "One render computes the values, the conditions, the answers and the mistakes on up to 240 draws. Draws that "
+         "break something are left out; when too few are left, the line at fault goes back.",
+         "calls_stack", "reply", "agents.question_form", "probe_problems", {"one_form": _FORM}),
+    Step("choose_variants", "Choose the variants",
+         "The variants students get: different answers, each case and each right option about equally often, and "
+         "none that prints a coefficient 1 or 0 when there are others.",
+         "mends", "reply", "agents.question_form", "choose_rows", {"one_form": _FORM}),
+    Step("mend_shown", "What the student sees",
+         "The right answer shown in the text goes back (an integral already worked out is put back undone). A step "
+         "printed twice is dropped, a long decimal cut, a negative value after a sign put in brackets.",
+         "mends", "reply", "agents.question_form", "mend_shown", {"one_form": _FORM}),
+    Step("write_question", "Write the question",
+         "The answer boxes, the marking, the test cases, the note and the list of variants, all from the form.",
+         "mends", "reply", "agents.question_form", "fields", {"one_form": _FORM}),
     # --- Tidying ---
     Step("fix_forbidden_names", "Replace forbidden names",
          "A name STACK forbids that has one exact replacement is replaced (key becomes key_1, random( becomes "
          "rand(). So is a variable named with a word students may type, such as mu, which would show them its value. "
          "The assistant is told, so it keeps the change.",
-         "mends", "mends", "agents.forbidden_names", "fix_forbidden_names", {"author": _AUTHOR, "small_steps": _MAXIMA}),
+         "mends", "mends", "agents.forbidden_names", "fix_forbidden_names", {"author": _AUTHOR, "one_form": _FORM, "small_steps": _MAXIMA}),
     Step("tidy_maxima", "Tidy the Maxima",
          "Mends what has one reading in the Maxima (≠ to #, π to %pi, a missing ;) and names the line of anything "
          "else, so the assistant fixes one line.",
@@ -148,60 +169,60 @@ _STEPS = [
          "The fields are a question: known headings, a question text and variables, an answer box, and each box's "
          "type, right answer and answer test.",
          "sends_back", "local", "agents.author_fields", "parse_author_fields",
-         {"author": _AUTHOR, "small_steps": _WRITER}),
+         {"author": _AUTHOR, "one_form": _FORM, "small_steps": _WRITER}),
     Step("scope", "Nothing out of place",
          "No stray XML, every answer box graded, a test case, feedback only to a PRT that exists, every node "
          "described.",
          "sends_back", "local", "agents.author_scope_check", "check_author_scope",
-         {"author": _AUTHOR, "small_steps": _MAXIMA},
+         {"author": _AUTHOR, "one_form": _FORM, "small_steps": _MAXIMA},
          run=lambda d, fn=None: list(author_scope_check.check_author_scope(d.parsed)) if fn is None else fn(d.parsed)),
     Step("forbidden_names", "No forbidden names left",
          "A name STACK forbids that no exact fix could replace, with what to use instead.",
          "sends_back", "local", "agents.forbidden_names", "forbidden_name_problems",
-         {"author": _AUTHOR, "small_steps": _MAXIMA}, run=_check(forbidden_names, "forbidden_name_problems")),
+         {"author": _AUTHOR, "one_form": _FORM, "small_steps": _MAXIMA}, run=_check(forbidden_names, "forbidden_name_problems")),
     Step("arity", "Functions called rightly",
          "A STACK function called with the wrong number of arguments (842 known).",
          "sends_back", "local", "agents.call_arity", "argument_count_problems",
-         {"author": _AUTHOR, "small_steps": _MAXIMA}, run=_check(call_arity, "argument_count_problems")),
+         {"author": _AUTHOR, "one_form": _FORM, "small_steps": _MAXIMA}, run=_check(call_arity, "argument_count_problems")),
     Step("needs", "The text has what it needs",
          "Every variable the text author asked for is in the question variables.",
          "sends_back", "local", "agents.small_steps_format", "need_problems", {"small_steps": _WRITER}),
     Step("integration_constant", "+c in an integral",
          "An answer graded as an integral whose model answer has no +c.",
          "sends_back", "local", "agents.integration_constant", "integration_constant_problems",
-         {"author": _AUTHOR, "small_steps": _WRITER},
+         {"author": _AUTHOR, "one_form": _FORM, "small_steps": _WRITER},
          run=_check(integration_constant, "integration_constant_problems")),
     Step("silent_marks", "No silent marks",
          "A way through a PRT that loses marks with no feedback, unless the plan allows it.",
          "sends_back", "local", "agents.silent_marks", "silent_mark_problems",
-         {"author": _AUTHOR, "small_steps": _WRITER},
+         {"author": _AUTHOR, "one_form": _FORM, "small_steps": _WRITER},
          run=_check(silent_marks, "silent_mark_problems", "existing", "topic")),
     Step("form_only", "Full marks for the answer, not its form",
          "A way to full marks that only checks the answer's form, so a wrong answer in the right form scores 1, "
          "unless the plan allows it.",
          "sends_back", "local", "agents.form_only_marks", "form_only_mark_problems",
-         {"author": _AUTHOR, "small_steps": _WRITER},
+         {"author": _AUTHOR, "one_form": _FORM, "small_steps": _WRITER},
          run=_check(form_only_marks, "form_only_mark_problems", "existing", "topic")),
     Step("matrix_feedback", "One feedback for a wrong matrix",
          "A wrong matrix underlined by more than one node, each against its own matrix.",
          "sends_back", "local", "agents.matrix_feedback", "repeated_matrix_feedback_problems",
-         {"author": _AUTHOR, "small_steps": _WRITER},
+         {"author": _AUTHOR, "one_form": _FORM, "small_steps": _WRITER},
          run=_check(matrix_feedback, "repeated_matrix_feedback_problems", "existing")),
     Step("answers_too_early", "No answer read too early",
          "A student's answer read in the question variables, where it doesn't exist yet.",
          "sends_back", "local", "agents.answers_too_early", "answers_too_early_problems",
-         {"author": _AUTHOR, "small_steps": _WRITER},
+         {"author": _AUTHOR, "one_form": _FORM, "small_steps": _WRITER},
          run=_check(answers_too_early, "answers_too_early_problems", "existing")),
     Step("assembly", "Put together as a question",
          "The fields become the question's XML, keeping on an edit what the change doesn't touch; a PRT or test "
          "written wrongly, or an answer test that doesn't exist, is named.",
          "sends_back", "local", "agents.question_fields_bridge", "apply_fields_to_xml",
-         {"author": _AUTHOR, "small_steps": _WRITER}),
+         {"author": _AUTHOR, "one_form": _FORM, "small_steps": _WRITER}),
     Step("unknown_functions", "Functions that exist",
          "A function neither Maxima nor STACK has: one render asks the engine. Only on a draft otherwise sound, "
          "and silent when the engine can't answer.",
          "calls_stack", "local", "agents.unknown_functions", "unknown_function_problems",
-         {"author": _AUTHOR, "small_steps": _MAXIMA}),
+         {"author": _AUTHOR, "one_form": _FORM, "small_steps": _MAXIMA}),
     # --- Checks on the text (Small steps) ---
     Step("castext", "The text reads",
          "The question text, feedback and worked solution use only defined values, and blocks STACK knows.",
@@ -219,58 +240,58 @@ _STEPS = [
     Step("stamp", "Your Moodle's STACK version",
          "The question is stamped with the STACK version of the bank's Moodle; it decides what the test cases can "
          "expect.",
-         "mends", "engine", "agents.bank_settings", "stamp_stack_version", {"author": _AUTHOR, "small_steps": _WRITER}),
+         "mends", "engine", "agents.bank_settings", "stamp_stack_version", {"author": _AUTHOR, "one_form": _FORM, "small_steps": _WRITER}),
     Step("answers_tried", "Answers tried",
          "The model answers, other forms of them, near misses and the named mistakes are tried on every variant. "
          "Outcomes the same on every variant become test cases; a model answer below full marks sends the draft "
          "back; the rest goes in the table the review reads.",
          "sends_back", "engine", "agents.qtest_observation", "observe_qtests",
-         {"author": _AUTHOR, "small_steps": _MAXIMA}),
+         {"author": _AUTHOR, "one_form": _FORM, "small_steps": _MAXIMA}),
     Step("unseen_marks", "Routes no test reaches",
          "A route through a PRT that gives marks and that no test case reaches is named for the review.",
-         "warns", "engine", "agents.answer_probes", "unseen_mark_problems", {"author": _AUTHOR, "small_steps": _WRITER}),
+         "warns", "engine", "agents.answer_probes", "unseen_mark_problems", {"author": _AUTHOR, "one_form": _FORM, "small_steps": _WRITER}),
     Step("seeds_left_out", "Variants left out",
          "Variants where a named mistake equals another answer are left out of those students get (at most a "
          "fifth; more sends the draft back), and named for the review.",
-         "warns", "engine", "agents.seed_choice", "with_deployed_seeds", {"author": _AUTHOR, "small_steps": _WRITER}),
+         "warns", "engine", "agents.seed_choice", "with_deployed_seeds", {"author": _AUTHOR, "one_form": _FORM, "small_steps": _WRITER}),
     Step("dropped_test", "A failing test dropped",
          "A draft that passes without the answer test an earlier round's model answers failed on, in the same "
          "PRT, is named for the review: the fault may have been the model answer, not the test.",
          "warns", "engine", "agents.qtest_observation", "dropped_test_warnings",
-         {"author": _AUTHOR, "small_steps": _WRITER}),
+         {"author": _AUTHOR, "one_form": _FORM, "small_steps": _WRITER}),
     Step("engine_check", "STACK's check",
          "STACK renders the question and runs its test cases on the variants checked. Before it, text a student "
          "would see that isn't finished (TODO, lorem ipsum) or unwrapped is sent back; after it, text left "
          "unrendered.",
          "calls_stack", "engine", "agents.stack_api_client", "StackApiClient",
-         {"author": _AUTHOR, "small_steps": _WRITER}),
+         {"author": _AUTHOR, "one_form": _FORM, "small_steps": _WRITER}),
     Step("syntax_hints", "Syntax hints",
          "An answer box's hint that is itself a full-marks answer, or LaTeX in the box.",
          "sends_back", "engine", "agents.syntax_hint_check", "hint_problems",
-         {"author": _AUTHOR, "small_steps": _WRITER}),
+         {"author": _AUTHOR, "one_form": _FORM, "small_steps": _WRITER}),
     Step("display", "How it shows",
          "Every variant checked is rendered: a text the student would see broken sends the draft back; a clumsy "
          "but right one (a coefficient 1, x - -3) is named for the review.",
          "sends_back", "engine", "agents.display_check", "display_problems",
-         {"author": _AUTHOR, "small_steps": _WRITER}),
+         {"author": _AUTHOR, "one_form": _FORM, "small_steps": _WRITER}),
     Step("deploy_seeds", "The variants students get",
          "The variants just checked become the ones students get, each with its own note.",
-         "mends", "engine", "agents.seed_choice", "deploy_checked_seeds", {"author": _AUTHOR, "small_steps": _WRITER}),
+         "mends", "engine", "agents.seed_choice", "deploy_checked_seeds", {"author": _AUTHOR, "one_form": _FORM, "small_steps": _WRITER}),
     # --- After the build ---
     Step("read_back", "The draft read back as a plan",
          "Code reads the draft back as a plan (values drawn, each box, what counts as right, the scores), so the "
          "review compares it with the plan.",
-         "records", "after", "agents.plan_reader", "read_back", {"author": _AFTER, "small_steps": _SS_AFTER}),
+         "records", "after", "agents.plan_reader", "read_back", {"author": _AFTER, "one_form": _FORM_AFTER, "small_steps": _SS_AFTER}),
     Step("summary", "The build, for the review",
          "The verdict, every failed round's message, the routes per PRT, the answers tried, the warnings and the "
          "draft go to the Planner for the review with you.",
          "records", "after", "agents.retrieved_authoring", "summarize_build_result",
-         {"author": _AFTER, "small_steps": _SS_AFTER}),
+         {"author": _AFTER, "one_form": _FORM_AFTER, "small_steps": _SS_AFTER}),
     Step("commit", "Saved on the draft's branch",
          "The draft is saved as one commit on its branch, import-safe and with your bank's settings; nothing is "
          "written to your bank until you add it.",
          "writes", "after", "agents.session_draft", "commit_build_result",
-         {"author": _AFTER, "small_steps": _SS_AFTER}),
+         {"author": _AFTER, "one_form": _FORM_AFTER, "small_steps": _SS_AFTER}),
 ]
 # The house rules a pipeline may switch off ("steps_off" in its file, issue #66 part A): checks of what makes a
 # good question, not of what STACK needs to run it. Its structure, names, calls, assembly, STACK's own check and
@@ -304,6 +325,10 @@ ORDER = {
                "assembly", "unknown_functions", "stamp", "answers_tried", "unseen_marks", "seeds_left_out",
                "dropped_test", "engine_check", "syntax_hints", "display", "deploy_seeds", "read_back", "summary",
                "commit"],
+    "one_form": ["read_form", "compute_form", "mend_shown", "choose_variants", "write_question", "fix_forbidden_names",
+                 "fields", *OUR_LOCAL_CHECKS, "assembly", "unknown_functions", "stamp", "answers_tried", "unseen_marks",
+                 "seeds_left_out", "dropped_test", "engine_check", "syntax_hints", "display", "deploy_seeds", "read_back",
+                 "summary", "commit"],
     "small_steps": ["variant_list", "variant_conditions", "fix_forbidden_names", "tidy_maxima", "given_variants",
                     *SMALL_STEPS_ALWAYS, "unknown_functions",
                     "answers_tried", "every_row",
@@ -387,19 +412,19 @@ MOMENTS = [
     Moment("plan_ready", "Build it",
            "Nothing is built until you say so: Build it, or change the plan in the chat first.",
            "waits", ("plan_ready",),
-           ("plan_drafter>maxima", "planner>docs_finder", "planner>retriever"),
+           ("plan_drafter>form_filler", "plan_drafter>maxima", "planner>docs_finder", "planner>retriever"),
            ("build_it",)),
     Moment("building", "While it's built",
            "You can send the AI author a note in the chat (it reads it at its next step) or stop the run. You can "
            "also leave: it carries on.",
-           "step_in", ("building",), ("maxima", "author"), ("stop_working",)),
+           "step_in", ("building",), ("form_filler", "maxima", "author"), ("stop_working",)),
     Moment("build_pause", "Before another round",
            "After the AI author was switched on or off, the next round waits: say Continue in the chat.",
-           "waits", ("build_pause",), ("planner>maxima", "planner>retriever")),
+           "waits", ("build_pause",), ("planner>form_filler", "planner>maxima", "planner>retriever")),
     Moment("answers_to_confirm", "Should this answer get full marks?",
            "For each answer tried whose mark only you can judge, the review asks Yes or No. You can start while the "
            "Planner is still reviewing.",
-           "waits", ("review", "review_reading_answers"), ("writer>planner", "author>planner")),
+           "waits", ("review", "review_reading_answers"), ("form_filler>planner", "writer>planner", "author>planner")),
     Moment("decision", "Your decision",
            "Add it to your bank, keep it as a draft, discard it, send what you marked to be fixed, ask for changes in the "
            "chat, or edit it by hand. "

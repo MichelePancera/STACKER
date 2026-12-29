@@ -15,7 +15,8 @@
     {"from": "plan_drafter", "to": "form_filler", "what": "the approved plan"},
     {"from": "plan_drafter", "to": "retriever", "what": "the approved plan, when Small steps can't build it"},
     {"from": "form_filler", "to": "plan_reader", "what": "finished questions, read once into the plan library"},
-    {"from": "planner", "to": "form_filler", "what": "each new round, after the review"}
+    {"from": "planner", "to": "form_filler", "what": "each new round, after the review"},
+    {"from": "solver", "to": "form_filler", "what": "its answers, when they are never the right one"}
   ],
   "arrows_without": [
     {"from": "concierge", "to": "planner"},

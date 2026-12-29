@@ -585,7 +585,7 @@ def test_a_new_question_in_the_small_steps_pipeline_is_built_by_its_block_every_
     blocks = []
 
     def fake_block(block, *args, **kwargs):
-        blocks.append((block, kwargs["settings"]["core_rounds"], kwargs["instruction"]))
+        blocks.append((block, kwargs["settings"]["rounds"], kwargs["instruction"]))
         return build_results.pop(0)
 
     monkeypatch.setattr(pa, "build_with_block", fake_block)
@@ -594,7 +594,7 @@ def test_a_new_question_in_the_small_steps_pipeline_is_built_by_its_block_every_
     result = _run_one_question_session(decision, object(), object(), object(), object())
 
     assert result.succeeded is True
-    assert blocks == [("small_steps", 3, None), ("small_steps", 3, "Use b+1.")]
+    assert blocks == [("one_form", 5, None), ("one_form", 5, "Use b+1.")]
     assert ours == [], "ours isn't called"
 
 
