@@ -31,7 +31,7 @@
  */
 import { PREVIEW_WIDTH, ResizeHandle } from "../components/ResizeHandle";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, ApiError, type CheckResult, type Fields, type Prepared, type SaveChoice, type SaveOption, type Section, type Version, type DescriptionCheckAsk } from "../api";
 import { categoryOf, draftHref, editHref, fallbackTitle, versionWords, forgetBankListing, questionHref, useBankQuestions, useBanks } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
@@ -45,7 +45,7 @@ import { OptionsForm, SettingField, settingsEdit } from "../editor/SettingsForm"
 import { InputSection, QuestionTests } from "../editor/KeyedSection";
 import { PrtSection } from "../editor/PrtSection";
 import { NameAndPlace, nameFrom } from "../editor/NameAndPlace";
-import { NewRoads } from "../components/NewRoads";
+import { rememberRoad } from "../components/NewRoads";
 import { rememberNewCategory } from "../work/newCategory";
 import { WordsForm } from "../editor/WordsForm";
 import { EMPTY_FORM, hasWords, ShortForm, type ShortFormState } from "../editor/ShortForm";
@@ -645,7 +645,6 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
 
       <div className={previewShown ? "editor" : "editor editor--solo"}>
         <div className="editor__form">
-          {blank && !search.get("draft") ? <div className="short-form__which"><NewRoads bank={bank} current="write" /></div> : null}
           {blank ? (
             <div className="row-s short-form__which" role="radiogroup" aria-label="Which form">
               <button type="button" className="mode" role="radio" aria-checked={short} disabled={!short && key !== filled.current && dirty}
@@ -653,6 +652,9 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
                 onClick={() => setShort(true)}>Short form</button>
               <button type="button" className="mode" role="radio" aria-checked={!short} onClick={() => { setShort(false); showFields(true); }}>All the fields</button>
               <span className="muted small">{short ? "No AI: STACK makes the question as you write." : "As in Moodle's own form."}</span>
+              {/* The four roads stood here in full, over a form somebody had just chosen (T17, 2026-12-29). */}
+              {search.get("draft") ? null : <Link className="small short-form__ai" replace to={hrefFor("new_question", { bank }, { way: "ai" })}
+                onClick={() => rememberRoad("ai")}>Make it with the AI instead</Link>}
             </div>
           ) : null}
           {blank ? null : (

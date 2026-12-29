@@ -2405,8 +2405,8 @@ def main() -> int:
                 # The road picked last time is picked again (Michele, 2026-10-31): the form itself, with the other roads above it.
                 page.goto(base + "/banks/Stand-in%20bank/new")
                 expect(page.get_by_label("Where it goes in your bank")).to_have_value("algebra", timeout=15_000)
-                expect(page.get_by_role("radio", name="Write it myself")).to_have_attribute("aria-checked", "true")
-                page.get_by_role("radio", name="One question").click()
+                expect(page.get_by_role("radio", name="One question")).to_have_count(0)   # chosen already: one link back
+                page.get_by_role("link", name="Make it with the AI instead").click()
                 expect(page.get_by_label("What question do you want?")).to_be_visible(timeout=15_000)
                 expect(page.get_by_label("Where it goes in your bank")).to_have_value("algebra")
                 page.goto(base + "/banks/Stand-in%20bank/new")

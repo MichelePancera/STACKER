@@ -237,7 +237,7 @@ export function NewQuestionPage() {
       {steps}
       {changePath ? null : (
         <div className="spread">
-          <NewRoads bank={bank} current={road} onPick={setPicked} />
+          <NewRoads current={road} onPick={setPicked} />
           <BringInButton bank={bank} size="sm" categories={categories} />
         </div>
       )}

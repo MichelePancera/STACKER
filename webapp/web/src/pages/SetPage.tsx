@@ -220,6 +220,7 @@ function Opened({ q, bank, run, busy, act }: { q: SetQuestion; bank: string; run
   const again = () => setRound((r) => r + 1);
   const now = q.versions[q.now - 1];
   const still = isAtWork(q);
+  const smaller = q.findings.filter((f) => f.about !== "marking");
   return (
     <div className="stack-s set-opened">
       <StudentPreview prepared={prepared} error={error} onRetry={again} onExpired={again} versionKey={`${run}:${q.id}:${q.now}`} inPlace />
@@ -228,9 +229,14 @@ function Opened({ q, bank, run, busy, act }: { q: SetQuestion; bank: string; run
         <div className="stack-s set-found">
           <div className="spread"><b className="small">What the practice students say. They can be wrong: you decide.</b>
             <Button size="sm" disabled={still} onClick={() => act("mend", () => setApi.mend(bank, run, q.id))}>Put it right</Button></div>
-          <ul className="small">{q.findings.map((f) => (
-            <li key={f.number}>{Object.entries(f.answers).map(([box, typed]) => <span key={box}><code className="an-typed">{typed}</code> </span>)}{inline(f.what_happened)} {inline(f.why_wrong)}</li>
-          ))}</ul>
+          {/* A doubted mark is what matters; five remarks on one feedback line hid it (a real set, 2026-12-29). */}
+          <Found list={q.findings.filter((f) => f.about === "marking")} />
+          {smaller.length ? (
+            <details className="small" open={smaller.length === q.findings.length && smaller.length < 3}>
+              <summary>{`${smaller.length === q.findings.length ? "No mark doubted. " : ""}${plural(smaller.length, "smaller remark")}, on the feedback or how it shows`}</summary>
+              <Found list={smaller} />
+            </details>
+          ) : null}
         </div>
       ) : null}
       <div className="spread">
@@ -253,6 +259,14 @@ function Opened({ q, bank, run, busy, act }: { q: SetQuestion; bank: string; run
       </div>
     </div>
   );
+}
+
+function Found({ list }: { list: SetQuestion["findings"] }) {
+  return list.length ? (
+    <ul className="small">{list.map((f) => (
+      <li key={f.number}>{Object.entries(f.answers).map(([box, typed]) => <span key={box}><code className="an-typed">{typed}</code> </span>)}{inline(f.what_happened)} {inline(f.why_wrong)}</li>
+    ))}</ul>
+  ) : null;
 }
 
 /* What was said last, and what came of it; the rest is one click away. */
