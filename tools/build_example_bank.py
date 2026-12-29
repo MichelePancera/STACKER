@@ -119,6 +119,9 @@ def keep_renders(paths: list, out: str) -> None:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home:
         for name in ("STACK_API_URL", "QUESTION_BANKS_FILE", "QUESTION_BANK_ROOT"):
             os.environ.pop(name, None)
+        # Kept under the address an installed app asks: with none set they were made by a STACK on this computer
+        # (localhost:3080), where no installed app ever finds them (2026-12-29).
+        os.environ["STACK_API_URL"] = desktop.IDEMS_STACK_API_URL
         app = desktop.create_desktop_app(home, "builder", 49998, key_store=KeyStore(environ={}), gh=NoGitHub())
         computer_banks.give_git_a_name(home)
         client = TestClient(app, base_url="http://127.0.0.1:49998", client=("127.0.0.1", 50000), headers={"origin": "http://127.0.0.1:49998"})
