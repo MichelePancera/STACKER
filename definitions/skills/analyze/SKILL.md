@@ -1,6 +1,6 @@
 ---
 name: analyze
-description: Analyze a set of STACK questions - a question bank, part of one, a folder or a Moodle export - as a whole made of groups (units, quizzes, a course): a bank organizer groups them with the person, every question is checked, each group is reviewed (a sequence in order, or a set), what is missing is found in the whole and in each group, and the fixes the person chooses go to a batch, a Planner and an author for each question. Use when the person asks to analyze, review, audit or check a bank or several questions.
+description: Analyze a set of STACK questions - a question bank, part of one, a folder or a Moodle export - as a whole made of groups (units, quizzes, a course): a bank organizer groups them with the person, every question is checked, each group is reviewed (a sequence in order, or a set), the whole is studied as teaching (what students learn, what is never asked, which usual mistakes get an answer), what is missing is found, and the fixes the person chooses go to a batch, a Planner and an author for each question. Use when the person asks to analyze, review, audit or check a bank, a quiz, a course or several questions, or how good a quiz is as teaching.
 ---
 
 <!-- DRAFT for Michele (2026-12-01). -->
@@ -23,19 +23,25 @@ Keep the person told; the work is in the background, so the chat is all they see
 3. **Ask once, then run everything at once.** In one message, about the parts that use their subscription (say how many questions and groups):
    - the reading of each question; description files: none, the missing ones, or all;
    - each group reviewed by a group reviewer of its own: a sequence in order, a set as a whole;
-   - what is missing, in the whole set and in each group.
+   - what is missing, in the whole set and in each group;
+   - the whole set studied as teaching, once the groups are reviewed.
    On their yes, all at once, in the background, none waiting for another:
    - `review_batches` with `describe`; a subagent a batch (sonnet); each back: `review_apply` until done.
    - `group_review`; a subagent a batch (sonnet); back: `group_review_apply`.
    - `gaps_brief`; a subagent a scope (opus); back: `gaps_apply`.
+   Small batches (two questions, one group): give two or three to one subagent, a reply file each.
+   Then, as soon as what each needs is in, one subagent each:
+   - after the last `review_apply`: `judge` (sonnet), a second opinion on every mark disputed; back: `judge_apply`.
+   - after `group_review_apply`: `study` with the outline (opus), the set as teaching; back: `study_apply`.
    Replies listed to ask again: one more subagent with what to fix.
 4. **The check, meanwhile.** `check` again and again until it says done; after each call one short line: where it stands, each `new:` kind with its example. `stop` if the person wants it stopped. Then `bank_view`.
-5. **Report**, when everything started is done: `summary`, shown as it comes. The headline counts only real problems; By group shows what each group's reviewer found and what the group is missing.
+5. **Report**, when everything started is done: `summary`, shown as it comes. The headline counts only real problems. As teaching comes first: say in two or three sentences of your own what the set does for a student and the one change that would help most, then what must be fixed. By group shows what each group's reviewer found and what the group is missing.
    Then `report`: the same as a page (report.html in the run). Give its link; if you can publish a private page, publish it and give that link too.
 6. **Decide.** Finding by finding, worst first, with a marker `[3/9] F3`: `finding` for its questions, then the person's choice with `decide`:
    - `batch`: fix it in the batch (the default for anything that needs writing);
    - fix it here instead, for a small mechanical fix: `working_copy`, edit, `recheck`, then `decide` fixed; worse than before: `working_copy` with `reset`;
    - skipped, later, not_for_this_course (teaching only).
+   Advice on the course (under As teaching, with an F number) is a choice about the course, not a repair: talk it through, one at a time, before any `decide`. Advice with no number is the person's to do or a new question to ask for.
    A grading problem: ask which side is right, the model answer or the marking, first. Missing questions (M1...) are decided the same way: `batch` to write them.
 7. **Hand over.** `handover_preview`: show the batch it would make. Only on the person's "Start fixing": `handover`. Then the batch is the `stacker` skill's: `batch` with action `open` and the issue it names; its Coordinator, a Planner and an author for each question, as when writing one.
    - Not a bank the batch can work on (a folder, an export): say so; `finish` with `replies`, `gaps` or `export` instead.

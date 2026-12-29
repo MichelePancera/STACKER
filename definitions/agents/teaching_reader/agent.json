@@ -1,0 +1,21 @@
+{
+  "title": "Teaching reader",
+  "role": "studies the whole set as teaching: what a student learns from it, what each question asks of them, which usual mistakes it answers, and what would improve it most",
+  "order": 29,
+  "default": {
+    "model": "claude-haiku-5-5",
+    "effort": "medium"
+  },
+  "xai_only": {
+    "model": "grok-4.6",
+    "effort": "medium"
+  },
+  "can_switch_off": false,
+  "placeholders": {},
+  "hands_to": [
+    {
+      "to": "concierge",
+      "what": "its study of the set as teaching, for the analysis report"
+    }
+  ]
+}

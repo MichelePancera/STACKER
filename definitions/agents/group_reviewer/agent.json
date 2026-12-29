@@ -20,6 +20,10 @@
     {
       "to": "gaps_reader",
       "what": "its group, for what it is missing"
+    },
+    {
+      "to": "teaching_reader",
+      "what": "what it said of its group, for the study of the whole set as teaching"
     }
   ]
 }

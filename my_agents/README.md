@@ -16,6 +16,6 @@ The assistants: analysis_reviewer, author, bank_organizer, ben_author, ben_enric
 ben_planner, ben_reviewer, breaker, concierge (the Guide), description_keeper,
 diagnostician, docs_finder, docs_reader, gaps_reader, group_reviewer, maxima,
 orchestrator (the Coordinator), plan_drafter, plan_listener, plan_reader,
-plan_router, plan_voice, planner, retriever, solver, student, variants, writer.
+plan_router, plan_voice, planner, retriever, solver, student, teaching_reader, variants, writer.
 
 This README is safe here: only the files at a part's path are read.
