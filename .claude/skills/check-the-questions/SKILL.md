@@ -13,6 +13,7 @@ Read `../improve-stacker/ground_rules.md` and `AUTHORING_RULES.md`.
 | Did it plan what the teacher meant? | `tools/planner_bench.py` (a simulated teacher) |
 | Does the review catch defects? | `tools/review_bench.py` (drafts with known faults) |
 | Why do builds fail? | `tools/failure_kinds.py <runs>`: free |
+| Does the Guide remember what it is told? | `tools/remember_check.py` (ten things said, three times each) |
 | Is the whole road right? | `/live-test`, one question |
 
 Billed ones: one case first, read what went in and what came out, then the rest. `--dry-run` is free only for `standard`, `small_steps` and `small_steps_v1`.
