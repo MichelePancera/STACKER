@@ -23,7 +23,7 @@ The list fills in while the AI reads. You can leave the page and come back: **Fr
 - The **box** beside a question keeps it; **Tick all** and **Untick all** do the rest.
 - **Change**: corrects a question's name, its text or what the student enters, before it is made.
 - **Find more**: asks the same document for other questions, in your words: "five true or false on the theory".
-- **New numbers for each student** or **Numbers as printed**: holds for all of them.
+- **New numbers for each student** or **Numbers as printed**: holds for all of them. With the numbers as printed, an answer the document gives is also typed into the question made from it and marked by STACK: if the two disagree, the question's line says so, and you decide which is wrong.
 - **In the category**: where they go in your bank. It starts as the document's name.
 - **Make the 12 questions**: writes them, four at a time. STACK tries each. They come in one [draft](../glossary.md#draft).
 - **Look at them, and add them**: opens the draft, where **Add all to bank** adds them together.

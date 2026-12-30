@@ -222,7 +222,7 @@ def _title(finding: dict) -> str:
 
 _BROKEN = {"feedback names the mistake": "the feedback doesn't name the mistake", "worked solution follows the variant": "no worked solution that follows the variant",
            "randomisation changes the outcome": "the random numbers change little of what is asked", "one step a part": "one part asks for several steps",
-           "clear wording": "the wording could be clearer", "faults the model names (not checked)": "other remarks by the AI, not checked"}
+           "clear wording": "the wording could be clearer", bank_analysis.COINCIDES: "a usual mistake gives the right answer on some variants", "faults the model names (not checked)": "other remarks by the AI, not checked"}
 
 
 def _much_alike(one: str, other: str) -> bool:
@@ -327,8 +327,11 @@ def view(run: str) -> dict:
             good.add(reading["path"])
         for t in reading.get("tries", []):
             if t.get("finding") and t.get("typed"):
-                tried.setdefault((t["finding"], reading["path"]), []).append(
-                    {"typed": ", ".join(t["typed"]), "said": t["expected"], "why": t.get("why", ""), "full": t["full"],
+                held = tried.setdefault((t["finding"], reading["path"]), [])
+                if any(one["typed"] == ", ".join(t["typed"]) for one in held):
+                    continue   # the same answer typed twice, with two reasons (T32, 2026-12-30)
+                held.append(
+                    {"typed": ", ".join(t["typed"]), "coincides": t["finding"] == bank_analysis.COINCIDES, "said": t["expected"], "why": t.get("why", ""), "full": t["full"],
                      "variants": t["variants"], "invalid": t["invalid"]})
     decided = {(d["finding"], d["path"]): d["choice"]
                for d in bank_analysis._jsonl(os.path.join(folder, "decisions.jsonl"))}

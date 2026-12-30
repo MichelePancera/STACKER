@@ -65,6 +65,9 @@ def _listed(names: list, most: int = 4) -> str:
 
 
 def _tried(t: dict) -> str:
+    if t.get("coincides"):
+        return (f"“{_plain(t['typed'])}” is taken as right on {t['full']} of {t['variants']} variants, probably because the mistake gives the right value there. "
+                "The marking is fine, but there the question can't tell who made it" + (f" ({_plain(t['why'])})" if t["why"] else ""))
     got = "is refused by the box" if t["invalid"] else "gets full marks" if t["full"] == t["variants"] else "loses marks" if not t["full"] else \
         f"gets full marks on {t['full']} of {t['variants']} variants"
     return f"“{_plain(t['typed'])}” {got}, and the AI says it is {t['said']}" + (f": {_plain(t['why'])}" if t["why"] else "")

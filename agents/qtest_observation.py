@@ -107,8 +107,10 @@ _MATRIX_VALIDATOR_HINT = (
 # The fix is at the input, never a new PRT node.
 # Where the model answer is 0 on a variant (`(k2-k1)/cf1` with k1 = k2), 0 times the letter is the right answer
 # itself, so the letter alone is tried there (the open bank's pass, 2026-11-27, issue #74: 22 of 25 findings on
-# STACK's library were this). `is(... = 0)` is exact, never "unknown" as `equal` is on a formula.
-_TIMES_A_LETTER = "ev(if is(ev({tans}, simp) = 0) then {letter} else ({tans})*{letter}, simp)"
+# STACK's library were this). So is it in `[0]*w`, a matrix of zeros and `0.0`: a right question about none, one or two
+# solutions failed three times where its one solution was 0 (T08, 2026-12-30). The letter gone from the product says it.
+_TIMES_A_LETTER = "ev(if freeof({letter}, ev(({tans})*{letter}, simp)) then {letter} else ({tans})*{letter}, simp)"
+_LETTERS_CHECKED = re.compile(r"checkvars\s*:\s*[13]\b")   # what the hint below asks for
 _STRAY_LETTER_HINT = (
     "Refuse letters the answer doesn't use at the input: `checkvars:1` in {name}'s OPTIONS (a letter the "
     "model answer lacks makes the answer invalid), or a validator when the allowed letters differ; a "
@@ -977,6 +979,10 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
         if attempt.kind == "stray_letter" and not invalid:
             name = attempt.inputs[0][0]
             scored = sorted({prt for o in outcomes for prt in attempt.reads if o.get(prt) and o[prt][0] == 1.0})
+            if scored and any(_LETTERS_CHECKED.search(option.content or "") for i in model.inputs if i.name == name for option in i.options):
+                # The way out is taken already: said again, it failed a right question round after round (T08, 2026-12-30).
+                lines.append(f"  {attempt.label}: {shown}: full marks on {', '.join(scored)}, though {name} refuses extra letters: not a fault")
+                continue
             if scored:
                 problems.append(f"{attempt.label} gets full marks on {', '.join(scored)}: a letter the question "
                                 "never uses, so a whole family of answers counts as right. "

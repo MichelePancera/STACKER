@@ -610,7 +610,7 @@ def test_an_algebraic_answer_times_a_new_letter_is_tried_on_the_prt_grading_it_a
     probes = [a for a in attempts(_TWO_PARTS) if a.kind == "stray_letter"]
     # Where the model answer is 0, 0*w is the right answer itself, so the letter alone is tried there: on STACK's
     # library (issue #74) 22 of 25 findings were `(k2-k1)/cf1` with k1 = k2; checked on the local engine.
-    times = "ev(if is(ev({0}, simp) = 0) then w else ({0})*w, simp)"
+    times = "ev(if freeof(w, ev(({0})*w, simp)) then w else ({0})*w, simp)"
     assert [(a.inputs[0], a.reads) for a in probes] == [
         (("ans1", times.format("ta1")), ("prt1",)),   # prt2 reads ans1 too, but grades ans2 by it
         (("ans2", times.format("ta2")), ())]
@@ -627,6 +627,13 @@ def test_where_the_student_names_the_constant_the_way_out_is_no_checkvars():
     asks = _TWO_PARTS.replace("<p>[[input:ans1]]", "<p>Find the general solution. [[input:ans1]]")
     problem = [p for p in observe_qtests(asks, _StrayLetterEngine()).problems if "ans1: its model answer times w gets full marks" in p]
     assert problem and "not `checkvars`" in problem[0] and "setify(listofvars(ex)), {x, y})" in problem[0] and "in ans1's OPTIONS" in problem[0]
+
+
+def test_an_input_that_checks_its_letters_already_is_not_told_to_again():
+    """The same advice, already followed, failed a right question three rounds running (T08, 2026-12-30)."""
+    checked = _TWO_PARTS.replace("<tans>ta1</tans>", "<tans>ta1</tans><options>checkvars:1</options>")
+    observation = observe_qtests(checked, _StrayLetterEngine())
+    assert not [p for p in observation.problems if "ans1: its model answer times w" in p]
 
 
 def test_the_answer_times_a_new_letter_refused_by_the_input_is_fine():

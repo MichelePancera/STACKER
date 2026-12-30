@@ -121,6 +121,7 @@ export function DocumentPage() {
               <input className="input" value={category ?? view.category} onChange={(e) => setCategory(e.target.value)}
                 onBlur={() => { if (category !== null && category !== view.category) void act("settle", () => documentApi.settle(bank, run, { category })).then(() => setCategory(null)); }} /></label>
           </div>
+            {can.some((q) => q.answer) ? <p className="small muted">{view.vary ? "Keep the printed numbers and the document's own answers are tried in STACK too." : "The document's own answers are tried in STACK too: you'll see any that disagree with the question."}</p> : null}
             {can.map((q) => <Line key={q.id} q={q} change={change} busy={busy === q.id} />)}
           </div>
         </section>
@@ -178,6 +179,7 @@ function Line({ q, change, busy }: { q: DocumentQuestion; change: Change; busy: 
         <span><b>{q.name}</b><span className="small muted"> · {q.place}</span></span>
         <span className="doc-text">{inline(text)}{long ? <> <Button kind="quiet" size="sm" onClick={() => setAll(!all)}>{all ? "Less" : "All of it"}</Button></> : null}</span>
         <span className="small muted">{q.fit === "yes" ? "" : `${inlineWhy(q)} `}{q.student ? <>The student enters: {inline(q.student)}</> : null}</span>
+        {q.answer ? <span className="small muted">Its answer in the document: {inline(q.answer)}</span> : null}
       </div>
       <Button kind="quiet" size="sm" label={`Change ${q.name}`} onClick={() => setDraft({ name: q.name, text: q.text, student: q.student })}>Change</Button>
     </div>

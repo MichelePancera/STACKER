@@ -11,6 +11,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Section } from "../api";
 import { inline } from "../chat/ChatPanel";
+import { useNow, useServerOffset } from "../chat/clock";
+import { clock } from "../chat/transcript";
 import type { ConversationData } from "../chat/conversation";
 import { Badge, Button, Icon } from "../components/ui";
 import { nameIn, type Box } from "../editor/editState";
@@ -228,6 +230,14 @@ function StepsRow({ work }: { work: Work }) {
   );
 }
 
+/* How long it has been, and how long it usually is: "nothing to read for over a minute, and no time left" (evals T02, 2026-12-30). */
+function HowLong({ sitting, work }: { sitting: ConversationData; work: Work }) {
+  const passing = useNow(true) + useServerOffset(sitting.state ?? null);
+  const began = work.since ? Date.parse(work.since) : NaN;
+  if (!Number.isFinite(began)) return null;
+  return <span className="muted small"><span className="run-pill__time">{clock((passing - began) / 1000)}</span>{work.passed === null ? " · usually three to ten minutes; you can leave this page" : ""}</span>;
+}
+
 /* The steps, the form and the preview. `narrow`: one under the other, the question first, as on the conversation's page. */
 export function LiveBoard({ sitting, work, narrow }: { sitting: ConversationData; work: Work; narrow?: boolean }) {
   const isHidden = useHidden();
@@ -235,7 +245,7 @@ export function LiveBoard({ sitting, work, narrow }: { sitting: ConversationData
     return (
       <section className="live-work" aria-label="The work, as it happens">
         <div className="live-work__head">
-          <span className="pulse pulse--live" aria-hidden="true" /><b role="status">{doingNow(work)}</b>
+          <span className="pulse pulse--live" aria-hidden="true" /><b role="status">{doingNow(work)}</b><HowLong sitting={sitting} work={work} />
           <Button size="sm" kind="quiet" icon="eye" expanded={!isHidden} onClick={() => setHidden(!isHidden)}
             title={isHidden ? "Show what is being written, tried and checked" : "Hide this; the work goes on"}>{isHidden ? "Show the work" : "Hide"}</Button>
         </div>

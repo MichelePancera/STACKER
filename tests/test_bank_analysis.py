@@ -862,7 +862,14 @@ def test_a_plain_number_right_by_chance_is_no_finding_and_a_mistake_right_on_a_f
     tries = [{"answers": [("ans1", value)], "expected": "wrong", "why": "a slip"} for value in ("4", "k")]
     number, mistake = a.try_answers(drawn, tries, Some())
     assert number["finding"] == ""
-    assert mistake["finding"] == "a usual mistake is right on some variants" and (mistake["full"], mistake["variants"]) == (1, 2)
+    assert mistake["finding"] == a.COINCIDES and (mistake["full"], mistake["variants"]) == (1, 2)
+
+
+def test_a_mistake_that_comes_out_right_is_told_as_the_draws_doing():
+    """"It is wrong, yet STACK awards full marks", of a variant where the mistake gives the right value: a false alarm (T32, 2026-12-30)."""
+    from agents import analysis_report
+    said = analysis_report._tried({"typed": "8-2", "coincides": True, "said": "wrong", "why": "subtracts", "full": 1, "variants": 6, "invalid": False})
+    assert "The marking is fine" in said and "1 of 6 variants" in said and "it is wrong" not in said
 
 
 def test_one_try_that_does_not_read_does_not_lose_the_reading():

@@ -1150,20 +1150,25 @@ def try_answers(xml: str, tries: list, client) -> list:
             if not short_somewhere:
                 finding = "a wrong answer gets full marks"
             elif full_somewhere:
-                finding = "" if by_chance else "a usual mistake is right on some variants"
+                finding = "" if by_chance else COINCIDES
             elif looked_at and not any(feedback for feedback, _, _ in looked_at):
                 finding = "a wrong answer gets no feedback"
         full = sum(1 for s in scores if all(x == 1.0 for x in s))
-        graded.append(dict(item, outcome=outcome, finding=finding, typed=[v for n, v, _, _ in per_seed[0][0] if n in names],
+        # A mistake that comes out right is shown as it is typed where it does: "8-2" on a variant where it is wrong explained nothing.
+        shown = next((i for i, s in enumerate(scores) if s and all(x == 1.0 for x in s)), 0) if finding == COINCIDES else 0
+        graded.append(dict(item, outcome=outcome, finding=finding, typed=[v for n, v, _, _ in per_seed[shown][0] if n in names],
                            full=full, variants=len(per_seed), invalid=invalid))
     return graded
 
 
 _UNTIDY = re.compile(r"(?<![\w.^*/])[01]\)?\*|\^1(?![\d.])|\^0(?![\d.])")
 
+# The draw's doing, not the marking's: said so wherever it is shown ("it is wrong, yet STACK awards full marks" cost trust, T32, 2026-12-30).
+COINCIDES = "a usual mistake is right on some variants"
+
 # The findings that say a mark is unfair: a second opinion settles them before the person reads any.
 DISPUTED = ("a right answer is marked wrong", "a right answer is refused as invalid", "a wrong answer gets full marks",
-            "a usual mistake is right on some variants")
+            COINCIDES)
 _VERDICT = re.compile(r"^\W*(\d+)\s*\|\s*(unfair|fair)\s*\|\s*(.+?)\s*$", re.M | re.I)
 
 
@@ -1731,7 +1736,7 @@ def findings(run: str, home: Optional[str] = None, write: bool = True) -> list:
                 # Graded on STACK, so what the marking does is certain; whether the reviewer's answer was really
                 # right (or wrong) is still its claim (the calculus trial, 2026-11-30: a "right" answer with 3
                 # decimals where the question asks for 2). Listed apart, never counted; the person judges.
-                feedback_only = t["finding"] in ("a wrong answer gets no feedback", "a usual mistake is right on some variants")
+                feedback_only = t["finding"] in ("a wrong answer gets no feedback", COINCIDES)
                 add("teaching" if feedback_only else "tried", t["finding"], path,
                     f"{answers} (the reviewer: {t['expected']}{', ' + t['why'] if t.get('why') else ''}): "
                     f"{t['outcome']}", weight=0.5 if feedback_only else 1.2)

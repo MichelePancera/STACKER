@@ -136,6 +136,33 @@ def test_the_ticked_ones_are_written_in_one_draft_and_not_twice(sheet, monkeypat
         d.make(run, BANK)
 
 
+class _Stack:
+    """The engine for one box: 2 is right."""
+    def ask(self, route, body):
+        if route == "render":
+            return {"questionrender": "<p>1+1?</p>[[input:ans1]]", "questioninputs": {"ans1": {"render": "", "configuration": {}}}}, None
+        right = body["answers"]["ans1"] == "2"
+        return {"isgradable": True, "prts": {"prt1": ""}, "scores": {"prt1": 1 if right else 0, "total": 1}}, None
+
+
+def test_the_documents_own_answer_is_typed_in_and_marked_and_only_a_sure_difference_is_said(monkeypatch):
+    """A sheet with a wrong answer printed on it came out as right questions and not a word about it (T15, twice, 2026-12-30)."""
+    from agents import printed_answer
+    from tests.test_session_draft import QUESTION_XML
+    asked = []
+
+    def solver(*replies):
+        left = list(replies)
+        return lambda message: (asked.append(message), left.pop(0))[1]
+    assert printed_answer.compared(QUESTION_XML, "two", _Stack(), solver("ans1: 2")) == {"agrees": True}
+    assert "Their answer:\ntwo" in asked[0] and "Don't solve it" in asked[0]
+    said = printed_answer.compared(QUESTION_XML, "3", _Stack(), solver("ans1: 3", "ans1: `3`"))
+    assert said["agrees"] is False and "The document's own answer, 3, gets no marks here" in said["words"]
+    assert printed_answer.compared(QUESTION_XML, "2", _Stack(), solver("ans1: 3", "ans1: 2")) == {"agrees": True}, "a slip in the typing"
+    assert printed_answer.compared(QUESTION_XML, "see page 9", _Stack(), solver("I can't tell")) == {}
+    assert printed_answer.compared(QUESTION_XML, "", _Stack(), solver()) == {}
+
+
 def test_all_ticked_leaves_out_what_cannot_be_marked(sheet):
     run = d.begin(BANK, sheet.name)
     _ended(run)

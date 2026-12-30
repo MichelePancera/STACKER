@@ -84,6 +84,12 @@ export function Row({ finding, q, acts, name, look }: { finding: AnalysisFinding
 
 /* An answer the AI typed, what STACK gave it, and what the AI thinks of that. */
 function Tried({ t }: { t: AnalysisTried }) {
+  if (t.coincides) {
+    return (
+      <span className="small"><code className="an-typed">{t.typed}</code> is taken as right on {t.full} of {t.variants} variants, probably because the mistake gives the right value there.
+        The marking is fine, but there the question can't tell who made it. <span className="muted">{t.why ? <>The mistake: {inline(t.why.replace(/[.\s]+$/, ""))}.</> : null}</span></span>
+    );
+  }
   const got = t.invalid ? "is refused by the box" : t.full === t.variants ? "gets full marks" : t.full === 0 ? "loses marks"
     : `gets full marks on ${t.full} of ${t.variants} variants`;
   return (

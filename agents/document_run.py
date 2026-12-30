@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from typing import Callable, Optional
 
-from agents import materials
+from agents import materials, printed_answer
 from agents.whole_files import read_whole, replace_whole
 from agents.written_list import DONE, FAILED, WrittenList
 
@@ -375,7 +375,10 @@ def make(run: str, bank) -> None:
             raise ValueError(guide_work._not_written(result))
         path, branch = draft.save(question["name"], state["category"], result.final_xml, f"From {_named(state['material'])}: {question['name']}")
         _writing.keep(folder, branch=branch)
-        return {"file": path, "checked": ["Written, and its own tests pass"]}
+        # With the numbers kept, the sheet's own answer can be marked too: the teacher may doubt it (T15, 2026-12-30).
+        beside = {} if state["vary"] else printed_answer.compared(result.final_xml, question["answer"], guide_work._client())
+        return {"file": path, "checked": ["Written, and its own tests pass"] + ([printed_answer.AGREES] if beside.get("agrees") else []),
+                "said": beside.get("words", "")}
     try:
         _writing.start(run, folder, [{"key": q["id"], "title": q["name"], "file": "", "new": False} for q in chosen.values()], write)
     except RuntimeError as problem:
