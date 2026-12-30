@@ -262,7 +262,7 @@ def test_a_question_that_is_not_the_one_asked_for_is_brought_back_once(made):
     shown = _ended(run)
     assert sorted(q["now"] for q in shown["questions"]) == [1, 1, 2]
     mended = next(request for request, old in made.asked if "ask for the vertex" in request)
-    assert "The teacher had asked for this" in mended and "whole numbers only" in mended
+    assert "What the teacher had asked for before" in mended and ("add two numbers" in mended or "add fractions" in mended) and "whole numbers only" in mended
 
 
 def test_before_the_last_change_is_put_back_not_written_again(made):
@@ -290,6 +290,21 @@ def test_a_change_the_teacher_asked_for_is_tried_twice_before_saying_nothing_cha
     s.say(run, made.bank, "drop the remark", "q1")
     q = _ended(run)["questions"][0]
     assert len(asked) == 2 and q["now"] == 2 and not q["calm"]
+
+
+def test_a_question_said_again_whole_goes_with_the_teachers_words_and_is_what_is_asked_from_then_on(made):
+    """The new description alone, next to a question just written, read as nothing to change (T08, 2026-12-30)."""
+    run, _ = _begun(made)
+    made.answers += ["=== CHANGE 1\nNAME: Sum one\nASKS: add two numbers, the student picks none when there is no sum\n", "=== CHANGE 1\nsmaller\n", "=== BACK 1\n"]
+    s.say(run, made.bank, "they choose none, never a blank", "q1")
+    q = _ended(run)["questions"][0]
+    assert "they choose none, never a blank" in made.asked[-1][0] and q["asks"].startswith("add two numbers, the student picks none")
+    s.say(run, made.bank, "smaller numbers", "q1")
+    q = _ended(run)["questions"][0]
+    assert "the student picks none" in made.asked[-1][0] and "Changed since: smaller" in q["asks"]
+    s.say(run, made.bank, "as it was before", "q1")
+    q = _ended(run)["questions"][0]
+    assert q["now"] == 2 and "Changed since" not in q["asks"], "what is asked goes back with the version"
 
 
 def test_nothing_to_change_is_no_failure_and_what_is_left_out_is_told(made, monkeypatch):

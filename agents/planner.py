@@ -924,6 +924,8 @@ def build_planning_signal_executor(
                 return "Error: save_plan_draft needs the whole plan as its `plan` argument, or `edits` to the saved draft."
             if save_draft is None:
                 return "Error: the plan can't be saved from here; carry on with the conversation."
+            # Written whole over a draft: what fell out of it is said back (agent-facing wording: DRAFT for Michele, 2026-12-30).
+            dropped = left_out(saved_plan(), plan) if saved_plan is not None and not edits else []
             said = {"ready": True} if tool_input.get("ready_to_build") is True else {}
             if str(tool_input.get("name") or "").strip():
                 said["name"] = " ".join(str(tool_input["name"]).split())[:80]
@@ -935,6 +937,10 @@ def build_planning_signal_executor(
                 # A failed push or a refused path must not end the Planner's
                 # turn in a crash: it hears why, and can tell the user.
                 return f"Error: the plan wasn't saved ({error}). Tell the user; carry on with the conversation."
+            if dropped:
+                return ("Saved. The user can now edit it.\n\nThe draft before this one also said:\n"
+                        + "\n".join(f"- {line}" for line in dropped)
+                        + "\nPut back, with `edits`, each one the user didn't ask to change or drop.")
             # The plan is clear now: the library searched again with it, once (Michele, 2026-11-05).
             found = similar.with_plan(plan) if similar is not None else ""
             if found:
@@ -976,6 +982,29 @@ def build_planning_signal_executor(
         return f"Error: unknown tool '{tool_name}'."
 
     return _execute, outcome
+
+
+def left_out(saved: str, plan: str, most: int = 8) -> list:
+    """
+    The sentences of the saved draft that nothing in the new one says: asked for one change, a small model wrote the plan out
+    again from memory and the check of a missing constant was gone from it (T31, 2026-12-30). A sentence said in other
+    words counts as kept: more than half of its words are in one sentence of the new plan, or in two side by side.
+    """
+    def sentences(text: str) -> list:
+        parts = re.split(r"(?<=[.;:?!])\s+|\n+", text or "")
+        return [p.strip(" -*•\t") for p in parts if len(_words_of(p)) >= 5]
+    new = [_words_of(s) for s in sentences(plan)]
+    new += [a | b for a, b in zip(new, new[1:])]
+    gone = []
+    for sentence in sentences(saved):
+        words = _words_of(sentence)
+        if max((len(words & other) / len(words) for other in new), default=0) <= 0.5:
+            gone.append(sentence if len(sentence) <= 240 else sentence[:239] + "…")
+    return gone[:most]
+
+
+def _words_of(text: str) -> set:
+    return {w for w in re.findall(r"[^\W_]+", text.lower()) if len(w) > 2 or w.isdigit()}
 
 
 def edited_plan(saved: str, edits: list) -> tuple:

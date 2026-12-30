@@ -153,7 +153,8 @@ def _add_version(run: str, question: str, xml: str, what: str, changed: str = ""
         q = _of(state, question)
         n = len(q["versions"]) + 1
         _write_file(_version_file(run, question, n), xml)
-        q["versions"].append({"n": n, "from": q["now"], "what": what, "changed": changed[:8000], "text": text, "at": datetime.now().isoformat(timespec="seconds")})
+        q["versions"].append({"n": n, "from": q["now"], "what": what, "changed": changed[:8000], "text": text, "asks": said.get("asks", q["asks"]),
+                              "at": datetime.now().isoformat(timespec="seconds")})
         q.update({"now": n, **said})
     _change(run, add)
 
@@ -527,7 +528,8 @@ STILL_THERE = ("\n\nYou were asked this once already and gave the question back 
                "solution, the hints, the variables, the tests. Give it back as it was only if what is asked for is nowhere in it, or is there already.")
 
 
-def _changer(words: str, what: str, asked_by_teacher: bool = False) -> Callable:
+def _changer(words: str, what: str, asked_by_teacher: bool = False, asks: str = "") -> Callable:
+    """`asks`: what the question asks from now on, when it was said again whole; else the change is added to what it asked."""
     def act(run: str, question: str, bank, doing: dict) -> None:
         from agents import guide_work
         if not _of(_read(run), question)["versions"]:
@@ -539,8 +541,8 @@ def _changer(words: str, what: str, asked_by_teacher: bool = False) -> Callable:
         old = _xml(run, q)
         # Without it, putting right what a practice student doubted undid a rule of the teacher's (T08, 2026-12-29).
         shared = _read(run)["shared"]
-        asked = (f"\n\nChange only that. The teacher had asked for this, which holds wherever the words above don't change it: {q['asks']}"
-                 + (f"\nFor the whole set: {shared}" if shared else ""))
+        asked = (f"\n\nChange only that. What the teacher had asked for before holds only where the words above don't change it: {q['asks']}"
+                 + (f"\nFor the whole set, where the words above don't say otherwise: {shared}" if shared else ""))
         result = guide_work._written(words + asked, bank, q["name"], old, only_that=True)
         if not result.succeeded:
             raise DidNotPass("That change didn't pass STACK's checks, so the question is as it was. Try again, say it another way, or edit it by hand.", words, what)
@@ -552,7 +554,9 @@ def _changer(words: str, what: str, asked_by_teacher: bool = False) -> Callable:
             raise NothingToChange("Asked twice, the author found nothing to change for that, so the question is as it was. Say which words, or edit it by hand."
                                   if asked_by_teacher else "Nothing needed changing here. If something should, say it more exactly.")
         path, xml = _saved(run, bank, q, result.final_xml, f"{q['name']}: {what}")
-        _add_version(run, question, xml, what, changed, file=path, notes=_notes(result), findings=[], tried=False)
+        # The next change was read beside what was asked at first, which could take this one back (T08, 2026-12-30).
+        now = {"asks": asks or f"{q['asks']}\nChanged since: {' '.join(words.split())[:600]}"} if asked_by_teacher else {}
+        _add_version(run, question, xml, what, changed, file=path, notes=_notes(result), findings=[], tried=False, **now)
     return act
 
 
@@ -796,7 +800,7 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
 
     def ids(numbers) -> list:
         return numbered if numbers == "all" else [numbered[n - 1] for n in dict.fromkeys(numbers) if 0 < n <= len(numbered)]
-    new, changes, couldnt = [], {}, []
+    new, changes, asks_now, couldnt = [], {}, {}, []
     settings = read_settings(reply["settings"])
     if "prtcorrect" not in {**settings, **(_read(run).get("settings") or {})}:
         settings.update(_praise_off(f"{reply['shared']}\n{words if first else ''}", reply["language"] or _read(run).get("language") or ""))
@@ -839,7 +843,14 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
                     if whole.get("name") and not several:
                         q["name"] = _plain_name(whole["name"])
                     if q["versions"] or q["state"] in AT_WORK:   # without the labels, which ended up in the question's text
-                        changes[question] = "\n".join(filter(None, [changes.get(question), change if several else whole.get("asks") or change]))
+                        said_whole = "" if several else whole.get("asks") or ""
+                        # Said again whole, it doesn't say what is different: the author, comparing it with the question it had just written
+                        # from the old words, "found nothing to change", twice, and the card said so (T08, 2026-12-30). So the teacher's words go too.
+                        one = (f"{said_whole}\n\nWhat the teacher said, where only what is about this question counts: “{' '.join(words.split())[:1500]}”"
+                               if said_whole else change)
+                        changes[question] = "\n".join(filter(None, [changes.get(question), one]))
+                        if said_whole:
+                            asks_now[question] = said_whole
                     else:   # not written yet: said again whole, or with what they added
                         q["asks"] = (not several and whole.get("asks")) or f"{q['asks']}\n{change}"
                         _said_of_the_data(q, change, "" if several else whole.get("given", ""))
@@ -870,7 +881,8 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
         if (settings or q["id"] in own) and (q["versions"] or q["state"] in AT_WORK):
             _queue(run, bank, [q["id"]], _setter({**settings, **own.get(q["id"], {})}, "The set's settings" if q["id"] not in own else "Its settings"))
     for question, change in changes.items():
-        _queue(run, bank, [question], _changer(change, what if len(what) <= 90 else what[:88].rsplit(" ", 1)[0] + "…", asked_by_teacher=True))
+        _queue(run, bank, [question], _changer(change, what if len(what) <= 90 else what[:88].rsplit(" ", 1)[0] + "…", asked_by_teacher=True,
+                                             asks=asks_now.get(question, "")))
     if any(kind == "write" for kind, *_ in reply["do"]) and not first:   # "go on": the list as it is after all this
         new = [q["id"] for q in _in_set(_read(run)) if not q["versions"] and q["state"] not in AT_WORK]
     elif waits or first and (state["deep"] or len(new) > WRITTEN_UNASKED):
@@ -1011,7 +1023,8 @@ def back_to(run: str, bank, question: str, n: int) -> None:
         return
     xml = _xml(run, q, n)
     path, _ = _saved(run, bank, q, xml, f"{q['name']}: put back as version {n}")
-    _put(run, question, now=n, file=path, findings=[], tried=False, notes=[], said="")
+    then = next((v.get("asks") for v in q["versions"] if v["n"] == n), None)
+    _put(run, question, now=n, file=path, findings=[], tried=False, notes=[], said="", **({"asks": then} if then else {}))
 
 
 def added(run: str) -> None:

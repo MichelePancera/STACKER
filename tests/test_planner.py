@@ -921,6 +921,19 @@ def test_a_small_change_to_the_saved_draft_is_saved_as_edits():
     assert "No draft is saved yet" in bare("save_plan_draft", {"edits": [{"old_string": "a", "new_string": "b"}]})
 
 
+def test_a_draft_written_again_whole_says_what_fell_out_of_it():
+    """A small model rewrote the plan from memory for one change, and lost the check of a missing constant (T31, 2026-12-30)."""
+    from agents.planner import build_planning_signal_executor
+    saved = ["GOAL: solve dy/dx = kxy.\n- The answer divided by e^(k x^2/2) must be a constant, free of x and y.\n"
+             "- A missing constant of integration gets no marks and its own hint."]
+    executor, _ = build_planning_signal_executor(save_draft=lambda plan, ready=False: saved.append(plan), saved_plan=lambda: saved[-1])
+    reply = executor("save_plan_draft", {"plan": "GOAL: solve dy/dx = kxy.\n- When the constant of integration is missing: no marks, and a hint of its own.\n"
+                                                 "- Any letter may name the constant the student chooses."})
+    assert "divided by e^(k x^2/2) must be a constant" in reply and "`edits`" in reply
+    assert "A missing constant" not in reply, "said in other words: kept"
+    assert executor("save_plan_draft", {"edits": [{"old_string": "Any letter", "new_string": "Any one letter"}]}) == "Saved. The user can now edit it."
+
+
 def test_the_prompt_says_to_save_each_draft_next_to_finalize_plan():
     prompt = _sys()
     line = "Save each complete draft of the plan with save_plan_draft; finalize_plan locks it and builds."
