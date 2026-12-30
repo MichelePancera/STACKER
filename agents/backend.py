@@ -314,6 +314,15 @@ class ResponseCutOffError(RuntimeError):
         self.billed_usage = dict(usage or {})
         self.billed_cache_ttl = cache_ttl
 
+
+class ModelDeclined(ResponseCutOffError):
+    """
+    The provider's safety checks stopped the reply (Anthropic's stop_reason "refusal"), which can happen by mistake: a
+    harmless request to factorise a number was declined on 2026-12-30. Billed like any reply, so journalled like the
+    errors above; agents/run_status.py says it in words a person can act on.
+    """
+
+
 # A connection dropped while a reply is streaming in surfaces as httpx's own
 # error, not the SDK's APIConnectionError (live 2026-10-09: four of six
 # parallel runs crashed on "WinError 10054"). Both SDKs sit on httpx, so both
@@ -997,8 +1006,13 @@ class AnthropicBackend(AgentBackend):
                 # at some quality cost — see agents/agent_settings.py for
                 # what each agent runs at and why.
                 create_kwargs["output_config"] = {"effort": effort}
-            if allow_tools and tools:
+            if tools:
+                # The same tools on every round, the last one too: a thinking block is only valid in the conversation
+                # it was written in, tools included, and Sonnet 5.6 answers a 400 when they change (a Planner's review
+                # that used all its rounds, 2026-12-30). tool_choice is not part of what is compared.
                 create_kwargs["tools"] = tools
+                if not allow_tools:
+                    create_kwargs["tool_choice"] = {"type": "none"}
 
             # Anthropic requires streaming for requests that could take
             # longer than 10 minutes at this max_tokens size. Iterating the
@@ -1180,6 +1194,9 @@ class AnthropicBackend(AgentBackend):
             # Some other stop reason we don't specifically handle yet
             # (e.g. "refusal") — better to surface it clearly than to
             # guess at what it means.
+            if response.stop_reason == "refusal":
+                raise ModelDeclined("The model declined to answer (stop_reason 'refusal').", agent_label=agent_label,
+                                    model=model, usage=usage_so_far, cache_ttl=cache_ttl)
             raise RuntimeError(f"Unexpected stop_reason from the model: '{response.stop_reason}'.")
 
         def is_empty_final(candidate) -> bool:

@@ -15,12 +15,54 @@ the Author is asked to put QUIET: 1 on the nodes comparing with a mistake. On an
 edit changes are checked, as for agents/silent_marks.py.
 """
 
+import re
+
 from agents.author_fields import parse_author_fields
 from agents.prt_qtest_format import parse_prt_spec, score_routes
 from agents.text_sections import iter_top_level_blocks
 
 # The answer tests that reach ATMatrix, the one that underlines the entries (stackmaxima.mac, ATAlgEquivfun).
 _MATRIX_TESTS = {"algequiv", "algequivnouns"}
+
+
+# TWO ANSWERS COMPARED AS ONE LIST, `[ans2, ans3]` with `[y0, x0]` to catch values swapped (Careful on Sonnet 5.6,
+# 2026-12-30): AlgEquiv on lists and sets underlines the "wrong entries" in red too, and there it fails for every right
+# answer, which then read "The entries underlined in red below are those that are incorrect" beside "Both values are
+# correct". The student typed no list, so STACK's words about one never help: code makes such a node quiet.
+_NODE = re.compile(r"^NODE \d+:")
+_LIST_TESTS = _MATRIX_TESTS | {""}
+
+
+def quiet_own_lists(text: str, existing_text: str = "") -> tuple:
+    """(the fields, what was changed): QUIET: 1 on every node that compares a list or set the question makes of its boxes."""
+    if "\nPRT " not in f"\n{text or ''}":
+        return text, []
+    unchanged = {body.strip() for body in _existing_prts(existing_text).values()}
+    fixes = []
+    for label, body in _prt_blocks(text).items():
+        if body.strip() in unchanged:
+            continue
+        lines, out, node = body.split("\n"), [], []
+
+        def close():
+            at = next((i for i, line in enumerate(node) if line.startswith("SANS:")), None)
+            test = next((line.split(":", 1)[1].strip().lower() for line in node if line.startswith(("TEST:", "ANSWERTEST:"))), "")
+            if at is not None and test in _LIST_TESTS and not any(line.startswith("QUIET:") for line in node):
+                sans = node[at].split(":", 1)[1].strip()
+                made = re.search(rf"(?:^|[;\n])\s*{re.escape(sans)}\s*:(?![:=])\s*([\[{{])", body)
+                if sans[:1] in ("[", "{") or (made and re.fullmatch(r"[A-Za-z_]\w*", sans)):
+                    node.insert(at + 1, "QUIET: 1")
+                    fixes.append(f"{label}, {node[0].rstrip(':')}: QUIET: 1, so STACK's red \"wrong entries\" isn't shown for a list the student didn't type")
+            out.extend(node)
+            node.clear()
+
+        for line in lines:
+            if _NODE.match(line):
+                close()
+            node.append(line)
+        close()
+        text = text.replace(body, "\n".join(out), 1)
+    return text, fixes
 
 
 def _prt_blocks(prt_spec: str) -> dict:

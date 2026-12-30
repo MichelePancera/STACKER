@@ -212,7 +212,9 @@ def parse_author_fields(text: str, known_keys_only: bool = True, needs_input: bo
     holds an invented input element must still open, to be fixed.
     `needs_input=False` reads one with nothing to answer (STACK's "information items": only text, 2026-12-29).
     """
-    blocks = list(iter_top_level_blocks(text, _TOP_LEVEL_KEYWORDS))
+    # A penalty is one number, often written on the label's own line: read strictly, "PENALTY: 0.1" stayed in the question
+    # note above it, where the teacher read it (Quick on Sonnet 5.6, 2026-12-30).
+    blocks = list(iter_top_level_blocks(text, _TOP_LEVEL_KEYWORDS, inline_ok={"PENALTY"}))
     if not blocks:
         raise ValueError(
             "Response did not contain any recognized 'LABEL:' section headers — "

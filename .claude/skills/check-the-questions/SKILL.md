@@ -10,6 +10,7 @@ Read `../improve-stacker/ground_rules.md` and `AUTHORING_RULES.md`.
 | To know | Run |
 |---|---|
 | Is the build right first time? | `tools/author_bench.py --models claude-haiku-5-5` (fixed plans) |
+| Is what Quick makes good? | `tools/quick_bench.py` (eight requests; read each .xml) |
 | Did it plan what the teacher meant? | `tools/planner_bench.py` (a simulated teacher) |
 | Does the review catch defects? | `tools/review_bench.py` (drafts with known faults) |
 | Why do builds fail? | `tools/failure_kinds.py <runs>`: free |

@@ -229,6 +229,38 @@ def _simplified(recipe: str, item, simplifies: bool) -> str:
     return f"ev({recipe}, simp)"
 
 
+_VALIDATOR_NAMED = re.compile(r"(?:validator|feedback)\s*:\s*([A-Za-z_][A-Za-z0-9_]*)")
+
+
+def _without_validators(question_variables: str, inputs) -> str:
+    """
+    The question variables without the functions the inputs name as validators: those return "" for "accepted", which
+    says nothing of a blank model answer. Every numeric matrix question had its first test written as
+    `if is((ta1) = "") then EMPTYANSWER else ta1`, which a teacher reads as noise (Quick on Sonnet, 2026-12-30).
+    """
+    text = question_variables or ""
+    for name in {name for item in inputs for option in item.options for name in _VALIDATOR_NAMED.findall(option.content or "")}:
+        text = re.sub(rf"(?<![A-Za-z0-9_]){re.escape(name)}\s*\([^()]*\)\s*:=(?:\"(?:[^\"\\]|\\.)*\"|[^\";])*;?", "", text)
+    return text
+
+
+# A matrix worked out from another, `-3*ta2` or `ta2/3`: a test's answers are typed as they are, unsimplified, and a matrix
+# box refuses a product, so the case "a scaled eigenvector" ended in no mark at all and proved nothing (the same runs).
+def _matrix_worked_out(value: str) -> str:
+    text = value.strip()
+    if not text or _BARE_NAME.fullmatch(text) or text.startswith(("ev(", "RAW:", "CT:", '"')) or text == "EMPTYANSWER":
+        return value
+    if text.startswith("matrix(") and text.endswith(")"):
+        depth = 0
+        for at, sign in enumerate(text):
+            depth += (sign == "(") - (sign == ")")
+            if depth == 0 and sign == ")":
+                break
+        if at == len(text) - 1:
+            return value
+    return f"ev({text}, simp)"
+
+
 def _model_answer_typed(item, question_variables: str, simplifies: bool = False, matches: bool = False) -> str:
     """The model answer as the build types it: a blank box where it is the empty string (only possible when `""` is written)."""
     recipe = _simplified(_model_recipe(item, matches), item, simplifies)
@@ -351,15 +383,18 @@ def attempts(xml: str) -> list:
     # STACK's default is to simplify: only an explicit <questionsimplify>0</questionsimplify> turns it off.
     simplifies = not re.search(r"<questionsimplify>\s*0\s*</questionsimplify>", xml or "")
     matches = bool(_MATCHES.search(xml or ""))
-    model_answers = [(item.name, _model_answer_typed(item, variables, simplifies, matches)) for item in graded
+    may_be_blank = _without_validators(variables, model.inputs)
+    model_answers = [(item.name, _model_answer_typed(item, may_be_blank, simplifies, matches)) for item in graded
                      if _model_recipe(item)]
     if not model_answers or not model.prts:
         return []
     found = [Attempt("the model answers", model_answers, "model", "The model answers")]
+    matrices = {item.name for item in graded if item.type.strip().lower() in ("matrix", "varmatrix")}
     for case in model.qtests:
         if not case.expected:
             label = f"your QTEST {case.testcase}" + (f" ({case.description})" if case.description else "")
-            found.append(Attempt(label, [(n, _unwrap_ct_recipe(v)) for n, v in case.inputs], "author", case.description))
+            found.append(Attempt(label, [(n, _matrix_worked_out(_unwrap_ct_recipe(v)) if n in matrices else _unwrap_ct_recipe(v))
+                                         for n, v in case.inputs], "author", case.description))
     question_variables = set(_ASSIGNED.findall(model.question_variables.content if model.question_variables else ""))
     mistakes_by_input = {}
     for item in graded:
@@ -729,6 +764,38 @@ def _describe(prts: dict) -> str:
                      for prt, o in sorted(prts.items()))
 
 
+_DRAWS = re.compile(r"\b(?:rand|rand_with_prohib|rand_with_step|rand_selection|rand_selection_with_replacement|random_permutation)\s*\(")
+_OPTION_LIST = re.compile(r"\[\s*(?:\"(?:[^\"\\]|\\.)*\"|[^\[\],]+)\s*,\s*(true|false)\b")
+
+
+def always_the_same_option(model) -> list:
+    """
+    A line for each choice whose right option is written in, `[["big", true], ["small", false]]`, in a question that draws
+    its numbers: every variant has the same right answer, and one student tells the next (Quick on Sonnet, 2026-12-30: "too
+    big or too small?" was "too big" on all 14 variants). Told, never refused: sometimes the mathematics has it so.
+    """
+    variables = model.question_variables.content if model.question_variables else ""
+    code = re.sub(r"/\*.*?\*/", " ", variables, flags=re.S)
+    if not _DRAWS.search(code):
+        return []
+    said = []
+    for item in model.inputs:
+        if item.type.strip().lower() not in ("radio", "dropdown", "checkbox"):
+            continue
+        tans = item.tans.strip()
+        definitions = re.findall(rf"(?:^|;)\s*{re.escape(tans)}\s*:(?![:=])((?:\"(?:[^\"\\]|\\.)*\"|[^\";])*)", code) if _BARE_NAME.fullmatch(tans) else [tans]
+        if len(definitions) != 1:
+            continue
+        written = re.sub(r"\s+", " ", definitions[0]).strip()
+        # Written out in full, nothing drawn in it: no variable's name outside the options' own texts.
+        bare = re.sub(r"\"(?:[^\"\\]|\\.)*\"", "", written)
+        names = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", bare)) - {"true", "false"}
+        if written.startswith("[") and _OPTION_LIST.search(written) and not any(_reads("\n".join(_ASSIGNED.findall(code)), n) for n in names):
+            said.append(f"{item.name}: the right option is the same on every variant. If the question can have another answer "
+                        "for other numbers, draw those too.")
+    return said
+
+
 def observe_qtests(xml: Optional[str], client) -> Observation:
     """The draft with test cases written from the engine's outcomes, and the table of what each answer got."""
     without_unchecked = _QTEST.sub(lambda m: m.group(0) if "<expected>" in m.group(0) else "", xml or "")
@@ -750,7 +817,7 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
     seeds = _as_dict(reply.get("results", {}))
     lines, new_cases, kept, seen_entered, problems, seen_routes = [], [], [], set(), [], set()
     missed_tests = set()
-    drop, warnings = [], []   # the variants to leave out and why (DROPPABLE_SHARE)
+    drop, warnings = [], always_the_same_option(model)   # the variants to leave out and why (DROPPABLE_SHARE)
     numeric = set()  # the inputs whose model answer is numbers only (set when the model answers are read)
     must_score = _prts_answered_by_model(model)
     prt_inputs = _prt_inputs(model)
@@ -770,6 +837,10 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
         probe = attempt.kind in ("probe", "invalid_probe", "stray_letter")
         if probe and entered in seen_entered:
             continue  # the same answer as one already tried (an expanded form that was already expanded)
+        if attempt.kind == "author" and entered in seen_entered:
+            # The Author's own "model answers" beside the build's: the same test twice, in nearly every question (2026-12-30).
+            lines.append(f"  {attempt.label}: the same answers as a case above, not kept twice")
+            continue
         seen_entered.add(entered)
         if attempt.kind == "model":
             # Which model answers are numbers only (no letter but in a function name, as matrix(...) or

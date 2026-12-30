@@ -1,0 +1,66 @@
+[
+ {
+  "id": "Q1",
+  "bank": "Test bank",
+  "path": "linear_algebra/eigenvalues",
+  "set": "quality",
+  "want": "Eigenvalues and an eigenvector of a 2 by 2 matrix with small random integer entries and two different integer eigenvalues. First both eigenvalues, as a set; then an eigenvector for the larger one, as a column vector. Any non-zero multiple is right. First-year university.",
+  "kind": "topic"
+ },
+ {
+  "id": "Q2",
+  "bank": "Test bank",
+  "path": "calculus/parts_definite",
+  "set": "quality",
+  "want": "Integration by parts: first an antiderivative of x times an exponential e^(ax), a random; then the definite integral from 0 to 1 of the same function, exact. A forgotten constant of integration should be told, not failed hard. The second part must follow from the student's own first answer.",
+  "kind": "topic"
+ },
+ {
+  "id": "Q3",
+  "bank": "Test bank",
+  "path": "differential_equations/linear_ode",
+  "set": "quality",
+  "want": "Solve the first order linear equation y' + a y = b with y(0) = c. The student gives the general solution with a constant of their choice, then the particular one. Second-year engineering.",
+  "kind": "topic"
+ },
+ {
+  "id": "Q4",
+  "bank": "Test bank",
+  "path": "complex_numbers/complex_roots",
+  "set": "quality",
+  "want": "All the cube roots of a complex number such as 8i or -27, in the form a + bi, exact, as a set. Random number, always with nice roots. Give useful feedback when only one root or only the real one is found. First-year university.",
+  "kind": "topic"
+ },
+ {
+  "id": "Q5",
+  "bank": "Test bank",
+  "path": "analysis/taylor_error",
+  "set": "quality",
+  "want": "The Taylor polynomial of degree 3 at 0 of ln(1 + kx), then use it to approximate a given logarithm as a decimal, to 4 decimal places, and say whether the approximation is too big or too small. First-year analysis.",
+  "kind": "topic"
+ },
+ {
+  "id": "Q6",
+  "bank": "Test bank",
+  "path": "analysis/series_convergence",
+  "set": "quality",
+  "want": "For three given series, the student chooses for each whether it converges absolutely, conditionally or diverges, and for one of them names the test that proves it. The series change with the variant, and so do the answers.",
+  "kind": "topic"
+ },
+ {
+  "id": "Q7",
+  "bank": "Test bank",
+  "path": "linear_algebra/system_parameter",
+  "set": "quality",
+  "want": "A linear system of 2 equations with a parameter k. For which value of k are there infinitely many solutions or none? Then, for another value of k given in the question, solve it. Randomised, with whole number answers. First-year university.",
+  "kind": "topic"
+ },
+ {
+  "id": "Q8",
+  "bank": "Test bank",
+  "path": "calculus/tangent_graph",
+  "set": "quality",
+  "want": "A graph of a parabola is shown. The student reads the point at x = a, finds the slope of the tangent there and types the equation of the tangent line. The line should be accepted in any correct form, y = mx + q or not. Late secondary or first year.",
+  "kind": "topic"
+ }
+]

@@ -175,6 +175,22 @@ def test_the_stack_checker_being_down_names_how_to_start_it():
     assert "STACK checker" in describe_crash(requests.exceptions.ConnectionError("localhost:3080 refused"))
 
 
+def test_no_message_sends_a_lecturer_to_a_file_only_a_developer_has():
+    """2026-12-30: a refused key said ".env file", STACK down said "docker compose in the stack-api folder"."""
+    response = httpx.Response(401, request=_REQUEST)
+    for exc in (ValueError("Grok 4.6 needs an API key, and XAI_API_KEY isn't set."),
+                anthropic.AuthenticationError("bad key", response=response, body=None)):
+        assert "Settings > AI keys" in describe_crash(exc) and "⚙️" not in describe_crash(exc)
+    said = describe_crash(requests.exceptions.ConnectionError("localhost:3080 refused"))
+    assert "Settings > STACK" in said and "docker" not in said
+
+
+def test_a_request_the_model_declined_is_told_as_that():
+    from agents.backend import ModelDeclined
+    said = describe_crash(ModelDeclined("The model declined to answer (stop_reason 'refusal')."))
+    assert "declined" in said and "other words" in said and "too long" not in said
+
+
 def test_a_github_command_failure_says_to_check_the_login():
     exc = RuntimeError("Command failed: gh pr create --base main\nHTTP 401: Bad credentials")
     assert "gh auth status" in describe_crash(exc)

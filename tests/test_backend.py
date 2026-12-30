@@ -672,6 +672,31 @@ def test_a_decision_refused_on_the_last_round_gets_one_answer_without_tools(monk
 # that never came. And a tool loop kept its only message marker on the user's
 # message, so each extra round re-sent every earlier tool result uncached.
 
+def test_the_last_answer_keeps_the_same_tools_and_only_forbids_using_them(monkeypatch):
+    """A Planner's review that used all its rounds stopped on a 400 with Sonnet 5.6 (2026-12-30): "Invalid signature in
+    thinking block... The tools list differs from the one this block was created with"."""
+    tools = [{"name": "look", "input_schema": {"type": "object"}}]
+    for ends_on_a_decision in ({}, {"stop_when": lambda: False}):       # the two ways a call reaches its last round
+        backend = _backend_with_scripted_replies(monkeypatch, [
+            _tool_use_message([SimpleNamespace(type="tool_use", id="1", name="look", input={})]),
+            _final_message([SimpleNamespace(type="text", text="done")]),
+        ])
+        assert backend.generate("system", "user", tools=tools, tool_executor=lambda name, given: "seen",
+                                max_tool_rounds=1, **ends_on_a_decision).text == "done"
+        first, last = backend.client.stream_calls
+        assert first["tools"] == last["tools"] == tools
+        assert "tool_choice" not in first and last["tool_choice"] == {"type": "none"}
+
+
+def test_a_declined_request_is_its_own_error_and_keeps_what_it_cost(monkeypatch):
+    from agents.backend import ModelDeclined
+    declined = _final_message([])
+    declined.stop_reason = "refusal"
+    with pytest.raises(ModelDeclined) as caught:
+        _backend_with_scripted_replies(monkeypatch, [declined]).generate("system", "user")
+    assert caught.value.billed_usage["input_tokens"] > 0
+
+
 def _snapshotting_backend(monkeypatch, replies):
     """Like _backend_with_scripted_replies, but keeps a deep copy of each request's messages AS SENT — the backend keeps mutating the same list round after round."""
     import copy

@@ -220,3 +220,13 @@ def test_a_number_in_brackets_it_does_not_need():
     assert needless.search("y = x^2 + (-4)x + 9") and needless.search("x^2+4x + (9)")
     for fine in ("3 + (-4)", "2 - (3)(4)", "x + (2)·y", "f(9)", "x^2 + (3)/(4)", "x - (2)^2"):
         assert not needless.search(fine), fine
+
+
+def test_a_step_that_prints_its_value_twice_is_told_and_a_statement_is_not():
+    """Careful on Sonnet 5.6, 2026-12-30: "m = f'(5) = -6 = -6", the substitution simplified as it was shown."""
+    from agents.display_check import split_display_problems, text_problems
+    twice = text_problems("<p>\\[m = f'(5) = {-6} = {-6}.\\]</p>")
+    assert len(twice) == 1 and twice[0].startswith("the same value twice in a row: `= -6 = -6`")
+    assert split_display_problems([f"Variant 1, worked solution: {twice[0]}."])[0] == []       # told, never blocking
+    assert not text_problems("\\(0 = 0\\)") and not text_problems("\\(f(1) = 2\\cdot 3 = 6\\), \\(x = 6\\)")
+    assert not text_problems("\\(6 = 6\\) and \\(a \\le b = b\\)")

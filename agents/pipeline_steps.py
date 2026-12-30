@@ -135,6 +135,10 @@ _STEPS = [
          "else, so the assistant fixes one line.",
          "mends", "mends", "agents.fields_tidy", "tidy_fields", {"author": _AUTHOR, "small_steps": _MAXIMA},
          tool="tidy_maxima", when="on a new question"),
+    Step("quiet_lists", "No red marks on right answers",
+         "Two answers compared as one list, to catch them swapped: STACK's own \"entries underlined in red are incorrect\" is "
+         "switched off there, since it would show under right answers too.",
+         "mends", "mends", "agents.matrix_feedback", "quiet_own_lists", {"author": _AUTHOR}),
     Step("variant_list", "Read the list of variants",
          "The variants writer's list is read: rows written by hand (one fixed Maxima value per name), or Python run "
          "in a sandbox with no network or disk. A slip goes back, free, naming its row or its line.",

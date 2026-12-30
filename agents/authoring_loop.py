@@ -111,6 +111,7 @@ from agents.api_check_log import log_check
 from agents.author_fields import parse_author_fields
 from agents.backend import AgentBackend
 from agents.fields_tidy import tidy_fields
+from agents.matrix_feedback import quiet_own_lists
 from agents.edit_apply import apply_edits, describe_apply_failures
 from agents.forbidden_names import fix_forbidden_names, single_backslashes
 from agents.materials import names_line
@@ -399,6 +400,9 @@ def check_fields(candidate_fields: str, existing_fields: str, topic: str, existi
         say("pipeline", "name_fixed", fix)
     tools_now = code_tools if not (existing_fields or "").strip() else ()
     candidate_fields, tidied, tidy_problems = tidy_fields(candidate_fields, tools_now)
+    if "quiet_lists" not in steps_off:
+        candidate_fields, quieted = quiet_own_lists(candidate_fields, existing_fields)
+        tidied = list(tidied) + quieted
     for fix in tidied:
         say("pipeline", "tidied", f"Code tidied the fields: {fix}")
     say("pipeline", "assembling", "checking the fields and assembling them into XML...")

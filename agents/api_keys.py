@@ -55,6 +55,6 @@ def missing_key_message(model: str) -> Optional[str]:
     where = f" Get one at {key_url}," if key_url else ""
     return (
         f"{spec.display_name} needs an API key, and {key_env} isn't set.{where} "
-        f"then add {key_env}=... to your .env file and restart. Until then, "
+        f"then add it in Settings > AI keys (in a developer's copy: {key_env}=... in the .env file, then restart). Until then, "
         f"any agent on this model will stop with this message when it runs."
     )

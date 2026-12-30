@@ -28,7 +28,7 @@ import requests
 
 from agents import agent_registry, ai_account
 from agents.app_service import CONVERSATIONAL_AGENTS, current_agent
-from agents.backend import EmptyFinalReplyError, ResponseCutOffError
+from agents.backend import EmptyFinalReplyError, ModelDeclined, ResponseCutOffError
 from agents.question_bank import DraftChangedElsewhere
 
 AGENT_NAMES = {agent.name: agent.title for agent in agent_registry.AGENTS}
@@ -256,6 +256,10 @@ def _out_of_credit(exc) -> str:
             "yourself, checking it with STACK and downloading it for Moodle need no AI.")
 
 
+# Where a key is put right: the installed app has no .env (2026-12-30; the message had sent lecturers to a file they don't have).
+_KEYS_PLACE = "Put it right in Settings > AI keys (in a developer's copy: the .env file, then restart)"
+
+
 def describe_crash(exc: BaseException) -> str:
     """
     What a crashed run's error means and what to do about it, in plain
@@ -266,18 +270,17 @@ def describe_crash(exc: BaseException) -> str:
     text = str(exc)
     lowered = text.lower()
     if "needs an api key" in lowered or "api_key client option must be set" in lowered:
-        return ("An agent's model needs an API key that isn't set up. The ⚙️ settings show which: "
-                "a 🔑 warning appears under any agent whose model has no key. Add the key to your "
-                ".env file and restart the app.")
+        return (f"The model this assistant uses needs an API key that isn't set up. {_KEYS_PLACE}, or choose a model you "
+                "have a key for, then ask again.")
     sdk_errors = (anthropic, openai)
     if any(isinstance(exc, sdk.AuthenticationError) for sdk in sdk_errors):
         return ("The AI service refused the API key: it may be mistyped, expired or revoked. "
-                "Check the key in your .env file, then restart the app.")
+                f"{_KEYS_PLACE}, then ask again.")
     if ai_account.for_credit(exc):
         return _out_of_credit(exc)
     if any(isinstance(exc, sdk.PermissionDeniedError) for sdk in sdk_errors):
         return ("The AI service refused the request: this API key isn't allowed to use that model. "
-                "Pick another model in the ⚙️ settings, or check the account.")
+                "Choose another model in the top bar, or check the account on the provider's website.")
     if any(isinstance(exc, sdk.RateLimitError) for sdk in sdk_errors):
         return ("The AI service is limiting how many requests this account can make, and it was "
                 "still busy after several tries. Wait a minute or two, then ask again.")
@@ -287,6 +290,9 @@ def describe_crash(exc: BaseException) -> str:
     if any(isinstance(exc, sdk.InternalServerError) for sdk in sdk_errors):
         return ("The AI service is having problems right now (overloaded or down), and it still "
                 "was after several tries. Wait a few minutes, then ask again.")
+    if isinstance(exc, ModelDeclined):
+        return ("The AI model declined to answer this request: its provider's safety checks stopped it, sometimes by mistake. "
+                "Nothing was lost. Say it in other words, or choose another model in the top bar.")
     if isinstance(exc, ResponseCutOffError):
         return ("An agent's reply grew too long and was cut off before it finished, so it couldn't "
                 "be used. Starting again usually works; if it keeps happening, ask for a smaller "
@@ -295,8 +301,8 @@ def describe_crash(exc: BaseException) -> str:
         return ("An agent replied with nothing twice in a row. Starting a new session usually "
                 "works.")
     if isinstance(exc, requests.exceptions.ConnectionError):
-        return ("Couldn't connect to a service the agents use. If it's the STACK checker, start it "
-                "(README step 4: docker compose in the stack-api folder), then start a new session.")
+        return ("Couldn't reach a service the app uses, most likely the STACK checker. Settings > STACK says which STACK "
+                "server checks your questions and whether it answers (your own server: start it), then ask again.")
     if isinstance(exc, DraftChangedElsewhere):
         return text  # already in plain words: who saved the draft, when, and what to do (issue #43)
     if text.startswith("Command failed: gh"):

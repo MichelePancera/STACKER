@@ -74,3 +74,41 @@ def test_an_algebraic_input_is_not_checked_and_an_unchanged_prt_is_left_alone():
     algebraic = _fields().replace("TYPE: matrix", "TYPE: algebraic")
     assert repeated_matrix_feedback_problems(algebraic) == []
     assert repeated_matrix_feedback_problems(_fields(), existing_text=_fields()) == [], "an edit that keeps the PRT"
+
+
+_SWAPPED = """QUESTIONTEXT:
+<p>x and y</p>
+
+PRT prt_ans2:
+FEEDBACKVARIABLES:
+pair: [ans2, ans3];
+NODE 0:
+DESCRIPTION: swapped?
+SANS: [ans2,ans3]
+TANS: [y0,x0]
+TRUESCORE: 0
+FALSENEXT: 1
+NODE 1:
+DESCRIPTION: both right?
+SANS: pair
+TANS: [x0,y0]
+TRUESCORE: 1
+FALSENEXT: 2
+NODE 2:
+DESCRIPTION: x right?
+SANS: ans2
+TANS: x0
+TRUESCORE: 0.5
+FALSESCORE: 0
+"""
+
+
+def test_a_list_the_question_makes_of_two_boxes_never_shows_red_marks_on_right_answers():
+    """Careful on Sonnet 5.6, 2026-12-30: "The entries underlined in red are incorrect", beside "Both values are correct"."""
+    from agents.matrix_feedback import quiet_own_lists
+    text, fixes = quiet_own_lists(_SWAPPED)
+    assert "SANS: [ans2,ans3]\nQUIET: 1\n" in text and "SANS: pair\nQUIET: 1\n" in text
+    assert "SANS: ans2\nTANS: x0" in text and len(fixes) == 2     # a box of the student's keeps STACK's words
+    assert quiet_own_lists(text) == (text, [])                     # once is enough
+    other_test = _SWAPPED.replace("SANS: [ans2,ans3]", "TEST: EqualComAss\nSANS: [ans2,ans3]").replace("SANS: pair", "SANS: ans3")
+    assert quiet_own_lists(other_test) == (other_test, [])

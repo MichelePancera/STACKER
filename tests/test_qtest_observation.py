@@ -897,3 +897,89 @@ def test_a_tree_that_did_not_run_says_what_was_typed_and_why_it_was_refused():
     line = _missed_line("3", typed, {"prt1": None}, {}, ["prt1"], {"prt1": {"ans1"}}, {}, set())
     assert line == ("variant 3: prt1 did not run (the model answer typed there: ans1 = 0.2, "
                     "refused: Your answer contains floating point numbers.)")
+
+
+_EIGENVECTOR = """QUESTIONTEXT:
+<p>An eigenvector of \\({@AA@}\\) for 3.</p>
+[[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]
+
+QUESTIONVARIABLES:
+AA: matrix([3,0],[0,1]);
+ta1: matrix([1],[0]);
+validate_numeric(ex) := if listofvars(ex) = [] and freeof(%i, ev(ex, simp)) then "" else "Numbers only; no letters.";
+
+QUESTIONNOTE:
+none
+PENALTY: 0.1
+
+INPUT ans1:
+TYPE: matrix
+TANS: ta1
+OPTIONS: validator:validate_numeric
+
+PRT prt_ans1:
+NODE 0:
+DESCRIPTION: right?
+TANS: ta1
+TRUESCORE: 1
+FALSESCORE: 0
+FALSEFEEDBACK: <p>No.</p>
+
+QTEST 1:
+DESCRIPTION: Model answers
+INPUT ans1: ta1
+
+QTEST 2:
+DESCRIPTION: Scaled eigenvector
+INPUT ans1: -3*ta1
+"""
+
+
+def test_a_matrix_question_s_own_tests_are_plain_and_prove_something():
+    """Quick on Sonnet, 2026-12-30: "a scaled eigenvector" was typed as a product, which a matrix box refuses, so the test
+    expected no mark at all; and a validator's "" made the model answer's test an `if ... EMPTYANSWER` nobody could read."""
+    tried = {a.label: dict(a.inputs)["ans1"] for a in attempts(apply_fields_to_xml("", _EIGENVECTOR, "Eigenvector"))}
+    assert tried["the model answers"] == "ta1"
+    assert tried["your QTEST 2 (Scaled eigenvector)"] == "ev(-3*ta1, simp)"
+
+
+def test_the_author_s_model_answers_are_not_kept_beside_the_build_s():
+    twice = FIELDS_FORMAT_EXAMPLE + "\n\nQTEST 3:\nDESCRIPTION: Correct answer\nINPUT ans1: ta1\n"
+    seen = observe_qtests(apply_fields_to_xml("", twice, "Twice"), _Engine())
+    assert "Correct answer" not in seen.xml and "The model answers" in seen.xml
+    assert "not kept twice" in seen.table
+
+
+def test_a_penalty_on_its_label_s_line_is_the_penalty_and_not_the_note_s_text():
+    from agents.author_fields import parse_author_fields
+    fields = parse_author_fields(_EIGENVECTOR)
+    assert (fields.penalty, fields.question_note) == ("0.1", "none")
+
+
+def test_a_choice_with_the_same_right_option_on_every_variant_is_told():
+    from agents.qtest_observation import always_the_same_option
+    from agents.question_model import parse_question_xml
+
+    def said(variables, tans="ta1", kind="radio"):
+        return always_the_same_option(parse_question_xml(apply_fields_to_xml("", f"""QUESTIONTEXT:
+<p>Which?</p> [[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]
+
+QUESTIONVARIABLES:
+{variables}
+
+INPUT ans1:
+TYPE: {kind}
+TANS: {tans}
+
+PRT prt_ans1:
+NODE 0:
+DESCRIPTION: right?
+TANS: first(mcq_correct(ta1))
+TRUESCORE: 1
+FALSESCORE: 0
+""", "Which")))
+    written = 'ta1: [["big", true, "too big; always"], ["small", false, "too small"]];'
+    assert said("k: rand(4)+1;\n" + written) and said("k: rand(4)+1;\n" + written, kind="dropdown")
+    assert not said("k: 3;\n" + written)                                             # nothing is drawn
+    assert not said("k: rand(2);\nta1: [[1, is(k=0), \"Yes\"], [2, is(k=1), \"No\"]];")   # it changes
+    assert not said("k: rand(4)+1;\nta1: [[k*x, true], [x^k, false]];")                # its options change

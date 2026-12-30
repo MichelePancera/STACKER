@@ -93,6 +93,8 @@ _ADVICE = {
                                      "only when it is there.",
     "a root shown as a power": "Show it as a root: {@ev(3*sqrt(8), simp=false)@} keeps it as written, and so does "
                                "LaTeX with the number alone injected, \\sqrt{{@n@}}.",
+    "the same value twice in a row": "Show the step before the value: {@ev(3*2-4, simp=false)@} keeps it as written; a step "
+                                     "that is simplified when shown prints the value twice.",
     "a number in brackets it doesn't need": "Let the engine write the whole expression, {@x^2+b*x+c@}: it prints "
                                             "x^2-4*x+9, with each sign right.",
     "a line break straight before a value": "Put a space between `\\\\` and `{@`.",
@@ -209,6 +211,14 @@ def text_problems(rendered: str, markdown: bool = False) -> list:
         if unit:
             problems.append(f"a coefficient 0 or ±1 printed: `{_context(inner, unit.start(), unit.end())}`")
             break
+    for maths in _MATHS.finditer(_TAGS.sub(" ", rendered or "")):
+        # "f(5) = -6 = -6": a substitution simplified as it is shown (Careful's tangent, 2026-12-30). From the second equals
+        # sign on: "0 = 0" alone is a statement.
+        parts = [part.strip(" &.,;") for part in re.split(r"(?<![<>!:])=", _readable(maths.group(1) or maths.group(2) or ""))]
+        twice = next((a for a, b in zip(parts[1:], parts[2:]) if a and a == b), "")
+        if twice:
+            problems.append(f"the same value twice in a row: `= {twice[:40]} = {twice[:40]}`")
+            break
     stray = _unbalanced(rendered)
     if stray:
         problems.append(f"a maths delimiter `{stray}` left open or closed twice")
@@ -287,7 +297,7 @@ def display_problems(xml: str, client, seeds: list, first_render: dict = None, f
 # others show the student a broken text (a value never printed, Maxima or Markdown as typed, lost LaTeX, an open
 # delimiter, a box not on the page) and still fail the round.
 COSMETIC_KINDS = ("a sign written twice", "a bare negative factor", "a coefficient 0 or ±1 printed", "a root shown as a power",
-                  "a number in brackets it doesn't need")
+                  "a number in brackets it doesn't need", "the same value twice in a row")
 
 
 def _lines(found: dict) -> list:
