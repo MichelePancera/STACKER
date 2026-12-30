@@ -40,6 +40,7 @@ THE SCENARIOS (`scenario`):
   that checks the form with NO marks to confirm, and Add to bank merges it.
 - "given up": the description says "never mind", the Planner takes it as
   giving the question up, and the page asks what becomes of the draft.
+  A description with "slow review" makes the Planner's review last some seconds, in any of them.
 - "auto" (the stand-in server): "main", unless the person's description,
   their first message to the Planner, contains the word "change" or
   "changes", in which case "changes" ("never mind": "given up"). The first two share everything up to the
@@ -403,6 +404,9 @@ class _PlannerChoosingScenario(ScriptedPlanner):
     def generate(self, *args, **kwargs):
         if self.cassette.scenario is None and (kwargs.get("conversation_history") or not self.cassette.opening):
             self.cassette.choose(kwargs.get("user_message", ""))
+            self.slow_review = "slow review" in kwargs.get("user_message", "").lower()
+        elif getattr(self, "slow_review", False):
+            self.pace_seconds = 1.0   # time to take the question while its review runs (the browser test)
         return super().generate(*args, **kwargs)
 
 

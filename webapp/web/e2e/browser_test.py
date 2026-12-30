@@ -1635,6 +1635,23 @@ def main() -> int:
                 expect(frame(page).locator(".frame-content[data-shown] > .que")).to_be_visible(timeout=30_000)
             run.check("AI road: New question, plan, Build it, review with an answer to confirm, Add to bank", ai_road)
 
+            def taken_before_the_review_ends():
+                """Every button of a long review was greyed out on a question STACK had passed (tester T31, 2026-12-30)."""
+                page.goto(base + "/banks/Stand-in%20bank/new")
+                page.get_by_label("What question do you want?").fill("Factorise a monic quadratic, with a slow review")
+                plan_first(page)
+                expect(page.get_by_text("The Planner asked you something. Answer in the chat beside this page.")).to_be_visible(timeout=30_000)
+                page.get_by_role("button", name="Build it").click()
+                take = page.get_by_role("button", name="Don't wait: take it now")
+                expect(take).to_be_visible(timeout=60_000)
+                run.shot("ai-take-it-now")
+                take.click()
+                expect(page).to_have_url(re.compile(r"/questions/.+v=draft"), timeout=30_000)
+                expect(page.locator("main").get_by_role("link", name="Edit", exact=True).first).to_be_visible(timeout=30_000)
+                expect(page.locator("main").get_by_role("button", name="Add to bank", exact=True).first).to_be_enabled(timeout=30_000)
+                run.shot("ai-taken")
+            run.check("AI road: a question that passes is taken while its review still runs", taken_before_the_review_ends)
+
             def fresh_tab_follows_its_conversation():
                 fresh = context.new_page()
                 try:

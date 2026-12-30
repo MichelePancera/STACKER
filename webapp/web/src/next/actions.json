@@ -30,6 +30,7 @@
     "analyze": { "label": "Analyze", "icon": "analyze" },
     "make_a_copy": { "label": "Make a copy", "icon": "copy", "to": "blank_question" },
     "its_plan": { "label": "Its plan", "icon": "plan", "to": "plan" },
+    "take_it_now": { "label": "Don't wait: take it now" },
     "see_draft": { "label": "See the draft", "to": "question", "query": { "v": "draft" } },
     "see_it": { "label": "See it", "to": "question", "query": { "v": "draft" } },
     "see_where_it_stands": { "label": "See where it stands", "to": "question", "query": { "v": "draft" } },

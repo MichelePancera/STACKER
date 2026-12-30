@@ -269,6 +269,14 @@ def test_the_review_offers_edit_by_hand_on_the_page_but_not_while_the_planner_wo
         assert "edit_by_hand" not in states[working].get("actions", []), working
 
 
+def test_a_question_that_passes_can_be_taken_while_its_review_still_runs():
+    """Every button of a long review was greyed out on a question STACK had passed, and a lecturer left it there (T31, 2026-12-30)."""
+    states = _next_files()["conversation"]
+    for reading in ("review_reading", "review_reading_answers"):
+        assert states[reading].get("actions") == ["take_it_now"], reading
+    assert "take_it_now" not in states["review_failed"].get("actions", []), "only a draft that passed"
+
+
 def test_the_editor_on_an_ai_draft_sends_to_the_planner_and_never_adds():
     """
     The editor on a draft an AI conversation is on: one filled button, Send to the Planner (Michele,

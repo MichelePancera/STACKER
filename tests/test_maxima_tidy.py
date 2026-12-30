@@ -67,6 +67,7 @@ def test_other_languages_spellings_with_one_maxima_reading_are_mended():
     assert result.problems == []
     assert result.code == 't: if a>0 then %pi-phi else -phi;\ns: if a>0 then "p" else "n";', "B9, 2026-11-03"
     assert tidy("pi: 3.14;\nc: 2*pi*r;", "QUESTIONVARIABLES").code == "pi: 3.14;\nc: 2*pi*r;", "a variable named pi"
+    assert tidy('s: if a=1 then "" elif a=-1 then "-" else a;', "QUESTIONVARIABLES").code == 's: if a=1 then "" elseif a=-1 then "-" else a;'
     assert tidy("s: num2str(a);", "QUESTIONVARIABLES").code == "s: string(a);"
 
 

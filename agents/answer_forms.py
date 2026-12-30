@@ -105,6 +105,23 @@ def equation_forms(tans: str, variables: str, question_text: str) -> tuple:
     return swapped, f"ev(lhs({name})+1, simp) = ev(rhs({name}), simp)"
 
 
+LABEL_HINT = (
+    " The page already writes the left side before the box, so a student types only the rest: accept that too, or take the "
+    "`y =` out of the text.")
+
+
+def after_its_label(tans: str, variables: str, question_text: str, name: str) -> str:
+    """
+    The right side alone, where the page writes "y =" before a box whose model answer is a whole equation: `8*x+9` was
+    marked wrong there, and the solution printed "y = y = 8x+9" (judged blind, 2026-12-30). "" when there is no such label.
+    """
+    before = re.split(rf"\[\[input:{re.escape(name)}\]\]", question_text or "")[0][-200:]
+    label = re.search(r"([A-Za-z])(?:\s*\([a-z]\))?\s*=\s*$", re.sub(r"<[^>]*>|\\[()\[\]]|&nbsp;|\\[,;: ]", " ", before))
+    if not label or not _is_equation(_written_out(tans, variables)):
+        return ""
+    return f"ev(rhs({tans.strip()}), simp)"
+
+
 _INPUT_TAG = re.compile(r"\[\[input:([^\]]+)\]\]")
 _THEIR_OWN = re.compile(
     r"(?i)\b(?:use|using|from|with|apply|substitut\w+|evaluat\w+)\s+your\s+(?:own\s+)?[^.?!<\[]{0,60}?\b(?:part|question|step|point)\b"

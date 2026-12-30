@@ -6,7 +6,7 @@ import re
 
 import pytest
 
-from agents.answer_forms import earlier_answer_problems, equation_forms, own_constant
+from agents.answer_forms import after_its_label, earlier_answer_problems, equation_forms, own_constant
 from agents.author_fields import FIELDS_FORMAT_EXAMPLE
 from agents.qtest_observation import attempts, observe_qtests
 from agents.question_fields_bridge import apply_fields_to_xml
@@ -34,6 +34,13 @@ def test_an_equation_is_tried_with_its_sides_swapped_and_with_one_side_changed()
     assert swapped == "" and moved, "the form is asked for; a wrong left side is still wrong"
     for other in ("x=1, y=0", "[x=1, y=0]", "x=1 or x=2", "if a>=2 then 1 else 3", "f(x=2)", "x>=2"):
         assert equation_forms(other, "", "") == ("", ""), other
+
+
+def test_a_box_after_a_printed_y_equals_takes_the_rest_alone():
+    text = r"<p>The tangent: \(y=\) [[input:ans1]] and [[input:ans2]]</p>"
+    assert after_its_label("ta", "ta: y = 8*x+9;", text, "ans1") == "ev(rhs(ta), simp)"
+    assert after_its_label("ta", "ta: y = 8*x+9;", text, "ans2") == "", "no label before this one"
+    assert after_its_label("ta", "ta: 8*x+9;", text, "ans1") == "", "the model answer is the rest already"
 
 
 def test_long_definitions_that_name_each_other_do_not_grow_without_end():

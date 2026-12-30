@@ -300,7 +300,8 @@ def fix_forbidden_names(text: str) -> tuple:
         fixes.append(f"The build renamed the variable `{name}` to `{new_name}` everywhere: STACK lets students type "
                      f"{name}, which would show them its value.")
     for name in sorted((_set_at_top_level(text) & _taken_constants(text)) - inputs - assigned):
-        new_name = _unused_name(name, text)
+        new_name = f"given_{name}"   # not c_1, which a student may write for a constant too (judged blind, 2026-12-30)
+        new_name = _unused_name(new_name, text) if re.search(rf"\b{new_name}\b", text) else new_name
         replacements += [(start, len(name), new_name) for found, is_call, _, start, _ in names
                          if found == name and not is_call]
         fixes.append(f"The build renamed the variable `{name}` to `{new_name}` everywhere: students choose the letter of their "

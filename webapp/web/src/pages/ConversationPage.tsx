@@ -29,7 +29,7 @@
  */
 import { CHAT_WIDTH, ResizeHandle, SIDE_CHAT_WIDTH } from "../components/ResizeHandle";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { api, ApiError, chatApi, planApi, type EventItem, type PlanView, type Prepared, type SittingState } from "../api";
 import { forgetBankListing, planHref, useBankQuestions, useBanks } from "../bankData";
 import { useChat, useHostChat, useScreen } from "../chat/useChat";
@@ -58,6 +58,7 @@ import { Keep } from "../shell/Keep";
 import { hrefFor } from "../shell/pages";
 import { PreviewPlace, setPreviewHidden } from "../preview/previewPlace";
 import { APP_NAME } from "../shell/appName";
+import { verbLabel } from "../components/nextActions";
 
 const ROAD_STEP: Record<string, string> = { planning: "plan", building: "build", review: "review", finishing: "review" };
 
@@ -110,6 +111,24 @@ function stateOf(state: SittingState | null, events: EventItem[], added: boolean
     default:
       return null; // the Concierge's part of a conversation: its own page says nothing about it
   }
+}
+
+/* Stops the review; the page opens the draft once it has stopped (`taking`): until then the server keeps the draft for the review. */
+function TakeItNow({ conversation, taking, setTaking }: { conversation: ConversationData; taking: boolean; setTaking: (on: boolean) => void }) {
+  const [problem, setProblem] = useState("");
+  const take = async () => {
+    setTaking(true);
+    setProblem("");
+    const refused = await conversation.send({ type: "stop" });
+    if (refused) { setTaking(false); setProblem(refused); }
+  };
+  return (
+    <>
+      <Button onClick={take} loading={taking} loadingLabel="Stopping the review…"
+        title="Stops the review: nothing more is billed. The question opens as a draft, to edit or add to your bank">{verbLabel("take_it_now")}</Button>
+      {problem ? <span className="field-error small" role="alert">{problem}</span> : null}
+    </>
+  );
 }
 
 /* "1 answer", "2 answers": the review's answers still to confirm. */
@@ -223,9 +242,13 @@ export function ConversationPage() {
 
   const layout = banks?.find((b) => b.name === bank)?.layout;
   const end: RoadEnd = layout === "gitsync" ? "moodle" : "";
-  const roadAt = added ? "bank" : ROAD_STEP[conv?.phase ?? ""] ?? "plan";
+  const roadAt = added ? "bank" : ROAD_STEP[conv?.phase ?? ""] ?? (draftSeq === null ? "plan" : "review");
   const now = stateOf(state, events ?? [], added, similar);
   useCursorInTheChatWhenAsked(now);
+  const navigate = useNavigate();
+  const [taking, setTaking] = useState(false);
+  const taken = taking && !!state && !isLive(state) && path ? hrefFor("question", { bank, path }, { v: "draft" }) : "";
+  useEffect(() => { if (taken) navigate(taken); }, [taken, navigate]);
 
   if (ours?.trouble && !state) {
     return (
@@ -273,7 +296,9 @@ export function ConversationPage() {
             <div className="road-row"><Road current={roadAt} made="ai" end={end} /></div>
             {now && !ENDINGS.has(now) && now !== "plan_ready" ? (
               <NextSteps page="conversation" state={now} vars={{ left: answersLeft(state) }} params={{ bank, path }}
-                on={{ edit_by_hand: path && draftSeq !== null && !state?.build_running ? undefined : false }} />
+                on={{ edit_by_hand: path && draftSeq !== null && !state?.build_running ? undefined : false,
+                  take_it_now: ours && path && draftSeq !== null && conv?.review?.build_passed
+                    ? <TakeItNow conversation={ours} taking={taking} setTaking={setTaking} /> : false }} />
             ) : null}
             {buildIt && !planShown ? buildIt : null}
           </div>

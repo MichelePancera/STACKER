@@ -23,7 +23,7 @@ On this page a question is written with the AI: the Planner agrees a [plan](../g
 |---|---|
 | "The Planner is reading your description…" | Wait. |
 | "Making your question: …" | Wait, or leave: it carries on by itself. It usually takes 3 to 10 minutes. To take it over, write in the chat. |
-| "Written, and it passes STACK's tests. Practice students are trying it: you can too, below." | Try the draft, or wait. |
+| "Written, and it passes STACK's tests. Practice students are trying it: you can too, below." | Try the draft, or wait. **Don't wait: take it now** stops the review and opens the draft, to edit by hand or add to your bank. |
 | "It works, but the review found something to put right: writing a better version." | Wait, or try the version on the page. |
 | "This version doesn't pass STACK's tests yet: the Planner is looking at why." | Wait. |
 | "The Planner asked you something. Answer in the chat beside this page." | Answer in the chat. The cursor is already there. Once a draft exists, **Edit by hand** is offered too. |

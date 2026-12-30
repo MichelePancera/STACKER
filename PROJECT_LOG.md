@@ -22,6 +22,50 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-30 (night): did the questions get better? Not measurably, and what the code now catches
+
+Michele asked whether the questions had really improved. Eight requests of the kind a lecturer makes, written in Quick on Haiku by the
+version of two days before and by tonight's, were judged blind by an agent playing a suspicious STACK expert, typing answers into the
+engine. **No**: 4 preferences to the old version, 3 to the new, one equal, and the same average marks. Every one of the 16 had passed
+our checks, or all but one, so the checks were the thing to improve: they shared the model answer's letter, sides and signs.
+
+New, all without an AI call:
+- `agents/answer_forms.py`, typed on every variant: the model answer with another letter for the constant, a model equation with its
+  sides swapped, and what follows a printed "y =" must get full marks; an equation with 1 added to one side must not. A part told to
+  use "your answer from part (a)" must read that answer (a house rule a pipeline can switch off).
+- Mended by itself: `and(a, b)` (STACK refused the whole question three rounds running), `elif`, `{@a@}^2` when a can be negative
+  (it printed −2², which is −4), and a question variable called c, k, A... where students name their own constant (their k became 3).
+- Refused on the page: a negative value raised to a power, two values side by side (`{@k@}{@b@}y` is 35y), a letter followed by a number.
+
+False alarms were looked for on the open bank (1,250 questions) and samples of the community banks and our own. Kept out by it: integrals'
+limits, matrix indices, `c(1,2)` as a column vector, "use the letter c", `x=1, y=0`. What is still flagged there is a real fault, one in
+STACK's own samples among them (a discriminant printed −16² ).
+
+Measured again on the same eight: 8 of 8 pass (7 before), $0.11. Judged blind against the old version: 4 preferences each. The maths
+shown went from 3.0 to 3.9; the marking from 3.5 to 2.9, for other faults than the ones closed. One of them was ours, `c` renamed
+`c_1`, which a student may write too: now `given_c`. So: some faults are gone for good, and the questions as a whole are not better by
+this measure. One run each and one judge is a weak measure; a difference this small would need several runs of each to be seen.
+
+Considered: more instructions to the Author (the prompts already say most of this; Haiku doesn't always follow, and code does);
+a third AI pass that reads the question as the judge did (slower and dearer, for every question; Careful has it in its students);
+making follow-through compulsory (the teacher's choice, AUTHORING_RULES 1.2).
+
+## 2026-12-30 (night): yours in half a minute, one question at a time, and take it now
+
+Testers' runs showed a Quick question passing STACK at 30 seconds and shown at 50, after a second look at its details. It is now saved and
+opened at once; the second look goes on beside it, and never writes over what the person has changed since. Considered: dropping the
+second look (it does mend display faults) or offering it as a button (one more thing to decide).
+
+Looking into why a tester waited four minutes for one edit: a reply holding only the changed half of a question was taken for the whole
+question, so every later edit failed. `whole_again` fills in the rest.
+
+The page of several questions is rebuilt around one question at a time: the list, the question large, and what should change, with one
+main button. Before, all of it was on screen for every question at once.
+
+In Careful, a question that passes STACK can be taken while its review still runs (**Don't wait: take it now**): the review stops, nothing
+more is billed, and the draft opens with Add to bank and Edit. A lecturer had left there, every button greyed out for minutes. Considered:
+enabling Add to bank under a running review, where the Planner's next step would cross the save.
+
 ## 2026-12-30 - The fifth round: what we say STACK can't do
 
 Five blind testers on Haiku: T09 and T30 done, T08, T31 and T17 partly, no crash.

@@ -321,5 +321,5 @@ def test_a_variable_under_a_letter_the_student_may_choose_is_renamed():
     fields = FIELDS_WITH_KEY.replace("key: rand(5)+2;", "k: rand(5)+2;").replace("TANS: key", "TANS: k").replace("{@key@}", "{@k@}")
     assert "k: rand(5)+2;" in fix_forbidden_names(fields)[0], "no constant to choose: left alone"
     fixed, fixes = fix_forbidden_names(fields.replace("The key idea:", "Give the general solution."))
-    assert "k_1: rand(5)+2;" in fixed and "TANS: k_1" in fixed and "{@k_1@}" in fixed
+    assert "given_k: rand(5)+2;" in fixed and "TANS: given_k" in fixed and "{@given_k@}" in fixed
     assert any("students choose the letter" in fix for fix in fixes)

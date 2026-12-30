@@ -63,6 +63,7 @@ _SPELLINGS = ((re.compile(r"(?<![<>:=!#])==(?!=)"), "=", "`==` became `=`"),
               (re.compile(r"\bnum2str\s*\("), "string(", "`num2str(` became `string(`"),
               (re.compile(r"\bdet\s*\("), "determinant(", "`det(` became `determinant(`"),   # B48
               (re.compile(r"\bcolumn\s*\("), "col(", "`column(` became `col(`"),               # B48
+              (re.compile(r"\belif\b"), "elseif", "`elif` became `elseif`"),                 # Python's; a round lost, 2026-12-30
               # STACK's name, checked on the engine (held-out measure 3, 2026-11-03, B75). real_number_p and
               # equal_p are not mended here: they are the numcheck block's (small_steps_format.with_numcheck).
               (re.compile(r"\balg_equivalence\s*\("), "algebraic_equivalence(",
