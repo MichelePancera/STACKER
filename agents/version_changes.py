@@ -11,6 +11,7 @@ over: "nothing else is different" is said only when it is so. Both versions are 
 """
 
 import difflib
+import re
 
 from lxml import etree
 
@@ -42,15 +43,66 @@ def _lines(before: str, after: str) -> list:
     return out
 
 
+# What Moodle writes out at an export and a file may leave out, meaning the same (a real Moodle, 2026-12-30: 93 questions
+# went in and came back, and every one "had changed"). A setting's blank is a value (no brackets), so only its default goes.
+_STANDARD = {**{key: default for key, _, default, _ in OPTIONS}, "isbroken": "0", "hidden": "0", "defaultgrade": "1",
+             **{f"prt{how}": f'[[commonstring key="symbolicprt{how}feedback"/]] [[commonstring key="defaultprt{how}feedback"/]]'
+                for how in ("correct", "partiallycorrect", "incorrect")}}
+_SETTINGS = {key for key, *_ in OPTIONS}
+_NAMED = ("prt", "node", "expected", "testinput", "input")   # their order says nothing: each has its name
+
+
+def _said(element) -> tuple:
+    """(name, text, parts): what an element says, whatever the order of its parts, blanks left out and 1.0000000 as 1."""
+    text = (element.text or "").strip()
+    if re.fullmatch(r"-?\d+\.\d+", text) and element.tag != "text":
+        text = f"{float(text):g}"
+    # Moodle numbers a question's tests again, from 1.
+    parts = [part for part in (_said(child) for child in element if child.tag != "testcase") if part[1] or part[2]]
+    parts.sort(key=lambda part: (part[0], next((p[1] for p in part[2] if p[0] == "name"), "") if part[0] in _NAMED else ""))
+    form = element.get("format", "html")
+    if form not in ("html", "moodle_auto_format") and parts:
+        parts.append(("format", form, ()))
+    if element.tag == "file":
+        parts.append(("name", element.get("name", ""), ()))
+    return element.tag, text, tuple(parts)
+
+
+def _text_of(said: tuple) -> str:
+    return said[1] or next((part[1] for part in said[2] if part[0] == "text"), "")
+
+
 def _elements(xml: str) -> dict:
-    """{element name: its canonical texts, in order} of the question in the file."""
+    """{element name: what each says, in order} of the question in the file, what is standard left out."""
     parser = etree.XMLParser(remove_blank_text=True, remove_comments=True, resolve_entities=False, strip_cdata=True)
     root = etree.fromstring(xml.encode("utf-8"), parser)
     question = next((q for q in root.iter("question") if q.get("type") == "stack"), root)
     found: dict = {}
     for child in question:
-        found.setdefault(child.tag, []).append(etree.tostring(child, method="c14n"))
+        said = _said(child)
+        if _text_of(said) == _STANDARD.get(child.tag, "") and not (child.tag not in _SETTINGS and _long(said)):
+            continue
+        found.setdefault(child.tag, []).append(said)
+    for tag in _NAMED:
+        if tag in found:
+            found[tag].sort()
     return found
+
+
+def _long(said: tuple) -> bool:
+    """Parts besides its text: an input, a tree, a picture."""
+    return any(part[0] not in ("text", "format") for part in said[2])
+
+
+def _moved(label: str, was: dict, now: dict) -> bool:
+    """Whether a part of the fields view says something else, or only the same in another order or in longhand."""
+    kind, _, name = label.partition(" ")
+    tags = [tag for tag, shown in _SHOWN_BY.items() if shown == kind]
+
+    def said(found: dict, tag: str) -> list:
+        one = [e for e in found.get(tag, []) if any(p[0] == "name" and _text_of(p) == name for p in e[2])]
+        return one if kind in ("INPUT", "PRT") else found.get(tag, [])
+    return not tags or any(said(was, tag) != said(now, tag) for tag in tags)
 
 
 def changes(before: str, after: str) -> dict:
@@ -63,10 +115,13 @@ def changes(before: str, after: str) -> dict:
     old = {s.label: s.body for s in sections_from_fields_text(old_fields)}
     new = {s.label: s.body for s in sections_from_fields_text(new_fields)}
     changed, added, removed = changed_sections(old_fields, new_fields)
+    was, now = _elements(before), _elements(after)
+    if "stackversion" not in was or "stackversion" not in now:   # a file with no mark says nothing of a version
+        was.pop("stackversion", None), now.pop("stackversion", None)
+    changed = [label for label in changed if _moved(label, was, now)]
     parts = [{"name": friendly_section_name(label), "how": how, "lines": _lines(old.get(label, ""), new.get(label, ""))}
              for how, labels in (("changed", changed), ("added", added), ("removed", removed)) for label in labels]
     told = {label.split(" ")[0] for label in [*changed, *added, *removed]}
-    was, now = _elements(before), _elements(after)
     others = [_NAMES.get(tag, tag) for tag in dict.fromkeys([*was, *now])
               if was.get(tag) != now.get(tag) and _SHOWN_BY.get(tag) not in told]
     return {"parts": parts, "others": others}

@@ -156,6 +156,9 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 .run-pill__label { font-size: var(--fs-small); line-height: 1.25; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .run-pill__time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: var(--fs-small); }
 /* Two at work: the pill was squeezed to nothing and its button lay over "1 more at work" (T18, 2026-12-30). */
+/* "Finish later" in words was white on white, and left "R…" of "Review ready" (T54, 2026-12-30): a cross, its words on hover. */
+.run-pill__later { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: none; margin-left: auto; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.run-pill__later:hover { background: var(--surface-2, #e4eceb); color: var(--ink); }
 .run-pill .btn, .also-at-work { flex: none; }
 .topbar:has(.run-pill) .also-at-work__rest { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .run-pill--waiting { border-color: var(--warning); }

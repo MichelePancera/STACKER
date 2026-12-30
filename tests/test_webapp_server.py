@@ -18,6 +18,7 @@ import pytest
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
+from agents.bank_settings import with_a_version
 from agents import editor_store
 from agents.event_stream import COST
 from agents.human_edit import SaveTarget
@@ -517,7 +518,7 @@ def test_a_hand_edit_is_built_checked_and_downloaded(tmp_path, monkeypatch):
 
     download = client.post(f"/api/sittings/{sitting_id}/edits/export", json={"seq": seq, "sections": sections})
     assert download.headers["content-disposition"] == 'attachment; filename="sample.xml"'
-    assert download.text == make_import_safe(built.json()["xml"]), "the import-safe copy, never the compact one"
+    assert download.text == make_import_safe(with_a_version(built.json()["xml"])), "the import-safe copy, never the compact one"
 
     for route in ("build", "validate", "save", "add", "export"):
         response = client.post(f"/api/sittings/{sitting_id}/edits/{route}", json={"seq": 999, "sections": sections})

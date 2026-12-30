@@ -12,19 +12,21 @@ import { keepRender, keptRender } from "./previewMemory";
 const AT_ONCE = 6;     // cards a press
 const TOGETHER = 2;    // asked of STACK at the same time: the preview itself must stay quick
 
-export function VariantsSideBySide({ previewId, seeds, language, onPick }: {
+export function VariantsSideBySide({ previewId, seeds, language, onPick, onDrop }: {
   previewId: string; seeds: number[]; language: string | null; onPick: (seed: number) => void;
+  /* In the editor: this one is not for students (T56, 2026-12-30: which seeds to keep had to be worked out and typed). */
+  onDrop?: (seed: number) => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <details className="fold fold--boxed" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>Its variants, side by side <span className="fold__sum">the numbers students get, and the right answers</span></summary>
-      <div className="fold__body">{open ? <Cards key={`${previewId}|${language}`} previewId={previewId} seeds={seeds} language={language} onPick={onPick} /> : null}</div>
+      <div className="fold__body">{open ? <Cards key={`${previewId}|${language}`} previewId={previewId} seeds={seeds} language={language} onPick={onPick} onDrop={onDrop} /> : null}</div>
     </details>
   );
 }
 
-function Cards({ previewId, seeds, language, onPick }: { previewId: string; seeds: number[]; language: string | null; onPick: (seed: number) => void }) {
+function Cards({ previewId, seeds, language, onPick, onDrop }: { previewId: string; seeds: number[]; language: string | null; onPick: (seed: number) => void; onDrop?: (seed: number) => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [loads, setLoads] = useState(0);
   const [height, setHeight] = useState(120);
@@ -33,6 +35,9 @@ function Cards({ previewId, seeds, language, onPick }: { previewId: string; seed
   const [same, setSame] = useState<Set<string>>(new Set());   // what the drawn ones show: ten variants were four questions, and nothing said so (T49, 2026-12-30)
   const pick = useRef(onPick);
   useEffect(() => { pick.current = onPick; }, [onPick]);
+  const drop = useRef(onDrop);
+  useEffect(() => { drop.current = onDrop; }, [onDrop]);
+  const canDrop = !!onDrop && seeds.length > 1;
   const wanted = seeds.slice(0, upTo);
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -41,6 +46,7 @@ function Cards({ previewId, seeds, language, onPick }: { previewId: string; seed
       if (m?.type === "ready") setLoads((n) => n + 1);
       else if (m?.type === "height" && typeof m.px === "number") setHeight(Math.max(80, Math.min(m.px, 20000)));
       else if (m?.type === "pick" && typeof m.seed === "number") pick.current(m.seed);
+      else if (m?.type === "drop" && typeof m.seed === "number") drop.current?.(m.seed);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
@@ -49,7 +55,7 @@ function Cards({ previewId, seeds, language, onPick }: { previewId: string; seed
     if (!loads) return;
     let live = true;
     const post = (message: unknown) => frame.current?.contentWindow?.postMessage(message, "*");
-    post({ type: "glance", seeds: wanted });   // a place for each, those already drawn kept
+    post({ type: "glance", seeds: wanted, canDrop });   // a place for each, those already drawn kept
     setDone(0);
     setSame(new Set());
     const queue = [...wanted];
@@ -75,6 +81,7 @@ function Cards({ previewId, seeds, language, onPick }: { previewId: string; seed
   }, [loads, upTo, previewId, language]);
   return (
     <div className="stack-s">
+      {canDrop ? <p className="hint">Leave out a variant you don't like: students get only the others, once this is in your bank.</p> : null}
       <p className="muted small" role="status">{done < wanted.length ? `Drawing ${wanted.length} variants…` : wanted.length < seeds.length ? `${wanted.length} of ${seeds.length} variants.` : `All ${seeds.length} variants.`}
         {done >= wanted.length && same.size && same.size < wanted.length ? <b> Only {same.size} {same.size === 1 ? "is" : "are"} different: students next to each other can get the same one.</b> : null}</p>
       <iframe ref={frame} className="preview-iframe" title="The question's variants, side by side" src="/preview/frame.html" sandbox="allow-scripts" style={{ height }} />

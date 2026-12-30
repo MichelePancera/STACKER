@@ -27,7 +27,7 @@
     },
     {
       "label": "partly factored: its leading number taken out, the rest expanded",
-      "maxima": "ev(if atom({tans}) or op({tans}) # \"*\" or listofvars({tans}) = [] then {tans} else coeff(expand({tans}), first(listofvars({tans})), hipow(expand({tans}), first(listofvars({tans}))))*expand({tans}/coeff(expand({tans}), first(listofvars({tans})), hipow(expand({tans}), first(listofvars({tans}))))), simp)"
+      "maxima": "ev(apply(lambda([t,p],if atom(t) or op(t)#\"*\" or listofvars(t)=[] then t else apply(lambda([c],if c=0 then t else c*expand(p/c)),[coeff(p,first(listofvars(p)),hipow(p,first(listofvars(p))))])),[{tans},expand({tans})]),simp)"
     }
   ]
 }

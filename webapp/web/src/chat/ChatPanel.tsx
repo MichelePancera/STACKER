@@ -31,7 +31,7 @@ import { draftHref, editHref, planHref, useBankQuestions } from "../bankData";
 import { verbLabel } from "../components/nextActions";
 import { NextSteps } from "../components/NextSteps";
 import { MoodleDownload } from "../moodle/MoodleDownload";
-import { hrefFor } from "../shell/pages";
+import { hrefFor, pageAt } from "../shell/pages";
 import { AddToBank } from "../work/AddToBank";
 import { useSharingAfterAdd } from "../work/sharing";
 import { OnGitHub } from "../work/parts";
@@ -365,7 +365,7 @@ function RowView({ row, state, now, live, bank, withSteps, planOnPage, planFirst
           <div className="msg__main">
             <div className="msg__name" title={`${NAMES[row.who]}: ${ROLES[row.who]}`}>{NAMES[row.who]} <span className="ai-tag" title="Written by an AI model">AI</span></div>
             {row.thought ? <ThoughtFold thought={row.thought} /> : null}
-            {row.text ? <div className="msg__text"><Prose text={row.text} /></div> : null}
+            {row.text ? <div className="msg__text">{row.verdict ? <Verdict text={row.text} /> : <Prose text={row.text} />}</div> : null}
             {row.plan?.length ? <PlanInMessage sections={row.plan} /> : null}
             {row.after ? <div className="msg__text"><Prose text={row.after} /></div> : null}
             {(row.text + (row.after ?? "")).length > 400 ? <CopyMessage text={[row.text, row.after].filter(Boolean).join("\n\n")} /> : null}
@@ -789,6 +789,20 @@ export function firstSentence(text: string): string {
   const words = text.trim();
   const end = /[.!?]['"”’)]?\s+(?=[A-Z"“'(])/.exec(words);
   return end ? words.slice(0, end.index + end[0].length).trim() : words;
+}
+
+/* A review in two lines: what it found first, what it would do; the rest is one press away. Nine testers in ten met a page of it (2026-12-30). */
+function Verdict({ text }: { text: string }) {
+  const parts = text.split(/\n{2,}/).filter((p) => p.trim());
+  const rest = parts.slice(1, -1).join("\n\n");
+  if (parts.length < 3 || rest.length < 160) return <Prose text={text} />;
+  return (
+    <>
+      <Prose text={parts[0]!} />
+      <Prose text={parts[parts.length - 1]!} />
+      <details className="thinking"><summary>Its reasons</summary><Prose text={rest} /></details>
+    </>
+  );
 }
 
 /* What the person said, with their files as the chips they attached, not as the lines the assistant is sent. */
@@ -1474,6 +1488,9 @@ function FindingCard({ f, onJudge }: { f: Finding; onJudge: (v: FindingVerdict) 
 
 // --- The foot: whatever the sitting waits for ---------------------------------------------------
 
+/* Pages Build it doesn't leave: the question's own, and those with fields to type in. */
+const TYPING_PAGES = new Set(["conversation", "plan", "editor", "blank_question", "quiz_editor", "new_quiz", "rules", "settings", "setup"]);
+
 function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, composerRef, attachments, buildOnPage }: {
   sitting: ConversationData | null; who: Who; dock?: DockParts; bank: string; inputId: string; buildOnPage?: boolean;
   reply: (text: string, images: ImageText[], materials: string[]) => Promise<string | null>;
@@ -1481,12 +1498,15 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
   attachments: Attachments;
 }) {
   const state = sitting?.state ?? null;
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [problem, setProblem] = useState<string | null>(null);
   const [queued, setQueued] = useState(false);   // sent too early: it goes when it can (WhenReady)
   const [busy, setBusy] = useState(false);
   // Stop means everything: a message waiting its turn went as soon as the first had stopped, and a second press stopped
   // it too, unread (T25, 2026-12-29). It stays in the box, and the page says so.
   const [held, setHeld] = useState(false);
+  const [early, setEarly] = useState(false);   // Enter pressed while nothing can be sent: said why, once (2026-12-30)
   const stopped = state?.state === "stopping" || state?.state === "stopped";
   const [wasStopped, setWasStopped] = useState(stopped);   // at the moment it stops: what is written to a stopped one later goes
   if (stopped !== wasStopped) {
@@ -1543,6 +1563,12 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
     else after?.();
   };
   const command = (c: Parameters<ConversationData["send"]>[0]) => run(() => sitting!.send(c));
+  // The question is seen being written on its own page. Pressed beside another page, three minutes went by with nothing to
+  // look at (tester T55, 2026-12-30). A page where something may be half typed stays where it is.
+  const build = () => run(() => sitting!.send({ type: "build" }), () => {
+    const inBank = state?.conversation.question.bank_name || bank;
+    if (inBank && !TYPING_PAGES.has(pageAt(pathname)?.page.id ?? "")) navigate(hrefFor("conversation", { bank: inBank, sitting: sitting!.id }));
+  });
   const stopButton = <Button kind="stop" size="sm" icon="stop" onClick={() => command({ type: "stop" })}>Stop</Button>;
   const error = problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{problem}</span></p> : null;
 
@@ -1615,7 +1641,8 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
   const submit = () => {
     // Enter a moment too early did nothing, and said nothing (2026-12-28): the message goes when it can. Not to a
     // Planner at work: what it brings back (a draft to review) may change what you want to say.
-    if (sendWhy) { if (who === "concierge" && text.trim()) setQueued(true); return; }
+    if (sendWhy) { if (who === "concierge" && text.trim()) setQueued(true); else setEarly(true); return; }
+    setEarly(false);
     if (attachments.reading) { setQueued(true); return; }
     setQueued(false);
     setHeld(false);
@@ -1635,17 +1662,17 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
           <div className="spread build-it build-it--ready" role="status">
             <span className="small row-s"><Icon name="check" /><span><b>“{state!.conversation.as_is_from}”, as it is.</b> Nothing new is
               written: STACK's checks and the students try it, then you review it.</span></span>
-            <Button kind="primary" size="sm" loading={busy} loadingLabel="Starting…" onClick={() => command({ type: "build" })}>Use it as it is</Button>
+            <Button kind="primary" size="sm" loading={busy} loadingLabel="Starting…" onClick={build}>Use it as it is</Button>
           </div>
         ) : state!.conversation.ready_to_build ? (
           <div className="spread build-it build-it--ready" role="status">
             <span className="small row-s"><Icon name="check" /><span><b>The plan is ready.</b> Build it when you are.</span></span>
-            <Button kind="primary" size="sm" loading={busy} loadingLabel="Starting…" onClick={() => command({ type: "build" })}>Build it</Button>
+            <Button kind="primary" size="sm" loading={busy} loadingLabel="Starting…" onClick={build}>Build it</Button>
           </div>
         ) : !hasPlan ? null : (
           <div className="spread build-it build-it--quiet">
             <span className="small muted">Happy with the plan? The AI author builds it.</span>
-            <Button kind="secondary" size="sm" loading={busy} loadingLabel="Starting…" onClick={() => command({ type: "build" })}>Build it</Button>
+            <Button kind="secondary" size="sm" loading={busy} loadingLabel="Starting…" onClick={build}>Build it</Button>
           </div>
         )
       ) : null}
@@ -1662,6 +1689,7 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
       </div>
       {queued ? <WhenReady ready={!sendWhy && !attachments.reading} go={submit}
         why={attachments.reading ? "It goes as soon as the file is read." : "It goes as soon as the answer is here."} /> : null}
+      {early && sendWhy && text.trim() ? <p className="small muted" role="status">Not sent yet: {sendWhy[0].toLowerCase() + sendWhy.slice(1)}. Your words stay here.</p> : null}
       {held && text.trim() ? <p className="small muted" role="status">Stopped. This message wasn't sent: send it when you want.</p> : null}
       {error}
       <div className="composer__row">

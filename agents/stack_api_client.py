@@ -48,6 +48,7 @@ from typing import Optional
 from dotenv import load_dotenv
 import requests
 
+from agents import moodle_refuses
 from agents.moodle_import_defaults import explicit_specificfeedback
 from agents.display_check import display_problems, split_display_problems
 from agents.syntax_hint_check import hint_problems, hinted_inputs, latex_hint_problems, xml_submitting_hints
@@ -820,7 +821,7 @@ class StackApiClient:
         # and the API's own leniency here would otherwise hide a real
         # Moodle-import-breaking problem.
         cdata_issues = (_find_missing_cdata(xml) + _find_placeholder_text(xml) + _find_swallowed_tags(xml)
-                        + _find_refused_placeholders(xml) + _find_hidden_percents(xml))
+                        + _find_refused_placeholders(xml) + _find_hidden_percents(xml) + moodle_refuses.problems(xml))
         if cdata_issues:
             return StackApiCheckResult(passed=False, messages=cdata_issues)
 

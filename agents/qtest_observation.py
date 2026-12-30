@@ -597,6 +597,47 @@ def _fractions_shown(text: str) -> list:
     return found
 
 
+_ASKS_A_FORM = re.compile(r"(?i)\b(?:expand|simplif|factor|multiply out|svilupp|semplific|scompon|fattorizz|développ|factoris|desarroll|factoriz)")
+
+
+def shown_expression(xml: str) -> tuple:
+    """(box, the expression a question that asks for another form of it shows), or ("", ""): typed back, it is no answer."""
+    model = parse_question_xml(xml)
+    text = model.question_text.content if model.question_text else ""
+    if len(model.inputs) != 1 or model.inputs[0].type.strip().lower() != "algebraic" or not _ASKS_A_FORM.search(text):
+        return "", ""
+    shown = [e for e in _formulas_shown(text) if e != model.inputs[0].tans.strip()]
+    return (model.inputs[0].name, shown[0]) if len(shown) == 1 else ("", "")
+
+
+_FORMULA = re.compile(r"\\\((.+?)\\\)|\\\[(.+?)\\\]", re.S)
+
+
+def _formulas_shown(text: str) -> list:
+    """
+    Each formula with a value of the question's in it, whole and as Maxima: "\\((x+{@a@})^2\\)" is (x+(a))^2, not a. One with
+    any other LaTeX in it than a sum of fractions can't be told, and is left out.
+    """
+    found, outside = [], _FORMULA.sub(" ", text)
+    for formula in [a or b for a, b in _FORMULA.findall(text)] + re.findall(r"\{@[^@]+@\}", outside):
+        if "{@" not in formula:
+            continue
+        values = [v.split(",")[0].strip() if "simp" in v else v for v in _SHOWN_VALUE.findall(formula)]
+        fractions = _fractions_shown(formula)
+        plain = _SHOWN_VALUE.sub("@", formula).replace("\\cdot", "*").replace("\\left", "").replace("\\right", "").strip()
+        if len(fractions) == 1 and _FRACTIONS.fullmatch(formula.strip()):
+            found.append(fractions[0])
+        elif plain == "@":
+            found.append(values[0])
+        elif re.fullmatch(r"[\w\s@+\-*/^().]+", plain):
+            # The products LaTeX leaves unsaid: 2x, x(x+1), )(, @x.
+            joined = re.sub(r"(?<=[\w@)])\s*(?=[(@])|(?<=[)@])\s*(?=\w)|(?<=\d)\s*(?=[A-Za-z])|(?<=[A-Za-z])\s*(?=[A-Za-z])", "*", plain)
+            for value in values:
+                joined = joined.replace("@", f"({value})", 1)
+            found.append(joined)
+    return found
+
+
 def as_shown_with_full_marks(xml: str, client) -> list:
     """
     ["p"] when the expression the question shows, typed back unchanged, gets full marks on some variant although it
@@ -612,7 +653,7 @@ def as_shown_with_full_marks(xml: str, client) -> list:
         item, variables = model.inputs[0], model.question_variables.content if model.question_variables else ""
         text = model.question_text.content if model.question_text else ""
         whole = _fractions_shown(text)
-        shown = [e for e in dict.fromkeys(whole + [m.split(",")[0] if "simp" in m else m for m in _SHOWN_VALUE.findall(text)])
+        shown = [e for e in dict.fromkeys(whole + _formulas_shown(text) + [m.split(",")[0] if "simp" in m else m for m in _SHOWN_VALUE.findall(text)])
                  if e != item.tans.strip()][:4]
         lowest = bool(_LOWEST_TERMS.search(text)) and bool(item.tans.strip())
         if not shown and not lowest:
@@ -648,6 +689,10 @@ def as_shown_with_full_marks(xml: str, client) -> list:
 # 4.12 fail a route (issue #9), and Michele's Moodle runs 4.11.1: so the route is written only for a
 # question stamped for 4.13 or later (its bank's STACK version, agents/bank_settings.py), and the last note
 # alone otherwise, which every version checks (2026-11-24 night; earlier that evening, an on-by-default FULL_ROUTE_TESTS).
+
+
+# What a test types, at most: longer, and Moodle's import of the whole file stops at its database (a real Moodle, 2026-12-30).
+LONGEST_TYPED = 255
 
 
 def _node_notes(model) -> set:
@@ -1105,6 +1150,9 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
         if invalid and attempt.kind in ("probe", "stray_letter"):
             lines.append(f"  {attempt.label}: {shown}: the input refuses it ({'; '.join(invalid)}), not kept")
             continue
+        if any(len(_typed(name, value, display_names, _as_written(model))) > LONGEST_TYPED for name, value in attempt.inputs):
+            lines.append(f"  {attempt.label}: {shown}: longer than Moodle keeps ({LONGEST_TYPED} characters), not kept as a test case")
+            continue
         if any(all(not value for _, value, _, _ in seed_entered) for seed_entered in entered):
             # Every answer blank on some variant: STACK refuses that test case and
             # the whole check fails (2026-11-02, a checkbox with one right option).
@@ -1165,6 +1213,8 @@ def with_tests_of(xml: str, answers: list, client) -> tuple:
             if (attempt is base and typed_already) or not outcomes or any(o != outcomes[0] for o in outcomes) or entered in seen:
                 continue
             if any(status.lower() == "invalid" or not value for one in entered for _, value, status, _ in one):
+                continue
+            if any(len(_typed(name, value, display_names, _as_written(model))) > LONGEST_TYPED for name, value in attempt.inputs):
                 continue
             block = _qtest_xml(first + len(blocks), attempt, outcomes[0], display_names, notes, checks_full_routes(xml), _as_written(model))
             if tuple(sorted((name, re.sub(r"\s+", "", value)) for name, value in re.findall(r"<name>([^<]*)</name>\s*<value>([^<]*)</value>", block))) in typed_already:

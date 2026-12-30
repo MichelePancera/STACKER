@@ -795,6 +795,9 @@ export const api = {
   /* The question's response trees, as rows to read (preview/HowItIsMarked.tsx). */
   marking: (previewId: string) =>
     call<{ trees: MarkingTree[] }>("GET", `/api/preview/marking?preview_id=${encodeURIComponent(previewId)}`),
+  /* What STACK's check of it tried, and what each answer got (preview/WhatWasChecked.tsx). */
+  checked: (previewId: string) =>
+    call<Omit<CheckResult, "variants" | "alike">>("GET", `/api/preview/checked?preview_id=${encodeURIComponent(previewId)}`),
   render: (previewId: string, seed: number, language: string | null) =>
     call<StackReply>("POST", "/api/preview/render", { preview_id: previewId, seed, language }),
   validate: (previewId: string, seed: number, language: string | null, answers: Record<string, string>, inputName: string) =>
@@ -1194,13 +1197,17 @@ export const moodleApi = {
 };
 
 /* Questions from a Moodle XML file into the bank (webapp/server/bring_in_routes.py). */
-export interface FileQuestion { number: number; name: string; kind: string; category: string; problem: string }
+export interface FileQuestion {
+  number: number; name: string; kind: string; category: string; problem: string;
+  /* The question of the bank it is, and what the file has otherwise; null when the bank has none like it. */
+  here: { path: string; same: boolean; what: string[] } | null;
+}
 export const bringInApi = {
   read: (bank: string, xml: string) => call<{ questions: FileQuestion[] }>("POST", `${bankPath(bank)}/bring-in/read`, { xml }),
   check: (bank: string, xml: string, numbers: number[]) =>
     call<{ checked: { number: number; tried: boolean; works: boolean; words: string }[] }>("POST", `${bankPath(bank)}/bring-in/check`, { xml, numbers }),
-  add: (bank: string, xml: string, numbers: number[], category: string | null) =>
-    call<{ paths: Record<string, string> }>("POST", `${bankPath(bank)}/bring-in/add`, { xml, numbers, category }),
+  add: (bank: string, xml: string, numbers: number[], category: string | null, copies = false) =>
+    call<{ paths: Record<string, string>; updated: number }>("POST", `${bankPath(bank)}/bring-in/add`, { xml, numbers, category, copies }),
 };
 
 // --- A request run as a batch (agents/batch.py; webapp/server/batch_routes.py; session 5) ---

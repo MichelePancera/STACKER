@@ -938,3 +938,18 @@ def test_a_refusal_from_another_part_is_a_sentence_at_the_command_line(tmp_path)
     done = subprocess.run([sys.executable, "-m", "agents.bank_analysis", "study", "--run", "nothing-here"], capture_output=True, text=True,
                           cwd=a.PROJECT_ROOT, env={**os.environ, "STACKER_ANALYZE_HOME": str(tmp_path)})
     assert done.returncode == 1 and "Traceback" not in done.stderr and done.stdout.strip()
+
+
+def test_the_expression_typed_back_is_tried_where_another_form_is_asked():
+    """"Expand" took the square itself with full marks, the reader called it right, and the report said nothing to fix (T05, 2026-12-30)."""
+    drawn = XML.replace(XML[XML.index("<questiontext"):XML.index("</questiontext>")],
+                        '<questiontext format="html"><text><![CDATA[<p>Expand {@(x+a)^2@}.</p> [[input:ans1]] [[validation:ans1]]]]></text>')
+    (one,) = a._with_the_shown(drawn, [])
+    assert one["answers"] == [("ans1", "(x+a)^2")] and one["expected"] == "wrong"
+    assert a._with_the_shown(drawn.replace("Expand", "Work out"), []) == []
+    assert a._with_the_shown("not xml", ["kept"]) == ["kept"]
+    # The formula whole, where only its number is the question's: "2" was tried for (x+2)^2.
+    whole = drawn.replace("{@(x+a)^2@}", r"\((x+{@a@})^2\)")
+    assert a._with_the_shown(whole, [])[0]["answers"] == [("ans1", "(x+(a))^2")]
+    assert a._with_the_shown(drawn.replace("{@(x+a)^2@}", r"\({@a@}x(x-1)\)"), [])[0]["answers"] == [("ans1", "(a)*x*(x-1)")]
+    assert a._with_the_shown(drawn.replace("{@(x+a)^2@}", r"\(\sqrt{{@a@}}\)"), []) == []

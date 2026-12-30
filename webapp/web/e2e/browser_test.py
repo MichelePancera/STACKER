@@ -490,6 +490,32 @@ def main() -> int:
                 expect(dialog).to_have_count(0)
             run.check("Bring in from Moodle: a file's questions listed, one that holds none refused in words", bring_in)
 
+            def brought_in_again():
+                """The bank's own download brought back made a second copy of every question (2026-12-30)."""
+                page.goto(base + "/banks/Stand-in%20bank/questions")
+                same = page.request.post(base + "/api/banks/Stand-in%20bank/moodle-export", data={"paths": [
+                    "algebra/expand_a_square/expand_a_square.xml", "algebra/solve_a_linear_equation/solve_a_linear_equation.xml"]},
+                    headers={"Origin": base}).text()
+                assert "<quiz>" in same, same[:200]
+                page.get_by_role("button", name="Bring in from Moodle").click()
+                dialog = page.get_by_role("dialog", name="Bring in from Moodle")
+                dialog.get_by_label("The Moodle XML file").set_input_files({"name": "back.xml", "mimeType": "text/xml", "buffer": same.encode()})
+                expect(dialog).to_contain_text("Your bank has them all, the same: nothing to bring in.")
+                expect(dialog.get_by_role("button", name="Add", exact=True)).to_be_disabled()
+                changed = same.replace("Expand \\(", "Multiply out, please: \\(", 1)
+                changed = changed if changed != same else same.replace("Multiply out", "Multiply out, please:", 1)
+                assert changed != same
+                dialog.get_by_label("The Moodle XML file").set_input_files({"name": "mended.xml", "mimeType": "text/xml", "buffer": changed.encode()})
+                expect(dialog.get_by_text("New version", exact=True)).to_have_count(1)
+                expect(dialog.get_by_text("Already here", exact=True)).to_have_count(1)
+                expect(dialog.get_by_role("button", name="Update 1 question")).to_be_enabled()
+                expect(dialog.get_by_label("Where they go in your bank")).to_have_count(0)
+                run.shot("bring-in-again")
+                dialog.get_by_label("Make copies of those already here").check()
+                expect(dialog.get_by_role("button", name="Add 2 questions")).to_be_enabled()
+                dialog.get_by_role("button", name="Cancel").click()
+            run.check("Bring in from Moodle: a question already here is said to be, and one mended in Moodle is its next version", brought_in_again)
+
             # What was just brought in is marked in the list, its category open (tester T28, 2026-12-29). The bank's own answer is stood in for: nothing is added.
             def just_added():
                 there = "algebra/expand_a_square/expand_a_square.xml"
@@ -1368,6 +1394,63 @@ def main() -> int:
                 fold.locator("summary").click()
             run.check("question: its variants side by side, and one of them tried", variants_side_by_side)
 
+            def what_was_checked():
+                """"It passed" left seven lecturers in eight asking what had been checked (2026-12-30)."""
+                page.goto(base + "/banks/Stand-in%20bank/questions/algebra/expand_a_square/expand_a_square.xml")
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_be_visible(timeout=30_000)
+                fold = page.locator("details", has=page.get_by_text("What was checked"))
+                fold.locator("summary").first.click()
+                expect(fold.get_by_role("status").first).to_contain_text("it has no question tests, so no answer was tried", timeout=30_000)
+                expect(fold.get_by_text("add question tests in Edit")).to_be_visible()
+                run.shot("what-was-checked")
+                fold.locator("summary").first.click()
+            run.check("question: what was checked, and that nothing was where it has no tests", what_was_checked)
+
+            def variant_left_out():
+                """An ugly variant had to be left out by typing the seeds to keep (T56, 2026-12-30)."""
+                page.goto(base + "/banks/Stand-in%20bank/questions/algebra/expand_a_square/expand_a_square.xml")
+                page.get_by_role("link", name="Edit", exact=True).click()
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_be_visible(timeout=30_000)
+                before = page.get_by_label("Variant", exact=True).locator("option").count()
+                fold = page.locator("details", has=page.get_by_text("Its variants, side by side"))
+                fold.locator("summary").click()
+                cards = fold.frame_locator("iframe")
+                card = cards.locator(".variant-card").nth(1)
+                number = card.get_attribute("data-variant")
+                card.get_by_role("button", name="Leave it out").click(timeout=30_000)
+                expect(page.get_by_label("Variant", exact=True).locator("option")).to_have_count(before - 1, timeout=30_000)
+                assert number not in page.get_by_label("Variant", exact=True).locator("option").evaluate_all("all => all.map(o => o.value)")
+                expect(cards.locator(".variant-card[data-drawn]")).to_have_count(min(6, before - 1), timeout=30_000)
+                expect(page.get_by_text("1 section changed")).to_be_visible()
+                run.shot("variant-left-out")
+                page.get_by_role("button", name="All back to last save").click()
+                expect(page.get_by_label("Variant", exact=True).locator("option")).to_have_count(before, timeout=30_000)
+            run.check("editor: a variant is left out with one press", variant_left_out)
+
+            def named_as_it_goes_in():
+                """A question went into the bank as "New question", unsaid (T53, 2026-12-30)."""
+                page.goto(base + "/banks/Stand-in%20bank/new/write")
+                page.get_by_role("radio", name="All the fields").click()
+                text = page.get_by_role("textbox", name="Question text", exact=True)
+                text.fill("<p>What is 2+2?</p>" + text.input_value())
+                text.blur()
+                add = page.get_by_role("button", name="Add to bank", exact=True).first
+                expect(add).to_be_enabled(timeout=30_000)
+                add.click()
+                dialog = page.get_by_role("alertdialog", name="Add this to your bank?")
+                dialog.get_by_label("What is it called?").fill("A name at last")
+                dialog.get_by_label("What is it called?").press("Enter")
+                expect(page.get_by_role("heading", level=1)).to_have_text("A name at last", timeout=15_000)
+                expect(dialog.get_by_label("What is it called?")).to_be_visible()   # the button under the pointer doesn't move
+                run.shot("named-as-it-goes-in")
+                dialog.get_by_role("button", name="Cancel").click()
+                # As it was for the checks after this one: nothing kept, the short form first.
+                page.get_by_role("button", name="All back to last save").click()
+                page.get_by_role("radio", name="Short form").click()
+                page.goto(base + "/banks/Stand-in%20bank/questions")
+                page.evaluate("Object.keys(localStorage).filter(k => k.startsWith('stack-authoring.unsaved.')).forEach(k => localStorage.removeItem(k))")
+            run.check("editor: a question with no name is asked for one as it goes in", named_as_it_goes_in)
+
             def several_answers():
                 """A STACK expert with four answers and four marks in mind (T36, 2026-12-30); Enter checks, as in Moodle; the box has a name."""
                 page.goto(base + "/banks/Stand-in%20bank/questions/algebra/expand_a_square/expand_a_square.xml")
@@ -1749,6 +1832,43 @@ def main() -> int:
                 expect(page.locator("main").get_by_role("button", name="Add to bank", exact=True).first).to_be_enabled(timeout=30_000)
                 run.shot("ai-taken")
             run.check("AI road: a question that passes is taken while its review still runs", taken_before_the_review_ends)
+
+            def built_from_another_page():
+                """Build it, pressed in the chat beside the Overview, left three minutes of nothing to see (T55, 2026-12-30)."""
+                page.goto(base + "/banks/Stand-in%20bank/new")
+                page.get_by_label("What question do you want?").fill("Factorise a monic quadratic. I may ask for changes at the review.")
+                plan_first(page)
+                expect(page.get_by_role("button", name="Build it")).to_be_visible(timeout=30_000)
+                conversation = page.url
+                page.locator(".app-header a.bank-switch--home, a.bank-switch--home").first.click()
+                expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank$"))
+                in_chat = page.locator(".assistant").get_by_role("button", name="Build it")
+                chat = page.locator("header").get_by_role("button", name=re.compile("^Chat"))
+                expect(page.get_by_role("heading", name="What would you like to do?")).to_be_visible(timeout=15_000)
+                if not in_chat.is_visible():
+                    chat.click()
+                in_chat.click()
+                expect(page).to_have_url(conversation, timeout=15_000)   # where the question is seen being written
+                # A review that says what it would do is two lines long; its reasons are a press away.
+                expect(page.get_by_text("Answers to confirm (1 left)")).to_be_visible(timeout=60_000)
+                # What was checked, said without a press on a draft; opened, answer by answer.
+                checked = page.locator("details", has=page.get_by_text("What was checked"))
+                expect(checked.get_by_role("status").first).to_contain_text("all marked as expected", timeout=30_000)
+                checked.locator("summary").first.click()
+                expect(checked.get_by_text("not that its mathematics is right")).to_be_visible()
+                run.shot("what-was-checked")
+                box = page.locator(".assistant .composer textarea")
+                box.fill("The form matters: the answer must be factorised.")
+                page.get_by_role("button", name="Send to the Planner").click()   # waits until it can be pressed
+                reasons = page.locator(".msg details.thinking", has=page.get_by_text("Its reasons", exact=True))
+                expect(reasons).to_have_count(1, timeout=90_000)
+                expect(page.get_by_text("both orders of the factors still get full marks")).to_be_hidden()
+                run.shot("ai-short-review")
+                reasons.locator("summary").click()
+                expect(page.get_by_text("both orders of the factors still get full marks")).to_be_visible()
+                end_the_run()
+            run.check("AI road: Build it beside another page goes to the question being written; a review is short, its reasons folded",
+                      built_from_another_page)
 
             def the_planner_asks():
                 # A fresh tab: on Questions the chat is the narrow rail, and opens on no list of past

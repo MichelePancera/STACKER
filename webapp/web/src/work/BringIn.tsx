@@ -4,6 +4,9 @@
  * analyzed, on a page of their own that fills in at once (2026-12-29: a newcomer brings in the bank
  * they have, and the first thing the app does with it is say how it stands).
  *
+ * A question the bank already has is said to be here (2026-12-30): the same one stays unticked; one corrected in
+ * Moodle is ticked, and becomes the next version of the one here, not a second question.
+ *
  * A few questions are tried with STACK here, before they come in: one that doesn't work can go to the
  * Guide, with the file, to be put right first. A whole course isn't: the analysis checks it a moment later.
  */
@@ -51,6 +54,7 @@ export function BringInDialog({ bank, categories, onClose, file: given, onAdded 
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
   const [analyze, setAnalyze] = useState(true);
+  const [copies, setCopies] = useState(false);   // those already here come in as second questions all the same
   const input = useRef<HTMLInputElement>(null);
   const live = useRef(true);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
@@ -84,7 +88,8 @@ export function BringInDialog({ bank, categories, onClose, file: given, onAdded 
       const found = (await bringInApi.read(bank, xml)).questions;
       setFile({ name: chosen.name, xml });
       setQuestions(found);
-      const ours = found.filter((q) => !q.problem).map((q) => q.number);
+      setCopies(false);
+      const ours = found.filter((q) => !q.problem && !q.here?.same).map((q) => q.number);
       setPicked(new Set(ours));
       if (found.some((q) => q.category)) setChoice(FROM_FILE);
       if (ours.length <= TRIED_HERE) await tryEach(xml, ours);
@@ -102,14 +107,15 @@ export function BringInDialog({ bank, categories, onClose, file: given, onAdded 
     setProblem("");
     try {
       const category = choice === FROM_FILE ? null : choice === NEW ? typed.trim() : choice;
-      const { paths } = await bringInApi.add(bank, file.xml, [...picked], category);
+      const { paths, updated = 0 } = await bringInApi.add(bank, file.xml, [...picked], category, copies);
       forgetBankListing(bank);
       forgetBankWork(bank);
       const added = Object.values(paths);
       // Under its own name at once: "Half of 14" opened as "Half 14", its file's, and seemed changed on the way in (T06, 2026-12-30).
       for (const [number, path] of Object.entries(paths)) rememberName(path, questions.find((q) => q.number === Number(number))?.name ?? "");
       rememberAdded(bank, added);
-      toast(`${plural(added.length, "question")} added to your bank.`, true);
+      toast(updated ? `${added.length > updated ? `${plural(added.length - updated, "question")} added, ` : ""}${updated} at a new version.`
+        : `${plural(added.length, "question")} added to your bank.`, true);
       if (analyze) {
         try {
           // The run names a question by its file without .xml, or by the folder of its own it sits in.
@@ -141,15 +147,23 @@ export function BringInDialog({ bank, categories, onClose, file: given, onAdded 
   };
 
   const come = questions.filter((q) => !q.problem).length;
-  const untried = come > TRIED_HERE ? [] : questions.filter((q) => !q.problem && !checked[q.number]?.tried).map((q) => q.number);
+  const here = questions.filter((q) => q.here);
+  const same = here.filter((q) => q.here!.same).length;
+  const news = questions.filter((q) => picked.has(q.number) && (copies || !q.here)).length;   // they need a place; the others have theirs
+  const over = picked.size - news;
+  const untried = come > TRIED_HERE ? [] : questions.filter((q) => !q.problem && (copies || !q.here?.same) && !checked[q.number]?.tried).map((q) => q.number);
   const tryAgain = () => { if (file) { setProblem(""); tryEach(file.xml, untried).catch((e: unknown) => { if (live.current) setProblem(words(e)); }); } };
-  const can = picked.size > 0 && (choice !== NEW || !!typed.trim());
+  const can = picked.size > 0 && (!news || choice !== NEW || !!typed.trim());
+  const copyAll = (on: boolean) => {
+    setCopies(on);
+    setPicked((all) => { const next = new Set(all); here.filter((q) => q.here!.same).forEach((q) => { if (on) next.add(q.number); else next.delete(q.number); }); return next; });
+  };
   return (
     <Dialog title="Bring in from Moodle" onClose={onClose} blocking={busy} foot={
       <>
         <Button kind="quiet" onClick={onClose} disabled={busy}>Cancel</Button>
         <Button kind="primary" onClick={() => { void add(); }} loading={busy} loadingLabel="Adding…" disabled={!can}>
-          {picked.size ? `Add ${plural(picked.size, "question")}` : "Add"}</Button>
+          {!picked.size ? "Add" : !over ? `Add ${plural(news, "question")}` : news ? `Add ${news}, update ${over}` : `Update ${plural(over, "question")}`}</Button>
       </>
     }>
       <div className="stack">
@@ -163,7 +177,8 @@ export function BringInDialog({ bank, categories, onClose, file: given, onAdded 
         {problem ? <ErrorCard title={file ? "That didn't work." : "This file can't be read."} safe={problem} /> : null}
         {questions.length ? (
           <>
-            <p className="small"><b>{plural(come, "STACK question")}</b>{come < questions.length ? `, and ${questions.length - come} of other kinds, which stay out` : ""}.</p>
+            <p className="small"><b>{plural(come, "STACK question")}</b>{come < questions.length ? `, and ${questions.length - come} of other kinds, which stay out` : ""}.{
+              same === come && come ? " Your bank has them all, the same: nothing to bring in." : same ? ` ${same} already in your bank, the same.` : ""}</p>
             {trying ? <p className="row-s small muted" role="status"><span className="spinner" aria-hidden="true" />Trying each one with STACK: {plural(untried.length, "question")} to go.</p>
               : untried.length ? (
                 <div className="row-s small" role="status">
@@ -177,10 +192,13 @@ export function BringInDialog({ bank, categories, onClose, file: given, onAdded 
                 return (
                   <li key={q.number}>
                     <label className="row-s">
-                      <input type="checkbox" data-explain="To bring in" checked={picked.has(q.number)} disabled={!!q.problem}
+                      <input type="checkbox" data-explain="To bring in" checked={picked.has(q.number)} disabled={!!q.problem || (!!q.here?.same && !copies)}
                         onChange={() => setPicked((all) => { const next = new Set(all); if (!next.delete(q.number)) next.add(q.number); return next; })} />
                       <span className="bring-in__name">{q.name}</span>
+                      {q.here && !copies ? <Badge tone={q.here.same ? "" : "accent"}>{q.here.same ? "Already here" : "New version"}</Badge> : null}
+                      {q.here && !q.here.same && !copies && q.here.what.length ? <span className="muted small">{q.here.what.slice(0, 3).join(", ")}</span> : null}
                       {q.problem ? <span className="muted small">{q.problem}</span>
+                        : q.here?.same && !copies ? null
                         : result?.tried ? <Badge tone={result.works ? "success" : "warning"}>{result.works ? "Works" : "Has a problem"}</Badge>
                           : trying || come > TRIED_HERE ? null : <span className="muted small">Not tried</span>}
                     </label>
@@ -194,23 +212,27 @@ export function BringInDialog({ bank, categories, onClose, file: given, onAdded 
                 );
               })}
             </ul>
-            <div className="field">
+            {here.length ? (
+              <label className="row-s"><input type="checkbox" checked={copies} onChange={(e) => copyAll(e.target.checked)} />
+                <span>Make copies of those already here</span></label>
+            ) : null}
+            {news ? <div className="field">
               <label className="label" htmlFor="bring-in-to">Where they go in your bank</label>
               <select id="bring-in-to" className="select" value={choice} onChange={(e) => setChoice(e.target.value)}>
                 {questions.some((q) => q.category) ? <option value={FROM_FILE}>The file's own categories</option> : null}
                 {categories.map((c) => <option key={c} value={c}>{c || "The top of the bank (no category)"}</option>)}
                 <option value={NEW}>A new category…</option>
               </select>
-            </div>
-            {choice === NEW ? (
+            </div> : null}
+            {news && choice === NEW ? (
               <div className="field">
                 <label className="label" htmlFor="bring-in-new">The new category</label>
                 <input id="bring-in-new" className="input" value={typed} onChange={(e) => setTyped(e.target.value)}
                   placeholder="algebra / linear equations" autoComplete="off" spellCheck={false} />
               </div>
             ) : null}
-            <label className="row-s"><input type="checkbox" checked={analyze} onChange={(e) => setAnalyze(e.target.checked)} />
-              <span>Then analyze them<span className="small muted">{": STACK tries each one, for free, and you see what to fix"}</span></span></label>
+            {picked.size ? <label className="row-s"><input type="checkbox" checked={analyze} onChange={(e) => setAnalyze(e.target.checked)} />
+              <span>Then analyze them<span className="small muted">{": STACK tries each one, for free, and you see what to fix"}</span></span></label> : null}
           </>
         ) : null}
       </div>

@@ -131,9 +131,11 @@ REJECT_REPLY = "Sent back: the Author will add a check that the answer is factor
 REJECT_THINKING = "The teacher says the form matters, so test 4's mark is a grading bug. Revise ANSWER TESTS and send it back."
 
 REVIEW_OPENING_ROUND_2 = (
-    "The new draft passed, with no marks to confirm. The answer now has to be factorised: the "
-    "expanded form gets 0 with its own feedback (the value is right, but write it as a product of "
-    "brackets), and both orders of the factors still get full marks. If you're happy, add it to the bank."
+    "The new draft passed, with no marks to confirm: the answer now has to be factorised.\n\n"
+    "The expanded form gets 0 with its own feedback (the value is right, but write it as a product of "
+    "brackets), and both orders of the factors still get full marks. The worked solution follows each "
+    "variant, and the feedback for a sign slip names the slip.\n\n"
+    "SUGGESTED DECISION: APPROVE"
 )
 
 DESCRIPTION_MAIN = """\

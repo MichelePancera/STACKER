@@ -40,7 +40,7 @@ export const PUT_RIGHT = "Put right what the practice students found";
 export type Row =
   | { kind: "you"; key: string; text: string }
   /* `plan` and `after`: a plan written inside the message, shown as a short card, and the words after it. */
-  | { kind: "agent"; key: string; who: Who; text: string; thought?: Thought; plan?: [string, string][]; after?: string }
+  | { kind: "agent"; key: string; who: Who; text: string; thought?: Thought; plan?: [string, string][]; after?: string; verdict?: boolean }
   | { kind: "thinking"; key: string; who: Who; thought: Thought }
   | { kind: "status"; key: string; text: string; tone?: "ok" | "bad" }
   /* An assistant saved, changed or removed a rule (agents/rules.py): the line, and what Undo puts back. */
@@ -492,7 +492,7 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
       const words = e.agent === "planner" ? inPlainWords(e.text ?? "") : e.text ?? "";
       const split = e.agent === "planner" ? planInMessage(words) : null;
       rows.push(split ? { kind: "agent", key, who, text: split.before, thought, plan: split.sections, after: split.after }
-        : { kind: "agent", key, who, text: words, thought });
+        : { kind: "agent", key, who, text: words, thought, verdict: e.agent === "planner" && VERDICT.test(e.text ?? "") });
       continue;
     }
     if (e.event === "tool_call") {
@@ -614,6 +614,9 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
   }
   return oneThoughtATurn(rows);
 }
+
+/* A review that says what it would do: its reasons fold away (chat/ChatPanel.tsx). One that asks the person something doesn't. */
+const VERDICT = /suggested decision:?[*_`\s]*(approve|reject)\b[*_`.]*\s*$/i;
 
 /* The closing line code reads at a review (agents/planner_verdict.py), as a person would say it. */
 function inPlainWords(text: string): string {

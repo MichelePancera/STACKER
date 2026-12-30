@@ -10,6 +10,7 @@ import os
 import subprocess
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 import requests
@@ -109,6 +110,23 @@ def test_xml_that_cant_be_previewed_is_refused_with_the_reason(tmp_path, xml, sa
 
 
 # --- render, validate, grade ------------------------------------------------------------------
+
+
+def test_what_was_checked_is_said_once_for_each_text_and_again_when_stack_was_down(tmp_path, monkeypatch):
+    """"It passed" left lecturers asking what had been checked (2026-12-30)."""
+    asked, engine = [], StandinStackApi(down=True)
+    monkeypatch.setattr("agents.editor_store.StackApiClient", lambda: SimpleNamespace(
+        check_question=lambda xml: asked.append(xml) or engine.check_question(xml)))
+    client = _client(tmp_path)
+    preview_id = _prepare(client, QUESTION_XML)["preview_id"]
+
+    def said():
+        return client.get("/api/preview/checked", params={"preview_id": preview_id}).json()
+    assert said()["unreachable"] is True
+    engine.down = False
+    assert said()["passed"] is True and said()["tried"] == {"variants": [], "tests": []}
+    assert len(asked) == 2, "an answer is kept, no answer is not"
+    assert client.get("/api/preview/checked", params={"preview_id": "gone"}).status_code == 410
 
 
 def test_how_it_is_marked_reads_the_question_s_own_trees(tmp_path):

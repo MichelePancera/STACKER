@@ -211,3 +211,18 @@ def test_the_download_is_named_by_what_was_asked():
     assert bank_export_file_name("Stand-in bank", ["a.xml"], "calculus / derivatives") == \
         "Stand-in-bank_calculus-derivatives.xml"
     assert bank_export_file_name("Banca è", ["a.xml", "b.xml"], "") == "Banca_all-questions.xml"
+
+
+def test_a_question_goes_to_moodle_with_the_stack_version_it_was_tried_on():
+    """STACK 4.15 marks a question that names no version with an error, on its own tests page (a real Moodle, 2026-12-30)."""
+    import re
+    from pathlib import Path
+    from agents.bank_settings import TRIED_ON, stamp_stack_version, stamped_version
+    from agents.moodle_export import bank_export, import_safe_file
+    from webapp.server.standin import stack_question
+    xml = stack_question("n", "t", "a: 2;", "a")
+    assert not stamped_version(xml)
+    assert stamped_version(import_safe_file("a/a.xml", xml)[1]) == stamped_version(bank_export("B", {"a/a.xml": xml})) == TRIED_ON
+    assert stamped_version(bank_export("B", {"a/a.xml": stamp_stack_version(xml, "2025010100")})) == "2025010100"
+    compose = (Path(__file__).parent.parent / "stack-api" / "docker-compose.yml").read_text(encoding="utf-8")
+    assert re.search(r"stackapi:(\d{10})", compose).group(1) == TRIED_ON

@@ -104,3 +104,11 @@ def test_a_set_too_big_to_read_is_picked_evenly_and_said(run, monkeypatch):
     t.study_brief(name, home=home)
     assert "Too many to show" in (folder / "teaching" / "set.md").read_text(encoding="utf-8")
     assert t._some(list("abcdefghij"), 0.3) == ["a", "e", "j"] or t._some(list("abcdefghij"), 0.3)[::2] == ["a", "j"]
+
+
+def test_a_group_called_by_its_name_is_that_group():
+    """`Algebra` for G1 threw the whole study away, for two testers out of two (T05 and T24, 2026-12-30)."""
+    lines = [l for l in REPLY.splitlines() if not l.startswith("LEARNS")]
+    text = "\n".join(lines + ["LEARNS | Algebra | Expand | Why", "LEARNS | G2 calculus | Differentiate | Why", "LEARNS | derivatives | One rule | -"])
+    study = t.read_study(text, 3, ["G1", "G2"], {"algebra": "G1", "calculus": "G2"})
+    assert {g: said["can"] for g, said in study["learns"].items()} == {"G1": "Expand", "G2": "Differentiate"}

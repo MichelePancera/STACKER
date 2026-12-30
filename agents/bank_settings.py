@@ -65,6 +65,8 @@ STACK_RELEASES = (
 )
 # The first release whose question tests check a whole route of answer notes.
 FULL_ROUTES_FROM = "2026062900"   # 4.13.0
+# The STACK every question is tried on here (stack-api/docker-compose.yml's image).
+TRIED_ON = "2026062900"
 
 _VERSION = re.compile(r"^\d{10}$")
 _STAMP = re.compile(r"<stackversion>\s*<text>\s*(\d*)\s*</text>\s*</stackversion>")
@@ -206,6 +208,14 @@ def stamp_stack_version(xml: str, version: str) -> str:
     if not version:
         return xml
     return _STACK_QUESTION.sub(lambda m: _stamp_one(m.group(0), version), xml)
+
+
+def with_a_version(xml: str) -> str:
+    """
+    For Moodle: a question with no STACK version gets the one it was tried on (TRIED_ON); one that has it keeps it. Without,
+    STACK 4.15's own tests page marks the question with an error (a real Moodle, 2026-12-30).
+    """
+    return _STACK_QUESTION.sub(lambda m: m.group(0) if stamped_version(m.group(0)) else _stamp_one(m.group(0), TRIED_ON), xml)
 
 
 def stamped_version(xml: str) -> str:

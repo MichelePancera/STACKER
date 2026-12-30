@@ -2,15 +2,17 @@
 Bringing questions in from a Moodle XML file, the routes (2026-12-28). The work is agents/bring_in.py's.
 
     POST /api/banks/{bank}/bring-in/read    {xml}
-        What the file holds: {"questions": [{number, name, kind, category, problem}]}. Changes nothing.
+        What the file holds: {"questions": [{number, name, kind, category, problem, here}]}; `here`: the question of the
+        bank it is, {path, same, what: [parts the file has otherwise]}, or null. Changes nothing.
         422, in words, for a file that can't be read.
     POST /api/banks/{bank}/bring-in/check   {xml, numbers}
         STACK's word on those questions: {"checked": [{number, tried, works, words}]}; `tried` is false
         when STACK didn't answer, which says nothing about the question. The page asks for a few at a
         time, so a long file shows its results as they come. Free; changes nothing.
-    POST /api/banks/{bank}/bring-in/add     {xml, numbers, category}
+    POST /api/banks/{bank}/bring-in/add     {xml, numbers, category, copies}
         Those questions into the bank, one commit on main as the person; `category` null keeps the file's own.
-        {"paths": {number: path}}. 422 in words, 502 when git refused.
+        One the bank already has becomes its next version, unless `copies` asks for a second question.
+        {"paths": {number: path}, "updated": how many were here}. 422 in words, 502 when git refused.
 
 The file travels with each call and nothing of it is kept here. Every write is a button the person pressed
 (standing rule, 2026-09-29).
@@ -38,6 +40,7 @@ class ChosenBody(FileBody):
 
 class AddBody(ChosenBody):
     category: Optional[str] = None
+    copies: bool = False
 
 
 def bring_in_routes(guard: Callable, browser_of: Callable) -> APIRouter:
@@ -57,8 +60,13 @@ def bring_in_routes(guard: Callable, browser_of: Callable) -> APIRouter:
 
     @router.post("/api/banks/{bank_name}/bring-in/read")
     def read(bank_name: str, body: FileBody, allowed=Depends(guard("bank.read", "bank"))):
-        return {"questions": [{"number": q.number, "name": q.name, "kind": q.kind, "category": q.category, "problem": q.problem}
-                              for q in found_in(body.xml)]}
+        found = found_in(body.xml)
+        try:
+            here = bring_in.already_here(found, bank_of(bank_name))
+        except RuntimeError:   # the bank can't be read now: the file can, and adding says what is wrong
+            here = {}
+        return {"questions": [{"number": q.number, "name": q.name, "kind": q.kind, "category": q.category, "problem": q.problem,
+                               "here": here.get(q.number)} for q in found]}
 
     @router.post("/api/banks/{bank_name}/bring-in/check")
     def check(bank_name: str, body: ChosenBody, allowed=Depends(guard("bank.read", "bank"))):
@@ -83,7 +91,8 @@ def bring_in_routes(guard: Callable, browser_of: Callable) -> APIRouter:
         bank = bank_of(bank_name)
         chosen = [q for q in found_in(body.xml) if q.number in body.numbers]
         try:
-            paths = bring_in.add(chosen, bank, body.category)
+            here = {} if body.copies else {number: q["path"] for number, q in bring_in.already_here(chosen, bank).items()}
+            paths = bring_in.add(chosen, bank, body.category, here)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         except RuntimeError as exc:
@@ -92,6 +101,6 @@ def bring_in_routes(guard: Callable, browser_of: Callable) -> APIRouter:
         browser = browser_of(request, allowed.workspace)
         if hasattr(browser, "forget"):
             browser.forget()
-        return {"paths": {str(number): path for number, path in paths.items()}}
+        return {"paths": {str(number): path for number, path in paths.items()}, "updated": len(set(here) & set(paths))}
 
     return router

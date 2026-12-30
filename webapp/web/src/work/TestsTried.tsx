@@ -10,13 +10,13 @@ import { plural } from "../bankData";
 
 const markOf = (one: TriedOn) => one.marks.map((m) => m.mark || "–").join(" · ") || "–";
 
-export function TestsTried({ tried }: { tried: Tried }) {
+export function TestsTried({ tried, opened }: { tried: Tried; opened?: boolean }) {
   const [open, setOpen] = useState<{ test: string; seed: number } | null>(null);
   const all = tried.tests.flatMap((t) => t.on);
   if (!all.length) return null;
   const right = all.filter((one) => one.as_expected).length;
   return (
-    <details open={right < all.length || undefined}>
+    <details open={opened || right < all.length || undefined}>
       <summary>{`What it tried: ${plural(tried.tests.length, "answer")} on ${plural(tried.variants.length, "variant")}, `}
         {right === all.length ? `all ${all.length} marked as expected` : `${right} of ${all.length} marked as expected`}</summary>
       <div className="table-wrap">

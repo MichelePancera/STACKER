@@ -31,6 +31,7 @@ import agents.ui_bridge as ui_bridge
 from agents import app_service, backend_router, pipeline_runner
 from agents.human_edit import SaveTarget
 from agents.live_thinking import update_live_thinking
+from agents.moodle_import_defaults import make_import_safe
 from agents.navigation_request import NAVIGATION_MARKER, parse_navigation_request
 from agents.progress_log import emit
 from agents.question_bank import EditingSession, QuestionVersion
@@ -104,6 +105,9 @@ def page(monkeypatch, tmp_path):
         run = at.session_state["run"] if "run" in at.session_state else None
         if run:
             run["agents"].stop()
+
+
+QUESTION_XML = make_import_safe(QUESTION_XML)   # as a bank holds one: a save then adds no section of its own
 
 
 @pytest.fixture

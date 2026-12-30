@@ -353,6 +353,8 @@
 
   var placeOf = {};   // each seed's place, 1 to n: what the page's menu calls it
 
+  var canDrop = false;   // in the editor, a variant can be left out
+
   function glance(seeds) {
     seeds.forEach(function (seed, i) { placeOf[Number(seed)] = i + 1; });
     document.body.classList.add("is-glance");
@@ -401,7 +403,15 @@
       var pick = document.createElement("button");
       pick.type = "button"; pick.className = "btn btn--quiet btn--sm"; pick.textContent = "Try this one";
       pick.addEventListener("click", function () { tell({ type: "pick", seed: Number(seed) }); });
-      card.appendChild(pick);
+      var row = document.createElement("div"); row.className = "variant-card__acts";
+      row.appendChild(pick);
+      card.appendChild(row);
+      if (canDrop) {
+        var drop = document.createElement("button");
+        drop.type = "button"; drop.className = "btn btn--quiet btn--sm"; drop.textContent = "Leave it out";
+        drop.addEventListener("click", function () { drop.disabled = true; tell({ type: "drop", seed: Number(seed) }); });
+        row.appendChild(drop);
+      }
       card.setAttribute("data-drawn", "");
       sendHeight();
     });
@@ -412,7 +422,7 @@
     if (event.source !== window.parent) return;
     var m = event.data || {};
     if (m.type === "show" && m.reply) show(m.reply, m.seed, m.showId, String(m.prefix || ""), String(m.about || ""), m.typed && typeof m.typed === "object" ? m.typed : null);
-    else if (m.type === "glance" && Array.isArray(m.seeds)) glance(m.seeds);
+    else if (m.type === "glance" && Array.isArray(m.seeds)) { canDrop = m.canDrop === true; glance(m.seeds); }
     else if (m.type === "glance-one") glanceOne(m.seed, m.reply, m.problem);
     // A reply for a render no longer on screen (a new variant swapped in meanwhile) is dropped.
     else if (m.type === "validated" && current && m.showId === current.showId) validated(String(m.inputName || ""), m.reply || {});

@@ -580,7 +580,7 @@ def test_the_web_app_lists_shows_and_exports_a_quiz(tmp_path, bank, standin_gith
     xml = client.get("/api/banks/Bank/quizzes/week-3-linear-maps-/export", params={"part": "xml"})
     assert xml.status_code == 200 and 'filename="week-3-linear-maps_questions.xml"' in xml.headers["content-disposition"]
     assert make_import_safe(xml.text) == xml.text
-    assert "<stackversion>" not in xml.text
+    assert "<text>2026062900</text>" in xml.text   # the STACK they were tried on (tests/test_moodle_export.py)
     # The bank's settings (agents/bank_settings.py) ride on every download for Moodle: these small
     # questions have nowhere the stamp goes (tests/test_bank_settings.py), so what is checked is that
     # the file handed over is this bank's settings applied to the export (read, not saved: a commit

@@ -15,6 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from agents import editor_store, question_bank
+from agents.bank_settings import TRIED_ON
 from webapp.server.standin import create_standin_app
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bank_tools"))
@@ -179,7 +180,7 @@ def test_a_download_carries_the_bank_s_settings(standin):
     """
     client = standin.client
     plain = client.post(f"{BANK}/moodle-export", json={"paths": [SUM]}).text
-    assert "<stackversion>" not in plain, "no settings, nothing stamped"
+    assert f"<text>{TRIED_ON}</text>" in plain, "no settings: the version it was tried on (STACK 4.15's tests page fails without one)"
     opened = client.get(f"{BANK}/settings").json()["settings"]
     wanted = {"stack_version": "2026010500", "feedback_placement": "end"}
     assert client.put(f"{BANK}/settings", json={"settings": wanted, "opened_as": opened}).status_code == 200

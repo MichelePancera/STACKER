@@ -138,6 +138,10 @@ class StandinStackApi:
         except (StackUnreachable, StackFailed) as exc:
             return None, f"Could not reach STACK: {exc}" if isinstance(exc, StackUnreachable) else str(exc)
 
+    def test(self, xml: str) -> tuple:
+        """The stand-in for StackApiClient.test: no Maxima here, so it says it graded nothing."""
+        return None, "The stand-in STACK-API doesn't grade question tests."
+
     def check_question(self, xml: str):
         """The stand-in for StackApiClient.check_question (the hand edit's Validate): passes, or can't connect when down."""
         if self.down:
@@ -408,7 +412,8 @@ def stack_question(name: str, questiontext: str, variables: str, tans: str, idnu
                    generalfeedback: str = "", seeds=(), specificfeedback: str = "[[feedback:prt1]]") -> str:
     """A STACK question with one input (ans1) and one PRT (prt1), import-safe enough for the stand-in."""
     tag_xml = "".join(f"<tag><text>{tag}</text></tag>" for tag in tags)
-    return f"""<?xml version="1.0" encoding="UTF-8"?>
+    from agents.moodle_import_defaults import explicit_note   # Moodle refuses a random question with no note
+    return explicit_note(f"""<?xml version="1.0" encoding="UTF-8"?>
 <quiz>
   <question type="stack">
     <name><text>{name}</text></name>
@@ -451,7 +456,7 @@ def stack_question(name: str, questiontext: str, variables: str, tans: str, idnu
     <tags>{tag_xml}</tags>
   </question>
 </quiz>
-"""
+""")
 
 
 _INPUT_LINE = "<p>[[input:ans1]] [[validation:ans1]]</p>"

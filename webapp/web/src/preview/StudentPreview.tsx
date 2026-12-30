@@ -25,6 +25,7 @@ import { Badge, Button, ErrorCard } from "../components/ui";
 import { useOwnWindow } from "../shell/Keep";
 import { HowItIsMarked } from "./HowItIsMarked";
 import { SeveralAnswers, typedBoxes, type TriedAnswer } from "./SeveralAnswers";
+import { WhatWasChecked } from "./WhatWasChecked";
 import { VariantsSideBySide } from "./VariantsSideBySide";
 import { PreviewBarActions } from "./previewPlace";
 import { isVersionOf, keepRender, keptRender, lastShown, preferredPreviewLanguage, takeFirstFailure, typedBefore } from "./previewMemory";
@@ -63,13 +64,15 @@ interface Props {
   onDrawn?: (drawn: Drawn) => void;
   /* In the editor: answers tried several at once can become question tests. */
   onKeepAnswers?: (tried: TriedAnswer[]) => void;
+  /* In the editor: students get the variants of `seeds` but this one. */
+  onDropVariant?: (seed: number, seeds: number[]) => void;
 }
 export type Drawn = boolean | "no answer" | null;
 
 /* Nobody answered, STACK or the app's server: that says nothing about the question. */
 export const notAnswering = (error: ApiError) => error.status === 0 || error.status === 503;
 
-export function StudentPreview({ prepared: given, error, onRetry, onExpired, versionKey, questionKey, typedKey, showing, inPlace, treesShown, startSeed, onDrawn, onKeepAnswers }: Props) {
+export function StudentPreview({ prepared: given, error, onRetry, onExpired, versionKey, questionKey, typedKey, showing, inPlace, treesShown, startSeed, onDrawn, onKeepAnswers, onDropVariant }: Props) {
   // The version on screen, kept while the page finds out what it shows (Back from the editor
   // asks for the versions again): no blank bar, no skeleton, until another version is shown.
   // Only for the same question: another question's version is dropped at once (a skeleton).
@@ -291,11 +294,13 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
           </div>
         ) : null}
       </div>
+      {previewId && !treesShown && !onDropVariant && shownOnce && !body ? <div className="preview-frame__body preview-frame__after">
+        <WhatWasChecked previewId={previewId} variants={seeds.length} atOnce={!!showing?.draft} /></div> : null}
       {previewId && !treesShown && (shownOnce || body) ? <div className="preview-frame__body preview-frame__after"><HowItIsMarked previewId={previewId} /></div> : null}
       {previewId && seedShown !== null && shownOnce && !body && typedBoxes(lastReply.current).length ? <div className="preview-frame__body preview-frame__after">
         <SeveralAnswers previewId={previewId} seed={seedShown} language={languageShown} boxes={typedBoxes(lastReply.current)} onKeep={onKeepAnswers} /></div> : null}
       {previewId && seeds.length > 1 && shownOnce && !body && (!own || own === window) ? <div className="preview-frame__body preview-frame__after">
-        <VariantsSideBySide previewId={previewId} seeds={seeds} language={languageShown} onPick={setSeed} /></div> : null}
+        <VariantsSideBySide previewId={previewId} seeds={seeds} language={languageShown} onPick={setSeed} onDrop={onDropVariant ? (s) => onDropVariant(s, seeds) : undefined} /></div> : null}
     </section>
   );
 }

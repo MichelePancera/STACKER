@@ -132,7 +132,7 @@ def import_safe_file(relative_path: str, xml: str) -> tuple:
     # explicitly first — see agents/moodle_import_defaults.py for the
     # 2026-08-26 imports that made this necessary. The bank keeps its
     # compact form; only this hand-off copy is expanded.
-    return _export_filename(relative_path), make_import_safe(xml)
+    return _export_filename(relative_path), _for_moodle(xml)
 
 
 # --- Several questions in one file (the UI restructure's Download for Moodle, 2026-10-30) ----------
@@ -230,7 +230,13 @@ def bank_export(bank_name: str, questions: dict, layout: str = "native",
                      f"    </category>\n  </question>")
         parts.extend("  " + block for block in by_category[category])
     parts.append("</quiz>")
-    return make_import_safe("\n".join(parts) + "\n")
+    return _for_moodle("\n".join(parts) + "\n")
+
+
+def _for_moodle(xml: str) -> str:
+    """Every value written out, and the STACK version of a question that has none."""
+    from agents.bank_settings import with_a_version   # imported here: bank_settings imports the bank's module
+    return with_a_version(make_import_safe(xml))
 
 
 def export_for_moodle(relative_path: str, xml: str, export_dir: Optional[str] = None) -> MoodleExport:

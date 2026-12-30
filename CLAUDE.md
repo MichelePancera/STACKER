@@ -24,6 +24,8 @@ in the log; each rule names the entry.
   Read it before mapping the code again; update it when the pipeline changes.
 - `docs/live_test_checklist.md`: what each live test should run, check and
   record.
+- `tools/test_moodle.py`: a real Moodle with STACK in Docker, on this computer only, to
+  see a file go in, work and come back the same. Run `trip` when what is exported changes.
 - `evals/`: whether the app is getting better: objectives given to people who
   have never seen it, every run's numbers, and `next.md`, what to work on next.
   `evals/scoreboard.html` shows it all with a search box; `evals/README.md` explains.

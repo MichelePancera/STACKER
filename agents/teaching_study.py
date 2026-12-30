@@ -185,7 +185,13 @@ def _numbers(cell: str, most: int) -> list:
     return found
 
 
-def read_study(text: str, count: int, groups: list) -> dict:
+def _by_title(folder: str, info: dict) -> dict:
+    """{a group's title: its id}, for the titles only one group has."""
+    titles = [(str(g.get("title", "")).casefold(), g["id"]) for g in _groups_of(folder, info)]
+    return {t: i for t, i in titles if t and sum(t == other for other, _ in titles) == 1}
+
+
+def read_study(text: str, count: int, groups: list, titles: dict | None = None) -> dict:
     """The reply as data, or ValueError saying what to ask the reader again."""
     study = {"picture": "", "demand": {}, "learns": {}, "mistakes": [], "strong": [], "advice": []}
     for tag, rest in _LINE.findall(text or ""):
@@ -201,8 +207,12 @@ def read_study(text: str, count: int, groups: list) -> dict:
                 study["demand"][number] = kind.lower()
         elif tag == "LEARNS":
             group, can, unseen = _cells(rest, 3, "LEARNS | <group> | <can do> | <doesn't show>")
+            # Its name for its number: the whole study was thrown away for that (T05 and T24, 2026-12-30).
             if group not in groups:
-                raise ValueError(f"`{group}` isn't one of the groups ({', '.join(groups)})")
+                word = group.split()[0].strip("`:,") if group.split() else ""
+                group = (titles or {}).get(group.strip("`\"").casefold()) or (word if word in groups else group)
+            if group not in groups:
+                continue   # a part of a group, or one it made up: a group left without its line is asked for below
             study["learns"][group] = {"can": can, "unseen": unseen}
         elif tag == "MISTAKE":
             what, where, answered, told = _cells(rest, 4, "MISTAKE | <mistake> | <numbers> | <answered or not answered> | <told>")
@@ -247,7 +257,7 @@ def study_apply(run: str, home: Optional[str] = None) -> str:
         n = int(match.group(1))
         return f"`{leaves[n - 1] if leaves.count(leaves[n - 1]) == 1 else shown[n - 1]}`" if 1 <= n <= len(paths) else match.group(0)
     try:
-        study = read_study(re.sub(r"#(\d+)\b", name, text), len(paths), keys["groups"])
+        study = read_study(re.sub(r"#(\d+)\b", name, text), len(paths), keys["groups"], _by_title(folder, info))
     except ValueError as why:
         raise bank_analysis.AnalyzeError(f"The study didn't read: {why}. Ask the reader again, with this.") from why
     for item in study["mistakes"] + study["advice"]:

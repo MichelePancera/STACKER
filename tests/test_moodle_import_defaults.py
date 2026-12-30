@@ -250,3 +250,30 @@ def test_without_a_question_note_it_goes_last():
     xml = make_import_safe(COMPACT)
     assert xml.count("<specificfeedback") == 1
     assert re.search(r"</qtest>\n  <specificfeedback format=\"html\">\n    <text></text>\n  </specificfeedback>\n</question>", xml)
+
+
+def test_a_random_question_with_no_note_gets_one():
+    """Moodle refused a whole file of 93 questions for a few with an empty note (a real Moodle, 2026-12-30)."""
+    from webapp.server.standin import stack_question
+    def note(variables, before="<questionnote><text></text></questionnote>"):
+        xml = re.sub(r"<questionnote.*?</questionnote>", lambda _: before, stack_question("n", "t", variables, "ta1"), flags=re.DOTALL)
+        safe = make_import_safe(xml)
+        assert make_import_safe(safe) == safe
+        found = re.search(r"<questionnote[^>]*>(.*?)</questionnote>", safe, re.DOTALL)
+        return found and found.group(1)
+    assert note("a: 2+rand(8); b: 3; ta1: a+b;") == r"<text><![CDATA[\(a = {@a@}\)]]></text>"
+    assert note("a: rand(8); ta1: a;", before="") == r"<text><![CDATA[\(a = {@a@}\)]]></text>"   # none at all
+    assert note("[p,q]: rand([[1,2],[3,4]]); ta1: p;") == r"<text><![CDATA[\({@ta1@}\)]]></text>"
+    assert note("a: 3; ta1: a;") == "<text></text>"                                            # nothing random
+    assert note("a: rand(8);", before='<questionnote format="html"><text>mine</text></questionnote>') == "<text>mine</text>"
+
+
+def test_a_boxs_tree_with_no_tag_gets_it_and_another_tree_is_left():
+    """Moodle dropped the first tree of a two-part question, and its marks, without a word (a real Moodle, 2026-12-30)."""
+    text = "<p>[[input:ans1]] [[validation:ans1]]</p>"
+    safe = make_import_safe(_with_questiontext(text, prt_name="prt_ans1"))
+    assert "[[validation:ans1]] [[feedback:prt_ans1]]</p>" in safe and make_import_safe(safe) == safe
+    at_the_end = _with_questiontext(text, prt_name="prt_ans1").replace(
+        "<questionnote>", "<specificfeedback format=\"html\"><text>[[feedback:prt_ans1]]</text></specificfeedback>\n<questionnote>")
+    assert make_import_safe(at_the_end).count("[[feedback:prt_ans1]]") == 1
+    assert "[[feedback:Result]]" not in make_import_safe(_with_questiontext(text, prt_name="Result"))

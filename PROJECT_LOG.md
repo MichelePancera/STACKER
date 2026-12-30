@@ -135,6 +135,57 @@ What stopped them, and what changed:
 Four new objectives (T53 to T56) from what STACK experts really write: a matrix that must have an inverse, a number with its unit, a question with infinitely many
 right answers, and looking at every variant by hand.
 
+**Round 50** (four old objectives and the four new ones, $0.15 on Haiku): seven of eight done, 2 to 5 minutes, one 11; no app error. The one in part (T56) had mended
+one question and not looked at the others. "Would you use it?": one yes, seven maybe.
+
+- *The study of the course thrown away for a name* (T05, T24): the reader wrote `Algebra` for group G1. Code takes the name for the number, and a line about no group
+  is left aside; a group with no line is still asked for.
+- *"Nothing to fix" over an "Expand" that takes the square itself* (T05): the reader had called that answer right. Where a question asks to expand, simplify or
+  factorise, STACK is now always given the expression as shown, and says. Considered: a stricter instruction to the reader; a check can't forget.
+- *Leave it out*, on each variant side by side in the editor (T56): which seeds to keep had to be worked out and typed. The seed is only in Deployed variants and in
+  the teacher's view.
+- *A question in the bank called "New question"* (T53): its name is asked as it goes in.
+- *Add to bank refused twice from the question's page while its review was open in the chat* (T54): the button waits, and says where to add it.
+
+**What was checked, less to read, less to wait** (Michele, 2026-12-30). Of the latest 33 answers to "would you use it?", five are yes, 28 maybe, none no. Three
+reasons come back: nobody could say what had been checked, too much to read, and waits. The first two and part of the third are in this change; the fourth reason,
+the trip to a real Moodle, is below.
+
+- *What was checked*, under every question's preview, with or without AI: "4 answers on 10 variants: all marked as expected", and opened, each answer on each
+  variant and why. STACK does it. It says "it has no question tests, so no answer was tried" where that is so, and never that the question is right: the
+  mathematics is still the person's to read. A draft is checked as it shows, a question of the bank when this is opened, and the same text once. Considered: a mark
+  or a badge ("checked") on the question: shorter, but it says the thing the testers didn't believe.
+- *A review is two lines*: what the Planner found first and what it would do, "Its reasons" a press away. A review that asks the person something isn't folded.
+  The Planner is told to open with a sentence a teacher can act on (draft wording, its own commit). Considered: a shorter review from the Planner; a model asked to
+  be brief leaves out reasons an expert wants, and code can hide without losing them.
+- *Build it goes to the question being written*, where its first look comes after about half a minute. Pressed in the chat beside the Overview, it left three minutes
+  of nothing to see (T55). A page with something half typed stays.
+- The run pill's *Finish later* is a cross: white words on white had squeezed "Review ready" to "R…".
+
+One fault found on the way: the expression a question shows was read as its variable only, so `(x+{@a@})^2` gave the "answer as shown" `2`. The whole formula is read now.
+
+**A real Moodle, on this computer** (`tools/test_moodle.py`: Moodle 4.5, STACK 4.15.0; nobody's site is touched). It was the first reason for "maybe": nobody had
+seen a question arrive. 93 questions of the banks, then 57 made in this app, went in through Moodle's own importer, had their tests run there, and came back. Seven
+faults, none of which the STACK-API ever says:
+
+- *A random question with an empty note*: Moodle refuses the whole file. The note is filled with what is drawn (`explicit_note`).
+- *A tree with no `[[feedback:...]]` tag*: Moodle drops the tree without a word, and that box gives no marks. The worst of the seven. A box's own tree gets its tag
+  (`explicit_tags`); one of another name is only said, since its author may have left it out on purpose (six questions of the community banks).
+- *A test's typed value over 255 characters*: "Error writing to database", and nothing goes in. It was a recipe of ours, now shorter, and one too long is not kept.
+- *A graph described with castext()*: our STACK 4.13 shows it, 4.15 gives the student an error in place of the question.
+- *A tree going round in a circle, a score of 2*: said, with the graph, by every check now, in words (`agents/moodle_refuses.py`, STACK's form
+  rules that can be read off the file; nothing said about the open bank's 1,250).
+- *No STACK version in the file*: STACK 4.15's tests page fails. The version the questions are tried on is stamped at download.
+- *The same file brought back made a copy of every question*: a question already here is recognised, and a changed one is its next version. Two versions are
+  compared by what they mean: a standard value written out is no change.
+
+Moodle's tests also failed on a question already at fault here: "factorise" gave full marks to the expression left as it was when b = -1. *What was checked*
+shows it, on the variants where it happens.
+
+Considered: asking a colleague's Moodle (slow, and theirs), or only reading STACK's code (it had been read, and had not shown the dropped tree).
+
+**Enter before the Planner can listen** says "Not sent yet" and why; it did nothing (round 50).
+
 **Impressions.** Michele wants to know what they think, not only whether they manage: each now says what they liked, what put them off, whether they'd use it with
 their own students, how it compares with what they do today, and what they'd tell a colleague (`evals/scoreboard.html`).
 

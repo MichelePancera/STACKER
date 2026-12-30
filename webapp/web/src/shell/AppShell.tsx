@@ -352,9 +352,9 @@ function RunPill() {
         <span className={`pulse ${dot}`} aria-hidden="true" /><span className="run-pill__label">{short}</span>
       </button>
       {state.state === "stopping" ? null : waiting ? (
-        <button type="button" className="btn btn--quiet btn--sm btn--pill" onClick={() => setAsking(true)}
-          title={words.text}>
-          <span>{plainChat(state) ? "End chat" : "Finish later"}</span>
+        <button type="button" className="run-pill__later" onClick={() => setAsking(true)}
+          aria-label={plainChat(state) ? "End chat" : "Finish later"} title={`${plainChat(state) ? "End chat" : "Finish later"}: ${words.text}`}>
+          <Icon name="x" />
         </button>
       ) : (
         <button type="button" className="btn btn--stop btn--sm btn--pill" onClick={stop} title="Stop the assistant (Ctrl+.)">

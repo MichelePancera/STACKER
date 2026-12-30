@@ -13,6 +13,7 @@ import { isChanged, type Box, type EditAction } from "./editState";
 
 const PREFIX = "stack-authoring.unsaved.";
 const WAIT_MS = 500;
+const CLOSING_MS = 1500;
 const MOST = 30;   // the oldest go first
 
 interface Kept<X> { at: string; boxes: { label: string; body: string; saved: string | null }[]; extra?: X }
@@ -61,10 +62,14 @@ export function useKeptEdits<X = never>(id: string, boxes: Box[], extra?: X) {
     // A moment later: React's double mount in development would find its own first lock still held.
     const timer = window.setTimeout(() => {
       if (!navigator.locks) { tell(true); return; }
-      navigator.locks.request(PREFIX + id, { ifAvailable: true }, (lock) => {
-        tell(!!lock);
-        return lock && !gone ? new Promise<void>((resolve) => { done = resolve; }) : undefined;
-      }).catch(() => tell(true));
+      // Waited for a moment: a window just closed lets go of it a little after (the edits weren't brought back, 2026-12-30).
+      const enough = new AbortController();
+      const until = window.setTimeout(() => enough.abort(), CLOSING_MS);
+      navigator.locks.request(PREFIX + id, { signal: enough.signal }, () => {
+        window.clearTimeout(until);
+        tell(true);
+        return gone ? undefined : new Promise<void>((resolve) => { done = resolve; });
+      }).catch((e: unknown) => tell(!(e instanceof DOMException && e.name === "AbortError")));
     });
     return () => { gone = true; window.clearTimeout(timer); done(); };
   }, [id]);
@@ -80,8 +85,10 @@ export function useKeptEdits<X = never>(id: string, boxes: Box[], extra?: X) {
       return;
     }
     wasChanged.current = id;
-    const timer = window.setTimeout(() => write<X>(id, { at: new Date().toISOString(), ...(JSON.parse(now) as { extra?: X }), boxes: changed }), WAIT_MS);
-    return () => window.clearTimeout(timer);
+    const keep = () => write<X>(id, { at: new Date().toISOString(), ...(JSON.parse(now) as { extra?: X }), boxes: changed });
+    const timer = window.setTimeout(keep, WAIT_MS);
+    window.addEventListener("pagehide", keep);   // closed before the moment had passed
+    return () => { window.clearTimeout(timer); window.removeEventListener("pagehide", keep); };
     // `now` holds what changed and the extra.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [first, id, now, something]);

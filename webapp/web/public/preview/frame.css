@@ -97,6 +97,6 @@ code { font-family: var(--font-mono); font-size: .84375rem; }
 .variant-card { border: 1px solid var(--border); border-radius: var(--r-card); padding: var(--s2) var(--s3); display: flex; flex-direction: column; gap: var(--s1); min-width: 0; overflow-x: auto; }
 .variant-card h2 { margin: 0; font-size: .875rem; color: var(--muted); font-weight: 600; }
 .variant-card p { margin: 0; }
-.variant-card .btn { align-self: flex-start; }
+.variant-card__acts { display: flex; flex-wrap: wrap; gap: var(--s1); }
 .variant-card .same { color: var(--warning); font-weight: 600; }
 .blank { display: inline-block; min-width: 5em; border-bottom: 1px solid var(--border-strong); }

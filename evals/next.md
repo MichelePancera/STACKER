@@ -10,7 +10,16 @@ would accept. `python tools/evals.py left` lists what wasn't finished in its lat
 Four things come before real lecturers get it: everybody finishes; "would you use it?" answered yes and not maybe; a clean install and
 a real import in Moodle; an update tried from one published version to the next.
 
-## Still stops people (rounds 42 to 49, 2026-12-30)
+## Would they use it? (rounds 47 to 50: 5 yes, 28 maybe, 0 no)
+
+What they set it against is Moodle's own form and a chat with an AI. Better than the form: the live preview, the variants side by side, many answers
+at once, the versions. Better than a chat: STACK really runs and marks. Worse: slower, wordier, more to learn. Why "maybe":
+the trip to Moodle (tried on a real one since, `tools/test_moodle.py`; the app doesn't say so yet); what was checked (said since round 50, to be measured); too much to read (reviews folded since round 50); waits.
+
+## Still stops people (rounds 42 to 50, 2026-12-30)
+
+- **An ugly variant in several questions** (T56): only one of them was mended.
+- **An answer with a space**, "31.6 km/h", is refused to a student (T54).
 
 - **Waits.** A plan about a minute, a build 2 to 3 minutes, a set up to 7. Since round 44 the first plan says how long it takes; a build says
   which round it is, not how long is left.

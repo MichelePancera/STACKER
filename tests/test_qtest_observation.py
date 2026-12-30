@@ -90,6 +90,16 @@ def test_a_steady_outcome_becomes_a_test_case_and_a_wobbly_one_does_not():
     assert "(tried by the build)" in observation.xml
 
 
+def test_a_test_longer_than_moodle_keeps_is_tried_but_not_kept():
+    """270 characters stopped the import of the whole file, with "Error writing to database" (2026-12-30)."""
+    long = "b+2*a*x+" + "0*x+" * 65 + "0"
+    xml = XML.replace("</question>", "<qtest>\n  <testcase>7</testcase>\n  <testinput>\n    <name>ans1</name>\n"
+                                     f"    <value>CT:{{#{long}#}}</value>\n  </testinput>\n</qtest>\n</question>", 1)
+    observation = observe_qtests(xml, _Engine())
+    assert "longer than Moodle keeps (255 characters)" in observation.table
+    assert long not in observation.xml and observation.problems == []
+
+
 def test_a_model_answer_without_full_marks_is_a_problem():
     observation = observe_qtests(XML, _Engine(model_misses=True))
     assert len(observation.problems) == 1

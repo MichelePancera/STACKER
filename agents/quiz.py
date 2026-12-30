@@ -1058,7 +1058,8 @@ def build_quiz_export(quiz: Quiz, question_xml: dict, layout: str = "native") ->
         parts.append(_category_block(_moodle_category(quiz, category)))
         parts.extend("  " + block for block in by_category[category])
     parts.append("</quiz>")
-    xml = make_import_safe("\n".join(parts) + "\n")
+    from agents.bank_settings import with_a_version
+    xml = with_a_version(make_import_safe("\n".join(parts) + "\n"))
     # Plain characters only: the name travels in a download's header, which takes no others.
     plain = re.sub(r"[^A-Za-z0-9_.-]+", "-", quiz.stem).strip("-.") or "quiz"
     xml_filename = f"{plain}_questions.xml"

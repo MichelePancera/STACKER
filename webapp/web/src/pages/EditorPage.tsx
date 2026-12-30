@@ -162,6 +162,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const atWork = useDraftAtWork(bank, draftItem?.branch, sitting.id);
   const saveWait = saveWaits(atWork);
   const arrived = (location.state as Arrived | null)?.added;
+  const [namingNow, setNamingNow] = useState(false);   // named in Add to bank's own question, which stays until it is in
   const [justAdded, setJustAdded] = useState(typeof arrived === "number");
   // Changed by hand, its description is checked once it is in (work/DescriptionCheck.tsx), under the Next bar.
   const [descriptionChecks, setDescriptionChecks] = useState<DescriptionCheckAsk[]>([]);
@@ -613,6 +614,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const backStep = fromPage === "question" || fromPage === "new_question" || fromPage === "blank_question" || fromPage === "editor" ? false : undefined;
   // What Add to bank did, where a lecturer looks for it: right after (T28, 2026-12-30: "did it touch anything else?").
   const newest = versions?.findIndex((v) => !v.draft) ?? -1;
+  // It went into the bank as "New question", and nothing had said so (T53, 2026-12-30).
+  const unnamed = !short && (title.trim() === "New question" || namingNow);
   const steps = (
     <NextSteps page="editor" state={state}
       vars={{ reason: buildWhy, name: undefinedNames[0], number: addedNumber || inBank }}
@@ -622,9 +625,11 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
           <AddToBank target={target({ sections: sectionsForAdd, bank })}
             titles={[title]} disabled={addReason} announce={false} share={bank && path ? { bank, paths: [path] } : undefined}
             reading={intoDraft && !drafts.data && !drafts.error} closes={confirm.closes} others={confirm.others.map((login) => personName(login, drafts.data?.me ?? ""))}
-            warning={undefinedNames.length ? <p>{`${undefinedNames[0]} isn't defined in Question variables, so students' answers would be compared with the bare name ${undefinedNames[0]}.`}</p> : undefined}
+            warning={undefinedNames.length || unnamed ? <>{undefinedNames.length ? <p>{`${undefinedNames[0]} isn't defined in Question variables, so students' answers would be compared with the bare name ${undefinedNames[0]}.`}</p> : null}
+              {unnamed ? <NameNow name={namingNow ? title : ""} onName={(name) => { named.current = true; setNamingNow(true); if (nameAndPlace) place({ name }); else settingsNow.set("name", name); }} /> : null}</> : undefined}
             onDone={(result) => {
               if (result.kind !== "edit") return;
+              setNamingNow(false);
               setDescriptionChecks(descriptionChecksOf(result));
               afterAdded(result.seq, sentForAdd.current);
             }}
@@ -715,6 +720,11 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   ) : null;
   // The variants the short form made, until they are in the file.
   const seeds = box("DEPLOYED")?.body.split(" ").filter(Boolean) ?? settings.deployed_seeds;
+  const dropVariant = (seed: number, shown: number[]) => {
+    const body = (seeds.length ? seeds.map(Number) : shown).filter((s) => s !== seed).join(" ");
+    if (box("DEPLOYED")) dispatch({ type: "change", label: "DEPLOYED", body });
+    else dispatch({ type: "add", sections: [{ label: "DEPLOYED", body }] });
+  };
 
   return (
     <div className="page editor-page">
@@ -884,7 +894,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             ) : (
               <Keep id={PREVIEW_ID} title={`Preview: ${title}`}>
                 <StudentPreview prepared={preview.prepared} error={preview.prepareError} onRetry={preview.retry}
-                  onExpired={preview.retry} versionKey={versionKey} showing={showing} treesShown={!short && !words} onDrawn={setDrawn} onKeepAnswers={short ? undefined : keepAnswers} />
+                  onExpired={preview.retry} versionKey={versionKey} showing={showing} treesShown={!short && !words} onDrawn={setDrawn} onKeepAnswers={short ? undefined : keepAnswers} onDropVariant={short ? undefined : dropVariant} />
               </Keep>
             )}
           </div>
@@ -894,7 +904,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       {previewPlace === "window" ? (
         <Keep id={PREVIEW_ID} title={`Preview: ${title}`}>
           <StudentPreview prepared={preview.prepared} error={preview.prepareError} onRetry={preview.retry}
-            onExpired={preview.retry} versionKey={versionKey} showing={showing} treesShown={!short && !words} onDrawn={setDrawn} onKeepAnswers={short ? undefined : keepAnswers} />
+            onExpired={preview.retry} versionKey={versionKey} showing={showing} treesShown={!short && !words} onDrawn={setDrawn} onKeepAnswers={short ? undefined : keepAnswers} onDropVariant={short ? undefined : dropVariant} />
         </Keep>
       ) : null}
 
@@ -951,11 +961,22 @@ function CheckBanner({ check, tests }: { check: { result?: CheckResult; error?: 
       {r.observations.length ? <>
         {" "}{r.observations.length === 1 ? "One test that expects less than full marks got a different mark" : `${r.observations.length} tests that expect less than full marks got a different mark`} (it doesn't fail the check):
         <ul>{r.observations.map((o, i) => <li key={i}>{formWords(o)}</li>)}</ul></> : null}
-      {r.alike.map((same) => <p key={same.join()}><b>Variants {same.slice(0, -1).join(", ")} and {same[same.length - 1]} come out the same.</b> Change one of those seeds, or say what tells them apart in the question note.</p>)}
+      {r.alike.map((same) => <p key={same.join()}><b>Seeds {same.slice(0, -1).join(", ")} and {same[same.length - 1]} come out the same.</b> Change one of them, or say what tells them apart in the question note.</p>)}
       <TestsTried tried={r.tried} />
       {r.variants.length ? <details><summary>{r.variants.length === 1 ? "Its variant" : `Its ${r.variants.length} variants`}</summary>
-        <ul>{r.variants.map((v) => <li key={v.seed}>{v.seed}: {v.note ? inline(v.note) : "no question note"}</li>)}</ul></details> : null}
+        <ul>{r.variants.map((v) => <li key={v.seed}>seed {v.seed}: {v.note ? inline(v.note) : "no question note"}</li>)}</ul></details> : null}
     </div></div>
+  );
+}
+
+/* The name of a question that has none, asked as it goes in. Left empty, it goes in as it is. */
+function NameNow({ name, onName }: { name: string; onName: (name: string) => void }) {
+  return (
+    <div className="stack-s">
+      <label className="label" htmlFor="name-now">What is it called?</label>
+      <input id="name-now" className="input" defaultValue={name} placeholder="New question" onBlur={(e) => { const said = e.target.value.trim(); if (said) onName(said); }}
+        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+    </div>
   );
 }
 

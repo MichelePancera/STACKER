@@ -156,7 +156,8 @@ _BILINGUAL_XML = (
     "[[lang code='en,other']]<p>Calculate.</p>[[/lang]]"
     "<p>[[input:ans1]] [[validation:ans1]] [[feedback:prt_ans1]]</p>"
     "]]></text></questiontext>"
-    "<prt><name>prt_ans1</name></prt>"
+    "<prt><name>prt_ans1</name><node><name>0</name><sans>ans1</sans><tans>ta1</tans>"
+    "<trueanswernote>T</trueanswernote><falseanswernote>F</falseanswernote></node></prt>"
     "<qtest><testcase>1</testcase></qtest></question></quiz>"
 )
 
@@ -925,8 +926,8 @@ def test_stack_s_own_parsons_script_is_not_leftover_castext():
 # and the build stopped as "couldn't reach STACK".
 
 _HUNG_QUESTION = ('<quiz><question type="stack"><questionvariables><text>A: 1+rand(4);</text></questionvariables>'
-                  '<input><name>ans1</name><options>validator:validate_ci,checkvars:3</options></input>'
-                  '<input><name>ans2</name><options>feedback:fb_ci</options></input>'
+                  '<input><name>ans1</name><tans>ta1</tans><options>validator:validate_ci,checkvars:3</options></input>'
+                  '<input><name>ans2</name><tans>ta2</tans><options>feedback:fb_ci</options></input>'
                   '<qtest><testcase>1</testcase></qtest></question></quiz>')
 
 

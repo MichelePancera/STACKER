@@ -41,6 +41,12 @@ A missing `<specificfeedback>` is written out too, blank unless a real
 `[[feedback:prt1]]`, a tag pointing at no PRT in this project (see
 explicit_specificfeedback, 2026-10-02).
 
+An empty question note on a question with random numbers is filled (its drawn names and values): Moodle's
+importer refuses the whole file for one such question, and the STACK-API says nothing (explicit_note, 2026-12-30).
+
+A tree whose `[[feedback:...]]` tag is nowhere gets it next to its box: Moodle keeps only the trees it finds a tag for and
+drops the others without a word, and their marks with them, while the STACK-API runs them all (explicit_tags, 2026-12-30).
+
 What is deliberately left alone: node penalties (an absent penalty imports
 as "empty" on every version seen, which STACK's engine reads as "use the
 question's default penalty" — the behaviour the question tests were written
@@ -190,6 +196,88 @@ def explicit_specificfeedback(xml: str) -> str:
     return _STACK_QUESTION.sub(lambda m: _explicit_specificfeedback_in(m.group(0)), xml)
 
 
+# STACK's own test of a question that needs a note (question.php, random_variants_check).
+_RANDOM = r"\b(?:rand|multiselqn|stack_seed)"
+_VARIABLES = re.compile(r"<questionvariables\b[^>]*>(.*?)</questionvariables>", re.DOTALL)
+_NOTE = re.compile(r"<questionnote\b[^>]*/>|<questionnote\b[^>]*>(.*?)</questionnote>", re.DOTALL)
+_NOTE_NAMES = 6   # a note is a line
+
+
+def _bare(element: str) -> str:
+    """An element's text without its <text> and CDATA wrapping, or its comments."""
+    return re.sub(r"<!\[CDATA\[|\]\]>|</?text\s*/?>|/\*.*?\*/", "", element or "", flags=re.DOTALL).strip()
+
+
+def _explicit_note_in(question: str) -> str:
+    variables = _VARIABLES.search(question)
+    drawn = _bare(variables.group(1)) if variables else ""
+    note = _NOTE.search(question)
+    if not variables or (note and _bare(note.group(1))):
+        return question
+    if not re.search(_RANDOM, variables.group(1)):
+        if note:
+            return question
+        # Both readers would put {@ta1@} there: written out, so that it comes back from Moodle as it went.
+        said = "{@ta1@}" if re.search(r"\bta1\s*:", drawn) else ""
+        return question.replace(variables.group(0), variables.group(0) + f'\n    <questionnote format="html"><text>{said}</text></questionnote>', 1)
+    names = list(dict.fromkeys(re.findall(rf"(?:^|[;$\n])\s*([A-Za-z]\w*)\s*:[^;$]*?{_RANDOM}", drawn)))
+    if not names:   # drawn some other way: the right answers tell the variants apart
+        answers = re.findall(r"<input>.*?<tans>\s*([^<]*?)\s*</tans>.*?</input>", question, re.DOTALL)
+        said = ", ".join(f"\\({{@{answer}@}}\\)" for answer in answers[:_NOTE_NAMES] if answer)
+    else:
+        said = ", ".join(f"\\({name} = {{@{name}@}}\\)" for name in names[:_NOTE_NAMES])
+    if not said:
+        return question
+    element = f'<questionnote format="html"><text><![CDATA[{said}]]></text></questionnote>'
+    if note:
+        return question[:note.start()] + element + question[note.end():]
+    return question.replace(variables.group(0), variables.group(0) + "\n    " + element, 1)
+
+
+def explicit_note(xml: str) -> str:
+    """
+    Every STACK question in `xml` that draws random numbers has a question note: one with an empty note gets the
+    names and values of what is drawn. A teacher sees it, never a student. Moodle's importer marks such a question
+    broken and, unless told not to stop on errors, imports none of the file (found on a real Moodle, 2026-12-30).
+    """
+    return _STACK_QUESTION.sub(lambda m: _explicit_note_in(m.group(0)), xml)
+
+
+_TAGGED = re.compile(r"\[\[\s*feedback:\s*(\w+)\s*\]\]")
+_SPECIFIC = re.compile(r"<specificfeedback\b.*?</specificfeedback>", re.DOTALL)
+
+
+def _explicit_tags_in(question: str) -> str:
+    found = _QUESTIONTEXT.search(question)
+    if not found:
+        return question
+    text, specific = found.group(0), _SPECIFIC.search(question)
+    tagged = set(_TAGGED.findall(text + (specific.group(0) if specific else "")))
+    for box in re.findall(r"<prt>\s*<name>\s*prt_(\w+)\s*</name>", question):
+        if f"prt_{box}" not in tagged:
+            text = text.replace(f"[[validation:{box}]]", f"[[validation:{box}]] [[feedback:prt_{box}]]")
+    return question[:found.start()] + text + question[found.end():]
+
+
+def explicit_tags(xml: str) -> str:
+    """
+    Every STACK question in `xml` with the tag of each box's own tree (`prt_ans1` for `ans1`, this project's names) after the
+    box's validation, where no text had it. A question made here had two boxes and one tag: on a real Moodle its first
+    box gave no marks (2026-12-30). A tree of another name may be left out on purpose: said (agents/moodle_refuses.py), not changed.
+    """
+    return _STACK_QUESTION.sub(lambda m: _explicit_tags_in(m.group(0)), xml)
+
+
+def explicit_penalty(xml: str) -> str:
+    """Every STACK question in `xml` with its penalty: both readers put 0.1 where there is none."""
+    def one(found: "re.Match") -> str:
+        question = found.group(0)
+        if re.search(r"<penalty\b", question):
+            return question
+        return re.sub(r"</questiontext>", "</questiontext>\n    <penalty>0.1</penalty>", question, count=1)
+    return _STACK_QUESTION.sub(one, xml)
+
+
 def make_import_safe(xml: str) -> str:
     """
     Return `xml` with every importer-filled element written out explicitly
@@ -201,7 +289,7 @@ def make_import_safe(xml: str) -> str:
     text = re.sub(r"<input>.*?</input>", lambda m: _explicit_input(m.group(0)), text, flags=re.DOTALL)
     text = re.sub(r"<prt>.*?</prt>", lambda m: _explicit_prt_header(m.group(0)), text, flags=re.DOTALL)
     text = re.sub(r"<node>.*?</node>", lambda m: _explicit_node(m.group(0)), text, flags=re.DOTALL)
-    text = explicit_specificfeedback(text)
+    text = explicit_penalty(explicit_note(explicit_tags(explicit_specificfeedback(text))))
     return text.replace("\n", "\r\n") if crlf else text
 
 

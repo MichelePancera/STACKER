@@ -299,13 +299,21 @@ def bring_in(tool_input: dict, bank) -> str:
     found = moodle_file.found_in(moodle_file.kept(str(tool_input.get("from_file") or "")))
     numbers = tool_input.get("numbers")
     chosen = [q for q in found if (q.number in numbers if numbers else not q.problem)]
-    paths = moodle_file.add(chosen, bank, tool_input.get("category"))
+    # One the bank already has isn't made twice: the same is left alone, one corrected in Moodle is its next version.
+    here = moodle_file.already_here(chosen, bank)
+    chosen = [q for q in chosen if not here.get(q.number, {}).get("same")]
+    if not chosen:
+        return "Nothing to add: every question of the file is already in the bank, the same as in the file."
+    paths = moodle_file.add(chosen, bank, tool_input.get("category"), {number: q["path"] for number, q in here.items()})
+    updated = [paths[number] for number in paths if number in here]
     many = f"{len(paths)} question{'s' if len(paths) != 1 else ''}"
     emit("concierge", "bank_changed", f"{many} from your file: in your bank.", bank_name=bank.name, merged=True)
     if len(paths) == 1:
         execute_show_page({"page": "question", "bank_name": bank.name, "relative_path": next(iter(paths.values()))}, "concierge")
-    left = [f"{q.number}. {q.name}: {q.problem or 'not chosen'}" for q in found if q.number not in paths]
+    left = [f"{q.number}. {q.name}: {q.problem or ('already in the bank, the same' if q.number in here else 'not chosen')}"
+            for q in found if q.number not in paths]
     return (f"Added {many} to the bank, as they were in the file (not checked):\n" + "\n".join(paths.values())
+            + ("\nOf these, already in the bank and now at a new version:\n" + "\n".join(updated) if updated else "")
             + ("\nLeft out:\n" + "\n".join(left) if left else ""))
 
 

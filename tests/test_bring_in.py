@@ -157,3 +157,31 @@ def test_stack_not_answering_is_never_a_problem_with_the_question(monkeypatch):
     assert ask(connection_error="Could not reach the STACK API") == (False, False)
     assert ask(messages=["ta1 is not defined"]) == (True, False)
     assert ask(passed=True) == (True, True)
+
+
+def test_a_file_brought_in_again_makes_no_second_question(bank):
+    """The same export brought in twice made a copy of every question; one corrected in Moodle is its next version (2026-12-30)."""
+    from agents import since_moodle
+    info = BankInfo(name="Bank", path=bank, layout="native")
+    export = "<quiz>\n" + _named("Sum of two") + "\n" + _named("Sum of three") + "\n</quiz>"
+    assert bring_in.already_here(bring_in.found_in(export), info) == {}
+    paths = bring_in.add(bring_in.found_in(export), info, "algebra")
+    # As Moodle writes it: the standard values in full, the parts of an input in another order.
+    longhand = export.replace("</question>", "<decimals>.</decimals><isbroken>0</isbroken><prtcorrect format=\"html\"><text><![CDATA["
+                              "[[commonstring key=\"symbolicprtcorrectfeedback\"/]] [[commonstring key=\"defaultprtcorrectfeedback\"/]]]]></text></prtcorrect></question>")
+    here = bring_in.already_here(bring_in.found_in(longhand), info)
+    assert {n: (q["path"], q["same"]) for n, q in here.items()} == {1: (paths[1], True), 2: (paths[2], True)}
+    end = longhand.rindex("</question>")
+    corrected = (longhand[:end] + '<questiondescription format="html"><text>Mended in Moodle</text></questiondescription>' + longhand[end:])
+    found = bring_in.found_in(corrected)
+    here = bring_in.already_here(found, info)
+    assert here[1]["same"] and not here[2]["same"] and here[2]["what"]
+    before = set(list_question_files(bank))
+    again = bring_in.add([found[1]], info, None, {n: q["path"] for n, q in here.items()})
+    assert again == {2: paths[2]} and set(list_question_files(bank)) == before
+    now = read_question_file(paths[2], bank_root=bank)
+    assert "Mended in Moodle" in now
+    assert since_moodle.compared(bank, "native", {paths[2]: now})["same"] == [paths[2]]   # against the newest that came in
+    # Two of one name, here or in the file: nobody can say which is which.
+    twice = "<quiz>" + _named("Sum of two") + _named("Sum of two") + "</quiz>"
+    assert bring_in.already_here(bring_in.found_in(twice), info) == {}

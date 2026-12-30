@@ -34,6 +34,11 @@ def came_in(root: str, layout: str = "native") -> dict:
             paths = [p[len(folder):] if p.startswith(folder) else p for p in paths]
             if how.startswith("R") and len(paths) == 2:
                 now[paths[0]] = now.pop(paths[1], paths[1])
+            elif how == "M" and paths and brought:   # corrected in Moodle and brought in again
+                today = now.get(paths[0], paths[0])
+                if today not in settled:
+                    found[today] = (sha, paths[0])
+                    settled.add(today)
             elif how == "A" and paths:
                 today = now.pop(paths[0], paths[0])
                 if brought and today not in settled:

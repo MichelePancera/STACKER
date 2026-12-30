@@ -1049,6 +1049,19 @@ TRIED_ON = 6
 _reading_file = threading.Lock()   # review.jsonl, written by several readers' replies side by side
 
 
+def _with_the_shown(xml: str, tries: list) -> list:
+    """
+    The tries, and the expression itself where the question asks to change its form: "Expand (x+2)^2" took (x+2)^2 with full
+    marks, the reader called that right, and a head of department read "nothing to fix" (T05, 2026-12-30). STACK says, not the reader.
+    """
+    from agents.qtest_observation import shown_expression
+    try:
+        box, shown = shown_expression(xml)
+    except Exception:  # noqa: BLE001 - one more try, never what stops a reading
+        return tries
+    return tries + [{"answers": [(box, shown)], "expected": "wrong", "why": "the expression as the question gives it, not changed"}] if box else tries
+
+
 def try_answers(xml: str, tries: list, client) -> list:
     """
     Grade each proposed answer on every variant the check uses, the other boxes at their model answers. Each try
@@ -1334,7 +1347,7 @@ def review_apply(run: str, client, by: str = "", count: int = 10, home: Optional
         ready.append((path, xml, reading))
     for path, xml, reading in ready:
         try:
-            reading["tries"] = try_answers(cap_seeds(xml, TRIED_ON), reading["tries"][:4], client)
+            reading["tries"] = try_answers(cap_seeds(xml, TRIED_ON), _with_the_shown(xml, reading["tries"][:4]), client)
             if judge:
                 reading["tries"] = second_opinion(xml, reading["tries"], judge)
         except Exception as error:  # noqa: BLE001 - a question the engine can't take keeps its reading, ungraded

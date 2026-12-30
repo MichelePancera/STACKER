@@ -12,6 +12,9 @@ attached in the chat, which the Guide checks, puts right or adds (agents/guide_w
   carries its name and what is in it, never 40 KB of XML to an assistant.
 - add(...): the chosen questions in ONE commit on the bank's main, as the person: they pressed the button, or asked.
   Written as every question is (stored_form: import-safe, with the bank's settings), under a name no question has.
+- already_here(found, bank): which of them the bank has, and whether the file's says anything else. A question corrected
+  in Moodle and brought in again is the next version of the one here (add's `over`), not a second one: until 2026-12-30
+  bringing the same file back made a copy of every question.
 
 A file that isn't well-formed XML is not turned away with a parser's message: chats write `&` and `<` unescaped, so
 the line and what is near it are said.
@@ -21,10 +24,12 @@ to press through for a course somebody already teaches with; what they bring in 
 """
 
 import hashlib
+import html
 import os
 import re
 import unicodedata
 import xml.etree.ElementTree as ET
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from typing import Optional
 
@@ -171,10 +176,56 @@ def one_of(file_id: str, number: Optional[int]) -> Found:
 # --- Into the bank --------------------------------------------------------------------------------
 
 
-def add(found: list, bank, category: Optional[str] = None) -> dict:
+def _known_by(xml: str) -> tuple:
+    """(ID number, name) of a question, as the bank and Moodle know it; "" for none."""
+    def of(pattern: str) -> str:
+        found = re.search(pattern, xml, re.S)
+        return html.unescape(re.sub(r"<!\[CDATA\[|\]\]>", "", found.group(1))).strip() if found else ""
+    return of(r"<idnumber>(.*?)</idnumber>"), of(r"<question\b[^>]*\btype=\"stack\"[^>]*>.*?<name>\s*<text>(.*?)</text>")
+
+
+def already_here(found: list, bank) -> dict:
+    """
+    {number: {"path", "same", "what": [the parts the file has otherwise]}} for the questions the bank already has:
+    by ID number, else by name when no other question here, or in the file, has that name. Reads the bank only.
+    """
+    from agents import question_bank
+    from agents.version_changes import changes
+    here = question_bank.read_all_question_files(bank_root=bank.path, layout=bank.layout)
+    by_id, by_name = defaultdict(list), defaultdict(list)
+    for path, xml in here.items():
+        number, name = _known_by(xml)
+        by_id[number].append(path)
+        by_name[name].append(path)
+    ours = [(q, *_known_by(q.xml)) for q in found if not q.problem]
+    ids, names = Counter(number for _, number, _ in ours), Counter(name for _, _, name in ours)
+    known, taken = {}, set()
+    for q, number, name in ours:
+        paths = by_id[number] if number and ids[number] == 1 and by_id.get(number) else []
+        if not paths and name and names[name] == 1:
+            # The same name with another ID number is another question.
+            paths = [p for p in by_name.get(name, []) if not number or _known_by(here[p])[0] in ("", number)]
+        if len(paths) == 1 and paths[0] not in taken:
+            taken.add(paths[0])
+            known[q.number] = paths[0]
+
+    def against(number: int) -> dict:
+        path = known[number]
+        xml = next(q.xml for q in found if q.number == number)
+        try:
+            told = changes(here[path], question_bank.stored_form(xml, bank.path))
+        except (ValueError, SyntaxError):   # one of the two can't be compared: shown as different, to look at
+            return {"path": path, "same": False, "what": []}
+        what = [part["name"] for part in told["parts"]] + [o for o in told["others"] if not o.startswith("the STACK version")]
+        return {"path": path, "same": not what, "what": what}
+    return {number: against(number) for number in known}
+
+
+def add(found: list, bank, category: Optional[str] = None, over: Optional[dict] = None) -> dict:
     """
     Add these questions to the bank in one commit; {number: its path in the bank}. `category`: where all of them
-    go; None: each in the category the file gives it. ValueError in words when one can't come in.
+    go; None: each in the category the file gives it. `over`: {number: the path of the question here it is the next
+    version of} (already_here). ValueError in words when one can't come in.
     """
     from agents import question_bank
     from agents.new_question import file_name_for, save_path_for
@@ -191,6 +242,10 @@ def add(found: list, bank, category: Optional[str] = None) -> dict:
         taken = question_bank._paths_held_by_drafts(root, bank.layout) | set(here)
         folders = {path.rpartition("/")[0] for path in here}
         for q in found:
+            if (over or {}).get(q.number) in here:
+                paths[q.number] = over[q.number]
+                files[over[q.number]] = q.xml
+                continue
             wanted = save_path_for(q.category if category is None else category, file_name_for(q.name, set()))
             if layout.managed_externally and wanted.rpartition("/")[0] not in folders:
                 raise ValueError("This bank is linked to Moodle by gitsync, which makes its categories: choose one it already has.")

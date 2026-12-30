@@ -230,6 +230,7 @@ class PreviewMemory:
         self.plots = _Kept(KEPT_PLOTS)                  # our name -> (bytes, content type)
         self.plot_names = _Kept(KEPT_PLOTS)             # STACK's file name -> our name, so a plot is fetched once
         self.renders = _Kept(KEPT_RENDERS)              # (STACK's address, id, seed, language) -> (reply, our plot names)
+        self.checks = _Kept(KEPT_QUESTIONS)             # id -> what STACK's check of it said (/checked)
         self.rendering: dict = {}                       # the same key -> an Event set when that render is done
         self.readying = threading.Lock()                # one /ready request at a time (make_ready)
 
@@ -605,6 +606,24 @@ def preview_routes(guard: Callable, require: Callable, question_record: Callable
             return {"trees": marking(_kept_question(_memory(request, allowed.workspace.id), preview_id))}
         except ValueError as exc:
             raise HTTPException(422, f"The trees can't be read: {exc}") from exc
+
+    @router.get("/checked")
+    def what_was_checked(preview_id: str, request: Request, allowed=Depends(guard("preview.use", "workspace"))):
+        """
+        STACK's check of the question on screen, in the editor's shape (app.py's _check): it builds, and what each of its question
+        tests got on each variant. Kept while the question is: the same text is checked once. No AI.
+        """
+        from webapp.server.app import _check
+        memory = _memory(request, allowed.workspace.id)
+        xml = _kept_question(memory, preview_id)
+        with memory.lock:
+            kept = memory.checks.get(preview_id)
+        if kept is None:
+            kept = _check(xml)
+            if not kept["unreachable"]:
+                with memory.lock:
+                    memory.checks.put(preview_id, kept)
+        return kept
 
     @router.post("/validate")
     def validate(body: ValidateBody, request: Request, allowed=Depends(guard("preview.use", "workspace"))):

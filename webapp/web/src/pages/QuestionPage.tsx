@@ -48,6 +48,7 @@ import { putFirst } from "../preview/readyQueue";
 import { PreviewPlace } from "../preview/previewPlace";
 import { hrefFor, pageById, type RoadMade, nameThisAddress } from "../shell/pages";
 import { AddToBank } from "../work/AddToBank";
+import { addWaits, useDraftAtWork } from "../work/draftAtWork";
 import { ImproveButton } from "../work/Improve";
 import { DescriptionCheck, descriptionChecksOf } from "../work/DescriptionCheck";
 import { VersionChangesDialog } from "../work/VersionChanges";
@@ -142,6 +143,8 @@ export function QuestionPage() {
   else if (draftItem && !written) view = holds.includes("plan") ? "plan_only" : "nothing_yet";
   else view = shown?.draft ? "draft" : "bank";   // the draft is gone (added meanwhile): the bank's version
   const draftBranch = draftItem?.branch ?? (shown?.draft ? shown.ref_label : null);
+  // Its review is open in the chat: added from here it was refused after the press, twice (T54, 2026-12-30).
+  const atWork = useDraftAtWork(bank, view === "draft" ? draftBranch : null, "none");
   // Questions written together (agents/several_now.py): one draft holds them, read one after the other and added at once.
   const set = onDraft && draftItem && draftItem.questions.length > 1 && !holds.includes("quiz") ? inOrder(draftItem.questions, chat.sitting?.events ?? []) : [];
   const nameInSet = (p: string) => draftItem?.titles[p] || fallbackTitle(p);
@@ -244,7 +247,7 @@ export function QuestionPage() {
   ) : view === "draft" && draftBranch ? (
     <NextSteps page="question" state="draft" params={{ bank, path }}
       on={{
-        add_to_bank: <AddToBank target={{ kind: "draft", bank, branch: draftBranch }} titles={set.length ? set.map(nameInSet) : [title]} announce={set.length > 1}
+        add_to_bank: <AddToBank target={{ kind: "draft", bank, branch: draftBranch }} titles={set.length ? set.map(nameInSet) : [title]} announce={set.length > 1} disabled={addWaits(atWork)}
           label={set.length ? `Add all ${set.length} to bank` : undefined}
           share={{ bank, paths: set.length ? set : [path] }}
           reading={!draftsKnown} closes={draftItem?.requests.filter((r) => r.closes).map((r) => r.number) ?? []}
