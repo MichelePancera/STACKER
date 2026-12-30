@@ -105,8 +105,8 @@ def tick(run: str) -> None:
     # or no question would ever have nothing to improve.
     good = {r["path"] for r in bank_analysis._jsonl(os.path.join(folder, "review.jsonl")) if (r.get("quality") or 0) >= 4}
     for finding in bank_analysis.findings(run):
-        if finding["track"] not in ("check", "tried", "model", "teaching"):
-            continue   # "checks understanding: partly" is a remark, not something to put right
+        if finding["track"] not in ("check", "tried", "teaching"):
+            continue   # "checks understanding: partly" is a remark, and what nobody checked ("model") is the person's to tick (T29, 2026-12-30)
         if changes_the_question(finding):
             continue
         for path in finding["paths"]:

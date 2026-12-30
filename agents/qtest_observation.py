@@ -113,6 +113,14 @@ _STRAY_LETTER_HINT = (
     "Refuse letters the answer doesn't use at the input: `checkvars:1` in {name}'s OPTIONS (a letter the "
     "model answer lacks makes the answer invalid), or a validator when the allowed letters differ; a "
     "single number goes in a `numerical` input.")
+# Where the student names a constant themselves, `checkvars:1` refuses every letter but the model answer's: A*e^(-x^2)
+# came back "not needed: A" in a question that said any letter (tester T31, 2026-12-30). Tried on STACK that day.
+_OWN_CONSTANT = re.compile(r"(?i)constants? of integration|arbitrary constant|general solution|anti-?derivative|indefinite integral|any letter")
+_OWN_CONSTANT_HINT = (
+    "The student may name the constant with any letter, so not `checkvars`: add to the question variables "
+    "`validate_one_constant(ex) := if length(setdifference(setify(listofvars(ex)), {{x, y}})) <= 1 then \"\" "
+    'else "Use one letter only for the constant.";` with the question\'s own variables in place of x and y, and put '
+    "`validator:validate_one_constant` in {name}'s OPTIONS.")
 _QTEST = re.compile(r"\s*<qtest>.*?</qtest>", re.S)
 _TESTCASE = re.compile(r"<testcase>\s*(\S+?)\s*</testcase>")
 _ASSIGNED = re.compile(r"(?m)^\s*([A-Za-z_%][A-Za-z0-9_%]*)\s*:(?![:=])")
@@ -972,7 +980,7 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
             if scored:
                 problems.append(f"{attempt.label} gets full marks on {', '.join(scored)}: a letter the question "
                                 "never uses, so a whole family of answers counts as right. "
-                                + _STRAY_LETTER_HINT.format(name=name))
+                                + (_OWN_CONSTANT_HINT if _OWN_CONSTANT.search(model.question_text.content if model.question_text else "") else _STRAY_LETTER_HINT).format(name=name))
                 lines.append(f"  {attempt.label}: {shown}: full marks on {', '.join(scored)}: should be refused")
                 continue
         if attempt.own_node and not stable and not invalid:

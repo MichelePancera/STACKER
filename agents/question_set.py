@@ -522,7 +522,12 @@ def _make_it_fit(run: str, question: str, bank, doing: dict) -> None:
         _change(run, lambda now: _of(now, question)["notes"].append("It may not be all you asked for: " + " ".join((reply["say"] or wrong).split())[:240].rstrip(".")))
 
 
-def _changer(words: str, what: str) -> Callable:
+# Said once more when the teacher's own words changed nothing: the odd remark they asked to drop stayed, and the card said nothing needed changing (T07, 2026-12-30).
+STILL_THERE = ("\n\nYou were asked this once already and gave the question back exactly as it was. Look again at every place it can be: the text, the worked "
+               "solution, the hints, the variables, the tests. Give it back as it was only if what is asked for is nowhere in it, or is there already.")
+
+
+def _changer(words: str, what: str, asked_by_teacher: bool = False) -> Callable:
     def act(run: str, question: str, bank, doing: dict) -> None:
         from agents import guide_work
         if not _of(_read(run), question)["versions"]:
@@ -540,8 +545,12 @@ def _changer(words: str, what: str) -> Callable:
         if not result.succeeded:
             raise DidNotPass("That change didn't pass STACK's checks, so the question is as it was. Try again, say it another way, or edit it by hand.", words, what)
         changed = _changed(old, result.final_xml)
+        if not changed and asked_by_teacher:
+            again = guide_work._written(words + asked + STILL_THERE, bank, q["name"], old, only_that=True)
+            result, changed = (again, _changed(old, again.final_xml)) if again.succeeded else (result, "")
         if not changed:
-            raise NothingToChange("Nothing needed changing here. If something should, say it more exactly.")
+            raise NothingToChange("Asked twice, the author found nothing to change for that, so the question is as it was. Say which words, or edit it by hand."
+                                  if asked_by_teacher else "Nothing needed changing here. If something should, say it more exactly.")
         path, xml = _saved(run, bank, q, result.final_xml, f"{q['name']}: {what}")
         _add_version(run, question, xml, what, changed, file=path, notes=_notes(result), findings=[], tried=False)
     return act
@@ -861,7 +870,7 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
         if (settings or q["id"] in own) and (q["versions"] or q["state"] in AT_WORK):
             _queue(run, bank, [q["id"]], _setter({**settings, **own.get(q["id"], {})}, "The set's settings" if q["id"] not in own else "Its settings"))
     for question, change in changes.items():
-        _queue(run, bank, [question], _changer(change, what if len(what) <= 90 else what[:88].rsplit(" ", 1)[0] + "…"))
+        _queue(run, bank, [question], _changer(change, what if len(what) <= 90 else what[:88].rsplit(" ", 1)[0] + "…", asked_by_teacher=True))
     if any(kind == "write" for kind, *_ in reply["do"]) and not first:   # "go on": the list as it is after all this
         new = [q["id"] for q in _in_set(_read(run)) if not q["versions"] and q["state"] not in AT_WORK]
     elif waits or first and (state["deep"] or len(new) > WRITTEN_UNASKED):

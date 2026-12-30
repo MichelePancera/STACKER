@@ -82,6 +82,24 @@ def test_the_change_goes_on_the_questions_own_draft_and_the_plans_with_them(pres
     assert shown["chosen"] == 0 and shown["improve"]["plans"][0]["state"] == "done"
 
 
+def test_what_nobody_checked_is_listed_and_left_to_the_person(pressed, monkeypatch):
+    """Improve ticked "other remarks by the AI, not checked", most of them said above already (testers T29 and T32, 2026-12-30)."""
+    asked = a.ask_agent
+    monkeypatch.setattr(a, "ask_agent", lambda *args: asked(*args).replace(
+        "PROBLEMS | none", "PROBLEMS | no feedback on a wrong answer; the title and the wording disagree"))
+    shown = _ended(improve.begin("Bank", FILES))
+    remark = next(f for f in shown["findings"] if f["title"].lower().startswith("other remarks"))
+    assert [q["decision"] for q in remark["questions"]] == [""]
+    assert "disagree" in remark["questions"][0]["detail"] and "no feedback" not in remark["questions"][0]["detail"]
+
+
+def test_a_remark_another_finding_makes_is_said_once():
+    reading = {"problems": ["No PRT feedback for a wrong answer", "the general feedback is empty", "easy to guess", "the plot cuts the crossing off"],
+               "tries": [{"finding": "a wrong answer gets no feedback"}], "teaching": [{"rule": "randomisation changes the outcome"}]}
+    assert a._not_said_already(reading) == ["the general feedback is empty", "the plot cuts the crossing off"]
+    assert a._not_said_already({"problems": ["easy to guess"]}) == ["easy to guess"]
+
+
 def test_the_persons_untick_holds(pressed):
     run = improve.begin("Bank", FILES)
     shown = _ended(run)

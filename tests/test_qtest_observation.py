@@ -622,6 +622,13 @@ def test_full_marks_for_the_answer_times_a_new_letter_fails_the_round_with_check
     assert problem and "checkvars:1" in problem[0]
 
 
+def test_where_the_student_names_the_constant_the_way_out_is_no_checkvars():
+    """The build closed the family of answers with checkvars:1, and A*e^(-x^2) was "not needed: A" (tester T31, 2026-12-30)."""
+    asks = _TWO_PARTS.replace("<p>[[input:ans1]]", "<p>Find the general solution. [[input:ans1]]")
+    problem = [p for p in observe_qtests(asks, _StrayLetterEngine()).problems if "ans1: its model answer times w gets full marks" in p]
+    assert problem and "not `checkvars`" in problem[0] and "setify(listofvars(ex)), {x, y})" in problem[0] and "in ans1's OPTIONS" in problem[0]
+
+
 def test_the_answer_times_a_new_letter_refused_by_the_input_is_fine():
     observation = observe_qtests(_TWO_PARTS, _StrayLetterEngine(refuses=True))
     assert not [p for p in observation.problems if "times w" in p]

@@ -782,6 +782,9 @@ def run_planning_session(
         known_plan = on_branch
         raise PlanChangedMeanwhile(PLAN_CHANGED_MEANWHILE.format(again=again, change=change))
 
+    # The plan on the page is said to be ready, and nothing was said since: Build it builds that one.
+    agreed = {"ready": False}
+
     def _save_draft(plan: str, ready: bool = False, name: str = "") -> None:
         """save_plan_draft's effect (agents/planner.py): the plan file on the branch, one commit,
         and the record the page follows. Remembered as known, so the next turn's resync doesn't
@@ -792,6 +795,7 @@ def run_planning_session(
         _check_plan_unchanged("save again")
         commit_plan(session, relative_path, plan, "Planner: plan draft saved")
         known_plan = plan
+        agreed["ready"] = ready
         emit_plan_saved(session, relative_path, plan, locked=False, ready_to_build=ready, name=name)
 
     def _finalize_plan(raw_text: str, message: str) -> tuple:
@@ -1064,12 +1068,20 @@ def run_planning_session(
                 return ended
             continue
 
+        # Locked by code, word for word. Asked to lock it, the Planner wrote it out again, and a missing constant the
+        # person had approved at 0 marks was built at 0.5 (tester T31, 2026-12-30). A hand edit since is in known_plan.
+        if lowered in START_PHRASES and agreed["ready"] and known_plan.strip():
+            print("\n[Plan locked in \u2014 finalizing.]\n")
+            clean_plan, additional_languages = _finalize_plan(known_plan, "Planner: plan finalized")
+            return clean_plan, responses, additional_languages, ""
+
         if lowered in START_PHRASES:
             finalize_request = _after_opening(_with_branch_update(branch_change, (
                 "The user wants to stop discussing now and move on with whatever has "
                 "been settled so far, even if incomplete. Call finalize_plan NOW with "
                 "the complete plan, using your own best judgment (marked negotiable) "
-                "for anything not actually pinned down."
+                "for anything not actually pinned down. If the draft you saved last already says "
+                "it all, pass `as_saved: true` and no `plan`."
             ), plan_change))
             response = _turn(finalize_request)
             conversation_history.append({"role": "user", "content": _kept(finalize_request, response)})
@@ -1087,6 +1099,7 @@ def run_planning_session(
         # it on later turns — is the user's words plus any branch and plan
         # update, so the two never disagree about what Planner was told.
         message_for_planner = _after_opening(_with_branch_update(branch_change, user_message, plan_change))
+        agreed["ready"] = False  # what they say now may change it: ready again when the Planner saves it so
         saves_before = saves["n"]
         response = _turn(message_for_planner)
         # response.text already streamed live above — no post-hoc reprint.

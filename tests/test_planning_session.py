@@ -783,6 +783,32 @@ def test_save_plan_draft_saves_the_plan_on_the_branch_and_the_conversation_carri
     assert backend.calls[1]["user_message"] == "looks right so far"
 
 
+def test_build_it_on_a_ready_plan_builds_that_plan_and_not_the_planners_retyping_of_it(bank, monkeypatch):
+    """Regression (tester T31, 2026-12-30): a missing constant approved at 0 marks was built at 0.5."""
+    session, relative_path = _new_question_session(bank)
+    monkeypatch.setattr("builtins.input", lambda prompt="": "start")
+    backend = _ToolCallingBackend([
+        ([("save_plan_draft", {"plan": DRAFT_PLAN, "ready_to_build": True})], "Here it is."),
+        ([("finalize_plan", {"plan": "GOAL: said another way"})], "Locked."),
+    ])
+    plan, responses, _languages, _settings = run_planning_session(session, relative_path, backend)
+    assert plan.strip() == DRAFT_PLAN and len(responses) == 1, "the plan on the page, and no call to say it again"
+    assert _plan_saved_records()[-1]["locked"] is True
+
+
+def test_what_is_said_after_a_ready_plan_leaves_the_locking_to_the_planner(bank, monkeypatch):
+    session, relative_path = _new_question_session(bank)
+    said = iter(["make it harder", "start"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(said))
+    backend = _ToolCallingBackend([
+        ([("save_plan_draft", {"plan": DRAFT_PLAN, "ready_to_build": True})], "Here it is."),
+        ([], "Harder how? I'd use larger numbers."),
+        ([("finalize_plan", {"plan": "GOAL: harder"})], "Locked."),
+    ])
+    plan, _responses, _languages, _settings = run_planning_session(session, relative_path, backend)
+    assert plan == "GOAL: harder" and "as_saved" in backend.calls[-1]["user_message"]
+
+
 # A full plan in a reply, as the Planner writes one: its GOAL line, then its last line.
 SHOWN_PLAN = DRAFT_PLAN + "\nADDITIONAL LANGUAGES: none"
 

@@ -1681,6 +1681,19 @@ def _number_findings(folder: str, order: list, write: bool) -> dict:
     return ids
 
 
+# What a remark is about, and the findings of the same question that say it already, with an answer tried or a change to make.
+_SAID_ALREADY = ((re.compile(r"(?i)feedback|names? the mistake|common error|usual mistake"), re.compile(r"(?i)general\s?feedback"),
+                  ("a wrong answer gets no feedback", "feedback names the mistake")),
+                 (re.compile(r"(?i)guess|always an? (?:integer|whole)"), None, ("randomisation changes the outcome",)))
+
+
+def _not_said_already(reading: dict) -> list:
+    """Its remarks, less those another finding makes: the same missing feedback was listed three times (testers T29 and T32, 2026-12-30)."""
+    said = " ".join([t.get("finding") or "" for t in reading.get("tries", [])] + [t.get("rule") or "" for t in reading.get("teaching", [])])
+    return [p for p in reading.get("problems", []) if not any(
+        about.search(p) and not (but and but.search(p)) and any(kind in said for kind in kinds) for about, but, kinds in _SAID_ALREADY)]
+
+
 def findings(run: str, home: Optional[str] = None, write: bool = True) -> list:
     """
     Every finding, grouped by kind, worst first, each with an id (F1, F2...) the guided fix uses:
@@ -1722,9 +1735,10 @@ def findings(run: str, home: Optional[str] = None, write: bool = True) -> list:
                 add("teaching" if feedback_only else "tried", t["finding"], path,
                     f"{answers} (the reviewer: {t['expected']}{', ' + t['why'] if t.get('why') else ''}): "
                     f"{t['outcome']}", weight=0.5 if feedback_only else 1.2)
-        if reading.get("problems") and (reading.get("quality") or 5) <= 3:
+        problems = _not_said_already(reading)
+        if problems and (reading.get("quality") or 5) <= 3:
             add("model", "faults the model names (not checked)", path,
-                f"scored {reading['quality']}: " + "; ".join(reading["problems"]), weight=0.9)
+                f"scored {reading['quality']}: " + "; ".join(problems), weight=0.9)
         for t in reading.get("teaching", []):
             add("teaching", "teaching: " + (t["rule"] or "suggestion"), path,
                 f"\"{t['quote'][:120]}\": {t['suggestion']}", weight=0.4)
