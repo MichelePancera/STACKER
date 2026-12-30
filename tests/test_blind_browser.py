@@ -31,6 +31,12 @@ def test_a_button_named_exactly_wins_over_one_that_only_holds_the_word():
             assert (page.title(), many) == ("saved", 1)
         browser._clickable("Save the", None, 0)[0].click()
         assert page.title() == "quiz", "part of the words still finds it"
+        # A sentence of the page that holds the word, and the preview's own button in its frame: three testers "saw no mark" (2026-12-30).
+        page.set_content("""<p onclick="document.title='text'">STACK checks it first: Check</p>
+<iframe srcdoc="<button onclick=&quot;top.document.title='checked'&quot;>Check</button>"></iframe>""")
+        page.frame_locator("iframe").get_by_role("button").wait_for()
+        browser._clickable("Check", None, 0)[0].click()
+        assert page.title() == "checked"
         chrome.close()
 
 

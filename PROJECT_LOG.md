@@ -22,6 +22,26 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-30 - The fifth round: what we say STACK can't do
+
+Five blind testers on Haiku: T09 and T30 done, T08, T31 and T17 partly, no crash.
+
+- **A point to drag.** The set's assistant told a lecturer, four times, that STACK can't let a student drag a point. It can, and Quick on Haiku wrote one in
+  68 seconds when asked: the dragged point is the answer, and STACK marks it right. The assistant's instructions now say so, and never to say what STACK can't
+  do. The line of the fourth round had made it worse. Considered: a worked example in the prompt; the author finds STACK's own page on graphs by itself.
+- **"Undo that"** was refused when what was to be undone had been asked while the question was being written, since its first version already held it. It is
+  now a change in the teacher's own words. With nothing asked before, it is still refused, and says why. The assistant also remembers ten exchanges, not four:
+  it had said "the record shows no earlier request" to somebody who had made it.
+- **A repair that turned simplification off** spent three tries on `rand(5)+1`, which then stays `4+1`. Code works out plain random numbers, for an edit as
+  well as for a new question. Considered: `simp:true` round all the variables. It would undo the very thing simplification is turned off for, an expression shown
+  as it is written.
+- **The review's Yes and No** say what they do: "Yes, the question is right" changes the test, "No, fix the marking" the question. A tester had asked for a way to say
+  the first, and it was there under "Yes".
+- **The testers' own browser was wrong**: "Check" pressed a sentence of the page that holds the word, never the preview's button, which is in a frame. Three
+  testers had reported that the preview gives no mark. Exact names now win in every frame. Reports of a missing mark before this are worth nothing.
+
+The assistant's new line is agent-facing wording: a DRAFT to read.
+
 ## 2026-12-30 - The fourth round: against what came in, and one at a time
 
 Five blind testers on Haiku, $0.11: T32 done, T15, T28, T23 and T08 partly, no crash. The theme was proof: of what the file for Moodle holds, of an answer

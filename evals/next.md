@@ -5,7 +5,6 @@ The round's first page to read. Worst for a newcomer first. Delete a line when i
 ## What the suspicious STACK expert still finds (2026-12-30; T31, T32, T08)
 
 - **A finding has no link to the variants it is about**, and nothing sets apart what the AI thinks from what STACK answered, beyond the words.
-- **The review asks "full marks?"** and takes Yes or No. There is no way to say "the test is wrong, the question is right", and No starts another round (T20).
 - **The plan isn't compared with the tree that was built** (T31). The tree itself is under every preview now, *How it is marked*.
 - **The report of an analysis** doesn't list the answers it tried and their marks ("no sign it was run", T32); its counts and layout move while one reads.
 - **The browser's Back** did nothing with the cursor in the chat box (once, T28), and a Quick draft stopped half-way leaves nothing in In progress.
@@ -54,7 +53,7 @@ starting here.
 - **The whole form** (All the fields, Edit) still has five buttons; the short form and a draft's page have the ones that matter (T17, 2026-12-29).
 - **The report of an analysis** was rewritten to be sent on (2026-12-29), after T05; not tried by a newcomer yet.
 - **The chat opens by itself** beside a box that does the same thing (T17: "which of the two?").
-- **A small model can't make a graph with a point to drag** (T08, on Haiku): it makes a drawing and a box instead, and doesn't always say so.
+- **A graph with a point to drag** (T08): Quick on Haiku made a right one on 2026-12-30; not seen by a tester in a set yet.
 - **What a colleague left unfinished** (T16) is in three places: In progress, Issues, the latest changes.
 - **The closing check on the recommended models** (`teamstand --ai recommended`) was one set of three by Lightning: 41
   seconds, $0.31, all three working. The long road and a batch were tried on Haiku only.

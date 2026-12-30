@@ -159,6 +159,14 @@ class Browser:
         return visible[min(nth, len(visible) - 1)], len(visible)
 
     def _clickable(self, text: str, role: str | None, nth: int):
+        # A thing with exactly these words before one that only holds them: "Save" pressed "All back to last save", and the
+        # tester reported that the app had lost their edit (2026-12-28). In every frame before any looser match: "Check" pressed a
+        # sentence of the page, never the preview's button, and three testers said the preview gives no mark (2026-12-30).
+        for frame in self._frames():
+            for locator in [frame.get_by_role(r, name=text, exact=True) for r in ([role] if role else ROLES)]:
+                found, many = self._first_visible(locator, nth)
+                if found is not None:
+                    return found, many
         for frame in self._frames():
             tries = [frame.get_by_role(role, name=text)] if role else [frame.get_by_role(r, name=text) for r in ROLES]
             # A fold's header (<summary>) has no role to find it by: before plain text, so the same words
@@ -167,9 +175,6 @@ class Browser:
             # algebra") swallowed a click meant for the Category field (the team run, the same night).
             folds = frame.locator("summary").filter(has=frame.get_by_text(text, exact=True))
             tries += [] if role else [folds, frame.get_by_text(text, exact=True), frame.get_by_text(text)]
-            # A thing with exactly these words before one that only holds them: "Save" pressed "All back to
-            # last save", and the tester reported that the app had lost their edit (2026-12-28).
-            tries = [frame.get_by_role(r, name=text, exact=True) for r in ([role] if role else ROLES)] + tries
             for locator in tries:
                 found, many = self._first_visible(locator, nth)
                 if found is not None:
