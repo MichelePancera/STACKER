@@ -83,3 +83,16 @@ def test_ours_gets_the_numcheck_block_its_grading_calls_and_a_question_defining_
     own = calls.replace("a: rand(5)+1;", "real_number_p(t) := numberp(t);\nequal_p(s, t) := is(s = t);\na: rand(5)+1;")
     assert "nc_" not in tidy_fields(own, ["tidy_maxima"])[0]
     assert "nc_" not in tidy_fields(calls, ["tidy_castext"])[0], "the block comes with tidy_maxima only"
+
+
+def test_random_numbers_are_worked_out_when_simplification_is_off():
+    """`[2,3,5][rand(3)+1]` stopped a question whose repair had switched simplification off, three tries long (T17, 2026-12-30)."""
+    from agents.fields_tidy import random_numbers_worked_out
+    fields = ("QUESTIONVARIABLES:\nk: rand(3)+2;\np: [2,3,5][rand(3)+1];\nq: rand(5);\nn: rand([2,3]);\ne: rand(3)*x+0;\nm: 2*rand(4)-1;\n\n"
+              "SETTINGS:\nQUESTIONSIMPLIFY: {}\n")
+    text, fixes = random_numbers_worked_out(fields.format(0))
+    assert "k: ev(rand(3)+2, simp);" in text and "[2,3,5][ev(rand(3)+1,simp)]" in text and "m: ev(2*rand(4)-1, simp);" in text
+    assert "q: rand(5);" in text and "n: rand([2,3]);" in text and "e: rand(3)*x+0;" in text, "nothing to work out, or meant as written"
+    assert len(fixes) == 1 and "k, m" in fixes[0]
+    assert random_numbers_worked_out(fields.format(1)) == (fields.format(1), [])
+    assert random_numbers_worked_out(text) == (text, []), "once is enough"

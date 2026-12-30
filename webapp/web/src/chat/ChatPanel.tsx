@@ -1392,8 +1392,8 @@ function MarkCard({ o, onMark }: { o: Observation; onMark: (v: "intended" | "bug
         <>
           <p className="small"><b>Should this answer get {gets}?</b></p>
           <div className="btn-group">
-            <Button size="sm" onClick={() => onMark("intended")} label={`Yes: it should get ${gets}`}>Yes</Button>
-            <Button size="sm" onClick={() => onMark("bug")} label="No: fix the marking">No</Button>
+            <Button size="sm" onClick={() => onMark("intended")} label={`Yes, the question is right: ${gets}`}>Yes, the question is right</Button>
+            <Button size="sm" onClick={() => onMark("bug")} >No, fix the marking</Button>
           </div>
         </>
       )}

@@ -2906,7 +2906,7 @@ def main() -> int:
                     add = page.locator("main").get_by_role("button", name="Add to bank").first
                     expect(add).to_be_visible(timeout=15_000)
                     # The stand-in's review has an answer to confirm first; its card can come after the button.
-                    confirm = page.locator("main").get_by_role("button", name=re.compile(r"^Yes: it should get"))
+                    confirm = page.locator("main").get_by_role("button", name=re.compile(r"^Yes, the question is right"))
                     deadline = time.time() + 15
                     while not add.is_enabled() and time.time() < deadline:
                         if confirm.count():

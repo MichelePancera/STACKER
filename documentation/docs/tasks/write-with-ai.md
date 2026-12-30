@@ -19,7 +19,7 @@ flowchart LR
     - With **Show me the plan first, and wait for me** ticked, nothing is written until you agree the plan. The Planner asks what's unclear. Answer in the chat beside the page. When the page says "The plan is ready", read the plan card. To change the plan, reply in the chat, or use **Edit the plan** to change it by hand ([A plan](../pages/plan.md)). Then click **Build it**.
     - While it is being written you can send a note to the AI author or the Planner. If you write to the Planner before that, the plan is yours again: it waits for your **Build it**.
 4. **Review.** The Tricky student and the Typical student have tried it blind, and the Planner says what it thinks:
-    - for each answer whose mark differs from the plan's, answer **Should this answer get full marks?** with **Yes** or **No**;
+    - for each answer whose mark differs from the plan's, answer **Should this answer get full marks?** with **Yes, the question is right** (the test changes, not the question) or **No, fix the marking**;
     - for each thing the students found, accept the Planner's verdict or overrule it with **It's a real problem** or **It isn't**;
     - try the draft yourself in the preview.
 5. **Decide.** Choose **Add to bank**, **Ask for changes** (another build), **Keep as a draft** or **Discard this draft**.

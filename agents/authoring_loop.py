@@ -110,7 +110,7 @@ from agents.answer_probes import unseen_mark_problems
 from agents.api_check_log import log_check
 from agents.author_fields import parse_author_fields
 from agents.backend import AgentBackend
-from agents.fields_tidy import tidy_fields
+from agents.fields_tidy import random_numbers_worked_out, tidy_fields
 from agents.matrix_feedback import quiet_own_lists
 from agents.edit_apply import apply_edits, describe_apply_failures
 from agents.forbidden_names import fix_forbidden_names, single_backslashes
@@ -400,6 +400,8 @@ def check_fields(candidate_fields: str, existing_fields: str, topic: str, existi
         say("pipeline", "name_fixed", fix)
     tools_now = code_tools if not (existing_fields or "").strip() else ()
     candidate_fields, tidied, tidy_problems = tidy_fields(candidate_fields, tools_now)
+    candidate_fields, worked_out = random_numbers_worked_out(candidate_fields)
+    tidied = list(tidied) + worked_out
     if "quiet_lists" not in steps_off:
         candidate_fields, quieted = quiet_own_lists(candidate_fields, existing_fields)
         tidied = list(tidied) + quieted

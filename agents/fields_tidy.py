@@ -32,7 +32,7 @@ import re
 
 from agents.castext_tidy import (language_problems, math_comparisons, names_that_can_be_negative,
                                  parenthesised_negatives, plain_markup, plots_out_of_maths)
-from agents.maxima_tidy import tidy
+from agents.maxima_tidy import RANDOM_PLACE, tidy
 from agents.numcheck_block import with_numcheck
 
 _TOP = re.compile(r"^(QUESTIONTEXT|QUESTIONVARIABLES|GENERALFEEDBACK|QUESTIONNOTE|PENALTY|DEVIATIONS):\s*$"
@@ -70,6 +70,34 @@ def tidy_fields(fields_text: str, tools) -> tuple:
         out = _numcheck_added(out, fixes)
     text = "\n".join((f"{header}\n{body}" if header else body).rstrip("\n") for header, body in out)
     return text + ("\n" if fields_text.endswith("\n") else ""), fixes, problems
+
+
+_SIMPLIFY_OFF = re.compile(r"(?m)^\s*QUESTIONSIMPLIFY:\s*(?:0|false|no)\s*$", re.I)
+_NUMBER_DRAWN = re.compile(r"(?m)^(\s*[A-Za-z_]\w*\s*:\s*)((?:[\d\s+\-*/(),.\[\]]|\brand(?:_with_prohib|_with_step)?\()+)(;\s*)$")
+
+
+def random_numbers_worked_out(fields_text: str) -> tuple:
+    """
+    (fields text, fixes): with QUESTIONSIMPLIFY off, `p: rand(5)+1` stays `4+1`, is shown so, and stops the question as a
+    place in a list. A repair that switched it off spent three tries and three minutes there (T17, 2026-12-30). Only plain
+    numbers get `ev(..., simp)`: an expression may be meant to stay as written. Unlike tidy_fields, for an edit too.
+    """
+    if not _SIMPLIFY_OFF.search(fields_text or ""):
+        return fields_text, []
+    fixes, out = [], []
+    for header, body in _blocks(fields_text):
+        if header.startswith("QUESTIONVARIABLES") and not re.search(r"(?m)^\s*simp\s*:", body):
+            body, places = RANDOM_PLACE.subn(r"[ev(\1,simp)]", body)
+
+            def worked_out(match) -> str:
+                if "rand" not in match[2] or not re.search(r"\)\s*[-+*/]|[-+*/]\s*rand", match[2]):
+                    return match[0]
+                fixes.append(match[1].strip(" :\n"))
+                return f"{match[1]}ev({match[2].strip()}, simp){match[3]}"
+            body = _NUMBER_DRAWN.sub(worked_out, body)
+            fixes += ["a place in a list"] * bool(places)
+        out.append(f"{header}\n{body}" if header else body)
+    return ("\n".join(out), [f"QUESTIONVARIABLES: worked out with `ev(..., simp)`, simplification being off: {', '.join(fixes)}"]) if fixes else (fields_text, [])
 
 
 def _hint_in_words(name: str, body: str, fixes: list) -> str:

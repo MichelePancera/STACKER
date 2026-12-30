@@ -516,3 +516,13 @@ def test_what_was_taken_out_is_said_by_name_and_why_one_was_not_written_in_plain
     made.answers.append("SAY: I took out the fractions.\n=== REMOVE 2\n")
     s.say(run, made.bank, "a question with a drawing instead of the last")
     assert _ended(run)["talk"][-1]["taken_out"] == ["Sum two"]
+
+
+def test_undo_with_no_version_before_is_done_in_the_teachers_words(made):
+    """What to undo had come in while it was being written: "undo that" was refused, and asked for three times (T08, 2026-12-30)."""
+    run, _ = _begun(made)
+    s._change(run, lambda state: state["talk"].append({"you": "any b", "about": "", "answer": "Any b.", "state": "done", "on": {"q1": 0}}))
+    made.answers.append("=== BACK 1\n")
+    s.say(run, made.bank, "I was wrong, undo that: b must be even", "q1")
+    shown = _ended(run)
+    assert "b must be even" in made.asked[-1][0] and shown["questions"][0]["now"] == 2 and "no version" not in shown["talk"][-1]["answer"]

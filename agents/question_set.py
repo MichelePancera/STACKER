@@ -726,7 +726,7 @@ def _message(run: str, words: str, about: str, at: int) -> str:
     out = [q["name"] for q in state["questions"] if q["out"]]
     if out:   # "the one I dropped" was taken for the question that had its number since, and that one went (T08, 2026-12-29)
         lines.append(f"LEFT OUT by the teacher, with no number: {'; '.join(out)}")
-    before = [t for t in state["talk"][:at] if t["answer"]][-4:]
+    before = [t for t in state["talk"][:at] if t["answer"]][-10:]
     if before:
         lines.append("SAID BEFORE:\n" + "\n".join(f"Teacher: {t['you'][:500]}\nYou: {t['answer'][:500]}" for t in before))
     number = next((n for n, q in enumerate(questions, start=1) if q["id"] == about), 0)
@@ -829,6 +829,9 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
     gone = [question for kind, *rest in reply["do"] if kind == "remove" for question in ids(rest[0])]
     to_add = [rest[0] for kind, *rest in reply["do"] if kind == "add"]
 
+    def came_from(q: dict) -> int:   # the version the one shown was made from; 0: none
+        return q["versions"][q["now"] - 1].get("from", 0) if q["versions"] else 0
+
     def settle(state: dict) -> None:
         if first and reply["name"]:
             state["name"] = " ".join(reply["name"].split())[:80]
@@ -875,6 +878,12 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
                         _said_of_the_data(q, change, "" if several else whole.get("given", ""))
                         if q["state"] == FAILED:
                             new.append(question)
+            elif kind == "back":
+                for question in ids(rest[0]):
+                    if not came_from(_of(state, question)) and any((t.get("on") or {}).get(question) == 0 for t in state["talk"]):
+                        # What to undo came in while it was being written, so its first version holds it: "undo that" was refused, and
+                        # asked for three times (T08, 2026-12-30). Then it is a change like the others, in the teacher's words.
+                        changes[question] = "\n".join(filter(None, [changes.get(question), f"What the teacher said, where only what is about this question counts: “{' '.join(words.split())[:1500]}”"]))
     state = _change(run, settle)
     # By name, on the page: asked for another kind of question, the assistant took one out and its sentence named the wrong one (T08, 2026-12-30).
     taken_out = reply["taken_out"] = []
@@ -889,11 +898,11 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
         elif kind == "back":
             for question in ids(rest[0]):
                 q = _of(_read(run), question)
-                was = q["versions"][q["now"] - 1].get("from", 0) if q["versions"] else 0
                 try:
-                    if not was:
+                    if came_from(q):
+                        back_to(run, bank, question, came_from(q))
+                    elif question not in changes:
                         raise SetError("there is no version before this one.")
-                    back_to(run, bank, question, was)
                 except (ValueError, RuntimeError, OSError) as problem:
                     couldnt.append(f"“{q['name']}” is as it was: {problem}")
     what = " ".join(words.split())
