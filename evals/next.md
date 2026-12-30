@@ -6,11 +6,17 @@ The round's first page to read. Worst for a newcomer first. Delete a line when i
 
 - **A finding has no link to the variants it is about**, and nothing sets apart what the AI thinks from what STACK answered, beyond the words.
 - **The review asks "full marks?"** and takes Yes or No. There is no way to say "the test is wrong, the question is right", and No starts another round (T20).
-- **The plan isn't compared with the tree that was built**, and there is no table of the nodes beside the plan during a review (T31).
+- **The plan isn't compared with the tree that was built** (T31). The tree itself is under every preview now, *How it is marked*.
 - **The report of an analysis** doesn't list the answers it tried and their marks ("no sign it was run", T32); its counts and layout move while one reads.
 - **The browser's Back** did nothing with the cursor in the chat box (once, T28), and a Quick draft stopped half-way leaves nothing in In progress.
 - Improve's differences don't show the question tests (T29).
 - **"Improve" or "Change with the AI"?** The difference isn't said where the two buttons are.
+- **In a set** (T08): "stop this one, put a simpler one in its place" added one instead of replacing it; a graph with a point to drag became a typed box
+  with no word about it; *Add all 3* beside "2 of 5 ready"; "No mark doubted" beside answers the students doubted.
+- **A point typed as an equation**, `(x=2,y=-1)`, got 0 with feedback that contradicts itself (T08).
+- **Careful's build page** has nothing to read for over a minute, and no time left (T02). *In progress* counts a set's questions later than the set's page does.
+- **No comparison of the file for Moodle with the original one** (T28), and the overview's *Latest changes* look like links and aren't.
+- **A plan shows raw maths**, `x^2`, in its descriptions (T31).
 
 ## Where the second round stands (2026-12-29, evening)
 

@@ -22,6 +22,29 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-30 - The third round: how it is marked, and changes that got lost
+
+Five blind testers on Haiku, $0.13: T02 done, T15, T28, T31 and T08 partly, no crash. Four of the five problems below are the app doing the right thing where
+nobody could see it, or losing what the teacher had said on the way to the AI.
+
+- **How it is marked**: a fold under every preview with each response tree as a table, what is compared, with which test, the marks and the feedback of each
+  side. An expert's first question about a made question is "what does the tree do?", and the answer was in the editor only. Considered: a drawing, as in Moodle.
+  A table is read faster, can be searched and copied, and the editor already draws the tree. It is folded, so nobody else pays for it, and hidden on the whole
+  form, which shows the trees themselves.
+- **A preview's frame shrinks to its question.** It grew with a long question and never came back, so a short one left a hole under it.
+- **In progress shows a document's questions while they are being made.** The page said nothing was waiting while five questions were being written.
+- **A change asked while the question was still being written was lost.** The set's assistant said the question again whole; the author compared it with the
+  question it had just written, "found nothing to change", twice, and the card said so to a lecturer who had just asked for something. The author now gets
+  the teacher's own words too, and what a question asks follows each accepted change (and goes back with the version). Tried on the very case that failed: it
+  goes through. Considered: refusing changes until a question is written, or a check in code of what differs. The first makes people wait; the second can't read.
+- **A plan written out again says what it dropped.** Asked for one change, a small model rewrote the plan from memory and a check the teacher cared about was
+  gone. Code compares the two drafts, sentence by sentence, and gives the Planner the lines that nothing in the new one says, to put back unless the user
+  asked. Considered: refusing a whole rewrite when a draft exists. A person who changes their mind needs one.
+- **Small things**: the writing page says beforehand where Add to bank and the download will be; STACKER's own remarks on a card are set apart from the
+  question's words; the box's "All questions" no longer looks like a button.
+
+The Planner's reply and the set author's request are agent-facing wording written without Michele: DRAFTS to read.
+
 ## 2026-12-30 - The second round: a question looked after to the end
 
 Five more blind testers on Haiku, $0.14: T25 done, T31, T32, T28 and T20 partly, no crash. The first round was about trusting a check; what this one met is
