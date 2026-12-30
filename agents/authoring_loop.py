@@ -108,7 +108,7 @@ from typing import Callable, Optional
 from agents import draft_parts, first_look
 from agents.answer_probes import unseen_mark_problems
 from agents.api_check_log import log_check
-from agents.author_fields import parse_author_fields
+from agents.author_fields import parse_author_fields, whole_again
 from agents.backend import AgentBackend
 from agents.fields_tidy import random_numbers_worked_out, tidy_fields
 from agents.matrix_feedback import quiet_own_lists
@@ -368,7 +368,7 @@ def read_reply(reply_text: str, reference_fields: str, round_entry_feedback: Opt
             return change, None, f"Some of your proposed edits could not be applied:\n{failure_text}"
         return change, apply_result.resulting_text, None
     say("author", "full_rewrite", "responded with a complete fields block, not a diff.")
-    return change, change.full_fields, None
+    return change, whole_again(change.full_fields, reference_fields), None
 
 
 @dataclass

@@ -16,11 +16,11 @@ You reach this page from **+ New question** › **Write it myself**, from **Writ
 With **Quick**, on New question or asked for in the chat, this page fills in by itself while the question is written:
 
 - **The form**, locked, in the order the parts are written. **Just the words** and **All the fields** both work meanwhile. The part being written is marked **being written**, the others **written**.
-- **The preview**: first the text, then the text with STACK's values, and the question itself as soon as it works in STACK. You can answer it while the last touches are made.
+- **The preview**: first the text, then the text with STACK's values, and the question itself as soon as it works in STACK.
 - **The steps**, over them: the questions like it found in the banks, the writing, and the trying in STACK, with the answers tried and the marks they got. Click one to see what is behind it. Teal is under way, green is done, dashed is still to come. If STACK finds something wrong, the step says what, and that the author is putting it right.
 - **The time** it has taken so far, at the top right.
 
-When it is done the page is that question's [editor](editor.md), unlocked. You can leave meanwhile: the words **Guide working** at the top bring you back, and **Stop** beside them stops it. If it still doesn't pass STACK's tests after three tries, it is kept all the same as a [draft](../glossary.md#draft), and the chat says what is wrong.
+When it is done the page is that question's [editor](editor.md), unlocked: as soon as STACK accepts it, about half a minute for a simple one, it is saved as a draft and yours to try, change or add. If its author still has a detail to put right, **A second look is going on** shows at the top; what it finds comes in by itself, unless you have started changing the question. You can leave meanwhile: the words **Guide working** at the top bring you back, and **Stop** beside them stops it. If it still doesn't pass STACK's tests after three tries, it is kept all the same as a [draft](../glossary.md#draft), and the chat says what is wrong.
 
 ## The short form
 

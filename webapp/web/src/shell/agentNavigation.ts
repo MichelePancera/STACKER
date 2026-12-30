@@ -142,7 +142,7 @@ export function useFollowAgentNavigation(other?: ConversationData | null) {
     handled.current.set(id, last.seq);
     rememberFollowed(id, last.seq);
     const target = (last.details?.target ?? {}) as PageTarget;
-    const move = (address: string) => { chat.bringAlong(address); navigate(address); };
+    const move = (address: string) => { if (target.page !== "set") chat.bringAlong(address); navigate(address); };   // a set has its own box
     if (beginsToWrite(last)) {
       // A question asked for in the chat fills in on the editor's page, unless the person is in the middle of something else.
       const on = pageAt(location.pathname, location.search)?.page.id ?? "";

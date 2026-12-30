@@ -640,6 +640,26 @@ def standin_conversation():
             emit("concierge", "students_tried", "The practice students tried it and doubt some of the marking.", console=False, findings=found, **where)
             emit("concierge", "message", "Have a look.", console=False)
             continue
+        if text.strip().lower().startswith("write:"):
+            # A question written at once, usable before its author's second look (agents/guide_work.py), with a stand-in for the author.
+            from types import SimpleNamespace
+            from agents import guide_work
+            from agents.question_banks import resolve_bank
+            goes = iter([("the first go", ["Variant 1: a coefficient of one"], 1), ("the second look", [], 6)])
+
+            def by_the_author(request, bank, title, *_, **__):
+                words, warnings, wait = next(goes)
+                time.sleep(wait)
+                return SimpleNamespace(succeeded=True, final_xml=_SUM_VERSIONS[-1][1].replace("<p>", f"<p>After {words}: ", 1), warnings=warnings, observations=[],
+                                       as_shown=[], stopped_reason="", last_feedback="")
+            real, guide_work._by_the_author = guide_work._by_the_author, by_the_author
+            try:
+                answer = guide_work.execute("write_now", {"category": "algebra", "name": text.strip()[len("write:"):].strip(), "request": "stand-in"},
+                                            resolve_bank("Stand-in bank"))
+            finally:
+                guide_work._by_the_author = real
+            emit("concierge", "message", "It's on your screen." if answer.startswith("Done") else answer, console=False)
+            continue
         if text.strip().lower().startswith("set:"):
             # Questions written together (agents/several_now.py), "set: name, name": each is a question of the bank.
             from agents import guide_work

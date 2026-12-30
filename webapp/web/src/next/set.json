@@ -1,5 +1,5 @@
 {
-  "_about": "A set of questions made together (pages/SetPage.tsx). Its foot holds the one box and the one filled step, in turn: Write the questions, Add all to bank, Make a quiz of them. So no step stands in its head.",
+  "_about": "A set of questions made together (pages/SetPage.tsx). Its own head holds the one filled step, in turn: Write the questions, Add all to bank, Make a quiz of them. So no step stands here.",
 
   "shown": { "ends": false }
 }

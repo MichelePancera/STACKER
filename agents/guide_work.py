@@ -524,18 +524,21 @@ def _failing_tests(result) -> list:
     return own_tests.in_words(SimpleNamespace(passed=True, observations=result.observations))
 
 
-def _written(request: str, bank, title: str, old_xml: str = "", only_that: bool = False):
+def _written(request: str, bank, title: str, old_xml: str = "", only_that: bool = False, usable: Optional[Callable] = None):
     """
     The Author's question. In a build, a test that got another mark than it says is left for the review to settle;
     here there is no review, so the Author gets it back once. The first live tries gave full marks to a wrong sum
     of fractions, and it came out only at "add it" (2026-12-28). So does a slip students would see ("1x^2", "+ -3"),
     which a build only tells the reviewer: the Guide used to find it and start a second change by itself.
+    `usable(result)` is called with what passed, before it goes back for those: nobody needs to wait for a touch-up.
     """
     result = _by_the_author(request, bank, title, old_xml, only_that=only_that)
     if result.succeeded and not (only_that and _marking(result.final_xml) == _marking(old_xml)):
         _reduced_by_code(result)
     failing, slips, loose = (_failing_tests(result), _slips(result), _loose(result, old_xml, only_that)) if result.succeeded else ([], [], [])
     if failing or slips or loose:
+        if usable:
+            usable(result)
         lines, how = [], []
         if failing:
             lines += ["Some of its own tests end with another mark than they say:"] + [f"- {line}" for line in failing]
@@ -725,19 +728,19 @@ def _kept_unfinished(path: str, branch: str, xml: str, result, bank) -> str:
             "(start_work_on_question). What STACK says:\n" + (result.last_feedback or "")[:1500])
 
 
-def _show(path: str, branch: str, xml: str, bank) -> None:
-    """The draft on the person's screen, and in the lists that name it."""
+def _show(path: str, branch: str, xml: str, bank, move: bool = True) -> None:
+    """The draft on the person's screen, and in the lists that name it; `move` off: their screen was taken there already, and they may have gone elsewhere."""
     from agents.show_page_tool import execute_show_page
     _saved_in(bank.name)
     emit("concierge", "question_preview", f"Preview: {path}, on its draft.", relative_path=path, xml=xml,
          bank_name=bank.name, branch_name=branch)
-    execute_show_page({"page": "question", "bank_name": bank.name, "relative_path": path, "draft": True},
-                      "concierge")
+    if move:
+        execute_show_page({"page": "question", "bank_name": bank.name, "relative_path": path, "draft": True}, "concierge")
 
 
-def _saved(path: str, branch: str, xml: str, result, bank, changed: str = "", new: bool = False) -> str:
+def _saved(path: str, branch: str, xml: str, result, bank, changed: str = "", new: bool = False, moved: bool = True) -> str:
     from agents.review_checks import show_question
-    _show(path, branch, xml, bank)
+    _show(path, branch, xml, bank, moved)
     tried = new and try_afterwards([(path, xml, "")], branch, bank)
     failing = _failing_tests(result)
     parts = [f"Done: '{path}' is a draft (branch_name '{branch}', for your tools, never for the user), NOT in the bank. Checked: STACK builds it"
@@ -801,19 +804,59 @@ def _new(request: str, name: str, category: str, language: str, bank, theirs: st
         if not theirs:
             near = close_by.look(name, emit)
             request = f"{request}\n\n{near}" if near else request
-        result = _written(request, bank, name, theirs)
+        named = lambda result: apply_settings(result.final_xml, f"NAME: {' '.join(name.split())}")
+
+        def save(result, note: str = "") -> tuple:
+            xml = named(result)
+            with reserved_new_question_path(wanted, bank_root=bank.path, layout=bank.layout) as path:
+                session = open_session_for_save(SaveTarget(branch_name=None, current_xml=""), path, bank_root=bank.path,
+                                                layout=bank.layout)
+                commit_progress(session, path, xml, f"Written from the chat: {name[:100]}{note}")
+            return path, session.branch_name, xml
+
+        early = []
+
+        def usable(result) -> None:
+            """Saved and on the screen as soon as STACK takes it: a touch-up takes as long again (15 to 25 s of 40, 2026-12-30)."""
+            path, branch, xml = save(result)
+            early.append((path, branch, xml, _place_to_change(path, {"branch_name": branch}, bank).current_xml))
+            _show(path, branch, xml, bank)
+            emit("concierge", "touching_up", "It works in STACK: you can use it now. I'm taking a second look at some details.",
+                 bank_name=bank.name, relative_path=path, branch_name=branch)
+        result = _written(request, bank, name, theirs, usable=None if theirs else usable)
+    if early:
+        return _touched_up(*early[0], named(result), result, bank)
     if not result.succeeded and (result.stopped_reason == "api_unreachable" or not result.final_xml):
         return _not_written(result)
-    xml = apply_settings(result.final_xml, f"NAME: {' '.join(name.split())}")
-    with reserved_new_question_path(wanted, bank_root=bank.path, layout=bank.layout) as path:
-        session = open_session_for_save(SaveTarget(branch_name=None, current_xml=""), path, bank_root=bank.path,
-                                        layout=bank.layout)
-        commit_progress(session, path, xml, f"Written from the chat: {name[:100]}" + ("" if result.succeeded else " (doesn't pass yet)"))
+    path, branch, xml = save(result, "" if result.succeeded else " (doesn't pass yet)")
     if not result.succeeded:
-        return _kept_unfinished(path, session.branch_name, xml, result, bank)
+        return _kept_unfinished(path, branch, xml, result, bank)
     changed = ""
     if theirs:  # their own question put right: the original beside the new one, line by line (blind test, 2026-12-28)
         with contextlib.suppress(Exception):  # a file too broken to be read has no lines to compare
             changed = describe_fields_change(fields_text_from_xml(theirs), fields_text_from_xml(xml))
             _say_what_changed(changed)
-    return _saved(path, session.branch_name, xml, result, bank, changed, new=True)
+    return _saved(path, branch, xml, result, bank, changed, new=True)
+
+
+def _touched_up(path: str, branch: str, before: str, stored: str, xml: str, result, bank) -> str:
+    """`stored`: `before` as the draft holds it. The second look at a question already on the person's screen: saved over the first only while nobody has changed it or added it to the bank."""
+    from agents.human_edit import describe_fields_change, fields_text_from_xml, open_session_for_save
+    from agents.question_bank import commit_progress
+    changed = "" if xml == before else describe_fields_change(fields_text_from_xml(before), fields_text_from_xml(xml))
+    if not changed:
+        return _saved(path, branch, before, result, bank, new=True, moved=False)
+    try:
+        place = _place_to_change(path, {"branch_name": branch}, bank)
+        untouched = place.current_xml == stored
+    except (ValueError, RuntimeError):   # added to the bank or thrown away meanwhile
+        untouched = False
+    if not untouched:
+        emit("concierge", "touched_up", "The second look found something to put right, but you had already changed or added the question, so I left it alone.")
+        return (f"Done: '{path}' was written and shown, and the user has changed it, added it to the bank or thrown it away since: it was left as they have it. Say that "
+                "in a line, and offer to make this change (write_now with relative_path), which a second look found worth making:\n" + changed)
+    session = open_session_for_save(place, path, bank_root=bank.path, layout=bank.layout)
+    commit_progress(session, path, xml, "Touched up after a second look")
+    emit("concierge", "touched_up", "The second look is done: the details are put right.")
+    _say_what_changed(changed)
+    return _saved(path, session.branch_name, xml, result, bank, changed, new=True, moved=False)

@@ -57,7 +57,7 @@ const FULL_PAGES = new Set(["conversation", "plan", "batch"]);
    form). Its own choice, kept apart from the other pages': the form needs the width whatever the chat
    did elsewhere (the walk of 2026-10-31: using the chat on Questions unfolded it on the editor too). */
 const EDITOR_OPEN_KEY = "chat-open-on-editor";
-const EDITOR_PAGES = new Set(["editor", "blank_question"]);
+const EDITOR_PAGES = new Set(["editor", "blank_question", "set"]);   // a set has a box of its own beside its question
 /* sessionStorage: the bank each conversation's last message was sent from (what a chat with no question is about). */
 const SAID_FROM_KEY = "chat-said-from";
 

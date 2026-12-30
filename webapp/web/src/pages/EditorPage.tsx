@@ -70,6 +70,7 @@ import { AddToBank, offersAnyway } from "../work/AddToBank";
 import { DescriptionCheck, descriptionChecksOf } from "../work/DescriptionCheck";
 import { draftConfirm, findDraft } from "../work/todo";
 import { addWaits, saveWaits, sendWaits, SENT_TO_PLANNER, useDraftAtWork } from "../work/draftAtWork";
+import { useSecondLook } from "../work/secondLook";
 import { personName, useDrafts } from "../work/workData";
 import { APP_NAME } from "../shell/appName";
 
@@ -241,6 +242,20 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
     // `which` names what was asked for; it is checked above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened, sitting.id, bank, path, load, search]);
+
+  // Its author's second look put details right while it was open here: read again, unless something is typed in it (a save then asks).
+  const secondLook = useSecondLook(bank, path);
+  const shownAt = useRef({ path: "", written: 0 });
+  const typing = boxes.some(isChanged);
+  useEffect(() => {
+    if (blank || !record) return;
+    const before = shownAt.current;
+    if (before.path !== path) { shownAt.current = { path, written: secondLook.written }; return; }
+    if (secondLook.written <= before.written || typing) return;
+    shownAt.current = { path, written: secondLook.written };
+    started.current = "";
+    readVersions();
+  }, [blank, path, record, secondLook.written, typing, readVersions]);
 
   const moodleFile = useMoodleDownload();
   // A question already written opens on its words, until the person picks All the fields; the choice is remembered.
@@ -692,7 +707,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
           <div className="row">
             <DoneLink onBack={goBack} to={backTo} />
             <h1 className="t-h2">{title}</h1>
-            {badge}
+            {badge}{secondLook.looking ? <span className="build-chip build-chip--busy" role="status" title="It works in STACK and is yours to use. Its author is putting some details right: they come in by themselves, unless you have started changing it."><span className="spinner" aria-hidden="true" />A second look is going on; you can use it now</span> : null}
             {changes && !short ? <>
               <span className="muted small">{changes === 1 ? "1 section changed" : `${changes} sections changed`}</span>
               <Button kind="quiet" size="sm" onClick={() => dispatch({ type: "restoreAll" })}>All back to last save</Button>

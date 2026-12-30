@@ -768,18 +768,48 @@ button.an-count[aria-pressed="true"] { border-color: var(--accent); background: 
 .live-thought p { margin: 0; animation: live-arrive .4s var(--ease) both; }
 .an-diff .is-gone { color: var(--muted); text-decoration: line-through; }
 
-/* A set of questions made together (pages/SetPage.tsx): the list, and the foot that stays in sight. */
-.set-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
-.set-one.is-open { border-color: var(--accent); }
-.set-one { scroll-margin-bottom: 12rem; }
-.set-one__n { flex: none; min-width: 1.5em; color: var(--muted); font-variant-numeric: tabular-nums; }
-.set-one__name { margin: 0; font-size: inherit; font-weight: 600; }
+/* A set of questions made together (pages/SetPage.tsx): the list, one question large, what was asked with its box; the next step in the head. */
+.set-page { padding-top: 0; gap: 0; container-type: inline-size; --set-top: calc(var(--top-h) + 68px); }
+.set-head { position: sticky; top: var(--top-h); z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 60px; padding: var(--s2) 0; background: var(--bg); }
+.set-head__name { display: flex; align-items: baseline; gap: var(--s3); min-width: 0; }
+.set-head__name h1 { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.set-head__name > span { flex: none; }
+.set-board { display: grid; grid-template-columns: 250px minmax(0, 1fr) 320px; gap: var(--s4); align-items: start; }
+.set-board.is-planning { grid-template-columns: minmax(0, 1fr) 320px; }
+.set-side, .set-talk { position: sticky; top: var(--set-top); max-height: calc(100dvh - var(--set-top) - var(--s3)); overflow: auto; }
+.is-planning .set-side { position: static; max-height: none; }
+.set-side { display: flex; flex-direction: column; gap: var(--s3); }
+.set-side p { margin: 0; }
+.set-side > :empty { display: none; }
+.set-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s1); }
+.is-planning .set-list { gap: var(--s2); }
+.set-item { display: flex; gap: var(--s2); width: 100%; padding: var(--s2); border: 1px solid transparent; border-left: 3px solid transparent; border-radius: var(--r-control); background: none; color: inherit; font: inherit; text-align: left; }
+button.set-item { cursor: pointer; }
+button.set-item:hover { background: var(--sunken); }
+.set-item[aria-current] { border-color: var(--border); border-left-color: var(--accent); background: var(--surface); }
+.set-item__n { flex: none; min-width: 1.3em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.set-item__what { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.set-item__what b { font-weight: 600; }
+.set-item__now { display: inline-flex; align-items: center; gap: var(--s1); color: var(--accent); }
+.set-item__bad { color: var(--danger); }
+.set-item__look { color: var(--warning); }
+.set-one__head { display: flex; align-items: center; gap: var(--s2); }
+.set-one__n { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.set-one__name { flex: 1; margin: 0; min-width: 0; font-size: 1.1rem; font-weight: 600; }
+.set-one p, .is-planning li p { margin: 0; }
+.set-talk { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s3); overflow: visible; }
+@container (max-width: 1080px) {
+  .set-board { grid-template-columns: 300px minmax(0, 1fr); }
+  .set-side { position: static; max-height: none; }
+  .set-talk { grid-column: 1; }
+  .set-one { grid-column: 2; grid-row: 1 / span 2; }
+  .set-board.is-planning { grid-template-columns: minmax(0, 1fr); }
+}
 .linklike { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .linklike:hover { color: var(--accent); }
 .set-look { margin-top: var(--s1); padding: var(--s2); border-radius: var(--r-control); background: var(--sunken); white-space: pre-line; }
 /* STACKER speaking, on a card that also shows the question's own words: set apart from them (a tester read it as part of the question, 2026-12-30). */
 .set-note { display: flex; gap: var(--s1); align-items: baseline; margin-top: var(--s1); padding-left: var(--s2); border-left: 3px solid var(--border); color: var(--muted); }
-.set-opened { margin-top: var(--s3); }
 .set-found { padding: var(--s3); border-radius: var(--r-control); background: var(--sunken); }
 .set-detail { flex-basis: 100%; color: var(--muted); }
 .set-detail summary { cursor: pointer; }
@@ -787,21 +817,15 @@ button.an-count[aria-pressed="true"] { border-color: var(--accent); background: 
 .set-versions[open] { flex-basis: 100%; }
 .set-versions summary { cursor: pointer; }
 .set-out { list-style: none; margin: 0; padding: 0; }
-.set-box { display: flex; align-items: center; gap: var(--s2); }
-.set-box .textarea { flex: 1; min-height: 40px; max-height: 9rem; field-sizing: content; }
-.set-box .btn { flex: none; }
-.set-about { display: inline-flex; align-items: center; flex: none; padding-left: var(--s2); border-radius: var(--r-pill); background: var(--accent-soft); }
-.set-foot { padding: var(--s2) var(--s3); }
-.set-said { max-height: 5.5rem; overflow: auto; }
-.set-said.is-all { max-height: 16rem; }
-.set-you { display: flex; gap: var(--s3); justify-content: space-between; align-items: baseline; }
-.set-said:not(.is-all) .set-you p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.set-you button { flex: none; }
-.set-said:not(.is-all) .set-answer { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.set-about--all { padding: 0; background: none; color: var(--muted); }
+.set-box { display: flex; flex-direction: column; gap: var(--s2); flex: none; }
+.set-box .textarea { min-height: 76px; max-height: 12rem; field-sizing: content; }
+.set-box .btn { align-self: flex-end; }
+.set-said { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--s3); }
 .set-said p { margin: 0; }
+.set-turn { display: flex; flex-direction: column; gap: var(--s1); }
+.set-turn .set-you { align-self: flex-end; max-width: 92%; padding: var(--s1) var(--s2); border-radius: var(--r-control); background: var(--accent-soft); overflow-wrap: anywhere; }
 .set-came { display: flex; flex-wrap: wrap; gap: .15rem .9rem; }
-.set-came span { display: inline-flex; align-items: center; gap: .3rem; }
+.set-came > span { display: inline-flex; align-items: center; gap: .3rem; }
 .set-came__done { color: var(--success); }
 .set-came__failed { color: var(--danger); }
 

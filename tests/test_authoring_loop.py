@@ -801,3 +801,17 @@ def test_a_small_change_is_not_made_to_mend_what_the_question_lacked_before():
             "<qtest><description>ans1: 0 (tried by the build)</description></qtest></q>"
     assert without_the_builds_tests(built, "") == "<q><qtest><description>Mine</description></qtest></q>"
     assert without_the_builds_tests(built, built) == built   # those it had before stay
+
+
+def test_a_rewrite_of_two_sections_keeps_the_rest_of_the_question():
+    """T17, 2026-12-30: a reply with only the changed sections became the question, and no later edit could pass."""
+    from agents.author_fields import parse_author_fields, whole_again
+    from agents.authoring_loop import read_reply
+    before = parse_author_fields(FIELDS_FORMAT_EXAMPLE)
+    _, fields, problem = read_reply("QUESTIONVARIABLES:\nzz: 7;\n\nGENERALFEEDBACK:\n<p>New.</p>", FIELDS_FORMAT_EXAMPLE, "failed", say=lambda *a, **k: None)
+    now = parse_author_fields(fields)
+    assert problem is None and now.question_variables == "zz: 7;" and now.general_feedback == "<p>New.</p>"
+    assert (now.question_text, now.inputs, now.prt_spec, now.qtest_spec) == (before.question_text, before.inputs, before.prt_spec, before.qtest_spec)
+    whole = "QUESTIONTEXT:\n<p>a</p>\n\nQUESTIONVARIABLES:\nb: 1;"
+    assert whole_again(whole, FIELDS_FORMAT_EXAMPLE) == whole, "a real rewrite may leave a tree out: that deletes it"
+    assert whole_again("QUESTIONVARIABLES:\nb: 1;", "") == "QUESTIONVARIABLES:\nb: 1;", "a new question has nothing to complete it with"

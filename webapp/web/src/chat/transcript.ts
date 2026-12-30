@@ -108,6 +108,7 @@ function statusLine(e: EventItem): { text: string; tone?: "ok" | "bad" } | null 
     case "selection_note": return null;
     case "navigation": return null;
     case "show_page": return { text: e.text ?? "" }; // the screen moved: say where (agents/show_page_tool.py)
+    case "touching_up": case "touched_up": return { text: e.text ?? "", tone: "ok" }; // agents/guide_work.py: usable, and still looked at
     case "display_changed": return { text: e.text ?? "", tone: "ok" }; // agents/show_page_tool.py
     case "guide_working": return { text: e.text ?? "" }; // a question being written has its own card (the "quick" row)
     case "phase_start": return null;

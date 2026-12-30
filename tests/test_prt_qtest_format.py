@@ -711,6 +711,15 @@ def test_a_mistake_branch_with_no_score_is_refused_with_what_to_write():
     assert "NODE 1: the false branch ends the tree, so it must state FALSESCORE" in message
 
 
+def test_a_node_that_only_gives_feedback_needs_no_score_on_the_branch_nobody_takes():
+    """1 compared with 1: a build was turned back for the false branch's score (evals t1 and t2, found 2026-12-30)."""
+    prt = ("PRT prt_ans1:\nNODE 0:\nTANS: ta1\nTRUENEXT: 1\nFALSESCORE: 0\n"
+           "NODE 1:\nSANS: 1\nTANS: 1\nTRUESCORE: 1\nTRUEFEEDBACK: <p>Yes.</p>")
+    expand_prt_qtest_spec(prt, "")
+    with pytest.raises(ValueError, match="FALSESCORE"):
+        expand_prt_qtest_spec(prt.replace("SANS: 1", "SANS: ans1"), "")
+
+
 def test_the_same_tree_with_its_scores_written_builds_and_its_qtest_expects_0():
     prt = _MISTAKE_NODE_NO_SCORE.replace("TANS: hw\n", "TANS: hw\nTRUESCORE: 0\nFALSESCORE: 0\n")
     _, qtest_xml = expand_prt_qtest_spec(prt, "QTEST 1:\nINPUT ans1: hw\nEXPECT prt_ans1: NODE1-T")

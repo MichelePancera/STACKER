@@ -336,3 +336,45 @@ def test_a_repair_that_only_takes_the_failing_test_out_is_not_kept(world, monkey
     assert guide_work._written("x", world.bank, "T").final_xml == test, "its failing test is said, not hidden"
     xmls = [test, "good" + test]
     assert guide_work._written("x", world.bank, "T").final_xml.startswith("good")
+
+
+def _in_two_goes(world, monkeypatch, between=lambda: None):
+    """An Author whose first go passes with a slip students would see, and whose second puts it right; `between` is what the person does meanwhile."""
+    slip = "Variant 2: a coefficient of one: 1x^2"
+    goes = [("2+2", [slip]), ("3+3", [])]
+
+    def author(request, bank_info, title, old_xml="", instruction="", only_that=False, calls=3):
+        if len(goes) == 1:
+            between()
+        what, warnings = goes.pop(0)
+        return SimpleNamespace(succeeded=True, final_xml=QUESTION_XML.replace("1+1", what), warnings=warnings, observations=[], stopped_reason="", last_feedback="")
+    monkeypatch.setattr(guide_work, "_by_the_author", author)
+    monkeypatch.setattr(guide_work, "_failing_tests", lambda result: [])
+    monkeypatch.setattr(guide_work, "_loose", lambda *args: [])
+    return lambda: guide_work.execute("write_now", {"name": "Sums", "category": "algebra", "request": "a sum"}, world.bank)
+
+
+def _draft(world):
+    path = next(target["relative_path"] for event, target, _ in world.said if event == "page")
+    return path, guide_work._places(path, "", world.bank)[0]
+
+
+def test_a_question_is_there_to_use_before_its_second_look(world, monkeypatch):
+    """It passed after 40 s and came on the screen after 55 (T17, 2026-12-30): the screen comes first now, and moves once."""
+    seen = []
+    reply = _in_two_goes(world, monkeypatch, lambda: seen.append("2+2" in _draft(world)[1].current_xml))()
+    assert seen == [True] and "3+3" in _draft(world)[1].current_xml and reply.startswith("Done:")
+    events = [event for event, *_ in world.said]
+    assert events.index("page") < events.index("touching_up") < events.index("touched_up") and events.count("page") == 1
+    assert "guide_changed" in events and events.count("students_trying") == 1
+
+
+def test_a_second_look_never_writes_over_what_the_person_did_meanwhile(world, monkeypatch):
+    from agents.human_edit import open_session_for_save
+    from agents.question_bank import commit_progress
+
+    def by_hand():
+        path, place = _draft(world)
+        commit_progress(open_session_for_save(place, path, bank_root=world.bank.path, layout="native"), path, QUESTION_XML.replace("1+1", "9+9"), "by hand")
+    reply = _in_two_goes(world, monkeypatch, by_hand)()
+    assert "9+9" in _draft(world)[1].current_xml and "left as they have it" in reply

@@ -1089,6 +1089,11 @@ def score_routes(spec: PrtSpec) -> list:
     return routes
 
 
+def _always_true(node: PrtNodeSpec) -> bool:
+    """A node that only gives feedback, comparing 1 with 1: nobody takes its false branch (a build turned back for its score, evals t1 and t2)."""
+    return (node.sans or "").strip().rstrip(";") == (node.tans or "").strip().rstrip(";") in ("1", "true")
+
+
 def prt_score_problems(spec: PrtSpec) -> list:
     """
     Why this PRT's scores can't be trusted, as retry feedback ([] when they
@@ -1107,6 +1112,8 @@ def prt_score_problems(spec: PrtSpec) -> list:
     for node in spec.nodes if must_state else ():
         for branch, word in (("T", "TRUE"), ("F", "FALSE")):
             nxt, written, _mode = _branch(node, branch)
+            if branch == "F" and _always_true(node):
+                continue
             if written is None and (nxt is None or adds_up):
                 where = "ends the tree" if nxt is None else "adds to the score (+/- mode)"
                 problems.append(

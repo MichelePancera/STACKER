@@ -134,8 +134,8 @@ def question_set(page, base):
     page.get_by_label("Which questions do you want?").fill("Three questions on squares, easier first.")
     page.get_by_role("button", name="Make the questions").click()
     page.get_by_role("button", name="Add all 3 to bank").wait_for(timeout=60_000)
-    page.get_by_role("button", name=re.compile("^Try ")).nth(1).click()
-    page.frame_locator(".set-opened iframe").locator("input").first.wait_for(timeout=30_000)
+    page.locator("button.set-item").nth(1).click()
+    page.frame_locator(".set-one iframe").locator("input").first.wait_for(timeout=30_000)
 
 
 def _providers():

@@ -287,6 +287,23 @@ def parse_author_fields(text: str, known_keys_only: bool = True, needs_input: bo
     )
 
 
+def whole_again(reply: str, before: str) -> str:
+    """
+    A reply holding only the sections it changed, made whole with the rest of the question as it was. A reply without the question's
+    text or variables can't mean to delete them, as a missing PRT may. It was taken as the question itself, and every edit
+    after it was made to that half: a change went on for four minutes with no way to pass (evals T17, 2026-12-30).
+    """
+    new, old = ([(label, body) for label, body in iter_top_level_blocks(text or "", _TOP_LEVEL_KEYWORDS, inline_ok={"PENALTY"})
+                 if label != "DEVIATIONS"] for text in (reply, before))
+    needed = {"QUESTIONTEXT", "QUESTIONVARIABLES"}
+    named, there = {label for label, _ in new}, {label for label, _ in old}
+    if not new or needed <= named or not needed <= there:
+        return reply
+    replaced = dict(new)
+    parts = [(label, replaced.get(label, body)) for label, body in old] + [(label, body) for label, body in new if label not in there]
+    return "\n\n".join(f"{label}:\n{body}" for label, body in parts)
+
+
 def format_author_fields(fields: AuthorFields) -> str:
     """
     Render an AuthorFields back into the flat text format — the inverse of
