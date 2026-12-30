@@ -2,6 +2,12 @@
 
 The round's first page to read. Worst for a newcomer first. Delete a line when it is measured as fixed.
 
+## What the suspicious STACK expert still finds (2026-12-30; T31, T32)
+
+- **A finding has no link to the variants it is about**, and nothing sets apart what the AI thinks from what STACK answered, beyond the words.
+- **Improve added a hint nobody had ticked** (T29), and its differences don't show the question tests.
+- **"Improve" or "Change with the AI"?** The difference isn't said where the two buttons are.
+
 ## Where the second round stands (2026-12-29, evening)
 
 The aim: the first testers outside IDEMS, university lecturers who already use STACK. Watch these tasks: T17 (clicks),

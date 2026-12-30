@@ -22,6 +22,36 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-30 - "Show me what you tried": the first round with a suspicious STACK expert
+
+Michele asked for the night's rounds from the side of somebody who knows STACK well and trusts nothing. Five blind testers on Haiku (three of them the new
+persona, `p18_suspicious_expert`), $0.11 in all: T07, T27 and T29 done, T31 and T32 partly, no crash. What they met, and what changed:
+
+- **"It passed" is not enough for an expert.** They wanted every question test on every variant in one place. The editor's check now ends with **What it
+  tried**: a row for each test and variant with what was typed, the mark, the route and the feedback (`agents/tests_tried.py`). STACK had already answered
+  all of it and we threw it away, so it costs nothing. Considered and left: a page of its own (one more place to find), and only the failing rows (an expert
+  looks for the wrong answer that passed).
+- **A new node goes where it is wired.** Next offers **a new node**, instead of adding one, then going back to join it.
+- **A new question's page keeps itself** through Save draft and Add to bank: opened sections and STACK's result stayed only until the first save.
+- **Check was missed by the pointer**: STACK's validation arrived between press and release and moved the button. It now waits while the pointer is on Check,
+  and the mark of an earlier answer dims and says so when the answer changes.
+- **"Its model answer plus 1" on an equation** added 1 to both sides, so it was the same equation and "a wrong answer gets full marks" was false. One side now.
+- **Improve ticks only what was checked.** "Other remarks by the AI, not checked" came ticked, and mostly said again what a finding above it said. It is listed
+  unticked, without the remarks another finding makes (missing feedback, easy to guess). Those are recognised by their words, not by another call: a repeat
+  that gets through costs a line, a call costs time and money on every run. The back link on the draft says Improve and the question's name, not "Analysis".
+- **A set that says "nothing needed changing" to its teacher** (T07: a remark about sin they had asked to drop stayed). A change the teacher asked for that
+  comes back identical is asked for once more, with where to look; then the card says it was asked twice and found nothing. Changes that come from the
+  practice students are not asked twice: there, nothing to change is often the right answer.
+- **A student's own letter for the constant was refused** (T31: `A*e^(-x^2)`, "not needed: A"). Our own message told the author to close "the model answer
+  times w" with `checkvars:1`. Where the question is about a general solution or an antiderivative it now gives a validator that allows one letter of the
+  student's (tried on STACK: C, A, k, alpha and c_1 pass, w*C doesn't; `lambda`, a word of Maxima's, is refused too).
+- Words: "Each topic reviewed" for "Groups reviewed"; a set starts with "Writing 4 questions", not "0 of 4 ready"; Fix these and build again says why it is grey.
+
+- **The plan built is the plan approved** (T31: a missing constant approved at 0 marks was built at 0.5). Asked to lock the plan, the Planner wrote it out
+  again. When it had said the plan is ready and nothing was said since, Build it now locks the saved plan by code, word for word: a call less, too.
+  Considered: only telling the Planner to lock it as saved. It was already told, and a small model retyped it anyway.
+
+
 ## 2026-12-30 - Would a STACK expert sign it? Quick and Careful on Sonnet, read line by line
 
 Michele asked for the two pipelines to be tried for quality, on Sonnet, "so that expert stack users are satisfied with the questions".
