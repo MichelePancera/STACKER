@@ -96,6 +96,8 @@ def test_three_ticked_questions_come_as_one_import_safe_file(standin):
 
 def test_one_ticked_question_keeps_its_own_file_name(standin):
     answer = standin.client.post(f"{BANK}/moodle-export", json={"paths": [SUM]})
+    beside = standin.client.post(f"{BANK}/moodle-export/compared", json={"paths": [SUM]}).json()
+    assert beside == {"same": [], "changed": [], "made_here": 1}, "made here: there is nothing to compare it with"
     assert answer.headers["content-disposition"] == 'attachment; filename="sum_of_two_integers.xml"'
     assert _stack_questions(answer.text) == ["Sum of two integers"]
 

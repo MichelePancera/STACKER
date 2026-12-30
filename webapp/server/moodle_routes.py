@@ -13,6 +13,8 @@ Moodle, the routes (the UI restructure, 2026-10-30, docs/ui_restructure.md
   bank_export), then given the bank's settings (agents/bank_settings.py: its
   STACK version stamped, its feedback where the bank puts it). Nothing is sent to Moodle: this codebase makes no call to
   Moodle (CLAUDE.md, "No Moodle connection, by design").
+- POST .../moodle-export/compared: the same questions against what came in from a
+  Moodle file, for the dialog after the download (agents/since_moodle.py).
 
 A real sync with Moodle (the qbank_gitsync plugin route, issue #25) lands
 here later, as another kind of hand-over beside the download.
@@ -26,7 +28,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from agents import bank_settings, question_bank
-from agents import moodle_sites
+from agents import moodle_sites, since_moodle
 from agents.moodle_export import (bank_export, bank_export_file_name, category_text_of, moodle_import_url,
                                   plain_file_name)
 
@@ -66,15 +68,8 @@ def moodle_routes(guard: Callable, browser_for: Callable) -> APIRouter:
         return {"import_url": url, "moodles": moodle_sites.list_moodles(),
                 "can_set": getattr(request.app.state, "desktop_settings", None) is not None}
 
-    @router.post("/api/banks/{bank_name}/moodle-export")
-    def moodle_export(bank_name: str, body: MoodleExportBody, request: Request,
-                      allowed=Depends(guard("bank.read", "bank"))):
-        """
-        The questions asked for, as one Moodle XML file to import (a download).
-        Refused, with nothing downloaded, for a path the bank (or the draft)
-        doesn't hold, a category with no question, or a question not written
-        yet. `X-Question-Count` says how many questions the file holds.
-        """
+    def chosen(bank_name: str, body: MoodleExportBody, request: Request, allowed) -> tuple:
+        """(ref, the questions' paths, the bank's folder, its layout) of what is asked for; refused in words."""
         if body.paths is None and body.category is None:
             raise HTTPException(422, "Say which questions to download: tick some, or pick a category.")
         if body.paths is not None and body.category is not None:
@@ -110,6 +105,18 @@ def moodle_routes(guard: Callable, browser_for: Callable) -> APIRouter:
                                          "so nothing was downloaded.")
             if not wanted:
                 raise HTTPException(422, f"There's no question in the category '{body.category}', so nothing was downloaded.")
+        return ref, wanted, root, layout
+
+    @router.post("/api/banks/{bank_name}/moodle-export")
+    def moodle_export(bank_name: str, body: MoodleExportBody, request: Request,
+                      allowed=Depends(guard("bank.read", "bank"))):
+        """
+        The questions asked for, as one Moodle XML file to import (a download).
+        Refused, with nothing downloaded, for a path the bank (or the draft)
+        doesn't hold, a category with no question, or a question not written
+        yet. `X-Question-Count` says how many questions the file holds.
+        """
+        ref, wanted, root, layout = chosen(bank_name, body, request, allowed)
         try:
             questions = _read_questions(root, layout, ref, wanted)
             gitsync_categories = _gitsync_categories(root, layout, ref, wanted) if layout == "gitsync" else None
@@ -123,6 +130,21 @@ def moodle_routes(guard: Callable, browser_for: Callable) -> APIRouter:
         return Response(content, media_type="application/xml",
                         headers={"Content-Disposition": f'attachment; filename="{plain_file_name(filename)}"',
                                  "X-Question-Count": str(len(wanted))})
+
+    @router.post("/api/banks/{bank_name}/moodle-export/compared")
+    def compared(bank_name: str, body: MoodleExportBody, request: Request, allowed=Depends(guard("bank.read", "bank"))):
+        """
+        The same questions, each against the one that came in from a Moodle file: {"same": [paths], "changed": [{"path",
+        "parts", "others"}], "made_here": how many never did} (agents/since_moodle.py). The bank's settings count, as in the file.
+        """
+        ref, wanted, root, layout = chosen(bank_name, body, request, allowed)
+        try:
+            settings = bank_settings.settings_for(root)
+            found = since_moodle.compared(root, layout, {path: bank_settings.apply(xml, settings)
+                                                         for path, xml in _read_questions(root, layout, ref, wanted).items()})
+        except (RuntimeError, ValueError) as exc:
+            raise HTTPException(502, f"Couldn't compare them with what came in: {exc}") from exc
+        return found
 
     return router
 

@@ -3485,6 +3485,19 @@ def main() -> int:
                 assert got.value.suggested_filename.endswith(".xml"), got.value.suggested_filename
                 expect(page.get_by_role("dialog", name=re.compile("^Downloaded"))).to_be_visible()   # it opens after the file
                 page.keyboard.press("Escape")
+                # What came in from Moodle is compared with what goes back, by itself (T28, 2026-12-30).
+                page.route("**/moodle-export/compared", lambda r: r.fulfill(json={"same": ["a/a.xml", "b/b.xml"], "made_here": 1, "changed": [
+                    {"path": "c/Power_rule/Power_rule.xml", "others": ["tags"], "parts": [{"name": "question text", "how": "changed",
+                     "lines": [["-", "<p>Derive it.</p>"], ["+", "<p>Differentiate it.</p>"]]}]}]}))
+                with page.expect_download():
+                    page.locator("main").get_by_role("button", name="Download for Moodle").click()
+                since = page.get_by_role("region", name="Since they came in from Moodle")
+                expect(since).to_contain_text("2 questions as they came in from Moodle, 1 changed since, 1 made here.")
+                since.locator("summary").click()
+                expect(since).to_contain_text("Also different: tags.")
+                run.shot("downloaded-compared")
+                page.unroute("**/moodle-export/compared")
+                page.keyboard.press("Escape")
                 page.get_by_role("button", name="More for this question").click()
                 page.get_by_role("menuitem", name="Discard…").click()
                 sure = page.get_by_role("alertdialog", name="Discard the draft?")

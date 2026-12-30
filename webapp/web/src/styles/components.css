@@ -391,6 +391,8 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 .fold--boxed { border: 1px solid var(--border); border-radius: var(--r-card); }
 .fold--boxed.fold--surface { background: var(--surface); }
 /* How it is marked (preview/HowItIsMarked.tsx): sentences in the cells, so they wrap. */
+/* Right under the folds of the question's own frame, as one more of them. */
+.preview-frame__after { padding-top: 0; margin-top: calc(-1 * var(--s4)); position: relative; }
 .marking td { white-space: normal; vertical-align: top; }
 .marking td p { margin: 0; }
 .marking code { overflow-wrap: anywhere; }

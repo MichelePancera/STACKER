@@ -283,7 +283,7 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
           </div>
         ) : null}
       </div>
-      {previewId && !treesShown && (shownOnce || body) ? <div className="preview-frame__body"><HowItIsMarked previewId={previewId} /></div> : null}
+      {previewId && !treesShown && (shownOnce || body) ? <div className="preview-frame__body preview-frame__after"><HowItIsMarked previewId={previewId} /></div> : null}
     </section>
   );
 }

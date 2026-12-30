@@ -1173,6 +1173,7 @@ export const workApi = {
 // --- Moodle: the bank's questions as one file to import (webapp/server/moodle_routes.py) ----------
 
 /* What to download: some questions by path, or a whole category ("" for all), from the bank or a draft. */
+export interface SinceMoodle { same: string[]; changed: { path: string; parts: VersionChanges["parts"]; others: string[] }[]; made_here: number }
 export type MoodleExport = { paths: string[]; branch?: string } | { category: string; branch?: string };
 
 /* The import page's link (Settings › Moodle), and whether it can be set on this computer (desktop only). */
@@ -1184,6 +1185,8 @@ export const moodleApi = {
   view: () => call<MoodleView>("GET", "/api/moodle"),
   /* One Moodle XML file, every question in its import-safe form, the categories kept. Answers the file's name. */
   exportQuestions: (bank: string, what: MoodleExport) => download(`${bankPath(bank)}/moodle-export`, what),
+  /* The same questions, against what came in from a Moodle file (agents/since_moodle.py). */
+  compared: (bank: string, what: MoodleExport) => call<SinceMoodle>("POST", `${bankPath(bank)}/moodle-export/compared`, what),
 };
 
 /* Questions from a Moodle XML file into the bank (webapp/server/bring_in_routes.py). */

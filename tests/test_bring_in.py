@@ -73,6 +73,40 @@ def test_questions_come_in_together_each_under_a_name_of_its_own(bank):
         bring_in.add(found, info, "algebra")
 
 
+def test_a_download_is_compared_with_what_came_in_also_after_a_move(bank):
+    """"What you didn't change goes back as it came" was a promise nobody could check (T28, 2026-12-30)."""
+    from agents import question_bank, since_moodle
+    write_question(bank, "algebra/ours/ours.xml", QUESTION_XML)
+    paths = bring_in.add(bring_in.found_in(EXPORT)[:2], BankInfo(name="Bank", path=bank, layout="native"), "algebra")
+    one, two = paths[1], paths[2]
+    held = {p: read_question_file(p, bank_root=bank) for p in (one, two, "algebra/ours/ours.xml")}
+    found = since_moodle.compared(bank, "native", held)
+    assert (sorted(found["same"]), found["changed"], found["made_here"]) == (sorted([one, two]), [], 1)
+    changed = {**held, two: held[two].replace("Sum of two", "Sum of two numbers", 1)}
+    assert changed[two] != held[two]
+    found = since_moodle.compared(bank, "native", changed)
+    assert found["same"] == [one] and [q["path"] for q in found["changed"]] == [two]
+    assert found["changed"][0]["parts"] or found["changed"][0]["others"]
+    moved = "geometry/" + two.split("/", 1)[1]   # as the bank's own move does: nothing else in the commit
+    root = question_bank._resolve_bank_root(bank)
+    folder = question_bank._layout_for("native").root_folder
+    _move(root, folder, two, moved)
+    assert since_moodle.compared(bank, "native", {moved: held[two]})["same"] == [moved]
+
+
+def _move(root: str, folder: str, old: str, new: str) -> None:
+    import os
+    import subprocess
+    git = lambda *args: subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+    git("fetch", "origin")
+    git("checkout", "-B", "moving", "origin/main")
+    os.makedirs(os.path.dirname(os.path.join(root, folder, new)), exist_ok=True)
+    git("mv", f"{folder}/{old}", f"{folder}/{new}")
+    git("commit", "-m", "Move it")
+    git("push", "origin", "moving:main")
+    git("fetch", "origin")
+
+
 def test_the_guide_checks_an_attached_file_and_brings_it_in(bank, monkeypatch, standin_github):
     from types import SimpleNamespace
     from agents import guide_work

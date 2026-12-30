@@ -16,10 +16,12 @@
  */
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { api, ApiError, desktopBridge, moodleApi, type MoodleSite, type MoodleView, type Section } from "../api";
+import { api, ApiError, desktopBridge, moodleApi, type MoodleSite, type MoodleView, type Section, type SinceMoodle } from "../api";
 import { verbLabel } from "../components/nextActions";
 import { Button, Dialog, Icon } from "../components/ui";
 import { hrefFor } from "../shell/pages";
+import { Different } from "../work/VersionChanges";
+import { plural } from "../bankData";
 
 export type MoodleTarget =
   | { kind: "questions"; bank: string; paths: string[]; branch?: string }
@@ -52,12 +54,13 @@ export function openImportPage(url: string): void {
   else window.open(url, "_blank", "noreferrer");
 }
 
+const asked = (target: MoodleTarget & { kind: "questions" }) => ({
+  ...("paths" in target ? { paths: target.paths } : { category: target.category }), ...(target.branch ? { branch: target.branch } : {}) });
+
 async function fetchFile(target: MoodleTarget): Promise<string> {
   switch (target.kind) {
     case "questions":
-      return moodleApi.exportQuestions(target.bank, "paths" in target
-        ? { paths: target.paths, ...(target.branch ? { branch: target.branch } : {}) }
-        : { category: target.category, ...(target.branch ? { branch: target.branch } : {}) });
+      return moodleApi.exportQuestions(target.bank, asked(target));
     case "edit":
       const sections = await target.sections();   // first: its number can change while this waits
       return api.exportFile(target.sitting, target.seq, sections);
@@ -169,11 +172,45 @@ function AfterDownload({ file, target, onClose }: { file: string; target: Moodle
     <Dialog title={`Downloaded ${file}`} onClose={onClose}
       foot={<>{importLink ? null : setIt}<Button kind={importLink ? "quiet" : "primary"} onClick={onClose}>Close</Button>{several ? null : importLink}</>}>
       <p>In Moodle: <b>Question bank › Import › Moodle XML</b>, then this file.</p>
-      <p className="muted small">Moodle adds these as new questions and leaves the ones it already has. What you didn't change here goes back as it came.</p>
+      <p className="muted small">Moodle adds these as new questions and leaves the ones it already has.</p>
+      {target.kind === "questions" ? <Since target={target} /> : null}
       {several ? <div className="stack-s"><p className="muted small">Open the import page of the course it is for:</p>{importLink}</div> : null}
     </Dialog>
   );
 }
+
+/*
+ * Against what came in from Moodle: how many go back as they came, and what is different in the others. A lecturer won't trust 200
+ * of their own questions to a promise (evals T28, 2026-12-30). Nothing for questions made here: there is nothing to compare.
+ */
+function Since({ target }: { target: MoodleTarget & { kind: "questions" } }) {
+  const [found, setFound] = useState<SinceMoodle | null | "failed">(null);
+  useEffect(() => {
+    let live = true;
+    moodleApi.compared(target.bank, asked(target)).then((r) => { if (live) setFound(r); }, () => { if (live) setFound("failed"); });
+    return () => { live = false; };
+  }, [target]);
+  if (found === "failed") return <p className="muted small">What you didn't change here goes back as it came. (They couldn't be compared just now.)</p>;
+  if (!found) return <p className="muted small" role="status">Comparing them with what came in…</p>;
+  const { same, changed, made_here } = found;
+  if (!same.length && !changed.length) return null;
+  const parts = [same.length ? `${plural(same.length, "question")} as ${same.length === 1 ? "it" : "they"} came in from Moodle` : "",
+    changed.length ? `${changed.length} changed since` : "", made_here ? `${made_here} made here` : ""].filter(Boolean);
+  return (
+    <section className="stack-s" aria-label="Since they came in from Moodle">
+      <p><b>{parts.join(", ")}.</b></p>
+      {changed.length ? <div className="folds">{changed.map((q) => (
+        <details key={q.path} className="fold">
+          <summary>{nameOf(q.path)}: {[...q.parts.map((p) => p.name), ...q.others].join(", ")}</summary>
+          <div className="fold__body"><Different parts={q.parts} />
+            <p className="small">{q.others.length ? <><b>{q.parts.length ? "Also different" : "Different"}:</b> {q.others.join(", ")}.</> : <b>Nothing else is different.</b>}</p></div>
+        </details>
+      ))}</div> : null}
+    </section>
+  );
+}
+
+const nameOf = (path: string) => (path.split("/").pop() ?? path).replace(/\.xml$/, "").replace(/_/g, " ");
 
 /* The person's own import page, in their browser (the desktop app opens it outside itself); named when they have several. */
 function ImportLink({ url, filled, name, small }: { url: string; filled: boolean; name?: string; small?: boolean }) {
