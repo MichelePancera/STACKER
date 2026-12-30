@@ -276,7 +276,7 @@ def test_the_second_audit_items_stay():
     (house rule 1.4); "DEVIATIONS:" must not read as a label to echo.
     """
     prompt = _prompt()
-    assert "including the JavaScript of a `[[jsxgraph]]` block" in prompt
+    assert "never in CASText or a `[[jsxgraph]]`'s JavaScript" in prompt
     assert "fix the grading, not the case" in prompt
     # "never blank or -1" went on 2026-10-13: the parser now reads both as
     # "the tree ends here" (agents/prt_qtest_format.py), so it is code's job.

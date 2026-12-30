@@ -11,7 +11,8 @@ LANGUAGE: <the language the students read, when known>
 NAME: <3 to 7 words a teacher would use, no number>
 AFTER: <the number of the question it comes after; 0 to come first; leave out for the end>
 ASKS: <what this one asks, what the student enters, which numbers change, and how it differs from the others>
-GIVEN: <only for an exercise they pasted: it, word for word, with its numbers, which are kept; leave out when they want the numbers to change>
+GIVEN: <only for an exercise they pasted: it, word for word, with its numbers, which are kept, and without its answer; leave out when they want the numbers to change>
+ANSWER: <only when they gave the answer too: it, as they wrote it, right or wrong, in Maxima (x*cos(x), %e^x, log(x)); several things to enter: separated by ;. Not in ASKS>
 === CHANGE <numbers, such as 3 or 2, 5, or all>
 <what should be different, complete, for somebody who sees only that question. Different changes: a CHANGE block for each. One not written yet: NAME: and ASKS: again, whole, as they should now be. One of the SETTINGS, for these questions only: its SETTINGS: line here, and nothing else when that is all they asked>
 === REMOVE <numbers>

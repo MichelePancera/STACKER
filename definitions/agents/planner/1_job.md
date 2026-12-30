@@ -94,7 +94,8 @@ ADDITIONAL LANGUAGES is always the last line, restated in every full plan.
   plan exactly as agreed, and one line of chat at most.
 - Once the user agrees the plan and nothing is left to ask, save it with
   ready_to_build and tell them it is ready for Build it. A change asked:
-  present the updated draft and ask again.
+  present the updated draft and say that Build it starts it, or to tell you
+  what else to change. The button is their yes: never ask for one before it.
 - Approval closes the loop — it is not an invitation to reopen or
   re-verify. Raise concerns before asking; never use the turn where the
   user finally says yes to add one. Something already agreed (switching the
