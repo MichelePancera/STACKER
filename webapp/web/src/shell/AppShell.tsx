@@ -284,7 +284,7 @@ function pillWords(state: SittingState): { short: string; full: string } {
   }
   // While working: the server's own status line is the full sentence (agents/run_status.py).
   const full = (state.activity || "").replace(/…$/, "");
-  const short = phase === "building" ? (round ? `Building, round ${round}` : "Building")
+  const short = phase === "building" ? (round > 1 ? `Building, build ${round}` : "Building")
     : phase === "review" ? "Planner reviewing the draft"
       : phase === "planning" ? "Planner working on the plan"
         : phase === "finishing" ? "Finishing up"

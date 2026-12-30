@@ -49,7 +49,7 @@ def test_without_my_code_dir_nothing_loads_and_nothing_is_kept(tmp_path, monkeyp
 
 def test_the_checks_whose_code_can_change_are_those_run_from_the_list():
     assert set(my_code.code_steps()) == {"scope", "forbidden_names", "arity", "integration_constant", "silent_marks",
-                                        "form_only", "matrix_feedback", "answers_too_early"}
+                                        "form_only", "matrix_feedback", "answers_too_early", "earlier_answer"}
     for step in my_code.code_steps():
         assert my_code.ours(step).strip()
 

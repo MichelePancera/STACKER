@@ -65,7 +65,7 @@ def test_a_build_step_carries_its_round():
         _record("pipeline", "assembling", "assembling fields into XML..."),
         _record("stack_api", "checking", "checking the result (render + test)..."),
     ]
-    assert activity_line(records) == "Checking the draft with STACK (build round 2)…"
+    assert activity_line(records) == "Checking the draft with STACK (build 2)…"
 
 
 def test_the_students_step_says_how_long_it_takes():
@@ -75,9 +75,9 @@ def test_the_students_step_says_how_long_it_takes():
         _record("stack_api", "check_passed", "passed"),
         _record("breaker", "trying", "Trying the question as a student…"),
     ]
-    assert activity_line(records) == "Trying the draft as students would (about a minute) (build round 1)…"
+    assert activity_line(records) == "Trying the draft as students would (about a minute)…"
     records.append(_record("student", "tool_call", "submit_answers(...)", tool_name="submit_answers"))
-    assert activity_line(records) == "Typical student is trying answers as a student would (build round 1)…"
+    assert activity_line(records) == "Typical student is trying answers as a student would…"
     records.append(_record("student", "time_up", "Time's up"))
     assert activity_line(records).startswith("The students' minute is up")
 
@@ -85,7 +85,7 @@ def test_the_students_step_says_how_long_it_takes():
 def test_a_round_with_a_known_limit_says_of_how_many():
     records = [_record("pipeline", "round_start", "=== Authoring round 2/3 ===", round=2, max_rounds=3),
                _record("author", "proposing")]
-    assert activity_line(records, live_agent="author") == "AI author is thinking (build round 2 of 3)…"
+    assert activity_line(records, live_agent="author") == "AI author is thinking (try 2 of 3)…"
 
 
 def test_no_round_is_shown_once_the_planner_has_spoken_again():

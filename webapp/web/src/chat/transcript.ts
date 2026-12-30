@@ -26,7 +26,7 @@ export interface PlanPlace { bank: string; path: string; branch: string }
 
 /* "again": an attempt that wasn't right yet, with another one after it. Nothing for the person to do, so never a red cross. */
 export type StepState = "done" | "failed" | "again" | "current" | "pending";
-export interface Step { key: string; state: StepState; text: string; quote?: string; thought?: Thought; detail?: string; fold?: string }   // fold: what the closed detail is called
+export interface Step { key: string; state: StepState; text: string; quote?: string; thought?: Thought; detail?: string; fold?: string; writing?: boolean }   // fold: what the closed detail is called
 /* A note the person sent while the build ran (agents/agent_notes.py): who it is for, and whether that agent has read it. */
 export interface BuildNote { key: string; number: number; to: "author" | "planner"; text: string; read: boolean;
   /* Who sent it: the person, or the orchestrator of a batch (session 5). */
@@ -67,7 +67,7 @@ export type Row =
   | { kind: "build"; key: string; round: number; startedAt: string | null; endedAt: string | null; steps: Step[]; open: boolean; notes: BuildNote[] }
   /* A question written or changed at once (agents/guide_work.py): its work as it goes. `asked`: the person's own words,
      for a new one, which can still be planned first; `of`: its name in a set (agents/several_now.py); `at`: where the draft is. */
-  | { kind: "quick"; key: string; title: string; of: string; asked: string; startedAt: string | null; endedAt: string | null;
+  | { kind: "quick"; key: string; title: string; of: string; changing: boolean; asked: string; startedAt: string | null; endedAt: string | null;
       steps: Step[]; question: string; looked: boolean; at?: PlanPlace }
   | { kind: "review"; key: string; round: number; translation: boolean; buildPassed: boolean; observations: Observation[] }
   | { kind: "error"; key: string; text: string }
@@ -160,6 +160,19 @@ export function sheetName(path: string): string {
   return words ? words[0].toUpperCase() + words.slice(1) : path;
 }
 
+/*
+ * What STACK found in the last try, as a teacher would say it: the answer typed and the mark it got. From the checks' own words
+ * (agents/stack_api_client.py: "input 'ans1': entered '2*x' (...)", "got score 0.5 (expected 1)"); "" when they say something else.
+ */
+export function wrongInWords(wrong: string): string {
+  const first = wrong.split(/; ?Seed \d+:|; variant /)[0];
+  const typed = [...first.matchAll(/input '\w+': entered '([^']*)'/g)].map((m) => m[1]).filter(Boolean);
+  const mark = /got score ([\d.]+) \(expected ([\d.]+)\)/.exec(first);
+  if (!typed.length || !mark) return "";
+  const said = (m: string) => (Number(m) >= 1 ? "full marks" : Number(m) === 0 ? "no marks" : `${Math.round(Number(m) * 100)}% of the marks`);
+  return `The answer ${typed.join(" and ")} gets ${said(mark[1])}, and should get ${said(mark[2])}.`;
+}
+
 /* The build card's steps, one record at a time (agents/authoring_loop.py, retrieved_authoring.py). */
 function addStep(steps: Step[], e: EventItem, attempts: { n: number; of: number | null }) {
   const key = String(e.seq);
@@ -171,8 +184,7 @@ function addStep(steps: Step[], e: EventItem, attempts: { n: number; of: number 
      one calm line, what was wrong folded in it. */
   const tryAgain = (why: string, words: string) => {
     const last = steps[steps.length - 1];
-    const attempt = attempts.n || 1;
-    const said = { state: "again" as const, text: `Attempt ${attempt}: ${why}, so the AI is putting it right`, detail: words, fold: "What was wrong" };
+    const said = { state: "again" as const, text: wrongInWords(words) || why, detail: words, fold: "What STACK said, word for word" };
     if (last?.state === "current") Object.assign(last, said);
     else steps.push({ key, ...said });
   };
@@ -218,10 +230,10 @@ function addStep(steps: Step[], e: EventItem, attempts: { n: number; of: number 
       return;
     case "author/proposing":
       finishCurrent();
-      steps.push({ key, state: "current", text: `Attempt ${attempts.n || 1}${attempts.of ? ` of ${attempts.of}` : ""} · writing the draft` });
+      steps.push({ key, state: "current", text: attempts.n > 1 ? `Putting it right · try ${attempts.n}${attempts.of ? ` of ${attempts.of}` : ""}` : "Writing the question", writing: true });
       return;
     case "author/invalid_response": case "author/invalid_fields": case "author/scope_violation": case "author/empty_diff":
-      tryAgain("not a complete question yet", (e.text ?? "").replace(/^not a usable question yet:\s*/, ""));
+      tryAgain("It wasn't a complete question yet.", (e.text ?? "").replace(/^not a usable question yet:\s*/, ""));
       return;
     case "stack_api/observing":
       finishCurrent();
@@ -232,7 +244,7 @@ function addStep(steps: Step[], e: EventItem, attempts: { n: number; of: number 
       steps.push({ key, state: "current", text: "Testing the draft with STACK" });
       return;
     case "stack_api/check_failed":
-      tryAgain("STACK found something wrong", message);
+      tryAgain("STACK found something wrong.", message);
       return;
     case "stack_api/check_passed":
       finishCurrent();
@@ -250,7 +262,7 @@ function addStep(steps: Step[], e: EventItem, attempts: { n: number; of: number 
       return;
     case "pipeline/exhausted":
       finishCurrent("failed");
-      steps.push({ key, state: "failed", text: `It didn't pass STACK's tests after ${d.max_rounds ?? "all its"} attempts` });
+      steps.push({ key, state: "failed", text: `It didn't pass STACK's tests after ${d.max_rounds ?? "all its"} tries` });
       return;
     case "pipeline/stopped":
       finishCurrent("failed");
@@ -278,7 +290,7 @@ function quickStep(row: Extract<Row, { kind: "quick" }>, e: EventItem, tries: { 
     if (last) last.thought = { seconds: typeof e.details?.seconds === "number" ? (e.details.seconds as number) : null, text: e.text ?? "" };
     return;
   }
-  // Attempts are counted through: a mending starts the build's own count again, and "attempt 1" twice reads as a restart.
+  // Attempts are counted through: a mending starts the build's own count again, and "try 2" twice reads as a restart.
   if (e.event === "round_start") return;
   if (e.agent === "author" && e.event === "proposing") tries.n += 1;
   addStep(row.steps, e, tries);
@@ -351,7 +363,7 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
     const of = typeof e.details?.of_set === "string" ? e.details.of_set : "";
     if (e.event === "guide_working" && e.details?.card) {
       flushThought();
-      const row: Extract<Row, { kind: "quick" }> = { kind: "quick", key, title: e.text ?? "", of, asked: e.details.new ? asked : "",
+      const row: Extract<Row, { kind: "quick" }> = { kind: "quick", key, title: e.text ?? "", of, changing: !e.details.new && !of, asked: e.details.new ? asked : "",
         startedAt: e.timestamp ?? null, endedAt: null, steps: [], question: "", looked: false };
       quick.set(of, { row, tries: { n: 0, of: null } });
       lastQuick = of ? null : row;
@@ -455,10 +467,10 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
       if (!talks(e.agent)) {
         // The Author's note on what it changed (its DEVIATIONS): kept with the build.
         if (inBuild && e.text && e.agent === "author") {
-          // The note comes with the written draft, so "Attempt N · writing the draft" above it is done:
+          // The note comes with the written draft, so the writing step above it is done:
           // left under way, a finished build still showed it with the running mark (tester D, 2026-12-04).
           const last = build!.steps[build!.steps.length - 1];
-          if (last && last.state === "current" && last.text.includes("writing the draft")) last.state = "done";
+          if (last && last.state === "current" && last.writing) last.state = "done";
           build!.steps.push({ key, state: "done", text: "The AI author's note", detail: e.text });
         }
         continue;

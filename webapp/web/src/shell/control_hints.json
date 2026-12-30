@@ -2,6 +2,9 @@
   "_about": "What each control is and does, one short line, shown when the pointer rests on it (shell/explain.ts). By its name on screen, any case; * stands for anything. A section by page id (shell/pages.json) wins over 'everywhere'. 'links': what a page is for, for a link with no line of its own.",
   "everywhere": {
     "Choose a file": "Opens a file of your computer.",
+    "Show the work": "Each step of the writing: what the AI thought, what STACK said.",
+    "Hide the work": "Folds the steps away. Nothing is lost.",
+    "Save the batch plan": "Keeps what you changed in the plan. Nothing is built until you approve it.",
     "Find the questions": "The AI reads the document and lists the questions it can give. You tick the ones to make.",
     "Bring one in…": "Somebody else's way of working: what can be opened today, and what is in the works.",
     "Put it right": "The AI corrects this question. You see the result before it goes into the bank.",

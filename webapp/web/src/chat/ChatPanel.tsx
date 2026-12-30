@@ -576,13 +576,17 @@ function StudentsTried({ row, reply }: { row: Extract<Row, { kind: "tried" }>; r
     setBusy(false);
     if (refused) setProblem(refused);
   };
-  const line = (f: TriedFinding) => (
-    <label className="check small" key={f.number}>
+  // One line each: what was typed and what came of it; the reasoning behind Why ("three long ticked paragraphs", T17, 2026-12-30).
+  const line = (f: TriedFinding) => {
+    const whole = f.about === "marking" ? `${f.what_happened} ${f.why_wrong}` : f.why_wrong;
+    const first = firstSentence(whole);
+    return (<div className="stack-s" key={f.number}><label className="check small">
       <input type="checkbox" checked={ticked.includes(f.number)} disabled={row.sent || busy}
         onChange={() => setTicked((all) => (all.includes(f.number) ? all.filter((n) => n !== f.number) : [...all, f.number]))} />
-      <span>{typed(f) ? <b>{typed(f)}</b> : null}{f.about === "marking" ? `${f.what_happened} ` : ""}{f.why_wrong}</span>
+      <span>{typed(f) ? <b>{typed(f)}</b> : null}{first}</span>
     </label>
-  );
+    {first.length < whole.trim().length ? <details className="thinking tried-why"><summary>Why</summary><p className="small">{whole.trim().slice(first.length).trim()}</p></details> : null}</div>);
+  };
   return (
     <div className="stack-s" role="group" aria-label="What the practice students found">
       <p className="status-line"><Icon name={marking.length ? "info" : "check"} /><span>{row.text}</span></p>
@@ -733,6 +737,8 @@ function QuickCard({ row, now, live, bank, running, planFirst }: {
         <p className="row-s">{running ? <span className="pulse pulse--live" aria-hidden="true" /> : null}
           <b className="small">{running || row.of ? row.title : "How it was written"}</b></p>
         {running && step ? <p className="small muted" role="status">{step.text}</p> : null}
+        {/* It is saved only once it passes (agents/guide_work.py's _change), and nothing said so (T17, 2026-12-30). */}
+        {running && row.changing ? <p className="small">Your question stays as it is until the change passes in STACK. You can stop at any time.</p> : null}
         {open ? <>
           {text && !onPanel ? <div className="quick-question" aria-live="off">
             {text.split("\n").map((line, i) => <p key={i}>{inline(line)}</p>)}
@@ -776,9 +782,21 @@ export function Monogram({ who }: { who: Who | "you" }) {
 // How a message carries its files (agents/materials.py's material_pointer, agents/attachments.py's image_block, agents/bring_in.py).
 const CARRIED = /\[Material "([^"\n]*)": read it with read_material\]|\[Image "([^"\n]*)", transcribed by AI\]\n([\s\S]*?)\n\[End of image\]|\[Attached: the Moodle file “([^”\n]*)”[^\n]*\]/g;
 
+/* The first sentence of a remark: a stop followed by a space and a capital, so "1.0 of 1" and "e.g. 2x" don't end one. */
+export function firstSentence(text: string): string {
+  const words = text.trim();
+  const end = /[.!?]['"”’)]?\s+(?=[A-Z"“'(])/.exec(words);
+  return end ? words.slice(0, end.index + end[0].length).trim() : words;
+}
+
 /* What the person said, with their files as the chips they attached, not as the lines the assistant is sent. */
 function Said({ text }: { text: string }) {
   const files = [...text.matchAll(CARRIED)];
+  if (text.startsWith(PUT_RIGHT)) {   // sent by a button: what it says is on the card just above
+    const [head, ...lines] = text.split("\n");
+    return <><p>{PUT_RIGHT}: {lines.length === 1 ? "1 thing" : `${lines.length} things`}.</p>
+      <details className="thinking"><summary>What was sent</summary><Prose text={[head, ...lines].join("\n")} /></details></>;
+  }
   const words = text.replace(CARRIED, "").trim();
   return (
     <>
@@ -975,7 +993,7 @@ function BuildCard({ row, now, live, stopping }: { row: Extract<Row, { kind: "bu
   const seconds = Number.isFinite(started) ? ((Number.isFinite(ended) ? ended : now) - started) / 1000 : null;
   const failed = !running && row.steps.length > 0 && row.steps[row.steps.length - 1].state === "failed";
   return (
-    <KindCard kind={`Build ${row.round}`} live={running} aria={`Build ${row.round}${running ? ", in progress" : ""}`}
+    <KindCard kind={row.round > 1 ? `Build ${row.round}` : "The build"} live={running} aria={`Build ${row.round}${running ? ", in progress" : ""}`}
       right={<span className="row-s">{seconds !== null ? <span className="run-pill__time">{clock(seconds)}</span> : null}
         {running ? (stopping ? <span className="muted small">Stopping after this step…</span> : null) : failed ? <span className="small bad">didn't pass</span> : null}</span>}>
       {row.steps.length ? (

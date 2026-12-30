@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Section } from "../api";
 import { inline } from "../chat/ChatPanel";
 import { useNow, useServerOffset } from "../chat/clock";
-import { clock } from "../chat/transcript";
+import { clock, wrongInWords } from "../chat/transcript";
 import type { ConversationData } from "../chat/conversation";
 import { Badge, Button, Icon } from "../components/ui";
 import { nameIn, type Box } from "../editor/editState";
@@ -67,19 +67,6 @@ function Thinking({ text }: { text: string }) {
       {thoughts.length > 1 ? <details><summary className="small">All it thought so far</summary><Lines text={text} /></details> : null}
     </div>
   );
-}
-
-/*
- * What STACK found in the last try, as a teacher would say it: the answer typed and the mark it got. From the checks' own words
- * (agents/stack_api_client.py: "input 'ans1': entered '2*x' (...)", "got score 0.5 (expected 1)"); "" when they say something else.
- */
-export function wrongInWords(wrong: string): string {
-  const first = wrong.split(/; ?Seed \d+:|; variant /)[0];
-  const typed = [...first.matchAll(/input '\w+': entered '([^']*)'/g)].map((m) => m[1]).filter(Boolean);
-  const mark = /got score ([\d.]+) \(expected ([\d.]+)\)/.exec(first);
-  if (!typed.length || !mark) return "";
-  const said = (m: string) => (Number(m) >= 1 ? "full marks" : Number(m) === 0 ? "no marks" : `${Math.round(Number(m) * 100)}% of the marks`);
-  return `The answer ${typed.join(" and ")} gets ${said(mark[1])}, and should get ${said(mark[2])}.`;
 }
 
 /*

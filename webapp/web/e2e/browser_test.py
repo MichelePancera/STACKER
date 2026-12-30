@@ -1512,11 +1512,11 @@ def main() -> int:
                 run.shot("ai-planning")
                 build.click()
                 expect(page.get_by_role("region", name="The Planner's plan")).to_be_visible(timeout=30_000)
-                expect(page.locator(".card-kind", has_text="Build 1")).to_be_visible()
+                expect(page.locator(".card-kind", has_text="The build")).to_be_visible()
                 # While it builds and the Planner reviews: a few words, never the server's long status line.
                 if page.locator(".run-pill__label").count():
                     expect(page.locator(".run-pill__label")).to_have_text(
-                        re.compile(r"^(Building, round 1|Planner reviewing the draft|Planner working on the plan|Review ready)$"))
+                        re.compile(r"^(Building|Planner reviewing the draft|Planner working on the plan|Review ready)$"))
                     bar_during_a_run()
                     run.shot("ai-building-top-bar")
                 expect(page.get_by_text("Answers to confirm (1 left)")).to_be_visible(timeout=60_000)
@@ -1637,6 +1637,21 @@ def main() -> int:
                 expect(frame(page).locator(".frame-content[data-shown] > .que")).to_be_visible(timeout=30_000)
             run.check("AI road: New question, plan, Build it, review with an answer to confirm, Add to bank", ai_road)
 
+            def fresh_tab_follows_its_conversation():
+                fresh = context.new_page()
+                try:
+                    fresh.goto(made["ai_url"])
+                    expect(fresh.locator("main .chat-host .assistant")).to_be_visible(timeout=15_000)
+                    expect(fresh.locator("main .chat-past")).to_have_count(0)
+                    expect(fresh.locator("main .msg--you").first).to_contain_text("factorise a monic quadratic", timeout=15_000)
+                finally:
+                    fresh.close()
+                # Beside any page but the question's own, the chat says what's next after its last question.
+                page.goto(base + "/banks/Stand-in%20bank/questions")
+                expect(page.locator(".chat-dock .chat-ending .next-bar")).to_contain_text("is in your bank", timeout=15_000)
+            run.check("fresh tab: the AI page's column follows its conversation; the chat's ending beside another page",
+                      fresh_tab_follows_its_conversation)
+
             def taken_before_the_review_ends():
                 """Every button of a long review was greyed out on a question STACK had passed (tester T31, 2026-12-30)."""
                 page.goto(base + "/banks/Stand-in%20bank/new")
@@ -1653,21 +1668,6 @@ def main() -> int:
                 expect(page.locator("main").get_by_role("button", name="Add to bank", exact=True).first).to_be_enabled(timeout=30_000)
                 run.shot("ai-taken")
             run.check("AI road: a question that passes is taken while its review still runs", taken_before_the_review_ends)
-
-            def fresh_tab_follows_its_conversation():
-                fresh = context.new_page()
-                try:
-                    fresh.goto(made["ai_url"])
-                    expect(fresh.locator("main .chat-host .assistant")).to_be_visible(timeout=15_000)
-                    expect(fresh.locator("main .chat-past")).to_have_count(0)
-                    expect(fresh.locator("main .msg--you").first).to_contain_text("factorise a monic quadratic", timeout=15_000)
-                finally:
-                    fresh.close()
-                # Beside any page but the question's own, the chat says what's next after its last question.
-                page.goto(base + "/banks/Stand-in%20bank/questions")
-                expect(page.locator(".chat-dock .chat-ending .next-bar")).to_contain_text("is in your bank", timeout=15_000)
-            run.check("fresh tab: the AI page's column follows its conversation; the chat's ending beside another page",
-                      fresh_tab_follows_its_conversation)
 
             def the_planner_asks():
                 # A fresh tab: on Questions the chat is the narrow rail, and opens on no list of past

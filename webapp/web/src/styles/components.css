@@ -291,6 +291,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 .field-warn .icon { flex: none; margin-top: 2px; }
 .check { display: flex; align-items: flex-start; gap: var(--s1); cursor: pointer; }
 .check > span { min-width: 0; }
+.tried-why { margin-left: 26px; }
 .check select { max-width: 100%; }
 .que svg { max-width: 100%; height: auto; }
 .check input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--accent); flex: none; }

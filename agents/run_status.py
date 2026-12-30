@@ -137,7 +137,9 @@ _BUILD_STEPS = {
 
 def _build_round(records: list) -> Optional[str]:
     """
-    "round 2", or "round 2 of 3", while a build round is under way: the
+    "build 2", or "try 2 of 3" of its author's, while a build is under way, None
+    for a first one ("round 1", "build round 2 of 3" and "Attempt 2 of 3" stood on
+    one screen for the same thing, evals T31, 2026-12-30): the
     newest round_start since the Concierge or Planner last spoke (every
     round opens with one and ends with the Planner's review). None outside
     a build.
@@ -147,9 +149,9 @@ def _build_round(records: list) -> Optional[str]:
             return None
         if record.get("event") == "round_start":
             number, total = record.get("round"), record.get("max_rounds")
-            if number is None:
+            if number is None or number < 2:
                 return None
-            return f"round {number} of {total}" if total else f"round {number}"
+            return f"try {number} of {total}" if total else f"build {number}"
     return None
 
 
@@ -224,7 +226,7 @@ def activity_line(records: list, live_agent: Optional[str] = None) -> str:
     else:
         doing = f"{name} is thinking" if name else _latest_doing(records)
     build_round = _build_round(records)
-    return f"{doing} (build {build_round})…" if build_round else f"{doing}…"
+    return f"{doing} ({build_round})…" if build_round else f"{doing}…"
 
 
 def _which_command(text: str) -> str:

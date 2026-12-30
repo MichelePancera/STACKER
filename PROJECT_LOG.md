@@ -22,6 +22,25 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-30 (morning): less on the screen, and one count of the tries
+
+From the blind testers' screenshots (T17, T31), what stood in the way was not missing: it was said too often.
+- **One count.** A build showed "Building, round 1", "build round 2 of 3" and "Attempt 2 of 3" together, for the same thing. Now: nothing for a
+  first go, "try 2 of 3" for the author's next one, "Build 2" when a review sent it back.
+- **Why it tries again** is said on the step, in the answer's own words when the check gives them ("The answer 2*x gets no marks, and should
+  get full marks."), with STACK's text folded.
+- **While a question is changed**, the card says that the question stays as it is until the change passes, and that it can be stopped. It was
+  always so (`_change` saves only what passes); a tester gave up at try 4 without knowing it.
+- **The practice students' remarks** are a line each, the reasoning under Why; the message the button sends is folded.
+- **The hand editor** has no road while you write (it repeated the button beside it), and its sections' descriptions stay on one line.
+
+Left as they are: Save draft always in sight (the boxes save what is typed when you leave them, so a button that comes and goes would move
+under the hand), and the thinking shown while you wait, which Michele wants. The alternative was one "Ready for students" button; Add to bank
+is already the only filled one, and which of the bank or Moodle's file is "ready" is the teacher's to say.
+
+Also: a check's code can be changed in the desktop app, so its source ships with it; `answer_forms.py` was missing from that list (the suite said so).
+
+
 ## 2026-12-30 (night): did the questions get better? Not measurably, and what the code now catches
 
 Michele asked whether the questions had really improved. Eight requests of the kind a lecturer makes, written in Quick on Haiku by the

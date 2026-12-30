@@ -58,7 +58,7 @@ def test_the_author_s_note_closes_its_writing_step_on_the_build_card():
     source = _code("chat/transcript.ts")
     at = source.index('text: "The AI author\'s note"')
     before = source[at - 400:at]
-    assert 'last.state === "current" && last.text.includes("writing the draft")) last.state = "done"' in before
+    assert 'last.state === "current" && last.writing) last.state = "done"' in before
 
 
 def test_the_question_page_s_plan_reads_its_lists_as_the_chat_does():

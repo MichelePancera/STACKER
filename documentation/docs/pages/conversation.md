@@ -17,7 +17,7 @@ On this page a question is written with the AI: the Planner agrees a [plan](../g
 - **The work, as it happens**: while the question is built, what has been done so far (click a step to see it), what students will read, and each part of the form as it is written. **Hide** folds it.
 - **The draft**: it appears as soon as it passes STACK's tests, as the student preview ([A question](question.md) describes it), so you can try it while the Planner reviews it.
 - **The review**, at its step: the answers to confirm, what the students found (say whether each is a real problem), and **Add to bank**, **Fix these and build again** (once you have marked a problem), **Ask for changes**, **Keep as a draft** and **Discard this draft**, on the page above the draft. **Fix these and build again** sends what you marked to the Planner at once, with nothing to type. **Ask for changes** puts the same words in the chat's box, for you to change and send.
-- **The chat**, in its own column: your conversation with the Planner and each build as a card ("Build 1", its steps and time). Drag its left edge to make it wider or narrower; a double-click puts it back. When the chat on the right is another assistant's (a batch's Coordinator), this conversation has a column and a width of its own.
+- **The chat**, in its own column: your conversation with the Planner and each build as a card ("The build", then "Build 2" if it is built again; its steps and time). Drag its left edge to make it wider or narrower; a double-click puts it back. When the chat on the right is another assistant's (a batch's Coordinator), this conversation has a column and a width of its own.
 
 | The page says | What you do |
 |---|---|
