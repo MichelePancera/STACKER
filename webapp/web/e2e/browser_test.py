@@ -2117,6 +2117,7 @@ def main() -> int:
                 run.axe("document")
                 found.get_by_role("button", name=re.compile("^Change Expand")).click()
                 page.get_by_label("Name", exact=True).fill("Square of a sum")
+                page.wait_for_timeout(700)   # long enough for the form's controls to be heard (every_control_is_explained): they were, one run in several
                 page.get_by_role("button", name="Keep the change").click()
                 expect(found.get_by_text("Square of a sum")).to_be_visible()
                 found.get_by_role("checkbox", name=re.compile("Make it: Solve")).uncheck()
