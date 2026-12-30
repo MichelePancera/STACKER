@@ -15,6 +15,7 @@ h1:focus { outline: 1px dashed #999; outline-offset: 4px; }
 .question img, .question svg { max-width: 100%; height: auto; }
 .question table { border-collapse: collapse; }
 .number { flex: none; min-width: 1.6em; }
+.marks { flex: none; margin-left: auto; padding-left: 1em; }
 .left-out { color: #555; font-style: italic; }
 .line { display: inline-block; min-width: 3.5em; border-bottom: 1px solid #000; height: 1.5em; vertical-align: baseline; }
 .lines { display: block; }

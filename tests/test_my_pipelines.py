@@ -198,6 +198,8 @@ def test_the_page(tmp_path):
     everyone = here.get("/api/agents").json()
     assert next(p for a in everyone["agents"] for p in a["parts"] if p["path"] == part)["whose"] == "app"
     assert everyone["models"] and "ready" in everyone["models"][0]
+    nothing = here.post("/api/pipelines/try-reader/No%20bank", json={"path": "a.xml", "name": "Plain", "looks_for": "x"})
+    assert nothing.status_code == 404, "no such bank: refused before anything is billed"
     saved = here.get(at + "/file")
     assert "attachment" in saved.headers["content-disposition"]
     assert here.post("/api/pipelines/bring", json={"text": saved.text}).json()["title"] == "My Careful 2"

@@ -67,6 +67,27 @@ def test_the_next_change_goes_on_the_same_draft(world):
     assert [p.branch_name for p in again] == [p.branch_name for p in first] and "3+3" in again[0].current_xml
 
 
+def test_in_progress_knows_which_draft_is_being_changed(world, monkeypatch):
+    _in_the_bank(world)
+    guide_work.execute("write_now", {"relative_path": RELATIVE_PATH, "request": "use 2+2"}, world.bank)
+    during, author = [], guide_work._by_the_author
+    monkeypatch.setattr(guide_work, "_by_the_author", lambda *a, **k: (during.extend(guide_work.drafts_being_changed("Bank")), author(*a, **k))[1])
+    guide_work.execute("write_now", {"relative_path": RELATIVE_PATH, "request": "use 3+3", "name": "Other"}, world.bank)
+    assert during and set(during) == {guide_work._places(RELATIVE_PATH, "", world.bank)[0].branch_name}
+    assert guide_work.drafts_being_changed("Bank") == []
+
+
+def test_a_name_alone_renames_with_no_model_and_a_change_can_carry_one(world):
+    """A tester asked four times in plain French for a new title and never got it (2026-12-30)."""
+    _in_the_bank(world)
+    reply = guide_work.execute("write_now", {"relative_path": RELATIVE_PATH, "name": "Two and  two"}, world.bank)
+    place = guide_work._places(RELATIVE_PATH, "", world.bank)[0]
+    assert "once they press Add to bank" in reply and read_setting(place.current_xml, "name") == "Two and two" and not world.asked
+    guide_work.execute("write_now", {"relative_path": RELATIVE_PATH, "name": "Sum", "request": "use 2+2"}, world.bank)
+    place = guide_work._places(RELATIVE_PATH, "", world.bank)[0]
+    assert read_setting(place.current_xml, "name") == "Sum" and "2+2" in place.current_xml
+
+
 def test_a_new_question_gets_its_name_and_a_free_path(world):
     _in_the_bank(world)
     reply = guide_work.execute("write_now", {"category": "algebra", "name": "Add two numbers", "request": "add",

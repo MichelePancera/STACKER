@@ -53,25 +53,27 @@ def test_a_persons_rounds_make_one_line_with_the_servers_errors(tmp_path):
         (folder / "raw.json").write_text('{"total_cost_usd": 1.5}', encoding="utf-8")
     (tmp_path / "round2" / "report.json").write_text(json.dumps({"use_cases": [
         {"done": "yes", "wrong_turns": 2, "annoyed_by": ["asked twice"]}, {"done": "no", "wrong_turns": 1}],
-        "scores": {"clear": 4, "why": "words"}}), encoding="utf-8")
+        "scores": {"clear": 4, "why": "words"},
+        "impressions": {"would_use": "Maybe", "would_use_why": "if it were in Italian", "liked": ["the preview"], "put_off": []}}), encoding="utf-8")
     log = tmp_path / "server.log"
     log.write_text('INFO: "GET /a HTTP/1.1" 502 Bad Gateway\nINFO: "GET /b HTTP/1.1" 200 OK\n', encoding="utf-8")
     line = evals.record(str(tmp_path), "T01", logs=[str(log)])
     assert (line["done"], line["minutes"], line["clicks"], line["wrong_turns"], line["app_errors"], line["tester_usd"]) == \
         ("partly", 2.0, 4, 3, 1, 3.0)
     assert line["scores"] == {"clear": 4} and line["said"]["annoyed_by"] == ["asked twice"]
+    assert line["would_use"] == "maybe" and line["impressions"] == {"would_use_why": ["if it were in Italian"], "liked": ["the preview"]}
 
 
 def test_the_page_shows_a_testers_words_as_text_never_as_code(tmp_path, monkeypatch):
     monkeypatch.setattr(evals, "results", lambda: [{
         "date": "2026-12-28 10:00", "task": "T01", "done": "yes", "minutes": 1, "clicks": 3, "looks": 1, "detours": 0,
         "wrong_turns": 0, "app_errors": None, "scores": {}, "said": {"annoyed_by": ["<script>x</script>"]},
-        "how_it_went": "", "run": "a/b"}])
+        "impressions": {"to_a_colleague": ["try it"]}, "how_it_went": "", "run": "a/b"}])
     monkeypatch.setattr(evals, "tasks", lambda: {})
     monkeypatch.setattr(evals, "EVALS", str(tmp_path))
     with open(evals.write_page(), encoding="utf-8") as f:
         text = f.read()
-    assert "&lt;script&gt;x" in text and "<script>x" not in text
+    assert "&lt;script&gt;x" in text and "<script>x" not in text and "To a colleague" in text
     assert os.path.basename(evals.RESULTS) == "eval_runs.jsonl"
 
 

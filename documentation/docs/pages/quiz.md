@@ -27,7 +27,7 @@ While the quiz has a draft, the page shows the draft's version.
 - **Download for Moodle**: downloads the quiz's questions as one Moodle XML file, `<quiz>_questions.xml`. Then a message gives two steps, because Moodle can't import a quiz, only its questions:
   1. Import this file: **Question bank › Import › Moodle XML**, with **Open your import page ↗** or **Set your import page**.
   2. Build the quiz in Moodle by the steps: **Download the steps** gives `<quiz>_moodle_steps.txt`.
-- **Print**: the quiz's questions as a sheet of paper, as on [Questions](questions.md). Random questions aren't on it: Moodle picks them for each student.
+- **Print**: the quiz's questions as a sheet of paper, as on [Questions](questions.md), with what each one is worth. Random questions aren't on it: Moodle picks them for each student.
 
 The steps file walks through Moodle's own pages in Moodle's own labels: import the questions, make the quiz, set each setting, then add each slot, page break and section heading. In the file, the questions sit in a category named after the quiz, each in a subcategory for its bank category, so each random pick has its own category to draw from. Each import makes new copies: import the file once per course.
 

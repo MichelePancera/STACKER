@@ -230,6 +230,15 @@ def test_maths_between_dollars_goes_in_stacks_own_brackets_and_money_stays():
         assert dollar_maths(fine) == (fine, []), fine
 
 
+def test_a_percentage_inside_the_maths_is_written_so_latex_shows_it():
+    """2026-12-30, a blind tester: "Work out {p}% of {a}." read "Work out 30 of 160."."""
+    from agents.castext_tidy import math_comparisons, percents_in_maths
+    assert percents_in_maths(r"\({@p@}% of 20\) and 5%")[0] == r"\({@p@}\% of 20\) and 5%"
+    assert math_comparisons(r"\(20%\)")[0] == r"\(20\%\)"
+    for fine in (r"\({@%pi@}\)", r"\(20\%\)", "20% of 5", "\\[ x^{2}% a comment\n\\]"):
+        assert percents_in_maths(fine) == (fine, []), fine
+
+
 def test_a_plot_is_taken_out_of_the_maths_signs():
     from agents.castext_tidy import plots_out_of_maths
     plot = "{@plot([x^2,[discrete,[[1,2]]]],[x,-6,6])@}"
@@ -244,3 +253,13 @@ def test_a_power_of_a_value_that_can_be_negative_is_left_to_the_engine():
     text, fixes = parenthesised_negatives(r"\({@a@}^2 + {@a@}^{3} + {@b@}^2 + {@a@}^n + {@a@}^12\)", {"a"})
     assert text == r"\({@ev(a^2,simp=false)@} + {@ev(a^3,simp=false)@} + {@b@}^2 + {@a@}^n + {@a@}^12\)"
     assert fixes == ["2 powers of a value that can be negative left to the engine (`(-2)^2`)"]
+
+
+def test_two_languages_are_written_as_stacks_own_blocks():
+    """T47, 2026-12-30: a question made bilingual with Moodle's spans could only be seen in English."""
+    from agents.castext_tidy import language_blocks
+    both = '<p><span lang="fr" class="multilang">Résolvez \\(x\\).</span> <span class="multilang" lang="en">Solve \\(x\\).</span></p>'
+    text, fixes = language_blocks(both)
+    assert text == "<p>[[lang code='fr,other']]Résolvez \\(x\\).[[/lang]][[lang code='en']]Solve \\(x\\).[[/lang]]</p>" and fixes
+    for kept in ('<span lang="fr">mot</span> <span lang="en">word</span>', '<span class="multilang" lang="fr">seul</span>', text):
+        assert language_blocks(kept) == (kept, []), kept

@@ -664,14 +664,15 @@ def build_question(
         finder, reader = ((docs_backends or {}).get(a) or build_backend(agent_name=a) for a in ("docs_finder", "docs_reader"))
         desk = ReferenceDesk(plan, finder, reader, suggested=planner_suggested, docs=docs_on, examples=examples or None,
                              whole_examples="whole_examples" in code_tools)
+    same_plan = (previous_selection is not None and previous_selection.plan == plan
+                 and previous_selection.suggested == planner_suggested)
     if docs_on:
-        initial = RetrieverResult(selected=[], reference_text=desk.for_job(AUTHOR_JOB), signalled=True)
+        # The same plan is the same request: its lines are already read (13 s and five calls a round, 2026-12-30).
+        # What this round is about, the Author asks for with ask_docs.
+        initial = previous_selection.result if same_plan else \
+            RetrieverResult(selected=[], reference_text=desk.for_job(AUTHOR_JOB), signalled=True)
         instruction = f"{instruction}\n\n{ASK_DOCS_OFFER}"
-    elif (
-        previous_selection is not None
-        and previous_selection.plan == plan
-        and previous_selection.suggested == planner_suggested
-    ):
+    elif same_plan:
         initial = previous_selection.result
         for path in initial.selected:
             if path not in selected_references:
@@ -761,9 +762,8 @@ def build_question(
         observations=result.observations,
         warnings=list(getattr(result, "warnings", []) or []),
         steps_off=list(steps_off),
-        # Nothing to reuse from a desk: it answers each round's own failure.
         planning_selection=(PlanningSelection(plan=plan, suggested=list(planner_suggested), result=initial)
-                            if desk is None else None),
+                            if desk is None or docs_on else None),
         probes=probes,
         **_origin_change(start_from, result.final_fields if result.succeeded else None),
     )

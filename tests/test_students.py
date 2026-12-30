@@ -350,6 +350,15 @@ def test_both_students_try_it_and_findings_are_numbered_with_the_engines_reply()
     assert {tool["name"] for tool in seen["tools"]} == {"show_question", "check_answer", "submit_answers", "report_findings"}
 
 
+def test_a_reader_is_tried_on_one_question_and_says_what_it_found(monkeypatch):
+    monkeypatch.setattr("agents.pricing.response_cost_usd", lambda response: 0.0012)
+    reader = {"name": "Plain language", "looks_for": "hard words"}
+    model = ScriptedStudent([("show_question", {})], [_finding({"ans1": "6*x"}, "a hard word")])
+    tried = students.try_reader(reader, XML, FakeStack(), model)
+    assert tried == {"findings": [{"saw": "got 0", "says": "a hard word", "variant": 1, "answers": "ans1: 6*x"}], "silent": "", "cost_usd": 0.0012}
+    assert "hard words" in model.seen[0]["system_prompt"]
+
+
 def test_a_stop_ends_the_students_step_at_once_without_waiting_for_one_still_trying():
     # Issue #40: Stop showed "Stopping after this step…" for minutes while the students' calls ran on.
     import threading
@@ -692,3 +701,13 @@ def test_a_findings_answers_must_be_ones_the_student_typed(monkeypatch):
     breaker = DiligentStudent([({"ans1": "6 * x"}, 1)], typed, [])
     findings, _, _ = students.run_students(XML, FakeStack(), {"breaker": breaker})
     assert breaker.replies == ["Recorded."] and "Mark: 0.5 of 1." in findings[0].engine, "spaces don't count"
+
+
+def test_an_equation_typed_where_a_value_is_asked_is_stacks_own_to_tell():
+    """`x=9/5`, told by STACK itself, was reported as a fault and a right question rebuilt wrong (T20, 2026-12-30)."""
+    from agents.students import _findings_from
+    question = BlindQuestion(XML, FakeStack())
+    told = {"about": "feedback", "answers": {"ans1": "x=9/5"},
+            "what_happened": "Marked 0: You have entered an equation, but an equation is not expected here."}
+    assert _findings_from("student", [told], question) == []
+    assert len(_findings_from("student", [{**told, "answers": {"ans1": "9/5"}}], question)) == 1, "said to a plain number, it is a fault"

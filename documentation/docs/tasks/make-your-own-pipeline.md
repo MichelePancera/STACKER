@@ -23,6 +23,7 @@ An assistant you add, for something you always look at yourself: words too hard 
 1. In a pipeline of your own, press **Add an assistant** at the top (or **Add a reader**, under **Your own readers** further down).
 2. Give it a name, and say in your words what it looks for: *words or sentences a 14-year-old wouldn't understand, in the text and in the feedback*.
 3. Press **Add this reader**. Its box appears among the assistants, where you choose its model.
+4. Open **Try … on a question** under it, choose a question of your bank and press **Try it**: you see in up to a minute what it finds, before any build uses it. It is one AI call, and changes nothing.
 
 Every question that passes STACK's checks then goes past it, beside the practice students. It sees what a student sees, never the marking. What it finds goes to the review under its name: the Planner says whether it is a real problem, and you can overrule it.
 

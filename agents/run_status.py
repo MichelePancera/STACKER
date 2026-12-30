@@ -54,7 +54,7 @@ _TOOL_DOINGS = {
     "check_question": "checking the question with STACK",
     "check_questions": "checking the questions with STACK",
     "bring_in": "adding the file's questions to your bank",
-    "change_bank": "changing the bank's settings",
+    "change_bank": "looking at the bank's settings",
     "try_answer": "trying an answer on the question",
     "start_new_question": "making the question's draft",
     "read_web_page": "reading a web page",

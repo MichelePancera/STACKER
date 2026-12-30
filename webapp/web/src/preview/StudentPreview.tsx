@@ -24,6 +24,7 @@ import { verbLabel } from "../components/nextActions";
 import { Badge, Button, ErrorCard } from "../components/ui";
 import { useOwnWindow } from "../shell/Keep";
 import { HowItIsMarked } from "./HowItIsMarked";
+import { SeveralAnswers, typedBoxes, type TriedAnswer } from "./SeveralAnswers";
 import { VariantsSideBySide } from "./VariantsSideBySide";
 import { PreviewBarActions } from "./previewPlace";
 import { isVersionOf, keepRender, keptRender, lastShown, preferredPreviewLanguage, takeFirstFailure, typedBefore } from "./previewMemory";
@@ -60,13 +61,15 @@ interface Props {
   startSeed?: number | null;
   /* Told what STACK answered for the question on screen: true, it drew it; false, it refused it; null, not known yet. */
   onDrawn?: (drawn: Drawn) => void;
+  /* In the editor: answers tried several at once can become question tests. */
+  onKeepAnswers?: (tried: TriedAnswer[]) => void;
 }
 export type Drawn = boolean | "no answer" | null;
 
 /* Nobody answered, STACK or the app's server: that says nothing about the question. */
 export const notAnswering = (error: ApiError) => error.status === 0 || error.status === 503;
 
-export function StudentPreview({ prepared: given, error, onRetry, onExpired, versionKey, questionKey, typedKey, showing, inPlace, treesShown, startSeed, onDrawn }: Props) {
+export function StudentPreview({ prepared: given, error, onRetry, onExpired, versionKey, questionKey, typedKey, showing, inPlace, treesShown, startSeed, onDrawn, onKeepAnswers }: Props) {
   // The version on screen, kept while the page finds out what it shows (Back from the editor
   // asks for the versions again): no blank bar, no skeleton, until another version is shown.
   // Only for the same question: another question's version is dropped at once (a skeleton).
@@ -139,6 +142,8 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
   }, [key]);
   const current = render.key === key;
   const reply = current ? render.reply : null;
+  const lastReply = useRef<StackReply | null>(null);   // kept while another variant is drawn: what was typed below stays
+  if (reply) lastReply.current = reply;
   const renderError = error ?? (current ? render.error : null);
   const drawn: Drawn = renderError ? (notAnswering(renderError) ? "no answer" : false) : reply ? true : null;
   useEffect(() => { onDrawn?.(drawn); }, [drawn, onDrawn]);
@@ -167,7 +172,7 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
   // Each render sent to the frame gets a number; the frame names it in every request, and the
   // page answers for THAT render's variant and language, not whatever the pickers say now (a
   // Check pressed while a new variant is still being typeset grades the variant on screen).
-  const shows = useRef(new Map<number, { previewId: string; seed: number; language: string | null }>());
+  const shows = useRef(new Map<number, { previewId: string; seed: number; language: string | null; version: string }>());
   const nextShow = useRef(0);
 
   // A layout effect: moving to its own window, the part listens there before the frame loads there.
@@ -185,7 +190,7 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
         const shown = typeof m.showId === "number" ? shows.current.get(m.showId) : undefined;
         if (!shown) return;
         const answers = sanitizeAnswers(m.answers);
-        if (typedKey) typedBefore.set(typedKey, { seed: shown.seed, answers });
+        if (typedKey) typedBefore.set(typedKey, { seed: shown.seed, version: shown.version, answers });
         const asked = m.type === "validate"
           ? api.validate(shown.previewId, shown.seed, shown.language, answers, String(m.inputName ?? ""))
           : api.grade(shown.previewId, shown.seed, shown.language, answers);
@@ -209,10 +214,11 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
     if (!frameLoads || !reply || !previewId || seedShown === null) return;
     const showId = ++nextShow.current;
     const typed = typedKey ? typedBefore.get(typedKey) : undefined;
-    shows.current.set(showId, { previewId, seed: seedShown, language: languageShown });
+    shows.current.set(showId, { previewId, seed: seedShown, language: languageShown, version });
     shows.current.delete(showId - 20); // only the last few renders can still be on screen
     post({ type: "show", reply, seed: seedShown, showId, prefix: RENDER_INPUTS_PREFIX, about: version,
-      typed: typed?.seed === seedShown ? typed.answers : null });
+      // Another version may have other variants: what was typed stays all the same. Another variant of the same version is a fresh start.
+      typed: typed && (typed.seed === seedShown || typed.version !== version) ? typed.answers : null });
     // `reply` is new for each render; its variant and language came with it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [frameLoads, reply, post]);
@@ -285,6 +291,8 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
         ) : null}
       </div>
       {previewId && !treesShown && (shownOnce || body) ? <div className="preview-frame__body preview-frame__after"><HowItIsMarked previewId={previewId} /></div> : null}
+      {previewId && seedShown !== null && shownOnce && !body && typedBoxes(lastReply.current).length ? <div className="preview-frame__body preview-frame__after">
+        <SeveralAnswers previewId={previewId} seed={seedShown} language={languageShown} boxes={typedBoxes(lastReply.current)} onKeep={onKeepAnswers} /></div> : null}
       {previewId && seeds.length > 1 && shownOnce && !body && (!own || own === window) ? <div className="preview-frame__body preview-frame__after">
         <VariantsSideBySide previewId={previewId} seeds={seeds} language={languageShown} onPick={setSeed} /></div> : null}
     </section>

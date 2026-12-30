@@ -22,6 +22,55 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-30 (midday): everybody finishes what they came for
+
+**The measure changed.** Michele: a round where testers don't finish "is not acceptable"; the app is ready for the next step when invented users who do a thousand
+things all finish, in acceptable time, with no help. So a round is read by tasks done and minutes, not by average scores. Ten new objectives (T33 to T42): a whole
+Monday, changing one's mind five times, six kinds of answer, one's own marking, a text pasted with a %, tidying a bank, a bad connection, asking the AI to explain
+itself, twelve questions for a chapter, never heard of STACK. Round 42, on Haiku: 19 testers, 13 done, 6 in part, no app error, 0.7 to 4 minutes each. Then six more (T43 to T48).
+
+**What they met, and what changed:**
+
+- *Careful was long and could end worse than it began.* The Planner sends one retry alone, not two; a retry that breaks a working version is undone and the working
+  one stands; a retry reuses the pages already read. Considered: a time limit on the build. Rather not: it would cut good builds as well.
+- *A % inside maths vanished* ("Work out 30 of 160"): LaTeX reads it as a comment and STACK says nothing. Code writes `\%` after a number or a value, and the check
+  names what is left. 21 of 15,354 questions of our banks have it. After a bracket it is left alone: there it was nearly always a comment.
+- *Four requests for a new title, none obeyed.* The Guide can rename; so can the question's menu and the editor's pencil.
+- *Deleted by mistake, and no way back.* Deleted questions lists them, from git, with Bring back. Tags can be put on several questions at once.
+- *Trying answers one by one.* Several at once, a line each, with their marks; Enter checks; what was typed stays when a new version arrives.
+- *Check moved as feedback came.* The feedback is under it, as in Moodle.
+- *"It isn't in the bank yet", after adding it.* The Guide is told what is in the bank with every message.
+- *Numbers they had fixed came out random, and extras nobody asked for.* The quick road is told to keep what is given and add nothing.
+- *One's own reader couldn't be tried without building a question.* "Try it on a question", under it.
+- *Two drafts that read the same* on In progress, one being changed: it says which.
+- *Settings that said "desktop app"* on three pages: the testers' copy now has the real ones, with one key and no real GitHub.
+
+**Round 43** (eight of these again, then T43 to T48), read while it ran:
+
+- *The plan was written again after "Build it"* (T20: ranges changed, hints vaguer, "everything else is as before"). Build it now locks the plan on the page word
+  for word, unless the person spoke after it was saved.
+- *"Your answer should be an equation, inequality...", three times over* (T31): STACK's own words when a true or false the question worked out can't be worked out.
+  Code makes such a node quiet. Considered: a line in the author's instructions; code never forgets one.
+- *A question in two languages, seen in one* (T47): the AI wrote Moodle's `multilang` spans, which need a filter on the site and the preview can't switch. Code
+  writes them as STACK's `[[lang]]` blocks; a question that already has the spans keeps them.
+- *Several answers at once*: the feedback's maths is drawn, and an answer the box refuses says why. A decimal in the second box had looked like a mark lost
+  without a word (T31, T48).
+- *A head of department proposed a rule to herself, then accepted it* (T46): **Save for everyone** does both. Proposing stays, for a colleague to read first.
+- *Ben Davies's way was three pages deep* (T13): **More…** is on the first screen too, and his planner no longer asks what the question is about when told.
+- *A build takes minutes and no sign from another tab* (T31): the tab's title says "Your turn". "Take it now" says when the last note isn't in the draft yet.
+- *The wheel over the pipeline's map zoomed it* and trapped the page: now Ctrl and the wheel.
+- *A 5-question exam took three messages to be made once its questions were written* (T45): a set of questions now knows the quiz it is for, and its page makes it
+  with one press, the old questions and the new in the order and with the marks agreed. Considered: a quiz holding drafts; Moodle's file can't point at one.
+  The printed exam says what each question is worth.
+- *Answers tried under the preview can be kept as question tests* (T43, T48): the list of answers they had just checked by eye was the test they wanted.
+- *Going back to the version one already has* answered with a git command (T08): now it is simply done.
+- The testers' own tool waited three seconds for nothing after each action on a page with a stream open: minutes before this round are a little too high.
+
+**Impressions.** Michele wants to know what they think, not only whether they manage: each now says what they liked, what put them off, whether they'd use it with
+their own students, how it compares with what they do today, and what they'd tell a colleague (`evals/scoreboard.html`).
+
+**The wording for the assistants** here (the retry alone, the version that stands, renaming, "is in the bank now", keeping what is given) is a draft for Michele to read.
+
 ## 2026-12-30 (morning): the variants, side by side
 
 Two testers playing STACK experts (T20, T31) wanted to see that the numbers are neat before trusting a question, and pressed New variant again

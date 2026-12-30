@@ -64,7 +64,7 @@ export function DraftsPage() {
   const issueTitle = (n: number) => openIssues.find((r) => r.number === n)?.title ?? "";
   const { listing } = useBankQuestions(bank);
   const waiting = useWaiting(bank);
-  const { batches: allBatches, here } = useBankWorkHere(bank, HERE_EVERY_MS);
+  const { batches: allBatches, here, changing } = useBankWorkHere(bank, HERE_EVERY_MS);
   const batches = (allBatches ?? []).filter((b) => GOING.has(b.state));
   // The sets of questions made together (pages/SetPage.tsx): their draft leads back to their page, and one with no draft yet has a line.
   const [sets, setSets] = useState<SetRow[]>([]);
@@ -185,7 +185,7 @@ export function DraftsPage() {
         <td>{at ? <WhereItIs at={at} /> : null}
           {/* You on your own draft goes without saying; a colleague on it, or what isn't known here, is said. */}
           {at && d.working.every((l) => l === me) ? null
-            : <WorkFlag logins={d.working} me={me} since={d.since} writing={at ? "" : d.writing} stage={at ? "" : d.stage} />}</td>
+            : <WorkFlag logins={d.working} me={me} since={d.since} writing={at ? "" : changing.includes(d.branch) ? me : d.writing} stage={at ? "" : d.stage} />}</td>
         <td>{sinceWords(d.updated)}</td>
         <td className="todo-steps-cell">
           {busyWord ? <span className="row-s small"><span className="spinner" aria-hidden="true" />{busyWord}</span> : (

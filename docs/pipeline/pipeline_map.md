@@ -112,7 +112,7 @@ For a request (an issue) with more than one question, and, since the one road (2
 
 ### Outer loop: `planned_authoring._plan_build_and_review` (the person gates each round; the Planner's own retries capped)
 
-A retry the Planner sends in the review's opening turn, before the person says anything (`decided_alone`), counts as a round alone; after `MAX_ROUNDS_ALONE` (2) in a row the next one is held: the chat says so (`rounds_alone_held`), and the Planner hears why with the person's next words, which reset the count (`agents/planning_session.py`; Michele, 2026-11-01: "cap automatic loops").
+A retry the Planner sends in the review's opening turn, before the person says anything (`decided_alone`), counts as a round alone; after `MAX_ROUNDS_ALONE` (1 since 2026-12-30: a second one alone cost minutes and rarely mended anything) the next one is held: the chat says so (`rounds_alone_held`; a working version stands and can be added, and one a retry made worse is put back, `planned_authoring`), and the Planner hears why with the person's next words, which reset the count (`agents/planning_session.py`; Michele, 2026-11-01: "cap automatic loops").
 
 Ours' build gets the code tools its pipeline file turns on (`_author_tools(block_settings)`, as `build_blocks.build` passes them). Until 2026-11-26 `planned_authoring` called `build_question` without them, so in the app ours had none of its tidies, desk or examples; the bench, which passed them, measured the desk. `tests/test_start_from.py` holds it.
 
@@ -138,7 +138,7 @@ Steps 3–8 are three public functions since 2026-11-25, shared with the conduct
 
 For each round:
 
-1. **Round > 1 after a STACK failure:** the Retriever runs in fix mode, or with the docs reader on the desk's `for_failure`. What is new (`new_reference`: sheets not given already, and the desk's quoted lines, which `sheets_not_in` alone dropped until 2026-11-25) is added in the retry message. Round 1's sheets stay in the cached system tail, byte for byte.
+1. **Round > 1 after a STACK failure:** the Retriever runs in fix mode, or with the docs reader on the desk's `for_failure` (since 2026-12-30 a retry reuses the first build's desk instead of reading the pages again). What is new (`new_reference`: sheets not given already, and the desk's quoted lines, which `sheets_not_in` alone dropped until 2026-11-25) is added in the retry message. Round 1's sheets stay in the cached system tail, byte for byte.
 2. **Author** (`question_editor.propose_question_change`):
    - system prompt = `author.build_author_system_prompt` (parts + rules); tail = sheets + `ReferenceCache.preamble`;
    - reply = full fields or a JSON diff `[{old_string,new_string}]`, plus `DEVIATIONS:`;

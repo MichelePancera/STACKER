@@ -48,7 +48,7 @@ ROADS = ("new", "change", "draft", "guide")
 _TOLD = {
     "new_question", "change_question", "draft_question", "path_renamed", "plan_saved", "review_ready",
     "pr_updated", "pr_merged", "decision_refused", "approve_with_the_button", "review_decision",
-    "qtest_expectations_adopted", "rounds_alone_held", "review_mark_skipped", "tidy_up_left", "paused",
+    "qtest_expectations_adopted", "rounds_alone_held", "version_put_back", "review_mark_skipped", "tidy_up_left", "paused",
     "abandoned", "question_session_ended", "stopped", "crashed",
 }
 

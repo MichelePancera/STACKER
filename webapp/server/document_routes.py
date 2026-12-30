@@ -42,6 +42,7 @@ class QuestionBody(BaseModel):
     name: Optional[str] = None
     text: Optional[str] = None
     student: Optional[str] = None
+    answer: Optional[str] = None
 
 
 class SettleBody(BaseModel):

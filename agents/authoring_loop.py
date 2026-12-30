@@ -110,6 +110,7 @@ from agents.answer_probes import unseen_mark_problems
 from agents.api_check_log import log_check
 from agents.author_fields import parse_author_fields, whole_again
 from agents.backend import AgentBackend
+from agents.castext_tidy import language_blocks
 from agents.fields_tidy import random_numbers_worked_out, tidy_fields
 from agents.matrix_feedback import quiet_own_lists
 from agents.edit_apply import apply_edits, describe_apply_failures
@@ -402,6 +403,9 @@ def check_fields(candidate_fields: str, existing_fields: str, topic: str, existi
     candidate_fields, tidied, tidy_problems = tidy_fields(candidate_fields, tools_now)
     candidate_fields, worked_out = random_numbers_worked_out(candidate_fields)
     tidied = list(tidied) + worked_out
+    if "multilang" not in (existing_fields or ""):   # a bank whose Moodle has the filter keeps its way of writing
+        candidate_fields, blocks = language_blocks(candidate_fields)
+        tidied += blocks
     if "quiet_lists" not in steps_off:
         candidate_fields, quieted = quiet_own_lists(candidate_fields, existing_fields)
         tidied = list(tidied) + quieted

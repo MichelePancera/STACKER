@@ -95,6 +95,8 @@ export function SetPage() {
   const shown = inSet.find((q) => q.id === picked) ?? inSet.find(isAtWork) ?? inSet[0];
   const planning = !written.length && !working.length;   // only a list so far, to be read whole and corrected
   const files = written.map((q) => q.file);
+  // The exam they asked for, when these complete one (T45, 2026-12-30: three messages to the Guide to get it made).
+  const quiz = view.quiz?.questions?.length && view.quiz.questions.every(Boolean) ? view.quiz : null;
 
   const move = (q: SetQuestion, by: number) => {
     const ids = inSet.map((one) => one.id);
@@ -115,7 +117,7 @@ export function SetPage() {
         <div className="set-head__name">
           <BackLink to={hrefFor("questions", { bank })} label="Questions" />
           <h1 className="t-h2">{view.name}</h1>
-          <span className="muted small">{[inSet.length ? plural(inSet.length, "question") : "", view.cost_usd >= 0.005 ? `AI cost so far $${view.cost_usd.toFixed(2)}` : ""].filter(Boolean).join(" · ")}</span>
+          <span className="muted small">{[inSet.length ? plural(inSet.length, "question") : "", view.quiz?.questions?.length ? `for the quiz “${view.quiz.name || view.name}”: add them to your bank, then make it` : "", view.cost_usd >= 0.005 ? `AI cost so far $${view.cost_usd.toFixed(2)}` : ""].filter(Boolean).join(" · ")}</span>
         </div>
         <div className="btn-group">
           {written.some((q) => !q.tried) && !working.length ? (
@@ -132,7 +134,9 @@ export function SetPage() {
               onDone={() => { void act("added", () => setApi.added(bank, run)); forgetBankWork(bank); }} />
           ) : written.length && !working.length && !notIn.length ? (
             <><span className="small muted"><Icon name="check" /> In your bank.</span>
-              <Button kind="primary" to={hrefFor("new_quiz", { bank }, { questions: files.join(","), name: view.name })}>Make a quiz of them</Button></>
+              {quiz ? <Button kind="primary" to={hrefFor("new_quiz", { bank }, { questions: quiz.questions!.join(","), name: quiz.name || view.name, marks: quiz.marks!.join(","), grade: String(quiz.grade) })}>
+                {`Make the quiz: ${quiz.questions!.length} questions`}</Button>
+                : <Button kind="primary" to={hrefFor("new_quiz", { bank }, { questions: files.join(","), name: view.name })}>Make a quiz of them</Button>}</>
           ) : null}
         </div>
       </header>
@@ -245,7 +249,8 @@ function Question({ q, n, of, bank, run, busy, act, move, inBank, add, planned }
         {q.again ? <Button size="sm" loading={busy === `again ${q.id}`} loadingLabel="Starting…" onClick={() => act(`again ${q.id}`, () => setApi.again(bank, run, q.id))}>Try again</Button> : null}</div> : null}
       {!working ? q.notes.map((note) => <span className="small set-note" key={note}><Icon name="info" /><span>{inline(note)}.</span></span>) : null}
       {isWritten(q) ? <Opened q={q} bank={bank} run={run} busy={busy} act={act} add={add} />
-        : <>{q.look ? <div className="set-look">{inline(q.look)}</div> : null}<p className={planned ? "small muted" : "muted"}>{planned ? "" : "It asks: "}{inline(q.asks)}</p></>}
+        : <>{q.look ? <div className="set-look">{inline(q.look)}
+          <span className="small muted">As it is being written: the letters become each student's numbers.</span></div> : null}<p className={planned ? "small muted" : "muted"}>{planned ? "" : "It asks: "}{inline(q.asks)}</p></>}
     </div>
   );
 }

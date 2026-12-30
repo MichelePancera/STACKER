@@ -78,9 +78,10 @@
     next.className = "frame-content";
     next.innerHTML =
       '<div class="que" lang="' + esc(reply.questionlang || "") + '">' + html + "</div>" +
-      '<div class="specific" hidden></div>' +
       '<div class="check-row"><button type="button" class="btn" data-do="check">Check</button><span class="mark" role="status"></span></div>' +
       '<p class="validity" role="alert" hidden></p>' +
+      // Under Check, as in Moodle: above it, each answer's feedback moved the button away (four testers, 2026-12-30).
+      '<div class="specific" hidden></div>' +
       '<div class="row small"><button type="button" class="btn btn--quiet btn--sm" data-do="fill">Fill in correct answers</button>' +
       '<button type="button" class="btn btn--quiet btn--sm" data-do="reset">Start again</button></div>' +
       (solution.trim() ? '<details class="fold" data-fold="solution"><summary>Worked solution <span class="fold__sum">what students see after answering</span></summary><div class="fold__body que">' + solution + "</div></details>" : "") +
@@ -179,7 +180,18 @@
 
   function wire(root) {
     root.asked = {};   // what STACK was last asked to read, by input
+    var boxes = current.inputs.filter(function (n) { return n !== "remember"; });
     fields(root).forEach(function (el) {
+      // STACK's boxes have no name of their own: said here for a screen reader ("Answer 2"; a matrix's by row and column).
+      if (el.type !== "radio" && el.type !== "checkbox" && !el.getAttribute("aria-label") && !(el.labels || []).length) {
+        var named = el.getAttribute("name").slice(current.prefix.length), at = inputOf(named), cell = /_sub_(\d+)_(\d+)$/.exec(named);
+        el.setAttribute("aria-label", (boxes.length > 1 ? "Answer " + (boxes.indexOf(at) + 1) : "Your answer") +
+          (cell ? ", row " + (Number(cell[1]) + 1) + ", column " + (Number(cell[2]) + 1) : ""));
+      }
+      // Enter checks, as in Moodle; in a box of several lines it is a new line.
+      if (el.tagName === "INPUT") el.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); root.querySelector('[data-do="check"]').click(); }
+      });
       var handler = function () {
         var key = el.getAttribute("name").slice(current.prefix.length);
         var input = inputOf(key);
@@ -187,6 +199,7 @@
         var now = JSON.stringify(answers(root));
         if (root.asked[input] === now) return;
         root.asked[input] = now;
+        root.checked = false;
         // The mark on screen is the last answer's, not this one's (a STACK expert took it for this one's, 2026-12-29).
         if (root.querySelector(".mark").textContent) root.classList.add("is-before");
         clearTimeout(timers[input]);
@@ -199,6 +212,7 @@
     var check = root.querySelector('[data-do="check"]');
     check.addEventListener("pointerleave", showHeld);
     check.addEventListener("click", function () {
+      root.checked = true;   // from here the pointer may stay: "Please enter valid answers" showed without its why (T33, 2026-12-30)
       showHeld();
       clearMarks(root, false);
       root.querySelector(".mark").textContent = "Checking…";
@@ -265,7 +279,7 @@
 
   function validated(inputName, reply, atOnce) {
     var root = stage.firstElementChild;
-    if (!atOnce && root && root.querySelector('[data-do="check"]:hover')) { held.push([current.showId, inputName, reply]); return; }
+    if (!atOnce && root && !root.checked && root.querySelector('[data-do="check"]:hover')) { held.push([current.showId, inputName, reply]); return; }
     var slot = root && root.querySelector('[data-validation="' + CSS.escape(inputName) + '"]');
     if (!slot) return;
     slot.innerHTML = reply.validation || "";

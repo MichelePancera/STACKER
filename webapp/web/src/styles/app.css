@@ -261,6 +261,9 @@ a.batch-switch__item:hover { border-color: var(--accent); }
 .bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); padding: var(--s1) var(--s3);
   border: 1px solid var(--accent); border-radius: var(--r-card); background: var(--accent-soft); }
 .bank-change__list { margin: 0; max-height: 180px; overflow-y: auto; }
+.bank-change__list--rows { list-style: none; padding: 0; max-height: 50vh; }
+.bank-change__list--rows > li { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.editor-head__name { min-width: 24ch; width: 40ch; max-width: 100%; font-weight: 600; }
 .bank-change__refusals { padding: var(--s2) var(--s3); border-left: 3px solid var(--danger); background: var(--danger-soft); border-radius: 0 4px 4px 0; }
 .bank-change__refusals ul { margin-top: 4px; }
 

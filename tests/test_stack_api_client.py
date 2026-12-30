@@ -1051,6 +1051,12 @@ def test_a_tag_stack_refuses_in_the_worked_solution_is_named():
     assert find("<specificfeedback><text>[[feedback:prt1]]</text></specificfeedback><questiontext><text>[[validation:ans1]]</text></questiontext>") == []
 
 
+def test_a_percentage_latex_would_hide_is_named():
+    find = stack_api_client._find_hidden_percents
+    assert "questiontext" in find(r"<questiontext><text>\({@p@}% of {@a@}\)</text></questiontext>")[0]
+    assert find(r"<questiontext><text>\({@p@}\% of {@a@}\), 20% off</text></questiontext>") == []
+
+
 def test_stack_s_own_markup_is_not_read_out():
     """"You have a missing right bracket <span class="stacksyntaxexample">)</span>" (tester T25, 2026-12-30)."""
     from agents.stack_api_client import stack_words

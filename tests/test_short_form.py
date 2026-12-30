@@ -57,6 +57,7 @@ def test_an_answer_as_people_write_it(written, read):
     ("Tom has {n} apples & eats 2", r"<p>Tom has \({@n@}\) apples &amp; eats 2</p>"),
     (r"Find $\sqrt{x}$ at {a}", r"<p>Find \(\sqrt{x}\) at \({@a@}\)</p>"),
     ("One\nTwo", "<p>One</p><p>Two</p>"),
+    ("Work out {p}% of {a}.", r"<p>Work out \({@p@}\%\) of \({@a@}\).</p>"),
     # 2026-12-29, a blind tester: the letters stayed above the line, and spaces inside the braces lost the lot.
     (r"$\frac{{a}+{a}\sqrt{8}}{{a}}$", r"<p>\(\frac{{@a@}+{@a@}\sqrt{8}}{{@a@}}\)</p>"),
     (r"$\frac{ {a}+{a}\sqrt{8} }{ {a} }$", r"<p>\(\frac{ {@a@}+{@a@}\sqrt{8} }{ {@a@} }\)</p>"),

@@ -162,7 +162,7 @@ def test_the_main_conversation_reads_the_planners_instructions_once(cli):
     assert re.search(r"Your instructions: the same as in call c\d+-[0-9a-f]+\.", second)
     # The turn it already took part in isn't given again; the new message (Build it's) is.
     assert "=== THE CONVERSATION SO FAR ===" not in second and DESCRIPTION not in second
-    assert "finalize_plan" in second
+    assert "finalize_plan" not in second, "code locks the plan on the page: no call to write it out again (2026-12-30)"
     # Asked in full, everything comes back.
     call_id = re.search(r"CALL (c\d+-[0-9a-f]+)", second).group(1)
     assert call_id  # the call is over by now; `step` in full is pinned on the hub (below)

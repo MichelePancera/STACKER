@@ -22,14 +22,19 @@ function closedVersion(): string | null {
   try { return localStorage.getItem(DISMISSED_KEY); } catch { return null; }
 }
 
-/* The server's answer, asked once per page load (the server itself asks Forgejo at most once a day). */
+const ASK_EVERY_MS = 3 * 3600_000;
+
+/* The server's answer, asked when the page loads and again every few hours, for an app left open for days (Michele, 2026-12-30:
+   "shows by itself that there are updates"); the server itself asks Forgejo at most once a day. */
 export function useNewVersion(enabled: boolean): UpdateView | null {
   const [view, setView] = useState<UpdateView | null>(null);
   useEffect(() => {
     if (!enabled) return;
     let gone = false;
-    settingsApi.update().then((v) => { if (!gone) setView(v); }, () => undefined);
-    return () => { gone = true; };
+    const ask = () => settingsApi.update().then((v) => { if (!gone) setView(v); }, () => undefined);
+    ask();
+    const timer = window.setInterval(ask, ASK_EVERY_MS);
+    return () => { gone = true; window.clearInterval(timer); };
   }, [enabled]);
   return view;
 }

@@ -80,13 +80,15 @@ def tools(bank: dict, question_path: dict, user_language: dict) -> list:
                         "and shown to the user in about a minute. Nothing goes into the bank. For a change give "
                         "relative_path; for a new question, category and name; to put right a question of an attached file, "
                         "from_file, category and what is wrong.",
-         "input_schema": {"type": "object", "required": ["bank_name", "request"], "properties": {
+         "input_schema": {"type": "object", "required": ["bank_name"], "properties": {
              "bank_name": bank,
              "request": {"type": "string", "description": "All the user asked, in their words, with what the "
-                         "conversation settled and every choice you made for them (level, numbers, what gets marks)."},
+                         "conversation settled and every choice you made for them (level, numbers, what gets marks). "
+                         "Leave out only to rename a question: relative_path and name, free."},
              "relative_path": question_path, "branch_name": draft,
              "category": {"type": "string", "description": "For a new question: an existing category, as the bank writes it."},
-             "name": {"type": "string", "description": "For a new question: a short title a teacher would give it."},
+             "name": {"type": "string", "description": "The question's title, short, as a teacher would give it: for a new "
+                      "question, or when the user asks for another or a change makes the old one wrong (a triangle becomes a trapezium)."},
              "from_file": {**from_file, "description": from_file["description"] + " The question starts from that one and is put right as asked."},
              "number": number,
              "user_language": user_language}}},
@@ -370,6 +372,23 @@ def _saying_so(what: str, new: bool = False, name: str = ""):
         emit("concierge", "guide_worked", "", console=False)
 
 
+_changing: set = set()   # (bank name, draft's branch) being changed by the Guide now, for In progress
+
+
+@contextlib.contextmanager
+def _at_work_on(bank, branch: Optional[str]):
+    _changing.add((bank.name, branch))
+    try:
+        yield
+    finally:
+        _changing.discard((bank.name, branch))
+
+
+def drafts_being_changed(bank_name: str) -> list:
+    """Two drafts, one being changed and one idle, read the same on In progress (T33, 2026-12-30)."""
+    return sorted(branch for name, branch in set(_changing) if name == bank_name and branch)
+
+
 def _place_to_change(path: str, tool_input: dict, bank):
     """The one place where the question is written now and may be changed. ValueError, for the Guide, otherwise."""
     places = _places(path, str(tool_input.get("branch_name") or "").strip(), bank)
@@ -499,12 +518,15 @@ def _category(asked, bank) -> str:
 
 def write_now(tool_input: dict, bank) -> str:
     request = str(tool_input.get("request") or "").strip()
+    path = str(tool_input.get("relative_path") or "").strip()
+    title = " ".join(str(tool_input.get("name") or "").split())
+    if path and title and not request:
+        return _rename(title, path, _place_to_change(path, tool_input, bank), bank)
     if not request:
         raise ValueError("request is needed: what the question should ask, or what should change.")
-    path = str(tool_input.get("relative_path") or "").strip()
     language = str(tool_input.get("user_language") or "").strip()
     if path:
-        return _change(request, path, _place_to_change(path, tool_input, bank), bank)
+        return _change(request, path, _place_to_change(path, tool_input, bank), bank, title)
     name, theirs = str(tool_input.get("name") or "").strip(), ""
     if tool_input.get("from_file"):
         from agents.bring_in import one_of
@@ -698,6 +720,9 @@ def _by_the_author(request: str, bank, title: str, old_xml: str = "", instructio
     fields = fields_text_from_xml(old_xml)
     instruction = instruction or (ONLY_THAT if only_that else MEND if old_xml else
                    "Write the question asked for. There is no plan: settle what is left open as a good teacher would. "
+                   "An expression, numbers or wording they give for the student's text is used as given, never randomised, unless they call it an "
+                   "example or ask for random values. Add nothing to the text they didn't ask for (a level, an example, a tip). "
+                   "A message about the form of an answer (\"not factorised yet\") shows only where its value is right. "
                    "Nobody tries it as a student before the teacher sees it, so mark what the question asks to DO: "
                    "where it asks to simplify, factorise, expand or solve, the expression it gives, typed back, gets no "
                    "full marks (a node of its own, with its hint and a question test). Expanded and collected: EqualComAss against the model "
@@ -767,14 +792,33 @@ def _saved(path: str, branch: str, xml: str, result, bank, changed: str = "", ne
     return "\n\n".join(parts)
 
 
-def _change(request: str, path: str, place, bank) -> str:
+def _rename(title: str, path: str, place, bank) -> str:
+    """Its title alone, by code, in a draft. A tester asked for it four times and was told each time that it couldn't be done (2026-12-30)."""
+    from agents.human_edit import open_session_for_save
+    from agents.question_bank import commit_progress
+    from agents.question_settings import apply_settings
+    xml = apply_settings(place.current_xml, f"NAME: {title}")
+    if xml == place.current_xml:
+        return f"Its title is “{title}” already."
+    session = open_session_for_save(place, path, bank_root=bank.path, layout=bank.layout)
+    commit_progress(session, path, xml, f"Renamed from the chat: {title[:100]}")
+    _show(path, session.branch_name, xml, bank)
+    return (f"Its title is now “{title}”, in the draft on the user's screen (branch {session.branch_name}). It is in the bank once "
+            "they press Add to bank.")
+
+
+def _change(request: str, path: str, place, bank, title: str = "") -> str:
     from agents.human_edit import describe_fields_change, fields_text_from_xml, open_session_for_save
     from agents.question_bank import commit_progress, derive_question_title
-    with _saying_so("Changing the question…"):
+    with _at_work_on(bank, place.branch_name), _saying_so("Changing the question…"):
         result = _written(request, bank, derive_question_title(path), place.current_xml, only_that=True)
     if not result.succeeded:
         return _not_written(result)
     changed = describe_fields_change(fields_text_from_xml(place.current_xml), fields_text_from_xml(result.final_xml))
+    if title:
+        from agents.question_settings import apply_settings
+        result.final_xml = apply_settings(result.final_xml, f"NAME: {title}")
+        changed = f"Title: {title}\n{changed or ''}".strip()
     if not changed:
         return "Error: the AI author changed nothing. Say more exactly in `request` what should be different."
     session = open_session_for_save(place, path, bank_root=bank.path, layout=bank.layout)

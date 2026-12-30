@@ -314,7 +314,7 @@ def _listed(folder: str, part: dict, found: list) -> None:
 
 # --- what the teacher decides ------------------------------------------------------------------------------------
 
-_THEIRS = {"picked": bool, "name": str, "text": str, "student": str}
+_THEIRS = {"picked": bool, "name": str, "text": str, "student": str, "answer": str}
 
 
 def keep_question(run: str, question: str, **changes) -> None:

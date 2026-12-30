@@ -190,6 +190,13 @@ def _find_swallowed_tags(xml: str) -> list:
     return issues
 
 
+def _find_hidden_percents(xml: str) -> list:
+    """`\\({@p@}% of 20\\)`: LaTeX reads a bare % as a comment, so the student sees neither it nor what follows, and STACK says nothing."""
+    from agents.castext_tidy import percents_in_maths
+    return [f"A % inside the maths in {field_name}: LaTeX hides it and what follows on its line. Write \\% there."
+            for field_name, text in _STUDENT_FIELDS.findall(xml) if percents_in_maths(text)[1]]
+
+
 _TAGS_REFUSED = (("generalfeedback", "feedback|validation"), ("questionnote", "feedback|validation"),
                  ("questiondescription", "feedback|validation"), ("specificfeedback", "validation"))
 
@@ -813,7 +820,7 @@ class StackApiClient:
         # and the API's own leniency here would otherwise hide a real
         # Moodle-import-breaking problem.
         cdata_issues = (_find_missing_cdata(xml) + _find_placeholder_text(xml) + _find_swallowed_tags(xml)
-                        + _find_refused_placeholders(xml))
+                        + _find_refused_placeholders(xml) + _find_hidden_percents(xml))
         if cdata_issues:
             return StackApiCheckResult(passed=False, messages=cdata_issues)
 

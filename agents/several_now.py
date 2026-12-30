@@ -30,6 +30,13 @@ def tools(bank: dict, user_language: dict) -> list:
                           "theirs: its data are kept. Not its number, nor the printed answer. Leave out when they want the numbers to change."},
                 "like": {"type": "string", "description": "The relative_path of a question to start from, when they want it again with "
                          "something changed (in French, with fractions): a copy, with only what `request` says changed. The original stays."}}}},
+            "quiz": {"type": "object", "description": "When they asked for a quiz or an exam these complete: the page then makes it with one press, once "
+                     "these are in the bank.", "required": ["name", "questions"], "properties": {
+                "name": {"type": "string"},
+                "questions": {"type": "array", "items": {"type": "string"}, "description": "All its questions, in order: the relative_path of one in the "
+                              "bank, or the name of a new one above."},
+                "marks": {"type": "array", "items": {"type": "number"}, "description": "Each one's marks, in the same order."},
+                "grade": {"type": "number", "description": "The whole quiz's."}}},
             "user_language": user_language}}},
         {"name": CHANGE_SET,
          "description": "Say something about the set of questions on their screen, or the last one made: change one or all, add, leave out, "
@@ -57,6 +64,26 @@ def _asked(tool_input: dict) -> list:
     return asked
 
 
+def _quiz(tool_input: dict, asked: list, bank) -> dict:
+    """The quiz these questions are for, each of its questions a path of the bank's or the name of a new one; {} for none."""
+    from agents import guide_work
+    quiz = tool_input.get("quiz") or {}
+    questions = [str(q).strip() for q in quiz.get("questions") or [] if str(q).strip()]
+    if not questions:
+        return {}
+    new = {name.lower(): name for name, *_ in asked}
+    for at, one in enumerate(questions):
+        questions[at] = new.get(one.replace("_", " ").lower(), one)
+        if questions[at] == one and one not in new.values():
+            guide_work._question({"relative_path": one}, bank)   # one that isn't there is said before anything is paid
+    # A new question left out of the order would be written and never asked: it goes last.
+    questions += [name for name in new.values() if name not in questions]
+    marks = [float(m) for m in quiz.get("marks") or []][:len(questions)]
+    marks += [marks[-1] if marks else 1.0] * (len(questions) - len(marks))
+    return {"name": " ".join(str(quiz.get("name") or "").split()), "questions": questions, "marks": marks,
+            "grade": float(quiz.get("grade") or 0) or sum(marks)}
+
+
 def write_several(tool_input: dict, bank) -> str:
     from agents import guide_work, modes, question_set
     from agents.show_page_tool import execute_show_page
@@ -68,10 +95,12 @@ def write_several(tool_input: dict, bank) -> str:
     deep = modes.plans_first()
     shared, language = (str(tool_input.get(key) or "").strip() for key in ("shared", "user_language"))
     name = " ".join(str(tool_input.get("name") or "").split()) or asked[0][0]
-    run = question_set.begin_with(bank, name, asked, shared, language, category, deep)
+    quiz = _quiz(tool_input, asked, bank)
+    run = question_set.begin_with(bank, name, asked, shared, language, category, deep, quiz)
     execute_show_page({"page": "set", "bank_name": bank.name, "run": run}, "concierge")
     return (f"The set's page is open, with {len(asked)} questions. " + ("They are listed, and wait for the user's yes there (Write the questions)." if deep else
-            "They are being written there, about a minute and a half each, four at a time.") + " Say so in a line, with any choice you made; don't "
+            "They are being written there, about a minute and a half each, four at a time.") + (" Once they are in the bank, that page has Make the quiz: all " + str(len(quiz["questions"])) + " questions, in your order and with "
+            "their marks. Tell them so." if quiz else "") + " Say so in a line, with any choice you made; don't "
             "describe the questions. What the user says of them next: change_set.")
 
 

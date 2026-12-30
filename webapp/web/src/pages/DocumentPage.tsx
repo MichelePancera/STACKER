@@ -88,7 +88,7 @@ export function DocumentPage() {
         {view.running ? (
           <>
             <p className="row-s"><span className="pulse pulse--live" aria-hidden="true" />
-              <span>{reading.length ? `Reading page ${reading.map(pagesOf).join(", ")}` : "Starting"}. {plural(view.questions.length, "question")} so far.</span></p>
+              <span>Still reading, more may come. {reading.length ? `Reading page ${reading.map(pagesOf).join(", ")}` : "Starting"}. {plural(view.questions.length, "question")} so far.</span></p>
             <div className="doc-bar" aria-hidden="true"><span style={{ width: `${Math.max(4, Math.round((100 * view.pages_read) / Math.max(1, view.pages_asked)))}%` }} /></div>
           </>
         ) : view.questions.length ? null : !unread ? <p>No questions were found on these pages. Tell it below what to make of them.</p> : null}
@@ -153,11 +153,11 @@ export function DocumentPage() {
   );
 }
 
-type Change = (id: string, changes: { picked?: boolean; name?: string; text?: string; student?: string }) => Promise<void>;
+type Change = (id: string, changes: { picked?: boolean; name?: string; text?: string; student?: string; answer?: string }) => Promise<void>;
 
 /* One question found: keep it, and see it as it will be asked; or correct it. */
 function Line({ q, change, busy }: { q: DocumentQuestion; change: Change; busy: boolean }) {
-  const [draft, setDraft] = useState<{ name: string; text: string; student: string } | null>(null);
+  const [draft, setDraft] = useState<{ name: string; text: string; student: string; answer: string } | null>(null);
   const [all, setAll] = useState(false);
   const long = q.text.length > 420;
   const text = long && !all ? `${q.text.slice(0, 400).replace(/\\\([^)]*$|\s+\S*$/, "")}…` : q.text;
@@ -168,6 +168,8 @@ function Line({ q, change, busy }: { q: DocumentQuestion; change: Change; busy: 
         <label className="field"><span className="label">The exercise</span>
           <textarea className="textarea" rows={Math.min(14, 3 + draft.text.split("\n").length)} value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} /></label>
         <label className="field"><span className="label">What the student enters</span><input className="input" value={draft.student} onChange={(e) => setDraft({ ...draft, student: e.target.value })} /></label>
+        <label className="field"><span className="label">Its answer in the document, if any (put it right if the sheet is wrong)</span>
+          <input className="input" value={draft.answer} onChange={(e) => setDraft({ ...draft, answer: e.target.value })} /></label>
         <div className="btn-group"><Button submit size="sm" kind="primary" loading={busy}>Keep the change</Button><Button size="sm" kind="quiet" onClick={() => setDraft(null)}>Cancel</Button></div>
       </form>
     );
@@ -181,7 +183,7 @@ function Line({ q, change, busy }: { q: DocumentQuestion; change: Change; busy: 
         <span className="small muted">{q.fit === "yes" ? "" : `${inlineWhy(q)} `}{q.student ? <>The student enters: {inline(q.student)}</> : null}</span>
         {q.answer ? <span className="small muted">Its answer in the document: {inline(q.answer)}</span> : null}
       </div>
-      <Button kind="quiet" size="sm" label={`Change ${q.name}`} onClick={() => setDraft({ name: q.name, text: q.text, student: q.student })}>Change</Button>
+      <Button kind="quiet" size="sm" label={`Change ${q.name}`} onClick={() => setDraft({ name: q.name, text: q.text, student: q.student, answer: q.answer ?? "" })}>Change</Button>
     </div>
   );
 }

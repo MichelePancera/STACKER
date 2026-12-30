@@ -101,7 +101,7 @@ What happens when the assistants find a problem every user would hit. Reports ar
 
 ### Question defaults
 
-Shown, not changed here: the [penalty](../glossary.md#penalty) for each wrong try is 0; a later part done correctly from a wrong earlier answer gets full marks ([follow-through](../glossary.md#follow-through)); new questions are in English.
+Shown, not changed here: the [penalty](../glossary.md#penalty) for each wrong try is 0; a later part done correctly from a wrong earlier answer gets full marks ([follow-through](../glossary.md#follow-through)); new questions are in English. Habits of your own (a decimal comma, other words) go in **Rules**, which it links to.
 
 ### This computer
 

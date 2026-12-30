@@ -13,8 +13,11 @@ can't be exported," even though the file was right there on the session's
 own branch. See PROJECT_LOG.md for the live trace.
 """
 
+import pytest
+
 import json
 
+from agents.planner import SAVED
 from agents.planning_session import run_planning_session, run_review_conversation
 from agents.question_bank import commit_progress, start_editing_session
 from agents.question_metadata import MetadataEntry, append_entry, new_metadata_file
@@ -236,11 +239,12 @@ def test_a_decision_on_the_opening_turn_ends_the_review_without_user_input(bank,
     assert decision.decided_alone is True  # before the person said anything: the outer loop counts it
 
 
-def test_a_retry_the_planner_sends_on_its_own_waits_for_the_person_after_two_in_a_row(bank, monkeypatch):
+def test_a_second_retry_the_planner_sends_on_its_own_waits_for_the_person(bank, monkeypatch):
     """
     Automatic loops are capped (Michele, 2026-11-01): after MAX_ROUNDS_ALONE
-    retries the Planner sent on its own, a third waits for the person; the
-    Planner hears why with their next words, and their word sends it.
+    retries the Planner sent on its own, one more waits for the person; the
+    Planner hears why with their next words, and their word sends it. One since 2026-12-30: two more
+    rounds nobody had asked for took four minutes and made a right question worse (T20).
     """
     from agents.planning_session import MAX_ROUNDS_ALONE, ROUNDS_ALONE_LINE
     write_question(bank, "algebra/roots/roots.xml", QUESTION)
@@ -253,13 +257,14 @@ def test_a_retry_the_planner_sends_on_its_own_waits_for_the_person_after_two_in_
     monkeypatch.setattr("builtins.input", lambda prompt="": said.append(1) or "yes, try again")
 
     decision, _ = run_review_conversation(session, "algebra/roots/roots.xml", backend,
-                                          result_summary="Build FAILED.", rounds_alone=MAX_ROUNDS_ALONE)
+                                          result_summary="Build passed.", build_passed=True, rounds_alone=MAX_ROUNDS_ALONE)
 
-    assert said == [1], "the third retry waited for the person"
+    assert said == [1], "the second retry waited for the person"
+    assert MAX_ROUNDS_ALONE == 1
     assert decision.decision == "REJECT" and decision.decided_alone is False
     assert any(r["event"] == "rounds_alone_held" and r["message"] == ROUNDS_ALONE_LINE.format(n=MAX_ROUNDS_ALONE)
                for r in _read_log())
-    assert "rounds ran in a row without the person" in backend.calls[1]["user_message"]
+    assert "ran already without the person" in backend.calls[1]["user_message"]
 
 
 def test_the_decision_is_committed_to_the_metadata_log_in_readable_form(bank, monkeypatch):
@@ -783,12 +788,13 @@ def test_save_plan_draft_saves_the_plan_on_the_branch_and_the_conversation_carri
     assert backend.calls[1]["user_message"] == "looks right so far"
 
 
-def test_build_it_on_a_ready_plan_builds_that_plan_and_not_the_planners_retyping_of_it(bank, monkeypatch):
-    """Regression (tester T31, 2026-12-30): a missing constant approved at 0 marks was built at 0.5."""
+@pytest.mark.parametrize("called", [{"ready_to_build": True}, {}], ids=["called ready", "not called ready"])
+def test_build_it_on_a_saved_plan_builds_that_plan_and_not_the_planners_retyping_of_it(bank, monkeypatch, called):
+    """Regression (testers T31 and T20, 2026-12-30): a missing constant approved at 0 marks was built at 0.5; ranges and hints changed."""
     session, relative_path = _new_question_session(bank)
     monkeypatch.setattr("builtins.input", lambda prompt="": "start")
     backend = _ToolCallingBackend([
-        ([("save_plan_draft", {"plan": DRAFT_PLAN, "ready_to_build": True})], "Here it is."),
+        ([("save_plan_draft", {"plan": DRAFT_PLAN, **called})], "Here it is."),
         ([("finalize_plan", {"plan": "GOAL: said another way"})], "Locked."),
     ])
     plan, responses, _languages, _settings = run_planning_session(session, relative_path, backend)
@@ -1064,7 +1070,7 @@ def test_a_planner_save_after_a_hand_save_mid_turn_is_refused_and_merged(bank, m
     refused = backend.results[1]
     assert refused.startswith("Not saved. The user changed the plan meanwhile: merge their changes and save again.")
     assert "the sign mistake" in refused, "it reads what the user changed"
-    assert backend.results[2] == "Saved. The user can now edit it."
+    assert backend.results[2] == SAVED
     assert read_branch_plan(session, relative_path) == MERGED_PLAN, "the hand save was never overwritten"
     assert PLAN_UPDATE_START not in backend.calls[2]["user_message"], "told once, in the tool result"
 

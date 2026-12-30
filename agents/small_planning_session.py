@@ -39,6 +39,7 @@ from typing import Optional
 from agents.human_edit import branch_identity
 from agents.navigation_request import QuestionSwitchRequested, describe_left_session, parse_navigation_request
 from agents.progress_log import emit
+from agents.ui_bridge import first_message_on_its_way
 from agents.question_bank import EditingSession, commit_plan, commit_progress, read_branch_plan, read_session_files
 from agents.question_metadata import MetadataEntry, append_entry, next_sequence
 
@@ -154,7 +155,7 @@ def run_small_planning_session(
         return None
 
     opening = request.strip()
-    if not opening:
+    if not opening and not first_message_on_its_way():   # asked what they had just written (T13, 2026-12-30)
         say(ASK_FIRST)
     while not opening:
         opening = input("You: ").strip()

@@ -85,7 +85,7 @@ function stateOf(state: SittingState | null, events: EventItem[], added: boolean
   const alone = !!conv.goes_on;
   if (waiting && state.prompt_kind === "build_pause") return "build_pause";
   switch (conv.phase) {
-    case "building": return !alone ? "building" : conv.round > 1 ? "making_fix" : "making_build";
+    case "building": return conv.works ? (alone ? "making_fix" : "building_again") : alone ? "making_build" : "building";
     case "review":
       if (conv.on_its_own) return "making_fix"; // about to be sent, in a few seconds
       // The answers to confirm are on the card as soon as the review opens, while the Planner is
@@ -114,7 +114,7 @@ function stateOf(state: SittingState | null, events: EventItem[], added: boolean
 }
 
 /* Stops the review; the page opens the draft once it has stopped (`taking`): until then the server keeps the draft for the review. */
-function TakeItNow({ conversation, taking, setTaking }: { conversation: ConversationData; taking: boolean; setTaking: (on: boolean) => void }) {
+function TakeItNow({ conversation, taking, setTaking, noted }: { conversation: ConversationData; taking: boolean; setTaking: (on: boolean) => void; noted: boolean }) {
   const [problem, setProblem] = useState("");
   const take = async () => {
     setTaking(true);
@@ -124,8 +124,9 @@ function TakeItNow({ conversation, taking, setTaking }: { conversation: Conversa
   };
   return (
     <>
-      <Button onClick={take} loading={taking} loadingLabel="Stopping the review…"
-        title="Stops the review: nothing more is billed. The question opens as a draft, to edit or add to your bank">{verbLabel("take_it_now")}</Button>
+      <Button onClick={take} loading={taking} loadingLabel="Stopping…"
+        title="Stops the assistants: nothing more is billed. The question opens as a draft, to edit or add to your bank">{verbLabel("take_it_now")}</Button>
+      {noted && !taking ? <span className="muted small">Your last note isn't in this draft yet.</span> : null}
       {problem ? <span className="field-error small" role="alert">{problem}</span> : null}
     </>
   );
@@ -233,7 +234,9 @@ export function ConversationPage() {
     : changing ? `Changing: ${named}` : added ? named : name || "New question";
 
   useScreen({ page: "ai", bank_name: bank, relative_path: path || undefined, title: name || undefined });
-  useEffect(() => { document.title = `${heading} · ${APP_NAME}`; }, [heading]);
+  // Builds take minutes: the tab itself says when it waits for the person (T31, 2026-12-30: no sign from another tab).
+  const yourTurn = state?.state === "waiting_for_user" && !added;
+  useEffect(() => { document.title = `${yourTurn ? "● Your turn: " : ""}${heading} · ${APP_NAME}`; }, [heading, yourTurn]);
   // Added: the server lists the bank again (it reads it once, then locally), and so does this page.
   useEffect(() => {
     if (!added) return;
@@ -297,8 +300,9 @@ export function ConversationPage() {
             {now && !ENDINGS.has(now) && now !== "plan_ready" ? (
               <NextSteps page="conversation" state={now} vars={{ left: answersLeft(state) }} params={{ bank, path }}
                 on={{ edit_by_hand: path && draftSeq !== null && !state?.build_running ? undefined : false,
-                  take_it_now: ours && path && draftSeq !== null && conv?.review?.build_passed
-                    ? <TakeItNow conversation={ours} taking={taking} setTaking={setTaking} /> : false }} />
+                  take_it_now: ours && path && draftSeq !== null && (conv?.review ? conv.review.build_passed : conv?.works)
+                    ? <TakeItNow conversation={ours} taking={taking} setTaking={setTaking}
+                      noted={(events ?? []).some((e) => e.event === "note" && e.agent !== "orchestrator" && (e.seq ?? 0) > draftSeq)} /> : false }} />
             ) : null}
             {buildIt && !planShown ? buildIt : null}
           </div>

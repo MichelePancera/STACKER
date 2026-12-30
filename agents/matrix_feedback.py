@@ -29,12 +29,16 @@ _MATRIX_TESTS = {"algequiv", "algequivnouns"}
 # 2026-12-30): AlgEquiv on lists and sets underlines the "wrong entries" in red too, and there it fails for every right
 # answer, which then read "The entries underlined in red below are those that are incorrect" beside "Both values are
 # correct". The student typed no list, so STACK's words about one never help: code makes such a node quiet.
+#
+# TRUE OR FALSE, `famok` with `true` (Careful on Haiku, T31, 2026-12-30): when the variable can't be worked out for an
+# answer, STACK adds "Your answer should be an equation, inequality or a logical combination...", once per node. The
+# author couldn't find where it came from in two rounds, and the lecturer quieted four nodes by hand.
 _NODE = re.compile(r"^NODE \d+:")
 _LIST_TESTS = _MATRIX_TESTS | {""}
 
 
 def quiet_own_lists(text: str, existing_text: str = "") -> tuple:
-    """(the fields, what was changed): QUIET: 1 on every node that compares a list or set the question makes of its boxes."""
+    """(the fields, what was changed): QUIET: 1 on every node that compares a list or set the question makes of its boxes, or a true or false it worked out."""
     if "\nPRT " not in f"\n{text or ''}":
         return text, []
     unchanged = {body.strip() for body in _existing_prts(existing_text).values()}
@@ -49,6 +53,13 @@ def quiet_own_lists(text: str, existing_text: str = "") -> tuple:
             test = next((line.split(":", 1)[1].strip().lower() for line in node if line.startswith(("TEST:", "ANSWERTEST:"))), "")
             if at is not None and test in _LIST_TESTS and not any(line.startswith("QUIET:") for line in node):
                 sans = node[at].split(":", 1)[1].strip()
+                tans = next((line.split(":", 1)[1].strip().lower() for line in node if line.startswith("TANS:")), "")
+                if tans in ("true", "false"):
+                    node.insert(at + 1, "QUIET: 1")
+                    fixes.append(f"{label}, {node[0].rstrip(':')}: QUIET: 1, so STACK's words about equations aren't shown for a true or false the question worked out")
+                    out.extend(node)
+                    node.clear()
+                    return
                 made = re.search(rf"(?:^|[;\n])\s*{re.escape(sans)}\s*:(?![:=])\s*([\[{{])", body)
                 if sans[:1] in ("[", "{") or (made and re.fullmatch(r"[A-Za-z_]\w*", sans)):
                     node.insert(at + 1, "QUIET: 1")

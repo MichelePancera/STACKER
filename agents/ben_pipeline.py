@@ -88,9 +88,13 @@ def _backend(name: str, backends: Optional[dict]):
     return build_backend("ben_" + name)
 
 
+_TAKES = {"planner": "Ben's planner reads his kit, then writes a whole plan: two or three minutes.",
+          "author": "Ben's author writes it and runs his checks: a few minutes."}
+
+
 def run_role(name: str, message: str, backends: Optional[dict] = None, history: Optional[list] = None):
     """One dispatch of one of his roles, with his kit's world as its tools."""
-    emit("pipeline", "ben_dispatch", f"Ben's {name}: dispatched.", console=True)
+    emit("pipeline", "ben_dispatch", _TAKES.get(name, "Ben's {name} is at work.").format(name=name), console=True)
     return _backend(name, backends).generate(
         system_prompt=role_prompt(name), user_message=message, tools=ben_kit.AGENT_TOOLS,
         tool_executor=ben_kit.run_tool, max_tool_rounds=MAX_TOOL_ROUNDS, agent_label="ben_" + name,
@@ -126,6 +130,7 @@ def run_ben_planning_session(session, relative_path: str, pipeline, request: str
     from agents.question_bank import commit_plan, commit_progress, read_branch_plan, read_session_files
     from agents.question_metadata import MetadataEntry, append_entry, next_sequence
     from agents.small_planning_session import ASK_FIRST, START_PHRASES
+    from agents.ui_bridge import first_message_on_its_way
 
     print(f"\n=== {pipeline.title}: Ben's planner ===")
     xml, metadata, _ = read_session_files(session, relative_path)
@@ -168,7 +173,7 @@ def run_ben_planning_session(session, relative_path: str, pipeline, request: str
         say(response.text.strip() or "The plan is on the plan card.")
 
     opening = request.strip()
-    if not opening:
+    if not opening and not first_message_on_its_way():   # asked what they had just written (T13, 2026-12-30)
         say(ASK_FIRST)
     while not opening:
         opening = input("You: ").strip()

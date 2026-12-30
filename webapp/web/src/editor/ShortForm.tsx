@@ -130,9 +130,9 @@ export function ShortForm({ value, onChange, onMade, onTextLeft }: {
             .replace(/\[\[ans(\d+)\]\]/g, (_, n) => `[[ans${Number(n) > i + 1 ? Number(n) - 1 : n}]]`) }) : undefined} />
       ))}
       {value.boxes.length < 6 ? (
-        <div><Button size="sm" kind="quiet" icon="plus" onClick={() => set({ boxes: [...value.boxes, newBox()],
+        <div><Button size="sm" icon="plus" onClick={() => set({ boxes: [...value.boxes, newBox()],
           // With more than one, each has its place in the text, there to be moved.
-          text: [...value.boxes, 0].reduce<string>((t, _, n) => (t.includes(`[[ans${n + 1}]]`) ? t : `${t.trimEnd()}\n[[ans${n + 1}]]`), value.text) })}>Another answer</Button></div>
+          text: [...value.boxes, 0].reduce<string>((t, _, n) => (t.includes(`[[ans${n + 1}]]`) ? t : `${t.trimEnd()}\n[[ans${n + 1}]]`), value.text) })}>Another answer box</Button></div>
       ) : null}
 
       <section className="card stack-s">

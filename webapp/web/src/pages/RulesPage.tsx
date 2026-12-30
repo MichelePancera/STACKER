@@ -129,6 +129,17 @@ export function RulesPage() {
     }
   };
 
+  // The bank's rules in one press, for whoever may accept them anyway (T46, 2026-12-30: a head of department proposed a
+  // change to herself, then accepted it). A bank that asks for a colleague's yes keeps it as a proposal, and says so.
+  const saveForAll = () => {
+    if (!data || !unsavedKey("bank")) return;
+    act("bank", async () => {
+      const proposed = await api.saveBankRules(bank, draftOf("bank"), openedAs.bank ?? savedText(data, "bank"));
+      if (!proposed.proposal) return proposed;
+      return api.mergeBankRules(bank).catch(() => proposed);
+    }, (r) => (r.proposal ? "Proposed: this bank wants somebody else's yes before it applies." : "Saved: everyone on the bank follows them now."));
+  };
+
   // Ctrl+S saves the layer on screen; leaving with unsaved changes asks the browser to check first.
   const saveRef = useRef(save);
   useEffect(() => { saveRef.current = save; });
@@ -227,9 +238,9 @@ export function RulesPage() {
             <>
               <div className="stack-s">
                 <h2 className="t-h3">{bank}'s rules</h2>
-                <p className="hint"><b>A file shared with everyone working on {bank}.</b> A change is proposed on GitHub first,
-                  and applies once someone who can change the bank accepts it. Until then the assistants follow the rules in
-                  use. The Planner, the AI author and the Coordinator follow them in this bank.</p>
+                <p className="hint"><b>A file shared with everyone working on {bank}.</b> <b>Save for everyone</b> puts your
+                  change in use now; <b>Propose the change</b> lets a colleague read it first, and until it is accepted the
+                  assistants follow the rules in use. The Planner, the AI author and the Coordinator follow them in this bank.</p>
               </div>
               {data.proposal_problem ? <p className="hint"><Icon name="info" /> We couldn't ask GitHub about proposals, so one you
                 have open isn't shown. <span className="muted small">{data.proposal_problem}</span></p> : null}
@@ -254,8 +265,9 @@ export function RulesPage() {
                 <p className="hint">{unsavedKey("bank") ? "Not proposed yet." : data.proposal ? "Proposed." : draftOf("bank") ? "In use." : "No rules yet."}</p>
                 <div className="btn-group">
                   {unsavedKey("bank") ? <Button kind="quiet" disabled={busy === "bank"} onClick={discard}>Discard changes</Button> : null}
-                  <Button kind="primary" disabled={!unsavedKey("bank")} loading={busy === "bank"} loadingLabel="Proposing on GitHub…" onClick={save}>
+                  <Button disabled={!unsavedKey("bank") || !!busy} onClick={save}>
                     {data.proposal ? "Update the proposal" : "Propose the change"}</Button>
+                  <Button kind="primary" disabled={!unsavedKey("bank")} loading={busy === "bank"} loadingLabel="Saving…" onClick={saveForAll}>Save for everyone</Button>
                 </div>
               </div>
             </>

@@ -267,6 +267,11 @@ _SESSION_OUTCOME_TEMPLATES = {
     ),
 }
 
+
+# In front of a failed change's summary when an earlier version stands (agent-facing wording: DRAFT for Michele, 2026-12-30).
+WORKING_VERSION_STANDS = ("This change did not work. The version before it, which passed STACK's checks, is back on the branch and on "
+                          "the user's page, and can be added as it is. What follows is about the change that failed.")
+
 
 def describe_session_outcome(result: PlannedPipelineResult) -> str:
     """
@@ -1476,6 +1481,9 @@ def _plan_build_and_review(
     # round's plan is unchanged (see agents/retrieved_authoring.py's
     # PlanningSelection) — one Retriever call fewer per such round.
     previous_selection = None
+    # The last version that passed STACK's checks, (xml, fields, observations): a change that doesn't work never takes it away.
+    # Until 2026-12-30 a failed second round was committed over the first, and Add to bank refused both.
+    working = None
     # Which block builds this question (agents/build_blocks.py): the pipeline in use, decided at its
     # first build round and kept for every later one. "author" (ours) unless another is chosen.
     block = None
@@ -1536,6 +1544,17 @@ def _plan_build_and_review(
             current_xml = build_result.final_xml
         if build_result.final_fields is not None:
             current_fields = build_result.final_fields
+        observations, stands = build_result.observations, False
+        if build_result.succeeded and current_xml:
+            working = (current_xml, current_fields, build_result.observations)
+        elif working is not None:
+            stands = True
+            current_xml, current_fields, observations = working
+            commit_progress(session, relative_path, current_xml, "The version that works put back: the change didn't pass",
+                            metadata_content=metadata)
+            emit("pipeline", "version_put_back", "That change didn't work in STACK, so your question is as it was before it.",
+                 console=False)
+        passed = bool(build_result.succeeded and current_xml) or stands
 
         if build_result.succeeded and current_xml:
             pr_url = push_and_open_pr(
@@ -1560,6 +1579,8 @@ def _plan_build_and_review(
         # them here counts the Planner's own as read (agents/agent_notes.py).
         result_summary = summarize_build_result(build_result, plan_text, notes=review_notes_text(),
                                                 students=findings_text(findings, replays, silent))
+        if stands:
+            result_summary = f"{WORKING_VERSION_STANDS}\n\n{result_summary}"
         round_summaries.append(f"Round {round_number}:\n{result_summary}")
         # What the review is about, as data for an interface (2026-10-07, web
         # app phase 1 step 3): whether the draft passed STACK's checks, and
@@ -1568,13 +1589,13 @@ def _plan_build_and_review(
         emit(
             "pipeline", "review_ready",
             f"Build round {round_number} {'passed' if build_result.succeeded else 'did not pass'} STACK's checks.",
-            console=False, round=round_number, build_passed=bool(build_result.succeeded and current_xml),
-            observations=[asdict(observation) for observation in build_result.observations],
+            console=False, round=round_number, build_passed=passed,
+            observations=[asdict(observation) for observation in observations],
             findings=as_records(findings),
         )
         review_decision, review_responses = run_review_conversation(
             session, relative_path, planner_backend, result_summary,
-            observations=build_result.observations, build_passed=bool(build_result.succeeded and current_xml),
+            observations=observations, build_passed=passed,
             stack_api_client=stack_api_client, rounds_alone=rounds_alone,
         )
         all_responses.extend(review_responses)
@@ -1604,7 +1625,7 @@ def _plan_build_and_review(
                             metadata_content=metadata,
                             push=review_decision.decision != "APPROVE")  # an approval's goes with the merge
 
-        if review_decision.decision == "APPROVE" and not build_result.succeeded:
+        if review_decision.decision == "APPROVE" and not passed:
             # Defense-in-depth against a confirmed real bug (first live run,
             # 2026-07-08): Planner answered APPROVE to a message that only
             # approved a course of action ("retry, with this specific fix"),
@@ -1666,7 +1687,7 @@ def _plan_build_and_review(
             # tests fail on every future run — the exact incoherence the
             # split exists to end.
             intended = [
-                observation for observation in build_result.observations
+                observation for observation in observations
                 if review_decision.qtest_verdicts.get(
                     (observation.testcase, observation.prt_name)) == "intended"
             ]

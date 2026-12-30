@@ -948,11 +948,15 @@ def begin(bank, wish: str, category: str = "", deep: bool = False) -> str:
     return run
 
 
-def begin_with(bank, name: str, questions: list, shared: str = "", language: str = "", category: str = "", deep: bool = False) -> str:
-    """The list is known: `questions` [(name, what it asks, the question it starts from or "", the teacher's own exercise or "")]."""
+def begin_with(bank, name: str, questions: list, shared: str = "", language: str = "", category: str = "", deep: bool = False,
+               quiz: dict = None) -> str:
+    """The list is known: `questions` [(name, what it asks, the question it starts from or "", the teacher's own exercise or "")]; `quiz`: the one they are for (several_now._quiz)."""
     run = _begun(bank, name, category, deep, shared=_rules_only(shared), language=language)
     new = []
     _change(run, lambda state: new.extend(_added(state, _new(*one)) for one in questions))
+    if quiz:   # by id: a question's name can change
+        ids = {name: one for (name, *_), one in zip(questions, new)}
+        _change(run, lambda state: state.update(quiz={**quiz, "questions": [ids.get(q, q) for q in quiz["questions"]]}))
     if not deep:
         _queue(run, bank, new, _write_one)
     return run
@@ -1122,6 +1126,16 @@ def _came_of(questions: list, on: dict) -> list:
     return [{"what": what, "numbers": came[what]} for what in ("working", "done", "same", "failed") if what in came]
 
 
+def _quiz_now(state: dict) -> dict:
+    """The quiz the set is for, with each new question by its file ("" while it has none); one left out is out of it. {} for none."""
+    quiz, mine = state.get("quiz") or {}, {q["id"]: q for q in state["questions"]}
+    if not quiz:
+        return {}
+    kept = [(mine[one]["file"] if one in mine else one, mark) for one, mark in zip(quiz["questions"], quiz["marks"])
+            if not mine.get(one, {}).get("out")]
+    return {**quiz, "questions": [one for one, _ in kept], "marks": [mark for _, mark in kept]}
+
+
 def view(run: str) -> dict:
     from agents.analysis_run import cost
     going = alive(run)   # asked before the file is read: see analysis_run.view
@@ -1143,7 +1157,7 @@ def view(run: str) -> dict:
     each = sum(times) / len(times) if times else USUAL_SECONDS * (2 if state["deep"] else 1)
     return {**{k: state[k] for k in ("bank", "name", "shared", "category", "deep", "branch", "created", "talk")}, "run": run, "running": going,
             "stopping": going and _work(run).halting,
-            "questions": shown, "listing": doing.get("list") or [], "wait_s": round(each * -(-left // AT_ONCE)), "cost_usd": cost(run)}
+            "quiz": _quiz_now(state), "questions": shown, "listing": doing.get("list") or [], "wait_s": round(each * -(-left // AT_ONCE)), "cost_usd": cost(run)}
 
 
 def described(run: str, bank: str) -> str:
@@ -1155,7 +1169,8 @@ def described(run: str, bank: str) -> str:
     if shown["bank"] != bank:
         return ""
     lines = [f"{n}. {q['name']} ({_STATE_WORDS[q['state']]}{', ' + q['file'] if q['file'] else ''})" for n, q in enumerate(_in_set(shown), start=1)]
-    return f"“{shown['name']}” (its id: {run}), numbered on the page: " + "; ".join(lines or ["no questions yet"])
+    return f"“{shown['name']}” (its id: {run}), numbered on the page: " + "; ".join(lines or ["no questions yet"]) + (
+        f". For the quiz “{shown['quiz']['name']}”: once all are in the bank, the page's Make the quiz makes it" if shown["quiz"] else "")
 
 
 def listing(bank: str) -> list:

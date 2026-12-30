@@ -74,7 +74,15 @@ REPORT_SHAPE = """{
     }
   ],
   "after": ["your answer to each of the ten questions now, in order"],
-  "scores": {"simple": 3, "intuitive": 3, "powerful": 3, "structured": 3, "clear": 3, "pleasant": 3, "professional": 3, "why": "one line each, 1 = poor, 5 = excellent"}
+  "scores": {"simple": 3, "intuitive": 3, "powerful": 3, "structured": 3, "clear": 3, "pleasant": 3, "professional": 3, "why": "one line each, 1 = poor, 5 = excellent"},
+  "impressions": {
+    "liked": ["what you liked, or were surprised it could do"],
+    "put_off": ["what put you off, the worst first"],
+    "would_use": "yes | maybe | no",
+    "would_use_why": "honestly, with your own students and your own work next week: why, or what would have to change first",
+    "compared": "against how you do this today (Moodle's own form, an AI chat, a colleague, paper): what is better here, and what is worse",
+    "to_a_colleague": "what you would tell a colleague about it, in your own words, over a coffee"
+  }
 }"""
 
 SYSTEM = """You are a person trying a piece of software for the first time. Who you are, and what you want to do with it, is in the message.

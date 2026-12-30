@@ -12,7 +12,7 @@ The editor is where you change a question by hand, in a form laid out like Moodl
 
 - **The head**:
     - **Done editing**;
-    - the title, and a badge such as "Editing version 3, the current one", "Your edit · not saved yet" or "Draft · not in your bank yet";
+    - the title, with a pencil to **Rename** the question, and a badge such as "Editing version 3, the current one", "Your edit · not saved yet" or "Draft · not in your bank yet";
     - how many sections you changed, with **All back to last save**;
     - on the right, **STACK accepts it**, once STACK has drawn it in the preview, **STACK can't show it** or **Doesn't build**. With the preview hidden it says **Builds**: STACK hasn't been asked.
 - **The road**, once STACK has checked it: Write → Check with STACK → In your bank.
@@ -42,7 +42,7 @@ A [potential response tree](../glossary.md#potential-response-tree) is how STACK
 
 ### Question tests
 
-[Question tests](../glossary.md#question-tests) are answers STACK tries at every check, each with where each tree should end ([Testing](https://docs.stack-assessment.org/en/STACK_question_admin/Testing/)). The table shows each test's **Description**, **Typed** and **Expected**. Click a test's number to change or delete it, and use **Add a question test** to add one.
+[Question tests](../glossary.md#question-tests) are answers STACK tries at every check, each with where each tree should end ([Testing](https://docs.stack-assessment.org/en/STACK_question_admin/Testing/)). The table shows each test's **Description**, **Typed** and **Expected**. Click a test's number to change or delete it, and use **Add a question test** to add one. To make them from answers you try, open **Try several answers at once** under the preview, press **Mark them all**, then **Keep these as question tests**: each expects what STACK just said of it.
 
 ## Buttons
 

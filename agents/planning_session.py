@@ -263,10 +263,13 @@ RESUMED_DRAFT_NOTE = (
 # an Italian teacher, because the first thing it read (the issue) was English.
 # Automatic loops are capped (Michele, 2026-11-01): build rounds the Planner starts on its own, in a
 # row, before the person says anything; the next waits for the person (run_review_conversation).
-MAX_ROUNDS_ALONE = 2
-ROUNDS_ALONE_LINE = ("It went round {n} times on its own, so this round waits for you: "
-                     "ask for changes, say to try again, or keep it for later.")
-ROUNDS_ALONE_NOTE = ("[From the app] Your retry wasn't sent: {n} rounds ran in a row without the person. "
+# One since 2026-12-30 (two before): the first version that worked was there in a minute, and two more rounds nobody had
+# asked for took four and made it worse (T20); the person was never asked.
+MAX_ROUNDS_ALONE = 1
+ROUNDS_ALONE_LINE = ("It was already put right once by itself, so now it waits for you: add it to your bank as it is, "
+                     "change it by hand, or say what to put right.")
+ROUNDS_ALONE_FAILED_LINE = "It was already tried again once by itself, so now it waits for you: say what to change, or to try again."
+ROUNDS_ALONE_NOTE = ("[From the app] Your retry wasn't sent: {n} ran already without the person. "
                      "Decide with them now.")
 USER_LANGUAGE_NOTE ="\n\nThe user writes in {language}: reply in {language}."
 # What the person asked the Concierge for, in their words (start_new_question's `request`).
@@ -782,7 +785,7 @@ def run_planning_session(
         known_plan = on_branch
         raise PlanChangedMeanwhile(PLAN_CHANGED_MEANWHILE.format(again=again, change=change))
 
-    # The plan on the page is said to be ready, and nothing was said since: Build it builds that one.
+    # The plan on the page answers the person's last words: Build it builds that one, whether or not the Planner called it ready.
     agreed = {"ready": False}
 
     def _save_draft(plan: str, ready: bool = False, name: str = "") -> None:
@@ -795,7 +798,7 @@ def run_planning_session(
         _check_plan_unchanged("save again")
         commit_plan(session, relative_path, plan, "Planner: plan draft saved")
         known_plan = plan
-        agreed["ready"] = ready
+        agreed["ready"] = True
         emit_plan_saved(session, relative_path, plan, locked=False, ready_to_build=ready, name=name)
 
     def _finalize_plan(raw_text: str, message: str) -> tuple:
@@ -1069,9 +1072,11 @@ def run_planning_session(
             continue
 
         # Locked by code, word for word. Asked to lock it, the Planner wrote it out again, and a missing constant the
-        # person had approved at 0 marks was built at 0.5 (tester T31, 2026-12-30). A hand edit since is in known_plan.
+        # person had approved at 0 marks was built at 0.5 (tester T31, 2026-12-30); one the Planner hadn't called ready lost its ranges and hints the
+        # same way (T20, that day). A plan not saved again since they last spoke still goes to the Planner. A hand edit since is in known_plan.
         if lowered in START_PHRASES and agreed["ready"] and known_plan.strip():
             print("\n[Plan locked in \u2014 finalizing.]\n")
+            emit("planner", "message", PLAN_LOCKED_ACKNOWLEDGEMENT, console=False)
             clean_plan, additional_languages = _finalize_plan(known_plan, "Planner: plan finalized")
             return clean_plan, responses, additional_languages, ""
 
@@ -1321,7 +1326,8 @@ def run_review_conversation(
     if retry is not None and retry.decision == "REJECT" and rounds_alone >= MAX_ROUNDS_ALONE:
         outcome.review_decision = None
         held = ROUNDS_ALONE_NOTE.format(n=rounds_alone)
-        emit("interface", "rounds_alone_held", ROUNDS_ALONE_LINE.format(n=rounds_alone), console=False)
+        emit("interface", "rounds_alone_held", ROUNDS_ALONE_LINE if build_passed is not False else ROUNDS_ALONE_FAILED_LINE,
+             console=False)
     decision = _decided() or _settle_a_merge_claim(response)
     if decision is not None:
         decision.decided_alone = True

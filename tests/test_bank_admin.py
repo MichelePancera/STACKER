@@ -266,6 +266,52 @@ def test_a_merge_github_refuses_leaves_the_pull_request_open(bank, standin_githu
     assert "questions/algebra/expand/expand.xml" in _on_main(bank)
 
 
+def test_a_deleted_question_comes_back_as_it_was(bank, standin_github):
+    """2026-12-30: a tester deleted one, asked for it back, and was sent to somebody who knows Git."""
+    _native(bank)
+    _shared(bank, EXPAND)
+    before = _on_main(bank), _on_main(bank, "sharing")
+    bank_admin.apply_change(bank, "native", "move", [SOLVE], "Linear")   # moved, not deleted
+    bank_admin.apply_change(bank, "native", "delete", [EXPAND])
+    gone = bank_admin.deleted_questions(bank, "native")
+    assert [(one["path"], one["category"]) for one in gone] == [(EXPAND, "algebra")]
+    assert bank_admin.apply_change(bank, "native", "restore", [EXPAND])["merged"]
+    now = _on_main(bank)
+    assert "questions/algebra/expand/expand_description.md" in now and now >= {f for f in before[0] if "solve" not in f}
+    assert _on_main(bank, "sharing") == before[1] and bank_admin.deleted_questions(bank, "native") == []
+    with pytest.raises(ValueError, match="in the bank already"):
+        bank_admin.apply_change(bank, "native", "restore", [EXPAND])
+
+
+def test_tags_go_on_and_off_several_questions_at_once(bank, standin_github):
+    _native(bank)
+    bank_admin.apply_change(bank, "native", "tag", [EXPAND, SOLVE], add_tags=["exam, easy"])
+    done = bank_admin.apply_change(bank, "native", "tag", [EXPAND], add_tags=["2027"], remove_tags=["easy"])
+    assert done["merged"]
+    def tags(path):
+        return bank_admin.details_of(_git(["show", f"origin/main:questions/{path}"], cwd=bank))[bank_admin.TAGS]
+    assert (tags(EXPAND), tags(SOLVE)) == ("exam, 2027", "exam, easy")
+    with pytest.raises(ValueError, match="already"):
+        bank_admin.apply_change(bank, "native", "tag", [SOLVE], add_tags=["exam"])
+    with pytest.raises(ValueError, match="Write a tag"):
+        bank_admin.apply_change(bank, "native", "tag", [SOLVE])
+    with pytest.raises(ValueError, match="put its old tags back"):
+        bank_admin.apply_change(bank, "native", "tag", [SOLVE], add_tags=["x"], held={SOLVE: ["question-edit/solve"]})
+
+
+def test_a_question_gets_a_new_name_and_nothing_else_changes(bank, standin_github):
+    """From its menu it opened the whole editor, whose button waited for Enter (two testers, 2026-12-30)."""
+    _native(bank)
+    read = lambda: _git(["show", f"origin/main:questions/{EXPAND}"], cwd=bank)
+    before = read()
+    assert bank_admin.apply_change(bank, "native", "rename", [EXPAND], title=" Open  the brackets ")["merged"]
+    changed = [(a, b) for a, b in zip(before.splitlines(), read().splitlines(), strict=True) if a != b]
+    assert len(changed) == 1 and "Open the brackets" in changed[0][1]
+    for wrong, title in (("already", "Open the brackets"), ("Write its new name", " ")):
+        with pytest.raises(ValueError, match=wrong):
+            bank_admin.apply_change(bank, "native", "rename", [EXPAND], title=title)
+
+
 # --- the routes -------------------------------------------------------------------------------
 
 
@@ -286,7 +332,8 @@ def test_the_routes_ask_read_to_check_and_write_to_apply(standin):
     checks = {r.path: [d.call.permission_check for d in r.dependant.dependencies if hasattr(d.call, "permission_check")]
               for r in all_api_routes(standin.app) if "/manage/" in r.path}
     assert checks == {"/api/banks/{bank_name}/manage/check": [("bank.read", "bank")],
-                      "/api/banks/{bank_name}/manage/apply": [("bank.write", "bank")]}
+                      "/api/banks/{bank_name}/manage/apply": [("bank.write", "bank")],
+                      "/api/banks/{bank_name}/manage/deleted": [("bank.read", "bank")]}
 
 
 def test_moving_from_the_page_lands_in_the_new_category(standin):

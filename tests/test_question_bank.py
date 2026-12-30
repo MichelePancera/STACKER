@@ -2095,3 +2095,13 @@ def test_the_history_says_reviewed_only_of_a_review():
     from agents.question_bank import _mark_said
     assert _mark_said(["a/q.xml"], ["person"]) == "Added to the bank: a/q.xml (person)"
     assert _mark_said(["a/q.xml", "b/r.xml"], ["planner", "person"]) == "Reviewed: a/q.xml, b/r.xml (planner and person)"
+
+
+def test_saving_what_the_draft_already_has_is_no_error(bank):
+    """T08, 2026-12-30: "Go back to version 2", which it already was, answered "Command failed: git ... commit"."""
+    write_question(bank, "algebra/roots/roots.xml", QUESTION)
+    session = started_session(bank, "algebra/roots/roots.xml")
+    commit_progress(session, "algebra/roots/roots.xml", "<quiz>new</quiz>", "first")
+    before = _git(["log", "--format=%s", session.branch_name], cwd=bank)
+    commit_progress(session, "algebra/roots/roots.xml", "<quiz>new</quiz>", "again")
+    assert "first" in before and _git(["log", "--format=%s", session.branch_name], cwd=bank) == before

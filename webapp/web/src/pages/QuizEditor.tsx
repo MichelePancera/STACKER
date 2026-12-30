@@ -156,10 +156,12 @@ export function QuizEditorPage() {
     Promise.all([api.quizForm(bank), stem ? api.quiz(bank, stem) : Promise.resolve(null)]).then(([f, view]) => {
       if (!current()) return;
       setForm(f);
+      const asked = new URLSearchParams(search), marks = (asked.get("marks") ?? "").split(",").map(Number);   // a set made for a quiz says both
       const start = view ? view.edit
         // One page each, as "New page: Every question" (questionsperpage 1) says, in the settings and the
         // steps file (the walk round of 2026-10-30: every slot was on page 1).
-        : { ...NEW_QUIZ, name: new URLSearchParams(search).get("name") ?? "", settings: { ...f.defaults }, slots: ticked.map((question, i) => ({ question, maxmark: 1, page: i + 1 })) };
+        : { ...NEW_QUIZ, name: asked.get("name") ?? "", grade: Number(asked.get("grade")) || NEW_QUIZ.grade, settings: { ...f.defaults },
+          slots: ticked.map((question, i) => ({ question, maxmark: marks[i] || 1, page: i + 1 })) };
       const asRead = JSON.stringify(start);
       const mine = bringBack && kept.edit ? JSON.parse(kept.edit) as QuizEdit : null;
       setStart(asRead);

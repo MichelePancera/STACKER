@@ -303,8 +303,7 @@ def _shared_until_review(opening: bool = True) -> list:
         *([_entry("planner", PLANNER_OPENING, about="the opening: a new question, nothing decided")] if opening else []),
         _entry("planner", PLANNER_DRAFT_REPLY, thinking=PLANNER_DRAFT_THINKING, seconds=5,
                tool_calls=(("save_plan_draft", {"plan": PLAN}),), about="the person's description"),
-        # "start" (Build it): the plan, as the finalize_plan call; no words alongside.
-        _entry("planner", "", tool_calls=(("finalize_plan", {"plan": PLAN}),), about="start"),
+        # "start" (Build it) asks nothing of the Planner: code locks the plan it saved (2026-12-30).
         _entry("retriever", "", tool_calls=(("select_sheets", {"paths": SHEETS_ROUND_1}),),
                about="round 1: planning-mode sheet selection"),
         _entry("author", AUTHOR_ROUND_1, thinking=AUTHOR_THINKING, seconds=14, about="round 1: write the question"),

@@ -51,6 +51,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from agents import batch as batches
+from agents.guide_work import drafts_being_changed
 from agents import modes, orchestrator
 from agents.run_context import use_run
 from webapp.server import foundations
@@ -298,7 +299,7 @@ def batch_routes(guard: Callable) -> APIRouter:
                              "sittings": [q.sitting for q in b.questions if q.sitting]}
                             for b in listed],
                 # The drafts with a conversation going on here, in a batch or on its own, for In progress.
-                "here": batches.at_work_here(bank_name)}
+                "here": batches.at_work_here(bank_name), "changing": drafts_being_changed(bank_name)}
 
     @router.get(base)
     def batch_view(bank_name: str, number: int, request: Request, allowed=Depends(read)):

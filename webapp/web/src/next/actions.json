@@ -29,6 +29,7 @@
     "improve": { "label": "Improve", "icon": "better" },
     "analyze": { "label": "Analyze", "icon": "analyze" },
     "make_a_copy": { "label": "Make a copy", "icon": "copy", "to": "blank_question" },
+    "rename": { "label": "Rename", "icon": "edit", "to": "editor", "query": { "rename": "1" } },
     "its_plan": { "label": "Its plan", "icon": "plan", "to": "plan" },
     "take_it_now": { "label": "Don't wait: take it now" },
     "see_draft": { "label": "See the draft", "to": "question", "query": { "v": "draft" } },
@@ -67,6 +68,7 @@
     "new_quiz": { "label": "New quiz", "icon": "plus", "to": "new_quiz" },
     "open_quiz": { "label": "Open the quiz", "to": "quiz" },
     "finish_it": { "label": "Finish it" },
+    "tag": { "label": "Tags…" },
     "move_to": { "label": "Move to…" },
     "delete": { "label": "Delete…", "icon": "trash" },
 

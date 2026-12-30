@@ -392,6 +392,8 @@ class _StandinQuestion:
         assets: dict = {}
         return {
             "isgradable": True, "score": score, "scores": scores, "scoreweights": weights, "prts": prts,
+            "prtresults": {n: {"score": scores[n], "penalty": 0, "answernotes": [f"{n}-1-{'T' if scores[n] else 'F'}"],
+                               "prtanswernotes": [f"{n}-1-{'T' if scores[n] else 'F'}"], "errors": [], "fverrors": []} for n in prts},
             "specificfeedback": self._castext(self._text("specificfeedback"), assets),
             "gradingassets": assets or [],
             "responsesummary": "; ".join(summary + [f"{n}: {v} [score]" for n, v in given.items()]),

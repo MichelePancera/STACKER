@@ -38,6 +38,10 @@ WHAT IS FAKED, AND WHY (nothing a tester does may reach anything real):
 - THE BANKS' GITHUB COPIES: bare repos under <team>/origins, built once
   when the team is made, from the stand-in's banks (build_standin_banks:
   real questions to work on), under names that don't say "stand-in".
+- SETTINGS: the desktop app's own (webapp/server/settings.py), in the person's folder, so a tester meets the app a
+  lecturer meets: the model and today's cost in the top bar, Settings with something in it (2026-12-30: four testers
+  of nine stopped at "These settings live in the desktop app"). The key is the one this server already holds, whatever
+  is typed (TeamKeys), GitHub is the team's (TeamGh), and with --ai haiku only Haiku is ever called.
 - REPORTS TO THE PROJECT: install_standin_reports, so nothing is ever filed
   anywhere (each sitting's transcript keeps what an assistant reported).
 
@@ -64,6 +68,8 @@ import time
 
 from dotenv import dotenv_values
 
+from webapp.server import settings as settings_module
+from webapp.server.settings import APP_VERSION, DesktopSettings, Gh, KeyStore, apply_assistants, save_enabled, settings_routes
 from webapp.server.standin import (StandinGitHub, _git, _isolate, _remove, build_standin_banks, held_file_lock,
                                    install_standin_reports)
 
@@ -284,6 +290,48 @@ def _one_server_each(team: str, login: str) -> None:
         raise TeamStandRefused(f"{login} already has a server running on this team: one each.") from None
 
 
+class TeamKeys(KeyStore):
+    """The one key this server runs on: a tester can take it away and put it back, never see it or use another."""
+
+    def __init__(self, env: str, environ=os.environ):
+        super().__init__(environ)
+        self.env, self._key = env, environ.get(env, "")
+
+    def save(self, env: str, key: str) -> None:
+        if env == self.env:   # another provider's would be called with a made-up key
+            self.environ[env] = self._key
+
+
+class TeamGh(Gh):
+    """Settings › GitHub on the team's own GitHub: signed in as the person; the real `gh` is never run."""
+
+    def __init__(self, login: str):
+        super().__init__()
+        self._login = login
+
+    def run(self, args: list, cwd=None, timeout: float = 60) -> subprocess.CompletedProcess:
+        return subprocess.CompletedProcess(["gh", *args], 1, "", "This trial copy of the app has only its own banks: GitHub isn't reached from here.")
+
+    def login_name(self) -> tuple:
+        return self._login, None
+
+    def start_login(self) -> subprocess.Popen:
+        raise OSError("This trial copy of the app has only its own banks: GitHub isn't reached from here.")
+
+    def repos(self) -> list:
+        return []
+
+
+def _desktop_settings(folder: str, login: str, ai: str) -> DesktopSettings:
+    """The desktop app's settings in the person's folder, the first run already done (banks and key are there)."""
+    from webapp.server.update_check import UpdateCheck
+
+    settings = DesktopSettings(folder, TeamKeys(AI_KEYS[ai]), TeamGh(login), lambda provider, key: ("works", ""),
+                               os.environ["STACK_API_URL"], UpdateCheck(APP_VERSION, url=""))
+    settings.mark_setup_done()
+    return settings
+
+
 def create_team_app(team: str, login: str, people=(), pages_dir: str = "", ai: str = "grok"):
     """
     `login`'s server on the team at `team` (made first, with `people`, if new): the real app
@@ -296,7 +344,8 @@ def create_team_app(team: str, login: str, people=(), pages_dir: str = "", ai: s
     from starlette.middleware.trustedhost import TrustedHostMiddleware
 
     from agents import session as sessions
-    from webapp.server.app import create_app
+    from agents import assistant_switch
+    from webapp.server.app import create_app, guard
     from webapp.server.desktop import DEFAULT_PAGES_DIR, _serve_pages
     from webapp.server.run_host import InProcessRunHost
 
@@ -316,6 +365,8 @@ def create_team_app(team: str, login: str, people=(), pages_dir: str = "", ai: s
     os.environ["BATCHES_DIR"] = os.path.join(folder, "batches")
     os.environ["STACKER_ANALYZE_HOME"] = os.path.join(folder, "analyses")  # not beside the person's own analyses
     os.environ["STACKER_DOCUMENTS_HOME"] = os.path.join(folder, "documents")
+    os.environ["COMPUTER_BANKS_DIR"] = os.path.join(folder, "computer_banks")
+    settings_module.bank_folder = lambda: os.path.join(folder, "more_banks")   # never the Documents of whoever runs the test
     os.environ["STACKER_SETS_HOME"] = os.path.join(folder, "sets")
     # Events with no sitting of their own go to the process's default session, whose log is
     # experiments/progress_log.jsonl unless moved: moved to the person's logs.
@@ -325,10 +376,20 @@ def create_team_app(team: str, login: str, people=(), pages_dir: str = "", ai: s
     github.install()
     install_standin_reports()
 
+    settings = _desktop_settings(folder, login, ai)
+
+    def new_session_with_choices():
+        session = new_sitting_session()
+        apply_assistants(session, settings)
+        return session
+
     # Everything else is create_app's default: the real thing.
-    app = create_app(host=InProcessRunHost(new_session=new_sitting_session),
+    app = create_app(host=InProcessRunHost(new_session=new_session_with_choices),
                      conversations_dir=os.path.join(folder, "conversations"))
     app.state.standin_github = github
+    app.include_router(settings_routes(guard, settings))
+    app.state.desktop_settings = settings
+    assistant_switch.use_saver(lambda agent, on: save_enabled(settings, agent, on))
 
     @app.middleware("http")
     async def _mathjax_for_the_preview(request: Request, call_next):
@@ -345,6 +406,27 @@ def create_team_app(team: str, login: str, people=(), pages_dir: str = "", ai: s
     if app.state.team_pages:
         _serve_pages(app, pages_dir)
     return app
+
+
+def leave_unfinished(team: str, by: str) -> None:
+    """`by`, a colleague, left the derivative question half changed, with an issue saying what is missing (T16 looked for such a thing and there was none, 2026-12-30)."""
+    from agents import question_bank
+    from agents.human_edit import open_session_for_save, SaveTarget
+    from agents.question_bank import commit_progress, read_question_file
+    record = open_team(team)
+    bank = join_team(team, record, by)[0]
+    path = next(p for p in question_bank.list_question_files(bank["path"]) if "derivative" in p)
+    xml = read_question_file(path, bank_root=bank["path"], layout=bank["layout"])
+    github, real = team_github(team, record, by), question_bank._run
+    github.install()
+    try:
+        session = open_session_for_save(SaveTarget(branch_name=None, current_xml=xml), path, bank_root=bank["path"], layout=bank["layout"])
+        commit_progress(session, path, xml.replace("Differentiate ", "TODO say it for a product too. Differentiate ", 1), "Half way: a product is still missing")
+        github.answer(["issue", "create", "--title", "Derivatives: finish the draft I left", "--body",
+                       "The question should also cover a product, and a student who forgets the power needs a message. I only wrote the first line."],
+                      bank["path"], real)
+    finally:
+        question_bank._run = real
 
 
 # --- What the team's AI cost ---------------------------------------------------------------------
@@ -378,6 +460,7 @@ def main(argv=None) -> None:
                         help="the built pages to serve (webapp/web/dist by default; the API alone without them)")
     parser.add_argument("--ai", choices=sorted(AI_KEYS), default="haiku", help="the one AI every assistant runs on (billed)")
     parser.add_argument("--dear", action="store_true", help="with --ai recommended: Michele named those models for this run")
+    parser.add_argument("--unfinished", default="", metavar="WHO", help="this colleague left a question half changed and an issue about it, before the first start")
     parser.add_argument("--costs", action="store_true", help="print what the AI has cost each person, and stop")
     args = parser.parse_args(argv)
     if args.ai == "recommended" and not args.dear:
@@ -392,6 +475,10 @@ def main(argv=None) -> None:
             return
         if not args.user:
             raise TeamStandRefused("Say whose server this is: --user <login>.")
+        if args.unfinished and not os.path.exists(os.path.join(args.team, TEAM_FILE)):
+            open_team(args.team, parse_people(args.people))
+            team_environment(args.unfinished, ai=args.ai)
+            leave_unfinished(os.path.abspath(args.team), args.unfinished)
         app = create_team_app(args.team, args.user, people=parse_people(args.people), pages_dir=args.pages, ai=args.ai)
     except TeamStandRefused as refused:
         raise SystemExit(f"Team stand-in: {refused}") from None

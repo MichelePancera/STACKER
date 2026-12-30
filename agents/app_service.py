@@ -1008,6 +1008,11 @@ def _named_by_the_bar(screen: dict) -> Optional[tuple]:
             WHERE_TEMPLATE.format(name=name, bank=bank) + about + (" (unsaved changes)" if unsaved else ""))
 
 
+def _is_in(version: str) -> str:
+    """The person adds a draft to the bank from the page too: the Guide went on saying "it isn't in the bank yet" (two testers, 2026-12-30)."""
+    return ", which IS in the bank now, whatever was said before" if version.startswith("v") else ""
+
+
 def _screen_where(screen: dict) -> str:
     """
     Where the person is, as the agent's note says it ("" for a page that
@@ -1045,9 +1050,9 @@ def _screen_where(screen: dict) -> str:
     if page == "bank":
         return f"the question list of bank '{bank}'"
     if page == "question" and path:
-        return f"question '{path}' in bank '{bank}'" + (f", {version}" if version else "") + ", in the preview"
+        return f"question '{path}' in bank '{bank}'" + (f", {version}" if version else "") + _is_in(version) + ", in the preview"
     if page == "editor" and path:
-        return f"question '{path}' in bank '{bank}', in the hand editor" + \
+        return f"question '{path}' in bank '{bank}'{_is_in(version)}, in the hand editor" + \
             (" (unsaved changes)" if screen.get("unsaved") else "")
     if page == "plan" and path:
         # The plan editor (issue #6 part B; wording from its contract, approved compact).

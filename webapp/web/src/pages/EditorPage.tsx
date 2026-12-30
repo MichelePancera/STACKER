@@ -35,7 +35,7 @@ import { api, ApiError, type CheckResult, type Fields, type Prepared, type SaveC
 import { categoryOf, draftHref, editHref, fallbackTitle, versionWords, forgetBankListing, questionHref, rememberAdded, rememberName, useBankQuestions, useBanks } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
 import { verbLabel } from "../components/nextActions";
-import { BackLink, Badge, Button, Dialog, ErrorCard, Icon, MenuButton, Road, useToast, type RoadEnd } from "../components/ui";
+import { BackLink, Badge, Button, Dialog, ErrorCard, Icon, IconButton, MenuButton, Road, useToast, type RoadEnd } from "../components/ui";
 import { editReducer, isChanged, nameIn, sectionsOf, type Box, type EditAction } from "../editor/editState";
 import { BroughtBackLine } from "../editor/BroughtBack";
 import { handOverEdits, useKeptEdits } from "../editor/keptEdits";
@@ -57,6 +57,7 @@ import { EMPTY_FORM, hasWords, ShortForm, type ShortFormState } from "../editor/
 import { formWords, hasQuestionText, undefinedAnswers } from "../editor/words";
 import { MoodleDownload, useMoodleDownload } from "../moodle/MoodleDownload";
 import { handedOverPreview, previewKey } from "../preview/previewMemory";
+import type { TriedAnswer } from "../preview/SeveralAnswers";
 import { notAnswering, StudentPreview, type Drawn } from "../preview/StudentPreview";
 import { stepsBackTo, useCameFrom } from "../shell/backTrail";
 import { VersionChangesDialog } from "../work/VersionChanges";
@@ -507,7 +508,9 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const previewShown = previewPlace === "page";
   const previewDrawn = previewShown || previewPlace === "window";   // hidden: STACK isn't asked to draw it
   const keptWindows = useKeptWindows();
-  const title = record?.fields.settings.name || item?.title || fallbackTitle(path);
+  const [renaming, setRenaming] = useState(!!search.get("rename"));
+  const nameBefore = useRef("");   // for Escape: the name counts as it is typed (Add to bank waited for Enter: two testers, 2026-12-30)
+  const title = settingsEdit(boxes.find((b) => b.label === "SETTINGS"), dispatch).get("name") || record?.fields.settings.name || item?.title || fallbackTitle(path);
   useEffect(() => { document.title = `Editing: ${title} · ${APP_NAME}`; }, [title]);
   useScreen({ page: "editor", bank_name: bank, relative_path: path || undefined, title,
     version: blank ? undefined : versionWords(opened), unsaved: dirty });
@@ -672,6 +675,17 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
     dispatch({ type: "add", sections: [{ label, body }] });
     return label;
   };
+  // Answers tried under the preview, as tests that expect what STACK said of them just now (T43, T48, 2026-12-30: "nothing is broken" had
+  // only their own list of answers behind it). One already there is left alone.
+  const keepAnswers = (tried: TriedAnswer[]) => {
+    const inputsOf = (t: TriedAnswer) => Object.entries(t.answers).map(([name, typed]) => `INPUT ${name}: ${typed}`);
+    const has = (t: TriedAnswer) => tests.some((b) => inputsOf(t).every((line) => b.body.split("\n").some((l) => l.trim() === line.trim())));
+    const fresh = tried.filter((t) => !has(t));
+    const last = Math.max(0, ...tests.map((t) => Number(nameIn(t.label, "QTEST"))).filter((n) => Number.isFinite(n)));
+    if (fresh.length) dispatch({ type: "add", sections: fresh.map((t, i) => ({ label: `QTEST ${last + 1 + i}`, body: [`DESCRIPTION: ${t.typed}`, ...inputsOf(t),
+      ...Object.entries(t.ended).map(([prt, e]) => `EXPECT ${prt}: ${e ? `NOTE=${e.note} SCORE=${e.score} PENALTY=${e.penalty}` : "NULL"}`)].join("\n") })) });
+    toast(fresh.length ? `${fresh.length === 1 ? "1 question test" : `${fresh.length} question tests`} added: every Check with STACK tries ${fresh.length === 1 ? "it" : "them"} again.` : "They are question tests already.", true);
+  };
   const textBox = (label: string, name: string, minRows = 3) => {
     const b = box(label);
     return b ? <CodeBox value={b.body} onType={typeInto(label)} onLeave={leave(label)} label={name} minRows={minRows}
@@ -708,7 +722,13 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
         <div className="editor-head__row">
           <div className="row">
             <DoneLink onBack={goBack} to={backTo} />
-            <h1 className="t-h2">{title}</h1>
+            {renaming && record && !nameAndPlace ? (
+              <input className="input editor-head__name" aria-label="Question name" defaultValue={title} autoFocus onFocus={(e) => { nameBefore.current = title; e.target.select(); }}
+                onChange={(e) => { const to = e.target.value.trim(); if (to) settingsNow.set("name", to); }}
+                onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { settingsNow.set("name", nameBefore.current); e.currentTarget.blur(); } }}
+                onBlur={() => setRenaming(false)} />
+            ) : <h1 className="t-h2">{title}</h1>}
+            {record && !nameAndPlace && !renaming ? <IconButton icon="edit" label="Rename" onClick={() => setRenaming(true)} /> : null}
             {badge}{secondLook.looking ? <span className="build-chip build-chip--busy" role="status" title="It works in STACK and is yours to use. Its author is putting some details right: they come in by themselves, unless you have started changing it."><span className="spinner" aria-hidden="true" />A second look is going on; you can use it now</span> : null}
             {changes && !short ? <>
               <span className="muted small">{changes === 1 ? "1 section changed" : `${changes} sections changed`}</span>
@@ -864,7 +884,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             ) : (
               <Keep id={PREVIEW_ID} title={`Preview: ${title}`}>
                 <StudentPreview prepared={preview.prepared} error={preview.prepareError} onRetry={preview.retry}
-                  onExpired={preview.retry} versionKey={versionKey} showing={showing} treesShown={!short && !words} onDrawn={setDrawn} />
+                  onExpired={preview.retry} versionKey={versionKey} showing={showing} treesShown={!short && !words} onDrawn={setDrawn} onKeepAnswers={short ? undefined : keepAnswers} />
               </Keep>
             )}
           </div>
@@ -874,7 +894,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       {previewPlace === "window" ? (
         <Keep id={PREVIEW_ID} title={`Preview: ${title}`}>
           <StudentPreview prepared={preview.prepared} error={preview.prepareError} onRetry={preview.retry}
-            onExpired={preview.retry} versionKey={versionKey} showing={showing} treesShown={!short && !words} onDrawn={setDrawn} />
+            onExpired={preview.retry} versionKey={versionKey} showing={showing} treesShown={!short && !words} onDrawn={setDrawn} onKeepAnswers={short ? undefined : keepAnswers} />
         </Keep>
       ) : null}
 

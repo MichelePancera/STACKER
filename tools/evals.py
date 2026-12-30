@@ -47,6 +47,7 @@ RESULTS = os.path.join(EVALS, "eval_runs.jsonl")
 PERSONAS = os.path.join(HERE, "blind_personas")
 CLICKS = ("click", "click_at", "choose", "press", "drag")
 SAID = ("confusions", "had_to_think", "annoyed_by", "wanted_but_couldnt", "words_not_understood")
+IMPRESSIONS = ("would_use_why", "compared", "to_a_colleague", "liked", "put_off")   # Michele, 2026-12-30: what they thought of the app
 
 
 # --- The objectives -------------------------------------------------------------------------------
@@ -157,6 +158,7 @@ def record(folder: str, task: str, logs=(), **known) -> dict:
     report = _json(os.path.join(rounds[-1], "report.json"), {})
     cases = report.get("use_cases") or ([report] if report.get("done") else [])   # some testers leave the list out
     scores = report.get("scores") or {}
+    thought = report.get("impressions") if isinstance(report.get("impressions"), dict) else {}
     answers = [str(c.get("done", "")).lower() for c in cases]
     when = datetime.datetime.fromtimestamp(rows[0]["at"]) if rows else datetime.datetime.now()
     return {"date": when.strftime("%Y-%m-%d %H:%M"), "task": task, **known,
@@ -167,6 +169,9 @@ def record(folder: str, task: str, logs=(), **known) -> dict:
             "app_errors": app_errors(logs) if logs else None,
             "scores": {k: v for k, v in scores.items() if isinstance(v, (int, float))},
             "said": {kind: [s for c in cases for s in _strings(c.get(kind))] for kind in SAID},
+            "would_use": str(thought.get("would_use", "")).lower(),
+            "impressions": {kind: _strings(said if isinstance(said, list) else [said])
+                            for kind in IMPRESSIONS if (said := thought.get(kind))},
             "how_it_went": " ".join(str(c.get("how_it_went", "")) for c in cases),
             "tester_usd": round(usd, 2), "run": "/".join(os.path.normpath(folder).split(os.sep)[-2:])}
 
@@ -309,6 +314,9 @@ def run(task: dict, out: str, port: int, ai: str, model: str, app: str = REPO) -
         f.write(persona(task))
     command = [sys.executable, "-m", "webapp.server.teamstand", "--team", team, "--people", "robin", "--user", "robin",
                "--port", str(port), "--ai", ai]
+    if task.get("left"):   # a colleague's unfinished work waits in the bank
+        command[command.index("--people") + 1] = f"robin,{task['left']}"
+        command += ["--unfinished", task["left"]]
     fresh = task.get("starts") == "first run"
     if fresh:   # the desktop app's own server, as the installed app starts it: no team, no bank, nobody signed in
         ai, command = "none", [sys.executable, "-m", "webapp.server.desktop", "--data-dir", os.path.join(folder, "data")]
@@ -347,13 +355,14 @@ def _cell(value) -> str:
 
 
 def _result_row(line: dict) -> str:
+    words = {**line.get("impressions", {}), **line["said"]}
     said = "".join(f"<h4>{html.escape(kind.replace('_', ' ').capitalize())}</h4><ul>"
-                   + "".join(f"<li>{html.escape(s)}</li>" for s in line["said"].get(kind) or []) + "</ul>"
-                   for kind in SAID if line["said"].get(kind))
+                   + "".join(f"<li>{html.escape(s)}</li>" for s in words[kind]) + "</ul>"
+                   for kind in IMPRESSIONS + SAID if words.get(kind))
     scores = ", ".join(f"{k} {v}" for k, v in line["scores"].items())
     clicks = f"{line['clicks']} / {line['par']}" if line.get("par") else line["clicks"]
     cells = [line["date"], line["task"], line.get("who"), line.get("ai"), line.get("commit"), line["done"], line["minutes"],
-             clicks, line["looks"], line["detours"], line["wrong_turns"], line["app_errors"], scores]
+             clicks, line["looks"], line["detours"], line["wrong_turns"], line["app_errors"], line.get("would_use"), scores]
     return ("<tbody class='run'><tr>" + "".join(f"<td>{_cell(c)}</td>" for c in cells) + "</tr>"
             f"<tr><td colspan='{len(cells)}'><details><summary>What they said ({html.escape(line['run'])})</summary>"
             f"<p>{html.escape(line['how_it_went'])}</p>{said}</details></td></tr></tbody>")
@@ -374,7 +383,7 @@ h4 { margin: .6rem 0 0; } ul { margin: .2rem 0; }
 <p>Someone who has never seen the app is given an objective. How to run one, and what each number means: evals/README.md.</p>
 <label>Search the objectives, the runs and what the testers said<input id="q" type="search" placeholder="batch, crash, confusing…"></label>
 <h2>Runs, newest first</h2><div class="wide"><table><thead><tr><th>When</th><th>Task</th><th>Who</th><th>App's AI</th><th>Commit</th>
-<th>Done</th><th>Min</th><th>Clicks / par</th><th>Looks</th><th>Detours</th><th>Wrong turns</th><th>App errors</th><th>Scores, of 5</th></tr></thead>
+<th>Done</th><th>Min</th><th>Clicks / par</th><th>Looks</th><th>Detours</th><th>Wrong turns</th><th>App errors</th><th>Would use it</th><th>Scores, of 5</th></tr></thead>
 __RUNS__</table></div>
 <h2>Objectives</h2><div class="wide"><table><thead><tr><th>Id</th><th>Area</th><th>Objective</th><th>What they are told</th><th>Par, clicks</th><th>Done means</th></tr></thead>
 __TASKS__</table></div>

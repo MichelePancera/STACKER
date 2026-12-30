@@ -15,7 +15,7 @@ You can change how the [assistants](../glossary.md#assistants) work at any time:
 
 1. Open **Assistants**, then the **Rules** tab.
 2. For yourself: on **My rules**, choose **In every bank** or one bank under **Where they apply**, write one rule per line, then **Save**.
-3. For everyone on the bank: on **This bank's rules**, write the change, then **Propose the change**. It applies once someone who can change the bank presses **Accept the change**.
+3. For everyone on the bank: on **This bank's rules**, write the change, then **Save for everyone**. For a colleague to read it first, press **Propose the change** instead: it applies once someone who can change the bank presses **Accept the change**.
 4. If two layers disagree, change their order under **Which wins**: the lower one wins.
 
 ## Change what one assistant is told

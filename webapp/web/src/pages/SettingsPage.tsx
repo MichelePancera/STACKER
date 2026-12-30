@@ -171,6 +171,7 @@ function Keys({ view }: { view: SettingsView }) {
 // --- Question defaults (shown, not edited yet) --------------------------------------------
 
 function Defaults() {
+  const bank = useLastBank();
   return (
     <>
       <div className="card divider-list" style={{ padding: 0 }}>
@@ -178,7 +179,8 @@ function Defaults() {
         <div className="set-row"><div><b>When a later part correctly uses a student's wrong earlier answer</b><br /><span className="muted small">The error counts once.</span></div><b>full marks</b></div>
         <div className="set-row"><div><b>New questions in</b><br /><span className="muted small">Each question can add languages.</span></div><b>English</b></div>
       </div>
-      <p className="muted small">These are the house rules every question follows today. Changing them here comes later: they are built into how the app and the AI author write questions.</p>
+      <p>Your own habits (a decimal comma, "Work out" and never "Calculate", no "Well done!") go in {bank ? <Link to={hrefFor("rules", { bank })}>Rules</Link> : "Rules"}, in plain words: every new question follows them.</p>
+      <p className="muted small">The three above are built in, for every question.</p>
     </>
   );
 }

@@ -155,3 +155,14 @@ def test_the_sheets_own_words_follow_its_questions(sheet):
     page = sheet({"q": LIMIT, "sheet_language": "fr"}).text
     assert "Nom <span>" in page and "<h2>Réponses</h2>" in page and "<title>Exercices</title>" in page
     assert "Name <span>" in sheet({"q": LIMIT, "sheet_language": "sw"}).text, "a language it has no words for reads English"
+
+
+def test_a_quizs_sheet_says_what_each_question_is_worth(sheet, monkeypatch):
+    """T45, 2026-12-30: the paper copy of an exam had no marks on it."""
+    from types import SimpleNamespace
+    from agents import quiz as quizzes
+    slots = [SimpleNamespace(question=q, in_quiz_folder=False, maxmark=m) for q, m in ((LIMIT, 2.0), (PARABOLA, 1.5))]
+    monkeypatch.setattr(quizzes, "read_quiz", lambda *a, **k: (SimpleNamespace(name="Friday", questions=slots, randomslots=[]), None))
+    questions, answers = sheet({"quiz": "friday"}).text.split('<section class="answers">')
+    assert questions.index("[2]</span>") < questions.index("[1.5]</span>") and 'class="marks"' not in answers
+    assert 'class="marks"' not in sheet({"q": LIMIT}).text

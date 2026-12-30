@@ -44,11 +44,14 @@ When you tick questions, a bar says how many are ticked and offers:
 - **Make a quiz from these**: opens [New quiz](new_quiz.md) with these questions already in it.
 - **Improve**: looks for what could be better in the ticked questions, up to 40 at a time, and puts right what you leave ticked. See [Improve](analysis.md#improve-one-question-or-a-few).
 - **Print**: the ticked questions as a sheet of paper, with lines to write on. **Other numbers** gives another version, a tick adds the answers on a page of their own, and **Print or save as PDF** opens your browser's print window. A sheet the Guide makes has its own words (Name, Date, Answers) in the questions' language. Click the title to change it.
+- **Tags…**: put tags on all of them at once (several are separated by commas), or take some off. The search finds questions by their tags.
 - **Move to…**: choose another category, or **A new category…** (a slash puts one category inside another, as in "algebra / linear equations"; letters, numbers, spaces, - and _). The app checks first and lists every reason the move can't be done before you confirm. The move goes into the bank's history as one change, and each question keeps its versions.
 - **Delete…**: removes the questions from the bank for everyone who works on it, and from downloads for Moodle. After **Delete it**, the dialog closes at once and you can carry on: the questions stay in the list, greyed, with "Deleting…", until they are gone (a closed category says "Deleting 2…" on its line). Deleting from a question's own page brings you back here, where it shows the same way.
 - **Clear**: unticks them all.
 
 Moving and deleting change the bank on GitHub for everyone, so they can take a few seconds. If GitHub doesn't accept the change, the app says "The change waits In progress", with a link to the change on GitHub. If a delete fails, the questions come back to normal and the page says "Nothing was deleted", and why.
+
+**Deleted questions**, under the list: what was taken out of the bank, the last first, with who did it and when. **Bring it back** puts a question back as it was, for everyone.
 
 !!! note "You decide"
     **Move to…** and **Delete…** change the bank at once, for everyone, with no draft first. Each dialog shows what will change and waits for you to confirm.

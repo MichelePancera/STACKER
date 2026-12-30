@@ -98,7 +98,7 @@ function Ask({ bank }: { bank: string }) {
         <AttachButton attachments={attachments} disabled={sending} />
         <Button kind="primary" loading={sending} disabled={(!text.trim() && !attached) || attachments.reading} onClick={() => { void ask(); }}>Ask</Button>
       </div>
-      <ModePicker few without={ANALYZE} />
+      <ModePicker without={ANALYZE} />
       {plans ? <PlanFirst on={planFirst} onChange={setPlanFirst} /> : null}
       <AttachmentList attachments={attachments} />
       <div className="ask-box__examples small">

@@ -23,6 +23,7 @@ Rules holds the one-line instructions the assistants follow on top of their own 
 - **Up** / **Down**, or dragging a layer: changes the order in **Which wins**. It saves at once, and the next message follows it.
 - **My rules** / **This bank's rules**: the two tabs.
 - **Save**, on My rules: keeps your rules at once.
+- **Save for everyone**, on This bank's rules: puts your text in use for everyone on the bank at once, if you can change the bank on GitHub. If the bank asks for somebody else's yes, it stays a proposal and the page says so.
 - **Propose the change**, on This bank's rules: opens a [pull request](../glossary.md#pull-request) on GitHub with your text. With a proposal already open the button says **Update the proposal**.
 - **Accept the change**: puts your proposal into the bank, and everyone on the bank follows it from then on. It works for someone who can change the bank on GitHub.
 - **Withdraw**: closes your proposal; the rules in use stay as they are.
@@ -31,7 +32,7 @@ Rules holds the one-line instructions the assistants follow on top of their own 
 Ctrl+S saves the tab on screen. Leaving the page with changes not saved asks you first.
 
 !!! note "You decide"
-    What the assistants follow beyond their own instructions, and which layer wins. Your own rules need only **Save**. A change to the bank's rules reaches your colleagues only once it is accepted, so it goes through review first: **Propose the change**, then **Accept the change**.
+    What the assistants follow beyond their own instructions, and which layer wins. Your own rules need only **Save**. A change to the bank's rules reaches your colleagues with **Save for everyone**, or, when somebody should read it first, with **Propose the change** and then **Accept the change**.
 
 You can also ask in the chat, "remember to write the solution in Italian" for example: the Guide or the Planner saves the rule, and the chat shows it with **Undo**. An assistant may also save to My rules a rule it noticed, and the chat says so. A bank's rules change only when you ask for it in your own words.
 

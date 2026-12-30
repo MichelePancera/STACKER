@@ -144,6 +144,7 @@ def conversation_state(records: list) -> dict:
     """
     name, goes_on, person_said, answered, fixes = "", False, 0, 0, 0
     phase, round_number, question, review, outcome, added = "", 0, {}, None, None, False
+    works = False  # a version of it passed STACK's checks: it stays usable while a better one is written
     ready_to_build = False  # the Planner's newest plan is agreed and ready (save_plan_draft's ready_to_build)
     origin, newest_plan = None, None  # the found question the plan started from (title, plan), the newest plan saved
     batch = None
@@ -190,6 +191,7 @@ def conversation_state(records: list) -> dict:
             phase, round_number, review = BUILDING, record.get("round") or round_number + 1, None
         elif event == "review_ready":
             phase = REVIEW
+            works = works or bool(record.get("build_passed"))
             # `id`: which review this is (its record's place in the transcript), so a mark or a
             # decision can never land on another one, even one with the same round number.
             review = {"id": index, "round": record.get("round"), "translation": bool(record.get("translation")),
@@ -210,7 +212,7 @@ def conversation_state(records: list) -> dict:
             phase, outcome, review = ENDED, record.get("stopped_reason"), None
     return {"phase": phase, "round": round_number, "question": question, "review": review,
             "outcome": outcome, "added": added, "ready_to_build": ready_to_build and phase == PLANNING,
-            "name": name, "goes_on": goes_on,
+            "name": name, "goes_on": goes_on, "works": works,
             # The first message is the request itself.
             "on_its_own": goes_on and person_said <= 1 and (
                 (newest_plan is not None or not answered) if phase == PLANNING else

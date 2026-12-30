@@ -938,14 +938,14 @@ def build_planning_signal_executor(
                 # turn in a crash: it hears why, and can tell the user.
                 return f"Error: the plan wasn't saved ({error}). Tell the user; carry on with the conversation."
             if dropped:
-                return ("Saved. The user can now edit it.\n\nThe draft before this one also said:\n"
+                return (f"{SAVED}\n\nThe draft before this one also said:\n"
                         + "\n".join(f"- {line}" for line in dropped)
                         + "\nPut back, with `edits`, each one the user didn't ask to change or drop.")
             # The plan is clear now: the library searched again with it, once (Michele, 2026-11-05).
             found = similar.with_plan(plan) if similar is not None else ""
             if found:
-                return "Saved. The user can now edit it.\n\nSearched again with this draft:\n" + found
-            return "Saved. The user can now edit it."
+                return f"{SAVED}\n\nSearched again with this draft:\n" + found
+            return SAVED
         if tool_name == "finalize_plan":
             plan = str(tool_input.get("plan", "") or "").strip()
             if tool_input.get("as_saved") is True and not plan:
@@ -982,6 +982,12 @@ def build_planning_signal_executor(
         return f"Error: unknown tool '{tool_name}'."
 
     return _execute, outcome
+
+
+# Said where the Planner decides how to write the next change: whole plans written again for a word lost what the person had
+# agreed, and took 15 seconds each (T31, 2026-12-30). Agent-facing wording: DRAFT for Michele.
+SAVED = ("Saved. The user can now edit it. From here on change it with `edits`, only where the user asks: "
+         "everything else in it is agreed.")
 
 
 def left_out(saved: str, plan: str, most: int = 8) -> list:

@@ -9,8 +9,8 @@
  */
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { ApiError, bankAdminApi, type BankChangeAction, type BankChangeCheck, type BankChangeDone } from "../api";
-import { applyToRememberedList, fallbackTitle, forgetBankListing, plural, questionHref, useBankQuestions } from "../bankData";
+import { ApiError, bankAdminApi, type BankChangeAction, type BankChangeCheck, type BankChangeDone, type DeletedQuestion } from "../api";
+import { applyToRememberedList, editHref, fallbackTitle, forgetBankListing, plural, questionHref, shortDate, useBankQuestions } from "../bankData";
 import { verbLabel } from "../components/nextActions";
 import { Button, Dialog, ErrorCard, Icon, MenuButton, useToast, type MenuEntry } from "../components/ui";
 import { hrefFor } from "../shell/pages";
@@ -167,6 +167,138 @@ export function MoveDialog({ bank, paths, titles, categories, current, onClose, 
   );
 }
 
+/* Tags… (2026-12-30: a tester with two questions ticked had to open each one's form): put on, or taken off, every ticked question. */
+export function TagDialog({ bank, paths, titles, tagsNow, onClose, onDone }: ChangeProps & { tagsNow: string[] }) {
+  const toast = useToast();
+  const [typed, setTyped] = useState("");
+  const [off, setOff] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<ApiError | null>(null);
+  const [waiting, setWaiting] = useState<BankChangeDone | null>(null);
+  const add = typed.split(",").map((t) => t.trim()).filter(Boolean);
+  if (waiting) return <Waiting done={waiting} onClose={() => onDone(waiting)} />;
+  const go = () => {
+    setBusy(true);
+    setProblem(null);
+    bankAdminApi.apply(bank, "tag", paths, "", { add_tags: add, remove_tags: [...off] }).then((d) => {
+      forgetBankWork(bank);
+      if (!d.merged) { setWaiting(d); setBusy(false); return; }
+      forgetBankListing(bank);
+      toast(`${plural(paths.length, "question")} tagged.`, true);
+      onDone(d);
+    }, (e: ApiError) => { setProblem(e); setBusy(false); });
+  };
+  return (
+    <Dialog title={paths.length === 1 ? "Tag the question" : `Tag ${plural(paths.length, "question")}`} onClose={onClose} blocking={busy} foot={
+      <>
+        <Button kind="quiet" onClick={onClose} disabled={busy}>Cancel</Button>
+        <Button kind="primary" onClick={go} loading={busy} loadingLabel="Tagging…" disabled={!add.length && !off.size}>Save the tags</Button>
+      </>
+    }>
+      <div className="stack">
+        {problem ? <ErrorCard title="The tags weren't changed." safe={problem.detail} /> : null}
+        <Questions paths={paths} titles={titles} />
+        <div className="field">
+          <label className="label" htmlFor="tags-add">Tags to add</label>
+          <input id="tags-add" className="input" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="exam, easy" autoFocus autoComplete="off"
+            onKeyDown={(e) => { if (e.key === "Enter" && (add.length || off.size)) go(); }} />
+          <p className="hint">Several are separated by commas. Search finds questions by them.</p>
+        </div>
+        {tagsNow.length ? (
+          <fieldset className="pipe-set"><legend>Take off</legend>
+            <div className="row">{tagsNow.map((t) => (
+              <label key={t} className="row-s" data-explain="A tag to take off"><input type="checkbox" checked={off.has(t)}
+                onChange={(e) => setOff((was) => { const now = new Set(was); if (e.target.checked) now.add(t); else now.delete(t); return now; })} />{t}</label>
+            ))}</div>
+          </fieldset>
+        ) : null}
+        <GitHubNote />
+      </div>
+    </Dialog>
+  );
+}
+
+/* A question's new name, in one step: the whole editor opened for it, and its button waited for Enter (two testers, 2026-12-30). */
+function RenameDialog({ bank, path, name, onClose, onDone }: { bank: string; path: string; name: string; onClose: () => void; onDone: (done: BankChangeDone) => void }) {
+  const toast = useToast();
+  const [typed, setTyped] = useState(name);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [waiting, setWaiting] = useState<BankChangeDone | null>(null);
+  if (waiting) return <Waiting done={waiting} onClose={() => onDone(waiting)} />;
+  const ready = !!typed.trim() && typed.trim() !== name;
+  const go = () => {
+    setBusy(true);
+    setProblem("");
+    bankAdminApi.apply(bank, "rename", [path], "", { title: typed.trim() }).then((d) => {
+      forgetBankWork(bank);
+      setBusy(false);
+      if (!d.merged) { setWaiting(d); return; }
+      toast(`It is “${typed.trim()}” now.`, true);
+      onDone(d);
+    }, (e: ApiError) => { setProblem(e.detail); setBusy(false); });
+  };
+  return (
+    <Dialog title="Rename the question" onClose={onClose} blocking={busy} foot={
+      <>
+        <Button kind="quiet" onClick={onClose} disabled={busy}>Cancel</Button>
+        <Button kind="primary" onClick={go} loading={busy} loadingLabel="Renaming…" disabled={!ready}>Rename</Button>
+      </>
+    }>
+      <div className="stack">
+        {problem ? <ErrorCard title="It wasn't renamed." safe={problem} /> : null}
+        <label className="field"><span className="label">Its name</span>
+          <input className="input" value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus autoComplete="off" onFocus={(e) => e.target.select()}
+            onKeyDown={(e) => { if (e.key === "Enter" && ready && !busy) go(); }} /></label>
+        <p className="hint">In your bank at once. Students don't see it; Moodle does.</p>
+      </div>
+    </Dialog>
+  );
+}
+
+/* Deleted questions (2026-12-30): what was taken out of the bank, and Bring it back. Before, only somebody who knows Git could. */
+export function DeletedDialog({ bank, onClose }: { bank: string; onClose: () => void }) {
+  const toast = useToast();
+  const [gone, setGone] = useState<DeletedQuestion[] | null>(null);
+  const [problem, setProblem] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState("");
+  const [waiting, setWaiting] = useState<BankChangeDone | null>(null);
+  useEffect(() => { bankAdminApi.deleted(bank).then((r) => setGone(r.questions), setProblem); }, [bank]);
+  if (waiting) return <Waiting done={waiting} onClose={onClose} />;
+  const back = (one: DeletedQuestion) => {
+    setBusy(one.path);
+    setProblem(null);
+    bankAdminApi.apply(bank, "restore", [one.path]).then((d) => {
+      setBusy("");
+      forgetBankWork(bank);
+      if (!d.merged) { setWaiting(d); return; }
+      forgetBankListing(bank);
+      setGone((all) => (all ?? []).filter((g) => g.path !== one.path));
+      toast(`“${one.title}” is back in the bank.`, true);
+    }, (e: ApiError) => { setBusy(""); setProblem(e); });
+  };
+  return (
+    <Dialog title="Deleted questions" onClose={onClose} foot={<Button onClick={onClose}>Close</Button>}>
+      <div className="stack">
+        {problem ? <ErrorCard title={gone ? "The question wasn't brought back." : "We couldn't read them."} safe={problem.detail} /> : null}
+        {!gone && !problem ? <p className="muted small row-s" role="status"><span className="spinner" aria-hidden="true" />Reading the bank's history…</p> : null}
+        {gone && !gone.length ? <p className="muted">None: nothing deleted from this bank is missing from it.</p> : null}
+        {gone?.length ? (
+          <ul className="bank-change__list bank-change__list--rows">
+            {gone.map((g) => (
+              <li key={g.path} className="spread">
+                <span><b>{g.title}</b> <span className="muted small">{[g.category, `deleted ${shortDate(g.when)} by ${g.by}`].filter(Boolean).join(" · ")}</span></span>
+                <Button size="sm" icon="undo" onClick={() => back(g)} loading={busy === g.path} loadingLabel="Bringing it back…" disabled={!!busy && busy !== g.path}>Bring it back</Button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {gone?.length ? <p className="muted small">It comes back as it was, for everyone who uses the bank.</p> : null}
+      </div>
+    </Dialog>
+  );
+}
+
 /* Said in both dialogs (Michele, 2026-10-23): the change is made on GitHub, so it isn't instant. */
 function GitHubNote() {
   return (
@@ -252,7 +384,7 @@ export function QuestionMenu({ bank, path, planTo, shown, draftUrl, draftBranch,
 }) {
   const navigate = useNavigate();
   const { listing } = useBankQuestions(bank);
-  const [dialog, setDialog] = useState<"move" | "delete" | "details" | "discard" | null>(null);
+  const [dialog, setDialog] = useState<"move" | "delete" | "details" | "discard" | "rename" | null>(null);
   const item = listing?.questions.find((q) => q.path === path);
   const titles = { [path]: item?.title || fallbackTitle(path) };
   const done = (d: BankChangeDone) => {
@@ -262,6 +394,8 @@ export function QuestionMenu({ bank, path, planTo, shown, draftUrl, draftBranch,
     navigate(moved ? questionHref(bank, moved) : hrefFor("questions", { bank }), { replace: !!moved });
   };
   const items: MenuEntry[] = [{ text: verbLabel("its_plan"), icon: "plan", onSelect: () => navigate(planTo) },
+    ...(item || draftUrl ? [{ text: verbLabel("rename"), icon: "edit", // A draft is renamed in the editor: its name goes into the bank with the rest of it.
+      onSelect: () => (item && !draftUrl ? setDialog("rename") : navigate(`${editHref(bank, path)}?rename=1`)) }] : []),
     { text: "Details", icon: "info", onSelect: () => setDialog("details") }];
   if (discard) items.push({ text: verbLabel("discard_draft"), icon: "trash", onSelect: discard });
   else if (draftBranch) items.push({ text: "Discard the draft…", icon: "undo", onSelect: () => setDialog("discard") });
@@ -281,6 +415,8 @@ export function QuestionMenu({ bank, path, planTo, shown, draftUrl, draftBranch,
           <button type="button" className="icon-btn" aria-label="More for this question" title="More for this question"
             onClick={toggle} aria-expanded={open} aria-haspopup="menu"><Icon name="more" /></button>
         )} />
+      {dialog === "rename" && item ? <RenameDialog bank={bank} path={path} name={titles[path]} onClose={() => setDialog(null)}
+        onDone={() => { setDialog(null); forgetBankListing(bank); }} /> : null}
       {dialog === "move" && item ? <MoveDialog bank={bank} paths={[path]} titles={titles} current={item.category}
         categories={[...new Set(listing!.questions.map((q) => q.category))].sort()} onClose={() => setDialog(null)} onDone={done} /> : null}
       {/* Deleting goes back to the bank at once: the question shows there, greyed, until it is gone. */}

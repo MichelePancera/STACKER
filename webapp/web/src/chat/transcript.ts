@@ -123,7 +123,7 @@ function statusLine(e: EventItem): { text: string; tone?: "ok" | "bad" } | null 
     case "decision_refused": return { text: e.text ?? "", tone: "bad" };
     case "approve_with_the_button": return { text: e.text ?? "" };
     // Automatic loops are capped (2026-11-01): a retry the Planner sent on its own waits for the person.
-    case "rounds_alone_held": return { text: e.text ?? "" };
+    case "version_put_back": case "rounds_alone_held": return { text: e.text ?? "" };
     case "review_decision": return null; // the person's own message says what they pressed
     case "question_session_ended": return null; // the ending row says it
     case "stopped": return { text: e.text ?? "Stopped.", tone: "bad" };
@@ -313,6 +313,7 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
   let build: Extract<Row, { kind: "build" }> | null = null;
   // The newest plan card, and the newest place a record named for the question's draft.
   let plan: Extract<Row, { kind: "plan" }> | null = null;
+  let lockedByCall = false;   // the plan row of the finalize_plan call that the next locked plan_saved tells again
   let where: PlanPlace | undefined;
   const attempts = { n: 0, of: null as number | null };
   // The notes by number, so "read" finds its note on whichever build card it is (the Planner reads at the review).
@@ -433,6 +434,16 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
       where = place;
       if (plan && !plan.where && e.event === "plan_saved") plan.where = place;
     }
+    // Build it on the plan already on the page: locked by code, with no call of the Planner's to draw the card from (2026-12-30).
+    if (e.event === "plan_saved" && e.details?.locked === true) {
+      if (!lockedByCall && typeof e.details.plan === "string") {
+        flushThought();
+        plan = { kind: "plan", key, plan: e.details.plan, sections: cardSections(e.details.plan, e.details.sections), where };
+        rows.push(plan);
+        continue;
+      }
+      lockedByCall = false;
+    }
 
     if (e.event === "thinking") {
       const thought = { seconds: typeof e.details?.seconds === "number" ? (e.details.seconds as number) : null, text: e.text ?? "" };
@@ -491,6 +502,7 @@ export function rowsOf(events: EventItem[], buildRunning: boolean): Row[] {
         flushThought();
         plan = { kind: "plan", key, plan: input.plan, sections: cardSections(input.plan, e.details?.plan_sections), where };
         rows.push(plan);
+        lockedByCall = true;
       }
       continue;
     }

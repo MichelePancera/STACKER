@@ -228,7 +228,7 @@ class Browser:
     def _answer(self, said: str, with_tree: bool = False) -> list:
         self.page.wait_for_timeout(SETTLE_MS)
         try:
-            self.page.wait_for_load_state("networkidle", timeout=3000)
+            self.page.wait_for_load_state("networkidle", timeout=800)
         except PlaywrightError:
             pass  # a page that keeps a connection open (the chat's stream) never goes idle
         lines = [said] + self.notes
@@ -268,6 +268,13 @@ class Browser:
                 tree = self.page.locator("body").aria_snapshot()
             except PlaywrightError as e:
                 tree = f"(no tree: {e})"
+            # The student preview is a frame, which the page's own tree leaves out: ten testers of fourteen guessed at pixels (2026-12-30).
+            for frame in self._frames()[1:]:
+                try:
+                    if frame.frame_element().is_visible():
+                        tree = f"In the page's frame \"{frame.frame_element().get_attribute('title') or ''}\":\n{frame.locator('body').aria_snapshot()}\n\nThe page:\n{tree}"
+                except PlaywrightError:
+                    pass   # gone, or still loading
             content.append({"type": "text", "text": tree[:SNAPSHOT_CHARS] + ("\n… (cut)" if len(tree) > SNAPSHOT_CHARS else "")})
         path = self._shot()
         with open(path, "rb") as f:

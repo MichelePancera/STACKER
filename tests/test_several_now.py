@@ -77,3 +77,18 @@ def test_what_is_said_of_an_earlier_set_goes_to_that_one(made):  # noqa: F811
     assert _ended(first)["talk"][-1]["answer"] == "Fine."
     with pytest.raises(ValueError, match="there is no set"):
         several_now.change_set({"words": "x", "set": "nowhere"}, made.bank)
+
+
+def test_a_set_made_for_an_exam_knows_its_quiz_in_order(made):  # noqa: F811
+    """T45, 2026-12-30: "a 5-question exam, use the ones I have" took three messages to be made, once the new ones were in the bank."""
+    exam = {"name": "Friday", "questions": ["sum two", RELATIVE_PATH, "Sum one"], "marks": [2, 3], "grade": 10}
+    assert _asked_for(made, quiz={**exam, "questions": ["nope.xml"]}).startswith("Error:") and made.asked == [], "before anything is paid"
+    assert "Make the quiz: all 4 questions" in _asked_for(made, quiz=exam)
+    run = _the_set(made)
+    shown = _ended(run)
+    files = {q["name"]: q["file"] for q in shown["questions"]}
+    assert shown["quiz"]["questions"] == [files["Sum two"], RELATIVE_PATH, files["Sum one"], files["Sum three"]], "the one not named goes last"
+    assert (shown["quiz"]["marks"], shown["quiz"]["grade"]) == ([2, 3, 3, 3], 10)
+    assert "For the quiz “Friday”" in question_set.described(run, "Bank")
+    question_set.leave_out(run, made.bank, shown["questions"][2]["id"], True)
+    assert files["Sum three"] not in question_set.view(run)["quiz"]["questions"]

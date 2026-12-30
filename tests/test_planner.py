@@ -8,6 +8,7 @@ baseline for the existing fields too, not just the new one.
 
 from agents.definitions import agent_prompt
 from agents.planner import (
+    SAVED,
     REVIEW_RESULT_INSTRUCTIONS_TEMPLATE,
     REVIEW_SIGNAL_TOOLS,
     build_review_signal_executor,
@@ -931,7 +932,7 @@ def test_a_draft_written_again_whole_says_what_fell_out_of_it():
                                                  "- Any letter may name the constant the student chooses."})
     assert "divided by e^(k x^2/2) must be a constant" in reply and "`edits`" in reply
     assert "A missing constant" not in reply, "said in other words: kept"
-    assert executor("save_plan_draft", {"edits": [{"old_string": "Any letter", "new_string": "Any one letter"}]}) == "Saved. The user can now edit it."
+    assert executor("save_plan_draft", {"edits": [{"old_string": "Any letter", "new_string": "Any one letter"}]}) == SAVED
 
 
 def test_the_prompt_says_to_save_each_draft_next_to_finalize_plan():
@@ -963,7 +964,7 @@ def test_a_saved_draft_goes_to_the_session_and_ends_nothing():
     reply = executor("save_plan_draft", {"plan": "  GOAL: x  "})
 
     assert saved == ["GOAL: x"]
-    assert reply == "Saved. The user can now edit it."
+    assert reply == SAVED
     assert not outcome.decided(), "the conversation carries on after a draft"
 
 

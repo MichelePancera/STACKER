@@ -33,7 +33,7 @@ When it is done the page is that question's [editor](editor.md), unlocked: as so
     - Typed: write it as you would type it, `({c}-{b})/{a}`. Beside it, how it is checked: right in any form, or expanded, factorised, in lowest terms, close enough, with so many decimal places or significant figures. A right value in the wrong form, or rounded wrongly, gets half marks.
     - Chosen: the options, a tick on the right one (or more than one), and what to tell a student who picks each.
 - **A usual mistake**: the answer a student reaches by it, and what you tell them. Every other wrong answer gets **What any other wrong answer is told**.
-- **Another answer**: a second box, with its own right answer.
+- **Another answer box**: a second box, with its own right answer.
 - **Worked solution**: optional. Without one, students are shown the right answer.
 - **Question name** and **Where it goes in your bank**, at the foot: the name comes from the text unless you write one, and the [category](../glossary.md#category) is the one you used last. All the fields has them too.
 

@@ -30,6 +30,7 @@ as blind, on the `own_reader` assistant, and reports the same way.
 """
 import contextvars
 import json
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import asdict, dataclass, field
@@ -186,6 +187,15 @@ def _answers_typed(answers: dict, typed: set) -> bool:
     return all((str(k), _spaced(v)) in typed for k, v in answers.items())
 
 
+def _an_equation_told_by_stack(answers: dict, what_happened: str) -> bool:
+    """
+    `x = 9/5` typed where a value is asked: STACK itself tells the student to type only the value, in every question. Reported
+    as a fault, it sent a right question back to be rebuilt with an equation node, and the lowest terms were lost (T20, 2026-12-30).
+    """
+    return bool(answers) and all(re.match(r"\s*[A-Za-z]\w*\s*=(?!=)", a) for a in answers.values()) \
+        and "an equation is not expected" in what_happened
+
+
 def _findings_from(student: str, raw, question: BlindQuestion, typed: Optional[set] = None) -> list:
     """
     The findings a student reported, at most MAX_FINDINGS, each with the
@@ -212,6 +222,8 @@ def _findings_from(student: str, raw, question: BlindQuestion, typed: Optional[s
                                  about=about if about in ABOUT else "",
                                  what_happened=str(entry.get("what_happened") or "").strip(),
                                  why_wrong=str(entry.get("why_wrong") or "").strip())
+        if _an_equation_told_by_stack(answers, finding.what_happened):
+            continue
         if answers:
             finding.engine = question.replay(answers, variant)
         found.append(finding)
@@ -344,6 +356,17 @@ def _run_one(student: str, xml: str, client, backend, reader: Optional[dict] = N
     emit(student, "reported", f"{len(findings)} finding(s)", title=title, findings=len(findings),
          submissions=question.submissions)
     return findings, responses, ""
+
+
+def try_reader(reader: dict, xml: str, client, backend) -> dict:
+    """One reader on one question, now, for the person writing it: its findings in words, why it said nothing, its cost."""
+    from agents.pricing import response_cost_usd
+    from agents.pipelines import OWN_READER
+    found, responses, silence = _run_one(OWN_READER, xml, client, backend, reader)
+    costs = [response_cost_usd(response) for response in responses]
+    return {"findings": [{"saw": f.what_happened, "says": f.why_wrong, "variant": f.variant,
+                          "answers": ", ".join(f"{name}: {value}" for name, value in f.answers.items())} for f in found],
+            "silent": silence, "cost_usd": round(sum(c for c in costs if c), 4)}
 
 
 def students_on() -> list:

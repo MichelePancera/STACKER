@@ -12,6 +12,9 @@ and puts the refusals and GitHub's failures in plain words.
         `merged` False (with `problem`) when GitHub didn't merge it: the
         pull request stays open, In progress.
 
+    GET  /api/banks/{bank}/manage/deleted
+        The questions taken out of the bank, the last first, to bring back (action "restore").
+
 Every write is a button the person pressed (standing rule, 2026-09-29).
 """
 
@@ -25,9 +28,12 @@ from agents.question_banks import resolve_bank
 
 
 class BankChangeBody(BaseModel):
-    action: str                 # "move" or "delete"
+    action: str                 # "move", "delete", "tag", "rename" or "restore"
     paths: list[str]
     category: str = ""          # move: where to ("algebra / linear"; "" is the top)
+    add_tags: list[str] = []    # tag
+    remove_tags: list[str] = []
+    title: str = ""             # rename: one question's new name
 
 
 def bank_admin_routes(guard: Callable, browser_of: Callable) -> APIRouter:
@@ -59,7 +65,8 @@ def bank_admin_routes(guard: Callable, browser_of: Callable) -> APIRouter:
         drafts, quiz_drafts = held(request, allowed.workspace, bank)
         try:
             change = bank_admin.check_change(bank.path, bank.layout, body.action, body.paths, body.category,
-                                              held=drafts, quiz_drafts=quiz_drafts)
+                                              held=drafts, quiz_drafts=quiz_drafts,
+                                              add_tags=body.add_tags, remove_tags=body.remove_tags, title=body.title)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         except RuntimeError as exc:
@@ -72,7 +79,8 @@ def bank_admin_routes(guard: Callable, browser_of: Callable) -> APIRouter:
         drafts, quiz_drafts = held(request, allowed.workspace, bank)
         try:
             done = bank_admin.apply_change(bank.path, bank.layout, body.action, body.paths, body.category,
-                                              held=drafts, quiz_drafts=quiz_drafts)
+                                              held=drafts, quiz_drafts=quiz_drafts,
+                                              add_tags=body.add_tags, remove_tags=body.remove_tags, title=body.title)
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc
         except RuntimeError as exc:
@@ -83,5 +91,13 @@ def bank_admin_routes(guard: Callable, browser_of: Callable) -> APIRouter:
             if hasattr(browser, "forget"):
                 browser.forget()  # the next list is read again, with the change (or the open draft)
         return done
+
+    @router.get("/api/banks/{bank_name}/manage/deleted")
+    def deleted(bank_name: str, allowed=Depends(guard("bank.read", "bank"))):
+        bank = bank_of(bank_name)
+        try:
+            return {"questions": bank_admin.deleted_questions(bank.path, bank.layout)}
+        except RuntimeError as exc:
+            raise HTTPException(502, f"Couldn't read the bank: {exc}") from exc
 
     return router

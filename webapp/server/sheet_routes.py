@@ -112,11 +112,12 @@ def sheet_routes(guard: Callable, browser_for: Callable) -> APIRouter:
         asked = request.query_params
         browser = browser_for(request, allowed.workspace)
         root, layout = request.app.state.bank_root(bank_name), browser.layout(bank_name)
-        title, paths, left_out = asked.get("title") or "", asked.getlist("q"), 0
+        title, paths, left_out, marks = asked.get("title") or "", asked.getlist("q"), 0, {}
         try:
             if asked.get("quiz"):
                 quiz, _ = quizzes.read_quiz(asked["quiz"], bank_root=root, layout=layout, fetch=False)
                 title, paths = title or quiz.name, [q.question for q in quiz.questions if not q.in_quiz_folder]
+                marks = {q.question: f"{q.maxmark:g}" for q in quiz.questions}   # as on a paper exam: [2] (T45, 2026-12-30)
                 left_out = sum(r.randomcount for r in quiz.randomslots)
                 paths = list(dict.fromkeys(paths))
                 ref = "origin/main"  # a quiz's draft holds the quiz; its questions are the bank's
@@ -169,11 +170,12 @@ def sheet_routes(guard: Callable, browser_for: Callable) -> APIRouter:
         with ThreadPoolExecutor(RENDERS_AT_ONCE) as pool:
             drawn = list(pool.map(rendered, paths))
         shown, answers = [], []
-        for number, (name, language, reply, why_not) in enumerate(drawn, start=1):
+        for number, (path, (name, language, reply, why_not)) in enumerate(zip(paths, drawn), start=1):
             if reply is None:
                 shown.append(f'<section class="question left-out"><p>{number}. “{html.escape(name)}” isn\'t on this sheet: {html.escape(why_not)}</p></section>')
                 continue
-            shown.append(f'<section class="question"{f' lang="{html.escape(language)}"' if language else ""}><b class="number">{number}.</b><div>{_the_question(reply)}</div></section>')
+            shown.append(f'<section class="question"{f' lang="{html.escape(language)}"' if language else ""}><b class="number">{number}.</b><div>{_the_question(reply)}</div>'
+                         + (f'<span class="marks">[{marks[path]}]</span>' if path in marks else "") + "</section>")
             worked = _with_assets(str(reply.get("questionsamplesolutiontext") or ""), reply)
             answers.append(f'<section class="question"><b class="number">{number}.</b><div><p class="name">{html.escape(name)}</p>'
                            f"<ul>{_the_answer(reply)}</ul>{worked}</div></section>")

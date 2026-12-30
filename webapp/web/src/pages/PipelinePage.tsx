@@ -478,7 +478,7 @@ function Graph({ pipeline, models, change, cols, arrows, offAgents, assistants, 
 
 /*
  * The graph on a canvas of its own (Michele, 2026-11-05): drawn roomy, it is wider than the page, so
- * the wheel zooms in and out where the pointer is and a drag moves it; Zoom out, Zoom in and Show all
+ * a drag moves it and Ctrl with the wheel (or a pinch) zooms where the pointer is; Zoom out, Zoom in and Show all
  * do the same from the keyboard. The canvas is as tall as the graph at its opening zoom (100%, or less
  * for a very wide graph: see the opening ref below). A graph smaller than the
  * canvas sits in its middle; a bigger one can be moved until its edge is EDGE inside the canvas.
@@ -550,15 +550,18 @@ function Canvas({ children }: { children: ReactNode }) {
     return () => watch.disconnect();
   }, [place]);
 
-  // The wheel up and down zooms where the pointer is; sideways, on a touchpad, it moves the graph.
+  // Ctrl and the wheel, or a pinch, zooms where the pointer is; sideways, on a touchpad, it moves the graph. The wheel alone
+  // scrolls the page: it zoomed, and a tester on the way to what is below got stuck in the graph (T12, 2026-12-30).
   // Not React's onWheel, which can't stop the page scrolling too.
   useEffect(() => {
     const v = view.current;
     if (!v) return;
     const wheel = (e: WheelEvent) => {
+      const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+      if (!sideways && !e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       const { x, y, k } = now.current;
-      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return place(x - e.deltaX, y, k);
+      if (sideways) return place(x - e.deltaX, y, k);
       const r = v.getBoundingClientRect();
       zoom(k * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.002)), e.clientX - r.left, e.clientY - r.top);
     };
@@ -586,7 +589,7 @@ function Canvas({ children }: { children: ReactNode }) {
   return (
     <div className="stack-s">
       <div className="pipe-tools">
-        <span className="muted small">Scroll the wheel over it to zoom, drag it to move.</span>
+        <span className="muted small">Drag it to move, Ctrl and the wheel to zoom.</span>
         <Button size="sm" kind="quiet" icon="minus" onClick={() => step(false)}>Zoom out</Button>
         <span className="small pipe-tools__k">{Math.round(at.k * 100)}%</span>
         <Button size="sm" kind="quiet" icon="plus" onClick={() => step(true)}>Zoom in</Button>

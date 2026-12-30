@@ -41,7 +41,7 @@ import { MoodleDownload } from "../moodle/MoodleDownload";
 import { AnalyzeButton } from "../work/Analyze";
 import { ImproveButton } from "../work/Improve";
 import { BankHead } from "../work/parts";
-import { BackgroundNotes, DeleteDialog, MoveDialog } from "../work/bankDialogs";
+import { BackgroundNotes, DeleteDialog, DeletedDialog, MoveDialog, TagDialog } from "../work/bankDialogs";
 import { useBackground } from "../work/deleting";
 import { WaitingForYou } from "../work/WaitingForYou";
 import { putFirst } from "../preview/readyQueue";
@@ -93,7 +93,7 @@ export function BankPage() {
   // Written again after every move of the address (a search, a category): the router's own writes replace the entry's state.
   const location = useLocation();
   useEffect(() => { keepTicked(bank, picked); }, [bank, picked, location]);
-  const [dialog, setDialog] = useState<"move" | "delete" | null>(null);
+  const [dialog, setDialog] = useState<"move" | "delete" | "tag" | "deleted" | null>(null);
   const aiReady = useAiCanStart();
   // A link to a bank that isn't set up (404): the way out is a bank that is (the walk round of 2026-10-30).
   const { banks } = useBanks();
@@ -243,6 +243,7 @@ export function BankPage() {
                 print_sheet: <PrintSheet size="sm" target={{ bank, paths: ticked }} />,
                 // The quiz editor starts with them in it: their paths, comma-separated, in one ?questions=.
                 make_quiz: hrefFor("new_quiz", { bank }, { questions: ticked.join(",") }),
+                tag: () => setDialog("tag"),
                 move_to: () => setDialog("move"),
                 delete: () => setDialog("delete"),
               }} />
@@ -251,12 +252,16 @@ export function BankPage() {
         ) : null}
         {dialog === "move" ? <MoveDialog bank={bank} paths={ticked} titles={titles} categories={[...new Set(all.map((q) => q.category))].sort()}
           current={tickedFrom.size === 1 ? [...tickedFrom][0] : undefined} onClose={() => setDialog(null)} onDone={changed} /> : null}
+        {dialog === "tag" ? <TagDialog bank={bank} paths={ticked} titles={titles} tagsNow={[...new Set(all.filter((q) => picked.has(q.path)).flatMap((q) => q.tags))].sort()}
+          onClose={() => setDialog(null)} onDone={changed} /> : null}
+        {dialog === "deleted" ? <DeletedDialog bank={bank} onClose={() => setDialog(null)} /> : null}
         {dialog === "delete" ? <DeleteDialog bank={bank} paths={ticked} titles={titles} onClose={() => setDialog(null)} onStarted={deleteStarted} /> : null}
         {/* How a background delete ended, when it didn't go through: said here, where it happened. */}
         <BackgroundNotes bank={bank} what="question" />
         {/* A search says how many it found (WCAG 4.1.3). */}
         <p className="live-status" role="status">{listing && needle ? (shown.length ? `${plural(shown.length, "question")} found.` : `No question matches ${search.trim()}.`) : ""}</p>
         {body}
+        {listing ? <div><Button size="sm" kind="quiet" icon="undo" onClick={() => setDialog("deleted")}>Deleted questions</Button></div> : null}
       </div>
     </div>
   );

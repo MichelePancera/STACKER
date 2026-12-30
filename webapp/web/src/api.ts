@@ -416,6 +416,8 @@ export interface Conversation {
   review: Review | null;
   outcome: string | null; // the question session's stopped_reason once it ended ("approved", "paused", ...)
   added: boolean;
+  /* A version of it passed STACK's checks: usable while a better one is written. */
+  works?: boolean;
   /* While planning: the Planner saved its newest plan as agreed and ready to build (the Build it button shows it). */
   ready_to_build?: boolean;
   /* What the Planner calls a new question ("" before it has a name). */
@@ -1022,6 +1024,7 @@ export interface SetView {
   stopping: boolean;   // Stop was pressed: what is being written is finished first
   questions: SetQuestion[]; talk: { you: string; about: string; answer: string; state: "thinking" | "done" | "failed"; came?: { what: "working" | "done" | "same" | "failed"; numbers: number[] }[]; taken_out?: string[] }[];
   listing: string[]; wait_s: number; cost_usd: number;
+  quiz: { name?: string; questions?: string[]; marks?: number[]; grade?: number };   // the quiz these are for, in its order; {} for none
 }
 export interface SetRow { run: string; name: string; created: string; branch: string; running: boolean; questions: number; ready: number }
 
@@ -1283,7 +1286,7 @@ export interface AtWorkHere { sitting: string; stage: BatchStage; stage_words: s
 
 export const batchApi = {
   /* The bank's batches: the way back to one from the In progress tab. */
-  list: (bank: string) => call<{ batches: BatchBrief[]; here?: Record<string, AtWorkHere> }>("GET", `/api/banks/${encodeURIComponent(bank)}/batches`),
+  list: (bank: string) => call<{ batches: BatchBrief[]; here?: Record<string, AtWorkHere>; changing?: string[] }>("GET", `/api/banks/${encodeURIComponent(bank)}/batches`),
   get: (bank: string, n: number) => call<BatchView>("GET", batchPath(bank, n)),
   /* `mode`: the way of working picked for it (components/Modes.tsx). */
   make: (bank: string, n: number, mode = "") => call<BatchView>("POST", batchPath(bank, n) + (mode ? `?mode=${encodeURIComponent(mode)}` : "")),
@@ -1404,11 +1407,16 @@ export interface AssistantsView {
   cache_ttls: string[];
 }
 
+export interface ReaderTried { findings: { saw: string; says: string; variant: number; answers: string }[]; silent: string; cost_usd: number }
+
 /* A person's own pipelines (webapp/server/pipeline_routes.py). */
 export const pipelineApi = {
   copy: (name: string) => call<PipelineView>("POST", "/api/pipelines", { copy_of: name }),
   bringIn: (text: string) => call<PipelineView & { left_out: string }>("POST", "/api/pipelines/bring", { text }),
   change: (name: string, changes: PipelineChange) => call<PipelineView>("PATCH", `/api/pipelines/${encodeURIComponent(name)}`, changes),
+  /* One reader on one question of a bank, now: what it finds and what it cost. Billed. */
+  tryReader: (bank: string, path: string, reader: OwnReader) =>
+    call<ReaderTried>("POST", `/api/pipelines/try-reader/${encodeURIComponent(bank)}`, { path, ...reader }),
   remove: (name: string) => call<{ removed: string }>("DELETE", `/api/pipelines/${encodeURIComponent(name)}`),
   file: (name: string) => call<unknown>("GET", `/api/pipelines/${encodeURIComponent(name)}/file`).then((data) => JSON.stringify(data, null, 2) + "\n"),
 };
@@ -1505,7 +1513,9 @@ export const desktopBridge = (): DesktopBridge => (window as unknown as { stackD
  * 2026-10-23). `check` changes nothing: what would happen and every reason it can't;
  * `apply` makes it, one pull request merged at once (`merged` false: it waits In progress).
  */
-export type BankChangeAction = "move" | "delete";
+export type BankChangeAction = "move" | "delete" | "tag" | "restore" | "rename";
+export interface BankChangeTags { add_tags?: string[]; remove_tags?: string[]; title?: string }
+export interface DeletedQuestion { path: string; title: string; category: string; when: string; by: string; commit: string }
 export interface BankChangeCheck {
   action: BankChangeAction;
   questions: string[];
@@ -1521,6 +1531,8 @@ export interface BankChangeDone { branch: string; url: string; merged: boolean; 
 export const bankAdminApi = {
   check: (bank: string, action: BankChangeAction, paths: string[], category = "") =>
     call<BankChangeCheck>("POST", `/api/banks/${encodeURIComponent(bank)}/manage/check`, { action, paths, category }),
-  apply: (bank: string, action: BankChangeAction, paths: string[], category = "") =>
-    call<BankChangeDone>("POST", `/api/banks/${encodeURIComponent(bank)}/manage/apply`, { action, paths, category }),
+  apply: (bank: string, action: BankChangeAction, paths: string[], category = "", tags?: BankChangeTags) =>
+    call<BankChangeDone>("POST", `/api/banks/${encodeURIComponent(bank)}/manage/apply`, { action, paths, category, ...tags }),
+  /* What was taken out of the bank and can come back, the last first. */
+  deleted: (bank: string) => call<{ questions: DeletedQuestion[] }>("GET", `/api/banks/${encodeURIComponent(bank)}/manage/deleted`),
 };

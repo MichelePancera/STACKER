@@ -90,9 +90,11 @@ def _records(client, sitting_id):
 def test_the_screen_note_names_the_place_and_says_it_is_not_a_request():
     note = screen_note(QUESTION_SCREEN)
     assert note == ("[Interface note: the user is on question 'algebra/q.xml' in bank 'Bank', v3 (the latest), "
-                    "in the preview; \"this question\"/\"this issue\" means that. Not a request to start work.]")
+                    "which IS in the bank now, whatever was said before, in the preview; \"this question\"/\"this issue\" means that. Not a request to start work.]")
     assert "in the hand editor (unsaved changes)" in screen_note(
         {"page": "editor", "bank_name": "Bank", "relative_path": "q.xml", "unsaved": True})
+    in_bank = "IS in the bank now"   # the Guide went on saying "not in the bank yet" after the person added it (2026-12-30)
+    assert in_bank in note and in_bank not in screen_note({**QUESTION_SCREEN, "version": "the draft"})
     assert "issue #4 in bank 'Bank'" in screen_note({"page": "request", "bank_name": "Bank", "request_number": 4})
     assert "the list of their banks" in screen_note({"page": "home"})
     assert "the Assistants page" in screen_note({"page": "pipeline"})  # no bank needed (2026-10-23)

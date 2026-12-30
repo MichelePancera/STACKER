@@ -773,3 +773,15 @@ def test_with_the_examples_reader_alone_ours_keeps_its_retriever_and_adds_pieces
     tail = _author_calls(backend)[0]["system_prompt_tail"]
     assert _REAL_SHEET in tail and f"SOLVED EXAMPLES FOR THIS (pieces quoted from them):\n=== Features/Reveal ===\n{line}" in tail
     assert "read_reference_file" in [tool["name"] for tool in _author_calls(backend)[0]["tools"]]
+
+
+def test_a_second_build_of_the_same_plan_does_not_read_the_documentation_again():
+    """The same request to the desk, 13 seconds and five calls a round (T20, 2026-12-30): ask_docs is there for the rest."""
+    first_desk, second_desk = _Desk(), _Desk()
+    first = build_question(_ScriptedBackend([], [FIELDS_FORMAT_EXAMPLE]), "a plan", question_title="Q", stack_api_client=_PassingApi(),
+                           code_tools=("docs_reader",), docs_backends={"docs_finder": first_desk, "docs_reader": first_desk})
+    author = _ScriptedBackend([], [FIELDS_FORMAT_EXAMPLE])
+    build_question(author, "a plan", question_title="Q", stack_api_client=_PassingApi(), previous_selection=first.planning_selection,
+                   code_tools=("docs_reader",), docs_backends={"docs_finder": second_desk, "docs_reader": second_desk})
+    assert first_desk.calls and not second_desk.calls
+    assert _REVEAL_LINE in _author_calls(author)[0]["system_prompt_tail"], "the lines read the first time"

@@ -1666,7 +1666,7 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
           {who === "concierge" ? <ModeSelect /> : null}<span className="small muted">{enterSends() ? "Enter sends" : "Ctrl+Enter sends"}</span></span>
         {/* Never the filled button in a review: that is Add to bank (one obvious step, walk S1 #2). */}
         <Button kind="secondary" size="sm" icon="send" className="composer__send" loading={busy} loadingLabel="Sending…" onClick={submit}
-          disabled={!!sendWhy} reason={sendWhy}>
+          disabled={!!sendWhy && !(who === "concierge" && text.trim()) || queued} reason={queued ? "It goes as soon as the answer is here" : sendWhy}>
           {review ? `Send to the ${name}` : "Send"}</Button>
       </div>
     </div>

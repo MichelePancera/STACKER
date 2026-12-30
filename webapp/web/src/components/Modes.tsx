@@ -57,8 +57,7 @@ function useOthers(wanted: boolean): Mode[] | null {
 
 const isOurs = (id: string) => MODES.some((m) => m.id === id);
 
-/* `few`: without More, where there is room for one thing (the Overview): other pipelines are picked on New question, and stay picked. */
-export function ModePicker({ without, few, label = "How should it work?" }: { without?: string; few?: boolean; label?: string }) {
+export function ModePicker({ without, label = "How should it work?" }: { without?: string; label?: string }) {
   const [mode, setMode] = useMode(without);
   const [more, setMore] = useState(false);
   const others = useOthers(more || !isOurs(mode));
@@ -80,7 +79,7 @@ export function ModePicker({ without, few, label = "How should it work?" }: { wi
           <button type="button" role="radio" key={m.id} className="mode" aria-checked={m.id === mode} tabIndex={m.id === mode ? 0 : -1}
             onClick={() => setMode(m.id)}>{m.id === LIGHTNING ? <Icon name="bolt" /> : null}{m.name}{m.short ? <span className="mode__short">{m.short}</span> : null}</button>
         ))}
-        {few || more || !isOurs(mode) ? null : <button type="button" className="mode mode--more" onClick={() => setMore(true)}>More…</button>}
+        {more || !isOurs(mode) ? null : <button type="button" className="mode mode--more" onClick={() => setMore(true)}>More…</button>}
       </div>
       <p className="small muted" role="status">{now?.says ?? ""}</p>
     </div>

@@ -3,6 +3,7 @@ id: T16
 area: moodle
 title: A test from what is already there
 who: p15_other_peoples_work
+left: sam
 par: 6
 check: A test they could give, and a clear way to get it into Moodle.
 ---

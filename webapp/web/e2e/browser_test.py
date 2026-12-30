@@ -1142,7 +1142,7 @@ def main() -> int:
                 dialog.locator(".dialog__foot").get_by_role("button", name="Close").click()
                 # Its plan is in "...", with Move and Delete.
                 page.get_by_role("button", name="More for this question").click()
-                expect(page.get_by_role("menuitem")).to_have_text(["Its plan", "Make a copy", "Details", "Move to…", "Delete…"])
+                expect(page.get_by_role("menuitem")).to_have_text(["Its plan", "Make a copy", "Rename", "Details", "Move to…", "Delete…"])
                 run.shot("question-menu")
                 # Details: the file path and the ID number, folded here (the walk round, 2026-10-30).
                 page.get_by_role("menuitem", name="Details").click()
@@ -1365,6 +1365,62 @@ def main() -> int:
                 expect(page.get_by_label("Variant", exact=True)).to_have_value(number)
                 fold.locator("summary").click()
             run.check("question: its variants side by side, and one of them tried", variants_side_by_side)
+
+            def several_answers():
+                """A STACK expert with four answers and four marks in mind (T36, 2026-12-30); Enter checks, as in Moodle; the box has a name."""
+                page.goto(base + "/banks/Stand-in%20bank/questions/algebra/expand_a_square/expand_a_square.xml")
+                f = frame(page)
+                box = f.get_by_label("Your answer")
+                box.fill("8")
+                box.press("Enter")
+                expect(f.locator(".mark")).to_contain_text("Mark", timeout=15_000)
+                fold = page.locator("details", has=page.get_by_text("Try several answers at once"))
+                fold.locator("summary").click()
+                fold.get_by_label("Answers, one a line").fill("8\n\nx^2+1\n9")
+                fold.get_by_role("button", name="Mark them all").click()
+                expect(fold.locator("tbody tr")).to_have_count(3)
+                expect(fold.locator("tbody tr td:nth-child(2)").filter(has_text=re.compile(r"of|Not marked"))).to_have_count(3, timeout=20_000)
+                run.shot("question-several-answers")
+                fold.locator("summary").click()
+            run.check("question: several answers marked at once, and Enter checks", several_answers)
+
+            def answers_kept_as_tests():
+                """T43 and T48, 2026-12-30: the list of answers they had just tried was the test they wanted to keep."""
+                page.goto(base + "/banks/Stand-in%20bank/edit/algebra/expand_a_square/expand_a_square.xml?v=1")
+                fold = page.locator("details", has=page.get_by_text("Try several answers at once"))
+                fold.locator("summary").click(timeout=20_000)
+                fold.get_by_label("Answers, one a line").fill("x^2+1\n9")
+                fold.get_by_role("button", name="Mark them all").click()
+                fold.get_by_role("button", name="Keep these 2 as question tests").click(timeout=20_000)
+                title = page.locator(".ed-sec__title", has_text="Question tests")
+                expect(title).to_contain_text("Question tests (2)")
+                fold.get_by_role("button", name="Keep these 2 as question tests").click()
+                expect(title).to_contain_text("Question tests (2)")
+                page.get_by_role("button", name="All back to last save").click()
+                expect(title).to_contain_text("Question tests (0)")
+            run.check("editor: answers tried are kept as question tests", answers_kept_as_tests)
+
+            def rename_from_the_menu():
+                page.goto(base + "/banks/Stand-in%20bank/questions/algebra/expand_a_square/expand_a_square.xml")
+                for name in ("Square of a sum", "Expand a square"):   # and back, for the checks after this one
+                    page.get_by_role("button", name="More for this question").click()
+                    page.get_by_role("menuitem", name="Rename").click()
+                    box = page.get_by_role("dialog").get_by_label("Its name")
+                    expect(box).to_be_focused(timeout=15_000)
+                    box.fill(name)
+                    box.press("Enter")
+                    expect(page.get_by_role("dialog")).to_have_count(0, timeout=30_000)
+                    expect(page.get_by_role("heading", level=1)).to_have_text(name, timeout=20_000)
+                page.goto(base + "/banks/Stand-in%20bank/edit/algebra/expand_a_square/expand_a_square.xml?rename=1")
+                box = page.get_by_role("textbox", name="Question name").first
+                expect(box).to_be_focused(timeout=15_000)
+                box.fill("Square of a sum")   # it counts as it is typed
+                expect(page.locator(".editor-head")).to_contain_text("1 section changed")
+                box.press("Enter")
+                expect(page.locator(".editor-head h1")).to_have_text("Square of a sum")
+                page.get_by_role("button", name="All back to last save").click()
+                expect(page.locator(".editor-head h1")).not_to_have_text("Square of a sum")
+            run.check("question: renamed from its menu", rename_from_the_menu)
 
             def editor_just_the_words():
                 # 2026-12-29: a tester who wanted one sentence changed: "I can't fix a word myself with confidence".
@@ -2424,7 +2480,9 @@ def main() -> int:
                 expect(level).not_to_have_text("100%")
                 shown = int(level.inner_text().rstrip("%"))
                 page.mouse.move(canvas["x"] + canvas["width"] / 2, canvas["y"] + canvas["height"] / 2)
+                page.keyboard.down("Control")
                 page.mouse.wheel(0, -300)
+                page.keyboard.up("Control")
                 expect(level).not_to_have_text(f"{shown}%")
                 before = stage.get_attribute("style")
                 canvas = page.locator(".pipe-view").bounding_box()
@@ -3525,17 +3583,14 @@ def main() -> int:
                 expect(saved).to_contain_text("Saved on the draft. The Planner sees it with your next message.", timeout=30_000)
                 expect(saved.get_by_role("link", name="Carry on with the AI")).to_have_attribute("href", re.compile(r"/ai/[0-9a-f]+$"))
                 expect(dock.get_by_text("You saved the plan.")).to_be_visible()
-                # Unsaved edits when the Planner writes the plan (Build it locks it): the page asks.
+                # Unsaved edits when Build it is pressed: the saved plan is built word for word (2026-12-30), and what was typed stays.
                 section("How it's marked").locator("summary").click()
                 marked = page.get_by_role("textbox", name="How it's marked", exact=True)
                 marked.fill(marked.input_value() + " Mine, not saved.")
                 dock.get_by_role("button", name="Build it").click()
-                banner = page.get_by_role("alert").filter(has_text="The Planner changed the plan while you were editing.")
-                expect(banner).to_be_visible(timeout=30_000)
-                run.shot("plan-conflict")
-                banner.get_by_role("button", name="Take the Planner's").click()
-                expect(marked).not_to_have_value(re.compile("Mine, not saved"))
-                expect(page.locator(".editor-head .badge")).to_have_text("On the draft · not in your bank yet")
+                expect(dock.get_by_role("region", name="The Planner's plan")).to_contain_text("Mine, saved.", timeout=30_000)
+                expect(marked).to_have_value(re.compile("Mine, not saved"))
+                page.get_by_role("button", name="All back to last save").click()
                 expect(dock.get_by_role("link", name="Edit the plan")).to_be_visible(timeout=15_000)
                 end_the_run()
                 expect(page.locator(".run-pill")).to_have_count(0, timeout=30_000)
@@ -3665,6 +3720,28 @@ def main() -> int:
                 # The delete itself takes as long as before (the old dialog waited up to 30 s for it), now in the background.
                 expect(page.get_by_text(re.compile("deleted from the bank"))).to_be_visible(timeout=45_000)
             run.check("bank: a ticked question moved to a new category, then deleted from its page", move_and_delete)
+
+            def tags_and_bring_back():
+                """A tester tidying a collection could neither tag two at once nor get back what they had deleted (T38, 2026-12-30)."""
+                free = movable("tagged")
+                page.goto(base + "/banks/Stand-in%20bank/questions")
+                open_categories()
+                page.get_by_role("checkbox", name=f"Tick {free['title']}", exact=True).check()
+                page.get_by_role("region", name="Ticked questions").get_by_role("button", name="Tags…").click()
+                page.get_by_label("Tags to add").fill("exam, june")
+                page.get_by_role("button", name="Save the tags").click()
+                expect(page.get_by_role("dialog")).to_have_count(0, timeout=30_000)
+                page.goto(base + "/banks/Stand-in%20bank/questions?q=june")
+                expect(page.get_by_text("1 question found.")).to_be_attached(timeout=20_000)
+                page.get_by_role("button", name="Deleted questions").click()
+                gone = page.get_by_role("dialog").locator("li")
+                expect(gone.first).to_be_visible(timeout=20_000)
+                before = gone.count()
+                run.shot("deleted-questions")
+                gone.first.get_by_role("button", name="Bring it back").click()
+                expect(gone).to_have_count(before - 1, timeout=30_000)
+                page.get_by_role("button", name="Close").last.click()
+            run.check("bank: tags on ticked questions, and a deleted question brought back", tags_and_bring_back)
 
             # --- Issues closed and deleted from the list, without opening them (Michele, 2026-12-03). ---
             def close_and_delete_issues_from_the_list():

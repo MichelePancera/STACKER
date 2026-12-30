@@ -2825,7 +2825,12 @@ def commit_progress(session: EditingSession, relative_path: str, content: str, m
 
     for git_relative in to_add:
         _run(["git", "add", git_relative], cwd=root)
-    _run(["git", "commit", "-m", message], cwd=root)
+    # The same as the draft has it (a version put back that it already is): nothing to commit, and nothing wrong. Until
+    # 2026-12-30 a teacher read "Command failed: git -c core.quotepath=off ... commit" (T08).
+    if _run(["git", "diff", "--cached", "--name-only"], cwd=root).strip():
+        _run(["git", "commit", "-m", message], cwd=root)
+    elif session.pr_url is None:
+        return
 
     if not push and session.pr_url is not None:
         return

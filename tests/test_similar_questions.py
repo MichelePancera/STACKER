@@ -4,7 +4,7 @@ asks, and again by code on its first saved draft. No model, no library on disk: 
 """
 
 from agents.pipelines import PLAN_BLOCKS, get
-from agents.planner import PLANNER_TOOLS, _planner_executor, build_planning_signal_executor, build_review_signal_executor
+from agents.planner import PLANNER_TOOLS, SAVED, _planner_executor, build_planning_signal_executor, build_review_signal_executor
 from agents.plan_library import PlanEntry
 from agents.plan_search import PlanIndex
 from agents.similar_questions import NONE_FOUND, OFF, SIMILAR_QUESTIONS, SimilarQuestions, not_built_text, plan_words
@@ -97,7 +97,7 @@ def test_the_planning_conversation_runs_it_and_the_review_refuses_it():
     assert "Diff of one power" in route(SIMILAR_QUESTIONS, {"words": "derivative of a power"})
     saved = route("save_plan_draft", {"plan": "GOAL: solve a quadratic equation by factoring, the roots"})
     assert saved.startswith("Saved.") and "Searched again with this draft" in saved
-    assert route("save_plan_draft", {"plan": "GOAL: something else"}) == "Saved. The user can now edit it."
+    assert route("save_plan_draft", {"plan": "GOAL: something else"}) == SAVED
 
     review, _ = build_review_signal_executor()
     assert _planner_executor(None, review)(SIMILAR_QUESTIONS, {"words": "x"}).startswith("Error:")

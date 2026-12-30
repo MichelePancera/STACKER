@@ -21,7 +21,7 @@ The list fills in while the AI reads. You can leave the page and come back: **Fr
 ## Buttons
 
 - The **box** beside a question keeps it; **Tick all** and **Untick all** do the rest.
-- **Change**: corrects a question's name, its text or what the student enters, before it is made.
+- **Change**: corrects a question's name, its text, what the student enters or the document's own answer (when the sheet is wrong), before it is made.
 - **Find more**: asks the same document for other questions, in your words: "five true or false on the theory".
 - **New numbers for each student** or **Numbers as printed**: holds for all of them. With the numbers as printed, an answer the document gives is also typed into the question made from it and marked by STACK: if the two disagree, the question's line says so, and you decide which is wrong.
 - **In the category**: where they go in your bank. It starts as the document's name.

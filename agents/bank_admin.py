@@ -13,6 +13,11 @@ Concierge tool can wrap the same two calls later.
                           (Michele's choice, 2026-10-23). A merge that fails
                           leaves the pull request open: it shows In progress.
 
+Since 2026-12-30 (a tester tidying a collection): TAG, tags put on or taken off
+every ticked question; RENAME, one question's title; and RESTORE, a deleted question back from the bank's
+history as it was (deleted_questions() lists them), with its review and
+Community marks.
+
 A CATEGORY IS A FOLDER (agents/app_service.py's question_category): moving a
 question is moving its files. In a native bank the question's own folder
 (questions/<category>/<name>/<name>.xml, with its plan, fields and log next
@@ -51,19 +56,23 @@ from typing import Optional
 
 from agents import question_bank, quiz
 from agents.new_question import save_path_for
+from agents.question_details import TAGS, details_of, with_details
+from agents.question_settings import apply_settings
 from agents.question_review import REVIEWS_FOLDER, mark_path
 from agents.question_sharing import SHARING_FOLDER
 from agents.question_sharing import mark_path as sharing_mark_path
 from agents.app_name import APP_NAME
 
-MOVE, DELETE = "move", "delete"
+MOVE, DELETE, TAG, RESTORE, RENAME = "move", "delete", "tag", "restore", "rename"
+ACTIONS = (MOVE, DELETE, TAG, RESTORE, RENAME)
+DELETED_SHOWN = 100
 BRANCH_PREFIX = "bank-edit/"
 
 # Said once over a gitsync bank's delete (a warning, not a refusal).
 GITSYNC_DELETE_NOTE = ("This bank is linked to Moodle through gitsync: Moodle keeps these questions until the "
                        "next sync, which offers to delete each one and asks you first.")
 NATIVE_DELETE_NOTE = ("Copies already imported into Moodle stay there. The question's past versions stay in "
-                      "the bank's history.")
+                      "the bank's history: Deleted questions, on the bank's list, brings it back.")
 GITSYNC_MOVE_REFUSAL = ("This bank is linked to Moodle through gitsync, which knows each question by its "
                         "file's place: a moved question would become a new question in Moodle and the old one "
                         "would be left behind. Move it in Moodle instead, then export the bank again.")
@@ -85,6 +94,10 @@ class BankChange:
     refusals: list = field(default_factory=list)
     notes: list = field(default_factory=list)
     moved: dict = field(default_factory=dict)
+    add_tags: list = field(default_factory=list)      # TAG
+    remove_tags: list = field(default_factory=list)
+    title: str = ""                                   # RENAME: the one question's new title
+    brings: list = field(default_factory=list)        # RESTORE: [(the commit that still has it, whole-repo path)]
 
     def as_dict(self) -> dict:
         return {"action": self.action, "questions": list(self.questions), "category": self.category,
@@ -190,17 +203,63 @@ def in_progress(bank_root: str, layout: str, held: dict) -> tuple:
     return held, quiz.open_quiz_drafts(root)
 
 
+def deleted_questions(bank_root: str, layout: str, fetch: bool = True) -> list:
+    """
+    The questions taken out of the bank and not there now, the last first: [{"path", "title", "category", "when", "by",
+    "commit"}] (`commit`: the one that took it out). A moved question isn't one: git sees the same file elsewhere.
+    """
+    from agents.app_service import question_category
+    root = question_bank._resolve_bank_root(bank_root)
+    if fetch:
+        question_bank._run(["git", "fetch", "origin", "main"], cwd=root)
+    folder = question_bank._layout_for(layout).root_folder
+    log = question_bank._run(["git", "-c", "core.quotepath=off", "log", "origin/main", "-M", "--diff-filter=D", "--name-only",
+                              "--format=%x01%H%x02%cI%x02%an", "--", folder], cwd=root)
+    now, found = set(question_bank._list_xml_files_on_ref("origin/main", root, layout=layout)), {}
+    for entry in log.split("\x01")[1:]:
+        head, *files = entry.splitlines()
+        commit, when, by = head.split("\x02")
+        for name in filter(None, files):
+            path = name[len(folder) + 1:]
+            if path.endswith(".xml") and path not in now and path not in found and len(found) < DELETED_SHOWN:
+                found[path] = {"path": path, "title": question_bank.derive_question_title(path), "when": when, "by": by,
+                               "category": question_category(path, layout), "commit": commit}
+    return list(found.values())
+
+
+def _restored(change: BankChange, root: str, layout: str, on_main: set) -> None:
+    gone = {one["path"]: one["commit"] for one in deleted_questions(root, layout, fetch=False)}
+    folder = question_bank._layout_for(layout).root_folder
+    for path in change.questions:
+        if path in on_main:
+            change.refusals.append(f"'{_name(path)}' is in the bank already.")
+        elif path not in gone:
+            change.refusals.append(f"'{_name(path)}' isn't among the bank's deleted questions.")
+        else:
+            before = gone[path] + "^"
+            whole = layout == "native" and question_bank._is_folder_per_question_convention(path)
+            unit = [os.path.dirname(path)] if whole else [path, *(f(path) for f in (
+                question_bank._logs_path_for, question_bank._description_path_for, question_bank._fields_path_for))]
+            for wanted in [*(f"{folder}/{p}" for p in unit), mark_path(path), sharing_mark_path(path)]:
+                if question_bank._run(["git", "ls-tree", "-r", "--name-only", before, "--", wanted], cwd=root).strip():
+                    change.brings.append((before, wanted))
+
+
+def _some(tags) -> list:
+    return list(dict.fromkeys(t.strip() for one in tags or [] for t in str(one).split(",") if t.strip()))
+
+
 def check_change(bank_root: str, layout: str, action: str, paths: list, category: str = "",
                  held: Optional[dict] = None, fetch: bool = True,
-                 quiz_drafts: Optional[dict] = None) -> BankChange:
+                 quiz_drafts: Optional[dict] = None, add_tags=(), remove_tags=(), title: str = "") -> BankChange:
     """
     What moving `paths` into `category` (action MOVE), or deleting them
     (DELETE), would do, and every reason it can't. Reads the local copy of
     the bank's main, downloaded first unless `fetch` is False. Changes nothing.
     """
     root = question_bank._resolve_bank_root(bank_root)
-    if action not in (MOVE, DELETE):
-        raise ValueError(f"Unknown change '{action}': it is '{MOVE}' or '{DELETE}'.")
+    if action not in ACTIONS:
+        raise ValueError(f"Unknown change '{action}': it is one of {', '.join(ACTIONS)}.")
     if fetch:
         question_bank._run(["git", "fetch", "origin", "main"], cwd=root)
     questions = []
@@ -218,6 +277,19 @@ def check_change(bank_root: str, layout: str, action: str, paths: list, category
 
     on_main = set(question_bank._list_xml_files_on_ref("origin/main", root, layout=layout))
     held = held or {}
+    if action == RESTORE:
+        _restored(change, root, layout, on_main)
+        return change
+    if action == TAG:
+        change.add_tags = _some(add_tags)
+        change.remove_tags = [t for t in _some(remove_tags) if t not in change.add_tags]
+        if not change.add_tags and not change.remove_tags:
+            change.refusals.append("Write a tag to add, or choose one to take off.")
+    if action == RENAME:
+        change.title = " ".join(title.split())
+        if not change.title or len(questions) != 1:
+            change.refusals.append("Write its new name.")
+    in_place = action in (TAG, RENAME)
     root_folder = question_bank._layout_for(layout).root_folder
     after = set(on_main)
     landing: dict = {}
@@ -232,7 +304,10 @@ def check_change(bank_root: str, layout: str, action: str, paths: list, category
             continue
         if held.get(path):
             change.refusals.append(f"'{_name(path)}' has a draft that isn't in the bank yet. Add the draft to "
-                                   f"the bank or close it first, so it doesn't bring the question back.")
+                                   f"the bank or close it first, so it doesn't "
+                                   + ("put its old tags back." if action == TAG else "put its old name back." if action == RENAME else "bring the question back."))
+            continue
+        if in_place:
             continue
         unit, files = _question_files(root, layout, path)
         after.discard(path)
@@ -270,6 +345,8 @@ def check_change(bank_root: str, layout: str, action: str, paths: list, category
             change.moves.append((mark_path(path), mark_path(new)))
         if sharing_mark_path(path) in shared:
             change.moves.append((sharing_mark_path(path), sharing_mark_path(new)))
+    if in_place:
+        return change
     change.refusals.extend(_quiz_refusals(root, layout, questions, after, quiz_drafts))
     if action == DELETE:
         change.notes.append(GITSYNC_DELETE_NOTE if question_bank._layout_for(layout).managed_externally
@@ -285,7 +362,7 @@ def _tidy_category(category: str) -> str:
 def _branch_for(change: BankChange) -> str:
     """A branch name saying what the change is, unique enough (a short hash of what it touches)."""
     words = re.sub(r"[^a-z0-9]+", "-", f"{change.action} {_name(change.questions[0])}".lower()).strip("-")[:40]
-    digest = hashlib.sha1("\n".join([change.action, change.category, *change.questions]).encode("utf-8")).hexdigest()
+    digest = hashlib.sha1("\n".join([change.action, change.category, change.title, *change.add_tags, "-", *change.remove_tags, *change.questions]).encode("utf-8")).hexdigest()
     return f"{BRANCH_PREFIX}{words}-{digest[:7]}"
 
 
@@ -293,12 +370,33 @@ def _message(change: BankChange) -> str:
     count = len(change.questions)
     what = f"'{_name(change.questions[0])}'" if count == 1 else f"{count} questions"
     title = (f"Move {what} to {change.category or 'the top category'}" if change.action == MOVE
-             else f"Delete {what}")
+             else f"Tag {what}: {', '.join([*('+' + t for t in change.add_tags), *('-' + t for t in change.remove_tags)])}"[:200] if change.action == TAG
+             else f"Rename {what}: {change.title}"[:200] if change.action == RENAME
+             else f"Bring back {what}" if change.action == RESTORE else f"Delete {what}")
     return title + "\n\n" + "\n".join(f"- {p}" for p in change.questions)
 
 
+def _rewrite(change: BankChange, scratch: str, layout: str) -> None:
+    """The tags put on and taken off, or the new name, in each file; every other byte as it was."""
+    folder = question_bank._layout_for(layout).root_folder
+    for path in change.questions:
+        full = question_bank._long_path(question_bank._safe_repo_filesystem_path(f"{folder}/{path}", scratch))
+        with open(full, encoding="utf-8", newline="") as f:
+            xml = f.read()
+        if change.action == RENAME:
+            new = apply_settings(xml, f"NAME: {change.title}")
+        else:
+            now = _some([details_of(xml)[TAGS]])
+            wanted = _some([*(t for t in now if t not in change.remove_tags), *change.add_tags])
+            new = xml if wanted == now else with_details(xml, {TAGS: ", ".join(wanted)})
+        if new != xml:
+            with open(full, "w", encoding="utf-8", newline="") as f:
+                f.write(new)
+            question_bank._run(["git", "add", "--", f"{folder}/{path}"], cwd=scratch)
+
+
 def apply_change(bank_root: str, layout: str, action: str, paths: list, category: str = "",
-                 held: Optional[dict] = None, quiz_drafts: Optional[dict] = None) -> dict:
+                 held: Optional[dict] = None, quiz_drafts: Optional[dict] = None, add_tags=(), remove_tags=(), title: str = "") -> dict:
     """
     Make the change, checked again first (ValueError with every refusal
     when it can't): one commit as the person on a new branch, its pull
@@ -308,7 +406,8 @@ def apply_change(bank_root: str, layout: str, action: str, paths: list, category
     the pull request is left open. RuntimeError when git or gh fails before.
     """
     root = question_bank._resolve_bank_root(bank_root)
-    change = check_change(root, layout, action, paths, category, held=held, quiz_drafts=quiz_drafts)
+    change = check_change(root, layout, action, paths, category, held=held, quiz_drafts=quiz_drafts,
+                          add_tags=add_tags, remove_tags=remove_tags, title=title)
     if change.refusals:
         raise ValueError(" ".join(change.refusals))
     branch, message = _branch_for(change), _message(change)
@@ -322,6 +421,12 @@ def apply_change(bank_root: str, layout: str, action: str, paths: list, category
             question_bank._run(["git", "mv", "--", old, new], cwd=scratch)
         for gone in change.deletes:
             question_bank._run(["git", "rm", "-r", "-q", "--", gone], cwd=scratch)
+        for commit, wanted in change.brings:
+            question_bank._run(["git", "checkout", commit, "--", wanted], cwd=scratch)
+        if action in (TAG, RENAME):
+            _rewrite(change, scratch, layout)
+            if not question_bank._run(["git", "diff", "--cached", "--name-only"], cwd=scratch).strip():
+                raise ValueError("They have these tags already: nothing to change." if action == TAG else "It has this name already.")
         question_bank._run(["git", "commit", "-m", message], cwd=scratch)
         question_bank._run(["git", "push", "--force", "origin", branch], cwd=scratch)
     finally:

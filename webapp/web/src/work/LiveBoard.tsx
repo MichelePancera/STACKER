@@ -222,7 +222,7 @@ function HowLong({ sitting, work }: { sitting: ConversationData; work: Work }) {
   const passing = useNow(true) + useServerOffset(sitting.state ?? null);
   const began = work.since ? Date.parse(work.since) : NaN;
   if (!Number.isFinite(began)) return null;
-  return <span className="muted small"><span className="run-pill__time">{clock((passing - began) / 1000)}</span>{work.passed === null ? " · usually three to ten minutes; you can leave this page" : ""}</span>;
+  return <span className="muted small"><span className="run-pill__time">{clock((passing - began) / 1000)}</span>{work.passed === null ? " · usually two to six minutes in all; you can leave this page" : ""}</span>;
 }
 
 /* The steps, the form and the preview. `narrow`: one under the other, the question first, as on the conversation's page. */

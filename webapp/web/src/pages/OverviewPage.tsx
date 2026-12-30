@@ -112,6 +112,7 @@ export function OverviewPage() {
           {gitsync ? <p className="eyebrow">Synced with Moodle</p> : null}
           <h1 className="ov-head__name">{bank}</h1>
           <p className="ov-head__meta small muted">
+            {questions.length ? <><Link to={hrefFor("questions", { bank })}>{plural(questions.length, "question")}</Link><Link to={hrefFor("quizzes", { bank })}>Quizzes</Link></> : null}
             {overview.data?.web_address ? (
               <a href={overview.data.web_address} target="_blank" rel="noreferrer">
                 On GitHub ↗<span className="sr-only"> (opens GitHub)</span>

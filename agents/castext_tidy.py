@@ -130,6 +130,40 @@ def plots_out_of_maths(text: str) -> tuple:
     return text, ["took a plot out of the maths signs"] if found else []
 
 
+_VALUE = r"\{[@#].*?[@#]\}"
+_IN_MATHS = re.compile(r"\\\((.*?)\\\)|\\\[(.*?)\\\]", re.S)
+def percent_signs(maths: str) -> str:
+    """LaTeX with its percent signs written `\\%`: a bare % starts a comment, so `{@p@}% of` lost the sign and all that followed."""
+    # After a number or a value: a percentage. After a bracket or alone it is a comment somebody meant (15,354 questions read,
+    # 2026-12-30: 21 with a percentage hidden, 2 with a comment). A value is a match of its own, as it may hold %pi.
+    return re.sub(rf"({_VALUE})([ \t]*%)?|(?<=\d)([ \t]*)(?<!\\)%", lambda m:
+                  m.group(1) + (m.group(2) or "").replace("%", "\\%") if m.group(1) else m.group(3) + "\\%", maths, flags=re.S)
+
+
+def percents_in_maths(text: str) -> tuple:
+    """(text, fixes). 2026-12-30, a blind tester: "Work out {p}% of {a}." read "Work out 30 of 160."."""
+    mended = _IN_MATHS.sub(lambda m: percent_signs(m.group(0)), text)
+    return mended, ["wrote \\% for a % inside the maths, where it hides what follows"] if mended != text else []
+
+
+_SPAN = r'<span\b(?=[^>]*\bmultilang\b)[^>]*?\blang\s*=\s*["\']([\w-]+)["\'][^>]*>((?:(?!</?span\b).)*)</span>'
+_SPANS = re.compile(rf"{_SPAN}(?:\s*{_SPAN})+", re.S)
+_ONE_SPAN = re.compile(_SPAN, re.S)
+
+
+def language_blocks(text: str) -> tuple:
+    """
+    (text, fixes): Moodle's `<span lang="fr" class="multilang">` side by side, written as STACK's own `[[lang code='fr']]`. The spans need a
+    filter a Moodle may not have on, and the preview showed one language only (T47, 2026-12-30). The first one is also
+    what a reader of any other language sees, as with the filter.
+    """
+    def blocks(match) -> str:
+        spans = _ONE_SPAN.findall(match.group(0))
+        return "".join(f"[[lang code='{code}{'' if n else ',other'}']]{words}[[/lang]]" for n, (code, words) in enumerate(spans))
+    mended = _SPANS.sub(blocks, text or "")
+    return mended, ["wrote the languages as STACK's [[lang]] blocks, which need no filter in Moodle"] if mended != text else []
+
+
 def names_that_can_be_negative(variables: str) -> set:
     """
     The question variables that can be negative on some variant, read from their Maxima without
@@ -724,7 +758,7 @@ def math_comparisons(text: str) -> tuple:
     r"""
     (text, fixes): `<`, `>`, `<=` and `>=` inside \( \) or \[ \] written as \lt, \gt, \le and \ge,
     which MathJax reads; and maths between dollars put in \( \) first (dollar_maths). A browser takes a bare `<` for the start of an HTML tag and drops what
-    follows, so `-\pi < \theta` shows as `-\pi`. Outside maths nothing changes: there `<` is HTML.
+    follows, so `-\pi < \theta` shows as `-\pi`; a bare `%` hides the rest of its line in LaTeX (percents_in_maths). Outside maths nothing changes: there `<` is HTML.
     """
     count = 0
 
@@ -737,5 +771,6 @@ def math_comparisons(text: str) -> tuple:
 
     text, dollars = dollar_maths(text)
     text = _MATH_SPAN.sub(mend, text)
-    return text, dollars + ([f"`<` or `>` inside maths written for MathJax ({count} span{'s' if count > 1 else ''})"]
+    text, percents = percents_in_maths(text)
+    return text, dollars + percents + ([f"`<` or `>` inside maths written for MathJax ({count} span{'s' if count > 1 else ''})"]
                             if count else [])

@@ -7,6 +7,8 @@ A person's own pipelines, on the Assistants page (agents/my_pipelines.py; Michel
   DELETE /api/pipelines/{name}
   GET    /api/pipelines/{name}/file      it as one file, to keep or give to somebody
 
+  POST   /api/pipelines/try-reader/{bank} {path, name, looks_for}   one reader on one question, now (billed)
+
 Their instructions are saved by PUT /api/agents/{agent}/part with ?pipeline=. Files on this computer: only from it.
 """
 
@@ -27,6 +29,12 @@ class CopyBody(BaseModel):
 
 class BringBody(BaseModel):
     text: str
+
+
+class TryReaderBody(BaseModel):
+    path: str
+    name: str
+    looks_for: str
 
 
 class ChangeBody(BaseModel):
@@ -67,6 +75,37 @@ def pipeline_routes(guard: Callable) -> APIRouter:
         except pipelines.PipelineProblem as problem:
             raise refused(problem) from None
         return {**view(pipeline), "left_out": left_out}
+
+    @router.post("/try-reader/{bank_name}")
+    def try_reader(bank_name: str, body: TryReaderBody, request: Request, allowed=Depends(guard("bank.read", "bank"))):
+        """A tester wrote one and had to build a whole question to see it work (T12, 2026-12-30)."""
+        from agents import students
+        from agents.agent_settings import live_settings
+        from agents.api_keys import missing_key_message
+        from agents.backend_router import build_backend
+        from agents.pipelines import OWN_READER
+        from agents.question_bank import read_question_file
+        from agents.question_banks import resolve_bank
+        from agents.session import use_session
+        from agents.stack_api_client import StackApiClient
+        from webapp.server.description_routes import _session
+        from_this_machine(request)
+        reader = {"name": body.name.strip(), "looks_for": body.looks_for.strip()}
+        if not all(reader.values()):
+            raise HTTPException(422, "Give it a name and say what it looks for first.")
+        try:
+            bank = resolve_bank(bank_name)
+            xml = read_question_file(body.path, bank_root=bank.path, layout=bank.layout)
+        except (RuntimeError, ValueError) as problem:
+            raise HTTPException(404, str(problem)) from None
+        with use_session(_session(request.app.state)):
+            missing = missing_key_message(live_settings().get(OWN_READER).model)
+            if missing:
+                raise HTTPException(422, missing)
+            client = StackApiClient()
+            if not client.is_reachable(timeout_seconds=20):
+                raise HTTPException(503, "STACK isn't answering, so nothing was tried. Try again later.")
+            return students.try_reader(reader, xml, client, build_backend(agent_name=OWN_READER))
 
     @router.patch("/{name}")
     def change_pipeline(name: str, body: ChangeBody, request: Request, allowed=Depends(person)):

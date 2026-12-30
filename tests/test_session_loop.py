@@ -1899,3 +1899,31 @@ def test_the_guide_assigns_an_issue_and_its_drafts_only_and_says_so(monkeypatch)
     assert assigned == [(46, ["ben"], ["ana"])]
     assert calls == [], "nothing else on the issue changed"
     assert "assigned ben" in result and "unassigned ana" in result
+
+
+def test_a_change_that_does_not_pass_leaves_the_version_that_works(monkeypatch):
+    """A failed second round was committed over the first, and Add to bank then refused both (2026-12-30)."""
+    import agents.planned_authoring as pa
+    from agents.stack_api_client import QtestObservation
+    committed, reviews, told = [], [], []
+    seen = QtestObservation(testcase="2", prt_name="prt1", entered="", expected_score="", expected_penalty="", expected_note="",
+                            observed_score="1", observed_penalty="0", observed_note="prt1-1-T")
+    build_results = [
+        BuildResult(succeeded=True, final_xml="<quiz>v1</quiz>", final_fields="F1", stopped_reason="passed", observations=[seen]),
+        BuildResult(succeeded=False, final_xml="<quiz>broken</quiz>", final_fields="F2", stopped_reason="author_failed"),
+    ]
+    decisions = [
+        ParsedPlannerDecision(decision="REJECT", plan_changed=False, keep_draft=True, revised_plan="", feedback_to_author="Smaller numbers."),
+        ParsedPlannerDecision(decision="APPROVE", plan_changed=False, keep_draft=True, revised_plan="", feedback_to_author=""),
+    ]
+    _qtest_session_harness(monkeypatch, build_results, decisions, committed)
+    real = pa.run_review_conversation
+    monkeypatch.setattr(pa, "run_review_conversation",
+                        lambda *a, **k: reviews.append((k["build_passed"], k["observations"], a[3])) or real(*a, **k))
+    monkeypatch.setattr(pa, "emit", lambda agent, event, message="", **k: told.append(event))
+    decision = ParsedConciergeDecision(mode="EDIT", bank_name="Test bank", relative_path="algebra/roots.xml")
+    result = _run_one_question_session(decision, object(), object(), object(), object())
+    assert result.succeeded and "broken" not in result.final_xml
+    assert ("The version that works put back: the change didn't pass", "<quiz>v1</quiz>") in committed
+    assert [passed for passed, *_ in reviews] == [True, True] and reviews[1][1] == [seen]
+    assert reviews[1][2].startswith(pa.WORKING_VERSION_STANDS) and "version_put_back" in told

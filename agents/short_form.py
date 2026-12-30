@@ -24,6 +24,7 @@ import html
 import re
 
 from agents import question_form
+from agents.castext_tidy import percent_signs
 from agents.question_form import CHECKS, FormProblem
 from agents.small_steps_sheet import check_xml
 
@@ -157,7 +158,7 @@ def _alone(text: str, match: re.Match) -> bool:
 
 def _shown(text: str) -> str:
     """{a} as a value to show, inside maths; |x| safe from the form's own bars."""
-    return _values(text, lambda name: "{@" + name + "@}").replace("|", r"\vert ")
+    return percent_signs(_values(text, lambda name: "{@" + name + "@}")).replace("|", r"\vert ")
 
 
 def _in_maths(piece: str) -> str:

@@ -12,7 +12,7 @@ The Assistants page shows the [assistants](../glossary.md#assistants) that write
 
 - **A tab for each pipeline**: **Careful**, **Analyze**, **Small steps**, **Finest**, **Ben system (demonstration)**, and any you [made yourself](../tasks/make-your-own-pipeline.md). The one new questions use is marked **In use**. Opening a tab only shows that pipeline; it changes nothing. Under the tabs, what the pipeline does in a sentence, and whether it is in use.
 - **The boxes**: one per assistant, from left to right in the order the work flows, joined by arrows. Each arrow says what passes along it. An arrow over the top skips an assistant; one underneath goes back to an earlier one.
-- **The canvas** the boxes sit on: at 100% they run past the right edge. Scroll the wheel over it to zoom in or out where the pointer is, and drag it to move around.
+- **The canvas** the boxes sit on: at 100% they run past the right edge. Drag it to move around; hold Ctrl and turn the wheel to zoom where the pointer is.
 - **In each box**, in the desktop app:
     - the assistant's name, which opens what it is told on [Instructions](agents.md);
     - its switch, **On** or **Off**, or **Always on** for the Guide, the Planner and the Reference picker;

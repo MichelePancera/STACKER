@@ -171,9 +171,9 @@ def test_main_add_to_bank_needs_the_mark_confirmed_then_merges_it(sitting_bank, 
                                "decision_refused", "review_decision", "qtest_expectations_adopted",
                                "final_description", "pr_merged", "question_session_ended")]
     assert order == [
-        # The Planner's two calls: save_plan_draft with its first draft, then finalize_plan. No Retriever call:
+        # The Planner's one call: save_plan_draft with its first draft, which Build it then locks as it is. No Retriever call:
         # ours' docs desk takes its place, as ours' pipeline file says (in the app since 2026-11-26).
-        ("pipeline", "new_question"), ("planner", "question_preview"), ("planner", "tool_call"), ("planner", "tool_call"),
+        ("pipeline", "new_question"), ("planner", "question_preview"), ("planner", "tool_call"),
         ("pipeline", "review_ready"), ("planner", "draft_ready"),
         ("interface", "decision_refused"), ("interface", "review_decision"),
         ("pipeline", "qtest_expectations_adopted"), ("planner", "final_description"),

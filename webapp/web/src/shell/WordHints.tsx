@@ -20,6 +20,7 @@ import words from "./hints.json";
 
 const WAIT_MS = 700;
 const LOOK_UP = 4;   // how many parents are tried: a word's own <b> or <span>, its button, its label
+const SHOWN_MS = 8000;   // a line read long ago is only in the way: a tester found one lying over the message box (2026-12-30)
 const LONGEST = 40;  // longer text is a sentence, not a word
 
 const HINTS = new Map(Object.entries(words).filter(([word]) => !word.startsWith("_"))
@@ -87,6 +88,15 @@ function titlesAside(at: Element): () => void {
   return () => aside.forEach((e) => { if (!e.title && e.dataset.title) e.title = e.dataset.title; delete e.dataset.title; });
 }
 
+/* Whether a line put right below `box` would lie over a place where one writes. */
+function overWriting(box: DOMRect, at: Element): boolean {
+  return [...document.querySelectorAll<HTMLElement>("textarea, input:not([type=checkbox]):not([type=radio]), [contenteditable=true]")].some((e) => {
+    if (e === at || e.contains(at)) return false;
+    const r = e.getBoundingClientRect();
+    return r.width > 0 && r.top < box.bottom + 46 && r.bottom > box.bottom && r.left < box.left + 320 && r.right > box.left;
+  });
+}
+
 export function WordHints() {
   const [shown, setShown] = useState<{ hint: string; left: number; top: number; above: boolean } | null>(null);
   const resting = useRef<Element | null>(null);
@@ -110,9 +120,10 @@ export function WordHints() {
         const box = found.at.getBoundingClientRect();
         // Below it, kept inside the window (the line is at most 320 px wide). A tall box (the text of a question) or one at the foot
         // of the window: above it, never over what one is writing.
-        const above = box.height > 90 || box.bottom > window.innerHeight - 90;
+        const above = box.height > 90 || box.bottom > window.innerHeight - 90 || overWriting(box, found.at);
         setShown({ hint: found.hint, left: Math.max(8, Math.min(box.left, window.innerWidth - 328)), above: above && box.top > 60,
           top: above && box.top > 60 ? box.top - 6 : Math.min(box.bottom + 6, window.innerHeight - 80) });
+        timer = window.setTimeout(() => setShown(null), SHOWN_MS);
       }, WAIT_MS);
       again = () => wait(found);
     };

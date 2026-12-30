@@ -347,3 +347,22 @@ def test_the_costs_are_each_persons_journal_added_up(team):
     with open(os.path.join(logs, "pipeline_usage_journal.csv"), "w", encoding="utf-8", newline="") as f:
         f.write("agent,cost_usd\nplanner,0.0125\nauthor,0.5\n")
     assert teamstand.team_costs(folder) == {"ana": 0.5125, "ben": 0.0}
+
+
+def test_a_testers_settings_are_the_apps_with_one_key_and_no_real_github():
+    """Testers met "these settings live in the desktop app" on three pages (2026-12-30)."""
+    environ = {"ANTHROPIC_API_KEY": "real"}
+    keys = teamstand.TeamKeys("ANTHROPIC_API_KEY", environ)
+    keys.save("ANTHROPIC_API_KEY", "made up")
+    keys.save("XAI_API_KEY", "made up")
+    assert environ == {"ANTHROPIC_API_KEY": "real"}, "never a made-up key, never another provider's"
+    gh = teamstand.TeamGh("ana")
+    assert gh.login_name() == ("ana", None) and gh.repos() == [] and gh.run(["repo", "list"]).returncode == 1
+
+
+def test_a_colleagues_unfinished_question_waits_for_who_comes_next(team):
+    folder, record, people = team
+    teamstand.leave_unfinished(folder, "ben")
+    drafts = json.loads(_gh(people["ana"], "pr", "list", "--json", "number,title,author"))
+    issues = json.loads(_gh(people["ana"], "issue", "list", "--json", "title,author"))
+    assert len(drafts) == 1 and drafts[0]["author"]["login"] == "ben" and "finish the draft" in issues[0]["title"]

@@ -56,14 +56,13 @@ export function useBankBatches(bank: string): BatchBrief[] | null {
  * The batches, and the drafts with a conversation on this computer (`here`, by branch): from the server's
  * memory and its batch files, no GitHub call, so In progress reads them again every `everyMs`.
  */
-export function useBankWorkHere(bank: string, everyMs = 0): { batches: BatchBrief[] | null; here: Record<string, AtWorkHere> } {
-  const [listed, setListed] = useState<{ bank: string; batches: BatchBrief[] | null; here: Record<string, AtWorkHere> }>(
-    { bank: "", batches: null, here: {} });
+export function useBankWorkHere(bank: string, everyMs = 0): WorkHere {
+  const [listed, setListed] = useState<WorkHere & { bank: string }>({ bank: "", ...NOTHING_HERE });
   useEffect(() => {
     let live = true;
-    const read = () => batchApi.list(bank).then((r) => { if (live) setListed({ bank, batches: r.batches, here: r.here ?? {} }); },
+    const read = () => batchApi.list(bank).then((r) => { if (live) setListed({ bank, batches: r.batches, here: r.here ?? {}, changing: r.changing ?? [] }); },
       // No list: no batch lines, the rest still shows. One that was read stays through a failed read.
-      () => { if (live) setListed((was) => (was.bank === bank ? was : { bank, batches: null, here: {} })); });
+      () => { if (live) setListed((was) => (was.bank === bank ? was : { bank, ...NOTHING_HERE })); });
     read();
     const timer = everyMs ? window.setInterval(read, everyMs) : 0;
     return () => { live = false; window.clearInterval(timer); };
@@ -71,7 +70,9 @@ export function useBankWorkHere(bank: string, everyMs = 0): { batches: BatchBrie
   return listed.bank === bank ? listed : NOTHING_HERE;
 }
 
-const NOTHING_HERE = { batches: null, here: {} };
+/* `changing`: the drafts the Guide is changing now, by branch. */
+interface WorkHere { batches: BatchBrief[] | null; here: Record<string, AtWorkHere>; changing: string[] }
+const NOTHING_HERE: WorkHere = { batches: null, here: {}, changing: [] };
 
 /* The going batch (being agreed or running) a draft belongs to, by its branch; else undefined. */
 export function batchOfDraft(batches: BatchBrief[] | null, branch: string): BatchBrief | undefined {

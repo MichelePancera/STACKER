@@ -34,7 +34,7 @@ With **Quick** the questions are written at once. With **Careful** you see the l
 - **Add all to bank**: they are in one [draft](../glossary.md#draft), and go in together. With some not written yet, it says how many go in.
 - **Add only this one to bank**, under the question on show: that one goes in, and the others wait here.
 - **Download all for Moodle**: one file, before or after adding them.
-- **Make a quiz of them**: appears when they are in your bank, and opens [a new quiz](new_quiz.md) with them, in this order.
+- **Make a quiz of them**: appears when they are in your bank, and opens [a new quiz](new_quiz.md) with them, in this order. When you asked the Guide for a quiz or an exam and these complete it, the button is **Make the quiz**, with all its questions: the new ones and those you had, in the order and with the marks agreed.
 - **Stop**: the questions being written are finished, and no other starts. The page says so while it waits for them.
 
 !!! note "You decide"

@@ -115,14 +115,10 @@ _STRAY_LETTER_HINT = (
     "Refuse letters the answer doesn't use at the input: `checkvars:1` in {name}'s OPTIONS (a letter the "
     "model answer lacks makes the answer invalid), or a validator when the allowed letters differ; a "
     "single number goes in a `numerical` input.")
-# Where the student names a constant themselves, `checkvars:1` refuses every letter but the model answer's: A*e^(-x^2)
-# came back "not needed: A" in a question that said any letter (tester T31, 2026-12-30). Tried on STACK that day.
+# Where the student names a constant themselves, one more letter beside it (C*w*e^(-x^2)) is a constant still, so it is
+# told and never refused: it had failed three builds of four of a right question, each time a minute more for the person
+# (T31, 2026-12-30; `checkvars:1` there refused A*e^(-x^2), and a validator had to be written instead).
 _OWN_CONSTANT = answer_forms.OWN_CONSTANT
-_OWN_CONSTANT_HINT = (
-    "The student may name the constant with any letter, so not `checkvars`: add to the question variables "
-    "`validate_one_constant(ex) := if length(setdifference(setify(listofvars(ex)), {{x, y}})) <= 1 then \"\" "
-    'else "Use one letter only for the constant.";` with the question\'s own variables in place of x and y, and put '
-    "`validator:validate_one_constant` in {name}'s OPTIONS.")
 _QTEST = re.compile(r"\s*<qtest>.*?</qtest>", re.S)
 _TESTCASE = re.compile(r"<testcase>\s*(\S+?)\s*</testcase>")
 _ASSIGNED = re.compile(r"(?m)^\s*([A-Za-z_%][A-Za-z0-9_%]*)\s*:(?![:=])")
@@ -1035,10 +1031,12 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
                 # The way out is taken already: said again, it failed a right question round after round (T08, 2026-12-30).
                 lines.append(f"  {attempt.label}: {shown}: full marks on {', '.join(scored)}, though {name} refuses extra letters: not a fault")
                 continue
+            if scored and _OWN_CONSTANT.search(model.question_text.content if model.question_text else ""):
+                lines.append(f"  {attempt.label}: {shown}: full marks on {', '.join(scored)}: another letter in a constant the student names: not a fault")
+                continue
             if scored:
                 problems.append(f"{attempt.label} gets full marks on {', '.join(scored)}: a letter the question "
-                                "never uses, so a whole family of answers counts as right. "
-                                + (_OWN_CONSTANT_HINT if _OWN_CONSTANT.search(model.question_text.content if model.question_text else "") else _STRAY_LETTER_HINT).format(name=name))
+                                "never uses, so a whole family of answers counts as right. " + _STRAY_LETTER_HINT.format(name=name))
                 lines.append(f"  {attempt.label}: {shown}: full marks on {', '.join(scored)}: should be refused")
                 continue
         if attempt.own_node and not stable and not invalid:

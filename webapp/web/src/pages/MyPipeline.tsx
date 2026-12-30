@@ -10,8 +10,9 @@
  */
 import { ModelOptions } from "../components/ModelOptions";
 import { useRef, useState, type ChangeEvent } from "react";
-import { ApiError, pipelineApi, type AssistantModel, type PipelineChange, type OwnReader, type PipelineOption, type PipelineSetting, type PipelineView } from "../api";
+import { ApiError, pipelineApi, type AssistantModel, type Bank, type ReaderTried, type PipelineChange, type OwnReader, type PipelineOption, type PipelineSetting, type PipelineView } from "../api";
 import { LIGHTNING, pickMode, pickedMode } from "../components/Modes";
+import { useBankQuestions, useBanks } from "../bankData";
 import { Button, Dialog, Icon, useToast } from "../components/ui";
 import type { Assistants } from "../settings/assistants";
 
@@ -255,11 +256,12 @@ function Readers({ pipeline, change }: { pipeline: PipelineView; change: ChangeI
     <section id={READERS} className="card stack-s" aria-label="Your own readers">
       <h3 className="pipe-how__h">Your own readers</h3>
       <p className="muted small">An assistant you add. It reads every question that passes STACK as a student would, looks for what you say here,
-        and what it finds goes to the review. For something the AI author should do from the start, change its instructions instead.</p>
+        and what it finds shows in the review, under its name: it advises, you decide. For something the AI author should do from the start, change its instructions instead.</p>
       {readers.map((r, at) => (
         <div key={`${at}${r.name}`} className="pipe-words">
           <SavedInput label={`Reader ${at + 1}: name`} value={r.name} onSave={(name) => save(at, { name })} />
           <SavedInput long label={`Reader ${at + 1}: what it looks for`} value={r.looks_for} onSave={(looks_for) => save(at, { looks_for })} />
+          <TryReader reader={r} />
           <div><Button size="sm" kind="quiet" icon="trash" onClick={() => void change({ readers: readers.filter((_, i) => i !== at) })}>Remove {r.name}</Button></div>
         </div>
       ))}
@@ -279,6 +281,58 @@ function Readers({ pipeline, change }: { pipeline: PipelineView; change: ChangeI
         <div id={ADD_READER}><Button size="sm" icon="plus" onClick={() => setFresh({ name: "", looks_for: "" })}>Add a reader</Button></div>
       ) : null}
     </section>
+  );
+}
+
+/* A reader on a question already in a bank, now: whether its words do what they should, before a build. */
+function TryReader({ reader }: { reader: OwnReader }) {
+  const { banks } = useBanks();
+  const [open, setOpen] = useState(false);   // the banks' questions are read once it is opened
+  if (!banks?.length) return null;
+  return (
+    <details onToggle={(e) => { if (e.currentTarget.open) setOpen(true); }}>
+      <summary className="small">Try {reader.name} on a question</summary>
+      {open ? <TryOn reader={reader} banks={banks} /> : null}
+    </details>
+  );
+}
+
+function TryOn({ reader, banks }: { reader: OwnReader; banks: Bank[] }) {
+  const [bank, setBank] = useState(banks[0].name);
+  const { listing } = useBankQuestions(bank);
+  const [path, setPath] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [tried, setTried] = useState<ReaderTried | null>(null);
+  const questions = listing?.questions ?? [];
+  const go = () => {
+    setBusy(true); setProblem(""); setTried(null);
+    pipelineApi.tryReader(bank, path || questions[0].path, { name: reader.name, looks_for: reader.looks_for })
+      .then(setTried, (e: ApiError) => setProblem(e.detail)).finally(() => setBusy(false));
+  };
+  return (
+      <div className="stack-s">
+        <div className="row-s">
+          {banks.length > 1 ? (
+            <select className="select input--sm" aria-label="The bank" value={bank} onChange={(e) => { setBank(e.target.value); setPath(""); }}>
+              {banks.map((b) => <option key={b.name}>{b.name}</option>)}
+            </select>) : null}
+          <select className="select input--sm" aria-label="The question" value={path || questions[0]?.path || ""} onChange={(e) => setPath(e.target.value)}>
+            {questions.map((q) => <option key={q.path} value={q.path}>{q.title}</option>)}
+          </select>
+          <Button size="sm" kind="primary" loading={busy} loadingLabel="Reading it…" disabled={!questions.length} onClick={go}>Try it</Button>
+          <span className="muted small">One AI call, up to a minute. Nothing is changed.</span>
+        </div>
+        <div role="status" className="stack-xs small">
+          {tried ? tried.silent ? <p>It didn't answer: {tried.silent}. Try again.</p>
+            : tried.findings.length ? <>
+              <p><b>{reader.name} found {tried.findings.length === 1 ? "one thing" : `${tried.findings.length} things`}:</b></p>
+              <ul>{tried.findings.map((f, i) => <li key={i}>{f.answers ? <>Typing {f.answers}. </> : null}{f.saw} <b>{f.says}</b></li>)}</ul>
+            </> : <p><b>{reader.name} found nothing to say about this question.</b></p> : null}
+          {tried && tried.cost_usd ? <p className="muted">It cost ${tried.cost_usd.toFixed(tried.cost_usd < 0.01 ? 4 : 2)}.</p> : null}
+        </div>
+        {problem ? <p className="field-error small" role="alert"><Icon name="alert" /><span>{problem}</span></p> : null}
+      </div>
   );
 }
 

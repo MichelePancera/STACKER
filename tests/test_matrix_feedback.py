@@ -112,3 +112,12 @@ def test_a_list_the_question_makes_of_two_boxes_never_shows_red_marks_on_right_a
     assert quiet_own_lists(text) == (text, [])                     # once is enough
     other_test = _SWAPPED.replace("SANS: [ans2,ans3]", "TEST: EqualComAss\nSANS: [ans2,ans3]").replace("SANS: pair", "SANS: ans3")
     assert quiet_own_lists(other_test) == (other_test, [])
+
+
+def test_a_true_or_false_the_question_worked_out_never_brings_stacks_words_about_equations():
+    """T31, 2026-12-30: "Your answer should be an equation, inequality or a logical combination", three times over."""
+    from agents.matrix_feedback import quiet_own_lists
+    fields = _SWAPPED.replace("SANS: [ans2,ans3]", "SANS: famok").replace("TANS: [y0,x0]", "TANS: true")
+    text, fixes = quiet_own_lists(fields)
+    assert "TANS: true" in fields, "the fixture still has the list this swaps"
+    assert "SANS: famok\nQUIET: 1\n" in text and any("true or false" in fix for fix in fixes)
