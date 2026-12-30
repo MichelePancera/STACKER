@@ -131,6 +131,9 @@ def test_qtests_stay_cheap_probes_not_tree_coverage():
     assert "An EXPECT you write is an outcome you are sure of" in prompt
     assert "Leave EXPECT out unless the task asks for an outcome" in prompt
     assert "Never one case per end node" in prompt
+    # Since 2026-12-30 with one exception, the routes that give part marks or follow-through: four of eight Careful
+    # questions were sent back by their review for those tests alone, and a case without EXPECT can't fail a round.
+    assert "one answer for each branch giving part marks or follow-through" in " ".join(prompt.split())
 
 
 def test_the_house_rules_are_in_the_prompt():

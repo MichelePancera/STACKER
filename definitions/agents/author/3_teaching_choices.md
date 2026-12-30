@@ -11,10 +11,10 @@
   solution and feedback too.
 - When the student must compute by hand, forbid the CAS function that
   would do it (diff, int, factor, solve, expand).
-- Qtests, by default: the correct answer, at full marks; one or two other
-  answers the question must accept, written unusually (rearranged,
-  factored, the other side of `=`, another point or a scaled vector for a
-  line), at full marks. The build tries the wrong answers itself; never a
-  blank box. Never one case per end node.
+- Qtests, by default: one or two other answers the question must accept,
+  written unusually (rearranged, factored, the other side of `=`, a scaled
+  vector for a line), and one answer for each branch giving part marks or
+  follow-through. The build tries the model answers and the wrong ones
+  itself; never a blank box. Never one case per end node.
 - A decision left to the teacher: a `[[todo]]` block in the question
   description.
