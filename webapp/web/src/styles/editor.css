@@ -68,7 +68,12 @@
 /* ---------- Sections, folded (Moodle's order) ---------- */
 .ed-sections { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); }
 .ed-sec + .ed-sec { border-top: 1px solid var(--border); }
-.ed-sec > summary { list-style: none; display: grid; grid-template-columns: 14px minmax(140px, max-content) minmax(0, 1fr) minmax(0, 1fr); gap: var(--s2); align-items: center; padding: 10px var(--s3); cursor: pointer; }
+.ed-sec > summary { list-style: none; display: grid; grid-template-columns: 14px minmax(140px, max-content) minmax(0, 1fr) fit-content(45%); gap: var(--s2); align-items: center; padding: 10px var(--s3); cursor: pointer; }
+/* In a narrow form (the chat open beside it) the few words after a name took a line each, six for a tree: the name's own hint
+   says them (T17, 2026-12-30). */
+.ed-sec > summary { container-type: inline-size; }
+.ed-sec > summary .fold__sum { grid-column: 4; }
+@container (max-width: 600px) { .ed-sec > summary .ed-sec__hint { visibility: hidden; height: 0; overflow: hidden; } }
 .ed-sec > summary::-webkit-details-marker { display: none; }
 .ed-sec > summary::before { content: ""; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s var(--ease); }
 .ed-sec[open] > summary::before { transform: rotate(45deg); }

@@ -1178,7 +1178,6 @@ def main() -> int:
                 text.fill(text.input_value().replace("Expand", "Multiply out"))
                 expect(frame(page).locator(".frame-content[data-shown] > .que")).to_contain_text("Multiply out")
                 expect(page.locator(".editor-head .badge")).to_have_text("Your edit · not saved yet")
-                expect(page.get_by_role("list", name="Where this question is")).to_contain_text("Write")
                 text.press("Tab")  # leaving the box records one undo step
                 page.locator("#sec-text").get_by_role("button", name=re.compile("^Undo")).click()
                 expect(text).to_have_value(re.compile("Expand"))
@@ -1256,8 +1255,11 @@ def main() -> int:
             run.check("editor: the tree from the server's parser, D3's quiet line, add node, undo", editor_prt)
 
             def editor_check_save_add():
+                # No road while writing: beside "STACK accepts it" its first step read as "not checked yet" (T17, 2026-12-30).
+                expect(page.locator(".editor-head .road")).to_have_count(0)
                 page.get_by_role("button", name="Check with STACK").click()
                 expect(page.get_by_text("Checked with STACK just now: it builds")).to_be_visible()
+                expect(page.locator(".editor-head .road")).to_have_count(1)
                 # Saving says so in a line: no dialog to close, on the first save or any other (testers, 2026-12-29).
                 page.get_by_role("button", name="Save draft").click()
                 page.get_by_role("textbox", name="Question text", exact=True).focus()

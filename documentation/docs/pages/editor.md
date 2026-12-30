@@ -15,7 +15,7 @@ The editor is where you change a question by hand, in a form laid out like Moodl
     - the title, and a badge such as "Editing version 3, the current one", "Your edit · not saved yet" or "Draft · not in your bank yet";
     - how many sections you changed, with **All back to last save**;
     - on the right, **STACK accepts it**, once STACK has drawn it in the preview, **STACK can't show it** or **Doesn't build**. With the preview hidden it says **Builds**: STACK hasn't been asked.
-- **The road**, once you change something: Write → Check with STACK → In your bank.
+- **The road**, once STACK has checked it: Write → Check with STACK → In your bank.
 - **Just the words**: what students read, the right answer that marks it, what each kind of answer is told, the worked solution and the name, and nothing else. A message is there for each answer the marking tells apart; **A message for a wrong answer** adds the missing one. Under **What STACK says above each message** you can change "Correct answer, well done." or say nothing. Leave what is in `[[ ]]`, `{@ @}` and `\( \)` as it is: the answer boxes, the numbers that change and the maths. The marking stays as it was.
 - **All the fields**, where a question opens: the whole form, below. Changes made in one show in the other. The one you pick stays for this visit; [Settings › Display](settings.md#display) says which opens first.
 - **The form**, in Moodle's order. Each section is folded and shows a summary, and each has its own **Undo** and **Back to last save**. A dot marks a section you changed but haven't saved. The sections:

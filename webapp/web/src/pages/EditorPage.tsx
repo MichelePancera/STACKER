@@ -601,7 +601,9 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
               : undefined;
   const roadAt = justAdded && !dirty ? "bank" : checkPassed ? "check" : "write";
   // The short form has one thing to do: the road's three steps are for the whole form.
-  const showRoad = !short && !words && (blank || dirty || onDraft || justAdded);
+  // Nor while writing: a strip whose first step is the one you are at says nothing, and beside "STACK accepts it" it read
+  // as "not checked yet" (T17, 2026-12-30). It comes with the first step that is behind.
+  const showRoad = !short && !words && roadAt !== "write" && (blank || dirty || onDraft || justAdded);
   // The Next bar's way back: not when it would lead where another step already goes (the
   // question: Open it in your bank; New question: Write another).
   const fromPage = cameFrom ? pageAt(cameFrom.path.split(/[?#]/)[0])?.page.id : undefined;
