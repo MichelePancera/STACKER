@@ -96,6 +96,18 @@ def test_stacks_reading_of_an_answer_never_moves_check_from_under_the_pointer(fr
     assert frame.locator(".mark").inner_text() == "Checking…" and slot.inner_text() == "Read as 7", "it shows once the click is in"
 
 
+def test_what_was_typed_comes_back_in_the_questions_next_version(frame_page):
+    """The build moved on to the review while a tester typed, and the answers were gone (T31, 2026-12-30)."""
+    typed = {"ans1_sub_1_0": "5", "ans2": "x+1", "ans9": "a box it no longer has"}
+    _say(frame_page, {"type": "show", "reply": REPLY, "seed": 1, "showId": 1, "prefix": "stackapi_", "typed": typed})
+    frame = frame_page.frame_locator("#f")
+    frame.locator("[data-seed]").wait_for()
+    assert frame.locator('input[name="ans2"]').input_value() == "", "another prefix: no box of this question"
+    _say(frame_page, {"type": "show", "reply": REPLY, "seed": 1, "showId": 2, "prefix": "", "typed": typed})
+    frame_page.wait_for_timeout(300)
+    assert [frame.locator(f'input[name="{n}"]').input_value() for n in ("ans1_sub_1_0", "ans2", "ans1_sub_0_0")] == ["5", "x+1", ""]
+
+
 def test_a_mark_is_said_to_be_the_last_answers_once_the_answer_changes(frame_page):
     _say(frame_page, {"type": "show", "reply": REPLY, "seed": 1, "showId": 1, "prefix": ""})
     frame = frame_page.frame_locator("#f")

@@ -966,7 +966,7 @@ def commit_review_mark(session: "EditingSession", relative_path: str, by: list, 
     with open(_long_path(full_path), "w", encoding="utf-8") as f:
         f.write(mark_text(mark))
     _run(["git", "add", mark_relative], cwd=root)
-    _run(["git", "commit", "-m", f"Reviewed: {relative_path} ({' and '.join(mark['by'])})"], cwd=root)
+    _run(["git", "commit", "-m", _mark_said([relative_path], mark["by"])], cwd=root)
     if push:
         _push_branch(session.branch_name, root)
     return True
@@ -1013,6 +1013,11 @@ def commit_review_marks_on_branch(branch_name: str, xml_by_path: dict, by: list,
     return written
 
 
+def _mark_said(paths: list, by: list) -> str:
+    """The mark's line in the bank's history. A person who pressed Add to bank reviewed nothing: "Reviewed", said of a lecturer who hadn't, cost trust (T28, 2026-12-30)."""
+    return f"{'Reviewed' if 'planner' in by else 'Added to the bank'}: {', '.join(paths)} ({' and '.join(by)})"
+
+
 def _with_review_marks(rev: str, xml_by_path: dict, by: list, root: str) -> tuple:
     """
     (commit, how many marks): `rev` with a review mark for each question, one commit on top of it made on git's
@@ -1037,9 +1042,8 @@ def _with_review_marks(rev: str, xml_by_path: dict, by: list, root: str) -> tupl
             blob = git("hash-object", "-w", "--stdin", text=mark_text(mark))
             git("update-index", "--add", "--cacheinfo", f"100644,{blob},{mark_path(path)}")
         tree = git("write-tree")
-    who = " and ".join(next(iter(marks.values()))["by"])
-    return _run(["git", "commit-tree", tree, "-p", head, "-m", f"Reviewed: {', '.join(sorted(marks))} ({who})"],
-                cwd=root), len(marks)
+    said = _mark_said(sorted(marks), next(iter(marks.values()))["by"])
+    return _run(["git", "commit-tree", tree, "-p", head, "-m", said], cwd=root), len(marks)
 
 
 def _read_blobs(sha_by_path: dict, root: str) -> dict:

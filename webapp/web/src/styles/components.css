@@ -135,6 +135,9 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 .split-btn > .btn { border-radius: var(--r-control) 0 0 var(--r-control); }
 .split-btn__more { min-width: 28px; padding: 2px 6px; border-radius: 0 var(--r-control) var(--r-control) 0; box-shadow: inset 1px 0 0 #b5d3d2; }
 .split-btn .menu { min-width: 300px; }
+/* Drawn in the page's dark green, it was unreadable on the dark bar (2026-12-30). */
+.topbar .btn--quiet.btn--pill { color: var(--bar-ink); }
+.topbar .btn--quiet.btn--pill:hover, .topbar .btn--quiet.btn--pill[aria-expanded="true"] { --btn-bg: var(--bar-hover); }
 .topbar .chat-toggle { --btn-bg: transparent; --btn-fg: var(--bar-ink); --btn-bd: var(--bar-line); }
 .topbar .chat-toggle:hover { --btn-bg: var(--bar-hover); }
 .topbar .chat-toggle.is-on { --btn-bg: var(--bar-hover); --btn-bd: var(--bar-muted); --btn-fg: var(--bar-ink); }

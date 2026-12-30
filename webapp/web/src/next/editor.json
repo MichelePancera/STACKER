@@ -17,6 +17,6 @@
   "draft": { "ends": false, "primary": "add_to_bank", "actions": ["download_for_moodle"] },
   "older": { "ends": false, "say": "Not the current version: Add to bank puts it back as it is.", "primary": "add_to_bank", "actions": ["open_in_bank"] },
 
-  "added": { "ends": true, "say": "In your bank as version {number}.", "primary": "download_for_moodle", "actions": ["back_to_origin", "open_in_bank", "write_another"] },
-  "added_linked": { "ends": true, "say": "In your bank as version {number}. Moodle gets it the next time the bank is synced.", "primary": "download_for_moodle", "actions": ["back_to_origin", "open_in_bank", "write_another"] }
+  "added": { "ends": true, "say": "In your bank as version {number}.", "primary": "download_for_moodle", "actions": ["see_changes", "back_to_origin", "open_in_bank", "write_another"] },
+  "added_linked": { "ends": true, "say": "In your bank as version {number}. Moodle gets it the next time the bank is synced.", "primary": "download_for_moodle", "actions": ["see_changes", "back_to_origin", "open_in_bank", "write_another"] }
 }

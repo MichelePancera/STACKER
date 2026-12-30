@@ -22,6 +22,10 @@ export function preferredPreviewLanguage(): string | null {
 
 export const lastShown = new Map<string, { seed: number; language: string | null }>();
 
+/* What was typed last in a question, by its `typedKey`, with the variant it was typed on: a build going from its first draft to the
+   review shows another version, elsewhere on the page, and the answers half typed were gone (tester T31, 2026-12-30). */
+export const typedBefore = new Map<string, { seed: number; answers: Record<string, string> }>();
+
 /* The key a question goes by, whatever its version (the preview's questionKey). */
 export function questionPreviewKey(bank: string, path: string): string { return `${bank}|${path}`; }
 /* The key a question's version goes by, here and as the preview's versionKey on both pages. */

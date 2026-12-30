@@ -1284,6 +1284,12 @@ def main() -> int:
                 expect(page.locator("main#main .btn--primary:visible")).to_have_count(1)
                 expect(bar.get_by_role("link", name="Write another")).to_be_visible()
                 run.shot("editor-added")
+                # What went in, right where it is said to be in (T28, 2026-12-30: the version menu wasn't found).
+                bar.get_by_role("button", name="See what changed").click()
+                compared = page.get_by_role("dialog", name="Version 2, against version 1")
+                expect(compared.locator(".v-change").first).to_be_visible(timeout=15_000)
+                run.shot("editor-see-what-changed")
+                compared.locator(".dialog__foot").get_by_role("button", name="Close").click()
                 with page.expect_download() as got:
                     bar.get_by_role("button", name="Download for Moodle").click()
                 assert got.value.suggested_filename == "expand_a_square.xml", got.value.suggested_filename
@@ -1897,6 +1903,8 @@ def main() -> int:
                 expect(page).to_have_url(re.compile(r"/ai/[0-9a-f]+$"))
                 second = page.url
                 more = page.locator(".also-at-work")
+                # Readable on the dark bar: it was the page's dark green on it (2026-12-30).
+                assert more.evaluate("e => getComputedStyle(e).color") == page.locator(".topbar .chat-toggle").evaluate("e => getComputedStyle(e).color")
                 expect(more).to_have_text(re.compile(r"1 more at work"), timeout=15_000)
                 run.shot("two-at-once")
                 for leaving in (first, second):

@@ -84,7 +84,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from agents.preview_service import deployed_seeds, prepared_preview_xml, question_languages, question_title
-from agents.stack_api_client import StackApiClient, with_check_seeds
+from agents.stack_api_client import StackApiClient, stack_words, with_check_seeds
 from webapp.server.foundations import Thing
 
 # --- Talking to the STACK-API ------------------------------------------------------
@@ -144,9 +144,12 @@ class StackApiUpstream:
             reply = None
         if response.status_code >= 400:
             message = reply.get("message") if isinstance(reply, dict) else None
-            raise StackFailed(message or f"STACK answered with an error (status {response.status_code}).")
+            raise StackFailed(stack_words(message or "") or f"STACK answered with an error (status {response.status_code}).")
         if not isinstance(reply, dict):
             raise StackFailed("STACK answered with something that isn't a JSON object.")
+        if isinstance(reply.get("validation"), str):
+            # STACK's own marks for the stars it would add, left in some of its messages: "in 2@@Is@@x." (T20, 2026-12-30)
+            reply["validation"] = reply["validation"].replace("@@Is@@", " ").replace("@@IS@@", "*")
         return reply
 
     def plot(self, filename: str) -> tuple:

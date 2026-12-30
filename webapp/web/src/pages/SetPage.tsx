@@ -234,7 +234,7 @@ function Opened({ q, bank, run, busy, act }: { q: SetQuestion; bank: string; run
   const smaller = q.findings.filter((f) => f.about !== "marking");
   return (
     <div className="stack-s set-opened">
-      <StudentPreview prepared={prepared} error={error} onRetry={again} onExpired={again} versionKey={`${run}:${q.id}:${q.now}`} inPlace />
+      <StudentPreview prepared={prepared} error={error} onRetry={again} onExpired={again} versionKey={`${run}:${q.id}:${q.now}`} typedKey={`${run}:${q.id}`} inPlace />
       {q.tried && !q.findings.length ? <p className="small row-s"><Icon name="check" /><span>The practice students tried it and found nothing wrong.</span></p> : null}
       {q.findings.length ? (
         <div className="stack-s set-found">

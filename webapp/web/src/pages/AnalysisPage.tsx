@@ -423,7 +423,7 @@ function Missing({ view, acts }: { view: AnalysisView; acts: Acts }) {
       <div className="card card--pad stack-s">
         {left.slice(0, all ? left.length : SUGGESTED).map((m) => (
           <label className="an-row" key={m.id}>
-            <input type="checkbox" checked={m.decision === "batch"} disabled={acts.busy === m.id} onChange={(e) => acts.choose(m.id, "", e.target.checked)} />
+            <input type="checkbox" data-explain="Have it written" checked={m.decision === "batch"} disabled={acts.busy === m.id} onChange={(e) => acts.choose(m.id, "", e.target.checked)} />
             <span className="an-row__what"><b>{inline(m.what)}</b><span className="small muted">{inline(m.why)}{m.similar.length ? ` · Like: ${m.similar.slice(0, 2).join("; ")}` : ""}</span></span>
           </label>
         ))}

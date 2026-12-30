@@ -512,7 +512,12 @@ def _merge_test_replies(replies: list) -> dict:
     return merged
 
 
-_QTEST_BLOCK = re.compile(r"<qtest>(.*?)</qtest>", re.DOTALL)
+def stack_words(message: str) -> str:
+    """STACK's error as a person reads it: `a missing right bracket <span class="stacksyntaxexample">)</span>` named a tag (T25, 2026-12-30)."""
+    said = re.sub(r"<span class=.stacksyntaxexample.>(.*?)</span>", r"“\1”", str(message), flags=re.S)
+    return re.sub(r"</?(?:span|p|div|br|b|i|em|strong|code|ul|li)\b[^>]*>", "", said).strip()
+
+
 _CDATA = re.compile(r"<!\[CDATA\[(.*?)\]\]>", re.DOTALL)
 
 
@@ -698,7 +703,7 @@ class StackApiClient:
             return None, f"STACK API at {url} returned a non-JSON response (status {response.status_code})."
 
         if response.status_code >= 400:
-            return None, data.get("message", f"STACK API error (status {response.status_code}), no message given.")
+            return None, stack_words(data.get("message") or "") or f"STACK API error (status {response.status_code}), no message given."
 
         return data, None
 

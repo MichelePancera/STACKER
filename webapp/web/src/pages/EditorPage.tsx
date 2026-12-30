@@ -59,6 +59,7 @@ import { MoodleDownload, useMoodleDownload } from "../moodle/MoodleDownload";
 import { handedOverPreview, previewKey } from "../preview/previewMemory";
 import { notAnswering, StudentPreview, type Drawn } from "../preview/StudentPreview";
 import { stepsBackTo, useCameFrom } from "../shell/backTrail";
+import { VersionChangesDialog } from "../work/VersionChanges";
 import { Keep, useKeptWindows } from "../shell/Keep";
 import { useLeaveGuard } from "../shell/leaveGuard";
 import { hrefFor, pageAt } from "../shell/pages";
@@ -162,6 +163,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const [justAdded, setJustAdded] = useState(typeof arrived === "number");
   // Changed by hand, its description is checked once it is in (work/DescriptionCheck.tsx), under the Next bar.
   const [descriptionChecks, setDescriptionChecks] = useState<DescriptionCheckAsk[]>([]);
+  const [comparing, setComparing] = useState(false);
   const [addedNumber, setAddedNumber] = useState(arrived ?? 0);
   // Which sections are unfolded: the question text always; on a blank form also Question
   // variables (where ta1 goes), the first input and the first tree, so its model answer and
@@ -512,6 +514,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
 
   const settings = record.fields.settings;
   const buildFails = !!preview.buildError && preview.for === key;
+  const silent = previewDrawn ? drawn === "no answer" : !!preview.prepareError && notAnswering(preview.prepareError);
+  const cantShow = preview.for === key && !buildFails && !silent && !!(preview.prepareError || (previewDrawn && drawn === false));
   const buildWhy = buildFails ? formWords(preview.buildError!.detail) : "";
   const checkPassed = !!checkNow?.result?.passed;
   const checkFailed = !!checkNow?.result && !checkNow.result.passed && !checkNow.result.unreachable;
@@ -574,6 +578,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       : addWaits(atWork) ? addWaits(atWork)
       : short && shortWaits ? shortWaits
       : buildFails ? "Fix what doesn't build first"
+        // It came back on after Save draft, over "STACK can't show it", and was refused at the press (T25, 2026-12-30).
+        : cantShow ? "STACK can't show it: fix that first"
         : !written ? "Write the question text first"
           : checkFailed ? "Fix what STACK's check found first"
             : !dirty && !onDraft && !older ? "Nothing to add: no change from the bank's version"
@@ -585,6 +591,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   // question: Open it in your bank; New question: Write another).
   const fromPage = cameFrom ? pageAt(cameFrom.path.split(/[?#]/)[0])?.page.id : undefined;
   const backStep = fromPage === "question" || fromPage === "new_question" || fromPage === "blank_question" || fromPage === "editor" ? false : undefined;
+  // What Add to bank did, where a lecturer looks for it: right after (T28, 2026-12-30: "did it touch anything else?").
+  const newest = versions?.findIndex((v) => !v.draft) ?? -1;
   const steps = (
     <NextSteps page="editor" state={state}
       vars={{ reason: buildWhy, name: undefinedNames[0], number: addedNumber || inBank }}
@@ -607,6 +615,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             reason={sendReason} onClick={sendToPlanner}>{verbLabel("send_to_planner")}</Button>
         ),
         download_for_moodle: <MoodleDownload target={target({ sections: ready })} />,
+        see_changes: newest >= 0 && inBank > 1 ? () => setComparing(true) : false,
         back_to_origin: backStep,
       }} />
   );
@@ -625,8 +634,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
     : checkNow?.running ? <span className="build-chip build-chip--busy"><span className="spinner" aria-hidden="true" />Checking…</span>
     : buildFails ? <span className="build-chip build-chip--bad"><Icon name="alert" />Doesn't build</span>
       // Put together is not accepted: STACK had refused to draw it, under this green tick (T25, 2026-12-29).
-      : preview.for === key && (previewDrawn ? drawn === "no answer" : preview.prepareError && notAnswering(preview.prepareError)) ? <span className="build-chip build-chip--busy"><Icon name="alert" />STACK isn't answering</span>
-      : preview.for === key && (preview.prepareError || previewDrawn && drawn === false) ? <span className="build-chip build-chip--bad"><Icon name="alert" />STACK can't show it</span>
+      : preview.for === key && silent ? <span className="build-chip build-chip--busy"><Icon name="alert" />STACK isn't answering</span>
+      : cantShow ? <span className="build-chip build-chip--bad"><Icon name="alert" />STACK can't show it</span>
       : preview.for === key && preview.prepared && !previewDrawn ? <span className="build-chip build-chip--ok"><Icon name="check" />Builds</span>
       : preview.for === key && drawn ? <span className="build-chip build-chip--ok"><Icon name="check" />STACK accepts it</span>
         : <span className="build-chip build-chip--busy">Building…</span>;
@@ -714,6 +723,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
         </div>
         {showRoad ? <div className="road-row"><Road current={roadAt} passed={roadAt === "check"} made="hand" end={end} /></div> : null}
         {ended ? steps : null}
+        {comparing && versions?.[newest] ? <VersionChangesDialog bank={bank} path={path} index={versions[newest].index} draft={false} onClose={() => setComparing(false)} /> : null}
         {ended ? <DescriptionCheck bank={bank} checks={descriptionChecks} /> : null}
         {kept.back && (dirty || shortWords) ? <BroughtBackLine at={kept.back.at} clashes={kept.back.clashes}
           onThrowAway={() => { dispatch({ type: "restoreAll" }); setShortForm(EMPTY_FORM); kept.forget(); }} /> : null}

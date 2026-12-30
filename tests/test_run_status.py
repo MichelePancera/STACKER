@@ -53,7 +53,7 @@ def test_while_the_guide_has_a_question_written_the_line_says_how_long_not_a_rou
 
 def test_an_unknown_tool_still_gets_a_line():
     records = [_record("planner", "tool_call", "new_tool()", tool_name="new_tool")]
-    assert activity_line(records) == "Planner is using new_tool…"
+    assert activity_line(records) == "Planner is working…"   # never the tool's own name
 
 
 def test_a_build_step_carries_its_round():

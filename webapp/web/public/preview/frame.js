@@ -59,7 +59,8 @@
   // --- Show a render reply --------------------------------------------------------------
   // `about`: which question this is a version of. The same one again (an edit in the editor) keeps what was open
   // and, on the same variant, what was typed: so the worked solution is read again as it is changed (issue #87).
-  function show(reply, seed, showId, prefix, about) {
+  // `typed`: what was typed in this question before, on this variant, in another version of it or another place on the page.
+  function show(reply, seed, showId, prefix, about, typed) {
     var mine = ++latest;
     var inputs = reply.questioninputs || {};
     var names = Object.keys(inputs);
@@ -96,6 +97,7 @@
       current = { reply: reply, seed: seed, inputs: names, prefix: prefix, showId: showId, about: about };
       // The interactive parts (JSXGraph, Parsons) start once the question is on the page (stackjs.js).
       StackJs.forget();
+      if (typed) fields(next).forEach(function (el) { putBack(el, typed[el.getAttribute("name").slice(prefix.length)]); });
       StackJs.create(reply.iframes, next, widgetChanged);
       wire(next);
       sendHeight();
@@ -117,6 +119,13 @@
         else if (el.value) to.value = el.value;
       });
     });
+  }
+
+  // Only in a box still empty: what is there already is newer.
+  function putBack(el, value) {
+    if (value === undefined) return;
+    if (el.type === "checkbox" || el.type === "radio") { if (el.value === value) el.checked = true; }
+    else if (!el.value) el.value = value;
   }
 
   // A widget showed, hid or resized part of the question: typeset it, and the frame's height follows.
@@ -232,6 +241,7 @@
     });
     clearMarks(root, true);
     root.asked = {};
+    tell({ type: "cleared", showId: current.showId });
     // The widgets start afresh too: they don't read a box emptied behind their back.
     StackJs.forget();
     StackJs.create(current.reply.iframes, root, widgetChanged);
@@ -300,7 +310,7 @@
   window.addEventListener("message", function (event) {
     if (event.source !== window.parent) return;
     var m = event.data || {};
-    if (m.type === "show" && m.reply) show(m.reply, m.seed, m.showId, String(m.prefix || ""), String(m.about || ""));
+    if (m.type === "show" && m.reply) show(m.reply, m.seed, m.showId, String(m.prefix || ""), String(m.about || ""), m.typed && typeof m.typed === "object" ? m.typed : null);
     // A reply for a render no longer on screen (a new variant swapped in meanwhile) is dropped.
     else if (m.type === "validated" && current && m.showId === current.showId) validated(String(m.inputName || ""), m.reply || {});
     else if (m.type === "graded" && current && m.showId === current.showId) graded(m.reply || {});

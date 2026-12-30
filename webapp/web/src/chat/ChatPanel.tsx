@@ -1344,7 +1344,9 @@ function changesText(problems: string[]): string {
 function fixText(o: Observation): string {
   const who = o.description ? `A student who gives ${asPhrase(o.description)}`
     : `A student who answers ${o.entered ? answerValues(o.entered) : "nothing"}`;
-  return `${who} should get ${marksWords(o.expected_score)}, but STACK gives ${marksWords(o.observed_score)}.`;
+  // The marking was right and the test typed another answer, reduced by STACK: three rounds went by on it (T20, 2026-12-30).
+  const typed = o.description && o.entered ? ` Its question test types ${answerValues(o.entered)}: if that isn't the answer described, mend the test, not the marking.` : "";
+  return `${who} should get ${marksWords(o.expected_score)}, but STACK gives ${marksWords(o.observed_score)}.${typed}`;
 }
 
 /*

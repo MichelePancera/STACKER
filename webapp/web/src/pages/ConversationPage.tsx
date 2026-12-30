@@ -323,7 +323,7 @@ export function ConversationPage() {
           ) : (
             <PreviewPlace title={named || heading}>
               <StudentPreview prepared={preview.prepared} error={preview.error} onRetry={preview.retry} onExpired={preview.retry}
-                versionKey={`${sittingId}@${previewSeq}`}
+                versionKey={`${sittingId}@${previewSeq}`} typedKey={sittingId}
                 showing={lookSeq !== null ? { text: "First look: its text and values. The answer boxes and the marking are being written.", draft: true } : added ? { text: "In your bank", draft: false }
                   : draftSeq === null && origin.how === "change" ? { text: "In your bank: the draft starts from it", draft: false }
                     : { text: "Draft · not in your bank yet", draft: true }} />

@@ -38,7 +38,7 @@ AGENT_NAMES = {agent.name: agent.title for agent in agent_registry.AGENTS}
 _CONVERSATIONAL = CONVERSATIONAL_AGENTS
 
 # What a tool call means, in words, for the status line. A tool missing
-# here still gets a line: "<Agent> is using <tool>".
+# here still gets a line, without its name: "<Agent> is working" (a tester read "judge_findings" there, 2026-12-30).
 _TOOL_DOINGS = {
     "survey_bank": "looking through the bank",
     "read_question_description": "reading a question's description",
@@ -93,7 +93,17 @@ _TOOL_DOINGS = {
     "read_reference_file": "reading the STACK documentation",
     "read_app_docs": "reading the app's documentation",
     "select_sheets": "choosing reference sheets for the Author",
+    "save_plan_draft": "writing the plan",
     "finalize_plan": "locking in the plan",
+    "judge_findings": "going through what the students found",
+    "ask_docs": "asking the STACK documentation",
+    "try_maxima": "trying a calculation in STACK",
+    "web_search": "searching the web",
+    "search_materials": "looking through your materials",
+    "read_material": "reading your materials",
+    "assign_question": "giving a question to its Planner",
+    "suggest_changes": "noting what a question should change",
+    "read_reviews": "reading the reviews",
     "submit_review_decision": "recording your decision",
     "abandon_session": "closing the session",
     # The students' own tools (agents/student_view.py).
@@ -154,7 +164,7 @@ def _latest_doing(records: list) -> str:
             return "The AI service is busy, so the agents are waiting a moment and trying again"
         if event == "tool_call" and name:
             tool = record.get("tool_name") or ""
-            doing = _TOOL_DOINGS.get(tool, f"using {tool}" if tool else "working")
+            doing = _TOOL_DOINGS.get(tool, "working")
             return f"{name} is {doing}"
         if event == "round_start":
             return "Starting a build round"

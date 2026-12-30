@@ -23,6 +23,7 @@
 
     "edit": { "label": "Edit", "icon": "edit", "to": "editor" },
     "edit_by_hand": { "label": "Edit by hand", "icon": "edit", "to": "editor" },
+    "see_changes": { "label": "See what changed", "icon": "eye" },
     "restore_version": { "label": "Restore this version", "icon": "undo" },
     "change_with_ai": { "label": "Change with the AI", "icon": "chat" },
     "improve": { "label": "Improve", "icon": "better" },

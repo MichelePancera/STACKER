@@ -190,7 +190,7 @@ function PreviewSoFar({ sitting, work }: { sitting: ConversationData; work: Work
   const ready = usePreparedRecord(sitting.id, work.passed);
   const text = work.parts.find((p) => p.label === "QUESTIONTEXT");
   if (work.passed !== null) {
-    return <div className="live-ready"><StudentPreview prepared={ready.prepared} error={ready.error} onRetry={ready.retry} onExpired={ready.retry} versionKey={`live:${work.passed}`}
+    return <div className="live-ready"><StudentPreview prepared={ready.prepared} error={ready.error} onRetry={ready.retry} onExpired={ready.retry} versionKey={`live:${work.passed}`} typedKey={sitting.id}
       showing={{ text: "It works in STACK: try it. The last touches are being made.", draft: true }} /></div>;
   }
   const words = work.looked || (text ? asWords(text.text) : "");

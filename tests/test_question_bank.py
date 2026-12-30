@@ -2089,3 +2089,9 @@ def test_a_git_command_cut_short_by_a_busy_computer_is_tried_again(monkeypatch, 
         with pytest.raises(RuntimeError, match="Not a valid" if stderr else "exit code 1"):
             question_bank._run(args, cwd=".")
     assert len(calls) == tried
+
+
+def test_the_history_says_reviewed_only_of_a_review():
+    from agents.question_bank import _mark_said
+    assert _mark_said(["a/q.xml"], ["person"]) == "Added to the bank: a/q.xml (person)"
+    assert _mark_said(["a/q.xml", "b/r.xml"], ["planner", "person"]) == "Reviewed: a/q.xml, b/r.xml (planner and person)"

@@ -24,7 +24,7 @@ import { verbLabel } from "../components/nextActions";
 import { Badge, Button, ErrorCard } from "../components/ui";
 import { useOwnWindow } from "../shell/Keep";
 import { PreviewBarActions } from "./previewPlace";
-import { isVersionOf, keepRender, keptRender, lastShown, preferredPreviewLanguage, takeFirstFailure } from "./previewMemory";
+import { isVersionOf, keepRender, keptRender, lastShown, preferredPreviewLanguage, takeFirstFailure, typedBefore } from "./previewMemory";
 
 let nextPreparation = 0;
 
@@ -46,6 +46,8 @@ interface Props {
      held from another question is never shown under this one's title (the walk round of
      2026-10-30: the previous question's preview showed for seconds while the versions loaded). */
   questionKey?: string;
+  /* The question whatever its version and place on the page, to give back what was typed in it (previewMemory's typedBefore). */
+  typedKey?: string;
   /* What is shown, always said (Michele, 2026-10-23): a draft, your edit, or the bank's version. */
   showing?: { text: string; draft: boolean };
   /* Shown inside a list, not as the page's own preview: no "Own window" and "Hide". */
@@ -60,7 +62,7 @@ export type Drawn = boolean | "no answer" | null;
 /* Nobody answered, STACK or the app's server: that says nothing about the question. */
 export const notAnswering = (error: ApiError) => error.status === 0 || error.status === 503;
 
-export function StudentPreview({ prepared: given, error, onRetry, onExpired, versionKey, questionKey, showing, inPlace, startSeed, onDrawn }: Props) {
+export function StudentPreview({ prepared: given, error, onRetry, onExpired, versionKey, questionKey, typedKey, showing, inPlace, startSeed, onDrawn }: Props) {
   // The version on screen, kept while the page finds out what it shows (Back from the editor
   // asks for the versions again): no blank bar, no skeleton, until another version is shown.
   // Only for the same question: another question's version is dropped at once (a skeleton).
@@ -173,11 +175,13 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
       if (!m || typeof m.type !== "string") return;
       if (m.type === "ready") setFrameLoads((n) => n + 1);
       else if (m.type === "shown") setShownOnce(true);
+      else if (m.type === "cleared" && typedKey) typedBefore.delete(typedKey);
       else if (m.type === "height" && typeof m.px === "number") setHeight(Math.max(120, Math.min(m.px, 20000)));
       else if (m.type === "validate" || m.type === "grade") {
         const shown = typeof m.showId === "number" ? shows.current.get(m.showId) : undefined;
         if (!shown) return;
         const answers = sanitizeAnswers(m.answers);
+        if (typedKey) typedBefore.set(typedKey, { seed: shown.seed, answers });
         const asked = m.type === "validate"
           ? api.validate(shown.previewId, shown.seed, shown.language, answers, String(m.inputName ?? ""))
           : api.grade(shown.previewId, shown.seed, shown.language, answers);
@@ -193,16 +197,18 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
     const hosts = own && own !== window ? [window, own] : [window];
     hosts.forEach((h) => h.addEventListener("message", onMessage));
     return () => hosts.forEach((h) => h.removeEventListener("message", onMessage));
-  }, [post, onExpired, own]);
+  }, [post, onExpired, own, typedKey]);
 
   // Each new render goes to the frame, which swaps it in once MathJax has typeset it; and again
   // to a frame loaded again.
   useEffect(() => {
     if (!frameLoads || !reply || !previewId || seedShown === null) return;
     const showId = ++nextShow.current;
+    const typed = typedKey ? typedBefore.get(typedKey) : undefined;
     shows.current.set(showId, { previewId, seed: seedShown, language: languageShown });
     shows.current.delete(showId - 20); // only the last few renders can still be on screen
-    post({ type: "show", reply, seed: seedShown, showId, prefix: RENDER_INPUTS_PREFIX, about: version });
+    post({ type: "show", reply, seed: seedShown, showId, prefix: RENDER_INPUTS_PREFIX, about: version,
+      typed: typed?.seed === seedShown ? typed.answers : null });
     // `reply` is new for each render; its variant and language came with it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [frameLoads, reply, post]);

@@ -1049,3 +1049,11 @@ def test_a_tag_stack_refuses_in_the_worked_solution_is_named():
     assert "[[feedback:prt1]] in generalfeedback" in find("<generalfeedback format=\"html\"><text>x [[feedback:prt1]]</text></generalfeedback>")[0]
     assert find("<specificfeedback><text>[[validation:ans1]]</text></specificfeedback>")
     assert find("<specificfeedback><text>[[feedback:prt1]]</text></specificfeedback><questiontext><text>[[validation:ans1]]</text></questiontext>") == []
+
+
+def test_stack_s_own_markup_is_not_read_out():
+    """"You have a missing right bracket <span class="stacksyntaxexample">)</span>" (tester T25, 2026-12-30)."""
+    from agents.stack_api_client import stack_words
+    said = 'You have a missing right bracket <span class="stacksyntaxexample">)</span> in the expression: <span class="stacksyntaxexample">(</span>.'
+    assert stack_words(said) == "You have a missing right bracket “)” in the expression: “(”."
+    assert stack_words("x<y is not a number") == "x<y is not a number" and stack_words("") == ""

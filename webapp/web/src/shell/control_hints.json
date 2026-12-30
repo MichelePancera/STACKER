@@ -116,6 +116,8 @@
     "Draft · not in your bank yet": "The version you are looking at. Press to pick another.",
     "Version * of *": "The version you are looking at. Press to pick an earlier one.",
     "Go to current": "Shows the bank's version of today.",
+    "Have it written": "Ticks this missing question, to be written by the AI with the other changes you chose.",
+    "See what changed": "What is different from the version before, line by line, and whether anything else moved.",
     "Restore this version": "Brings this earlier version back, on a draft.",
     "More for *": "What else you can do with it.",
     "Its plan*": "What the question is meant to do, in words: its goal, its parts, what counts as right.",
