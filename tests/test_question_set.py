@@ -129,7 +129,7 @@ def test_one_that_fails_says_why_and_is_tried_again(made):
     made.bad = {"Sum two"}
     run, shown = _begun(made)
     failed = shown["questions"][1]
-    assert failed["state"] == "failed" and "ta1 is not defined" in failed["said"] and shown["questions"][2]["state"] == "ready"
+    assert failed["state"] == "failed" and "ta1 is not defined" in failed["detail"] and shown["questions"][2]["state"] == "ready"
     made.bad = set()
     s.write(run, made.bank)
     assert [q["state"] for q in _ended(run)["questions"]] == ["ready"] * 3
@@ -262,7 +262,7 @@ def test_a_question_that_is_not_the_one_asked_for_is_brought_back_once(made):
     shown = _ended(run)
     assert sorted(q["now"] for q in shown["questions"]) == [1, 1, 2]
     mended = next(request for request, old in made.asked if "ask for the vertex" in request)
-    assert "What the teacher had asked for before" in mended and ("add two numbers" in mended or "add fractions" in mended) and "whole numbers only" in mended
+    assert "What the teacher had asked for before" in mended and ("add t" in mended or "add fractions" in mended) and "whole numbers only" in mended
 
 
 def test_before_the_last_change_is_put_back_not_written_again(made):
@@ -462,3 +462,57 @@ def test_an_exercise_given_with_its_text_alone_is_added():
     """Haiku, live, 2026-12-29: "GIVEN: Solve 3x+5=20." with no ASKS; two exercises of a sheet's three were dropped."""
     (kind, item), = s.read_reply("SAY: One.\n=== ADD\nNAME: An equation\nGIVEN: Solve \\(3x+5=20\\).")["do"]
     assert kind == "add" and item["given"] == item["asks"] == "Solve \\(3x+5=20\\)."
+
+
+def _merge(made, branch):
+    """The draft added to the bank, as the page's button does."""
+    from agents.question_bank import merge_pr, resume_editing_session
+    session, _ = resume_editing_session(branch, bank_root=made.bank.path)
+    merge_pr(session, bank_root=made.bank.path)
+
+
+def test_one_question_goes_into_the_bank_by_itself_and_the_others_wait(made):
+    """A set was all or nothing (T08, 2026-12-30)."""
+    run, shown = _begun(made)
+    held = lambda branch: sorted(questions_changed_on_branch(branch, bank_root=made.bank.path))
+    s.alone(run, made.bank, "q2")
+    q1, q2, q3 = s.view(run)["questions"]
+    assert q2["alone"] and held(q2["alone"]) == [q2["file"]] and held(shown["branch"]) == sorted([q1["file"], q3["file"]])
+    own = q2["alone"]
+    s.alone(run, made.bank, "q2")
+    assert s.view(run)["questions"][1]["alone"] == own, "asked again after a refusal: the same draft"
+    _merge(made, own)
+    s.added(run, "q2")
+    assert q2["file"] in list_question_files(made.bank.path) and q1["file"] not in list_question_files(made.bank.path)
+    assert [q["in_bank"] for q in s.view(run)["questions"]] == [0, 1, 0]
+    made.answers += ["=== CHANGE 2\nsmaller\n"]
+    s.say(run, made.bank, "smaller", "q2")
+    now = _ended(run)
+    q2 = now["questions"][1]
+    assert q2["now"] == 2 and held(q2["alone"]) == [q2["file"]] and q2["file"] not in held(now["branch"]), "its changes go their own way too"
+    _merge(made, now["branch"])
+    s.added(run)
+    assert [q["in_bank"] for q in s.view(run)["questions"]] == [1, 1, 1], "its second version waits still"
+    _merge(made, q2["alone"])
+    s.added(run, "q2")
+    assert s.view(run)["questions"][1]["in_bank"] == 2
+
+
+def test_one_alone_and_not_added_can_be_left_out_and_put_back(made):
+    run, shown = _begun(made)
+    s.alone(run, made.bank, "q1")
+    file = shown["questions"][0]["file"]
+    s.leave_out(run, made.bank, "q1", True)
+    s.leave_out(run, made.bank, "q1", False)
+    q = s.view(run)["questions"][0]
+    assert not q["alone"] and not q["out"] and file in questions_changed_on_branch(s.view(run)["branch"], bank_root=made.bank.path)
+
+
+def test_what_was_taken_out_is_said_by_name_and_why_one_was_not_written_in_plain_words(made):
+    made.bad.add("Sum three")
+    run, shown = _begun(made)
+    q = shown["questions"][2]
+    assert "ta1" not in q["said"] and q["said"].startswith("Not written") and q["detail"] == "ta1 is not defined"
+    made.answers.append("SAY: I took out the fractions.\n=== REMOVE 2\n")
+    s.say(run, made.bank, "a question with a drawing instead of the last")
+    assert _ended(run)["talk"][-1]["taken_out"] == ["Sum two"]

@@ -9,7 +9,8 @@ A set of questions made together, on its page (agents/question_set.py; Michele, 
   POST .../{run}/write   .../{run}/stop           write what is listed or failed; stop
   POST .../{run}/try {id}   .../{run}/mend {id}   the practice students ("*": all); what they found put right
   POST .../{run}/again {id}                        the change STACK refused, once more
-  POST .../{run}/added                            the page added the draft to the bank
+  POST .../{run}/alone {id}                       one question moved to a draft of its own, to be added by itself
+  POST .../{run}/added {id}                       the page added the draft to the bank, or that one question
   POST .../{run}/out {id, out}   .../{run}/order {ids}   .../{run}/describe {id, name, asks}   .../{run}/back {id, n}
 
 What calls the AI is billed to the person: never without a key. Nothing goes into the bank.
@@ -135,8 +136,12 @@ def set_routes(guard: Callable) -> APIRouter:
         return act(bank_name, run, lambda _: question_set.describe(run, body.id, body.name, body.asks))
 
     @router.post(base + "/{run}/added")
-    def added(bank_name: str, run: str, request: Request, allowed=Depends(write)):
-        return act(bank_name, run, lambda _: question_set.added(run))
+    def added(bank_name: str, run: str, request: Request, body: Optional[OneBody] = None, allowed=Depends(write)):
+        return act(bank_name, run, lambda _: question_set.added(run, body.id if body else ""))
+
+    @router.post(base + "/{run}/alone")
+    def alone(bank_name: str, run: str, body: OneBody, request: Request, allowed=Depends(write)):
+        return act(bank_name, run, lambda bank: question_set.alone(run, bank, body.id))
 
     @router.post(base + "/{run}/back")
     def back(bank_name: str, run: str, body: OneBody, request: Request, allowed=Depends(write)):

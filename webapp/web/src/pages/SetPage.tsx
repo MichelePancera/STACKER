@@ -8,7 +8,7 @@
  * Nothing here can't be undone: every version of a question is kept, and one left out comes back as it was.
  * Leaving the page stops nothing.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { api, ApiError, setApi, type Prepared, type SetQuestion, type SetView } from "../api";
 import { editHref, plural, useBankQuestions } from "../bankData";
@@ -82,7 +82,9 @@ export function SetPage() {
   const thinking = view.talk.some((t) => t.state === "thinking");
   // In the bank as it is now: added from here, or from another page (then the bank's list says it).
   const isIn = (q: SetQuestion) => q.in_bank === q.now || (!q.in_bank && !!listing?.questions.some((one) => one.path === q.file));
-  const toAdd = written.filter((q) => !isIn(q));
+  const notIn = written.filter((q) => !isIn(q));
+  const toAdd = notIn.filter((q) => !q.alone);   // one in a draft of its own has its own button
+  const own = notIn.filter((q) => q.alone).map((q) => q.alone!);
   const about = inSet.find((q) => q.id === open);
   const files = written.map((q) => q.file);
 
@@ -121,6 +123,7 @@ export function SetPage() {
         <ol className="set-list" aria-label="The questions">
           {inSet.map((q, n) => (
             <One key={q.id} q={q} n={n + 1} last={n === inSet.length - 1} bank={bank} run={run} busy={busy} act={act} opened={open === q.id && isWritten(q)}
+              alone={notIn.includes(q) && notIn.length > 1 || !!q.alone && notIn.includes(q)} inBank={notIn.length > 0 && isWritten(q) && isIn(q)} branch={view.branch} show={setView}
               toggle={() => setOpen(open === q.id ? "" : q.id)} move={(by) => move(q, by)} />
           ))}
         </ol>
@@ -145,8 +148,8 @@ export function SetPage() {
                 <Button kind="quiet" size="sm" icon="user" disabled={!written.some((q) => !q.tried)} title="Two AI students try each question: right answers written in other ways, and the usual mistakes"
                   onClick={() => act("try", () => setApi.tryThem(bank, run, "*"))}>{written.some((q) => !q.tried) ? "Have practice students try them" : "Tried by practice students"}</Button>
               ) : null}
-              {written.length ? <MoodleDownload target={{ kind: "questions", bank, paths: files, branch: toAdd.length ? view.branch : undefined }} size="sm" kind="quiet"
-                label={files.length > 1 ? "Download all for Moodle" : undefined} /> : null}
+              {written.length ? <MoodleDownload target={{ kind: "questions", bank, paths: files, branch: toAdd.length ? view.branch : undefined, drafts: own }} size="sm" kind="quiet"
+                label={files.length > 1 ? (files.length < inSet.length ? `Download the ${files.length} written, for Moodle` : "Download all for Moodle") : undefined} /> : null}
             </div>
             {listed.length && !working.length ? (
               <Button kind={written.length ? "secondary" : "primary"} icon="bolt" loading={busy === "write"} loadingLabel="Starting…" onClick={() => act("write", () => setApi.write(bank, run))}>
@@ -154,9 +157,9 @@ export function SetPage() {
             ) : null}
             {toAdd.length ? (
               <AddToBank target={{ kind: "draft", bank, branch: view.branch }} titles={toAdd.map((q) => q.name)} share={{ bank, paths: toAdd.map((q) => q.file) }}
-                label={toAdd.length === 1 ? "Add it to bank" : `Add all ${toAdd.length} to bank`} disabled={working.length ? "When they are all written" : undefined}
+                label={toAdd.length === 1 ? "Add it to bank" : written.length < inSet.length ? `Add the ${toAdd.length} written to bank` : notIn.length < written.length || own.length ? `Add the other ${toAdd.length} to bank` : `Add all ${toAdd.length} to bank`} disabled={working.length ? "When they are all written" : undefined}
                 onDone={() => { void act("added", () => setApi.added(bank, run)); forgetBankWork(bank); }} />
-            ) : written.length && !working.length ? (
+            ) : written.length && !working.length && !notIn.length ? (
               <span className="row-s"><span className="small muted"><Icon name="check" /> In your bank.</span>
                 <Button kind="primary" to={hrefFor("new_quiz", { bank }, { questions: files.join(","), name: view.name })}>Make a quiz of them</Button></span>
             ) : null}
@@ -168,9 +171,10 @@ export function SetPage() {
 }
 
 /* One question: what it asks, where it is, and, opened, the question itself with all that can be done to it. */
-function One({ q, n, last, bank, run, busy, act, opened, toggle, move }: {
+function One({ q, n, last, bank, run, busy, act, opened, toggle, move, alone, inBank, branch, show }: {
   q: SetQuestion; n: number; last: boolean; bank: string; run: string; busy: string;
   act: (what: string, go: () => Promise<SetView>) => Promise<boolean>; opened: boolean; toggle: () => void; move: (by: number) => void;
+  alone: boolean; inBank: boolean; branch: string; show: (now: SetView) => void;   // alone: it can go in by itself. inBank: said on its card, others not being in
 }) {
   const [mine, setMine] = useState<{ name: string; asks: string } | null>(null);
   const working = isAtWork(q);
@@ -205,20 +209,26 @@ function One({ q, n, last, bank, run, busy, act, opened, toggle, move }: {
           {working ? <span className="small row-s" role="status">{q.state === "waiting" ? <span className="an-dot" aria-hidden="true" /> : <span className="pulse pulse--live" aria-hidden="true" />}
             <span>{q.state === "waiting" ? "Waiting its turn" : q.said || (isWritten(q) ? "Changing it" : "Starting")}</span></span> : null}
           {q.look && !opened ? <span className="set-look">{inline(q.look)}</span> : null}
-          {!working && q.said ? <span className={q.calm ? "small set-note" : "small field-error"}><Icon name={q.calm ? "info" : "alert"} /><span>{q.said}</span>
+          {!working && q.said ? <span className={q.calm ? "small set-note" : "small field-error"}><Icon name={q.calm ? "info" : "alert"} /><span>{q.said}
+            {q.detail ? <details className="set-detail"><summary>What STACK said</summary><span>{q.detail}</span></details> : null}</span>
             {q.again ? <Button size="sm" loading={busy === `again ${q.id}`} loadingLabel="Starting…" onClick={() => act(`again ${q.id}`, () => setApi.again(bank, run, q.id))}>Try again</Button> : null}</span> : null}
           {!working ? q.notes.map((note) => <span className="small set-note" key={note}><Icon name="info" /><span>{inline(note)}.</span></span>) : null}
+          {inBank && !working ? <span className="small muted row-s"><Icon name="check" /><span>In your bank</span></span> : null}
+          {q.alone && alone && !opened && !working ? <span className="small set-note"><Icon name="info" /><span>Not in your bank yet: open it to add it by itself.</span></span> : null}
           {doubts && !opened && !working ? <span className="small set-note"><Icon name="info" /><span>The practice students doubt {doubts === 1 ? "a mark" : `${doubts} marks`}: open it to see.</span></span> : null}
         </div>
         {isWritten(q) ? <Button kind="quiet" size="sm" expanded={opened} label={`${opened ? "Close" : "Try"} ${q.name}`} onClick={toggle}>{opened ? "Close" : "Try it"}</Button> : null}
         {items.length ? <MenuButton id={`set-${q.id}`} right items={items} button={(open, set) => <IconButton icon="more" label={`More for ${q.name}`} expanded={open} onClick={set} />} /> : null}
       </div>
-      {opened ? <Opened q={q} bank={bank} run={run} busy={busy} act={act} /> : null}
+      {opened ? <Opened q={q} bank={bank} run={run} busy={busy} act={act} add={!alone ? null : (
+        <AddToBank target={{ kind: "draft", bank, branch: q.alone || branch, own: () => setApi.alone(bank, run, q.id).then((now) => { show(now); return now.questions.find((one) => one.id === q.id)?.alone || now.branch; }) }}
+          titles={[q.name]} share={{ bank, paths: [q.file] }} kind="secondary" size="sm" label="Add only this one to bank" disabled={working ? "When it is done" : undefined}
+          onDone={() => { void act("added", () => setApi.added(bank, run, q.id)); forgetBankWork(bank); }} />)} /> : null}
     </li>
   );
 }
 
-function Opened({ q, bank, run, busy, act }: { q: SetQuestion; bank: string; run: string; busy: string; act: (what: string, go: () => Promise<SetView>) => Promise<boolean> }) {
+function Opened({ q, bank, run, busy, act, add }: { add: ReactNode; q: SetQuestion; bank: string; run: string; busy: string; act: (what: string, go: () => Promise<SetView>) => Promise<boolean> }) {
   const [prepared, setPrepared] = useState<Prepared | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [round, setRound] = useState(0);
@@ -251,7 +261,7 @@ function Opened({ q, bank, run, busy, act }: { q: SetQuestion; bank: string; run
         </div>
       ) : null}
       <div className="spread">
-        <Link className="small" to={editHref(bank, q.file)}>Edit it by hand</Link>
+        <span className="row-s"><Link className="small" to={editHref(bank, q.file)}>Edit it by hand</Link>{add}</span>
         {q.versions.length > 1 ? (
           <details className="small set-versions">
             <summary>{q.versions.length} versions{now ? `, this is ${q.now === q.versions.length ? "the last" : `number ${q.now}`}` : ""}</summary>
@@ -296,8 +306,9 @@ function Said({ talk }: { talk: SetView["talk"] }) {
         <div key={n} className="small">
           <div className="set-you muted"><p title={all ? undefined : t.you}>You: {t.you}</p>
             {n === 0 && (talk.length > 1 || t.answer.length > 170) ? <button type="button" className="linklike" onClick={() => setAll(!all)}>{all ? "Less" : talk.length > 1 ? `All (${talk.length})` : "All of it"}</button> : null}</div>
-          {t.state === "thinking" ? <p className="row-s"><span className="pulse pulse--live" aria-hidden="true" /><span>Reading it… usually under half a minute</span></p>
+          {t.state === "thinking" ? <p className="row-s"><span className="pulse pulse--live" aria-hidden="true" /><span>Reading it, up to a minute…</span></p>
             : t.state === "failed" ? <p className="field-error"><Icon name="alert" /><span>{t.answer}</span></p> : <p className="set-answer">{inline(t.answer || "Done.")}</p>}
+          {t.taken_out?.length ? <p className="set-came"><span><Icon name="x" />Taken out: {t.taken_out.map((name, i) => <b key={i}>{i ? ", " : ""}{inline(name)}</b>)}</span></p> : null}
           {t.came?.length ? <p className="set-came">{t.came.map((c) => <span key={c.what} className={`set-came__${c.what}`}>
             {c.what === "working" ? <span className="pulse pulse--live" aria-hidden="true" /> : <Icon name={c.what === "failed" ? "alert" : "check"} />}{cameWords(c.what, c.numbers)}</span>)}</p> : null}
         </div>

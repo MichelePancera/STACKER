@@ -13,7 +13,8 @@ CONTRACT. A run is a folder with run.json and every version of every question.
   what they found put right. stop(run): what is being written is finished, nothing else starts.
 - leave_out(run, bank, id, out), order(run, ids), describe(run, id, name, asks), back_to(run, bank, id, n): the teacher's own hands, no AI.
 - read_again(run, bank): what was changed by hand in the draft since, for the page when it opens. described(run, bank): the set in words, for the Guide.
-- added(run): its draft went into the bank. question(run, bank, id, n) -> its XML. A change made by hand in the editor becomes a version here before anything touches it.
+- alone(run, bank, id): one question in a draft of its own (its `alone`), to go into the bank by itself; its later changes too.
+- added(run, id): its draft went into the bank, or that question's. question(run, bank, id, n) -> its XML. A change made by hand in the editor becomes a version here before anything touches it.
 - view(run): what the page draws, at any moment. listing(bank): the sets of a bank, newest first.
 """
 
@@ -26,6 +27,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from types import SimpleNamespace
 from typing import Callable, Optional
 
 from agents.whole_files import read_whole, replace_whole
@@ -51,9 +53,16 @@ class SetError(ValueError):
 class DidNotPass(ValueError):
     """A change STACK refused, with what it was, so that one click tries it again."""
 
-    def __init__(self, said: str, words: str, what: str):
+    def __init__(self, said: str, words: str, what: str, detail: str = ""):
         super().__init__(said)
-        self.again = {"words": words, "what": what}
+        self.again, self.detail = {"words": words, "what": what}, " ".join(detail.split())[:3000]
+
+
+class Refused(ValueError):
+    """`detail`: what STACK or the build said of it, in their own words, shown folded away under ours."""
+    def __init__(self, said: str, detail: str):
+        super().__init__(said)
+        self.detail = " ".join(detail.split())[:3000]
 
 
 class NotWritten(ValueError):
@@ -286,16 +295,16 @@ def _on(run: str, question: str, bank, act: Callable, stopping: threading.Event)
     with _lock:
         turn = work.questions.setdefault(question, threading.Lock())
     with turn:
-        def settled(said: str, calm: bool = False, again: Optional[dict] = None) -> None:
+        def settled(said: str, calm: bool = False, again: Optional[dict] = None, detail: str = "") -> None:
             def put(state: dict) -> None:
                 q = _of(state, question)
-                q.update(state=READY if q["versions"] else FAILED, said=said, calm=calm, again=again)
+                q.update(state=READY if q["versions"] else FAILED, said=said, calm=calm, again=again, detail=detail)
             _change(run, put)
         if stopping.is_set():
             settled("" if _of(_read(run), question)["versions"] else "Not started: you pressed Stop.")
             return
         before = _of(_read(run), question)["said"]
-        _put(run, question, state=WRITING, said="", calm=False, again=None)
+        _put(run, question, state=WRITING, said="", calm=False, again=None, detail="")
         started = time.monotonic()
         try:
             with _seen_working(run, question) as doing:
@@ -306,7 +315,7 @@ def _on(run: str, question: str, bank, act: Callable, stopping: threading.Event)
         except NothingToChange as fine:
             settled(str(fine), calm=True)
         except Exception as problem:  # noqa: BLE001 - said on its card; the others go on
-            settled(reason_in_words(problem), again=getattr(problem, "again", None))
+            settled(reason_in_words(problem), again=getattr(problem, "again", None), detail=getattr(problem, "detail", ""))
 
 
 def _queue(run: str, bank, questions: list, act: Callable) -> None:
@@ -321,6 +330,9 @@ def _queue(run: str, bank, questions: list, act: Callable) -> None:
 
 # --- writing and changing one question ---------------------------------------------------------------------------
 
+_NOWHERE = SimpleNamespace(branch_name=None, current_xml="")   # a question written in no draft yet
+
+
 def _saved(run: str, bank, q: dict, xml: str, message: str) -> tuple:
     """The question in the set's one draft: (its file, its XML as the bank keeps it, which is the version's)."""
     from agents.one_draft import OneDraft
@@ -330,6 +342,11 @@ def _saved(run: str, bank, q: dict, xml: str, message: str) -> tuple:
         if work.draft is None or not work.busy:   # with nothing going on, the last one may be in the bank by now
             work.draft = OneDraft(bank, state["branch"])
         place = _place(run, q, bank)
+        if q.get("alone"):   # it went its own way (alone): the others' draft was begun without it
+            path = q["file"]
+            _put(run, q["id"], alone=OneDraft(bank).change(path, xml, message, place or _NOWHERE))
+            kept = _place(run, q, bank, fetch=False)
+            return path, kept.current_xml if kept else xml
         if place:
             path, branch = q["file"], work.draft.change(q["file"], xml, message, place)
         else:
@@ -479,9 +496,10 @@ def _write_one(run: str, question: str, bank, doing: dict) -> None:
     with showing_the_question():
         result = guide_work._written("\n\n".join(filter(None, [request, near])), bank, q["name"], old, only_that=bool(old))
     if not result.succeeded:
-        raise ValueError("STACK isn't answering, so it couldn't be checked. Try again when it does." if result.stopped_reason == "api_unreachable" else
-                         "It didn't pass STACK's checks after three tries. Try again, or say it another way. The last problem: "
-                         + " ".join((result.last_feedback or "").split())[:300])
+        if result.stopped_reason == "api_unreachable":
+            raise ValueError("STACK isn't answering, so it couldn't be checked. Try again when it does.")
+        # The last problem stood here in the build's own words ("ans2", "checkvars:1"), cut mid-word (T08, 2026-12-30).
+        raise Refused("Not written: three tries, and none passed STACK's checks. Try again, or ask for something simpler in it.", result.last_feedback or "")
     result, lost = _keep_its_data(result, q, request, bank)
     path, xml = _saved(run, bank, {**q, "file": ""}, _with_settings(result.final_xml, {**(_read(run).get("settings") or {}), **(_of(_read(run), question).get("settings") or {})}), f"{state['name']}: {q['name']}")
     _add_version(run, question, xml, "Written", file=path, findings=[], tried=False,
@@ -545,7 +563,8 @@ def _changer(words: str, what: str, asked_by_teacher: bool = False, asks: str = 
                  + (f"\nFor the whole set, where the words above don't say otherwise: {shared}" if shared else ""))
         result = guide_work._written(words + asked, bank, q["name"], old, only_that=True)
         if not result.succeeded:
-            raise DidNotPass("That change didn't pass STACK's checks, so the question is as it was. Try again, say it another way, or edit it by hand.", words, what)
+            raise DidNotPass("That change didn't pass STACK's checks, so the question is as it was. Try again, say it another way, or edit it by hand.", words, what,
+                             result.last_feedback or "")
         changed = _changed(old, result.final_xml)
         if not changed and asked_by_teacher:
             again = guide_work._written(words + asked + STILL_THERE, bank, q["name"], old, only_that=True)
@@ -778,7 +797,7 @@ def _hear(run: str, bank, words: str, about: str, at: int, stopping: threading.E
             raise SetError(reply["say"] or "The AI listed no questions. Say it another way: the topic, how many, the level.")
         was = {q["id"]: q["now"] for q in _read(run)["questions"]}
         couldnt = _do(run, bank, reply, words, first) + (["Part of that wasn't done: say again what is missing."] if reply["lost"] else [])
-        answered(state="done", on={question: was.get(question, 0) for question in reply["touched"]}, answer=" ".join([reply["say"], *couldnt]).strip())
+        answered(state="done", taken_out=reply["taken_out"], on={question: was.get(question, 0) for question in reply["touched"]}, answer=" ".join([reply["say"], *couldnt]).strip())
     except Exception as problem:  # noqa: BLE001 - said under what they asked; the set stays as it was
         answered(state="failed", answer=reason_in_words(problem))
     finally:
@@ -857,11 +876,14 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
                         if q["state"] == FAILED:
                             new.append(question)
     state = _change(run, settle)
+    # By name, on the page: asked for another kind of question, the assistant took one out and its sentence named the wrong one (T08, 2026-12-30).
+    taken_out = reply["taken_out"] = []
     for kind, *rest in reply["do"]:
         if kind == "remove":
             for question in ids(rest[0]):
                 try:
                     leave_out(run, bank, question, True)
+                    taken_out.append(_of(state, question)["name"])
                 except (ValueError, RuntimeError, OSError) as problem:
                     couldnt.append(f"“{_of(state, question)['name']}” is still there: {problem}")
         elif kind == "back":
@@ -1010,8 +1032,12 @@ def leave_out(run: str, bank, question: str, out: bool) -> None:
                     from agents.bank_requests import discard_draft
                     discard_draft(bank, branch)
                 _work(run).draft = None
+            elif out and place and place.branch_name and place.branch_name == q.get("alone"):
+                from agents.bank_requests import discard_draft
+                discard_draft(bank, place.branch_name)
             elif not out and not place:
-                said["file"], _ = _saved(run, bank, {**q, "file": ""}, _xml(run, q), f"Back in the set: {q['name']}")
+                said["alone"] = ""
+                said["file"], _ = _saved(run, bank, {**q, "file": "", "alone": ""}, _xml(run, q), f"Back in the set: {q['name']}")
     _put(run, question, **said)
 
 
@@ -1027,11 +1053,45 @@ def back_to(run: str, bank, question: str, n: int) -> None:
     _put(run, question, now=n, file=path, findings=[], tried=False, notes=[], said="", **({"asks": then} if then else {}))
 
 
-def added(run: str) -> None:
-    """The draft went into the bank: each question there as it is now."""
+def alone(run: str, bank, question: str) -> None:
+    """One question moved to a draft of its own, so that it can go into the bank while the others wait: a set was all or nothing (T08, 2026-12-30)."""
+    from agents import several_now
+    from agents.one_draft import OneDraft
+    from agents.question_bank import questions_changed_on_branch
+    q = _by_hand(run, question, bank)
+    if not q["versions"]:
+        raise SetError("It isn't written yet.")
+    if q["state"] in AT_WORK and alive(run):
+        raise SetError("It is being changed: wait for it first.")
+    work = _work(run)
+    with work.saving:
+        branch, place = _read(run)["branch"], _place(run, q, bank)
+        if not place or not place.branch_name:
+            raise SetError("It is in your bank already, as it is here." if place else "Its draft is gone: leave it out and put it back, and it gets another.")
+        if place.branch_name != branch:   # its own already: an add that was refused, or asked for twice
+            _put(run, question, alone=place.branch_name)
+            return
+        if len(questions_changed_on_branch(branch, bank_root=bank.path, layout=bank.layout)) < 2:
+            return   # nothing else in it: the set's draft is its own
+        message = f"On its own: {q['name']}"
+        # Its own draft first: should taking it out fail, it is in two drafts, never in none.
+        own = OneDraft(bank).change(q["file"], place.current_xml, message, _NOWHERE)
+        try:
+            several_now.take_out(branch, q["file"], bank)
+        except Exception:
+            from agents.bank_requests import discard_draft
+            discard_draft(bank, own)
+            raise
+        work.draft = None
+        _put(run, question, alone=own)
+
+
+def added(run: str, question: str = "") -> None:
+    """The set's draft went into the bank, or one question of it: each there as it is now."""
     def change(state: dict) -> None:
         for q in _in_set(state):
-            q["in_bank"] = q["now"]
+            if q["versions"] and (q["id"] == question if question else not q.get("alone")):
+                q["in_bank"] = q["now"]
     _change(run, change)
 
 

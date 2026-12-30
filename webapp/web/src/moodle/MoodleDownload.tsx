@@ -24,7 +24,7 @@ import { Different } from "../work/VersionChanges";
 import { plural } from "../bankData";
 
 export type MoodleTarget =
-  | { kind: "questions"; bank: string; paths: string[]; branch?: string }
+  | { kind: "questions"; bank: string; paths: string[]; branch?: string; drafts?: string[] }   // drafts: others, each for what was changed in it
   | { kind: "questions"; bank: string; category: string; branch?: string }
   | { kind: "edit"; sitting: string; seq: number; sections: () => Section[] | Promise<Section[]> }
   | { kind: "quiz"; bank: string; quiz: string };
@@ -55,7 +55,8 @@ export function openImportPage(url: string): void {
 }
 
 const asked = (target: MoodleTarget & { kind: "questions" }) => ({
-  ...("paths" in target ? { paths: target.paths } : { category: target.category }), ...(target.branch ? { branch: target.branch } : {}) });
+  ...("paths" in target ? { paths: target.paths } : { category: target.category }), ...(target.branch ? { branch: target.branch } : {}),
+  ...("paths" in target && target.drafts?.length ? { drafts: target.drafts } : {}) });
 
 async function fetchFile(target: MoodleTarget): Promise<string> {
   switch (target.kind) {
@@ -201,7 +202,7 @@ function Since({ target }: { target: MoodleTarget & { kind: "questions" } }) {
       <p><b>{parts.join(", ")}.</b></p>
       {changed.length ? <div className="folds">{changed.map((q) => (
         <details key={q.path} className="fold">
-          <summary>{nameOf(q.path)}: {[...q.parts.map((p) => p.name), ...q.others].join(", ")}</summary>
+          <summary data-explain="What changed since Moodle">{nameOf(q.path)}: {[...q.parts.map((p) => p.name), ...q.others].join(", ")}</summary>
           <div className="fold__body"><Different parts={q.parts} />
             <p className="small">{q.others.length ? <><b>{q.parts.length ? "Also different" : "Different"}:</b> {q.others.join(", ")}.</> : <b>Nothing else is different.</b>}</p></div>
         </details>

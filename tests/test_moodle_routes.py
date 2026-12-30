@@ -166,6 +166,10 @@ def test_a_drafts_questions_download_as_the_draft_has_them(standin):
     assert "Multiply out" not in client.post(f"{BANK}/moodle-export", json={"paths": [EXPAND]}).text, \
         "without the branch: the bank's version"
 
+    # A set with one question in a draft of its own, and one in the bank already: one file all the same (2026-12-30).
+    both = client.post(f"{BANK}/moodle-export", json={"paths": [SUM, EXPAND], "drafts": [saved["branch_name"]]})
+    assert both.status_code == 200 and both.headers["X-Question-Count"] == "2" and "Multiply out" in both.text, both.text
+
 
 def test_a_download_carries_the_bank_s_settings(standin):
     """

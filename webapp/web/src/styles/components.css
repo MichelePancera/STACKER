@@ -781,6 +781,8 @@ button.an-count[aria-pressed="true"] { border-color: var(--accent); background: 
 .set-note { display: flex; gap: var(--s1); align-items: baseline; margin-top: var(--s1); padding-left: var(--s2); border-left: 3px solid var(--border); color: var(--muted); }
 .set-opened { margin-top: var(--s3); }
 .set-found { padding: var(--s3); border-radius: var(--r-control); background: var(--sunken); }
+.set-detail { flex-basis: 100%; color: var(--muted); }
+.set-detail summary { cursor: pointer; }
 .set-found ul, .set-versions ol { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: var(--s1); }
 .set-versions[open] { flex-basis: 100%; }
 .set-versions summary { cursor: pointer; }

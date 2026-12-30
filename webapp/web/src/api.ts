@@ -924,7 +924,7 @@ export const chatApi = {
 };
 
 // --- Analyze: a bank's questions looked at as a set (webapp/server/analysis_routes.py) ------
-export interface AnalysisTried { typed: string; said: "right" | "wrong"; why: string; full: number; variants: number; invalid: boolean }
+export interface AnalysisTried { typed: string; coincides?: boolean; said: "right" | "wrong"; why: string; full: number; variants: number; invalid: boolean }
 export interface AnalysisQuestion { path: string; file: string; name: string; where: string; tried: AnalysisTried[]; detail: string; seed: number | null; decision: string }
 /* Questions being written side by side, a line each (agents/written_list.py). */
 export interface Written { running: boolean; branch: string; started?: string; items: WrittenLine[] }
@@ -1013,14 +1013,14 @@ export const documentApi = {
 // --- A set of questions made together (webapp/server/set_routes.py) ------------------------
 export interface SetFinding { number: string; student_title: string; about: string; answers: Record<string, string>; what_happened: string; why_wrong: string }
 export interface SetQuestion {
-  id: string; name: string; asks: string; out: boolean; file: string; now: number; in_bank: number; tried: boolean;
-  state: "listed" | "waiting" | "writing" | "trying" | "ready" | "failed"; said: string; calm?: boolean; again?: object | null; look: string; text: string;   // look: while it is written; text: as a student reads it
+  id: string; name: string; asks: string; out: boolean; file: string; now: number; in_bank: number; alone?: string; tried: boolean;
+  state: "listed" | "waiting" | "writing" | "trying" | "ready" | "failed"; said: string; detail?: string; calm?: boolean; again?: object | null; look: string; text: string;   // look: while it is written; text: as a student reads it
   versions: { n: number; from?: number; what: string; changed: string; at: string }[]; notes: string[]; findings: SetFinding[];
 }
 export interface SetView {
   run: string; bank: string; name: string; shared: string; category: string; deep: boolean; branch: string; created: string; running: boolean;
   stopping: boolean;   // Stop was pressed: what is being written is finished first
-  questions: SetQuestion[]; talk: { you: string; about: string; answer: string; state: "thinking" | "done" | "failed"; came?: { what: "working" | "done" | "same" | "failed"; numbers: number[] }[] }[];
+  questions: SetQuestion[]; talk: { you: string; about: string; answer: string; state: "thinking" | "done" | "failed"; came?: { what: "working" | "done" | "same" | "failed"; numbers: number[] }[]; taken_out?: string[] }[];
   listing: string[]; wait_s: number; cost_usd: number;
 }
 export interface SetRow { run: string; name: string; created: string; branch: string; running: boolean; questions: number; ready: number }
@@ -1044,7 +1044,8 @@ export const setApi = {
   order: (bank: string, run: string, ids: string[]) => call<SetView>("POST", `${setsPath(bank, run)}/order`, { ids }),
   describe: (bank: string, run: string, id: string, name: string, asks: string) => call<SetView>("POST", `${setsPath(bank, run)}/describe`, { id, name, asks }),
   back: (bank: string, run: string, id: string, n: number) => call<SetView>("POST", `${setsPath(bank, run)}/back`, { id, n }),
-  added: (bank: string, run: string) => call<SetView>("POST", `${setsPath(bank, run)}/added`),
+  added: (bank: string, run: string, id = "") => call<SetView>("POST", `${setsPath(bank, run)}/added`, { id }),
+  alone: (bank: string, run: string, id: string) => call<SetView>("POST", `${setsPath(bank, run)}/alone`, { id }),
 };
 
 // --- Requests and drafts: the bank's GitHub issues and pull requests (issue #5) -----------

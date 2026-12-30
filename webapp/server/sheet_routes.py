@@ -129,14 +129,14 @@ def sheet_routes(guard: Callable, browser_for: Callable) -> APIRouter:
                 raise HTTPException(422, "There is no question to print here.")
             if len(paths) > MOST_QUESTIONS:
                 raise HTTPException(422, f"A sheet holds up to {MOST_QUESTIONS} questions: {len(paths)} were asked for.")
-            questions = _read_questions(root, layout, ref, paths)
+            questions = _read_questions(root, layout, dict.fromkeys(paths, ref))
             if ref == "origin/main" and not asked.get("quiz"):
                 # A question not in the bank yet is printed from its draft: three new ones are three drafts, and
                 # had no sheet in common (blind test, 2026-12-28).
                 drafts = browser.open_session_branches(bank_name)
                 for path in paths:
                     if drafts.get(path) and (asked.get("branch") == "*" or not questions[path].strip()):
-                        questions[path] = _read_questions(root, layout, f"origin/{drafts[path][0]}", [path])[path] or questions[path]
+                        questions[path] = _read_questions(root, layout, {path: f"origin/{drafts[path][0]}"})[path] or questions[path]
         except _NotADraft as exc:
             raise HTTPException(422, f"{exc}.") from exc
         except ValueError as exc:

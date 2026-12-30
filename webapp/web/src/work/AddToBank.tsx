@@ -40,7 +40,8 @@ import { keepsPrivate, rememberPrivate, applySharing, rememberSharing, SharingCh
 import type { Sharing } from "../api";
 
 export type AddTarget =
-  | { kind: "draft"; bank: string; branch: string }
+  /* `own`: gives the draft to add, made on the press (one question of a set, moved to a draft of its own). */
+  | { kind: "draft"; bank: string; branch: string; own?: () => Promise<string> }
   | { kind: "edit"; sitting: string; seq: number; sections: () => Section[] | Promise<Section[]>; choice?: SaveChoice; bank?: string }
   /* `send`: the conversation's own way to send a command (chat/conversation.tsx), when the page has one. */
   | { kind: "review"; sitting: string; review: number; send?: (command: Command) => Promise<ApiError | null>; bank?: string }
@@ -117,7 +118,7 @@ export function offersAnyway(error: ApiError): boolean {
 async function perform(target: AddTarget, anyway: boolean): Promise<AddResult> {
   switch (target.kind) {
     case "draft": {
-      const done = await workApi.mergeDraft(target.bank, target.branch, anyway);
+      const done = await workApi.mergeDraft(target.bank, target.own ? await target.own() : target.branch, anyway);
       forgetBankWork(target.bank);
       forgetBankListing(target.bank);
       return { kind: "draft", ...done };
@@ -147,7 +148,7 @@ async function perform(target: AddTarget, anyway: boolean): Promise<AddResult> {
 /* What is being added, by a name of its own (work/adding.ts). */
 function keyOf(target: AddTarget, paths: string[]): string {
   switch (target.kind) {
-    case "draft": return `draft|${target.bank}|${target.branch}`;
+    case "draft": return `draft|${target.bank}|${target.own ? paths[0] : target.branch}`;
     case "edit": return `edit|${target.bank ?? ""}|${paths[0] ?? target.sitting}`;
     case "review": return `review|${target.sitting}|${target.review}`;
     case "batch": return `batch|${target.bank}|${target.n}|${target.position}`;
