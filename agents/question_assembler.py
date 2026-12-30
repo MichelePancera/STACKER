@@ -174,10 +174,13 @@ _ANSWERTESTS_EXPECTING_FLOAT_ANSWERS = FLOAT_ANSWER_TESTS
 # gets on import (agents/moodle_import_defaults.py), is 0: "3n+2" is then
 # invalid. 89 of the Test bank's 91 inputs had it; the students, typing as
 # students do, found it twice (live batch tests, 2026-10-22 and 2026-10-23).
-# Only implied multiplication (1): spaces (2) would turn `sin x` into a
-# product, single-letter names (4) would read `xe^x` as (x*e)^x
+# Only implied multiplication (1): spaces (3) would turn `sin x` into a
+# product, single-letter names (2) would read `xe^x` as (x*e)^x
 # (Input_syntax.md). An explicit INSERTSTARS from the Author always wins.
 _HOUSE_INSERTSTARS = "1"
+# With units, both (4), whatever the Author chose: "24 km/h" is how everybody writes it, and below 4 STACK refuses it, or
+# "24km/h" (checked on the engine with each option). A teacher asked for it over three builds and gave up (T54, 2026-12-30).
+_UNITS_INSERTSTARS = "4"
 _TYPED_INPUT_TYPES = ("algebraic", "equiv", "matrix", "varmatrix", "textarea")
 
 
@@ -190,6 +193,8 @@ def _input_block(input_spec: InputSpec, graded_as_float: bool = False, decimal_c
     options = dict(input_spec.options)
     if input_spec.type in _TYPED_INPUT_TYPES and not any(_normalize_option_key(k) == "insertstars" for k in options):
         options["insertstars"] = _HOUSE_INSERTSTARS
+    if input_spec.type == "units":
+        options = {k: v for k, v in options.items() if _normalize_option_key(k) != "insertstars"} | {"insertstars": _UNITS_INSERTSTARS}
     expects_float = graded_as_float or (decimal_comma and input_spec.type == "numerical") or input_spec.answertest in _ANSWERTESTS_EXPECTING_FLOAT_ANSWERS
     if "forbidfloat" not in options and expects_float:
         options["forbidfloat"] = "0"

@@ -170,7 +170,7 @@ export function AnalysisPage() {
         if (!found.length) return null;
         const list = found.map((f) => <Finding key={f.id} finding={f} acts={acts} />);
         return level.id === "better" && !only
-          ? <Folded key={level.id} title={`${level.title} (${found.length})`} says={level.says}>{list}</Folded>
+          ? <Folded key={level.id} title={`${level.title} (${plural(found.length, "remark")})`} says={level.says}>{list}</Folded>
           : <section key={level.id} className="stack" aria-label={level.title}><div><h2 className="t-h2">{level.title}</h2><p className="small muted">{level.says}</p></div>{list}</section>;
       })}
       {!running && view.checked && !view.findings.some(isOpen) ? <p className="muted">Nothing is left to settle in these questions.</p> : null}
@@ -232,7 +232,7 @@ function verdict(view: AnalysisView): string {
   if (view.unchecked) return view.unchecked >= view.checked ? "STACK couldn't check these questions." : "Nothing to fix in those STACK could check.";
   // While it runs, that it runs comes first: "Nothing to fix so far" was read as the answer (T05, twice).
   if (view.running) return better ? `Still looking: so far nothing is wrong, and ${better} could be better.` : "Still looking: nothing to fix so far.";
-  const nothing = fixed ? "Nothing is left to fix" : "Nothing to fix";
+  const nothing = fixed ? `${fixed} put right in your draft, nothing else to fix` : "Nothing to fix";
   // "Nothing to fix." over a suggestion, or over an AI that had stopped, read as a contradiction (blind tester, 2026-12-29).
   const halfDone = view.ai && !view.running && view.parts.some((p) => p.state !== "done");
   // Whose word it is: a plot that misses a zero was among the AI's remarks, under "Nothing to fix" (T32, 2026-12-30).

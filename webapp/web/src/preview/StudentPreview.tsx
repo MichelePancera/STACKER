@@ -160,6 +160,8 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
   // In its own window, another question starts at its top (Michele, 2026-11-25: it opened as far
   // down as the last one had been scrolled). On a page, the page's own move does it (shell/scrollReset.ts).
   const shownQuestion = questionKey || version;
+  // The question, whatever its version: a version's key ends with "|its number" (previewKey).
+  const severalKey = typedKey || questionKey || (version ?? "").replace(/\|[^|]*$/, "");
   useEffect(() => {
     if (own && own !== window && shownQuestion) own.scrollTo(0, 0);
   }, [own, shownQuestion]);
@@ -298,7 +300,7 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
         <WhatWasChecked previewId={previewId} variants={seeds.length} atOnce={!!showing?.draft} /></div> : null}
       {previewId && !treesShown && (shownOnce || body) ? <div className="preview-frame__body preview-frame__after"><HowItIsMarked previewId={previewId} /></div> : null}
       {previewId && seedShown !== null && shownOnce && !body && typedBoxes(lastReply.current).length ? <div className="preview-frame__body preview-frame__after">
-        <SeveralAnswers previewId={previewId} seed={seedShown} language={languageShown} boxes={typedBoxes(lastReply.current)} onKeep={onKeepAnswers} /></div> : null}
+        <SeveralAnswers key={severalKey} memory={severalKey} previewId={previewId} seed={seedShown} language={languageShown} boxes={typedBoxes(lastReply.current)} onKeep={onKeepAnswers} /></div> : null}
       {previewId && seeds.length > 1 && shownOnce && !body && (!own || own === window) ? <div className="preview-frame__body preview-frame__after">
         <VariantsSideBySide previewId={previewId} seeds={seeds} language={languageShown} onPick={setSeed} onDrop={onDropVariant ? (s) => onDropVariant(s, seeds) : undefined} /></div> : null}
     </section>

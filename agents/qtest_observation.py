@@ -125,6 +125,7 @@ _ASSIGNED = re.compile(r"(?m)^\s*([A-Za-z_%][A-Za-z0-9_%]*)\s*:(?![:=])")
 BY_THE_BUILD = "(tried by the build)"
 OTHER_CONSTANT = "its model answer with another letter for the constant"
 AFTER_ITS_LABEL = "what follows the = printed before its box"
+ONE_MORE = "its model answer with one element more, 97"
 SIDES_SWAPPED = "its model equation with the sides swapped"
 
 
@@ -434,7 +435,8 @@ def attempts(xml: str) -> list:
             for label, recipe, kind in ((OTHER_CONSTANT, answer_forms.own_constant(item.tans, variables, text), "right_too"),
                                         (SIDES_SWAPPED, swapped, "right_too"),
                                         (AFTER_ITS_LABEL, answer_forms.after_its_label(item.tans, variables, text, item.name), "right_too"),
-                                        ("its model equation with 1 added to the left side only", moved, "wrong_too")):
+                                        ("its model equation with 1 added to the left side only", moved, "wrong_too"),
+                                        (ONE_MORE, answer_forms.one_more(item.tans, variables, text), "wrong_too")):
                 if recipe and alone:
                     found.append(Attempt(f"{item.name}: {label}", [(item.name, recipe)] + others, kind,
                                          f"{item.name}: {label} {BY_THE_BUILD}", reads=alone))
@@ -1063,10 +1065,12 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
             wrong = [seed for seed, o in zip(seeds, outcomes)
                      if any((bool(o.get(prt)) and o[prt][0] == 1.0) != wanted for prt in attempt.reads)]
             if wrong:
-                hint = answer_forms.CONSTANT_HINT if attempt.label.endswith(OTHER_CONSTANT) else answer_forms.LABEL_HINT if attempt.label.endswith(AFTER_ITS_LABEL) else answer_forms.SIDES_HINT.format(name=name)
+                hint = answer_forms.CONSTANT_HINT if attempt.label.endswith(OTHER_CONSTANT) else answer_forms.LABEL_HINT if attempt.label.endswith(AFTER_ITS_LABEL) \
+                    else answer_forms.LENGTH_HINT.format(name=name, tans=next((i.tans.strip() for i in model.inputs if i.name == name), "ta1")) if attempt.label.endswith(ONE_MORE) \
+                    else answer_forms.SIDES_HINT.format(name=name)
                 got = "is refused by the input" if invalid else "does not get full marks" if wanted else "gets full marks"
                 problems.append(f"{attempt.label} ({shown}) {got} on variant {wrong[0]}" + (f" and {len(wrong) - 1} more" if len(wrong) > 1 else "")
-                                + f", and it is {'right too' if wanted else 'another equation'}." + hint)
+                                + f", and it is {'right too' if wanted else 'another answer'}." + hint)
                 lines.append(f"  {attempt.label}: {shown}: {got}: should be {'right' if wanted else 'wrong'}")
                 continue
         if attempt.kind == "stray_letter" and not invalid:

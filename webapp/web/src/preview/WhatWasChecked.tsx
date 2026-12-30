@@ -40,7 +40,7 @@ export function WhatWasChecked({ previewId, variants, atOnce }: { previewId: str
         {now?.problem ? <p className="field-error small">{now.problem}</p> : null}
         {said && !said.passed && said.messages.length ? <ul className="small">{said.messages.map((m, i) => <li key={i}>{m}</li>)}</ul> : null}
         {said && all.length ? <TestsTried tried={said.tried} opened /> : null}
-        {said && !said.unreachable ? <p className="hint">{all.length ? "These are the question's own tests: they show how it marks, not that its mathematics is right."
+        {said && !said.unreachable ? <p className="hint">{all.length ? "These are the question's own tests, and only these: they show how it marks, not that its mathematics is right. Try the answers you would worry about below."
           : "Try several answers below, or add question tests in Edit: STACK then runs them at every check."}</p> : null}
       </div>
     </details>

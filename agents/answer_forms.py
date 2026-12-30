@@ -105,6 +105,20 @@ def equation_forms(tans: str, variables: str, question_text: str) -> tuple:
     return swapped, f"ev(lhs({name})+1, simp) = ev(rhs({name}), simp)"
 
 
+LENGTH_HINT = (
+    " A list with one element too many is another answer: check first that `is(length({name}) = length({tans}))`, in the feedback "
+    "variables, and tell the student how many are wanted.")
+_ANY_NUMBER_OF_THEM = re.compile(r"(?i)\b(?:at least|at most|one or more|two or more|as many as|some|almeno|al massimo|uno o più)\b")
+
+
+def one_more(tans: str, variables: str, question_text: str) -> str:
+    """The model answer with a 97 more (a 0 may repeat a solution already there), where it is a list written out: `[1,2,0,0]` was right for a vector of three, as the
+    tree summed the first three products (T55, 2026-12-30). "" for what isn't a list, or when any number of them will do."""
+    if _ANY_NUMBER_OF_THEM.search(re.sub(r"<[^>]*>", " ", question_text or "")) or not re.fullmatch(r"[\s(]*\[.*\][\s)]*", _written_out(tans, variables), re.S):
+        return ""
+    return f"append({tans.strip()}, [97])"
+
+
 LABEL_HINT = (
     " The page already writes the left side before the box, so a student types only the rest: accept that too, or take the "
     "`y =` out of the text.")

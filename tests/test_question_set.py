@@ -97,6 +97,21 @@ def test_the_box_changes_one_or_all_and_says_what_it_did(made):
     assert "Teacher: smaller numbers" in made.messages[-1]
 
 
+def test_said_of_one_question_only_that_one_changes_whatever_the_assistant_writes(made):
+    """One request about question 2 wrote all five again as question 2 (T08, 2026-12-30)."""
+    run, _ = _begun(made)
+    made.answers += ["SAY: Question 2 is harder.\nSHARED: harder\n=== CHANGE all\nharder numbers\n=== REMOVE 3\n",
+                     "SAY: All harder.\n=== CHANGE all\nharder numbers\n", "SAY: 1 as 2.\n=== CHANGE 1, 2\nharder\n"]
+    s.say(run, made.bank, "Make the numbers harder. Change nothing else.", "q2")
+    shown = _ended(run)
+    assert [q["now"] for q in shown["questions"]] == [1, 2, 1] and len(_names(shown)) == 3
+    assert "Only question 2 is changed" in shown["talk"][-1]["answer"]
+    s.say(run, made.bank, "Harder, in all the questions", "q2")
+    assert [q["now"] for q in _ended(run)["questions"]] == [2, 3, 2]
+    s.say(run, made.bank, "Harder, as in question 1", "q2")
+    assert [q["now"] for q in _ended(run)["questions"]] == [3, 4, 2]
+
+
 def test_add_remove_and_order_keep_the_numbers_the_assistant_saw(made):
     run, _ = _begun(made)
     made.answers.append("SAY: Done.\n=== ORDER 3, 1, 2\n=== REMOVE 1\n=== ADD\nNAME: Sum four\nAFTER: 3\nASKS: add letters\n")

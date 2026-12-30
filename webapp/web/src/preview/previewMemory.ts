@@ -26,6 +26,10 @@ export const lastShown = new Map<string, { seed: number; language: string | null
    review shows another version, elsewhere on the page, and the answers half typed were gone (tester T31, 2026-12-30). */
 export const typedBefore = new Map<string, { seed: number; version: string; answers: Record<string, string> }>();
 
+/* The answers tried at once and their marks, by question: a build's second pass, or the page going to the review, drew the preview again
+   and a teacher typed all of them twice (T31, T55, 2026-12-30). `of`: the preview they were marked in. */
+export const severalBefore = new Map<string, { text: string; rows: unknown[]; of: string }>();
+
 /* The key a question goes by, whatever its version (the preview's questionKey). */
 export function questionPreviewKey(bank: string, path: string): string { return `${bank}|${path}`; }
 /* The key a question's version goes by, here and as the preview's versionKey on both pages. */

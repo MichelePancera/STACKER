@@ -21,7 +21,7 @@ export function VariantsSideBySide({ previewId, seeds, language, onPick, onDrop 
   return (
     <details className="fold fold--boxed" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>Its variants, side by side <span className="fold__sum">the numbers students get, and the right answers</span></summary>
-      <div className="fold__body">{open ? <Cards key={`${previewId}|${language}`} previewId={previewId} seeds={seeds} language={language} onPick={onPick} onDrop={onDrop} /> : null}</div>
+      <div className="fold__body">{open ? <Cards key={`${previewId}|${language}|${!!onDrop}`} previewId={previewId} seeds={seeds} language={language} onPick={onPick} onDrop={onDrop} /> : null}</div>
     </details>
   );
 }

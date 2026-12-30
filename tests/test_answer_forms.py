@@ -94,6 +94,16 @@ def test_an_equation_marked_by_one_side_only_fails_the_round_both_ways():
     assert not [p for p in whole.problems if "equation" in p]
 
 
+def test_a_list_with_one_element_more_marked_right_fails_the_round():
+    """[1,2,0,0] got full marks for a vector orthogonal to one of three components (T55, 2026-12-30)."""
+    xml = _question("[2, -1, 0]", "Give a nonzero vector orthogonal to v, entered as a list [x,y,z].")
+    found = [p for p in observe_qtests(xml, _Marks(lambda value: True)).problems if "one element more" in p]
+    assert found and "length(ans1) = length(ta1)" in found[0]
+    assert not [p for p in observe_qtests(xml, _Marks(lambda value: "append" not in value)).problems if "one element more" in p]
+    assert not [a for a in attempts(_question("x^2", "Give it.")) if "one element more" in a.label]
+    assert not [a for a in attempts(_question("[2, 3]", "Give at least two divisors.")) if "one element more" in a.label]
+
+
 # --- A part that uses the student's own earlier answer ---------------------------------------------------------------
 
 TWO_PARTS = r"""QUESTIONTEXT:

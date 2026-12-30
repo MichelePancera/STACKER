@@ -6,10 +6,11 @@
  *
  * The feedback is teachers' HTML, and this is the app's own page: only its text is shown (the preview draws it whole).
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type ApiError, type StackReply } from "../api";
 import { Maths } from "../components/Maths";
 import { Button } from "../components/ui";
+import { severalBefore } from "./previewMemory";
 
 const TOGETHER = 2;   // asked of STACK at the same time: the preview itself must stay quick
 const MOST = 30;
@@ -55,12 +56,16 @@ const endedOf = (reply: StackReply): TriedAnswer["ended"] =>
     return [prt, r.score === null || !note ? null : { note, score: Number(r.score), penalty: Number(r.penalty ?? 0) }];
   }));
 
-export function SeveralAnswers({ previewId, seed, language, boxes, onKeep }: {
+export function SeveralAnswers({ previewId, seed, language, boxes, onKeep, memory }: {
+  memory: string;   // the question, to find the answers again when its preview is drawn anew
   previewId: string; seed: number; language: string | null; boxes: string[];
   onKeep?: (tried: TriedAnswer[]) => void;   // the editor: they become question tests
 }) {
-  const [text, setText] = useState("");
-  const [rows, setRows] = useState<Row[]>([]);
+  const before = severalBefore.get(memory);
+  const [text, setText] = useState(before?.text ?? "");
+  const [rows, setRows] = useState<Row[]>(((before?.rows ?? []) as Row[]).filter((r) => r.mark));
+  const [of, setOf] = useState(before?.of ?? previewId);   // the preview the rows were marked in
+  useEffect(() => { if (memory && (text || rows.length)) severalBefore.set(memory, { text, rows, of }); }, [memory, text, rows, of]);
   const [running, setRunning] = useState(false);
   const round = useRef(0);
   const tried = rows.flatMap((r) => r.tried ?? []);
@@ -68,6 +73,7 @@ export function SeveralAnswers({ previewId, seed, language, boxes, onKeep }: {
   const go = async () => {
     const mine = ++round.current;
     setRunning(true);
+    setOf(previewId);
     setRows(lines.map((typed) => ({ typed })));
     const queue = lines.map((typed, i) => ({ typed, i }));
     const next = async (): Promise<void> => {
@@ -98,13 +104,14 @@ export function SeveralAnswers({ previewId, seed, language, boxes, onKeep }: {
     if (mine === round.current) setRunning(false);
   };
   return (
-    <details className="fold fold--boxed">
+    <details className="fold fold--boxed" open={rows.length ? true : undefined}>
       <summary>Try several answers at once <span className="fold__sum">an answer a line, and what each one gets</span></summary>
       <div className="fold__body">
         <label className="label small" htmlFor={`several-${previewId}`}>Answers, one a line{boxes.length > 1 ? `; ${boxes.length} boxes, separated by ;` : ""}</label>
         <textarea id={`several-${previewId}`} className="textarea" rows={4} aria-label={`Answers, one a line${boxes.length > 1 ? `; ${boxes.length} boxes, separated by ;` : ""}`} value={text} onChange={(e) => setText(e.target.value)}
           placeholder={boxes.length > 1 ? "2; -3\n-3; 2" : "(x+2)*(x+3)\nx^2+5*x+6"} />
         <div><Button size="sm" onClick={() => void go()} loading={running} loadingLabel="Marking…" disabled={!lines.length} reason={lines.length ? undefined : "Type an answer first"}>Mark them all</Button></div>
+        {rows.length && of !== previewId && !running ? <p className="small" role="status">The question has changed since these were marked. Mark them all again to see what they get now.</p> : null}
         {rows.length ? (
           <table className="marking"><thead><tr><th scope="col">Answer</th><th scope="col">Mark</th><th scope="col">What the student is told</th></tr></thead>
             <tbody>{rows.map((r, i) => (

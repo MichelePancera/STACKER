@@ -434,6 +434,8 @@ def test_a_typed_input_inserts_stars_for_implied_multiplication_unless_the_autho
     assert "<insertstars>0</insertstars>" in _input_block(
         InputSpec(name="ans1", type="algebraic", tans="3*n+2", options={"insertstars": "0"})), "the Author's choice wins"
     assert "insertstars" not in _input_block(InputSpec(name="ans1", type="numerical", tans="7.5"))
+    for chosen in ({}, {"insertstars": "1"}):   # "24 km/h" and "24km/h", both (T54, 2026-12-30)
+        assert "<insertstars>4</insertstars>" in _input_block(InputSpec(name="ans1", type="units", tans="24*km/h", options=chosen))
     assert "insertstars" not in _input_block(InputSpec(name="ans1", type="checkbox", tans="[1]"))
 
 

@@ -186,6 +186,20 @@ Considered: asking a colleague's Moodle (slow, and theirs), or only reading STAC
 
 **Enter before the Planner can listen** says "Not sent yet" and why; it did nothing (round 50).
 
+**Round 51** (T05, T08, T13, T18, T31, T54, T55, T56; $0.86 on Haiku, half of it Ben's system in T13): five of eight done, three in part, no app error. "Would you
+use it?": two yes, six maybe. What put them off, and what is done:
+
+- *A request about question 2 rewrote questions 1, 3, 4 and 5 of a set as question 2* (T08), a hand-written sentence with them. Which question was chosen reached the
+  assistant, and code believed the numbers it answered with. Now only the one chosen changes (`_only_about`), unless the teacher's words name others; the answer says
+  how to change the others. Two more of the tester's complaints were this one: the three cases "about equally often" and the graph with a point to drag were both
+  right before it. Considered: a stricter instruction (it was there already), or asking first (one more click on every request).
+- *`[1,2,0,0]` right for a vector of three* (T55), under "all marked as expected". The build tries a list with one element more, 97: marked right, the round fails
+  and says how to check the length. On the banks' 48 list answers: two told, both real. A 0 more told two others, for listing a solution twice.
+- *"24 km/h" refused for its space, over three builds* (T54). Boxes with units take spaces and "24km/h" (`insertstars` 4, checked on the engine with each option).
+- *A table of answers tried, gone when the page moved on to the review* (T31, T55): kept by question, with a line when the question has changed since.
+- *"Leave it out" on the variants only after typing seeds* (T56): the cards kept from the question's page are drawn again in the editor.
+- The analysis says what was put right, and counts remarks as remarks (T05); "What was checked" says that it is the question's own tests and only these (T55).
+
 **Impressions.** Michele wants to know what they think, not only whether they manage: each now says what they liked, what put them off, whether they'd use it with
 their own students, how it compares with what they do today, and what they'd tell a colleague (`evals/scoreboard.html`).
 

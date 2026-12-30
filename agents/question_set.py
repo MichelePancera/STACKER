@@ -829,7 +829,11 @@ def _hear(run: str, bank, words: str, about: str, at: int, stopping: threading.E
         if first and not any(kind == "add" for kind, *_ in reply["do"]):
             raise SetError(reply["say"] or "The AI listed no questions. Say it another way: the topic, how many, the level.")
         was = {q["id"]: q["now"] for q in _read(run)["questions"]}
+        number = next((n for n, q in enumerate(_in_set(_read(run)), start=1) if q["id"] == about), 0)
+        left = _only_about(reply, number, words) if number else []
         couldnt = _do(run, bank, reply, words, first) + (["Part of that wasn't done: say again what is missing."] if reply["lost"] else [])
+        if left:
+            couldnt.append(f"Only question {number} is changed: for the others, choose “All the questions” and say it again.")
         answered(state="done", taken_out=reply["taken_out"], on={question: was.get(question, 0) for question in reply["touched"]}, answer=" ".join([reply["say"], *couldnt]).strip())
     except Exception as problem:  # noqa: BLE001 - said under what they asked; the set stays as it was
         answered(state="failed", answer=reason_in_words(problem))
@@ -844,6 +848,35 @@ def _rules_only(shared: str) -> str:
     """What every question follows, without how the work goes: "wait for my yes before writing" kept as a rule had the
     assistant say for five visits that nothing was written (T08, 2026-12-29). The page asks for the yes."""
     return " ".join(_HOW_TO_WORK.sub("", shared).split())
+
+
+# Words that reach past the question chosen above the box.
+_THE_OTHERS = re.compile(r"(?i)\b(?:all (?:of )?(?:the |them|these|five|four|three|others?|questions)|every question|each (?:question|of them)|the others?|the (?:whole|entire) set|"
+                         r"the other questions|both questions|tutte|le altre|ogni domanda|toutes|les autres|todas|las otras|alle fragen|die anderen)\b")
+
+
+def _only_about(reply: dict, number: int, words: str) -> list:
+    """
+    Said with one question chosen, only that one changes: the changes, removals and settings the assistant wrote for others are taken
+    out of `reply`, and their numbers given back. "Make the numbers harder… change nothing else", said of question 2, wrote all five again,
+    each as question 2, with the teacher's own sentence lost (T08, 2026-12-30): its sentence named question 2 alone. The instruction
+    says it too; this makes it so. Not when their words name others, or all.
+    """
+    if _THE_OTHERS.search(words) or any(int(n) != number for n in re.findall(r"(?i)\b(?:questions?|domand[ae]|q|n\.?|no\.?)\s*(\d+)\b", words)):
+        return []
+    others, kept = set(), []
+    for kind, *rest in reply["do"]:
+        if kind in ("change", "remove", "back", "set"):
+            named = [number] if rest[0] == "all" else rest[0]
+            others |= set(named) - {number}
+            if number not in named:
+                continue
+            rest = [[number], *rest[1:]]
+        kept.append((kind, *rest))
+    if (own := read_settings(reply["settings"])):
+        kept.append(("set", [number], own))
+    reply.update(do=kept, settings="", shared="")
+    return sorted(others)
 
 
 def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:

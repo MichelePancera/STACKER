@@ -1466,7 +1466,12 @@ def main() -> int:
                 expect(fold.locator("tbody tr")).to_have_count(3)
                 expect(fold.locator("tbody tr td:nth-child(2)").filter(has_text=re.compile(r"of|Not marked"))).to_have_count(3, timeout=20_000)
                 run.shot("question-several-answers")
-                fold.locator("summary").click()
+                # The preview drawn again elsewhere lost them, and they were typed twice (T31, T55, 2026-12-30).
+                page.get_by_role("link", name="In progress").first.click()
+                expect(page).to_have_url(re.compile("/drafts"), timeout=20_000)
+                page.go_back()
+                expect(fold.locator("tbody tr")).to_have_count(3, timeout=20_000)
+                expect(fold.get_by_label("Answers, one a line")).to_have_value("8\n\nx^2+1\n9")
             run.check("question: several answers marked at once, and Enter checks", several_answers)
 
             def answers_kept_as_tests():

@@ -10,16 +10,18 @@ would accept. `python tools/evals.py left` lists what wasn't finished in its lat
 Four things come before real lecturers get it: everybody finishes; "would you use it?" answered yes and not maybe; a clean install and
 a real import in Moodle; an update tried from one published version to the next.
 
-## Would they use it? (rounds 47 to 50: 5 yes, 28 maybe, 0 no)
+## Would they use it? (rounds 47 to 51: 7 yes, 34 maybe, 0 no)
 
 What they set it against is Moodle's own form and a chat with an AI. Better than the form: the live preview, the variants side by side, many answers
 at once, the versions. Better than a chat: STACK really runs and marks. Worse: slower, wordier, more to learn. Why "maybe":
 the trip to Moodle (tried on a real one since, `tools/test_moodle.py`; the app doesn't say so yet); what was checked (said since round 50, to be measured); too much to read (reviews folded since round 50); waits.
 
-## Still stops people (rounds 42 to 50, 2026-12-30)
+## Still stops people (rounds 42 to 51, 2026-12-30)
 
 - **An ugly variant in several questions** (T56): only one of them was mended.
-- **An answer with a space**, "31.6 km/h", is refused to a student (T54).
+- **Two questions at once** (T18): the chat and the pill mix the two; which is which isn't said.
+- **A graph with a point to drag** (T08) was written, then lost to another change; not tried again.
+- **Which questions are random** isn't shown in the list, and "Deployed variants" and "seeds" are STACK's words (T56).
 
 - **Waits.** A plan about a minute, a build 2 to 3 minutes, a set up to 7. Since round 44 the first plan says how long it takes; a build says
   which round it is, not how long is left.
@@ -30,7 +32,6 @@ the trip to Moodle (tried on a real one since, `tools/test_moodle.py`; the app d
 - **Moodle can't import a quiz**, only its questions: the steps are given, and it is always a disappointment (T16, T45).
 - **The exacting author (T08)** has the five questions in the bank and the file for Moodle after round 49, in 16 minutes over five visits. The assistant said "done" at half the job.
 - **Taking a version back** is two steps (restore, then Add to bank) and the history is hard to find (T22).
-- **Ben Davies's way** takes 12 to 16 minutes and $0.60; no total is said at the start (T13).
 
 ## Known faults, small
 
@@ -48,7 +49,7 @@ the trip to Moodle (tried on a real one since, `tools/test_moodle.py`; the app d
 - After a restart, a finished question is a draft to add, but its review can't be opened again.
 - The multiplication sign is a dot in school algebra: Michele's to choose, for a bank or for everybody.
 - Small steps can write a matrix with no name, or a number the student was never told.
-- Ben Davies's pipeline: several questions at once share his one `project/` folder.
+- Ben Davies's pipeline is left as it is: no work on it and no tester (T13) until Michele says so (2026-12-31).
 - The models added on 2026-12-30 have not made a question yet.
 
 ## Before a change to saving, or a release
