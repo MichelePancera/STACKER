@@ -2,7 +2,7 @@
 
 The round's first page to read. Worst for a newcomer first. Delete a line when it is measured as fixed.
 
-## What the suspicious STACK expert still finds (2026-12-30; T31, T32)
+## What the suspicious STACK expert still finds (2026-12-30; T31, T32, T08)
 
 - **A finding has no link to the variants it is about**, and nothing sets apart what the AI thinks from what STACK answered, beyond the words.
 - **The review asks "full marks?"** and takes Yes or No. There is no way to say "the test is wrong, the question is right", and No starts another round (T20).
@@ -11,11 +11,14 @@ The round's first page to read. Worst for a newcomer first. Delete a line when i
 - **The browser's Back** did nothing with the cursor in the chat box (once, T28), and a Quick draft stopped half-way leaves nothing in In progress.
 - Improve's differences don't show the question tests (T29).
 - **"Improve" or "Change with the AI"?** The difference isn't said where the two buttons are.
-- **In a set** (T08): "stop this one, put a simpler one in its place" added one instead of replacing it; a graph with a point to drag became a typed box
-  with no word about it; *Add all 3* beside "2 of 5 ready"; "No mark doubted" beside answers the students doubted.
+- **In a set** (T08): "stop this one, put a simpler one in its place" added one instead of replacing it; what was put right came back wrong two changes
+  later, and words for the whole set had to be said again; the box at the foot covers part of an open question.
+- **The file for Moodle**: the questions can't be put in another order, nor some of a set chosen (T08); questions brought in look like copies of ones
+  with the same titles, and no word on their pictures (T28).
+- **Settings in the browser** (T23): pages that only say "desktop app"; the models and the spending can't be seen there.
+- **An analysis's report** moves while it is being written, and has no table of every answer the AI tried (T32).
 - **A point typed as an equation**, `(x=2,y=-1)`, got 0 with feedback that contradicts itself (T08).
-- **Careful's build page** has nothing to read for over a minute, and no time left (T02). *In progress* counts a set's questions later than the set's page does.
-- **No comparison of the file for Moodle with the original one** (T28), and the overview's *Latest changes* look like links and aren't.
+- *In progress* counts a set's questions later than the set's page does, and has to be reloaded (T15). The overview's *Latest changes* look like links and aren't.
 - **A plan shows raw maths**, `x^2`, in its descriptions (T31).
 
 ## Where the second round stands (2026-12-29, evening)

@@ -22,6 +22,33 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-30 - The fourth round: against what came in, and one at a time
+
+Five blind testers on Haiku, $0.11: T32 done, T15, T28, T23 and T08 partly, no crash. The theme was proof: of what the file for Moodle holds, of an answer
+printed on a sheet, of why a question failed.
+
+- **The download for Moodle is compared with what came in from Moodle.** After the file is made, the page says how many questions go back as they came, and
+  shows the differences of the others, part by part. Read from the bank's own history, so nothing new is stored. The tester called it "exactly the
+  reassurance I wanted". Considered: a separate Compare button. The moment to be reassured is when the file is in your hands, and a button has to be found.
+- **A sheet's printed answers are marked by the question made from it.** Where the numbers stay as printed, the solver types the document's answer into the
+  question and STACK marks it; the page speaks up only after two disagreeing tries. It caught the one wrong answer planted in a trial sheet, and agreed on the
+  other three. Considered: letting the AI compare the two answers itself. An opinion on an answer is what the checks exist to avoid.
+- **A false alarm of our own.** The check that tries "the right answer times a letter the question never uses" took `[0]*w` for a wrong answer; it is `[0]`.
+  A right question failed three times for it. The check now looks whether the letter is still there, and never repeats its advice to an input that follows it
+  already. Proved on STACK with the question that failed.
+- **A usual mistake that is right by luck** on some variants is told as the draw's doing, and once, not as the marking's fault.
+- **An analysis's headline says whose word it is**: "STACK finds nothing to fix, and the AI has remarks on 3."
+- **One question of a set can go into the bank by itself.** It moves to a draft of its own and its later changes stay there, while the others wait in the
+  set's. Considered: ticks on every card, then Add. That is more to read for everybody, for a thing few need; the button sits in the question one has just tried.
+  Also considered: leaving the others out, adding, and putting them back, which already worked and nobody would guess.
+- **The buttons say what they take**: "Add the 4 written to bank" when the fifth isn't.
+- **What was taken out is said by code**, by name. The assistant's own sentence had named the wrong question.
+- **Why a question wasn't written** is one plain sentence, with STACK's own words folded under it.
+- **Careful's page has a clock** and says how long it usually takes.
+
+The solver's request about a printed answer, and a line for the set's assistant (graphs are drawn by STACK; say it when a request can't be done as asked), are
+agent-facing wording written without Michele: DRAFTS to read.
+
 ## 2026-12-30 - The third round: how it is marked, and changes that got lost
 
 Five blind testers on Haiku, $0.13: T02 done, T15, T28, T31 and T08 partly, no crash. Four of the five problems below are the app doing the right thing where
