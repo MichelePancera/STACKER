@@ -33,9 +33,10 @@ def test_the_prompt_stays_short():
     of...", no box after a bound; DRAFT for Michele, log of that day),
     and to 14,450 on 2026-12-28 for a point's answer, a hint's own numbers
     and the question-wide settings (issue #85); to 14,850 the same day for a choice input's
-    option list and an interval, two kinds of question that failed whole for want of a line.
+    option list and an interval, two kinds of question that failed whole for want of a line;
+    to 15,000 on 2026-12-30 for a follow-through worked out by the general method (T08: a consistent area got 0).
     """
-    assert len(build_author_system_prompt()) < 14850
+    assert len(build_author_system_prompt()) < 15000
 
 
 def test_the_documentation_menu_is_a_lookup_not_inlined():
