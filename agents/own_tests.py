@@ -32,6 +32,7 @@ anyway: the refusal lists the tests, and Add anyway is their own act.
 A batch row's "Add to bank again" redoes an add the person already made,
 so it isn't asked again.
 """
+import re
 import threading
 import xml.etree.ElementTree as ElementTree
 from typing import Callable, Optional
@@ -100,6 +101,41 @@ def listed(xml: str, most: int = 15) -> list:
     if len(tests) > most:
         lines.append(f"and {len(tests) - most} more tests")
     return lines
+
+
+# What a recipe leaves that nobody types: (-1)*x, 1*x, 0*x, +(-6), x^1.
+_NOBODY_TYPES = re.compile(r"\(-[\d.]+\)|(?<![\w.^])[01]\*|[+]\s*0(?![\d.])|\^1(?![\d.])")
+_RECIPE = re.compile(r"(?s)^CT:\{#(.*)#\}$")
+
+
+def typed_as_a_student(xml: str, observations, client) -> tuple:
+    """
+    (question, observations): a failing test that types `x^2+b*x+c` types x^2+(-1)*x+(-6) on some variant, which nobody
+    does and STACK's form tests read as another expression; its recipe is worked out (`ev(..., simp)`) and it types x^2-x-6.
+    Kept only where the test then ends as it says on every variant, so a way round the marking still fails: 1/7+1/5
+    worked out is the right answer. The question couldn't be added to the bank for that (T08, 2026-12-30).
+    """
+    odd = {str(o.testcase) for o in observations or () if not o.invalid and _NOBODY_TYPES.search(o.entered or "")}
+    if not odd:
+        return xml, observations
+
+    def worked_out(match) -> str:
+        test = match[0]
+        if (re.search(r"<testcase>\s*(\d+)", test) or ["", ""])[1] not in odd:
+            return test
+
+        def value(found) -> str:
+            recipe = _RECIPE.match(found[2].strip())
+            return f"{found[1]}CT:{{#ev({recipe[1]},simp)#}}{found[3]}" if recipe and "simp" not in recipe[1] else found[0]
+        return re.sub(r"(?s)(<value>)(.*?)(</value>)", value, test)
+    mended = re.sub(r"(?s)<qtest>.*?</qtest>", worked_out, xml)
+    if mended == xml:
+        return xml, observations
+    result = client.check_question(mended)
+    left = list(getattr(result, "observations", None) or [])
+    if not result.passed or getattr(result, "connection_error", None) or len(left) >= len(observations):
+        return xml, observations
+    return mended, left
 
 
 def failing(xml: str, client, observations=(), verdicts: Optional[dict] = None) -> Optional[list]:

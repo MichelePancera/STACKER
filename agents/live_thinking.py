@@ -125,12 +125,19 @@ def update_live_answer(answer_so_far: str) -> None:
     stream.set_live_thinking(QUESTION, text)
 
 
+def _with_boxes(text: str) -> str:
+    """A box for each value STACK will put in, "[graph]" for a drawing: the command is for a formula only, and a plot stood as "\\square" (T50, 2026-12-30)."""
+    text = re.sub(r"\{@\s*(?:plot|draw)\w*\(.*?@\}", "[graph]", text, flags=re.S)
+    parts = re.split(r"(\\\(.*?(?:\\\)|\Z)|\\\[.*?(?:\\\]|\Z))", text, flags=re.S)
+    return "".join(re.sub(r"\{[@#].*?[@#]\}", r"\\square " if at % 2 else "□", part, flags=re.S) for at, part in enumerate(parts))
+
+
 def question_so_far(answer: str) -> str:
     """The question's text in an Author's answer, as words and formulas: a box where STACK will put a random value."""
     found = _QUESTION_TEXT.search(answer)
     if found is None:
         return ""
-    text = re.sub(r"\{[@#].*?[@#]\}", r"\\square ", found.group(1), flags=re.S)
+    text = _with_boxes(found.group(1))
     text = re.sub(r"\n[A-Z]+[A-Z ]*\Z", "", text)  # the next field's label, half written
     text = re.sub(r"\{[@#][^}]*\Z|<[^>]*\Z|\[\[[^\]]*\]?\Z", "", text)  # a piece cut in the middle
     text = re.sub(r"\[\[input:\w+\]\]", " ____ ", text)

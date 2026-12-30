@@ -62,6 +62,19 @@ def test_what_is_found_comes_ticked_and_an_idea_for_a_good_question_does_not(pre
     assert shown["chosen"] == 2, "one to change, one that only needs its plan"
 
 
+def test_a_good_question_read_while_the_rest_is_ticked_is_not_ticked(pressed, monkeypatch):
+    """Its reading came in between the two looks at the run, and Improve would have changed it (2026-12-30)."""
+    run = improve.begin("Bank", FILES)
+    _ended(run)
+    ticked = []
+    jsonl = a._jsonl
+    monkeypatch.setattr(a, "_jsonl", lambda path: [] if path.endswith(("review.jsonl", "decisions.jsonl")) else jsonl(path))
+    monkeypatch.setattr(a, "findings", lambda _: [{"id": "F1", "track": "teaching", "kind": "teaching: feedback names the mistake", "paths": ["U1/q2"]}])
+    monkeypatch.setattr(a, "decide", lambda *said: ticked.append(said))
+    improve.tick(run)
+    assert ticked == []
+
+
 def test_what_would_change_the_question_itself_is_not_ticked():
     """A lecturer who left everything as it came got other numbers in a question they liked (tester T29, 2026-12-29)."""
     assert improve.changes_the_question({"kind": "teaching: feedback names the mistake; randomisation changes the outcome"})

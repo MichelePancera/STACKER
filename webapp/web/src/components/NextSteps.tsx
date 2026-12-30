@@ -22,7 +22,7 @@
  *   <NextSteps page="conversation" state="added" vars={{ name }} params={{ bank, path }}
  *     on={{ download_for_moodle: <MoodleDownload target={...} /> }} />
  */
-import { cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
+import { cloneElement, isValidElement, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { desktopBridge } from "../api";
 import { labelFor, stepsBackTo, useCameFrom } from "../shell/backTrail";
@@ -31,7 +31,7 @@ import { fillWords, NEXT_BAR_LEAD, nextState, verbOf } from "./nextActions";
 import { Icon } from "./ui";
 
 /* What a page gives for one verb: a handler, an address, an element, or false (not here). */
-export type StepGiven = (() => void) | string | false | ReactElement | undefined;
+export type StepGiven = (() => unknown) | string | false | ReactElement | undefined;
 
 export interface NextStepsProps {
   /* The next-steps file: the page's id, or the page list's `next` for it. */
@@ -46,6 +46,29 @@ export interface NextStepsProps {
 
 function btnClass(filled: boolean, small: boolean): string {
   return ["btn", filled && "btn--primary", small && "btn--sm"].filter(Boolean).join(" ");
+}
+
+/*
+ * A step the page does itself. One that takes time (its handler returns a promise) turns until it is done, and a second press
+ * does nothing: "Restore this version" seemed dead for two seconds, and was pressed again (T03, 2026-12-30).
+ */
+function Press({ className, icon, onPress, children }: { className: string; icon?: string; onPress: () => unknown; children: ReactNode }) {
+  const [busy, setBusy] = useState(false);
+  const running = useRef(false);
+  const press = () => {
+    if (running.current) return;
+    const done = onPress();
+    if (!(done instanceof Promise)) return;
+    running.current = true;
+    setBusy(true);
+    const over = () => { running.current = false; setBusy(false); };
+    done.then(over, over);
+  };
+  return (
+    <button type="button" className={className} onClick={press} aria-busy={busy || undefined}>
+      {busy ? <><span className="spinner" aria-hidden="true" /><span>{children}</span></> : <Inner icon={icon}>{children}</Inner>}
+    </button>
+  );
 }
 
 function Inner({ icon, children }: { icon?: string; children: ReactNode }) {
@@ -93,7 +116,7 @@ export function NextSteps({ page, state, vars = {}, params = {}, on = {} }: Next
     }
     if (typeof given === "function") {
       stepsFor(id, (filled) => (
-        <button type="button" className={btnClass(filled, small)} onClick={given}><Inner icon={verb.icon}>{label()}</Inner></button>
+        <Press className={btnClass(filled, small)} icon={verb.icon} onPress={given}>{label()}</Press>
       ));
       continue;
     }

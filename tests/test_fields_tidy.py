@@ -119,3 +119,26 @@ def test_correct_is_taken_out_of_the_full_marks_branch_only_where_stack_says_it(
     said = lambda **how: tidy_fields(prt.format(**{"style": "", "score": 1, **how}), ["tidy_castext"])[0]
     assert "Correct." not in said() and "It opens upwards." in said()
     assert "Correct." in said(score="0.5") and "Correct." in said(style="FEEDBACKSTYLE: 2\n")
+
+
+def test_a_sentence_the_node_before_has_just_said_is_not_said_again():
+    # Half the fence instead of a side: "Not the side that maximises the area." twice under one answer (T08, 2026-12-30).
+    text = ("QUESTIONTEXT:\n<p>Find x. [[input:ans1]] [[validation:ans1]] [[feedback:prt1]]</p>\n\nPRT prt1:\nNODE 0:\nTANS: ta1\nTRUESCORE: 1\n"
+            "FALSENEXT: 1\nFALSESCORE: 0\nFALSEFEEDBACK: <p>Not the best side. Write the area with one letter.</p>\n"
+            "NODE 1:\nTANS: 2*ta1\nTRUESCORE: 0\nTRUEFEEDBACK: <p>That is two sides.</p>\nFALSESCORE: 0\n"
+            "FALSEFEEDBACK: <p>Not the best side. The two sides add to half the fence.</p>\n")
+    tidied, fixes, _ = tidy_fields(text, ["tidy_castext"])
+    assert tidied.count("Not the best side.") == 1 and "FALSEFEEDBACK: <p>The two sides add to half the fence.</p>" in tidied
+    assert any("just said" in fix for fix in fixes)
+    # Reached from the true branch too, which says nothing of it: the sentence is needed there.
+    both = text.replace("TRUESCORE: 1\n", "TRUESCORE: 1\nTRUENEXT: 1\n", 1)
+    assert tidy_fields(both, ["tidy_castext"])[0].count("Not the best side.") == 2
+
+
+def test_on_an_edit_only_a_hint_the_edit_wrote_is_shown_grey():
+    """A sentence added as the box's hint was its content, to be deleted by the student first (T47, 2026-12-30)."""
+    from agents.fields_tidy import hints_in_words
+    fields = "INPUT ans1:\nTYPE: algebraic\nSYNTAXHINT: Please enter an algebraic expression\nSYNTAXATTRIBUTE: 0\n"
+    mended, fixes = hints_in_words(fields, "INPUT ans1:\nTYPE: algebraic\n")
+    assert "SYNTAXATTRIBUTE: 1" in mended and len(fixes) == 1
+    assert hints_in_words(fields, fields) == (fields, [])   # as it was: the teacher's own

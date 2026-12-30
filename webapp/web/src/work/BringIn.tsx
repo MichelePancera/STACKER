@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { analysisApi, ApiError, bringInApi, type FileQuestion } from "../api";
-import { forgetBankListing, plural, questionHref, rememberAdded } from "../bankData";
+import { forgetBankListing, plural, questionHref, rememberAdded, rememberName } from "../bankData";
 import { useAiReady } from "../chat/aiParts";
 import { hrefFor } from "../shell/pages";
 import { useCompose } from "../chat/chatWindow";
@@ -106,6 +106,8 @@ export function BringInDialog({ bank, categories, onClose, file: given, onAdded 
       forgetBankListing(bank);
       forgetBankWork(bank);
       const added = Object.values(paths);
+      // Under its own name at once: "Half of 14" opened as "Half 14", its file's, and seemed changed on the way in (T06, 2026-12-30).
+      for (const [number, path] of Object.entries(paths)) rememberName(path, questions.find((q) => q.number === Number(number))?.name ?? "");
       rememberAdded(bank, added);
       toast(`${plural(added.length, "question")} added to your bank.`, true);
       if (analyze) {

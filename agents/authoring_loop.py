@@ -111,7 +111,7 @@ from agents.api_check_log import log_check
 from agents.author_fields import parse_author_fields, whole_again
 from agents.backend import AgentBackend
 from agents.castext_tidy import language_blocks, standard_words_in_every_language
-from agents.fields_tidy import full_marks_within_reach, random_numbers_worked_out, tidy_fields
+from agents.fields_tidy import full_marks_within_reach, hints_in_words, random_numbers_worked_out, tidy_fields
 from agents.matrix_feedback import quiet_own_lists
 from agents.edit_apply import apply_edits, describe_apply_failures
 from agents.forbidden_names import fix_forbidden_names, single_backslashes
@@ -404,6 +404,9 @@ def check_fields(candidate_fields: str, existing_fields: str, topic: str, existi
     candidate_fields, worked_out = random_numbers_worked_out(candidate_fields)
     candidate_fields, shared_out = full_marks_within_reach(candidate_fields)
     tidied = list(tidied) + worked_out + shared_out
+    if (existing_fields or "").strip():
+        candidate_fields, hinted = hints_in_words(candidate_fields, existing_fields)
+        tidied += hinted
     if "multilang" not in (existing_fields or ""):   # a bank whose Moodle has the filter keeps its way of writing
         candidate_fields, blocks = language_blocks(candidate_fields)
         tidied += blocks

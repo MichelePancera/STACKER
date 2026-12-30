@@ -10,7 +10,7 @@ would accept. `python tools/evals.py left` lists what wasn't finished in its lat
 Four things come before real lecturers get it: everybody finishes; "would you use it?" answered yes and not maybe; a clean install and
 a real import in Moodle; an update tried from one published version to the next.
 
-## Still stops people (rounds 42 to 44, 2026-12-30)
+## Still stops people (rounds 42 to 49, 2026-12-30)
 
 - **Waits.** A plan about a minute, a build 2 to 3 minutes, a set up to 7. Since round 44 the first plan says how long it takes; a build says
   which round it is, not how long is left.
@@ -19,13 +19,17 @@ a real import in Moodle; an update tried from one published version to the next.
 - **Quick, Careful, Small steps**: words that say little. Nor do Planner, Coordinator, PRT, node, "Form only", "Silent marks".
 - **The app speaks English only** (T47, T34): Michele's to decide.
 - **Moodle can't import a quiz**, only its questions: the steps are given, and it is always a disappointment (T16, T45).
-- **The exacting author (T08)** never finished all five visits: see the latest report.
+- **The exacting author (T08)** has the five questions in the bank and the file for Moodle after round 49, in 16 minutes over five visits. The assistant said "done" at half the job.
+- **Taking a version back** is two steps (restore, then Add to bank) and the history is hard to find (T22).
+- **Ben Davies's way** takes 12 to 16 minutes and $0.60; no total is said at the start (T13).
 
 ## Known faults, small
 
+- New question's menu has no "mend a file" (T04). A fraction is given that isn't in lowest terms, 4/8 + 1/7 (T18).
+- A graph whose grid lines are dropped in silence (T50).
 - `2*(x+4)(x+5)/2` got full marks where a factorised form was asked; an EqualComAss too strict for a right polynomial.
 - A list where a set is meant; feedback that isn't true of the answer typed.
-- "Correct." said twice; two versions both called "Changed by hand".
+- Two versions both called "Changed by hand".
 - An undo that fails says so in the chat of another question. "Add anyway" can race a fix.
 - The Guide's account of a set (how many are in the bank, why a test failed) is sometimes untrue.
 - A question for the screen printed on paper still says "type your answer as a list" (T45).

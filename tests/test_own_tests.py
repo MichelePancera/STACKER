@@ -102,3 +102,20 @@ def test_a_test_whose_mark_is_right_says_what_does_differ():
         "Test 1: its mark is as expected, but it expects the answer note prt1-1-T and STACK gives prt1-2-T."]
     assert _observed(observed_penalty="0.1") == [
         "Test 1: its mark is as expected, but it expects a penalty of 0.0 and STACK gives 0.1."]
+
+
+def test_a_test_that_types_what_nobody_types_is_worked_out_and_a_way_round_the_marking_still_fails():
+    """"The expression entered unchanged" typed x^2+(-1)*x+(-6), and the question couldn't go into the bank (T08, 2026-12-30)."""
+    xml = ("<question><qtest><testcase>1</testcase><testinput><value>CT:{#x+q#}</value></testinput></qtest>"
+           "<qtest><testcase>2</testcase><testinput><value>CT:{#x^2+b*x+c#}</value></testinput></qtest></question>")
+    asked = []
+
+    def stack(left):
+        return SimpleNamespace(check_question=lambda sent: asked.append(sent) or SimpleNamespace(passed=True, connection_error=None, observations=left))
+    odd = QtestObservation(**{**asdict(MARK), "testcase": "2", "entered": "ans1='x^2+(-1)*x+(-6)'"})
+    mended, left = own_tests.typed_as_a_student(xml, [odd], stack([]))
+    assert left == [] and "CT:{#ev(x^2+b*x+c,simp)#}" in mended and "CT:{#x+q#}" in mended
+    assert own_tests.typed_as_a_student(xml, [odd], stack([odd])) == (xml, [odd])   # it fails all the same: the marking is what is wrong
+    asked.clear()
+    plain = QtestObservation(**{**asdict(MARK), "testcase": "2", "entered": "ans1='1/7+1/5'"})
+    assert own_tests.typed_as_a_student(xml, [plain], stack([])) == (xml, [plain]) and not asked

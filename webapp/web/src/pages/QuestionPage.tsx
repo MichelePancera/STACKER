@@ -124,14 +124,20 @@ export function QuestionPage() {
     return () => window.clearTimeout(timer);
   }, [missing, versionsRound, readDraftsAgain, bank, path]);
 
+  const { state: arrived } = useLocation();
+  // Written in the short form, it arrives here just added (pages/EditorPage.tsx).
+  const [addedFor, setAddedFor] = useState((arrived as { added?: number } | null)?.added ? `${bank}|${path}` : "");
+  // In the bank, and its versions not read again yet: the page said "Draft · not in your bank yet" with Add to bank to press
+  // for seconds after it had gone in (T11, 2026-12-30).
+  const justAdded = addedFor === `${bank}|${path}` && !wantsDraft && !!shown?.draft;
   // The draft this page is about, from the bank's drafts list: what it holds decides what is shown.
-  const onDraft = wantsDraft || !!shown?.draft;
+  const onDraft = !justAdded && (wantsDraft || !!shown?.draft);
   const draftsKnown = !!(drafts.data || drafts.error);
   const draftItem = findDraft(drafts.data?.drafts ?? [], path, shown?.draft ? shown.ref_label : null);
   const holds = draftItem ? holdsOf(draftItem) : [];
   const written = holds.includes("questions");
   let view: View;
-  if (!onDraft) view = !shown || isLatest ? "bank" : "old";
+  if (!onDraft) view = !shown || isLatest || justAdded ? "bank" : "old";
   else if (!draftsKnown) view = "reading";
   else if (draftItem && !written) view = holds.includes("plan") ? "plan_only" : "nothing_yet";
   else view = shown?.draft ? "draft" : "bank";   // the draft is gone (added meanwhile): the bank's version
@@ -155,15 +161,13 @@ export function QuestionPage() {
 
   useEffect(() => { document.title = `${title} · ${APP_NAME}`; }, [title]);
   // A way back here (a back link, a Next bar's Back to…) names the question, not "Question".
-  const { pathname, state: arrived } = useLocation();
+  const { pathname } = useLocation();
   useEffect(() => { nameThisAddress(pathname, title); }, [pathname, title]);
   useScreen({ page: "question", bank_name: bank, relative_path: path, title, version: versionWords(shown) });
 
   // Its draft went into the bank from here: a Next bar until the person goes elsewhere.
   const [discarding, setDiscarding] = useState(false);
   const [comparing, setComparing] = useState<Version | null>(null);
-  // Written in the short form, it arrives here just added (pages/EditorPage.tsx).
-  const [addedFor, setAddedFor] = useState((arrived as { added?: number } | null)?.added ? `${bank}|${path}` : "");
   // The questions that went in with it, for Download for Moodle: a tester added four and was given one (2026-12-28).
   const [addedSet, setAddedSet] = useState<string[]>([]);
   const added = addedFor === `${bank}|${path}` && view === "bank";
@@ -183,8 +187,8 @@ export function QuestionPage() {
   const draftRoad = view === "draft" || view === "plan_only" || view === "nothing_yet" ? roadOf(holds) : null;
 
   // What the preview shows, always said (Michele, 2026-10-23).
-  const showing = !previewed ? undefined : previewed.draft ? { text: "Draft · not in your bank yet", draft: true }
-    : { text: isLatest ? "In your bank · current" : `Version ${previewed.number} · not the current one`, draft: false };
+  const showing = !previewed ? undefined : previewed.draft && !justAdded ? { text: "Draft · not in your bank yet", draft: true }
+    : { text: isLatest || justAdded ? "In your bank · current" : `Version ${previewed.number} · not the current one`, draft: false };
 
   const pickVersion = (v: Version) => {
     setAddedFor("");   // the Next bar was about the moment it went in: another version moves on from it
@@ -195,7 +199,7 @@ export function QuestionPage() {
   const menuVersions = list?.filter((v, i) => !v.draft || i === firstDraft) ?? [];
 
   const download = <MoodleDownload target={{ kind: "questions", bank, paths: [path] }} />;
-  const edit = shown ? editHref(bank, path, shown.number) : editHref(bank, path);
+  const edit = shown && !justAdded ? editHref(bank, path, shown.number) : editHref(bank, path);
   const draftName = draftItem?.titles[path] || item?.title || "";
   // A draft with nothing written yet (only a plan, or nothing at all): the AI carries on, or you write it.
   const unwrittenSteps = (branch: string) => ({
@@ -208,14 +212,14 @@ export function QuestionPage() {
   // Mark as reviewed (#28): the person approves the bank's version they are looking at; the server refuses
   // when the bank holds a newer one than the page showed (its version count).
   const markReviewed = () => {
-    api.markReviewed(bank, path, item?.version_count ?? null).then(
+    return api.markReviewed(bank, path, item?.version_count ?? null).then(
       () => { reread(); toast("Marked as reviewed: this version, in your bank.", true); },
       (e) => toast(e instanceof ApiError ? e.detail : String(e), false),
     );
   };
   const restore = () => {
-    if (!shown) return;
-    api.restore(bank, path, shown.number).then(
+    if (!shown) return undefined;
+    return api.restore(bank, path, shown.number).then(
       () => {
         forgetBankWork(bank);
         reread();

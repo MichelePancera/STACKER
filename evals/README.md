@@ -51,6 +51,8 @@ with `webapp/web/dist` copied into it.
 - Compare a task with itself, with the same persona and models.
 - An AI tester reads every word and never gets bored: it finds what is confusing, but it forgives more
   than a person does, and its minutes are not a person's. A real newcomer, watched, outranks it.
+- Until round 48 (2026-12-30) a tester could not wait: it looked again and again, and often left a build half way. From round 49
+  it has `wait`, as a person has their coffee: "finished" before and after that aren't the same measure.
 - The 21 runs marked `before-evals`, and T09's first, are blind runs of October and November 2026, imported.
   Their objectives were others, and they were not asked what annoyed them or made them think.
 

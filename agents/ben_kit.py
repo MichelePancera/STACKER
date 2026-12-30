@@ -20,6 +20,7 @@ extensions/ from his templates, the harness file saying how the roles run here, 
 checks send.
 """
 
+import glob
 import os
 import shutil
 import subprocess
@@ -183,6 +184,20 @@ def prepare_workspace(stack_version: str = "") -> str:
     with open(env, "w", encoding="utf-8", newline="\n") as f:
         f.write(f"STACK_VERSION={stack_version or '2026062900'}\n")
     return folder
+
+
+def put_aside(question_id: str) -> None:
+    """
+    What an earlier question of the same name left in project/, moved out of the roles' way (beside project/, never
+    deleted): his planner found the plan of another sitting and called it "already approved" (T13, 2026-12-30).
+    """
+    import time
+    folder = kit_dir()
+    for sub in ("sources", "content/plans", "content/drafts", "content/approved"):
+        for path in glob.glob(os.path.join(folder, "project", sub, f"{glob.escape(question_id)}.*")):
+            aside = os.path.join(folder, "earlier", f"{question_id}-{time.strftime('%Y%m%d-%H%M%S')}", sub)
+            os.makedirs(aside, exist_ok=True)
+            shutil.move(path, os.path.join(aside, os.path.basename(path)))
 
 
 # --- The roles' tools ------------------------------------------------------------------------------

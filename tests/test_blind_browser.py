@@ -37,6 +37,9 @@ def test_a_button_named_exactly_wins_over_one_that_only_holds_the_word():
         page.frame_locator("iframe").get_by_role("button").wait_for()
         browser._clickable("Check", None, 0)[0].click()
         assert page.title() == "checked"
+        # Waiting ends when the work on the screen does, not at the last second.
+        page.set_content("""<span class="spinner" id="s">.</span><script>setTimeout(() => document.getElementById('s').remove(), 1500)</script>""")
+        assert int(browser._waited(30).split()[0]) <= 6
         chrome.close()
 
 

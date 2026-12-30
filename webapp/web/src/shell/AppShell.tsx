@@ -424,8 +424,8 @@ function AlsoAtWork() {
     <>
       <MenuButton id="also-at-work" right items={items} button={(isOpen, toggle) => (
         <button type="button" className="btn btn--quiet btn--sm btn--pill also-at-work" aria-expanded={isOpen}
-          aria-haspopup="menu" onClick={toggle} title="Your other conversations with the assistants, still going">
-          <span className="pulse pulse--live" aria-hidden="true" /><span>{count} more at work</span>
+          aria-haspopup="menu" onClick={toggle} title={`${count} more at work: your other conversations with the assistants, still going`}>
+          <span className="pulse pulse--live" aria-hidden="true" /><span>{count} more<span className="also-at-work__rest"> at work</span></span>
         </button>
       )} />
       {problem ? <span className="sr-only" role="alert">{problem}</span> : null}

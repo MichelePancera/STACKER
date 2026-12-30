@@ -254,7 +254,8 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
             <label className="row-s small">Variant
               <select className="select input--sm" aria-label="Variant" value={seedShown ?? ""}
                 onChange={(e) => setSeed(Number(e.target.value))}>
-                {seeds.map((s) => <option key={s} value={s}>{s}</option>)}
+                {/* Its place, 1 to n: seeds with one left out read as a variant gone missing (8, then 10: three testers, 2026-12-30). */}
+                {seeds.map((s, i) => <option key={s} value={s}>{i + 1}</option>)}
               </select>
             </label>
             <Button kind="quiet" size="sm" icon="refresh" onClick={nextVariant} disabled={seeds.length < 2}

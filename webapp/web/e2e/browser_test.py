@@ -880,6 +880,8 @@ def main() -> int:
             def variants_and_versions():
                 variant = page.get_by_label("Variant", exact=True)
                 first = variant.input_value()
+                named = variant.locator("option").all_text_contents()
+                assert named == [str(n + 1) for n in range(len(named))], named   # their place, never a seed with a gap before it
                 page.get_by_role("button", name="New variant").click()
                 expect(variant).not_to_have_value(first)
                 # Check on the new variant: the frame names the render it shows, the page grades that one.
@@ -2012,6 +2014,9 @@ def main() -> int:
                 # Readable on the dark bar: it was the page's dark green on it (2026-12-30).
                 assert more.evaluate("e => getComputedStyle(e).color") == page.locator(".topbar .chat-toggle").evaluate("e => getComputedStyle(e).color")
                 expect(more).to_have_text(re.compile(r"1 more at work"), timeout=15_000)
+                # The pill was squeezed to nothing, its button over "1 more at work" (T18, 2026-12-30).
+                pill, button = page.locator(".run-pill").bounding_box(), page.locator(".run-pill .btn").bounding_box()
+                assert button["x"] + button["width"] <= pill["x"] + pill["width"] + 1 <= more.bounding_box()["x"] + 1, (pill, button, more.bounding_box())
                 run.shot("two-at-once")
                 for leaving in (first, second):
                     more.click()

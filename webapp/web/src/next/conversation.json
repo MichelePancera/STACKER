@@ -2,7 +2,7 @@
   "_about": "The states of a question being written with the AI (pages/ConversationPage.tsx; docs/ui_restructure.md 4.2). Working out which state the page is in is the page's job (stateOf); what each one says and offers is here. A state that ends something (ends: true) shows a Next bar. While the Planner or the AI author works, the page offers nothing: Stop is in the run pill. When the Planner asks something, the answer goes in the chat beside the page.",
 
   "starting": { "ends": false, "say": "Making the draft…" },
-  "planner_reading": { "ends": false, "say": "The Planner is reading your description…" },
+  "planner_reading": { "ends": false, "say": "The Planner is working out the plan. It shows here as soon as it is written…" },
   "planner_thinking": { "ends": false, "say": "The Planner is thinking about your answer…" },
   "planning_your_turn": { "ends": false, "say": "The Planner asked you something. Answer in the chat beside this page.",
     "actions": ["edit_by_hand"] },

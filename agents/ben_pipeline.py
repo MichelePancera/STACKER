@@ -97,12 +97,12 @@ _TAKES = {"planner": "Ben's planner reads his kit, then writes a whole plan: two
           "author": "Ben's author writes it and runs his checks: a few minutes."}
 
 
-def run_role(name: str, message: str, backends: Optional[dict] = None, history: Optional[list] = None):
+def run_role(name: str, message: str, backends: Optional[dict] = None, history: Optional[list] = None, tools=ben_kit.run_tool):
     """One dispatch of one of his roles, with his kit's world as its tools."""
     emit("pipeline", "ben_dispatch", _TAKES.get(name, "Ben's {name} is at work.").format(name=name), console=True)
     return _backend(name, backends).generate(
         system_prompt=role_prompt(name), user_message=message, tools=ben_kit.AGENT_TOOLS,
-        tool_executor=ben_kit.run_tool, max_tool_rounds=MAX_TOOL_ROUNDS, agent_label="ben_" + name,
+        tool_executor=tools, max_tool_rounds=MAX_TOOL_ROUNDS, agent_label="ben_" + name,
         conversation_history=history, strip_code_fence=False,
     )
 
@@ -164,9 +164,20 @@ def run_ben_planning_session(session, relative_path: str, pipeline, request: str
             commit_outcome(describe_left_session(request), "Planner: session left via the interface")
             raise QuestionSwitchRequested(request, responses)
 
+    def his_tools(name: str, tool_input: dict) -> str:
+        """The plan is on the page as soon as he writes it: he goes on checking it, and the page stood empty meanwhile (T13, 2026-12-30)."""
+        nonlocal known_plan
+        done = ben_kit.run_tool(name, tool_input)
+        plan = (ben_kit.read_project_file(plan_file) or "") if name in ("write_file", "edit_file") else ""
+        if plan.strip() and plan.strip() != known_plan.strip():
+            commit_plan(session, relative_path, plan, "Ben's planner: plan saved")
+            known_plan = plan
+            emit_plan_saved(session, relative_path, plan, locked=False)
+        return done
+
     def dispatch(message: str) -> None:
         nonlocal known_plan
-        response = run_role("planner", message, backends, history=list(history))
+        response = run_role("planner", message, backends, history=list(history), tools=his_tools)
         responses.append(response)
         history.extend([{"role": "user", "content": message}, {"role": "assistant", "content": response.text}])
         plan = ben_kit.read_project_file(plan_file) or ""
@@ -184,6 +195,7 @@ def run_ben_planning_session(session, relative_path: str, pipeline, request: str
         opening = input("You: ").strip()
         if opening:
             heard(opening)
+    ben_kit.put_aside(qid)
     ben_kit.run_tool("write_file", {"path": f"project/sources/{qid}.md", "content": opening + "\n"})
     dispatch(SPEC.format(topic=opening.splitlines()[0][:200], id=qid))
     while True:

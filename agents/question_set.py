@@ -529,7 +529,7 @@ def _write_one(run: str, question: str, bank, doing: dict) -> None:
     result, lost = _keep_its_data(result, q, request, bank)
     path, xml = _saved(run, bank, {**q, "file": ""}, _with_settings(result.final_xml, {**(_read(run).get("settings") or {}), **(_of(_read(run), question).get("settings") or {})}), f"{state['name']}: {q['name']}")
     _add_version(run, question, xml, "Written", file=path, findings=[], tried=False,
-                 notes=([f"Not the data you gave: it doesn't show {', '.join(lost)}"] if lost else []) + _their_answer(q, xml) + _notes(result))
+                 notes=([f"Your exercise has {', '.join(lost)} in it, and this question doesn't: check it is still the one you gave"] if lost else []) + _their_answer(q, xml) + _notes(result))
     if state["deep"] or near:   # started from another question, it can end up being that one
         _make_it_fit(run, question, bank, doing)
     if state["deep"]:

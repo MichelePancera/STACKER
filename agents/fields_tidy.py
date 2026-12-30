@@ -141,6 +141,20 @@ def full_marks_within_reach(fields_text: str) -> tuple:
     return "\n".join(out), [f"PRT {name}: its best answer scored {best:g}; now 1, with {best * value:.4g} as the tree's weight" for name, (best, value) in share.items()]
 
 
+def hints_in_words(fields_text: str, existing_fields: str) -> tuple:
+    """(fields text, fixes): on an edit, only a hint the edit wrote: "Please enter an algebraic expression" sat in the box as its content (T47, 2026-12-30)."""
+    fixes, out = [], []
+    for header, body in _blocks(fields_text):
+        hint = re.search(r"^SYNTAXHINT:.*$", body, re.M) if header.startswith("INPUT ") else None
+        if hint and hint[0].strip() not in (existing_fields or ""):
+            body = _hint_in_words(header.rstrip(":"), body, fixes)
+        out.append((header, body))
+    if not fixes:
+        return fields_text, []
+    text = "\n".join((f"{header}\n{body}" if header else body).rstrip("\n") for header, body in out)
+    return text + ("\n" if fields_text.endswith("\n") else ""), fixes
+
+
 def _hint_in_words(name: str, body: str, fixes: list) -> str:
     """
     A syntax hint that is a sentence, shown grey in the box and not as its content: "Give your answer as a fraction in lowest
@@ -204,6 +218,40 @@ def _castext(text: str, signed: set) -> tuple:
     return text, fixes + more
 
 
+_FIRST_SENTENCE = re.compile(r"^\s*(<p>)?\s*([^<\\{]{12,}?[.!])(?=\s|<|$)\s*")
+
+
+def _said_twice(body: str) -> tuple:
+    """
+    (PRT body, how many): a node whose feedback opens with the sentence the student has just read from the node before it:
+    "Not the side that maximises the area." stood twice under one answer (T08, 2026-12-30). Taken out of the second only
+    where every road to that node has said it.
+    """
+    lines, node, nodes = body.split("\n"), None, {}
+    for at, line in enumerate(lines):
+        field = re.match(r"\s*(NODE (\d+)|TRUENEXT|FALSENEXT|TRUEFEEDBACK|FALSEFEEDBACK)\s*:[ \t]*(.*)$", line)
+        if field and field[2]:
+            node = nodes.setdefault(field[2], {})
+        elif field and node is not None:
+            node[field[1]] = (at, field[3].strip())
+    roads = {}
+    for own in nodes.values():
+        for side in ("TRUE", "FALSE"):
+            to, said = own.get(f"{side}NEXT", (0, ""))[1], _FIRST_SENTENCE.match(own.get(f"{side}FEEDBACK", (0, ""))[1])
+            if to in nodes:
+                roads.setdefault(to, []).append(said[2] if said else "")
+    out = 0
+    for to, before in roads.items():
+        for side in ("TRUE", "FALSE"):
+            at, text = nodes[to].get(f"{side}FEEDBACK", (0, ""))
+            opens = _FIRST_SENTENCE.match(text)
+            if opens and set(before) == {opens[2]}:
+                left = (opens[1] or "") + text[opens.end():]
+                lines[at] = f"{side}FEEDBACK: " + ("" if left.strip() in ("", "<p></p>", "<p>") else left)
+                out += 1
+    return "\n".join(lines), out
+
+
 def _prt(name: str, body: str, tools: set, question_text: str, signed: set, fixes: list, problems: list) -> str:
     """A PRT block: its FEEDBACKVARIABLES through tidy_maxima, each node's feedback through tidy_castext."""
     lines, out, i = body.split("\n"), [], 0
@@ -233,4 +281,7 @@ def _prt(name: str, body: str, tools: set, question_text: str, signed: set, fixe
             line = feedback.group(1) + html
         out.append(line)
         i += 1
-    return "\n".join(out)
+    body, twice = _said_twice("\n".join(out)) if "tidy_castext" in tools else ("\n".join(out), 0)
+    if twice:
+        fixes.append(f"PRT {name}: took out a sentence the node before it has just said")
+    return body

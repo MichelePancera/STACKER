@@ -149,12 +149,15 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 /* Run pill: one control for "something is running or waits for you". */
 .run-pill {
   display: inline-flex; align-items: center; gap: var(--s1); min-height: 36px; padding: 0 4px 0 12px;
-  border: 1px solid var(--border-strong); border-radius: var(--r-pill); background: var(--surface); max-width: 360px; min-width: 0;
+  border: 1px solid var(--border-strong); border-radius: var(--r-pill); background: var(--surface); max-width: 360px; min-width: 150px;
   flex-shrink: 1; /* what gives way when the bar is short of room: its few words end in "…" (the full sentence is the hover) */
 }
 .run-pill__text { display: inline-flex; align-items: center; gap: 8px; min-width: 0; background: none; border: 0; padding: 0; cursor: pointer; color: var(--ink); text-align: left; }
 .run-pill__label { font-size: var(--fs-small); line-height: 1.25; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .run-pill__time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: var(--fs-small); }
+/* Two at work: the pill was squeezed to nothing and its button lay over "1 more at work" (T18, 2026-12-30). */
+.run-pill .btn, .also-at-work { flex: none; }
+.topbar:has(.run-pill) .also-at-work__rest { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .run-pill--waiting { border-color: var(--warning); }
 .run-pill--error { border-color: var(--danger); }
 .pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); flex: none; }

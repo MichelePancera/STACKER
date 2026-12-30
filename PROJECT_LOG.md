@@ -111,6 +111,30 @@ now says so and isn't written down):
 - *"Correct." twice* and *`\(V =` around an answer box* (T08) are put right by code, for every question written. French marks have their comma.
 - *How long a first plan takes* is said from the first second, not once the thinking arrives (T13, a second time).
 
+**Rounds 48 and 49: the testers can wait.** A tester could only look at the page, never let two minutes go by, so it left builds half way and wrote "not finished".
+It now has a `wait` that comes back when the work on screen ends. So "finished" before and after round 49 isn't the same measure (`evals/README.md`), and part of the
+jump, two of six done to seven of eight, comes from there. The eighth (T08) had its five questions in the bank and its file for Moodle. Times: 1 to 9 minutes, and
+12 to 16 for Ben Davies's pipeline and for the five visits. On Haiku, $0.13 and $0.82, of which Ben's pipeline is $0.62. "Would you use it?": two yes, the others maybe.
+
+What stopped them, and what changed:
+
+- *A question that couldn't go into the bank, and "Nothing needed changing".* Its own test typed `x^2+(-1)*x+(-6)`, which nobody types, and STACK reads that as another
+  expression. Code now works the recipe out, so the test types `x^2-x-6`. Only for those shapes, and only where the test then passes: a way round the marking still
+  fails. Considered: letting such a test through. Rather not: the bank would hold a test that is wrong.
+- *A right repair thrown away with its bad test.* The marking put right and one new test wrong: the assistant gets one more go, where all of it was undone.
+- *A hint that was the box's content* on a question being changed: shown grey, as on a new one. Only a hint the change wrote; the teacher's own stay.
+- *Variants 1 to 8, then 10.* The menu, the side by side and the table of tests count them; the seed is in the Teacher's view.
+- *"Not in your bank yet", for seconds after it had gone in.* The page says it is in at once.
+- *Two things at work, one over the other in the top bar.*
+- *A button that seemed to do nothing* turns while its work goes on, and a second press does nothing.
+- *Ben Davies's Planner* shows its plan as soon as it is written, and thinks less before it.
+- *The same sentence twice* in a tree's feedback: code takes the second one out.
+- *A good question ticked to be changed.* A test that failed one time in a hundred was right: while the reading went on, Improve could tick a question between two looks
+  at the run. It now ticks only what a reading said needs it.
+
+Four new objectives (T53 to T56) from what STACK experts really write: a matrix that must have an inverse, a number with its unit, a question with infinitely many
+right answers, and looking at every variant by hand.
+
 **Impressions.** Michele wants to know what they think, not only whether they manage: each now says what they liked, what put them off, whether they'd use it with
 their own students, how it compares with what they do today, and what they'd tell a colleague (`evals/scoreboard.html`).
 

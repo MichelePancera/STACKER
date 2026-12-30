@@ -42,6 +42,8 @@ ROLES = ("button", "link", "menuitem", "tab", "checkbox", "radio", "option", "sw
 TOOLS = [
     {"name": "look", "description": "See the screen now: a screenshot and the page's accessibility tree (the names of what you can click or type into).",
      "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "wait", "description": "Let some time pass (3 to 60 seconds) while the software is at work, then see the screen as `look` shows it. It comes back sooner when the work on the screen stops.",
+     "inputSchema": {"type": "object", "properties": {"seconds": {"type": "integer"}}, "required": ["seconds"]}},
     {"name": "click", "description": "Click something by the words on it (a button, link, tab, menu item, checkbox...). Use `role` if several things share the words, `nth` (0 = first) to pick among equal ones.",
      "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}, "role": {"type": "string", "enum": list(ROLES)}, "nth": {"type": "integer"}}, "required": ["text"]}},
     {"name": "type", "description": "Type into a field found by its label, its placeholder or its name, or into whatever has the keyboard's focus with field \"(focused)\". `replace` (default true) clears it first; `enter` presses Enter after.",
@@ -282,12 +284,33 @@ class Browser:
         content.append({"type": "text", "text": f"(screenshot {os.path.basename(path)})"})
         return content
 
+    def _waited(self, seconds) -> str:
+        """
+        Some seconds gone by, fewer when what was at work is done: a person glances up when it stops. With only `look`,
+        testers stared at a build and left it half way, with no way to do what anybody does meanwhile (2026-12-30).
+        """
+        most = min(60, max(3, float(seconds or 20)))
+        started, was_busy = time.time(), False
+        while time.time() - started < most:
+            self.page.wait_for_timeout(1000)
+            try:
+                busy = self.page.locator('.pulse--live:visible, [aria-busy="true"]:visible, .spinner:visible').count() > 0
+            except PlaywrightError:
+                continue   # the page is changing
+            if was_busy and not busy:
+                self.page.wait_for_timeout(700)
+                break
+            was_busy = was_busy or busy
+        return f"{round(time.time() - started)} seconds went by. This is the screen now."
+
     # --- The tools ---------------------------------------------------------------------------------
 
     def call(self, name: str, args: dict) -> list:
         nth = int(args.get("nth") or 0)
         if name == "look":
             return self._answer("This is the screen now.", with_tree=True)
+        if name == "wait":
+            return self._answer(self._waited(args.get("seconds")), with_tree=True)
         if name == "click":
             found, many = self._clickable(args["text"], args.get("role"), nth)
             if found is None:

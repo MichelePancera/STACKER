@@ -43,7 +43,7 @@ const whyRefused = (reply: StackReply) =>
   [...new DOMParser().parseFromString(String(reply.validation ?? ""), "text/html").querySelectorAll(".stackinputerror")].map((e) => textOf(e.innerHTML)).join(" ");
 
 function read(typed: string, reply: StackReply): Row {
-  if (!reply.isgradable) return { typed, mark: "Not marked", tone: "warning", says: "Not accepted as typed: a student is told why, and loses nothing." };
+  if (!reply.isgradable) return { typed, mark: "Not marked", tone: "warning", says: "Not accepted as typed: the student loses nothing, and is told why." };
   const total = Number((reply.scoreweights as { total?: number } | undefined)?.total ?? 1), score = Number(reply.score ?? 0);
   const said = [textOf(reply.specificfeedback).replace(/\[\[feedback:\w+\]\]/g, ""), ...Object.values((reply.prts ?? {}) as Record<string, unknown>).map(textOf)].filter(Boolean).join(" ");
   return { typed, mark: `${(score * total).toFixed(2)} of ${total.toFixed(2)}`, tone: score >= 0.9999 ? "ok" : score > 0 ? "warning" : "bad", says: said };
@@ -80,8 +80,11 @@ export function SeveralAnswers({ previewId, seed, language, boxes, onKeep }: {
         const reply = await api.grade(previewId, seed, language, answers);
         row = { ...read(one.typed, reply), tried: reply.isgradable ? { typed: one.typed, answers, ended: endedOf(reply) } : undefined };
         const why: string[] = [];
-        for (const box of refused(reply, boxes)) {
-          why.push(`${boxes.length > 1 ? `${box} isn't marked: ` : ""}${whyRefused(await api.validate(previewId, seed, language, answers, box))}`);
+        // Nothing marked at all: the reply names no box, so each is asked. x/(1+x^2)^0.5 was "not accepted", and why wasn't said (T51, 2026-12-30).
+        const named = refused(reply, boxes);
+        for (const box of named.length || reply.isgradable ? named : boxes.filter((b) => answers[b])) {
+          const said = whyRefused(await api.validate(previewId, seed, language, answers, box));
+          if (said || named.length) why.push(`${boxes.length > 1 ? `${box} isn't marked: ` : ""}${said}`);
         }
         // STACK's parser speaks to itself ("Expected "ATOM", received "-""): what the teacher can do about it (T44, 2026-12-30).
         if (why.some((w) => /Expected ".*received/.test(w))) why.push("(STACK's own words, the same in Moodle: say in the question how to type this answer, or show an example in its box.)");

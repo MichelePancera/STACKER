@@ -557,29 +557,63 @@ def _written(request: str, bank, title: str, old_xml: str = "", only_that: bool 
     result = _by_the_author(request, bank, title, old_xml, only_that=only_that)
     if result.succeeded and not (only_that and _marking(result.final_xml) == _marking(old_xml)):
         _reduced_by_code(result)
-    failing, slips, loose = (_failing_tests(result), _slips(result), _loose(result, old_xml, only_that)) if result.succeeded else ([], [], [])
-    if failing or slips or loose:
-        if usable:
-            usable(result)
-        lines, how = [], []
-        if failing:
-            lines += ["Some of its own tests end with another mark than they say:"] + [f"- {line}" for line in failing]
-            how.append("Put right each test listed. Work out by hand what that answer deserves on every variant: if the marking is "
-                       "wrong, change the marking; if the test's answer or expected mark is wrong, change the test. Never delete a test.")
-        if loose:
-            lines += [f"{_loose_words(one)} gets full marks on some variant." for one in loose]
-            how += [REDUCE_IT if one == UNREDUCED else CLOSE_IT for one in loose]
-        if slips:
-            lines += ["Some variants are written as no teacher would:"] + [f"- {line}" for line in slips]
-            how.append("Put right how each expression listed is shown, on every variant.")
-        again = _by_the_author(f"{request}\n\nThe question is written, but:\n" + "\n".join(lines), bank, title, result.final_xml,
-                               " ".join(how + ["Change nothing else."]), only_that, calls=MENDING_CALLS)
-        # Never a worse one: tests first, then the way round the question, then what is shown. A failing test taken out
-        # mends nothing: "the right value, but not reduced" went so, and 14/72 got full marks (live try, 2026-12-28).
-        if again.succeeded and _own_tests(again.final_xml) >= _own_tests(result.final_xml) and ((len(_failing_tests(again)), len(_loose(again, old_xml, only_that)), len(_slips(again)))
-                                < (len(failing), len(loose), len(slips))):
-            return again
+    if not result.succeeded:
+        return result
+    left = _left_wrong(result, old_xml, only_that)
+    if any(left) and usable:
+        usable(result)
+    start, start_left = result, left
+    for go in range(2):
+        if not any(start_left):
+            break
+        again = _by_the_author(f"{request}\n\n" + _what_is_left(*start_left), bank, title, start.final_xml,
+                               _how_to_mend(*start_left), only_that, calls=MENDING_CALLS)
+        # A failing test taken out mends nothing: "the right value, but not reduced" went so, and 14/72 got full marks
+        # (live try, 2026-12-28).
+        if not again.succeeded or _own_tests(again.final_xml) < _own_tests(result.final_xml):
+            break
+        again_left = _left_wrong(again, old_xml, only_that)
+        if _how_wrong(again_left) < _how_wrong(left):
+            result, left = again, again_left
+        # One go more only where the marking was put right and a new test of it was not: "Expand" had its check at last,
+        # with a test of x*(x+a-b)-a*b, which is expanded where a = b; the check was thrown away with it (T04, 2026-12-30).
+        if not (again is result and again_left[0] and len(again_left[1]) < len(start_left[1])):
+            break
+        start, start_left = again, again_left
     return result
+
+
+def _left_wrong(result, old_xml: str, only_that: bool) -> tuple:
+    """(tests that end elsewhere than they say, ways round the question, what is shown badly)."""
+    return _failing_tests(result), _loose(result, old_xml, only_that), _slips(result)
+
+
+def _how_wrong(left: tuple) -> tuple:
+    """What the marking gets wrong counts first, a way round the question before a test; then what is shown."""
+    failing, loose, slips = map(len, left)
+    return failing + loose, loose, slips
+
+
+def _what_is_left(failing: list, loose: list, slips: list) -> str:
+    lines = ["The question is written, but:"]
+    if failing:
+        lines += ["Some of its own tests end with another mark than they say:"] + [f"- {line}" for line in failing]
+    lines += [f"{_loose_words(one)} gets full marks on some variant." for one in loose]
+    if slips:
+        lines += ["Some variants are written as no teacher would:"] + [f"- {line}" for line in slips]
+    return "\n".join(lines)
+
+
+def _how_to_mend(failing: list, loose: list, slips: list) -> str:
+    how = []
+    if failing:
+        how.append("Put right each test listed. Work out by hand what that answer deserves on every variant: if the marking is "
+                   "wrong, change the marking; if the test's answer or expected mark is wrong, change the test (an answer wrong on "
+                   "most variants can be right on one: x*(x+a-b)-a*b is expanded where a = b). Never delete a test.")
+    how += [REDUCE_IT if one == UNREDUCED else CLOSE_IT for one in loose]
+    if slips:
+        how.append("Put right how each expression listed is shown, on every variant.")
+    return " ".join(how + ["Change nothing else."])
 
 
 def _reduced_by_code(result) -> None:
@@ -728,10 +762,14 @@ def _by_the_author(request: str, bank, title: str, old_xml: str = "", instructio
                    "full marks (a node of its own, with its hint and a question test). Expanded and collected: EqualComAss against the model "
                    "answer (Expanded alone passes 3x-30x). One fraction in lowest terms: two nodes, SingleFrac "
                    "against the model answer and then LowestTerms (alone it passes 1/7+1/5), both on the answer itself, never a gcd of its num and denom, which STACK has already reduced.")
-    return propose_and_validate_question(build_backend(agent_name="author"), topic=request, existing_fields=fields,
+    result = propose_and_validate_question(build_backend(agent_name="author"), topic=request, existing_fields=fields,
                                          instruction=instruction, question_title=title, stack_api_client=_client(),
                                          max_rounds=calls, existing_xml=old_xml, bank_root=bank.path,
                                          only_that=only_that)
+    if result.succeeded and result.observations:
+        from agents.own_tests import typed_as_a_student
+        result.final_xml, result.observations = typed_as_a_student(result.final_xml, result.observations, _client())
+    return result
 
 
 def _not_written(result) -> str:

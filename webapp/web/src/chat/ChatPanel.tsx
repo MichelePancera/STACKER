@@ -744,7 +744,7 @@ function QuickCard({ row, now, live, bank, running, planFirst }: {
         {open ? <>
           {text && !onPanel ? <div className="quick-question" aria-live="off">
             {text.split("\n").map((line, i) => <p key={i}>{inline(line)}</p>)}
-            {text.includes("\\square") ? <p className="small muted">STACK puts its values where the boxes □ are.</p> : null}
+            {/\\square|□/.test(text) ? <p className="small muted">STACK puts its values where the boxes □ are.</p> : null}
           </div> : null}
           {row.steps.length ? <ol className="steps">
             {row.steps.map((s) => <StepView key={s.key} step={s} live={running && s.state === "current" ? thinking : null} stopping={false} />)}
@@ -1197,7 +1197,8 @@ function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand, w
       {folded && (obs.length || findings.length) ? (
         <div className="review-fold row-s">
           {settled ? <span className="small muted">{[obs.length ? `${obs.length} answer${obs.length === 1 ? "" : "s"} confirmed` : "",
-            findings.length ? `The practice students tried it: ${findings.length} remark${findings.length === 1 ? "" : "s"}, none a real problem` : ""]
+            findings.length ? `The practice students tried it: ${findings.length} remark${findings.length === 1 ? "" : "s"}, ${plannerObjects
+              ? "and the Planner would change something first: its last words say what" : "none a real problem"}` : ""]
             .filter(Boolean).join(" · ")}.</span> : <span className="eyebrow">{[obs.length ? `Answers to confirm (${left} left)` : "",
             findings.length ? `What the students found (${unjudged} without a verdict)` : ""].filter(Boolean).join(" · ")}</span>}
           <Button kind="quiet" size="sm" expanded={false} onClick={() => setFolded(false)}>Show</Button>

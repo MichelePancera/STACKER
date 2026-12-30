@@ -206,6 +206,20 @@ class BlindQuestion:
             return f"Error: STACK could not read it: {error}"
         return _as_text(reply.get("validation") or "") or "(STACK shows nothing for this answer)"
 
+    def _why_not_read(self, seed: int, answers: dict) -> str:
+        """STACK's own words on each answer it refuses: a missing star was told to the teacher as "could not read", no more (T04, 2026-12-30)."""
+        left_out = [name for name in self._inputs if not str(answers.get(name, "")).strip()]
+        said = [f" Left out: {', '.join(left_out)}."] if left_out else []
+        for name, value in answers.items():
+            sent, error = self._answers({name: value})
+            if error or name in left_out:
+                continue
+            reply, error = self.__ask("validate", {**self.__body(seed, sent), "inputName": name})
+            words = "" if error is not None else _as_text(reply.get("validation") or "")
+            if words:
+                said.append(f" {name}: {words}")
+        return "".join(said)
+
     def _marked(self, seed: int, answers: dict) -> str:
         """The answers marked on one variant: the mark, then each feedback box as the student sees it."""
         sent, error = self._answers(answers)
@@ -215,7 +229,7 @@ class BlindQuestion:
         if error is not None:
             return f"Error: STACK could not mark it: {error}"
         if not reply.get("isgradable", True):
-            return "Not marked: STACK could not read these answers (an input left out or not valid)."
+            return "Not marked: STACK could not read these answers." + self._why_not_read(seed, answers)
         lines = [f"Variant {self._seeds.index(seed) + 1}. Mark: {round(float(reply.get('score') or 0), 3)} of 1."]
         weights = reply.get("scoreweights") or {}
         for prt, feedback in (reply.get("prts") or {}).items():

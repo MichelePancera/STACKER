@@ -160,14 +160,14 @@
     return Object.keys(sample).filter(function (k) { return !/_val$/.test(k); }).map(function (k) { return sample[k]; }).join(", ");
   }
 
-  // The teacher's view: the variant number, the note, and the teacher's answers as typed.
+  // The teacher's view: the variant's seed, the note, and the teacher's answers as typed.
   function teacherView(reply, seed, names) {
     var rows = names.filter(function (n) { return n !== "remember"; }).map(function (name) {
       return "<tr><th scope=\"row\"><code>" + esc(name) + "</code></th><td><code>" + esc(typedAnswer(reply.questioninputs[name])) + "</code></td></tr>";
     }).join("");
     var note = reply.questionnote ? "<dt>Question note</dt><dd>" + reply.questionnote + "</dd>" : "";
-    return '<details class="fold" data-fold="teacher"><summary>Teacher\'s view <span class="fold__sum">variant number, note and the teacher\'s answers</span></summary><div class="fold__body">' +
-      '<dl class="kv small"><dt>Variant number</dt><dd>' + esc(seed) + "</dd>" + note + "</dl>" +
+    return '<details class="fold" data-fold="teacher"><summary>Teacher\'s view <span class="fold__sum">seed, note and the teacher\'s answers</span></summary><div class="fold__body">' +
+      '<dl class="kv small"><dt>Seed</dt><dd>' + esc(seed) + "</dd>" + note + "</dl>" +
       (rows ? '<table class="teacher-table"><caption class="sr-only">Teacher\'s answers</caption><thead><tr><th scope="col">Answer box</th><th scope="col">Teacher\'s answer</th></tr></thead><tbody>' + rows + "</tbody></table>" : "") +
       "</div></details>";
   }
@@ -351,14 +351,17 @@
   // To read, not to answer: a box becomes a blank, and an interactive part is only named.
   var askedAs = {};   // each variant's text and answers, to say which come out the same
 
+  var placeOf = {};   // each seed's place, 1 to n: what the page's menu calls it
+
   function glance(seeds) {
+    seeds.forEach(function (seed, i) { placeOf[Number(seed)] = i + 1; });
     document.body.classList.add("is-glance");
     seeds.forEach(function (seed) {
       if (stage.querySelector('[data-variant="' + Number(seed) + '"]')) return;
       var card = document.createElement("section");
       card.className = "variant-card";
       card.setAttribute("data-variant", String(Number(seed)));
-      card.innerHTML = "<h2>Variant " + Number(seed) + '</h2><p class="note">Drawing it…</p>';
+      card.innerHTML = "<h2>Variant " + placeOf[Number(seed)] + '</h2><p class="note">Drawing it…</p>';
       stage.appendChild(card);
     });
     sendHeight();
@@ -381,9 +384,9 @@
       return "<code>" + esc(name) + "</code>: <code>" + esc(typedAnswer(inputs[name])) + "</code>";
     }).join("<br>");
     var same = names.map(function (n) { return typedAnswer(inputs[n]); }).join("|") + html.replace(/(?:name|id|for)="[^"]*"/g, "");
-    card.innerHTML = "<h2>Variant " + Number(seed) + '</h2><div class="que" lang="' + esc(reply.questionlang || "") + '">' + html + "</div>" +
+    card.innerHTML = "<h2>Variant " + placeOf[Number(seed)] + '</h2><div class="que" lang="' + esc(reply.questionlang || "") + '">' + html + "</div>" +
       (right ? '<p class="small right">Right: ' + right + "</p>" : "") +
-      (askedAs[same] !== undefined && askedAs[same] !== seed ? '<p class="small same">The same as variant ' + Number(askedAs[same]) + ".</p>" : "");
+      (askedAs[same] !== undefined && askedAs[same] !== seed ? '<p class="small same">The same as variant ' + placeOf[Number(askedAs[same])] + ".</p>" : "");
     if (askedAs[same] === undefined) askedAs[same] = seed;
     Array.prototype.slice.call(card.querySelectorAll(".que [id^='stack-iframe-holder'], .que iframe")).forEach(function (el) {
       var said = document.createElement("p"); said.className = "note"; said.textContent = "(An interactive part: see it in the preview.)"; el.replaceWith(said);

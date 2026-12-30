@@ -86,6 +86,8 @@ def test_the_question_can_be_read_while_it_is_written():
     with showing_the_question():
         update_live_answer("QUESTIONTEXT:\n<p>Differentiate \\(f(x) = {@f")
         assert read_live_thinking() == ("question", "Differentiate")   # half a formula waits
+        # A command is for a formula only, and a plot is a graph (T50, 2026-12-30: "\\square" stood where the graph would be).
+        assert question_so_far("QUESTIONTEXT:\n<p>{@plot(f,[x,-5,5])@}</p><p>Give {@n@} and \\({@m@}\\).</p>") == "[graph]\nGive □ and \\(\\square \\)."
         assert question_so_far("QUESTIONTEXT:\n<p>Two</p>\n\nQUESTI") == "Two"   # the next label, half written
         update_live_answer(answer)
         whole = ("question", "Differentiate \\(f(x) = \\square \\) & simplify.\n____")

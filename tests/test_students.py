@@ -87,6 +87,15 @@ def _all_text(question: BlindQuestion, client) -> str:
     ])
 
 
+def test_an_answer_stack_refuses_comes_with_stacks_reason():
+    # "STACK could not read these answers" told a teacher nothing of the missing star (T04, 2026-12-30).
+    question = BlindQuestion("<question></question>", FakeStack(grade={"isgradable": False}))
+    question.show()
+    question._BlindQuestion__client.replies["validate"] = {"validation": "<p>You seem to be missing * characters.</p>"}
+    said = question.replay({"ans1": "2x"}, 1)
+    assert "ans1: You seem to be missing * characters." in said and "Left out: ans2" in said
+
+
 # --- One list of agents ----------------------------------------------------------------------
 
 def test_every_agent_folder_is_registered_and_the_order_is_the_pipelines():

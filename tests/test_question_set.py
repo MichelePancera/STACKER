@@ -383,7 +383,7 @@ def test_an_exercise_given_keeps_its_numbers_or_its_card_says_so(made, monkeypat
     assert not q["notes"] and s.KEEP_IT in made.asked[0][0] and "12, 30" in made.asked[1][0] and len(made.asked) == 2
     monkeypatch.setattr(s, "_whole_text", lambda xml: "Add 3+4")
     q = _ended(s.begin_with(made.bank, "Sheet", [("Sum", "exercise 1", "", "Work out 12 + 30.")]))["questions"][0]
-    assert q["notes"] == ["Not the data you gave: it doesn't show 12, 30"]
+    assert q["notes"] == ["Your exercise has 12, 30 in it, and this question doesn't: check it is still the one you gave"]
 
 
 def test_the_teacher_can_change_the_data_of_an_exercise_they_gave():

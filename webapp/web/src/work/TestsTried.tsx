@@ -22,7 +22,7 @@ export function TestsTried({ tried }: { tried: Tried }) {
       <div className="table-wrap">
         <table className="dtable dtable--tried">
           <caption className="sr-only">Each question test on each variant: the mark it got</caption>
-          <thead><tr><th scope="col">Answer tried</th>{tried.variants.map((seed) => <th scope="col" key={seed}><span className="sr-only">Variant </span>{seed}</th>)}</tr></thead>
+          <thead><tr><th scope="col">Answer tried</th>{tried.variants.map((seed, i) => <th scope="col" key={seed}><span className="sr-only">Variant </span>{i + 1}</th>)}</tr></thead>
           <tbody>
             {tried.tests.map((test) => {
               const shown = open?.test === test.number ? test.on.find((one) => one.seed === open.seed) : undefined;
@@ -30,16 +30,16 @@ export function TestsTried({ tried }: { tried: Tried }) {
               return [
                 <tr key={test.number}>
                   <th scope="row">{name}</th>
-                  {tried.variants.map((seed) => {
+                  {tried.variants.map((seed, i) => {
                     const one = test.on.find((o) => o.seed === seed);
                     const now = !!one && shown === one;
                     return <td key={seed}>{one ? (
                       <button type="button" className={`tried${one.as_expected ? "" : " tried--off"}`} aria-expanded={now} data-explain="A mark the check gave"
-                        aria-label={`${name}, variant ${seed}: ${markOf(one)}, ${one.as_expected ? "as expected" : "not as expected"}`}
+                        aria-label={`${name}, variant ${i + 1}: ${markOf(one)}, ${one.as_expected ? "as expected" : "not as expected"}`}
                         onClick={() => setOpen(now ? null : { test: test.number, seed })}>{markOf(one)}{one.as_expected ? "" : " ✗"}</button>) : null}</td>;
                   })}
                 </tr>,
-                shown ? <tr key={`${test.number}-shown`} className="is-open"><td colSpan={tried.variants.length + 1}><Shown one={shown} /></td></tr> : null,
+                shown ? <tr key={`${test.number}-shown`} className="is-open"><td colSpan={tried.variants.length + 1}><Shown one={shown} variant={tried.variants.indexOf(shown.seed) + 1} /></td></tr> : null,
               ];
             })}
           </tbody>
@@ -50,10 +50,10 @@ export function TestsTried({ tried }: { tried: Tried }) {
   );
 }
 
-function Shown({ one }: { one: TriedOn }) {
+function Shown({ one, variant }: { one: TriedOn; variant: number }) {
   return (
     <div className="stack-s tried__why">
-      <p>Variant {one.seed}, typed: {one.typed.map(([box, answer], i) => <span key={box}>{i ? "; " : ""}{one.typed.length > 1 ? `${box} ` : ""}<code>{answer || "nothing"}</code></span>)}
+      <p>Variant {variant}, typed: {one.typed.map(([box, answer], i) => <span key={box}>{i ? "; " : ""}{one.typed.length > 1 ? `${box} ` : ""}<code>{answer || "nothing"}</code></span>)}
         {one.refused.length ? <b>{` STACK refused ${one.refused.join(", ")} before marking.`}</b> : null}</p>
       {one.marks.map((m) => (
         <p key={m.tree}>{one.marks.length > 1 ? <b>{m.tree}: </b> : null}

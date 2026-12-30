@@ -103,14 +103,16 @@ def tick(run: str) -> None:
     decided = {(d["finding"], d["path"]) for d in bank_analysis._jsonl(os.path.join(folder, "decisions.jsonl"))}
     # Asked for ideas, the reader has one for every question: on one that already teaches its point they are listed, not ticked,
     # or no question would ever have nothing to improve.
-    good = {r["path"] for r in bank_analysis._jsonl(os.path.join(folder, "review.jsonl")) if (r.get("quality") or 0) >= 4}
+    # Those known to need it, not those not known to be good: a question read between this line and the findings below was ticked
+    # though it was good, one time in a hundred (2026-12-30).
+    needs = {r["path"] for r in bank_analysis._jsonl(os.path.join(folder, "review.jsonl")) if (r.get("quality") or 0) < 4}
     for finding in bank_analysis.findings(run):
         if finding["track"] not in ("check", "tried", "teaching"):
             continue   # "checks understanding: partly" is a remark, and what nobody checked ("model") is the person's to tick (T29, 2026-12-30)
         if changes_the_question(finding):
             continue
         for path in finding["paths"]:
-            if (finding["id"], path) not in decided and not (path in good and finding["kind"].startswith("teaching: ")):
+            if (finding["id"], path) not in decided and (path in needs or not finding["kind"].startswith("teaching: ")):
                 bank_analysis.decide(run, finding["id"], path, "batch")
 
 

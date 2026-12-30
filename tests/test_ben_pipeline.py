@@ -242,6 +242,30 @@ def test_his_planner_writes_the_plan_the_teacher_answers_and_a_yes_locks_it(kit,
     assert PLAN_LOCKED_LABEL in read_session_files(session, relative_path)[1]
 
 
+def test_a_plan_shows_as_soon_as_he_writes_it_and_an_earlier_one_of_that_name_is_out_of_his_way(kit, bank, monkeypatch):
+    """T13, 2026-12-30: two minutes with an empty page, and "the plan the teacher already approved" from another sitting."""
+    from tests.test_planning_session import _new_question_session
+    from tests.test_small_planning_session import _inputs
+    session, relative_path = _new_question_session(bank)
+    qid, shown = ben_pipeline.question_id(relative_path), []
+    path = f"project/content/plans/{qid}.md"
+    ben_kit.prepare_workspace()
+    ben_kit.run_tool("write_file", {"path": path, "content": "PLAN of another sitting\n"})
+    monkeypatch.setattr("agents.planning_session.emit_plan_saved", lambda *a, ready_to_build=False, locked=False, **k: shown.append((ready_to_build, locked)))
+
+    def plans(tool):
+        assert tool("read_file", {"path": path}).startswith("No such file")
+        tool("write_file", {"path": path, "content": "PLAN v1\n"})
+        assert shown == [(False, False)]
+        return "Here is the plan."
+    _inputs(monkeypatch, ["yes"])
+    ben_pipeline.run_ben_planning_session(session, relative_path, pipelines.load()["ben_demo"], request="Vertex form.",
+                                          backends={"planner": Role(plans)})
+    assert shown == [(False, False), (True, False), (False, True)]
+    kept = list((kit / "earlier").rglob(f"{qid}.md"))
+    assert len(kept) == 1 and "another sitting" in kept[0].read_text(encoding="utf-8")
+
+
 def test_run_planning_session_hands_the_question_to_his_planner_when_the_pipeline_plans_with_it(bank, monkeypatch):
     from agents.planning_session import run_planning_session
     from tests.test_planning_session import _new_question_session

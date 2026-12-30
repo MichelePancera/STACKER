@@ -858,7 +858,9 @@ def run_planning_session(
         origin = origin_from_entry(entry, plan)
         _commit_outcome(origin.body(), "Planner: started from a similar question", round_label=ORIGIN_LABEL)
         origin_kept["done"] = True
-        shown = origin_question(origin, entry.title)
+        # Under this question's own name: the page called itself "Where a parabola crosses the axis" while the plan was still a new one's (T50, 2026-12-30).
+        from agents.planned_authoring import _question_name
+        shown = origin_question(origin, _question_name(session, relative_path))
         if shown:
             emit("planner", "question_preview", f"Preview: {entry.title}, from {origin.where}.", console=False,
                  relative_path=relative_path, xml=shown, **branch_identity(session))

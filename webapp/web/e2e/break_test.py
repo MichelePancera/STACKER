@@ -219,7 +219,14 @@ def main() -> int:
                 page.keyboard.press("Tab")
                 page.wait_for_timeout(500)
                 gone = truth.origin.with_name(truth.origin.name + "-gone")
-                truth.origin.rename(gone)
+                for left in range(20, -1, -1):   # Windows refuses while one of the app's git programs is still reading it
+                    try:
+                        truth.origin.rename(gone)
+                        break
+                    except PermissionError:
+                        if not left:
+                            raise
+                        page.wait_for_timeout(500)
                 try:
                     page.get_by_role("button", name="Save draft").click()
                     said = page.get_by_text("We couldn't save your draft.").or_(page.locator(".editor-head .badge", has_text=re.compile("^Draft")))

@@ -294,6 +294,23 @@ def test_a_question_that_takes_its_own_expression_back_goes_to_the_author_once(w
     assert guide_work._written("fix the marking", world.bank, "T", prt, only_that=True).as_shown == ["p"] and len(asked) == 3
 
 
+def test_a_marking_put_right_is_not_thrown_away_for_one_wrong_test_of_it(world, monkeypatch):
+    # "Expand" got its check, with a test that was right on one variant only: the old marking came back, and was called good (T04).
+    loose, tests, asked = {"new": ["p"]}, {"checked": ["Test 2: it expects a mark of 0, STACK gives 1."]}, []
+
+    def author(request, bank_info, title, old_xml="", instruction="", only_that=False, calls=3):
+        asked.append((old_xml, request))
+        return SimpleNamespace(succeeded=True, final_xml=xmls.pop(0), warnings=[], observations=[], stopped_reason="", last_feedback="")
+    monkeypatch.setattr(guide_work, "_by_the_author", author)
+    monkeypatch.setattr(guide_work, "_failing_tests", lambda result: tests.get(result.final_xml, []))
+    monkeypatch.setattr("agents.qtest_observation.as_shown_with_full_marks", lambda xml, client: loose.get(xml, []))
+    xmls = ["new", "checked", "tests right too"]
+    assert guide_work._written("x", world.bank, "T").final_xml == "tests right too"
+    assert asked[2][0] == "checked" and "Test 2" in asked[2][1]
+    xmls = ["new", "checked", "checked"]                      # the test stays wrong: the marking is right all the same
+    assert guide_work._written("x", world.bank, "T").final_xml == "checked" and not xmls
+
+
 def test_a_question_put_right_from_a_file_shows_what_changed(world, monkeypatch):
     monkeypatch.setattr("agents.bring_in.one_of", lambda key, number: SimpleNamespace(name="Theirs", xml=QUESTION_XML))
     monkeypatch.setattr(guide_work, "check", lambda xml, client: "broken")

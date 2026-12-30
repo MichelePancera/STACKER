@@ -365,7 +365,8 @@ def _planning_with_cards(monkeypatch):
     import agents.planning_session as ps
     monkeypatch.setattr(ps, "SimilarQuestions", lambda k=3, readers=None, question="":
                         SimilarQuestions(k=3, index=PlanIndex(LIBRARY), question=question))
-    monkeypatch.setattr("agents.plan_origin.origin_question", lambda origin, title: "<quiz/>")
+    ps.named = []   # the found question is shown under the new one's own name, not its first owner's (T50, 2026-12-30)
+    monkeypatch.setattr("agents.plan_origin.origin_question", lambda origin, title: ps.named.append(title) or "<quiz/>")
     return ps
 
 
@@ -379,6 +380,7 @@ def test_build_it_as_it_is_on_a_card_locks_the_found_plan_with_no_planner_turn(b
     plan, _responses, _languages, _settings = ps.run_planning_session(session, relative_path, backend)
     from agents.similar_questions import plan_text_of
     found = plan_text_of(LIBRARY["library:Calculus/power"])
+    assert ps.named[-1] == "Power"
     # The plan locked is the found one (the build then makes its question as it is: plan_origin.unchanged).
     assert unchanged(Origin("i", "library", "t", "s", "p", "w", found), plan)
     assert len(backend.calls) == 1, "the button locks it: no Planner turn after the choice"

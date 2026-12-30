@@ -32,7 +32,9 @@ const nothing = () => undefined;
 
 /* A question's text for reading: a box for each value STACK will put in, a line for each answer box. */
 function asWords(text: string): string {
-  const plain = text.replace(/\{[@#][\s\S]*?[@#]\}/g, "\\square ").replace(/\[\[input:\w+\]\]/g, " ____ ").replace(/\[\[[^\]]*\]\]/g, "")
+  const boxes = text.replace(/\{@\s*(?:plot|draw)\w*\([\s\S]*?@\}/g, "[graph]").split(/(\\\([\s\S]*?(?:\\\)|$)|\\\[[\s\S]*?(?:\\\]|$))/)
+    .map((part, at) => part.replace(/\{[@#][\s\S]*?[@#]\}/g, at % 2 ? "\\square " : "□")).join("");
+  const plain = boxes.replace(/\[\[input:\w+\]\]/g, " ____ ").replace(/\[\[[^\]]*\]\]/g, "")
     .replace(/<\/(p|div|li|h\d|tr)>|<br\s*\/?>/g, "\n").replace(/<[^>]*>?/g, "").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
   const open = plain.lastIndexOf("\\(");   // half a formula waits for its end
   return open > plain.lastIndexOf("\\)") ? plain.slice(0, open) : plain;
