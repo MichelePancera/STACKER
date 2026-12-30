@@ -103,6 +103,7 @@ from agents.app_service import (
 from agents.display_projection import project_event
 from agents.editor_store import built_edit, edited_xml, new_editor, preview_edit
 from agents.event_stream import ERROR, FINISHED
+from agents.tests_tried import tests_tried
 from agents.human_edit import EditableSection, based_on_current, fields_text_from_xml, sections_for_new_tags
 from agents.moodle_export import import_safe_file
 from agents.interface_decision import DECISION_MARKER
@@ -2162,13 +2163,14 @@ def _check(xml: str) -> dict:
     result = editor_store.StackApiClient().check_question(xml)
     if result.connection_error:
         return {"passed": False, "unreachable": True, "messages": [str(result.connection_error)], "observations": [],
-                "failing_tests": []}
+                "failing_tests": [], "tried": tests_tried(xml, None)}
     return {
         "passed": bool(result.passed), "unreachable": False, "messages": [str(m) for m in result.messages],
         # Each in the engine's own numbers (QtestObservation.describe), as the Planner review quotes them.
         "observations": [o.describe() for o in (result.observations or [])],
         # The tests that fail, in words, for Add to bank's refusal (agents/own_tests.py).
         "failing_tests": own_tests.in_words(result),
+        "tried": tests_tried(xml, getattr(result, "test_response", None)),
     }
 
 

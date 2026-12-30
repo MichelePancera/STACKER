@@ -143,7 +143,16 @@ class StandinStackApi:
         if self.down:
             return SimpleNamespace(connection_error="the stand-in STACK-API is switched off", passed=False,
                                    observations=[], messages=[])
-        return SimpleNamespace(connection_error=None, passed=True, observations=[], messages=[])
+        # Each question test, as if it had gone as it expects, on two variants: what the page's table is drawn from.
+        def outcome(test: str) -> dict:
+            tag = lambda name: re.findall(rf"<{name}>(.*?)</{name}>", test, re.S)   # noqa: E731
+            return {"passed": True, "inputs": {name: {"inputentered": value, "inputstatus": "Score"} for name, value in
+                                               zip(tag("name")[:len(tag("value"))], tag("value"))},
+                    "outcomes": {name: {"score": score, "expectedscore": score, "answernotes": [note], "expectedanswernote": note}
+                                 for name, score, note in zip(tag("name")[len(tag("value")):], tag("expectedscore"), tag("expectedanswernote"))}}
+        cases = {re.search(r"<testcase>(.*?)</testcase>", test, re.S).group(1): outcome(test) for test in re.findall(r"<qtest>(.*?)</qtest>", xml, re.S)}
+        return SimpleNamespace(connection_error=None, passed=True, observations=[], messages=[],
+                               test_response={"results": {seed: {"outcomes": cases} for seed in ("1", "2")}} if cases else None)
 
 
 # A tiny evaluator in place of Maxima: numbers, + - * / ^, brackets, x, and

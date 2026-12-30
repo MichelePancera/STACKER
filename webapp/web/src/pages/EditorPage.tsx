@@ -49,6 +49,8 @@ import { NameAndPlace, nameFrom } from "../editor/NameAndPlace";
 import { rememberRoad } from "../components/NewRoads";
 import { rememberNewCategory } from "../work/newCategory";
 import { useAllFields } from "../editor/whichForm";
+import { inline } from "../chat/ChatPanel";
+import { TestsTried } from "../work/TestsTried";
 import { WordsForm } from "../editor/WordsForm";
 import type { ShortFormData } from "../api";
 import { EMPTY_FORM, hasWords, ShortForm, type ShortFormState } from "../editor/ShortForm";
@@ -75,7 +77,9 @@ import { APP_NAME } from "../shell/appName";
 const BLANK_VERSION: Version = { index: -1, number: 0, latest: false, draft: false, label: "", date: "", ref_label: "", subject: "", commit: "" };
 
 /* What the address carries when Add to bank moved a blank form to its question's own editor. */
-interface Arrived { added?: number }
+/* `open`, `checked`: a new question's form moves to its draft's own page once saved; what was unfolded and STACK's answer
+   go with it (a STACK expert had to open Deployed variants again after each save, 2026-12-30). */
+interface Arrived { added?: number; open?: Record<string, boolean>; checked?: { key: string; result: CheckResult } }
 
 /* A refusal in the form's words, with `keep` added only when it doesn't already say nothing was changed or lost. */
 function refusalLine(detail: string, keep: string): string {
@@ -162,7 +166,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   // Which sections are unfolded: the question text always; on a blank form also Question
   // variables (where ta1 goes), the first input and the first tree, so its model answer and
   // node 1 show at once: the things to fill in first.
-  const [open, setOpen] = useState<Record<string, boolean>>({ text: true });
+  const [open, setOpen] = useState<Record<string, boolean>>((location.state as Arrived | null)?.open ?? { text: true });
   // The record's number and the file's path as they are at this moment, for a save that waited (see `placing`).
   const seqNow = useRef(0);
   const pathNow = useRef("");
@@ -285,7 +289,10 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   if (dirty && !touched) setTouched(true);
 
   // --- Check with STACK.
-  const [check, setCheck] = useState<{ key: string; running: boolean; result?: CheckResult; error?: ApiError } | null>(null);
+  const [check, setCheck] = useState<{ key: string; running: boolean; result?: CheckResult; error?: ApiError } | null>(() => {
+    const checked = (location.state as Arrived | null)?.checked;
+    return checked ? { ...checked, running: false } : null;
+  });
   const checkNow = check && check.key === key ? check : null;
   const runCheck = () => {
     if (!record || !sitting.id) return;
@@ -344,6 +351,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   };
   /* What Add to bank and Download take: its number is read once `ready` has answered. */
   const target = <T extends object>(more: T) => ({ kind: "edit" as const, sitting: sitting.id!, get seq() { return seqNow.current; }, ...more });
+  const asItIs = (): Arrived => ({ open, ...(checkNow?.result ? { checked: { key: checkNow.key, result: checkNow.result } } : {}) });
   const save = async (choice?: SaveChoice, then?: () => void) => {
     if (!record || !sitting.id) return;
     setBusy("save");
@@ -365,7 +373,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
         guard.letGo();
         rememberName(pathNow.current, title);
         const more = handOverEdits(`${bank}|${pathNow.current}`, boxesNow.current);
-        navigate(short && !more ? draftHref(bank, pathNow.current) : editHref(bank, pathNow.current), { replace: true });
+        navigate(short && !more ? draftHref(bank, pathNow.current) : editHref(bank, pathNow.current), { replace: true, state: asItIs() });
         return;
       }
       readVersions();
@@ -400,7 +408,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       rememberName(pathNow.current, title);
       // From the short form, the question as students see it: a tester who had written two lines landed on 22 of
       // Maxima and wondered whether it was saved (2026-12-29). From all the fields, those fields.
-      navigate(short && !more ? questionHref(bank, pathNow.current) : editHref(bank, pathNow.current), { replace: true, state: { added: 1 } satisfies Arrived });
+      navigate(short && !more ? questionHref(bank, pathNow.current) : editHref(bank, pathNow.current), { replace: true, state: { added: 1, ...asItIs() } satisfies Arrived });
       return;
     }
     if (gone.current) return;
@@ -887,7 +895,8 @@ function CheckBanner({ check, tests }: { check: { result?: CheckResult; error?: 
   }
   if (!r.passed) {
     return <div className="banner banner--error" role="alert"><Icon name="alert" /><div className="banner__text">
-      <b>STACK's check didn't pass.</b> STACK says:<ul>{r.messages.map((m, i) => <li key={i}>{formWords(m)}</li>)}</ul></div></div>;
+      <b>STACK's check didn't pass.</b> STACK says:<ul>{r.messages.map((m, i) => <li key={i}>{formWords(m)}</li>)}</ul>
+      <TestsTried tried={r.tried} /></div></div>;
   }
   return (
     <div className="banner banner--success" role="status"><Icon name="check" /><div className="banner__text">
@@ -896,8 +905,9 @@ function CheckBanner({ check, tests }: { check: { result?: CheckResult; error?: 
         {" "}{r.observations.length === 1 ? "One test that expects less than full marks got a different mark" : `${r.observations.length} tests that expect less than full marks got a different mark`} (it doesn't fail the check):
         <ul>{r.observations.map((o, i) => <li key={i}>{formWords(o)}</li>)}</ul></> : null}
       {r.alike.map((same) => <p key={same.join()}><b>Variants {same.slice(0, -1).join(", ")} and {same[same.length - 1]} come out the same.</b> Change one of those seeds, or say what tells them apart in the question note.</p>)}
+      <TestsTried tried={r.tried} />
       {r.variants.length ? <details><summary>{r.variants.length === 1 ? "Its variant" : `Its ${r.variants.length} variants`}</summary>
-        <ul>{r.variants.map((v) => <li key={v.seed}>{v.seed}: {v.note || "no question note"}</li>)}</ul></details> : null}
+        <ul>{r.variants.map((v) => <li key={v.seed}>{v.seed}: {v.note ? inline(v.note) : "no question note"}</li>)}</ul></details> : null}
     </div></div>
   );
 }

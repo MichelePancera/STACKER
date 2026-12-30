@@ -15,7 +15,7 @@
  * the marking is certain and who is right isn't; the rest is suggestions, folded.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import {
   analysisApi, api, ApiError, type AnalysisFinding, type AnalysisQuestion, type AnalysisTeaching, type AnalysisView, type Prepared,
 } from "../api";
@@ -32,7 +32,7 @@ import { APP_NAME } from "../shell/appName";
 import { forgetBankWork } from "../work/workData";
 import { isOpen, isSettled, Now, Part, PART_WORDS, plural, Row, stepsOf, type Acts } from "../work/findings";
 import { ImproveView } from "../work/ImproveView";
-import { hrefFor } from "../shell/pages";
+import { hrefFor, nameThisAddress } from "../shell/pages";
 
 type Level = AnalysisFinding["level"];
 const LEVELS: { id: Level; title: string; says: string }[] = [
@@ -66,6 +66,10 @@ export function AnalysisPage() {
     const timer = window.setInterval(() => { void load(); }, 2000);
     return () => window.clearInterval(timer);
   }, [atWork, load]);
+
+  // Improve is this page too: from a draft, "Back to Analysis" named something nobody had asked for (T29, 2026-12-30).
+  const { pathname } = useLocation();
+  useEffect(() => { nameThisAddress(pathname, improving); }, [improving, pathname]);
 
   // Each question put right is on a draft: In progress reads its drafts again (it stayed empty, T05, 2026-12-29).
   const putRight = view?.fixes.items.filter((i) => i.state === "done").length ?? 0;

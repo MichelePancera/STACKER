@@ -268,7 +268,14 @@ export interface CheckResult {
   /* The variants it deploys, as the question note tells them apart, and the ones that come out the same (agents/seed_choice.py). */
   variants: { seed: number; note: string }[];
   alike: number[][];
+  /* Every question test on every variant the check ran (agents/tests_tried.py). */
+  tried: TestsTried;
 }
+export interface TriedOn {
+  seed: number; as_expected: boolean; typed: [string, string][]; refused: string[];
+  marks: { tree: string; mark: string; expected: string; as_expected: boolean; route: string[]; feedback: string }[];
+}
+export interface TestsTried { variants: number[]; tests: { number: string; what: string; on: TriedOn[] }[] }
 
 /* A save that needs the person's choice first (409): where it can go. */
 export interface SaveOption { branch_name: string | null; different_version: boolean }
@@ -319,7 +326,7 @@ export interface PrtForm {
 export type PrtChange =
   | { kind: "node"; index: number; attr: string; value: string | number | boolean | null }
   | { kind: "setting"; attr: string; value: string }
-  | { kind: "add_node" }
+  | { kind: "add_node"; after?: number; attr?: string }
   | { kind: "delete_node"; index: number };
 
 /* The INPUT and QTEST forms (agents/keyed_form.py's keyed_form). */

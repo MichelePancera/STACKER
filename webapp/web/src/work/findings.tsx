@@ -9,7 +9,7 @@ import { Button, Icon } from "../components/ui";
 
 export const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 export const PART_WORDS: Record<AnalysisPart["id"], string> = {
-  check: "Checked on STACK", variants: "Every random variant tried", groups: "Sorted by topic", reading: "Tried by the AI", group_review: "Groups reviewed", missing: "What is missing", teaching: "Studied as teaching",
+  check: "Checked on STACK", variants: "Every random variant tried", groups: "Sorted by topic", reading: "Tried by the AI", group_review: "Each topic reviewed", missing: "What is missing", teaching: "Studied as teaching",
 };
 /* The parts in the order they tend to end, for the eye; making the groups and reviewing them is one step to the person. */
 const STEPS: AnalysisPart["id"][] = ["check", "groups", "group_review", "missing", "reading", "teaching", "variants"];

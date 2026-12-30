@@ -276,12 +276,13 @@ export function QuestionPage() {
                 <div className="row-s">
                   {/* Beside a draft on screen, the bank's version is the other one: "In your bank" and "not in your bank yet" stood side by side. */}
                   {count ? <Badge tone={view === "draft" ? "" : "success"}>{view === "draft" ? `Your bank keeps v${count} until you add this` : `In your bank · v${count}`}</Badge> : null}
+                  {/* Said as a place, on the same line: under the tags, bare, it read as one more of them (2026-12-30). */}
+                  {item ? <span className="muted small">{item.category ? `in ${item.category}` : categoryOf(item)}</span> : null}
                   {/* Whether the bank's current version was reviewed (#28). */}
                   {item ? <ReviewBadge review={item.review} /> : null}
                   <span className="muted small">{item ? item.idnumber ?? "" : ""}</span>
                   {item ? <Tags tags={item.tags} inline /> : null}
                 </div>
-                {item ? <p className="muted small">{categoryOf(item)}</p> : null}
                 {/* The bank's version: a Community or a Private question, and the button that changes it (work/sharing.tsx). */}
                 {item && view === "bank" ? <SharingToggle bank={bank} path={path} /> : null}
               </div>

@@ -290,6 +290,7 @@ def prt_form(prt_name: str, body: str, change: Optional[dict] = None) -> dict:
       {"kind": "node", "index": i, "attr": "truescore", "value": "0.5"}
       {"kind": "setting", "attr": "value", "value": "2"}
       {"kind": "add_node"}
+      {"kind": "add_node", "after": i, "attr": "falsenext"}: that branch of node i goes to it
       {"kind": "delete_node", "index": i}
     Returns {"body": the spec text (changed), "settings", "nodes", "tree",
     "unreachable", "undescribed", "answer_tests", "score_modes",
@@ -315,6 +316,11 @@ def prt_form(prt_name: str, body: str, change: Optional[dict] = None) -> dict:
             spec = set_prt_setting(spec, str(change["attr"]), change.get("value") or "")
         elif kind == "add_node":
             spec = add_node(spec)
+            if change.get("after") is not None:
+                after, attr = int(change["after"]), str(change.get("attr"))
+                if not 0 <= after < len(spec.nodes) - 1 or attr not in ("truenext", "falsenext"):
+                    raise ValueError("A new node can only follow a branch of a node in this tree.")
+                spec = set_node_field(spec, after, attr, spec.nodes[-1].name)
         elif kind == "delete_node":
             index = int(change["index"])
             if not 0 <= index < len(spec.nodes):

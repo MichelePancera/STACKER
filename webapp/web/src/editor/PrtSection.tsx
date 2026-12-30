@@ -91,7 +91,8 @@ export function PrtSection({ name, body, onChange, onType, onLeave, questionPena
       </div>
 
       <NodeTable form={form} open={position} onOpen={setOpen} />
-      {node ? <NodeForm form={form} node={node} position={position} prtName={name} apply={apply}
+      {node ? <NodeForm form={form} node={node} position={position} prtName={name}
+        apply={(change) => { if (change.kind === "add_node") setOpen(position); apply(change); }}
         questionPenalty={questionPenalty} onDeleted={() => setOpen(Math.max(0, position - 1))} /> : null}
 
       <div className="spread">
@@ -167,7 +168,9 @@ function NodeForm({ form, node, position, prtName, apply, questionPenalty, onDel
   const nextOptions: [string, string, boolean?][] = [["stop", "stop"], ...form.names
     .filter((other) => other !== name)
     .map((other): [string, string, boolean?] => (reachableFrom(form, other).has(name)
-      ? [String(other), `node ${other + 1} (would loop back here)`, true] : [String(other), `node ${other + 1}`]))];
+      ? [String(other), `node ${other + 1} (would loop back here)`, true] : [String(other), `node ${other + 1}`])),
+    // Adding a node and then pointing a branch at it were two steps, and the first closed the node the second is made in (a STACK expert, 2026-12-30).
+    ["new", "a new node"]];
   const optionsNeed = node.testoptions_needed;
   return (
     <div className="node-form" role="group" aria-label={`Node ${node.number} of ${prtName}`}>
@@ -213,7 +216,8 @@ function NodeForm({ form, node, position, prtName, apply, questionPenalty, onDel
                     onCommit={(v) => set(`${which}penalty`, v)} />}
                 </Field>
                 <Field label={`Next, if ${word}`}>{(id) => <Choice id={id} value={b.next === null ? "stop" : String(b.next)} options={nextOptions}
-                  onChange={(v) => set(`${which}next`, v === "stop" ? null : Number(v))} />}</Field>
+                  onChange={(v) => (v === "new" ? apply({ kind: "add_node", after: position, attr: `${which}next` })
+                    : set(`${which}next`, v === "stop" ? null : Number(v)))} />}</Field>
               </div>
               <Field label="Answer note"
                 hint={`STACK's label for where an answer ended up; question tests check it.${!b.answernote ? " Automatic: leave it, or clear it to go back to automatic." : ""}`}>

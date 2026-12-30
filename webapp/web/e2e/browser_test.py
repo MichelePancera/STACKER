@@ -1243,6 +1243,14 @@ def main() -> int:
                 run.shot("editor-prt")
                 prt.get_by_role("button", name=re.compile("^Undo")).click()
                 expect(prt.locator(".dtable--nodes tbody tr")).to_have_count(1)
+                # From a branch: added and already pointed at, and the node it was made in stays open (a STACK expert, 2026-12-30).
+                prt.get_by_label("Next, if false").select_option("a new node")
+                expect(prt.locator(".dtable--nodes tbody tr")).to_have_count(2)
+                expect(prt.get_by_label("Next, if false")).to_have_value("1")
+                expect(prt.get_by_text("Nothing leads to node 2")).to_have_count(0)
+                expect(prt.get_by_role("heading", name="Node 1", exact=True)).to_be_visible()
+                prt.get_by_role("button", name=re.compile("^Undo")).click()
+                expect(prt.locator(".dtable--nodes tbody tr")).to_have_count(1)
                 if args.axe:
                     run.axe("editor")
             run.check("editor: the tree from the server's parser, D3's quiet line, add node, undo", editor_prt)
@@ -1374,6 +1382,13 @@ def main() -> int:
                 expect(page.locator(".build-chip--ok")).to_be_visible(timeout=15_000)
                 expect(page.get_by_text("appears more than once")).to_have_count(0)
                 expect(page.locator(".build-chip--bad")).to_have_count(0)
+                # What was checked, not only that it passed: a mark pressed says what was typed and why it got it (2026-12-30).
+                page.get_by_role("button", name="Check with STACK").click()
+                page.get_by_text(re.compile("^What it tried: ")).click()
+                tried = page.locator(".dtable--tried")
+                tried.get_by_role("button", name=re.compile("variant 2: .*, as expected")).first.click()
+                expect(tried.locator(".tried__why")).to_contain_text("Variant 2, typed:")
+                run.shot("editor-tried")
                 page.get_by_role("button", name="All back to last save").click()
                 expect(page.locator(".editor-head .badge")).not_to_have_text("Your edit · not saved yet")
             run.check("editor: Add a question test keeps the question building", editor_adds_a_question_test)
@@ -1399,6 +1414,7 @@ def main() -> int:
                 expect(page.locator(".editor-head .badge")).to_have_text("Draft · not in your bank yet", timeout=30_000)
                 expect(page.get_by_role("heading", level=1)).to_have_text("A second parabola")
                 expect(page.locator("#sec-tags")).to_contain_text("parabola, first year")
+                expect(page.locator("#sec-tags")).to_have_attribute("open", "")   # what was unfolded stays so when the page becomes the draft's own
             run.check("editor: a copy of a question, renamed, tagged and saved by hand", editor_copies_a_question)
 
             # --- A question's draft (S1): Draft open on its row, See the draft, Add to bank, the Next bar ---

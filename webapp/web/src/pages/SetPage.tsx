@@ -110,7 +110,7 @@ export function SetPage() {
         {working.length ? (
           <>
             <p className="row-s"><span className="pulse pulse--live" aria-hidden="true" />
-              <span>{view.stopping ? `Stopping: ${working.length === 1 ? "the one" : "the ones"} being written ${working.length === 1 ? "is" : "are"} finished first.` : `${ready.length} of ${inSet.length} ready, ${waitWords(view.wait_s)}.`} {view.stopping ? "" : ready.length ? "Try the ones that are ready." : "You can leave this page: they go on."}</span></p>
+              <span>{view.stopping ? `Stopping: ${working.length === 1 ? "the one" : "the ones"} being written ${working.length === 1 ? "is" : "are"} finished first.` : `${ready.length ? `${ready.length} of ${inSet.length} ready` : `Writing ${plural(working.length, "question")}`}, ${waitWords(view.wait_s)}.`} {view.stopping ? "" : ready.length ? "Try the ones that are ready." : "You can leave this page: they go on."}</span></p>
             <div className="doc-bar" aria-hidden="true"><span style={{ width: `${Math.max(4, Math.round((100 * ready.length) / Math.max(1, inSet.length)))}%` }} /></div>
           </>
         ) : null}

@@ -66,6 +66,11 @@ def test_the_prt_form_is_the_agents_own_reading_of_the_tree(tmp_path):
     added = client.post("/api/forms/prt", json={"name": "prt_ans1", "body": changed["body"],
                                                  "change": {"kind": "add_node"}}).json()
     assert [n["number"] for n in added["nodes"]] == [1, 2, 3, 4] and added["unreachable"] == [4]
+    wired = client.post("/api/forms/prt", json={"name": "prt_ans1", "body": changed["body"], "change": {
+        "kind": "add_node", "after": 2, "attr": "falsenext"}}).json()
+    assert wired["nodes"][2]["false"]["next"] == 3 and wired["unreachable"] == [], "Next > a new node: one step, already connected"
+    assert client.post("/api/forms/prt", json={"name": "prt_ans1", "body": changed["body"], "change": {
+        "kind": "add_node", "after": 7, "attr": "falsenext"}}).status_code == 422
     deleted = client.post("/api/forms/prt", json={"name": "prt_ans1", "body": added["body"],
                                                    "change": {"kind": "delete_node", "index": 1}}).json()
     assert [n["number"] for n in deleted["nodes"]] == [1, 3, 4], "the others keep their numbers, as in Moodle"

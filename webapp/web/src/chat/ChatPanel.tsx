@@ -1208,7 +1208,7 @@ function ReviewDecisions({ conversation, state, onAskForChanges, onEditByHand, w
               disabled={addReason} closes={closes ?? []} reading={!closes} announce={false} share={bank && path ? { bank, paths: [path] } : undefined} />
           ) : null}
           {toFix.length ? (
-            <Button kind="primary" onClick={sendFixes} disabled={!waiting} loading={busy === "fix"} loadingLabel="Sending…"
+            <Button kind="primary" onClick={sendFixes} disabled={!waiting} reason={waiting || busy === "fix" ? undefined : "Wait until the Planner has answered"} loading={busy === "fix"} loadingLabel="Sending…"
               title="The Planner sends what you marked to the AI author, and a new build starts">
               {verbLabel("fix_and_build")}</Button>
           ) : null}

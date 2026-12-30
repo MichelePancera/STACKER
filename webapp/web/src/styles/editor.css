@@ -158,3 +158,14 @@
 .short-form__pair { display: grid; grid-template-columns: 1fr 1.6fr auto; gap: var(--s2); align-items: center; }
 .short-form__pair .field-error { grid-column: 1 / -1; }
 .short-form__option { display: grid; grid-template-columns: auto 1fr 1.4fr auto; gap: var(--s2); align-items: center; }
+
+/* What Check with STACK tried: the marks, each a small button (work/TestsTried.tsx). */
+.dtable--tried { background: var(--surface); }
+.banner .table-wrap:has(.dtable--tried) { max-height: 40vh; overflow: auto; margin-top: var(--s2); }
+.dtable--tried th[scope="row"] { background: none; color: var(--ink); font-weight: 400; white-space: normal; min-width: 180px; max-width: 340px; }
+.dtable--tried td { padding: 4px; }
+.tried { min-width: 40px; min-height: 28px; padding: 2px 6px; border: 1px solid transparent; border-radius: 4px; background: var(--success-soft); color: var(--success); font: inherit; cursor: pointer; white-space: nowrap; }
+.tried:hover, .tried[aria-expanded="true"] { border-color: currentColor; }
+.tried--off { background: var(--danger-soft); color: var(--danger); font-weight: 650; }
+.dtable--tried tr.is-open td { white-space: normal; padding: var(--s2) var(--s3); }
+.tried__why code { overflow-wrap: anywhere; white-space: normal; }

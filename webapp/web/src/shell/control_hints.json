@@ -258,6 +258,8 @@
     "Description (optional)": "What this test is for.",
     "Deployed variants*": "The random versions fixed in advance, so every student gets one you have seen.",
     "Its * variants": "The versions students will get, each with its question note.",
+    "What it tried: *": "Every answer the check tried on every variant, with the mark each got.",
+    "A mark the check gave": "Press it to see what was typed, the way it took through the tree and what the student reads.",
     "Its variant": "The version students will get, with its question note.",
     "Back": "To where you were.",
     "Seeds": "The numbers of the variants, separated by commas.",

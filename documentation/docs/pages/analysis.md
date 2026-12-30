@@ -12,7 +12,7 @@ The page fills in while the work goes on: a violet band says what is happening n
 
 ## What it shows
 
-- **How far it is**: **Checked on STACK**, which is free, then what the AI does if you asked for it: **Sorted by topic**, **Groups reviewed**, **What is missing**, **Tried by the AI**, **Studied as teaching**. STACK first tries three [variants](../glossary.md#variant) of each question, so the first results show in seconds; **Every random variant tried** then goes through the others. A line under the bar says what is going on at this moment. The AI's cost so far is at the top.
+- **How far it is**: **Checked on STACK**, which is free, then what the AI does if you asked for it: **Sorted by topic**, **Each topic reviewed**, **What is missing**, **Tried by the AI**, **Studied as teaching**. STACK first tries three [variants](../glossary.md#variant) of each question, so the first results show in seconds; **Every random variant tried** then goes through the others. A line under the bar says what is going on at this moment. The AI's cost so far is at the top.
 - **How they stand**: a line that says how many need fixing, then one bar, with a count of each kind. Press a count to see only those; press it again for all.
 - **To fix**: STACK's own checks fail on these, such as a model answer that doesn't get full marks.
 - **For you to judge**: the AI typed an answer into the question and STACK marked it in a way the AI finds wrong, such as `(x+2)^2` with full marks where the question says to expand. The mark is certain. A second AI reads each of these and leaves out the ones that don't hold; whether the rest are fair, you say.
