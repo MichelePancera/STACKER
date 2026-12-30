@@ -111,6 +111,26 @@ def test_xml_that_cant_be_previewed_is_refused_with_the_reason(tmp_path, xml, sa
 # --- render, validate, grade ------------------------------------------------------------------
 
 
+def test_how_it_is_marked_reads_the_question_s_own_trees(tmp_path):
+    """A STACK expert reads the trees where the question is, not in the editor (2026-12-30)."""
+    client = _client(tmp_path)
+    preview_id = _prepare(client, QUESTION_XML)["preview_id"]
+    trees = client.get("/api/preview/marking", params={"preview_id": preview_id}).json()["trees"]
+    assert [t["name"] for t in trees] and all(t["nodes"] for t in trees)
+    first = trees[0]["nodes"][0]
+    assert first["number"] == "1" and first["test"] and first["yes"]["marks"] == "1" and first["no"]["marks"] == "0"
+    assert client.get("/api/preview/marking", params={"preview_id": "gone"}).status_code == 410
+
+
+def test_a_node_that_goes_on_without_a_mark_says_no_mark():
+    from agents.marking_table import _branch
+    from agents.question_model import NamedContent, PrtBranchModel
+    on = _branch(PrtBranchModel(score_mode="+", score="0.0000000", next_node="1"), False)
+    assert on == {"marks": "", "next": "2", "feedback": ""}
+    less = _branch(PrtBranchModel(score_mode="-", score="0.5000000", next_node="-1"), True)
+    assert less["marks"] == "- 0.5" and less["next"] is None
+
+
 def test_render_validate_and_grade_send_the_prepared_question(tmp_path):
     stack_api = StandinStackApi()
     client = _client(tmp_path, stack_api)

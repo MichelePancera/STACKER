@@ -12,6 +12,7 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
+body { display: flow-root; }  /* its children's margins count in its height (frame.js, sendHeight) */
 html, body { margin: 0; background: var(--surface); color: var(--ink); font-family: var(--font-ui); font-size: 16px; line-height: 1.5; }
 #stage { position: relative; padding: var(--s4); }
 .frame-content { display: flex; flex-direction: column; gap: var(--s3); }

@@ -199,6 +199,14 @@ export interface Prepared {
   title: string;
 }
 
+/* One response tree as agents/marking_table.py reads it: `marks` is "" when that way changes none; `next` null: it stops. */
+export interface MarkingTree {
+  name: string; value: string; variables: string;
+  nodes: { number: string; description: string; test: string; options: string; student: string; right: string;
+    yes: MarkingSide; no: MarkingSide }[];
+}
+interface MarkingSide { marks: string; next: string | null; feedback: string }
+
 /* The STACK-API's reply to a render, passed through by our server (plots already rewritten). */
 export type StackReply = Record<string, unknown>;
 
@@ -782,6 +790,9 @@ export const api = {
   prepare: (sitting: string, seq: number) => call<Prepared>("POST", "/api/preview/prepare", { reference: { sitting_id: sitting, seq } }),
   /* An edit's XML, not saved anywhere, prepared for the preview the same way. */
   prepareXml: (xml: string) => call<Prepared>("POST", "/api/preview/prepare", { xml }),
+  /* The question's response trees, as rows to read (preview/HowItIsMarked.tsx). */
+  marking: (previewId: string) =>
+    call<{ trees: MarkingTree[] }>("GET", `/api/preview/marking?preview_id=${encodeURIComponent(previewId)}`),
   render: (previewId: string, seed: number, language: string | null) =>
     call<StackReply>("POST", "/api/preview/render", { preview_id: previewId, seed, language }),
   validate: (previewId: string, seed: number, language: string | null, answers: Record<string, string>, inputName: string) =>
@@ -980,7 +991,7 @@ export interface DocumentView {
   parts: { id: string; wish: string; first: number; last: number; state: "waiting" | "running" | "done" | "failed" | "stopped"; said: string }[];
   questions: DocumentQuestion[]; to_make: number; making: Written; cost_usd: number;
 }
-export interface DocumentRow { run: string; name: string; material: string; created: string; questions: number; running: boolean }
+export interface DocumentRow { run: string; name: string; material: string; created: string; questions: number; running: boolean; making: boolean; written: number; to_write: number }
 
 const documentsPath = (bank: string, run = "") => `/api/banks/${encodeURIComponent(bank)}/documents${run ? `/${encodeURIComponent(run)}` : ""}`;
 

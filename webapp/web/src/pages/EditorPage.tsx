@@ -847,7 +847,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             ) : (
               <Keep id={PREVIEW_ID} title={`Preview: ${title}`}>
                 <StudentPreview prepared={preview.prepared} error={preview.prepareError} onRetry={preview.retry}
-                  onExpired={preview.retry} versionKey={versionKey} showing={showing} onDrawn={setDrawn} />
+                  onExpired={preview.retry} versionKey={versionKey} showing={showing} treesShown={!short && !words} onDrawn={setDrawn} />
               </Keep>
             )}
           </div>
@@ -857,7 +857,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       {previewPlace === "window" ? (
         <Keep id={PREVIEW_ID} title={`Preview: ${title}`}>
           <StudentPreview prepared={preview.prepared} error={preview.prepareError} onRetry={preview.retry}
-            onExpired={preview.retry} versionKey={versionKey} showing={showing} onDrawn={setDrawn} />
+            onExpired={preview.retry} versionKey={versionKey} showing={showing} treesShown={!short && !words} onDrawn={setDrawn} />
         </Keep>
       ) : null}
 

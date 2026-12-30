@@ -25,7 +25,7 @@
  */
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { ApiError, setApi, workApi, type AtWorkHere, type BatchBrief, type DescriptionCheckAsk, type DraftItem, type SetRow } from "../api";
+import { ApiError, documentApi, setApi, workApi, type AtWorkHere, type BatchBrief, type DescriptionCheckAsk, type DocumentRow, type DraftItem, type SetRow } from "../api";
 import { draftHref, plural, useBankQuestions } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
 import { verbLabel } from "../components/nextActions";
@@ -69,6 +69,15 @@ export function DraftsPage() {
   // The sets of questions made together (pages/SetPage.tsx): their draft leads back to their page, and one with no draft yet has a line.
   const [sets, setSets] = useState<SetRow[]>([]);
   useEffect(() => { setApi.list(bank).then((r) => setSets(r.sets), () => setSets([])); }, [bank]);
+  // The questions being made from a document (pages/DocumentPage.tsx) have no draft until the first is written, and "Nothing in
+  // progress" read as lost work: a tester made them twice (T15, 2026-12-30).
+  const [documents, setDocuments] = useState<DocumentRow[]>([]);
+  useEffect(() => {
+    const read = () => documentApi.list(bank).then((r) => setDocuments(r.documents.filter((d) => d.making || d.running)), () => setDocuments([]));
+    read();
+    const timer = window.setInterval(() => { if (!document.hidden) read(); }, HERE_EVERY_MS);
+    return () => window.clearInterval(timer);
+  }, [bank]);
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState<ApiError | null>(null);
   // What was just added, for the Next bar; kept with its bank, so another bank's page doesn't show it.
@@ -133,7 +142,7 @@ export function DraftsPage() {
   // The head's steps. When something waits, the first Waiting card is the page's filled step instead; and
   // nothing is said while the Waiting lines are still being read (an issue of yours may join them).
   const headState = waiting.lines.length || justAdded || waiting.loading ? null
-    : data && !drafts.length ? (batches.length || openSets.length ? "batch_going" : guideAtWork ? "guide_at_work" : "empty") : data ? "nothing_for_you" : null;
+    : data && !drafts.length ? (batches.length || openSets.length || documents.length ? "batch_going" : guideAtWork ? "guide_at_work" : "empty") : data ? "nothing_for_you" : null;
 
   const table = (rows: DraftItem[], caption: string) => (
     <div className="table-wrap">
@@ -271,6 +280,15 @@ export function DraftsPage() {
             {openSets.map((s) => (
               <p key={s.run} className="row-s"><Icon name="layout" /><Link to={hrefFor("set", { bank, run: s.run })}><b>{s.name}</b></Link>
                 <span className="muted small">{s.running ? `${s.ready} of ${s.questions} written` : "the list is ready, nothing written yet"}</span></p>
+            ))}
+          </section>
+        ) : null}
+        {documents.length ? (
+          <section className="card stack-s" aria-label="From a document">
+            <h2 className="eyebrow">From a document</h2>
+            {documents.map((d) => (
+              <p key={d.run} className="row-s"><Icon name="file" /><Link to={hrefFor("document", { bank, run: d.run })}><b>{d.name}</b></Link>
+                <span className="muted small row-s"><span className="pulse pulse--live" aria-hidden="true" />{d.making ? `${d.written} of ${plural(d.to_write, "question")} written` : "being read"}</span></p>
             ))}
           </section>
         ) : null}

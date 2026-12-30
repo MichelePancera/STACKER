@@ -14,6 +14,7 @@ page: drafts
 - **Waiting for you**: a card for each thing that needs you and isn't a draft below: a batch with plans to approve or questions to review, a paused batch or one ready to start, or an issue assigned to you with no draft yet. Each card has its one step, such as **Open the batch** or **Start working on this**. A [draft](../glossary.md#draft) or [quiz](../glossary.md#quiz) of yours that waits for you is at the top of the drafts instead. The number beside **In progress** in the top bar counts both, except the question this tab's chat is on, which the top bar shows already.
 - **With the AI author, in this chat**: the question this browser tab's chat is writing with the AI, while that work is open, with **Open it**.
 - **Batches**: each [batch](../glossary.md#batch) still being agreed or running, with its issue, how many questions it has and where it stands. **Its drafts** opens the list of its questions' drafts.
+- **From a document**: the questions being made from a document, a line each, with how many are written so far. Each becomes a draft when it is ready.
 - **Drafts**, the ones waiting for you first, then yours. For each draft:
   - **Draft**: the question or quiz it holds, marked "new question" when the bank doesn't have it yet. **On GitHub ↗** opens its [pull request](../glossary.md#pull-request).
   - **For**: the issue it answers, or "No issue".

@@ -125,6 +125,7 @@ def test_the_ticked_ones_are_written_in_one_draft_and_not_twice(sheet, monkeypat
     monkeypatch.setattr("agents.one_draft.OneDraft.save", lambda self, title, category, xml, message: saved.append(category) or (f"{category}/q.xml", "draft-1"))
     d.settle(run, vary=False)
     d.make(run, BANK)
+    assert d.listing("Bank")[0]["to_write"] == 3, "In progress can say so before there is a draft"
     shown = _ended(run, d._writing.alive)
     assert [i["state"] for i in shown["making"]["items"]] == [DONE, DONE, FAILED] and "a test fails" in shown["making"]["items"][2]["said"]
     assert shown["making"]["branch"] == "draft-1" and saved == ["Sheet 3 quadratics"] * 2 and shown["to_make"] == 1

@@ -414,6 +414,9 @@ def listing(bank: str) -> list:
         except (DocumentError, OSError, ValueError):
             continue
         if state["bank"] == bank:
+            made = _writing.view(run, _folder(run))
             found.append({"run": run, "name": _named(state["material"]), "material": state["material"], "created": state["created"],
-                          "questions": len(state["questions"]), "running": alive(run)})
+                          "questions": len(state["questions"]), "running": alive(run),
+                          # What In progress says of it while its questions are made, before their draft is there.
+                          "making": made["running"], "written": sum(1 for i in made["items"] if i["state"] == DONE), "to_write": len(made["items"])})
     return sorted(found, key=lambda r: r["created"], reverse=True)

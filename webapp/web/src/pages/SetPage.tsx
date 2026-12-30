@@ -106,7 +106,7 @@ export function SetPage() {
       </div>
 
       <div role="status" className="stack-s">
-        {thinking && !inSet.length ? <p className="row-s"><span className="pulse pulse--live" aria-hidden="true" /><span>Choosing the questions…</span></p> : null}
+        {thinking && !inSet.length ? <p className="row-s"><span className="pulse pulse--live" aria-hidden="true" /><span>Choosing the questions, up to a minute: each is listed here as it is chosen.</span></p> : null}
         {working.length ? (
           <>
             <p className="row-s"><span className="pulse pulse--live" aria-hidden="true" />
@@ -315,7 +315,7 @@ function Box({ about, number, forget, any, sending, send }: {
   const go = () => { const said = words.trim(); if (said && !sending) void send(said).then((ok) => { if (ok) { setWords(""); box.current?.focus(); } }); };
   return (
     <form className="set-box" onSubmit={(e) => { e.preventDefault(); go(); }}>
-      {about ? <span className="set-about small">Question {number}<IconButton icon="x" label="Say it of all the questions instead" onClick={forget} /></span> : any ? <span className="set-about set-about--all small">All questions</span> : null}
+      {about ? <span className="set-about small">Question {number}<IconButton icon="x" label="Say it of all the questions instead" onClick={forget} /></span> : any ? <span className="set-about set-about--all small">For all:</span> : null}
       <label className="sr-only" htmlFor="set-say">{about ? `What to change in question ${number}` : "What to change in the questions"}</label>
       <textarea id="set-say" ref={box} className="textarea" rows={1} value={words} onChange={(e) => setWords(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); go(); } }}

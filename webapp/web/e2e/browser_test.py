@@ -1320,6 +1320,14 @@ def main() -> int:
                 expect(page).to_have_url(re.compile(r"/questions/algebra/expand_a_square/expand_a_square\.xml"))
                 expect(page.get_by_role("button", name=re.compile(r"^Version 2 of 2 · current"))).to_be_visible()
                 expect(frame(page).locator(".frame-content[data-shown] > .que")).to_contain_text("Multiply out")
+                # How it is marked, read where the question is, with no editor (two STACK experts, 2026-12-30).
+                marked = page.locator("details", has=page.get_by_text("How it is marked"))
+                marked.locator("summary").click()
+                expect(marked.locator("tbody tr").first).to_contain_text("Is it fully expanded?")
+                gap = marked.bounding_box()["y"] - (page.locator(".preview-iframe").bounding_box()["y"] + frame(page).locator("body").evaluate("e => e.scrollHeight"))
+                assert gap < 60, f"the preview's frame is taller than its question: {gap}px of nothing"
+                run.shot("question-how-it-is-marked")
+                marked.locator("summary").click()
                 # What this version changed, and that nothing else did (tester T28, 2026-12-29).
                 page.get_by_role("button", name=re.compile(r"^Version 2 of 2")).click()
                 page.get_by_role("menuitem", name="What changed in version 2").click()

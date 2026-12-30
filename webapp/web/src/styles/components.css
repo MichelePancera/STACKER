@@ -390,6 +390,11 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 .fold__body { padding: 0 var(--s3) var(--s3) calc(var(--s3) + 15px); display: flex; flex-direction: column; gap: var(--s2); }
 .fold--boxed { border: 1px solid var(--border); border-radius: var(--r-card); }
 .fold--boxed.fold--surface { background: var(--surface); }
+/* How it is marked (preview/HowItIsMarked.tsx): sentences in the cells, so they wrap. */
+.marking td { white-space: normal; vertical-align: top; }
+.marking td p { margin: 0; }
+.marking code { overflow-wrap: anywhere; }
+.marking__vars { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .875rem; }
 .fold--boxed + .fold--boxed { border-top: 1px solid var(--border); }
 .fold__sum { font-weight: 400; color: var(--muted); font-size: var(--fs-small); margin-left: auto; text-align: right; }
 
@@ -764,12 +769,14 @@ button.an-count[aria-pressed="true"] { border-color: var(--accent); background: 
 /* A set of questions made together (pages/SetPage.tsx): the list, and the foot that stays in sight. */
 .set-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
 .set-one.is-open { border-color: var(--accent); }
+.set-one { scroll-margin-bottom: 12rem; }
 .set-one__n { flex: none; min-width: 1.5em; color: var(--muted); font-variant-numeric: tabular-nums; }
 .set-one__name { margin: 0; font-size: inherit; font-weight: 600; }
 .linklike { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .linklike:hover { color: var(--accent); }
 .set-look { margin-top: var(--s1); padding: var(--s2); border-radius: var(--r-control); background: var(--sunken); white-space: pre-line; }
-.set-note { display: flex; gap: var(--s1); align-items: baseline; color: var(--muted); }
+/* STACKER speaking, on a card that also shows the question's own words: set apart from them (a tester read it as part of the question, 2026-12-30). */
+.set-note { display: flex; gap: var(--s1); align-items: baseline; margin-top: var(--s1); padding-left: var(--s2); border-left: 3px solid var(--border); color: var(--muted); }
 .set-opened { margin-top: var(--s3); }
 .set-found { padding: var(--s3); border-radius: var(--r-control); background: var(--sunken); }
 .set-found ul, .set-versions ol { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: var(--s1); }
@@ -787,7 +794,7 @@ button.an-count[aria-pressed="true"] { border-color: var(--accent); background: 
 .set-said:not(.is-all) .set-you p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .set-you button { flex: none; }
 .set-said:not(.is-all) .set-answer { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.set-about--all { padding-right: var(--s2); min-height: 28px; background: var(--sunken); color: var(--muted); }
+.set-about--all { padding: 0; background: none; color: var(--muted); }
 .set-said p { margin: 0; }
 .set-came { display: flex; flex-wrap: wrap; gap: .15rem .9rem; }
 .set-came span { display: inline-flex; align-items: center; gap: .3rem; }

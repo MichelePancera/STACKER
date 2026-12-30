@@ -24,7 +24,9 @@
   // --- Height: the page sizes the frame to its content ------------------------------
   var lastHeight = 0;
   function sendHeight() {
-    var px = Math.ceil(document.documentElement.scrollHeight);
+    // The body's own height: the document's is never less than the frame's, so it only ever grew, and a short question
+    // after a long one kept the long one's blank space (2026-12-30).
+    var px = Math.ceil(Math.max(document.body.scrollHeight, document.body.getBoundingClientRect().height));
     if (px !== lastHeight) { lastHeight = px; tell({ type: "height", px: px }); }
   }
   if (window.ResizeObserver) new ResizeObserver(sendHeight).observe(document.body);

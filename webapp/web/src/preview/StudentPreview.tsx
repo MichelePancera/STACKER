@@ -23,6 +23,7 @@ import { api, ApiError, type Prepared, type StackReply } from "../api";
 import { verbLabel } from "../components/nextActions";
 import { Badge, Button, ErrorCard } from "../components/ui";
 import { useOwnWindow } from "../shell/Keep";
+import { HowItIsMarked } from "./HowItIsMarked";
 import { PreviewBarActions } from "./previewPlace";
 import { isVersionOf, keepRender, keptRender, lastShown, preferredPreviewLanguage, takeFirstFailure, typedBefore } from "./previewMemory";
 
@@ -52,6 +53,8 @@ interface Props {
   showing?: { text: string; draft: boolean };
   /* Shown inside a list, not as the page's own preview: no "Own window" and "Hide". */
   inPlace?: boolean;
+  /* The page shows the trees itself (the whole form): no "How it is marked" here. */
+  treesShown?: boolean;
   /* The variant to open on, when something was seen on that one (an analysis's finding). */
   startSeed?: number | null;
   /* Told what STACK answered for the question on screen: true, it drew it; false, it refused it; null, not known yet. */
@@ -62,7 +65,7 @@ export type Drawn = boolean | "no answer" | null;
 /* Nobody answered, STACK or the app's server: that says nothing about the question. */
 export const notAnswering = (error: ApiError) => error.status === 0 || error.status === 503;
 
-export function StudentPreview({ prepared: given, error, onRetry, onExpired, versionKey, questionKey, typedKey, showing, inPlace, startSeed, onDrawn }: Props) {
+export function StudentPreview({ prepared: given, error, onRetry, onExpired, versionKey, questionKey, typedKey, showing, inPlace, treesShown, startSeed, onDrawn }: Props) {
   // The version on screen, kept while the page finds out what it shows (Back from the editor
   // asks for the versions again): no blank bar, no skeleton, until another version is shown.
   // Only for the same question: another question's version is dropped at once (a skeleton).
@@ -280,6 +283,7 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
           </div>
         ) : null}
       </div>
+      {previewId && !treesShown && (shownOnce || body) ? <div className="preview-frame__body"><HowItIsMarked previewId={previewId} /></div> : null}
     </section>
   );
 }

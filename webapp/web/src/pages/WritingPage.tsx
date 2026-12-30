@@ -43,7 +43,7 @@ export function WritingPage() {
             <Badge tone={work.passed !== null ? "success" : "draft"}>{work.passed !== null ? "It works in STACK" : "Being written"}</Badge>
           </div>
           <span className="muted small"><span role="status">{doingNow(work)}</span>
-            {Number.isFinite(began) ? <> · <span className="run-pill__time">{clock((passing - began) / 1000)}</span>{work.passed === null ? ", usually two to four minutes" : ""}</> : null}</span>
+            {Number.isFinite(began) ? <> · <span className="run-pill__time">{clock((passing - began) / 1000)}</span>{work.passed === null ? ", usually two to four minutes" : ". Add to bank and Download for Moodle are here as soon as they're done"}</> : null}</span>
         </div>
       </div>
       <LiveBoard sitting={sitting} work={work} />

@@ -595,6 +595,15 @@ def preview_routes(guard: Callable, require: Callable, question_record: Callable
             reply = _kept_render(stack_api, memory, body.preview_id, xml, seed, body.language, _store(request.app))
         return with_widget_urls(request.app.state.preview_widgets, reply)
 
+    @router.get("/marking")
+    def how_it_is_marked(preview_id: str, request: Request, allowed=Depends(guard("preview.use", "workspace"))):
+        """The question's response trees as rows to read: {"trees"} (agents/marking_table.py)."""
+        from agents.marking_table import marking
+        try:
+            return {"trees": marking(_kept_question(_memory(request, allowed.workspace.id), preview_id))}
+        except ValueError as exc:
+            raise HTTPException(422, f"The trees can't be read: {exc}") from exc
+
     @router.post("/validate")
     def validate(body: ValidateBody, request: Request, allowed=Depends(guard("preview.use", "workspace"))):
         """How STACK reads one input's answer so far: the STACK-API's /validate reply."""

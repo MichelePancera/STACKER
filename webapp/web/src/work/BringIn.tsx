@@ -175,7 +175,7 @@ export function BringInDialog({ bank, categories, onClose, file: given, onAdded 
                 return (
                   <li key={q.number}>
                     <label className="row-s">
-                      <input type="checkbox" checked={picked.has(q.number)} disabled={!!q.problem}
+                      <input type="checkbox" data-explain="To bring in" checked={picked.has(q.number)} disabled={!!q.problem}
                         onChange={() => setPicked((all) => { const next = new Set(all); if (!next.delete(q.number)) next.add(q.number); return next; })} />
                       <span className="bring-in__name">{q.name}</span>
                       {q.problem ? <span className="muted small">{q.problem}</span>
