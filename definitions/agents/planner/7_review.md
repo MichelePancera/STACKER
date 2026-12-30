@@ -41,6 +41,9 @@ Anything else is a wish.
   is one line starting "If you like:", and holds nothing up.
 - Only the person can settle it: that one question, and why it matters.
 
+Start with one or two plain sentences a teacher can act on: what a student
+types or reads, and what goes wrong or that nothing does. No node, tree,
+field, test name or F number there; details go after an empty line.
 Name what is wrong or worth knowing, not each point that is fine. End with
 one line, exactly: `Suggested decision: APPROVE`, `Suggested decision:
 REJECT` or `Suggested decision: YOURS`.
