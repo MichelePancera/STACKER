@@ -172,6 +172,7 @@ class Run:
         if self.only and not self.only.search(name) and not name.startswith("first open"):
             return
         self.errors.clear()
+        began = time.monotonic()
         try:
             fn()
         except Exception as e:  # noqa: BLE001 - every failure is reported, with its check's name
@@ -189,7 +190,8 @@ class Run:
             self.failures.append(f"{name}: {err[:300]}")
         if self.shots:
             (self.shots / "explained.txt").write_text("\n".join(sorted(self.explained)), encoding="utf-8")
-        print(("ok    " if not any(f.startswith(name + ":") for f in self.failures) else "FAIL  ") + name)
+        took = time.monotonic() - began
+        print(("ok    " if not any(f.startswith(name + ":") for f in self.failures) else "FAIL  ") + name + (f"  ({took:.0f} s)" if took >= 10 else ""))
 
     def shot(self, name: str) -> None:
         if self.shots:

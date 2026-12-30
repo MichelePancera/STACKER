@@ -8,10 +8,10 @@ The averages of the scores barely move (simple 2.9, 3.0, 3.2 over three days) wh
 
 - **The careful road is still too long** (T20, T31): 1 minute for the plan, 3 to 10 for the build, and nobody says how many rounds are left.
 - **A small change to the plan makes the Planner write it all again**, and on Haiku something else gets lost or garbled (T31: a rule dropped, a hint pasted
-  into the marking). The code tells it what it dropped; better that it sends only the part it changes.
+  into the marking). `save_plan_draft` takes `edits` for this; Haiku still sends the whole plan.
 - **The questions are not measurably better** than two days before (log of 2026-12-30): each fault found becomes a check. Still to do: a form test too strict for a
   right answer (EqualComAss on a polynomial), a list where a set is meant, feedback that isn't true of the answer typed.
-- **Several variants side by side** (asked for by T20 and T31), to see that the numbers are neat.
+- **Several variants side by side** (T20 and T31 asked): there since that morning, under the preview; not seen by a tester yet.
 
 ## What the suspicious STACK expert still finds (2026-12-30; T31, T32, T08)
 
